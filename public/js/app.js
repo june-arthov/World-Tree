@@ -7139,7 +7139,8 @@ function onRoomJoined(data) {
   // overlay was removed — for full editor, use the 3D tab + "Save → Room".
   mountRoomEditModeButton();
   mountRoomHdriButton();
-  mountRoomEditorToolsPanel();
+  // Tools panel mounts ONLY when Edit Mode is toggled ON (see toggle below).
+  // Mounting it on room entry covered the player UI / player tab.
 
   // Detect input mode (desktop / mobile / VR-capable) and configure controls
   setTimeout(() => detectDeviceMode().then(applyDeviceModeControls), 200);
@@ -7735,9 +7736,11 @@ function toggleRoomEditMode() {
       if (_localPlayer) builderControls.target.copy(_localPlayer.position);
     }
     _enableRoomEditPicking();
+    mountRoomEditorToolsPanel();
     showNotification('Edit Mode', 'Click an object to select · drag gizmo to transform · changes sync to all players');
   } else {
     _disableRoomEditPicking();
+    unmountRoomEditorToolsPanel();
     // Resume WASD movement — disable orbit again
     if (builderControls) builderControls.enabled = false;
     _roomMovementActive = !!_localPlayer;  // resume if we still have a player
