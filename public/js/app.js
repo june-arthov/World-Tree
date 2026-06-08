@@ -531,15 +531,15 @@ function initWebSocket() {
       return;
     }
 
-    // If the connection died before auth succeeded, count it as an auth failure.
+    // A disconnect BEFORE auth completes is almost always a transient connection
+    // problem (server restart, page-load race, network blip) — NOT a bad token.
+    // Genuine auth rejection arrives as close code 4401 (handled above). So we keep
+    // reconnecting with backoff and KEEP the session, instead of forcing a logout
+    // on connection hiccups (that was bouncing users to the login screen).
     if (!_wsConnectionAuthed) {
       _wsConsecutiveAuthFails += 1;
-      if (_wsConsecutiveAuthFails >= _WS_MAX_AUTH_FAILS) {
-        console.warn('[WS] too many auth fails (' + _wsConsecutiveAuthFails + ') — forcing logout');
-        localStorage.removeItem('vps_token');
-        localStorage.removeItem('vps_user');
-        if (typeof router !== 'undefined' && router.navigate) router.navigate('login');
-        return;
+      if (_wsConsecutiveAuthFails === _WS_MAX_AUTH_FAILS) {
+        console.warn('[WS] ' + _wsConsecutiveAuthFails + ' pre-auth disconnects — server unreachable? still retrying, token kept.');
       }
     }
 
@@ -3765,9 +3765,9 @@ function setBuilderPlayMode(play) {
     playerOnGround = true;
     playerVelocityY = 0;
   } else {
-    btnEditor.classList.add('active');
-    btnPlay.classList.remove('active');
-    overlay.classList.add('hidden');
+    btnEditor?.classList.add('active');
+    btnPlay?.classList.remove('active');
+    overlay?.classList.add('hidden');
 
     // Enable Orbit controls back
     if (builderControls) {
