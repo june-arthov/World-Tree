@@ -9446,41 +9446,34 @@ async function _wtDetectLocalGPU() {
   return out;
 }
 
-function _wtMountGpuButton() {
-  if (document.getElementById('wt-gpu-btn') || !document.body) return;
-  const btn = document.createElement('button');
-  btn.id = 'wt-gpu-btn';
-  btn.textContent = '🖥 Local GPU';
-  btn.title = "Detect your computer's GPU + local Blender/UE bridge";
-  btn.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:50;padding:8px 12px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:8px;cursor:pointer;font-size:0.72rem;font-family:Inter,sans-serif;';
-  btn.onclick = async () => {
-    const old = btn.textContent; btn.textContent = '🖥 detecting…';
-    const g = await _wtDetectLocalGPU();
-    btn.textContent = old;
-    alert(
-      'YOUR LOCAL MACHINE (your hardware — not the server)\n\n' +
-      'GPU: ' + g.gpu + '\n' +
-      'WebGPU: ' + (g.webgpu ? 'yes — can render heavy 3D locally in-browser' : 'no (WebGL only)') + '\n' +
-      'Blender/UE bridge: ' + (g.bridge ? 'CONNECTED' : 'not running') + '\n\n' +
-      (g.bridge
-        ? 'Bridge online — real Blender/UE on your GPU is available to this site.'
-        : 'World-Tree 3D already renders on this GPU. To run REAL Blender/Unreal on it, run the World-Tree Bridge app on your PC — it connects here at localhost:8777. (Ask me to build it.)')
-    );
-  };
-  document.body.appendChild(btn);
-
-  // "Blender → Scene": pull the live glTF from the local World-Tree Bridge
-  const pull = document.createElement('button');
-  pull.id = 'wt-pull-btn';
-  pull.textContent = '⬇ Blender → Scene';
-  pull.title = 'Pull your current Blender scene (via the World-Tree Bridge add-on) into the Workbench';
-  pull.style.cssText = 'position:fixed;left:132px;bottom:16px;z-index:50;padding:8px 12px;background:#6b9a7e;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:0.72rem;font-family:Inter,sans-serif;';
-  pull.onclick = _wtPullFromBridge;
-  document.body.appendChild(pull);
+// Populates the "Bridge" subtab panel (Local GPU + Blender bridge status + pull).
+async function mountBridgeTab() {
+  const gpuEl = document.getElementById('bridge-gpu-val');
+  if (!gpuEl) return;
+  const wgEl = document.getElementById('bridge-webgpu-val');
+  const connEl = document.getElementById('bridge-conn-val');
+  const pullBtn = document.getElementById('bridge-pull-btn');
+  const recheck = document.getElementById('bridge-recheck');
+  if (pullBtn && !pullBtn._wired) { pullBtn._wired = true; pullBtn.onclick = _wtPullFromBridge; }
+  if (recheck && !recheck._wired) { recheck._wired = true; recheck.onclick = mountBridgeTab; }
+  gpuEl.textContent = 'Detecting…';
+  if (connEl) connEl.textContent = 'Checking…';
+  const g = await _wtDetectLocalGPU();
+  gpuEl.textContent = g.gpu || 'unknown';
+  if (wgEl) wgEl.textContent = g.webgpu ? 'WebGPU available — heavy 3D renders on this GPU' : 'WebGL only';
+  if (g.bridge) {
+    if (connEl) connEl.innerHTML = '<span style="color:#6b9a7e;font-weight:600;">● Connected</span> — real Blender on your GPU';
+    if (pullBtn) { pullBtn.disabled = false; pullBtn.style.opacity = '1'; pullBtn.style.cursor = 'pointer'; }
+  } else {
+    if (connEl) connEl.innerHTML = '<span style="color:#b06868;font-weight:600;">● Offline</span> — start the bridge inside Blender';
+    if (pullBtn) { pullBtn.disabled = true; pullBtn.style.opacity = '0.45'; pullBtn.style.cursor = 'not-allowed'; }
+  }
 }
 
 async function _wtPullFromBridge() {
   try {
+    // The import lands in the Workbench (and that mount sets up builderScene). Switch there first.
+    if (typeof switchBuilderSubtab === 'function') switchBuilderSubtab('workbench');
     showNotification?.('Bridge', 'Pulling scene from Blender…');
     const r = await fetch('http://localhost:8777/export.glb', { cache: 'no-store' });
     if (!r.ok) throw new Error('bridge HTTP ' + r.status);
@@ -9491,10 +9484,9 @@ async function _wtPullFromBridge() {
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   } catch (e) {
     alert('Pull from Blender failed: ' + e.message +
-      '\n\nChecklist:\n• Blender open with the World-Tree Bridge add-on enabled\n• its panel shows "Server: ON :8777"\n• you are on the Workbench tab (or in a room)');
+      '\n\nChecklist:\n• Blender open with the World-Tree Bridge add-on enabled\n• its panel shows "Server: ON :8777"');
   }
 }
-_wtMountGpuButton();
 
 function _wtUpdateAnimUI() {
   const r = document.getElementById('wt-anim-time'); if (r) r.value = _wtAnim.time;
@@ -10613,6 +10605,12 @@ function switchBuilderSubtab(name) {
     workbench.style.display = name === 'workbench' ? 'flex' : 'none';
     if (name === 'workbench') mountWorkbenchNativeTab();
     else unmountWorkbenchNativeTab();
+  }
+  // Bridge (Local GPU + Blender) container show/hide
+  const bridge = document.getElementById('builder-bridge-native');
+  if (bridge) {
+    bridge.style.display = name === 'bridge' ? 'flex' : 'none';
+    if (name === 'bridge') mountBridgeTab();
   }
   // Update "Full screen" link target
   const link = document.getElementById('builder-fullscreen-link');

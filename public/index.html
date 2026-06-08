@@ -677,6 +677,11 @@
                   <span>Workbench</span>
                   <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(107,154,126,0.3); color: #6b9a7e; border-radius: 8px;">native</span>
                 </button>
+                <button onclick="switchBuilderSubtab('bridge')" data-subtab="bridge" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                  <i data-lucide="cpu" style="width: 12px; height: 12px;"></i>
+                  <span>Bridge</span>
+                  <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(124,58,237,0.25); color: #a78bfa; border-radius: 8px;">GPU</span>
+                </button>
               </div>
               <div style="display: flex; gap: 6px;">
                 <button onclick="openAssetLibrary()" class="btn btn-secondary btn-sm" title="Upload GLB/OBJ/textures — shared between editor + multiplayer + avatars" style="border-color: #a78bfa; color: #a78bfa;"><i data-lucide="package" style="width: 13px; height: 13px;"></i> <span>Assets</span></button>
@@ -743,6 +748,31 @@
             <div id="builder-workbench-native" style="display: none; flex: 1; position: relative; background: #0a0a0b; overflow: hidden;">
               <div id="workbench-canvas-host" style="position: absolute; inset: 0;"></div>
               <div id="workbench-overlay" style="position: absolute; inset: 0; pointer-events: none;"></div>
+            </div>
+            <div id="builder-bridge-native" style="display: none; flex: 1; position: relative; background: #0a0a0b; overflow: auto;">
+              <div style="max-width: 720px; margin: 0 auto; padding: 28px 24px; font-family: Inter, sans-serif; color: #e5e5e7;">
+                <h2 style="margin: 0 0 4px; font-size: 1.15rem;">Local GPU &amp; Blender Bridge</h2>
+                <p style="margin: 0 0 20px; color: var(--text-secondary); font-size: 0.8rem;">Run real Blender on your own GPU and pull scenes straight into the Workbench — no server GPU needed.</p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+                  <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px;">
+                    <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #707074; margin-bottom: 8px;">Your GPU</div>
+                    <div id="bridge-gpu-val" style="font-size: 0.85rem;">—</div>
+                    <div id="bridge-webgpu-val" style="font-size: 0.7rem; color: #707074; margin-top: 4px;"></div>
+                  </div>
+                  <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px;">
+                    <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #707074; margin-bottom: 8px;">Blender Bridge</div>
+                    <div id="bridge-conn-val" style="font-size: 0.85rem;">—</div>
+                    <button id="bridge-recheck" style="margin-top: 10px; padding: 5px 10px; background: #1a1a1d; color: #b0b0b3; border: 1px solid #38383d; border-radius: 6px; cursor: pointer; font-size: 0.7rem;">Recheck</button>
+                  </div>
+                </div>
+                <button id="bridge-pull-btn" style="width: 100%; padding: 12px; background: #6b9a7e; color: #fff; border: none; border-radius: 10px; cursor: pointer; font-size: 0.85rem; font-weight: 600; margin-bottom: 18px;">⬇ Pull Blender scene → Workbench</button>
+                <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7;">
+                  <div style="color: #e5e5e7; font-weight: 600; margin-bottom: 6px;">Setup (one time)</div>
+                  1. <a href="/worldtree_bridge.py" download style="color: #6b9a7e;">Download the Blender add-on</a><br>
+                  2. Blender → Edit → Preferences → Add-ons → Install → pick the file → enable <b>World-Tree Bridge</b><br>
+                  3. It runs on localhost:8777 → this panel shows <b>Connected</b> → click Pull.
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -1526,7 +1556,7 @@
     }
   </script>
   
-  <script src="js/app.js?v=20260608wb20"></script>
+  <script src="js/app.js?v=20260608wb21"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">
