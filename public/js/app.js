@@ -9395,6 +9395,9 @@ function _wtStartBehaviorLoop() {
     const t = performance.now() * 0.001;
     if (builderScene) builderScene.traverse(o => {
       const u = o.userData; if (!u) return;
+      // Never animate the object being edited — the loop must not fight the gizmo
+      // (that made selected objects impossible to click-drag / move).
+      if (o === _editSelected || (_wtSelectedSet && _wtSelectedSet.has(o.uuid))) return;
       if (u._spin) o.rotation.y += u._spin;
       if (u._float) { if (u._floatBaseY === undefined) u._floatBaseY = o.position.y; o.position.y = u._floatBaseY + Math.sin(t * 1.5) * 0.3; }
       if (u._pulse && o.material && !Array.isArray(o.material) && 'emissiveIntensity' in o.material) {
