@@ -8725,6 +8725,12 @@ function _refreshInspector() {
       (mat.emissive ? '<div style="display:flex;align-items:center;gap:6px;margin:2px 0 4px;"><input type="color" id="ins-emicolor" value="#' + mat.emissive.getHexString() + '" style="width:32px;height:22px;border:1px solid #38383d;background:#1a1a1d;padding:0;cursor:pointer;"><span style="font-size:0.68rem;color:#b0b0b3;">Emissive color</span></div>' : '') +
       '<label style="display:flex;align-items:center;gap:6px;font-size:0.7rem;color:#b0b0b3;margin-top:4px;"><input type="checkbox" id="ins-wire"' + (mat.wireframe ? ' checked' : '') + '> Wireframe</label>'
     ) : '') +
+    '<div style="margin:10px 0 4px;font-size:0.7rem;color:#b0b0b3;">Behavior (live)</div>' +
+    '<div style="display:flex;gap:4px;margin-bottom:4px;">' +
+      '<select id="ins-bhv-spin" style="flex:1;padding:4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;font-size:0.68rem;"><option value="0">Spin: off</option><option value="0.01">Spin: slow</option><option value="0.04">Spin: fast</option></select>' +
+      '<select id="ins-bhv-pulse" style="flex:1;padding:4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;font-size:0.68rem;"><option value="0">Pulse: off</option><option value="2">Pulse: slow</option><option value="6">Pulse: fast</option></select>' +
+    '</div>' +
+    '<label style="display:flex;align-items:center;gap:6px;font-size:0.7rem;color:#b0b0b3;margin-bottom:6px;"><input type="checkbox" id="ins-bhv-float"> Float (bob)</label>' +
     '<div style="display:flex;gap:6px;margin-top:10px;">' +
       '<button id="ins-dup" style="flex:1;padding:6px;background:#2a2a2d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.72rem;">Duplicate</button>' +
       '<button id="ins-del" style="flex:1;padding:6px;background:#b06868;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.72rem;">Delete</button>' +
@@ -8772,6 +8778,13 @@ function _refreshInspector() {
     const wire = document.getElementById('ins-wire');
     if (wire) wire.onchange = (e) => { mat.wireframe = !!e.target.checked; _broadcastSpawnUpdate(o); };
   }
+  // Behavior controls (any object — make the scene interactive / "live")
+  const _bhvSpin = document.getElementById('ins-bhv-spin');
+  if (_bhvSpin) { _bhvSpin.value = String(o.userData._spin || 0); _bhvSpin.onchange = (e) => { o.userData._spin = parseFloat(e.target.value) || 0; _wtStartBehaviorLoop(); }; }
+  const _bhvPulse = document.getElementById('ins-bhv-pulse');
+  if (_bhvPulse) { _bhvPulse.value = String(o.userData._pulse || 0); _bhvPulse.onchange = (e) => { o.userData._pulse = parseFloat(e.target.value) || 0; _wtStartBehaviorLoop(); }; }
+  const _bhvFloat = document.getElementById('ins-bhv-float');
+  if (_bhvFloat) { _bhvFloat.checked = !!o.userData._float; _bhvFloat.onchange = (e) => { o.userData._float = e.target.checked; if (e.target.checked) o.userData._floatBaseY = o.position.y; _wtStartBehaviorLoop(); }; }
   document.getElementById('ins-dup').onclick = _duplicateSelectedRoomObject;
   document.getElementById('ins-del').onclick = () => {
     if (confirm('Delete "' + (o.name || 'object') + '"?')) _deleteSelectedRoomObject();
@@ -9370,6 +9383,30 @@ function _wtAnimPlay() {
 }
 
 function _wtAnimStop() { _wtAnim.playing = false; }
+
+// ─── Live object behaviors (spin / float / pulse) — the "interactive scene" layer.
+// Fields live on userData (_spin/_float/_pulse) so they serialize + reload. One
+// shared RAF traverses builderScene; cheap no-op until objects have behaviors.
+let _wtBehaviorLoopRunning = false;
+function _wtStartBehaviorLoop() {
+  if (_wtBehaviorLoopRunning) return;
+  _wtBehaviorLoopRunning = true;
+  const tick = () => {
+    const t = performance.now() * 0.001;
+    if (builderScene) builderScene.traverse(o => {
+      const u = o.userData; if (!u) return;
+      if (u._spin) o.rotation.y += u._spin;
+      if (u._float) { if (u._floatBaseY === undefined) u._floatBaseY = o.position.y; o.position.y = u._floatBaseY + Math.sin(t * 1.5) * 0.3; }
+      if (u._pulse && o.material && !Array.isArray(o.material) && 'emissiveIntensity' in o.material) {
+        if (o.material.emissive && o.material.emissive.getHex() === 0) o.material.emissive.copy(o.material.color);
+        o.material.emissiveIntensity = (Math.sin(t * u._pulse) + 1) * 0.5 * 1.5;
+      }
+    });
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+_wtStartBehaviorLoop();
 
 function _wtUpdateAnimUI() {
   const r = document.getElementById('wt-anim-time'); if (r) r.value = _wtAnim.time;
