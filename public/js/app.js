@@ -9468,6 +9468,31 @@ function _wtMountGpuButton() {
     );
   };
   document.body.appendChild(btn);
+
+  // "Blender → Scene": pull the live glTF from the local World-Tree Bridge
+  const pull = document.createElement('button');
+  pull.id = 'wt-pull-btn';
+  pull.textContent = '⬇ Blender → Scene';
+  pull.title = 'Pull your current Blender scene (via the World-Tree Bridge add-on) into the Workbench';
+  pull.style.cssText = 'position:fixed;left:132px;bottom:16px;z-index:50;padding:8px 12px;background:#6b9a7e;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:0.72rem;font-family:Inter,sans-serif;';
+  pull.onclick = _wtPullFromBridge;
+  document.body.appendChild(pull);
+}
+
+async function _wtPullFromBridge() {
+  try {
+    showNotification?.('Bridge', 'Pulling scene from Blender…');
+    const r = await fetch('http://localhost:8777/export.glb', { cache: 'no-store' });
+    if (!r.ok) throw new Error('bridge HTTP ' + r.status);
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    if (typeof spawnAssetIntoRoom !== 'function') throw new Error('scene loader unavailable');
+    await spawnAssetIntoRoom(url, 'blender-import.glb');   // GLTFLoader → builderScene
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  } catch (e) {
+    alert('Pull from Blender failed: ' + e.message +
+      '\n\nChecklist:\n• Blender open with the World-Tree Bridge add-on enabled\n• its panel shows "Server: ON :8777"\n• you are on the Workbench tab (or in a room)');
+  }
 }
 _wtMountGpuButton();
 
