@@ -1,0 +1,14 @@
+{
+  "name": "World-Tree Editor",
+  "short_name": "WT Editor",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "./images/icon.png",
+      "type": "image/png",
+      "sizes": "144x144"
+    }
+  ]
+}

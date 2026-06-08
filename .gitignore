@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Backup files from manual edits
+*.bak-*
+*.bak
+
+# Runtime data — user content + persisted state (large, churns daily,
+# tracked by application code instead of git)
+data/
+game-workspace/assets/
+game-workspace/avatars/
+game-workspace/backups/
+game-workspace/rooms/*/scene.json
+game-workspace/rooms/*/meta.json
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor / OS noise
+.DS_Store
+.vscode/
+.idea/
+Thumbs.db
+*.swp
+*~
+
+# PM2 internal
+.pm2/
+.attic/
+identity-backup-*.tar.gz

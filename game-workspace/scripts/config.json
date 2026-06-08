@@ -1,0 +1,8 @@
+{
+  "gameName": "World-Tree Survival",
+  "version": "1.0.0-alpha",
+  "environment": "development",
+  "autoBackup": true,
+  "backupIntervalHours": 6,
+  "allowedModules": ["physics", "networking", "ui", "audio"]
+}

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World-Tree Store | Public Server Webshop</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code&family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;600;800;900&family=Outfit:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="css/style.css">
+  
+  <style>
+    body {
+      background-color: #05070f;
+      font-family: 'Inter', sans-serif;
+      color: #eef2ff;
+      margin: 0;
+      padding: 0;
+    }
+    
+    .store-hero {
+      text-align: center;
+      padding: 60px 20px;
+      position: relative;
+    }
+    
+    .store-hero h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 800;
+      font-size: 2.2rem;
+      letter-spacing: 1px;
+      margin: 0 0 10px 0;
+    }
+    
+    .store-hero p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    
+    .server-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: #10b981;
+      padding: 6px 14px;
+      border-radius: 50px;
+      font-size: 0.72rem;
+      font-family: 'Fira Code', monospace;
+      margin-top: 15px;
+      font-weight: 600;
+    }
+    
+    .server-status-pill .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background-color: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #10b981;
+      animation: pulse 1.8s infinite;
+    }
+    
+    @keyframes pulse {
+      0% { transform: scale(0.9); opacity: 0.5; }
+      50% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(0.9); opacity: 0.5; }
+    }
+    
+    .shop-main-layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px 80px 20px;
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 30px;
+    }
+    
+    @media (max-width: 900px) {
+      .shop-main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    
+    .username-card {
+      margin-bottom: 24px;
+      padding: 20px;
+    }
+    
+    .username-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-top: 10px;
+    }
+    
+    .username-input-wrapper input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border-color);
+      padding: 12px 12px 12px 42px;
+      border-radius: 8px;
+      color: var(--text-primary);
+      outline: none;
+      font-size: 0.88rem;
+      transition: border-color var(--transition-fast);
+    }
+    
+    .username-input-wrapper input:focus {
+      border-color: var(--accent-color);
+    }
+    
+    .username-input-wrapper .input-icon {
+      position: absolute;
+      left: 14px;
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+    }
+    
+    .checkout-modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(5, 7, 15, 0.85);
+      backdrop-filter: blur(10px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    
+    .checkout-modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body class="cyber-grid">
+  
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+
+  <header class="landing-header" style="backdrop-filter: blur(10px); border-bottom: 1px solid var(--border-color);">
+    <div class="logo">
+      <div class="logo-box">
+        <svg class="hex-ball-spin text-cyan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2, 20.66 7, 20.66 17, 12 22, 3.34 17, 3.34 7" />
+          <polygon points="12 7, 16.33 9.5, 16.33 14.5, 12 17, 7.67 14.5, 7.67 9.5" opacity="0.75" />
+          <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+          <line x1="12" y1="7" x2="12" y2="12" />
+          <line x1="16.33" y1="9.5" x2="12" y2="12" />
+          <line x1="16.33" y1="14.5" x2="12" y2="12" />
+          <line x1="12" y1="17" x2="12" y2="12" />
+          <line x1="7.67" y1="14.5" x2="12" y2="12" />
+          <line x1="7.67" y1="9.5" x2="12" y2="12" />
+          <line x1="12" y1="2" x2="12" y2="7" />
+          <line x1="20.66" y1="7" x2="16.33" y2="9.5" />
+          <line x1="20.66" y1="17" x2="16.33" y2="14.5" />
+          <line x1="12" y1="22" x2="12" y2="17" />
+          <line x1="3.34" y1="17" x2="7.67" y2="14.5" />
+          <line x1="3.34" y1="7" x2="7.67" y2="9.5" />
+        </svg>
+      </div>
+      <span>WORLD-TREE <span class="text-neon-cyan">OS</span></span>
+    </div>
+    <span style="font-family: 'Orbitron'; font-size: 0.8rem; font-weight: 700; color: #a855f7; letter-spacing: 1px;">PUBLIC WEBSTORE</span>
+  </header>
+
+  <div class="store-hero">
+    <h1>WORLD-TREE VPS SHOP</h1>
+    <p>Get ranks, item perks, databases, and custom extensions deployed straight to your VPS server dynamically.</p>
+    <div class="server-status-pill">
+      <span class="pulse-dot"></span>
+      <span>GAME VPS SERVER IP: 72.62.121.139 | ONLINE</span>
+    </div>
+  </div>
+
+  <main class="shop-main-layout">
+    
+    <!-- Left Area: Form and Products -->
+    <div>
+      <div class="username-card glass-panel border-glow">
+        <h3 style="margin: 0; font-size: 0.95rem; font-family: 'Orbitron'; color: var(--accent-color);">1. ENTER PLAYER USERNAME</h3>
+        <p style="margin: 4px 0 10px 0; font-size: 0.76rem; color: var(--text-muted);">Please enter the exact username of the in-game account to receive your items.</p>
+        <div class="username-input-wrapper">
+          <i data-lucide="user" class="input-icon"></i>
+          <input type="text" id="store-player-name" placeholder="Enter in-game username..." required oninput="validateUsername()">
+        </div>
+      </div>
+
+      <div class="shop-catalog-area" style="width: 100%;">
+        <h3 style="margin: 0 0 16px 0; font-size: 0.95rem; font-family: 'Orbitron'; color: var(--accent-color);">2. SELECT PACKAGES</h3>
+        <div class="shop-grid" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
+          
+          <!-- Item 1 -->
+          <div class="shop-item-card glass-panel">
+            <div class="shop-item-header">
+              <span class="category-badge badge-scripts">VIP RANK</span>
+              <span class="price-label">$4.99</span>
+            </div>
+            <div class="shop-item-body">
+              <i data-lucide="crown" class="shop-item-icon text-cyan"></i>
+              <h3>Player VIP Status</h3>
+              <p>Unlocks exclusive lobby privileges, custom colored username badges, and priority server queue slots.</p>
+            </div>
+            <div class="shop-item-footer">
+              <button onclick="addCartItem('item-vip', 'Player VIP Status', 4.99)" class="btn btn-cyber glow-btn btn-sm">
+                <i data-lucide="plus-circle"></i>
+                <span>ADD TO CART</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="shop-item-card glass-panel">
+            <div class="shop-item-header">
+              <span class="category-badge badge-scripts">COINS</span>
+              <span class="price-label">$8.50</span>
+            </div>
+            <div class="shop-item-body">
+              <i data-lucide="coins" class="shop-item-icon text-purple"></i>
+              <h3>1000 Server Coins</h3>
+              <p>Adds 1,000 server currency to buy character skins, custom animations, and booster items in-game.</p>
+            </div>
+            <div class="shop-item-footer">
+              <button onclick="addCartItem('item-coins', '1000 Server Coins', 8.50)" class="btn btn-cyber glow-btn btn-sm">
+                <i data-lucide="plus-circle"></i>
+                <span>ADD TO CART</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 3 -->
+          <div class="shop-item-card glass-panel">
+            <div class="shop-item-header">
+              <span class="category-badge badge-models">PLUGINS</span>
+              <span class="price-label">$12.00</span>
+            </div>
+            <div class="shop-item-body">
+              <i data-lucide="box" class="shop-item-icon text-green"></i>
+              <h3>Realistic Physics Plugin</h3>
+              <p>Deploys realistic 3D gravity parameters and air resistance equations straight to your LUA sandbox scripts.</p>
+            </div>
+            <div class="shop-item-footer">
+              <button onclick="addCartItem('item-physics', 'Realistic Physics Plugin', 12.00)" class="btn btn-cyber glow-btn btn-sm">
+                <i data-lucide="plus-circle"></i>
+                <span>ADD TO CART</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 4 -->
+          <div class="shop-item-card glass-panel">
+            <div class="shop-item-header">
+              <span class="category-badge badge-servers">DATABASE</span>
+              <span class="price-label">$6.50</span>
+            </div>
+            <div class="shop-item-body">
+              <i data-lucide="database" class="shop-item-icon text-yellow"></i>
+              <h3>PostgreSQL Connector</h3>
+              <p>Automatic configuration scripts to bridge your game environment to an external secure PostgreSQL database.</p>
+            </div>
+            <div class="shop-item-footer">
+              <button onclick="addCartItem('item-sql', 'PostgreSQL Connector', 6.50)" class="btn btn-cyber glow-btn btn-sm">
+                <i data-lucide="plus-circle"></i>
+                <span>ADD TO CART</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Area: Cart Sidebar -->
+    <div class="shop-sidebar glass-panel" style="height: fit-content; border: 1px solid var(--border-color);">
+      <div class="shop-hud-section">
+        <h4>YOUR SHOPPING CART</h4>
+        <div id="shop-cart-items" class="cart-items-list" style="max-height: 200px; overflow-y: auto;">
+          <div class="cart-empty-text">Cart is empty</div>
+        </div>
+        <div class="cart-summary-card" style="margin-top: 15px;">
+          <div class="cart-summary-row" style="display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.82rem;">
+            <span>Subtotal:</span>
+            <strong id="cart-total-price" style="color: var(--accent-color); font-size: 0.95rem;">$0.00</strong>
+          </div>
+          <button onclick="openCheckoutModal()" class="btn btn-primary btn-block glow-btn" id="btn-checkout" disabled>
+            <i data-lucide="credit-card"></i>
+            <span>CHECKOUT ORDER</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: WEBSHOP CHECKOUT -->
+  <div class="checkout-modal-overlay" id="checkout-modal">
+    <div class="checkout-card glass-panel border-glow">
+      <div class="checkout-header">
+        <i data-lucide="credit-card" class="text-cyan text-glow"></i>
+        <span>SECURE GATEWAY SIMULATION</span>
+      </div>
+      
+      <div class="checkout-body">
+        <div class="checkout-summary">
+          <div class="summary-line">
+            <span>Product items:</span>
+            <strong id="modal-summary-items">0 items</strong>
+          </div>
+          <div class="summary-line">
+            <span>Deliver to account:</span>
+            <strong id="modal-summary-player">Guest</strong>
+          </div>
+          <div class="summary-line highlight">
+            <span>Total charged:</span>
+            <strong id="modal-summary-total">$0.00</strong>
+          </div>
+        </div>
+        
+        <form id="checkout-form" onsubmit="processCheckout(event)">
+          <div class="form-group">
+            <label>Cardholder name</label>
+            <input type="text" placeholder="John Doe" required value="Gamedev Enduser">
+          </div>
+          <div class="form-group">
+            <label>Credit card number</label>
+            <input type="text" placeholder="4000 1234 5678 9010" required value="4000 1234 5678 9010">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Expiry Date</label>
+              <input type="text" placeholder="MM/YY" required value="12/28">
+            </div>
+            <div class="form-group">
+              <label>CVC Key</label>
+              <input type="number" placeholder="123" required value="123">
+            </div>
+          </div>
+          
+          <button type="submit" class="btn btn-primary btn-block glow-btn" style="margin-top: 15px;">
+            <span>PROCESS TRANSACTION</span>
+            <i data-lucide="shield-check"></i>
+          </button>
+          <button type="button" onclick="closeCheckoutModal()" class="btn btn-secondary btn-block" style="margin-top: 8px;">
+            <span>CANCEL</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let shopCart = [];
+    let playerName = '';
+
+    function validateUsername() {
+      playerName = document.getElementById('store-player-name').value.trim();
+      updateCartUI();
+    }
+
+    function addCartItem(id, name, price) {
+      const exists = shopCart.find(item => item.id === id);
+      if (exists) {
+        alert("Item is already in your shopping cart!");
+        return;
+      }
+      shopCart.push({ id, name, price });
+      updateCartUI();
+    }
+
+    function removeCartItem(id) {
+      shopCart = shopCart.filter(item => item.id !== id);
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      const cartContainer = document.getElementById('shop-cart-items');
+      const checkoutBtn = document.getElementById('btn-checkout');
+      const totalPriceEl = document.getElementById('cart-total-price');
+      
+      cartContainer.innerHTML = '';
+      
+      if (shopCart.length === 0) {
+        cartContainer.innerHTML = '<div class="cart-empty-text">Cart is empty</div>';
+        totalPriceEl.textContent = '$0.00';
+        checkoutBtn.disabled = true;
+        return;
+      }
+
+      let total = 0;
+      shopCart.forEach(item => {
+        total += item.price;
+        const div = document.createElement('div');
+        div.className = 'cart-item';
+        div.innerHTML = `
+          <div class="cart-item-details">
+            <strong>${item.name}</strong>
+            <span>$${item.price.toFixed(2)}</span>
+          </div>
+          <button onclick="removeCartItem('${item.id}')" class="btn-remove" title="Remove item"><i data-lucide="x"></i></button>
+        `;
+        cartContainer.appendChild(div);
+      });
+
+      totalPriceEl.textContent = `$${total.toFixed(2)}`;
+      
+      // Enable checkout only if items in cart AND playerName is filled
+      checkoutBtn.disabled = !(shopCart.length > 0 && playerName.length > 0);
+      lucide.createIcons();
+    }
+
+    function openCheckoutModal() {
+      if (shopCart.length === 0 || !playerName) return;
+      
+      document.getElementById('modal-summary-items').textContent = `${shopCart.length} item(s)`;
+      document.getElementById('modal-summary-player').textContent = playerName;
+      
+      let total = 0;
+      shopCart.forEach(i => total += i.price);
+      document.getElementById('modal-summary-total').textContent = `$${total.toFixed(2)}`;
+      
+      document.getElementById('checkout-modal').classList.add('active');
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('checkout-modal').classList.remove('active');
+    }
+
+    async function processCheckout(event) {
+      event.preventDefault();
+      
+      let total = 0;
+      shopCart.forEach(i => total += i.price);
+      
+      const payload = {
+        playerName: playerName,
+        items: shopCart
+      };
+
+      try {
+        const response = await fetch('/api/shop/public-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          alert(`🎉 Thank you, ${playerName}! Purchase successful! Ranks and items have been deployed directly to the VPS game-workspace. check local files.`);
+          shopCart = [];
+          document.getElementById('store-player-name').value = '';
+          playerName = '';
+          updateCartUI();
+          closeCheckoutModal();
+        } else {
+          alert('Failed to process purchase: ' + (result.error || 'Server error.'));
+        }
+      } catch (err) {
+        console.error('Checkout error:', err);
+        alert('Communication failure with VPS gateway server.');
+      }
+    }
+
+    window.onload = function() {
+      lucide.createIcons();
+    };
+  </script>
+</body>
+</html>

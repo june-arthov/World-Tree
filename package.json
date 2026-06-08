@@ -1,0 +1,24 @@
+{
+  "name": "world-tree-os-vps-portal",
+  "version": "1.0.0",
+  "description": "VPS Game Development Web Portal for Team Collaboration",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [
+    "gamedev",
+    "vps",
+    "dashboard",
+    "collaborative",
+    "terminal"
+  ],
+  "author": "Antigravity Pair",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "ssh2": "^1.17.0",
+    "ws": "^8.17.0"
+  }
+}
