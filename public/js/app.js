@@ -8777,6 +8777,17 @@ function mountRoomEditorToolsPanel(hudElOverride) {
       '<div style="font-size:0.6rem;color:#707074;margin-top:6px;font-family:var(--font-mono),monospace;">G/R/S · Ctrl+D · Del · Ctrl+Z/Y</div>' +
     '</div>' +
 
+    '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);">' +
+      '<div style="font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:#b0b0b3;margin-bottom:8px;">Animate</div>' +
+      '<div style="display:flex;gap:4px;margin-bottom:6px;">' +
+        '<button id="wt-anim-key"  title="Set keyframe at current time for the selected object" style="flex:1;padding:7px 4px;background:#6b9a7e;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.7rem;">🔑 Key</button>' +
+        '<button id="wt-anim-play" title="Play / loop" style="flex:1;padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">▶ Play</button>' +
+        '<button id="wt-anim-stop" title="Stop" style="flex:1;padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">⏹ Stop</button>' +
+      '</div>' +
+      '<input type="range" id="wt-anim-time" min="0" max="5" step="0.02" value="0" style="width:100%;">' +
+      '<div style="display:flex;justify-content:space-between;font-size:0.6rem;color:#707074;font-family:var(--font-mono),monospace;margin-top:2px;"><span id="wt-anim-tlabel">0.00s</span><span id="wt-anim-kcount">0 keys</span></div>' +
+    '</div>' +
+
     '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);flex:1;display:flex;flex-direction:column;min-height:0;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
         '<div style="font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:#b0b0b3;">Outliner</div>' +
@@ -8848,6 +8859,17 @@ function mountRoomEditorToolsPanel(hudElOverride) {
   _toolBind('tool-dup',    () => _duplicateSelectedRoomObject());
   _toolBind('tool-focus',  () => _wtFocusCameraOnSelected());
   _toolBind('tool-delete', () => _deleteSelectedRoomObject());
+  // Animation toolbar
+  _toolBind('wt-anim-key',  _wtAddKeyframe);
+  _toolBind('wt-anim-play', _wtAnimPlay);
+  _toolBind('wt-anim-stop', _wtAnimStop);
+  const _animScrub = document.getElementById('wt-anim-time');
+  if (_animScrub) _animScrub.oninput = (e) => {
+    _wtAnim.playing = false;
+    _wtAnim.time = parseFloat(e.target.value) || 0;
+    if (builderScene) builderScene.traverse(o => { if (o.userData && o.userData._kf) _wtSampleAnim(o, _wtAnim.time); });
+    _wtUpdateAnimUI();
+  };
   document.getElementById('tools-collapse-add').onclick = (e) => {
     const body = document.getElementById('tools-add-body');
     const btn  = e.target;
@@ -9211,6 +9233,73 @@ const _wtKeydownHandler = (e) => {
   }
 };
 window.addEventListener('keydown', _wtKeydownHandler);
+
+// ==========================================================================
+// WORKBENCH ANIMATION (MVP) — per-object transform keyframes + timeline.
+// Keys live on obj.userData._kf = [{t, p:[xyz], r:[xyz], s:[xyz]}] (sorted by t)
+// so they serialize with the scene (toJSON). Playback runs on its own RAF and
+// just mutates transforms; animateBuilder renders them every frame.
+// ==========================================================================
+const _wtAnim = { playing: false, time: 0, duration: 5, _wall: 0 };
+
+function _wtApplyKf(o, k) {
+  o.position.set(k.p[0], k.p[1], k.p[2]);
+  o.rotation.set(k.r[0], k.r[1], k.r[2]);
+  o.scale.set(k.s[0], k.s[1], k.s[2]);
+}
+
+function _wtSampleAnim(o, t) {
+  const kf = o.userData && o.userData._kf;
+  if (!kf || !kf.length) return;
+  if (kf.length === 1 || t <= kf[0].t) return _wtApplyKf(o, kf[0]);
+  if (t >= kf[kf.length - 1].t) return _wtApplyKf(o, kf[kf.length - 1]);
+  let a = kf[0], b = kf[1];
+  for (let i = 0; i < kf.length - 1; i++) {
+    if (t >= kf[i].t && t <= kf[i + 1].t) { a = kf[i]; b = kf[i + 1]; break; }
+  }
+  const f = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  o.position.set(a.p[0] + (b.p[0] - a.p[0]) * f, a.p[1] + (b.p[1] - a.p[1]) * f, a.p[2] + (b.p[2] - a.p[2]) * f);
+  o.rotation.set(a.r[0] + (b.r[0] - a.r[0]) * f, a.r[1] + (b.r[1] - a.r[1]) * f, a.r[2] + (b.r[2] - a.r[2]) * f);
+  o.scale.set(a.s[0] + (b.s[0] - a.s[0]) * f, a.s[1] + (b.s[1] - a.s[1]) * f, a.s[2] + (b.s[2] - a.s[2]) * f);
+}
+
+function _wtAddKeyframe() {
+  const o = _editSelected;
+  if (!o || o.userData?._isMultiProxy) { showNotification?.('Animate', 'Select one object first', true); return; }
+  if (!o.userData._kf) o.userData._kf = [];
+  const t = _wtAnim.time;
+  const kf = { t, p: [o.position.x, o.position.y, o.position.z], r: [o.rotation.x, o.rotation.y, o.rotation.z], s: [o.scale.x, o.scale.y, o.scale.z] };
+  const i = o.userData._kf.findIndex(k => Math.abs(k.t - t) < 0.01);
+  if (i >= 0) o.userData._kf[i] = kf; else o.userData._kf.push(kf);
+  o.userData._kf.sort((a, b) => a.t - b.t);
+  _wtUpdateAnimUI();
+  showNotification?.('Keyframe', 'set @ ' + t.toFixed(2) + 's · ' + o.userData._kf.length + ' keys');
+}
+
+function _wtAnimPlay() {
+  if (_wtAnim.playing) return;
+  _wtAnim.playing = true;
+  _wtAnim._wall = performance.now() - _wtAnim.time * 1000;
+  const loop = () => {
+    if (!_wtAnim.playing) return;
+    let t = (performance.now() - _wtAnim._wall) / 1000;
+    if (t > _wtAnim.duration) { t -= _wtAnim.duration; _wtAnim._wall = performance.now() - t * 1000; } // loop
+    _wtAnim.time = t;
+    if (builderScene) builderScene.traverse(o => { if (o.userData && o.userData._kf) _wtSampleAnim(o, t); });
+    _wtUpdateAnimUI();
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+function _wtAnimStop() { _wtAnim.playing = false; }
+
+function _wtUpdateAnimUI() {
+  const r = document.getElementById('wt-anim-time'); if (r) r.value = _wtAnim.time;
+  const l = document.getElementById('wt-anim-tlabel'); if (l) l.textContent = _wtAnim.time.toFixed(2) + 's';
+  const c = document.getElementById('wt-anim-kcount');
+  if (c) { const o = _editSelected; c.textContent = (o && o.userData && o.userData._kf ? o.userData._kf.length : 0) + ' keys'; }
+}
 
 // ─── Inspector extension for Lights ─────────────────────────────────────────
 function _wtFindLight(o) {
