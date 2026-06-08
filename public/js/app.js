@@ -9456,6 +9456,18 @@ async function mountBridgeTab() {
   const recheck = document.getElementById('bridge-recheck');
   if (pullBtn && !pullBtn._wired) { pullBtn._wired = true; pullBtn.onclick = _wtPullFromBridge; }
   if (recheck && !recheck._wired) { recheck._wired = true; recheck.onclick = mountBridgeTab; }
+  document.querySelectorAll('#builder-bridge-native .bridge-op').forEach(b => {
+    if (b._wired) return; b._wired = true;
+    b.onclick = () => {
+      const args = {};
+      if (b.dataset.argKind) args.kind = b.dataset.argKind;
+      if (b.dataset.argMod) args.mod = b.dataset.argMod;
+      if (b.dataset.argSmooth) args.smooth = true;
+      _wtBridgeOp(b.dataset.op, args);
+    };
+  });
+  const toolsCard = document.getElementById('bridge-tools-card');
+  const setTools = (on) => { if (toolsCard) { toolsCard.style.opacity = on ? '1' : '0.4'; toolsCard.style.pointerEvents = on ? 'auto' : 'none'; } };
   gpuEl.textContent = 'Detecting…';
   if (connEl) connEl.textContent = 'Checking…';
   const g = await _wtDetectLocalGPU();
@@ -9464,9 +9476,27 @@ async function mountBridgeTab() {
   if (g.bridge) {
     if (connEl) connEl.innerHTML = '<span style="color:#6b9a7e;font-weight:600;">● Connected</span> — real Blender on your GPU';
     if (pullBtn) { pullBtn.disabled = false; pullBtn.style.opacity = '1'; pullBtn.style.cursor = 'pointer'; }
+    setTools(true);
   } else {
     if (connEl) connEl.innerHTML = '<span style="color:#b06868;font-weight:600;">● Offline</span> — start the bridge inside Blender';
     if (pullBtn) { pullBtn.disabled = true; pullBtn.style.opacity = '0.45'; pullBtn.style.cursor = 'not-allowed'; }
+    setTools(false);
+  }
+}
+
+// Run a whitelisted Blender operator over the bridge, then re-pull the result.
+async function _wtBridgeOp(op, args) {
+  try {
+    showNotification?.('Blender', op.replace(/_/g, ' ') + '…');
+    const r = await fetch('http://localhost:8777/op', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op, args: args || {} }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    await _wtPullFromBridge();
+  } catch (e) {
+    alert('Blender op failed: ' + e.message + '\n\n(Is the bridge running + connected?)');
   }
 }
 
@@ -9480,7 +9510,14 @@ async function _wtPullFromBridge() {
     const blob = await r.blob();
     const url = URL.createObjectURL(blob);
     if (typeof spawnAssetIntoRoom !== 'function') throw new Error('scene loader unavailable');
+    // Replace (not stack) the previous Blender import so repeated pulls/ops refresh in place
+    if (builderScene) {
+      const stale = [];
+      builderScene.traverse(o => { if (o.name === 'blender-import' || o.userData?._fromBlender) stale.push(o); });
+      stale.forEach(o => { if (o.parent) o.parent.remove(o); });
+    }
     await spawnAssetIntoRoom(url, 'blender-import.glb');   // GLTFLoader → builderScene
+    builderScene?.children.forEach(o => { if (o.name === 'blender-import') o.userData._fromBlender = true; });
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   } catch (e) {
     alert('Pull from Blender failed: ' + e.message +

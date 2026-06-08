@@ -765,7 +765,25 @@
                     <button id="bridge-recheck" style="margin-top: 10px; padding: 5px 10px; background: #1a1a1d; color: #b0b0b3; border: 1px solid #38383d; border-radius: 6px; cursor: pointer; font-size: 0.7rem;">Recheck</button>
                   </div>
                 </div>
-                <button id="bridge-pull-btn" style="width: 100%; padding: 12px; background: #6b9a7e; color: #fff; border: none; border-radius: 10px; cursor: pointer; font-size: 0.85rem; font-weight: 600; margin-bottom: 18px;">⬇ Pull Blender scene → Workbench</button>
+                <button id="bridge-pull-btn" style="width: 100%; padding: 12px; background: #6b9a7e; color: #fff; border: none; border-radius: 10px; cursor: pointer; font-size: 0.85rem; font-weight: 600; margin-bottom: 16px;">⬇ Pull Blender scene → Workbench</button>
+                <div id="bridge-tools-card" style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px; margin-bottom: 18px; opacity: 0.4; pointer-events: none;">
+                  <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #707074; margin-bottom: 10px;">Blender Tools — run on your Blender</div>
+                  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;">
+                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="monkey" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">🐵 Monkey</button>
+                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="cube" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">◼ Cube</button>
+                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="sphere" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">⬤ Sphere</button>
+                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="cylinder" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">▮ Cyl</button>
+                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="SUBSURF" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Subsurf</button>
+                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="MIRROR" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Mirror</button>
+                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="BEVEL" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Bevel</button>
+                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="SOLIDIFY" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Solidify</button>
+                    <button class="bridge-op" data-op="shade" data-arg-smooth="1" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Smooth</button>
+                    <button class="bridge-op" data-op="apply_modifiers" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Apply</button>
+                    <button class="bridge-op" data-op="delete_selected" style="padding:7px 4px;background:#2a1416;color:#e0a0a0;border:1px solid #5a2a2d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Del Sel</button>
+                    <button class="bridge-op" data-op="clear_scene" style="padding:7px 4px;background:#2a1416;color:#e0a0a0;border:1px solid #5a2a2d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Clear</button>
+                  </div>
+                  <div style="font-size: 0.66rem; color: #707074; margin-top: 8px;">Each fires the REAL Blender operator on your machine, then re-pulls the scene. Your add-ons work too.</div>
+                </div>
                 <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7;">
                   <div style="color: #e5e5e7; font-weight: 600; margin-bottom: 6px;">Setup (one time)</div>
                   1. <a href="/worldtree_bridge.py" download style="color: #6b9a7e;">Download the Blender add-on</a><br>
@@ -1556,7 +1574,7 @@
     }
   </script>
   
-  <script src="js/app.js?v=20260608wb21"></script>
+  <script src="js/app.js?v=20260608wb22"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">
