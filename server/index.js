@@ -1,0 +1,153 @@
+const express = require('express');
+const http = require('http');
+const WebSocket = require('ws');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+
+// ─── Config ────────────────────────────────────────────────────────────────
+const {
+  WORKSPACE_DIR, ROOMS_DIR, SCENE_DIR, MODELS_DIR, DATA_DIR,
+  GAME_SERVERS_FILE, GAME_SERVERS_SEED,
+  TEAM_MEMBERS,
+  STORE_SETTINGS_FILE, STORE_SETTINGS_SEED,
+  SALES_LOGS_FILE, SALES_LOGS_SEED,
+  S3_CONFIG_FILE, S3_CONFIG_SEED,
+  KANBAN_FILE, KANBAN_SEED,
+  CHAT_FILE, CHAT_SEED,
+  saveJsonAtomic, loadJsonOrSeed, loadObjOrSeed
+} = require('./config');
+// ─── Auth ──────────────────────────────────────────────────────────────────
+const { requireAuth, rateLimit, generateTurnCredentials, _authCache } = require('./auth');
+const uploadLimiter = rateLimit({ windowMs: 60 * 1000, max: 10 });
+const mutationLimiter = rateLimit({ windowMs: 60 * 1000, max: 120 });
+
+function maxBodySize(maxBytes) {
+  return (req, res, next) => {
+    const len = parseInt(req.headers['content-length'] || '0', 10);
+    if (len && len > maxBytes) return res.status(413).json({ error: 'Payload too large', limit: maxBytes });
+    next();
+  };
+}
+
+// ─── State ─────────────────────────────────────────────────────────────────
+let gameServers = loadObjOrSeed(GAME_SERVERS_FILE, GAME_SERVERS_SEED);
+let storeSettings = loadObjOrSeed(STORE_SETTINGS_FILE, STORE_SETTINGS_SEED);
+let salesLogs = loadJsonOrSeed(SALES_LOGS_FILE, SALES_LOGS_SEED);
+let s3Config = loadObjOrSeed(S3_CONFIG_FILE, S3_CONFIG_SEED);
+let kanbanTasks = loadJsonOrSeed(KANBAN_FILE, KANBAN_SEED);
+let chatMessages = loadJsonOrSeed(CHAT_FILE, CHAT_SEED);
+
+// Room state
+let rooms = {};
+let roomPlayers = {};
+const roomObjSeq = Object.create(null);
+const roomWhiteboardOwner = Object.create(null);
+
+// Load rooms from disk
+try {
+  if (fs.existsSync(ROOMS_DIR)) {
+    fs.readdirSync(ROOMS_DIR).forEach(slug => {
+      const metaPath = path.join(ROOMS_DIR, slug, 'meta.json');
+      if (fs.existsSync(metaPath)) {
+        try { rooms[slug] = JSON.parse(fs.readFileSync(metaPath, 'utf8')); roomPlayers[slug] = []; }
+        catch (e) { console.error(`Failed to load room ${slug}:`, e); }
+      }
+    });
+  }
+} catch (e) { console.error('Failed to scan rooms:', e); }
+
+// ─── Express App ───────────────────────────────────────────────────────────
+const app = express();
+const server = http.createServer(app);
+const wss = new WebSocket.Server({ server });
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json({ limit: '500mb' }));
+app.use(express.urlencoded({ limit: '500mb', extended: true }));
+
+// Health
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', uptimeSec: Math.round(process.uptime()), pid: process.pid, nodeVersion: process.version, wsClients: wss.clients.size, roomCount: Object.keys(rooms).length, cacheSize: _authCache.size, time: new Date().toISOString() });
+});
+
+// Auth gate
+app.use(async (req, res, next) => {
+  if (!req.path.startsWith('/api/')) return next();
+  if (req.path === '/api/health') return next();
+  if (req.path.startsWith('/api/auth/')) return next();
+  if (req.path === '/api/turn-credentials') return requireAuth(req, res, () => mutationLimiter(req, res, next));
+  return requireAuth(req, res, () => mutationLimiter(req, res, next));
+});
+
+// Static files
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  etag: true, lastModified: true,
+  setHeaders(res, filePath) {
+    if (/\.html$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    else if (/\.(js|css|woff2?|ttf|otf|png|jpe?g|webp|svg|gif|ico|glb|gltf|hdr|exr|ktx2|basis|bin|wasm|mp3|ogg|mp4|webm)$/i.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+  }
+}));
+
+app.use('/workspace', express.static(WORKSPACE_DIR));
+app.use('/models', express.static(MODELS_DIR));
+
+// TURN credentials
+app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });
+
+// Legacy auth login
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body;
+  if (TEAM_MEMBERS[username] && password === 'gamedev2026') {
+    return res.json({ success: true, token: `token-${username}-${Date.now()}`, user: { username, ...TEAM_MEMBERS[username] } });
+  }
+  return res.status(401).json({ success: false, message: 'Invalid credentials (hint: pass is gamedev2026)' });
+});
+
+// ─── Mount service modules ─────────────────────────────────────────────────
+require('./services/system')(app);
+require('./services/files')(app, WORKSPACE_DIR);
+require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
+require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
+require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
+require('./services/terminal')(app, WORKSPACE_DIR);
+require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
+require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
+
+// ─── WebSocket ─────────────────────────────────────────────────────────────
+let wsIdCounter = 0;
+
+function broadcast(data) {
+  const jsonStr = JSON.stringify(data);
+  wss.clients.forEach(client => { if (client.readyState === WebSocket.OPEN) client.send(jsonStr); });
+}
+
+function broadcastToRoom(slug, data, excludeWs = null) {
+  const jsonStr = JSON.stringify(data);
+  wss.clients.forEach(client => {
+    if (client.readyState === WebSocket.OPEN && client._roomSlug === slug && client !== excludeWs) client.send(jsonStr);
+  });
+}
+
+const handleConnection = require('./ws/handler');
+
+wss.on('connection', (ws, req) => {
+  handleConnection(ws, req, {
+    wss, broadcast, broadcastToRoom,
+    chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config,
+    rooms, roomPlayers, roomObjSeq, roomWhiteboardOwner,
+    validateHdriUrl: require('./services/rooms').validateHdriUrl || (() => ({ url: null })),
+    saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,
+    wsIdCounter
+  });
+  wsIdCounter++;
+});
+
+// ─── Start ─────────────────────────────────────────────────────────────────
+server.listen(PORT, () => {
+  console.log(`====================================================`);
+  console.log(`World-Tree OS Game Portal — http://localhost:${PORT}`);
+  console.log(`Modular architecture: ${(fs.readdirSync(path.join(__dirname, 'services')).length)} service modules`);
+  console.log(`Press Ctrl+C to stop.`);
+  console.log(`====================================================`);
+});
