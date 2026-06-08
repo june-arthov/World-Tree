@@ -7779,13 +7779,21 @@ function _enableRoomEditPicking() {
     // Candidate meshes: only room-scene objects (not env, not avatars, not gizmo)
     const candidates = [];
     builderScene.traverse(o => {
-      if (o.isMesh && o.userData?.isRoomSceneObject && !o.userData.isRemoteAvatar) candidates.push(o);
+      // Any mesh that IS a room-scene object OR is a descendant of one. Uploaded
+      // GLBs are Groups: only the root carries isRoomSceneObject, the child meshes
+      // don't — so checking the mesh alone made imported models unclickable.
+      if (!o.isMesh || o.userData.isRemoteAvatar) return;
+      for (let n = o; n; n = n.parent) {
+        if (n.userData?.isRoomSceneObject) { candidates.push(o); break; }
+      }
     });
     const hits = _editPickRaycaster.intersectObjects(candidates, true);
     if (hits.length) {
       // Walk up to find the top-level room-scene object (in case we hit a child mesh)
+      // Climb from the hit child mesh up to the object that carries the flag
+      // (the GLB root group, or the primitive mesh itself).
       let target = hits[0].object;
-      while (target.parent && target.parent.userData?.isRoomSceneObject) target = target.parent;
+      while (target && !target.userData?.isRoomSceneObject && target.parent) target = target.parent;
       if (e.shiftKey) {
         // Shift+click toggles target in/out of the multi-selection
         if (_wtSelectedSet.has(target.uuid)) {
@@ -8507,7 +8515,7 @@ function mountRoomEditModeButton() {
 // existing room-object-sync protocol (action 'spawn' | 'move' | 'delete').
 // ==========================================================================
 function _spawnPrimitiveInRoom(type) {
-  if (!builderScene || !builderCamera || !currentRoomSlug) return;
+  if (!builderScene || !builderCamera || (!currentRoomSlug && !_workbenchActive)) return;
   const fwd = new THREE.Vector3();
   builderCamera.getWorldDirection(fwd);
   fwd.y = 0; fwd.normalize();
@@ -8523,6 +8531,10 @@ function _spawnPrimitiveInRoom(type) {
     case 'cylinder': mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1, 24), mat); break;
     case 'cone':     mesh = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 24), mat); break;
     case 'torus':    mesh = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.18, 16, 48), mat); break;
+    case 'torusknot':mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(0.4, 0.13, 96, 16), mat); break;
+    case 'icosphere':mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 1), mat); break;
+    case 'dodeca':   mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5), mat); break;
+    case 'ring':     mesh = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.5, 32), mat); break;
     case 'light-point': {
       const grp = new THREE.Group();
       grp.add(new THREE.PointLight(0xffffff, 1.5, 12));
@@ -8557,6 +8569,28 @@ function _spawnPrimitiveInRoom(type) {
     _claimObject(mesh.uuid);
   }
   _refreshOutliner();
+}
+
+function _wtExportSceneGLB() {
+  if (typeof THREE.GLTFExporter !== 'function') { alert('GLTFExporter not loaded yet — hard-reload (Ctrl+Shift+R) and retry.'); return; }
+  if (!builderScene) return;
+  const objs = [];
+  builderScene.traverse(o => { if (o.userData && o.userData.isRoomSceneObject) objs.push(o); });
+  if (!objs.length) { showNotification?.('Export', 'Nothing to export — add objects first', true); return; }
+  // Selected object alone if one is picked, else the whole user scene.
+  const sel = _editSelected;
+  const target = (sel && !sel.userData?._isMultiProxy && sel.userData?.isRoomSceneObject) ? sel : objs;
+  try {
+    new THREE.GLTFExporter().parse(target, (result) => {
+      const blob = new Blob([result], { type: 'model/gltf-binary' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'worldtree-export.glb';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showNotification?.('Export', 'Downloaded worldtree-export.glb (' + (Array.isArray(target) ? target.length + ' objs' : '1 obj') + ')');
+    }, { binary: true });
+  } catch (e) { alert('Export failed: ' + e.message); }
 }
 
 function _deleteSelectedRoomObject() {
@@ -8754,6 +8788,10 @@ function mountRoomEditorToolsPanel(hudElOverride) {
         _primBtn('cylinder',   '▮ Cylinder') +
         _primBtn('cone',       '▲ Cone') +
         _primBtn('torus',      '◯ Torus') +
+        _primBtn('torusknot',  '🪢 Knot') +
+        _primBtn('icosphere',  '⬡ Ico') +
+        _primBtn('dodeca',     '⬢ Dodeca') +
+        _primBtn('ring',       '◌ Ring') +
         _primBtn('light-point','💡 PointLight') +
         _primBtn('light-spot', '🔦 SpotLight') +
       '</div>' +
@@ -8761,6 +8799,7 @@ function mountRoomEditorToolsPanel(hudElOverride) {
         '<button id="tools-upload-direct" style="flex:1;padding:7px;background:#6b9a7e;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.72rem;">⬆ Upload GLB</button>' +
         '<button id="tools-add-from-library" style="flex:1;padding:7px;background:#404045;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:0.72rem;">📚 Library</button>' +
       '</div>' +
+      '<button id="tools-export-glb" title="Download selected object (or whole scene) as a .glb" style="width:100%;margin-top:4px;padding:7px;background:#2a2a2d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.72rem;">⬇ Export → GLB</button>' +
       '<input type="file" id="tools-upload-file" accept=".glb,.gltf" style="display:none;">' +
     '</div>' +
 
@@ -8859,6 +8898,7 @@ function mountRoomEditorToolsPanel(hudElOverride) {
   _toolBind('tool-dup',    () => _duplicateSelectedRoomObject());
   _toolBind('tool-focus',  () => _wtFocusCameraOnSelected());
   _toolBind('tool-delete', () => _deleteSelectedRoomObject());
+  _toolBind('tools-export-glb', _wtExportSceneGLB);
   // Animation toolbar
   _toolBind('wt-anim-key',  _wtAddKeyframe);
   _toolBind('wt-anim-play', _wtAnimPlay);
