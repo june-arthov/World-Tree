@@ -37,3 +37,4 @@ Thumbs.db
 .pm2/
 .attic/
 identity-backup-*.tar.gz
+undefined.tmp
