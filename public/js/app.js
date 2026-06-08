@@ -8695,7 +8695,10 @@ function _refreshInspector() {
       '</div>' +
       ('roughness' in mat ? _ins_slider('Roughness', 'rough', matRough, 0, 1, 0.01) : '') +
       ('metalness' in mat ? _ins_slider('Metalness', 'metal', matMetal, 0, 1, 0.01) : '') +
-      ('emissiveIntensity' in mat ? _ins_slider('Emissive', 'emi', matEmiInt, 0, 4, 0.05) : '')
+      ('emissiveIntensity' in mat ? _ins_slider('Emissive', 'emi', matEmiInt, 0, 4, 0.05) : '') +
+      _ins_slider('Opacity', 'opacity', ('opacity' in mat ? mat.opacity : 1), 0, 1, 0.01) +
+      (mat.emissive ? '<div style="display:flex;align-items:center;gap:6px;margin:2px 0 4px;"><input type="color" id="ins-emicolor" value="#' + mat.emissive.getHexString() + '" style="width:32px;height:22px;border:1px solid #38383d;background:#1a1a1d;padding:0;cursor:pointer;"><span style="font-size:0.68rem;color:#b0b0b3;">Emissive color</span></div>' : '') +
+      '<label style="display:flex;align-items:center;gap:6px;font-size:0.7rem;color:#b0b0b3;margin-top:4px;"><input type="checkbox" id="ins-wire"' + (mat.wireframe ? ' checked' : '') + '> Wireframe</label>'
     ) : '') +
     '<div style="display:flex;gap:6px;margin-top:10px;">' +
       '<button id="ins-dup" style="flex:1;padding:6px;background:#2a2a2d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.72rem;">Duplicate</button>' +
@@ -8737,6 +8740,12 @@ function _refreshInspector() {
       }
       _broadcastSpawnUpdate(o);
     };
+    const opac = document.getElementById('ins-opacity');
+    if (opac) opac.oninput = (e) => { mat.opacity = parseFloat(e.target.value); mat.transparent = mat.opacity < 1; mat.needsUpdate = true; _broadcastSpawnUpdate(o); };
+    const emicol = document.getElementById('ins-emicolor');
+    if (emicol) emicol.oninput = (e) => { if (mat.emissive) { mat.emissive.set(e.target.value); if (mat.emissiveIntensity === 0) mat.emissiveIntensity = 1; } _broadcastSpawnUpdate(o); };
+    const wire = document.getElementById('ins-wire');
+    if (wire) wire.onchange = (e) => { mat.wireframe = !!e.target.checked; _broadcastSpawnUpdate(o); };
   }
   document.getElementById('ins-dup').onclick = _duplicateSelectedRoomObject;
   document.getElementById('ins-del').onclick = () => {
