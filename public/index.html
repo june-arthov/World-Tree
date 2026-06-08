@@ -667,7 +667,11 @@
                   <i data-lucide="brush" style="width: 12px; height: 12px;"></i>
                   <span>Sculptor</span>
                 </button>
-<!-- Modeler subtab removed 2026-06-08: BlockBench (GPL-3.0) carries viral-copyleft risk; functionality replaced by in-room native editor tools panel. -->
+                <button onclick="switchBuilderSubtab('blocks')" data-subtab="blocks" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                  <i data-lucide="box" style="width: 12px; height: 12px;"></i>
+                  <span>Modeler</span>
+                  <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(255,255,255,0.06); border-radius: 8px;">BlockBench</span>
+                </button>
                 <button onclick="switchBuilderSubtab('workbench')" data-subtab="workbench" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                   <i data-lucide="hammer" style="width: 12px; height: 12px;"></i>
                   <span>Workbench</span>
@@ -734,7 +738,8 @@
 
             <iframe id="builder-editor-iframe" src="/editor/" style="flex: 1; width: 100%; border: none; background: #0c1023;" data-subtab-iframe="editor" allow="fullscreen; xr-spatial-tracking; clipboard-read; clipboard-write; camera; microphone"></iframe>
             <iframe id="builder-sculpt-iframe" src="about:blank" style="flex: 1; width: 100%; border: none; background: #0c1023; display: none;" data-subtab-iframe="sculpt" data-lazy-src="/sculpt/" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-<!-- builder-blocks-iframe removed 2026-06-08: BlockBench (GPL-3.0) excised -->
+            <iframe id="builder-blocks-iframe" src="about:blank" style="flex: 1; width: 100%; border: none; background: #0c1023; display: none;" data-subtab-iframe="blocks" data-lazy-src="/blocks/" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+            <!-- BlockBench is GPL-3.0, loaded as a SEPARATE iframe (not linked into app.js) so our code stays unaffected. Source: https://github.com/JannisX11/blockbench — license retained in /blocks/. -->
             <div id="builder-workbench-native" style="display: none; flex: 1; position: relative; background: #0a0a0b; overflow: hidden;">
               <div id="workbench-canvas-host" style="position: absolute; inset: 0;"></div>
               <div id="workbench-overlay" style="position: absolute; inset: 0; pointer-events: none;"></div>
@@ -1521,7 +1526,7 @@
     }
   </script>
   
-  <script src="js/app.js?v=20260608wb17"></script>
+  <script src="js/app.js?v=20260608wb18"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">
