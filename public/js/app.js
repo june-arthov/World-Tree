@@ -8583,6 +8583,31 @@ function _wtExportSceneGLB() {
   // Selected object alone if one is picked, else the whole user scene.
   const sel = _editSelected;
   const target = (sel && !sel.userData?._isMultiProxy && sel.userData?.isRoomSceneObject) ? sel : objs;
+  // Bake keyframes (userData._kf) → glTF AnimationClips so animations survive the
+  // export (team handoff / use in any glTF viewer). Guarded: a bake failure still
+  // exports the geometry. Tracks bind by object name.
+  let clips = [];
+  try {
+    const animObjs = Array.isArray(target) ? target : [target];
+    const eu = new THREE.Euler(), q = new THREE.Quaternion();
+    animObjs.forEach(o => {
+      const kf = o.userData && o.userData._kf;
+      if (!kf || kf.length < 2) return;
+      if (!o.name) o.name = 'obj_' + o.uuid.slice(0, 8);
+      const times = kf.map(k => k.t), pos = [], scl = [], quat = [];
+      kf.forEach(k => {
+        pos.push(k.p[0], k.p[1], k.p[2]);
+        scl.push(k.s[0], k.s[1], k.s[2]);
+        eu.set(k.r[0], k.r[1], k.r[2]); q.setFromEuler(eu);
+        quat.push(q.x, q.y, q.z, q.w);
+      });
+      clips.push(new THREE.AnimationClip(o.name + '_anim', times[times.length - 1], [
+        new THREE.VectorKeyframeTrack(o.name + '.position', times, pos),
+        new THREE.QuaternionKeyframeTrack(o.name + '.quaternion', times, quat),
+        new THREE.VectorKeyframeTrack(o.name + '.scale', times, scl),
+      ]));
+    });
+  } catch (err) { console.warn('[export] animation bake skipped:', err); clips = []; }
   try {
     new THREE.GLTFExporter().parse(target, (result) => {
       const blob = new Blob([result], { type: 'model/gltf-binary' });
@@ -8591,8 +8616,8 @@ function _wtExportSceneGLB() {
       a.href = url; a.download = 'worldtree-export.glb';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showNotification?.('Export', 'Downloaded worldtree-export.glb (' + (Array.isArray(target) ? target.length + ' objs' : '1 obj') + ')');
-    }, { binary: true });
+      showNotification?.('Export', 'Downloaded worldtree-export.glb' + (clips.length ? ' · ' + clips.length + ' anim baked' : ''));
+    }, { binary: true, animations: clips });
   } catch (e) { alert('Export failed: ' + e.message); }
 }
 
