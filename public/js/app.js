@@ -8764,6 +8764,19 @@ function mountRoomEditorToolsPanel(hudElOverride) {
       '<input type="file" id="tools-upload-file" accept=".glb,.gltf" style="display:none;">' +
     '</div>' +
 
+    '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);">' +
+      '<div style="font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:#b0b0b3;margin-bottom:8px;">Transform</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;">' +
+        '<button id="tool-move"   title="Move (G)"             style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">✥ Move</button>' +
+        '<button id="tool-rotate" title="Rotate (R)"           style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">⟳ Rot</button>' +
+        '<button id="tool-scale"  title="Scale (S)"            style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">⤢ Scale</button>' +
+        '<button id="tool-dup"    title="Duplicate (Ctrl+D)"   style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">⧉ Dup</button>' +
+        '<button id="tool-focus"  title="Focus selected (F)"   style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:4px;cursor:pointer;font-size:0.7rem;">⊙ Focus</button>' +
+        '<button id="tool-delete" title="Delete (Del)"         style="padding:7px 4px;background:#2a1416;color:#e0a0a0;border:1px solid #5a2a2d;border-radius:4px;cursor:pointer;font-size:0.7rem;">🗑 Del</button>' +
+      '</div>' +
+      '<div style="font-size:0.6rem;color:#707074;margin-top:6px;font-family:var(--font-mono),monospace;">G/R/S · Ctrl+D · Del · Ctrl+Z/Y</div>' +
+    '</div>' +
+
     '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);flex:1;display:flex;flex-direction:column;min-height:0;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
         '<div style="font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:#b0b0b3;">Outliner</div>' +
@@ -8827,6 +8840,14 @@ function mountRoomEditorToolsPanel(hudElOverride) {
   };
   document.getElementById('room-outliner-search').oninput = _refreshOutliner;
   document.getElementById('tools-outliner-refresh').onclick = _refreshOutliner;
+  // Transform toolbar → the (now workbench-unlocked) operators
+  const _toolBind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  _toolBind('tool-move',   () => _wtSetGizmoMode('translate'));
+  _toolBind('tool-rotate', () => _wtSetGizmoMode('rotate'));
+  _toolBind('tool-scale',  () => _wtSetGizmoMode('scale'));
+  _toolBind('tool-dup',    () => _duplicateSelectedRoomObject());
+  _toolBind('tool-focus',  () => _wtFocusCameraOnSelected());
+  _toolBind('tool-delete', () => _deleteSelectedRoomObject());
   document.getElementById('tools-collapse-add').onclick = (e) => {
     const body = document.getElementById('tools-add-body');
     const btn  = e.target;
