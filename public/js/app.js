@@ -8824,7 +8824,7 @@ function mountRoomEditorToolsPanel(hudElOverride) {
   if (!hud || document.getElementById('room-tools-panel')) return;
   const wrap = document.createElement('div');
   wrap.id = 'room-tools-panel';
-  wrap.style.cssText = 'pointer-events:auto;position:absolute;left:16px;top:80px;bottom:160px;display:flex;flex-direction:column;gap:8px;z-index:6;width:240px;font-family:Inter,sans-serif;';
+  wrap.style.cssText = 'pointer-events:auto;position:absolute;left:16px;top:72px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:6;width:240px;font-family:Inter,sans-serif;overflow-y:auto;overflow-x:hidden;';
   wrap.innerHTML =
     '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
@@ -8877,13 +8877,13 @@ function mountRoomEditorToolsPanel(hudElOverride) {
       '<div style="display:flex;justify-content:space-between;font-size:0.6rem;color:#707074;font-family:var(--font-mono),monospace;margin-top:2px;"><span id="wt-anim-tlabel">0.00s</span><span id="wt-anim-kcount">0 keys</span></div>' +
     '</div>' +
 
-    '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);flex:1;display:flex;flex-direction:column;min-height:0;">' +
+    '<div style="background:rgba(10,10,11,0.92);border:1px solid #38383d;border-radius:10px;padding:10px;backdrop-filter:blur(8px);display:flex;flex-direction:column;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
         '<div style="font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:#b0b0b3;">Outliner</div>' +
         '<button id="tools-outliner-refresh" title="Refresh" style="background:transparent;border:none;color:#707074;font-size:0.85rem;cursor:pointer;">↻</button>' +
       '</div>' +
       '<input id="room-outliner-search" type="text" placeholder="Filter..." style="width:100%;padding:5px 8px;background:#1a1a1d;border:1px solid #38383d;color:#e5e5e7;border-radius:4px;font-size:0.72rem;margin-bottom:6px;box-sizing:border-box;">' +
-      '<div id="room-outliner-list" style="flex:1;overflow-y:auto;font-size:0.78rem;"></div>' +
+      '<div id="room-outliner-list" style="max-height:200px;overflow-y:auto;font-size:0.78rem;"></div>' +
     '</div>';
   hud.appendChild(wrap);
 
