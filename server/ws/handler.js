@@ -19,6 +19,14 @@ const WS_AUTH_FAIL_MAX = 3;
 const WS_AUTH_BAN_MS = 30 * 60 * 1000;
 const _wsAuthFails = new Map();
 
+function _nameFromWs(ws, fallback) {
+  if (ws._userEmail) {
+    const pfx = String(ws._userEmail).split('@')[0];
+    return pfx.charAt(0).toUpperCase() + pfx.slice(1);
+  }
+  return fallback;
+}
+
 module.exports = function handleConnection(ws, req, ctx) {
   const {
     wss, broadcast, broadcastToRoom,
@@ -156,7 +164,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._playerData = ws._playerData || { id: ws._id };
         roomPlayers[slug] = roomPlayers[slug] || [];
         if (!roomPlayers[slug].find(p => p.id === ws._id)) {
-          roomPlayers[slug].push({ id: ws._id, name: data.name || 'Explorer', avatar: data.avatar || null });
+          roomPlayers[slug].push({ id: ws._id, name: data.name || _nameFromWs(ws, 'Explorer'), avatar: data.avatar || null });
         }
         const peers = (roomPlayers[slug] || []).filter(p => p.id !== ws._id);
         ws.send(JSON.stringify({ type: 'room-rejoined', slug, room, players: peers, yourId: ws._id }));
@@ -174,7 +182,7 @@ module.exports = function handleConnection(ws, req, ctx) {
           broadcastToRoom(ws._roomSlug, { type: 'player-leave', playerId: ws._id });
         }
         ws._roomSlug = slug;
-        ws._playerData = { id: ws._id, name: playerName || 'Guest', avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
+        ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
         if (!roomPlayers[slug]) roomPlayers[slug] = [];
         roomPlayers[slug].push(ws._playerData);
         const scenePath = path.join(ctx.ROOMS_DIR, slug, 'scene.json');

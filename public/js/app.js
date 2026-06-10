@@ -104,6 +104,25 @@ function saveAvatarConfig() {
   try { localStorage.setItem('worldtree_avatar', JSON.stringify(avatarConfig)); } catch {}
 }
 
+// Player name shown in rooms — sync with the logged-in account unless the user
+// typed a custom avatar name. The stock default 'Explorer' counts as unset.
+function getAccountPlayerName() {
+  if (currentUser) {
+    if (currentUser.displayName) return currentUser.displayName;
+    if (currentUser.username) return currentUser.username.charAt(0).toUpperCase() + currentUser.username.slice(1);
+    if (currentUser.email) {
+      const pfx = currentUser.email.split('@')[0];
+      return pfx.charAt(0).toUpperCase() + pfx.slice(1);
+    }
+  }
+  return 'Explorer';
+}
+function getPlayerDisplayName() {
+  const n = (avatarConfig.displayName || '').trim();
+  if (n && n !== 'Explorer') return n;
+  return getAccountPlayerName();
+}
+
 // ==========================================================================
 // 1. AUTHENTICATION & SESSION MANAGEMENT
 // ==========================================================================
@@ -185,23 +204,28 @@ async function handleLogin(event) {
       const user = data.user;
       const session = data.session;
 
-      // Determine username + role from email prefix (same role mapping as before)
+      // Identity comes from the ACCOUNT, not a demo prefix table.
+      // Priority: Supabase user_metadata (role/avatar/color) > legacy email-prefix
+      // mapping (only on exact match — no fake 'dev1' default) > neutral fallback.
       const emailPrefix = email.split('@')[0].toLowerCase();
-      let matchedRole = 'dev1';
-      if      (emailPrefix.includes('admin'))   matchedRole = 'admin';
-      else if (emailPrefix.includes('dev1'))    matchedRole = 'dev1';
-      else if (emailPrefix.includes('dev2'))    matchedRole = 'dev2';
+      let matchedRole = null;
+      if      (emailPrefix.includes('admin'))    matchedRole = 'admin';
+      else if (emailPrefix.includes('dev1'))     matchedRole = 'dev1';
+      else if (emailPrefix.includes('dev2'))     matchedRole = 'dev2';
       else if (emailPrefix.includes('designer')) matchedRole = 'designer';
-      const displayName = (user.user_metadata?.display_name)
+      const meta = user.user_metadata || {};
+      const displayName = meta.display_name
         || emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1);
+      const mapped = matchedRole ? roleMapping[matchedRole] : null;
 
       const userObj = {
         username: emailPrefix,
-        name: roleMapping[matchedRole]?.name   || displayName,
-        role: roleMapping[matchedRole]?.role   || 'Developer Workspace Account',
-        avatar: roleMapping[matchedRole]?.avatar || '💻',
-        color: roleMapping[matchedRole]?.color  || '#00f2fe',
+        name: displayName,
+        role: meta.role || (mapped ? mapped.role : 'Workspace Member'),
+        avatar: meta.avatar || (mapped ? mapped.avatar : '🧑‍💻'),
+        color: meta.color || (mapped ? mapped.color : '#00f2fe'),
         email: user.email,
+        displayName: displayName,
         supabaseUserId: user.id,
       };
 
@@ -308,7 +332,7 @@ function initWebSocket() {
           socket.send(JSON.stringify({
             type: 'room-rejoin',
             slug: currentRoomSlug,
-            name: (currentUser && currentUser.name) || 'Explorer',
+            name: getPlayerDisplayName(),
             avatar: avatarConfig || null
           }));
         }
@@ -7098,7 +7122,7 @@ function joinRoom(slug, password) {
   socket.send(JSON.stringify({
     type: 'join-room',
     slug,
-    playerName: avatarConfig.displayName || (currentUser ? currentUser.name : 'Guest'),
+    playerName: getPlayerDisplayName(),
     avatarConfig: avatarConfig,
     password
   }));
@@ -7713,6 +7737,9 @@ let _editSelected = null;     // currently-selected mesh in edit mode
 let _editPickRaycaster = null;
 let _editPointerDownHandler = null;
 let _editTransformBroadcastThrottle = 0;
+let _editDrag = null;             // active direct-drag session
+let _editDragMoveHandler = null;
+let _editDragUpHandler = null;
 
 function toggleRoomEditMode() {
   if (!builderScene || !builderCamera || !builderRenderer || !currentRoomSlug) {
@@ -7773,6 +7800,10 @@ function _enableRoomEditPicking() {
     // Only handle clicks on the canvas, ignore HUD
     if (e.target !== builderRenderer.domElement) return;
     if (e.button !== 0) return;
+    // Pointer is over a gizmo handle — let TransformControls take the drag.
+    // Without this, the raycast below misses (gizmo is not a candidate),
+    // falls into _wtClearSelection() and detaches the gizmo mid-grab.
+    if (_editGizmo && (_editGizmo.axis || _editGizmo.dragging)) return;
     const rect = builderRenderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -7822,6 +7853,24 @@ function _enableRoomEditPicking() {
         _editSelected = target;
         _editGizmo.attach(target);
         _claimObject(target.uuid);
+        // Direct drag — grab the object itself and slide it on its floor plane
+        // (no need to aim at the gizmo arrows). Y stays fixed; use the gizmo
+        // for vertical moves, rotation and scale.
+        const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -target.position.y);
+        const pt0 = new THREE.Vector3();
+        if (_editPickRaycaster.ray.intersectPlane(dragPlane, pt0)) {
+          _editDrag = {
+            obj: target,
+            plane: dragPlane,
+            offset: target.position.clone().sub(pt0),
+            startPos: target.position.clone(),
+            startRot: target.rotation.clone(),
+            startScl: target.scale.clone(),
+            prevControlsEnabled: builderControls ? builderControls.enabled : false,
+            moved: false
+          };
+          if (builderControls) builderControls.enabled = false;
+        }
       }
     } else if (!e.shiftKey) {
       _wtClearSelection();
@@ -7830,6 +7879,42 @@ function _enableRoomEditPicking() {
     _refreshInspector();
   };
   builderRenderer.domElement.addEventListener('pointerdown', _editPointerDownHandler);
+
+  _editDragMoveHandler = (e) => {
+    if (!_editDrag || !builderRenderer) return;
+    const rect = builderRenderer.domElement.getBoundingClientRect();
+    const m = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    _editPickRaycaster.setFromCamera(m, builderCamera);
+    const pt = new THREE.Vector3();
+    if (!_editPickRaycaster.ray.intersectPlane(_editDrag.plane, pt)) return;
+    _editDrag.obj.position.set(pt.x + _editDrag.offset.x, _editDrag.startPos.y, pt.z + _editDrag.offset.z);
+    _editDrag.moved = true;
+    const now = performance.now();
+    if (now - _editTransformBroadcastThrottle >= 80) {
+      _editTransformBroadcastThrottle = now;
+      broadcastEditedTransform(_editDrag.obj);
+    }
+  };
+  _editDragUpHandler = () => {
+    if (!_editDrag) return;
+    const d = _editDrag;
+    _editDrag = null;
+    if (builderControls) builderControls.enabled = d.prevControlsEnabled;
+    if (d.moved) {
+      broadcastEditedTransform(d.obj);
+      const cmd = _cmdTransformSnapshot(d.obj, d.startPos, d.startRot, d.startScl);
+      _wtHistory.undo.push(cmd);
+      if (_wtHistory.undo.length > _wtHistory.MAX) _wtHistory.undo.shift();
+      _wtHistory.redo.length = 0;
+      _wtRenderHistoryBadge();
+      _refreshInspector();
+    }
+  };
+  builderRenderer.domElement.addEventListener('pointermove', _editDragMoveHandler);
+  window.addEventListener('pointerup', _editDragUpHandler);
 
   // When user drags the gizmo, propagate to multi-select set + record undoable transform
   if (_editGizmo) {
@@ -7879,6 +7964,15 @@ function _disableRoomEditPicking() {
     builderRenderer.domElement.removeEventListener('pointerdown', _editPointerDownHandler);
     _editPointerDownHandler = null;
   }
+  if (_editDragMoveHandler && builderRenderer) {
+    builderRenderer.domElement.removeEventListener('pointermove', _editDragMoveHandler);
+    _editDragMoveHandler = null;
+  }
+  if (_editDragUpHandler) {
+    window.removeEventListener('pointerup', _editDragUpHandler);
+    _editDragUpHandler = null;
+  }
+  _editDrag = null;
   _editSelected = null;
 }
 
@@ -7969,9 +8063,13 @@ let _localPlayer = null;
 let _roomCameraMode = 'tpp';          // 'tpp' (third-person) or 'fps' (first-person)
 let _tppOrbitMode = 'locked';         // 'locked' (camera follows player rotation, standard game) | 'free' (perspective orbit, mouse moves camera independently)
 let _roomMovementActive = false;
-let _playerKeys = { w:false, a:false, s:false, d:false, shift:false, space:false };
+let _playerKeys = { w:false, a:false, s:false, d:false, shift:false, space:false, c:false };
 let _playerYaw = 0;                   // horizontal facing (radians); in 'locked' = camera+player both, in 'free' = camera only
 let _playerPitch = 0;                 // vertical
+let _playerYawTarget = 0;             // raw mouse target — actual yaw eases toward this in TPP
+let _playerPitchTarget = 0;
+const _tppCamDesired = new THREE.Vector3();
+let _tppCamSnap = true;               // snap (no lerp) on first frame after entering a room
 let _playerVelY = 0;
 let _pointerLocked = false;
 const _camForward = new THREE.Vector3();
@@ -7979,14 +8077,24 @@ const _camRight   = new THREE.Vector3();
 const _worldUp    = new THREE.Vector3(0, 1, 0);
 const PLAYER_WALK_SPEED = 0.10;
 const PLAYER_RUN_SPEED  = 0.20;
+// CS-style source-engine movement (FPS mode only) — speeds in units/second
+const FPS_RUN_SPEED  = 6.5;   // default move speed (CS: you run by default)
+const FPS_WALK_SPEED = 3.0;   // Shift = quiet walk (CS convention — shift slows you)
+const FPS_CROUCH_SPEED = 2.2;
+const FPS_FRICTION   = 8.0;   // ground friction /s — instant-feeling counter-strafe stops
+const FPS_ACCEL      = 14.0;  // ground accel — max speed in ~0.1s
+const FPS_AIR_ACCEL  = 2.5;   // limited air control, momentum preserved
+const FPS_AIR_CAP    = 1.0;   // air-strafe speed gain cap
+let _playerVelX = 0, _playerVelZ = 0;
+let _fpsEyeCur = null;        // eased eye height (crouch transitions)
 const PLAYER_JUMP_VEL   = 0.32;
 const PLAYER_GRAVITY    = 0.018;
 let TPP_DISTANCE = 4.0;            // mutable so scroll wheel can zoom
 const TPP_DISTANCE_MIN = 1.0;
 const TPP_DISTANCE_MAX = 25.0;
 const TPP_HEIGHT       = 1.6;
-const FPS_EYE_HEIGHT   = 0.0;       // light orb has no head — camera at orb center
-let _playerFov = 60;                 // mutable for FPS zoom via wheel
+const FPS_EYE_HEIGHT   = 1.0;       // ~1.6m eye line (orb rests at 0.6) — orb-center height put the ground in your face
+let _playerFov = 75;                 // mutable for FPS zoom via wheel; 75 = comfortable FPS default
 let _lastPlayerBroadcast = 0;
 
 // Deterministic palette — hashing playerId gives consistent color per peer
@@ -8125,13 +8233,16 @@ function enableRoomPlayerMovement() {
   document.addEventListener('mousemove', _onPlayerMouseMove);
 
   _roomMovementActive = true;
+  _playerYawTarget = _playerYaw;
+  _playerPitchTarget = _playerPitch;
+  _tppCamSnap = true;
   mountRoomCameraModeButton();
 }
 
 function disableRoomPlayerMovement() {
   _roomMovementActive = false;
   // Reset FOV + TPP distance so a fresh session starts clean
-  _playerFov = 60;
+  _playerFov = 75;
   TPP_DISTANCE = 4.0;
   if (builderCamera) {
     builderCamera.fov = _playerFov;
@@ -8172,6 +8283,7 @@ function _onPlayerKeyDown(e) {
   if (k === 'a' || k === 'arrowleft')  _playerKeys.a = true;
   if (k === 's' || k === 'arrowdown')  _playerKeys.s = true;
   if (k === 'd' || k === 'arrowright') _playerKeys.d = true;
+  if (k === 'c') _playerKeys.c = true;
   if (k === 'shift') _playerKeys.shift = true;
   if (e.code === 'Space' && !_playerKeys.space) {
     _playerKeys.space = true;
@@ -8188,6 +8300,7 @@ function _onPlayerKeyUp(e) {
   if (k === 'a' || k === 'arrowleft')  _playerKeys.a = false;
   if (k === 's' || k === 'arrowdown')  _playerKeys.s = false;
   if (k === 'd' || k === 'arrowright') _playerKeys.d = false;
+  if (k === 'c') _playerKeys.c = false;
   if (k === 'shift') _playerKeys.shift = false;
   if (e.code === 'Space') _playerKeys.space = false;
 }
@@ -8216,7 +8329,7 @@ function _onPlayerWheel(e) {
   } else {
     // FPS: zoom-in = narrower FOV (telephoto). Scroll up (deltaY<0) should narrow.
     // So FOV += step makes scroll-up reduce FOV. ✓
-    _playerFov = Math.max(20, Math.min(90, _playerFov + step * 2));
+    _playerFov = Math.max(45, Math.min(100, _playerFov + step * 2));
     if (builderCamera) {
       builderCamera.fov = _playerFov;
       builderCamera.updateProjectionMatrix();
@@ -8233,7 +8346,7 @@ function _onPointerLockChange() {
       hint = document.createElement('div');
       hint.id = 'room-controls-hint';
       hint.style.cssText = 'pointer-events: none; position: fixed; top: 60px; left: 50%; transform: translateX(-50%); padding: 6px 14px; background: rgba(5,7,15,0.8); border: 1px solid var(--border-color); border-radius: 20px; color: var(--text-secondary); font-size: 0.7rem; z-index: 7; backdrop-filter: blur(6px); font-family: var(--font-mono);';
-      hint.innerHTML = 'ESC release · WASD move · Space jump · V camera · E edit';
+      hint.innerHTML = 'ESC release · WASD move · Shift walk · C crouch · Space jump · V camera · E edit';
       document.body.appendChild(hint);
     }
   } else {
@@ -8244,14 +8357,17 @@ function _onPointerLockChange() {
 function _onPlayerMouseMove(e) {
   if (!_pointerLocked || !_roomMovementActive) return;
   const sensitivity = 0.0025;
-  _playerYaw -= e.movementX * sensitivity;
+  _playerYawTarget -= e.movementX * sensitivity;
   if (_roomCameraMode === 'fps') {
-    _playerPitch -= e.movementY * sensitivity;
-    _playerPitch = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, _playerPitch));
+    _playerPitchTarget -= e.movementY * sensitivity;
+    _playerPitchTarget = Math.max(-Math.PI/2 + 0.1, Math.min(Math.PI/2 - 0.1, _playerPitchTarget));
+    // FPS: direct 1:1 look — easing the view in first person causes motion sickness
+    _playerYaw = _playerYawTarget;
+    _playerPitch = _playerPitchTarget;
   } else {
-    // TPP: vertical mouse adjusts camera pitch (looking up/down at character)
-    _playerPitch -= e.movementY * sensitivity;
-    _playerPitch = Math.max(-0.6, Math.min(0.8, _playerPitch));
+    // TPP: store target only — updateRoomPlayer eases the camera toward it
+    _playerPitchTarget -= e.movementY * sensitivity;
+    _playerPitchTarget = Math.max(-0.6, Math.min(0.8, _playerPitchTarget));
   }
 }
 
@@ -8275,14 +8391,14 @@ let _roomPlayerLastT = 0;
 function updateRoomPlayer() {
   if (!_roomMovementActive || !_localPlayer || !builderCamera) return;
 
+  // Frame delta — drives camera easing + frame-rate-independent movement
+  const nowT = performance.now();
+  const dt = _roomPlayerLastT ? Math.min(0.05, (nowT - _roomPlayerLastT) / 1000) : 0.016;
+  _roomPlayerLastT = nowT;
+
   // Mobile gaze-thrust (gyro look + on-screen ▲/▼ thrust button)
   if (ROOM_DEVICE && ROOM_DEVICE.mode === 'mobile' && Math.abs(_mobileThrust) > 0.02) {
-    const now = performance.now();
-    const dt = _roomPlayerLastT ? Math.min(0.05, (now - _roomPlayerLastT) / 1000) : 0.016;
-    _roomPlayerLastT = now;
     _mobileLocomotionTick(dt);
-  } else {
-    _roomPlayerLastT = performance.now();
   }
 
   // ── 1) Camera positioning FIRST so we can derive movement vectors from it
@@ -8293,7 +8409,12 @@ function updateRoomPlayer() {
 
   if (_roomCameraMode === 'fps') {
     // FPS: camera at orb, rotated by yaw/pitch
-    builderCamera.position.set(_localPlayer.position.x, _localPlayer.position.y + FPS_EYE_HEIGHT, _localPlayer.position.z);
+    _playerYaw = _playerYawTarget;
+    _playerPitch = _playerPitchTarget;
+    const eyeTarget = _playerKeys.c ? FPS_EYE_HEIGHT - 0.55 : FPS_EYE_HEIGHT;
+    if (_fpsEyeCur === null) _fpsEyeCur = eyeTarget;
+    _fpsEyeCur += (eyeTarget - _fpsEyeCur) * (1 - Math.exp(-12 * dt));
+    builderCamera.position.set(_localPlayer.position.x, _localPlayer.position.y + _fpsEyeCur, _localPlayer.position.z);
     builderCamera.rotation.set(_playerPitch, _playerYaw, 0, 'YXZ');
     if (core) core.visible = false;
     if (halo) halo.visible = false;
@@ -8309,18 +8430,30 @@ function updateRoomPlayer() {
     if (aura) aura.visible = true;
     _localPlayer.visible = true;
 
+    // Ease look angles toward the mouse target — kills the instant world-swing
+    // that made TPP nauseating. Higher k = snappier, lower = floatier.
+    const lookK = 1 - Math.exp(-14 * dt);
+    _playerYaw   += (_playerYawTarget   - _playerYaw)   * lookK;
+    _playerPitch += (_playerPitchTarget - _playerPitch) * lookK;
+
     // Camera direction is (-sin(yaw)cos(pitch), -sin(pitch), -cos(yaw)cos(pitch))
     // We sit BEHIND the camera direction relative to player → camera goes the OPPOSITE way.
     const cosPitch = Math.cos(_playerPitch);
     const offX = -Math.sin(_playerYaw) * cosPitch;
     const offZ = -Math.cos(_playerYaw) * cosPitch;
     const offY = -Math.sin(_playerPitch);
-    // Behind = -view direction
-    builderCamera.position.set(
+    // Behind = -view direction; camera glides toward the desired spot instead of teleporting
+    _tppCamDesired.set(
       _localPlayer.position.x - offX * TPP_DISTANCE,
       _localPlayer.position.y + TPP_HEIGHT - offY * TPP_DISTANCE,
       _localPlayer.position.z - offZ * TPP_DISTANCE
     );
+    if (_tppCamSnap || builderCamera.position.distanceToSquared(_tppCamDesired) > 900) {
+      builderCamera.position.copy(_tppCamDesired);   // first frame / teleport: no lerp
+      _tppCamSnap = false;
+    } else {
+      builderCamera.position.lerp(_tppCamDesired, 1 - Math.exp(-10 * dt));
+    }
     builderCamera.lookAt(_localPlayer.position.x, _localPlayer.position.y + 0.2, _localPlayer.position.z);
   }
 
@@ -8331,20 +8464,54 @@ function updateRoomPlayer() {
   _camForward.normalize();
   _camRight.crossVectors(_camForward, _worldUp).normalize();
 
-  // ── 3) Movement input — strictly camera-relative so W is always "into screen"
-  const speed = _playerKeys.shift ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+  // ── 3) Movement input — strictly camera-relative so W is always "into screen".
+  // Wish direction normalized so diagonals are not faster (classic bug).
+  let wishX = 0, wishZ = 0;
+  if (_playerKeys.w) { wishX += _camForward.x; wishZ += _camForward.z; }
+  if (_playerKeys.s) { wishX -= _camForward.x; wishZ -= _camForward.z; }
+  if (_playerKeys.d) { wishX += _camRight.x;   wishZ += _camRight.z;   }
+  if (_playerKeys.a) { wishX -= _camRight.x;   wishZ -= _camRight.z;   }
+  const wishLen = Math.hypot(wishX, wishZ);
+  if (wishLen > 0.0001) { wishX /= wishLen; wishZ /= wishLen; }
+
   let dx = 0, dz = 0;
-  if (_playerKeys.w) { dx += _camForward.x * speed; dz += _camForward.z * speed; }
-  if (_playerKeys.s) { dx -= _camForward.x * speed; dz -= _camForward.z * speed; }
-  if (_playerKeys.d) { dx += _camRight.x   * speed; dz += _camRight.z   * speed; }
-  if (_playerKeys.a) { dx -= _camRight.x   * speed; dz -= _camRight.z   * speed; }
+  if (_roomCameraMode === 'fps') {
+    // Source-engine style: velocity + ground friction + capped air control.
+    // Default = full run speed (CS convention); Shift = quiet walk; C = crouch.
+    const onGround = _isPlayerOnGround();
+    const maxSpeed = _playerKeys.c ? FPS_CROUCH_SPEED : (_playerKeys.shift ? FPS_WALK_SPEED : FPS_RUN_SPEED);
+    if (onGround) {
+      const sp = Math.hypot(_playerVelX, _playerVelZ);
+      if (sp > 0.0001) {
+        const keep = Math.max(0, sp - sp * FPS_FRICTION * dt) / sp;
+        _playerVelX *= keep; _playerVelZ *= keep;
+      } else { _playerVelX = 0; _playerVelZ = 0; }
+    }
+    if (wishLen > 0.0001) {
+      const cur = _playerVelX * wishX + _playerVelZ * wishZ;
+      const cap = onGround ? maxSpeed : Math.min(maxSpeed, FPS_AIR_CAP);
+      const accel = (onGround ? FPS_ACCEL : FPS_AIR_ACCEL) * maxSpeed * dt;
+      const add = Math.min(Math.max(0, cap - cur), accel);
+      _playerVelX += wishX * add;
+      _playerVelZ += wishZ * add;
+    }
+    dx = _playerVelX * dt;
+    dz = _playerVelZ * dt;
+  } else {
+    // TPP keeps simple instant movement; zero FPS velocity so a mode switch
+    // doesn't carry glide across.
+    _playerVelX = 0; _playerVelZ = 0;
+    const speed = (_playerKeys.shift ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED) * (dt * 60);
+    dx = wishX * speed;
+    dz = wishZ * speed;
+  }
 
   _localPlayer.position.x += dx;
   _localPlayer.position.z += dz;
 
-  // ── 4) Gravity + ground collision
-  _playerVelY -= PLAYER_GRAVITY;
-  _localPlayer.position.y += _playerVelY;
+  // ── 4) Gravity + ground collision (dt-scaled — same arc at any refresh rate)
+  _playerVelY -= PLAYER_GRAVITY * (dt * 60);
+  _localPlayer.position.y += _playerVelY * (dt * 60);
   const groundY = _approximateGroundHeight(_localPlayer.position.x, _localPlayer.position.z);
   if (_localPlayer.position.y <= groundY) {
     _localPlayer.position.y = groundY;
@@ -8391,6 +8558,11 @@ function toggleRoomCameraMode() {
 
 function setRoomCameraMode(mode) {
   _roomCameraMode = mode;
+  // Apply per-mode FOV: wide in first person (tunnel vision = headache), normal in TPP
+  if (builderCamera) {
+    builderCamera.fov = (mode === 'fps') ? _playerFov : 60;
+    builderCamera.updateProjectionMatrix();
+  }
   const btn = document.getElementById('btn-room-camera-mode');
   if (!btn) return;
   let label, color, bg;
@@ -9398,6 +9570,8 @@ function _wtStartBehaviorLoop() {
       // Never animate the object being edited — the loop must not fight the gizmo
       // (that made selected objects impossible to click-drag / move).
       if (o === _editSelected || (_wtSelectedSet && _wtSelectedSet.has(o.uuid))) return;
+      if (u._xrHeld) return;
+      for (let n = o.parent; n; n = n.parent) { if (n.userData && n.userData._xrHeld) return; }
       if (u._spin) o.rotation.y += u._spin;
       if (u._float) { if (u._floatBaseY === undefined) u._floatBaseY = o.position.y; o.position.y = u._floatBaseY + Math.sin(t * 1.5) * 0.3; }
       if (u._pulse && o.material && !Array.isArray(o.material) && 'emissiveIntensity' in o.material) {
@@ -9794,7 +9968,7 @@ function saveAvatarConfig() {
   const outfitInput = document.getElementById('avatar-outfit-select');
   const accessoryInput = document.getElementById('avatar-accessory-select');
 
-  if (nameInput) avatarConfig.displayName = nameInput.value.trim() || 'Explorer';
+  if (nameInput) avatarConfig.displayName = nameInput.value.trim() || getAccountPlayerName();
   if (colorInput) avatarConfig.bodyColor = colorInput.value;
   if (outfitInput) avatarConfig.outfit = outfitInput.value;
   if (accessoryInput) avatarConfig.accessory = accessoryInput.value;
@@ -9808,7 +9982,7 @@ function loadAvatarConfigToUI() {
   const outfitInput = document.getElementById('avatar-outfit-select');
   const accessoryInput = document.getElementById('avatar-accessory-select');
 
-  if (nameInput) nameInput.value = avatarConfig.displayName || 'Explorer';
+  if (nameInput) nameInput.value = getPlayerDisplayName();
   if (colorInput) colorInput.value = avatarConfig.bodyColor || '#6366f1';
   if (outfitInput) outfitInput.value = avatarConfig.outfit || 'default';
   if (accessoryInput) accessoryInput.value = avatarConfig.accessory || 'none';
@@ -10799,6 +10973,7 @@ async function enterXR(mode) {
     _xrLastFrameT = 0;
     builderRenderer.setAnimationLoop(() => {
       try { _xrLocomotionTick(); } catch (e) { console.warn('XR locomotion error:', e); }
+      try { _xrHeldBroadcastTick(); } catch (e) {}
       try { animateBuilder(); } catch (e) { console.error('XR loop error:', e); }
     });
 
@@ -10887,6 +11062,38 @@ const _xrRaycaster = new THREE.Raycaster();
 const _xrTmpMatrix = new THREE.Matrix4();
 const _xrHeldObjects = new WeakMap(); // controller → original parent reference
 
+// Stream world transform of XR-held objects to peers (~12/sec) so others see
+// the object follow the hand live instead of teleporting on release.
+let _xrHeldBroadcastT = 0;
+function _xrHeldBroadcastTick() {
+  if (!_xrControllers.length) return;
+  if (!currentRoomSlug || !socket || socket.readyState !== WebSocket.OPEN) return;
+  const now = performance.now();
+  if (now - _xrHeldBroadcastT < 80) return;
+  let sent = false;
+  for (const c of _xrControllers) {
+    const held = _xrHeldObjects.get(c);
+    if (!held || !held.object || !held.object.uuid) continue;
+    const obj = held.object;
+    const wp = new THREE.Vector3(), wq = new THREE.Quaternion(), ws = new THREE.Vector3();
+    obj.matrixWorld.decompose(wp, wq, ws);
+    const we = new THREE.Euler().setFromQuaternion(wq);
+    socket.send(JSON.stringify({
+      type: 'room-object-sync',
+      action: 'move',
+      seq: Date.now(),
+      objectData: {
+        uuid: obj.uuid,
+        position: { x: wp.x, y: wp.y, z: wp.z },
+        rotation: { x: we.x, y: we.y, z: we.z },
+        scale:    { x: ws.x, y: ws.y, z: ws.z },
+      },
+    }));
+    sent = true;
+  }
+  if (sent) _xrHeldBroadcastT = now;
+}
+
 function _xrControllerRayIntersect(controller, candidates) {
   _xrTmpMatrix.identity().extractRotation(controller.matrixWorld);
   _xrRaycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
@@ -10918,9 +11125,16 @@ function onXRSelectStart(event) {
                    Math.abs(hit.face?.normal?.y || 0) > 0.95);
   if (isFloor) return;
 
-  const target = hit.object;
+  // Climb from the hit child mesh to the flagged room-scene root so uploaded
+  // GLBs (Groups) move as a whole, not piece by piece. Non-flagged meshes
+  // keep old behavior: grab the mesh itself.
+  let target = hit.object;
+  for (let n = hit.object; n; n = n.parent) {
+    if (n.userData && n.userData.isRoomSceneObject) { target = n; break; }
+  }
   if (_xrControllers.includes(target.parent)) return;
   _xrHeldObjects.set(controller, { object: target, originalParent: target.parent, originalPos: target.position.clone(), originalRot: target.rotation.clone() });
+  target.userData._xrHeld = true;
   target.matrix.copy(target.matrixWorld);
   target.matrix.premultiply(new THREE.Matrix4().copy(controller.matrixWorld).invert());
   target.matrix.decompose(target.position, target.quaternion, target.scale);
@@ -10939,6 +11153,7 @@ function onXRSelectEnd(event) {
     held.object.matrix.decompose(held.object.position, held.object.quaternion, held.object.scale);
     held.originalParent.add(held.object);
     _xrHeldObjects.delete(controller);
+    delete held.object.userData._xrHeld;
 
     // Broadcast move to room peers so others see the new position
     if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN && held.object.uuid) {
@@ -11754,7 +11969,7 @@ function openAvatarSettings() {
 }
 
 function saveAvatarSettings() {
-  const newName = document.getElementById('avatar-name-input').value.trim() || 'Explorer';
+  const newName = document.getElementById('avatar-name-input').value.trim() || getAccountPlayerName();
   const newColor = document.getElementById('avatar-color-input').value;
   const newScale = parseFloat(document.getElementById('avatar-scale-input').value) || 1;
   avatarConfig.displayName = newName;
