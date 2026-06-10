@@ -32,6 +32,14 @@ exports.ASSETS_DIR    = path.join(exports.WORKSPACE_DIR, 'assets');
 exports.AVATARS_DIR   = path.join(exports.WORKSPACE_DIR, 'avatars');
 exports.DATA_DIR      = path.join(__dirname, '..', 'data');
 
+// Data files
+exports.GAME_SERVERS_FILE   = path.join(exports.DATA_DIR, 'gameServers.json');
+exports.STORE_SETTINGS_FILE = path.join(exports.DATA_DIR, 'storeSettings.json');
+exports.SALES_LOGS_FILE     = path.join(exports.DATA_DIR, 'salesLogs.json');
+exports.S3_CONFIG_FILE      = path.join(exports.DATA_DIR, 's3Config.json');
+exports.KANBAN_FILE         = path.join(exports.DATA_DIR, 'kanban.json');
+exports.CHAT_FILE           = path.join(exports.DATA_DIR, 'chat.json');
+
 // TURN
 exports.TURN_SECRET  = process.env.TURN_SECRET || '';
 exports.TURN_HOST    = process.env.TURN_HOST   || 'xibudojo.com';
