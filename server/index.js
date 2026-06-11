@@ -113,7 +113,7 @@ require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
-require('./services/ai')(app, ROOMS_DIR, rooms, broadcastToRoom);
+const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 
 // ─── WebSocket ─────────────────────────────────────────────────────────────
 let wsIdCounter = 0;
@@ -138,6 +138,7 @@ wss.on('connection', (ws, req) => {
     chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config,
     rooms, roomPlayers, roomObjSeq, roomWhiteboardOwner,
     validateHdriUrl: require('./services/rooms').validateHdriUrl || (() => ({ url: null })),
+    onRoomChat: aiHooks.onRoomChat,
     saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,
     wsIdCounter
   });

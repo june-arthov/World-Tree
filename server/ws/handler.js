@@ -212,6 +212,8 @@ module.exports = function handleConnection(ws, req, ctx) {
       // Room chat
       if (data.type === 'room-chat' && ws._roomSlug && ws._playerData) {
         broadcastToRoom(ws._roomSlug, { type: 'room-chat', playerId: ws._id, playerName: ws._playerData.name, text: data.text, timestamp: new Date().toISOString() });
+        // "@merlin ..." summons the AI assistant — fire-and-forget, never blocks chat
+        if (ctx.onRoomChat) ctx.onRoomChat(ws._roomSlug, ws._playerData, String(data.text || ''));
       }
 
       // Player emote

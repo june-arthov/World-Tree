@@ -232,8 +232,137 @@ async function generateSpec(prompt) {
   return spec;
 }
 
-module.exports = function (app, ROOMS_DIR, rooms, broadcastToRoom) {
+// ── Room chat assistant + NPC ──────────────────────────────────────────────
+// Players say "@merlin <question>" in room chat. Merlin replies in chat and
+// appears as a light-orb NPC (synthetic roomPlayers entry — reuses the normal
+// player-join / player-move / player-leave protocol, zero client changes).
+// Degrades cleanly: API errors become short chat replies, nothing else breaks.
+
+const CHAT_MODEL = process.env.AI_CHAT_MODEL || 'claude-haiku-4-5';
+const NPC_ID = 'npc-merlin';
+const NPC_NAME = 'Merlin';
+const NPC_IDLE_MS = 5 * 60 * 1000;   // despawn after 5 min without a mention
+const CHAT_TRIGGER = /^\s*[@/]?(merlin|ai)\b[:,]?\s*/i;
+const CHAT_HISTORY_MAX = 12;
+const CHAT_ROOM_MAX_PER_MIN = 10;
+
+const CHAT_SYSTEM = [
+  'You are Merlin, the resident AI spirit of World-Tree OS — a multiplayer 3D world at xibudojo.com.',
+  'You appear in rooms as a glowing light orb. Players talk to you in room chat by saying "@merlin".',
+  'Keep replies SHORT: 1-3 sentences, plain text, no markdown — this renders in a small game chat overlay.',
+  'Be warm, slightly wizardly, and practical.',
+  'World knowledge you can help with: WASD to move, V cycles camera modes, E toggles collaborative edit mode,',
+  'the bottom toolbar has voice chat / push-to-talk / whiteboard / screen share, the "AI Build" button lets',
+  'players describe a scene and have it built, and the Pro Editor tab (3D & Game Engine) saves scenes to rooms via "Save -> Room".',
+  'Each user message is prefixed with the speaking player\'s name.'
+].join('\n');
+
+function getClient() {
+  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+}
+
+function shortAiError(e) {
+  const msg = String(e && e.message || '');
+  if (msg.includes('credit balance')) return 'My magic is out of fuel — the Anthropic account needs credits before I can think.';
+  if (e && (e.status === 429 || e.status === 529)) return 'Too many minds calling at once — give me a moment and try again.';
+  return 'My crystal ball is cloudy right now — try again in a bit.';
+}
+
+module.exports = function (app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
   const aiLimiter = rateLimit({ windowMs: 60 * 1000, max: 5 });
+
+  // ── chat assistant state ──
+  const chatState = {};   // slug -> { history: [], lastUsed: 0, stamps: [] }
+  const npcTimers = {};   // slug -> setInterval handle for the float loop
+
+  function stateFor(slug) {
+    return chatState[slug] || (chatState[slug] = { history: [], lastUsed: 0, stamps: [] });
+  }
+
+  function say(slug, text) {
+    broadcastToRoom(slug, {
+      type: 'room-chat', playerId: NPC_ID, playerName: NPC_NAME,
+      text: String(text).slice(0, 1000), timestamp: new Date().toISOString()
+    });
+  }
+
+  function ensureNpc(slug) {
+    const players = roomPlayers[slug] = roomPlayers[slug] || [];
+    if (players.some(p => p.id === NPC_ID)) return;
+    const npc = {
+      id: NPC_ID, name: NPC_NAME, avatar: {},
+      position: { x: 2.5, y: 1.2, z: -2.5 },
+      rotation: { x: 0, y: 0, z: 0 }, animState: 'idle'
+    };
+    players.push(npc);
+    broadcastToRoom(slug, { type: 'player-join', player: npc });
+    let phase = 0;
+    npcTimers[slug] = setInterval(() => {
+      phase += 0.06;
+      npc.position.x = 2.5 + Math.cos(phase * 0.35) * 1.2;
+      npc.position.z = -2.5 + Math.sin(phase * 0.35) * 1.2;
+      npc.position.y = 1.2 + Math.sin(phase) * 0.12;
+      npc.rotation.y = phase * 0.35 + Math.PI / 2;
+      broadcastToRoom(slug, {
+        type: 'player-move', playerId: NPC_ID,
+        position: npc.position, rotation: npc.rotation, animState: 'idle'
+      });
+    }, 250);
+  }
+
+  function removeNpc(slug) {
+    if (npcTimers[slug]) { clearInterval(npcTimers[slug]); delete npcTimers[slug]; }
+    const players = roomPlayers[slug];
+    if (!players) return;
+    const i = players.findIndex(p => p.id === NPC_ID);
+    if (i >= 0) {
+      players.splice(i, 1);
+      broadcastToRoom(slug, { type: 'player-leave', playerId: NPC_ID });
+    }
+  }
+
+  // Despawn idle NPCs, or NPCs alone in a room (no audience, stop the ticks)
+  setInterval(() => {
+    for (const slug of Object.keys(npcTimers)) {
+      const st = chatState[slug];
+      const humans = (roomPlayers[slug] || []).some(p => p.id !== NPC_ID);
+      if (!humans || !st || Date.now() - st.lastUsed > NPC_IDLE_MS) removeNpc(slug);
+    }
+  }, 60 * 1000).unref();
+
+  // Called by ws/handler.js for every room chat message (after normal broadcast)
+  async function onRoomChat(slug, playerData, text) {
+    try {
+      if (!CHAT_TRIGGER.test(text)) return;
+      const question = text.replace(CHAT_TRIGGER, '').trim().slice(0, 500);
+      if (!question) return;
+      const st = stateFor(slug);
+      const now = Date.now();
+      st.stamps = st.stamps.filter(t => now - t < 60 * 1000);
+      if (st.stamps.length >= CHAT_ROOM_MAX_PER_MIN) return;   // silent drop over cap
+      st.stamps.push(now);
+      st.lastUsed = now;
+      ensureNpc(slug);
+      if (!process.env.ANTHROPIC_API_KEY) { say(slug, 'I have no voice yet — the server is missing an AI key.'); return; }
+      st.history.push({ role: 'user', content: (playerData && playerData.name || 'Player') + ': ' + question });
+      while (st.history.length > CHAT_HISTORY_MAX) st.history.shift();
+      const response = await getClient().messages.create({
+        model: CHAT_MODEL,
+        max_tokens: 400,
+        system: CHAT_SYSTEM,
+        messages: st.history.slice()
+      });
+      if (response.stop_reason === 'refusal') { say(slug, 'That is not something I can help with.'); return; }
+      const reply = ((response.content.find(b => b.type === 'text') || {}).text || '').trim();
+      if (!reply) return;
+      st.history.push({ role: 'assistant', content: reply });
+      st.lastUsed = Date.now();
+      say(slug, reply);
+    } catch (e) {
+      console.error('[ai] chat failed:', e.message);
+      try { say(slug, shortAiError(e)); } catch (e2) { /* room may be gone */ }
+    }
+  }
 
   const aiScenePath = (slug) => path.join(ROOMS_DIR, slug, 'ai-scene.json');
 
@@ -298,6 +427,8 @@ module.exports = function (app, ROOMS_DIR, rooms, broadcastToRoom) {
     broadcastToRoom(req.params.slug, { type: 'room-scene-refresh', slug: req.params.slug });
     res.json({ success: true });
   });
+
+  return { onRoomChat };
 };
 
 module.exports.generateSpec = generateSpec;
