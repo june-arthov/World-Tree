@@ -185,10 +185,10 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
         if (!roomPlayers[slug]) roomPlayers[slug] = [];
         roomPlayers[slug].push(ws._playerData);
-        const scenePath = path.join(ctx.ROOMS_DIR, slug, 'scene.json');
-        let scene = { entities: [], environment: room.environment };
-        if (fs.existsSync(scenePath)) { try { scene = JSON.parse(fs.readFileSync(scenePath, 'utf8')); } catch (e) {} }
-        ws.send(JSON.stringify({ type: 'room-joined', room: { ...room, password: undefined }, scene, players: roomPlayers[slug].filter(p => p.id !== ws._id), yourId: ws._id }));
+        // Scene is NOT embedded — clients fetch GET /api/rooms/:slug/scene (streamed).
+        // Scenes run 60-150MB (base64 textures); readFileSync+JSON.parse here blocked
+        // the whole event loop for seconds on every join and tripled heap usage.
+        ws.send(JSON.stringify({ type: 'room-joined', room: { ...room, password: undefined }, scene: null, players: roomPlayers[slug].filter(p => p.id !== ws._id), yourId: ws._id }));
         broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
       }
 

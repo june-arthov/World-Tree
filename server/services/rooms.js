@@ -55,13 +55,10 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
   app.get('/api/rooms/:slug', (req, res) => {
     const room = rooms[req.params.slug];
     if (!room) return res.status(404).json({ error: 'Room not found' });
-    const scenePath = path.join(ROOMS_DIR, req.params.slug, 'scene.json');
-    let scene = { entities: [], environment: room.environment };
-    if (fs.existsSync(scenePath)) {
-      try { scene = JSON.parse(fs.readFileSync(scenePath, 'utf8')); } catch(e) {}
-    }
+    // Meta only — scene served by GET /:slug/scene (streamed). Embedding the
+    // 60-150MB scene here made even the HDRI-restore lookup a monster request.
     res.json({
-      success: true, room: { ...room, password: room.password ? true : false }, scene,
+      success: true, room: { ...room, password: room.password ? true : false },
       players: (roomPlayers[req.params.slug] || []).map(p => ({ id: p.id, name: p.name, avatar: p.avatar }))
     });
   });
@@ -115,8 +112,11 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
     if (!fs.existsSync(sceneFile)) {
       return res.json({ entities: [], environment: room.environment || 'default' });
     }
-    try { res.json(JSON.parse(fs.readFileSync(sceneFile, 'utf8'))); }
-    catch (e) { res.status(500).json({ error: 'Failed to read scene: ' + e.message }); }
+    // Stream the file raw — no parse/stringify round-trip through the heap.
+    res.type('application/json');
+    res.sendFile(sceneFile, (e) => {
+      if (e && !res.headersSent) res.status(500).json({ error: 'Failed to read scene: ' + e.message });
+    });
   });
 
   // Save room scene
@@ -125,8 +125,10 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
     if (!room) return res.status(404).json({ error: 'Room not found' });
     const roomDir = path.join(ROOMS_DIR, req.params.slug);
     if (!fs.existsSync(roomDir)) fs.mkdirSync(roomDir, { recursive: true });
-    fs.writeFileSync(path.join(roomDir, 'scene.json'), JSON.stringify(req.body, null, 2), 'utf8');
-    broadcastToRoom(req.params.slug, { type: 'room-scene-update', scene: req.body });
+    // Compact stringify (pretty-printing added ~20% to multi-MB scenes); tell
+    // peers to refetch instead of broadcasting the full scene to every client.
+    fs.writeFileSync(path.join(roomDir, 'scene.json'), JSON.stringify(req.body), 'utf8');
+    broadcastToRoom(req.params.slug, { type: 'room-scene-refresh', slug: req.params.slug });
     res.json({ success: true, message: 'Room scene saved.' });
   });
 

@@ -133,6 +133,14 @@ function checkSession() {
   
   if (token && userJson) {
     currentUser = JSON.parse(userJson);
+    // Migrate identities cached before the 2026-06-10 role fix: old login code
+    // stamped a demo role title as the NAME. Rebuild from account fields.
+    const LEGACY_ROLE_NAMES = ['System Administrator & Lead Dev', 'Gameplay Programmer', 'Database & Core Backend Engineer', 'Asset Modder & Level Artist'];
+    if (currentUser && LEGACY_ROLE_NAMES.includes(currentUser.name)) {
+      const pfx = currentUser.username || (currentUser.email ? currentUser.email.split('@')[0] : '');
+      currentUser.name = currentUser.displayName || (pfx ? pfx.charAt(0).toUpperCase() + pfx.slice(1) : currentUser.name);
+      try { localStorage.setItem('vps_user', JSON.stringify(currentUser)); } catch {}
+    }
     updateUserProfileUI();
     return true;
   }
@@ -489,6 +497,14 @@ function initWebSocket() {
           break;
         case 'room-hdri-set':
           _onRemoteHdriSet(data);
+          break;
+        case 'room-scene-refresh':
+          // Server signals the scene changed — refetch via streamed REST instead
+          // of receiving the full scene inline over WS.
+          if (currentRoomSlug && data.slug === currentRoomSlug) {
+            loadAndApplyRoomScene(data.slug);
+            showNotification('Room Scene Updated', 'Another player pushed a new scene.');
+          }
           break;
         case 'room-scene-update':
           // Another player just pushed a new scene via "Save → Room". Apply live.
@@ -7173,7 +7189,8 @@ function onRoomJoined(data) {
   setTimeout(enableRoomPlayerMovement, 300);
 
   // Load the room's saved scene from VPS (anything pushed via "Save → Room" from Pro Editor)
-  setTimeout(() => loadAndApplyRoomScene(data.room.slug), 700);
+  // builderScene exists right after initBuilderEngine() above — no reason to idle 700ms
+  setTimeout(() => loadAndApplyRoomScene(data.room.slug), 50);
 
   // Restore room HDRI from meta (after scene applied)
   setTimeout(() => _restoreRoomHdri(data.room.slug), 900);
