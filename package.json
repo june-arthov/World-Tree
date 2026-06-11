@@ -17,6 +17,7 @@
   "author": "Antigravity Pair",
   "license": "MIT",
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.104.1",
     "express": "^4.19.2",
     "ssh2": "^1.17.0",
     "ws": "^8.17.0"

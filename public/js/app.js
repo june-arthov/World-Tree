@@ -7179,6 +7179,7 @@ function onRoomJoined(data) {
   // overlay was removed — for full editor, use the 3D tab + "Save → Room".
   mountRoomEditModeButton();
   mountRoomHdriButton();
+  mountRoomAiButton();
   // Tools panel mounts ONLY when Edit Mode is toggled ON (see toggle below).
   // Mounting it on room entry covered the player UI / player tab.
 
@@ -8698,6 +8699,125 @@ function mountRoomEditModeButton() {
   btn.onclick = toggleRoomEditMode;
   hud.appendChild(btn);
   if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+// ==========================================================================
+// AI SCENE GENERATOR — describe objects, Claude builds them into the room.
+// Server stores results in a per-room ai-scene.json (separate from the big
+// editor scene.json) and broadcasts room-scene-refresh so everyone reloads.
+// ==========================================================================
+function mountRoomAiButton() {
+  const hud = document.getElementById('room-hud-overlay');
+  if (!hud || document.getElementById('btn-room-ai')) return;
+  const btn = document.createElement('button');
+  btn.id = 'btn-room-ai';
+  btn.title = 'AI Build — describe a scene and Claude constructs it from primitives, synced to everyone in the room';
+  btn.style.cssText = 'pointer-events: auto; position: absolute; bottom: 80px; right: 268px; padding: 10px 14px; background: rgba(5,7,15,0.85); color: var(--text-muted); border: 1px solid var(--border-color); border-radius: 999px; cursor: pointer; font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; gap: 6px; z-index: 6; backdrop-filter: blur(8px);';
+  btn.innerHTML = '<i data-lucide="sparkles" style="width:14px;height:14px;"></i> <span>AI Build</span>';
+  btn.onclick = toggleRoomAiPanel;
+  hud.appendChild(btn);
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function toggleRoomAiPanel() {
+  const existing = document.getElementById('room-ai-panel');
+  if (existing) { existing.remove(); return; }
+  const hud = document.getElementById('room-hud-overlay');
+  if (!hud) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  const panel = document.createElement('div');
+  panel.id = 'room-ai-panel';
+  panel.style.cssText = 'pointer-events:auto; position:absolute; bottom:128px; right:24px; width:320px; background:rgba(5,7,15,0.92); border:1px solid var(--border-color); border-radius:12px; padding:14px; z-index:7; backdrop-filter:blur(8px); display:flex; flex-direction:column; gap:8px;';
+  panel.innerHTML = '<div style="font-size:0.8rem; font-weight:600; color:#e5e5e7;">AI Build</div>'
+    + '<textarea id="room-ai-prompt" rows="3" maxlength="500" placeholder="Describe what to build… e.g. a small dojo courtyard with stone lanterns" style="resize:none; background:#121214; color:#e5e5e7; border:1px solid var(--border-color); border-radius:8px; padding:8px; font-size:0.75rem; font-family:inherit;"></textarea>'
+    + '<div style="display:flex; gap:8px;">'
+    + '<button id="room-ai-generate" style="flex:1; padding:8px; background:#1a1a1d; color:#e5e5e7; border:1px solid var(--border-color); border-radius:8px; cursor:pointer; font-size:0.75rem; font-weight:600;">Generate</button>'
+    + '<button id="room-ai-clear" title="Remove all AI-built objects from this room" style="padding:8px 12px; background:transparent; color:var(--text-muted); border:1px solid var(--border-color); border-radius:8px; cursor:pointer; font-size:0.75rem;">Clear</button>'
+    + '</div>'
+    + '<div id="room-ai-status" style="font-size:0.7rem; color:var(--text-muted); min-height:1em;"></div>';
+  hud.appendChild(panel);
+  document.getElementById('room-ai-generate').onclick = submitRoomAiPrompt;
+  document.getElementById('room-ai-clear').onclick = clearRoomAiScene;
+  const ta = document.getElementById('room-ai-prompt');
+  // Keep typing out of the WASD / hotkey handlers (E toggles edit mode etc.)
+  ta.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitRoomAiPrompt(); }
+  });
+  ta.addEventListener('keyup', e => e.stopPropagation());
+  ta.focus();
+}
+
+async function submitRoomAiPrompt() {
+  const ta = document.getElementById('room-ai-prompt');
+  const status = document.getElementById('room-ai-status');
+  const btn = document.getElementById('room-ai-generate');
+  const prompt = (ta && ta.value || '').trim();
+  if (!prompt || prompt.length < 4 || !currentRoomSlug || (btn && btn.disabled)) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'Generating…'; }
+  if (status) status.textContent = 'Claude is designing the scene — this can take a minute…';
+  try {
+    const res = await fetch('/api/ai/scene', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: currentRoomSlug, prompt })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    if (status) status.textContent = 'Built ' + data.objectCount + ' object(s).';
+    if (ta) ta.value = '';
+    showNotification('AI Build', 'Added ' + data.objectCount + ' objects — synced to everyone in the room.');
+  } catch (e) {
+    if (status) status.textContent = 'Failed: ' + e.message;
+    showNotification('AI Build Failed', e.message, true);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Generate'; }
+  }
+}
+
+async function clearRoomAiScene() {
+  if (!currentRoomSlug) return;
+  try {
+    const res = await fetch('/api/ai/scene/' + encodeURIComponent(currentRoomSlug), { method: 'DELETE' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    showNotification('AI Build', 'AI objects cleared from this room.');
+  } catch (e) {
+    showNotification('AI Build', 'Clear failed: ' + e.message, true);
+  }
+}
+
+// Fetch + apply the room's AI-built objects. Applied additively AFTER the main
+// scene (applyRoomSceneData clears every isRoomSceneObject, AI ones included,
+// so this also handles re-applies on room-scene-refresh).
+async function loadAndApplyAiScene(slug) {
+  if (!builderScene) return;
+  // Clear previous AI objects first — covers the case where the main scene
+  // fetch was skipped (404/network) and applyRoomSceneData never ran.
+  const old = [];
+  builderScene.traverse(o => { if (o.userData && o.userData.isAiObject) old.push(o); });
+  old.forEach(o => { if (o.parent) o.parent.remove(o); });
+  try {
+    const res = await fetch('/api/ai/scene/' + encodeURIComponent(slug));
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || !data.scene || !data.scene.object || !(data.scene.object.children || []).length) return;
+    const loader = new THREE.ObjectLoader();
+    const loaded = loader.parse(data.scene);
+    let added = 0;
+    while (loaded.children.length > 0) {
+      const child = loaded.children[0];
+      child.traverse(d => {
+        d.userData = d.userData || {};
+        d.userData.isRoomSceneObject = true;
+        d.userData.isAiObject = true;
+      });
+      builderScene.add(child);
+      added++;
+    }
+    if (added) console.log('[WorldTree] Applied ' + added + ' AI-built group(s)');
+  } catch (e) {
+    console.error('[WorldTree] AI scene load failed:', e);
+  }
 }
 
 // ==========================================================================
@@ -11631,12 +11751,16 @@ async function loadAndApplyRoomScene(slug) {
   }
   try {
     const res = await fetch(`/api/rooms/${encodeURIComponent(slug)}/scene`);
-    if (!res.ok) return;
-    const data = await res.json();
-    applyRoomSceneData(data);
+    if (res.ok) {
+      const data = await res.json();
+      applyRoomSceneData(data);
+    }
   } catch (e) {
     console.error('[WorldTree] Failed to load room scene:', e);
   }
+  // AI-built objects live in a separate small file — always apply after the
+  // main scene so they survive the isRoomSceneObject purge in applyRoomSceneData.
+  await loadAndApplyAiScene(slug);
 }
 
 // ==========================================================================

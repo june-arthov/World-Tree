@@ -113,6 +113,7 @@ require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
+require('./services/ai')(app, ROOMS_DIR, rooms, broadcastToRoom);
 
 // ─── WebSocket ─────────────────────────────────────────────────────────────
 let wsIdCounter = 0;

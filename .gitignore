@@ -19,6 +19,7 @@ game-workspace/avatars/
 game-workspace/backups/
 game-workspace/rooms/*/scene.json
 game-workspace/rooms/*/meta.json
+game-workspace/rooms/*/ai-scene.json
 
 # Logs
 logs/
