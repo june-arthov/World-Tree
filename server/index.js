@@ -133,6 +133,8 @@ function broadcastToRoom(slug, data, excludeWs = null) {
 const handleConnection = require('./ws/handler');
 
 wss.on('connection', (ws, req) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
   handleConnection(ws, req, {
     wss, broadcast, broadcastToRoom,
     chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config,
@@ -144,6 +146,18 @@ wss.on('connection', (ws, req) => {
   });
   wsIdCounter++;
 });
+
+// ─── WS heartbeat (kill zombie sockets -> fires close -> player-leave) ───
+const WS_HEARTBEAT_MS = 30000;
+const wsHeartbeat = setInterval(() => {
+  wss.clients.forEach(ws => {
+    if (ws.isAlive === false) { try { ws.terminate(); } catch {} return; }
+    ws.isAlive = false;
+    try { ws.ping(); } catch {}
+  });
+}, WS_HEARTBEAT_MS);
+wsHeartbeat.unref();
+wss.on('close', () => clearInterval(wsHeartbeat));
 
 // ─── Start ─────────────────────────────────────────────────────────────────
 server.listen(PORT, () => {
