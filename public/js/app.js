@@ -8934,9 +8934,20 @@ async function loadAndApplyAiScene(slug) {
 function _spawnPrimitiveInRoom(type) {
   if (!builderScene || !builderCamera || (!currentRoomSlug && !_workbenchActive)) return;
   const fwd = new THREE.Vector3();
-  builderCamera.getWorldDirection(fwd);
-  fwd.y = 0; fwd.normalize();
-  const origin = (_localPlayer ? _localPlayer.position.clone() : new THREE.Vector3(0, 1, 0));
+  let origin;
+  // In a headset, spawn in front of the user's GAZE (xr camera), not the
+  // desktop builderCamera — otherwise objects appear behind/beside the player.
+  if (builderRenderer && builderRenderer.xr && builderRenderer.xr.isPresenting) {
+    const xrCam = builderRenderer.xr.getCamera(builderCamera);
+    xrCam.getWorldDirection(fwd); fwd.y = 0;
+    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+    fwd.normalize();
+    origin = new THREE.Vector3(); xrCam.getWorldPosition(origin);
+  } else {
+    builderCamera.getWorldDirection(fwd);
+    fwd.y = 0; fwd.normalize();
+    origin = (_localPlayer ? _localPlayer.position.clone() : new THREE.Vector3(0, 1, 0));
+  }
   const spawnPos = origin.clone().addScaledVector(fwd, 2.5).setY(Math.max(origin.y, 1));
 
   let mesh;
@@ -11367,6 +11378,27 @@ function onXRSelectStart(event) {
     if (phit.length && phit[0].uv) { _vrPaletteSelect(phit[0].uv); return; }
   }
 
+  // Delete mode (armed via the palette's Delete toggle): trigger on an object
+  // removes it (undoable + broadcast) instead of grabbing it.
+  if (_vrDeleteArmed) {
+    const dcand = [];
+    builderScene.traverse(o => { if (o.isMesh && !o.userData.isRemoteAvatar && o.name !== 'ground' && !o.userData.isIKHelper) dcand.push(o); });
+    const dh = _xrControllerRayIntersect(controller, dcand);
+    if (dh.length) {
+      const dn = dh[0];
+      const dFloor = (dn.object.name?.toLowerCase().includes('ground') || dn.object.name?.toLowerCase().includes('floor') || Math.abs(dn.face?.normal?.y || 0) > 0.95);
+      if (!dFloor) {
+        let dt = dn.object;
+        for (let n = dn.object; n; n = n.parent) { if (n.userData && n.userData.isRoomSceneObject) { dt = n; break; } }
+        _vrDeleteArmed = false;
+        if (typeof _cmdRemoveObject === 'function' && typeof _wtPushCommand === 'function') _wtPushCommand(_cmdRemoveObject(dt));
+        else if (dt.parent) dt.parent.remove(dt);
+        if (_vrPalette) _drawVRPalette();
+      }
+    }
+    return;
+  }
+
   // Build candidate list: room scene objects + spawned entities, NOT camera/lights/grid
   const candidates = [];
   builderScene.traverse(o => {
@@ -12572,8 +12604,26 @@ let _vrPaletteCanvas = null;
 let _vrPaletteTex = null;
 let _vrPaletteAssets = [];      // [{filename, url}]
 let _vrPalettePage = 0;
-const _VR_PAGE = 8;
-const _VR_W = 512, _VR_H = 640, _VR_HEADER = 80, _VR_ROW = 64, _VR_NAV = 48;
+let _vrDeleteArmed = false;
+const _VR_PRIMS = [
+  { type: 'cube',        label: 'Cube',      g: '■' },
+  { type: 'sphere',      label: 'Sphere',    g: '●' },
+  { type: 'cylinder',    label: 'Cylinder',  g: '▭' },
+  { type: 'cone',        label: 'Cone',      g: '▲' },
+  { type: 'torus',       label: 'Torus',     g: '◎' },
+  { type: 'plane',       label: 'Plane',     g: '▬' },
+  { type: 'icosphere',   label: 'Icosphere', g: '◆' },
+  { type: 'light-point', label: 'Light',     g: '☼' },
+];
+const _VR_PAGE = 5;
+const _VR_W = 512, _VR_H = 720, _VR_NAV = 48;
+const _VR_HEADER = 64, _VR_ROW = 64;
+const _VR_SHAPES_TOP = _VR_HEADER + 26;            // below the "SHAPES" label
+const _VR_PRIM_COLS = 4, _VR_PRIM_ROWS = 2;
+const _VR_PRIM_CW = (_VR_W - 32) / _VR_PRIM_COLS, _VR_PRIM_CH = 72;
+const _VR_PRIM_BOT = _VR_SHAPES_TOP + _VR_PRIM_ROWS * _VR_PRIM_CH;
+const _VR_ASSET_TOP = _VR_PRIM_BOT + 30;           // below the "ASSETS" label
+const _VR_DELETE_H = 52;
 
 function onXRSqueezeStart() { toggleVRSpawnPalette(); }
 
@@ -12625,47 +12675,79 @@ function closeVRSpawnPalette() {
   _vrPalette.material?.dispose();
   _vrPaletteTex?.dispose();
   _vrPalette = null; _vrPaletteCanvas = null; _vrPaletteTex = null;
+  _vrDeleteArmed = false;
 }
 
 function _drawVRPalette() {
   if (!_vrPaletteCanvas) return;
   const ctx = _vrPaletteCanvas.getContext('2d');
   const W = _VR_W, H = _VR_H;
+  ctx.textAlign = 'left';
   ctx.clearRect(0, 0, W, H);
-  // bg
-  ctx.fillStyle = 'rgba(8,12,30,0.96)';
-  ctx.fillRect(0, 0, W, H);
+  // bg + frame
+  ctx.fillStyle = 'rgba(8,12,30,0.96)'; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, W - 4, H - 4);
   // header
-  ctx.fillStyle = '#a78bfa'; ctx.font = 'bold 30px system-ui, sans-serif';
-  ctx.fillText('SPAWN OBJECT', 24, 50);
-  ctx.fillStyle = '#7d8bb0'; ctx.font = '18px system-ui, sans-serif';
-  ctx.fillText('point + trigger \u00b7 grip to close', 24, 72);
+  ctx.fillStyle = '#a78bfa'; ctx.font = 'bold 28px system-ui, sans-serif';
+  ctx.fillText('BUILD', 24, 44);
+  ctx.fillStyle = '#7d8bb0'; ctx.font = '15px system-ui, sans-serif';
+  ctx.textAlign = 'right'; ctx.fillText('point + trigger \u00b7 grip closes', W - 22, 44);
+  ctx.textAlign = 'left';
 
+  // \u2500\u2500 SHAPES grid \u2500\u2500
+  ctx.fillStyle = '#7d8bb0'; ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillText('SHAPES', 24, _VR_HEADER + 16);
+  _VR_PRIMS.forEach((p, i) => {
+    const col = i % _VR_PRIM_COLS, row = Math.floor(i / _VR_PRIM_COLS);
+    const x = 16 + col * _VR_PRIM_CW, y = _VR_SHAPES_TOP + row * _VR_PRIM_CH;
+    ctx.fillStyle = 'rgba(167,139,250,0.12)';
+    ctx.fillRect(x + 4, y + 4, _VR_PRIM_CW - 8, _VR_PRIM_CH - 8);
+    ctx.strokeStyle = 'rgba(167,139,250,0.35)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 4, y + 4, _VR_PRIM_CW - 8, _VR_PRIM_CH - 8);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#cbd5e1';
+    ctx.font = '30px system-ui, sans-serif'; ctx.fillText(p.g, x + _VR_PRIM_CW / 2, y + 38);
+    ctx.font = '13px system-ui, sans-serif'; ctx.fillText(p.label, x + _VR_PRIM_CW / 2, y + 60);
+    ctx.textAlign = 'left';
+  });
+
+  // \u2500\u2500 ASSETS list \u2500\u2500
+  ctx.fillStyle = '#7d8bb0'; ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillText('ASSETS', 24, _VR_PRIM_BOT + 20);
   const pageAssets = _vrPaletteAssets.slice(_vrPalettePage * _VR_PAGE, _vrPalettePage * _VR_PAGE + _VR_PAGE);
   if (!_vrPaletteAssets.length) {
-    ctx.fillStyle = '#cbd5e1'; ctx.font = '20px system-ui, sans-serif';
-    ctx.fillText('No GLB assets uploaded yet.', 24, _VR_HEADER + 50);
-    ctx.fillText('Upload on desktop first.', 24, _VR_HEADER + 84);
+    ctx.fillStyle = '#64748b'; ctx.font = '17px system-ui, sans-serif';
+    ctx.fillText('No GLB assets \u2014 upload on desktop.', 24, _VR_ASSET_TOP + 28);
   }
   pageAssets.forEach((a, i) => {
-    const y = _VR_HEADER + i * _VR_ROW;
+    const y = _VR_ASSET_TOP + i * _VR_ROW;
     ctx.fillStyle = (i % 2 === 0) ? 'rgba(167,139,250,0.10)' : 'rgba(167,139,250,0.04)';
     ctx.fillRect(8, y + 4, W - 16, _VR_ROW - 8);
-    ctx.fillStyle = '#e5e9f5'; ctx.font = '22px system-ui, sans-serif';
-    let name = a.filename.replace(/\.(glb|gltf)$/i, '');
+    ctx.fillStyle = '#e5e9f5'; ctx.font = '21px system-ui, sans-serif';
+    let name = (a.filename || '').replace(/\.(glb|gltf)$/i, '');
     if (name.length > 26) name = name.slice(0, 25) + '\u2026';
     ctx.fillText('\ud83d\udce6  ' + name, 24, y + _VR_ROW / 2 + 8);
   });
-  // nav
+
+  // \u2500\u2500 DELETE toggle \u2500\u2500
   const navY = H - _VR_NAV;
+  const delTop = navY - _VR_DELETE_H;
+  ctx.fillStyle = _vrDeleteArmed ? 'rgba(220,80,80,0.45)' : 'rgba(255,255,255,0.05)';
+  ctx.fillRect(8, delTop + 4, W - 16, _VR_DELETE_H - 8);
+  ctx.strokeStyle = _vrDeleteArmed ? '#ef4444' : 'rgba(255,255,255,0.15)'; ctx.lineWidth = 2;
+  ctx.strokeRect(8, delTop + 4, W - 16, _VR_DELETE_H - 8);
+  ctx.fillStyle = _vrDeleteArmed ? '#fff' : '#cbd5e1'; ctx.font = 'bold 19px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(_vrDeleteArmed ? '\ud83d\uddd1  DELETE ON \u2014 point at an object' : '\ud83d\uddd1  Delete mode', W / 2, delTop + 32);
+  ctx.textAlign = 'left';
+
+  // \u2500\u2500 nav \u2500\u2500
   ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(0, navY, W, _VR_NAV);
   const pages = Math.max(1, Math.ceil(_vrPaletteAssets.length / _VR_PAGE));
-  ctx.fillStyle = '#a78bfa'; ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.fillStyle = '#a78bfa'; ctx.font = 'bold 20px system-ui, sans-serif';
   ctx.fillText('\u25c0 PREV', 24, navY + 32);
   ctx.textAlign = 'right'; ctx.fillText('NEXT \u25b6', W - 24, navY + 32);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#7d8bb0'; ctx.font = '18px system-ui, sans-serif';
-  ctx.fillText((_vrPalettePage + 1) + ' / ' + pages, W / 2, navY + 31);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#7d8bb0'; ctx.font = '16px system-ui, sans-serif';
+  ctx.fillText((_vrPalettePage + 1) + ' / ' + pages, W / 2, navY + 30);
   ctx.textAlign = 'left';
   if (_vrPaletteTex) _vrPaletteTex.needsUpdate = true;
 }
@@ -12675,23 +12757,45 @@ function _vrPaletteSelect(uv) {
   const px = uv.x * _VR_W;
   const py = (1 - uv.y) * _VR_H;
   const navY = _VR_H - _VR_NAV;
+  const delTop = navY - _VR_DELETE_H;
   const pages = Math.max(1, Math.ceil(_vrPaletteAssets.length / _VR_PAGE));
+
+  // nav bar
   if (py >= navY) {
     if (px < _VR_W / 2) { if (_vrPalettePage > 0) { _vrPalettePage--; _drawVRPalette(); } }
     else { if (_vrPalettePage < pages - 1) { _vrPalettePage++; _drawVRPalette(); } }
     return;
   }
-  if (py < _VR_HEADER) return;
-  const row = Math.floor((py - _VR_HEADER) / _VR_ROW);
-  const idx = _vrPalettePage * _VR_PAGE + row;
-  const asset = _vrPaletteAssets[idx];
-  if (!asset) return;
-  // brief visual ack
+  // delete toggle
+  if (py >= delTop) { _vrDeleteArmed = !_vrDeleteArmed; _drawVRPalette(); return; }
+  // shapes grid → spawn primitive
+  if (py >= _VR_SHAPES_TOP && py < _VR_PRIM_BOT && px >= 16 && px <= _VR_W - 16) {
+    const col = Math.floor((px - 16) / _VR_PRIM_CW);
+    const row = Math.floor((py - _VR_SHAPES_TOP) / _VR_PRIM_CH);
+    const prim = _VR_PRIMS[row * _VR_PRIM_COLS + col];
+    if (prim) {
+      _vrFlashPaletteCell(16 + col * _VR_PRIM_CW + 4, _VR_SHAPES_TOP + row * _VR_PRIM_CH + 4, _VR_PRIM_CW - 8, _VR_PRIM_CH - 8);
+      if (typeof _spawnPrimitiveInRoom === 'function') _spawnPrimitiveInRoom(prim.type);
+    }
+    return;
+  }
+  // asset rows → spawn GLB
+  if (py >= _VR_ASSET_TOP && py < delTop) {
+    const row = Math.floor((py - _VR_ASSET_TOP) / _VR_ROW);
+    const asset = _vrPaletteAssets[_vrPalettePage * _VR_PAGE + row];
+    if (!asset) return;
+    _vrFlashPaletteCell(8, _VR_ASSET_TOP + row * _VR_ROW + 4, _VR_W - 16, _VR_ROW - 8);
+    if (typeof spawnAssetIntoRoom === 'function') spawnAssetIntoRoom(asset.url, asset.filename);
+    return;
+  }
+}
+
+// Brief green flash on a palette cell to acknowledge a tap, then redraw.
+function _vrFlashPaletteCell(x, y, w, h) {
   try {
     const ctx = _vrPaletteCanvas.getContext('2d');
-    const y = _VR_HEADER + row * _VR_ROW;
-    ctx.fillStyle = 'rgba(16,185,129,0.35)'; ctx.fillRect(8, y + 4, _VR_W - 16, _VR_ROW - 8);
+    ctx.fillStyle = 'rgba(16,185,129,0.45)'; ctx.fillRect(x, y, w, h);
     if (_vrPaletteTex) _vrPaletteTex.needsUpdate = true;
+    setTimeout(() => { if (_vrPalette) _drawVRPalette(); }, 150);
   } catch (e) {}
-  if (typeof spawnAssetIntoRoom === 'function') spawnAssetIntoRoom(asset.url, asset.filename);
 }
