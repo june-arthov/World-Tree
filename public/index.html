@@ -398,10 +398,6 @@
             <i data-lucide="terminal"></i>
             <span>SSH Console</span>
           </button>
-          <button class="nav-item" data-tab="builder">
-            <i data-lucide="box"></i>
-            <span>3D & Game Engine</span>
-          </button>
           <button class="nav-item" data-tab="rooms">
             <i data-lucide="globe"></i>
             <span>Rooms</span>
@@ -648,152 +644,6 @@
           </div>
         </section>
 
-        <!-- PANEL CONTENT: 3D & GAME BUILDER ENGINE -->
-        <section id="tab-builder" class="tab-content">
-          <div style="display: flex; flex-direction: column; height: calc(100vh - 140px); border-radius: 14px; overflow: hidden; border: 1px solid var(--border-color); background: #0c1023; position: relative;">
-            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: rgba(5, 7, 15, 0.85); border-bottom: 1px solid var(--border-color); flex-wrap: wrap; gap: 8px;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <i data-lucide="box" style="width: 16px; height: 16px; color: #fbbf24;"></i>
-                <h3 style="margin: 0; font-size: 0.78rem; font-weight: 600;">3D &amp; Game Engine</h3>
-              </div>
-              <!-- Sub-tab navigation for different 3D apps -->
-              <div id="builder-subtabs" style="display: flex; gap: 4px; background: rgba(0,0,0,0.3); padding: 3px; border-radius: 8px;">
-                <button onclick="switchBuilderSubtab('editor')" data-subtab="editor" class="builder-subtab active" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: rgba(251,191,36,0.2); color: #fbbf24; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                  <i data-lucide="layers" style="width: 12px; height: 12px;"></i>
-                  <span>Scene &amp; Script</span>
-                  <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(251,191,36,0.3); border-radius: 8px;">3D</span>
-                </button>
-                <button onclick="switchBuilderSubtab('sculpt')" data-subtab="sculpt" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                  <i data-lucide="brush" style="width: 12px; height: 12px;"></i>
-                  <span>Sculptor</span>
-                </button>
-                <button onclick="switchBuilderSubtab('blocks')" data-subtab="blocks" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                  <i data-lucide="box" style="width: 12px; height: 12px;"></i>
-                  <span>Modeler</span>
-                  <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(255,255,255,0.06); border-radius: 8px;">BlockBench</span>
-                </button>
-                <button onclick="switchBuilderSubtab('workbench')" data-subtab="workbench" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                  <i data-lucide="hammer" style="width: 12px; height: 12px;"></i>
-                  <span>Workbench</span>
-                  <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(107,154,126,0.3); color: #6b9a7e; border-radius: 8px;">native</span>
-                </button>
-                <button onclick="switchBuilderSubtab('bridge')" data-subtab="bridge" class="builder-subtab" style="padding: 5px 12px; font-size: 0.7rem; border: none; background: transparent; color: var(--text-muted); border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
-                  <i data-lucide="cpu" style="width: 12px; height: 12px;"></i>
-                  <span>Bridge</span>
-                  <span style="font-size: 0.55rem; padding: 1px 5px; background: rgba(124,58,237,0.25); color: #a78bfa; border-radius: 8px;">GPU</span>
-                </button>
-              </div>
-              <div style="display: flex; gap: 6px;">
-                <button onclick="openAssetLibrary()" class="btn btn-secondary btn-sm" title="Upload GLB/OBJ/textures — shared between editor + multiplayer + avatars" style="border-color: #a78bfa; color: #a78bfa;"><i data-lucide="package" style="width: 13px; height: 13px;"></i> <span>Assets</span></button>
-                <button onclick="openSaveSceneToRoom()" class="btn btn-secondary btn-sm" title="Save the current editor scene to a multiplayer room — anyone joining that room will see this scene" style="border-color: #10b981; color: #10b981;"><i data-lucide="upload-cloud" style="width: 13px; height: 13px;"></i> <span>Save → Room</span></button>
-                <button onclick="document.getElementById('editor-help-overlay').style.display = document.getElementById('editor-help-overlay').style.display === 'none' ? 'flex' : 'none'" class="btn btn-secondary btn-sm" title="Show/hide tools guide"><i data-lucide="help-circle" style="width: 13px; height: 13px;"></i> <span>Guide</span></button>
-                <button onclick="hardReloadBuilderSubtab()" class="btn btn-secondary btn-sm" title="Hard reload active tool (bust cache)"><i data-lucide="refresh-cw" style="width: 13px; height: 13px;"></i> <span>Reload</span></button>
-                <a id="builder-fullscreen-link" href="/editor/" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px; text-decoration: none;" title="Open active tool in new tab"><i data-lucide="external-link" style="width: 13px; height: 13px;"></i> <span>Full</span></a>
-              </div>
-            </div>
-
-            <!-- Help overlay (first-time guide) -->
-            <div id="editor-help-overlay" style="display: flex; position: absolute; inset: 50px 0 0 0; background: rgba(5, 7, 15, 0.95); backdrop-filter: blur(10px); z-index: 10; padding: 20px; overflow-y: auto; flex-direction: column; gap: 14px;">
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h2 style="margin: 0; font-size: 1.1rem; color: #fbbf24;">📍 Where to find each tool in World-Tree Editor</h2>
-                <button onclick="document.getElementById('editor-help-overlay').style.display='none'" class="btn btn-primary btn-sm">Got it · Open Editor →</button>
-              </div>
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px;">
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">➕ Add Objects (Blender Shift+A)</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;">Top menu → <strong>Add</strong> → Mesh / Light / Camera / Group. Sub-menu lists every primitive (Box, Sphere, Cylinder, Plane, Torus, TorusKnot, Tube, Lathe, Ring) + lights (Ambient, Directional, Hemisphere, Point, Spot) + cameras (Perspective, Ortho).</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">📂 Outliner (Scene Hierarchy)</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>Top of right sidebar</strong> — "SCENE" panel. List of all objects, drag-to-parent, eye icon for visibility, click to select. Just like Blender's Outliner.</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">⚙️ Properties Panel (Blender N-panel)</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>Right sidebar tabs</strong>: OBJECT (position/rotation/scale) · GEOMETRY (verts/faces/buffer) · <strong>MATERIAL</strong> (full PBR — color, metalness, roughness, normal map, emissive, all texture slots) · SCRIPT (JS behavior).</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">🔄 Transform Gizmos</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>Bottom-left toolbar</strong>: Translate · Rotate · Scale buttons. Shortcut keys <strong>W/E/R</strong> (instead of Blender's G/R/S). Select object first, then drag gizmo handles.</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">📥 Import Model</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>File → Import</strong> — atau drag-drop file dari komputer langsung ke viewport. Support: <strong>GLTF, GLB, FBX, OBJ, STL, PLY, 3DS, Collada, USDZ</strong>.</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">💾 Save / Export</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>File → Save / Save As</strong> (browser localStorage). <strong>File → Export</strong> → GLTF, OBJ, PLY, STL, USDZ. Scene auto-saves every few seconds.</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">📜 Scripting (per-object JS)</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;">Right sidebar → <strong>SCRIPT</strong> tab → click <strong>New</strong>. Write JS that runs every frame (init, execute, keydown, etc). Built-in CodeMirror editor with autocomplete.</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">▶️ Play / VR Preview</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>Top menu → Play</strong> = run all object scripts. <strong>View → VR / AR</strong> = enter WebXR if headset connected. <strong>Examples</strong> menu has demo scenes.</p>
-                </div>
-                <div style="background: rgba(124,58,237,0.06); border: 1px solid rgba(124,58,237,0.25); border-radius: 8px; padding: 12px;">
-                  <h4 style="margin: 0 0 6px; color: #a78bfa; font-size: 0.78rem;">⌨️ Keyboard Shortcuts</h4>
-                  <p style="margin: 0; font-size: 0.7rem; color: var(--text-secondary); line-height: 1.5;"><strong>W</strong>=Move · <strong>E</strong>=Rotate · <strong>R</strong>=Scale · <strong>F</strong>=Focus selected · <strong>Ctrl+Z</strong>=Undo · <strong>Ctrl+Shift+Z</strong>=Redo · <strong>Delete</strong>=Remove · <strong>Ctrl+D</strong>=Duplicate · Drag=orbit · Scroll=zoom.</p>
-                </div>
-              </div>
-              <div style="background: rgba(251,191,36,0.06); border: 1px solid rgba(251,191,36,0.25); border-radius: 8px; padding: 10px 12px; font-size: 0.7rem; color: var(--text-secondary);">
-                💡 <strong>Tip:</strong> Editor auto-save ke <strong>browser localStorage</strong> — refresh page tetap aman. Buat permanent / share ke orang, pake <strong>File → Export → GLTF</strong>. Kalau panel/menu gak muncul: klik <strong>Hard Reload</strong> di atas (bust cache service worker).
-              </div>
-            </div>
-
-            <iframe id="builder-editor-iframe" src="/editor/" style="flex: 1; width: 100%; border: none; background: #0c1023;" data-subtab-iframe="editor" allow="fullscreen; xr-spatial-tracking; clipboard-read; clipboard-write; camera; microphone"></iframe>
-            <iframe id="builder-sculpt-iframe" src="about:blank" style="flex: 1; width: 100%; border: none; background: #0c1023; display: none;" data-subtab-iframe="sculpt" data-lazy-src="/sculpt/" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-            <iframe id="builder-blocks-iframe" src="about:blank" style="flex: 1; width: 100%; border: none; background: #0c1023; display: none;" data-subtab-iframe="blocks" data-lazy-src="/blocks/" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
-            <!-- BlockBench is GPL-3.0, loaded as a SEPARATE iframe (not linked into app.js) so our code stays unaffected. Source: https://github.com/JannisX11/blockbench — license retained in /blocks/. -->
-            <div id="builder-workbench-native" style="display: none; flex: 1; position: relative; background: #0a0a0b; overflow: hidden;">
-              <div id="workbench-canvas-host" style="position: absolute; inset: 0;"></div>
-              <div id="workbench-overlay" style="position: absolute; inset: 0; pointer-events: none;"></div>
-            </div>
-            <div id="builder-bridge-native" style="display: none; flex: 1; position: relative; background: #0a0a0b; overflow: auto;">
-              <div style="max-width: 720px; margin: 0 auto; padding: 28px 24px; font-family: Inter, sans-serif; color: #e5e5e7;">
-                <h2 style="margin: 0 0 4px; font-size: 1.15rem;">Local GPU &amp; Blender Bridge</h2>
-                <p style="margin: 0 0 20px; color: var(--text-secondary); font-size: 0.8rem;">Run real Blender on your own GPU and pull scenes straight into the Workbench — no server GPU needed.</p>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
-                  <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px;">
-                    <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #707074; margin-bottom: 8px;">Your GPU</div>
-                    <div id="bridge-gpu-val" style="font-size: 0.85rem;">—</div>
-                    <div id="bridge-webgpu-val" style="font-size: 0.7rem; color: #707074; margin-top: 4px;"></div>
-                  </div>
-                  <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px;">
-                    <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #707074; margin-bottom: 8px;">Blender Bridge</div>
-                    <div id="bridge-conn-val" style="font-size: 0.85rem;">—</div>
-                    <button id="bridge-recheck" style="margin-top: 10px; padding: 5px 10px; background: #1a1a1d; color: #b0b0b3; border: 1px solid #38383d; border-radius: 6px; cursor: pointer; font-size: 0.7rem;">Recheck</button>
-                  </div>
-                </div>
-                <button id="bridge-pull-btn" style="width: 100%; padding: 12px; background: #6b9a7e; color: #fff; border: none; border-radius: 10px; cursor: pointer; font-size: 0.85rem; font-weight: 600; margin-bottom: 16px;">⬇ Pull Blender scene → Workbench</button>
-                <div id="bridge-tools-card" style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px; margin-bottom: 18px; opacity: 0.4; pointer-events: none;">
-                  <div style="font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: #707074; margin-bottom: 10px;">Blender Tools — run on your Blender</div>
-                  <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;">
-                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="monkey" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">🐵 Monkey</button>
-                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="cube" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">◼ Cube</button>
-                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="sphere" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">⬤ Sphere</button>
-                    <button class="bridge-op" data-op="add_primitive" data-arg-kind="cylinder" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">▮ Cyl</button>
-                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="SUBSURF" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Subsurf</button>
-                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="MIRROR" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Mirror</button>
-                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="BEVEL" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Bevel</button>
-                    <button class="bridge-op" data-op="add_modifier" data-arg-mod="SOLIDIFY" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Solidify</button>
-                    <button class="bridge-op" data-op="shade" data-arg-smooth="1" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Smooth</button>
-                    <button class="bridge-op" data-op="apply_modifiers" style="padding:7px 4px;background:#1a1a1d;color:#e5e5e7;border:1px solid #38383d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Apply</button>
-                    <button class="bridge-op" data-op="delete_selected" style="padding:7px 4px;background:#2a1416;color:#e0a0a0;border:1px solid #5a2a2d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Del Sel</button>
-                    <button class="bridge-op" data-op="clear_scene" style="padding:7px 4px;background:#2a1416;color:#e0a0a0;border:1px solid #5a2a2d;border-radius:5px;cursor:pointer;font-size:0.68rem;">Clear</button>
-                  </div>
-                  <div style="font-size: 0.66rem; color: #707074; margin-top: 8px;">Each fires the REAL Blender operator on your machine, then re-pulls the scene. Your add-ons work too.</div>
-                </div>
-                <div style="background: #121214; border: 1px solid #2a2a2d; border-radius: 12px; padding: 16px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.7;">
-                  <div style="color: #e5e5e7; font-weight: 600; margin-bottom: 6px;">Setup (one time)</div>
-                  1. <a href="/worldtree_bridge.py" download style="color: #6b9a7e;">Download the Blender add-on</a><br>
-                  2. Blender → Edit → Preferences → Add-ons → Install → pick the file → enable <b>World-Tree Bridge</b><br>
-                  3. It runs on localhost:8777 → this panel shows <b>Connected</b> → click Pull.
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
 
         <!-- PANEL CONTENT: MULTIPLAYER ROOMS -->
         <section id="tab-rooms" class="tab-content">
@@ -1574,7 +1424,7 @@
     }
   </script>
   
-  <script src="js/app.js?v=20260611ai"></script>
+  <script src="js/app.js?v=20260616hdrihf"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">

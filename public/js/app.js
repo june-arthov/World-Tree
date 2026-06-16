@@ -1888,13 +1888,37 @@ function initBuilderEngine() {
   builderCamera.add(builderAudioListener);
 
   // 3. Renderer Setup — maxed for desktop quality
-  builderRenderer = new THREE.WebGLRenderer({
-    antialias: true,
-    alpha: true,
-    powerPreference: 'high-performance',
-    stencil: false,
-    logarithmicDepthBuffer: false
-  });
+  // 3. Renderer Setup - robust context creation with fallback.
+  // Firefox / hardware-accel-off / weak GPU otherwise throw an uncaught
+  // "Error creating WebGL context" that kills the whole room join.
+  builderRenderer = (function () {
+    var attempts = [
+      { antialias: true,  alpha: true, powerPreference: 'high-performance', stencil: false, logarithmicDepthBuffer: false },
+      { antialias: true,  alpha: true, powerPreference: 'default',          stencil: false, failIfMajorPerformanceCaveat: false },
+      { antialias: false, alpha: true, powerPreference: 'default',          failIfMajorPerformanceCaveat: false }
+    ];
+    for (var i = 0; i < attempts.length; i++) {
+      try {
+        var r = new THREE.WebGLRenderer(attempts[i]);
+        if (r && r.getContext()) { if (i > 0) console.warn('[builder] WebGL fell back to attempt ' + i); return r; }
+      } catch (e) { console.warn('[builder] WebGL attempt ' + i + ' failed: ' + (e && e.message)); }
+    }
+    return null;
+  })();
+  if (!builderRenderer) {
+    console.error('[builder] WebGL unavailable - no context could be created');
+    container.innerHTML =
+      '<div style="display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;height:100%;color:#cbd5e1;font-family:system-ui;text-align:center;padding:24px;">' +
+        '<div style="font-weight:600;font-size:1rem;">3D unavailable - WebGL could not start</div>' +
+        '<div style="font-size:0.85rem;opacity:0.85;max-width:440px;line-height:1.5;">' +
+          'Turn on hardware acceleration, then reload.<br>' +
+          'Firefox: Settings &rarr; General &rarr; Performance &rarr; enable "Use hardware acceleration", ' +
+          'or set <code style="color:#7dd3fc;">webgl.force-enabled=true</code> in ' +
+          '<code style="color:#7dd3fc;">about:config</code> and restart.' +
+        '</div>' +
+      '</div>';
+    return;
+  }
   builderRenderer.setSize(container.clientWidth, container.clientHeight);
   // Cap pixel ratio at 2 to balance 4K/Retina sharpness vs. shader cost
   builderRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -7329,6 +7353,45 @@ function broadcastPlayerPosition() {
   }));
 }
 
+// --- Networked VR pose (head + hands) ---
+// WebXR gives us 3 tracked poses: headset + 2 controllers. We broadcast them so
+// peers render a real head + floating hands (the Unity-template look), additive
+// to the existing light-orb body. World-space — room coords are shared.
+function _collectXRPose() {
+  if (!builderRenderer || !builderRenderer.xr || !builderRenderer.xr.isPresenting) return null;
+  try {
+    const cam = builderRenderer.xr.getCamera(builderCamera);
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    cam.matrixWorld.decompose(p, q, sc);
+    const out = { head: { p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w] } };
+    const keys = ['l', 'r'];
+    for (let i = 0; i < _xrControllers.length && i < 2; i++) {
+      const cp = new THREE.Vector3(), cq = new THREE.Quaternion(), cs = new THREE.Vector3();
+      _xrControllers[i].matrixWorld.decompose(cp, cq, cs);
+      out[keys[i]] = { p: [cp.x, cp.y, cp.z], q: [cq.x, cq.y, cq.z, cq.w] };
+    }
+    return out;
+  } catch (e) { return null; }
+}
+
+let _xrPoseBroadcastT = 0;
+function _xrPoseBroadcastTick() {
+  if (!builderRenderer || !builderRenderer.xr || !builderRenderer.xr.isPresenting) return;
+  if (!currentRoomSlug || !socket || socket.readyState !== WebSocket.OPEN) return;
+  const now = performance.now();
+  if (now - _xrPoseBroadcastT < 66) return; // ~15 Hz
+  _xrPoseBroadcastT = now;
+  const pose = _collectXRPose();
+  if (!pose || !pose.head) return;
+  socket.send(JSON.stringify({
+    type: 'player-move',
+    position: { x: pose.head.p[0], y: 0, z: pose.head.p[2] }, // orb sits under the head
+    rotation: { x: 0, y: 0, z: 0 },
+    animState: 'idle',
+    xr: pose,
+  }));
+}
+
 // --- Remote Avatar Rendering ---
 
 function onRemotePlayerJoin(player) {
@@ -7378,6 +7441,18 @@ function onRemotePlayerJoin(player) {
 
   builderScene.add(avatarGroup);
 
+  // VR rig: head + two hands, world-space, shown only when this peer is in VR.
+  const _rigColor = new THREE.Color(bodyColor);
+  const _rigMat = () => new THREE.MeshStandardMaterial({ color: _rigColor, emissive: _rigColor, emissiveIntensity: 0.45, roughness: 0.5, metalness: 0.1 });
+  const _headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), _rigMat());
+  const _visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0x05060c, emissive: 0x1a1f3a, emissiveIntensity: 0.6, roughness: 0.3 }));
+  _visor.position.set(0, 0.015, -0.12); _headMesh.add(_visor);
+  const _handGeo = new THREE.SphereGeometry(0.06, 14, 10);
+  const _handL = new THREE.Mesh(_handGeo, _rigMat());
+  const _handR = new THREE.Mesh(_handGeo.clone(), _rigMat());
+  [_headMesh, _handL, _handR].forEach(m => { m.visible = false; m.userData.isVRRigPart = true; m.userData.isRemoteAvatar = true; builderScene.add(m); });
+  avatarGroup.userData.vrRig = { head: _headMesh, l: _handL, r: _handR };
+
   remoteAvatars[player.id] = {
     mesh: avatarGroup,
     nameLabel: nameSprite,
@@ -7408,6 +7483,15 @@ function removeRemoteAvatarMesh(playerId) {
       trail.geometry.dispose();
       trail.material.dispose();
     }
+    const rig = avatar.mesh.userData && avatar.mesh.userData.vrRig;
+    if (rig) {
+      ['head', 'l', 'r'].forEach(k => {
+        const part = rig[k];
+        if (!part) return;
+        builderScene.remove(part);
+        part.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { Array.isArray(o.material) ? o.material.forEach(m => m.dispose()) : o.material.dispose(); } });
+      });
+    }
     builderScene.remove(avatar.mesh);
     avatar.mesh.traverse(child => {
       if (child.geometry) child.geometry.dispose();
@@ -7426,6 +7510,27 @@ function onRemotePlayerMove(data) {
   avatar.targetPos.set(data.position.x, data.position.y, data.position.z);
   avatar.targetRot.set(data.rotation.x, data.rotation.y, data.rotation.z);
   avatar.animState = data.animState || 'idle';
+
+  // Networked VR head + hands
+  const rig = (avatar.mesh && avatar.mesh.userData) ? avatar.mesh.userData.vrRig : null;
+  if (rig) {
+    const xr = data.xr;
+    if (xr && xr.head) {
+      [['head', xr.head], ['l', xr.l], ['r', xr.r]].forEach(([k, pose]) => {
+        const part = rig[k];
+        if (!part) return;
+        if (pose && pose.p) {
+          part.visible = true;
+          part.position.set(pose.p[0], pose.p[1], pose.p[2]);
+          if (pose.q) part.quaternion.set(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
+        } else { part.visible = false; }
+      });
+    } else {
+      if (rig.head) rig.head.visible = false;
+      if (rig.l) rig.l.visible = false;
+      if (rig.r) rig.r.visible = false;
+    }
+  }
 
   // Update HRTF spatial panner for this peer's voice so it sounds 3D-positioned
   if (voicePeers[data.playerId]) {
@@ -9901,16 +10006,18 @@ function _wtMountStatusBar() {
 // HDRI — environment map skybox + IBL via RGBELoader + PMREMGenerator
 // ==========================================================================
 const HDRI_PRESETS = [
-  { name: 'Studio',     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr' },
-  { name: 'Sunset',     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/venice_sunset_1k.hdr' },
-  { name: 'Pure Sky',   url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_43d_clear_puresky_1k.hdr' },
-  { name: 'Forest',     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/forest_slope_1k.hdr' },
-  { name: 'Night',      url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/moonlit_golf_1k.hdr' },
-  { name: 'Warehouse',  url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/empty_warehouse_01_1k.hdr' }
+  { name: 'Studio',     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/studio_small_09_4k.hdr' },
+  { name: 'Sunset',     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/venice_sunset_4k.hdr' },
+  { name: 'Pure Sky',   url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_43d_clear_puresky_4k.hdr' },
+  { name: 'Forest',     url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/forest_slope_4k.hdr' },
+  { name: 'Night',      url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/moonlit_golf_4k.hdr' },
+  { name: 'Warehouse',  url: 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/empty_warehouse_01_4k.hdr' }
 ];
 
 let _currentHdri = { url: null, intensity: 1.0 };
 let _hdriPmrem = null;
+let _hdriBgTex = null;   // raw equirect used as the SHARP visible sky
+let _hdriEnvMap = null;  // PMREM-prefiltered map used for IBL lighting only
 
 function _ensurePmrem() {
   if (!_hdriPmrem && builderRenderer) {
@@ -9926,6 +10033,8 @@ async function applyHdriToScene(url, intensity, opts) {
   if (!url) {
     builderScene.environment = null;
     builderScene.background = new THREE.Color(0x141417);
+    if (_hdriEnvMap) { _hdriEnvMap.dispose(); _hdriEnvMap = null; }
+    if (_hdriBgTex)  { _hdriBgTex.dispose();  _hdriBgTex = null; }
     _currentHdri = { url: null, intensity };
     if (builderRenderer) builderRenderer.toneMappingExposure = intensity;
     if (!opts || !opts.remote) _broadcastHdri();
@@ -9940,13 +10049,19 @@ async function applyHdriToScene(url, intensity, opts) {
   if (!pmrem) return;
   try {
     const tex = await new Promise((res, rej) => {
-      new THREE.RGBELoader().load(url, res, undefined, rej);
+      new THREE.RGBELoader().setDataType(THREE.HalfFloatType).load(url, (t)=>{ t.minFilter=THREE.LinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=false; res(t); }, undefined, rej);
     });
     tex.mapping = THREE.EquirectangularReflectionMapping;
+    // PMREM map drives image-based lighting (prefiltered/blurred — correct for IBL).
     const envMap = pmrem.fromEquirectangular(tex).texture;
-    tex.dispose();
-    builderScene.environment = envMap;
-    builderScene.background = envMap;
+    // Dispose the PREVIOUS frame's textures (not the new ones) to avoid GPU leak.
+    if (_hdriEnvMap && _hdriEnvMap !== envMap) { _hdriEnvMap.dispose(); }
+    if (_hdriBgTex && _hdriBgTex !== tex) { _hdriBgTex.dispose(); }
+    _hdriEnvMap = envMap;
+    _hdriBgTex = tex;
+    builderScene.environment = envMap;   // lighting
+    builderScene.background = tex;        // SHARP full-res sky (was the blurry PMREM map)
+    if ('backgroundBlurriness' in builderScene) builderScene.backgroundBlurriness = 0;
     if (builderRenderer) {
       builderRenderer.toneMappingExposure = Math.max(0.05, Math.min(4, intensity));
     }
@@ -11111,6 +11226,7 @@ async function enterXR(mode) {
     builderRenderer.setAnimationLoop(() => {
       try { _xrLocomotionTick(); } catch (e) { console.warn('XR locomotion error:', e); }
       try { _xrHeldBroadcastTick(); } catch (e) {}
+      try { _xrPoseBroadcastTick(); } catch (e) {}
       try { animateBuilder(); } catch (e) { console.error('XR loop error:', e); }
     });
 
@@ -11172,6 +11288,7 @@ function setupXRControllers() {
     const controller = builderRenderer.xr.getController(i);
     controller.addEventListener('selectstart', onXRSelectStart);
     controller.addEventListener('selectend',   onXRSelectEnd);
+    controller.addEventListener('squeezestart', onXRSqueezeStart);
     builderScene.add(controller);
 
     // Simple ray visualizer
@@ -11189,6 +11306,7 @@ function teardownXRControllers() {
   _xrControllers.forEach(c => {
     c.removeEventListener('selectstart', onXRSelectStart);
     c.removeEventListener('selectend', onXRSelectEnd);
+    c.removeEventListener('squeezestart', onXRSqueezeStart);
     if (builderScene) builderScene.remove(c);
   });
   _xrControllers = [];
@@ -11242,6 +11360,12 @@ function onXRSelectStart(event) {
   const controller = event.target;
   controller.userData.isSelecting = true;
   if (!builderScene) return;
+
+  // VR spawn palette takes priority: trigger over a palette row spawns it.
+  if (_vrPalette && _vrPalette.visible) {
+    const phit = _xrControllerRayIntersect(controller, [_vrPalette]);
+    if (phit.length && phit[0].uv) { _vrPaletteSelect(phit[0].uv); return; }
+  }
 
   // Build candidate list: room scene objects + spawned entities, NOT camera/lights/grid
   const candidates = [];
@@ -11761,6 +11885,39 @@ async function loadAndApplyRoomScene(slug) {
   // AI-built objects live in a separate small file — always apply after the
   // main scene so they survive the isRoomSceneObject purge in applyRoomSceneData.
   await loadAndApplyAiScene(slug);
+  await loadAndApplyLiveObjects(slug);
+}
+
+// Re-apply objects spawned/moved during previous collaborative sessions.
+// Server stores them in live-objects.json (overlay separate from scene.json).
+// uuid-dedup vs the live scene prevents double-spawns after a full editor save.
+async function loadAndApplyLiveObjects(slug) {
+  if (!builderScene) return;
+  try {
+    const res = await fetch('/api/rooms/' + encodeURIComponent(slug) + '/live-objects');
+    if (!res.ok) return;
+    const map = await res.json();
+    if (!map || typeof map !== 'object') return;
+    const loader = new THREE.ObjectLoader();
+    let n = 0;
+    Object.keys(map).forEach(uuid => {
+      const rec = map[uuid];
+      if (!rec || !rec.json) return;
+      if (builderScene.getObjectByProperty('uuid', uuid)) return; // already in scene
+      try {
+        const obj = loader.parse(rec.json);
+        obj.userData.isRoomSceneObject = true;
+        if (rec.position) obj.position.set(rec.position.x, rec.position.y, rec.position.z);
+        if (rec.rotation) obj.rotation.set(rec.rotation.x, rec.rotation.y, rec.rotation.z);
+        if (rec.scale)    obj.scale.set(rec.scale.x, rec.scale.y, rec.scale.z);
+        obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        builderScene.add(obj);
+        n++;
+      } catch (e) { console.warn('[live-objects] parse failed', e); }
+    });
+    if (typeof _refreshOutliner === 'function') _refreshOutliner();
+    console.log('[live-objects] applied ' + n + ' persisted object(s)');
+  } catch (e) { console.warn('[live-objects] load failed', e); }
 }
 
 // ==========================================================================
@@ -12402,4 +12559,139 @@ function applyRoomSceneData(data) {
     // Legacy format — entity list. Just log for now.
     console.log(`[WorldTree] Legacy scene format with ${data.entities.length} entities (loader not implemented for this path)`);
   }
+}
+
+
+// ==========================================================================
+// IN-VR SPAWN PALETTE — open with grip, point laser at a row, pull trigger to
+// spawn an uploaded GLB into the room. Spawns flow through spawnAssetIntoRoom,
+// so they broadcast to peers AND persist (live-objects.json). Build together.
+// ==========================================================================
+let _vrPalette = null;          // THREE.Mesh (canvas panel)
+let _vrPaletteCanvas = null;
+let _vrPaletteTex = null;
+let _vrPaletteAssets = [];      // [{filename, url}]
+let _vrPalettePage = 0;
+const _VR_PAGE = 8;
+const _VR_W = 512, _VR_H = 640, _VR_HEADER = 80, _VR_ROW = 64, _VR_NAV = 48;
+
+function onXRSqueezeStart() { toggleVRSpawnPalette(); }
+
+async function toggleVRSpawnPalette() {
+  if (_vrPalette) { closeVRSpawnPalette(); return; }
+  await openVRSpawnPalette();
+}
+
+async function openVRSpawnPalette() {
+  if (!builderScene || !builderRenderer) return;
+  // Fetch uploaded GLB/GLTF assets
+  try {
+    const res = await fetch('/api/assets?category=asset');
+    const list = res.ok ? await res.json() : [];
+    _vrPaletteAssets = (Array.isArray(list) ? list : (list.files || []))
+      .filter(f => /\.(glb|gltf)$/i.test(f.filename || f.name || ''))
+      .map(f => ({ filename: f.filename || f.name, url: f.url || ('/workspace/assets/' + (f.filename || f.name)) }));
+  } catch (e) { _vrPaletteAssets = []; }
+  _vrPalettePage = 0;
+
+  _vrPaletteCanvas = document.createElement('canvas');
+  _vrPaletteCanvas.width = _VR_W; _vrPaletteCanvas.height = _VR_H;
+  _vrPaletteTex = new THREE.CanvasTexture(_vrPaletteCanvas);
+  _vrPaletteTex.minFilter = THREE.LinearFilter;
+  const geo = new THREE.PlaneGeometry(0.5, 0.5 * (_VR_H / _VR_W));
+  const mat = new THREE.MeshBasicMaterial({ map: _vrPaletteTex, transparent: true, side: THREE.DoubleSide });
+  _vrPalette = new THREE.Mesh(geo, mat);
+  _vrPalette.userData.isVRPalette = true;
+  _vrPalette.renderOrder = 9999;
+
+  // Place ~1.1m in front of the user, at eye height, facing them.
+  const xrCam = (builderRenderer.xr && builderRenderer.xr.getCamera) ? builderRenderer.xr.getCamera(builderCamera) : builderCamera;
+  const camPos = new THREE.Vector3(); xrCam.getWorldPosition(camPos);
+  const camDir = new THREE.Vector3(); xrCam.getWorldDirection(camDir); camDir.y = 0;
+  if (camDir.lengthSq() < 1e-4) camDir.set(0, 0, -1);
+  camDir.normalize();
+  _vrPalette.position.copy(camPos).addScaledVector(camDir, 1.1);
+  _vrPalette.position.y = camPos.y - 0.05;
+  _vrPalette.lookAt(camPos);
+  builderScene.add(_vrPalette);
+
+  _drawVRPalette();
+}
+
+function closeVRSpawnPalette() {
+  if (!_vrPalette) return;
+  if (_vrPalette.parent) _vrPalette.parent.remove(_vrPalette);
+  _vrPalette.geometry?.dispose();
+  _vrPalette.material?.dispose();
+  _vrPaletteTex?.dispose();
+  _vrPalette = null; _vrPaletteCanvas = null; _vrPaletteTex = null;
+}
+
+function _drawVRPalette() {
+  if (!_vrPaletteCanvas) return;
+  const ctx = _vrPaletteCanvas.getContext('2d');
+  const W = _VR_W, H = _VR_H;
+  ctx.clearRect(0, 0, W, H);
+  // bg
+  ctx.fillStyle = 'rgba(8,12,30,0.96)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, W - 4, H - 4);
+  // header
+  ctx.fillStyle = '#a78bfa'; ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.fillText('SPAWN OBJECT', 24, 50);
+  ctx.fillStyle = '#7d8bb0'; ctx.font = '18px system-ui, sans-serif';
+  ctx.fillText('point + trigger \u00b7 grip to close', 24, 72);
+
+  const pageAssets = _vrPaletteAssets.slice(_vrPalettePage * _VR_PAGE, _vrPalettePage * _VR_PAGE + _VR_PAGE);
+  if (!_vrPaletteAssets.length) {
+    ctx.fillStyle = '#cbd5e1'; ctx.font = '20px system-ui, sans-serif';
+    ctx.fillText('No GLB assets uploaded yet.', 24, _VR_HEADER + 50);
+    ctx.fillText('Upload on desktop first.', 24, _VR_HEADER + 84);
+  }
+  pageAssets.forEach((a, i) => {
+    const y = _VR_HEADER + i * _VR_ROW;
+    ctx.fillStyle = (i % 2 === 0) ? 'rgba(167,139,250,0.10)' : 'rgba(167,139,250,0.04)';
+    ctx.fillRect(8, y + 4, W - 16, _VR_ROW - 8);
+    ctx.fillStyle = '#e5e9f5'; ctx.font = '22px system-ui, sans-serif';
+    let name = a.filename.replace(/\.(glb|gltf)$/i, '');
+    if (name.length > 26) name = name.slice(0, 25) + '\u2026';
+    ctx.fillText('\ud83d\udce6  ' + name, 24, y + _VR_ROW / 2 + 8);
+  });
+  // nav
+  const navY = H - _VR_NAV;
+  ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(0, navY, W, _VR_NAV);
+  const pages = Math.max(1, Math.ceil(_vrPaletteAssets.length / _VR_PAGE));
+  ctx.fillStyle = '#a78bfa'; ctx.font = 'bold 22px system-ui, sans-serif';
+  ctx.fillText('\u25c0 PREV', 24, navY + 32);
+  ctx.textAlign = 'right'; ctx.fillText('NEXT \u25b6', W - 24, navY + 32);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#7d8bb0'; ctx.font = '18px system-ui, sans-serif';
+  ctx.fillText((_vrPalettePage + 1) + ' / ' + pages, W / 2, navY + 31);
+  ctx.textAlign = 'left';
+  if (_vrPaletteTex) _vrPaletteTex.needsUpdate = true;
+}
+
+function _vrPaletteSelect(uv) {
+  // uv: (0,0) bottom-left .. (1,1) top-left of plane. Convert to canvas pixels.
+  const px = uv.x * _VR_W;
+  const py = (1 - uv.y) * _VR_H;
+  const navY = _VR_H - _VR_NAV;
+  const pages = Math.max(1, Math.ceil(_vrPaletteAssets.length / _VR_PAGE));
+  if (py >= navY) {
+    if (px < _VR_W / 2) { if (_vrPalettePage > 0) { _vrPalettePage--; _drawVRPalette(); } }
+    else { if (_vrPalettePage < pages - 1) { _vrPalettePage++; _drawVRPalette(); } }
+    return;
+  }
+  if (py < _VR_HEADER) return;
+  const row = Math.floor((py - _VR_HEADER) / _VR_ROW);
+  const idx = _vrPalettePage * _VR_PAGE + row;
+  const asset = _vrPaletteAssets[idx];
+  if (!asset) return;
+  // brief visual ack
+  try {
+    const ctx = _vrPaletteCanvas.getContext('2d');
+    const y = _VR_HEADER + row * _VR_ROW;
+    ctx.fillStyle = 'rgba(16,185,129,0.35)'; ctx.fillRect(8, y + 4, _VR_W - 16, _VR_ROW - 8);
+    if (_vrPaletteTex) _vrPaletteTex.needsUpdate = true;
+  } catch (e) {}
+  if (typeof spawnAssetIntoRoom === 'function') spawnAssetIntoRoom(asset.url, asset.filename);
 }

@@ -119,6 +119,16 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
     });
   });
 
+  // Live-objects overlay (collaborative spawn/move/delete; survives reload)
+  app.get('/api/rooms/:slug/live-objects', (req, res) => {
+    const room = rooms[req.params.slug];
+    if (!room) return res.status(404).json({ error: 'Room not found' });
+    const f = path.join(ROOMS_DIR, req.params.slug, 'live-objects.json');
+    if (!fs.existsSync(f)) return res.json({});
+    res.type('application/json');
+    res.sendFile(f, (e) => { if (e && !res.headersSent) res.status(500).json({ error: 'read failed' }); });
+  });
+
   // Save room scene
   app.post('/api/rooms/:slug/scene', (req, res) => {
     const room = rooms[req.params.slug];

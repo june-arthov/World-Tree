@@ -2,6 +2,47 @@ const path = require('path');
 const fs = require('fs');
 const { verifySupabaseToken } = require('../auth');
 
+// ── Live object overlay persistence (collaborative VR/room builds) ──────────
+// room-object-sync edits are otherwise broadcast-only and vanish on reload.
+// We keep a lightweight per-room overlay (uuid -> {json,position,rotation,scale})
+// persisted to live-objects.json, SEPARATE from the heavy editor scene.json.
+const _liveObjects = Object.create(null);
+const _liveSaveTimers = Object.create(null);
+function _liveMap(ROOMS_DIR, slug) {
+  if (_liveObjects[slug]) return _liveObjects[slug];
+  let m = Object.create(null);
+  try {
+    const f = require('path').join(ROOMS_DIR, slug, 'live-objects.json');
+    if (require('fs').existsSync(f)) { const j = JSON.parse(require('fs').readFileSync(f, 'utf8')); if (j && typeof j === 'object') m = j; }
+  } catch (e) { /* corrupt -> start empty */ }
+  _liveObjects[slug] = m;
+  return m;
+}
+function _persistLiveObject(ROOMS_DIR, saveJsonAtomic, slug, action, uuid, od) {
+  if (!uuid || !slug) return;
+  const m = _liveMap(ROOMS_DIR, slug);
+  if (action === 'spawn' && od.json) {
+    m[uuid] = { json: od.json };
+    if (od.position) m[uuid].position = od.position;
+    if (od.rotation) m[uuid].rotation = od.rotation;
+    if (od.scale)    m[uuid].scale = od.scale;
+  } else if (action === 'move' && m[uuid]) {
+    if (od.position) m[uuid].position = od.position;
+    if (od.rotation) m[uuid].rotation = od.rotation;
+    if (od.scale)    m[uuid].scale = od.scale;
+  } else if (action === 'delete') {
+    if (!m[uuid]) return;
+    delete m[uuid];
+  } else {
+    return; // move of an object we never tracked (e.g. editor scene object)
+  }
+  clearTimeout(_liveSaveTimers[slug]);
+  _liveSaveTimers[slug] = setTimeout(() => {
+    try { saveJsonAtomic(require('path').join(ROOMS_DIR, slug, 'live-objects.json'), _liveObjects[slug] || {}); }
+    catch (e) { console.warn('[live-objects] save failed for ' + slug + ':', e.message); }
+  }, 1500);
+}
+
 const ALLOWED_WS_TYPES = new Set([
   'auth', 'room-rejoin',
   'chat-message', 'update-tasks', 'server-action',
@@ -206,7 +247,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._playerData.position = data.position;
         ws._playerData.rotation = data.rotation;
         ws._playerData.animState = data.animState || 'idle';
-        broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle' }, ws);
+        broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null }, ws);
       }
 
       // Room chat
@@ -233,6 +274,8 @@ module.exports = function handleConnection(ws, req, ctx) {
           roomObjSeq[ws._roomSlug][uuid] = seq;
         }
         if (data.action === 'delete' && uuid && roomObjSeq[ws._roomSlug]) delete roomObjSeq[ws._roomSlug][uuid];
+        // Persist so collaborative builds survive reload / rejoin.
+        try { _persistLiveObject(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, uuid, od); } catch (e) { /* non-fatal */ }
         broadcastToRoom(ws._roomSlug, { type: 'room-object-sync', action: data.action, objectData: od, seq, playerId: ws._id }, ws);
       }
 
