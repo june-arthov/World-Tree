@@ -53,13 +53,38 @@
       for (var k = 0; k < done.length; k++) restore(done[k]);
       return;
     }
-    // 1) lift the room HUD bar group above the clutter so Leave is always reachable
+    var all = document.body.getElementsByTagName('*');
+
+    // 1) NORMALIZE Z-INDEX into clean tiers (kills the z:99999/100001 war).
+    //    overlay(fullscreen) > HUD > modal(centered) > panel > docked buttons.
+    var vw = window.innerWidth, vh = window.innerHeight;
+    for (var z = 0; z < all.length; z++) {
+      var e = all[z];
+      if (skip(e)) continue;
+      var cs = window.getComputedStyle(e);
+      if (cs.position !== 'fixed' && cs.position !== 'absolute') continue;
+      if (cs.display === 'none') continue;
+      var rr = e.getBoundingClientRect();
+      if (rr.width < 14 || rr.height < 14) continue;
+      if (rr.width <= 56 && rr.height <= 56) continue;        // small buttons -> dock pass below
+      var tier;
+      if (rr.width > vw * 0.8 && rr.height > vh * 0.8) tier = 9600;        // fullscreen overlay
+      else {
+        var cx = rr.left + rr.width / 2, cy = rr.top + rr.height / 2;
+        var centered = Math.abs(cx - vw / 2) < 140 && Math.abs(cy - vh / 2) < 160;
+        tier = (centered && rr.width >= 200) ? 9400 : 9200;               // modal : panel
+      }
+      save(e);
+      e.style.setProperty('z-index', String(tier), 'important');
+    }
+
+    // 2) lift the room HUD bar group just under overlays so Leave is always reachable
     ['room-hud-bar', 'hud-player-list-panel', 'hud-leave-menu'].forEach(function (id) {
       var h = document.getElementById(id);
-      if (h) h.style.setProperty('z-index', '99000', 'important');
+      if (h) { save(h); h.style.setProperty('z-index', '9500', 'important'); }
     });
-    // 2) dock the small floating buttons into a right-edge column
-    var all = document.body.getElementsByTagName('*');
+
+    // 3) dock the small floating buttons into a right-edge column
     var items = [];
     for (var i = 0; i < all.length; i++) { if (isDockable(all[i])) items.push(all[i]); }
     // stable order by id so they don't reshuffle each pass
