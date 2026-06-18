@@ -7,7 +7,9 @@
 (function () {
   var ALLOW_ID = {
     'room-viewport-host': 1, 'room-hud-overlay': 1, 'rnd-toolbar': 1,
-    'mobile-hamburger': 1, 'mobile-builder-toggle': 1
+    'mobile-hamburger': 1, 'mobile-builder-toggle': 1,
+    // legit dashboard modals/toasts (opened on user action — must NOT be gated)
+    'task-detail-overlay': 1, 'create-room-modal': 1, 'save-toast': 1
   };
   var ALLOW_TAG = { SCRIPT: 1, STYLE: 1, LINK: 1, NOSCRIPT: 1, CANVAS: 1 };
 
@@ -36,20 +38,33 @@
       if (el.getAttribute('data-roomgated') === '1') continue;
       if (allowed(el)) continue;
       var s = window.getComputedStyle(el);
-      if ((s.position === 'fixed' || s.position === 'absolute') && s.display !== 'none') {
+      // Gate fixed/absolute body-level UI even if currently display:none — modules
+      // mount panels hidden then SHOW them after our sweep, leaking on login/dashboard.
+      // Locking display:none !important means a later module .style.display='flex'
+      // can't override it (no !important on their side). Restored on room-open.
+      if (s.position === 'fixed' || s.position === 'absolute') {
         el.setAttribute('data-roomgated', '1');
         el.style.setProperty('display', 'none', 'important');
       }
     }
   }
 
+  var _t = null;
   function run() { try { sweep(); } catch (e) {} }
+  function runDebounced() { if (_t) return; _t = setTimeout(function () { _t = null; run(); }, 200); }
 
   document.addEventListener('DOMContentLoaded', run);
   window.addEventListener('load', run);
   window.addEventListener('hashchange', function () { setTimeout(run, 60); });
   // modules mount via staggered setTimeouts — re-sweep a few times to catch them
   [600, 1500, 3500, 7000, 12000].forEach(function (t) { setTimeout(run, t); });
-  // expose for manual re-run / debugging
-  window._roomUIGate = run;
+
+  // Continuous catch: modules add/show panels long after load (esp. on dashboard).
+  // Observe body for new nodes and re-gate (debounced). Legit modals are in
+  // ALLOW_ID so they stay clickable. In a room (room-open) sweep() restores all.
+  try {
+    new MutationObserver(runDebounced).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+
+  window._roomUIGate = run;   // manual re-run / debug
 })();
