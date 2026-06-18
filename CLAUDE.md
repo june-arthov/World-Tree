@@ -20,11 +20,17 @@ Web-based 3D social space / metaverse. Browser client: vanilla JS SPA, Three.js 
 - `public/js/*.js` — ~33 feature modules (jelly-*, axiohm-meters, dreamseed-registry, timeline, room-export, room-chat-v3, terminal-panel, vr-system, npc-bots, etc). Each often self-mounts a floating toolbar.
 - Room data: `game-workspace/rooms/<slug>/{meta.json,scene.json,live-objects.json}`.
 
-## How edits go LIVE (you are ON the server — no pull/push needed)
-- **Static files** (`public/**`): edit → live on browser reload. For `public/js/app.js`, BUMP the cache-bust query in `public/index.html` (`app.js?v=...`) so browsers refetch. `index.html` itself is served no-cache.
-- **Server files** (`server/**`): edit → run `pm2 restart dashboard` to apply. This briefly drops WS users (they auto-reconnect). ALWAYS `node --check <file>` before restarting. BACK UP first: `cp file file.bak-$(date +%s)`.
-- **nginx**: edit under `/etc/nginx/sites-available/xibudojo.com`. ALWAYS `nginx -t` before `systemctl reload nginx`. Back up first. Rollback = restore .bak + reload.
-- This is PRODUCTION with real users + a human collaborator editing too. Coordinate, back up, never push blind, prefer additive changes.
+## ⚠️ SAFETY WORKFLOW (MANDATORY — this is PRODUCTION, 3 people edit it)
+This repo is now a **git repo** (`/root/dashboard_v3`). Git is your safety net — USE IT.
+1. **Before editing anything:** `git status` (see what others changed) and `git pull`-equivalent awareness — you, a human collaborator, and a local-machine Claude all edit these files. Pull/refresh your understanding first; never assume the file is what you last saw.
+2. **Make SMALL changes**, then immediately: `git add -A && git commit -m "what+why"`. Commit often so any breakage is one `git revert`/`git reset --hard HEAD~1` away.
+3. **Server-code changes (`server/**`): NEVER run raw `pm2 restart`.** Run **`cd /root/dashboard_v3 && ./safe-restart.sh`** — it syntax-gates every server JS (`node --check`), git-snapshots, restarts, health-checks, and tells you how to revert if health != 200.
+4. **Static changes (`public/**`):** just reload the browser. For `public/js/app.js`, BUMP the cache-bust query in `public/index.html` (`app.js?v=...`).
+5. **nginx:** ALWAYS `nginx -t` before `systemctl reload nginx`. Back up first.
+6. **After any change: VERIFY.** Hit `/api/health` (200?), and actually test the feature in the browser. A change isn't done until verified live.
+7. If you broke something: `git log --oneline`, then `git reset --hard <last-good>` && `./safe-restart.sh`. Don't pile fixes on a broken state.
+
+PAST INCIDENTS (learn from these): a careless edit left `app`/`DATA_DIR` out of scope in `index.js` → crash-loop → rooms dead. Removing a DOM node (`#terminal-prompt-user`) without removing its `.textContent` setter in `updateUserProfileUI()` → threw → aborted init → WebSocket never connected. Both would have been caught by syntax-gate + verify-after.
 
 ## Current state (already fixed — do NOT redo)
 - VR locomotion = **thumbstick** (axes), trigger=grab, grip=palette (was overloaded, broke movement when objects present).
@@ -44,3 +50,18 @@ Next focus = D (UX): the room UI is cluttered because ~33 modules each mount the
 
 ## Safety
 Production + real users. Don't expose secrets (plaintext root passwords exist in home-dir scripts — tech debt, don't propagate). Confirm before destructive/irreversible ops. Keep nginx + pm2 healthy (test before reload/restart).
+
+## ⚠️ WEBSITE STRUCTURE — READ BEFORE WRITING ANY CLIENT CODE (stop the mess)
+The client is `public/index.html` (3 views: landing / login / dashboard via a hash Router) + `public/js/app.js` (the ~12k-line CORE: room, builder, VR, voice, multiplayer, WS) + **~100 feature modules in `public/js/*.js`**. The room is a full-screen body-level overlay (`#room-viewport-host` + `#room-hud-overlay`) shown when `currentRoomSlug` is set; `body.room-open` marks in-room.
+
+**The modules are a MESS (sprawl).** See `/root/dashboard_v3/MODULE-INVENTORY.md` for the full map: ~30 core, ~12 DUPLICATE groups (4 camera systems, 4 menu bars, 4 panel frameworks, 3 perf optimizers, 3 scene-analyzers…), ~30 experimental/lore. DO NOT add to the sprawl.
+
+### Hard rules to NOT make it worse (these caused real outages/errors):
+1. **Don't create a new module for something that exists.** Search first (`grep -rl "<feature>" public/js`). Reuse/extend the existing one. We already have 4 cameras, 4 menubars, 4 panel systems — adding a 5th is the disease, not the cure.
+2. **Null-guard the engine globals — THE #1 bug here.** `builderScene/builderCamera/builderRenderer` are `null` until a room/builder loads, and are exposed on `window`. The pattern `if (typeof builderScene !== 'undefined')` is WRONG — `typeof null !== 'undefined'` is TRUE, so it still runs and `null.traverse()` throws in loops (this flooded the console + tanked perf for a day). ALWAYS: `if (!builderScene) return;` (or `&& builderScene` / `window.builderScene && ...`). Same for Camera/Renderer. Never call `.traverse/.add/.setFromCamera/.setPixelRatio` without a truthy check.
+3. **Don't leak UI onto landing/dashboard.** A module that mounts a fixed/absolute panel/button to `document.body` shows on EVERY page. If it's a room/builder tool, it must be hidden outside a room. The gate is CSS `body:not(.room-open) #yourId { display:none !important }` in index.html + the `room-ui-gate.js` catch-all. Best: give room UI the class `.scape-ui`, or append it inside `#room-hud-overlay` (auto-hidden outside rooms). Add new panel ids to the gate.
+4. **Verify after EVERY change.** Static change → reload the actual page + open the browser console: ZERO `Uncaught` errors is the bar. Server change → `./safe-restart.sh` (it syntax-gates + health-checks). A change isn't done until the console is clean and the feature works live.
+5. **Don't spam the main loop.** Modules that run scene logic every frame / on tight setInterval (bot swarm, wishlist, morton re-index, arxiv fetches) cause jank. Throttle to seconds, gate on `body.room-open`, and never fetch cross-origin APIs that will CORS-fail on a loop.
+6. **Keep cohesion.** Match the existing dark theme tokens (`theme-override.js`). Don't hardcode absurd z-index (we had a 10-way z:99999 war + 100001) — use sane tiers. Don't pile panels at the same corner.
+
+When asked to "add a feature": first read MODULE-INVENTORY.md + grep for an existing owner, prefer extending it, null-guard all engine access, gate the UI to the room, then verify the console is clean.
