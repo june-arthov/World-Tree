@@ -110,7 +110,7 @@
     settings = settings || _settings;
 
     // Camera FOV
-    var cam = (typeof builderCamera !== "undefined") ? builderCamera : (window.camera || window.builderCamera);
+    var cam = (typeof builderCamera !== "undefined" && builderCamera) ? builderCamera : (window.camera || window.builderCamera);
     if (cam && cam.fov !== undefined) {
       cam.fov = settings.fov;
       cam.updateProjectionMatrix();

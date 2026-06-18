@@ -175,7 +175,7 @@
       });
 
       // Mirror Law: what camera observes, awakens
-      var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+      var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
       if (cam && this._visGroup) {
         this._nodes.forEach(function(node, i) {
           var dist = cam.position.distanceTo(new THREE.Vector3(node.x, node.y, node.z));
@@ -276,7 +276,7 @@
   //  RENDER LOOP
   // ═══════════════════════════════════════════
   setInterval(function() {
-    var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+    var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
     MirrorLaw.observe(cam);
     MirrorLaw.decay();
     DreamfieldScape.update(0.1);

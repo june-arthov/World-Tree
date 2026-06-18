@@ -59,7 +59,7 @@
   }
 
   function updatePositions() {
-    if (typeof builderCamera === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
+    if (typeof builderCamera === 'undefined' || !builderCamera || typeof builderScene === 'undefined' || !builderScene) return;
 
     builderScene.traverse(function(o) {
       var botId = o.userData ? (o.userData.personality || o.userData.npcId) : null;

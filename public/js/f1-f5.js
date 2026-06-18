@@ -140,7 +140,7 @@
           document.body.appendChild(p._label);
         }
         // Update label position
-        if (p._label && typeof builderCamera !== 'undefined') {
+        if (p._label && typeof builderCamera !== 'undefined' && builderCamera) {
           var pos = p.position.clone(); pos.y += 1;
           var proj = pos.clone().project(builderCamera);
           if (proj.z > 0 && proj.z < 1) {

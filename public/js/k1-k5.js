@@ -7,14 +7,14 @@
     _bookmarks: [],
     init: function() { try { this._bookmarks = JSON.parse(localStorage.getItem('scape-bookmarks')||'[]'); } catch(e) { this._bookmarks = []; } },
     save: function(name) {
-      if (typeof builderCamera === 'undefined') return;
+      if (typeof builderCamera === 'undefined' || !builderCamera) return;
       this._bookmarks.push({ name: name || ('View '+(this._bookmarks.length+1)), pos: [builderCamera.position.x, builderCamera.position.y, builderCamera.position.z], time: Date.now() });
       if (this._bookmarks.length > 20) this._bookmarks.shift();
       this._persist();
       if (window.TaskBar) window.TaskBar.done('📍 ' + name);
     },
     jump: function(idx) {
-      var b = this._bookmarks[idx]; if (!b || typeof builderCamera === 'undefined') return;
+      var b = this._bookmarks[idx]; if (!b || typeof builderCamera === 'undefined' || !builderCamera) return;
       builderCamera.position.set(b.pos[0], b.pos[1], b.pos[2]);
       if (window.OrbitControls && window.OrbitControls.target) window.OrbitControls.target.set(b.pos[0], b.pos[1]-1, b.pos[2]-3);
       if (window.TaskBar) window.TaskBar.done('📍 Jumped: ' + b.name);

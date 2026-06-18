@@ -58,7 +58,7 @@
         });
 
         // Camera position
-        if (typeof builderCamera !== 'undefined') {
+        if (typeof builderCamera !== 'undefined' && builderCamera) {
           var camX = cx + builderCamera.position.x * scale;
           var camY = cy - builderCamera.position.z * scale;
           ctx.fillStyle = '#00ff88'; ctx.beginPath(); ctx.arc(camX, camY, 4, 0, Math.PI*2); ctx.fill();

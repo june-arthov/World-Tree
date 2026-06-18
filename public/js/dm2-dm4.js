@@ -269,7 +269,7 @@
     });
 
     // Update Cloud awareness from camera
-    var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+    var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
     if (cam) CloudAwareness.updateFrustum(cam);
 
   }, 2000);

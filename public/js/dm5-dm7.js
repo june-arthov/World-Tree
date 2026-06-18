@@ -87,7 +87,7 @@
       
       ctx2d.clearRect(0, 0, this._canvas.width, this._canvas.height);
 
-      var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+      var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
       if (!cam) return;
 
       var nodes = this._activeNodes.slice(0, 200); // Cap at 200 splats

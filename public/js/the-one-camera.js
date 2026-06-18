@@ -28,12 +28,12 @@
 
   // Get active camera
   function getCamera() {
-    return typeof builderCamera !== 'undefined' ? builderCamera : null;
+    return typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
   }
 
   // Get active renderer
   function getRenderer() {
-    return typeof builderRenderer !== 'undefined' ? builderRenderer : null;
+    return typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer : null;
   }
 
   // Backup ambient light reference from first scene

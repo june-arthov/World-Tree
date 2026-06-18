@@ -90,7 +90,7 @@
     }
 
     // 5: Check builderRenderer
-    if (typeof builderRenderer !== 'undefined') {
+    if (typeof builderRenderer !== 'undefined' && builderRenderer) {
       report.push('✅ builderRenderer: ' + builderRenderer.domElement.width + 'x' + builderRenderer.domElement.height);
       
       // Check if there are multiple renderers

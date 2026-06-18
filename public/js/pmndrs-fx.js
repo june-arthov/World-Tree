@@ -84,9 +84,9 @@
     if (!EC.EffectComposer) { console.log('[PMNDRS] No EffectComposer available'); return false; }
 
     var cam = (window._camGetActive && window._camGetActive()) || 
-              (typeof builderCamera !== 'undefined' ? builderCamera : null);
+              (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
     var scene = typeof builderScene !== 'undefined' && builderScene ? builderScene : null;
-    var renderer = typeof builderRenderer !== 'undefined' ? builderRenderer : null;
+    var renderer = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer : null;
 
     if (!cam || !scene || !renderer) { console.log('[PMNDRS] Missing cam/scene/renderer'); return false; }
 
@@ -126,7 +126,7 @@
   // ═══════════════════════════════════════════
   function hookRender() {
     if (!_composer) return;
-    if (typeof builderRenderer === 'undefined') return;
+    if (typeof builderRenderer === 'undefined' || !builderRenderer) return;
 
     // Only hook if not already hooked
     if (builderRenderer._pmndrsHooked) return;
@@ -161,7 +161,7 @@
       _glitchEffect.strength.y = _settings.glitch ? 0.04 : 0;
     }
     // FOV
-    var cam = (typeof builderCamera !== 'undefined' ? builderCamera : null);
+    var cam = (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
     if (cam && cam.fov) { cam.fov = _settings.fov; cam.updateProjectionMatrix(); }
     // Wireframe
     if (typeof builderScene !== 'undefined' && builderScene) {

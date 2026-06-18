@@ -195,7 +195,7 @@
 
     // Anchor a panel to a 3D world position
     anchor: function(panelEl, worldPos, offsetY) {
-      if (!panelEl || typeof builderCamera === 'undefined') return;
+      if (!panelEl || typeof builderCamera === 'undefined' || !builderCamera) return;
       offsetY = offsetY || 0;
       
       var anchor = { el: panelEl, pos: worldPos.clone(), offsetY: offsetY };
@@ -206,7 +206,7 @@
 
     // Update all anchored panels to track their 3D positions
     update: function() {
-      if (typeof builderCamera === 'undefined') return;
+      if (typeof builderCamera === 'undefined' || !builderCamera) return;
       
       this._anchors.forEach(function(a) {
         if (!a.el || !a.el.parentNode) return;
