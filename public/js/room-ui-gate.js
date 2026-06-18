@@ -9,15 +9,20 @@
     'room-viewport-host': 1, 'room-hud-overlay': 1, 'rnd-toolbar': 1,
     'mobile-hamburger': 1, 'mobile-builder-toggle': 1,
     // legit dashboard modals/toasts (opened on user action — must NOT be gated)
-    'task-detail-overlay': 1, 'create-room-modal': 1, 'save-toast': 1
+    'task-detail-overlay': 1, 'create-room-modal': 1, 'save-toast': 1,
+    // legit canvases: landing particle bg + the 3D renderer host
+    'particle-canvas': 1, 'canvas-container': 1
   };
-  var ALLOW_TAG = { SCRIPT: 1, STYLE: 1, LINK: 1, NOSCRIPT: 1, CANVAS: 1 };
+  // NOTE: CANVAS is NOT blanket-allowed — modules drop room minimap/PiP canvases
+  // (navigator-canvas, percy-pip-canvas, etc) on body that must be gated.
+  var ALLOW_TAG = { SCRIPT: 1, STYLE: 1, LINK: 1, NOSCRIPT: 1 };
 
   function allowed(el) {
     if (ALLOW_TAG[el.tagName]) return true;
     if (el.id && ALLOW_ID[el.id]) return true;
     if (el.classList && el.classList.contains('view')) return true;
     if (el.closest && el.closest('.view')) return true;   // dashboard/landing/login content
+    if (el.closest && el.closest('#canvas-container')) return true; // the 3D renderer canvas
     return false;
   }
 
