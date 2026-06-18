@@ -1923,6 +1923,15 @@ function initBuilderEngine() {
     }
     return null;
   })();
+  // Expose engine globals — many feature modules reference window.builderCamera /
+  // window.builderScene / window.builderRenderer / window.camera. They're module
+  // `let`s here, so those refs were undefined → raycaster.setFromCamera(mouse,
+  // undefined) threw in loops (e.g. bot-possession wireBillboards). This makes
+  // those modules' raycasts actually work instead of crashing.
+  window.builderScene = builderScene;
+  window.builderCamera = builderCamera;
+  window.camera = builderCamera;
+  window.builderRenderer = builderRenderer;
   if (!builderRenderer) {
     console.error('[builder] WebGL unavailable - no context could be created');
     container.innerHTML =
