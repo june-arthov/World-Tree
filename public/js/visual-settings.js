@@ -117,7 +117,7 @@
     }
 
     // Fog
-    if (typeof builderScene !== 'undefined' && builderScene.fog) {
+    if (typeof builderScene !== 'undefined' && builderScene && builderScene.fog) {
       if (!settings.fogEnabled) {
         builderScene.fog = null;
       } else if (builderScene.fog) {

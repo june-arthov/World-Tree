@@ -64,7 +64,7 @@
 
     // Try to set the main render target camera
     // Try known patterns for OrbitControls target
-    if (typeof builderControls !== 'undefined' && builderControls.object) {
+    if (typeof builderControls !== 'undefined' && builderControls && builderControls.object) {
       builderControls.object = _currentCamera;
       console.log('[CamSwitch] Set OrbitControls.object to', _allCameras[idx].name);
     }

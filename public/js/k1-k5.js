@@ -197,11 +197,11 @@
     _activate: function() {
       this._active = true;
       // Reduce pixel ratio
-      if (typeof builderRenderer !== 'undefined' && builderRenderer.setPixelRatio) {
+      if (typeof builderRenderer !== 'undefined' && builderRenderer && builderRenderer.setPixelRatio) {
         builderRenderer.setPixelRatio(Math.max(0.5, this._originalPixelRatio * 0.5));
       }
       // Disable shadows
-      if (typeof builderRenderer !== 'undefined' && builderRenderer.shadowMap) {
+      if (typeof builderRenderer !== 'undefined' && builderRenderer && builderRenderer.shadowMap) {
         builderRenderer.shadowMap.enabled = false;
       }
       // Hide particles
@@ -211,10 +211,10 @@
 
     _deactivate: function() {
       this._active = false;
-      if (typeof builderRenderer !== 'undefined' && builderRenderer.setPixelRatio) {
+      if (typeof builderRenderer !== 'undefined' && builderRenderer && builderRenderer.setPixelRatio) {
         builderRenderer.setPixelRatio(this._originalPixelRatio);
       }
-      if (typeof builderRenderer !== 'undefined' && builderRenderer.shadowMap) {
+      if (typeof builderRenderer !== 'undefined' && builderRenderer && builderRenderer.shadowMap) {
         builderRenderer.shadowMap.enabled = true;
       }
       if (window.Particles && window.Particles._system) window.Particles._system.visible = true;

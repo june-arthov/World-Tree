@@ -154,7 +154,7 @@
     }
 
     // Take screenshot for preview
-    if (typeof builderRenderer !== 'undefined' && builderRenderer.domElement) {
+    if (typeof builderRenderer !== 'undefined' && builderRenderer && builderRenderer.domElement) {
       var a = document.createElement('a');
       a.href = builderRenderer.domElement.toDataURL('image/png');
       a.download = slug + '-preview.png';

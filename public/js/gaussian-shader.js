@@ -146,7 +146,7 @@
 
       // View-projection from builderCamera
       var proj = new Float32Array(16);
-      if (typeof builderCamera !== 'undefined' && builderCamera.projectionMatrix && builderCamera.matrixWorldInverse) {
+      if (typeof builderCamera !== 'undefined' && builderCamera && builderCamera.projectionMatrix && builderCamera.matrixWorldInverse) {
         var vp = builderCamera.projectionMatrix.clone().multiply(builderCamera.matrixWorldInverse);
         proj.set(vp.elements);
       } else {

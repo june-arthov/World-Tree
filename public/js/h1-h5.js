@@ -125,7 +125,7 @@
       if (this._el) this._el.textContent = emoji + ' ' + h + ':00';
       if (this._sun) this._sun.visible = isDay;
       if (this._moon) this._moon.visible = !isDay;
-      if (typeof builderScene !== 'undefined' && builderScene.background && typeof THREE !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene && builderScene.background && typeof THREE !== 'undefined') {
         var bg = builderScene.background;
         if (bg.isColor) { var t = h / 24; bg.setRGB(0.02 + t * 0.04, 0.02 + t * 0.06, 0.1 - t * 0.06); }
       }
