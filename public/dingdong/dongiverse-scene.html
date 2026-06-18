@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dongiverse · 3D Scene</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#050010;color:#fff;font-family:'Press Start 2P',monospace}
+#loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;z-index:10}
+.spinner{width:48px;height:48px;border:4px solid rgba(25,240,255,0.15);border-top-color:#19f0ff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-text{font-size:10px;letter-spacing:.3em;color:rgba(25,240,255,0.6)}
+.hidden{display:none!important}
+#error{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:10;color:#ff2e88;font-size:11px;padding:40px;text-align:center;line-height:2}
+#info{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;padding:10px 18px;min-width:280px;max-width:460px;background:rgba(10,0,30,0.92);border:2px solid #19f0ff;border-radius:14px;box-shadow:0 0 32px rgba(25,240,255,0.35);display:none;pointer-events:none}
+#info.visible{display:block}
+#info .name{font-size:10px;color:var(--c,#19f0ff);letter-spacing:.1em;margin-bottom:4px}
+#info .tag{font-size:7px;color:rgba(255,255,255,0.55);margin-bottom:8px;line-height:1.4}
+#info .row{display:flex;gap:6px;flex-wrap:wrap;font-size:7px}
+#info .pill{padding:2px 8px;border-radius:999px;letter-spacing:.08em}
+#info .pill.locked{background:rgba(255,46,136,0.2);color:#ff2e88}
+#info .pill.ready{background:rgba(27,217,106,0.15);color:#1bd96a}
+#info .pill.tier{background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.4)}
+#info .pill.hint{background:rgba(25,240,255,0.12);color:#19f0ff}
+#warp-overlay{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:none}
+#warp-overlay.active{animation:warpIn .4s ease-out forwards}
+@keyframes warpIn{
+0%{opacity:1;backdrop-filter:blur(0px);transform:scale(1) skewX(0deg)}
+20%{opacity:1;backdrop-filter:blur(8px);transform:scale(1.15) skewX(25deg)}
+50%{opacity:0.8;backdrop-filter:blur(6px);transform:scale(1.3) skewX(-15deg)}
+80%{opacity:0.3;backdrop-filter:blur(2px);transform:scale(1.1) skewX(5deg)}
+100%{opacity:0;backdrop-filter:blur(0px);transform:scale(1) skewX(0deg)}
+}
+</style>
+</head>
+<body>
+<div id="loading"><div class="spinner"></div><div class="load-text">LOADING DONGIVERSE...</div></div>
+<div id="info"></div>
+<div id="warp-overlay"></div>
+<div id="error" class="hidden"></div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const loading=$('loading'),info=$('info');
+function hl(){loading.classList.add('hidden')}
+function showErr(msg){hl();const e=$('error');e.innerHTML='<div style="color:#ff2e88;font-size:11px;">3D ERROR</div><div style="font-size:9px;opacity:0.6;">'+msg+'</div>';e.classList.remove('hidden')}
+
+async function init() {
+try {
+const THREE = await import('/node_modules/three/build/three.module.js');
+const { EffectComposer } = await import('/node_modules/three/examples/jsm/postprocessing/EffectComposer.js');
+const { RenderPass } = await import('/node_modules/three/examples/jsm/postprocessing/RenderPass.js');
+const { UnrealBloomPass } = await import('/node_modules/three/examples/jsm/postprocessing/UnrealBloomPass.js');
+const { OutputPass } = await import('/node_modules/three/examples/jsm/postprocessing/OutputPass.js');
+const { ShaderPass } = await import('/node_modules/three/examples/jsm/postprocessing/ShaderPass.js');
+const { OrbitControls } = await import('/node_modules/three/examples/jsm/controls/OrbitControls.js');
+
+const SCENES=[
+{id:'ballroom',name:'BALLROOM',tag:'multiplayer 3D social',hue:190,pos:[0,-1,8],radius:1.4,tier:1,locked:false,route:'/ballroom',icon:'🪩',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'dongiverse',name:'DONGIVERSE',tag:'you are here',hue:45,pos:[6,2,0],radius:1.6,tier:1,locked:false,route:'/dongiverse',icon:'🌐',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'drxr',name:'DRXR-X10',tag:'10 protocols',hue:280,pos:[-4,0,7],radius:1.2,tier:2,locked:false,route:'/drxr',icon:'⚡',cls:'dreamseed',mat:{met:.4,rough:.5,emi:0.9,op:.95}},
+{id:'nadz',name:'NADZ',tag:'3D mind map',hue:170,pos:[5,-2,-6],radius:1.3,tier:2,locked:false,route:'/nadz',icon:'◈',cls:'note',mat:{met:.2,rough:.3,emi:0.5,op:.85}},
+{id:'atelier',name:'ATELIER',tag:'game R&D',hue:35,pos:[-6,1,-4],radius:1.1,tier:2,locked:false,route:'/atelier',icon:'🔧',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'arcade',name:'ARCADE',tag:'retro gaming',hue:350,pos:[3,3,-7],radius:1.5,tier:1,locked:false,route:'/arcade',icon:'🕹️',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'archive',name:'ARCHIVE',tag:'vault',hue:20,pos:[-5,-1,5],radius:1.0,tier:2,locked:false,route:'/archive',icon:'📦',cls:'note',mat:{met:.2,rough:.3,emi:0.5,op:.85}},
+{id:'pinballz',name:'PINBALLZ',tag:'3D pinball',hue:120,pos:[7,-2,-2],radius:1.2,tier:1,locked:false,route:'/arcade/pinballz',icon:'🕹️',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'poem',name:'POEM PALACE',tag:'memory palace',hue:300,pos:[-3,-3,8],radius:1.1,tier:2,locked:false,route:'/poem/map',icon:'🏛️',cls:'note',mat:{met:.2,rough:.3,emi:0.5,op:.85}},
+{id:'percy',name:'PERCY',tag:'AI companion',hue:160,pos:[0,3,-8],radius:1.3,tier:1,locked:false,route:'/ballroom',icon:'👁️',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'void',name:'THE VOID',tag:'locked · passkey',hue:0,pos:[-7,0,-6],radius:1.4,tier:5,locked:true,route:'/',icon:'⬛',cls:'dreamseed',mat:{met:.5,rough:.4,emi:0.3,op:.9}},
+{id:'core',name:'CORE',tag:'AXIOHM center',hue:60,pos:[0,0,0],radius:1.8,tier:1,locked:false,route:'/',icon:'⚙️',cls:'dreamball',mat:{met:.8,rough:.15,emi:1,op:.95}},
+{id:'ballroom-dfp',name:'BALLROOM DFP',tag:'spatial WebGPU',hue:180,pos:[2.5,-1.5,13],radius:1.1,tier:4,locked:false,route:'/ballroom-dfp',icon:'🔷',cls:'dreamseed',mat:{met:.8,rough:.15,emi:1.0,op:.95}},
+{id:'ballroomxr',name:'BALLROOM XR',tag:'WebXR VR',hue:210,pos:[2,-2,12],radius:1.1,tier:3,locked:false,route:'/ballroomxr',icon:'🥽',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+{id:'cartridge',name:'CARTRIDGE',tag:'identikey→fork',hue:80,pos:[-2,4,-5],radius:1.5,tier:1,locked:false,route:'/',icon:'💾',cls:'dreamball',mat:{met:.6,rough:.25,emi:0.7,op:.95}},
+];
+const CONNECTIONS=[['ballroom','ballroom-dfp'],['ballroom','ballroomxr'],['ballroom','percy'],['ballroom','dongiverse'],['dongiverse','drxr'],['dongiverse','nadz'],['dongiverse','atelier'],['dongiverse','arcade'],['dongiverse','archive'],['dongiverse','poem'],['arcade','pinballz'],['arcade','archive'],['core','drxr'],['core','nadz'],['core','cartridge'],['ballroom','core'],['percy','cartridge'],['percy','ballroomxr'],['percy','void']];
+
+const PERCY_LINES=['BALLROOM ORB HUMS AT 528Hz','FOLLOW THE STARS','ATELIER LOVES 7','PERCY SEES ALL','DONGIVERSE IS ALIVE','THAT ONE GLITCHED','HYPERSPACE RINGS','EDIT MODE REVEALS','CLICK 3 ORBS FAST'];
+
+// RENDERER
+const r = new THREE.WebGLRenderer({antialias:true,alpha:false});
+r.setSize(innerWidth,innerHeight);r.setPixelRatio(Math.min(devicePixelRatio,2));
+r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;
+document.body.prepend(r.domElement);
+
+// SCENE
+const sc = new THREE.Scene();sc.background=new THREE.Color(0x050010);
+
+// CAMERA
+const ca = new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,200);
+ca.position.set(0,4,14);
+
+// XR CONTROLLERS
+const rc2 = new THREE.Raycaster();
+const controller1 = r.xr.getController(0);
+const controller2 = r.xr.getController(1);
+controller1.addEventListener('select', () => {
+  const hits = rc2.intersectObjects(orbs);
+  if (hits.length > 0) parent.postMessage({ type: 'dongiverse-select', id: hits[0].object.userData.id }, '*');
+});
+controller2.addEventListener('select', () => {
+  const hits = rc2.intersectObjects(orbs);
+  if (hits.length > 0) parent.postMessage({ type: 'dongiverse-enter', id: hits[0].object.userData.id, route: hits[0].object.userData.route }, '*');
+});
+sc.add(controller1);
+sc.add(controller2);
+
+let cameraSettings={fov:55,distance:14,height:4,autoRotate:true,autoRotateSpeed:1};
+
+// ORBIT CONTROLS
+const controls = new OrbitControls(ca, r.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+controls.autoRotate = cameraSettings.autoRotate;
+controls.autoRotateSpeed = cameraSettings.autoRotateSpeed * 2;
+controls.minDistance = 3;
+controls.maxDistance = 50;
+controls.maxPolarAngle = Math.PI / 2;
+controls.target.set(0, 0, 0);
+controls.update();
+
+controls.addEventListener('change', () => {
+  parent.postMessage({
+    type: 'dongiverse-camera-state',
+    pos: [ca.position.x, ca.position.y, ca.position.z],
+    target: [controls.target.x, controls.target.y, controls.target.z],
+  }, '*');
+});
+
+// POST FX
+const comp = new EffectComposer(r);
+comp.addPass(new RenderPass(sc,ca));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.3,0,0);
+comp.addPass(bloom);
+comp.addPass(new ShaderPass({name:'CA',uniforms:{tDiffuse:{value:null},offset:{value:0.003}},
+vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+fragmentShader:'uniform sampler2D tDiffuse;uniform float offset;varying vec2 vUv;void main(){vec2 dir=normalize(vUv-0.5);vec2 off=dir*offset;float r=texture2D(tDiffuse,vUv+off).r;float g=texture2D(tDiffuse,vUv).g;float b=texture2D(tDiffuse,vUv-off).b;gl_FragColor=vec4(r,g,b,1.0);}'}));
+const vigPass = new ShaderPass({name:'Vignette',uniforms:{tDiffuse:{value:null},strength:{value:0.0}},
+vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+fragmentShader:'uniform sampler2D tDiffuse;uniform float strength;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 cv=vUv-0.5;float d=length(cv);float v=1.0-smoothstep(0.3,1.0,d)*strength;gl_FragColor=vec4(c.rgb*v,c.a);}'});
+comp.addPass(vigPass);
+comp.addPass(new OutputPass());
+addEventListener('resize',()=>{ca.aspect=innerWidth/innerHeight;ca.updateProjectionMatrix();comp.setSize(innerWidth,innerHeight);});
+
+// ORBS
+const orbs=[];
+const rc=new THREE.Raycaster();const m=new THREE.Vector2();
+let hovered=null,selected=null;
+let editorOverrides={};
+let xrActive=false,xrSession=null;
+let gyroEnabled=false;
+
+function applyMat(data,mesh){
+const ov=editorOverrides[data.id];
+if(ov){
+if(ov.color)mesh.material.color.set(ov.color);
+if(ov.metalness!=null)mesh.material.metalness=ov.metalness;
+if(ov.roughness!=null)mesh.material.roughness=ov.roughness;
+if(ov.emissiveIntensity!=null)mesh.material.emissiveIntensity=ov.emissiveIntensity;
+}else{
+const c=new THREE.Color().setHSL(data.hue/360,0.95,0.6);
+mesh.material.color.copy(c);mesh.material.metalness=data.mat.met;mesh.material.roughness=data.mat.rough;mesh.material.emissiveIntensity=data.mat.emi;
+}mesh.material.needsUpdate=true;}
+
+SCENES.forEach((d)=>{
+const color=new THREE.Color().setHSL(d.hue/360,0.95,0.6);
+const geo=d.cls==='dreamball'?new THREE.IcosahedronGeometry(d.radius,1):new THREE.DodecahedronGeometry(d.radius,0);
+const mat=new THREE.MeshPhysicalMaterial({color,metalness:d.mat.met,roughness:d.mat.rough,emissive:color,emissiveIntensity:d.mat.emi,transparent:true,opacity:d.mat.op});
+const mesh=new THREE.Mesh(geo,mat);mesh.position.set(d.pos[0],d.pos[1],d.pos[2]);mesh.userData=d;sc.add(mesh);
+const ring=new THREE.Mesh(new THREE.RingGeometry(d.radius*1.15,d.radius*1.35,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:0.3,side:THREE.DoubleSide}));
+ring.position.copy(mesh.position);ring.rotation.x=Math.PI/2;sc.add(ring);mesh.userData.ring=ring;
+if(d.locked){const lr=new THREE.Mesh(new THREE.RingGeometry(d.radius*0.5,d.radius*0.7,16),new THREE.MeshBasicMaterial({color:0xff2e88,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
+lr.position.copy(mesh.position);lr.position.y+=d.radius*1.2;lr.rotation.x=Math.PI/2;sc.add(lr);mesh.userData.lockRing=lr;}
+orbs.push(mesh);});
+
+// ORB GLOW TRAIL SYSTEM (wish-1)
+const TRAIL_LEN = 30;
+const orbTrails = orbs.map(() => []);
+const trailGeo2 = new THREE.BufferGeometry();
+const maxTrailVerts = orbs.length * TRAIL_LEN;
+const trailPos2 = new Float32Array(maxTrailVerts * 3);
+const trailCol2 = new Float32Array(maxTrailVerts * 3);
+const trailOp2 = new Float32Array(maxTrailVerts);
+trailGeo2.setAttribute('position', new THREE.BufferAttribute(trailPos2, 3));
+trailGeo2.setAttribute('color', new THREE.BufferAttribute(trailCol2, 3));
+trailGeo2.setAttribute('opacity', new THREE.BufferAttribute(trailOp2, 1));
+const trailMat2 = new THREE.PointsMaterial({
+  size: 0.08,
+  transparent: true,
+  opacity: 0.6,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  vertexColors: true
+});
+const trailMesh2 = new THREE.Points(trailGeo2, trailMat2);
+sc.add(trailMesh2);
+let trailDirty = true;
+
+// COLLISION SOUND STATE (wish-3)
+let lastChimeTime = 0;
+
+// WARP FIELD TRIGGER (wish-2)
+function triggerWarp() {
+  const el = document.getElementById('warp-overlay');
+  if (!el) return;
+  el.classList.remove('active');
+  void el.offsetWidth; // force reflow
+  el.classList.add('active');
+  setTimeout(() => el.classList.remove('active'), 500);
+}
+
+// CONNECTIONS
+CONNECTIONS.forEach(([from,to])=>{
+const fo=orbs.find(o=>o.userData.id===from),to2=orbs.find(o=>o.userData.id===to);
+if(!fo||!to2)return;
+const pts=[fo.position.clone(),new THREE.Vector3().addVectors(fo.position,to2.position).multiplyScalar(0.5).add(new THREE.Vector3(0,2,0)),to2.position.clone()];
+sc.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,0.03,6,false),new THREE.MeshBasicMaterial({color:0x19f0ff,transparent:true,opacity:0.15})));});
+
+// STARS — with twinkle phases, original positions for vortex
+const starC=880,sp=new Float32Array(starC*3),spOrig=new Float32Array(starC*3),sPhase=new Float32Array(starC),sFreq=new Float32Array(starC);
+for(let i=0;i<starC;i++){const th=2*Math.PI*Math.random(),ph=Math.acos(2*Math.random()-1),rr=20+Math.random()*60;sp[i*3]=rr*Math.sin(ph)*Math.cos(th);sp[i*3+1]=rr*Math.sin(ph)*Math.sin(th);sp[i*3+2]=rr*Math.cos(ph);spOrig[i*3]=sp[i*3];spOrig[i*3+1]=sp[i*3+1];spOrig[i*3+2]=sp[i*3+2];sPhase[i]=Math.random()*6.28;sFreq[i]=0.5+Math.random()*0.8;}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const sm=new THREE.PointsMaterial({color:0xffffff,size:0.12,sizeAttenuation:true,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending});
+const stars = new THREE.Points(sg,sm);sc.add(stars);
+
+// Star tunnel entrance effect
+let entrancePhase = 1.0; // 1=before, 0=done
+(async function tunnelEntrance() {
+  const tunnelDuration = 1500;
+  const startTime = performance.now();
+  // Hide scene elements initially (keep stars visible)
+  sc.children.forEach(c => { if(c !== stars) c.visible = false; });
+  // Spread star positions into tunnel shape
+  const tunnelPos = new Float32Array(starC*3);
+  for(let i=0;i<starC;i++){
+    const a = Math.random()*6.28, r = 3+Math.random()*12;
+    tunnelPos[i*3] = Math.cos(a)*r;
+    tunnelPos[i*3+1] = Math.sin(a)*r;
+    tunnelPos[i*3+2] = -80 - Math.random()*60;
+  }
+  sg.attributes.position.array.set(tunnelPos);sg.attributes.position.needsUpdate=true;
+  sm.size = 0.4; sm.opacity = 1;
+  // Animate stars flying toward camera
+  await new Promise(resolve => {
+    function tunnelStep(){
+      const t = (performance.now()-startTime)/tunnelDuration;
+      if(t >= 1) { entrancePhase=0; resolve(); return; }
+      const ease = t*(2-t); // ease-out quad
+      const pos = sg.attributes.position.array;
+      for(let i=0;i<starC;i++){
+        pos[i*3] = tunnelPos[i*3] * (1-ease*0.8);
+        pos[i*3+1] = tunnelPos[i*3+1] * (1-ease*0.8);
+        pos[i*3+2] = tunnelPos[i*3+2] + ease*140;
+      }
+      sg.attributes.position.needsUpdate = true;
+      sm.size = 0.4 - ease*0.28;
+      requestAnimationFrame(tunnelStep);
+    }
+    tunnelStep();
+  });
+  // Restore original star positions
+  sg.attributes.position.array.set(spOrig);sg.attributes.position.needsUpdate=true;
+  sm.size=0.12;sm.opacity=0.9;
+  sc.children.forEach(c => { c.visible = true; });
+  comp.render();
+})();
+
+// Particle mouse trail pool
+const trailPool = [], trailMax=15;
+const trailGeo = new THREE.BufferGeometry();
+const trailPos = new Float32Array(trailMax*3);
+trailGeo.setAttribute('position',new THREE.BufferAttribute(trailPos,3));
+const trailMat = new THREE.PointsMaterial({color:0xffd700,size:0.06,sizeAttenuation:true,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false});
+const trailMesh = new THREE.Points(trailGeo,trailMat);sc.add(trailMesh);
+let trailSpawnTimer=0,mouseScreenX=0,mouseScreenY=0;
+r.domElement.addEventListener('mousemove',(ee)=>{mouseScreenX=ee.clientX;mouseScreenY=ee.clientY;});
+
+// LIGHTS
+sc.add(new THREE.AmbientLight(0x404060));sc.add(new THREE.HemisphereLight(0x19f0ff,0x050010,0.4));
+const p1=new THREE.PointLight(0x19f0ff,1.5,40);p1.position.set(0,8,8);sc.add(p1);
+const p2=new THREE.PointLight(0xff2e88,0.8,30);p2.position.set(-6,-2,4);sc.add(p2);
+const p3=new THREE.PointLight(0xffd23f,0.6,30);p3.position.set(6,4,-4);sc.add(p3);
+
+// FLOOR
+const floor=new THREE.Mesh(new THREE.RingGeometry(0.5,8,48),new THREE.MeshBasicMaterial({color:0x19f0ff,transparent:true,opacity:0.08,side:THREE.DoubleSide}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-3.5;sc.add(floor);
+
+// PERCY
+const pg=new THREE.Group();
+const pc=document.createElement('canvas');pc.width=128;pc.height=128;
+const pctx=pc.getContext('2d');pctx.fillStyle='#ff2e88';pctx.beginPath();pctx.arc(64,64,48,0,Math.PI*2);pctx.fill();
+pctx.fillStyle='#fff';pctx.beginPath();pctx.arc(50,56,10,0,Math.PI*2);pctx.fill();pctx.arc(78,56,10,0,Math.PI*2);pctx.fill();
+pctx.fillStyle='#000';pctx.beginPath();pctx.arc(54,56,5,0,Math.PI*2);pctx.fill();pctx.arc(82,56,5,0,Math.PI*2);pctx.fill();
+pctx.strokeStyle='#fff';pctx.lineWidth=2;pctx.beginPath();pctx.arc(64,72,12,0.1,Math.PI-0.1);pctx.stroke();
+pctx.fillStyle='#ffd23f';pctx.beginPath();pctx.moveTo(32,30);pctx.lineTo(40,30);pctx.lineTo(44,20);pctx.lineTo(50,30);pctx.lineTo(56,20);pctx.lineTo(62,30);pctx.lineTo(68,20);pctx.lineTo(74,30);pctx.lineTo(96,30);pctx.lineTo(96,18);pctx.lineTo(32,18);pctx.closePath();pctx.fill();
+const pt=new THREE.CanvasTexture(pc);pt.colorSpace=THREE.SRGBColorSpace;
+const ps=new THREE.Sprite(new THREE.SpriteMaterial({map:pt,transparent:true,opacity:0.95,depthWrite:false}));
+ps.scale.set(1.4,1.4,1);pg.add(ps);pg.add(new THREE.PointLight(0xff2e88,0.6,8));
+sc.add(pg);pg.position.set(Math.cos(Math.random()*6.28)*5,2,Math.sin(Math.random()*6.28)*5);
+
+// POSTMESSAGE HANDLER
+addEventListener('message',async(e)=>{
+if(e.source!==window.parent)return;
+const msg=e.data;
+if(!msg||!msg.type)return;
+switch(msg.type){
+case 'dongiverse-edit-orbs':editorOverrides={...editorOverrides,...msg.overrides};orbs.forEach(o=>applyMat(o.userData,o));break;
+case 'dongiverse-reset-edits':editorOverrides={};orbs.forEach(o=>applyMat(o.userData,o));break;
+case 'dongiverse-focus-orb':const orb=orbs.find(o=>o.userData.id===msg.id);if(orb)selected=orb;break;
+case 'dongiverse-move-orb':{
+const mo=orbs.find(o=>o.userData.id===msg.id);
+if(mo&&msg.pos){mo.position.set(msg.pos[0],msg.pos[1],msg.pos[2]);mo.userData.pos=msg.pos;const sc_=SCENES.find(s=>s.id===msg.id);if(sc_)sc_.pos=msg.pos;}
+if(mo&&msg.radius!=null){const oldG=mo.geometry;const nG=mo.userData.cls==='dreamball'?new THREE.IcosahedronGeometry(msg.radius,1):new THREE.DodecahedronGeometry(msg.radius,0);mo.geometry=nG;sc.remove(oldG);mo.userData.radius=msg.radius;const sc2=SCENES.find(s=>s.id===msg.id);if(sc2)sc2.radius=msg.radius;}
+if(mo&&msg.hue!=null){const c=new THREE.Color().setHSL(msg.hue/360,0.95,0.6);mo.material.color.copy(c);mo.material.emissive.copy(c);mo.userData.hue=msg.hue;}
+break;}
+case 'dongiverse-set-camera':{const c=msg;if(c.fov!=null){cameraSettings.fov=c.fov;ca.fov=c.fov;ca.updateProjectionMatrix();}if(c.autoRotate!=null){cameraSettings.autoRotate=!!c.autoRotate;controls.autoRotate=!!c.autoRotate;}if(c.autoRotateSpeed!=null){cameraSettings.autoRotateSpeed=c.autoRotateSpeed;controls.autoRotateSpeed=c.autoRotateSpeed*2;}if(c.pos!=null){ca.position.set(c.pos[0],c.pos[1],c.pos[2]);controls.target.set(0,0,0);controls.update();}break;}
+case 'dongiverse-set-postfx':{const p=msg;if(p.bloom){if(p.bloom.enabled!=null)bloom.enabled=!!p.bloom.enabled;if(p.bloom.strength!=null)bloom.strength=p.bloom.strength;if(p.bloom.radius!=null)bloom.radius=p.bloom.radius;if(p.bloom.threshold!=null)bloom.threshold=p.bloom.threshold;}if(p.ca&&p.ca.offset!=null)comp.passes[2].uniforms.offset.value=p.ca.offset;if(p.vignette&&p.vignette.strength!=null)vigPass.uniforms.strength.value=p.vignette.strength;break;}
+case 'dongiverse-set-xr':{if(msg.enabled&&!xrActive){try{xrSession=await navigator.xr.requestSession('immersive-vr');xrActive=true;r.xr.enabled=true;r.xr.setSession(xrSession);const ov=document.createElement('div');ov.id='xr-overlay';ov.style.cssText='position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:99;color:#19f0ff;font-size:14px;background:rgba(5,0,20,0.8);border:2px solid #19f0ff;border-radius:12px;padding:10px 24px;';ov.textContent='XR ACTIVE';document.body.appendChild(ov);xrSession.addEventListener('end',()=>{xrActive=false;r.xr.enabled=false;const o=$('xr-overlay');if(o)o.remove();});}catch(e){}}else if(!msg.enabled&&xrActive&&xrSession){xrSession.end().catch(()=>{});}break;}
+case 'dongiverse-set-gyro':{gyroEnabled=!!msg.enabled;if(gyroEnabled){const h=(ev)=>{if(!gyroEnabled||!ev.alpha)return;orbitAngle=ev.alpha*Math.PI/180;cameraSettings.height=4+(ev.beta-45)*0.05;};addEventListener('deviceorientation',h);window._gyroH=h;}else if(window._gyroH){removeEventListener('deviceorientation',window._gyroH);window._gyroH=null;}break;}
+// Multiplayer — dynamically import if enabled (not at top-level to avoid Vite SSR crash on .svelte.ts)
+case 'dongiverse-start-multiplayer':
+  try {
+    const { AvatarRenderer } = await import('/src/lib/dingaverse-avatar-renderer.ts');
+    const mp = await import('/src/lib/dingaverse-multiplayer.svelte.ts');
+    const av = new AvatarRenderer(sc, THREE);
+    av.active = true;
+    mp.connectedUsers.subscribe((users) => { av.setPlayers(users); });
+    mp.start('ws://localhost:2567', { name: 'Explorer' }).then(() => {
+      mp.startAutoSend(() => ({
+        x: ca.position.x, y: ca.position.y, z: ca.position.z,
+        rotY: controls.target ? Math.atan2(ca.position.x - controls.target.x, ca.position.z - controls.target.z) : ca.rotation.y,
+      }), 20);
+    }).catch(() => {});
+  } catch(e) { console.warn('[dongiverse] multiplayer init failed:', e); }
+  break;
+case 'dongiverse-stop-multiplayer':
+  try {
+    const mp = await import('/src/lib/dingaverse-multiplayer.svelte.ts');
+    mp.stop();
+  } catch(e) { console.warn('[dongiverse] multiplayer stop failed:', e); }
+  break;
+}});
+
+// INTERACTION
+r.domElement.addEventListener('mousemove',(e)=>{m.x=(e.clientX/innerWidth)*2-1;m.y=-(e.clientY/innerHeight)*2+1;});
+r.domElement.addEventListener('click',()=>{if(!hovered)return;selected=hovered;parent.postMessage({type:'dongiverse-select',id:hovered.userData.id},'*');showInfo(hovered.userData);});
+r.domElement.addEventListener('dblclick',()=>{if(hovered){triggerWarp();parent.postMessage({type:'dongiverse-enter',id:hovered.userData.id,route:hovered.userData.route},'*');}});
+
+function showInfo(d){info.style.setProperty('--c','hsl('+d.hue+',95%,60%)');info.innerHTML='<div class="name">'+(d.icon||'')+' '+d.name+'</div><div class="tag">'+d.tag+'</div><div class="row"><span class="pill tier">L'+d.tier+'+</span>'+(d.locked?'<span class="pill locked">LOCKED</span>':'<span class="pill ready">READY</span>')+'<span class="pill hint">double-click</span></div>';info.classList.add('visible');}
+
+// PERCY SPEECH
+let speechMesh=null,speechTimer=0,pBob=Math.random()*6.28,targetOrb=null,lastTS=0;
+function sayIt(){
+const line=PERCY_LINES[Math.floor(Math.random()*PERCY_LINES.length)];
+const c=document.createElement('canvas');c.width=512;c.height=128;const ctx=c.getContext('2d');
+ctx.fillStyle='rgba(5,0,20,0.88)';ctx.fillRect(4,4,504,120);
+ctx.strokeStyle='#ff2e88';ctx.lineWidth=3;ctx.strokeRect(4,4,504,120);
+ctx.font='bold 24px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffd23f';ctx.fillText(line,256,64);
+const tex=new THREE.CanvasTexture(c);tex.needsUpdate=true;
+if(speechMesh){speechMesh.material.map=tex;speechMesh.material.needsUpdate=true;}
+else{const g=new THREE.PlaneGeometry(2.4,0.6);const m3=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,side:THREE.DoubleSide});speechMesh=new THREE.Mesh(g,m3);speechMesh.position.set(0,1.8,0);pg.add(speechMesh);}
+speechTimer=performance.now()+4000+Math.random()*3000;
+}
+setTimeout(sayIt,3000);
+
+hl();
+
+// ANIMATION
+let orbitAngle=0,time=0;
+function anim(){
+requestAnimationFrame(anim);time+=0.016;
+controls.update();
+
+// Percy drift
+if(!targetOrb||performance.now()-lastTS>6000+Math.random()*5000){targetOrb=SCENES[Math.floor(Math.random()*SCENES.length)].id;lastTS=performance.now();}
+const te=SCENES.find(s=>s.id===targetOrb);
+if(te){const od=Math.sin(time*0.3+pBob)*1.2;pg.position.x+=(te.pos[0]+od-pg.position.x)*0.04;pg.position.y+=(te.pos[1]+1.5+Math.sin(time*0.5+pBob)*0.4-pg.position.y)*0.03;pg.position.z+=(te.pos[2]+Math.cos(time*0.4+pBob)*1.2-pg.position.z)*0.05;}
+pBob+=0.013;pg.position.y+=Math.sin(pBob)*0.008;pg.rotation.y=Math.sin(time*0.3+pBob)*0.3;
+ps.lookAt(ca.position);
+if(speechMesh){speechMesh.lookAt(ca.position);speechMesh.position.set(0,1.8,0);}
+if(speechTimer&&performance.now()>speechTimer){speechTimer=0;sayIt();}
+
+// Hit test
+rc.setFromCamera(m,ca);const hits=rc.intersectObjects(orbs);const hit=hits.length>0?hits[0].object:null;
+if(hit!==hovered){if(hovered&&hovered!==selected)hovered.material.emissiveIntensity=hovered.userData.mat.emi;hovered=hit;
+if(hit){hit.material.emissiveIntensity=1.5;parent.postMessage({type:'dongiverse-hover',id:hit.userData.id},'*');showInfo(hit.userData);document.body.style.cursor='pointer';}else{info.classList.remove('visible');document.body.style.cursor='default';}}
+
+orbs.forEach((o,i)=>{o.rotation.x+=0.005;o.rotation.y+=0.01;const by=SCENES[i].pos[1];o.position.y=by+Math.sin(time*0.5+i)*0.1;applyMat(o.userData,o);if(o.userData.lockRing){o.userData.lockRing.position.y=o.position.y+o.userData.radius*1.2;o.userData.lockRing.rotation.z+=0.01;}if(o.userData.ring){o.userData.ring.position.y=o.position.y;o.userData.ring.rotation.z+=0.002;}});
+
+// ORB GLOW TRAIL UPDATE (wish-1)
+const color = new THREE.Color();
+const tPos2 = trailMesh2.geometry.attributes.position.array;
+const tCol2 = trailMesh2.geometry.attributes.color.array;
+const tOp2 = trailMesh2.geometry.attributes.opacity.array;
+let vertIdx = 0;
+const maxAge = 20;
+orbs.forEach((o, oi) => {
+  const trail = orbTrails[oi];
+  trail.push({ x: o.position.x, y: o.position.y, z: o.position.z });
+  if (trail.length > TRAIL_LEN) trail.shift();
+  const hue = SCENES[oi].hue;
+  const emiColor = new THREE.Color().setHSL(hue/360, 0.95, 0.6);
+  trail.forEach((p, ti) => {
+    const age = trail.length - 1 - ti;
+    const alpha = age < maxAge ? 0.6 * (1 - age / maxAge) : 0;
+    tPos2[vertIdx*3] = p.x;
+    tPos2[vertIdx*3+1] = p.y;
+    tPos2[vertIdx*3+2] = p.z;
+    tCol2[vertIdx*3] = emiColor.r;
+    tCol2[vertIdx*3+1] = emiColor.g;
+    tCol2[vertIdx*3+2] = emiColor.b;
+    tOp2[vertIdx] = alpha;
+    vertIdx++;
+  });
+});
+// Pad remaining verts
+for (let i = vertIdx; i < maxTrailVerts; i++) {
+  tPos2[i*3] = 0; tPos2[i*3+1] = 0; tPos2[i*3+2] = 0;
+  tOp2[i] = 0;
+}
+trailMesh2.geometry.attributes.position.needsUpdate = true;
+trailMesh2.geometry.attributes.color.needsUpdate = true;
+trailMesh2.geometry.attributes.opacity.needsUpdate = true;
+
+// ORB COLLISION SOUNDS (wish-3)
+const now2 = performance.now();
+if (now2 - lastChimeTime > 2000) {
+  for (let i = 0; i < orbs.length; i++) {
+    for (let j = i + 1; j < orbs.length; j++) {
+      const dx = orbs[i].position.x - orbs[j].position.x;
+      const dy = orbs[i].position.y - orbs[j].position.y;
+      const dz = orbs[i].position.z - orbs[j].position.z;
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      if (dist < 50) {
+        lastChimeTime = now2;
+        try {
+          const C = window.AudioContext || window.webkitAudioContext;
+          const actx = new C();
+          const o1 = actx.createOscillator();
+          const o2 = actx.createOscillator();
+          const g = actx.createGain();
+          const t = actx.currentTime;
+          o1.type = 'sine'; o1.frequency.setValueAtTime(1568, t);
+          o2.type = 'sine'; o2.frequency.setValueAtTime(2093, t + 0.06);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.06, t + 0.005);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+          o1.connect(g).connect(actx.destination);
+          o2.connect(g).connect(actx.destination);
+          o1.start(t); o1.stop(t + 0.15);
+          o2.start(t + 0.06); o2.stop(t + 0.2);
+        } catch {}
+        break;
+      }
+    }
+    if (now2 - lastChimeTime > 2000) break; // chime fired this frame
+  }
+}
+
+// SPACE EFFECTS: star vortex, trail, per-star twinkle (added without changing existing logic)
+if(entrancePhase <= 0.5){ // only once entrance done
+  // Mouse-reactive star vortex — deflect stars toward cursor
+  const vp = sg.attributes.position.array;
+  const vc = Math.sqrt(m.x*m.x+m.y*m.y);
+  for(let i=0;i<starC;i++){
+    const dx=m.x*50, dy=m.y*50;
+    const sx=spOrig[i*3], sy=spOrig[i*3+1], sz=spOrig[i*3+2];
+    const dist2 = (sx-dx)*(sx-dx)+(sy-dy)*(sy-dy);
+    const pull = Math.max(0,0.15/(1+dist2*0.002));
+    vp[i*3] = sx - (sx-dx)*pull;
+    vp[i*3+1] = sy - (sy-dy)*pull;
+    vp[i*3+2] = sz;
+  }
+  sg.attributes.position.needsUpdate=true;
+
+  // Per-star twinkle — each star has random phase via aSize attribute
+  if(!sg.attributes.aSize){
+    const szArr = new Float32Array(starC);
+    for(let i=0;i<starC;i++) szArr[i]=sPhase[i];
+    sg.setAttribute('aSize',new THREE.BufferAttribute(szArr,1));
+    sm.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'uniform float uTime;uniform float uFreq;\n' + sh.vertexShader;
+      sh.uniforms.uTime = { value: 0 };
+      sh.uniforms.uFreq = { value: 0.7 };
+      sh.vertexShader = sh.vertexShader.replace(
+        'gl_PointSize = size * scale;',
+        'gl_PointSize = (size + 0.04*sin(uTime*uFreq + aSize*0.6) + 0.04*sin(uTime*uFreq*1.7 + aSize*1.3)) * scale;'
+      );
+    };
+  }
+  if(sm.uniforms && sm.uniforms.uTime) sm.uniforms.uTime.value = time;
+}
+// Particle mouse trail — spawn golden particles at mouse, fade, cull
+trailSpawnTimer += 0.016;
+if(trailSpawnTimer > 0.04 && mouseScreenX > 0){
+  trailSpawnTimer = 0;
+  const ndcX = (mouseScreenX/innerWidth)*2-1, ndcY = -(mouseScreenY/innerHeight)*2+1;
+  const vec = new THREE.Vector3(ndcX, ndcY, 0.8);
+  vec.unproject(ca);
+  const dir = vec.sub(ca.position).normalize();
+  const wPos = ca.position.clone().add(dir.multiplyScalar(30));
+  trailPool.push({x:wPos.x,y:wPos.y,z:wPos.z,life:1.0});
+  if(trailPool.length > trailMax) trailPool.shift();
+}
+// Update trail positions + lifetimes
+const tPos = trailMesh.geometry.attributes.position.array;
+for(let i=0;i<trailMax;i++){
+  if(i < trailPool.length){
+    const p = trailPool[i];
+    p.life -= 0.016/0.5;
+    tPos[i*3]=p.x; tPos[i*3+1]=p.y; tPos[i*3+2]=p.z;
+  } else { tPos[i*3]=0;tPos[i*3+1]=0;tPos[i*3+2]=0; }
+}
+trailMesh.geometry.attributes.position.needsUpdate = true;
+trailMat.opacity = trailPool.length > 0 ? Math.max(0, trailPool[trailPool.length-1].life * 0.8) : 0;
+// Remove dead trails (life <= 0)
+while(trailPool.length > 0 && trailPool[0].life <= 0) trailPool.shift();
+
+comp.render();
+}
+anim();
+}catch(e){showErr(e?.message||String(e));}
+}
+init().catch(e => showErr(e?.message||String(e)));
+</script>
+</body>
+</html>

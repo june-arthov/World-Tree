@@ -1,3 +1,5 @@
+const eeveeBridge = require("./services/eevee-bridge");
+const bleevrBridge = require("./services/bleevr-bridge");
 const express = require('express');
 const http = require('http');
 const WebSocket = require('ws');
@@ -75,7 +77,7 @@ app.get('/api/health', (req, res) => {
 app.use(async (req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();
   if (req.path === '/api/health') return next();
-  if (req.path.startsWith('/api/auth/')) return next();
+  if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
@@ -198,6 +200,22 @@ wsHeartbeat.unref();
 wss.on('close', () => clearInterval(wsHeartbeat));
 
 // ─── Start ─────────────────────────────────────────────────────────────────
+
+// SvelteKit clean URL routing for DingDong
+app.get("/dingdong/:page", (req, res) => {
+  var page = req.params.page;
+  var filePath = "/public/dingdong/" + page;
+  if (!page.includes(".")) filePath += ".html";
+  if (fs.existsSync("/root/dashboard_v3" + filePath)) {
+    res.sendFile("/root/dashboard_v3" + filePath);
+  } else {
+    res.sendFile("/root/dashboard_v3/public/dingdong/index.html");
+  }
+});
+app.get("/dingdong", (req, res) => {
+  res.sendFile("/root/dashboard_v3/public/dingdong/index.html");
+});
+
 server.listen(PORT, () => {
   console.log(`====================================================`);
   console.log(`World-Tree OS Game Portal — http://localhost:${PORT}`);
@@ -205,3 +223,5 @@ server.listen(PORT, () => {
   console.log(`Press Ctrl+C to stop.`);
   console.log(`====================================================`);
 });
+bleevrBridge(app);
+eeveeBridge(app);

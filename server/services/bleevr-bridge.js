@@ -1,0 +1,260 @@
+// ═══ BLEEVR BRIDGE — Server-side .blend → glTF conversion ═══
+// Uses Docker Blender container + BLEEVR optimization pipeline
+// Deploy to: /root/dashboard_v3/server/services/bleevr-bridge.js
+
+const { execSync, exec } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+
+const BLENDER_CONTAINER = 'blender';
+const TEMP_DIR = path.join(os.tmpdir(), 'bleevr-bridge');
+const ASSETS_DIR = '/root/dashboard_v3/public/assets';
+
+// Ensure temp dir exists
+try { fs.mkdirSync(TEMP_DIR, { recursive: true }); } catch(e) {}
+try { fs.mkdirSync(ASSETS_DIR, { recursive: true }); } catch(e) {}
+
+// ═══════════════════════════════════════════
+//  HEALTH CHECK
+// ═══════════════════════════════════════════
+function healthCheck() {
+  var result = {
+    status: 'unknown',
+    blender: null,
+    container: BLENDER_CONTAINER,
+    formats: ['blend', 'glb', 'gltf'],
+    timestamp: Date.now()
+  };
+
+  try {
+    var out = execSync('docker ps --filter name=' + BLENDER_CONTAINER + ' --format "{{.Status}}"', { timeout: 3000 }).toString().trim();
+    if (out && out.indexOf('Up') >= 0) {
+      result.status = 'online';
+      result.containerStatus = out;
+
+      // Check Blender version
+      try {
+        var ver = execSync('docker exec ' + BLENDER_CONTAINER + ' blender --version 2>/dev/null', { timeout: 5000 }).toString().trim();
+        var vm = ver.match(/Blender\s+([\d.]+)/);
+        result.blender = vm ? vm[1] : 'installed';
+      } catch(e) {
+        result.blender = 'container running (version check failed)';
+      }
+    } else {
+      result.status = 'offline';
+      result.error = 'Blender container not running';
+    }
+  } catch(e) {
+    result.status = 'offline';
+    result.error = 'Docker not accessible: ' + e.message;
+  }
+
+  return result;
+}
+
+// ═══════════════════════════════════════════
+//  BLEND → GLTF CONVERSION
+// ═══════════════════════════════════════════
+function convertBlend(fileBuffer, originalName, opts, callback) {
+  opts = opts || {};
+  var format = opts.format || 'glb';
+  var optimize = opts.optimize !== false;
+  var jobId = crypto.randomBytes(8).toString('hex');
+  var inputPath = path.join(TEMP_DIR, jobId + '.blend');
+  var outputPath = path.join(TEMP_DIR, jobId + '.' + format);
+  var outputName = originalName.replace(/\.blend$/i, '') + '.' + format;
+  var assetPath = path.join(ASSETS_DIR, outputName);
+
+  // Write .blend to temp
+  try {
+    fs.writeFileSync(inputPath, fileBuffer);
+  } catch(e) {
+    return callback(new Error('Failed to write temp file: ' + e.message));
+  }
+
+  // Build Blender Python export script
+  var exportScript = [
+    'import bpy',
+    'import sys',
+    '',
+    '# Clear default scene',
+    'bpy.ops.wm.read_factory_settings(use_empty=True)',
+    '',
+    '# Open the .blend file',
+    'bpy.ops.wm.open_mainfile(filepath="' + inputPath.replace(/\\/g, '\\\\') + '")',
+    '',
+    '# Select all objects',
+    'bpy.ops.object.select_all(action="SELECT")',
+    '',
+    '# Export as glTF',
+    'bpy.ops.export_scene.gltf(',
+    '  filepath="' + outputPath.replace(/\\/g, '\\\\') + '",',
+    '  export_format="' + format.toUpperCase() + '",',
+    '  export_apply=True,',
+    '  export_image_format="JPEG",',
+    '  export_texcoords=True,',
+    '  export_normals=True,',
+    '  export_tangents=True,',
+    '  export_materials="EXPORT",',
+    '  export_colors=True,',
+    '  use_mesh_edges=False,',
+    '  use_mesh_vertices=False,',
+    '  export_cameras=True,',
+    '  export_lights=True,',
+    '  export_animations=True,',
+    '  export_force_sampling=True,',
+    '  export_frame_range=True,',
+    '  export_frame_step=1,',
+    '  export_skins=True,',
+    '  export_morph=True,',
+    '  export_morph_normal=True,',
+    '  export_morph_tangent=True,',
+    '  export_draco_mesh_compression_enable=' + (optimize ? 'True' : 'False') + ',',
+    '  export_draco_mesh_compression_level=6,',
+    '  export_draco_position_quantization=14,',
+    '  export_draco_normal_quantization=10,',
+    '  export_draco_texcoord_quantization=12,',
+    ')',
+    '',
+    'print("BLEEVR_EXPORT_OK")',
+  ].join('\n');
+
+  var scriptPath = path.join(TEMP_DIR, jobId + '_export.py');
+  try {
+    fs.writeFileSync(scriptPath, exportScript);
+  } catch(e) {
+    cleanup();
+    return callback(new Error('Failed to write export script: ' + e.message));
+  }
+
+  // Copy files to container-accessible location (use docker cp)
+  try {
+    execSync('docker cp "' + inputPath + '" ' + BLENDER_CONTAINER + ':"' + inputPath + '"', { timeout: 5000 });
+    execSync('docker cp "' + scriptPath + '" ' + BLENDER_CONTAINER + ':"' + scriptPath + '"', { timeout: 5000 });
+  } catch(e) {
+    cleanup();
+    return callback(new Error('Failed to copy files to Blender container: ' + e.message));
+  }
+
+  // Execute Blender conversion
+  var cmd = 'docker exec ' + BLENDER_CONTAINER + ' blender -b --python "' + scriptPath + '" 2>&1';
+  exec(cmd, { timeout: 120000, maxBuffer: 10 * 1024 * 1024 }, function(err, stdout, stderr) {
+    if (err) {
+      cleanup();
+      var errorMsg = stderr || stdout || err.message;
+      // Check for common .blend issues
+      if (errorMsg.indexOf('cannot read file') >= 0) {
+        return callback(new Error('Corrupt or incompatible .blend file. Try exporting to glTF from Blender manually.'));
+      }
+      if (errorMsg.indexOf('Missing') >= 0) {
+        return callback(new Error('Missing dependencies in .blend file. Pack external data before uploading (File → External Data → Pack Resources).'));
+      }
+      return callback(new Error('Blender conversion failed: ' + errorMsg.slice(0, 200)));
+    }
+
+    // Verify export
+    if (stdout.indexOf('BLEEVR_EXPORT_OK') < 0) {
+      cleanup();
+      return callback(new Error('Blender ran but export may be incomplete. Output: ' + stdout.slice(0, 200)));
+    }
+
+    // Copy result back from container
+    try {
+      execSync('docker cp ' + BLENDER_CONTAINER + ':"' + outputPath + '" "' + outputPath + '"', { timeout: 10000 });
+    } catch(e) {
+      cleanup();
+      return callback(new Error('Failed to retrieve converted file from container: ' + e.message));
+    }
+
+    // Check output file exists and has content
+    var stats;
+    try {
+      stats = fs.statSync(outputPath);
+      if (stats.size < 100) {
+        cleanup();
+        return callback(new Error('Converted file is empty or too small (' + stats.size + ' bytes). Scene may be empty.'));
+      }
+    } catch(e) {
+      cleanup();
+      return callback(new Error('Converted file not found after export'));
+    }
+
+    // Copy to assets directory
+    try {
+      fs.copyFileSync(outputPath, assetPath);
+    } catch(e) {
+      cleanup();
+      return callback(new Error('Failed to save to assets: ' + e.message));
+    }
+
+    var resultUrl = '/assets/' + outputName;
+    var result = {
+      success: true,
+      url: resultUrl,
+      originalName: originalName,
+      format: format,
+      size: stats.size,
+      optimized: optimize ? 'Draco compressed (level 6)' : 'None',
+      stats: {
+        originalSize: fileBuffer.length,
+        convertedSize: stats.size,
+        compression: fileBuffer.length > 0 ? Math.round((1 - stats.size / fileBuffer.length) * 100) + '%' : 'N/A',
+      }
+    };
+
+    cleanup();
+    callback(null, result);
+  });
+
+  function cleanup() {
+    try { fs.unlinkSync(inputPath); } catch(e) {}
+    try { fs.unlinkSync(scriptPath); } catch(e) {}
+    try { fs.unlinkSync(outputPath); } catch(e) {}
+    // Clean container copies
+    try { execSync('docker exec ' + BLENDER_CONTAINER + ' rm -f "' + inputPath + '" "' + scriptPath + '" "' + outputPath + '" 2>/dev/null', { timeout: 3000 }); } catch(e) {}
+  }
+}
+
+// ═══════════════════════════════════════════
+//  EXPRESS ROUTES
+// ═══════════════════════════════════════════
+module.exports = function(app, uploadMiddleware) {
+  // Health check
+  app.get('/api/bleevr/health', function(req, res) {
+    res.json(healthCheck());
+  });
+
+  // Convert .blend → glTF
+  app.post('/api/bleevr/convert', uploadMiddleware || require('multer')({ 
+    storage: require('multer').memoryStorage(),
+    limits: { fileSize: 200 * 1024 * 1024 } // 200MB limit
+  }).single('blend'), function(req, res) {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No .blend file uploaded' });
+    }
+
+    var file = req.file;
+    var ext = (file.originalname || '').split('.').pop().toLowerCase();
+    if (ext !== 'blend') {
+      return res.status(400).json({ error: 'Only .blend files are supported. Got: .' + ext });
+    }
+
+    console.log('[BLEEVR] Converting: ' + file.originalname + ' (' + (file.size / 1024 / 1024).toFixed(1) + 'MB)');
+
+    convertBlend(file.buffer, file.originalname, {
+      format: req.body.format || 'glb',
+      optimize: req.body.optimize !== 'false',
+    }, function(err, result) {
+      if (err) {
+        console.error('[BLEEVR] Conversion failed:', err.message);
+        return res.status(500).json({ error: err.message });
+      }
+      console.log('[BLEEVR] ✓ Converted: ' + result.originalName + ' → ' + (result.size / 1024).toFixed(1) + 'KB ' + result.stats.compression);
+      res.json(result);
+    });
+  });
+
+  console.log('[BLEEVR] Bridge routes registered — /api/bleevr/health, /api/bleevr/convert');
+};

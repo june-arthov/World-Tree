@@ -1,0 +1,115 @@
+{
+  "name": "Super Mega Ding Dong",
+  "category": "sanctum",
+  "version": "1.0.0",
+  "exported": "2026-06-18T15:35:35.995Z",
+  "prefabs": [
+    {
+      "type": "cabinet",
+      "position": [
+        -8,
+        0,
+        -6
+      ]
+    },
+    {
+      "type": "cabinet",
+      "position": [
+        -4,
+        0,
+        -6
+      ]
+    },
+    {
+      "type": "cabinet",
+      "position": [
+        0,
+        0,
+        -6
+      ]
+    },
+    {
+      "type": "cabinet",
+      "position": [
+        4,
+        0,
+        -6
+      ]
+    },
+    {
+      "type": "cabinet",
+      "position": [
+        8,
+        0,
+        -6
+      ]
+    },
+    {
+      "type": "npc-spawn",
+      "position": [
+        -6,
+        0,
+        4
+      ],
+      "personality": "percy"
+    },
+    {
+      "type": "npc-spawn",
+      "position": [
+        0,
+        0,
+        6
+      ],
+      "personality": "drxr"
+    },
+    {
+      "type": "npc-spawn",
+      "position": [
+        6,
+        0,
+        4
+      ],
+      "personality": "alethia"
+    },
+    {
+      "type": "bounce-ball",
+      "position": [
+        0,
+        3,
+        0
+      ],
+      "color": "#7170ff"
+    },
+    {
+      "type": "pedestal",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "belt",
+      "position": [
+        0,
+        -0.1,
+        -10
+      ],
+      "length": 16
+    }
+  ],
+  "bots": [
+    {
+      "id": "percy-wanderer",
+      "personality": "percy"
+    },
+    {
+      "id": "drxr-forgemaster",
+      "personality": "drxr"
+    },
+    {
+      "id": "alethia-gatekeeper",
+      "personality": "alethia"
+    }
+  ]
+}
