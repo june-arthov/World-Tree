@@ -25,7 +25,7 @@
         var is3D = f.name.match(/\.(glb|gltf|obj|fbx)$/i);
         var isImg = f.name.match(/\.(png|jpg|jpeg|gif|webp|hdr)$/i);
         
-        if (is3D && typeof THREE !== 'undefined' && typeof builderScene !== 'undefined') {
+        if (is3D && typeof THREE !== 'undefined' && typeof builderScene !== 'undefined' && builderScene) {
           var url = URL.createObjectURL(f);
           var loader = new THREE.GLTFLoader ? new THREE.GLTFLoader() : null;
           if (loader) { loader.load(url, function(gltf) { gltf.scene.position.set(Math.random()*3-1.5, 0.5, Math.random()*3-1.5); builderScene.add(gltf.scene); if (window.TaskBar) window.TaskBar.done('📦 ' + f.name); }); }

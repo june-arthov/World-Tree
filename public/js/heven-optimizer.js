@@ -65,7 +65,7 @@
         domNodes: document.querySelectorAll('*').length,
         activePanels: document.querySelectorAll('.scape-ui:not([style*="display: none"])').length,
         buttonCount: document.querySelectorAll('button[style*="position:fixed"]').length,
-        sceneObjects: typeof builderScene !== 'undefined' ? this._countSceneObjects() : 0,
+        sceneObjects: typeof builderScene !== 'undefined' && builderScene ? this._countSceneObjects() : 0,
         layerCollisions: this._detectLayerCollisions(),
         wsConnected: typeof socket !== 'undefined' && socket && socket.readyState === WebSocket.OPEN,
         timestamp: Date.now()
@@ -91,7 +91,7 @@
 
     _countSceneObjects: function() {
       var c = 0;
-      if (typeof builderScene !== 'undefined') builderScene.traverse(function() { c++; });
+      if (typeof builderScene !== 'undefined' && builderScene) builderScene.traverse(function() { c++; });
       return c;
     },
 

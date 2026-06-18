@@ -167,7 +167,7 @@ setTimeout(function() {
       // Update visual zones for each player
       if (tick % 180 === 0) { // Every 3s
         // Remove old zones
-        if (typeof builderScene !== 'undefined') {
+        if (typeof builderScene !== 'undefined' && builderScene) {
           var toRemove = [];
           builderScene.traverse(function(o) {
             if (o.name === '__voice_zone__') toRemove.push(o);

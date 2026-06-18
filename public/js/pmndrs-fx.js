@@ -85,7 +85,7 @@
 
     var cam = (window._camGetActive && window._camGetActive()) || 
               (typeof builderCamera !== 'undefined' ? builderCamera : null);
-    var scene = typeof builderScene !== 'undefined' ? builderScene : null;
+    var scene = typeof builderScene !== 'undefined' && builderScene ? builderScene : null;
     var renderer = typeof builderRenderer !== 'undefined' ? builderRenderer : null;
 
     if (!cam || !scene || !renderer) { console.log('[PMNDRS] Missing cam/scene/renderer'); return false; }
@@ -164,7 +164,7 @@
     var cam = (typeof builderCamera !== 'undefined' ? builderCamera : null);
     if (cam && cam.fov) { cam.fov = _settings.fov; cam.updateProjectionMatrix(); }
     // Wireframe
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) { if (o.material && o.material.wireframe !== undefined) o.material.wireframe = _settings.wireframe; });
     }
     console.log('[PMNDRS] Applied: bloom=' + _settings.bloom + ' vignette=' + _settings.vignette + ' glitch=' + _settings.glitch);

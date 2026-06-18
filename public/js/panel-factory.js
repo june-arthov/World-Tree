@@ -183,7 +183,7 @@
         { icon:'🧹', label:'Clean Slop', color:'#cc5555', fn:function() { if (window._inspCleanSlop) window._inspCleanSlop(); refreshInspector(); } },
         { icon:'🔄', label:'Refresh', color:'#55bb77', fn:refreshInspector },
         { icon:'📊', label:'Stats', color:'#7170ff', fn:function() { 
-          var c=0,m=0,g=0,l=0; if(typeof builderScene!=='undefined') builderScene.traverse(function(o){c++;if(o.isMesh)m++;if(o.isGroup)g++;if(o.isLight)l++;});
+          var c=0,m=0,g=0,l=0; if(typeof builderScene!=='undefined' && builderScene) builderScene.traverse(function(o){c++;if(o.isMesh)m++;if(o.isGroup)g++;if(o.isLight)l++;});
           Panel.setContent('inspector', '<div style="padding:8px;color:#ccc;font-size:9px;">Total: '+c+' objects<br>Meshes: '+m+'<br>Groups: '+g+'<br>Lights: '+l+'</div>');
         }},
       ]

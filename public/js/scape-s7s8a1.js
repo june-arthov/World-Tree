@@ -241,7 +241,7 @@
       setTimeout(addExportButton, 3000);
       // Spawn a demo portal
       setTimeout(function() {
-        if (typeof builderScene !== 'undefined') {
+        if (typeof builderScene !== 'undefined' && builderScene) {
           spawnPortal(new THREE.Vector3(0, 1, 5), 'devroom', 0x7170ff);
         }
       }, 6000);
@@ -250,7 +250,7 @@
     setTimeout(renameUI, 1500);
     setTimeout(addExportButton, 2500);
     setTimeout(function() {
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         spawnPortal(new THREE.Vector3(0, 1, 5), 'devroom', 0x7170ff);
       }
     }, 5000);
@@ -295,7 +295,7 @@
       var origTeleport = window.VRSystem._teleport;
       window.VRSystem._teleport = function(controller) {
         // Check if pointing at a portal
-        if (typeof builderScene !== 'undefined') {
+        if (typeof builderScene !== 'undefined' && builderScene) {
           var raycaster = new THREE.Raycaster();
           var dir = new THREE.Vector3(0, -1, 0);
           dir.applyQuaternion(controller.quaternion);

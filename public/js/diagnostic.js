@@ -14,7 +14,7 @@
   
     // Also test ALL scenes (including bot scenes)
     var allScenes = [];
-    if (typeof builderScene !== "undefined") allScenes.push({name:"builderScene", scene: builderScene});
+    if (typeof builderScene !== "undefined" && builderScene) allScenes.push({name:"builderScene", scene: builderScene});
     for (var k in window) {
       try { if (window[k] && window[k].isScene && !allScenes.find(function(s){return s.scene===window[k];})) allScenes.push({name:k,scene:window[k]}); } catch(e) {}
     }
@@ -113,7 +113,7 @@
 
     // Also test ALL scenes (including bot scenes)
     var allScenes = [];
-    if (typeof builderScene !== "undefined") allScenes.push({name:"builderScene", scene: builderScene});
+    if (typeof builderScene !== "undefined" && builderScene) allScenes.push({name:"builderScene", scene: builderScene});
     for (var k in window) {
       try { if (window[k] && window[k].isScene && !allScenes.find(function(s){return s.scene===window[k];})) allScenes.push({name:k,scene:window[k]}); } catch(e) {}
     }
@@ -150,12 +150,12 @@
 
   // Auto-run after scene load
   setTimeout(function() {
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       runDiagnostic();
     } else {
       console.log('[Diagnostic] builderScene not ready — waiting...');
       var iv = setInterval(function() {
-        if (typeof builderScene !== 'undefined') { clearInterval(iv); runDiagnostic(); }
+        if (typeof builderScene !== 'undefined' && builderScene) { clearInterval(iv); runDiagnostic(); }
       }, 2000);
     }
   }, 8000);

@@ -62,7 +62,7 @@
         mem: this._history.mem.length > 0 ? this._history.mem[this._history.mem.length-1] : 0,
         players: this._history.players.length > 0 ? this._history.players[this._history.players.length-1] : 0,
         modules: document.querySelectorAll('script[src*="/js/"]').length,
-        sceneObjects: typeof builderScene !== 'undefined' ? (function(){var c=0;builderScene.traverse(function(){c++;});return c;})() : 0
+        sceneObjects: typeof builderScene !== 'undefined' && builderScene ? (function(){var c=0;builderScene.traverse(function(){c++;});return c;})() : 0
       };
     },
 
@@ -216,7 +216,7 @@
 
       // Count scene objects by type
       var objects = { meshes:0, groups:0, lights:0, bots:0, portals:0, terrain:0, particles:0, floor:0 };
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         builderScene.traverse(function(o) {
           if (o === builderScene) return;
           if (o.isMesh) objects.meshes++;

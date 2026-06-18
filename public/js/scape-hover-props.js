@@ -184,7 +184,7 @@
     console.log('[BOOP] Running verification on:', botId);
     // Check if bot has all required components
     var issues = [];
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       var bot = null;
       builderScene.traverse(function(o) {
         if (o.userData && (o.userData.npcId === botId || o.userData.personality === botId)) bot = o;

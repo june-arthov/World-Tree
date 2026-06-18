@@ -106,7 +106,7 @@
     var info = {
       server: window.HEVEN ? window.HEVEN._lastMetrics() : null,
       modules: document.querySelectorAll('script[src*=\"/js/\"]').length,
-      sceneObjects: typeof builderScene !== 'undefined' ? (function(){var c=0;builderScene.traverse(function(){c++});return c;})() : 0,
+      sceneObjects: typeof builderScene !== 'undefined' && builderScene ? (function(){var c=0;builderScene.traverse(function(){c++});return c;})() : 0,
       bots: typeof BotSwarm !== 'undefined' && BotSwarm._bots ? Object.keys(BotSwarm._bots).length : 0,
       peers: window.CRDTSync ? window.CRDTSync.getStats().peers : 0,
       portal: window.CrossScape ? window.CrossScape._portals.length : 0,

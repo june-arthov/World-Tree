@@ -19,7 +19,7 @@
   // Get ALL scenes (builderScene + any other)
   function getAllScenes() {
     var scenes = [];
-    if (typeof builderScene !== 'undefined') scenes.push(builderScene);
+    if (typeof builderScene !== 'undefined' && builderScene) scenes.push(builderScene);
     for (var k in window) {
       try { if (window[k] && window[k].isScene && scenes.indexOf(window[k]) < 0) scenes.push(window[k]); } catch(e) {}
     }
@@ -40,7 +40,7 @@
   function backupAmbient() {
     var scenes = getAllScenes();
     for (var i = 0; i < scenes.length; i++) {
-      scenes[i].traverse(function(o) {
+      scenes[i] && scenes[i].traverse(function(o) {
         if (o.isAmbientLight && !_ambientBackup) {
           _ambientBackup = { light: o, intensity: o.intensity, color: o.color.getHex() };
         }

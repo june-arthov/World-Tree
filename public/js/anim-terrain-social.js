@@ -89,7 +89,7 @@
         var blend = (k2.time - k1.time) > 0 ? (t - k1.time) / (k2.time - k1.time) : 0;
 
         // Apply to object
-        if (typeof builderScene !== 'undefined') {
+        if (typeof builderScene !== 'undefined' && builderScene) {
           builderScene.traverse(function(o) {
             if (o.uuid === objectId || o.name === objectId) {
               o.position.lerpVectors(

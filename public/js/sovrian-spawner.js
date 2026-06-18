@@ -137,7 +137,7 @@
         
         // Check if player is near
         var playerNear = false;
-        if (typeof builderScene !== 'undefined') {
+        if (typeof builderScene !== 'undefined' && builderScene) {
           builderScene.traverse(function(o) {
             if (o.userData && o.userData.isPlayer) {
               var dist = group.position.distanceTo(o.position);

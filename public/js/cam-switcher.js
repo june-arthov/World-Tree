@@ -37,7 +37,7 @@
     }
 
     // 3. Scan builderScene for cameras
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) {
         if (o.isCamera && !_allCameras.find(function(c) { return c.cam === o; })) {
           var name = o.name || ('SceneCamera_' + _allCameras.length);
@@ -136,7 +136,7 @@
     if (!_currentCamera) return;
 
     // Toggle wireframe on all meshes as a visible test
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) {
         if (o.material && o.material.wireframe !== undefined) {
           o.material.wireframe = !o.material.wireframe;

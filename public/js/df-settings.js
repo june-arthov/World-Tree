@@ -365,7 +365,7 @@
     if (_open) render('wishes');
   };
   window._dfAction = function(action) {
-    if (action === 'morton-rebuild' && window.MortonIndex) { window.MortonIndex.build(typeof builderScene!=='undefined'?builderScene:null); }
+    if (action === 'morton-rebuild' && window.MortonIndex) { window.MortonIndex.build(typeof builderScene!=='undefined' && builderScene?builderScene:null); }
     if (action === 'mirror-decay' && window.MirrorLaw) { var n=window.MirrorLaw.decay(); console.log('Decayed',n,'nodes'); }
     if (action === 'tau-snapshot' && window.TauTimeline) { window.TauTimeline.snapshot(); }
     if (action === 'cloud-sync' && window.CloudAwareness) { window.CloudAwareness.updateFrustum(typeof builderCamera!=='undefined'?builderCamera:null); }

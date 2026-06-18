@@ -89,7 +89,7 @@
       var fps = window.HEVEN && window.HEVEN._lastMetrics() ? window.HEVEN._lastMetrics().fps : 0;
       var mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize/1048576) : 0;
       var objects = 0, meshes = 0, lights = 0;
-      if (typeof builderScene !== 'undefined') builderScene.traverse(function(o) { objects++; if(o.isMesh)meshes++; if(o.isLight)lights++; });
+      if (typeof builderScene !== 'undefined' && builderScene) builderScene.traverse(function(o) { objects++; if(o.isMesh)meshes++; if(o.isLight)lights++; });
       var bots = typeof BotSwarm !== 'undefined' && BotSwarm._bots ? Object.keys(BotSwarm._bots).length : 0;
       var memories = window.BotMemory ? Object.values(window.BotMemory._memories).reduce(function(s,a){return s+a.length;},0) : 0;
 
@@ -208,7 +208,7 @@
       this._system.geometry.attributes.position.needsUpdate = true;
     },
 
-    clear: function() { if (this._system && typeof builderScene!=='undefined') { builderScene.remove(this._system); } this._system = null; this._type = null; },
+    clear: function() { if (this._system && typeof builderScene!=='undefined' && builderScene) { builderScene.remove(this._system); } this._system = null; this._type = null; },
     toggle: function(type) { if (this._type === type) this.clear(); else this.init(type); }
   };
   setInterval(function() { Particles.update(); }, 33);

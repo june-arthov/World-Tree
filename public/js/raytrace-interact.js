@@ -31,7 +31,7 @@
       this._reticle = new THREE.Mesh(geo, mat);
       this._reticle.name = '__raytrace_reticle__';
       this._reticle.visible = false;
-      if (typeof builderScene !== 'undefined') builderScene.add(this._reticle);
+      if (typeof builderScene !== 'undefined' && builderScene) builderScene.add(this._reticle);
     },
 
     // Cast ray from origin + direction. Returns {object, point, normal, distance, rootObject, category}
@@ -269,14 +269,14 @@
     if (action === 'teleport-here' && data) {
       try { var p = JSON.parse(data); if (window.camera) { window.camera.position.set(p.x, p.y+1.6, p.z); } } catch(e) {}
     }
-    if (action === 'light-here' && data && typeof builderScene !== 'undefined') {
+    if (action === 'light-here' && data && typeof builderScene !== 'undefined' && builderScene) {
       try { var lp = JSON.parse(data); var light = new THREE.PointLight(0xd4af37, 1, 10); light.position.set(lp.x, lp.y+1, lp.z); builderScene.add(light); } catch(e) {}
     }
-    if (action === 'delete-obj' && data && typeof builderScene !== 'undefined') {
+    if (action === 'delete-obj' && data && typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) { if (o.uuid === data) { o.parent.remove(o); if(o.geometry)o.geometry.dispose(); if(o.material)o.material.dispose(); } });
     }
     if (action === 'copy-pos' && data) { navigator.clipboard.writeText(data).catch(function(){}); }
-    if (action === 'walkable-obj' && data && typeof builderScene !== 'undefined') {
+    if (action === 'walkable-obj' && data && typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) { if (o.uuid === data) { o.userData.walkable = true; if(window.TaskBar)window.TaskBar.done('Tagged as walkable'); } });
     }
     if (action === 'plant-seed' && data) { if (window.TaskBar) window.TaskBar.done('Seed planted'); }
@@ -437,7 +437,7 @@
       }
 
       // Raytrace from camera through reticle position
-      if (typeof builderScene !== 'undefined' && (window.camera || window.builderCamera)) {
+      if (typeof builderScene !== 'undefined' && builderScene && (window.camera || window.builderCamera)) {
         var cam = window.camera || window.builderCamera;
         var dir = new THREE.Vector3(0, 0, -1);
         dir.applyQuaternion(cam.quaternion);

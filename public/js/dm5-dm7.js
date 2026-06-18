@@ -224,7 +224,7 @@
       var idx = this._links.findIndex(function(l) { return l.id === linkId; });
       if (idx < 0) return;
       var link = this._links[idx];
-      if (link.visual && typeof builderScene !== 'undefined') builderScene.remove(link.visual);
+      if (link.visual && typeof builderScene !== 'undefined' && builderScene) builderScene.remove(link.visual);
       this._links.splice(idx, 1);
       this._save();
     },

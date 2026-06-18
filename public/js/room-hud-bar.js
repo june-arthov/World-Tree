@@ -84,7 +84,7 @@
   function updateCount() {
     if (!_active) return;
     var c = 1;
-    if (typeof builderScene!=='undefined'&&builderScene) {
+    if (typeof builderScene!=='undefined' && builderScene&&builderScene) {
       builderScene.traverse(function(o){if(o.userData&&o.userData.isPlayer&&o.userData.remotePlayerId)c++;});
     }
     var el = document.getElementById('hud-player-count');

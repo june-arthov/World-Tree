@@ -90,7 +90,7 @@
       if (!this._active) return;
       this._points.push(worldPos.clone());
 
-      if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined') {
+      if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined' && builderScene) {
         var dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00ff88 }));
         dot.position.copy(worldPos); builderScene.add(dot); this._markers.push(dot);
       }
@@ -98,7 +98,7 @@
       if (this._points.length >= 2) {
         var a = this._points[this._points.length-2], b = this._points[this._points.length-1];
         var dist = a.distanceTo(b);
-        if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined') {
+        if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined' && builderScene) {
           var pts = [a, b]; var geo = new THREE.BufferGeometry().setFromPoints(pts);
           var line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x00ff88 }));
           builderScene.add(line); this._lines.push(line);
@@ -110,7 +110,7 @@
 
     clearMarkers: function() {
       var self = this;
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         this._markers.forEach(function(m) { builderScene.remove(m); });
         this._lines.forEach(function(l) { builderScene.remove(l); });
       }

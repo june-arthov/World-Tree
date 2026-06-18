@@ -127,7 +127,7 @@
     }
 
     // Billboard visibility
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) {
         if (o.userData && o.userData.isBillboard && o.isSprite) {
           o.visible = settings.billboards;
@@ -139,7 +139,7 @@
     }
 
     // Wireframe mode
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) {
         if (o.isMesh && o.material && !o.userData.isBillboard) {
           o.material.wireframe = settings.wireframe;

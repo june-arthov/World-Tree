@@ -87,7 +87,7 @@
     });
 
     // Duplicate names (second pass)
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) {
         if (o === builderScene) return;
         var nm = o.name || '';

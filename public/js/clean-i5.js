@@ -46,7 +46,7 @@
       ctx.fillStyle = 'rgba(5,5,10,0.6)'; ctx.fillRect(0, 0, w, h);
 
       // Draw scene objects as dots
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         var scale = 12; var cx = w/2, cy = h/2;
         builderScene.traverse(function(o) {
           if (!o.position) return;

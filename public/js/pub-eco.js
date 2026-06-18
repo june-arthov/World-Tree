@@ -183,7 +183,7 @@
       };
 
       // Visual: bot fades out
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         builderScene.traverse(function(o) {
           if (o.userData && (o.userData.personality === botId || o.userData.npcId === botId)) {
             o.visible = false;
@@ -223,7 +223,7 @@
         timestamp: new Date().toISOString()
       };
 
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         builderScene.traverse(function(o) {
           if (o === builderScene) return;
           if (o.isMesh || o.isGroup) {
@@ -353,11 +353,11 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {
       setTimeout(addMarketButton, 7000);
-      setTimeout(function() { if (typeof builderScene !== 'undefined') ArcadePortal.place(); }, 8000);
+      setTimeout(function() { if (typeof builderScene !== 'undefined' && builderScene) ArcadePortal.place(); }, 8000);
     });
   } else {
     setTimeout(addMarketButton, 6000);
-    setTimeout(function() { if (typeof builderScene !== 'undefined') ArcadePortal.place(); }, 7000);
+    setTimeout(function() { if (typeof builderScene !== 'undefined' && builderScene) ArcadePortal.place(); }, 7000);
   }
 
   window.Marketplace = Marketplace;

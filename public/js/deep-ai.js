@@ -75,7 +75,7 @@
 
       // Pattern-matched responses
       if (lower.indexOf('render') >= 0 || lower.indexOf('fps') >= 0) {
-        return 'GPU frame budget analysis: The scene has ' + (typeof builderScene !== 'undefined' ? ' multiple objects. ' : ' objects. ') + 'Key optimizations: merge static geometry, reduce draw calls, use instancing for repeated objects. WebGPU upgrade available.';
+        return 'GPU frame budget analysis: The scene has ' + (typeof builderScene !== 'undefined' && builderScene ? ' multiple objects. ' : ' objects. ') + 'Key optimizations: merge static geometry, reduce draw calls, use instancing for repeated objects. WebGPU upgrade available.';
       }
       if (lower.indexOf('optimize') >= 0 || lower.indexOf('faster') >= 0) {
         return 'Optimization recommendations: 1) Merge static meshes into BufferGeometryUtils.mergeGeometries(), 2) Use MeshStandardMaterial over MeshPhysicalMaterial where possible, 3) Enable frustum culling, 4) Reduce shadow map resolution. Estimated gain: 15-40% FPS improvement.';

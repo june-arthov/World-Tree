@@ -9,7 +9,7 @@
     play: function() { this._active = true; this._tick(); },
     pause: function() { this._active = false; },
     _tick: function() { if (!this._active) return; this._tau = (this._tau + this._speed) % 1;
-      if (typeof builderScene !== 'undefined') { var t = this._tau; builderScene.traverse(function(o) { if (o._tauSnapshot && o._tauSnapNext) { o.position.lerpVectors(o._tauSnapshot, o._tauSnapNext, t); } }); }
+      if (typeof builderScene !== 'undefined' && builderScene) { var t = this._tau; builderScene.traverse(function(o) { if (o._tauSnapshot && o._tauSnapNext) { o.position.lerpVectors(o._tauSnapshot, o._tauSnapNext, t); } }); }
       requestAnimationFrame(this._tick.bind(this)); },
     snapshot: function() { if (typeof builderScene === 'undefined' || !builderScene) return; var s = []; builderScene.traverse(function(o) { if (o.position.lengthSq() > 0.0001) s.push({ id: o.uuid, pos: o.position.clone(), rot: o.rotation.clone() }); }); this._history.push(s); if (this._history.length > 32) this._history.shift(); }
   };
@@ -76,7 +76,7 @@
   var BotEmotions = {
     _states: {},
     set: function(botId, emotion) { this._states[botId] = emotion;
-      if (typeof builderScene !== 'undefined') { builderScene.traverse(function(o) { if (o.userData && o.userData.personality === botId) { if (o.material && o.material.emissive) { var colors = { happy: 0x55bb77, excited: 0xffaa44, curious: 0x7170ff, tired: 0x555555, angry: 0xcc5555, thoughtful: 0xb388ff, neutral: 0x444444 }; o.material.emissive.set(colors[emotion] || 0x444444); o.material.emissiveIntensity = emotion === 'neutral' ? 0.3 : 0.6; } } }); }
+      if (typeof builderScene !== 'undefined' && builderScene) { builderScene.traverse(function(o) { if (o.userData && o.userData.personality === botId) { if (o.material && o.material.emissive) { var colors = { happy: 0x55bb77, excited: 0xffaa44, curious: 0x7170ff, tired: 0x555555, angry: 0xcc5555, thoughtful: 0xb388ff, neutral: 0x444444 }; o.material.emissive.set(colors[emotion] || 0x444444); o.material.emissiveIntensity = emotion === 'neutral' ? 0.3 : 0.6; } } }); }
     },
     cycleAll: function() { var emotions = ['neutral','curious','happy','thoughtful','excited','neutral']; var bots = ['percy','drxr','alethia','watcher']; bots.forEach(function(b, i) { BotEmotions.set(b, emotions[(Date.now()/10000 + i) % emotions.length | 0]); }); }
   };
@@ -95,7 +95,7 @@
   var AutoBackup = {
     _interval: null,
     init: function() { this._interval = setInterval(this.backup.bind(this), 300000); console.log('[Backup] Auto-backup every 5min'); },
-    backup: function() { if (typeof socket === 'undefined' || !socket || socket.readyState !== WebSocket.OPEN) return; try { var data = { type: 'backup', ts: Date.now(), modules: document.querySelectorAll('script[src*="/js/"]').length, mode: window.ModeController ? window.ModeController.getMode() : '?', objects: 0, panels: document.querySelectorAll('.scape-ui').length }; if (typeof builderScene !== 'undefined') { builderScene.traverse(function() { data.objects++; }); } socket.send(JSON.stringify(data)); } catch(e) {} },
+    backup: function() { if (typeof socket === 'undefined' || !socket || socket.readyState !== WebSocket.OPEN) return; try { var data = { type: 'backup', ts: Date.now(), modules: document.querySelectorAll('script[src*="/js/"]').length, mode: window.ModeController ? window.ModeController.getMode() : '?', objects: 0, panels: document.querySelectorAll('.scape-ui').length }; if (typeof builderScene !== 'undefined' && builderScene) { builderScene.traverse(function() { data.objects++; }); } socket.send(JSON.stringify(data)); } catch(e) {} },
     getLastBackup: function() { try { return JSON.parse(localStorage.getItem('scape-last-backup') || '{}'); } catch(e) { return {}; } }
   };
 

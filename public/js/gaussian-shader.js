@@ -126,7 +126,7 @@
       }
 
       // Fallback: use bot positions
-      if (nodes.length === 0 && typeof builderScene !== 'undefined') {
+      if (nodes.length === 0 && typeof builderScene !== 'undefined' && builderScene) {
         builderScene.traverse(function(o) {
           if (o.userData && o.userData.awareness && o.userData.awareness > 0.01 && nodes.length < 200) {
             nodes.push({ pos: [o.position.x, o.position.y, o.position.z], color: [0.2, 0.9, 1], opacity: o.userData.awareness, spread: 0.08, awareness: o.userData.awareness });

@@ -77,7 +77,7 @@
     },
 
     _updateWeather: function(dt) {
-      if (this._weather === 'rain' && !this._rainParticles && typeof builderScene !== 'undefined') {
+      if (this._weather === 'rain' && !this._rainParticles && typeof builderScene !== 'undefined' && builderScene) {
         // Create rain
         var count = 500;
         var geo = new THREE.BufferGeometry();
@@ -346,13 +346,13 @@
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function() {
-      setTimeout(function() { if (typeof builderScene !== 'undefined') SkySystem.init(builderScene); }, 4000);
+      setTimeout(function() { if (typeof builderScene !== 'undefined' && builderScene) SkySystem.init(builderScene); }, 4000);
       setTimeout(addSkyButton, 6000);
       setTimeout(addAchieveButton, 6500);
       setTimeout(addInventoryButton, 7000);
     });
   } else {
-    setTimeout(function() { if (typeof builderScene !== 'undefined') SkySystem.init(builderScene); }, 3000);
+    setTimeout(function() { if (typeof builderScene !== 'undefined' && builderScene) SkySystem.init(builderScene); }, 3000);
     setTimeout(addSkyButton, 5000);
     setTimeout(addAchieveButton, 5500);
     setTimeout(addInventoryButton, 6000);
@@ -360,7 +360,7 @@
 
   // Register sky update
   setInterval(function() {
-    if (typeof builderScene !== 'undefined' && SkySystem._active) SkySystem.update(0.016);
+    if (typeof builderScene !== 'undefined' && builderScene && SkySystem._active) SkySystem.update(0.016);
   }, 1000);
 
   window.SkySystem = SkySystem;
