@@ -5,7 +5,7 @@
   // ═══════════════════════════════════════════ G1: SCENE TEMPLATES ══════════════════════════════════════
   var SceneTemplates = {
     apply: function(name) {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       
       var templates = {
         forest: function() {

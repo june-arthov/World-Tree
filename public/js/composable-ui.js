@@ -338,7 +338,7 @@
         return;
       }
 
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var canvas = document.querySelector('canvas');
       if (!canvas) return;
       var rect = canvas.getBoundingClientRect();

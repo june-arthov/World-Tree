@@ -69,7 +69,7 @@
 
     // Apply an operation to the scene
     _apply: function(op) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
 
       if (op.type === 'transform') {
         builderScene.traverse(function(o) {
@@ -117,7 +117,7 @@
     hookScene: function() {
       var self = this;
       setInterval(function() {
-        if (typeof builderScene === 'undefined') return;
+        if (typeof builderScene === 'undefined' || !builderScene) return;
         builderScene.traverse(function(o) {
           if (!o._crdtLastPos) {
             o._crdtLastPos = o.position.clone();

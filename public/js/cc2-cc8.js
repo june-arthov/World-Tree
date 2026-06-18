@@ -224,7 +224,7 @@
 
     // Anchor bot speech bubbles to their 3D positions
     anchorBotBubbles: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var self = this;
       builderScene.traverse(function(o) {
         if (o.userData && (o.userData.personality || o.userData.npcId || o.userData.isPossessed)) {
@@ -322,7 +322,7 @@
   // Update quadrant tree with scene objects
   setInterval(function() {
     var qt = document.getElementById('quad-tree');
-    if (!qt || typeof builderScene === 'undefined') return;
+    if (!qt || typeof builderScene === 'undefined' || !builderScene) return;
     var html = '<div style="color:#7170ff;font-size:11px;font-weight:600;padding:8px;">🌳 Scene Tree</div>';
     var count = 0;
     builderScene.traverse(function(o) {

@@ -194,7 +194,7 @@ window.P2PNetwork = {
 
   // ── APPLY SYNC ──
   _applySync: function(objects) {
-    if (typeof builderScene === 'undefined') return;
+    if (typeof builderScene === 'undefined' || !builderScene) return;
     
     // Build lookup
     var lookup = {};

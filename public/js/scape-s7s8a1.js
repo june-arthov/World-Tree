@@ -157,7 +157,7 @@
   }
 
   function _doExport() {
-    if (typeof builderScene === 'undefined') return;
+    if (typeof builderScene === 'undefined' || !builderScene) return;
     
     var manifest = {
       format: 'scape-v1',
@@ -325,7 +325,7 @@
 
   function syncScapeState() {
     // Broadcast current scape state to new peers
-    if (typeof builderScene === 'undefined') return;
+    if (typeof builderScene === 'undefined' || !builderScene) return;
     console.log('[S8] Scape state synced');
   }
 

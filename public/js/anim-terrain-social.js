@@ -30,7 +30,7 @@
 
     // Add keyframe at current object state
     addKeyframe: function(objectId, animId, time) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var obj = null;
       builderScene.traverse(function(o) { if (o.uuid === objectId || o.name === objectId) obj = o; });
       if (!obj) return;
@@ -121,7 +121,7 @@
   // ═══════════════════════════════════════════
   var TerrainGen = {
     generate: function(opts) {
-      if (typeof builderScene === 'undefined' || typeof THREE === 'undefined') return null;
+      if (typeof builderScene === 'undefined' || !builderScene || typeof THREE === 'undefined') return null;
       opts = opts || {};
       var width = opts.width || 20;
       var depth = opts.depth || 20;

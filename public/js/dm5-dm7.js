@@ -193,7 +193,7 @@
     },
 
     _buildLinkVisual: function(link) {
-      if (typeof builderScene === 'undefined' || typeof THREE === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene || typeof THREE === 'undefined') return;
       
       // Find objects
       var fromObj = null, toObj = null;
@@ -426,7 +426,7 @@
     var rect = canvas.getBoundingClientRect();
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
 
-    if (typeof builderScene === 'undefined') return;
+    if (typeof builderScene === 'undefined' || !builderScene) return;
     var mouse = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
       -((e.clientY - rect.top) / rect.height) * 2 + 1

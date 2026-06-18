@@ -46,7 +46,7 @@
     window.Panel.create('objsearch', { icon:'🔎', title:'OBJECT SEARCH', accent:'#ffaa44', width:360, height:400 });
 
     function render(query) {
-      if (typeof builderScene === 'undefined') { window.Panel.setContent('objsearch', '<div style="color:#555;text-align:center;padding:20px;">No scene</div>'); return; }
+      if (typeof builderScene === 'undefined' || !builderScene) { window.Panel.setContent('objsearch', '<div style="color:#555;text-align:center;padding:20px;">No scene</div>'); return; }
       query = (query || '').toLowerCase();
       var results = [];
       builderScene.traverse(function(o) {
@@ -127,7 +127,7 @@
 
   // Wire measurement to scene clicks
   setInterval(function() {
-    if (typeof builderScene === 'undefined' || typeof THREE === 'undefined') return;
+    if (typeof builderScene === 'undefined' || !builderScene || typeof THREE === 'undefined') return;
     if (!builderScene._measureHooked && document.querySelector('script[src*="k1-k5"]')) {
       // Hook into raycaster if available; otherwise add click listener
       document.addEventListener('click', function(e) {

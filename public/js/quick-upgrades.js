@@ -22,7 +22,7 @@
   var _mouse = null;
 
   function setupClickToFocus() {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') {
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) {
       setTimeout(setupClickToFocus, 1000);
       return;
     }

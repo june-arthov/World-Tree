@@ -119,7 +119,7 @@
     init: function() { try { this._saved = JSON.parse(localStorage.getItem('object-library')||'[]'); } catch(e) { this._saved = []; } },
 
     save: function(name) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var obj = null;
       builderScene.traverse(function(o) { if (o.isMesh && !obj) obj = o; });
       if (!obj) { if (window.TaskBar) window.TaskBar.doing('Select an object first'); return; }
@@ -137,7 +137,7 @@
     },
 
     spawn: function(idx) {
-      var s = this._saved[idx]; if (!s || typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      var s = this._saved[idx]; if (!s || typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       var geo = s.type === 'SphereGeometry' ? new THREE.SphereGeometry(1,16,16) :
                 s.type === 'CylinderGeometry' ? new THREE.CylinderGeometry(0.5,0.5,1,8) :
                 new THREE.BoxGeometry(1,1,1);
@@ -156,7 +156,7 @@
   // ═══════════════════════════════════════════ I4: QUICK SCENE RESET ═══════════════════════════════════
   function quickReset() {
     if (!confirm('Reset scene? This clears all objects but keeps bots and portals.')) return;
-    if (typeof builderScene === 'undefined') return;
+    if (typeof builderScene === 'undefined' || !builderScene) return;
     var toRemove = [];
     builderScene.traverse(function(o) {
       if (o === builderScene) return;

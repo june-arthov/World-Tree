@@ -86,7 +86,7 @@
     // Snapshot: capture scene state at current Tau
     snapshot: function(tau) {
       tau = tau || this._tau;
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
 
       var snap = {};
       var tauKey = tau.toFixed(3);
@@ -118,7 +118,7 @@
 
     // Interpolate scene state from two Tau snapshots
     restore: function(targetTau) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       
       var keys = Object.keys(this._snapshots).map(parseFloat).sort();
       if (keys.length < 2) return;

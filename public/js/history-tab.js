@@ -107,7 +107,7 @@
     // Watch for transform changes via Forge tools
     var lastSnap = 0;
     setInterval(function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       
       // Detect if any object has moved since last check
       var changed = false;

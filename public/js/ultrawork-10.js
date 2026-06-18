@@ -11,7 +11,7 @@
     _tick: function() { if (!this._active) return; this._tau = (this._tau + this._speed) % 1;
       if (typeof builderScene !== 'undefined') { var t = this._tau; builderScene.traverse(function(o) { if (o._tauSnapshot && o._tauSnapNext) { o.position.lerpVectors(o._tauSnapshot, o._tauSnapNext, t); } }); }
       requestAnimationFrame(this._tick.bind(this)); },
-    snapshot: function() { if (typeof builderScene === 'undefined') return; var s = []; builderScene.traverse(function(o) { if (o.position.lengthSq() > 0.0001) s.push({ id: o.uuid, pos: o.position.clone(), rot: o.rotation.clone() }); }); this._history.push(s); if (this._history.length > 32) this._history.shift(); }
+    snapshot: function() { if (typeof builderScene === 'undefined' || !builderScene) return; var s = []; builderScene.traverse(function(o) { if (o.position.lengthSq() > 0.0001) s.push({ id: o.uuid, pos: o.position.clone(), rot: o.rotation.clone() }); }); this._history.push(s); if (this._history.length > 32) this._history.shift(); }
   };
 
   // ═══════════════════════════════════════════ 2: MORTON CROSS-SCAPE ROUTING ═════════════════════════════════
@@ -19,7 +19,7 @@
     _routes: {}, _portals: [],
     link: function(fromScape, toScape, mortonA, mortonB) { var k = fromScape + '→' + toScape; this._routes[k] = { from: mortonA, to: mortonB, created: Date.now() }; console.log('[CrossScape] Link:', k); },
     findPath: function(fromScape, toScape) { var k = fromScape + '→' + toScape; return this._routes[k] || null; },
-    placePortal: function(fromScape, toScape, color) { if (typeof builderScene === 'undefined' || typeof THREE === 'undefined') return; var g = new THREE.TorusGeometry(0.6, 0.04, 12, 48); var m = new THREE.MeshBasicMaterial({ color: color || 0x7170ff, transparent: true, opacity: 0.8 }); var portal = new THREE.Mesh(g, m); portal.userData = { isPortal: true, from: fromScape, to: toScape }; portal.position.set(0, 1.5, 0); builderScene.add(portal); this._portals.push(portal); return portal; }
+    placePortal: function(fromScape, toScape, color) { if (typeof builderScene === 'undefined' || !builderScene || typeof THREE === 'undefined') return; var g = new THREE.TorusGeometry(0.6, 0.04, 12, 48); var m = new THREE.MeshBasicMaterial({ color: color || 0x7170ff, transparent: true, opacity: 0.8 }); var portal = new THREE.Mesh(g, m); portal.userData = { isPortal: true, from: fromScape, to: toScape }; portal.position.set(0, 1.5, 0); builderScene.add(portal); this._portals.push(portal); return portal; }
   };
 
   // ═══════════════════════════════════════════ 3: PANEL TEMPLATES ═════════════════════════════════════════════
@@ -66,8 +66,8 @@
   var Snapshots = {
     _snaps: [],
     init: function() { try { this._snaps = JSON.parse(localStorage.getItem('scape-snapshots') || '[]'); } catch(e) { this._snaps = []; } },
-    take: function(name) { if (typeof builderScene === 'undefined') return; var s = { name: name || ('Snapshot ' + (this._snaps.length + 1)), ts: Date.now(), objects: [] }; builderScene.traverse(function(o) { if (o.position && o.position.lengthSq() > 0.0001) s.objects.push({ id: o.uuid || o.name, pos: [o.position.x, o.position.y, o.position.z], rot: [o.rotation.x, o.rotation.y, o.rotation.z], scale: o.scale ? [o.scale.x, o.scale.y, o.scale.z] : [1,1,1], name: o.name || '', visible: o.visible }); }); this._snaps.push(s); if (this._snaps.length > 20) this._snaps.shift(); this._save(); if (window.TaskBar) window.TaskBar.done('📸 ' + s.name); },
-    restore: function(idx) { var s = this._snaps[idx]; if (!s || typeof builderScene === 'undefined') return; builderScene.traverse(function(o) { var d = s.objects.find(function(so) { return so.id === (o.uuid || o.name); }); if (d) { o.position.set(d.pos[0], d.pos[1], d.pos[2]); o.rotation.set(d.rot[0], d.rot[1], d.rot[2]); if (o.scale && d.scale) o.scale.set(d.scale[0], d.scale[1], d.scale[2]); o.visible = d.visible; } }); if (window.TaskBar) window.TaskBar.done('🔄 Restored: ' + s.name); },
+    take: function(name) { if (typeof builderScene === 'undefined' || !builderScene) return; var s = { name: name || ('Snapshot ' + (this._snaps.length + 1)), ts: Date.now(), objects: [] }; builderScene.traverse(function(o) { if (o.position && o.position.lengthSq() > 0.0001) s.objects.push({ id: o.uuid || o.name, pos: [o.position.x, o.position.y, o.position.z], rot: [o.rotation.x, o.rotation.y, o.rotation.z], scale: o.scale ? [o.scale.x, o.scale.y, o.scale.z] : [1,1,1], name: o.name || '', visible: o.visible }); }); this._snaps.push(s); if (this._snaps.length > 20) this._snaps.shift(); this._save(); if (window.TaskBar) window.TaskBar.done('📸 ' + s.name); },
+    restore: function(idx) { var s = this._snaps[idx]; if (!s || typeof builderScene === 'undefined' || !builderScene) return; builderScene.traverse(function(o) { var d = s.objects.find(function(so) { return so.id === (o.uuid || o.name); }); if (d) { o.position.set(d.pos[0], d.pos[1], d.pos[2]); o.rotation.set(d.rot[0], d.rot[1], d.rot[2]); if (o.scale && d.scale) o.scale.set(d.scale[0], d.scale[1], d.scale[2]); o.visible = d.visible; } }); if (window.TaskBar) window.TaskBar.done('🔄 Restored: ' + s.name); },
     getAll: function() { return this._snaps; },
     _save: function() { try { localStorage.setItem('scape-snapshots', JSON.stringify(this._snaps)); } catch(e) {} }
   };

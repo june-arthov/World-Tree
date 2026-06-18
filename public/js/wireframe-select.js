@@ -15,7 +15,7 @@
     _mouseMoved: false,
 
     init: function() {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') {
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) {
         setTimeout(WSEL.init, 500);
         return;
       }

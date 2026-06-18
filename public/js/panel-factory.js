@@ -190,7 +190,7 @@
     });
 
     function refreshInspector() {
-      if (typeof builderScene === 'undefined') { Panel.setContent('inspector', '<div style="color:#888;text-align:center;padding:20px;">No scene loaded</div>'); return; }
+      if (typeof builderScene === 'undefined' || !builderScene) { Panel.setContent('inspector', '<div style="color:#888;text-align:center;padding:20px;">No scene loaded</div>'); return; }
       var html = '';
       var slop = 0;
       builderScene.traverse(function(o) {

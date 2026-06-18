@@ -6,7 +6,7 @@
   var BleevrBridge = {
     _port: 5555, _connected: false, _objects: [],
     connect: function() { console.log('[Bleevr] Bridge ready on port ' + this._port); this._connected = true; if (window.TaskBar) window.TaskBar.done('BLEEVR bridge active'); },
-    importGLB: function(url) { if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return; var loader = new THREE.GLTFLoader(); var self = this; loader.load(url, function(gltf) { gltf.scene.position.set(0, 0.5, 0); builderScene.add(gltf.scene); self._objects.push({ name: url.split('/').pop(), obj: gltf.scene, time: Date.now() }); if (window.TaskBar) window.TaskBar.done('Imported: ' + url.split('/').pop()); }); },
+    importGLB: function(url) { if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return; var loader = new THREE.GLTFLoader(); var self = this; loader.load(url, function(gltf) { gltf.scene.position.set(0, 0.5, 0); builderScene.add(gltf.scene); self._objects.push({ name: url.split('/').pop(), obj: gltf.scene, time: Date.now() }); if (window.TaskBar) window.TaskBar.done('Imported: ' + url.split('/').pop()); }); },
     getObjects: function() { return this._objects; }
   };
 
@@ -50,7 +50,7 @@
     },
     build: function(desc) {
       var d = desc.toLowerCase();
-      if (typeof builderScene === 'undefined') { console.log('[Builder] No scene'); return; }
+      if (typeof builderScene === 'undefined' || !builderScene) { console.log('[Builder] No scene'); return; }
       var count = 0;
       Object.keys(this._recipes).forEach(function(k) {
         if (d.indexOf(k) >= 0) {
@@ -121,7 +121,7 @@
   var PortalAnim = {
     _portals: [],
     scan: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       this._portals = [];
       var self = this;
       builderScene.traverse(function(o) { if (o.userData && o.userData.isPortal) self._portals.push(o); });

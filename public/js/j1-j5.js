@@ -166,7 +166,7 @@
     _system: null, _type: null, _count: 200,
 
     init: function(type) {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       this.clear();
       this._type = type;
       

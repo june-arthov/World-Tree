@@ -14,7 +14,7 @@
     },
 
     _drawRoute: function(botId, waypoints) {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       if (this._lines[botId]) { builderScene.remove(this._lines[botId]); }
       
       var points = waypoints.map(function(w) { return new THREE.Vector3(w[0], w[1]||0.5, w[2]); });
@@ -55,7 +55,7 @@
     _objects: [],
 
     spawn: function(type) {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       var geo, mat, obj;
       if (type === 'box') { geo = new THREE.BoxGeometry(0.5, 0.5, 0.5); mat = new THREE.MeshStandardMaterial({ color: Math.random() * 0xffffff }); }
       else if (type === 'ball') { geo = new THREE.SphereGeometry(0.3, 16, 16); mat = new THREE.MeshStandardMaterial({ color: Math.random() * 0xffffff, roughness: 0.3 }); }
@@ -107,7 +107,7 @@
     },
 
     _buildCelestial: function() {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       if (this._sun) return;
       this._sun = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffdd44 }));
       this._sun.position.set(10, 15, -20);

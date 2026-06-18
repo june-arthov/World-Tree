@@ -264,7 +264,7 @@
     _portalPlaced: false,
 
     place: function(position) {
-      if (this._portalPlaced || typeof builderScene === 'undefined') return;
+      if (this._portalPlaced || typeof builderScene === 'undefined' || !builderScene) return;
       
       var group = new THREE.Group();
       group.name = '🎮 DingDong Arcade Portal';

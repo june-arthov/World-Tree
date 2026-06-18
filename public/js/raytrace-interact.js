@@ -36,7 +36,7 @@
 
     // Cast ray from origin + direction. Returns {object, point, normal, distance, rootObject, category}
     cast: function(origin, direction) {
-      if (typeof builderScene === 'undefined') return null;
+      if (typeof builderScene === 'undefined' || !builderScene) return null;
       
       // Cache for 50ms (same frame)
       var now = performance.now();
@@ -109,7 +109,7 @@
 
     _showReticle: function(point, normal) {
       if (!this._reticle) return;
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       if (!this._reticle.parent) builderScene.add(this._reticle);
       this._reticle.position.copy(point).add(normal.clone().multiplyScalar(0.01));
       this._reticle.lookAt(point.clone().add(normal));

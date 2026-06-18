@@ -9,7 +9,7 @@
     var report = ['🔬 DIRECT DIAGNOSTIC', ''];
 
     // 1: Check builderScene
-    if (typeof builderScene === 'undefined') {
+    if (typeof builderScene === 'undefined' || !builderScene) {
       report.push('❌ builderScene is undefined');
   
     // Also test ALL scenes (including bot scenes)
