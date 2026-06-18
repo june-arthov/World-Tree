@@ -1,0 +1,42 @@
+{
+  "CE7DFB1C-D547-49D4-913D-64F00CCBBD76": {
+    "assetUrl": "/workspace/assets/hypersigil_logo_4_blues_arows-mqiiozghlcb4.glb",
+    "assetType": "glb",
+    "name": "HYPERSIGIL LOGO 4 blues arows.png",
+    "position": {
+      "x": 0,
+      "y": 2.576083496017063,
+      "z": 0
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "scale": {
+      "x": 3.140589339204816,
+      "y": 2.529078459590919,
+      "z": 1
+    }
+  },
+  "FD1E5B9A-BBFD-4BD4-8C76-E75A69615CFB": {
+    "assetUrl": "/workspace/assets/posts-mqiispn3jase.glb",
+    "assetType": "glb",
+    "name": "posts.fbx",
+    "position": {
+      "x": -1.6922710459719117,
+      "y": -0.19611129999963928,
+      "z": 7.301739510777129
+    },
+    "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "scale": {
+      "x": 0.0024702814276899732,
+      "y": 0.0030369525501533156,
+      "z": 0.0025119327159113156
+    }
+  }
+}

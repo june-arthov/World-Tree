@@ -34,11 +34,181 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
+  <!-- UploadTool loaders (P2 all-formats). fflate first — FBX/3MF binary parsing needs it. occt-import-js (STEP/IGES) is lazy-loaded on first CAD drop, not here. -->
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/PLYLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/3MFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/EXRLoader.js"></script>
+  <!-- KTX2Loader is ESM-only in r128 (no examples/js build); KTX2-compressed textures inside a GLB are skipped, GLB itself still loads. -->
+  <!-- NURBSCurve/NURBSUtils: FBXLoader references them when an FBX contains spline/NURBS geometry. -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
 
   <!-- TWEEN.js — easing engine used by applyEasing(). WebXR is implemented directly in app.js via navigator.xr (no separate CDN needed — VRButton/XRControllerModelFactory only ship as ESM in r128, incompatible with this global-script setup). -->
   <script src="https://cdn.jsdelivr.net/npm/@tweenjs/tween.js@23.1.3/dist/tween.umd.js"></script>
 
   <link rel="stylesheet" href="css/style.css?v=20260610kb">
+  <script src="js/theme-override.js"></script>
+<style>
+@keyframes savePulse {
+  0%,100%{box-shadow:0 4px 24px rgba(200,20,20,0.5), 0 0 40px rgba(255,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.15);}
+  50%{box-shadow:0 4px 36px rgba(255,30,30,0.7), 0 0 60px rgba(255,40,40,0.4), inset 0 2px 0 rgba(255,255,255,0.2);}
+}
+</style>
+
+<style>
+@keyframes saveToastIn { from { opacity:0; transform:translate(-50%, 20px); } to { opacity:1; transform:translate(-50%, 0); } }
+@keyframes saveToastOut { to { opacity:0; transform:translate(-50%, -20px); } }
+</style>
+
+<style>
+/* App/room chrome is appended to document.body (position:fixed), so it is NOT
+   inside any .view and leaks onto the landing/login pages. Hide it unless the
+   dashboard view is active. Additive display:none only — when app-active is set
+   the element's own (mobile media) display rules apply unchanged. */
+body:not(.app-active) #mobile-hamburger,
+body:not(.app-active) #mobile-builder-toggle,
+body:not(.app-active) #mobile-controls,
+body:not(.app-active) #room-voice-toolbar,
+body:not(.app-active) #rnd-toolbar { display: none !important; }
+
+/* Feature-module toolbars/panels auto-mount to <body> on load and must appear
+   ONLY inside a room. body.room-open is toggled in onRoomJoined / leaveRoom.
+   Gated room-only per owner: axiohm, dreamseed(seed), room-export, timeline(time),
+   agent terminal, task status bar, quest, wishlist. (#rnd-toolbar stays dashboard
+   chrome above — only landing-gated.) */
+body:not(.room-open) #axiohm-panel,
+body:not(.room-open) #axiohm-btn,
+body:not(.room-open) #dreamseed-panel,
+body:not(.room-open) #dreamseed-btn,
+body:not(.room-open) #room-export-btn,
+body:not(.room-open) #timeline-panel,
+body:not(.room-open) #timeline-toggle-btn,
+body:not(.room-open) #agent-terminal-panel,
+body:not(.room-open) #task-status-bar,
+body:not(.room-open) #quest-log-panel,
+body:not(.room-open) #wishlist-pipeline-panel,
+body:not(.room-open) #jelly-forge-belt,
+body:not(.room-open) #jelly-outliner,
+body:not(.room-open) #room-chat-v3,
+body:not(.room-open) #splat-tools-panel,
+body:not(.room-open) .jelly-panel,
+body:not(.room-open) #jelly-props-panel,
+body:not(.room-open) #upload-panel,
+body:not(.room-open) #persona-card,
+body:not(.room-open) #room-share-btn,
+body:not(.room-open) #spectator-badge,
+body:not(.room-open) #token-modal,
+body:not(.room-open) #vr-overlay,
+body:not(.room-open) #room-hud-bar,
+body:not(.room-open) #hud-player-list-panel,
+body:not(.room-open) #hud-leave-menu,
+body:not(.room-open) #btn-save-scene,
+body:not(.room-open) #btn-clear-scene,
+body:not(.room-open) .jelly-global-wish { display: none !important; }
+</style>
+
+<style>
+/* Round 2 (2026-06-18): ~50 new modules added more body-level fixed UI that
+   leaked onto landing + dashboard. Gate room-only roots to body.room-open.
+   .scape-ui = shared class across all scape-* panels (covers many at once).
+   Deliberately NOT gated (dashboard/global): #context-indicator,
+   #dreamball-nav-btn, #guest-badge, #market-btn, #layered-l*. */
+body:not(.room-open) .scape-ui,
+body:not(.room-open) #bot-quick-settings,
+body:not(.room-open) #clean-slate-hud,
+body:not(.room-open) #clean-slate-btn,
+body:not(.room-open) #edit-mode-toggle,
+body:not(.room-open) #grants-btn,
+body:not(.room-open) #grants-panel,
+body:not(.room-open) #camswitch-status,
+body:not(.room-open) #camswitch-panel,
+body:not(.room-open) #cmdline,
+body:not(.room-open) #cc1-menu-bar,
+body:not(.room-open) #deepai-btn,
+body:not(.room-open) #deepai-panel,
+body:not(.room-open) #df-settings-panel,
+body:not(.room-open) #df-btn,
+body:not(.room-open) #tau-btn,
+body:not(.room-open) #cloud-btn,
+body:not(.room-open) #ralph-panel,
+body:not(.room-open) #ralph-btn,
+body:not(.room-open) #dreamfield-btn,
+body:not(.room-open) #f123-panel,
+body:not(.room-open) #fps-counter,
+body:not(.room-open) #dashboard-btn,
+body:not(.room-open) #presence-pulse,
+body:not(.room-open) #floor-panel,
+body:not(.room-open) #floor-btn,
+body:not(.room-open) #focus-overlay,
+body:not(.room-open) #health-dash,
+body:not(.room-open) #day-night-clock,
+body:not(.room-open) #news-badge,
+body:not(.room-open) #radial-menu,
+body:not(.room-open) #heven-btn,
+body:not(.room-open) #heven-report,
+body:not(.room-open) #undo-toast,
+body:not(.room-open) #history-panel,
+body:not(.room-open) #history-btn,
+body:not(.room-open) #hudl-master,
+body:not(.room-open) #quick-cmd-bar,
+body:not(.room-open) #scape-menu-bar,
+body:not(.room-open) #menu-status,
+body:not(.room-open) #menu-dropdown,
+body:not(.room-open) #mindmap-container,
+body:not(.room-open) #mindmap-btn,
+body:not(.room-open) #mode-overlay,
+body:not(.room-open) #mode-indicator,
+body:not(.room-open) #organize-btn,
+body:not(.room-open) #organize-panel,
+body:not(.room-open) #morton-btn,
+body:not(.room-open) #perf-btn,
+body:not(.room-open) #pmndrs-panel,
+body:not(.room-open) #ray-context-menu,
+body:not(.room-open) #gamepad-reticle,
+body:not(.room-open) #bot-hover-card,
+body:not(.room-open) #bot-props-panel,
+body:not(.room-open) #bot-props-btn,
+body:not(.room-open) #library-btn,
+body:not(.room-open) #library-panel,
+body:not(.room-open) #myscape-orb,
+body:not(.room-open) #myscape-menu,
+body:not(.room-open) #myscape-panel,
+body:not(.room-open) #coms-panel,
+body:not(.room-open) #coms-btn,
+body:not(.room-open) #scape-context-menu,
+body:not(.room-open) #portal-enter-prompt,
+body:not(.room-open) #scape-export-btn,
+body:not(.room-open) #s9-memory-panel,
+body:not(.room-open) #s9-memory-modal,
+body:not(.room-open) #ai-build-btn,
+body:not(.room-open) #scene-inspector-panel,
+body:not(.room-open) #inspector-btn,
+body:not(.room-open) #scene-transition-overlay,
+body:not(.room-open) #transition-text,
+body:not(.room-open) #transition-canvas,
+body:not(.room-open) #transition-props-indicator,
+body:not(.room-open) #sky-btn,
+body:not(.room-open) #sky-panel,
+body:not(.room-open) #achieve-btn,
+body:not(.room-open) #inv-btn,
+body:not(.room-open) #spring-btn,
+body:not(.room-open) #camera-panel-v2,
+body:not(.room-open) #cam-continuous-indicator,
+body:not(.room-open) #ui-mode-indicator,
+body:not(.room-open) #ui-mode-toggle,
+body:not(.room-open) #layout-panel,
+body:not(.room-open) #layout-btn,
+body:not(.room-open) #voice-btn,
+body:not(.room-open) #dreamball-overlay,
+body:not(.room-open) #tour-hint,
+body:not(.room-open) #visual-settings-panel,
+body:not(.room-open) #visual-settings-btn,
+body:not(.room-open) #tree-panel,
+body:not(.room-open) #tree-btn { display: none !important; }
+</style>
 </head>
 <body class="cyber-grid">
 
@@ -620,27 +790,11 @@
               </div>
             </div>
             
-            <div class="terminal-body" id="terminal-body-output">
-              <div class="term-line welcome">World-Tree OS Game Portal Shell Initialized.</div>
-              <div class="term-line info">Connection active. Type "help" to list available actions.</div>
-            </div>
-
-            <!-- Preconfigured Rapid Bash Inputs -->
-            <div class="terminal-command-shortcuts">
-              <span>RAPID ACTIONS:</span>
-              <button onclick="sendTerminalShortcut('help')" class="btn-term-shortcut">help</button>
-              <button onclick="sendTerminalShortcut('git status')" class="btn-term-shortcut">git status</button>
-              <button onclick="sendTerminalShortcut('git pull')" class="btn-term-shortcut">git pull</button>
-              <button onclick="sendTerminalShortcut('pm2 list')" class="btn-term-shortcut">pm2 list</button>
-              <button onclick="sendTerminalShortcut('uptime')" class="btn-term-shortcut">uptime</button>
-            </div>
-
-            <form id="terminal-form" onsubmit="executeTerminalCommand(event)">
-              <div class="terminal-prompt-line">
-                <span class="prompt-user" id="terminal-prompt-user">admin@vps:~$</span>
-                <input type="text" id="terminal-input" autocomplete="off" placeholder="Write shell command line here..." autofocus>
-              </div>
-            </form>
+            <!-- Real PTY terminal via ttyd (/devterm/, cwd ~/dashboard_v3). Run `claude`
+                 here for the in-dashboard AI dev console. ttyd has its own login. -->
+            <iframe src="/devterm/" id="devterm-frame" title="VPS Terminal"
+                    style="width:100%; height:72vh; border:0; background:#000; display:block; border-radius:0 0 12px 12px;"
+                    allow="clipboard-read; clipboard-write"></iframe>
           </div>
         </section>
 
@@ -1265,7 +1419,11 @@
               viewEl.classList.remove('active');
             }
           });
-          
+
+          // Gate body-level fixed chrome (hamburger / panels / room toolbars)
+          // to the dashboard only — otherwise it floats over landing + login.
+          document.body.classList.toggle('app-active', route === 'dashboard');
+
           const landingAnchors = ['features', 'architecture'];
           const currentHash = window.location.hash.replace('#', '');
           if (!landingAnchors.includes(currentHash)) {
@@ -1424,7 +1582,95 @@
     }
   </script>
   
-  <script src="js/app.js?v=20260616vrbuild"></script>
+  <script src="js/npc-bots.js"></script>
+  <script src="js/gaussian-splat-loader.js"></script>
+  <script src="js/camera-transitions.js"></script>
+  <script src="js/spatial-audio.js"></script>
+  <script src="js/jelly-outliner.js"></script>
+  <script src="js/jelly-forge.js"></script>
+  <script src="js/persona-card.js"></script>
+  <script src="js/jelly-panels.js"></script>
+  <script src="js/jelly-environment.js"></script>
+    <script src="js/wishlist-pipeline.js"></script>
+  <script src="js/wireframe-select.js"></script>
+  <script src="js/sovrian-npcs.js"></script>
+  <script src="js/navmesh-pathfinder.js"></script>
+  <script src="js/game-loop-quest.js"></script>
+  <script src="js/room-sharing.js"></script>
+  <script src="js/room-export.js"></script>
+  <script src="js/vr-system.js"></script>
+  <script src="js/alethia-torch.js"></script>
+  <script src="js/scape-library.js"></script>
+  <script src="js/perf-suite.js"></script>
+  <script src="js/sky-achieve-inv.js"></script>
+  <script src="js/spring-engine.js"></script>
+  <script src="js/ux3-ux5.js"></script>
+  <script src="js/crdt-webgpu.js"></script>
+  <script src="js/wishing-tree.js"></script>
+  <script src="js/ux6-ux10.js"></script>
+  <script src="js/focus-mode.js"></script>
+  <script src="js/cam-switcher.js"></script>
+  <script src="js/k1-k5.js"></script>
+  <script src="js/j1-j5.js"></script>
+  <script src="js/clean-i5.js"></script>
+  <script src="js/panel-factory.js"></script>
+  <script src="js/h1-h5.js"></script>
+  <script src="js/g1-g5.js"></script>
+  <script src="js/f1-f5.js"></script>
+  <script src="js/ultrawork-10.js"></script>
+  <script src="js/gate-bridge.js"></script>
+  <script src="js/speech-bubbles.js"></script>
+  <script src="js/gaussian-shader.js"></script>
+  <script src="js/menu-bar-clean.js"></script>
+  <script src="js/heven-optimizer.js"></script>
+  <script src="js/mode-system.js"></script>
+  <script src="js/f1-f3.js"></script>
+  <script src="js/df-settings.js"></script>
+  <script src="js/dm8-dm10.js"></script>
+  <script src="js/dm5-dm7.js"></script>
+  <script src="js/dm2-dm4.js"></script>
+  <script src="js/morton-index.js"></script>
+  <script src="js/floor-system.js"></script>
+  <script src="js/hudl-master.js"></script>
+  <script src="js/slop-check.js"></script>
+  <script src="js/scape-s9-memory.js"></script>
+  <script src="js/floor-object-map.js"></script>
+  <script src="js/anim-terrain-social.js"></script>
+  <script src="js/menu-bar.js"></script>
+  <script src="js/history-tab.js"></script>
+  <script src="js/pub-eco.js"></script>
+  <script src="js/the-one-camera.js"></script>
+  <script src="js/visual-settings.js"></script>
+  <script src="js/scene-inspector.js"></script>
+  <script src="js/ui-mode-toggle.js"></script>
+  <script src="js/deep-ai.js"></script>
+  <script src="js/composable-ui.js"></script>
+  <script src="js/raytrace-interact.js"></script>
+  <script src="js/scape-x17x20.js"></script>
+  <script src="js/scape-s7s8a1.js"></script>
+  <script src="js/scape-myscape.js"></script>
+  <script src="js/scape-s3s4s5.js"></script>
+  <script src="js/scape-hover-props.js"></script>
+  <script src="js/bot-possession.js"></script>
+  <script src="js/sovrian-spawner.js"></script>
+  <script src="js/bot-swarm.js"></script>
+  <script src="js/physics-engine.js"></script>
+  <script src="js/voice-proximity.js"></script>
+  <script src="js/timeline.js"></script>
+  <script src="js/p2p-network.js"></script>
+  <script src="js/dreamseed-registry.js"></script>
+  <script src="js/axiohm-meters.js"></script>
+  <script src="js/room-chat-v3.js"></script>
+  <script src="js/terminal-panel.js"></script>
+  <script src="js/task-status-bar.js"></script>
+  <script src="js/room-hud-bar.js"></script>
+  <script src="js/splat-tools.js"></script>
+  <script src="js/scene-transitions.js"></script>
+  <script src="js/upload-tool.js?v=20260617-upload"></script>
+  <script src="js/app.js?v=20260617-upload"></script>
+  <script src="js/quick-upgrades.js"></script>
+  <!-- LAST: structural catch-all that hides stray body-level room UI outside a room -->
+  <script src="js/room-ui-gate.js?v=1"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">
@@ -1511,7 +1757,18 @@
             <span>Leave</span>
           </button>
         </div>
+        <button onclick="toggleRoomToolsPanel()" style="pointer-events:auto; background:rgba(100,150,200,0.08); border:1px solid rgba(100,150,200,0.2); color:#88aacc; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">TOOLS</button>
+        <button onclick="toggleEnviroPanel()" style="pointer-events:auto; background:rgba(80,180,120,0.08); border:1px solid rgba(80,180,120,0.2); color:#55bb77; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">ENVIRO</button>
+        <button onclick="SplatTools.toggle()" style="pointer-events:auto; background:rgba(68,221,255,0.08); border:1px solid rgba(68,221,255,0.2); color:#44ddff; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">SPLAT</button>
+        <button onclick="JellyOutliner.toggle(builderScene)" style="pointer-events:auto; background:rgba(212,175,55,0.08); border:1px solid rgba(212,175,55,0.2); color:#d4af37; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">OUTLINER</button>
+        <button onclick="PersonaCard.toggle()" style="pointer-events:auto; background:rgba(113,112,255,0.08); border:1px solid rgba(113,112,255,0.2); color:#7170ff; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">PERSONA</button>
+        <button onclick="JellyForge.show(builderScene)" style="pointer-events:auto; background:rgba(212,175,55,0.06); border:1px solid rgba(212,175,55,0.1); color:#baa040; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">FORGE</button>
+        <button onclick="UploadTool.toggle()" style="pointer-events:auto; background:rgba(255,200,50,0.08); border:1px solid rgba(255,200,50,0.2); color:#ffc832; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">UPLOAD</button>
+        <button onclick="toggleBotProperties()" id="room-bots-btn" style="pointer-events:auto; background:rgba(113,112,255,0.1); border:1px solid rgba(113,112,255,0.2); color:#7170ff; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">
+          <span>Bot Props</span>
+        </button>
       </div>
+    </div>
 
       <!-- Chat Drawer (right side) -->
       <div id="room-chat-drawer" style="pointer-events: auto; display: none; position: absolute; top: 48px; right: 0; bottom: 0; width: 320px; background: rgba(5, 7, 15, 0.9); backdrop-filter: blur(12px); border-left: 1px solid var(--border-color); flex-direction: column; z-index: 5;">
@@ -1535,14 +1792,162 @@
         <div id="room-user-list" style="flex: 1; overflow-y: auto; padding: 8px;"></div>
       </div>
 
+
+      <!-- Percy PiP Panel -->
+      <div id="percy-pip" style="pointer-events:auto; display:none; position:absolute; top:56px; right:260px; width:160px; background:rgba(8,9,10,0.92); border:2px solid #3d9950; border-radius:4px; z-index:8010; overflow:hidden;">
+        <div style="padding:3px 8px; font-size:9px; color:#3d9950; font-family:monospace; border-bottom:1px solid rgba(61,153,80,0.2); display:flex; justify-content:space-between;">
+          <span>PERCY LIVE</span>
+          <span id="percy-status" style="font-size:7px; color:#5bcf70;">●</span>
+        </div>
+        <canvas id="percy-pip-canvas" width="160" height="120" style="width:160px; height:120px; display:block; image-rendering:pixelated;"></canvas>
+      </div>
+      <!-- Dr XR PiP Panel -->
+      <div id="drxr-pip" style="pointer-events:auto; display:none; position:absolute; bottom:12px; left:195px; width:170px; background:rgba(8,9,10,0.92); border:2px solid #c07030; border-radius:4px; z-index:8010; overflow:hidden;">
+        <div style="padding:3px 8px; font-size:9px; color:#c07030; font-family:monospace; border-bottom:1px solid rgba(192,112,48,0.2);">DR XR DIAGNOSTIC</div>
+        <canvas id="drxr-pip-canvas" width="160" height="120" style="width:100%; height:auto; display:block;"></canvas>
+      </div>
+      <!-- Bot Properties Panel -->
+      <div id="bot-props-panel" style="pointer-events:auto; display:none; position:absolute; top:48px; right:0; bottom:0; width:260px; background:rgba(8,9,10,0.92); border-left:1px solid rgba(255,255,255,0.06); z-index:8005; padding:12px; overflow-y:auto;">
+        <div style="color:#f7f8f8; font-size:11px; font-weight:600; margin-bottom:10px; font-family:monospace;">BOT PROPERTIES</div>
+        <select id="bot-select" onchange="updateBotPropsDisplay()" style="width:100%; margin-bottom:10px; background:rgba(0,0,0,0.4); color:#f7f8f8; border:1px solid rgba(255,255,255,0.06); border-radius:4px; padding:6px; font-size:10px;">
+          <option value="percy">Percy</option>
+          <option value="drxr">Dr XR</option>
+        </select>
+        <div id="bot-props-content" style="font-size:10px; color:#aaa;"></div>
+      </div>
+
+
+      <!-- NPC Diagnostic Data Panel -->
+      <div id="npc-diag-panel" style="pointer-events:auto; display:none; position:absolute; top:188px; right:260px; width:160px; background:rgba(8,9,10,0.85); border:1px solid rgba(255,255,255,0.06); border-radius:4px; z-index:8010; padding:6px 8px; font-family:monospace; font-size:7px; color:#888;">
+        <div style="color:#d4af37; font-size:8px; margin-bottom:4px;">DIAGNOSTICS</div>
+        <div id="npc-diag-content">Waiting for scan...</div>
+      </div>
+
+
+    <!-- ENVIRO Panel -->
+    <div id="enviro-panel" style="pointer-events:auto; display:none; position:absolute; right:260px; top:56px; width:260px; max-height:80vh; background:rgba(5,7,12,0.94); border:1px solid rgba(80,180,120,0.2); border-radius:8px; z-index:8010; padding:12px; overflow-y:auto; font-family:monospace; font-size:9px; color:#c8ccd0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid rgba(80,180,120,0.15);padding-bottom:6px;">
+        <span style="color:#55bb77;font-weight:600;font-size:10px;letter-spacing:1px;">ENVIRO</span>
+        <span onclick="document.getElementById('enviro-panel').style.display='none'" style="color:#555;cursor:pointer;font-size:12px;">×</span>
+      </div>
+
+      <!-- HDRI Section -->
+      <div style="margin-bottom:10px;">
+        <div style="color:#55bb77;font-size:8px;margin-bottom:4px;">HDRI</div>
+        <input id="env-hdri-url" placeholder="HDRI URL..." style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.06);color:#c8ccd0;padding:4px 6px;font-size:8px;border-radius:3px;margin-bottom:4px;font-family:inherit;">
+        <div style="display:flex;gap:4px;">
+          <button onclick="applyEnviroHDRI()" style="flex:1;padding:4px;background:#55bb77;color:#000;border:none;border-radius:3px;cursor:pointer;font-size:8px;">Apply</button>
+          <button onclick="document.getElementById('env-hdri-url').value='https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_43d_clear_puresky_4k.hdr';applyEnviroHDRI()" style="padding:4px 8px;background:rgba(255,255,255,0.05);color:#888;border:1px solid rgba(255,255,255,0.06);border-radius:3px;cursor:pointer;font-size:8px;">Default</button>
+        <button id="enviro-upload-btn" onclick="uploadEnviroFile()" onmouseenter="_playJuicySound('hover');this.style.transform='scale(1.05)';this.style.boxShadow='0 0 20px rgba(255,200,50,0.5), 0 0 40px rgba(255,180,0,0.25)';" onmouseleave="this.style.transform='scale(1)';this.style.boxShadow='0 2px 12px rgba(212,175,55,0.3), 0 0 20px rgba(255,200,50,0.15)';" onmousedown="_playJuicySound('click');this.style.transform='scale(0.95)';" onmouseup="this.style.transform='scale(1.05)';" style="padding:6px 12px;background:linear-gradient(135deg,#ffbb22 0%,#cc8800 50%,#ddaa11 100%);border:2px solid #ffcc44;color:#1a0a00;font-weight:700;font-size:8px;border-radius:4px;cursor:pointer;font-family:inherit;letter-spacing:1px;text-transform:uppercase;box-shadow:0 2px 12px rgba(212,175,55,0.3), 0 0 20px rgba(255,200,50,0.15);transition:all 0.2s;text-shadow:0 1px 0 rgba(255,255,255,0.2);">⬆ UPLOAD</button>
+
+        </div>
+      </div>
+
+      <!-- Rotation -->
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#888;font-size:8px;">Rotation</span><span id="env-rot-val" style="color:#55bb77;font-size:8px;">0°</span></div>
+        <input id="env-rotation" type="range" min="0" max="360" value="0" oninput="updateEnviroRotation(this.value)" style="width:100%;height:3px;margin-top:2px;">
+      </div>
+
+      <!-- Intensity -->
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#888;font-size:8px;">Intensity</span><span id="env-int-val" style="color:#55bb77;font-size:8px;">1.0</span></div>
+        <input id="env-intensity" type="range" min="0.1" max="4" step="0.05" value="1" oninput="updateEnviroIntensity(this.value)" style="width:100%;height:3px;margin-top:2px;">
+      </div>
+
+      <!-- Blur -->
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;"><span style="color:#888;font-size:8px;">Blur</span><span id="env-blur-val" style="color:#55bb77;font-size:8px;">0</span></div>
+        <input id="env-blur" type="range" min="0" max="1" step="0.01" value="0" oninput="updateEnviroBlur(this.value)" style="width:100%;height:3px;margin-top:2px;">
+      </div>
+
+      <!-- Offset X/Y -->
+      <div style="margin-bottom:8px;display:flex;gap:6px;">
+        <div style="flex:1;"><span style="color:#888;font-size:7px;">Offset X</span><input id="env-offset-x" type="range" min="-1" max="1" step="0.01" value="0" oninput="updateEnviroOffset()" style="width:100%;height:3px;"></div>
+        <div style="flex:1;"><span style="color:#888;font-size:7px;">Offset Y</span><input id="env-offset-y" type="range" min="-1" max="1" step="0.01" value="0" oninput="updateEnviroOffset()" style="width:100%;height:3px;"></div>
+      </div>
+
+      <!-- Fog -->
+      <div style="margin-bottom:8px;border-top:1px solid rgba(255,255,255,0.04);padding-top:8px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="color:#aaccdd;font-size:9px;font-family:monospace;">Floor / Grid</span><label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="env-grid-toggle" onchange="window.toggleGrid()" style="accent-color:#55bb77;width:14px;height:14px;cursor:pointer;margin:0;" checked><span style="color:#55bb77;font-size:8px;">ON</span></label></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="color:#55bb77;font-size:8px;">FOG</span>
+          <input id="env-fog-toggle" type="checkbox" onchange="toggleEnviroFog(this.checked)" style="accent-color:#55bb77;">
+        </div>
+        <div id="env-fog-opts" style="display:none;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span style="color:#888;font-size:7px;">Density</span><span id="env-fog-val" style="color:#55bb77;font-size:7px;">0.01</span></div>
+          <input id="env-fog-density" type="range" min="0.001" max="0.1" step="0.001" value="0.01" oninput="updateEnviroFog()" style="width:100%;height:3px;">
+          <div style="margin-top:3px;"><span style="color:#888;font-size:7px;">Color</span></div>
+          <input id="env-fog-color" type="color" value="#050812" onchange="updateEnviroFog()" style="width:100%;height:20px;border:none;border-radius:3px;cursor:pointer;margin-top:2px;background:transparent;">
+        </div>
+      </div>
+
+      <!-- BG Color -->
+      <div style="margin-bottom:8px;border-top:1px solid rgba(255,255,255,0.04);padding-top:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span style="color:#55bb77;font-size:8px;">BACKGROUND</span>
+          <input id="env-bg-color" type="color" value="#050812" onchange="updateEnviroBG(this.value)" style="width:24px;height:18px;border:none;border-radius:3px;cursor:pointer;background:transparent;">
+        </div>
+      </div>
+
+      <!-- Presets -->
+      <div style="border-top:1px solid rgba(255,255,255,0.04);padding-top:8px;">
+        <div style="color:#55bb77;font-size:8px;margin-bottom:4px;">PRESETS</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;">
+          <button onclick="applyEnviroPreset('spaceship')" style="padding:5px;background:rgba(80,180,120,0.1);border:1px solid rgba(80,180,120,髻0.2);color:#55bb77;border-radius:3px;cursor:pointer;font-size:8px;">Spaceship</button>
+          <button onclick="applyEnviroPreset('cosmic')" style="padding:5px;background:rgba(80,180,120,0.1);border:1px solid rgba(80,180,120,0.2);color:#55bb77;border-radius:3px;cursor:pointer;font-size:8px;">Cosmic</button>
+          <button onclick="applyEnviroPreset('default')" style="padding:5px;background:rgba(80,180,120,0.1);border:1px solid rgba(80,180,120,0.2);color:#55bb77;border-radius:3px;cursor:pointer;font-size:8px;">Default</button>
+          <button onclick="applyEnviroPreset('clear')" style="padding:5px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);color:#888;border-radius:3px;cursor:pointer;font-size:8px;">Clear</button>
+        </div>
+      </div>
+    </div>
+
       <!-- Emote Wheel Hint -->
       <div style="pointer-events: none; position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); font-size: 0.68rem; color: var(--text-muted); opacity: 0.6; display: flex; gap: 16px;">
         <span>WASD to move</span>
         <span>T for emotes</span>
         <span>Enter to chat</span>
         <span>ESC to leave</span>
+        
       </div>
     </div>
 
+
+<div class="jelly-global-wish" onclick="JellyPanel.showWishlistModal()" title="Unified Wishlist">★</div>
+<button id="btn-clear-scene" onclick="refreshScene()" title="CLEAR SCENE" style="
+  position:fixed; top:56px; left:8px; z-index:9999;
+  width:44px; height:44px; border-radius:50%;
+  background:linear-gradient(135deg,#1166aa 0%,#0a3355 50%,#0d4477 100%);
+  border:2px solid #4488cc; color:#fff; font-size:8px; font-weight:700;
+  font-family:'JetBrains Mono',monospace; cursor:pointer;
+  letter-spacing:1px; text-transform:uppercase;
+  box-shadow:0 3px 16px rgba(20,100,200,0.4), 0 0 24px rgba(40,120,255,0.15), inset 0 1px 0 rgba(255,255,255,0.1);
+  text-shadow:0 1px 2px rgba(0,0,0,0.5);
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:auto;
+  transition:transform 0.2s, box-shadow 0.2s;
+" onmouseenter="this.style.transform='scale(1.1)';this.style.boxShadow='0 4px 24px rgba(40,140,255,0.6), 0 0 36px rgba(60,160,255,0.3), inset 0 1px 0 rgba(255,255,255,0.15)';this.style.borderColor='#66aadd';"
+onmouseleave="this.style.transform='scale(1)';this.style.boxShadow='0 3px 16px rgba(20,100,200,0.4), 0 0 24px rgba(40,120,255,0.15), inset 0 1px 0 rgba(255,255,255,0.1)';this.style.borderColor='#4488cc';"
+onmousedown="this.style.transform='scale(0.9)';"
+onmouseup="this.style.transform='scale(1.1)';"
+>⟳</button>
+
+<button id="btn-save-scene" onclick="saveRoomScene()" title="SAVE SCENE" style="
+  position:fixed; bottom:56px; right:16px; z-index:9999;
+  width:68px; height:68px; border-radius:50%;
+  background:linear-gradient(135deg,#cc1818 0%,#881111 50%,#aa1515 100%);
+  border:3px solid #ff4444; color:#fff; font-size:11px; font-weight:800;
+  font-family:'JetBrains Mono',monospace; cursor:pointer;
+  letter-spacing:1px; text-transform:uppercase;
+  box-shadow:0 4px 24px rgba(200,20,20,0.5), 0 0 40px rgba(255,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.15);
+  text-shadow:0 1px 2px rgba(0,0,0,0.5);
+  display:flex; align-items:center; justify-content:center;
+  pointer-events:auto;
+  transition:transform 0.2s, box-shadow 0.2s;
+  animation:savePulse 2.5s infinite;
+" onmouseenter="this.style.transform='scale(1.1)';this.style.boxShadow='0 6px 32px rgba(255,30,30,0.7), 0 0 60px rgba(255,0,0,0.4), inset 0 2px 0 rgba(255,255,255,0.2)';this.style.borderColor='#ff6666';"
+onmouseleave="this.style.transform='scale(1)';this.style.boxShadow='0 4px 24px rgba(200,20,20,0.5), 0 0 40px rgba(255,0,0,0.2), inset 0 2px 0 rgba(255,255,255,0.15)';this.style.borderColor='#ff4444';"
+onmousedown="this.style.transform='scale(0.92)';"
+onmouseup="this.style.transform='scale(1.1)';"
+>SAVE</button>
 </body>
 </html>

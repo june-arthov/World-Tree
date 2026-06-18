@@ -142,5 +142,63 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
     res.json({ success: true, message: 'Room scene saved.' });
   });
 
+  
+  // ═══ X7: SHAREABLE ROOM TOKENS ═══
+  const roomTokens = new Map(); // token -> {roomId, role, expires, createdBy}
+  const TOKEN_TTL = 24 * 60 * 60 * 1000; // 24h
+
+  // Generate share token
+  app.post("/api/rooms/:id/token", (req, res) => {
+    const roomId = req.params.id;
+    const role = req.body.role || "spectator";
+    const token = Math.random().toString(36).substring(2, 10);
+    const entry = {
+      roomId, role, token,
+      createdBy: req.body.createdBy || "host",
+      expires: Date.now() + TOKEN_TTL,
+      createdAt: new Date().toISOString()
+    };
+    roomTokens.set(token, entry);
+    // Clean expired tokens
+    for (const [k, v] of roomTokens) {
+      if (v.expires < Date.now()) roomTokens.delete(k);
+    }
+    res.json({ success: true, token, url: "/room/" + roomId + "?token=" + token, expires: new Date(entry.expires).toISOString() });
+  });
+
+  // Validate token and return room access info
+  app.get("/api/rooms/:id/join", (req, res) => {
+    const roomId = req.params.id;
+    const token = req.query.token;
+    if (!token) return res.json({ access: "spectator", reason: "no token — spectator only" });
+    const entry = roomTokens.get(token);
+    if (!entry || entry.expires < Date.now()) {
+      if (entry) roomTokens.delete(token);
+      return res.json({ access: "spectator", reason: "invalid or expired token" });
+    }
+    if (entry.roomId !== roomId) return res.json({ access: "spectator", reason: "token is for a different room" });
+    res.json({ access: entry.role, roomId: entry.roomId, token: token });
+  });
+
+  // Revoke token
+  app.delete("/api/rooms/:id/token", (req, res) => {
+    const token = req.body.token;
+    if (!token) return res.status(400).json({ error: "token required" });
+    roomTokens.delete(token);
+    res.json({ success: true, revoked: token });
+  });
+
+  // List active tokens (host only)
+  app.get("/api/rooms/:id/tokens", (req, res) => {
+    const roomId = req.params.id;
+    const tokens = [];
+    for (const [k, v] of roomTokens) {
+      if (v.roomId === roomId && v.expires > Date.now()) {
+        tokens.push({ token: k, role: v.role, createdBy: v.createdBy, expires: new Date(v.expires).toISOString() });
+      }
+    }
+    res.json({ success: true, tokens });
+  });
+
   return { validateHdriUrl };
 };

@@ -155,9 +155,14 @@ function updateUserProfileUI() {
   document.getElementById('user-name-display').textContent = currentUser.name;
   document.getElementById('user-role-display').textContent = currentUser.role;
   
-  // Set terminal user context
-  document.getElementById('term-user-display').textContent = currentUser.username;
-  document.getElementById('terminal-prompt-user').textContent = `${currentUser.username}@vps:~$`;
+  // Set terminal user context. These elements may be absent now — the SSH Console
+  // tab is a ttyd iframe, so the legacy exec-terminal nodes were removed. Guard
+  // them: an unguarded null.textContent threw here and aborted the init promise
+  // chain, which prevented connectWebSocket() from ever running (rooms = dead).
+  const _termUser = document.getElementById('term-user-display');
+  if (_termUser) _termUser.textContent = currentUser.username;
+  const _termPrompt = document.getElementById('terminal-prompt-user');
+  if (_termPrompt) _termPrompt.textContent = `${currentUser.username}@vps:~$`;
 
   // Dynamically synchronize the task assignee selection dropdown with the Firebase domain
   const assigneeSelect = document.getElementById('task-assignee');
@@ -420,6 +425,9 @@ function initWebSocket() {
         case 'room-rejoined':
           // Reconnect resync — refresh roster + scene without remounting the HUD
           console.log('[WS] room rejoined:', data.slug);
+          // Defensive: rejoin means we ARE in the room, so room-only toolbars
+          // (CSS-gated to body.room-open) must stay visible after a reconnect.
+          document.body.classList.add('room-open');
           (data.players || []).forEach(p => onRemotePlayerJoin(p));
           if (typeof loadAndApplyRoomScene === 'function') loadAndApplyRoomScene(data.slug);
           if (typeof _restoreRoomHdri === 'function') setTimeout(() => _restoreRoomHdri(data.slug), 200);
@@ -609,7 +617,16 @@ const topbarSubtitle = document.getElementById('topbar-subtitle');
 tabs.forEach(tab => {
   tab.addEventListener('click', () => {
     const tabName = tab.getAttribute('data-tab');
-    
+
+    // The room is a full-screen, body-level overlay (#room-viewport-host /
+    // #room-hud-overlay) plus floating z-9000+ controls — none of it lives in a
+    // tab-content, so switching tabs alone leaves it pinned over the dashboard.
+    // Exit the room cleanly when navigating away via the nav. leaveRoom() sets
+    // currentRoomSlug=null before its own rooms-tab click, so this won't recurse.
+    if (typeof currentRoomSlug !== 'undefined' && currentRoomSlug && typeof leaveRoom === 'function') {
+      leaveRoom();
+    }
+
     // Toggle active class on tab buttons
     tabs.forEach(t => t.classList.remove('active'));
     tab.classList.add('active');
@@ -631,8 +648,9 @@ tabs.forEach(tab => {
     } else if (tabName === 'overview') {
       fetchSystemStats();
     } else if (tabName === 'console') {
-      // Focus command input on terminal load
-      setTimeout(() => document.getElementById('terminal-input').focus(), 100);
+      // SSH console is now the ttyd PTY iframe (#devterm-frame); the old
+      // exec-terminal input is gone, so guard the legacy focus call.
+      setTimeout(() => document.getElementById('terminal-input')?.focus(), 100);
     } else if (tabName === 'builder') {
       initBuilderEngine();
     } else if (tabName === 'rooms') {
@@ -7173,6 +7191,11 @@ function onRoomJoined(data) {
   currentRoomData = data.room;
   myPlayerId = data.yourId;
 
+  // Mark room state on <body> so room-only toolbars (axiohm/seed/time/export/
+  // terminal/quest/etc) become visible. They are CSS-gated to body.room-open so
+  // they don't leak onto landing or the dashboard home. Cleared in leaveRoom().
+  document.body.classList.add('room-open');
+
   // Show the fullscreen room viewport — Three.js canvas mounts inside #canvas-container
   const viewport = document.getElementById('room-viewport-host');
   if (viewport) viewport.style.display = 'block';
@@ -7240,6 +7263,7 @@ function onRoomJoined(data) {
   startPositionBroadcast();
 
   showNotification('Room Joined', `You joined "${data.room.name}"`);
+  if (window.SceneTransitions) window.SceneTransitions.enter();
 
   // Change environment to room's preset
   if (data.room.environment) {
@@ -7248,6 +7272,7 @@ function onRoomJoined(data) {
 }
 
 function leaveRoom() {
+  if (currentRoomSlug && window.SceneTransitions) window.SceneTransitions.exit();
   if (!currentRoomSlug) return;
 
   // Send leave message
@@ -7274,8 +7299,18 @@ function leaveRoom() {
   if (roomEditMode) { roomEditMode = false; _disableRoomEditPicking(); }
   unmountRoomEditorToolsPanel();
   disableRoomPlayerMovement();
+  // Mobile thrust/gyro buttons are position:fixed on document.body — without
+  // this they stay pinned over the dashboard after leaving the room.
+  teardownMobileControls();
   document.getElementById('btn-room-edit-mode')?.remove();
   document.getElementById('in-room-edit-btn')?.remove();
+  // Room-only overlays appended to document.body (not inside #room-hud-overlay)
+  // linger over the dashboard after leaving unless explicitly removed here.
+  ['room-controls-hint', 'hdri-menu-overlay', 'voice-tune-modal', 'wb-toolbar', 'in-room-editor-overlay']
+    .forEach(id => document.getElementById(id)?.remove());
+  // Drop room-only state so the feature-module toolbars (CSS-gated to
+  // body.room-open) hide again outside the room.
+  document.body.classList.remove('room-open');
   try {
     if (builderRenderer && builderRenderer.xr && builderRenderer.xr.isPresenting) {
       builderRenderer.xr.getSession()?.end();
@@ -7840,7 +7875,11 @@ function onRoomObjectSync(data) {
     if (obj?.parent) obj.parent.remove(obj);
   }
 
-  if (data.action === 'spawn' && od.json) {
+  if (data.action === 'spawn' && od.assetUrl) {
+    // Spawn an uploaded model from a stored GLB URL (UploadTool). Heavy textured
+    // assets are stored as files, NOT inlined JSON, so we GLTFLoader them here.
+    _loadUploadedAssetIntoScene(od.assetUrl, od.uuid, od);
+  } else if (data.action === 'spawn' && od.json) {
     // Spawn from a serialized THREE.Object3D JSON (sent by another editor)
     try {
       const loader = new THREE.ObjectLoader();
@@ -7849,6 +7888,68 @@ function onRoomObjectSync(data) {
       builderScene.add(obj);
     } catch (e) { console.warn('[Room sync] spawn parse failed:', e); }
   }
+}
+
+// Load an uploaded GLB asset (by URL) into builderScene, stamping uuid/transform.
+// Shared by remote spawn sync and live-object reload. dedup on uuid.
+function _loadUploadedAssetIntoScene(assetUrl, uuid, rec) {
+  if (!builderScene || !assetUrl) return;
+  if (uuid && builderScene.getObjectByProperty('uuid', uuid)) return;
+  const loader = new THREE.GLTFLoader();
+  if (THREE.DRACOLoader) {
+    const d = new THREE.DRACOLoader();
+    d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
+    loader.setDRACOLoader(d);
+  }
+  loader.load(assetUrl, (g) => {
+    const obj = g.scene || g.scenes[0];
+    if (uuid) obj.uuid = uuid;
+    obj.userData.isRoomSceneObject = true;
+    obj.userData._assetUrl = assetUrl;
+    if (rec && rec.name) obj.name = rec.name;
+    if (rec && rec.position) obj.position.set(rec.position.x, rec.position.y, rec.position.z);
+    if (rec && rec.rotation) obj.rotation.set(rec.rotation.x, rec.rotation.y, rec.rotation.z);
+    if (rec && rec.scale)    obj.scale.set(rec.scale.x, rec.scale.y, rec.scale.z);
+    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    builderScene.add(obj);
+    if (window.JellyOutliner && window.JellyOutliner.refresh) setTimeout(() => window.JellyOutliner.refresh(), 200);
+    if (typeof _refreshOutliner === 'function') _refreshOutliner();
+  }, undefined, (e) => console.warn('[upload] asset load failed:', assetUrl, e));
+}
+
+// Called by UploadTool after a model is normalised + uploaded. Adds it locally
+// and broadcasts a spawn so it persists to live-objects.json and reaches peers.
+function spawnUploadedAsset(assetUrl, type, opts) {
+  opts = opts || {};
+  if (!builderScene) { console.warn('[upload] no builderScene — open a room first'); return; }
+  const loader = new THREE.GLTFLoader();
+  if (THREE.DRACOLoader) {
+    const d = new THREE.DRACOLoader();
+    d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
+    loader.setDRACOLoader(d);
+  }
+  loader.load(assetUrl, (g) => {
+    const obj = g.scene || g.scenes[0];
+    obj.userData.isRoomSceneObject = true;
+    obj.userData._assetUrl = assetUrl;
+    if (opts.name) obj.name = opts.name;
+    obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    builderScene.add(obj);
+    if (window.JellyOutliner && window.JellyOutliner.refresh) setTimeout(() => window.JellyOutliner.refresh(), 200);
+    if (typeof _refreshOutliner === 'function') _refreshOutliner();
+    // Broadcast + persist (assetUrl record — not toJSON).
+    if (socket && socket.readyState === WebSocket.OPEN && currentRoomSlug) {
+      socket.send(JSON.stringify({
+        type: 'room-object-sync', action: 'spawn', seq: Date.now(),
+        objectData: {
+          uuid: obj.uuid, assetUrl: assetUrl, assetType: type || 'glb', name: obj.name || '',
+          position: { x: obj.position.x, y: obj.position.y, z: obj.position.z },
+          rotation: { x: obj.rotation.x, y: obj.rotation.y, z: obj.rotation.z },
+          scale:    { x: obj.scale.x,    y: obj.scale.y,    z: obj.scale.z }
+        }
+      }));
+    }
+  }, undefined, (e) => console.warn('[upload] spawn load failed:', assetUrl, e));
 }
 
 // ==========================================================================
@@ -11597,12 +11698,14 @@ window.addEventListener('keydown', (e) => {
 
 // ──────────────────────────────────────────────────────────────────────────
 // VR LOCOMOTION — gaze-directed, pressure-sensitive trigger thrust
-// On each XR frame: read gamepad.buttons[0].value (trigger 0..1) and
-// buttons[1].value (grip 0..1) across both controllers. thrust = trig - grip.
+// On each XR frame: read the thumbstick Y axis across both controllers and
+// move along the XR camera forward. Push stick forward = move forward, back =
+// reverse. Trigger and grip are LEFT FREE for grab / spawn-palette so objects
+// in the room no longer hijack locomotion.
 // Velocity = thrust * MAX_SPEED applied along XR camera forward.
 // ──────────────────────────────────────────────────────────────────────────
-const VR_MAX_SPEED = 4.0;          // m/s at full trigger
-const VR_DEADZONE = 0.04;
+const VR_MAX_SPEED = 4.0;          // m/s at full stick
+const VR_DEADZONE = 0.15;          // thumbstick drift is larger than a trigger's
 const VR_SUBMENU_BTN_IDX = 5;      // Quest Y (left) / B (right)
 let _xrLastFrameT = 0;
 const _xrThrustState = new WeakMap(); // inputSource → { submenuLatched }
@@ -11617,9 +11720,13 @@ function _xrLocomotionTick() {
   const sources = _xrSession.inputSources || [];
   for (const src of sources) {
     if (!src.gamepad) continue;
-    const trig = (src.gamepad.buttons[0] && src.gamepad.buttons[0].value) || 0;
-    const grip = (src.gamepad.buttons[1] && src.gamepad.buttons[1].value) || 0;
-    thrust += (trig - grip);
+    // Thumbstick Y. Quest reports stick on axes[2]/[3]; touchpad rigs use
+    // axes[0]/[1] — prefer whichever pair is actually deflected. Stick up = -Y.
+    const ax = src.gamepad.axes || [];
+    let sy = 0;
+    if (ax.length >= 4 && (Math.abs(ax[2]) > 0.001 || Math.abs(ax[3]) > 0.001)) sy = ax[3];
+    else if (ax.length >= 2) sy = ax[1];
+    thrust += -sy;
 
     const submenuBtn = src.gamepad.buttons[VR_SUBMENU_BTN_IDX];
     let st = _xrThrustState.get(src);
@@ -11934,8 +12041,10 @@ async function loadAndApplyLiveObjects(slug) {
     let n = 0;
     Object.keys(map).forEach(uuid => {
       const rec = map[uuid];
-      if (!rec || !rec.json) return;
+      if (!rec) return;
       if (builderScene.getObjectByProperty('uuid', uuid)) return; // already in scene
+      if (rec.assetUrl) { _loadUploadedAssetIntoScene(rec.assetUrl, uuid, rec); n++; return; }
+      if (!rec.json) return;
       try {
         const obj = loader.parse(rec.json);
         obj.userData.isRoomSceneObject = true;
@@ -12798,4 +12907,116 @@ function _vrFlashPaletteCell(x, y, w, h) {
     if (_vrPaletteTex) _vrPaletteTex.needsUpdate = true;
     setTimeout(() => { if (_vrPalette) _drawVRPalette(); }, 150);
   } catch (e) {}
+}
+// JELLY FORGE PATCHES
+let npcBotsActive = false;
+(function(){
+  var attempts = 0;
+  var BROWN_MIN = 0x6B5000, BROWN_MAX = 0xC4A060;
+  var h = setInterval(function(){
+    attempts++;
+    if (typeof builderScene !== "undefined" && builderScene) {
+      var hidden = 0;
+      builderScene.traverse(function(o) {
+        var name = (o.name || "").toLowerCase();
+        var isGrid = o instanceof THREE.GridHelper || o instanceof THREE.PolarGridHelper;
+        var isFloor = name.indexOf("grid") >= 0 || name.indexOf("floor") >= 0 || name.indexOf("ground") >= 0 || name.indexOf("plane") >= 0;
+        var isTagged = o.userData && (o.userData.isDefaultFloor || o.userData.isEnvironmentDefault);
+        var isPlane = o.isMesh && o.geometry && o.geometry.type === "PlaneGeometry" && o.position.y < 0.5 && o.scale.x > 5;
+        // Color-based detection: brown tones
+        var isBrown = false;
+        if (o.isMesh && o.material && o.material.color) {
+          var hex = o.material.color.getHex();
+          isBrown = (hex >= BROWN_MIN && hex <= BROWN_MAX);
+        }
+        if (isGrid || isFloor || isTagged || isPlane || isBrown) {
+          o.visible = false;
+          hidden++;
+        }
+      });
+      if (hidden > 0 || attempts > 50) {
+        clearInterval(h);
+        if (attempts > 1) console.log("[X1] Floor nuke: " + hidden + " objects hidden in " + attempts + " sweeps");
+      }
+    }
+  }, 300);
+})();
+var _gridEditingActive=false;
+// Grid stays OFF always — only shows if user loads/creates a floor object
+setInterval(function(){
+  if(typeof builderScene==="undefined"||!builderScene)return;
+  if(!_gridEditingActive)return;
+  var o=document.getElementById("jelly-outliner");
+  var ov=o&&getComputedStyle(o).display!=="none"&&o.style.transform!=="translateX(-340px)"&&o.style.transform!=="translateX(-320px)";
+  var em=typeof roomEditMode!=="undefined"&&roomEditMode;
+  if(!ov&&!em){builderScene.traverse(function(obj){if(obj instanceof THREE.GridHelper||obj.name==="default-grid-floor"||(obj.userData&&obj.userData.isDefaultFloor))obj.visible=false;});_gridEditingActive=false;}
+},2000);
+window.toggleGrid=function(){
+  if(typeof builderScene==="undefined"||!builderScene)return;
+  var toggled=0, anyVisible=false;
+  builderScene.traverse(function(o){
+    var name=(o.name||"").toLowerCase();
+    var isGrid=o instanceof THREE.GridHelper||o instanceof THREE.PolarGridHelper;
+    var isPlane=o.isMesh&&o.geometry&&o.geometry.type==="PlaneGeometry"&&o.position.y<0.5&&o.scale.x>5;
+    var isFloor=name.indexOf("grid")>=0||name.indexOf("floor")>=0||name.indexOf("ground")>=0;
+    var isTagged=o.userData&&(o.userData.isDefaultFloor||o.userData.isEnvironmentDefault);
+    var isBrown=o.isMesh&&o.material&&o.material.color&&(function(){var h=o.material.color.getHex();return h>=0x6B5000&&h<=0xC4A060;})();
+    if(isGrid||isFloor||isTagged||isPlane||isBrown){o.visible=!o.visible;toggled++;if(o.visible)anyVisible=true;}
+  });
+  // Visual feedback on checkbox
+  var cb=document.getElementById('env-grid-toggle');
+  if(cb){cb.checked=anyVisible;var lbl=cb.parentNode&&cb.parentNode.querySelector('span');if(lbl){lbl.textContent=anyVisible?'ON':'OFF';lbl.style.color=anyVisible?'#55bb77':'#cc5555';lbl.style.transition='color 0.3s';setTimeout(function(){lbl.style.color=anyVisible?'#55bb77':'#888';},600);}}
+  try{localStorage.setItem('wt-grid-visible',anyVisible?'1':'0');}catch(e){}
+  console.log('[X1] Grid toggled: '+toggled+' objects, visible='+anyVisible);
+  return toggled;
+};
+window.toggleRoomToolsPanel=function(){var p=document.getElementById("room-tools-panel");if(!p)return;if(p.style.display!=="none"){p.style.display="none";}else{p.style.display="flex";p.style.left="auto";p.style.right="8px";p.style.top="56px";p.style.zIndex="7990";}};
+window.saveRoomScene=function(){if(typeof currentRoomSlug==="undefined"||!currentRoomSlug||typeof builderScene==="undefined"||!builderScene){alert("Enter a room first.");return;}var btn=document.querySelector(".jelly-save-btn");if(btn)btn.textContent="...";var sd={entities:[],enviro:{},savedAt:new Date().toISOString()};if(builderScene.background&&builderScene.background.isColor)sd.enviro.bgColor="#"+builderScene.background.getHexString();if(builderScene.backgroundIntensity!==undefined)sd.enviro.intensity=builderScene.backgroundIntensity;if(builderScene.fog)sd.enviro.fog={density:builderScene.fog.density,color:"#"+builderScene.fog.color.getHexString()};builderScene.traverse(function(obj){if(obj===builderScene)return;if(obj.userData&&obj.userData.isDefaultFloor)return;if(obj.name&&(obj.name.indexOf("jelly-")===0||obj.name.indexOf("percy-")===0||obj.name.indexOf("drxr-")===0))return;var e={name:obj.name||"Unnamed",type:obj.type,uuid:obj.uuid,position:{x:obj.position.x,y:obj.position.y,z:obj.position.z},rotation:{x:obj.rotation.x,y:obj.rotation.y,z:obj.rotation.z},scale:{x:obj.scale.x,y:obj.scale.y,z:obj.scale.z},visible:obj.visible};if(obj.isMesh&&obj.material){var m=Array.isArray(obj.material)?obj.material[0]:obj.material;e.color=m.color?"#"+m.color.getHexString():"#fff";e.roughness=m.roughness;e.metalness=m.metalness;}if(obj.isLight){e.lightType=obj.isPointLight?"point":obj.isSpotLight?"spot":"directional";e.intensity=obj.intensity;}sd.entities.push(e);});var token=localStorage.getItem("vps_token");fetch("/api/rooms/"+currentRoomSlug+"/scene",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(sd)}).then(function(r){return r.json();}).then(function(){if(btn){btn.textContent="SAVED";btn.style.background="linear-gradient(135deg,#22aa22,#116611,#188818)";btn.style.borderColor="#44ff4488";}try{localStorage.setItem("wt-scene-backup-"+currentRoomSlug,JSON.stringify(sd));}catch(e){}setTimeout(function(){if(btn){btn.textContent="SAVE";btn.style.background="";btn.style.borderColor="";}},2000);}).catch(function(){if(btn){btn.textContent="ERR";btn.style.background="linear-gradient(135deg,#ff8800,#884400,#aa5500)";}try{localStorage.setItem("wt-scene-backup-"+currentRoomSlug,JSON.stringify(sd));}catch(e){}setTimeout(function(){if(btn){btn.textContent="SAVE";btn.style.background="";btn.style.borderColor="";}},3000);});};
+document.addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();if(typeof saveRoomScene==="function")saveRoomScene();}});
+window.refreshScene=function(){if(typeof builderScene==="undefined"||!builderScene)return;if(!confirm("CLEAR ENTIRE SCENE?"))return;var pu=new Set();if(typeof _localPlayer!=="undefined"&&_localPlayer){pu.add(_localPlayer.uuid);_localPlayer.traverse(function(c){pu.add(c.uuid);});}if(typeof remoteAvatars!=="undefined"){Object.values(remoteAvatars).forEach(function(av){if(av.mesh){pu.add(av.mesh.uuid);av.mesh.traverse(function(c){pu.add(c.uuid);});}});}var tr=[];builderScene.traverse(function(obj){if(obj===builderScene||pu.has(obj.uuid))return;tr.push(obj);});tr.forEach(function(obj){if(obj.parent)obj.parent.remove(obj);if(obj.geometry)obj.geometry.dispose();if(obj.material){var m=obj.material;if(Array.isArray(m))m.forEach(function(x){x.dispose();});else m.dispose();}});if(builderScene.fog)builderScene.fog=null;setTimeout(function(){if(window.JellyEnvironment)window.JellyEnvironment.apply(builderScene,"spaceship");},500);if(window.JellyOutliner&&window.JellyOutliner.refresh)setTimeout(function(){window.JellyOutliner.refresh();},600);};
+window.toggleEnviroPanel=function(){var p=document.getElementById("enviro-panel");if(!p)return;p.style.display=p.style.display==="block"?"none":"block";};
+window.applyEnviroHDRI=function(){if(typeof builderScene==="undefined"||!builderScene)return;var url=document.getElementById("env-hdri-url").value.trim();if(!url)return;if(typeof THREE!=="undefined"&&THREE.RGBELoader){new THREE.RGBELoader().load(url,function(tex){tex.mapping=THREE.EquirectangularReflectionMapping;builderScene.background=tex;builderScene.environment=tex;});}};
+window.updateEnviroRotation=function(val){if(builderScene&&builderScene.backgroundRotation)builderScene.backgroundRotation.y=parseFloat(val)*Math.PI/180;};
+window.updateEnviroIntensity=function(val){if(builderScene){builderScene.backgroundIntensity=parseFloat(val);builderScene.environmentIntensity=parseFloat(val);}};
+window.updateEnviroBlur=function(val){};
+window.updateEnviroOffset=function(){};
+window.toggleEnviroFog=function(on){var o=document.getElementById("env-fog-opts");if(o)o.style.display=on?"block":"none";};
+window.updateEnviroFog=function(){if(!builderScene)return;var on=document.getElementById("env-fog-toggle");if(!on||!on.checked){builderScene.fog=null;return;}var d=parseFloat(document.getElementById("env-fog-density").value);var c=document.getElementById("env-fog-color").value;builderScene.fog=new THREE.FogExp2(c,d);};
+window.updateEnviroBG=function(val){if(builderScene)builderScene.background=new THREE.Color(val);};
+window.applyEnviroPreset=function(p){if(!builderScene)return;if(p==="spaceship"){builderScene.background=new THREE.Color(0x050812);builderScene.fog=null;if(window.JellyEnvironment)window.JellyEnvironment.apply(builderScene,"spaceship");}if(p==="cosmic"){builderScene.background=new THREE.Color(0x050510);if(window.JellyEnvironment)window.JellyEnvironment.apply(builderScene,"cosmic");}if(p==="default"){builderScene.background=new THREE.Color(0x111122);builderScene.fog=null;}if(p==="clear"){builderScene.background=new THREE.Color(0x000000);builderScene.fog=null;builderScene.environment=null;}};
+var _uploadAudioCtx=null;
+function _playJuicySound(type){try{if(!_uploadAudioCtx)_uploadAudioCtx=new(window.AudioContext||window.webkitAudioContext)();var ctx=_uploadAudioCtx;var osc=ctx.createOscillator();var gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);if(type==="click"){osc.type="sine";osc.frequency.setValueAtTime(600,ctx.currentTime);osc.frequency.linearRampToValueAtTime(200,ctx.currentTime+0.15);gain.gain.setValueAtTime(0.1,ctx.currentTime);gain.gain.linearRampToValueAtTime(0,ctx.currentTime+0.2);osc.start();osc.stop(ctx.currentTime+0.2);}else if(type==="success"){osc.type="triangle";osc.frequency.setValueAtTime(523,ctx.currentTime);osc.frequency.setValueAtTime(659,ctx.currentTime+0.1);osc.frequency.setValueAtTime(784,ctx.currentTime+0.2);gain.gain.setValueAtTime(0.08,ctx.currentTime);gain.gain.linearRampToValueAtTime(0,ctx.currentTime+0.5);osc.start();osc.stop(ctx.currentTime+0.5);}}catch(e){}}
+window.uploadEnviroFile=function(){_playJuicySound("click");var input=document.createElement("input");input.type="file";input.accept=".hdr,.exr,.mp4,.mp3,.wav,.png,.jpg,.glb,.gltf";input.onchange=function(e){var file=e.target.files[0];if(!file)return;var objUrl=URL.createObjectURL(file);var ext=file.name.split(".").pop().toLowerCase();document.getElementById("env-hdri-url").value=objUrl;if(ext==="hdr"||ext==="exr"){if(window.builderScene&&typeof THREE!=="undefined"&&THREE.RGBELoader){new THREE.RGBELoader().load(objUrl,function(tex){tex.mapping=THREE.EquirectangularReflectionMapping;window.builderScene.background=tex;window.builderScene.environment=tex;});}_playJuicySound("success");}};input.click();};
+
+// ═══ X1: SAVE CONFIRMATION TOAST ═══
+window.showSaveToast = function(objCount, lightCount, hdriName, scriptCount) {
+  // Remove existing toast
+  var existing = document.getElementById('save-toast');
+  if (existing) existing.remove();
+
+  var toast = document.createElement('div');
+  toast.id = 'save-toast';
+  toast.innerHTML = '<span style="font-size:18px;">✅</span> Saved: <b>' + (objCount||0) + '</b> objects, <b>' + (lightCount||0) + '</b> lights' + (hdriName ? ', HDRI: <b>' + hdriName + '</b>' : '') + (scriptCount ? ', <b>' + scriptCount + '</b> scripts' : '');
+  toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(8,9,10,0.95);border:1px solid #55bb77;border-radius:8px;padding:10px 20px;color:#f7f8f8;font-size:11px;font-family:monospace;z-index:99999;animation:saveToastIn 0.4s ease, saveToastOut 0.5s 2.5s ease forwards;pointer-events:none;';
+  document.body.appendChild(toast);
+  setTimeout(function(){ if (toast.parentNode) toast.remove(); }, 3200);
+};
+
+// Wrap saveRoomScene to auto-toast
+if (typeof window.saveRoomScene === 'function') {
+  var _origSave = window.saveRoomScene;
+  window.saveRoomScene = function() {
+    var result = _origSave.apply(this, arguments);
+    try {
+      var objCount = 0, lightCount = 0;
+      if (typeof builderScene !== 'undefined' && builderScene) {
+        builderScene.traverse(function(o) {
+          if (o.isMesh) objCount++;
+          if (o.isLight) lightCount++;
+        });
+      }
+      window.showSaveToast(objCount, lightCount, null, 0);
+    } catch(e) { console.warn('Save toast error:', e); }
+    return result;
+  };
 }

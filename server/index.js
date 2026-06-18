@@ -76,6 +76,10 @@ app.use(async (req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/auth/')) return next();
+  if (req.path.startsWith('/api/wishlist')) return next();
+  if (req.path.startsWith('/api/percy')) return next();
+  if (req.path.startsWith("/api/merlin")) return next();
+  if (req.path.startsWith("/api/terminal")) return next();
   if (req.path === '/api/turn-credentials') return requireAuth(req, res, () => mutationLimiter(req, res, next));
   return requireAuth(req, res, () => mutationLimiter(req, res, next));
 });
@@ -113,10 +117,22 @@ require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
+require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
 const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
+const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
+require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
+require("./services/terminal-pty")(app, wss);
 
 // ─── WebSocket ─────────────────────────────────────────────────────────────
 let wsIdCounter = 0;
+
+// Global connection caps — protect the VPS from socket exhaustion / OOM.
+// wss has no built-in limit; without this, unbounded clients = unbounded RAM.
+const MAX_WS_CLIENTS = parseInt(process.env.MAX_WS_CLIENTS || '300', 10);
+const MAX_WS_PER_IP  = parseInt(process.env.MAX_WS_PER_IP  || '8', 10);
+function _wsClientIp(req) {
+  return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+}
 
 function broadcast(data) {
   const jsonStr = JSON.stringify(data);
@@ -133,6 +149,20 @@ function broadcastToRoom(slug, data, excludeWs = null) {
 const handleConnection = require('./ws/handler');
 
 wss.on('connection', (ws, req) => {
+  // Global cap: refuse new sockets once the server is full.
+  if (wss.clients.size > MAX_WS_CLIENTS) {
+    try { ws.close(4503, 'server full'); } catch {}
+    return;
+  }
+  // Per-IP cap: stop one host from hogging all slots.
+  const ip = _wsClientIp(req);
+  let sameIp = 0;
+  wss.clients.forEach(c => { if (c !== ws && c._ip === ip) sameIp++; });
+  if (sameIp >= MAX_WS_PER_IP) {
+    try { ws.close(4429, 'too many connections'); } catch {}
+    return;
+  }
+  ws._ip = ip;
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   handleConnection(ws, req, {
@@ -140,7 +170,15 @@ wss.on('connection', (ws, req) => {
     chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config,
     rooms, roomPlayers, roomObjSeq, roomWhiteboardOwner,
     validateHdriUrl: require('./services/rooms').validateHdriUrl || (() => ({ url: null })),
-    onRoomChat: aiHooks.onRoomChat,
+    onRoomChat: function(slug, playerData, text) {
+      // handler.js calls onRoomChat(slug, playerData, text). Pass each handler the
+      // shape it expects: merlin.js wants {roomSlug,text}; ai.js wants (slug,pd,text).
+      // (Previously the whole object/first-arg was forwarded raw → both got a bare
+      // slug string, data.text was undefined, so neither @merlin nor the AI ever fired.)
+      var merlinResult = merlinHooks.onRoomChat ? merlinHooks.onRoomChat({ roomSlug: slug, text: text }) : null;
+      var aiResult = aiHooks.onRoomChat ? aiHooks.onRoomChat(slug, playerData, text) : null;
+      return merlinResult || aiResult;
+    },
     saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,
     wsIdCounter
   });

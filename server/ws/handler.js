@@ -21,7 +21,13 @@ function _liveMap(ROOMS_DIR, slug) {
 function _persistLiveObject(ROOMS_DIR, saveJsonAtomic, slug, action, uuid, od) {
   if (!uuid || !slug) return;
   const m = _liveMap(ROOMS_DIR, slug);
-  if (action === 'spawn' && od.json) {
+  if (action === 'spawn' && od.assetUrl) {
+    // Uploaded model: store the GLB URL reference, NOT inlined geometry/textures.
+    m[uuid] = { assetUrl: od.assetUrl, assetType: od.assetType || 'glb', name: od.name || '' };
+    if (od.position) m[uuid].position = od.position;
+    if (od.rotation) m[uuid].rotation = od.rotation;
+    if (od.scale)    m[uuid].scale = od.scale;
+  } else if (action === 'spawn' && od.json) {
     m[uuid] = { json: od.json };
     if (od.position) m[uuid].position = od.position;
     if (od.rotation) m[uuid].rotation = od.rotation;
@@ -74,7 +80,7 @@ module.exports = function handleConnection(ws, req, ctx) {
     chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config,
     rooms, roomPlayers, roomObjSeq, roomWhiteboardOwner,
     validateHdriUrl, saveJsonAtomic,
-    CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE
+    CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR
   } = ctx;
 
   const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
@@ -202,14 +208,18 @@ module.exports = function handleConnection(ws, req, ctx) {
         const room = rooms[slug];
         if (!room) { ws.send(JSON.stringify({ type: 'room-rejoin-failed', slug, reason: 'not-found' })); return; }
         ws._roomSlug = slug;
-        ws._playerData = ws._playerData || { id: ws._id };
+        const rjName = data.name || _nameFromWs(ws, 'Explorer');
+        const rjAvatar = data.avatar || (ws._playerData && ws._playerData.avatar) || null;
+        ws._playerData = ws._playerData || { id: ws._id, name: rjName, avatar: rjAvatar, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
         roomPlayers[slug] = roomPlayers[slug] || [];
         if (!roomPlayers[slug].find(p => p.id === ws._id)) {
-          roomPlayers[slug].push({ id: ws._id, name: data.name || _nameFromWs(ws, 'Explorer'), avatar: data.avatar || null });
+          roomPlayers[slug].push({ id: ws._id, name: rjName, avatar: rjAvatar });
         }
         const peers = (roomPlayers[slug] || []).filter(p => p.id !== ws._id);
         ws.send(JSON.stringify({ type: 'room-rejoined', slug, room, players: peers, yourId: ws._id }));
-        broadcastToRoom(slug, { type: 'player-rejoin', playerId: ws._id }, ws);
+        // Re-announce as a full player-join so peers (who saw player-leave on our
+        // disconnect) re-create our avatar. player-rejoin alone is a no-op client-side.
+        broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
       }
 
       if (data.type === 'join-room') {
