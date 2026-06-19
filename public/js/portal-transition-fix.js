@@ -117,7 +117,7 @@
         var label = 'Entering ' + targetRoom + '...';
         var url;
         if (targetRoom.indexOf('dingdong') >= 0) {
-          url = 'http://localhost:5175/ballroom';
+          url = 'https://xibudojo.com/dingdong/ballroom';
           label = 'Crossing to DingDong Cabinet';
         } else {
           url = '#room/' + targetRoom;

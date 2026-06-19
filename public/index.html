@@ -53,7 +53,9 @@
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script src="js/door-garden.js"></script>
+  
   <script src="js/portal-system.js"></script>
+  <script src="js/portal-trigger-system.js"></script>
   <script src="js/portal-transition-fix.js"></script>
 <style>
 @keyframes savePulse {
@@ -442,7 +444,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
     </footer>
   </section>
 
-
   <!-- VIEW 2: LOGIN PORTAL -->
   <section id="login-view" class="view">
     <div class="login-container">
@@ -516,7 +517,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
       </div>
     </div>
   </section>
-
 
   <!-- VIEW 3: DASHBOARD MAIN -->
   <section id="dashboard-view" class="view">
@@ -801,7 +801,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
                     allow="clipboard-read; clipboard-write"></iframe>
           </div>
         </section>
-
 
         <!-- PANEL CONTENT: MULTIPLAYER ROOMS -->
         <section id="tab-rooms" class="tab-content">
@@ -1639,6 +1638,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/slop-check.js"></script>
   <script src="js/scape-s9-memory.js"></script>
   <script src="js/scape-s10-dialogue.js"></script>
+  <script src="js/s11-merlin-bundle.js"></script>
+  <script src="js/ralph-upgrade-bundle.js"></script>
+  <script src="js/ultrawork-bundle.js"></script>
   <script src="js/scape-s13-federation.js"></script>
   <script src="js/scape-classification.js"></script>
   <script src="js/dingdong-launcher.js"></script>
@@ -1662,6 +1664,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/scape-hover-props.js"></script>
   <script src="js/bot-possession.js"></script>
   <script src="js/bot-spawner.js"></script>
+  <script src="js/bot-autonomy.js"></script>
+  <script src="js/cross-world-bots.js"></script>
+  <script src="js/ultrawork-final.js"></script>
   <script src="js/sovrian-spawner.js"></script>
   <script src="js/bot-swarm.js"></script>
   <script src="js/physics-engine.js"></script>
@@ -1678,7 +1683,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/scene-transitions.js"></script>
   <script src="js/upload-tool.js?v=20260617-upload"></script>
   <script src="js/bleevr-upload-bridge.js"></script>
-  <script src="js/app.js?v=20260617-upload"></script>
   <script src="js/quick-upgrades.js"></script>
   <!-- LAST: structural catch-all that hides stray body-level room UI outside a room -->
   <script src="js/room-ui-gate.js?v=3"></script>
@@ -1804,7 +1808,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
         <div id="room-user-list" style="flex: 1; overflow-y: auto; padding: 8px;"></div>
       </div>
 
-
       <!-- Percy PiP Panel -->
       <div id="percy-pip" style="pointer-events:auto; display:none; position:absolute; top:56px; right:260px; width:160px; background:rgba(8,9,10,0.92); border:2px solid #3d9950; border-radius:4px; z-index:8010; overflow:hidden;">
         <div style="padding:3px 8px; font-size:9px; color:#3d9950; font-family:monospace; border-bottom:1px solid rgba(61,153,80,0.2); display:flex; justify-content:space-between;">
@@ -1828,13 +1831,11 @@ body:not(.room-open) #tree-btn { display: none !important; }
         <div id="bot-props-content" style="font-size:10px; color:#aaa;"></div>
       </div>
 
-
       <!-- NPC Diagnostic Data Panel -->
       <div id="npc-diag-panel" style="pointer-events:auto; display:none; position:absolute; top:188px; right:260px; width:160px; background:rgba(8,9,10,0.85); border:1px solid rgba(255,255,255,0.06); border-radius:4px; z-index:8010; padding:6px 8px; font-family:monospace; font-size:7px; color:#888;">
         <div style="color:#d4af37; font-size:8px; margin-bottom:4px;">DIAGNOSTICS</div>
         <div id="npc-diag-content">Waiting for scan...</div>
       </div>
-
 
     <!-- ENVIRO Panel -->
     <div id="enviro-panel" style="pointer-events:auto; display:none; position:absolute; right:260px; top:56px; width:260px; max-height:80vh; background:rgba(5,7,12,0.94); border:1px solid rgba(80,180,120,0.2); border-radius:8px; z-index:8010; padding:12px; overflow-y:auto; font-family:monospace; font-size:9px; color:#c8ccd0;">
@@ -1922,7 +1923,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
         
       </div>
     </div>
-
 
 <div class="jelly-global-wish" onclick="JellyPanel.showWishlistModal()" title="Unified Wishlist">★</div>
 <button id="btn-clear-scene" onclick="refreshScene()" title="CLEAR SCENE" style="

@@ -314,7 +314,7 @@
       var dx = cam.position.x - pos.x, dz = cam.position.z - pos.z;
       var dist = Math.sqrt(dx*dx + dz*dz);
       ringMat.emissiveIntensity = 0.4 + Math.max(0, 1-dist/4)*1.5;
-      if (dist < 1.5) { window.open('http://localhost:5175/ballroom', '_blank'); }
+      if (dist < 1.5) { window.open('https://xibudojo.com/dingdong/ballroom', '_blank'); }
     }, 200);
   }
 

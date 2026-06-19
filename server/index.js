@@ -120,6 +120,7 @@ require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
+const { setupSocketIO } = require('./services/socketio-bridge');
 const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
@@ -225,3 +226,5 @@ server.listen(PORT, () => {
 });
 bleevrBridge(app);
 eeveeBridge(app);
+
+setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });
