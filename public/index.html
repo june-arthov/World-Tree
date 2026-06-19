@@ -1436,11 +1436,12 @@ body:not(.room-open) #tree-btn { display: none !important; }
         
         if (route === 'dashboard') {
           setTimeout(() => {
-            initDashboardMetrics();
-            loadFileList();
-            lucide.createIcons();
+            // guard each — a single missing fn must not abort the whole dashboard init chain
+            try { if (typeof initDashboardMetrics === 'function') initDashboardMetrics(); } catch (e) { console.warn('initDashboardMetrics:', e); }
+            try { if (typeof loadFileList === 'function') loadFileList(); } catch (e) {}
+            try { if (window.lucide) lucide.createIcons(); } catch (e) {}
             const activeTheme = localStorage.getItem('vps_theme') || 'ghost';
-            selectTheme(activeTheme, false);
+            try { if (typeof selectTheme === 'function') selectTheme(activeTheme, false); } catch (e) {}
           }, 100);
         }
       }
