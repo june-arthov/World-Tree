@@ -2,9 +2,9 @@
 (function() {
   'use strict';
 
-  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
-  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' ? builderCamera : null);
-  var R = typeof builderRenderer !== 'undefined' ? builderRenderer : null;
+  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
+  var R = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer : null;
   var task = function(m) { if (window.TaskBar) window.TaskBar.done(m); };
 
   // V1: OBJECT FREEZE — lock position/rotation
@@ -178,13 +178,13 @@
   var OrbitRestrict = {
     _restore: null,
     restrictY: function(min, max) {
-      if (typeof builderControls === 'undefined') return;
+      if (typeof builderControls === 'undefined' || !builderControls) return;
       this._restore = { min: builderControls.minPolarAngle, max: builderControls.maxPolarAngle };
       builderControls.minPolarAngle = min || 0.1; builderControls.maxPolarAngle = max || Math.PI * 0.45;
       task('Orbit Y restricted');
     },
     restore: function() {
-      if (typeof builderControls === 'undefined' || !this._restore) return;
+      if (typeof builderControls === 'undefined' || !builderControls || !this._restore) return;
       builderControls.minPolarAngle = this._restore.min;
       builderControls.maxPolarAngle = this._restore.max;
       this._restore = null; task('Orbit restored');
@@ -224,7 +224,7 @@
   function resetCam() {
     if (!C) return;
     C.position.set(5, 5, 8); C.lookAt(0, 0, 0);
-    if (typeof builderControls !== 'undefined' && builderControls.target) builderControls.target.set(0, 0, 0);
+    if (typeof builderControls !== 'undefined' && builderControls && builderControls.target) builderControls.target.set(0, 0, 0);
     task('Camera reset');
   }
 

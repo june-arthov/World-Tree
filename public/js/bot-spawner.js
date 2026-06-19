@@ -6,7 +6,7 @@
   'use strict';
 
   function spawnBots() {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') {
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) {
       setTimeout(spawnBots, 2000);
       return;
     }

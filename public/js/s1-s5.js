@@ -36,20 +36,20 @@
     _visible: true,
     toggle: function() {
       this._visible = !this._visible;
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(o) {
         if (o.isSprite) o.visible = Billboards._visible;
       });
       if (window.TaskBar) window.TaskBar.done('Billboards: ' + (this._visible ? 'ON' : 'OFF'));
     },
     setSize: function(size) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(o) {
         if (o.isSprite) o.scale.setScalar(size || 1);
       });
     },
     setOpacity: function(op) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(o) {
         if (o.isSprite && o.material) o.material.opacity = op || 0.9;
       });
@@ -89,14 +89,14 @@
     _points: {},
 
     set: function(name, pos) {
-      this._points[name] = pos ? [pos.x, pos.y, pos.z] : (typeof builderCamera !== 'undefined' ? [builderCamera.position.x, builderCamera.position.y, builderCamera.position.z] : [0,2,5]);
+      this._points[name] = pos ? [pos.x, pos.y, pos.z] : (typeof builderCamera !== 'undefined' && builderCamera ? [builderCamera.position.x, builderCamera.position.y, builderCamera.position.z] : [0,2,5]);
       try { localStorage.setItem('scape-teleports', JSON.stringify(this._points)); } catch(e) {}
       if (window.TaskBar) window.TaskBar.done('Point saved: ' + name);
     },
 
     go: function(name) {
       var p = this._points[name];
-      if (!p || typeof builderCamera === 'undefined') return;
+      if (!p || typeof builderCamera === 'undefined' || !builderCamera) return;
       builderCamera.position.set(p[0], p[1], p[2]);
       if (window.TaskBar) window.TaskBar.done('Teleported: ' + name);
     },
@@ -125,7 +125,7 @@
     _grid: null, _size: 20, _divisions: 20,
 
     show: function(size, divisions) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       if (this._grid) builderScene.remove(this._grid);
       this._size = size || this._size;
       this._divisions = divisions || this._divisions;
@@ -136,7 +136,7 @@
     },
 
     hide: function() {
-      if (this._grid && typeof builderScene !== 'undefined') { builderScene.remove(this._grid); this._grid = null; }
+      if (this._grid && typeof builderScene !== 'undefined' && builderScene) { builderScene.remove(this._grid); this._grid = null; }
       if (window.TaskBar) window.TaskBar.done('Grid: OFF');
     },
 

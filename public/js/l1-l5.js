@@ -87,7 +87,7 @@
     },
 
     _check: function() {
-      if (typeof builderCamera === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof builderCamera === 'undefined' || !builderCamera || typeof builderScene === 'undefined' || !builderScene) return;
       var self = this;
       var now = Date.now();
       var camPos = builderCamera.position;
@@ -132,7 +132,7 @@
 
     set: function(mode, options) {
       this._current = mode;
-      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
+      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
       if (!scene) return;
 
       options = options || {};
@@ -185,7 +185,7 @@
 
     update: function(botId, positions) {
       if (!this._visible) return;
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
 
       var colors = { percy: 0x55bb77, drxr: 0xc07030, alethia: 0xd4af37, watcher: 0x7170ff };
 
@@ -215,7 +215,7 @@
 
   // Auto-hook to PatrolRoutes
   setInterval(function() {
-    if (typeof window.PatrolRoutes !== 'undefined' && typeof builderScene !== 'undefined') {
+    if (typeof window.PatrolRoutes !== 'undefined' && typeof builderScene !== 'undefined' && builderScene) {
       var routes = window.PatrolRoutes.getAllRoutes ? window.PatrolRoutes.getAllRoutes() : null;
       if (routes) {
         Object.keys(routes).forEach(function(botId) { PathViz.update(botId, routes[botId]); });
@@ -228,7 +228,7 @@
     _labels: [],
 
     update: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       this._labels.forEach(function(l) { builderScene.remove(l); });
       this._labels = [];
 

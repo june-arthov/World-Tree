@@ -8,7 +8,7 @@
   var _portalGroup = null;
 
   function createPortal(data) {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return null;
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return null;
     if (!_portalGroup) { _portalGroup = new THREE.Group(); _portalGroup.name = '__portal_system__'; builderScene.add(_portalGroup); }
     
     var ringGeo = new THREE.TorusGeometry(1.0, 0.08, 16, 64);

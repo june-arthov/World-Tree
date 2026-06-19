@@ -21,7 +21,7 @@
     },
 
     _apply: function(botId) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var emo = this._emotions[botId] || 'neutral';
       var cfg = this._config[emo] || this._config.neutral;
 
@@ -46,7 +46,7 @@
     _system: null, _type: 'none', _count: 300,
 
     set: function(type) {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       if (this._system) { builderScene.remove(this._system); this._system = null; }
       if (type === 'none') { this._type = 'none'; return; }
       this._type = type;

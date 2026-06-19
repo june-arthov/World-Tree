@@ -201,7 +201,7 @@
   //  3D SPEECH BUBBLES
   // ═══════════════════════════════════════════
   function showSpeechBubble(line) {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
 
     // Find bot mesh in scene
     var botMesh = null;
@@ -328,7 +328,7 @@
   //  PLAYER PROXIMITY — bots react when approached
   // ═══════════════════════════════════════════
   function checkPlayerProximity() {
-    var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+    var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
     if (!cam || !builderScene) return;
 
     builderScene.traverse(function(o) {

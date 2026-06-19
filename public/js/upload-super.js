@@ -142,7 +142,7 @@
     if (['glb','gltf'].indexOf(ext) >= 0 && THREE.GLTFLoader) {
       new THREE.GLTFLoader().load(url, function(gltf) {
         var obj = gltf.scene || gltf.scenes[0];
-        if (typeof builderScene !== 'undefined') builderScene.add(obj);
+        if (typeof builderScene !== 'undefined' && builderScene) builderScene.add(obj);
         if (typeof window.activeScene !== 'undefined') window.activeScene.add(obj);
         if (options.autoCenter) {
           var box = new THREE.Box3().setFromObject(obj);

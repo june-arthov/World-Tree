@@ -1,8 +1,8 @@
 // ═══ KK-OO: 25 MORE — MAGNETIC SNAP + AUTO-GROUND + FLIP + SHRINK + GROW + WAVE + PULSE + EXPLODE + FADE ═══
 (function() {
   'use strict';
-  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
-  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' ? builderCamera : null);
+  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
   var task = function(m) { if (window.TaskBar) window.TaskBar.done(m); };
 
   // KK1: MAGNETIC GRID — snap to nearest grid point

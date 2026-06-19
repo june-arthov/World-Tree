@@ -17,7 +17,7 @@
 
     spawn: function(primIdx) {
       if (typeof THREE === 'undefined') return;
-      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
+      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
       if (!scene) return;
 
       var prim = this._primitives[primIdx];
@@ -114,7 +114,7 @@
     });
 
     function update() {
-      if (typeof builderScene === 'undefined' || typeof builderRenderer === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene || typeof builderRenderer === 'undefined' || !builderRenderer) return;
       var meshes = 0, lights = 0, groups = 0, totalTris = 0, drawCalls = 0, textures = 0;
 
       builderScene.traverse(function(o) {
@@ -142,7 +142,7 @@
 
   // ═══════════════════════════════════════════ O4: SCREENSHOT ═══════════════════════════════════════════════
   function screenshot() {
-    var canvas = typeof builderRenderer !== 'undefined' ? builderRenderer.domElement : document.querySelector('canvas:not([id*=gaussian]):not([id*=navigator])');
+    var canvas = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer.domElement : document.querySelector('canvas:not([id*=gaussian]):not([id*=navigator])');
     if (!canvas) { console.log('No canvas found'); return; }
 
     var link = document.createElement('a');
@@ -170,7 +170,7 @@
 
     set: function(mode) {
       this._mode = mode;
-      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
+      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
       if (!scene) return;
 
       if (mode === 'solid') {

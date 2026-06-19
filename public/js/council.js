@@ -49,8 +49,8 @@
 
     // Check key globals
     var checks = [
-      ['builderScene', typeof builderScene !== 'undefined'],
-      ['builderCamera', typeof builderCamera !== 'undefined'],
+      ['builderScene', typeof builderScene !== 'undefined' && builderScene],
+      ['builderCamera', typeof builderCamera !== 'undefined' && builderCamera],
       ['activeScene', typeof window.activeScene !== 'undefined'],
       ['MyScape', typeof window.MyScape !== 'undefined'],
       ['PirateRadio', typeof window.PirateRadio !== 'undefined'],
@@ -118,8 +118,8 @@
 
   // ═══════════════════════════════════════════ 4: CAMERA FIX — direct pipeline ════════════════════════════
   function fixCamera() {
-    var scene = window.activeScene || (typeof builderScene !== 'undefined' ? builderScene : null);
-    var cam = window.activeCamera || (typeof builderCamera !== 'undefined' ? builderCamera : null);
+    var scene = window.activeScene || (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+    var cam = window.activeCamera || (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
 
     if (!scene || !cam) {
       console.log('[CameraFix] Waiting for activeScene/Camera...');

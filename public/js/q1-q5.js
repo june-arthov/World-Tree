@@ -231,7 +231,7 @@
       this._recording = true;
       this._frames = [];
       var self = this;
-      var canvas = typeof builderRenderer !== 'undefined' ? builderRenderer.domElement : document.querySelector('canvas:not([id*=gaussian])');
+      var canvas = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer.domElement : document.querySelector('canvas:not([id*=gaussian])');
       if (!canvas) return;
 
       function capture() {

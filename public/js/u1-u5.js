@@ -10,14 +10,14 @@
     color: function(obj) { if (obj.material && obj.material.color) obj.material.color.setHSL(Math.random(), 0.7, 0.5); },
 
     explode: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var count = 0;
       builderScene.traverse(function(o) { if (o.isMesh) { Randomizer.pos(o, 8); Randomizer.rot(o); count++; } });
       if (window.TaskBar) window.TaskBar.done('Exploded ' + count + ' objects');
     },
 
     rainbow: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var count = 0, idx = 0;
       builderScene.traverse(function(o) { if (o.isMesh && o.material && o.material.color) { o.material.color.setHSL(idx/20, 0.8, 0.5); idx++; count++; } });
       if (window.TaskBar) window.TaskBar.done('Rainbow ' + count + ' objects');
@@ -27,7 +27,7 @@
   // ═══════════════════════════════════════════ U2: BATCH RENAME ════════════════════════════════════════════
   var Renamer = {
     batch: function(prefix) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var idx = 0;
       builderScene.traverse(function(o) { if (o.isMesh || o.isGroup) { o.name = (prefix || 'Object') + '_' + idx; idx++; } });
       if (window.TaskBar) window.TaskBar.done('Renamed ' + idx + ' objects');
@@ -72,7 +72,7 @@
   var Scaler = {
     reset: function(obj) { if (obj) { obj.scale.set(1, 1, 1); } },
     resetAll: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var count = 0;
       builderScene.traverse(function(o) { if (o.isMesh) { o.scale.set(1,1,1); count++; } });
       if (window.TaskBar) window.TaskBar.done('Reset ' + count + ' scales');
@@ -90,22 +90,22 @@
   // ═══════════════════════════════════════════ U5: VISIBILITY MANAGER ═══════════════════════════════════════
   var Visibility = {
     hideAll: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(o) { if (o.isMesh) o.visible = false; });
       if (window.TaskBar) window.TaskBar.done('Hidden all');
     },
     showAll: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(o) { if (o.isMesh) o.visible = true; });
       if (window.TaskBar) window.TaskBar.done('Shown all');
     },
     isolate: function(obj) {
-      if (typeof builderScene === 'undefined' || !obj) return;
+      if (typeof builderScene === 'undefined' || !builderScene || !obj) return;
       builderScene.traverse(function(o) { if (o.isMesh) o.visible = (o === obj); });
       if (window.TaskBar) window.TaskBar.done('Isolated');
     },
     byName: function(pattern, visible) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var count = 0;
       builderScene.traverse(function(o) { if (o.name && o.name.includes(pattern)) { o.visible = visible !== false; count++; } });
       return count;

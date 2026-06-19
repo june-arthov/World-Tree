@@ -71,7 +71,7 @@
 
     // B2: Portal Detection
     _checkPortals: function(bot, botId) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(obj) {
         if (!obj.userData || (!obj.userData.isFederationPortal && !obj.userData.targetScape)) return;
         var p = obj.position || (obj.parent && obj.parent.position);
@@ -128,7 +128,7 @@
   // ═══════════════════════════════════════════
   var DrXR = {
     createPortal: function(targetRoom, position) {
-      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+      if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
       var group = new THREE.Group(); group.name = 'drxr-portal-' + targetRoom;
       var pos = position || new THREE.Vector3(0, 1.5, 0);
       group.position.copy(pos);
@@ -181,7 +181,7 @@
   var PercyBOOP = {
     results: [],
     boopAll: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       PercyBOOP.results = [];
       var start = Date.now();
 

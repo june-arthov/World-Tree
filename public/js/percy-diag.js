@@ -102,8 +102,8 @@
 
   // ═══════════════════════════════════════════ PHASE 4: FUNCTIONALITY TEST ═══════════════════════════════
   function testFunctions() {
-    var S = window.activeScene || (typeof builderScene !== 'undefined' ? builderScene : null);
-    var C = window.activeCamera || (typeof builderCamera !== 'undefined' ? builderCamera : null);
+    var S = window.activeScene || (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+    var C = window.activeCamera || (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
 
     // Test: can we modify scene?
     if (S) {

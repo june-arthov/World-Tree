@@ -110,7 +110,7 @@
   //  FEDERATION PORTAL — improved portal with multiplayer sync
   // ═══════════════════════════════════════════
   function createFederationPortal(targetScape, position) {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
 
     var group = new THREE.Group();
     group.name = 'federation-portal-' + targetScape;
@@ -182,7 +182,7 @@
     // Detection loop
     var detectionIv = setInterval(function() {
       if (!group.parent) { clearInterval(detectionIv); return; }
-      var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+      var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
       if (!cam) return;
       var dx = cam.position.x - position[0];
       var dz = cam.position.z - position[2];
@@ -286,7 +286,7 @@
   }
 
   function createDingDongPortal(fromSlug) {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
     // Simple ring portal to DingDong
     var group = new THREE.Group();
     group.position.set(0, 1.5, -8);
@@ -309,7 +309,7 @@
     var pos = group.position;
     setInterval(function() {
       if (!group.parent) return;
-      var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+      var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
       if (!cam) return;
       var dx = cam.position.x - pos.x, dz = cam.position.z - pos.z;
       var dist = Math.sqrt(dx*dx + dz*dz);

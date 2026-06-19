@@ -57,8 +57,8 @@
 
     discover: function() {
       // Priority: window.active* (exposed from app.js) > builder* (module scope) > scan globals
-      var s = window.activeScene || (typeof builderScene !== 'undefined' ? builderScene : null);
-      var c = window.activeCamera || (typeof builderCamera !== 'undefined' ? builderCamera : null);
+      var s = window.activeScene || (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+      var c = window.activeCamera || (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
       if (s && c) { this._scene = s; this._cam = c; this._ready = true; return true; }
       // Scan globals as last resort
       for (var k in window) {
@@ -85,7 +85,7 @@
       al.color.setHex(g[st.colorGrade]||0x444444);
       s.background = new THREE.Color(st.bg);
 
-      if (typeof builderRenderer !== 'undefined' && builderRenderer.shadowMap) builderRenderer.shadowMap.enabled = st.shadows;
+      if (typeof builderRenderer !== 'undefined' && builderRenderer && builderRenderer.shadowMap) builderRenderer.shadowMap.enabled = st.shadows;
     },
 
     panel: function() {
@@ -111,7 +111,7 @@
     var colors = {neutral:0x888888,happy:0x55ff77,curious:0x55bbff,thinking:0xd4af37,alert:0xff5544,tired:0x6666aa,excited:0xff88ff};
 
     setInterval(function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var botIds = ['percy','drxr','alethia','watcher'];
 
       builderScene.traverse(function(o) {

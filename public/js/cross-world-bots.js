@@ -114,7 +114,7 @@
   //  P4: CROSS-WORLD DOOR CREATION
   // ═══════════════════════════════════════════
   function createCrossWorldDoor(fromWorld, toWorld, position, creator) {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') {
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) {
       console.log('[Door] Cannot create door — no 3D scene available');
       return null;
     }
@@ -221,7 +221,7 @@
   //  ◆ MERLIN EXPLORATION
   // ═══════════════════════════════════════════
   function initMerlinExplorer() {
-    if (typeof builderScene === 'undefined') { setTimeout(initMerlinExplorer, 2000); return; }
+    if (typeof builderScene === 'undefined' || !builderScene) { setTimeout(initMerlinExplorer, 2000); return; }
     
     // Find or create MERLIN bot in scene
     var merlinMesh = null;

@@ -6,7 +6,7 @@
   var Duplicator = {
     duplicate: function(obj, count, spacing) {
       if (typeof THREE === 'undefined' || !obj) return;
-      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
+      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
       if (!scene) return;
       count = count || 3; spacing = spacing || 1.5;
       for (var i = 0; i < count; i++) {
@@ -18,7 +18,7 @@
       if (window.TaskBar) window.TaskBar.done('Duplicated x' + count);
     },
     radialClone: function(obj, count, radius) {
-      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
+      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
       if (!scene || !obj) return;
       count = count || 6; radius = radius || 2;
       for (var i = 0; i < count; i++) {
@@ -63,7 +63,7 @@
     _helper: null, _size: 5,
 
     show: function(size) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       if (this._helper) builderScene.remove(this._helper);
       this._size = size || this._size;
       this._helper = new THREE.AxesHelper(this._size);
@@ -72,7 +72,7 @@
     },
 
     hide: function() {
-      if (this._helper && typeof builderScene !== 'undefined') { builderScene.remove(this._helper); this._helper = null; }
+      if (this._helper && typeof builderScene !== 'undefined' && builderScene) { builderScene.remove(this._helper); this._helper = null; }
     },
 
     toggle: function() { this._helper ? this.hide() : this.show(); }
@@ -83,7 +83,7 @@
     _enabled: false, _density: 0.003, _color: '#cceeff',
 
     enable: function(density, color) {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       this._density = density || this._density;
       this._color = color || this._color;
       builderScene.fog = new THREE.FogExp2(this._color, this._density);
@@ -92,14 +92,14 @@
     },
 
     disable: function() {
-      if (typeof builderScene !== 'undefined' && builderScene.fog) builderScene.fog.density = 0;
+      if (typeof builderScene !== 'undefined' && builderScene && builderScene.fog) builderScene.fog.density = 0;
       this._enabled = false;
       if (window.TaskBar) window.TaskBar.done('Fog: OFF');
     },
 
     setDensity: function(d) {
       this._density = d;
-      if (typeof builderScene !== 'undefined' && builderScene.fog) builderScene.fog.density = d;
+      if (typeof builderScene !== 'undefined' && builderScene && builderScene.fog) builderScene.fog.density = d;
     },
 
     toggle: function() { this._enabled ? this.disable() : this.enable(); },

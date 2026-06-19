@@ -1,8 +1,8 @@
 // ═══ UU-YY: 25 MORE — SELECTION TOOLS + TRANSFORM BATCH + MATERIAL FX + DECORATORS + QUICK ACTIONS ═══
 (function() {
   'use strict';
-  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
-  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' ? builderCamera : null);
+  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
   var task = function(m) { if (window.TaskBar) window.TaskBar.done(m); };
 
   // UU1: SELECT BY TYPE

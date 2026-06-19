@@ -33,7 +33,7 @@
   }
 
   TriggerVolume.prototype._spawnVisual = function() {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
     
     var group = new THREE.Group();
     group.name = 'portal-trigger-' + this.target;
@@ -98,7 +98,7 @@
     var detectors = [];
     
     // Camera (player)
-    var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+    var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
     if (cam) detectors.push({ pos:cam.position, id:'camera', name:'Player' });
     
     // Bots (from BotNav)

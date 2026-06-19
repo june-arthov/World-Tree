@@ -72,9 +72,9 @@
       if (!this.recording) return;
       var entry = { time:Date.now(), action:action, detail:detail, by:by||'system', sceneState:null };
       // Snapshot key scene state
-      if (typeof builderScene !== 'undefined') {
+      if (typeof builderScene !== 'undefined' && builderScene) {
         entry.sceneState = { 
-          objects: typeof builderScene !== 'undefined' ? 1 : 0,
+          objects: typeof builderScene !== 'undefined' && builderScene ? 1 : 0,
           fogDensity: builderScene && builderScene.fog ? builderScene.fog.density : 0,
         };
         builderScene.traverse(function(o) { if (o.isMesh) entry.sceneState.objects++; });
@@ -145,7 +145,7 @@
       },
     },
     spawn: function(name, position) {
-      if (typeof builderScene === 'undefined') return null;
+      if (typeof builderScene === 'undefined' || !builderScene) return null;
       var factory = this.prefabs[name];
       if (!factory) { console.log('[◆ MERLIN] Unknown prefab: ' + name); return null; }
       var obj = factory(position);
@@ -175,7 +175,7 @@
         if (typeof THREE === 'undefined' || typeof GLTFLoader === 'undefined') {
           console.log('[Import] GLTFLoader not loaded — using fallback');
           // Fallback: embed via iframe or message
-          if (typeof builderScene === 'undefined') return;
+          if (typeof builderScene === 'undefined' || !builderScene) return;
           var box = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshStandardMaterial({color:'#7170ff'}));
           box.position.set(pos[0],pos[1],pos[2]); box.name = 'imported-' + Date.now();
           builderScene.add(box);
@@ -185,7 +185,7 @@
       },
       blend: function(url, pos) {
         console.log('[Import] .blend upload → BLEEVR bridge conversion');
-        if (typeof builderScene !== 'undefined') {
+        if (typeof builderScene !== 'undefined' && builderScene) {
           // Trigger BLEEVR conversion via API
           var xhr = new XMLHttpRequest();
           xhr.open('POST', '/api/bleevr/convert', true);
@@ -217,7 +217,7 @@
         if (!file) return;
         var pos = [0, 1.5, 0];
         // Place at camera forward position
-        if (typeof builderCamera !== 'undefined') {
+        if (typeof builderCamera !== 'undefined' && builderCamera) {
           var dir = new THREE.Vector3(0,0,-1).applyQuaternion(builderCamera.quaternion);
           pos = [builderCamera.position.x + dir.x*3, 1.5, builderCamera.position.z + dir.z*3];
         }
@@ -234,7 +234,7 @@
   var GhostSync = {
     ghosts: {}, // remote player ghost meshes
     update: function(players) {
-      if (typeof builderScene === 'undefined' || typeof THREE === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene || typeof THREE === 'undefined') return;
       if (!players || !players.length) return;
       
       players.forEach(function(p) {

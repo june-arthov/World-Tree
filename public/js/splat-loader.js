@@ -213,7 +213,7 @@
 
         if (data) {
           var points = self.createPoints(data, maxPoints);
-          if (points && typeof builderScene !== 'undefined') builderScene.add(points);
+          if (points && typeof builderScene !== 'undefined' && builderScene) builderScene.add(points);
           if (window.TaskBar) window.TaskBar.done('Splat: ' + data.count + ' points loaded');
           if (doneCb) doneCb(points, data);
         }

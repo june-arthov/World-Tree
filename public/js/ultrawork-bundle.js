@@ -13,7 +13,7 @@
   var WISHING_TREE_POS = [0, 4, -10]; // where the wishing tree sits in 3D space
 
   function firePollenTrail(fromPos) {
-    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined') return;
+    if (typeof THREE === 'undefined' || typeof builderScene === 'undefined' || !builderScene) return;
     
     var count = 15;
     var particles = [];
@@ -73,7 +73,7 @@
         btn._pollenWired = true;
         btn.addEventListener('click', function() {
           // Get camera position as source
-          var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+          var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
           if (cam) {
             var pos = cam.position.clone();
             pos.y += 1;

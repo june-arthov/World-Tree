@@ -1,8 +1,8 @@
 // ═══ FF-JJ: 25 MORE — TRANSFORM + MATERIAL + SCENE UTILS ═══
 (function() {
   'use strict';
-  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
-  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' ? builderCamera : null);
+  var S = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
+  var C = typeof window.activeCamera !== 'undefined' ? window.activeCamera : (typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
   var task = function(m) { if (window.TaskBar) window.TaskBar.done(m); };
 
   // FF1: STRETCH X/Y/Z

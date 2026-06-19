@@ -147,7 +147,7 @@
 
     spawn: function(x, y, z) {
       if (typeof THREE === 'undefined') return;
-      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' ? builderScene : null);
+      var scene = typeof window.activeScene !== 'undefined' ? window.activeScene : (typeof builderScene !== 'undefined' && builderScene ? builderScene : null);
       if (!scene) { console.log('[Cabinet] No scene'); return; }
 
       if (x !== undefined) this._pos = [x, y, z];
@@ -269,12 +269,12 @@
       this._mouse = new THREE.Vector2();
       var self = this;
 
-      var canvas = typeof builderRenderer !== 'undefined' ? builderRenderer.domElement : document.querySelector('canvas');
+      var canvas = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer.domElement : document.querySelector('canvas');
       if (!canvas) return;
 
       canvas.addEventListener('click', function(e) {
         if (!self._group) return;
-        var cam = typeof builderCamera !== 'undefined' ? builderCamera : null;
+        var cam = typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null;
         if (!cam) return;
         self._mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
         self._mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;

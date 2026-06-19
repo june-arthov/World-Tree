@@ -52,14 +52,14 @@
     addPoint: function(pos) {
       if (!this._active) return;
       this._points.push(pos.clone());
-      if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined') {
+      if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined' && builderScene) {
         var dot = new THREE.Mesh(new THREE.SphereGeometry(0.05,6,6), new THREE.MeshBasicMaterial({color:0xff8800}));
         dot.position.copy(pos); builderScene.add(dot); this._markers.push(dot);
       }
       if (this._points.length >= 2) {
         var a = this._points[0], b = this._points[1];
         var dist = a.distanceTo(b);
-        if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined') {
+        if (typeof THREE !== 'undefined' && typeof builderScene !== 'undefined' && builderScene) {
           var lineGeo = new THREE.BufferGeometry().setFromPoints([a,b]);
           var line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({color:0xff8800}));
           builderScene.add(line); this._markers.push(line);
@@ -70,7 +70,7 @@
     },
 
     clearMarkers: function() {
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       var self = this;
       this._markers.forEach(function(m) { builderScene.remove(m); });
       this._markers = [];
@@ -79,7 +79,7 @@
 
   // Hook measure into scene click when active
   setInterval(function() {
-    if (!Measure._active || typeof builderScene === 'undefined' || typeof builderCamera === 'undefined') return;
+    if (!Measure._active || typeof builderScene === 'undefined' || !builderScene || typeof builderCamera === 'undefined' || !builderCamera) return;
     // Measure works via Measure.addPoint() called from raytrace or direct click
   }, 1000);
 
@@ -91,7 +91,7 @@
     disable: function() { this._enabled = false; },
 
     snap: function(obj) {
-      if (!this._enabled || typeof builderScene === 'undefined' || !obj) return;
+      if (!this._enabled || typeof builderScene === 'undefined' || !builderScene || !obj) return;
       var self = this;
       var closest = null, closestDist = this._snapDist;
 
@@ -153,7 +153,7 @@
 
     apply: function(name) {
       var p = this._presets[name];
-      if (!p || typeof builderScene === 'undefined') return;
+      if (!p || typeof builderScene === 'undefined' || !builderScene) return;
 
       // Find or create lights
       var ambient = null, dir = null;

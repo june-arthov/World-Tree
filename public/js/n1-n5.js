@@ -7,7 +7,7 @@
     _slots: [],
 
     save: function(slotName) {
-      if (typeof builderScene === 'undefined') return null;
+      if (typeof builderScene === 'undefined' || !builderScene) return null;
       var data = { name: slotName, time: Date.now(), objects: [], fog: null, bg: null };
 
       builderScene.traverse(function(o) {
@@ -64,27 +64,27 @@
       this._selected.push(obj);
       var box = new THREE.Box3Helper(new THREE.Box3().setFromObject(obj), 0xffaa44);
       box.name = '_grouper_highlight';
-      if (typeof builderScene !== 'undefined') builderScene.add(box);
+      if (typeof builderScene !== 'undefined' && builderScene) builderScene.add(box);
       this._highlighted.push(box);
     },
 
     deselect: function(obj) {
       var idx = this._selected.indexOf(obj);
       if (idx >= 0) { this._selected.splice(idx, 1); }
-      this._highlighted.forEach(function(h) { if (typeof builderScene !== 'undefined') builderScene.remove(h); });
+      this._highlighted.forEach(function(h) { if (typeof builderScene !== 'undefined' && builderScene) builderScene.remove(h); });
       this._highlighted = [];
     },
 
     selectAll: function() {
       var self = this;
-      if (typeof builderScene === 'undefined') return;
+      if (typeof builderScene === 'undefined' || !builderScene) return;
       builderScene.traverse(function(o) { if (o.isMesh && o.name) self.select(o); });
     },
 
     clearSelection: function() {
       var self = this;
       this._selected = [];
-      this._highlighted.forEach(function(h) { if (typeof builderScene !== 'undefined') builderScene.remove(h); });
+      this._highlighted.forEach(function(h) { if (typeof builderScene !== 'undefined' && builderScene) builderScene.remove(h); });
       this._highlighted = [];
     },
 
@@ -94,7 +94,7 @@
       group.name = 'Group_' + Date.now();
       var self = this;
       this._selected.forEach(function(o) { group.add(o); });
-      if (typeof builderScene !== 'undefined') builderScene.add(group);
+      if (typeof builderScene !== 'undefined' && builderScene) builderScene.add(group);
       this.clearSelection();
       if (window.TaskBar) window.TaskBar.done('Grouped ' + this._selected.length + ' objects');
     },
@@ -117,7 +117,7 @@
     window.Panel.create('lights', { icon:'💡', title:'LIGHT EDITOR', accent:'#ffaa44', width:360, height:400 });
 
     var lights = { directional:[], ambient:[], point:[], spot:[] };
-    if (typeof builderScene !== 'undefined') {
+    if (typeof builderScene !== 'undefined' && builderScene) {
       builderScene.traverse(function(o) {
         if (o.isDirectionalLight) lights.directional.push(o);
         if (o.isAmbientLight) lights.ambient.push(o);
@@ -158,11 +158,11 @@
     start: function(color) {
       this._color = color || 0x7170ff;
       this._active = true;
-      if (typeof builderScene !== 'undefined' && builderScene._painterHooked) return;
-      if (typeof builderScene !== 'undefined') builderScene._painterHooked = true;
+      if (typeof builderScene !== 'undefined' && builderScene && builderScene._painterHooked) return;
+      if (typeof builderScene !== 'undefined' && builderScene) builderScene._painterHooked = true;
 
       // Hook into existing raycaster/click handler
-      var canvas = typeof builderRenderer !== 'undefined' ? builderRenderer.domElement : document.querySelector('canvas');
+      var canvas = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer.domElement : document.querySelector('canvas');
       if (canvas) {
         canvas.style.cursor = 'crosshair';
         var self = this;
@@ -170,8 +170,8 @@
           if (!self._active || typeof THREE === 'undefined') return;
           var mouse = new THREE.Vector2((e.clientX/window.innerWidth)*2-1, -(e.clientY/window.innerHeight)*2+1);
           var rc = new THREE.Raycaster();
-          rc.setFromCamera(mouse, typeof builderCamera !== 'undefined' ? builderCamera : null);
-          if (typeof builderScene !== 'undefined') {
+          rc.setFromCamera(mouse, typeof builderCamera !== 'undefined' && builderCamera ? builderCamera : null);
+          if (typeof builderScene !== 'undefined' && builderScene) {
             var hits = rc.intersectObjects(builderScene.children, true);
             if (hits.length > 0 && hits[0].object.material) {
               if (hits[0].object.material.color) hits[0].object.material.color.setHex(self._color);
@@ -185,7 +185,7 @@
 
     stop: function() {
       this._active = false;
-      var canvas = typeof builderRenderer !== 'undefined' ? builderRenderer.domElement : document.querySelector('canvas');
+      var canvas = typeof builderRenderer !== 'undefined' && builderRenderer ? builderRenderer.domElement : document.querySelector('canvas');
       if (canvas) {
         canvas.style.cursor = '';
         if (canvas._paintHandler) canvas.removeEventListener('click', canvas._paintHandler);
@@ -211,7 +211,7 @@
 
     // Minimap render loop
     function renderMinimap() {
-      if (typeof builderScene === 'undefined' || typeof builderCamera === 'undefined') { requestAnimationFrame(renderMinimap); return; }
+      if (typeof builderScene === 'undefined' || !builderScene || typeof builderCamera === 'undefined' || !builderCamera) { requestAnimationFrame(renderMinimap); return; }
 
       ctx.fillStyle = 'rgba(5,5,10,0.6)';
       ctx.fillRect(0, 0, 150, 150);
