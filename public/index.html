@@ -34,6 +34,14 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
+  <!-- Postprocessing (POEM render step 3 "Eevee look": bloom + filmic). Order matters: shaders → EffectComposer → passes. -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/GammaCorrectionShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
   <!-- UploadTool loaders (P2 all-formats). fflate first — FBX/3MF binary parsing needs it. occt-import-js (STEP/IGES) is lazy-loaded on first CAD drop, not here. -->
   <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
@@ -53,7 +61,7 @@
   <!-- CORE: app.js was dropped from index.html (module-loader.js exists but is not
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
-  <script src="js/app.js?v=20260620-wsjoin"></script>
+  <script src="js/app.js?v=20260620-roomedit"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script src="js/door-garden.js"></script>
@@ -221,6 +229,7 @@ body:not(.room-open) #room-dock,
 body:not(.room-open) #room-dock-pill,
 body:not(.room-open) #crystal-portal-btn,
 body:not(.room-open) #crystal-portal-overlay,
+body:not(.room-open) #eevee-btn,
 body:not(.room-open) #tree-btn { display: none !important; }
 </style>
 </head>
@@ -1693,8 +1702,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/room-ui-gate.js?v=3"></script>
   <script src="js/room-layout.js?v=4"></script>
   <!-- single docked tool rail: adopts the ~40 scattered launcher buttons into one grouped, collapsible rail -->
-  <script src="js/room-dock.js?v=20260620-dock"></script>
+  <script src="js/room-dock.js?v=20260620-eevee"></script>
   <script src="js/crystal-portal.js?v=20260620-crystal"></script>
+  <script src="js/eevee-look.js?v=20260620-eevee"></script>
   <script src="js/identikey-rite.js?v=20260620-ident"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">

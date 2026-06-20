@@ -1,0 +1,177 @@
+/* eevee-look.js — POEM render STEP 3: "Eevee look"
+ * EffectComposer bloom + ACES filmic tone mapping over the live builder renderer.
+ * Roadmap: rendering-upgrade-roadmap.md step 3 (biggest visual jump, least code).
+ *
+ * SAFETY (this is production, Three r128):
+ *  - TDZ-safe: builderScene/Camera/Renderer are top-level `let`s in app.js, shared
+ *    across classic scripts by bare name. We only touch them inside intervals/handlers
+ *    (after app.js has initialized) and wrap every access in try/catch.
+ *  - Per-INSTANCE render override: we wrap builderRenderer.render so the existing
+ *    animateBuilder loop (and every other .render callsite) routes through the composer
+ *    ONLY when rendering the exact scene+camera the composer was built for. Any other
+ *    scene/cam (overlays, other renderers) hits the original render untouched.
+ *  - WebXR bypass: composer.render() can't drive the XR framebuffer, so we fall back to
+ *    raw render whenever renderer.xr.isPresenting.
+ *  - Auto-fallback: any error in composer.render() disables bloom and reverts to raw.
+ *  - Fully reversible: window._eevee.off() restores toneMapping/encoding and raw render.
+ *  - Default ON, persisted in localStorage('eevee-look') — toggle via the dock TOOLS rail.
+ */
+(function () {
+  'use strict';
+  if (window._eevee) return; // idempotent
+
+  var LS_KEY = 'eevee-look';
+  var EEVEE = {
+    on: localStorage.getItem(LS_KEY) !== '0', // default on
+    composer: null, bloom: null,
+    renderer: null, scene: null, camera: null,
+    prevTone: null, prevExposure: null, prevEncoding: null
+  };
+
+  // ---- TDZ-safe global accessors (typeof on an uninitialized let throws → catch) ----
+  function gR() { try { return (typeof builderRenderer !== 'undefined' && builderRenderer) || null; } catch (e) { return null; } }
+  function gS() { try { return (typeof builderScene !== 'undefined' && builderScene) || null; } catch (e) { return null; } }
+  function gC() { try { return (typeof builderCamera !== 'undefined' && builderCamera) || null; } catch (e) { return null; } }
+
+  function postOK() {
+    return typeof THREE !== 'undefined' &&
+      THREE.EffectComposer && THREE.RenderPass && THREE.UnrealBloomPass;
+  }
+
+  function applyFilmic(R) {
+    if (R._eeveeFilmic) return;
+    EEVEE.prevTone = R.toneMapping;
+    EEVEE.prevExposure = R.toneMappingExposure;
+    EEVEE.prevEncoding = R.outputEncoding;
+    R.toneMapping = THREE.ACESFilmicToneMapping;
+    R.toneMappingExposure = 1.0;
+    if (THREE.sRGBEncoding) R.outputEncoding = THREE.sRGBEncoding;
+    R._eeveeFilmic = true;
+  }
+  function restoreFilmic(R) {
+    if (!R || !R._eeveeFilmic) return;
+    R.toneMapping = EEVEE.prevTone;
+    R.toneMappingExposure = EEVEE.prevExposure != null ? EEVEE.prevExposure : 1.0;
+    if (EEVEE.prevEncoding != null) R.outputEncoding = EEVEE.prevEncoding;
+    R._eeveeFilmic = false;
+  }
+
+  function sizeOf(R) {
+    var v = new THREE.Vector2();
+    try { R.getSize(v); } catch (e) { v.set(window.innerWidth, window.innerHeight); }
+    if (!v.x || !v.y) v.set(window.innerWidth, window.innerHeight);
+    return v;
+  }
+
+  function buildComposer(R, S, C) {
+    var size = sizeOf(R);
+    var composer = new THREE.EffectComposer(R);
+    composer.addPass(new THREE.RenderPass(S, C));
+    // Conservative, tasteful bloom: only bright/emissive pixels bloom (threshold 0.85),
+    // so normal-lit scenes are NOT washed out.
+    var bloom = new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.6, 0.4, 0.85);
+    composer.addPass(bloom);
+    // r128 EffectComposer renders linear and the copy-to-screen does NOT apply
+    // renderer.outputEncoding — so add a final gamma (sRGB) pass, else scene is too dark.
+    if (R.outputEncoding === THREE.sRGBEncoding && THREE.ShaderPass && THREE.GammaCorrectionShader) {
+      composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
+    }
+    composer.setSize(size.x, size.y);
+    if (R.getPixelRatio) composer.setPixelRatio(R.getPixelRatio());
+    EEVEE.composer = composer;
+    EEVEE.bloom = bloom;
+    EEVEE.scene = S;
+    EEVEE.camera = C;
+  }
+
+  function installOverride(R) {
+    if (R._eeveeWrapped) return;
+    var orig = R.render.bind(R);
+    R._eeveeOrigRender = orig;
+    R.render = function (scene, cam) {
+      // bypass for: disabled, XR, or any scene/cam that isn't the one we composed
+      if (EEVEE.on && EEVEE.composer &&
+          scene === EEVEE.scene && cam === EEVEE.camera &&
+          !(R.xr && R.xr.isPresenting)) {
+        try { EEVEE.composer.render(); return; }
+        catch (e) { console.warn('[eevee] composer.render failed, reverting:', e); EEVEE.on = false; }
+      }
+      return orig(scene, cam);
+    };
+    R._eeveeWrapped = true;
+  }
+
+  // Detect renderer/scene/camera; (re)build composer when any of them changes (new room).
+  function sync() {
+    if (!document.body.classList.contains('room-open')) return;
+    if (!postOK()) return;
+    var R = gR(), S = gS(), C = gC();
+    if (!R || !S || !C) return;
+
+    installOverride(R);
+
+    if (EEVEE.renderer !== R || EEVEE.scene !== S || EEVEE.camera !== C || !EEVEE.composer) {
+      try {
+        // moving renderer? restore filmic on the old one
+        if (EEVEE.renderer && EEVEE.renderer !== R) restoreFilmic(EEVEE.renderer);
+        EEVEE.renderer = R;
+        applyFilmic(R);
+        buildComposer(R, S, C);
+        updateBtn();
+      } catch (e) {
+        console.warn('[eevee] build failed:', e);
+        EEVEE.composer = null;
+      }
+    }
+  }
+
+  function onResize() {
+    if (!EEVEE.composer || !EEVEE.renderer) return;
+    var size = sizeOf(EEVEE.renderer);
+    try { EEVEE.composer.setSize(size.x, size.y); } catch (e) {}
+  }
+
+  // ---- toggle UI (adopted into room-dock SCENE group by id 'eevee-btn') ----
+  function updateBtn() {
+    var b = document.getElementById('eevee-btn');
+    if (b) b.style.opacity = EEVEE.on ? '1' : '0.45';
+  }
+  function toggle() {
+    EEVEE.on = !EEVEE.on;
+    localStorage.setItem(LS_KEY, EEVEE.on ? '1' : '0');
+    updateBtn();
+  }
+  function mountBtn() {
+    if (document.getElementById('eevee-btn')) return;
+    var b = document.createElement('button');
+    b.id = 'eevee-btn';
+    b.title = 'Cinematic look (bloom + filmic tone) — toggle';
+    b.textContent = '✨ Bloom';
+    b.style.cssText = 'padding:6px 10px;font-size:12px;cursor:pointer;';
+    b.onclick = toggle;
+    document.body.appendChild(b); // room-dock adopts it; gated in index.html until then
+    updateBtn();
+  }
+
+  window._eevee = {
+    on: function () { EEVEE.on = true; localStorage.setItem(LS_KEY, '1'); updateBtn(); },
+    off: function () {
+      EEVEE.on = false; localStorage.setItem(LS_KEY, '0');
+      restoreFilmic(EEVEE.renderer); updateBtn();
+    },
+    toggle: toggle,
+    setBloom: function (strength, radius, threshold) {
+      if (!EEVEE.bloom) return;
+      if (strength != null) EEVEE.bloom.strength = strength;
+      if (radius != null) EEVEE.bloom.radius = radius;
+      if (threshold != null) EEVEE.bloom.threshold = threshold;
+    },
+    _state: EEVEE
+  };
+
+  window.addEventListener('resize', onResize);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountBtn);
+  } else { mountBtn(); }
+  setInterval(sync, 1200);
+})();
