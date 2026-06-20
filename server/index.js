@@ -82,6 +82,15 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/terminal")) return next();
+  // Dashboard read-only endpoints — allow GET without auth so panels load for visitors
+  if (req.method === 'GET') {
+    // NOTE: '/api/files' deliberately excluded — startsWith() would also match
+    // /api/files/content, exposing arbitrary game-workspace file reads to anon.
+    const openReads = ['/api/system', '/api/servers', '/api/rooms',
+                       '/api/shop', '/api/cloud', '/api/builder', '/api/kanban',
+                       '/api/assets', '/api/ai'];
+    if (openReads.some(p => req.path.startsWith(p))) return next();
+  }
   if (req.path === '/api/turn-credentials') return requireAuth(req, res, () => mutationLimiter(req, res, next));
   return requireAuth(req, res, () => mutationLimiter(req, res, next));
 });
@@ -124,6 +133,9 @@ const { setupSocketIO } = require('./services/socketio-bridge');
 const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
+
+// Kanban REST endpoint (read-only) — WS normally provides this via init message
+app.get('/api/kanban', (req, res) => { res.json(kanbanTasks); });
 require("./services/terminal-pty")(app, wss);
 
 // ─── WebSocket ─────────────────────────────────────────────────────────────
@@ -228,3 +240,5 @@ bleevrBridge(app);
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });
+require("./services/merlin-sovereign").register(app, { roomPlayers, wss, broadcastToRoom });
+require("./services/diode-backend").register(app, { wss, broadcastToRoom });
