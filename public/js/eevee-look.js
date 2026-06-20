@@ -23,7 +23,8 @@
   var LS_KEY = 'eevee-look';
   var EEVEE = {
     on: localStorage.getItem(LS_KEY) !== '0', // default on
-    composer: null, bloom: null,
+    ao: localStorage.getItem('eevee-ao') === '1', // SSAO opt-in, default off
+    composer: null, bloom: null, fxaa: null, ssao: null,
     renderer: null, scene: null, camera: null,
     prevTone: null, prevExposure: null, prevEncoding: null
   };
@@ -63,10 +64,42 @@
     return v;
   }
 
+  // Free the previous composer's GPU resources before building a new one
+  // (room changes / AO toggles rebuild repeatedly → would otherwise leak render targets).
+  function disposeComposer() {
+    try {
+      if (EEVEE.bloom && EEVEE.bloom.dispose) EEVEE.bloom.dispose();
+      if (EEVEE.ssao && EEVEE.ssao.dispose) EEVEE.ssao.dispose();
+      if (EEVEE.composer && EEVEE.composer.dispose) EEVEE.composer.dispose();
+    } catch (e) {}
+    EEVEE.composer = EEVEE.bloom = EEVEE.ssao = EEVEE.fxaa = null;
+  }
+
   function buildComposer(R, S, C) {
+    disposeComposer();
     var size = sizeOf(R);
+    var pr = R.getPixelRatio ? R.getPixelRatio() : 1;
     var composer = new THREE.EffectComposer(R);
-    composer.addPass(new THREE.RenderPass(S, C));
+    EEVEE.ssao = null;
+
+    // Beauty pass: SSAOPass (opt-in) renders the scene WITH ambient occlusion and
+    // replaces RenderPass. Isolated in its own try/catch so an AO failure degrades
+    // to a plain RenderPass instead of killing the whole composer.
+    var beautyAdded = false;
+    if (EEVEE.ao && THREE.SSAOPass) {
+      try {
+        var ssao = new THREE.SSAOPass(S, C, size.x, size.y);
+        ssao.kernelRadius = 8;
+        ssao.minDistance = 0.005;
+        ssao.maxDistance = 0.10;
+        if (THREE.SSAOPass.OUTPUT) ssao.output = THREE.SSAOPass.OUTPUT.Default; // beauty * AO
+        composer.addPass(ssao);
+        EEVEE.ssao = ssao;
+        beautyAdded = true;
+      } catch (e) { console.warn('[eevee] SSAO build failed, falling back to plain render:', e); }
+    }
+    if (!beautyAdded) composer.addPass(new THREE.RenderPass(S, C));
+
     // Conservative, tasteful bloom: only bright/emissive pixels bloom (threshold 0.85),
     // so normal-lit scenes are NOT washed out.
     var bloom = new THREE.UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.6, 0.4, 0.85);
@@ -75,6 +108,15 @@
     // renderer.outputEncoding — so add a final gamma (sRGB) pass, else scene is too dark.
     if (R.outputEncoding === THREE.sRGBEncoding && THREE.ShaderPass && THREE.GammaCorrectionShader) {
       composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
+    }
+    // FXAA last: EffectComposer's render targets have NO MSAA, so compositing drops the
+    // renderer's built-in antialiasing → edges get jaggy. FXAA restores smooth edges.
+    // resolution is in DEVICE pixels (CSS size × pixelRatio).
+    if (THREE.ShaderPass && THREE.FXAAShader) {
+      var fxaa = new THREE.ShaderPass(THREE.FXAAShader);
+      fxaa.material.uniforms['resolution'].value.set(1 / (size.x * pr), 1 / (size.y * pr));
+      composer.addPass(fxaa);
+      EEVEE.fxaa = fxaa;
     }
     composer.setSize(size.x, size.y);
     if (R.getPixelRatio) composer.setPixelRatio(R.getPixelRatio());
@@ -127,8 +169,14 @@
 
   function onResize() {
     if (!EEVEE.composer || !EEVEE.renderer) return;
-    var size = sizeOf(EEVEE.renderer);
-    try { EEVEE.composer.setSize(size.x, size.y); } catch (e) {}
+    var R = EEVEE.renderer;
+    var size = sizeOf(R);
+    var pr = R.getPixelRatio ? R.getPixelRatio() : 1;
+    try {
+      EEVEE.composer.setSize(size.x, size.y);
+      if (EEVEE.ssao && EEVEE.ssao.setSize) EEVEE.ssao.setSize(size.x, size.y);
+      if (EEVEE.fxaa) EEVEE.fxaa.material.uniforms['resolution'].value.set(1 / (size.x * pr), 1 / (size.y * pr));
+    } catch (e) {}
   }
 
   // ---- toggle UI (adopted into room-dock SCENE group by id 'eevee-btn') ----
@@ -165,6 +213,20 @@
       if (strength != null) EEVEE.bloom.strength = strength;
       if (radius != null) EEVEE.bloom.radius = radius;
       if (threshold != null) EEVEE.bloom.threshold = threshold;
+    },
+    // Toggle ambient occlusion (default off). Forces a composer rebuild so the
+    // SSAO/RenderPass swap takes effect on the next sync tick.
+    ao: function (enable) {
+      EEVEE.ao = (enable === undefined) ? !EEVEE.ao : !!enable;
+      localStorage.setItem('eevee-ao', EEVEE.ao ? '1' : '0');
+      EEVEE.composer = null; // trigger rebuild in sync()
+      return EEVEE.ao;
+    },
+    setAO: function (kernelRadius, minDistance, maxDistance) {
+      if (!EEVEE.ssao) return;
+      if (kernelRadius != null) EEVEE.ssao.kernelRadius = kernelRadius;
+      if (minDistance != null) EEVEE.ssao.minDistance = minDistance;
+      if (maxDistance != null) EEVEE.ssao.maxDistance = maxDistance;
     },
     _state: EEVEE
   };
