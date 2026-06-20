@@ -53,7 +53,7 @@
   <!-- CORE: app.js was dropped from index.html (module-loader.js exists but is not
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
-  <script src="js/app.js?v=20260619-corefix"></script>
+  <script src="js/app.js?v=20260620-wsjoin"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script src="js/door-garden.js"></script>
@@ -217,6 +217,10 @@ body:not(.room-open) #tour-hint,
 body:not(.room-open) #visual-settings-panel,
 body:not(.room-open) #visual-settings-btn,
 body:not(.room-open) #tree-panel,
+body:not(.room-open) #room-dock,
+body:not(.room-open) #room-dock-pill,
+body:not(.room-open) #crystal-portal-btn,
+body:not(.room-open) #crystal-portal-overlay,
 body:not(.room-open) #tree-btn { display: none !important; }
 </style>
 </head>
@@ -1460,8 +1464,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
           setTimeout(() => scrollSection(hash), 150);
         } else if (token && (hash === 'login' || hash === 'landing')) {
           this.navigate('dashboard');
-        } else if (!token && hash === 'dashboard') {
-          this.navigate('login');
         } else if (this.routes[hash]) {
           this.navigate(hash);
         } else {
@@ -1474,8 +1476,6 @@ body:not(.room-open) #tree-btn { display: none !important; }
           if (landingAnchors.includes(newHash)) {
             this.navigate('landing');
             scrollSection(newHash);
-          } else if (!tokenCheck && newHash === 'dashboard') {
-            this.navigate('login');
           } else if (this.routes[newHash]) {
             this.navigate(newHash);
           } else {
@@ -1647,7 +1647,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/ralph-upgrade-bundle.js"></script>
   <script src="js/ultrawork-bundle.js"></script>
   <script src="js/scape-s13-federation.js"></script>
-  <script src="js/scape-classification.js"></script>
+  <script src="js/scape-classification.js?v=20260620-dropfix"></script>
   <script src="js/dingdong-launcher.js"></script>
   <script src="js/dingdong-glass-orb.js"></script>
   <script src="js/floor-object-map.js"></script>
@@ -1692,6 +1692,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <!-- LAST: structural catch-all that hides stray body-level room UI outside a room -->
   <script src="js/room-ui-gate.js?v=3"></script>
   <script src="js/room-layout.js?v=4"></script>
+  <!-- single docked tool rail: adopts the ~40 scattered launcher buttons into one grouped, collapsible rail -->
+  <script src="js/room-dock.js?v=20260620-dock"></script>
+  <script src="js/crystal-portal.js?v=20260620-crystal"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">
@@ -1763,21 +1766,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
           <span id="room-hud-name" style="font-size: 0.85rem; font-weight: 600;">Room Name</span>
           <span id="room-hud-players" style="font-size: 0.68rem; padding: 2px 8px; background: rgba(99, 102, 241, 0.2); color: var(--color-primary); border-radius: 10px;">1 player</span>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button onclick="toggleRoomChat()" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px; font-size: 0.72rem;" title="Toggle Chat">
-            <i data-lucide="message-circle" style="width: 14px; height: 14px;"></i>
-            <span>Chat</span>
-            <span id="room-chat-badge" style="display: none; background: #ef4444; color: white; font-size: 0.6rem; padding: 1px 5px; border-radius: 8px; margin-left: 2px;">0</span>
-          </button>
-          <button onclick="toggleRoomUserList()" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px; font-size: 0.72rem;" title="Toggle User List">
-            <i data-lucide="users" style="width: 14px; height: 14px;"></i>
-            <span>Users</span>
-          </button>
-          <button onclick="leaveRoom()" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 4px; font-size: 0.72rem; border-color: rgba(239, 68, 68, 0.4); color: #f87171;" title="Leave Room">
-            <i data-lucide="log-out" style="width: 14px; height: 14px;"></i>
-            <span>Leave</span>
-          </button>
-        </div>
+        <!-- Chat/Users/Leave moved to floating room-hud-bar.js (was duplicated here) -->
         <button onclick="toggleRoomToolsPanel()" style="pointer-events:auto; background:rgba(100,150,200,0.08); border:1px solid rgba(100,150,200,0.2); color:#88aacc; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">TOOLS</button>
         <button onclick="toggleEnviroPanel()" style="pointer-events:auto; background:rgba(80,180,120,0.08); border:1px solid rgba(80,180,120,0.2); color:#55bb77; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">ENVIRO</button>
         <button onclick="SplatTools.toggle()" style="pointer-events:auto; background:rgba(68,221,255,0.08); border:1px solid rgba(68,221,255,0.2); color:#44ddff; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">SPLAT</button>

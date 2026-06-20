@@ -297,15 +297,29 @@
 
     document.body.appendChild(dropZone);
 
-    // Hook drag events on body to show drop zone
+    // Hook drag events on body to show drop zone. Only inside a room — dragging a
+    // file anywhere else (e.g. onto the dev terminal) must NOT pop a full-screen overlay.
+    function hideZone() { dropZone.style.display = 'none'; dragDepth = 0; }
+    var dragDepth = 0;   // counter so nested dragenter/leave don't flicker/stick
     document.addEventListener('dragenter', function(e) {
-      if (e.dataTransfer.types && (e.dataTransfer.types.indexOf('Files') >= 0)) {
+      if (!document.body.classList.contains('room-open')) return;
+      if (e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf('Files') >= 0) {
+        dragDepth++;
         dropZone.style.display = 'flex';
       }
     });
-    dropZone.addEventListener('dragleave', function(e) {
-      if (e.target === dropZone) dropZone.style.display = 'none';
+    document.addEventListener('dragover', function(e) {
+      if (dropZone.style.display !== 'none') e.preventDefault();
     });
+    // reliable hide: decrement on every leave; when the count hits 0 the cursor has
+    // actually left the window (or the drag ended). Also hide on drop/dragend/Esc/click.
+    document.addEventListener('dragleave', function(e) {
+      if (!e.relatedTarget && --dragDepth <= 0) hideZone();
+    });
+    document.addEventListener('drop', hideZone);
+    document.addEventListener('dragend', hideZone);
+    dropZone.addEventListener('click', hideZone);
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hideZone(); });
 
     console.log('[Classification] Zip drop zone ready — drag .scape/.json templates onto the page');
   }

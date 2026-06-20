@@ -1,0 +1,148 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>◆ CRYSTAL DIODE MATRIX X — 4096 Diodes</title>
+<style>*{margin:0;padding:0;box-sizing:border-box}body{background:#08090a;overflow:hidden;font:9px 'JetBrains Mono',monospace;color:#d4d4d8}canvas{display:block}#hud{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(8,9,10,0.95);border-top:1px solid rgba(113,112,255,0.1);display:flex;align-items:center;justify-content:center;gap:4px;padding:6px;font-size:9px}#hud button{background:transparent;color:#4a505c;border:1px solid transparent;border-radius:5px;padding:4px 10px;cursor:pointer;font:8px monospace;transition:all .2s}#hud button:hover{background:rgba(113,112,255,0.08);color:#7170ff;border-color:rgba(113,112,255,0.15)}#hud .active{background:rgba(113,112,255,0.1)!important;color:#7170ff!important;border-color:rgba(113,112,255,0.2)!important}#stats{position:fixed;top:10px;right:10px;z-index:40;color:#4a505c;font-size:7px;text-align:right;line-height:1.6;pointer-events:none}#toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:500;background:rgba(8,9,10,0.95);border:1px solid rgba(113,112,255,0.2);border-radius:8px;padding:10px 20px;font-size:10px;color:#7170ff;pointer-events:none;opacity:0;transition:opacity .3s}</style></head><body>
+<canvas id="c"></canvas><div id="stats"><span id="st-mode">GRID 16³</span><br><span id="st-diodes">4096 nodes</span><br><span id="st-active">0 active</span><br><span id="st-fps">60 FPS</span></div>
+<div id="toast"></div>
+<div id="hud">
+<button onclick="Matrix.setGrid(8)">8³</button><button class="active" onclick="Matrix.setGrid(16)">16³</button><button onclick="Matrix.setGrid(20)">20³</button>
+<button onclick="Matrix.fireRandom()">🎲 Fire</button><button onclick="Matrix.fireAll()">💥 All</button><button onclick="Matrix.fireWave()">🌊 Wave</button>
+<button onclick="Matrix.fireSpiral()">🌀 Spiral</button><button onclick="Matrix.clearAll()">✕ Clear</button>
+<button onclick="Matrix.togglePercy()" id="btn-percy">🐝 Percy</button>
+<button onclick="Matrix.exportState()">💾 Save</button><button onclick="Matrix.importPrompt()">📂 Load</button>
+<span style="color:#4a505c;font-size:7px;margin-left:8px;">H: hover glow · C: clear · R: random · F: fullscreen</span>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+const Matrix={G:16,C:1.2,diodes:[],mesh:null,bloom:null,dummy:null,percyMesh:null,percyOn:true,hoverGlow:true,fps:0,fpsFrames:0,fpsLast:0};
+
+Matrix.setGrid=function(g){
+  Matrix.G=g;Matrix.C=1.5-(g-8)*0.04;Matrix.diodes=[];if(Matrix.mesh){Matrix.scene.remove(Matrix.mesh);Matrix.scene.remove(Matrix.bloom);}
+  const N=g*g*g,ct=(g-1)*Matrix.C/2;
+  for(let ix=0;ix<g;ix++)for(let iy=0;iy<g;iy++)for(let iz=0;iz<g;iz++){
+    Matrix.diodes.push({ix,iy,iz,x:ix*Matrix.C-ct,y:iy*Matrix.C-ct,z:iz*Matrix.C-ct,hue:(ix/g*0.7+iy/g*0.2+iz/g*0.1)%1,emission:0.15,target:0.15,phase:Math.random()*Math.PI*2,active:false,vel:0,cavs:[]});
+  }
+  // Cavity links
+  Matrix.diodes.forEach(d=>{for(let i=0;i<2+Math.floor(Math.random()*3);i++){const t=Matrix.diodes[Math.floor(Math.random()*N)];if(t!==d&&!d.cavs.includes(t))d.cavs.push(t);}});
+  // Instanced meshes
+  const tGeo=Matrix.leafGeo?Matrix.leafGeo.clone():new THREE.TetrahedronGeometry(Matrix.C*0.22,0);
+  if(Matrix.leafGeo){tGeo.computeVertexNormals();}
+  Matrix.mesh=new THREE.InstancedMesh(tGeo,new THREE.MeshStandardMaterial({roughness:0.15,metalness:0.05,emissive:new THREE.Color('#111'),emissiveIntensity:0.5}),N);
+  const bGeo=new THREE.TetrahedronGeometry(Matrix.C*0.25,1);
+  Matrix.bloom=new THREE.InstancedMesh(bGeo,new THREE.MeshBasicMaterial({color:'#7170ff',transparent:true,opacity:0.2,depthWrite:false,blending:THREE.AdditiveBlending}),N);
+  Matrix.dummy=new THREE.Object3D();
+  Matrix.diodes.forEach((d,i)=>{Matrix.dummy.position.set(d.x,d.y,d.z);Matrix.dummy.rotation.set(d.phase,d.phase*0.7,d.phase*1.3);Matrix.dummy.scale.setScalar(0.7);Matrix.dummy.updateMatrix();Matrix.mesh.setMatrixAt(i,Matrix.dummy.matrix);Matrix.bloom.setMatrixAt(i,Matrix.dummy.matrix);const c=new THREE.Color();c.setHSL(d.hue,0.9,0.25);Matrix.mesh.setColorAt(i,c);});
+  Matrix.scene.add(Matrix.mesh);Matrix.scene.add(Matrix.bloom);
+  // Cavity lines
+  Matrix.diodes.forEach(d=>{d.cavs.forEach(t=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(d.x,d.y,d.z),new THREE.Vector3(t.x,t.y,t.z)]);Matrix.scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:'#222244',transparent:true,opacity:0.04,depthWrite:false})));});});
+  document.querySelectorAll('#hud button').forEach(b=>b.classList.remove('active'));document.querySelectorAll('#hud button')[g===8?0:g===16?1:2].classList.add('active');
+  document.getElementById('st-mode').textContent='GRID '+g+'³';document.getElementById('st-diodes').textContent=N+' nodes';
+};
+
+Matrix.fireAt=function(ix,iy,iz,color){
+  const idx=iz*Matrix.G*Matrix.G+iy*Matrix.G+ix;if(idx>=Matrix.diodes.length)return;
+  const d=Matrix.diodes[idx];d.target=3;d.active=true;d._signalColor=color||[Math.random(),0.5+Math.random()*0.5,0.6+Math.random()*0.4];
+  // Propagate to cavities
+  d.cavs.forEach((t,j)=>{setTimeout(()=>{if(t){t.target=2;t.active=true;t._signalColor=d._signalColor;t.cavs.forEach((t2,k)=>{setTimeout(()=>{if(t2){t2.target=1.2;t2.active=true;}},k*80);})}},j*120);});
+};
+
+Matrix.fireRandom=function(){const g=Matrix.G;Matrix.fireAt(Math.floor(Math.random()*g),Math.floor(Math.random()*g),Math.floor(Math.random()*g));toast('🎲 Random fired!');};
+Matrix.fireAll=function(){Matrix.diodes.forEach(d=>{d.target=2.5;d.active=true;});toast('💥 ALL FIRED!');};
+Matrix.fireWave=function(){toast('🌊 Wave propagating...');for(let i=0;i<Matrix.G;i++)setTimeout(()=>{for(let j=0;j<Matrix.G;j++){Matrix.fireAt(i,Math.floor(Matrix.G/2),j,[0.2,0.6,1.0])}},i*150);};
+Matrix.fireSpiral=function(){toast('🌀 Spiral firing...');const g=Matrix.G,ct=g/2;for(let i=0;i<g*2;i++)setTimeout(()=>{const a=i*0.3,r=i*0.5;Matrix.fireAt(Math.floor(ct+Math.cos(a)*r),Math.floor(ct+i*0.3),Math.floor(ct+Math.sin(a)*r),[0.8,0.2+i*0.03,1.0-i*0.04]);},i*80);};
+Matrix.clearAll=function(){Matrix.diodes.forEach(d=>{d.target=0;d.active=false;d.emission=0.15;});toast('✕ Cleared');};
+
+Matrix.togglePercy=function(){
+  if(Matrix.percyMesh){Matrix.scene.remove(Matrix.percyMesh);Matrix.percyMesh=null;Matrix.percyOn=false;document.getElementById('btn-percy').style.color='#4a505c';toast('🐝 Percy hidden');}
+  else{spawnPercy();Matrix.percyOn=true;document.getElementById('btn-percy').style.color='#ff66cc';toast('🐝 Percy summoned!');}
+};
+
+Matrix.exportState=function(){
+  const data={g:Matrix.G,diodes:Matrix.diodes.map(d=>({ix:d.ix,iy:d.iy,iz:d.iz,emission:d.emission,hue:d.hue,active:d.active})),v:1,ts:Date.now()};
+  const b=new Blob([JSON.stringify(data)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='crystal-matrix-'+Matrix.G+'x'+Matrix.G+'.json';a.click();toast('💾 Saved!');
+};
+
+Matrix.importPrompt=function(){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const d=JSON.parse(ev.target.result);if(d.diodes){Matrix.setGrid(d.g||16);d.diodes.forEach((sd,i)=>{if(i<Matrix.diodes.length){Matrix.diodes[i].emission=sd.emission||0.15;Matrix.diodes[i].hue=sd.hue||0.5;Matrix.diodes[i].active=sd.active||false;}});toast('📂 Loaded '+d.diodes.length+' diodes!');}}catch(ex){toast('⚠️ Invalid file');}};r.readAsText(f);};i.click();};
+
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity='1';setTimeout(()=>t.style.opacity='0',2000);}
+
+function spawnPercy(){
+  const geo=new THREE.SphereGeometry(Matrix.C*0.2,16,16);
+  const mat=new THREE.MeshStandardMaterial({color:'#ff66cc',roughness:0.1,metalness:0,transparent:true,opacity:0.88,emissive:'#ff66cc',emissiveIntensity:0.3});
+  Matrix.percyMesh=new THREE.Mesh(geo,mat);Matrix.percyMesh.position.set(Matrix.G*Matrix.C*0.4,Matrix.G*Matrix.C*0.3,Matrix.G*Matrix.C*0.4);
+  const rGeo=new THREE.TorusGeometry(Matrix.C*0.22,0.02,8,24);Matrix.percyMesh.add(new THREE.Mesh(rGeo,new THREE.MeshBasicMaterial({color:'#ff66cc',transparent:true,opacity:0.5})));
+  const pGeo=new THREE.BufferGeometry(),pPos=new Float32Array(48);for(let i=0;i<16;i++){pPos[i*3]=(Math.random()-0.5)*Matrix.C*0.4;pPos[i*3+1]=(Math.random()-0.5)*Matrix.C*0.4;pPos[i*3+2]=(Math.random()-0.5)*Matrix.C*0.4;}
+  pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));Matrix.percyMesh.add(new THREE.Points(pGeo,new THREE.PointsMaterial({color:'#ffcc00',size:0.02,blending:THREE.AdditiveBlending,depthWrite:false})));
+  // Billboard
+  const c=document.createElement('canvas');c.width=200;c.height=48;const ctx=c.getContext('2d');ctx.fillStyle='rgba(8,9,10,0.9)';ctx.beginPath();ctx.roundRect(4,4,192,40,6);ctx.fill();ctx.strokeStyle='#ff66cc';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(4,4,192,40,6);ctx.stroke();ctx.fillStyle='#ff66cc';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText('🐝 Percy',100,24);ctx.fillStyle='#d4d4d8';ctx.font='9px monospace';ctx.fillText('Click to BOOP',100,40);
+  const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));s.scale.set(Matrix.C*0.8,Matrix.C*0.2,1);s.position.y=Matrix.C*0.3;Matrix.percyMesh.add(s);
+  Matrix.scene.add(Matrix.percyMesh);
+}
+
+// ═══ SCENE SETUP ═══
+Matrix.scene=new THREE.Scene();Matrix.scene.background=new THREE.Color('#08090a');Matrix.scene.fog=new THREE.Fog('#08090a',8,40);
+Matrix.camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.01,80);Matrix.camera.position.set(12,8,16);
+Matrix.renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true});Matrix.renderer.setPixelRatio(Math.min(devicePixelRatio,2));Matrix.renderer.setSize(innerWidth,innerHeight);Matrix.renderer.toneMapping=THREE.ACESFilmicToneMapping;Matrix.renderer.toneMappingExposure=1.4;
+Matrix.controls=new THREE.OrbitControls(Matrix.camera,Matrix.renderer.domElement);Matrix.controls.enableDamping=true;Matrix.controls.dampingFactor=0.06;Matrix.controls.target.set(0,0,0);
+Matrix.scene.add(new THREE.AmbientLight('#111122',0.4));
+for(let ix=0;ix<3;ix++)for(let iy=0;iy<3;iy++)for(let iz=0;iz<3;iz++){const l=new THREE.PointLight('#7170ff',25,10);l.position.set((ix-1)*6,(iy-1)*6,(iz-1)*6);Matrix.scene.add(l);}
+
+// ═══ MOUSE INTERACTION ═══
+const mouse=new THREE.Vector2(),rc=new THREE.Raycaster();
+Matrix.renderer.domElement.addEventListener('click',e=>{
+  mouse.x=(e.clientX/innerWidth)*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;rc.setFromCamera(mouse,Matrix.camera);
+  if(Matrix.percyMesh&&Matrix.percyOn){const is=rc.intersectObject(Matrix.percyMesh,true);if(is.length>0){Matrix.fireAll();toast('🐝 PERCY BOOP!! All diodes fired!!');return;}}
+  const is=rc.intersectObject(Matrix.mesh);if(is.length){const d=Matrix.diodes[is[0].instanceId];if(d)Matrix.fireAt(d.ix,d.iy,d.iz);}
+});
+
+// Hover glow
+Matrix.renderer.domElement.addEventListener('mousemove',e=>{
+  mouse.x=(e.clientX/innerWidth)*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown',e=>{
+  if(e.key==='c')Matrix.clearAll();if(e.key==='r')Matrix.fireRandom();if(e.key==='f')Matrix.renderer.domElement.requestFullscreen();
+  if(e.key==='1')Matrix.setGrid(8);if(e.key==='2')Matrix.setGrid(16);if(e.key==='3')Matrix.setGrid(20);
+});
+
+// ═══ ANIMATION ═══
+Matrix.leafGeo=function(){var g=new THREE.BufferGeometry();var v=new Float32Array([0.01138,-0.02107,-0.02230,0.01138,0.01883,0.02024,-0.01038,0.01870,-0.02037,-0.01305,-0.02107,0.02002]);var i=new Uint16Array([0,1,2,0,2,3,0,3,1,1,3,2]);g.setAttribute('position',new THREE.BufferAttribute(v,3));g.setIndex(new THREE.BufferAttribute(i,1));g.computeVertexNormals();return g;}();
+Matrix.leafLoaded=true;
+Matrix.setGrid(16);spawnPercy();
+let lt=performance.now(),hoverSmoothed=0;
+Matrix.renderer.domElement.addEventListener('mousemove',e=>{mouse.x=(e.clientX/innerWidth)*2-1;mouse.y=-(e.clientY/innerHeight)*2+1;});
+function anim(){
+  requestAnimationFrame(anim);const n=performance.now(),dt=Math.min(0.1,(n-lt)/1000);lt=n;Matrix.controls.update();
+  // Hover effect
+  if(Matrix.hoverGlow&&mouse.x!==0){rc.setFromCamera(mouse,Matrix.camera);const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);const target=new THREE.Vector3();rc.ray.intersectPlane(plane,target);
+    if(target){hoverSmoothed+=(1-hoverSmoothed)*0.1;
+      Matrix.diodes.forEach(d=>{const dx=d.x-target.x,dy=d.y-target.y,dz=d.z-target.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz);if(dist<Matrix.C*2){const inf=Math.pow(1-dist/(Matrix.C*2),2)*hoverSmoothed*0.5;d.target=Math.max(d.target,inf);d.active=true;}});
+    }
+  }
+  // Percy wander
+  if(Matrix.percyMesh&&Matrix.percyOn){Matrix.percyMesh.rotation.y+=0.003;Matrix.percyMesh.position.y+=Math.sin(n*0.001)*0.02;}
+  // Update diodes
+  Matrix.diodes.forEach((d,i)=>{
+    d.emission+=(d.target-d.emission)*0.06;d.target*=0.93;d.vel*=0.9;
+    const breath=Math.sin(n*0.002+d.phase)*0.5+0.5,s=0.6+d.emission*0.9+breath*0.08;
+    Matrix.dummy.position.set(d.x,d.y,d.z);Matrix.dummy.rotation.set(n*0.0004+d.phase,n*0.0002+d.phase*0.7,n*0.0003+d.phase*1.3);Matrix.dummy.scale.setScalar(s);Matrix.dummy.updateMatrix();Matrix.mesh.setMatrixAt(i,Matrix.dummy.matrix);
+    const c=new THREE.Color();c.setHSL(d.hue,0.9,0.2+Math.min(1,d.emission)*0.8);Matrix.mesh.setColorAt(i,c);
+    Matrix.dummy.scale.setScalar(s*1.2);Matrix.dummy.updateMatrix();Matrix.bloom.setMatrixAt(i,Matrix.dummy.matrix);
+  });
+  Matrix.mesh.instanceMatrix.needsUpdate=true;Matrix.mesh.instanceColor.needsUpdate=true;Matrix.bloom.instanceMatrix.needsUpdate=true;
+  Matrix.renderer.render(Matrix.scene,Matrix.camera);
+  // Stats
+  Matrix.fpsFrames++;if(n-Matrix.fpsLast>=1000){Matrix.fps=Matrix.fpsFrames;Matrix.fpsFrames=0;Matrix.fpsLast=n;}
+  document.getElementById('st-active').textContent=Matrix.diodes.filter(d=>d.active).length+' active';
+  document.getElementById('st-fps').textContent=Matrix.fps+' FPS';
+}
+anim();
+window.addEventListener('resize',()=>{Matrix.renderer.setSize(innerWidth,innerHeight);Matrix.camera.aspect=innerWidth/innerHeight;Matrix.camera.updateProjectionMatrix();});
+console.log('◆ CRYSTAL DIODE MATRIX X — 4096 tetra diodes · Hover glow · Wave/Spiral/All · Percy inside');
+</script>
+<script src="vertex-studio.js"></script>
+<script src="root-instance.js"></script>
+<script src="percy-talks.js"></script>
+<script src="percy-vfx.js"></script>
+<script src="master-control.js"></script></body></html>

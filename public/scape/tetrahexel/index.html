@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tetrahexel v0.1 — Dreamfield</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#08090a;overflow:hidden;font-family:'JetBrains Mono',monospace;color:#d4d4d8}
+canvas{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:0}
+
+/* ═══ SIF PANEL SYSTEM ═══ */
+.sif-panel{position:fixed;z-index:20;background:rgba(8,9,10,0.92);border:1px solid rgba(113,112,255,0.12);border-radius:10px;backdrop-filter:blur(20px);font-size:10px;min-width:280px;max-width:340px;overflow:hidden;transition:all .3s}
+.sif-panel-header{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none}
+.sif-panel-header h2{font-size:11px;font-weight:700;color:#7170ff;letter-spacing:1px;text-transform:uppercase}
+.sif-panel-header .sif-dot{width:6px;height:6px;border-radius:50%;background:#3fb950}
+.sif-panel-body{padding:12px 14px;max-height:60vh;overflow-y:auto}
+.sif-panel-body::-webkit-scrollbar{width:4px}
+.sif-panel-body::-webkit-scrollbar-thumb{background:rgba(113,112,255,0.2);border-radius:2px}
+
+/* ═══ UPLOAD PANEL (left) ═══ */
+#upload-panel{top:60px;left:16px}
+#drop-zone{border:2px dashed rgba(113,112,255,0.15);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:all .3s;margin-bottom:10px;position:relative}
+#drop-zone:hover,#drop-zone.drag-over{border-color:#7170ff;background:rgba(113,112,255,0.04);box-shadow:0 0 30px rgba(113,112,255,0.08)}
+#drop-zone .drop-icon{font-size:28px;margin-bottom:6px}
+#drop-zone .drop-text{font-size:9px;color:#6b7280}
+#drop-zone .drop-formats{font-size:8px;color:#4a505c;margin-top:4px}
+.sif-field{margin-bottom:8px}
+.sif-field label{display:block;color:#6b7280;font-size:8px;margin-bottom:3px;text-transform:uppercase;letter-spacing:0.5px}
+.sif-field select,.sif-field input[type=range]{width:100%;background:#0f1115;border:1px solid rgba(255,255,255,0.05);border-radius:4px;color:#d4d4d8;font-family:'JetBrains Mono',monospace;font-size:9px;padding:5px 8px;outline:none}
+.sif-field select:focus{border-color:rgba(113,112,255,0.3)}
+.sif-field input[type=range]{padding:0;height:4px;-webkit-appearance:none;appearance:none;background:rgba(113,112,255,0.15);border:none;cursor:pointer}
+.sif-field input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#7170ff;cursor:pointer}
+.sif-row{display:flex;gap:8px}
+.sif-row .sif-field{flex:1}
+.sif-btn{width:100%;background:#16181d;color:#7170ff;border:1px solid rgba(113,112,255,0.15);border-radius:6px;padding:8px 14px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;transition:all .2s;text-align:center;letter-spacing:0.5px}
+.sif-btn:hover{background:rgba(113,112,255,0.08);border-color:#7170ff;box-shadow:0 0 15px rgba(113,112,255,0.1)}
+.sif-btn.active{background:rgba(113,112,255,0.12);border-color:#7170ff}
+.preview-thumb{width:100%;height:80px;background:#0f1115;border-radius:6px;margin-top:8px;display:flex;align-items:center;justify-content:center;color:#4a505c;font-size:8px;overflow:hidden}
+.preview-thumb img,.preview-thumb canvas{width:100%;height:100%;object-fit:cover}
+
+/* ═══ CONTROLS PANEL (right) ═══ */
+#controls-panel{top:60px;right:16px}
+.stat-row{display:flex;justify-content:space-between;padding:4px 0;font-size:9px;border-bottom:1px solid rgba(255,255,255,0.02)}
+.stat-row .stat-label{color:#6b7280}
+.stat-row .stat-value{color:#d4d4d8}
+.stat-bar{width:100%;height:3px;background:rgba(255,255,255,0.04);border-radius:2px;margin-top:4px;overflow:hidden}
+.stat-bar-fill{height:100%;background:#7170ff;border-radius:2px;transition:width .5s}
+
+/* ═══ STATUS BAR (bottom) ═══ */
+#status-bar{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(8,9,10,0.9);border:1px solid rgba(255,255,255,0.04);border-radius:8px;padding:8px 20px;font-size:9px;color:#6b7280;text-align:center;pointer-events:none;letter-spacing:0.5px}
+#status-bar .highlight{color:#7170ff}
+#tau-controls{position:fixed;bottom:20px;right:20px;z-index:20;display:flex;align-items:center;gap:8px;background:rgba(8,9,10,0.9);border:1px solid rgba(255,255,255,0.04);border-radius:8px;padding:6px 12px}
+#tau-controls label{font-size:8px;color:#6b7280;white-space:nowrap}
+#tau-slider{width:200px;accent-color:#7170ff;height:4px}
+#tau-value{font-size:9px;color:#7170ff;min-width:36px;text-align:right}
+</style>
+</head>
+<body>
+
+<!-- ═══ UPLOAD PANEL ═══ -->
+<div class="sif-panel" id="upload-panel">
+  <div class="sif-panel-header" id="upload-header">
+    <h2>📁 Media Upload</h2>
+    <span class="sif-dot" id="upload-dot"></span>
+  </div>
+  <div class="sif-panel-body">
+    <div id="drop-zone">
+      <div class="drop-icon">🝔</div>
+      <div class="drop-text">Drop media or click to browse</div>
+      <div class="drop-formats">IMG · MP4 · WEBM · MP3 · WAV · OGG</div>
+      <input type="file" id="file-input" accept="image/*,video/*,audio/*" style="position:absolute;inset:0;opacity:0;cursor:pointer">
+    </div>
+    <div class="sif-row">
+      <div class="sif-field"><label>Lattice</label><select id="lattice-size"><option value=8>8³ (4k nodes)</option><option value=12 selected>12³ (13k)</option><option value=16>16³ (32k)</option><option value=20>20³ (64k)</option></select></div>
+      <div class="sif-field"><label>Cell Size</label><select id="cell-size"><option value=0.4>0.4 (tight)</option><option value=0.6 selected>0.6</option><option value=0.8>0.8</option><option value=1.0>1.0 (sparse)</option></select></div>
+    </div>
+    <div class="sif-field"><label>Depth Intensity</label><input type="range" id="depth-slider" min=0 max=3 step=0.1 value=2></div>
+    <div class="sif-field"><label>Sample Resolution</label><input type="range" id="res-slider" min=64 max=512 step=64 value=256></div>
+    <div class="preview-thumb" id="preview-thumb">No media loaded</div>
+    <button class="sif-btn" id="btn-clear" style="margin-top:6px;">✕ Clear Field</button>
+  </div>
+</div>
+
+<!-- ═══ CONTROLS PANEL ═══ -->
+<div class="sif-panel" id="controls-panel">
+  <div class="sif-panel-header" id="controls-header">
+    <h2>⚙️ Camera & Stats</h2>
+    <span class="sif-dot" style="background:#7170ff"></span>
+  </div>
+  <div class="sif-panel-body">
+    <div class="sif-field"><label>FOV: <span id="fov-val">65°</span></label><input type="range" id="fov-slider" min=30 max=120 value=65></div>
+    <div class="sif-field"><label>Distance</label><input type="range" id="dist-slider" min=2 max=30 value=10></div>
+    <div class="sif-field"><label>Damping</label><input type="range" id="damp-slider" min=0.02 max=0.3 step=0.02 value=0.08></div>
+    <div class="stat-row"><span class="stat-label">Active Nodes</span><span class="stat-value" id="stat-nodes">0</span></div>
+    <div class="stat-bar"><div class="stat-bar-fill" id="stat-bar-nodes" style="width:0%"></div></div>
+    <div class="stat-row"><span class="stat-label">Media Type</span><span class="stat-value" id="stat-type">none</span></div>
+    <div class="stat-row"><span class="stat-label">Resolution</span><span class="stat-value" id="stat-res">—</span></div>
+    <div class="stat-row"><span class="stat-label">FPS</span><span class="stat-value" id="stat-fps">—</span></div>
+    <div class="stat-row"><span class="stat-label">Tau</span><span class="stat-value" id="stat-tau">0.00</span></div>
+    <button class="sif-btn" id="btn-reset-cam" style="margin-top:8px;">⟲ Reset Camera</button>
+  </div>
+</div>
+
+<!-- ═══ TAU CONTROLS ═══ -->
+<div id="tau-controls">
+  <label>TAU</label>
+  <input type="range" id="tau-slider" min=0 max=1 step=0.01 value=0>
+  <span id="tau-value">0.00</span>
+</div>
+
+<!-- ═══ STATUS BAR ═══ -->
+<div id="status-bar" style="bottom:60px">
+  <span class="highlight">🝔</span> Tetrahexel v0.1 — Drop media · Mouse orbit · Scroll Tau · <span id="status-text">Ready</span>
+</div>
+
+<!-- ═══ SCRIPTS ═══ -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.168.0/examples/js/controls/OrbitControls.js"></script>
+<script src="tetrahexel-sif.js"></script>
+<script src="tetrahexel-hudl.js"></script>
+<script src="tetrahexel-presets.js"></script>
+<script src="tetrahexel-percy.js"></script>
+<script src="tetrahexel-layers.js"></script>
+<script src="tetrahexel-academy.js"></script>
+<script src="genesis.js"></script>
+<script src="tetrahexel-lightfield.js"></script>
+</body>
+</html>

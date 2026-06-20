@@ -609,13 +609,17 @@ function initWebSocket() {
 // 3. DASHBOARD ROUTING & TAB NAVIGATION
 // ==========================================================================
 
-const tabs = document.querySelectorAll('.nav-item');
-const contents = document.querySelectorAll('.tab-content');
-const topbarTitle = document.getElementById('topbar-title');
-const topbarSubtitle = document.getElementById('topbar-subtitle');
+// Tab references — initialized after DOM is ready
+let tabs, contents, topbarTitle, topbarSubtitle;
 
-tabs.forEach(tab => {
-  tab.addEventListener('click', () => {
+document.addEventListener('DOMContentLoaded', () => {
+  tabs = document.querySelectorAll('.nav-item');
+  contents = document.querySelectorAll('.tab-content');
+  topbarTitle = document.getElementById('topbar-title');
+  topbarSubtitle = document.getElementById('topbar-subtitle');
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
     const tabName = tab.getAttribute('data-tab');
 
     // The room is a full-screen, body-level overlay (#room-viewport-host /
@@ -663,7 +667,8 @@ tabs.forEach(tab => {
       renderS3Files();
     }
   });
-});
+  });
+}); // end DOMContentLoaded for tab nav
 
 function updateTopbarHeader(tabName) {
   switch (tabName) {
@@ -822,6 +827,35 @@ function initDashboardMetrics() {
   ramChart = new Chart(ctxRam, chartConfig('RAM', activeCyan, ramData));
 
   fetchSystemStats();
+  // Load panel data via REST if WebSocket isn't connected
+  setTimeout(loadDashboardDataViaREST, 500);
+}
+
+
+// REST fallback: load dashboard panel data when WebSocket is not connected
+// (e.g. unauthenticated visitors). WS init message normally provides this data.
+async function loadDashboardDataViaREST() {
+  if (socket && socket.readyState === WebSocket.OPEN && _wsConnectionAuthed) return; // WS active, skip
+  try {
+    const [serversRes, kanbanRes, shopRes] = await Promise.allSettled([
+      fetch('/api/servers'),
+      fetch('/api/kanban'),
+      fetch('/api/shop/settings')
+    ]);
+    if (serversRes.status === 'fulfilled' && serversRes.value.ok) {
+      gameServersState = await serversRes.value.json();
+      renderGameServers(gameServersState);
+    }
+    if (kanbanRes.status === 'fulfilled' && kanbanRes.value.ok) {
+      const kanbanData = await kanbanRes.value.json();
+      if (Array.isArray(kanbanData)) { kanbanTasksState = kanbanData; renderKanbanTasks(kanbanTasksState); }
+    }
+    if (shopRes.status === 'fulfilled' && shopRes.value.ok) {
+      storeSettingsState = await shopRes.value.json();
+      if (typeof renderStoreSettings === 'function') renderStoreSettings();
+      if (typeof renderCatalogPricing === 'function') renderCatalogPricing();
+    }
+  } catch (e) { console.warn('[REST fallback] Error loading dashboard data:', e); }
 }
 
 function updateCharts(cpuVal, ramVal) {
@@ -1010,10 +1044,16 @@ async function loadFileList(dirPath) {
 const textEditor = document.getElementById('code-editor-textarea');
 const lineNumbersDiv = document.getElementById('editor-line-numbers');
 
-textEditor.addEventListener('input', updateLineNumbers);
-textEditor.addEventListener('scroll', () => {
-  lineNumbersDiv.scrollTop = textEditor.scrollTop;
-});
+// app.js loads in <head> (before the body is parsed), so these elements may
+// not exist yet at top-level execution. Guard to avoid throwing here — an
+// uncaught throw aborts the rest of app.js, leaving builderScene/builderCamera
+// permanently in the Temporal Dead Zone and flooding every module with errors.
+if (textEditor) {
+  textEditor.addEventListener('input', updateLineNumbers);
+  textEditor.addEventListener('scroll', () => {
+    if (lineNumbersDiv) lineNumbersDiv.scrollTop = textEditor.scrollTop;
+  });
+}
 
 function updateLineNumbers() {
   const text = textEditor.value;
@@ -7177,8 +7217,29 @@ function promptJoinRoom(slug, isLocked) {
 }
 
 function joinRoom(slug, password) {
-  if (!socket || socket.readyState !== WebSocket.OPEN) {
-    showNotification('Error', 'WebSocket not connected. Please wait...', true);
+  // If the multiplayer socket isn't open+authed yet, don't dead-end with an
+  // error — (re)connect and retry the join once it's ready. The WS connects on
+  // boot, but a fast click (or a just-refreshed session) can race ahead of it.
+  if (!socket || socket.readyState !== WebSocket.OPEN || !_wsConnectionAuthed) {
+    if (!localStorage.getItem('vps_token')) {
+      showNotification('Error', 'Not signed in — please log in again.', true);
+      return;
+    }
+    // Kick a connection if one isn't already in flight.
+    if (!socket || (socket.readyState !== WebSocket.OPEN && socket.readyState !== WebSocket.CONNECTING)) {
+      initWebSocket();
+    }
+    showNotification('Connecting…', 'Linking to room server, hold on…');
+    const started = Date.now();
+    const retry = setInterval(() => {
+      if (socket && socket.readyState === WebSocket.OPEN && _wsConnectionAuthed) {
+        clearInterval(retry);
+        joinRoom(slug, password);
+      } else if (Date.now() - started > 8000) {
+        clearInterval(retry);
+        showNotification('Error', 'Could not reach the room server. Hard-reload (Ctrl+Shift+R) and try again.', true);
+      }
+    }, 250);
     return;
   }
 
