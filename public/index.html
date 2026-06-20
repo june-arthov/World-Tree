@@ -485,13 +485,13 @@ body:not(.room-open) #tree-btn { display: none !important; }
             </div>
             <span>WORLD-TREE <span>OS</span></span>
           </div>
-          <h2>TEAM ACCESS LOGIN</h2>
-          <p>Choose your developer profile and enter the access key</p>
+          <h2>IDENTIKEY INITIATION</h2>
+          <p>Speak your name into the lattice. It carves you a seed.</p>
         </div>
 
         <form id="login-form" onsubmit="handleLogin(event)">
           <div class="form-group">
-            <label for="login-email">DEVELOPER EMAIL</label>
+            <label for="login-email">TRUE NAME &middot; EMAIL</label>
             <div class="input-wrapper">
               <i data-lucide="mail" class="input-icon"></i>
               <input type="email" id="login-email" placeholder="Enter developer email..." required>
@@ -499,7 +499,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
           </div>
 
           <div class="form-group">
-            <label for="login-password">SECURE PASSWORD</label>
+            <label for="login-password">PASSPHRASE</label>
             <div class="input-wrapper">
               <i data-lucide="key" class="input-icon"></i>
               <input type="password" id="login-password" placeholder="Enter secure password..." required>
@@ -512,7 +512,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
           </div>
 
           <button type="submit" class="btn btn-primary btn-block glow-btn" id="login-btn">
-            <span>AUTHENTICATE ACCS</span>
+            <span>IGNITE SEED</span>
             <i data-lucide="shield-check"></i>
           </button>
         </form>
@@ -1695,6 +1695,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <!-- single docked tool rail: adopts the ~40 scattered launcher buttons into one grouped, collapsible rail -->
   <script src="js/room-dock.js?v=20260620-dock"></script>
   <script src="js/crystal-portal.js?v=20260620-crystal"></script>
+  <script src="js/identikey-rite.js?v=20260620-ident"></script>
     <!-- Create Room Modal -->
     <div id="create-room-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; backdrop-filter: blur(8px); justify-content: center; align-items: center;">
       <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 28px; max-width: 520px; width: 90%; max-height: 85vh; overflow-y: auto;">
