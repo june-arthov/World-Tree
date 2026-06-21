@@ -15,12 +15,9 @@
   function seedName() {
     try { var s = JSON.parse(localStorage.getItem('wt_dreamseed') || '{}'); return s.name || null; } catch (e) { return null; }
   }
-  function go(route, tab) {
-    try {
-      if (route && window.router && router.navigate) router.navigate(route);
-      if (tab && typeof window.switchTab === 'function') window.switchTab(tab);
-      else if (tab) { var b = document.querySelector('[onclick*="' + tab + '"]'); if (b) b.click(); }
-    } catch (e) {}
+  function go(tab) {
+    // dashboard tabs switch by clicking their nav-item[data-tab] (see app.js)
+    try { var b = document.querySelector('.nav-item[data-tab="' + tab + '"]'); if (b) b.click(); } catch (e) {}
   }
 
   function mount() {
@@ -68,10 +65,7 @@
       host.insertBefore(wrap, host.firstChild);
 
       wrap.querySelectorAll('.ms-kiosk').forEach(function (k) {
-        k.addEventListener('click', function () {
-          var t = k.getAttribute('data-go');
-          if (t === 'rooms') go(null, 'rooms'); else go(null, t);
-        });
+        k.addEventListener('click', function () { go(k.getAttribute('data-go')); });
       });
 
       // the Tron sphere — a slow wireframe globe

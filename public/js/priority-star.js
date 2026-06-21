@@ -23,6 +23,10 @@
         // gate: only in app / rooms, never landing or login
         '#wt-wish-star,#wt-wish-pop{display:none}',
         'body.app-active #wt-wish-star,body.room-open #wt-wish-star{display:flex}',
+        // in-room the right side is taken (room-dock rail + mobile thrust); move to the clear left, above the fork button
+        'body.room-open #wt-wish-star{left:18px;right:auto;bottom:74px}',
+        'body.room-open #wt-wish-pop{left:18px;right:auto;bottom:134px}',
+        'body.room-open #wt-wish-toast{left:18px;right:auto;bottom:134px}',
         '#wt-wish-star{position:fixed;right:18px;bottom:18px;z-index:9400;width:50px;height:50px;border-radius:50%;',
         'align-items:center;justify-content:center;cursor:pointer;border:1px solid rgba(245,190,79,.5);',
         'background:radial-gradient(circle at 35% 30%,rgba(245,190,79,.28),rgba(22,16,49,.95));',
