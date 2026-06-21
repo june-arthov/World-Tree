@@ -153,8 +153,13 @@ function register(app) {
       try {
         const structure = getProjectStructure();
         const msg = await client.messages.create({
-          model: "claude-sonnet-4-20250514",
+          // claude-sonnet-4-20250514 reached end-of-life 2026-06-15. Migrated to
+          // Sonnet 4.6. Merlin is a snappy chat NPC, so keep thinking off and
+          // effort low (4.6 otherwise defaults to high → slower + costlier).
+          model: "claude-sonnet-4-6",
           max_tokens: 500,
+          thinking: { type: "disabled" },
+          output_config: { effort: "low" },
           system: MERLIN_IDENTITY + "\n\nWorld-Tree OS project structure:\n" + JSON.stringify(structure, null, 2),
           messages: [{ role: "user", content: text }],
         });

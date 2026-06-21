@@ -59,12 +59,21 @@ function healthCheck() {
 // ═══════════════════════════════════════════
 function convertBlend(fileBuffer, originalName, opts, callback) {
   opts = opts || {};
-  var format = opts.format || 'glb';
+  // SECURITY: format flows into outputPath which is interpolated into host shell
+  // commands (docker cp). Whitelist it — never trust req.body.format — else a
+  // value like 'glb"; <cmd>; "' is unauth host command injection.
+  var format = String(opts.format || 'glb').toLowerCase();
+  if (format !== 'glb' && format !== 'gltf') format = 'glb';
   var optimize = opts.optimize !== false;
   var jobId = crypto.randomBytes(8).toString('hex');
   var inputPath = path.join(TEMP_DIR, jobId + '.blend');
   var outputPath = path.join(TEMP_DIR, jobId + '.' + format);
-  var outputName = originalName.replace(/\.blend$/i, '') + '.' + format;
+  // SECURITY: originalName is the raw upload filename; basename strips any path
+  // components and we allow only safe chars, else '../' traverses out of ASSETS_DIR
+  // (arbitrary file write as root via fs.copyFileSync below).
+  var baseName = path.basename(String(originalName || 'model')).replace(/\.blend$/i, '').replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!baseName) baseName = 'model';
+  var outputName = baseName + '.' + format;
   var assetPath = path.join(ASSETS_DIR, outputName);
 
   // Write .blend to temp

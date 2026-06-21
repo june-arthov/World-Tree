@@ -84,6 +84,12 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/public")) return next();
   // SECURITY: /api/terminal is NOT exempt — /api/terminal/execute runs arbitrary
   // shell as root via child_process.exec. It MUST require auth (was unauth RCE).
+  // SECURITY: /api/rooms/:id/tokens lists host access tokens — the broad '/api/rooms'
+  // openRead below would otherwise expose them to anon (→ token replay via
+  // /api/rooms/:id/join?token=… = privilege escalation). Force auth here first.
+  if (/^\/api\/rooms\/[^/]+\/tokens\/?$/.test(req.path)) {
+    return requireAuth(req, res, () => mutationLimiter(req, res, next));
+  }
   // Dashboard read-only endpoints — allow GET without auth so panels load for visitors
   if (req.method === 'GET') {
     // SECURITY — these prefixes are DELIBERATELY excluded from public read:
