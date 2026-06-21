@@ -66,7 +66,7 @@
   <!-- CORE: app.js was dropped from index.html (module-loader.js exists but is not
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
-  <script src="js/app.js?v=20260621-fix"></script>
+  <script src="js/app.js?v=20260621-reconnect"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script src="js/door-garden.js"></script>
@@ -131,6 +131,9 @@ body:not(.room-open) #hud-leave-menu,
 body:not(.room-open) #btn-save-scene,
 body:not(.room-open) #btn-clear-scene,
 body:not(.room-open) .jelly-global-wish { display: none !important; }
+/* Connection chip color states (default markup is red/offline) */
+#room-conn-chip[data-level="yellow"] { border-color: rgba(234,179,8,0.5) !important; color: #facc15 !important; }
+#room-conn-chip[data-level="yellow"] .pulse-dot { background: #facc15 !important; box-shadow: 0 0 8px #facc15; }
 </style>
 
 <style>
@@ -575,7 +578,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
             </div>
             <span>WORLD-TREE <span class="text-neon-cyan">OS</span></span>
           </div>
-          <div class="vps-badge">
+          <div class="vps-badge" onclick="reconnectNow(true)" title="Tap to reconnect (keeps your session)" style="cursor:pointer;">
             <span class="pulse-dot green" id="ws-status-dot"></span>
             <span id="ws-status-text">SYNC ACTIVE</span>
           </div>
@@ -1781,6 +1784,16 @@ body:not(.room-open) #tree-btn { display: none !important; }
 
     <!-- Room HUD Overlay (shown when inside a room) -->
     <div id="room-hud-overlay" style="display: none; position: fixed; inset: 0; z-index: 8000; pointer-events: none;">
+      <!-- Connection chip: hidden while synced, surfaces on drop. Tap = session-preserving reconnect. -->
+      <div id="room-conn-chip" data-level="green" onclick="reconnectNow(true)"
+           style="display:none; position:absolute; top:56px; left:50%; transform:translateX(-50%); z-index:40;
+                  pointer-events:auto; cursor:pointer; align-items:center; gap:8px;
+                  padding:7px 14px; border-radius:999px; font-size:0.72rem; font-weight:600; letter-spacing:0.02em;
+                  background:rgba(5,7,15,0.9); backdrop-filter:blur(12px); border:1px solid rgba(239,68,68,0.5);
+                  color:#f87171; box-shadow:0 4px 20px rgba(0,0,0,0.4);">
+        <span class="pulse-dot red" style="flex:0 0 auto;"></span>
+        <span class="rcc-label">Offline — tap to reconnect</span>
+      </div>
       <!-- Top Bar -->
       <div style="pointer-events: auto; position: absolute; top: 0; left: 0; right: 0; height: 48px; background: rgba(5, 7, 15, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; z-index: 10;">
         <div style="display: flex; align-items: center; gap: 10px;">

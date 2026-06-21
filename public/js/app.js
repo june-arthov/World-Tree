@@ -301,6 +301,63 @@ function _wsBackoffMs() {
   return Math.min(30000, 1000 * Math.pow(2, Math.min(_wsReconnectAttempt, 5)));
 }
 
+// Single source of truth for connection-status UI: the dashboard sidebar pill
+// (#ws-status-*) AND the in-room chip (#room-conn-chip). level = green|yellow|red.
+function _setWsStatus(level, label) {
+  const dot = document.getElementById('ws-status-dot');
+  const txt = document.getElementById('ws-status-text');
+  if (dot) dot.className = 'pulse-dot ' + level;
+  if (txt) txt.textContent = label;
+  const chip = document.getElementById('room-conn-chip');
+  if (chip) {
+    chip.dataset.level = level;
+    const lbl = chip.querySelector('.rcc-label');
+    if (lbl) lbl.textContent =
+      level === 'red'    ? 'Offline — tap to reconnect' :
+      level === 'yellow' ? 'Reconnecting…' : 'Connected';
+    // Chip is noise when healthy — only surface it while not synced.
+    chip.style.display = (level === 'green') ? 'none' : 'flex';
+  }
+}
+
+// Manual, session-preserving reconnect. No page reload, no logout — keeps the
+// vps_token. Safe from a button tap or a wake-up event. Pass force=true to
+// rebuild the socket even if it looks open (zombie sockets after mobile resume).
+function reconnectNow(force) {
+  if (!localStorage.getItem('vps_token')) return;
+  if (!force && socket && socket.readyState === WebSocket.OPEN && _wsConnectionAuthed) return;
+  _wsReconnectAttempt = 0;
+  _wsConsecutiveAuthFails = 0;
+  if (_wsReconnectTimer) { clearTimeout(_wsReconnectTimer); _wsReconnectTimer = null; }
+  _setWsStatus('yellow', 'RECONNECTING');
+  initWebSocket();
+}
+window.reconnectNow = reconnectNow;
+
+// ── Mobile/background wake-up ────────────────────────────────────────────────
+// Mobile browsers freeze the page (and throttle the backoff timer) when
+// backgrounded — the WS dies silently and the user is stranded on OFFLINE with
+// no fast recovery. Re-establish the instant the tab returns or the network
+// comes back. Debounced so the burst of events a single un-background fires
+// doesn't stack sockets.
+let _wakeReconnectAt = 0;
+function _wakeReconnect() {
+  if (!localStorage.getItem('vps_token')) return;
+  const now = Date.now();
+  if (now - _wakeReconnectAt < 2000) return;
+  _wakeReconnectAt = now;
+  // Socket verifiably alive → leave it. Anything else (closed/closing/null) → rebuild.
+  if (socket && socket.readyState === WebSocket.OPEN && _wsConnectionAuthed) return;
+  reconnectNow(true);
+}
+if (!window._wsWakeWired) {
+  window._wsWakeWired = true;
+  window.addEventListener('online', _wakeReconnect);
+  window.addEventListener('pageshow', _wakeReconnect);
+  window.addEventListener('focus', _wakeReconnect);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) _wakeReconnect(); });
+}
+
 function initWebSocket() {
   if (!localStorage.getItem('vps_token')) return;
 
@@ -324,12 +381,8 @@ function initWebSocket() {
   socket = new WebSocket(wsUrl);
   const _thisSocket = socket;
 
-  const statusDot = document.getElementById('ws-status-dot');
-  const statusText = document.getElementById('ws-status-text');
-
   socket.onopen = () => {
-    if (statusDot)  statusDot.className = 'pulse-dot yellow';
-    if (statusText) statusText.textContent = 'AUTHENTICATING';
+    _setWsStatus('yellow', 'AUTHENTICATING');
     // NOTE: do NOT reset reconnect counters here — only when 'init' arrives
     // (i.e. server actually accepted our token). Resetting on TCP open lets a
     // never-authenticating loop hammer the server every 5s.
@@ -365,8 +418,7 @@ function initWebSocket() {
         _wsReconnectAttempt = 0;
         _wsConsecutiveAuthFails = 0;
         _wsConnectionAuthed = true;
-        if (statusDot)  statusDot.className = 'pulse-dot green';
-        if (statusText) statusText.textContent = 'SYNC ACTIVE';
+        _setWsStatus('green', 'SYNC ACTIVE');
       }
 
       switch (data.type) {
@@ -567,8 +619,7 @@ function initWebSocket() {
   };
 
   socket.onclose = (ev) => {
-    if (statusDot)  statusDot.className = 'pulse-dot red';
-    if (statusText) statusText.textContent = 'OFFLINE';
+    _setWsStatus('red', 'OFFLINE');
     // Per-socket intentional flag: socket replaced by newer init call
     if (_thisSocket && _thisSocket._intentionallyClosed) return;
     if (_wsIntentionalClose) return;
