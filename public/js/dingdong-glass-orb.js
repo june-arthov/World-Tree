@@ -6,12 +6,15 @@
 (function() {
   'use strict';
 
-  var DINGDONG_URL = 'https://xibudojo.com/dingdong';
+  var DINGDONG_URL = '/dingdong';
 
   var _orb = null, _tooltip = null, _dragging = false, _ox = 0, _oy = 0;
   var _pos = { x: null, y: null }; // null = default position (bottom-right)
 
   function findDingDongPort(cb) {
+    // On production (HTTPS), skip localhost port scanning (CSP blocks it).
+    // DingDong is proxied at /dingdong/ via nginx.
+    if (location.protocol === 'https:') return cb(null);
     var ports = [5173, 5174, 5175, 5176, 3000];
     var idx = 0;
     function tryNext() {

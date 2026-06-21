@@ -6,7 +6,7 @@
 window.DreamseedRegistry = {
   _seed: null,
   _registered: false,
-  _nurseryUrl: 'http://localhost:3141',
+  _nurseryUrl: location.protocol === 'https:' ? '' : 'http://localhost:3141',
 
   init: function() {
     this._seed = {

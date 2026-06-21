@@ -77,6 +77,9 @@ let activeFilePath = null;
 let currentFileDir = ''; // Track current directory in file manager
 let gameServersState = {};
 let kanbanTasksState = [];
+let salesLogsState = [];
+let storeSettingsState = { online: true, webhookUrl: "", packages: {} };
+let s3ConfigState = { endpoint: "", bucketName: "", accessKey: "", secretKey: "", syncInterval: "manual" };
 
 // Multiplayer Room State
 let currentRoomSlug = null;
@@ -837,23 +840,29 @@ function initDashboardMetrics() {
 async function loadDashboardDataViaREST() {
   if (socket && socket.readyState === WebSocket.OPEN && _wsConnectionAuthed) return; // WS active, skip
   try {
-    const [serversRes, kanbanRes, shopRes] = await Promise.allSettled([
+    const [serversRes, kanbanRes, shopRes, filesRes] = await Promise.allSettled([
       fetch('/api/servers'),
       fetch('/api/kanban'),
-      fetch('/api/shop/settings')
+      fetch('/api/public/shop'),
+      fetch('/api/public/files')
     ]);
     if (serversRes.status === 'fulfilled' && serversRes.value.ok) {
       gameServersState = await serversRes.value.json();
-      renderGameServers(gameServersState);
+      if (typeof renderGameServers === 'function') renderGameServers(gameServersState);
     }
     if (kanbanRes.status === 'fulfilled' && kanbanRes.value.ok) {
       const kanbanData = await kanbanRes.value.json();
-      if (Array.isArray(kanbanData)) { kanbanTasksState = kanbanData; renderKanbanTasks(kanbanTasksState); }
+      if (Array.isArray(kanbanData)) { kanbanTasksState = kanbanData; if (typeof renderKanbanTasks === 'function') renderKanbanTasks(kanbanTasksState); }
     }
     if (shopRes.status === 'fulfilled' && shopRes.value.ok) {
-      storeSettingsState = await shopRes.value.json();
+      const shopData = await shopRes.value.json();
+      storeSettingsState = Object.assign(storeSettingsState, shopData);
       if (typeof renderStoreSettings === 'function') renderStoreSettings();
       if (typeof renderCatalogPricing === 'function') renderCatalogPricing();
+    }
+    if (filesRes.status === 'fulfilled' && filesRes.value.ok) {
+      const fileData = await filesRes.value.json();
+      if (fileData.success && typeof renderFileList === 'function') renderFileList(fileData.files);
     }
   } catch (e) { console.warn('[REST fallback] Error loading dashboard data:', e); }
 }
@@ -1901,12 +1910,12 @@ window.addEventListener('DOMContentLoaded', async () => {
 // 9. THREE.JS 3D SCENE ANIMATOR & GAME ENGINE IMPLEMENTATION
 // ==========================================================================
 
-let builderScene = null;
-let builderCamera = null;
-let builderRenderer = null;
-let builderControls = null;
-let builderObjects = [];
-let builderSelected = null;
+var builderScene = null;
+var builderCamera = null;
+var builderRenderer = null;
+var builderControls = null;
+var builderObjects = [];
+var builderSelected = null;
 let builderPlayMode = false;
 let builderAnimationId = null;
 let builderKeys = {};
@@ -5795,12 +5804,7 @@ async function publishBuilderScene() {
 // 10. WEBSHOP MANAGER TELEMETRY & SETTINGS LOGIC
 // ==========================================================================
 
-let salesLogsState = [];
-let storeSettingsState = {
-  online: true,
-  webhookUrl: "",
-  packages: {}
-};
+// salesLogsState + storeSettingsState declared at top with other globals
 
 async function fetchShopSettings() {
   try {
@@ -5961,13 +5965,7 @@ function renderSalesLogs() {
 // 11. CLOUD STORAGE BINDING & VPS DRIVE SYNC LOGIC
 // ==========================================================================
 
-let s3ConfigState = {
-  endpoint: "",
-  bucketName: "",
-  accessKey: "",
-  secretKey: "",
-  syncInterval: "manual"
-};
+// s3ConfigState declared at top with other globals
 
 const localS3FileMeta = [
   { name: 'cinematic_trailer.mp4', size: '24.5 MB', desc: 'Video Clip Asset' },
@@ -7078,22 +7076,31 @@ function renderRoomBrowser(roomsList) {
     const envIcon = envIcons[room.environment] || '🌃';
     // Owner-only delete (and admin if not logged in). Empty rooms can be deleted by anyone for cleanup convenience.
     const canDelete = room.ownerId === myOwnerId || myOwnerId === 'admin' || (room.playerCount || 0) === 0;
+    // Edit (rename/describe/env/capacity/password) is owner- or admin-only — NOT
+    // unlocked for empty rooms the way delete is (editing someone else's room ≠ cleanup).
+    const canEdit = room.ownerId === myOwnerId || myOwnerId === 'admin';
     const safeName = (room.name || '').replace(/'/g, "\\'");
 
     return `
       <div class="glass-panel" style="padding: 0; overflow: hidden; cursor: pointer; transition: all 0.2s ease; border: 1px solid var(--border-color); position: relative;"
-           onmouseover="this.style.borderColor='var(--color-primary)'; this.style.transform='translateY(-2px)'; const d=this.querySelector('.room-delete-btn'); if(d)d.style.opacity='1';"
-           onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='none'; const d=this.querySelector('.room-delete-btn'); if(d)d.style.opacity='0';"
+           onmouseover="this.style.borderColor='var(--color-primary)'; this.style.transform='translateY(-2px)'; this.querySelectorAll('.room-hover-btn').forEach(b=>b.style.opacity='1');"
+           onmouseout="this.style.borderColor='var(--border-color)'; this.style.transform='none'; this.querySelectorAll('.room-hover-btn').forEach(b=>b.style.opacity='0');"
            onclick="promptJoinRoom('${room.slug}', ${isLocked})">
         <!-- Room Preview Banner -->
         <div style="height: 100px; background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(139,92,246,0.1)); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; position: relative;">
           ${envIcon}
           ${isLocked ? '<span style="position: absolute; top: 8px; right: 8px; font-size: 0.65rem; padding: 2px 6px; background: rgba(239,68,68,0.2); color: #f87171; border-radius: 4px;">🔒 Private</span>' : ''}
           <span style="position: absolute; bottom: 8px; right: 8px; font-size: 0.65rem; padding: 2px 8px; background: rgba(16,185,129,0.2); color: #10b981; border-radius: 4px;">${room.playerCount || 0}/${room.maxPlayers} players</span>
+          ${canEdit ? `
+          <button class="room-hover-btn room-edit-btn" title="Edit room '${safeName}'"
+                  onclick="event.stopPropagation(); openEditRoomModal('${room.slug}');"
+                  style="position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; padding: 0; background: rgba(99,102,241,0.85); color: #fff; border: 1px solid rgba(99,102,241,0.5); border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.15s ease; display: flex; align-items: center; justify-content: center;">
+            <i data-lucide="settings" style="width: 13px; height: 13px;"></i>
+          </button>` : ''}
           ${canDelete ? `
-          <button class="room-delete-btn" title="Delete room '${safeName}'"
+          <button class="room-hover-btn room-delete-btn" title="Delete room '${safeName}'"
                   onclick="event.stopPropagation(); deleteRoomBySlug('${room.slug}', '${safeName}');"
-                  style="position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; padding: 0; background: rgba(239,68,68,0.85); color: #fff; border: 1px solid rgba(239,68,68,0.5); border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.15s ease; display: flex; align-items: center; justify-content: center;">
+                  style="position: absolute; top: 8px; left: ${canEdit ? '40px' : '8px'}; width: 26px; height: 26px; padding: 0; background: rgba(239,68,68,0.85); color: #fff; border: 1px solid rgba(239,68,68,0.5); border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 0.15s ease; display: flex; align-items: center; justify-content: center;">
             <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
           </button>` : ''}
         </div>
@@ -7143,6 +7150,113 @@ async function deleteRoomBySlug(slug, name) {
   } catch (err) {
     showNotification('Delete Failed', err.message, true);
   }
+}
+
+// --- Room Editing (meta: name/description/environment/maxPlayers/password) ---
+// Fills the gap where rooms could be created + deleted but never edited, despite
+// PUT /api/rooms/:slug existing server-side. Mirrors deleteRoomBySlug's pattern:
+// inline onclick on the card -> global fn -> fetch -> loadRoomBrowser() refresh.
+
+async function openEditRoomModal(slug) {
+  // Pull fresh meta (description/env/maxPlayers may be stale in the card list).
+  let room;
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(slug)}`);
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'not found');
+    room = data.room;
+  } catch (e) {
+    return showNotification('Edit Failed', 'Could not load room: ' + e.message, true);
+  }
+
+  // Same env set the browser cards already understand (envIcons keys).
+  const envs = ['default', 'synthwave', 'biohazard', 'cosmic', 'studio'];
+  const hasPwd = room.password === true;
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  document.getElementById('edit-room-modal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'edit-room-modal';
+  modal.style.cssText = 'position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center;';
+  modal.innerHTML = `
+    <div class="glass-panel" style="width: 440px; max-width: 92vw; padding: 24px; border-radius: 12px;">
+      <h3 style="margin: 0 0 16px; font-size: 1rem; display: flex; align-items: center; gap: 8px;">
+        <i data-lucide="settings" style="width: 16px; height: 16px;"></i> Edit Room
+      </h3>
+      <form id="edit-room-form" onsubmit="return submitEditRoom(event, '${esc(room.slug)}')">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <label style="font-size: 0.7rem; color: var(--text-muted);">Name
+            <input id="er-name" type="text" value="${esc(room.name)}" required maxlength="60"
+                   style="width:100%; margin-top:4px; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:8px; color:var(--text); font-size:0.82rem;">
+          </label>
+          <label style="font-size: 0.7rem; color: var(--text-muted);">Description
+            <textarea id="er-desc" rows="2" maxlength="240"
+                      style="width:100%; margin-top:4px; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:8px; color:var(--text); font-size:0.82rem; resize:vertical;">${esc(room.description)}</textarea>
+          </label>
+          <div style="display:flex; gap:12px;">
+            <label style="flex:1; font-size: 0.7rem; color: var(--text-muted);">Environment
+              <select id="er-env" style="width:100%; margin-top:4px; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:8px; color:var(--text); font-size:0.82rem;">
+                ${envs.map(e => `<option value="${e}"${room.environment === e ? ' selected' : ''}>${e}</option>`).join('')}
+              </select>
+            </label>
+            <label style="width:110px; font-size: 0.7rem; color: var(--text-muted);">Max players
+              <input id="er-max" type="number" min="2" max="50" value="${parseInt(room.maxPlayers) || 20}"
+                     style="width:100%; margin-top:4px; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:8px; color:var(--text); font-size:0.82rem;">
+            </label>
+          </div>
+          <label style="font-size: 0.7rem; color: var(--text-muted);">Password ${hasPwd ? '<span style="color:#f87171;">(currently private)</span>' : '(currently public)'}
+            <input id="er-pwd" type="password" placeholder="${hasPwd ? 'Leave blank to keep current password' : 'Set a password to make private'}"
+                   style="width:100%; margin-top:4px; padding:8px 10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); border-radius:8px; color:var(--text); font-size:0.82rem;">
+          </label>
+          ${hasPwd ? `<label style="font-size: 0.7rem; color: var(--text-muted); display:flex; align-items:center; gap:6px;">
+            <input id="er-make-public" type="checkbox"> Remove password (make public)
+          </label>` : ''}
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px;">
+          <button type="button" onclick="document.getElementById('edit-room-modal').remove()" class="btn btn-secondary btn-sm">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+async function submitEditRoom(event, slug) {
+  event.preventDefault();
+  const name = document.getElementById('er-name').value.trim();
+  if (!name) { showNotification('Edit Failed', 'Name is required', true); return false; }
+  const payload = {
+    name,
+    description: document.getElementById('er-desc').value.trim(),
+    environment: document.getElementById('er-env').value,
+    maxPlayers: parseInt(document.getElementById('er-max').value) || 20,
+  };
+  // Password is only touched when explicitly asked — empty field = keep current.
+  const pwd = document.getElementById('er-pwd').value;
+  const makePublic = document.getElementById('er-make-public');
+  if (makePublic && makePublic.checked) payload.password = '';        // server maps '' -> null (public)
+  else if (pwd) payload.password = pwd;                               // set new password
+
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(slug)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (data.success) {
+      showNotification('Room Updated', `"${name}" saved.`);
+      document.getElementById('edit-room-modal')?.remove();
+      loadRoomBrowser();
+    } else {
+      showNotification('Edit Failed', data.error || 'Unknown error', true);
+    }
+  } catch (e) {
+    showNotification('Edit Failed', e.message, true);
+  }
+  return false;
 }
 
 // --- Room Creation ---

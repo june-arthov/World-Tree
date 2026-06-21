@@ -8,7 +8,7 @@
 
   var _garden = null, _particles = null, _visited = false;
   var _doors = [];
-  var DINGDONG_URL = 'https://xibudojo.com/dingdong';
+  var DINGDONG_URL = '/dingdong';
 
   // ═══════════════════════════════════════════
   //  DOOR DEFINITIONS
@@ -341,7 +341,7 @@
   //  FIND DINGDONG PORT
   // ═══════════════════════════════════════════
   function findDingDongPort(cb) {
-    var ports = [5173, 5174, 5175, 5176, 3000];
+    var ports = location.protocol === 'https:' ? [] : [5173, 5174, 5175, 5176, 3000];
     var idx = 0;
     function tryNext() {
       if (idx >= ports.length) return cb(null);

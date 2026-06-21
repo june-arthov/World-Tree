@@ -42,6 +42,11 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+  <!-- SSAO (opt-in ambient occlusion). SimplexNoise + SSAOShader must precede SSAOPass. -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SSAOShader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
   <!-- UploadTool loaders (P2 all-formats). fflate first — FBX/3MF binary parsing needs it. occt-import-js (STEP/IGES) is lazy-loaded on first CAD drop, not here. -->
   <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
@@ -61,7 +66,7 @@
   <!-- CORE: app.js was dropped from index.html (module-loader.js exists but is not
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
-  <script src="js/app.js?v=20260620-roomedit"></script>
+  <script src="js/app.js?v=20260621-fix"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script src="js/door-garden.js"></script>
@@ -1704,7 +1709,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <!-- single docked tool rail: adopts the ~40 scattered launcher buttons into one grouped, collapsible rail -->
   <script src="js/room-dock.js?v=20260620-eevee"></script>
   <script src="js/crystal-portal.js?v=20260620-crystal"></script>
-  <script src="js/eevee-look.js?v=20260620-eevee"></script>
+  <script src="js/eevee-look.js?v=20260620-eevee2"></script>
   <script src="js/identikey-rite.js?v=20260620-ident"></script>
   <script src="js/hyper-sigil.js?v=20260620-sigil"></script>
   <script src="js/first-contact.js?v=20260620-fc"></script>

@@ -80,7 +80,7 @@
   var NurseryRegistry = {
     _nodes: {},
     _edges: [],
-    _nurseryUrl: 'http://localhost:3141',
+    _nurseryUrl: location.protocol === 'https:' ? '' : 'http://localhost:3141',
 
     init: function() {
       // Auto-register sovrians-box as a Dreamball node
