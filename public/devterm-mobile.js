@@ -23,7 +23,6 @@
 
   function send(data)  { try { window.term.input(data, true); } catch (e) {} }
   function paste(text) { if (!text) return; try { window.term.paste(text); } catch (e) {} }
-  function refit()     { try { window.term.fit && window.term.fit(); } catch (e) {} }
 
   waitForTerm(function () {
     var bar = document.createElement('div');
@@ -68,7 +67,11 @@
       '#dt-mobile-bar.dt-min #dt-row-keys{margin-bottom:0;}' +
       '#dt-mobile-bar.dt-min #dt-row-paste,' +
       '#dt-mobile-bar.dt-min .dt-k:not(#dt-collapse){display:none;}' +
-      '#dt-mobile-bar.dt-min #dt-collapse{margin-left:0;}';
+      '#dt-mobile-bar.dt-min #dt-collapse{margin-left:0;}' +
+      // Reserve space for the bar so the terminal's bottom rows (the live
+      // prompt) sit ABOVE it instead of behind it. ttyd watches this
+      // container with a ResizeObserver and refits the PTY automatically.
+      'html #terminal-container{height:calc(100% - var(--dt-bar-h,0px))!important;}';
     document.head.appendChild(css);
 
     var KEYS = { esc:'\x1b', tab:'\t', cc:'\x03',
@@ -79,12 +82,33 @@
     function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
     ta.addEventListener('input', grow);
 
+    // Tell the terminal how much room to leave at the bottom. We subtract the
+    // textarea's *growth* so typing a multiline paste lets the box expand over
+    // the terminal WITHOUT resizing the PTY on every keystroke (no SIGWINCH
+    // churn). Reserve only tracks the resting bar: keys row + 1-line paste row.
+    var taBase = ta.offsetHeight || 0;
+    function applyReserve() {
+      var grew = Math.max(0, ta.offsetHeight - taBase);
+      var h = Math.max(0, bar.offsetHeight - grew);
+      document.documentElement.style.setProperty('--dt-bar-h', h + 'px');
+    }
+    // Recompute on real geometry changes (collapse, rotate, keyboard) but not
+    // on textarea growth — that nets to the same value so the CSS var, and thus
+    // the PTY size, stays put. ResizeObserver is debounced to coalesce bursts.
+    var rt;
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () {
+        clearTimeout(rt); rt = setTimeout(applyReserve, 120);
+      }).observe(bar);
+    }
+    applyReserve();
+
     bar.querySelector('#dt-row-keys').addEventListener('click', function (e) {
       var b = e.target.closest('.dt-k'); if (!b) return;
       if (b.id === 'dt-collapse') {
         var min = bar.classList.toggle('dt-min');
         b.textContent = min ? '▴' : '▾';
-        setTimeout(refit, 60);
+        setTimeout(applyReserve, 60);
         return;
       }
       var k = KEYS[b.dataset.k]; if (k) send(k);
@@ -113,7 +137,7 @@
     });
 
     // keep the terminal sized above the bar
-    setTimeout(refit, 200);
-    window.addEventListener('resize', function () { setTimeout(refit, 60); });
+    setTimeout(applyReserve, 200);
+    window.addEventListener('resize', function () { setTimeout(applyReserve, 60); });
   });
 })();
