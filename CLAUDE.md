@@ -44,6 +44,9 @@ PAST INCIDENTS (learn from these): a careless edit left `app`/`DATA_DIR` out of 
 - **ttyd** web terminal on `127.0.0.1:7681`, base-path `/devterm`, systemd unit `ttyd.service`, cwd `/root/dashboard_v3`, own basic-auth.
 - nginx proxies `https://xibudojo.com/devterm/` → ttyd (location block in the xibudojo.com site). Also embedded as an iframe in the dashboard "SSH Console" tab.
 - You run inside this. Be careful: this terminal has root on the live box.
+- **Context continuity (Juna works from a phone — drops are constant):**
+  - ttyd launches claude inside tmux session `main` via `devclaude.sh` (a `claude --continue` auto-resume loop). A connection drop just DETACHES — reload `/devterm/` to reattach to the live session. A crash/reboot relaunches with `--continue`. Don't `pkill claude` or restart ttyd casually.
+  - **POEM** = the persistent-memory kernel. `poem snapshot` (auto-printed at every session start by the `.claude/settings.json` SessionStart hook) shows git/health/pm2 + journal tail. `poem log "what you did / next"` drops a breadcrumb into `memory/SESSION-LOG.md`. **Checkpoint with `poem log` before risky work and when wrapping up** — it's how the next session survives a mid-task drop. Cross-session facts live in `~/.claude/projects/-root-dashboard-v3/memory/` (MEMORY.md index auto-loaded).
 
 ## Roadmap (agreed order): E(bugs)✓ → A(stability)~done → D(UX/look) → B(features) → C(tech-debt)
 Next focus = D (UX): the room UI is cluttered because ~33 modules each mount their own panel. Consolidation/tidy is the goal — without removing features.

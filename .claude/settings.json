@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -x /root/dashboard_v3/poem.sh ] && /root/dashboard_v3/poem.sh snapshot || true"
+          }
+        ]
+      }
+    ]
+  }
+}
