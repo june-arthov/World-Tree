@@ -81,7 +81,9 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
-  if (req.path.startsWith("/api/terminal")) return next();
+  if (req.path.startsWith("/api/public")) return next();
+  // SECURITY: /api/terminal is NOT exempt — /api/terminal/execute runs arbitrary
+  // shell as root via child_process.exec. It MUST require auth (was unauth RCE).
   // Dashboard read-only endpoints — allow GET without auth so panels load for visitors
   if (req.method === 'GET') {
     // SECURITY — these prefixes are DELIBERATELY excluded from public read:
@@ -98,6 +100,35 @@ app.use(async (req, res, next) => {
   }
   if (req.path === '/api/turn-credentials') return requireAuth(req, res, () => mutationLimiter(req, res, next));
   return requireAuth(req, res, () => mutationLimiter(req, res, next));
+});
+
+// ── Public-safe read endpoints (redacted versions of admin data) ───────────
+// File listing (directory only, no file content)
+app.get('/api/public/files', (req, res) => {
+  const fs = require('fs'), path = require('path');
+  const WORKSPACE_DIR = path.join(__dirname, '..', 'game-workspace');
+  const rel = (req.query.path || '').replace(/\.\./g, '');
+  const dir = path.join(WORKSPACE_DIR, rel);
+  if (!dir.startsWith(WORKSPACE_DIR)) return res.status(403).json({ error: 'forbidden' });
+  try {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    res.json({ success: true, files: entries.map(e => ({
+      name: e.name, isDir: e.isDirectory(),
+      relativePath: path.posix.join(rel, e.name)
+    }))});
+  } catch { res.json({ success: true, files: [] }); }
+});
+
+// Shop catalog (prices only, no webhook URL)
+app.get('/api/public/shop', (req, res) => {
+  const ss = storeSettings || {};
+  res.json({ online: ss.online || false, packages: ss.packages || {} });
+});
+
+// Cloud status (usage only, no keys)
+app.get('/api/public/cloud', (req, res) => {
+  const sc = s3Config || {};
+  res.json({ endpoint: sc.endpoint || '', bucketName: sc.bucketName || '', syncInterval: sc.syncInterval || 'manual' });
 });
 
 // Static files
