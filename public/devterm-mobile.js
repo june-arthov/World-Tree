@@ -141,3 +141,180 @@
     window.addEventListener('resize', function () { setTimeout(applyReserve, 60); });
   });
 })();
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * devterm HUD — sci-fi curved frame + control pod (scale / auto-arrange /
+ * rotate the panel) + a yellow wish-star wired to /api/wishlist (the same
+ * scroll Merlin reads). Same injected layer as the helper bar above; only
+ * ever runs on the ttyd page, so no SPA gating is needed.
+ * ───────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+  if (window.__devtermHud) return;
+  window.__devtermHud = true;
+
+  var DEF_FONT = 14, POD_DEFAULT = 'tr';
+  function ls(k, v){ try { return v === undefined ? localStorage.getItem(k) : (localStorage.setItem(k, v), v); } catch (e) { return null; } }
+  function ready(fn){ if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
+
+  ready(function () {
+    var css = document.createElement('style');
+    css.textContent = [
+      // curved-edge glowing frame (decorative — never eats touches)
+      '#dt-frame{position:fixed;inset:6px;border-radius:18px;pointer-events:none;z-index:2147483640;',
+        'border:1.5px solid rgba(54,230,255,.32);',
+        'box-shadow:inset 0 0 26px rgba(54,230,255,.10),inset 0 0 2px rgba(160,107,255,.5),0 0 0 1px rgba(160,107,255,.12);}',
+      '#dt-frame .dt-cnr{position:absolute;width:22px;height:22px;border:2px solid #36e6ff;opacity:.6;',
+        'filter:drop-shadow(0 0 4px rgba(54,230,255,.7));animation:dt-glow 3.4s ease-in-out infinite;}',
+      '#dt-frame .dt-tl{top:-1px;left:-1px;border-right:0;border-bottom:0;border-top-left-radius:17px;}',
+      '#dt-frame .dt-tr{top:-1px;right:-1px;border-left:0;border-bottom:0;border-top-right-radius:17px;}',
+      '#dt-frame .dt-bl{bottom:-1px;left:-1px;border-right:0;border-top:0;border-bottom-left-radius:17px;}',
+      '#dt-frame .dt-br{bottom:-1px;right:-1px;border-left:0;border-top:0;border-bottom-right-radius:17px;}',
+      '@keyframes dt-glow{0%,100%{opacity:.4}50%{opacity:.95}}',
+      // control pod
+      '#dt-pod{position:fixed;top:14px;right:14px;z-index:2147483645;display:flex;gap:5px;align-items:center;',
+        'background:rgba(14,16,24,.72);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);',
+        'border:1px solid rgba(54,230,255,.30);border-radius:14px;padding:5px 7px;',
+        'box-shadow:0 4px 16px rgba(0,0,0,.5);font-family:system-ui,sans-serif;touch-action:none;}',
+      '#dt-pod button{background:#1b1f2b;color:#cfe9ff;border:1px solid #2f3a4a;border-radius:9px;',
+        'font-size:14px;line-height:1;padding:7px 9px;min-width:34px;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
+      '#dt-pod button:active{background:#2a3344;}',
+      '#dt-grip{cursor:grab;color:#5f6b80;font-size:15px;padding:0 3px;user-select:none;-webkit-user-select:none;}',
+      '#dt-wish{color:#1a1206!important;border:1px solid #ffd76a!important;',
+        'background:radial-gradient(circle at 35% 30%,#ffe9a6,#F5BE4F 60%,#e09f1f)!important;',
+        'box-shadow:0 0 10px rgba(245,190,79,.55)!important;font-size:15px!important;}',
+      '#dt-pod.dt-collapsed button:not(#dt-wish):not(#dt-pod-tog),#dt-pod.dt-collapsed #dt-grip{display:none;}',
+      // wish popup
+      '#dt-wish-pop{position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:8px;width:min(82vw,300px);',
+        'background:#12141c;border:1px solid rgba(245,190,79,.5);border-radius:14px;padding:12px;',
+        'box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:system-ui,sans-serif;color:#eaeaf2;}',
+      '#dt-wish-pop.dt-show{display:flex;}',
+      '#dt-wish-pop h4{margin:0;font-size:12px;color:#F5BE4F;font-weight:600;line-height:1.3;}',
+      '#dt-wish-pop textarea{resize:none;min-height:58px;background:#0e0e14;color:#eaeaf2;border:1px solid #3a3a4a;',
+        'border-radius:8px;padding:8px;font:13px/1.35 ui-monospace,Menlo,monospace;box-sizing:border-box;}',
+      '#dt-wish-rank{display:flex;gap:4px;}',
+      '#dt-wish-rank .dt-rk{flex:1;background:#1b1f2b;border:1px solid #2f3a4a;color:#8a93a6;border-radius:7px;padding:6px 0;font-size:14px;cursor:pointer;}',
+      '#dt-wish-rank .dt-rk.on{background:#F5BE4F;color:#1a1206;border-color:#F5BE4F;}',
+      '#dt-wish-act{display:flex;gap:6px;}',
+      '#dt-wish-act button{flex:1;border-radius:8px;padding:8px;font-size:13px;cursor:pointer;border:1px solid #2f3a4a;background:#1b1f2b;color:#cfe9ff;}',
+      '#dt-wish-send{background:#F5BE4F!important;color:#1a1206!important;border-color:#F5BE4F!important;font-weight:600;}',
+      '#dt-toast{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--dt-bar-h,0px));',
+        'background:#12141c;border:1px solid rgba(54,230,255,.4);color:#cfe9ff;padding:8px 14px;border-radius:10px;',
+        'font:13px system-ui;opacity:0;transition:opacity .25s;pointer-events:none;}',
+      '#dt-toast.dt-show{opacity:1;}'
+    ].join('');
+    document.head.appendChild(css);
+
+    var frame = document.createElement('div');
+    frame.id = 'dt-frame';
+    frame.innerHTML = '<i class="dt-cnr dt-tl"></i><i class="dt-cnr dt-tr"></i><i class="dt-cnr dt-bl"></i><i class="dt-cnr dt-br"></i>';
+    document.body.appendChild(frame);
+
+    var pod = document.createElement('div');
+    pod.id = 'dt-pod';
+    pod.innerHTML = [
+      '<span id="dt-grip" title="drag">⠿</span>',
+      '<button id="dt-wish" title="make a wish">★</button>',
+      '<button data-a="minus" title="smaller text">A−</button>',
+      '<button data-a="plus"  title="bigger text">A+</button>',
+      '<button data-a="arrange" title="auto-arrange / fit">⌖</button>',
+      '<button data-a="rotate"  title="move panel">↻</button>',
+      '<button id="dt-pod-tog" title="collapse">–</button>'
+    ].join('');
+    document.body.appendChild(pod);
+
+    var pop = document.createElement('div');
+    pop.id = 'dt-wish-pop';
+    pop.innerHTML = [
+      '<h4>★ Make a wish — drops into the scroll Merlin reads</h4>',
+      '<textarea id="dt-wish-text" placeholder="what should the world-tree grow next?"></textarea>',
+      '<div id="dt-wish-rank">',
+        '<button class="dt-rk" data-r="1">1</button>',
+        '<button class="dt-rk" data-r="2">2</button>',
+        '<button class="dt-rk on" data-r="3">3</button>',
+        '<button class="dt-rk" data-r="4">4</button>',
+        '<button class="dt-rk" data-r="5">5</button>',
+      '</div>',
+      '<div id="dt-wish-act"><button id="dt-wish-cancel">cancel</button><button id="dt-wish-send">send wish</button></div>'
+    ].join('');
+    document.body.appendChild(pop);
+
+    var toast = document.createElement('div'); toast.id = 'dt-toast'; document.body.appendChild(toast);
+    var toastT;
+    function showToast(msg){ toast.textContent = msg; toast.classList.add('dt-show'); clearTimeout(toastT); toastT = setTimeout(function(){ toast.classList.remove('dt-show'); }, 2200); }
+
+    // ── terminal scale (xterm via window.term) ──
+    function fit(){ try { if (window.term && window.term.fit) window.term.fit(); } catch (e) {} }
+    function getFont(){ try { return (window.term.options ? window.term.options.fontSize : window.term.getOption('fontSize')) || DEF_FONT; } catch (e) { return DEF_FONT; } }
+    function setFont(px){ px = Math.max(8, Math.min(28, px)); try { if (window.term.options) window.term.options.fontSize = px; else window.term.setOption('fontSize', px); } catch (e) {} fit(); ls('dt_font', px); }
+    (function waitFont(n){ n = n || 0; if (window.term){ var s = parseInt(ls('dt_font'), 10); if (s) setFont(s); return; } if (n < 100) setTimeout(function(){ waitFont(n + 1); }, 200); })();
+
+    // ── pod placement: corner presets + free drag ──
+    var CORNERS = ['tr','br','bl','tl'];
+    function placePod(c){
+      pod.style.transform = '';
+      pod.style.top = pod.style.bottom = pod.style.left = pod.style.right = 'auto';
+      var m = '14px', mb = 'calc(14px + var(--dt-bar-h,0px))';
+      if (c === 'tr'){ pod.style.top = m; pod.style.right = m; }
+      else if (c === 'br'){ pod.style.bottom = mb; pod.style.right = m; }
+      else if (c === 'bl'){ pod.style.bottom = mb; pod.style.left = m; }
+      else { pod.style.top = m; pod.style.left = m; }
+      ls('dt_pod', c);
+    }
+    placePod(ls('dt_pod') || POD_DEFAULT);
+
+    pod.addEventListener('click', function (e){
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'dt-pod-tog'){ var c = pod.classList.toggle('dt-collapsed'); b.textContent = c ? '+' : '–'; return; }
+      if (b.id === 'dt-wish'){ openWish(); return; }
+      var a = b.dataset.a;
+      if (a === 'minus') setFont(getFont() - 1);
+      else if (a === 'plus') setFont(getFont() + 1);
+      else if (a === 'arrange'){ setFont(DEF_FONT); placePod(POD_DEFAULT); fit(); showToast('arranged'); }
+      else if (a === 'rotate'){ var cur = ls('dt_pod') || POD_DEFAULT; var i = (CORNERS.indexOf(cur) + 1) % CORNERS.length; placePod(CORNERS[i]); }
+    });
+
+    var grip = pod.querySelector('#dt-grip'), drag = null;
+    grip.addEventListener('pointerdown', function (e){
+      var r = pod.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      try { grip.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault();
+    });
+    grip.addEventListener('pointermove', function (e){
+      if (!drag) return;
+      var x = Math.max(2, Math.min(window.innerWidth - pod.offsetWidth - 2, e.clientX - drag.dx));
+      var y = Math.max(2, Math.min(window.innerHeight - pod.offsetHeight - 2, e.clientY - drag.dy));
+      pod.style.top = y + 'px'; pod.style.left = x + 'px'; pod.style.right = 'auto'; pod.style.bottom = 'auto';
+    });
+    grip.addEventListener('pointerup', function (e){ drag = null; try { grip.releasePointerCapture(e.pointerId); } catch (_) {} });
+
+    // ── wish flow → /api/wishlist (auth-excluded, same origin) ──
+    var rank = 3;
+    function openWish(){
+      var r = pod.getBoundingClientRect();
+      pop.style.top = Math.min(window.innerHeight - 230, r.bottom + 8) + 'px';
+      pop.style.right = '14px'; pop.style.left = 'auto';
+      pop.classList.add('dt-show');
+      pop.querySelector('#dt-wish-text').focus();
+    }
+    pop.querySelector('#dt-wish-rank').addEventListener('click', function (e){
+      var b = e.target.closest('.dt-rk'); if (!b) return;
+      rank = parseInt(b.dataset.r, 10);
+      Array.prototype.forEach.call(pop.querySelectorAll('.dt-rk'), function (x){ x.classList.toggle('on', x === b); });
+    });
+    pop.querySelector('#dt-wish-cancel').addEventListener('click', function (){ pop.classList.remove('dt-show'); });
+    pop.querySelector('#dt-wish-send').addEventListener('click', function (){
+      var box = pop.querySelector('#dt-wish-text'), t = box.value.trim();
+      if (!t){ box.focus(); return; }
+      var wish = { agent: 'devterm', text: '[devterm] ' + t, priority: rank };
+      try { var saved = JSON.parse(ls('dt_wishes') || '[]'); saved.push(wish); ls('dt_wishes', JSON.stringify(saved)); } catch (e) {}
+      fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(wish) })
+        .then(function (r){ return r.json(); })
+        .then(function (){ showToast('★ wish sent to the scroll'); })
+        .catch(function (){ showToast('saved locally (offline)'); });
+      box.value = '';
+      pop.classList.remove('dt-show');
+    });
+  });
+})();
