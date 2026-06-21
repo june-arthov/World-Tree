@@ -84,11 +84,16 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/terminal")) return next();
   // Dashboard read-only endpoints — allow GET without auth so panels load for visitors
   if (req.method === 'GET') {
-    // NOTE: '/api/files' deliberately excluded — startsWith() would also match
-    // /api/files/content, exposing arbitrary game-workspace file reads to anon.
+    // SECURITY — these prefixes are DELIBERATELY excluded from public read:
+    //  '/api/files'  → startsWith() also matches /api/files/content (arbitrary
+    //                  game-workspace file read).
+    //  '/api/cloud'  → /api/cloud/s3-config returns S3 accessKey + secretKey.
+    //  '/api/shop'   → /api/shop/settings returns the Discord webhookUrl.
+    // All three are admin-config panels, not visitor-facing. If a public
+    // (redacted) storefront is ever needed, add a dedicated sanitized endpoint.
     const openReads = ['/api/system', '/api/servers', '/api/rooms',
-                       '/api/shop', '/api/cloud', '/api/builder', '/api/kanban',
-                       '/api/assets', '/api/ai'];
+                       '/api/builder', '/api/kanban',
+                       '/api/assets', '/api/ai', '/api/diode'];
     if (openReads.some(p => req.path.startsWith(p))) return next();
   }
   if (req.path === '/api/turn-credentials') return requireAuth(req, res, () => mutationLimiter(req, res, next));
