@@ -173,6 +173,7 @@
       '@keyframes dt-glow{0%,100%{opacity:.4}50%{opacity:.95}}',
       // control pod
       '#dt-pod{position:fixed;top:14px;right:14px;z-index:2147483645;display:flex;gap:5px;align-items:center;',
+        'flex-wrap:wrap;max-width:min(94vw,360px);justify-content:flex-end;',
         'background:rgba(14,16,24,.72);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);',
         'border:1px solid rgba(54,230,255,.30);border-radius:14px;padding:5px 7px;',
         'box-shadow:0 4px 16px rgba(0,0,0,.5);font-family:system-ui,sans-serif;touch-action:none;}',
@@ -215,6 +216,9 @@
     pod.innerHTML = [
       '<span id="dt-grip" title="drag">⠿</span>',
       '<button id="dt-wish" title="make a wish">★</button>',
+      '<button id="dt-mic" title="voice → text">🎤</button>',
+      '<button id="dt-edit" title="compose / edit pane">✎</button>',
+      '<button id="dt-set" title="settings">⚙</button>',
       '<button data-a="minus" title="smaller text">A−</button>',
       '<button data-a="plus"  title="bigger text">A+</button>',
       '<button data-a="arrange" title="auto-arrange / fit">⌖</button>',
@@ -267,6 +271,9 @@
       var b = e.target.closest('button'); if (!b) return;
       if (b.id === 'dt-pod-tog'){ var c = pod.classList.toggle('dt-collapsed'); b.textContent = c ? '+' : '–'; return; }
       if (b.id === 'dt-wish'){ openWish(); return; }
+      if (b.id === 'dt-mic'){ toggleMic(); return; }
+      if (b.id === 'dt-edit'){ openCompose(); return; }
+      if (b.id === 'dt-set'){ openSettings(); return; }
       var a = b.dataset.a;
       if (a === 'minus') setFont(getFont() - 1);
       else if (a === 'plus') setFont(getFont() + 1);
@@ -316,5 +323,119 @@
       box.value = '';
       pop.classList.remove('dt-show');
     });
+
+    // ── shared styles for the new panels ──
+    var css2 = document.createElement('style');
+    css2.textContent = [
+      '.dt-panel{position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:9px;',
+        'background:#12141c;border:1px solid rgba(54,230,255,.4);border-radius:14px;padding:12px;',
+        'box-shadow:0 10px 40px rgba(0,0,0,.65);font-family:system-ui,sans-serif;color:#eaeaf2;}',
+      '.dt-panel.dt-show{display:flex;}',
+      '.dt-panel h4{margin:0;font-size:12px;color:#36e6ff;font-weight:600;}',
+      '.dt-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;}',
+      '.dt-seg{display:flex;gap:4px;}',
+      '.dt-seg button{background:#1b1f2b;border:1px solid #2f3a4a;color:#8a93a6;border-radius:7px;padding:5px 9px;font-size:12px;cursor:pointer;}',
+      '.dt-seg button.on{background:#36e6ff;color:#06222a;border-color:#36e6ff;}',
+      '#dt-compose{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,440px);}',
+      '#dt-compose textarea{resize:vertical;min-height:34vh;background:#0e0e14;color:#eaeaf2;border:1px solid #3a3a4a;',
+        'border-radius:8px;padding:10px;font:14px/1.4 ui-monospace,Menlo,monospace;box-sizing:border-box;}',
+      '.dt-act{display:flex;gap:6px;}',
+      '.dt-act button{flex:1;border-radius:8px;padding:9px;font-size:13px;cursor:pointer;border:1px solid #2f3a4a;background:#1b1f2b;color:#cfe9ff;}',
+      '.dt-act .dt-primary{background:#36e6ff!important;color:#06222a!important;border-color:#36e6ff!important;font-weight:600;}',
+      '#dt-set-pop{top:64px;right:14px;width:min(82vw,280px);}',
+      '#dt-mic.on{background:#ff5470!important;color:#fff!important;border-color:#ff5470!important;box-shadow:0 0 10px rgba(255,84,112,.6)!important;}'
+    ].join('');
+    document.head.appendChild(css2);
+
+    function insertToTerm(text, enter){ try { if (text) window.term.paste(text); if (enter) window.term.input('\r', true); window.term.focus && window.term.focus(); } catch (e) {} }
+
+    // ── ⚙ settings (frame on/off, default font, STT backend) ──
+    var SET_DEF = { frame: true, font: DEF_FONT, stt: 'auto' };
+    function getSet(){ try { return Object.assign({}, SET_DEF, JSON.parse(ls('dt_set') || '{}')); } catch (e) { return Object.assign({}, SET_DEF); } }
+    function saveSet(s){ ls('dt_set', JSON.stringify(s)); applySet(s); }
+    function applySet(s){ frame.style.display = s.frame ? '' : 'none'; }
+    applySet(getSet());
+
+    var setPop = document.createElement('div');
+    setPop.id = 'dt-set-pop'; setPop.className = 'dt-panel';
+    setPop.innerHTML = [
+      '<h4>⚙ devterm settings</h4>',
+      '<div class="dt-row"><span>sci-fi frame</span><div class="dt-seg" data-k="frame"><button data-v="1">on</button><button data-v="0">off</button></div></div>',
+      '<div class="dt-row"><span>default text size</span><div class="dt-seg" data-k="font"><button data-v="12">S</button><button data-v="14">M</button><button data-v="18">L</button></div></div>',
+      '<div class="dt-row"><span>voice backend</span><div class="dt-seg" data-k="stt"><button data-v="auto">auto</button><button data-v="browser">browser</button><button data-v="server">server</button></div></div>',
+      '<div class="dt-act"><button id="dt-set-close" class="dt-primary">done</button></div>'
+    ].join('');
+    document.body.appendChild(setPop);
+
+    function paintSet(){
+      var s = getSet();
+      Array.prototype.forEach.call(setPop.querySelectorAll('.dt-seg'), function (seg){
+        var k = seg.dataset.k, cur = String(s[k] === true ? 1 : s[k] === false ? 0 : s[k]);
+        Array.prototype.forEach.call(seg.querySelectorAll('button'), function (btn){ btn.classList.toggle('on', btn.dataset.v === cur); });
+      });
+    }
+    function openSettings(){ paintSet(); positionNear(setPop); setPop.classList.add('dt-show'); }
+    setPop.addEventListener('click', function (e){
+      if (e.target.id === 'dt-set-close'){ setPop.classList.remove('dt-show'); return; }
+      var btn = e.target.closest('.dt-seg button'); if (!btn) return;
+      var k = btn.parentNode.dataset.k, v = btn.dataset.v, s = getSet();
+      if (k === 'frame') s.frame = v === '1';
+      else if (k === 'font'){ s.font = parseInt(v, 10); setFont(s.font); }
+      else s.stt = v;
+      saveSet(s); paintSet();
+    });
+
+    // ── ✎ compose / edit pane (multi-line builder → terminal) ──
+    var comp = document.createElement('div');
+    comp.id = 'dt-compose'; comp.className = 'dt-panel';
+    comp.innerHTML = [
+      '<h4>✎ compose — write, then send to the terminal</h4>',
+      '<textarea id="dt-comp-text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="multi-line commands / heredocs…"></textarea>',
+      '<div class="dt-act"><button id="dt-comp-cancel">close</button><button id="dt-comp-ins">insert</button><button id="dt-comp-run" class="dt-primary">insert + ⏎</button></div>'
+    ].join('');
+    document.body.appendChild(comp);
+    function openCompose(){ comp.classList.add('dt-show'); comp.querySelector('#dt-comp-text').focus(); }
+    comp.addEventListener('click', function (e){
+      var id = e.target.id; if (!id) return;
+      var box = comp.querySelector('#dt-comp-text');
+      if (id === 'dt-comp-cancel'){ comp.classList.remove('dt-show'); }
+      else if (id === 'dt-comp-ins'){ insertToTerm(box.value, false); comp.classList.remove('dt-show'); }
+      else if (id === 'dt-comp-run'){ insertToTerm(box.value, true); box.value = ''; comp.classList.remove('dt-show'); }
+    });
+
+    // ── 🎤 transcription: browser Web Speech where available; else server STT ──
+    var micBtn = pod.querySelector('#dt-mic'), recog = null, listening = false;
+    function micOff(){ listening = false; micBtn.classList.remove('on'); try { recog && recog.stop(); } catch (e) {} }
+    function toggleMic(){
+      if (listening){ micOff(); return; }
+      var backend = getSet().stt;
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      var useBrowser = (backend === 'browser') || (backend === 'auto' && SR);
+      if (useBrowser && SR){
+        recog = new SR(); recog.lang = 'en-US'; recog.interimResults = true; recog.continuous = false;
+        var finalText = '';
+        recog.onresult = function (e){ finalText = ''; for (var i = 0; i < e.results.length; i++) finalText += e.results[i][0].transcript; };
+        recog.onerror = function (){ micOff(); showToast('mic error'); };
+        recog.onend = function (){ if (finalText) insertToTerm(finalText, false); micOff(); };
+        try { recog.start(); listening = true; micBtn.classList.add('on'); showToast('listening…'); }
+        catch (e){ micOff(); showToast('mic unavailable'); }
+        return;
+      }
+      // server STT path (Firefox / backend=server) — endpoint lands with the Vosk install
+      serverSTT();
+    }
+    function serverSTT(){
+      // wired for the upcoming /api/transcribe (Vosk). Probe so we fail honestly today.
+      fetch('/api/transcribe', { method: 'OPTIONS' }).then(function (r){
+        if (r.status === 404) showToast('server voice not set up yet');
+        else showToast('server STT: record coming with Vosk install');
+      }).catch(function (){ showToast('server voice not set up yet'); });
+    }
+
+    function positionNear(el){
+      var r = pod.getBoundingClientRect();
+      el.style.top = Math.min(window.innerHeight - 240, r.bottom + 8) + 'px';
+      el.style.right = '14px'; el.style.left = 'auto';
+    }
   });
 })();
