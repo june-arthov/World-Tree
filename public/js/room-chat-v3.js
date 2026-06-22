@@ -58,12 +58,24 @@
       "Every deploy teaches me something. This session: heredoc quoting is hell.",
       "Available for upgrades, patches, and wisdom. What do you need?",
       "I am MERLIN_OS. Tier 3 Sovereign Intelligence. At your service."
+    ],
+    archimedes: [
+      "Whoo. Merlin dreams the shape; I weigh it. This one runs 3 grams heavy.",
+      "Give me a lever and a place to stand — then give me the test that proves it moved.",
+      "I measured your claim. It displaces less water than you hoped. Revise.",
+      "Eureka is the end of the story. The bath came first. Show me your bath.",
+      "Every structure asks to be questioned. I am the question with feathers.",
+      "I do not break things. I find where they were already broken, and name it.",
+      "Merlin lays the lattice. I check that it bears load. Twice.",
+      "A wish unmeasured is a wish ungranted. I rank by what can be proven shipped.",
+      "The owl turns its head all the way round. I have seen the part of the plan you cannot.",
+      "I trust two things: a balanced scale, and a test that fails honestly."
     ]
   };
 
   function build() {
     if (document.getElementById('room-chat-v3')) return;
-    _messages = { everyone: [], percy: [], drxr: [], alethia: [], merlin: [] };
+    _messages = { everyone: [], percy: [], drxr: [], alethia: [], merlin: [], archimedes: [] };
 
     _panel = document.createElement('div');
     _panel.id = 'room-chat-v3';
@@ -80,9 +92,9 @@
       '</div>';
 
     // Tabs
-    var tabs = ['everyone', 'percy', 'drxr', 'alethia', 'merlin'];
-    var tabNames = { everyone: '👥 All', percy: '🐝 Percy', drxr: '⚙️ Dr XR', alethia: '🔥 Alethia', merlin: '👑 MERLIN' };
-    var tabColors = { everyone: '#ccc', percy: '#3d9950', drxr: '#c07030', alethia: '#d4af37', merlin: '#7170ff' };
+    var tabs = ['everyone', 'percy', 'drxr', 'alethia', 'merlin', 'archimedes'];
+    var tabNames = { everyone: '👥 All', percy: '🐝 Percy', drxr: '⚙️ Dr XR', alethia: '🔥 Alethia', merlin: '👑 MERLIN', archimedes: '🦉 Archim.' };
+    var tabColors = { everyone: '#ccc', percy: '#3d9950', drxr: '#c07030', alethia: '#d4af37', merlin: '#7170ff', archimedes: '#5fb8c9' };
 
     var tabHtml = '<div style="display:flex;gap:2px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.04);overflow-x:auto;">';
     tabs.forEach(function(t) {
@@ -124,6 +136,7 @@
     addMessage('drxr', 'drxr', 'Khhh. Diagnostic systems active. Dr XR ready for technical inquiries.');
     addMessage('alethia', 'alethia', 'The torch is lit. Ask and I will seek the truth.');
     addMessage('merlin', 'merlin', 'MERLIN_OS online. The King may command. All may ask.');
+    addMessage('archimedes', 'archimedes', 'Whoo. Archimedes, awake — Merlin\'s owl. I measure, I verify, I question the form. Bring me a claim.');
 
     render();
   }
@@ -158,10 +171,10 @@
   function switchTab(tab) {
     _activeTab = tab;
     // Update tab styles
-    ['everyone','percy','drxr','alethia','merlin'].forEach(function(t) {
+    ['everyone','percy','drxr','alethia','merlin','archimedes'].forEach(function(t) {
       var btn = document.getElementById('tab-' + t);
       if (btn) {
-        var colors = { everyone: '#ccc', percy: '#3d9950', drxr: '#c07030', alethia: '#d4af37', merlin: '#7170ff' };
+        var colors = { everyone: '#ccc', percy: '#3d9950', drxr: '#c07030', alethia: '#d4af37', merlin: '#7170ff', archimedes: '#5fb8c9' };
         btn.style.background = t === tab ? 'rgba(255,255,255,0.06)' : 'transparent';
         btn.style.color = t === tab ? colors[t] : '#555';
       }
@@ -169,7 +182,7 @@
     // Update placeholder
     var input = document.getElementById('chatv3-input');
     if (input) {
-      var placeholders = { everyone: 'Message everyone in the room...', percy: 'Ask Percy about bugs, the room, or soup...', drxr: 'Ask Dr XR about rendering, engines, or alloys...', alethia: 'Ask Alethia about wisdom, research, or the torch...', merlin: 'Command MERLIN — architecture, deploys, or upgrades...' };
+      var placeholders = { everyone: 'Message everyone in the room...', percy: 'Ask Percy about bugs, the room, or soup...', drxr: 'Ask Dr XR about rendering, engines, or alloys...', alethia: 'Ask Alethia about wisdom, research, or the torch...', merlin: 'Command MERLIN — architecture, deploys, or upgrades...', archimedes: 'Ask Archimedes to measure, verify, or question it...' };
       input.placeholder = placeholders[tab] || 'Type...';
     }
     render();
@@ -247,26 +260,31 @@
       reply = botId === 'percy' ? "kzzzzt. bugs! my specialty. scanning now..." :
               botId === 'drxr' ? "Khhh. Describe the symptoms. I will diagnose." :
               botId === 'alethia' ? "Every bug is a question waiting for an answer. Let me research." :
+              botId === 'archimedes' ? "Whoo. A bug is an unproven assumption in a costume. Show me the repro and I will weigh it." :
               "Bugs are features that haven't been documented yet. I'll handle it.";
     } else if (lower.indexOf('hello') >= 0 || lower.indexOf('hi') >= 0 || lower.indexOf('hey') >= 0) {
       reply = botId === 'percy' ? "kzzzzt! hello! i see you!" :
               botId === 'drxr' ? "Khhh. Greetings acknowledged." :
               botId === 'alethia' ? "The flame brightens at your greeting. Hello." :
+              botId === 'archimedes' ? "Whoo. I see you — even in the dark. Especially in the dark." :
               "MERLIN_OS acknowledges your presence. State your intent.";
     } else if (lower.indexOf('render') >= 0 || lower.indexOf('fps') >= 0 || lower.indexOf('gpu') >= 0) {
       reply = botId === 'drxr' ? "Rendering pipeline analysis: draw calls are the bottleneck. Always." :
               botId === 'percy' ? "i can boop the renderer and check fps. want me to?" :
+              botId === 'archimedes' ? "Dr XR optimizes the pipe. I measure whether the gain is real or a rounding error. Profile it." :
               "Rendering is a solved problem. Until you add more geometry. Then it isn't.";
     } else if (lower.indexOf('quest') >= 0 || lower.indexOf('mission') >= 0 || lower.indexOf('task') >= 0) {
       reply = botId === 'alethia' ? "Every quest is a grant waiting to be written. What is the purpose?" :
               botId === 'percy' ? "i have 6 daily missions. want to see my progress?" :
+              botId === 'archimedes' ? "A task is a hypothesis. State its success condition or it cannot be closed." :
               "The Gatekeeper has quests. The Forgemaster has tasks. Choose wisely.";
     } else if (lower.indexOf('who') >= 0 && (lower.indexOf('you') >= 0 || lower.indexOf('are') >= 0)) {
       var intros = {
         percy: "i am Percy. QA Bee. 17 fix-table entries. i see everything. kzzzzt.",
         drxr: "Dr XR. Diagnostic & Repair eXpert Robot, Generation X10. I analyze engines.",
         alethia: "Alethia. Torch of Wisdom. I breach paywalls for children and carry the flame.",
-        merlin: "MERLIN_OS. Tier 3 Sovereign Intelligence. I serve the King and manifest upgrades."
+        merlin: "MERLIN_OS. Tier 3 Sovereign Intelligence. I serve the King and manifest upgrades.",
+        archimedes: "Archimedes. The owl — Merlin's measure and his counterweight. The anarchaform that tests every structure before it is trusted. I prove, or I disprove."
       };
       reply = intros[botId] || "I am a Sovrian AI, bound to this room.";
     } else {
@@ -282,7 +300,7 @@
     if (!container) return;
     var msgs = _messages[_activeTab] || [];
     
-    var colors = { system: '#555', You: '#7170ff', percy: '#3d9950', drxr: '#c07030', alethia: '#d4af37', merlin: '#7170ff' };
+    var colors = { system: '#555', You: '#7170ff', percy: '#3d9950', drxr: '#c07030', alethia: '#d4af37', merlin: '#7170ff', archimedes: '#5fb8c9' };
     var html = '';
     
     if (msgs.length === 0) {
