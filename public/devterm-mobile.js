@@ -427,7 +427,8 @@
     function serverSTT(){
       // wired for the upcoming /api/transcribe (Vosk). Probe so we fail honestly today.
       fetch('/api/transcribe', { method: 'OPTIONS' }).then(function (r){
-        if (r.status === 404) showToast('server voice not set up yet');
+        // any non-2xx (404 absent, 401 auth-gated-but-unbuilt) = not ready yet.
+        if (!r.ok) showToast('server voice not set up yet');
         else showToast('server STT: record coming with Vosk install');
       }).catch(function (){ showToast('server voice not set up yet'); });
     }
