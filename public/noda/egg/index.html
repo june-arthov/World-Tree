@@ -356,16 +356,41 @@
       obj.position.copy(_tv); camera.getWorldQuaternion(_tq); obj.quaternion.copy(_tq); scene.add(obj);
     }
     function catUploader(){
-      var g = new THREE.Group();
-      g.add(textPanel([{ t:'📤 Uploader', color:'#9be86a', size:24 }, { t:'asset → becomes a node', size:16 }, { t:'file pick on 2D page; VR drag: Phase 2b', size:13, color:'#8a93a6' }], '#9be86a', 0.7, 0.4));
-      spawnInFront(g);
+      // real: pick an image -> texture it onto a plane spawned in front of you
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = function(){
+        var f = inp.files && inp.files[0]; if (!f) return;
+        var img = new Image();
+        img.onload = function(){
+          var tex = new THREE.Texture(img); tex.needsUpdate = true;
+          var ar = (img.width/img.height) || 1.5, w = 1.0, h = w/ar;
+          var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+          spawnInFront(m);
+        };
+        img.onerror = function(){ var g=new THREE.Group(); g.add(textPanel([{t:'could not load image',size:16,color:'#ffb3b3'}],'#9be86a',0.6,0.12)); spawnInFront(g); };
+        img.src = URL.createObjectURL(f);
+      };
+      try { inp.click(); }
+      catch(e){ var g=new THREE.Group(); g.add(textPanel([{t:'📤 Uploader',color:'#9be86a',size:22},{t:'file picker unavailable here',size:14,color:'#8a93a6'}],'#9be86a',0.7,0.24)); spawnInFront(g); }
     }
     function catShare(){
-      var g = new THREE.Group();
-      g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshBasicMaterial({ color: 0x0b0e15 })));
-      var lbl = textPanel([{ t:'🖥 shared screen', color:'#7fe0c0', size:18 }, { t:'live iframe/stream: Phase 3', size:13, color:'#8a93a6' }], '#7fe0c0', 0.6, 0.14);
-      lbl.position.set(0, 0.33, 0.001); g.add(lbl);
-      spawnInFront(g);
+      // real: capture a screen/window -> live VideoTexture on an in-world plane
+      var md = navigator.mediaDevices;
+      if (!md || !md.getDisplayMedia){
+        var g0 = new THREE.Group();
+        g0.add(new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.5), new THREE.MeshBasicMaterial({color:0x0b0e15})));
+        var l0 = textPanel([{t:'🖥 share unavailable on this device',size:15,color:'#7fe0c0'}],'#7fe0c0',0.7,0.12); l0.position.set(0,0.33,0.001); g0.add(l0);
+        spawnInFront(g0); return;
+      }
+      md.getDisplayMedia({ video: true }).then(function(stream){
+        var v = document.createElement('video'); v.srcObject = stream; v.muted = true; v.autoplay = true; v.playsInline = true; v.play();
+        var tex = new THREE.VideoTexture(v);
+        var m = new THREE.Mesh(new THREE.PlaneGeometry(1.6,0.9), new THREE.MeshBasicMaterial({ map: tex }));
+        m.userData.stream = stream; spawnInFront(m);
+        stream.getVideoTracks()[0].onended = function(){ try { m.material.map = null; m.material.color = new THREE.Color(0x0b0e15); m.material.needsUpdate = true; } catch(e){} };
+      }).catch(function(){
+        var g1 = new THREE.Group(); g1.add(textPanel([{t:'🖥 share canceled',size:16,color:'#7fe0c0'}],'#7fe0c0',0.5,0.12)); spawnInFront(g1);
+      });
     }
     function catTerminal(){
       var g = new THREE.Group();
