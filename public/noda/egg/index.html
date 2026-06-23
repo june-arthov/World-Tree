@@ -130,6 +130,7 @@
     var THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
     var renderer, scene, camera, vrBuilt = false;
     var pickable = [], raycaster, tempMatrix, controllers = [], headRig = null, infoGroup = null, wishGroup = null, byId = {};
+    var dolly = null, clock = null, _tv = null, _tq = null, turnReady = true;   // locomotion rig
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -159,6 +160,9 @@
 
       scene = new THREE.Scene(); scene.background = new THREE.Color(0x06080e);
       camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.05, 200);
+      // player rig (dolly): camera + controllers ride inside it; thumbstick moves it
+      dolly = new THREE.Group(); dolly.name = 'player'; dolly.add(camera); scene.add(dolly);
+      clock = new THREE.Clock(); _tv = new THREE.Vector3(); _tq = new THREE.Quaternion();
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
 
@@ -191,25 +195,35 @@
         new THREE.MeshBasicMaterial({ color: 0x35e06a }));
       led.position.set(-0.18, -0.12, -0.4); led.userData = { led: true }; scene.add(led);
 
-      // ── hand controllers + ray pointers ──
+      // ── hand controllers: ray pointers + visible models + grab + locomotion ──
       raycaster = new THREE.Raycaster(); tempMatrix = new THREE.Matrix4();
       [0,1].forEach(function(i){
         var ctrl = renderer.xr.getController(i);
         var geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]);
         var ray = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x9fe8ff }));
         ray.scale.z = 5; ctrl.add(ray);
-        ctrl.addEventListener('selectstart', function(e){ onSelect(e.target); });
-        scene.add(ctrl); controllers.push(ctrl);
+        ctrl.addEventListener('selectstart', function(e){ onSelect(e.target); });          // trigger = pick
+        ctrl.addEventListener('squeezestart', function(e){ grabStart(e.target); });          // grip = grab
+        ctrl.addEventListener('squeezeend', function(e){ grabEnd(e.target); });
+        dolly.add(ctrl); controllers.push(ctrl);
+        // visible controller model (a small cone pointing forward)
+        var grip = renderer.xr.getControllerGrip(i);
+        var gm = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.09, 14),
+          new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x1d3a44, roughness: 0.4 }));
+        gm.rotation.x = -Math.PI/2; grip.add(gm); dolly.add(grip);
       });
 
       renderer.xr.addEventListener('sessionstart', function(){ renderer.domElement.style.display = 'block'; setLED('active'); document.getElementById('ctx').textContent = 'in VR — point & trigger to select · point at Percy to wish'; });
       renderer.xr.addEventListener('sessionend', function(){ renderer.domElement.style.display = 'none'; setLED('ready'); document.getElementById('ctx').textContent = 'exited VR'; });
 
       renderer.setAnimationLoop(function(){
-        // head-rig follows the headset pose (local mirror; Phase 3 networks it)
-        if (headRig) { headRig.position.copy(camera.position); headRig.quaternion.copy(camera.quaternion); }
-        if (infoGroup) infoGroup.quaternion.copy(camera.quaternion);
-        if (wishGroup) wishGroup.quaternion.copy(camera.quaternion);
+        var dt = clock ? clock.getDelta() : 0.016;
+        locomote(dt);
+        // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
+        camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
+        if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
+        if (infoGroup) infoGroup.quaternion.copy(_tq);
+        if (wishGroup) wishGroup.quaternion.copy(_tq);
         renderer.render(scene, camera);
       });
       window.addEventListener('resize', function(){
@@ -218,19 +232,62 @@
       });
     }
 
-    // raycast from a controller; route the hit
-    function onSelect(ctrl){
+    // raycast from a controller; return first pickable hit (object)
+    function pickFrom(ctrl){
       tempMatrix.identity().extractRotation(ctrl.matrixWorld);
       raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
       raycaster.ray.direction.set(0,0,-1).applyMatrix4(tempMatrix);
       var hits = raycaster.intersectObjects(pickable, false);
-      if (!hits.length) return;
-      var o = hits[0].object;
+      return hits.length ? hits[0].object : null;
+    }
+
+    // trigger = select (buttons / node info / Percy wishlist)
+    function onSelect(ctrl){
+      var o = pickFrom(ctrl); if (!o) return;
       if (o.userData && o.userData.action) return o.userData.action();
       if (o.userData && o.userData.node) {
         var n = o.userData.node;
-        if (n.id === 'percy') showWishPanel(o.position); else showInfo(n, o.position);
+        if (n.id === 'percy') showWishPanel(o.getWorldPosition(new THREE.Vector3())); else showInfo(n, o.getWorldPosition(new THREE.Vector3()));
       }
+    }
+
+    // grip = grab a node and move it (attach preserves world transform)
+    function grabStart(ctrl){
+      var o = pickFrom(ctrl);
+      if (o && o.userData && o.userData.node){ ctrl.attach(o); ctrl.userData.held = o; }
+    }
+    function grabEnd(ctrl){
+      if (ctrl.userData && ctrl.userData.held){ scene.attach(ctrl.userData.held); ctrl.userData.held = null; }
+    }
+
+    // thumbstick locomotion: left stick = glide (gaze-relative), right stick = snap-turn
+    function locomote(dt){
+      var session = renderer.xr.getSession(); if (!session || !dolly) return;
+      var sources = session.inputSources; if (!sources) return;
+      for (var i=0;i<sources.length;i++){
+        var src = sources[i]; if (!src.gamepad) continue;
+        var ax = src.gamepad.axes || [];
+        var sx = (ax[2] !== undefined ? ax[2] : ax[0]) || 0;
+        var sy = (ax[3] !== undefined ? ax[3] : ax[1]) || 0;
+        if (src.handedness === 'right'){ snapTurn(sx); continue; }
+        // left (or unknown) = movement
+        if (Math.abs(sx) < 0.15 && Math.abs(sy) < 0.15) continue;
+        var dir = new THREE.Vector3(); camera.getWorldDirection(dir); dir.y = 0;
+        if (dir.lengthSq() < 1e-4) continue; dir.normalize();
+        var right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0,1,0)).normalize();
+        var speed = 2.0 * dt;
+        dolly.position.addScaledVector(dir, -sy * speed);
+        dolly.position.addScaledVector(right, sx * speed);
+      }
+    }
+    function snapTurn(sx){
+      if (Math.abs(sx) < 0.6){ turnReady = true; return; }
+      if (!turnReady) return; turnReady = false;
+      var angle = (sx > 0 ? -1 : 1) * Math.PI/6;   // 30° snap
+      var pivot = camera.getWorldPosition(new THREE.Vector3());
+      var q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), angle);
+      dolly.position.sub(pivot).applyQuaternion(q).add(pivot);
+      dolly.quaternion.premultiply(q);
     }
 
     // a flat text panel (canvas texture on a plane)
