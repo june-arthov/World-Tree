@@ -70,10 +70,21 @@ var SCENES = {
       door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Courtyard' },
   dojo: { bg: 0x130f08, floor: 0x4a3a26, fog: 0x130f08, spawn: [0,1.6,5],
     build: function(g){ pillars(g, 0x5a4630); sign(g,'THE DOJO',0,2.6,-7,0xffb86a);
-      door(g, -3, -7.6, 'courtyard', 'COURTYARD', 0x8aa0bd); door(g, 3, -7.6, 'backroom', 'BACKROOM', 0xff8c3b); }, name:'Dojo' },
+      door(g, -5, -7.6, 'courtyard', 'COURTYARD', 0x8aa0bd); door(g, 0, -7.6, 'opensky', 'OPEN SKY', 0x9fe8ff); door(g, 5, -7.6, 'backroom', 'BACKROOM', 0xff8c3b); }, name:'Dojo' },
   backroom: { bg: 0x05070c, floor: 0x1c2230, fog: 0x05070c, spawn: [0,1.6,4],
     build: function(g){ sign(g,'BACKROOM',0,2.4,-6,0x5fb8c9);
-      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Backroom' }
+      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Backroom' },
+  // P1 — Open Sky: sovrians-box's "no ceiling, it is the sky", as an open mode.
+  opensky: { bg: 0x9fc6e8, floor: 0x49586a, fog: 0xbcd6ec, fogFar: 90, spawn: [0,1.6,3],
+    build: function(g){
+      skyDome(g, '#cfe9ff', '#5f93c8');
+      var plat = new THREE.Mesh(new THREE.CylinderGeometry(6,6,0.4,40), new THREE.MeshStandardMaterial({color:0x4a5a6a,roughness:0.9}));
+      plat.position.y = -0.2; g.add(plat);
+      for (var i=0;i<6;i++){ var b = new THREE.Mesh(new THREE.BoxGeometry(2,0.3,2), new THREE.MeshStandardMaterial({color:0x5a6a7a,roughness:0.85}));
+        b.position.set(Math.cos(i*1.1)*9, 1.2+i*0.5, -4 + Math.sin(i*1.1)*9); g.add(b); }
+      sign(g, 'OPEN SKY', 0, 3, -7, 0x9fe8ff);
+      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a);
+    }, name:'Open Sky' }
 };
 var current = 'courtyard';
 
@@ -101,11 +112,18 @@ function door(g, x, z, target, label, col){
   doors.push({ pos: new THREE.Vector3(x,1.1,z), target: target });
 }
 
+function skyDome(g, top, bot){
+  var cv = document.createElement('canvas'); cv.width = 16; cv.height = 256; var cx = cv.getContext('2d');
+  var grd = cx.createLinearGradient(0,0,0,256); grd.addColorStop(0, top); grd.addColorStop(1, bot); cx.fillStyle = grd; cx.fillRect(0,0,16,256);
+  var dome = new THREE.Mesh(new THREE.SphereGeometry(60,24,16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.BackSide, fog: false }));
+  g.add(dome);
+}
+
 function loadScene(name){
   current = name; var S = SCENES[name]; doors = [];
   if (sceneRoot){ scene.remove(sceneRoot); sceneRoot.traverse(function(o){ if(o.geometry)o.geometry.dispose && o.geometry.dispose(); }); }
   sceneRoot = new THREE.Group(); scene.add(sceneRoot);
-  scene.background = new THREE.Color(S.bg); scene.fog = new THREE.Fog(S.fog, 6, 26);
+  scene.background = new THREE.Color(S.bg); scene.fog = new THREE.Fog(S.fog, 6, S.fogFar || 26);
   var floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshStandardMaterial({color:S.floor,roughness:0.95}));
   floor.rotation.x = -Math.PI/2; sceneRoot.add(floor);
   S.build(sceneRoot);
@@ -197,6 +215,9 @@ function enterVR(){
 // -> player-move broadcasts. The current SCENE rides in animState, so peers are
 // only shown when they're in the same scene (courtyard/dojo/backroom).
 var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false;
+// P2 seam — spatial voice. The WS server already signals voice-join/leave/offer/answer/ice;
+// this is filled in P2 (WebRTC peer mesh, per-scene voice presence, distance attenuation).
+var voice = { enabled: false, enable: function(){ /* P2: build RTCPeerConnection mesh over ws voice-* */ } };
 
 function netStatus(t){ var e=document.getElementById('hint2'); if(e) e.textContent = t; }
 
