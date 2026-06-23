@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>World-Tree OS — Noda Workspace</title>
+  <!-- Noda VR API (loaded by the Noda webview on the Quest) -->
+  <script src="https://noda.io/api/includes/noda.js"></script>
+  <style>
+    body{margin:0;background:#0e1018;color:#e7ecf5;font:15px/1.5 system-ui,sans-serif;padding:18px;}
+    h1{font-size:18px;margin:0 0 4px;color:#5fb8c9;}
+    .sub{color:#8a93a6;font-size:13px;margin-bottom:14px;}
+    button{background:#1b2230;color:#cfe9ff;border:1px solid #2f3a4a;border-radius:9px;
+      padding:10px 14px;font-size:14px;cursor:pointer;margin:4px 6px 4px 0;}
+    button:active{background:#27303f;}
+    button.primary{background:#5fb8c9;color:#06222a;border-color:#5fb8c9;font-weight:600;}
+    #status{margin-top:12px;padding:9px 12px;border-radius:8px;background:#141a26;border:1px solid #233044;font-size:13px;}
+    #status.err{border-color:#ff5470;color:#ffb3c0;}
+    #log{margin-top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#9fb0c8;max-height:42vh;overflow:auto;
+      background:#0b0e15;border:1px solid #1c2433;border-radius:8px;padding:10px;white-space:pre-wrap;}
+    .pill{display:inline-block;background:#1b2230;border:1px solid #2f3a4a;border-radius:20px;padding:3px 10px;font-size:12px;margin-right:6px;color:#cfe9ff;}
+  </style>
+</head>
+<body>
+  <h1>🌳 World-Tree OS — Noda Workspace</h1>
+  <div class="sub">Shared 3D workspace for the team. Loads the agent lattice + the tools we actually use into the VR scene.</div>
+
+  <div>
+    <button id="btn-build" class="primary">Build the workspace</button>
+    <button id="btn-terminal">Spawn devterm node</button>
+    <button id="btn-clear">Clear scene</button>
+  </div>
+  <div style="margin-top:8px;">
+    <span class="pill" id="pill-user">user: …</span>
+    <span class="pill" id="pill-ctx">noda: …</span>
+  </div>
+
+  <div id="status">Initialising…</div>
+  <div id="log"></div>
+
+  <script>
+    var MAP_URL = 'world-tree-map.json';   // same-origin (served beside this file)
+    var idMap = {};                         // local id -> Noda uuid
+
+    function logln(m){ var el=document.getElementById('log'); el.textContent += m + '\n'; el.scrollTop = el.scrollHeight; }
+    function status(m, err){ var el=document.getElementById('status'); el.textContent = m; el.className = err ? 'err' : ''; }
+
+    function nodeProps(n){
+      return {
+        title: n.title || '', color: n.color || '#888', opacity: (n.opacity==null?1:n.opacity),
+        shape: n.shape || 'Ball', imageUrl: n.imageUrl || '', notes: n.notes || '',
+        pageUrl: n.pageUrl || '', size: (n.size==null?1:n.size),
+        location: {
+          x: (n.location&&n.location.x)||0, y: (n.location&&n.location.y)||1.5, z: (n.location&&n.location.z)||0,
+          relativeTo: (n.location&&n.location.relativeTo) || 'Origin'
+        },
+        collapsed: !!n.collapsed
+      };
+    }
+
+    async function buildFromMap(){
+      if (!window.noda || !window.noda.isInstalled || !window.noda.isInstalled()){
+        status('Noda VR context not found — open this app from inside the Noda app on the headset.', true);
+        return;
+      }
+      status('Fetching map…');
+      var map;
+      try { map = await (await fetch(MAP_URL, {cache:'no-store'})).json(); }
+      catch(e){ status('Could not load ' + MAP_URL + ' — ' + e, true); return; }
+
+      logln('map: ' + map.nodes.length + ' nodes, ' + map.links.length + ' links');
+      idMap = {};
+
+      // 1) nodes — capture the uuid Noda assigns
+      for (var i=0;i<map.nodes.length;i++){
+        var n = map.nodes[i];
+        try {
+          var created = await window.noda.createNode(nodeProps(n));
+          idMap[n.id] = created && created.uuid;
+          logln('  + node ' + n.title + '  -> ' + (idMap[n.id]||'(no uuid)'));
+        } catch(e){ logln('  ! node ' + n.title + ' failed: ' + e); }
+      }
+
+      // 2) links — translate local ids to real uuids
+      var made = 0;
+      for (var j=0;j<map.links.length;j++){
+        var l = map.links[j], from = idMap[l.from], to = idMap[l.to];
+        if (!from || !to){ logln('  ~ link ' + l.from + '->' + l.to + ' skipped (missing node)'); continue; }
+        try {
+          await window.noda.createLink({
+            fromUuid: from, toUuid: to, title: l.title || '', color: l.color || '#888',
+            shape: l.shape || 'Solid', size: (l.size==null?1:l.size), curve: l.curve || 'None', trail: l.trail || 'None'
+          });
+          made++;
+        } catch(e){ logln('  ! link ' + l.from + '->' + l.to + ' failed: ' + e); }
+      }
+      status('Workspace built: ' + Object.keys(idMap).length + ' nodes, ' + made + ' links. Walk in and look around.');
+    }
+
+    async function spawnTerminal(){
+      if (!window.noda || !window.noda.isInstalled()){ status('Open from inside Noda on the headset.', true); return; }
+      try {
+        var t = await window.noda.createNode(nodeProps({
+          title:'devterm', color:'#36e6ff', shape:'Cylinder', size:1.2,
+          notes:'Persistent dev terminal (tmux + POEM) — same session across headsets, real-time or on delay.',
+          pageUrl:'https://xibudojo.com/devterm/', location:{x:0,y:1.0,z:-1.5,relativeTo:'User'}
+        }));
+        logln('spawned devterm node -> ' + (t&&t.uuid));
+        status('devterm node spawned in front of you.');
+      } catch(e){ status('spawn failed: ' + e, true); }
+    }
+
+    async function clearScene(){
+      if (!window.noda || !window.noda.isInstalled()){ return; }
+      try { await window.noda.clearMap(); idMap={}; logln('scene cleared'); status('Scene cleared.'); }
+      catch(e){ status('clear failed: ' + e, true); }
+    }
+
+    document.addEventListener('DOMContentLoaded', function(){
+      document.getElementById('btn-build').onclick = buildFromMap;
+      document.getElementById('btn-terminal').onclick = spawnTerminal;
+      document.getElementById('btn-clear').onclick = clearScene;
+
+      if (!window.noda){ status('noda.js did not load (no VR context). This page is meant to run inside the Noda app.', true);
+        document.getElementById('pill-ctx').textContent = 'noda: not loaded'; return; }
+
+      window.noda.onInitialized = function(){
+        var installed = window.noda.isInstalled && window.noda.isInstalled();
+        document.getElementById('pill-ctx').textContent = 'noda: ' + (installed ? 'ready' : 'no VR context');
+        status(installed ? 'Noda ready. Tap “Build the workspace”.' : 'Noda not found — run from inside the headset app.', !installed);
+        if (installed && window.noda.getUser){
+          window.noda.getUser().then(function(u){ document.getElementById('pill-user').textContent = 'user: ' + ((u&&(u.name||u.id))||'?'); }).catch(function(){});
+        }
+      };
+
+      // surface scene edits the team makes, so we can react/sync later
+      window.noda.onNodeCreated = function(n){ /* hook for sync */ };
+      window.noda.onNodeDeleted = function(n){ logln('node deleted: ' + (n&&n.uuid)); };
+    });
+  </script>
+</body>
+</html>
