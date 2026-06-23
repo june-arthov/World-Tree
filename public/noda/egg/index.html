@@ -248,9 +248,17 @@
       return hits.length ? hits[0].object : null;
     }
 
+    // haptic pulse on both controllers (P7 — the safe slice of the Cypher upgrade)
+    function haptic(intensity, ms){
+      var s = renderer.xr.getSession(); if (!s || !s.inputSources) return;
+      for (var i=0;i<s.inputSources.length;i++){ var g = s.inputSources[i].gamepad;
+        if (g && g.hapticActuators && g.hapticActuators[0]){ try { g.hapticActuators[0].pulse(intensity||0.6, ms||40); } catch(e){} } }
+    }
+
     // trigger = select (buttons / node info / Percy wishlist)
     function onSelect(ctrl){
       var o = pickFrom(ctrl); if (!o) return;
+      haptic(0.5, 35);
       if (o.userData && o.userData.action) return o.userData.action();
       if (o.userData && o.userData.node) {
         var n = o.userData.node;
@@ -261,7 +269,7 @@
     // grip = grab a node and move it (attach preserves world transform)
     function grabStart(ctrl){
       var o = pickFrom(ctrl);
-      if (o && o.userData && o.userData.node){ ctrl.attach(o); ctrl.userData.held = o; }
+      if (o && o.userData && o.userData.node){ ctrl.attach(o); ctrl.userData.held = o; haptic(0.8, 60); }
     }
     function grabEnd(ctrl){
       if (ctrl.userData && ctrl.userData.held){ scene.attach(ctrl.userData.held); ctrl.userData.held = null; }
@@ -471,7 +479,7 @@
         var ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch(e){}
         if (!ok){ document.getElementById('ctx').textContent = 'immersive-vr not supported here'; return; }
         try {
-          var session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor','bounded-floor'] });
+          var session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor','bounded-floor','hand-tracking'] });
           renderer.xr.setReferenceSpaceType('local-floor');
           await renderer.xr.setSession(session);
         } catch(e){ document.getElementById('ctx').textContent = 'VR start failed: ' + e.message; }

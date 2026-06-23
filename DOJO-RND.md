@@ -47,6 +47,25 @@ Rooted in the existing rails: POEM (memory/journal), Archimedes (verify), Sifu X
 - **P6 — Self-upgrading.** Sifu Xibu + Archimedes read the journal and *propose* the next
   increment from what we learned — the loop starts feeding itself.
 
+## Cypher upgrade — adapted to our stack (lined up 2026-06-23)
+Fred's "Cypher VR — Upgrade Edition" spec, triaged by Archimedes. We take the ideas,
+reject the React/Vite/TF.js/HF-token toolchain (we are vanilla three r128, no build; no
+client secrets). Phases, all additive + gated + verified:
+- **P7 — Haptics (DONE first slice).** `gamepad.hapticActuators[0].pulse()` on select/
+  grab. Cheap, high-feel. Eggshell now; dojo next.
+- **P8 — Native hand tracking + microgestures.** Request `hand-tracking` feature; read
+  `XRHand` joints (`renderer.xr.getHand(i)` / `frame.getJointPose`) — pinch = thumb-tip↔
+  index-tip distance (the one genuinely useful bit of the Cypher code), plus point/grab/
+  double-pinch. Map: pinch=select, point=wishlist, double-pinch=menu. Falls back to
+  controllers. **Needs careful r128 API + on-headset verification — not shipped blind.**
+- **P9 — Gesture-built portals.** Pinch-hold to spawn a doorway between scenes (reuses the
+  existing tunneling/door system — extend, don't clone).
+- **P10 — Generative realities via Merlin (NOT client HF).** "Describe a reality" → POST
+  `/api/merlin/ask` (real Claude, key in `.env`, server-proxied) → params → spawn a scene
+  from our data-driven SCENES framework. The safe, better version of the HF idea.
+- **Rejected:** React/@react-three/*, Vite, TF.js handpose, client-side HF token, the
+  one-command clone+npm-on-prod. Ideas kept; toolchain dropped.
+
 ## Open questions (decide as we learn)
 - Guest multiplayer? (WS requires login today — loosening is a security call, not a default.)
 - Landing integration for `/dojo/` (keep login sacred).
