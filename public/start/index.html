@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Xibu Dojo — start here</title>
+<meta property="og:title" content="Xibu Dojo — a shared 3D world you can walk into" />
+<meta property="og:description" content="No install. Open the link, walk through rooms, meet your friends in 3D — phone, desktop, or VR headset." />
+<style>
+  *{box-sizing:border-box;margin:0;}
+  body{background:#080a10;color:#e7ecf5;font:16px/1.6 system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:760px;margin:0 auto;padding:34px 20px 60px;}
+  .hero{text-align:center;padding:24px 0 8px;}
+  .badge{font-size:13px;letter-spacing:3px;color:#8a93a6;text-transform:uppercase;}
+  h1{font-size:clamp(34px,9vw,58px);font-weight:800;margin:6px 0;background:linear-gradient(90deg,#caa46a,#5fb8c9);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .tag{color:#aab6c8;font-size:clamp(15px,4vw,19px);}
+  .lead{margin:22px auto;max-width:600px;color:#c4cdda;text-align:center;}
+  .lead b{color:#caa46a;}
+  h2{font-size:13px;letter-spacing:2px;color:#5fb8c9;text-transform:uppercase;margin:34px 0 12px;}
+  .cards{display:grid;gap:14px;}
+  .card{display:block;text-decoration:none;color:inherit;background:#10141d;border:1px solid #222c3a;border-radius:16px;padding:18px 18px;transition:border-color .15s,transform .1s;}
+  .card:active{transform:scale(.99);}
+  .card:hover{border-color:#caa46a;}
+  .card .t{font-size:19px;font-weight:700;}
+  .card .t .e{margin-right:8px;}
+  .card .d{color:#9fb0c8;font-size:14.5px;margin-top:4px;}
+  .card .go{color:#caa46a;font-size:13px;margin-top:8px;font-weight:600;}
+  .rows{display:grid;gap:10px;}
+  .row{display:flex;gap:12px;align-items:flex-start;background:#0d1119;border:1px solid #1c2533;border-radius:12px;padding:12px 14px;}
+  .row .ic{font-size:20px;line-height:1.3;}
+  .row .x{font-size:14.5px;color:#c4cdda;}
+  .row .x b{color:#e7ecf5;}
+  .note{background:#10160f;border:1px solid #2a3a22;border-radius:12px;padding:14px 16px;color:#cfe0bf;font-size:14.5px;margin-top:12px;}
+  .note b{color:#9be86a;}
+  .who{color:#8a93a6;font-size:13.5px;margin-top:14px;line-height:1.7;}
+  .who b{color:#aab6c8;}
+  footer{text-align:center;color:#5c6678;font-size:12px;margin-top:40px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="badge">World-Tree OS</div>
+    <h1>🎴 Xibu Dojo</h1>
+    <div class="tag">A shared 3D world you can walk into — from a link.</div>
+  </div>
+
+  <p class="lead">No app, no install. <b>Open a link and you're inside</b> — walking through rooms,
+  in your browser, on your phone, or in a VR headset. Bring friends and you'll see each other
+  move and talk in the same space.</p>
+
+  <h2>Pick a door</h2>
+  <div class="cards">
+    <a class="card" href="/dojo/">
+      <div class="t"><span class="e">🌳</span>Enter the Dojo</div>
+      <div class="d">Walk through the Courtyard → the Dojo → Open Sky. Doors open as you reach them. Best first stop.</div>
+      <div class="go">walk in →</div>
+    </a>
+    <a class="card" href="/egg/">
+      <div class="t"><span class="e">🥚</span>The Eggshell</div>
+      <div class="d">A living map of the whole world — its guides, tools, and ideas — as a graph you can walk. Opens in 3D or VR with no app.</div>
+      <div class="go">open the map →</div>
+    </a>
+    <a class="card" href="/egg?map=sifu-xibu-scape">
+      <div class="t"><span class="e">🐕</span>Sifu's Dojo</div>
+      <div class="d">The house of Sifu Xibu, the wise old dog who keeps this place — three floors of rooms, unfolded.</div>
+      <div class="go">meet the keeper →</div>
+    </a>
+  </div>
+
+  <h2>How to walk in</h2>
+  <div class="rows">
+    <div class="row"><span class="ic">📱</span><span class="x"><b>Phone:</b> tap “Enter,” drag to look around, hold the ▲ button to walk. Walk into a glowing door to move to the next room.</span></div>
+    <div class="row"><span class="ic">💻</span><span class="x"><b>Computer:</b> click once to look (mouse), <b>W A S D</b> to move. Walk into a door to travel.</span></div>
+    <div class="row"><span class="ic">🥽</span><span class="x"><b>VR headset:</b> open the link in the headset’s browser, tap <b>Enter VR</b>. Thumbstick to move, point + trigger to pick things.</span></div>
+  </div>
+
+  <div class="note"><b>Want to be in there together?</b> Log in once at <b>xibudojo.com</b>, then open the same link.
+  You’ll see each other’s avatars move in real time, and you can turn on 🎙 voice (you only hear people in the same room).
+  Not logged in? You still get the full world solo.</div>
+
+  <div class="who"><b>Who you’ll meet:</b> <b>Sifu Xibu</b> 🐕 the wise old dog who keeps the house ·
+  <b>Merlin</b> 👑 the architect who dreams it · <b>Archimedes</b> 🦉 the owl who checks that everything holds.
+  Make a wish (the ⭐) and Merlin reads it.</div>
+
+  <footer>xibudojo.com · share this page to bring someone in</footer>
+</div>
+</body>
+</html>
