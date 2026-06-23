@@ -130,7 +130,8 @@
     var THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
     var renderer, scene, camera, vrBuilt = false;
     var pickable = [], raycaster, tempMatrix, controllers = [], headRig = null, infoGroup = null, wishGroup = null, byId = {};
-    var dolly = null, clock = null, _tv = null, _tq = null, turnReady = true;   // locomotion rig
+    var dolly = null, clock = null, _tv = null, _tv2 = null, _tq = null, turnReady = true;   // locomotion rig
+    var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -162,7 +163,7 @@
       camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.05, 200);
       // player rig (dolly): camera + controllers ride inside it; thumbstick moves it
       dolly = new THREE.Group(); dolly.name = 'player'; dolly.add(camera); scene.add(dolly);
-      clock = new THREE.Clock(); _tv = new THREE.Vector3(); _tq = new THREE.Quaternion();
+      clock = new THREE.Clock(); _tv = new THREE.Vector3(); _tv2 = new THREE.Vector3(); _tq = new THREE.Quaternion();
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
 
@@ -177,10 +178,12 @@
         scene.add(mesh); byId[n.id] = mesh; pickable.push(mesh);
         var lb = labelSprite(n.title, n.color); lb.position.set(n.location.x, n.location.y + r + 0.12, n.location.z); scene.add(lb);
       });
+      linkLines = [];
       map.links.forEach(function(l){
         var a = byId[l.from], b = byId[l.to]; if (!a || !b) return;
-        var g = new THREE.BufferGeometry().setFromPoints([a.position, b.position]);
+        var g = new THREE.BufferGeometry().setFromPoints([a.position.clone(), b.position.clone()]);
         scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(l.color || '#456') })));
+        linkLines.push({ g: g, a: a, b: b });   // reflow when nodes are grabbed/moved
       });
 
       // ── avatar HEAD: a ball inside a null (group) — the spatial layer others will see ──
@@ -212,13 +215,14 @@
           new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x1d3a44, roughness: 0.4 }));
         gm.rotation.x = -Math.PI/2; grip.add(gm); dolly.add(grip);
       });
+      buildWristMenu();   // ring/bar menu on the left controller (toggle with X/Y)
 
       renderer.xr.addEventListener('sessionstart', function(){ renderer.domElement.style.display = 'block'; setLED('active'); document.getElementById('ctx').textContent = 'in VR — point & trigger to select · point at Percy to wish'; });
       renderer.xr.addEventListener('sessionend', function(){ renderer.domElement.style.display = 'none'; setLED('ready'); document.getElementById('ctx').textContent = 'exited VR'; });
 
       renderer.setAnimationLoop(function(){
         var dt = clock ? clock.getDelta() : 0.016;
-        locomote(dt);
+        locomote(dt); pollMenu(); reflowLinks();
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
         if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
@@ -288,6 +292,85 @@
       var q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), angle);
       dolly.position.sub(pivot).applyQuaternion(q).add(pivot);
       dolly.quaternion.premultiply(q);
+    }
+
+    // link lines follow grabbed/moved nodes (fixes the static-line gap)
+    function reflowLinks(){
+      for (var i=0;i<linkLines.length;i++){
+        var L = linkLines[i], p = L.g.attributes.position;
+        L.a.getWorldPosition(_tv); L.b.getWorldPosition(_tv2);
+        p.setXYZ(0, _tv.x, _tv.y, _tv.z); p.setXYZ(1, _tv2.x, _tv2.y, _tv2.z); p.needsUpdate = true;
+      }
+    }
+
+    // X/Y (or A/B) face-button toggles the wrist menu (edge-detected)
+    function pollMenu(){
+      var s = renderer.xr.getSession(); if (!s) return;
+      var pressed = false, src = s.inputSources;
+      for (var i=0;i<src.length;i++){
+        var gp = src[i].gamepad; if (!gp || !gp.buttons) continue;
+        if ((gp.buttons[4] && gp.buttons[4].pressed) || (gp.buttons[5] && gp.buttons[5].pressed)) pressed = true;
+      }
+      if (pressed && !_menuBtnWas) toggleMenu();
+      _menuBtnWas = pressed;
+    }
+
+    function buildWristMenu(){
+      wristMenu = new THREE.Group(); wristMenu.visible = false;
+      var hdr = textPanel([{ t: '⌚ menu', size: 18, color: '#9fe8ff' }], '#5fb8c9', 0.28, 0.07);
+      hdr.position.set(0, 0.11, 0); wristMenu.add(hdr);
+      var cats = [
+        { t: '📤  Uploader', c: '#9be86a', a: catUploader },
+        { t: '🖥  Share screen', c: '#7fe0c0', a: catShare },
+        { t: '⌨  Terminal', c: '#36e6ff', a: catTerminal }
+      ];
+      cats.forEach(function(cat, i){
+        var b = textPanel([{ t: cat.t, size: 16, color: '#06251c' }], cat.c, 0.30, 0.062);
+        b.position.set(0, -i*0.075, 0);
+        b.userData = { _ofGroup: wristMenu, _menu: true, action: function(){ cat.a(); toggleMenu(); } };
+        wristMenu.add(b);
+      });
+      wristMenu.position.set(0, 0.05, -0.08); wristMenu.rotation.x = -Math.PI/4;
+      if (controllers[0]) controllers[0].add(wristMenu);
+    }
+
+    function toggleMenu(){
+      if (!wristMenu) return;
+      menuOpen = !menuOpen; wristMenu.visible = menuOpen;
+      wristMenu.children.forEach(function(ch){
+        if (ch.userData && ch.userData._menu){
+          var k = pickable.indexOf(ch);
+          if (menuOpen && k < 0) pickable.push(ch);
+          else if (!menuOpen && k >= 0) pickable.splice(k, 1);
+        }
+      });
+      document.getElementById('ctx').textContent = menuOpen ? 'menu open — point + trigger a category' : 'in VR';
+    }
+
+    // spawn an object ~1.3 m in front of the user, facing them
+    function spawnInFront(obj){
+      var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+      camera.getWorldPosition(_tv); _tv.addScaledVector(fwd, 1.3); _tv.y = Math.max(0.6, _tv.y);
+      obj.position.copy(_tv); camera.getWorldQuaternion(_tq); obj.quaternion.copy(_tq); scene.add(obj);
+    }
+    function catUploader(){
+      var g = new THREE.Group();
+      g.add(textPanel([{ t:'📤 Uploader', color:'#9be86a', size:24 }, { t:'asset → becomes a node', size:16 }, { t:'file pick on 2D page; VR drag: Phase 2b', size:13, color:'#8a93a6' }], '#9be86a', 0.7, 0.4));
+      spawnInFront(g);
+    }
+    function catShare(){
+      var g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.5), new THREE.MeshBasicMaterial({ color: 0x0b0e15 })));
+      var lbl = textPanel([{ t:'🖥 shared screen', color:'#7fe0c0', size:18 }, { t:'live iframe/stream: Phase 3', size:13, color:'#8a93a6' }], '#7fe0c0', 0.6, 0.14);
+      lbl.position.set(0, 0.33, 0.001); g.add(lbl);
+      spawnInFront(g);
+    }
+    function catTerminal(){
+      var g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), new THREE.MeshBasicMaterial({ color: 0x05070c })));
+      var lbl = textPanel([{ t:'⌨ devterm', color:'#36e6ff', size:20 }, { t:'xibudojo.com/devterm/', size:15, color:'#9fe8ff' }, { t:'live texture + input: Phase 3', size:13, color:'#8a93a6' }], '#36e6ff', 0.72, 0.42);
+      lbl.position.set(0, 0, 0.002); g.add(lbl);
+      spawnInFront(g);
     }
 
     // a flat text panel (canvas texture on a plane)
