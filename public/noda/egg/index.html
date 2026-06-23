@@ -35,7 +35,8 @@
     <h1>🥚 The Eggshell</h1>
     <span class="sub" id="ctx">browser space — Noda app not required</span>
     <button id="btn-fit">Fit</button>
-    <button id="btn-hatch" class="go" style="display:none;">Hatch into Noda</button>
+    <button id="btn-vr" class="go">Enter VR</button>
+    <button id="btn-hatch" style="display:none;">Hatch into Noda</button>
   </div>
   <div id="stage"><svg id="svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg></div>
   <div id="panel">
@@ -121,6 +122,83 @@
       document.getElementById('ctx').textContent='hatched into Noda ✓';
     }
     document.getElementById('btn-hatch').onclick=hatch;
+
+    // ── Dr XR's domain: the WebXR view. Lazy-load three r128, build the lattice
+    //    as an immersive scene, enter immersive-vr — no Noda app required. ──
+    var THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+    var renderer, scene, camera, vrBuilt = false;
+
+    function loadThree(cb){
+      if (window.THREE) return cb();
+      var s = document.createElement('script'); s.src = THREE_SRC;
+      s.onload = cb; s.onerror = function(){ document.getElementById('ctx').textContent = 'three.js failed to load'; };
+      document.head.appendChild(s);
+    }
+
+    function labelSprite(text, color){
+      var c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      var x = c.getContext('2d');
+      x.fillStyle = 'rgba(8,10,16,0.66)'; x.fillRect(0,0,256,64);
+      x.font = '26px system-ui'; x.fillStyle = color || '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText((text||'').slice(0,18), 128, 34);
+      var tex = new THREE.CanvasTexture(c);
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      sp.scale.set(0.6, 0.15, 1); return sp;
+    }
+
+    function buildScene(){
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio || 1);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.xr.enabled = true;
+      renderer.domElement.style.cssText = 'position:fixed;inset:0;z-index:5;display:none;';
+      document.body.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene(); scene.background = new THREE.Color(0x06080e);
+      camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.05, 200);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
+
+      var byId = {};
+      map.nodes.forEach(function(n){
+        var col = new THREE.Color(n.color || '#8899aa'), r = 0.12 * (n.size || 1);
+        var mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(r, 20, 16),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.28, roughness: 0.5 }));
+        mesh.position.set(n.location.x, n.location.y, n.location.z);
+        scene.add(mesh); byId[n.id] = mesh;
+        var lb = labelSprite(n.title, n.color); lb.position.set(n.location.x, n.location.y + r + 0.12, n.location.z); scene.add(lb);
+      });
+      map.links.forEach(function(l){
+        var a = byId[l.from], b = byId[l.to]; if (!a || !b) return;
+        var g = new THREE.BufferGeometry().setFromPoints([a.position, b.position]);
+        scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(l.color || '#456') })));
+      });
+
+      renderer.xr.addEventListener('sessionstart', function(){ renderer.domElement.style.display = 'block'; document.getElementById('ctx').textContent = 'in VR — look around the lattice'; });
+      renderer.xr.addEventListener('sessionend', function(){ renderer.domElement.style.display = 'none'; document.getElementById('ctx').textContent = 'exited VR'; });
+      renderer.setAnimationLoop(function(){ renderer.render(scene, camera); });
+      window.addEventListener('resize', function(){
+        if (!renderer) return; camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function enterVR(){
+      document.getElementById('ctx').textContent = 'loading VR engine…';
+      loadThree(async function(){
+        if (!vrBuilt){ try { buildScene(); vrBuilt = true; } catch(e){ document.getElementById('ctx').textContent = 'scene build failed: ' + e.message; return; } }
+        if (!navigator.xr){ document.getElementById('ctx').textContent = 'WebXR not available in this browser'; return; }
+        var ok = false; try { ok = await navigator.xr.isSessionSupported('immersive-vr'); } catch(e){}
+        if (!ok){ document.getElementById('ctx').textContent = 'immersive-vr not supported here'; return; }
+        try {
+          var session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor','bounded-floor'] });
+          renderer.xr.setReferenceSpaceType('local-floor');
+          await renderer.xr.setSession(session);
+        } catch(e){ document.getElementById('ctx').textContent = 'VR start failed: ' + e.message; }
+      });
+    }
+    document.getElementById('btn-vr').onclick = enterVR;
 
     function detectNoda(){
       var has = !window.__noNoda && window.noda;
