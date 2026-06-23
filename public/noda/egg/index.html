@@ -28,12 +28,14 @@
     #panel a{color:#7fe0c0;font-size:13px;text-decoration:none;}
     #panel .x{float:right;color:#667;cursor:pointer;font-size:18px;}
     #hint{position:fixed;left:12px;bottom:12px;z-index:9;font-size:11px;color:#5c6678;}
+    .pill,#dev-led{display:inline-flex;align-items:center;background:#10141d;border:1px solid #2a3342;border-radius:20px;padding:4px 10px;font-size:11px;color:#cfe9ff;}
   </style>
 </head>
 <body>
   <div id="bar">
     <h1>🥚 The Eggshell</h1>
     <span class="sub" id="ctx">browser space — Noda app not required</span>
+    <span class="pill" id="dev-led"><span id="led-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#667;margin-right:6px;vertical-align:middle;"></span><span id="led-txt">checking…</span></span>
     <button id="btn-fit">Fit</button>
     <button id="btn-vr" class="go">Enter VR</button>
     <button id="btn-hatch" style="display:none;">Hatch into Noda</button>
@@ -127,6 +129,7 @@
     //    as an immersive scene, enter immersive-vr — no Noda app required. ──
     var THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
     var renderer, scene, camera, vrBuilt = false;
+    var pickable = [], raycaster, tempMatrix, controllers = [], headRig = null, infoGroup = null, wishGroup = null, byId = {};
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -159,14 +162,15 @@
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
 
-      var byId = {};
+      byId = {}; pickable = [];
       map.nodes.forEach(function(n){
         var col = new THREE.Color(n.color || '#8899aa'), r = 0.12 * (n.size || 1);
         var mesh = new THREE.Mesh(
           new THREE.SphereGeometry(r, 20, 16),
           new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.28, roughness: 0.5 }));
         mesh.position.set(n.location.x, n.location.y, n.location.z);
-        scene.add(mesh); byId[n.id] = mesh;
+        mesh.userData = { node: n, baseEmissive: 0.28 };
+        scene.add(mesh); byId[n.id] = mesh; pickable.push(mesh);
         var lb = labelSprite(n.title, n.color); lb.position.set(n.location.x, n.location.y + r + 0.12, n.location.z); scene.add(lb);
       });
       map.links.forEach(function(l){
@@ -175,13 +179,120 @@
         scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(l.color || '#456') })));
       });
 
-      renderer.xr.addEventListener('sessionstart', function(){ renderer.domElement.style.display = 'block'; document.getElementById('ctx').textContent = 'in VR — look around the lattice'; });
-      renderer.xr.addEventListener('sessionend', function(){ renderer.domElement.style.display = 'none'; document.getElementById('ctx').textContent = 'exited VR'; });
-      renderer.setAnimationLoop(function(){ renderer.render(scene, camera); });
+      // ── avatar HEAD: a ball inside a null (group) — the spatial layer others will see ──
+      headRig = new THREE.Group(); headRig.name = 'head-rig';
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 18),
+        new THREE.MeshStandardMaterial({ color: 0x7fe0c0, emissive: 0x1b4d40, roughness: 0.4 }));
+      head.name = 'head'; headRig.add(head);
+      scene.add(headRig);   // Phase 3: broadcast headRig pose over WS so peers see it
+
+      // ── in-scene device "good" indicator (green = XR live) ──
+      var led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0x35e06a }));
+      led.position.set(-0.18, -0.12, -0.4); led.userData = { led: true }; scene.add(led);
+
+      // ── hand controllers + ray pointers ──
+      raycaster = new THREE.Raycaster(); tempMatrix = new THREE.Matrix4();
+      [0,1].forEach(function(i){
+        var ctrl = renderer.xr.getController(i);
+        var geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-1)]);
+        var ray = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x9fe8ff }));
+        ray.scale.z = 5; ctrl.add(ray);
+        ctrl.addEventListener('selectstart', function(e){ onSelect(e.target); });
+        scene.add(ctrl); controllers.push(ctrl);
+      });
+
+      renderer.xr.addEventListener('sessionstart', function(){ renderer.domElement.style.display = 'block'; setLED('active'); document.getElementById('ctx').textContent = 'in VR — point & trigger to select · point at Percy to wish'; });
+      renderer.xr.addEventListener('sessionend', function(){ renderer.domElement.style.display = 'none'; setLED('ready'); document.getElementById('ctx').textContent = 'exited VR'; });
+
+      renderer.setAnimationLoop(function(){
+        // head-rig follows the headset pose (local mirror; Phase 3 networks it)
+        if (headRig) { headRig.position.copy(camera.position); headRig.quaternion.copy(camera.quaternion); }
+        if (infoGroup) infoGroup.quaternion.copy(camera.quaternion);
+        if (wishGroup) wishGroup.quaternion.copy(camera.quaternion);
+        renderer.render(scene, camera);
+      });
       window.addEventListener('resize', function(){
         if (!renderer) return; camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
+    }
+
+    // raycast from a controller; route the hit
+    function onSelect(ctrl){
+      tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+      raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+      raycaster.ray.direction.set(0,0,-1).applyMatrix4(tempMatrix);
+      var hits = raycaster.intersectObjects(pickable, false);
+      if (!hits.length) return;
+      var o = hits[0].object;
+      if (o.userData && o.userData.action) return o.userData.action();
+      if (o.userData && o.userData.node) {
+        var n = o.userData.node;
+        if (n.id === 'percy') showWishPanel(o.position); else showInfo(n, o.position);
+      }
+    }
+
+    // a flat text panel (canvas texture on a plane)
+    function textPanel(lines, color, w, h){
+      var cw = 512, ch = Math.round(512 * (h/w));
+      var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      var x = c.getContext('2d');
+      x.fillStyle = 'rgba(10,13,20,0.92)'; x.fillRect(0,0,cw,ch);
+      x.strokeStyle = color || '#5fb8c9'; x.lineWidth = 6; x.strokeRect(3,3,cw-6,ch-6);
+      x.textAlign = 'left'; x.textBaseline = 'top';
+      var y = 26; lines.forEach(function(ln){
+        x.fillStyle = ln.color || '#dfe7f2'; x.font = (ln.size||22) + 'px system-ui';
+        x.fillText(ln.t.slice(0,42), 26, y); y += (ln.size||22) + 12;
+      });
+      var tex = new THREE.CanvasTexture(c);
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+      return m;
+    }
+
+    function clearGroup(g){ if (!g) return; for (var i=pickable.length-1;i>=0;i--){ if (pickable[i].userData && pickable[i].userData._ofGroup===g) pickable.splice(i,1); } scene.remove(g); }
+
+    function showInfo(n, pos){
+      clearGroup(infoGroup); infoGroup = new THREE.Group();
+      var notes = (n.notes||'').match(/.{1,40}(\s|$)/g) || [];
+      var lines = [{ t: n.title, color: n.color, size: 28 }].concat(notes.slice(0,5).map(function(s){ return { t: s.trim(), size: 18 }; }));
+      var p = textPanel(lines, n.color, 0.7, 0.5);
+      infoGroup.add(p); infoGroup.position.set(pos.x, pos.y + 0.35, pos.z); scene.add(infoGroup);
+    }
+
+    function wishButton(label, rank, color, y){
+      var m = textPanel([{ t: label, size: 22, color: '#06251c' }], color, 0.6, 0.12);
+      m.position.set(0, y, 0.001);
+      m.userData = { _ofGroup: null, action: function(){ sendWish('[vr] ' + label, rank); } };
+      return m;
+    }
+
+    function showWishPanel(pos){
+      clearGroup(wishGroup); wishGroup = new THREE.Group();
+      var head = textPanel([{ t: '🐝 Percy — make a wish', color: '#3d9950', size: 24 }], '#3d9950', 0.7, 0.16);
+      head.position.set(0, 0.42, 0); wishGroup.add(head);
+      var btns = [ wishButton('🐛  log a bug (rank 2)', 2, '#9be86a', 0.22),
+                   wishButton('✨  idea for the room (3)', 3, '#7fe0c0', 0.04),
+                   wishButton('⭐  big dream wish (5)', 5, '#F5BE4F', -0.14) ];
+      btns.forEach(function(b){ b.userData._ofGroup = wishGroup; wishGroup.add(b); pickable.push(b); });
+      var status = textPanel([{ t: 'point + trigger a wish', size: 16, color: '#8a93a6' }], '#3d9950', 0.6, 0.1);
+      status.name = 'wish-status'; status.position.set(0, -0.32, 0); wishGroup.add(status);
+      wishGroup.position.set(pos.x, pos.y + 0.5, pos.z); scene.add(wishGroup);
+    }
+
+    function setWishStatus(msg){
+      if (!wishGroup) return;
+      var old = wishGroup.getObjectByName('wish-status'); if (old) wishGroup.remove(old);
+      var s = textPanel([{ t: msg, size: 16, color: '#9be86a' }], '#3d9950', 0.6, 0.1);
+      s.name = 'wish-status'; s.position.set(0, -0.32, 0); wishGroup.add(s);
+    }
+
+    function sendWish(text, rank){
+      setWishStatus('sending…');
+      fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ agent:'percy-vr', text:text, priority:rank }) })
+        .then(function(r){ return r.json(); })
+        .then(function(){ setWishStatus('★ wish sent to the scroll'); })
+        .catch(function(){ setWishStatus('saved offline'); });
     }
 
     function enterVR(){
@@ -199,6 +310,17 @@
       });
     }
     document.getElementById('btn-vr').onclick = enterVR;
+
+    // device green-LED: grey=unknown, amber=no XR, green=ready, bright green=active
+    function setLED(state){
+      var dot = document.getElementById('led-dot'), txt = document.getElementById('led-txt');
+      var map = { unknown:['#667','checking…'], none:['#c8902f','no VR device'], ready:['#35e06a','VR ready'], active:['#7CFFB0','VR active'] };
+      var s = map[state] || map.unknown; dot.style.background = s[0]; dot.style.boxShadow = (state==='active'||state==='ready') ? '0 0 8px '+s[0] : 'none'; txt.textContent = s[1];
+    }
+    (function checkXR(){
+      if (!navigator.xr){ setLED('none'); return; }
+      navigator.xr.isSessionSupported('immersive-vr').then(function(ok){ setLED(ok ? 'ready' : 'none'); }).catch(function(){ setLED('none'); });
+    })();
 
     function detectNoda(){
       var has = !window.__noNoda && window.noda;
