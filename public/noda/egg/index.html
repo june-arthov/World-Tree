@@ -45,6 +45,7 @@
     <button id="btn-hatch" style="display:none;">Hatch into Noda</button>
   </div>
   <div id="stage"><svg id="svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div id="egg-fade" style="position:fixed;inset:0;z-index:9;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;"></div>
   <div id="panel">
     <span class="x" id="panel-x">×</span>
     <h2 id="panel-title"></h2>
@@ -142,6 +143,8 @@
     var statusPanel = null, statusTimer = null;   // auto-check status panel
     var editPanel = null, editTimer = null;        // edit-mode upgrade loop (20s)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
+    var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
+    var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a } ];
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -177,24 +180,8 @@
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
 
-      byId = {}; pickable = [];
-      map.nodes.forEach(function(n){
-        var col = new THREE.Color(n.color || '#8899aa'), r = 0.12 * (n.size || 1);
-        var mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(r, 20, 16),
-          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.28, roughness: 0.5 }));
-        mesh.position.set(n.location.x, n.location.y, n.location.z);
-        mesh.userData = { node: n, baseEmissive: 0.28 };
-        scene.add(mesh); byId[n.id] = mesh; pickable.push(mesh);
-        var lb = labelSprite(n.title, n.color); lb.position.set(n.location.x, n.location.y + r + 0.12, n.location.z); scene.add(lb);
-      });
-      linkLines = [];
-      map.links.forEach(function(l){
-        var a = byId[l.from], b = byId[l.to]; if (!a || !b) return;
-        var g = new THREE.BufferGeometry().setFromPoints([a.position.clone(), b.position.clone()]);
-        scene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(l.color || '#456') })));
-        linkLines.push({ g: g, a: a, b: b });   // reflow when nodes are grabbed/moved
-      });
+      buildLattice(map);        // node spheres + labels + links, into a clearable group
+      setPortals(_mapName);     // doorways to the other scape(s)
 
       // ── avatar HEAD: a ball inside a null (group) — the spatial layer others will see ──
       headRig = new THREE.Group(); headRig.name = 'head-rig';
@@ -242,6 +229,7 @@
         var dt = clock ? clock.getDelta() : 0.016;
         window.__xrPresenting = renderer.xr.isPresenting;
         locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
+        if (!portalBusy && portalGroup){ camera.getWorldPosition(_tv); for (var pi=0; pi<portalGroup.children.length; pi++){ var pc = portalGroup.children[pi]; if (pc.userData && pc.userData.portal && _tv.distanceTo(pc.getWorldPosition(_tv2)) < 0.8){ pc.userData.action(); break; } } }
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
         if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
@@ -255,6 +243,49 @@
         if (!renderer) return; camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
+    }
+
+    // (re)build the node lattice into a clearable group — lets portals swap scapes
+    function buildLattice(m){
+      map = m; _map = m;
+      if (latticeGroup) scene.remove(latticeGroup);
+      pickable = pickable.filter(function(o){ return !(o.userData && o.userData.node); });   // keep menu/portal/panel buttons
+      latticeGroup = new THREE.Group(); scene.add(latticeGroup); byId = {}; linkLines = [];
+      m.nodes.forEach(function(n){
+        var col = new THREE.Color(n.color || '#8899aa'), r = 0.12 * (n.size || 1);
+        var mesh = new THREE.Mesh(new THREE.SphereGeometry(r,20,16), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.28, roughness: 0.5 }));
+        mesh.position.set(n.location.x, n.location.y, n.location.z); mesh.userData = { node: n };
+        latticeGroup.add(mesh); byId[n.id] = mesh; pickable.push(mesh);
+        var lb = labelSprite(n.title, n.color); lb.position.set(n.location.x, n.location.y + r + 0.12, n.location.z); latticeGroup.add(lb);
+      });
+      m.links.forEach(function(l){ var a = byId[l.from], b = byId[l.to]; if (!a || !b) return;
+        var g = new THREE.BufferGeometry().setFromPoints([a.position.clone(), b.position.clone()]);
+        latticeGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: new THREE.Color(l.color || '#456') }))); linkLines.push({ g:g, a:a, b:b }); });
+    }
+
+    // glowing portal doorways to the OTHER scapes; point+trigger or walk through to travel
+    function setPortals(forName){
+      if (!portalGroup){ portalGroup = new THREE.Group(); scene.add(portalGroup); }
+      pickable = pickable.filter(function(o){ return !(o.userData && o.userData.portal); });
+      while (portalGroup.children.length) portalGroup.remove(portalGroup.children[0]);
+      SCAPES.filter(function(s){ return s.name !== forName; }).forEach(function(s, i){
+        var col = new THREE.Color(s.color), x = (i === 0 ? -2.7 : 2.7);
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.5,0.05,12,32), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7 }));
+        ring.position.set(x, 1.5, -1.0); ring.userData = { portal: true, action: function(){ goPortal(s.name); } };
+        portalGroup.add(ring); pickable.push(ring);
+        var disc = new THREE.Mesh(new THREE.CircleGeometry(0.46,28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, side: THREE.DoubleSide })); disc.position.copy(ring.position); portalGroup.add(disc);
+        var lb = labelSprite(s.label, '#'+col.getHexString()); lb.position.set(x, 2.15, -1.0); portalGroup.add(lb);
+      });
+    }
+    function goPortal(name){
+      if (portalBusy) return; portalBusy = true;
+      var f = document.getElementById('egg-fade'); if (f) f.style.opacity = '1';
+      setTimeout(function(){
+        fetch('../'+name+'.json', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(m){
+          buildLattice(m); setPortals(name); _mapName = name; if (dolly) dolly.position.set(0,0,0);
+          setTimeout(function(){ if (f) f.style.opacity = '0'; portalBusy = false; }, 200);
+        }).catch(function(){ if (f) f.style.opacity = '0'; portalBusy = false; });
+      }, 360);
     }
 
     // raycast from a controller; return first pickable hit (object)
