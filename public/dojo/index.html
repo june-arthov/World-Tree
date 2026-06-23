@@ -18,6 +18,7 @@
   #scene-name{font-size:14px;color:#caa46a;text-shadow:0 1px 4px #000;}
   #hint2{font-size:11px;color:#9fb0c8;text-shadow:0 1px 4px #000;}
   #vrbtn{position:fixed;z-index:11;right:12px;bottom:12px;display:none;background:#5fb8c9;color:#06222a;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
+  #voicebtn{position:fixed;z-index:11;right:12px;bottom:60px;display:none;background:#3d9950;color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
   #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;}
   /* mobile walk pad */
   #walk{position:fixed;z-index:12;left:18px;bottom:18px;width:78px;height:78px;border-radius:50%;background:rgba(202,164,106,.18);border:2px solid rgba(202,164,106,.5);display:none;align-items:center;justify-content:center;color:#caa46a;font-size:24px;user-select:none;-webkit-user-select:none;}
@@ -28,6 +29,7 @@
 <div id="fade"></div>
 <div id="hud"><span id="scene-name">Courtyard</span><span id="hint2">WASD + mouse · walk into a door</span></div>
 <button id="vrbtn">Enter VR</button>
+<button id="voicebtn">🎙 Voice</button>
 <div id="walk">▲</div>
 
 <div id="load">
@@ -217,9 +219,29 @@ function enterVR(){
 // -> player-move broadcasts. The current SCENE rides in animState, so peers are
 // only shown when they're in the same scene (courtyard/dojo/backroom).
 var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false;
-// P2 seam — spatial voice. The WS server already signals voice-join/leave/offer/answer/ice;
-// this is filled in P2 (WebRTC peer mesh, per-scene voice presence, distance attenuation).
-var voice = { enabled: false, enable: function(){ /* P2: build RTCPeerConnection mesh over ws voice-* */ } };
+// P2 — spatial voice (WebRTC mesh over the server's voice-* signaling). Audio-only,
+// behind a toggle, scene-scoped (you only hear peers in your scene), volume by distance.
+var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };  // TURN = upgrade (server has creds)
+var pcs = {}, localStream = null, voiceOn = false;
+function voiceSend(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function pcFor(pid, initiator){
+  if (pcs[pid]) return pcs[pid].pc;
+  var pc = new RTCPeerConnection(ICE);
+  pcs[pid] = { pc: pc, audio: null };
+  if (localStream) localStream.getTracks().forEach(function(t){ pc.addTrack(t, localStream); });
+  pc.onicecandidate = function(e){ if (e.candidate) voiceSend({ type:'voice-ice', to: pid, candidate: e.candidate }); };
+  pc.ontrack = function(e){ var a = pcs[pid].audio; if (!a){ a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a); pcs[pid].audio = a; } a.srcObject = e.streams[0]; };
+  if (initiator) pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ voiceSend({ type:'voice-offer', to: pid, sdp: pc.localDescription }); }).catch(function(){});
+  return pc;
+}
+function closePc(pid){ var e = pcs[pid]; if (!e) return; try { e.pc.close(); } catch(_){ } if (e.audio){ e.audio.srcObject = null; e.audio.remove(); } delete pcs[pid]; }
+function voiceToggle(){
+  if (voiceOn){ voiceOn=false; document.getElementById('voicebtn').textContent='🎙 Voice'; voiceSend({type:'voice-leave'}); for (var id in pcs) closePc(id); if (localStream){ localStream.getTracks().forEach(function(t){t.stop();}); localStream=null; } return; }
+  if (!navigator.mediaDevices || !window.RTCPeerConnection){ netStatus('voice unsupported here'); return; }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){
+    localStream = s; voiceOn = true; document.getElementById('voicebtn').textContent='🎙 Voice ✓'; voiceSend({ type:'voice-join' });
+  }).catch(function(){ netStatus('mic denied'); });
+}
 
 function netStatus(t){ var e=document.getElementById('hint2'); if(e) e.textContent = t; }
 
@@ -238,10 +260,16 @@ function connectMultiplayer(){
     if (d.type === 'init'){ ws.send(JSON.stringify({ type:'join-room', slug:'world-tree-dojo', playerName: uname, avatarConfig:{} })); return; }
     if (d.type === 'auth-failed' || d.type === 'auth-required'){ netStatus('solo · session expired'); try{ws.close();}catch(_){ } return; }
     if (d.type === 'room-error'){ netStatus('multiplayer: '+(d.message||'error')); return; }
-    if (d.type === 'room-joined'){ myId = d.yourId; netReady = true; netStatus('multiplayer on · '+(d.players?d.players.length:0)+' here'); (d.players||[]).forEach(function(p){ ensurePeer(p.id, p.name); }); return; }
+    if (d.type === 'room-joined'){ myId = d.yourId; netReady = true; var vb=document.getElementById('voicebtn'); if(vb){ vb.style.display='block'; vb.onclick=voiceToggle; } netStatus('multiplayer on · '+(d.players?d.players.length:0)+' here'); (d.players||[]).forEach(function(p){ ensurePeer(p.id, p.name); }); return; }
     if (d.type === 'player-join' && d.player){ ensurePeer(d.player.id, d.player.name); return; }
     if (d.type === 'player-leave'){ removePeer(d.playerId); return; }
     if (d.type === 'player-move' && d.playerId !== myId){ movePeer(d.playerId, d.position, d.rotation, d.animState); return; }
+    // voice signaling
+    if (d.type === 'voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid, true); }); return; }
+    if (d.type === 'voice-peer-left'){ closePc(d.uid); return; }
+    if (d.type === 'voice-offer' && d.from){ var pc = pcFor(d.from, false); pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){ return pc.createAnswer(); }).then(function(a){ return pc.setLocalDescription(a); }).then(function(){ voiceSend({ type:'voice-answer', to: d.from, sdp: pc.localDescription }); }).catch(function(){}); return; }
+    if (d.type === 'voice-answer' && d.from && pcs[d.from]){ pcs[d.from].pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).catch(function(){}); return; }
+    if (d.type === 'voice-ice' && d.from && pcs[d.from]){ pcs[d.from].pc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){}); return; }
   };
 }
 
@@ -272,7 +300,9 @@ function movePeer(id, pos, rot, animState){
 }
 function interpPeers(dt){
   var k = Math.min(1, dt*12);
-  for (var id in peers){ var p = peers[id]; if (!p.g.visible) continue;
+  for (var id in peers){ var p = peers[id];
+    if (pcs[id] && pcs[id].audio){ var dd = camera.position.distanceTo(p.g.position); pcs[id].audio.volume = (p.scene === current) ? Math.max(0, Math.min(1, 1.6/(1+dd))) : 0; }
+    if (!p.g.visible) continue;
     p.g.position.lerp(p.tp, k);
     p.g.rotation.y += (p.tRotY - p.g.rotation.y) * k;
     if (p.head) p.head.rotation.x += (p.tPitch - p.head.rotation.x) * k;
