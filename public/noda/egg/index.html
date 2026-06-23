@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+  <title>The Eggshell — World-Tree Noda Space</title>
+  <!-- Noda API is optional: present when opened inside Noda, ignored in a plain browser.
+       The shell renders the space either way — that is how it cracks the chicken/egg. -->
+  <script src="https://noda.io/api/includes/noda.js" onerror="window.__noNoda=true"></script>
+  <style>
+    *{box-sizing:border-box;}
+    html,body{margin:0;height:100%;background:#080a10;color:#e7ecf5;font:15px/1.5 system-ui,sans-serif;overflow:hidden;}
+    #bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+      padding:10px 12px;background:linear-gradient(#0b0e15,#0b0e15ee);border-bottom:1px solid #1c2433;}
+    #bar h1{font-size:15px;margin:0;color:#7fe0c0;font-weight:600;}
+    #bar .sub{font-size:11px;color:#8a93a6;margin-right:auto;}
+    button{background:#1b2230;color:#cfe9ff;border:1px solid #2f3a4a;border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer;}
+    button.go{background:#7fe0c0;color:#06251c;border-color:#7fe0c0;font-weight:600;}
+    #stage{position:absolute;inset:0;}
+    svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;}
+    text{font:11px system-ui;fill:#cfe9ff;pointer-events:none;paint-order:stroke;stroke:#080a10;stroke-width:3px;}
+    .lk{stroke-opacity:.5;}
+    #panel{position:fixed;right:0;bottom:0;top:auto;z-index:11;width:min(86vw,340px);max-height:60vh;overflow:auto;
+      background:#10131c;border:1px solid #233044;border-radius:14px 0 0 0;padding:14px;display:none;}
+    #panel.show{display:block;}
+    #panel h2{margin:0 0 4px;font-size:15px;}
+    #panel .notes{font-size:13px;color:#b9c4d6;line-height:1.45;margin:6px 0 10px;}
+    #panel a{color:#7fe0c0;font-size:13px;text-decoration:none;}
+    #panel .x{float:right;color:#667;cursor:pointer;font-size:18px;}
+    #hint{position:fixed;left:12px;bottom:12px;z-index:9;font-size:11px;color:#5c6678;}
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <h1>🥚 The Eggshell</h1>
+    <span class="sub" id="ctx">browser space — Noda app not required</span>
+    <button id="btn-fit">Fit</button>
+    <button id="btn-hatch" class="go" style="display:none;">Hatch into Noda</button>
+  </div>
+  <div id="stage"><svg id="svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div id="panel">
+    <span class="x" id="panel-x">×</span>
+    <h2 id="panel-title"></h2>
+    <div class="notes" id="panel-notes"></div>
+    <a id="panel-link" href="#" target="_blank" rel="noopener">open ↗</a>
+  </div>
+  <div id="hint">drag to pan · pinch / wheel to zoom · tap a node</div>
+
+  <script>
+    var MAP_URL = '../world-tree-map.json';
+    var SCALE = 60, R = 13, svg = document.getElementById('svg');
+    var map = null, vb = {x:0,y:0,w:100,h:100};
+
+    function el(tag, attrs){ var e=document.createElementNS('http://www.w3.org/2000/svg',tag); for(var k in attrs) e.setAttribute(k,attrs[k]); return e; }
+    function px(n){ return { x: n.location.x*SCALE, y: n.location.z*SCALE }; }  // top-down: x→x, z→y
+
+    function render(){
+      while(svg.firstChild) svg.removeChild(svg.firstChild);
+      var byId={}; map.nodes.forEach(function(n){ byId[n.id]=n; });
+      // links first (under nodes)
+      map.links.forEach(function(l){
+        var a=byId[l.from], b=byId[l.to]; if(!a||!b) return;
+        var pa=px(a), pb=px(b);
+        svg.appendChild(el('line',{x1:pa.x,y1:pa.y,x2:pb.x,y2:pb.y,stroke:l.color||'#456','stroke-width':1.2,class:'lk'}));
+      });
+      // nodes
+      map.nodes.forEach(function(n){
+        var p=px(n), r=R*(n.size||1);
+        var c=el('circle',{cx:p.x,cy:p.y,r:r,fill:n.color||'#888','fill-opacity':.92,stroke:'#0b0e15','stroke-width':2,style:'cursor:pointer'});
+        c.addEventListener('click',function(ev){ ev.stopPropagation(); openPanel(n); });
+        svg.appendChild(c);
+        var t=el('text',{x:p.x,y:p.y+r+13,'text-anchor':'middle'}); t.textContent=n.title; svg.appendChild(t);
+      });
+      fit();
+    }
+
+    function fit(){
+      if(!map||!map.nodes.length) return;
+      var xs=map.nodes.map(function(n){return px(n).x;}), ys=map.nodes.map(function(n){return px(n).y;});
+      var minX=Math.min.apply(0,xs)-80, maxX=Math.max.apply(0,xs)+80, minY=Math.min.apply(0,ys)-60, maxY=Math.max.apply(0,ys)+60;
+      vb={x:minX,y:minY,w:maxX-minX,h:maxY-minY};
+      svg.setAttribute('viewBox', vb.x+' '+vb.y+' '+vb.w+' '+vb.h);
+    }
+
+    function openPanel(n){
+      document.getElementById('panel-title').textContent=n.title;
+      document.getElementById('panel-title').style.color=n.color||'#fff';
+      document.getElementById('panel-notes').textContent=n.notes||'';
+      var a=document.getElementById('panel-link'); if(n.pageUrl){ a.href=n.pageUrl; a.style.display=''; } else a.style.display='none';
+      document.getElementById('panel').classList.add('show');
+    }
+    document.getElementById('panel-x').onclick=function(){ document.getElementById('panel').classList.remove('show'); };
+    document.getElementById('btn-fit').onclick=fit;
+
+    // pan + zoom on the viewBox
+    var drag=null;
+    svg.addEventListener('pointerdown',function(e){ drag={x:e.clientX,y:e.clientY}; svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener('pointermove',function(e){
+      if(!drag) return;
+      var k=vb.w/svg.clientWidth;
+      vb.x-=(e.clientX-drag.x)*k; vb.y-=(e.clientY-drag.y)*k; drag={x:e.clientX,y:e.clientY};
+      svg.setAttribute('viewBox', vb.x+' '+vb.y+' '+vb.w+' '+vb.h);
+    });
+    svg.addEventListener('pointerup',function(e){ drag=null; try{svg.releasePointerCapture(e.pointerId);}catch(_){} });
+    svg.addEventListener('wheel',function(e){
+      e.preventDefault(); var f=e.deltaY>0?1.1:0.9;
+      vb.x+=vb.w*(1-f)/2; vb.y+=vb.h*(1-f)/2; vb.w*=f; vb.h*=f;
+      svg.setAttribute('viewBox', vb.x+' '+vb.y+' '+vb.w+' '+vb.h);
+    },{passive:false});
+
+    // ── hatch into Noda when the app IS present (the other side of the shell) ──
+    async function hatch(){
+      if(!window.noda||!window.noda.isInstalled||!window.noda.isInstalled()){ alert('Noda app not detected here — but the browser space is already open.'); return; }
+      var idMap={};
+      for(var i=0;i<map.nodes.length;i++){ var n=map.nodes[i];
+        try{ var c=await window.noda.createNode({title:n.title,color:n.color,opacity:1,shape:n.shape||'Ball',imageUrl:'',notes:n.notes||'',pageUrl:n.pageUrl||'',size:n.size||1,location:n.location,collapsed:false}); idMap[n.id]=c&&c.uuid; }catch(e){}
+      }
+      for(var j=0;j<map.links.length;j++){ var l=map.links[j]; if(!idMap[l.from]||!idMap[l.to])continue;
+        try{ await window.noda.createLink({fromUuid:idMap[l.from],toUuid:idMap[l.to],title:l.title||'',color:l.color||'#888',shape:l.shape||'Solid',size:1,curve:l.curve||'None',trail:l.trail||'None'}); }catch(e){}
+      }
+      document.getElementById('ctx').textContent='hatched into Noda ✓';
+    }
+    document.getElementById('btn-hatch').onclick=hatch;
+
+    function detectNoda(){
+      var has = !window.__noNoda && window.noda;
+      var installed = has && window.noda.isInstalled && window.noda.isInstalled();
+      if(installed){
+        document.getElementById('ctx').textContent='Noda detected — you can hatch into VR';
+        document.getElementById('btn-hatch').style.display='';
+      }
+    }
+
+    (async function(){
+      try{ map = await (await fetch(MAP_URL,{cache:'no-store'})).json(); }
+      catch(e){ document.getElementById('ctx').textContent='could not load map: '+e; return; }
+      render();
+      // noda may initialise late
+      if(window.noda){ try{ window.noda.onInitialized=detectNoda; }catch(e){} }
+      setTimeout(detectNoda, 800); setTimeout(detectNoda, 2500);
+    })();
+  </script>
+</body>
+</html>
