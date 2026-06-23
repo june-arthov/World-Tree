@@ -345,6 +345,7 @@
       var hdr = textPanel([{ t: '⌚ menu', size: 18, color: '#9fe8ff' }], '#5fb8c9', 0.28, 0.07);
       hdr.position.set(0, 0.11, 0); wristMenu.add(hdr);
       var cats = [
+        { t: '★  Wish panel', c: '#F5BE4F', a: spawnWishPanelVR },
         { t: '📤  Uploader', c: '#9be86a', a: catUploader },
         { t: '🖥  Share screen', c: '#7fe0c0', a: catShare },
         { t: '⌨  Terminal', c: '#36e6ff', a: catTerminal }
@@ -378,6 +379,29 @@
       camera.getWorldPosition(_tv); _tv.addScaledVector(fwd, 1.3); _tv.y = Math.max(0.6, _tv.y);
       obj.position.copy(_tv); camera.getWorldQuaternion(_tq); obj.quaternion.copy(_tq); scene.add(obj);
     }
+    // P11b — in-VR wish panel: a floating panel with the 3 perspective golden stars.
+    // Works inside immersive (mesh-buttons + point/trigger, no keyboard).
+    function postWishVR(persp, text){
+      fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ agent: persp, text: '[vr-panel·'+persp+'] '+text, priority: 3 }) })
+        .then(function(){ showToast('★ '+persp+' wish on the scroll'); }).catch(function(){ showToast('saved offline'); });
+    }
+    function lensBtn(label, persp, text, color, y){
+      var m = textPanel([{ t: label, size: 18, color: '#1a1206' }], color, 0.66, 0.13);
+      m.position.set(0, y, 0.002);
+      m.userData = { action: function(){ postWishVR(persp, text); } };
+      return m;
+    }
+    function spawnWishPanelVR(){
+      var g = new THREE.Group();
+      var hdr = textPanel([{ t: '★ Wish — pick a lens', color:'#F5BE4F', size:22 }, { t: "each lands on that agent's scroll", size:13, color:'#8a93a6' }], '#F5BE4F', 0.72, 0.2);
+      hdr.position.set(0, 0.3, 0); g.add(hdr);
+      [ lensBtn('🐝 Percy — bug / QA wish', 'percy', 'something to fix or test', '#9be86a', 0.06),
+        lensBtn('⚙ Dr XR — render / tech wish', 'drxr', 'a rendering or engine upgrade', '#7fe0c0', -0.10),
+        lensBtn('🔥 Alethia — wisdom wish', 'alethia', 'knowledge or lore to add', '#d4af37', -0.26)
+      ].forEach(function(b){ g.add(b); pickable.push(b); });
+      spawnInFront(g);
+    }
+
     function catUploader(){
       // real: pick an image -> texture it onto a plane spawned in front of you
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
