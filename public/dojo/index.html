@@ -16,6 +16,7 @@
   /* hud */
   #hud{position:fixed;z-index:10;left:0;right:0;top:0;display:none;justify-content:space-between;padding:10px 14px;pointer-events:none;}
   #scene-name{font-size:14px;color:#caa46a;text-shadow:0 1px 4px #000;}
+  #backlink{pointer-events:auto;color:#8aa0bd;text-decoration:none;font-size:13px;background:rgba(8,10,16,.55);padding:3px 8px;border-radius:7px;margin-right:6px;}
   #hint2{font-size:11px;color:#9fb0c8;text-shadow:0 1px 4px #000;}
   #vrbtn{position:fixed;z-index:11;right:12px;bottom:12px;display:none;background:#5fb8c9;color:#06222a;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
   #voicebtn{position:fixed;z-index:11;right:12px;bottom:60px;display:none;background:#3d9950;color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
@@ -27,7 +28,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="fade"></div>
-<div id="hud"><span id="scene-name">Courtyard</span><span id="hint2">WASD + mouse · walk into a door</span></div>
+<div id="hud"><span><a id="backlink" href="/start">← start</a> <span id="scene-name">Courtyard</span></span><span id="hint2">WASD + mouse · walk into a door</span></div>
 <button id="vrbtn">Enter VR</button>
 <button id="voicebtn">🎙 Voice</button>
 <div id="walk">▲</div>
