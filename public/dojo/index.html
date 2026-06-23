@@ -111,6 +111,7 @@ function loadScene(name){
   S.build(sceneRoot);
   camera.position.set(S.spawn[0], S.spawn[1], S.spawn[2]); yaw = Math.PI; pitch = 0;
   document.getElementById('scene-name').textContent = S.name;
+  Object.keys(peers).forEach(function(id){ var p = peers[id]; if (p && p.g) p.g.visible = (p.scene === current); });
 }
 
 function tunnelTo(target){
@@ -179,7 +180,7 @@ function moveAndCheck(dt){
 
 function render(){
   var dt = clock ? clock.getDelta() : 0.016;
-  if (!transitioning) moveAndCheck(dt);
+  if (!transitioning) { moveAndCheck(dt); sendMove(); }
   if (particles) particles.rotation.y += dt*0.02;
   renderer.render(scene, camera);
 }
@@ -191,16 +192,72 @@ function enterVR(){
   }).catch(function(e){ document.getElementById('hint2').textContent='VR: '+e.message; });
 }
 
-// ── multiplayer consistency: SCAFFOLD only (Phase next). The WS server
-//    (server/ws/handler.js) already does room-based avatar broadcast; wiring
-//    this client + per-scene presence is its own phase — not half-wired here. ──
+// ───────── multiplayer (real WS protocol; per-scene presence) ─────────
+// Reuses the existing server: auth with vps_token -> join-room 'world-tree-dojo'
+// -> player-move broadcasts. The current SCENE rides in animState, so peers are
+// only shown when they're in the same scene (courtyard/dojo/backroom).
+var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false;
+
+function netStatus(t){ var e=document.getElementById('hint2'); if(e) e.textContent = t; }
+
+function connectMultiplayer(){
+  var token = null, uname = 'guest';
+  try { token = localStorage.getItem('vps_token'); var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); uname = (u.name||u.email||'guest').split('@')[0]; } catch(e){}
+  if (!token){ netStatus('solo · log in at xibudojo.com for multiplayer'); return; }
+  peersGroup = new THREE.Group(); scene.add(peersGroup);
+  try { ws = new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host); }
+  catch(e){ netStatus('multiplayer offline'); return; }
+  ws.onopen = function(){ ws.send(JSON.stringify({ type:'auth', token: token })); };
+  ws.onclose = function(){ netReady=false; netStatus('multiplayer disconnected'); };
+  ws.onerror = function(){ netStatus('multiplayer error'); };
+  ws.onmessage = function(ev){
+    var d; try { d = JSON.parse(ev.data); } catch(e){ return; }
+    if (d.type === 'init'){ ws.send(JSON.stringify({ type:'join-room', slug:'world-tree-dojo', playerName: uname, avatarConfig:{} })); return; }
+    if (d.type === 'auth-failed' || d.type === 'auth-required'){ netStatus('solo · session expired'); try{ws.close();}catch(_){ } return; }
+    if (d.type === 'room-error'){ netStatus('multiplayer: '+(d.message||'error')); return; }
+    if (d.type === 'room-joined'){ myId = d.yourId; netReady = true; netStatus('multiplayer on · '+(d.players?d.players.length:0)+' here'); (d.players||[]).forEach(function(p){ ensurePeer(p.id, p.name); }); return; }
+    if (d.type === 'player-join' && d.player){ ensurePeer(d.player.id, d.player.name); return; }
+    if (d.type === 'player-leave'){ removePeer(d.playerId); return; }
+    if (d.type === 'player-move' && d.playerId !== myId){ movePeer(d.playerId, d.position, d.rotation, d.animState); return; }
+  };
+}
+
+function ensurePeer(id, name){
+  if (!id || peers[id]) return;
+  var g = new THREE.Group();
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.16,18,14), new THREE.MeshStandardMaterial({color:0xcaa46a,emissive:0x3a2c18,roughness:0.5}));
+  head.position.y = 1.5; g.add(head);
+  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,0.7,10), new THREE.MeshStandardMaterial({color:0x8a6f4e,roughness:0.8}));
+  body.position.y = 1.0; g.add(body);
+  var cv=document.createElement('canvas'); cv.width=256; cv.height=64; var cx=cv.getContext('2d');
+  cx.fillStyle='rgba(8,11,18,0.7)'; cx.fillRect(0,0,256,64); cx.fillStyle='#caa46a'; cx.font='28px system-ui'; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText((name||'traveler').slice(0,16),128,34);
+  var tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true})); tag.scale.set(0.7,0.18,1); tag.position.y=1.95; g.add(tag);
+  peersGroup.add(g);
+  peers[id] = { g: g, scene: null };
+}
+function removePeer(id){ var p=peers[id]; if(!p)return; peersGroup.remove(p.g); delete peers[id]; if(netReady) netStatus('multiplayer on · '+Object.keys(peers).length+' here'); }
+function movePeer(id, pos, rot, animState){
+  var p = peers[id]; if(!p || !pos) return;
+  p.g.position.set(pos.x||0, 0, pos.z||0);
+  if (rot) p.g.rotation.y = rot.y||0;
+  p.scene = animState || null;
+  p.g.visible = (p.scene === current);   // per-scene presence
+}
+function sendMove(){
+  if (!netReady || !ws || ws.readyState !== 1) return;
+  var now = Date.now(); if (now - lastSend < 110) return; lastSend = now;
+  ws.send(JSON.stringify({ type:'player-move',
+    position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+    rotation: { x: 0, y: yaw, z: 0 }, animState: current }));   // scene rides in animState
+}
+addEventListener('beforeunload', function(){ try{ ws && ws.close(); }catch(e){} });
 
 document.getElementById('enter').onclick = function(){
   if (started) return; started = true;
   cancelAnimationFrame(billRAF);
   document.getElementById('load').style.display='none';
   document.getElementById('hud').style.display='flex';
-  try { initThree(); } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
+  try { initThree(); connectMultiplayer(); } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
   var cv = document.getElementById('c'); if (cv.requestPointerLock) cv.requestPointerLock();
 };
 })();
