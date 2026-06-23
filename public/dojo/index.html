@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Xibu Dojo — enter</title>
+<style>
+  *{box-sizing:border-box;margin:0;}
+  html,body{height:100%;background:#06080e;overflow:hidden;font-family:system-ui,sans-serif;color:#e7ecf5;}
+  #c{position:fixed;inset:0;display:block;}
+  /* loading / opening billboard */
+  #load{position:fixed;inset:0;z-index:20;background:#06080e;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  #bill{width:min(86vw,560px);height:min(40vh,260px);border-radius:16px;border:1px solid #1d2a3a;box-shadow:0 0 50px rgba(95,184,201,.15);}
+  #enter{margin-top:22px;background:#caa46a;color:#1b1206;border:none;border-radius:12px;padding:14px 28px;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 0 22px rgba(202,164,106,.4);}
+  #tip{margin-top:12px;color:#7c8699;font-size:12px;}
+  /* hud */
+  #hud{position:fixed;z-index:10;left:0;right:0;top:0;display:none;justify-content:space-between;padding:10px 14px;pointer-events:none;}
+  #scene-name{font-size:14px;color:#caa46a;text-shadow:0 1px 4px #000;}
+  #hint2{font-size:11px;color:#9fb0c8;text-shadow:0 1px 4px #000;}
+  #vrbtn{position:fixed;z-index:11;right:12px;bottom:12px;display:none;background:#5fb8c9;color:#06222a;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
+  #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;}
+  /* mobile walk pad */
+  #walk{position:fixed;z-index:12;left:18px;bottom:18px;width:78px;height:78px;border-radius:50%;background:rgba(202,164,106,.18);border:2px solid rgba(202,164,106,.5);display:none;align-items:center;justify-content:center;color:#caa46a;font-size:24px;user-select:none;-webkit-user-select:none;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="fade"></div>
+<div id="hud"><span id="scene-name">Courtyard</span><span id="hint2">WASD + mouse · walk into a door</span></div>
+<button id="vrbtn">Enter VR</button>
+<div id="walk">▲</div>
+
+<div id="load">
+  <canvas id="bill" width="560" height="260"></canvas>
+  <button id="enter">Enter the Dojo</button>
+  <div id="tip">desktop: click to look, WASD to move · mobile: drag + hold ▲ · headset: Enter VR</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+// ───────── opening billboard (animated canvas) + particle shimmer ─────────
+var bc = document.getElementById('bill'), bx = bc.getContext('2d'), bt = 0, billRAF;
+var motes = []; for (var i=0;i<60;i++) motes.push({ x:Math.random()*560, y:Math.random()*260, s:0.3+Math.random()*0.9, r:1+Math.random()*2 });
+function drawBill(){
+  bt += 0.02;
+  var g = bx.createLinearGradient(0,0,560,260);
+  g.addColorStop(0,'#0a0f1a'); g.addColorStop(1,'#10131c'); bx.fillStyle=g; bx.fillRect(0,0,560,260);
+  for (var i=0;i<motes.length;i++){ var m=motes[i]; m.y-=m.s; if(m.y<0)m.y=260;
+    bx.beginPath(); bx.fillStyle='rgba(95,184,201,'+(0.15+0.25*Math.sin(bt+i))+')'; bx.arc(m.x,m.y,m.r,0,7); bx.fill(); }
+  bx.textAlign='center';
+  bx.fillStyle='#caa46a'; bx.font='700 46px system-ui'; bx.shadowColor='#caa46a'; bx.shadowBlur=18+8*Math.sin(bt);
+  bx.fillText('XIBU DOJO', 280, 120); bx.shadowBlur=0;
+  bx.fillStyle='#8aa0bd'; bx.font='16px system-ui'; bx.fillText('a world-tree to walk together', 280, 158);
+  bx.fillStyle='#5f6b80'; bx.font='13px system-ui'; bx.fillText('courtyard → dojo → backroom', 280, 196);
+  billRAF = requestAnimationFrame(drawBill);
+}
+drawBill();
+
+// ───────── three.js world ─────────
+var renderer, scene, camera, sceneRoot, particles, clock, raf;
+var keys = {}, yaw = 0, pitch = 0, doors = [], transitioning = false, started = false;
+var walkHeld = false, touchLook = null;
+
+var SCENES = {
+  courtyard: { bg: 0x0a0e16, floor: 0x2a2f3a, fog: 0x0a0e16, spawn: [0,1.6,4],
+    build: function(g){ pillars(g, 0x3a4150); sign(g, 'XIBU DOJO', 0, 2.4, -6);
+      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Courtyard' },
+  dojo: { bg: 0x130f08, floor: 0x4a3a26, fog: 0x130f08, spawn: [0,1.6,5],
+    build: function(g){ pillars(g, 0x5a4630); sign(g,'THE DOJO',0,2.6,-7,0xffb86a);
+      door(g, -3, -7.6, 'courtyard', 'COURTYARD', 0x8aa0bd); door(g, 3, -7.6, 'backroom', 'BACKROOM', 0xff8c3b); }, name:'Dojo' },
+  backroom: { bg: 0x05070c, floor: 0x1c2230, fog: 0x05070c, spawn: [0,1.6,4],
+    build: function(g){ sign(g,'BACKROOM',0,2.4,-6,0x5fb8c9);
+      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Backroom' }
+};
+var current = 'courtyard';
+
+function pillars(g, col){
+  for (var i=0;i<6;i++){ var x = (i%3-1)*4, z = i<3 ? -7 : 1;
+    var p = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.35,4,12), new THREE.MeshStandardMaterial({color:col,roughness:0.8}));
+    p.position.set(x,2,z); g.add(p);
+  }
+}
+function sign(g, text, x, y, z, col){
+  var cv = document.createElement('canvas'); cv.width=512; cv.height=128; var cx=cv.getContext('2d');
+  cx.fillStyle='rgba(8,11,18,0.85)'; cx.fillRect(0,0,512,128);
+  cx.fillStyle = '#'+(col||0xcaa46a).toString(16).padStart(6,'0'); cx.font='700 56px system-ui'; cx.textAlign='center'; cx.textBaseline='middle';
+  cx.fillText(text, 256, 68);
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(3,0.75), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+  m.position.set(x,y,z); g.add(m);
+}
+function door(g, x, z, target, label, col){
+  var frame = new THREE.Mesh(new THREE.TorusGeometry(1.1,0.08,10,28),
+    new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.5}));
+  frame.position.set(x,1.1,z); g.add(frame);
+  var glow = new THREE.Mesh(new THREE.CircleGeometry(1.0,28), new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.12,side:THREE.DoubleSide}));
+  glow.position.set(x,1.1,z); g.add(glow);
+  sign(g, label, x, 2.5, z, col);
+  doors.push({ pos: new THREE.Vector3(x,1.1,z), target: target });
+}
+
+function loadScene(name){
+  current = name; var S = SCENES[name]; doors = [];
+  if (sceneRoot){ scene.remove(sceneRoot); sceneRoot.traverse(function(o){ if(o.geometry)o.geometry.dispose && o.geometry.dispose(); }); }
+  sceneRoot = new THREE.Group(); scene.add(sceneRoot);
+  scene.background = new THREE.Color(S.bg); scene.fog = new THREE.Fog(S.fog, 6, 26);
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshStandardMaterial({color:S.floor,roughness:0.95}));
+  floor.rotation.x = -Math.PI/2; sceneRoot.add(floor);
+  S.build(sceneRoot);
+  camera.position.set(S.spawn[0], S.spawn[1], S.spawn[2]); yaw = Math.PI; pitch = 0;
+  document.getElementById('scene-name').textContent = S.name;
+}
+
+function tunnelTo(target){
+  if (transitioning) return; transitioning = true;
+  var f = document.getElementById('fade'); f.style.opacity = 1;
+  setTimeout(function(){ loadScene(target); setTimeout(function(){ f.style.opacity = 0; transitioning = false; }, 120); }, 360);
+}
+
+function makeParticles(){
+  var n = 320, pos = new Float32Array(n*3);
+  for (var i=0;i<n;i++){ pos[i*3]=(Math.random()-0.5)*30; pos[i*3+1]=Math.random()*8; pos[i*3+2]=(Math.random()-0.5)*30; }
+  var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  particles = new THREE.Points(geo, new THREE.PointsMaterial({color:0x9fe8ff,size:0.05,transparent:true,opacity:0.6}));
+  scene.add(particles);
+}
+
+function initThree(){
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)); renderer.setSize(innerWidth, innerHeight);
+  renderer.xr.enabled = true;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.05, 200);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  var d = new THREE.DirectionalLight(0xffffff, 0.7); d.position.set(3,8,2); scene.add(d);
+  clock = new THREE.Clock();
+  makeParticles(); loadScene('courtyard');
+
+  addEventListener('resize', function(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+  addEventListener('keydown', function(e){ keys[e.code]=true; });
+  addEventListener('keyup', function(e){ keys[e.code]=false; });
+  var cv = renderer.domElement;
+  cv.addEventListener('click', function(){ if (cv.requestPointerLock) cv.requestPointerLock(); });
+  addEventListener('mousemove', function(e){ if (document.pointerLockElement===cv){ yaw -= e.movementX*0.0025; pitch -= e.movementY*0.0025; pitch=Math.max(-1.4,Math.min(1.4,pitch)); } });
+  // touch look + walk
+  cv.addEventListener('touchstart', function(e){ touchLook = { x:e.touches[0].clientX, y:e.touches[0].clientY }; });
+  cv.addEventListener('touchmove', function(e){ if(!touchLook)return; var t=e.touches[0]; yaw-=(t.clientX-touchLook.x)*0.005; pitch-=(t.clientY-touchLook.y)*0.005; pitch=Math.max(-1.4,Math.min(1.4,pitch)); touchLook={x:t.clientX,y:t.clientY}; }, {passive:true});
+  cv.addEventListener('touchend', function(){ touchLook=null; });
+  var wb = document.getElementById('walk');
+  wb.addEventListener('touchstart', function(e){ walkHeld=true; e.preventDefault(); });
+  wb.addEventListener('touchend', function(){ walkHeld=false; });
+  if ('ontouchstart' in window) wb.style.display='flex';
+
+  // VR
+  if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(function(ok){ if(ok) document.getElementById('vrbtn').style.display='block'; });
+  document.getElementById('vrbtn').onclick = enterVR;
+
+  renderer.setAnimationLoop(render);
+}
+
+function moveAndCheck(dt){
+  var inXR = renderer.xr.isPresenting;
+  if (!inXR){ camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+  var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y=0; if(fwd.lengthSq()>1e-4) fwd.normalize();
+  var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0,1,0)).normalize();
+  var spd = 3.2*dt, mv = new THREE.Vector3();
+  if (keys.KeyW||keys.ArrowUp||walkHeld) mv.add(fwd);
+  if (keys.KeyS||keys.ArrowDown) mv.sub(fwd);
+  if (keys.KeyA||keys.ArrowLeft) mv.sub(right);
+  if (keys.KeyD||keys.ArrowRight) mv.add(right);
+  // VR thumbstick
+  if (inXR){ var s=renderer.xr.getSession(); if(s) for(var i=0;i<s.inputSources.length;i++){ var gp=s.inputSources[i].gamepad; if(!gp)continue; var ax=gp.axes||[]; var sy=(ax[3]!==undefined?ax[3]:ax[1])||0, sx=(ax[2]!==undefined?ax[2]:ax[0])||0; if(Math.abs(sy)>0.15) mv.addScaledVector(fwd,-sy); if(Math.abs(sx)>0.15) mv.addScaledVector(right,sx); } }
+  if (mv.lengthSq()>0){ mv.normalize(); camera.position.addScaledVector(mv, spd); camera.position.y = 1.6; }
+  // door collision → tunnel
+  for (var k=0;k<doors.length;k++){ var dx=camera.position.x-doors[k].pos.x, dz=camera.position.z-doors[k].pos.z; if (dx*dx+dz*dz < 1.3*1.3){ tunnelTo(doors[k].target); break; } }
+}
+
+function render(){
+  var dt = clock ? clock.getDelta() : 0.016;
+  if (!transitioning) moveAndCheck(dt);
+  if (particles) particles.rotation.y += dt*0.02;
+  renderer.render(scene, camera);
+}
+
+function enterVR(){
+  if (!navigator.xr) return;
+  navigator.xr.requestSession('immersive-vr', { optionalFeatures:['local-floor'] }).then(function(s){
+    renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setSession(s);
+  }).catch(function(e){ document.getElementById('hint2').textContent='VR: '+e.message; });
+}
+
+// ── multiplayer consistency: SCAFFOLD only (Phase next). The WS server
+//    (server/ws/handler.js) already does room-based avatar broadcast; wiring
+//    this client + per-scene presence is its own phase — not half-wired here. ──
+
+document.getElementById('enter').onclick = function(){
+  if (started) return; started = true;
+  cancelAnimationFrame(billRAF);
+  document.getElementById('load').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  try { initThree(); } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
+  var cv = document.getElementById('c'); if (cv.requestPointerLock) cv.requestPointerLock();
+};
+})();
+</script>
+</body>
+</html>
