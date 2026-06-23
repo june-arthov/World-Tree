@@ -8,6 +8,7 @@
        The shell renders the space either way — that is how it cracks the chicken/egg. -->
   <script src="https://noda.io/api/includes/noda.js" onerror="window.__noNoda=true"></script>
   <script src="/cypher-helper.js"></script>
+  <script src="/panel-kiosk.js"></script>
   <style>
     *{box-sizing:border-box;}
     html,body{margin:0;height:100%;background:#080a10;color:#e7ecf5;font:15px/1.5 system-ui,sans-serif;overflow:hidden;}
@@ -40,6 +41,7 @@
     <span class="pill" id="dev-led"><span id="led-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#667;margin-right:6px;vertical-align:middle;"></span><span id="led-txt">checking…</span></span>
     <button id="btn-fit">Fit</button>
     <button id="btn-vr" class="go">Enter VR</button>
+    <button id="btn-kiosk">🖼 Kiosk</button>
     <button id="btn-hatch" style="display:none;">Hatch into Noda</button>
   </div>
   <div id="stage"><svg id="svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg></div>
@@ -98,6 +100,7 @@
     }
     document.getElementById('panel-x').onclick=function(){ document.getElementById('panel').classList.remove('show'); };
     document.getElementById('btn-fit').onclick=fit;
+    document.getElementById('btn-kiosk').onclick=function(){ if (window.PanelKiosk) PanelKiosk.open(); };
 
     // pan + zoom on the viewBox
     var drag=null;
@@ -235,6 +238,7 @@
 
       renderer.setAnimationLoop(function(){
         var dt = clock ? clock.getDelta() : 0.016;
+        window.__xrPresenting = renderer.xr.isPresenting;
         locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);

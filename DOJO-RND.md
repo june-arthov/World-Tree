@@ -65,6 +65,14 @@ client secrets). Phases, all additive + gated + verified:
   from our data-driven SCENES framework. The safe, better version of the HF idea.
 - **Rejected:** React/@react-three/*, Vite, TF.js handpose, client-side HF token, the
   one-command clone+npm-on-prod. Ideas kept; toolchain dropped.
+- **P11 — Panel/kiosk framework (started).** `panel-kiosk.js`: a floating, draggable,
+  resizable **iframe kiosk** (real DOM overlay in FLAT view; immersive-WebXR can't iframe,
+  so it defers in VR — `window.__xrPresenting` flag). Golden-★ wishlist bar wired to the 3
+  perspectives (Percy/DrXR/Alethia → `/api/wishlist` agent tag). In `/dojo/` (🖼 button) +
+  `/egg/` (🖼 Kiosk button). NEXT: in-VR panel as a texture-plane (screenshot/stream of the
+  page) + adjustable 3D UI panels with the perspective stars.
+- **P12 — Percy evolution.** The helper bot's "what would help?" → perspective-tagged wishes
+  (which lens: bug/render/wisdom), shown back in a Hall-of-Scrolls panel.
 
 ## Open questions (decide as we learn)
 - Guest multiplayer? (WS requires login today — loosening is a security call, not a default.)
