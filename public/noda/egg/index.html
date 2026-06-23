@@ -139,6 +139,7 @@
     var pickable = [], raycaster, tempMatrix, controllers = [], headRig = null, infoGroup = null, wishGroup = null, byId = {};
     var dolly = null, clock = null, _tv = null, _tv2 = null, _tq = null, turnReady = true;   // locomotion rig
     var cypher = null;   // Percy helper bot
+    var statusPanel = null, statusTimer = null;   // auto-check status panel
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
 
     function loadThree(cb){
@@ -245,6 +246,7 @@
         if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
         if (infoGroup) infoGroup.quaternion.copy(_tq);
         if (wishGroup) wishGroup.quaternion.copy(_tq);
+        if (statusPanel) statusPanel.group.quaternion.copy(_tq);
         renderer.render(scene, camera);
       });
       window.addEventListener('resize', function(){
@@ -346,6 +348,7 @@
       hdr.position.set(0, 0.11, 0); wristMenu.add(hdr);
       var cats = [
         { t: '★  Wish panel', c: '#F5BE4F', a: spawnWishPanelVR },
+        { t: '📟  Status', c: '#36e6ff', a: spawnStatusPanel },
         { t: '📤  Uploader', c: '#9be86a', a: catUploader },
         { t: '🖥  Share screen', c: '#7fe0c0', a: catShare },
         { t: '⌨  Terminal', c: '#36e6ff', a: catTerminal }
@@ -402,6 +405,36 @@
       spawnInFront(g);
     }
 
+    // 📟 auto-check status panel — rounded glowing billboard, re-checks every 4s
+    function spawnStatusPanel(){
+      if (statusPanel){ checkStatus(); return; }
+      var gp = glowPanel('#36e6ff', 0.95, 0.62); gp.render([{ t:'📟 SYSTEM — checking…', color:'#9fe8ff', size:26 }]);
+      var g = new THREE.Group(); g.add(gp.mesh);
+      var cls = textPanel([{ t:'✕ close', size:16, color:'#ffb3b3' }], '#ff5470', 0.3, 0.085); cls.position.set(0,-0.36,0.003); cls.userData = { action: closeStatus }; g.add(cls); pickable.push(cls);
+      g.position.set(0, 1.55, -1.5); scene.add(g);   // centre of the scene, in front of the user
+      statusPanel = { group: g, gp: gp, close: cls };
+      checkStatus(); statusTimer = setInterval(checkStatus, 4000);
+    }
+    function closeStatus(){ if (!statusPanel) return; clearInterval(statusTimer); statusTimer = null; var k = pickable.indexOf(statusPanel.close); if (k>=0) pickable.splice(k,1); scene.remove(statusPanel.group); statusPanel = null; }
+    function checkStatus(){
+      if (!statusPanel) return;
+      Promise.all([
+        fetch('/api/health', {cache:'no-store'}).then(function(r){ return r.status; }).catch(function(){ return 0; }),
+        fetch('/api/rooms', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ return (j.rooms||j||[]).length||0; }).catch(function(){ return '?'; }),
+        fetch('/api/wishlist', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ return (j.wishes||[]).length||0; }).catch(function(){ return '?'; })
+      ]).then(function(res){
+        var ok = res[0] === 200;
+        if (!statusPanel) return;
+        statusPanel.gp.render([
+          { t:'📟 WORLD-TREE · live', color:'#9fe8ff', size:26 },
+          { t:(ok?'✓':'✗')+' server /api/health: '+(res[0]||'down'), color: ok?'#6effa0':'#ff7a7a', size:20 },
+          { t:'◆ rooms registered: '+res[1], color:'#cfe9ff', size:20 },
+          { t:'★ wishes on the scroll: '+res[2], color:'#F5BE4F', size:20 },
+          { t:'auto-checks every 4s · ✕ to close', color:'#8a93a6', size:15 }
+        ]);
+      });
+    }
+
     function catUploader(){
       // real: pick an image -> texture it onto a plane spawned in front of you
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
@@ -445,6 +478,24 @@
       var lbl = textPanel([{ t:'⌨ devterm', color:'#36e6ff', size:20 }, { t:'xibudojo.com/devterm/', size:15, color:'#9fe8ff' }, { t:'live texture + input: Phase 3', size:13, color:'#8a93a6' }], '#36e6ff', 0.72, 0.42);
       lbl.position.set(0, 0, 0.002); g.add(lbl);
       spawnInFront(g);
+    }
+
+    // rounded, glowing billboard panel (emissive look via toneMapped:false + canvas glow)
+    function roundRect(x, X, Y, W, H, r){ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+W,Y,X+W,Y+H,r); x.arcTo(X+W,Y+H,X,Y+H,r); x.arcTo(X,Y+H,X,Y,r); x.arcTo(X,Y,X+W,Y,r); x.closePath(); }
+    function glowPanel(accent, w, h){
+      var cw = 512, ch = Math.round(512*(h/w)), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      var x = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv);
+      var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false }));
+      function render(lines){
+        x.clearRect(0,0,cw,ch);
+        roundRect(x, 7,7, cw-14, ch-14, 30); x.fillStyle = 'rgba(9,15,23,0.93)'; x.fill();
+        x.lineWidth = 5; x.strokeStyle = accent; x.shadowColor = accent; x.shadowBlur = 20; x.stroke(); x.shadowBlur = 0;
+        x.textAlign = 'left'; x.textBaseline = 'top'; var y = 30;
+        (lines||[]).forEach(function(ln){ x.font = (ln.size||24) + 'px system-ui'; x.fillStyle = ln.color || '#dfe7f2';
+          x.shadowColor = ln.color || accent; x.shadowBlur = (ln.glow==null?12:ln.glow); x.fillText(ln.t, 34, y); y += (ln.size||24)+14; });
+        x.shadowBlur = 0; tex.needsUpdate = true;
+      }
+      return { mesh: m, render: render };
     }
 
     // a flat text panel (canvas texture on a plane)
