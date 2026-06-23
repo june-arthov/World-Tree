@@ -130,6 +130,7 @@ function loadScene(name){
   camera.position.set(S.spawn[0], S.spawn[1], S.spawn[2]); yaw = Math.PI; pitch = 0;
   document.getElementById('scene-name').textContent = S.name;
   Object.keys(peers).forEach(function(id){ var p = peers[id]; if (p && p.g) p.g.visible = (p.scene === current); });
+  if (typeof updatePresence === 'function') updatePresence();
 }
 
 function tunnelTo(target){
@@ -199,6 +200,7 @@ function moveAndCheck(dt){
 function render(){
   var dt = clock ? clock.getDelta() : 0.016;
   if (!transitioning) { moveAndCheck(dt); sendMove(); }
+  interpPeers(dt);
   if (particles) particles.rotation.y += dt*0.02;
   renderer.render(scene, camera);
 }
@@ -243,33 +245,50 @@ function connectMultiplayer(){
   };
 }
 
+function colorFor(id){ var h=0; for(var i=0;i<(id||'x').length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',55%,62%)'); }
 function ensurePeer(id, name){
   if (!id || peers[id]) return;
+  var col = colorFor(id), hex = '#'+col.getHexString();
   var g = new THREE.Group();
-  var head = new THREE.Mesh(new THREE.SphereGeometry(0.16,18,14), new THREE.MeshStandardMaterial({color:0xcaa46a,emissive:0x3a2c18,roughness:0.5}));
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.16,18,14), new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.2,roughness:0.5}));
   head.position.y = 1.5; g.add(head);
-  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,0.7,10), new THREE.MeshStandardMaterial({color:0x8a6f4e,roughness:0.8}));
-  body.position.y = 1.0; g.add(body);
+  // little nose so head-facing/pitch reads
+  var nose = new THREE.Mesh(new THREE.ConeGeometry(0.05,0.12,8), new THREE.MeshStandardMaterial({color:col})); nose.rotation.x = Math.PI/2; nose.position.set(0,1.5,0.17); head.add(nose); nose.position.set(0,0,0.17);
+  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,0.7,10), new THREE.MeshStandardMaterial({color:col,roughness:0.85})); body.position.y = 1.0; g.add(body);
   var cv=document.createElement('canvas'); cv.width=256; cv.height=64; var cx=cv.getContext('2d');
-  cx.fillStyle='rgba(8,11,18,0.7)'; cx.fillRect(0,0,256,64); cx.fillStyle='#caa46a'; cx.font='28px system-ui'; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText((name||'traveler').slice(0,16),128,34);
+  cx.fillStyle='rgba(8,11,18,0.7)'; cx.fillRect(0,0,256,64); cx.fillStyle=hex; cx.font='28px system-ui'; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText((name||'traveler').slice(0,16),128,34);
   var tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true})); tag.scale.set(0.7,0.18,1); tag.position.y=1.95; g.add(tag);
   peersGroup.add(g);
-  peers[id] = { g: g, scene: null };
+  peers[id] = { g: g, head: head, scene: null, name: name||'traveler', tp: new THREE.Vector3(0,0,0), tRotY: 0, tPitch: 0 };
+  updatePresence();
 }
-function removePeer(id){ var p=peers[id]; if(!p)return; peersGroup.remove(p.g); delete peers[id]; if(netReady) netStatus('multiplayer on · '+Object.keys(peers).length+' here'); }
+function removePeer(id){ var p=peers[id]; if(!p)return; peersGroup.remove(p.g); delete peers[id]; updatePresence(); }
 function movePeer(id, pos, rot, animState){
-  var p = peers[id]; if(!p || !pos) return;
-  p.g.position.set(pos.x||0, 0, pos.z||0);
-  if (rot) p.g.rotation.y = rot.y||0;
-  p.scene = animState || null;
-  p.g.visible = (p.scene === current);   // per-scene presence
+  var p = peers[id]; if(!p) return;
+  if (pos){ p.tp.set(pos.x||0, (pos.y!=null?pos.y:1.6)-1.6, pos.z||0); }
+  if (rot){ p.tRotY = rot.y||0; p.tPitch = Math.max(-1.2, Math.min(1.2, rot.x||0)); }
+  var sc = p.scene; p.scene = animState || null; p.g.visible = (p.scene === current);
+  if (sc !== p.scene) updatePresence();
+}
+function interpPeers(dt){
+  var k = Math.min(1, dt*12);
+  for (var id in peers){ var p = peers[id]; if (!p.g.visible) continue;
+    p.g.position.lerp(p.tp, k);
+    p.g.rotation.y += (p.tRotY - p.g.rotation.y) * k;
+    if (p.head) p.head.rotation.x += (p.tPitch - p.head.rotation.x) * k;
+  }
+}
+function updatePresence(){
+  if (!netReady) return;
+  var here = []; for (var id in peers){ if (peers[id].scene === current) here.push(peers[id].name); }
+  netStatus(here.length ? ('● '+here.length+' here: '+here.slice(0,4).join(', ')+(here.length>4?'…':'')) : 'multiplayer on · you are alone in '+SCENES[current].name);
 }
 function sendMove(){
   if (!netReady || !ws || ws.readyState !== 1) return;
   var now = Date.now(); if (now - lastSend < 110) return; lastSend = now;
   ws.send(JSON.stringify({ type:'player-move',
     position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
-    rotation: { x: 0, y: yaw, z: 0 }, animState: current }));   // scene rides in animState
+    rotation: { x: pitch, y: yaw, z: 0 }, animState: current }));   // scene rides in animState; pitch = head look
 }
 addEventListener('beforeunload', function(){ try{ ws && ws.close(); }catch(e){} });
 
