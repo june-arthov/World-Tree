@@ -20,6 +20,7 @@
   #hint2{font-size:11px;color:#9fb0c8;text-shadow:0 1px 4px #000;}
   #vrbtn{position:fixed;z-index:11;right:12px;bottom:12px;display:none;background:#5fb8c9;color:#06222a;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
   #voicebtn{position:fixed;z-index:11;right:12px;bottom:60px;display:none;background:#3d9950;color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
+  #askbtn{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:14px;display:none;background:#143d20;color:#9be86a;border:1px solid #3d9950;border-radius:20px;padding:9px 16px;font-size:13px;cursor:pointer;}
   #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;}
   /* mobile walk pad */
   #walk{position:fixed;z-index:12;left:18px;bottom:18px;width:78px;height:78px;border-radius:50%;background:rgba(202,164,106,.18);border:2px solid rgba(202,164,106,.5);display:none;align-items:center;justify-content:center;color:#caa46a;font-size:24px;user-select:none;-webkit-user-select:none;}
@@ -32,6 +33,7 @@
 <button id="vrbtn">Enter VR</button>
 <button id="voicebtn">🎙 Voice</button>
 <div id="walk">▲</div>
+<button id="askbtn">💬 Percy</button>
 
 <div id="load">
   <canvas id="bill" width="560" height="260"></canvas>
@@ -40,6 +42,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/cypher-helper.js"></script>
 <script>
 (function(){
 'use strict';
@@ -63,7 +66,7 @@ function drawBill(){
 drawBill();
 
 // ───────── three.js world ─────────
-var renderer, scene, camera, sceneRoot, particles, clock, raf;
+var renderer, scene, camera, sceneRoot, particles, clock, raf, cypher = null;
 var keys = {}, yaw = 0, pitch = 0, doors = [], transitioning = false, started = false;
 var walkHeld = false, touchLook = null;
 
@@ -205,6 +208,7 @@ function render(){
   if (!transitioning) { moveAndCheck(dt); sendMove(); }
   interpPeers(dt);
   if (particles) particles.rotation.y += dt*0.02;
+  if (cypher) cypher.update(dt);
   renderer.render(scene, camera);
 }
 
@@ -328,7 +332,19 @@ document.getElementById('enter').onclick = function(){
   cancelAnimationFrame(billRAF);
   document.getElementById('load').style.display='none';
   document.getElementById('hud').style.display='flex';
-  try { initThree(); connectMultiplayer(); } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
+  try {
+    initThree(); connectMultiplayer();
+    if (window.CypherHelper) cypher = CypherHelper.mount({ scene: scene, camera: camera, agent: 'percy-dojo',
+      sceneName: function(){ return SCENES[current] ? SCENES[current].name : 'the dojo'; }, position: [2.4, 1.4, -3],
+      tips: {
+        'Courtyard': ["kzzzt! drag to look, hold ▲ (or WASD) to walk. walk into a glowing door to travel.", "the DOJO door takes you inward — try it!"],
+        'Dojo': ["three doors here: Courtyard, Open Sky, Backroom. walk into one.", "tap me (💬 Percy) and tell Merlin what'd make this room better."],
+        'Open Sky': ["no ceiling here — it's the sky. wander the platforms.", "what should live in the open sky? tap me to wish it."],
+        'Backroom': ["the quiet room. the DOJO door leads back."],
+        default: ["kzzzt! i'm Percy — tap 💬 Percy anytime to suggest an upgrade."]
+      } });
+    var ab = document.getElementById('askbtn'); if (ab){ ab.style.display = 'block'; ab.onclick = function(){ if (cypher) cypher.suggest(); }; }
+  } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
   var cv = document.getElementById('c'); if (cv.requestPointerLock) cv.requestPointerLock();
 };
 })();

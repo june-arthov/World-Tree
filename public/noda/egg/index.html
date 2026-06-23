@@ -7,6 +7,7 @@
   <!-- Noda API is optional: present when opened inside Noda, ignored in a plain browser.
        The shell renders the space either way — that is how it cracks the chicken/egg. -->
   <script src="https://noda.io/api/includes/noda.js" onerror="window.__noNoda=true"></script>
+  <script src="/cypher-helper.js"></script>
   <style>
     *{box-sizing:border-box;}
     html,body{margin:0;height:100%;background:#080a10;color:#e7ecf5;font:15px/1.5 system-ui,sans-serif;overflow:hidden;}
@@ -134,6 +135,7 @@
     var renderer, scene, camera, vrBuilt = false;
     var pickable = [], raycaster, tempMatrix, controllers = [], headRig = null, infoGroup = null, wishGroup = null, byId = {};
     var dolly = null, clock = null, _tv = null, _tv2 = null, _tq = null, turnReady = true;   // locomotion rig
+    var cypher = null;   // Percy helper bot
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
 
     function loadThree(cb){
@@ -219,13 +221,21 @@
         gm.rotation.x = -Math.PI/2; grip.add(gm); dolly.add(grip);
       });
       buildWristMenu();   // ring/bar menu on the left controller (toggle with X/Y)
+      if (window.CypherHelper) cypher = CypherHelper.mount({ scene: scene, camera: camera, pickable: pickable, agent: 'percy-egg',
+        sceneName: function(){ return 'the lattice'; }, position: [1.7, 1.4, -1.8],
+        tips: { 'the lattice': [
+          "kzzzt! point at a node + trigger to read it; point at Percy ★ to wish.",
+          "open the wrist menu with X or Y — uploader, share-screen, terminal.",
+          "grip to grab a node and move it; the links follow.",
+          "thumbstick to glide; the other stick snap-turns."
+        ] } });
 
       renderer.xr.addEventListener('sessionstart', function(){ renderer.domElement.style.display = 'block'; setLED('active'); document.getElementById('ctx').textContent = 'in VR — point & trigger to select · point at Percy to wish'; });
       renderer.xr.addEventListener('sessionend', function(){ renderer.domElement.style.display = 'none'; setLED('ready'); document.getElementById('ctx').textContent = 'exited VR'; });
 
       renderer.setAnimationLoop(function(){
         var dt = clock ? clock.getDelta() : 0.016;
-        locomote(dt); pollMenu(); reflowLinks();
+        locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
         if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
