@@ -16,9 +16,14 @@
     button.primary{background:#5fb8c9;color:#06222a;border-color:#5fb8c9;font-weight:600;}
     #status{margin-top:12px;padding:9px 12px;border-radius:8px;background:#141a26;border:1px solid #233044;font-size:13px;}
     #status.err{border-color:#ff5470;color:#ffb3c0;}
-    #log{margin-top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#9fb0c8;max-height:42vh;overflow:auto;
+    #log{margin-top:10px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#9fb0c8;max-height:38vh;overflow:auto;
       background:#0b0e15;border:1px solid #1c2433;border-radius:8px;padding:10px;white-space:pre-wrap;}
     .pill{display:inline-block;background:#1b2230;border:1px solid #2f3a4a;border-radius:20px;padding:3px 10px;font-size:12px;margin-right:6px;color:#cfe9ff;}
+    .panel{margin-top:12px;padding:10px 12px;background:#121826;border:1px solid #233044;border-radius:10px;}
+    .prow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:5px 0;}
+    .prow label{font-size:12px;color:#8a93a6;min-width:70px;}
+    select,input[type=text],input#cn-title{background:#0e1018;color:#e7ecf5;border:1px solid #2f3a4a;border-radius:8px;padding:8px;font-size:13px;}
+    input[type=color]{width:38px;height:34px;border:1px solid #2f3a4a;border-radius:8px;background:#0e1018;padding:2px;}
   </style>
 </head>
 <body>
@@ -33,6 +38,34 @@
   <div style="margin-top:8px;">
     <span class="pill" id="pill-user">user: …</span>
     <span class="pill" id="pill-ctx">noda: …</span>
+    <span class="pill" id="pill-map">map: …</span>
+  </div>
+
+  <div class="panel">
+    <div class="prow">
+      <label>Placement</label>
+      <select id="layout">
+        <option value="authored">as authored</option>
+        <option value="ring">ring (around me)</option>
+        <option value="grid">grid (in front)</option>
+      </select>
+      <select id="relto">
+        <option value="Origin">Origin</option>
+        <option value="User">relative to me</option>
+        <option value="Window">window</option>
+      </select>
+      <button id="btn-check">Consistency check</button>
+    </div>
+    <div class="prow">
+      <label>New node</label>
+      <input id="cn-title" type="text" placeholder="title" />
+      <select id="cn-shape">
+        <option>Ball</option><option>Box</option><option>Tetra</option><option>Cylinder</option>
+        <option>Diamond</option><option>Hourglass</option><option>Plus</option><option>Star</option>
+      </select>
+      <input id="cn-color" type="color" value="#5fb8c9" />
+      <button id="btn-create">Place in front of me</button>
+    </div>
   </div>
 
   <div id="status">Initialising…</div>
@@ -41,6 +74,45 @@
   <script>
     var MAP_URL = 'world-tree-map.json';   // same-origin (served beside this file)
     var idMap = {};                         // local id -> Noda uuid
+    var _map = null;                        // last fetched map (for consistency check)
+
+    // placement: resolve a node's location from the chosen layout + relativeTo
+    function placeFor(n, i, total){
+      var layout = (document.getElementById('layout')||{}).value || 'authored';
+      var rel = (document.getElementById('relto')||{}).value || 'Origin';
+      if (layout === 'ring'){
+        var a = (i/total)*Math.PI*2, r = 2.2;
+        return { x: Math.cos(a)*r, y: 1.5 + (i%3)*0.4, z: -1.5 + Math.sin(a)*r, relativeTo: rel };
+      }
+      if (layout === 'grid'){
+        var cols = 5, gx = (i%cols)-2, gy = Math.floor(i/cols);
+        return { x: gx*0.9, y: 2.4 - gy*0.8, z: -2.2, relativeTo: rel };
+      }
+      var L = n.location || {x:0,y:1.5,z:0};
+      return { x: L.x||0, y: L.y||1.5, z: L.z||0, relativeTo: (rel==='Origin'? (L.relativeTo||'Origin') : rel) };
+    }
+
+    // client-side consistency check (mirror of the build-time validator)
+    function validateMap(map){
+      var errors=[], warnings=[], ids={}, linked={};
+      map.nodes.forEach(function(n){ if(ids[n.id]) errors.push('duplicate id: '+n.id); ids[n.id]=1; if(!n.title) errors.push(n.id+': no title'); });
+      map.links.forEach(function(l,k){
+        if(!ids[l.from]) errors.push('link#'+k+': from "'+l.from+'" missing'); else linked[l.from]=1;
+        if(!ids[l.to]) errors.push('link#'+k+': to "'+l.to+'" missing'); else linked[l.to]=1;
+      });
+      map.nodes.forEach(function(n){ if(!linked[n.id]) warnings.push('orphan: '+n.id); });
+      return { errors:errors, warnings:warnings };
+    }
+    async function runCheck(){
+      var map = _map;
+      if (!map){ try{ map = await (await fetch(MAP_URL,{cache:'no-store'})).json(); }catch(e){ status('check: cannot load map — '+e,true); return; } }
+      var r = validateMap(map);
+      logln('── consistency check ──');
+      r.warnings.forEach(function(w){ logln('  ⚠ '+w); });
+      r.errors.forEach(function(e){ logln('  ✗ '+e); });
+      logln('  '+map.nodes.length+' nodes, '+map.links.length+' links · '+r.errors.length+' errors, '+r.warnings.length+' warnings');
+      status(r.errors.length ? ('🦉 '+r.errors.length+' consistency error(s) — see log') : '🦉 Q.E.D. — graph consistent ('+r.warnings.length+' warnings)', r.errors.length>0);
+    }
 
     function logln(m){ var el=document.getElementById('log'); el.textContent += m + '\n'; el.scrollTop = el.scrollHeight; }
     function status(m, err){ var el=document.getElementById('status'); el.textContent = m; el.className = err ? 'err' : ''; }
@@ -68,14 +140,17 @@
       try { map = await (await fetch(MAP_URL, {cache:'no-store'})).json(); }
       catch(e){ status('Could not load ' + MAP_URL + ' — ' + e, true); return; }
 
+      _map = map;
+      document.getElementById('pill-map').textContent = 'map: ' + map.nodes.length + 'n/' + map.links.length + 'l';
       logln('map: ' + map.nodes.length + ' nodes, ' + map.links.length + ' links');
       idMap = {};
 
-      // 1) nodes — capture the uuid Noda assigns
+      // 1) nodes — capture the uuid Noda assigns; apply chosen placement
       for (var i=0;i<map.nodes.length;i++){
         var n = map.nodes[i];
         try {
-          var created = await window.noda.createNode(nodeProps(n));
+          var props = nodeProps(n); props.location = placeFor(n, i, map.nodes.length);
+          var created = await window.noda.createNode(props);
           idMap[n.id] = created && created.uuid;
           logln('  + node ' + n.title + '  -> ' + (idMap[n.id]||'(no uuid)'));
         } catch(e){ logln('  ! node ' + n.title + ' failed: ' + e); }
@@ -110,6 +185,22 @@
       } catch(e){ status('spawn failed: ' + e, true); }
     }
 
+    async function createCustom(){
+      if (!window.noda || !window.noda.isInstalled()){ status('Open from inside Noda on the headset.', true); return; }
+      var title = (document.getElementById('cn-title').value||'').trim();
+      if (!title){ document.getElementById('cn-title').focus(); return; }
+      var shape = document.getElementById('cn-shape').value, color = document.getElementById('cn-color').value;
+      try {
+        var c = await window.noda.createNode(nodeProps({
+          title:title, color:color, shape:shape, size:1,
+          notes:'created in-session', location:{x:0,y:1.4,z:-1.4,relativeTo:'User'}
+        }));
+        logln('created "' + title + '" (' + shape + ') -> ' + (c&&c.uuid));
+        status('Placed "' + title + '" in front of you.');
+        document.getElementById('cn-title').value = '';
+      } catch(e){ status('create failed: ' + e, true); }
+    }
+
     async function clearScene(){
       if (!window.noda || !window.noda.isInstalled()){ return; }
       try { await window.noda.clearMap(); idMap={}; logln('scene cleared'); status('Scene cleared.'); }
@@ -120,6 +211,8 @@
       document.getElementById('btn-build').onclick = buildFromMap;
       document.getElementById('btn-terminal').onclick = spawnTerminal;
       document.getElementById('btn-clear').onclick = clearScene;
+      document.getElementById('btn-check').onclick = runCheck;
+      document.getElementById('btn-create').onclick = createCustom;
 
       if (!window.noda){ status('noda.js did not load (no VR context). This page is meant to run inside the Noda app.', true);
         document.getElementById('pill-ctx').textContent = 'noda: not loaded'; return; }

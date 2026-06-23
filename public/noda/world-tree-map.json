@@ -10,7 +10,7 @@
       "size": 1.6,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Supreme Architect & Mythos Holder. Dreams the shape; bridges Entelechy to 3D. Real Claude-API agent (/api/merlin/ask).",
+      "notes": "Supreme Architect & Mythos Holder. Dreams the shape; bridges Entelechy to 3D. Real Claude-API agent (/api/merlin/ask). Guards the MyScape Chest + the DreamSeeds.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 0,
@@ -28,7 +28,7 @@
       "size": 1.3,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "The owl, Merlin's measure & counterweight (anarchaform). Measures, verifies, questions the form. Q.E.D. or back to the bath.",
+      "notes": "The owl, Merlin's measure & counterweight (anarchaform). Measures, verifies, questions form. Runs the consistency checks. Q.E.D. or back to the bath.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 1.4,
@@ -100,7 +100,7 @@
       "size": 1.2,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Persistent dev terminal (tmux session \"main\" + POEM). Survives drops; same session across headsets, real-time or on delay.",
+      "notes": "Persistent dev terminal (tmux \"main\" + POEM auto-resume). Survives drops; same session across headsets, real-time or on delay.",
       "pageUrl": "https://xibudojo.com/devterm/",
       "location": {
         "x": 0,
@@ -136,7 +136,7 @@
       "size": 1.1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "3D social rooms & scapes (browser + VR). The spatial layer CiviCraft will map onto.",
+      "notes": "3D social rooms & scapes (browser + WebXR). The live OurScape surface today.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 1.7,
@@ -154,12 +154,210 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "The wishlist Merlin reads (/api/wishlist). Priority Star wishes land here.",
+      "notes": "The wishlist Merlin reads (/api/wishlist). Priority-Star wishes land here.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 0,
         "y": 2.5,
         "z": -0.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "noda",
+      "title": "Noda Workspace",
+      "color": "#5fb8c9",
+      "shape": "Hourglass",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "This shared VR workspace (Meta Quest). Walkable node/link graph of the team + projects.",
+      "pageUrl": "https://xibudojo.com/noda/",
+      "location": {
+        "x": 0,
+        "y": 0.6,
+        "z": -2.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamball",
+      "title": "DREAM.ball",
+      "color": "#b59cff",
+      "shape": "Ball",
+      "size": 2,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "6-phase 3D imagination→manifestation spatial OS: Identikey→Hyper-sigil→MyScape→DreamSeed→Sandbox→Dragonball. Culmination = forking shared DREAM.balls into collaborative skill trees.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 3.5,
+        "z": -3.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "identikey",
+      "title": "Identikey",
+      "color": "#6ec0ff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Phase I — assigns a 16-dim learnable identity to every primitive so each object carries its own history + mythos.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.4,
+        "y": 3.1,
+        "z": -3.3,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "hypersigil",
+      "title": "Hyper-sigil",
+      "color": "#ff7ad9",
+      "shape": "Star",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Phase II — outward-facing guild-symbol portals via alpha-channeled video fogs anchored to the user camera.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.3,
+        "y": 4.4,
+        "z": -3.5,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "myscape",
+      "title": "MyScape",
+      "color": "#7fe0c0",
+      "shape": "Ball",
+      "size": 1.4,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Phase III — the PRIVATE sanctuary. A Tron-like sphere \"inside the user's skull.\" Guarded by Merlin (the MyScape Chest).",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.3,
+        "y": 4.4,
+        "z": -3.5,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamseed",
+      "title": "DreamSeed",
+      "color": "#9be86a",
+      "shape": "Tetra",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Phase IV — shining mythos crystals that harness AI agents to a project's persona, goals, and team roles. (dreamseed-registry.js exists.)",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.4,
+        "y": 3.1,
+        "z": -3.3,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "sandbox",
+      "title": "Sandbox",
+      "color": "#d4af37",
+      "shape": "Box",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Phase V — Priority-Star wishes anchored to the HTML; Merlin prioritizes the geometric lattice of meaning.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.5,
+        "y": 2.5,
+        "z": -3.7,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dragonball",
+      "title": "Dragonball",
+      "color": "#ff8c3b",
+      "shape": "Star",
+      "size": 1.3,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Phase VI — digital imagination → real-world production/services/fulfillment. Forking of consciousness into shared DREAM.balls.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.5,
+        "y": 2.5,
+        "z": -3.7,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "ourscape",
+      "title": "OurScape",
+      "color": "#ffa64d",
+      "shape": "Ball",
+      "size": 1.4,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The SHARED, multiplayer counterpart of MyScape — the social VR space the whole team inhabits together. Built on the multiplayer-VR-web stack; lives in Rooms/Scapes today.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.7,
+        "y": 3.7,
+        "z": -2.5,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamfields",
+      "title": "DreamFields",
+      "color": "#88a0ff",
+      "shape": "Plus",
+      "size": 1.3,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The spatial substrate both scapes grow in — the field/environment system (target: 4D Gaussian-splat fields + Nanite-like octree LOD, per the rendering spec).",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 2.2,
+        "z": -4.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "mvrw",
+      "title": "Multiplayer VR Web",
+      "color": "#36e6ff",
+      "shape": "Cylinder",
+      "size": 1.3,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The cross-project engine: Three.js r128 + WebXR (VR) + custom WebSocket room multiplayer + WebRTC P2P voice + GLB avatars. The working mechanic under every scape.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 1,
+        "z": -3.1,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -207,46 +405,6 @@
       "trail": "None"
     },
     {
-      "from": "merlin",
-      "to": "wishlist",
-      "title": "reads",
-      "color": "#F5BE4F",
-      "shape": "Solid",
-      "size": 1,
-      "curve": "CUp",
-      "trail": "None"
-    },
-    {
-      "from": "archimedes",
-      "to": "terminal",
-      "title": "audits",
-      "color": "#5fb8c9",
-      "shape": "Solid",
-      "size": 1,
-      "curve": "None",
-      "trail": "None"
-    },
-    {
-      "from": "percy",
-      "to": "rooms",
-      "title": "watches",
-      "color": "#3d9950",
-      "shape": "Solid",
-      "size": 1,
-      "curve": "None",
-      "trail": "None"
-    },
-    {
-      "from": "drxr",
-      "to": "rooms",
-      "title": "renders",
-      "color": "#c07030",
-      "shape": "Solid",
-      "size": 1,
-      "curve": "None",
-      "trail": "None"
-    },
-    {
       "from": "terminal",
       "to": "dashboard",
       "title": "workspace",
@@ -265,6 +423,196 @@
       "size": 1,
       "curve": "None",
       "trail": "None"
+    },
+    {
+      "from": "archimedes",
+      "to": "terminal",
+      "title": "audits",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "noda",
+      "to": "terminal",
+      "title": "embeds",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "Ball"
+    },
+    {
+      "from": "dreamball",
+      "to": "identikey",
+      "title": "phase I",
+      "color": "#6ec0ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball",
+      "to": "hypersigil",
+      "title": "phase II",
+      "color": "#ff7ad9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball",
+      "to": "myscape",
+      "title": "phase III",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball",
+      "to": "dreamseed",
+      "title": "phase IV",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball",
+      "to": "sandbox",
+      "title": "phase V",
+      "color": "#d4af37",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball",
+      "to": "dragonball",
+      "title": "phase VI",
+      "color": "#ff8c3b",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "CUp",
+      "trail": "None"
+    },
+    {
+      "from": "myscape",
+      "to": "ourscape",
+      "title": "private ⟷ shared",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "SUp",
+      "trail": "None"
+    },
+    {
+      "from": "dreamfields",
+      "to": "myscape",
+      "title": "substrate",
+      "color": "#88a0ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "CDown",
+      "trail": "None"
+    },
+    {
+      "from": "dreamfields",
+      "to": "ourscape",
+      "title": "substrate",
+      "color": "#88a0ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "CDown",
+      "trail": "None"
+    },
+    {
+      "from": "ourscape",
+      "to": "mvrw",
+      "title": "built on",
+      "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "mvrw",
+      "to": "rooms",
+      "title": "powers",
+      "color": "#36e6ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "merlin",
+      "to": "myscape",
+      "title": "guards",
+      "color": "#7170ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "CUp",
+      "trail": "None"
+    },
+    {
+      "from": "merlin",
+      "to": "dreamseed",
+      "title": "guardian",
+      "color": "#7170ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamseed",
+      "to": "merlin",
+      "title": "harnesses agents",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "SDown",
+      "trail": "None"
+    },
+    {
+      "from": "sandbox",
+      "to": "wishlist",
+      "title": "priority star",
+      "color": "#d4af37",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dragonball",
+      "to": "rooms",
+      "title": "manifests",
+      "color": "#ff8c3b",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "archimedes",
+      "to": "dreamball",
+      "title": "consistency",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "SUp",
+      "trail": "Ring"
     }
   ]
 }
