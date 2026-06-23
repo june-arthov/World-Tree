@@ -140,6 +140,7 @@
     var dolly = null, clock = null, _tv = null, _tv2 = null, _tq = null, turnReady = true;   // locomotion rig
     var cypher = null;   // Percy helper bot
     var statusPanel = null, statusTimer = null;   // auto-check status panel
+    var editPanel = null, editTimer = null;        // edit-mode upgrade loop (20s)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
 
     function loadThree(cb){
@@ -161,7 +162,7 @@
     }
 
     function buildScene(){
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });   // preserve = screenshots for the edit loop
       renderer.setPixelRatio(window.devicePixelRatio || 1);
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.xr.enabled = true;
@@ -247,6 +248,7 @@
         if (infoGroup) infoGroup.quaternion.copy(_tq);
         if (wishGroup) wishGroup.quaternion.copy(_tq);
         if (statusPanel) statusPanel.group.quaternion.copy(_tq);
+        if (editPanel) editPanel.group.quaternion.copy(_tq);
         renderer.render(scene, camera);
       });
       window.addEventListener('resize', function(){
@@ -349,6 +351,7 @@
       var cats = [
         { t: '★  Wish panel', c: '#F5BE4F', a: spawnWishPanelVR },
         { t: '📟  Status', c: '#36e6ff', a: spawnStatusPanel },
+        { t: '🛠  Edit Mode', c: '#caa46a', a: spawnEditPanel },
         { t: '📤  Uploader', c: '#9be86a', a: catUploader },
         { t: '🖥  Share screen', c: '#7fe0c0', a: catShare },
         { t: '⌨  Terminal', c: '#36e6ff', a: catTerminal }
@@ -433,6 +436,39 @@
           { t:'auto-checks every 4s · ✕ to close', color:'#8a93a6', size:15 }
         ]);
       });
+    }
+
+    // 🛠 EDIT MODE — the self-upgrade loop: screenshot (stored) + Merlin analysis of
+    // scene + recent wishes, every 20s, surfaced through Percy. Gated to the panel being
+    // open (close stops it) — bounds the Merlin calls.
+    function wrap38(t){ var w = (t||'').split(' '), l = '', o = []; for (var i=0;i<w.length;i++){ if ((l+w[i]).length > 38){ o.push(l); l = w[i]+' '; } else l += w[i]+' '; } if (l.trim()) o.push(l); return o; }
+    function spawnEditPanel(){
+      if (editPanel){ runEditCheck(); return; }
+      var gp = glowPanel('#caa46a', 1.0, 0.66); gp.render([{ t:'🛠 EDIT MODE — starting the upgrade loop…', color:'#ffd9a6', size:22 }]);
+      var g = new THREE.Group(); g.add(gp.mesh);
+      var cls = textPanel([{ t:'✕ close', size:16, color:'#ffb3b3' }], '#ff5470', 0.3, 0.085); cls.position.set(0,-0.38,0.003); cls.userData = { action: closeEdit }; g.add(cls); pickable.push(cls);
+      g.position.set(0, 1.5, -1.7); scene.add(g);
+      editPanel = { group: g, gp: gp, close: cls };
+      runEditCheck(); editTimer = setInterval(runEditCheck, 20000);
+    }
+    function closeEdit(){ if (!editPanel) return; clearInterval(editTimer); editTimer = null; var k = pickable.indexOf(editPanel.close); if (k>=0) pickable.splice(k,1); scene.remove(editPanel.group); editPanel = null; }
+    function runEditCheck(){
+      if (!editPanel) return;
+      if (cypher && cypher.speak) cypher.speak("kzzzt — scanning the scene for upgrades…");
+      try { var shot = renderer.domElement.toDataURL('image/jpeg', 0.4); fetch('/api/percy/capture', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ screenshot: shot, room: 'eggshell-lattice' }) }).catch(function(){}); } catch(e){}
+      fetch('/api/wishlist', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        var recent = (j.wishes||[]).slice(-5).map(function(w){ return w.text||''; });
+        var prompt = "You are Percy reviewing the VR UI scene 'the lattice'. Recent wishes: " + (recent.join(' | ') || 'none') + ". In ONE concise line (max 16 words), suggest the next UI/UX upgrade.";
+        return fetch('/api/merlin/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: prompt, room: 'eggshell' }) })
+          .then(function(r){ return r.json(); }).then(function(m){ return { sug: (m.text || m.error || '(no reply)'), n: (j.wishes||[]).length }; });
+      }).then(function(d){
+        if (!editPanel) return;
+        var lines = [{ t:'🛠 EDIT MODE · upgrade loop', color:'#ffd9a6', size:23 }, { t:'Merlin suggests:', color:'#9fe8ff', size:17 }];
+        wrap38(d.sug).slice(0,4).forEach(function(s){ lines.push({ t: s, color:'#dfe7f2', size:18 }); });
+        lines.push({ t:'★ '+d.n+' wishes · 📸 captured · every 20s · ✕', color:'#8a93a6', size:14 });
+        editPanel.gp.render(lines);
+        if (cypher && cypher.speak) cypher.speak("kzzzt! fresh upgrade idea is on the Edit panel.");
+      }).catch(function(){ if (editPanel) editPanel.gp.render([{ t:'🛠 EDIT MODE', color:'#ffd9a6', size:23 }, { t:'check failed — retry in 20s', color:'#ffb3b3', size:18 }]); });
     }
 
     function catUploader(){
