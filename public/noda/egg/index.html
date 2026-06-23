@@ -50,7 +50,9 @@
   <div id="hint">drag to pan · pinch / wheel to zoom · tap a node</div>
 
   <script>
-    var MAP_URL = '../world-tree-map.json';
+    // ?map=NAME loads ../NAME.json (e.g. /egg?map=sifu-xibu-scape); default = world-tree
+    var _mapName = (new URLSearchParams(location.search).get('map') || 'world-tree-map').replace(/[^a-z0-9_-]/gi, '');
+    var MAP_URL = '../' + _mapName + '.json';
     var SCALE = 60, R = 13, svg = document.getElementById('svg');
     var map = null, vb = {x:0,y:0,w:100,h:100};
 
