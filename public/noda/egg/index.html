@@ -147,13 +147,23 @@
     var fpsVal = 0, _fpsFrames = 0, _fpsAcc = 0;   // Dr XR diagnostics
     var scrollsPanel = null;                        // Hall of Scrolls (the wishes, read back)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
-    var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
+    var latticeGroup = null, portalGroup = null, worldGroup = null, portalBusy = false;        // scape swap + portals + world-doors
     var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false, _wv = null, _wq = null;  // multiplayer
     var micLevel = 0, _micAnalyser = null, _micData = null, micOn = false;   // voice → jaw (Dr XR rig)
     var handJoints = [[],[]], _handPoints = [null, null];                     // native XRHand (spectral-blue) + networked fingers
-    var BUILD = 'egg-mp-hands-2026-06-24';                                    // build stamp — read it in-scene to confirm fresh load
+    var BUILD = 'egg-worlddoors-2026-06-24';                                  // build stamp — read it in-scene to confirm fresh load
     var statusSprite = null, _statusCv = null, _statusCtx = null, _statusT = 0;
     var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 }, { name:'poem-connectome-scape', label:'🏺 Palace of Memory', color:0x9fe8ff }, { name:'signalscroll-scape', label:'📜 SignalScroll', color:0xcaa46a } ];
+    // WORLD DOORS — doorways to the OTHER project scenes (separate apps). Walk through / point+trigger = travel.
+    // Honest: crossing a world-door is a navigation (you re-enter that scene's own multiplayer). Presence
+    // carries across egg<->dojo (shared guest-WS + xr protocol); ballroom/landing are their own stacks.
+    var WORLDS = [
+      { url:'/dojo/',                    label:'🥋 Dojo',          color:0x6effa0 },
+      { url:'/dingdong/ballroom.html',   label:'💃 DingDong Ballroom', color:0xff7ad0 },
+      { url:'/scape/tetrahexel/',        label:'🔷 Tetrahexel',    color:0x6fd8ff },
+      { url:'/#dashboard',               label:'📦 Sovrian’s Box (login)', color:0xffd166 },
+      { url:'/',                         label:'🏠 Landing',       color:0xbfb0ff }
+    ];
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -190,7 +200,8 @@
       var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
 
       buildLattice(map);        // node spheres + labels + links, into a clearable group
-      setPortals(_mapName);     // doorways to the other scape(s)
+      setPortals(_mapName);     // doorways to the other scape(s) — front arc
+      setWorldDoors();          // doorways to the other WORLDS (dojo/ballroom/tetrahexel/box/landing) — back arc
       connectMultiplayer();     // perceive other travelers as glowing balls
 
       // ── avatar HEAD: a ball inside a null (group) — the spatial layer others will see ──
@@ -244,7 +255,9 @@
         window.__xrPresenting = renderer.xr.isPresenting;
         updateHands(frame);
         locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
-        if (!portalBusy && portalGroup){ camera.getWorldPosition(_tv); for (var pi=0; pi<portalGroup.children.length; pi++){ var pc = portalGroup.children[pi]; if (pc.userData && pc.userData.portal && _tv.distanceTo(pc.getWorldPosition(_tv2)) < 0.8){ pc.userData.action(); break; } } }
+        if (!portalBusy){ camera.getWorldPosition(_tv);
+          var doors = (portalGroup?portalGroup.children:[]).concat(worldGroup?worldGroup.children:[]);
+          for (var pi=0; pi<doors.length; pi++){ var pc = doors[pi]; if (pc.userData && pc.userData.portal && _tv.distanceTo(pc.getWorldPosition(_tv2)) < 0.8){ pc.userData.action(); break; } } }
         updateMic(); sendMove(dt); interpPeers(dt); updateStatus(dt);
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
@@ -310,6 +323,24 @@
           setTimeout(function(){ if (f) f.style.opacity = '0'; portalBusy = false; }, 200);
         }).catch(function(){ if (f) f.style.opacity = '0'; portalBusy = false; });
       }, 360);
+    }
+
+    // WORLD DOORS: a back arc (turn around from spawn) of doorways to the other scenes/apps.
+    function setWorldDoors(){
+      if (!worldGroup){ worldGroup = new THREE.Group(); scene.add(worldGroup); }
+      WORLDS.forEach(function(w, i){
+        var col = new THREE.Color(w.color), x = (i - (WORLDS.length-1)/2) * 2.4;
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.5,0.05,12,32), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7 }));
+        ring.position.set(x, 1.5, 3.4); ring.rotation.y = Math.PI; ring.userData = { portal: true, action: function(){ goWorld(w.url); } };
+        worldGroup.add(ring); pickable.push(ring);
+        var disc = new THREE.Mesh(new THREE.CircleGeometry(0.46,28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, side: THREE.DoubleSide })); disc.position.copy(ring.position); worldGroup.add(disc);
+        var lb = labelSprite(w.label, '#'+col.getHexString()); lb.position.set(x, 2.15, 3.4); worldGroup.add(lb);
+      });
+    }
+    function goWorld(url){
+      if (portalBusy) return; portalBusy = true;
+      var f = document.getElementById('egg-fade'); if (f) f.style.opacity = '1';
+      setTimeout(function(){ window.location.href = url; }, 420);   // leave this world; re-enter target's own scene
     }
 
     // ── multiplayer: perceive other travelers as glowing balls (per-scape presence) ──
