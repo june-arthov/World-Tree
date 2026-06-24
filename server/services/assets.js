@@ -10,6 +10,27 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
   if (!fs.existsSync(AVATARS_DIR)) fs.mkdirSync(AVATARS_DIR, { recursive: true });
   app.use('/workspace/avatars', require('express').static(AVATARS_DIR));
 
+  // Public, hardened image upload (for the devterm / team — no Supabase login needed).
+  // Bounded on purpose: image MIME only, 25MB cap, sanitized + timestamped name,
+  // rate-limited (uploadLimiter), dedicated quarantine dir. Auth-excluded via /api/public.
+  const UPLOADS_DIR = path.join(WORKSPACE_DIR, 'uploads');
+  if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  app.use('/uploads', require('express').static(UPLOADS_DIR));
+  app.post('/api/public/upload', maxBodySize(25 * 1024 * 1024), uploadLimiter, (req, res) => {
+    const { name, mime, dataBase64 } = req.body || {};
+    if (!dataBase64) return res.status(400).json({ error: 'dataBase64 required' });
+    if (!/^image\//.test(mime || '')) return res.status(415).json({ error: 'images only' });
+    const ext = (String(mime).split('/')[1] || 'png').replace(/[^a-z0-9]/gi, '').slice(0, 5);
+    const base = String(name || 'upload').toLowerCase().replace(/\.[^.]*$/, '').replace(/[^a-z0-9._-]/g, '_').slice(0, 60) || 'upload';
+    const safe = Date.now() + '-' + base + '.' + ext;
+    try {
+      const buf = Buffer.from(dataBase64, 'base64');
+      if (buf.length > 25 * 1024 * 1024) return res.status(413).json({ error: 'too big' });
+      fs.writeFileSync(path.join(UPLOADS_DIR, safe), buf);
+      res.json({ success: true, filename: safe, url: '/uploads/' + safe, size: buf.length });
+    } catch (e) { res.status(500).json({ error: 'write failed' }); }
+  });
+
   // Upload asset
   app.post('/api/assets', maxBodySize(100 * 1024 * 1024), uploadLimiter, (req, res) => {
     const { name, mime, dataBase64, category } = req.body || {};

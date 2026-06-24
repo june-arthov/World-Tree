@@ -217,6 +217,7 @@
       '<span id="dt-grip" title="drag">⠿</span>',
       '<button id="dt-wish" title="make a wish">★</button>',
       '<button id="dt-mic" title="voice → text">🎤</button>',
+      '<button id="dt-upload" title="upload image to the Library">📤</button>',
       '<button id="dt-edit" title="compose / edit pane">✎</button>',
       '<button id="dt-set" title="settings">⚙</button>',
       '<button data-a="minus" title="smaller text">A−</button>',
@@ -247,6 +248,27 @@
     var toastT;
     function showToast(msg){ toast.textContent = msg; toast.classList.add('dt-show'); clearTimeout(toastT); toastT = setTimeout(function(){ toast.classList.remove('dt-show'); }, 2200); }
 
+    // 📤 upload an image to the Library — no Supabase login (hits /api/public/upload).
+    function doUpload(){
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = function(){
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (!/^image\//.test(f.type)){ showToast('images only'); return; }
+        if (f.size > 25*1024*1024){ showToast('too big (max 25MB)'); return; }
+        showToast('uploading ' + f.name + '…');
+        var r = new FileReader();
+        r.onload = function(){
+          var b64 = String(r.result).split(',')[1];
+          fetch('/api/public/upload', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: f.name, mime: f.type, dataBase64: b64 }) })
+            .then(function(x){ return x.json(); })
+            .then(function(j){ if (j && j.url){ showToast('✓ in the Library → ' + j.filename); } else showToast('upload failed: ' + ((j&&j.error)||'?')); })
+            .catch(function(){ showToast('upload error'); });
+        };
+        r.readAsDataURL(f);
+      };
+      inp.click();
+    }
+
     // ── terminal scale (xterm via window.term) ──
     function fit(){ try { if (window.term && window.term.fit) window.term.fit(); } catch (e) {} }
     function getFont(){ try { return (window.term.options ? window.term.options.fontSize : window.term.getOption('fontSize')) || DEF_FONT; } catch (e) { return DEF_FONT; } }
@@ -272,6 +294,7 @@
       if (b.id === 'dt-pod-tog'){ var c = pod.classList.toggle('dt-collapsed'); b.textContent = c ? '+' : '–'; return; }
       if (b.id === 'dt-wish'){ openWish(); return; }
       if (b.id === 'dt-mic'){ toggleMic(); return; }
+      if (b.id === 'dt-upload'){ doUpload(); return; }
       if (b.id === 'dt-edit'){ openCompose(); return; }
       if (b.id === 'dt-set'){ openSettings(); return; }
       var a = b.dataset.a;
