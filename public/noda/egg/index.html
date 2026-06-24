@@ -146,6 +146,7 @@
     var scrollsPanel = null;                        // Hall of Scrolls (the wishes, read back)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
     var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
+    var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false, _wv = null, _wq = null;  // multiplayer
     var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 }, { name:'poem-connectome-scape', label:'🏺 Palace of Memory', color:0x9fe8ff }, { name:'signalscroll-scape', label:'📜 SignalScroll', color:0xcaa46a } ];
 
     function loadThree(cb){
@@ -178,12 +179,13 @@
       camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.05, 200);
       // player rig (dolly): camera + controllers ride inside it; thumbstick moves it
       dolly = new THREE.Group(); dolly.name = 'player'; dolly.add(camera); scene.add(dolly);
-      clock = new THREE.Clock(); _tv = new THREE.Vector3(); _tv2 = new THREE.Vector3(); _tq = new THREE.Quaternion();
+      clock = new THREE.Clock(); _tv = new THREE.Vector3(); _tv2 = new THREE.Vector3(); _tq = new THREE.Quaternion(); _wv = new THREE.Vector3(); _wq = new THREE.Quaternion();
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       var d = new THREE.DirectionalLight(0xffffff, 0.6); d.position.set(2,4,1); scene.add(d);
 
       buildLattice(map);        // node spheres + labels + links, into a clearable group
       setPortals(_mapName);     // doorways to the other scape(s)
+      connectMultiplayer();     // perceive other travelers as glowing balls
 
       // ── avatar HEAD: a ball inside a null (group) — the spatial layer others will see ──
       headRig = new THREE.Group(); headRig.name = 'head-rig';
@@ -233,6 +235,7 @@
         window.__xrPresenting = renderer.xr.isPresenting;
         locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
         if (!portalBusy && portalGroup){ camera.getWorldPosition(_tv); for (var pi=0; pi<portalGroup.children.length; pi++){ var pc = portalGroup.children[pi]; if (pc.userData && pc.userData.portal && _tv.distanceTo(pc.getWorldPosition(_tv2)) < 0.8){ pc.userData.action(); break; } } }
+        sendMove(dt); interpPeers(dt);
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
         if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
@@ -297,6 +300,59 @@
           setTimeout(function(){ if (f) f.style.opacity = '0'; portalBusy = false; }, 200);
         }).catch(function(){ if (f) f.style.opacity = '0'; portalBusy = false; });
       }, 360);
+    }
+
+    // ── multiplayer: perceive other travelers as glowing balls (per-scape presence) ──
+    function netStatus(m){ var e = document.getElementById('ctx'); if (e) e.textContent = m; }
+    function peerColor(id){ var h=0; for (var i=0;i<(id||'x').length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',70%,62%)'); }
+    function connectMultiplayer(){
+      if (ws) return;
+      peersGroup = new THREE.Group(); scene.add(peersGroup);
+      var token = null, uname = 'traveler';
+      try { token = localStorage.getItem('vps_token'); var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); uname = (u.name||u.email||'traveler').split('@')[0]; } catch(e){}
+      if (!token){ netStatus('solo · log in at xibudojo.com to be seen by others'); return; }
+      try { ws = new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host); } catch(e){ return; }
+      ws.onopen = function(){ ws.send(JSON.stringify({ type:'auth', token: token })); };
+      ws.onclose = function(){ netReady = false; };
+      ws.onmessage = function(ev){
+        var d; try { d = JSON.parse(ev.data); } catch(e){ return; }
+        if (d.type === 'init'){ ws.send(JSON.stringify({ type:'join-room', slug:'world-tree-dojo', playerName: uname, avatarConfig:{} })); return; }
+        if (d.type === 'auth-failed' || d.type === 'auth-required'){ netStatus('solo · session expired'); try{ws.close();}catch(_){ } return; }
+        if (d.type === 'room-joined'){ myId = d.yourId; netReady = true; netStatus('multiplayer on — others in this scape glow'); (d.players||[]).forEach(function(p){ ensurePeer(p.id, p.name); }); return; }
+        if (d.type === 'player-join' && d.player){ ensurePeer(d.player.id, d.player.name); return; }
+        if (d.type === 'player-leave'){ removePeer(d.playerId); return; }
+        if (d.type === 'player-move' && d.playerId !== myId){ movePeer(d.playerId, d.position, d.rotation, d.animState); return; }
+      };
+    }
+    function ensurePeer(id, name){
+      if (!id || peers[id] || !peersGroup) return;
+      var col = peerColor(id), g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,22,18), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, roughness: 0.35 })));
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.27,16,12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16 })));   // glow halo
+      var lb = labelSprite(name||'traveler', '#'+col.getHexString()); lb.position.y = 0.42; g.add(lb);
+      peersGroup.add(g);
+      peers[id] = { g: g, scene: null, name: name||'traveler', tp: new THREE.Vector3(), tRotY: 0 };
+      if (cypher && cypher.speak) cypher.speak("kzzzt — " + (name||'a traveler') + " entered the lattice. i sense them.");
+    }
+    function removePeer(id){ var p = peers[id]; if (!p) return; peersGroup.remove(p.g); delete peers[id]; }
+    function movePeer(id, pos, rot, animState){
+      var p = peers[id]; if (!p) return;
+      if (pos) p.tp.set(pos.x||0, pos.y!=null?pos.y:1.5, pos.z||0);
+      if (rot) p.tRotY = rot.y||0;
+      p.scene = animState || null;
+      p.g.visible = (p.scene === _mapName);   // only see peers in the SAME scape
+    }
+    function interpPeers(dt){
+      var k = Math.min(1, dt*12);
+      for (var id in peers){ var p = peers[id]; if (!p.g.visible) continue;
+        p.g.position.lerp(p.tp, k); p.g.rotation.y += (p.tRotY - p.g.rotation.y) * k; }
+    }
+    function sendMove(){
+      if (!netReady || !ws || ws.readyState !== 1) return;
+      var now = (clock ? clock.elapsedTime*1000 : 0); if (now - lastSend < 110) return; lastSend = now;
+      camera.getWorldPosition(_wv); camera.getWorldQuaternion(_wq);
+      var yaw = Math.atan2(2*(_wq.w*_wq.y + _wq.x*_wq.z), 1 - 2*(_wq.y*_wq.y + _wq.x*_wq.x));
+      ws.send(JSON.stringify({ type:'player-move', position:{ x:_wv.x, y:_wv.y, z:_wv.z }, rotation:{ x:0, y:yaw, z:0 }, animState: _mapName }));
     }
 
     // raycast from a controller; return first pickable hit (object)
