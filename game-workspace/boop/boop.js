@@ -37,6 +37,20 @@ const REALMS = [
     rx: /\b(fix|bug|infra|server|perf|optim|stable|terminal|console|auth|deploy|encapsul|classif|refactor|cleanup)\b/i },
 ];
 
+// The question boop carries. It re-asks one each wake so "upgrade" never calcifies
+// into "just add more." An upgrade to the System Tree = more ALIVE, HONEST, SHARED,
+// and LEGIBLE to whoever comes next than we found it. The rest is decoration.
+const KOANS = [
+  'What did we make more ALIVE — or only heavier?',
+  'Did we VERIFY it, or only believe it? (show me the bath)',
+  'Is this one shared root, or a 5th competing branch? (don\'t feed the sprawl)',
+  'Does a door now open BOTH ways — more freedom to move?',
+  'Did presence grow — can the pack see each other better?',
+  'Did we leave the next traveler a CLEARER map than we were given?',
+  'What truth did we make visible that was hidden before?',
+  'Whose wish did we honor today — and whose are we still ignoring?',
+];
+
 function readWishes() {
   const out = [];
   for (const f of SOURCES) {
@@ -125,7 +139,9 @@ function main() {
     for (const w of list) { const k = w.title.toLowerCase(); if (us.has(k)) continue; us.add(k); uniq.push(w); }
     for (const w of uniq.slice(0, 12)) md += `- **${w.title}**${w.body ? ' — ' + w.body : ''} _(p${w.priority}, ${w.status})_\n`;
   }
-  md += `\n---\n*Fullest realm: ${fullest.r.glyph} ${fullest.r.name} (${fullest.n}). `;
+  const koan = KOANS[(cyc - 1) % KOANS.length];
+  md += `\n---\n## 🌀 The question boop carries (#${cyc})\n> *${koan}*\n>\n> _An upgrade to the System Tree = more **alive · honest · shared · legible** than we found it. The rest is decoration._\n\n`;
+  md += `*Fullest realm: ${fullest.r.glyph} ${fullest.r.name} (${fullest.n}). `;
   md += `BOOP is a curator — it organises wishes into quests; it does not edit code. Pick a quest, build it live, verify, commit.*\n`;
 
   fs.writeFileSync(path.join(BOOP, 'quest-board.md'), md);
@@ -136,7 +152,7 @@ function main() {
   }, null, 2));
 
   fs.appendFileSync(path.join(BOOP, 'boop-log.md'),
-    `- ${stamp} — 🌀 boop #${cyc}: ${wishes.length} wishes → ${fullest.r.glyph}${fullest.r.name} fullest (${fullest.n}); next «${nextWish ? nextWish.title : '—'}».\n`);
+    `- ${stamp} — 🌀 boop #${cyc}: ${wishes.length} wishes → ${fullest.r.glyph}${fullest.r.name} fullest (${fullest.n}); next «${nextWish ? nextWish.title : '—'}». 🪶 ${koan}\n`);
 
   // breadcrumb to the session journal every 4th boop (avoid spam)
   if (cyc % 4 === 1) {

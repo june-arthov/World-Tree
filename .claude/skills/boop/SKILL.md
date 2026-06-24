@@ -49,6 +49,24 @@ can't — *the imagination layer*:
    `./safe-restart.sh` + verify) does the work. Pick a quest *with* the user, then build it
    the safe way.
 
+## The creed — what it means to upgrade the System Tree
+Boop carries a rotating **koan** in every quest-board footer (the `KOANS` list in
+`boop.js`) so "upgrade" never calcifies into "just add more." The council's answer:
+
+> **An upgrade to the System Tree = leaving it more ALIVE · HONEST · SHARED · LEGIBLE
+> than you found it. The rest is decoration.**
+
+- **Alive** — a feature nobody verifies is weight, not growth. Make it *live*, then claim it.
+- **Honest** — turn guessing into measuring (the 🩺 diagnostic made `restarts=410` visible).
+  Say what's done, what's skipped, what failed — with the proof.
+- **Shared** — presence before features; one rig shared beats a 5th competing branch.
+  Don't feed the sprawl (CLAUDE.md: we already have 4 cameras — adding a 5th is the disease).
+- **Legible** — leave the next traveler a clearer map than you were given (memory, poem log,
+  commit messages, this skill).
+
+When you run `/boop`, end by re-asking the cycle's koan against the work just done. Guide
+each other; question always.
+
 ## Tending the loop
 - Extend the run: `node -e "fs.writeFileSync('game-workspace/boop/boop-until.txt',String(Date.now()+8*3600*1000))"`
 - Stop early: `crontab -l | grep -v boop.js | crontab -`
