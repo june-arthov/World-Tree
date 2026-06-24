@@ -51,6 +51,10 @@ const KOANS = [
   'Whose wish did we honor today — and whose are we still ignoring?',
 ];
 
+// NORTH-STAR (Mark's, 2026-06-24): multiplayer VR-in-browser + collaboration tools — the
+// MEETING. Boop now surfaces wishes that serve it first; presence before features.
+const MEETING_RX = /\b(multiplayer|collab|co-?creat|presence|peer|avatar|voice|hand|head|together|social|whiteboard|shared|mission|party|emote|meet)\b/i;
+
 function readWishes() {
   const out = [];
   for (const f of SOURCES) {
@@ -75,6 +79,7 @@ function norm(w) {
     blob: [title, body, tags, w.source, w.council, w.category].filter(Boolean).join(' '),
     priority: Number(w.priority) || 1,
     status: (w.status || 'pending').toString(),
+    meeting: MEETING_RX.test([title, body, tags, w.source].filter(Boolean).join(' ')),
   };
 }
 
@@ -114,10 +119,20 @@ function main() {
   let cyc = 0; try { cyc = parseInt(fs.readFileSync(cycFile, 'utf8').trim(), 10) || 0; } catch (_) {}
   cyc += 1; fs.writeFileSync(cycFile, String(cyc));
 
-  // next quest = highest-priority pending wish, realm with the most pending
-  const pending = wishes.filter(w => !/done|dispatched|complete/i.test(w.status));
-  const ranked = pending.slice().sort((a, b) => b.priority - a.priority);
+  // delta since last wake — what arrived, what was harvested (presence of the loop)
+  const prevFile = path.join(BOOP, 'boop-prev.json');
+  let prev = {}; try { (JSON.parse(fs.readFileSync(prevFile, 'utf8')) || []).forEach(p => prev[p.k] = p.status); } catch (_) {}
+  const keyOf = w => (w.title + '|' + w.body).toLowerCase();
+  const isDone = s => /done|dispatched|complete/i.test(s || '');
+  const arrived = wishes.filter(w => !(keyOf(w) in prev));
+  const harvested = wishes.filter(w => (keyOf(w) in prev) && !isDone(prev[keyOf(w)]) && isDone(w.status));
+  fs.writeFileSync(prevFile, JSON.stringify(wishes.map(w => ({ k: keyOf(w), status: w.status })), null, 2));
+
+  // next quest = NORTH-STAR FIRST: a pending wish that serves the meeting, else highest priority
+  const pending = wishes.filter(w => !isDone(w.status));
+  const ranked = pending.slice().sort((a, b) => ((b.meeting ? 1 : 0) - (a.meeting ? 1 : 0)) || (b.priority - a.priority));
   const nextWish = ranked[0];
+  const meetingWishes = pending.filter(w => w.meeting).sort((a, b) => b.priority - a.priority);
   const realmOf = w => REALMS.find(r => classify(w).includes(r.key));
   const fullest = REALMS.map(r => ({ r, n: board[r.key].length })).sort((a, b) => b.n - a.n)[0];
 
@@ -126,9 +141,20 @@ function main() {
   let md = `# 🌀 BOOP Quest Board — Xibu's Dojo\n\n`;
   md += `*Self-circulating. Boop #${cyc} · ${stamp} · ${wishes.length} wishes encapsulated into ${REALMS.length} realms.*\n\n`;
   md += `> The dojo is a cartoon adventure: maps to chart, paths to wander, friends to build with.\n> Each wish is a quest seed. BOOP wakes, sorts the seeds into realms, and points to the next.\n\n`;
+  md += `> 🌟 **North-star:** multiplayer VR-in-browser + collaboration tools — *the meeting*. Wishes that serve it ride first.\n\n`;
+  if (arrived.length || harvested.length) {
+    md += `*Since last wake: ${arrived.length ? '🌱 ' + arrived.length + ' arrived' : 'none arrived'}` +
+          `${harvested.length ? ' · ✅ ' + harvested.length + ' harvested' : ''}.*\n\n`;
+  }
   if (nextWish) {
     const r = realmOf(nextWish);
-    md += `## 👉 Next quest\n**${r.glyph} ${r.name}** — _${r.quest}_\n> «${nextWish.title}» ${nextWish.body ? '— ' + nextWish.body : ''} *(priority ${nextWish.priority})*\n\n`;
+    md += `## 👉 Next quest${nextWish.meeting ? ' 🌟' : ''}\n**${r.glyph} ${r.name}** — _${r.quest}_\n> «${nextWish.title}» ${nextWish.body ? '— ' + nextWish.body : ''} *(priority ${nextWish.priority}${nextWish.meeting ? ', serves the meeting' : ''})*\n\n`;
+  }
+  if (meetingWishes.length) {
+    md += `## 🌟 Serves the meeting (${meetingWishes.length}) — *presence before features*\n`;
+    const us = new Set();
+    for (const w of meetingWishes) { const k = w.title.toLowerCase(); if (us.has(k)) continue; us.add(k); if (us.size > 8) break; md += `- **${w.title}**${w.body ? ' — ' + w.body : ''} _(p${w.priority})_\n`; }
+    md += `\n`;
   }
   md += `## The realms\n`;
   for (const r of REALMS) {
@@ -137,7 +163,7 @@ function main() {
     if (!list.length) { md += `*(no wishes yet — an open frontier)*\n`; continue; }
     const uniq = []; const us = new Set();
     for (const w of list) { const k = w.title.toLowerCase(); if (us.has(k)) continue; us.add(k); uniq.push(w); }
-    for (const w of uniq.slice(0, 12)) md += `- **${w.title}**${w.body ? ' — ' + w.body : ''} _(p${w.priority}, ${w.status})_\n`;
+    for (const w of uniq.slice(0, 12)) md += `- ${w.meeting ? '🌟 ' : ''}**${w.title}**${w.body ? ' — ' + w.body : ''} _(p${w.priority}, ${w.status})_\n`;
   }
   const koan = KOANS[(cyc - 1) % KOANS.length];
   md += `\n---\n## 🌀 The question boop carries (#${cyc})\n> *${koan}*\n>\n> _An upgrade to the System Tree = more **alive · honest · shared · legible** than we found it. The rest is decoration._\n\n`;
@@ -146,9 +172,11 @@ function main() {
 
   fs.writeFileSync(path.join(BOOP, 'quest-board.md'), md);
   fs.writeFileSync(path.join(BOOP, 'quest-board.json'), JSON.stringify({
-    cycle: cyc, stamp, total: wishes.length,
+    cycle: cyc, stamp, total: wishes.length, koan,
+    delta: { arrived: arrived.length, harvested: harvested.length },
+    meetingCount: meetingWishes.length,
     realms: REALMS.map(r => ({ key: r.key, name: r.name, glyph: r.glyph, count: board[r.key].length })),
-    next: nextWish ? { title: nextWish.title, priority: nextWish.priority, realm: realmOf(nextWish).key } : null,
+    next: nextWish ? { title: nextWish.title, priority: nextWish.priority, realm: realmOf(nextWish).key, meeting: !!nextWish.meeting } : null,
   }, null, 2));
 
   fs.appendFileSync(path.join(BOOP, 'boop-log.md'),
