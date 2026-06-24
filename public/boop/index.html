@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BOOP — the dojo's pulse</title>
+<style>
+  *{box-sizing:border-box;margin:0;}
+  :root{ --bg:#0a0c12; --panel:#12141c; --ink:#eaeaf2; --dim:#8a93a6; --line:#2a3142; --pink:#ff7ad0; --cyan:#6fd8ff; --gold:#F5BE4F; }
+  body{ background:radial-gradient(1100px 650px at 50% -10%,#161a2a,#0a0c12); color:var(--ink); font:15px/1.55 system-ui,sans-serif; min-height:100vh; padding:18px; }
+  .wrap{ max-width:780px; margin:0 auto; }
+  header{ text-align:center; margin-bottom:6px; }
+  h1{ font-size:1.5rem; } h1 .g{ display:inline-block; animation:spin 7s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .sub{ color:var(--dim); font-size:.82rem; margin-top:2px; }
+  .star{ text-align:center; color:var(--cyan); font-size:.84rem; margin:10px 0 4px; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin:12px 0; }
+  .next{ border-color:var(--pink); box-shadow:0 0 24px rgba(255,122,208,.18); }
+  .next h2{ color:var(--pink); }
+  .card h2{ font-size:.72rem; text-transform:uppercase; letter-spacing:1px; color:var(--cyan); margin-bottom:8px; }
+  .questline{ font-size:1.05rem; font-weight:600; }
+  .delta{ text-align:center; color:var(--dim); font-size:.8rem; }
+  .realms{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  .realm{ background:#0e0e14; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .realm .n{ font-size:1.4rem; font-weight:700; } .realm .l{ font-size:.78rem; color:var(--dim); }
+  .realm.empty{ opacity:.5; }
+  .meeting li{ margin-left:18px; }
+  .koan{ text-align:center; font-style:italic; color:var(--gold); margin:10px 0; }
+  .foot{ text-align:center; color:var(--dim); font-size:.75rem; margin-top:10px; }
+  a{ color:var(--cyan); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="g">🌀</span> BOOP</h1>
+    <div class="sub">the dojo's pulse — every 30 min it sorts the tribe's wishes into quests</div>
+  </header>
+  <div class="star">🌟 north-star: multiplayer VR-in-browser + collaboration tools — <b>the meeting</b></div>
+  <div id="board"><div class="card">…booping…</div></div>
+  <div class="foot"><a href="/start">← start</a> · refreshes every 30s · <a href="/sigil/">🜲 forge a sigil</a></div>
+</div>
+<script>
+  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+  function render(j){
+    var el = document.getElementById('board');
+    if(!j || !j.cycle){ el.innerHTML = '<div class="card">No board yet — boop hasn\'t run. The cron wakes every 30 min.</div>'; return; }
+    var h = '';
+    h += '<div class="delta">boop #' + j.cycle + ' · ' + (j.total||0) + ' wishes';
+    if(j.delta) h += ' · ' + (j.delta.arrived? '🌱 '+j.delta.arrived+' new':'') + (j.delta.harvested? ' · ✅ '+j.delta.harvested+' harvested':'');
+    h += '</div>';
+    if(j.next){
+      h += '<div class="card next"><h2>👉 next quest' + (j.next.meeting?' 🌟 serves the meeting':'') + '</h2>'
+        + '<div class="questline">«' + esc(j.next.title) + '»</div>'
+        + '<div class="sub">' + esc(j.next.realm) + ' · priority ' + j.next.priority + '</div></div>';
+    }
+    if(j.realms && j.realms.length){
+      h += '<div class="card"><h2>the realms</h2><div class="realms">';
+      j.realms.forEach(function(r){ h += '<div class="realm'+(r.count?'':' empty')+'"><div class="n">'+r.glyph+' '+r.count+'</div><div class="l">'+esc(r.name)+'</div></div>'; });
+      h += '</div></div>';
+    }
+    if(j.koan) h += '<div class="koan">🪶 “' + esc(j.koan) + '”</div>';
+    el.innerHTML = h;
+  }
+  function tick(){ fetch('/api/public/boop').then(function(x){return x.json();}).then(render).catch(function(){}); }
+  tick(); setInterval(tick, 30000);
+</script>
+</body>
+</html>

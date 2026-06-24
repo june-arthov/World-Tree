@@ -109,6 +109,14 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     res.json(report);
   });
 
+  // Public read-only BOOP quest board (so the tribe can watch the pulse in a browser).
+  app.get("/api/public/boop", (req, res) => {
+    try {
+      const qb = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "game-workspace", "boop", "quest-board.json"), "utf8"));
+      res.json(qb);
+    } catch (e) { res.json({ cycle: 0, total: 0, realms: [], next: null, error: "no board yet" }); }
+  });
+
   // Bridge to kanban
   app.post("/api/wishlist/:id/to-kanban", (req, res) => {
     const w = wishlist.find(w => w.id === req.params.id);
