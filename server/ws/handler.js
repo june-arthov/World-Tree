@@ -149,7 +149,23 @@ module.exports = function handleConnection(ws, req, ctx) {
       // === AUTH ===
       if (data.type === 'auth') {
         if (ws._authenticated) {
+          if (ws._guest) { ws.send(JSON.stringify({ type: 'init', userId: ws._userId, guest: true })); return; }
           ws.send(JSON.stringify({ type: 'init', userId: ws._userId, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
+          return;
+        }
+        // GUEST PATH — single shared room password, NO Supabase login. Sandboxed:
+        // no dashboard data sent, room/voice messages only, world-tree rooms only.
+        if (data.guest) {
+          const GP = process.env.GUEST_ROOM_PASSWORD || 'worldtree';
+          if (String(data.password || '') !== GP) {
+            try { ws.send(JSON.stringify({ type: 'auth-failed', reason: 'bad-room-password' })); } catch {}
+            try { ws.close(4401, 'bad room password'); } catch {}
+            clearTimeout(authTimer); return;
+          }
+          ws._authenticated = true; ws._guest = true; ws._userId = 'guest-' + ws._id;
+          clearTimeout(authTimer);
+          console.log('[WS] guest authed', ws._id);
+          ws.send(JSON.stringify({ type: 'init', userId: ws._userId, guest: true }));  // NO secrets to guests
           return;
         }
         const user = await verifySupabaseToken(data.token);
@@ -171,6 +187,14 @@ module.exports = function handleConnection(ws, req, ctx) {
       if (!ws._authenticated) {
         try { ws.send(JSON.stringify({ type: 'auth-required' })); } catch {}
         return;
+      }
+
+      // GUESTS: room + voice messages only — never dashboard data/mutations.
+      if (ws._guest) {
+        var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
+          'room-chat':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
+          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1 };
+        if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
       }
 
       // === DASHBOARD ===
@@ -224,6 +248,7 @@ module.exports = function handleConnection(ws, req, ctx) {
 
       if (data.type === 'join-room') {
         const { slug, playerName, avatarConfig, password } = data;
+        if (ws._guest && !String(slug || '').startsWith('world-tree')) { ws.send(JSON.stringify({ type: 'room-error', message: 'Guests can enter world-tree rooms only' })); return; }
         const room = rooms[slug];
         if (!room) { ws.send(JSON.stringify({ type: 'room-error', message: 'Room not found' })); return; }
         if (room.password && room.password !== password) { ws.send(JSON.stringify({ type: 'room-error', message: 'Invalid room password' })); return; }

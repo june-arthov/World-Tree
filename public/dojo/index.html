@@ -260,13 +260,13 @@ function voiceToggle(){
 function netStatus(t){ var e=document.getElementById('hint2'); if(e) e.textContent = t; }
 
 function connectMultiplayer(){
-  var token = null, uname = 'guest';
-  try { token = localStorage.getItem('vps_token'); var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); uname = (u.name||u.email||'guest').split('@')[0]; } catch(e){}
-  if (!token){ netStatus('solo · log in at xibudojo.com for multiplayer'); return; }
+  var token = null, uname = 'traveler-' + Math.floor(Math.random()*900+100);
+  try { token = localStorage.getItem('vps_token'); var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); if (u.name||u.email) uname = (u.name||u.email).split('@')[0]; } catch(e){}
   peersGroup = new THREE.Group(); scene.add(peersGroup);
   try { ws = new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host); }
   catch(e){ netStatus('multiplayer offline'); return; }
-  ws.onopen = function(){ ws.send(JSON.stringify({ type:'auth', token: token })); };
+  // logged in -> token auth; else guest auth (single shared room password)
+  ws.onopen = function(){ ws.send(JSON.stringify(token ? { type:'auth', token: token } : { type:'auth', guest: true, password: 'worldtree' })); };
   ws.onclose = function(){ netReady=false; netStatus('multiplayer disconnected'); };
   ws.onerror = function(){ netStatus('multiplayer error'); };
   ws.onmessage = function(ev){

@@ -48,3 +48,26 @@ on gesture) — do NOT swap the working flat voice blind.
 
 Each harvest reuses the existing server — no new infra. Colyseus migration is a separate,
 bigger decision (authoritative sync) if/when consistency demands it.
+
+## Guest multiplayer (2026-06-24) — the fix for "no connection"
+Root cause: the WS server **required Supabase login**; `/egg` + `/dojo` VR users aren't
+logged in, so they never joined a room (sovrians-box "worked a week ago" because those
+users WERE logged into the dashboard). Fix = a **guest room-password path**:
+- `{type:'auth', guest:true, password}` → sandboxed guest (random id, **no dashboard data**,
+  room/voice messages only, `world-tree*` rooms only). Password: `GUEST_ROOM_PASSWORD` env
+  (default `worldtree`). Verified: good pw → join; bad pw → auth-failed; init carries no secrets.
+- `/egg` + `/dojo` clients: token-auth if logged in, else **auto guest-auth** → join
+  `world-tree-dojo` → glowing-ball peers, per-scape presence (animState = scene/_mapName).
+- Single room (`world-tree-dojo`), scene chosen client-side (scape/scene), presence gated
+  per-scene = "single room + password, spawn in a scene of choice."
+
+### OpenXR multiplayer — references / upgrade paths
+- **Our stack** (kept): WebXR (three.js r128) + a **WS relay** (clients authoritative over own
+  pose; server broadcasts). Lightest, already works once auth is solved (now via guest).
+- **Authoritative option:** Colyseus (`/root/colyseus-server`, DingaverseRoom) — schema-synced
+  rooms, server-authoritative. Use if we need anti-cheat / strict consistency. (github.com/colyseus/colyseus)
+- **Other OSS references:** Networked-Aframe (naf) for WebXR presence patterns; Croquet/
+  Multisynq for deterministic shared state; LiveKit/mediasoup for scalable voice SFU (vs our
+  P2P mesh). Adopt only if scale demands.
+- **Scene consistency rule:** one room = presence channel; scene/scape carried in `animState`;
+  peers render only when `peer.animState === my scene`. Portals re-gate on swap.
