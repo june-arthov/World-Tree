@@ -37,7 +37,7 @@ const nodes = [
 const L = (from,to,title,color,curve) => ({ from, to, title, color:color||'#6effa0', shape:'Solid', size:1, curve:curve||'None', trail:'None' });
 const links = [
   L('algo','sliding-window','kata'), L('algo','binary-search','kata'), L('algo','two-pointers','kata'),
-  L('algo','dfs-backtrack','kata'), L('algo','bfs','kata'), L('algo','dynamic-programming','kata','CUp'),
+  L('algo','dfs-backtrack','kata'), L('algo','bfs','kata'), L('algo','dynamic-programming','kata','#6effa0','CUp'),
   L('algo','linked-list','kata'), L('algo','binary-tree','kata'), L('algo','monotonic','kata'),
   // kinship between patterns (举一反三)
   L('two-pointers','sliding-window','window is 2 pointers','#5fb8c9','SUp'),

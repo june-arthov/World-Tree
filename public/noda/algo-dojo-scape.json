@@ -238,10 +238,10 @@
       "from": "algo",
       "to": "dynamic-programming",
       "title": "kata",
-      "color": "CUp",
+      "color": "#6effa0",
       "shape": "Solid",
       "size": 1,
-      "curve": "None",
+      "curve": "CUp",
       "trail": "None"
     },
     {
