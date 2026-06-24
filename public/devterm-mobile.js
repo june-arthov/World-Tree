@@ -343,6 +343,7 @@
       if (j.pm2) { L.push('pm2:'); j.pm2.forEach(function(p){ L.push('  ' + (p.status === 'online' ? '●' : '○') + ' ' + p.name + ' · ' + p.status + ' · r' + p.restarts + ' · ' + p.cpu + '% · ' + p.memMB + 'MB'); }); }
       if (j.wishlist) L.push('wishes ' + j.wishlist.total + ' (' + Object.keys(j.wishlist.byStatus).map(function(k){ return k + ':' + j.wishlist.byStatus[k]; }).join(' ') + ')');
       if (j.boop) { L.push('boop   #' + j.boop.cycle + ' · next «' + (j.boop.next ? j.boop.next.title : '—') + '»'); if (j.boop.realms) L.push('       ' + j.boop.realms.map(function(r){ return r.glyph + r.count; }).join(' ')); }
+      if (j.recentCommits && j.recentCommits.length){ L.push(''); L.push('recent builds:'); j.recentCommits.forEach(function(c){ L.push('  ' + c); }); }
       L.push(''); L.push(j.time);
       return L.join('\n');
     }

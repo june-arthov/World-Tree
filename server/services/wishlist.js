@@ -79,8 +79,9 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     if (report.host.memFreePct < 10) report.flags.push("LOW MEMORY (<10% free)");
     if (report.host.load1 > os.cpus().length) report.flags.push("HIGH LOAD (load1 > cores)");
 
-    // git HEAD (read-only)
+    // git HEAD + recent build indicators (read-only)
     report.git = { head: sh("git rev-parse --short HEAD"), branch: sh("git rev-parse --abbrev-ref HEAD"), dirty: (sh("git status --porcelain") || "").split("\n").filter(Boolean).length };
+    report.recentCommits = (sh("git log --oneline -4") || "").split("\n").filter(Boolean);
 
     // pm2 — pick ONLY safe fields (never pm2_env.env which holds secrets)
     try {
