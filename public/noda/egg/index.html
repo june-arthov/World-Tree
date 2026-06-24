@@ -146,7 +146,7 @@
     var scrollsPanel = null;                        // Hall of Scrolls (the wishes, read back)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
     var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
-    var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 } ];
+    var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 }, { name:'poem-connectome-scape', label:'🏺 Palace of Memory', color:0x9fe8ff } ];
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -272,8 +272,9 @@
       if (!portalGroup){ portalGroup = new THREE.Group(); scene.add(portalGroup); }
       pickable = pickable.filter(function(o){ return !(o.userData && o.userData.portal); });
       while (portalGroup.children.length) portalGroup.remove(portalGroup.children[0]);
-      SCAPES.filter(function(s){ return s.name !== forName; }).forEach(function(s, i){
-        var col = new THREE.Color(s.color), x = (i === 0 ? -2.7 : 2.7);
+      var targets = SCAPES.filter(function(s){ return s.name !== forName; });
+      targets.forEach(function(s, i){
+        var col = new THREE.Color(s.color), x = (i - (targets.length-1)/2) * 2.4;
         var ring = new THREE.Mesh(new THREE.TorusGeometry(0.5,0.05,12,32), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7 }));
         ring.position.set(x, 1.5, -1.0); ring.userData = { portal: true, action: function(){ goPortal(s.name); } };
         portalGroup.add(ring); pickable.push(ring);

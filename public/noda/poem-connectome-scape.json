@@ -1,0 +1,1294 @@
+{
+  "name": "POEM · Palace of Memory",
+  "generated": "connectome",
+  "nodes": [
+    {
+      "id": "poem",
+      "title": "🏺 Palace of Memory",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1.9,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "POEM — Persistent memory as a walkable connectome. Each soma is a memory; each synapse a [[link]]. Spatial recall = how mammalian brains hold the most. labuladong/loci: walk it, remember it.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 2.6,
+        "z": -3.8,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "2026-06-20-room-dock",
+      "title": "2026 06 20 room dock",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Built room-dock.js — consolidates ~40 overlapping launcher buttons into one grouped collapsible right rail. COMMITTED 981344f.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.9,
+        "y": 2.1,
+        "z": -3.8,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "2026-06-20-room-edit-ui",
+      "title": "2026 06 20 room edit ui",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Added room-meta Edit UI to dashboard Rooms tab (PoEM P0 salvage from quarantined scapez). Wires existing PUT /api/rooms/:slug. COMMITTED 139",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.815731270535551,
+        "y": 2.1,
+        "z": -3.1059845735660825,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "2026-06-20-room-tab-fixes",
+      "title": "2026 06 20 room tab fixes",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Session 2026-06-20 — fixed Rooms tab hijack, app.js TDZ crash flood, and WS-not-connected room entry. COMMITTED 981344f.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.5678224743943088,
+        "y": 2.1,
+        "z": -2.452302801073071,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "SESSION-LOG",
+      "title": "SESSION LOG",
+      "color": "#cfe9ff",
+      "shape": "Tetra",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.170681169696193,
+        "y": 2.1,
+        "z": -1.8769442911016938,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "agent-archimedes",
+      "title": "agent archimedes",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Archimedes — the owl / anarchaform agent: Merlin's measure-and-verify counterweight; 5th NPC in room-chat-v3 + codex AGENT-ARCHIMEDES.md",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.6473877655203517,
+        "y": 2.1,
+        "z": -1.4133467889083962,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "agent-sifu-xibu",
+      "title": "agent sifu xibu",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Sifu Xibu — wise-old-dog master-persona of the Xibu domain (Merlin's grounded true-name); soul system in sifu-xibu/ unfolds into a walkable ",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.0283541724233531,
+        "y": 2.1,
+        "z": -1.088452896212297,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "captain-duke",
+      "title": "captain duke",
+      "color": "#ffa64d",
+      "shape": "Ball",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Captain Duke — the key master; builds Identikey (virtual key/identity) + desktop comms portals + voice transcription. Xibu Dojo bridges to h",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.3495563727404367,
+        "y": 2.1,
+        "z": -0.9211442651156432,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "devterm-hud-rnd",
+      "title": "devterm hud rnd",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "devterm HUD toolset: shipped frame+pod+wish-star; R&D backlog (media-import, transcription, edit/settings, API-key mgmt) in DEVTERM-RND.md",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.3495563727404363,
+        "y": 2.1,
+        "z": -0.9211442651156432,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dojo-experience",
+      "title": "dojo experience",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "/dojo/ explorable scene experience (courtyard→dojo→backroom) + real WS multiplayer with per-scene presence",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.0283541724233534,
+        "y": 2.1,
+        "z": -1.088452896212297,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamball-merlin-persona",
+      "title": "dreamball merlin persona",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "DREAM.ball mythos — Merlin's role as Supreme Architect / Mythos Holder bridging Entelechy to 3D reality; persona layer over the real Claude-",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.6473877655203515,
+        "y": 2.1,
+        "z": -1.4133467889083962,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamball-onboarding-plan",
+      "title": "dreamball onboarding plan",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The Awakening Sequence — DREAM.ball onboarding masterplan: 7 gates mapping mythos onto real screens, each with a ×10 upgrade + Axiom rank",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.170681169696193,
+        "y": 2.1,
+        "z": -1.8769442911016938,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamball-rendering-spec",
+      "title": "dreamball rendering spec",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "DREAM.ball rendering/visual-settings spec — 4D Gaussian Splatting + Nanite-like octree LOD + per-camera vibe settings + multiplayer consiste",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.5678224743943083,
+        "y": 2.1,
+        "z": -2.4523028010730705,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamball-spec",
+      "title": "dreamball spec",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "DREAM.ball — 6-phase spec for the 3D imagination-to-manifestation spatial OS (Identikey→Hyper-sigil→MyScape→DreamSeed→Sandbox→Dragonball)",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.815731270535551,
+        "y": 2.1,
+        "z": -3.1059845735660825,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "fred-collaborator",
+      "title": "fred collaborator",
+      "color": "#ffa64d",
+      "shape": "Ball",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Fred — third collaborator on World-Tree OS, alongside June (owner/Juna) and Mark (somnio8)",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.9,
+        "y": 2.1,
+        "z": -3.7999999999999994,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "gate-build-style",
+      "title": "gate build style",
+      "color": "#9be86a",
+      "shape": "Plus",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "How Juna wants DREAM.ball onboarding work done — mythic reframing over untouched mechanics, build+verify+commit, self-memory each step",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.8157312705355513,
+        "y": 1.55,
+        "z": -4.494015426433917,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "module-loader-disabled",
+      "title": "module loader disabled",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "GOTCHA: public/js/module-loader.js exists but is NOT executed — the real load mechanism is static <script> tags in index.html.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.567822474394309,
+        "y": 2.6500000000000004,
+        "z": -5.147697198926927,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "noda-integration",
+      "title": "noda integration",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Noda VR (Meta Quest) integration: World-Tree Workspace add-on app at /noda/ that builds the agent+tools lattice as Noda nodes/links",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.170681169696193,
+        "y": 2.1,
+        "z": -5.723055708898306,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "poem-collaboration",
+      "title": "poem collaboration",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "POEM (Palace Of Excellent Memory) — working contract with somnio8: build a render/world upgrade incrementally and self-document every step i",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.6473877655203522,
+        "y": 2.1,
+        "z": -6.186653211091603,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "poem-connectome",
+      "title": "poem connectome",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "POEM memory palace made walkable — memory graph as a Noda scape (🏺 Palace of Memory portal in /egg); distilled from Fred's Aknarim connecto",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.028354172423354,
+        "y": 2.1,
+        "z": -6.511547103787702,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "poem-context-kernel",
+      "title": "poem context kernel",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "POEM v2 — the context-loss-proof kernel: poem CLI + SessionStart hook + SESSION-LOG journal, pairs with tmux/devclaude.sh",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.3495563727404384,
+        "y": 2.1,
+        "z": -6.6788557348843565,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "poem-skill-spec",
+      "title": "poem skill spec",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "PoEM 'skill' doc (Three-K: Kernel/Kanvas/Kinetic) ingested + reconciled to Xibudojo's REAL infra — what maps, what's off-constraint, phased ",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.34955637274043727,
+        "y": 2.6500000000000004,
+        "z": -6.6788557348843565,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "rendering-upgrade-roadmap",
+      "title": "rendering upgrade roadmap",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Living roadmap for xibudojo render upgrade — Eevee/splat/Nanite-lite path on Three.js r128. ROI-ordered ladder + current state.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.0283541724233531,
+        "y": 2.1,
+        "z": -6.511547103787702,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "safe-restart-missing",
+      "title": "safe restart missing",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "GOTCHA: safe-restart.sh (mandated by CLAUDE.md) no longer exists on disk — must replicate its steps manually.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.6473877655203513,
+        "y": 2.1,
+        "z": -6.186653211091604,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "somnio8-collaborator",
+      "title": "somnio8 collaborator",
+      "color": "#ffa64d",
+      "shape": "Ball",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Mark Lee (handle \\\"somnio8\\\") — Juna's friend, given a key/access to xibudojo by Juna. Poetic/visionary framing.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.1706811696961923,
+        "y": 2.1,
+        "z": -5.723055708898307,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "ttyd-tmux-persistence",
+      "title": "ttyd tmux persistence",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "ttyd dev console runs claude inside tmux 'main' via an auto-resume wrapper so phone drops AND crashes/reboots don't lose context",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.5678224743943088,
+        "y": 2.1,
+        "z": -5.147697198926928,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "upload-tool",
+      "title": "upload tool",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "UploadTool 3D-import module replaced ForgeImporter; uploaded models persist as assetUrl GLB records",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.815731270535551,
+        "y": 2.1,
+        "z": -4.494015426433918,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    }
+  ],
+  "links": [
+    {
+      "from": "poem",
+      "to": "2026-06-20-room-dock",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "2026-06-20-room-edit-ui",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "2026-06-20-room-tab-fixes",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "SESSION-LOG",
+      "title": "synapse",
+      "color": "#cfe9ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "devterm-hud-rnd",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dojo-experience",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dreamball-onboarding-plan",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "fred-collaborator",
+      "title": "synapse",
+      "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "gate-build-style",
+      "title": "synapse",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "module-loader-disabled",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "poem-skill-spec",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "safe-restart-missing",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "somnio8-collaborator",
+      "title": "synapse",
+      "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "ttyd-tmux-persistence",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "upload-tool",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "2026-06-20-room-dock",
+      "to": "2026-06-20-room-tab-fixes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "2026-06-20-room-edit-ui",
+      "to": "poem-skill-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "2026-06-20-room-tab-fixes",
+      "to": "upload-tool",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-archimedes",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-sifu-xibu",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-sifu-xibu",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-sifu-xibu",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-sifu-xibu",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "captain-duke",
+      "to": "fred-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "captain-duke",
+      "to": "dreamball-onboarding-plan",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "captain-duke",
+      "to": "dojo-experience",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devterm-hud-rnd",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dojo-experience",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dojo-experience",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-merlin-persona",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-merlin-persona",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-merlin-persona",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-onboarding-plan",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-onboarding-plan",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-onboarding-plan",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-rendering-spec",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-rendering-spec",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-rendering-spec",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-rendering-spec",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-spec",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-spec",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fred-collaborator",
+      "to": "somnio8-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fred-collaborator",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fred-collaborator",
+      "to": "dreamball-onboarding-plan",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "gate-build-style",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "gate-build-style",
+      "to": "dreamball-onboarding-plan",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "gate-build-style",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "gate-build-style",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "module-loader-disabled",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "noda-integration",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "noda-integration",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "noda-integration",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "noda-integration",
+      "to": "fred-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "noda-integration",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-collaboration",
+      "to": "somnio8-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-collaboration",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-connectome",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-connectome",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-context-kernel",
+      "to": "ttyd-tmux-persistence",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-skill-spec",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-skill-spec",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-skill-spec",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-skill-spec",
+      "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem-skill-spec",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rendering-upgrade-roadmap",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rendering-upgrade-roadmap",
+      "to": "module-loader-disabled",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "safe-restart-missing",
+      "to": "2026-06-20-room-tab-fixes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "somnio8-collaborator",
+      "to": "2026-06-20-room-dock",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "somnio8-collaborator",
+      "to": "2026-06-20-room-tab-fixes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    }
+  ]
+}
