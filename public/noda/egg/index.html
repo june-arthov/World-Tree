@@ -142,6 +142,7 @@
     var cypher = null;   // Percy helper bot
     var statusPanel = null, statusTimer = null;   // auto-check status panel
     var editPanel = null, editTimer = null;        // edit-mode upgrade loop (20s)
+    var fpsVal = 0, _fpsFrames = 0, _fpsAcc = 0;   // Dr XR diagnostics
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
     var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
     var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a } ];
@@ -227,6 +228,7 @@
 
       renderer.setAnimationLoop(function(){
         var dt = clock ? clock.getDelta() : 0.016;
+        _fpsFrames++; _fpsAcc += dt; if (_fpsAcc >= 0.5){ fpsVal = Math.round(_fpsFrames/_fpsAcc); _fpsFrames = 0; _fpsAcc = 0; }
         window.__xrPresenting = renderer.xr.isPresenting;
         locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
         if (!portalBusy && portalGroup){ camera.getWorldPosition(_tv); for (var pi=0; pi<portalGroup.children.length; pi++){ var pc = portalGroup.children[pi]; if (pc.userData && pc.userData.portal && _tv.distanceTo(pc.getWorldPosition(_tv2)) < 0.8){ pc.userData.action(); break; } } }
@@ -452,19 +454,20 @@
     function closeStatus(){ if (!statusPanel) return; clearInterval(statusTimer); statusTimer = null; var k = pickable.indexOf(statusPanel.close); if (k>=0) pickable.splice(k,1); scene.remove(statusPanel.group); statusPanel = null; }
     function checkStatus(){
       if (!statusPanel) return;
+      var info = renderer.info ? renderer.info.render : { calls:0, triangles:0 };
       Promise.all([
         fetch('/api/health', {cache:'no-store'}).then(function(r){ return r.status; }).catch(function(){ return 0; }),
         fetch('/api/rooms', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ return (j.rooms||j||[]).length||0; }).catch(function(){ return '?'; }),
-        fetch('/api/wishlist', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ return (j.wishes||[]).length||0; }).catch(function(){ return '?'; })
+        fetch('/api/wishlist', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){ var w=j.wishes||[]; return { all:w.length, human:w.filter(function(x){ return !/Auto-generated/i.test(x.text||''); }).length }; }).catch(function(){ return { all:'?', human:'?' }; })
       ]).then(function(res){
-        var ok = res[0] === 200;
+        var ok = res[0] === 200, fc = (fpsVal>=50?'#6effa0':fpsVal>=30?'#F5BE4F':'#ff7a7a');
         if (!statusPanel) return;
         statusPanel.gp.render([
-          { t:'📟 WORLD-TREE · live', color:'#9fe8ff', size:26 },
-          { t:(ok?'✓':'✗')+' server /api/health: '+(res[0]||'down'), color: ok?'#6effa0':'#ff7a7a', size:20 },
-          { t:'◆ rooms registered: '+res[1], color:'#cfe9ff', size:20 },
-          { t:'★ wishes on the scroll: '+res[2], color:'#F5BE4F', size:20 },
-          { t:'auto-checks every 4s · ✕ to close', color:'#8a93a6', size:15 }
+          { t:'📟 WORLD-TREE · live', color:'#9fe8ff', size:25 },
+          { t:(ok?'✓':'✗')+' /api/health: '+(res[0]||'down'), color: ok?'#6effa0':'#ff7a7a', size:19 },
+          { t:'⚙ '+fpsVal+' fps · '+info.calls+' draws · '+(info.triangles>999?(info.triangles/1000).toFixed(1)+'k':info.triangles)+' tris', color: fc, size:19 },
+          { t:'◆ rooms: '+res[1]+'  ★ wishes: '+res[2].human+' real / '+res[2].all, color:'#cfe9ff', size:19 },
+          { t:'auto-checks every 4s · ✕ to close', color:'#8a93a6', size:14 }
         ]);
       });
     }
@@ -488,7 +491,8 @@
       if (cypher && cypher.speak) cypher.speak("kzzzt — scanning the scene for upgrades…");
       try { var shot = renderer.domElement.toDataURL('image/jpeg', 0.4); fetch('/api/percy/capture', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ screenshot: shot, room: 'eggshell-lattice' }) }).catch(function(){}); } catch(e){}
       fetch('/api/wishlist', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
-        var recent = (j.wishes||[]).slice(-5).map(function(w){ return w.text||''; });
+        var human = (j.wishes||[]).filter(function(w){ return !/Auto-generated/i.test(w.text||''); });   // skip bot noise — hear the people
+        var recent = human.slice(-5).map(function(w){ return w.text||''; });
         var prompt = "You are Percy reviewing the VR UI scene 'the lattice'. Recent wishes: " + (recent.join(' | ') || 'none') + ". In ONE concise line (max 16 words), suggest the next UI/UX upgrade.";
         return fetch('/api/merlin/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: prompt, room: 'eggshell' }) })
           .then(function(r){ return r.json(); }).then(function(m){ return { sug: (m.text || m.error || '(no reply)'), n: (j.wishes||[]).length }; });
