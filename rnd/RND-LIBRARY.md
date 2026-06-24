@@ -1,0 +1,58 @@
+# R&D Library — the back-thought room
+
+Canon-candidate / phase-development material for **Sifu Xibu · World Tree Studio ·
+LegendCraft**. This is a **library, not a build queue** — a place to keep the big
+doctrine/persona packets, source-tiered and connected to what already exists. Nothing
+here is implemented until it's pulled, scoped, and verified.
+
+> Sifu's rule for this room: *a back-thought is a seed, not an order. We keep it whole,
+> we mark what's real, and we build only what earns its keep.*
+
+## Contents
+- `myscape-doctrine-v0.3.md` — Maker Class, Reality Arcs, the Atomic Dream Ball (scales),
+  Shibu Library, archaform language, SignalCode Doctrine v0.3, product family.
+- `world-tree-orders-codex.md` — the 8 Orders (Garden + Wind axes), KYS/THY/SELF identity,
+  Witnesscraft, Universal Aggro, Narcons, Spectrum Plus, canon locks.
+- `xibu-molt-persona.md` — the XIBU.molt persona packet (Shiba sifu, 108 beads, 9 skills,
+  Council of 7). A *variant* persona — reconciled to our canon, not overwriting it.
+
+## Archimedes' source-tiering (from the Research Grounding Report)
+The packets braid four layers. Keep them distinct — that's the whole discipline:
+
+| Layer | Status | How we treat it |
+|---|---|---|
+| Martial / Taoist / cultural (dōjō, sifu, Wudang, Pu'er, agarwood) | **Historically grounded** | real scaffolding; respect the distinctions (Chinese *sifu* vs Japanese *dōjō*) |
+| Local-first graph workspace · event-sourcing · context capsules · selective-proof identity (W3C VC) · MCP-bounded tools · browser→Unity | **Buildable now** | the real software spine — but lives in the **`web/` stack (Mark+Duke), off-limits to me** |
+| KYS / Know-Your-Artist / THY · "body is not a database" | **Design-governance** | implement with privacy, selective disclosure, auditability; **no raw biometrics** |
+| Spectrum Plus · Universal Aggro · Narcons · Memory Balz · Eldari · Glass Series | **Fiction-first** | keep labelled canon/UX-metaphor until empirically validated |
+
+## Connection to existing structure
+- **Sifu Xibu** ([[agent-sifu-xibu]], `AGENT-SIFU-XIBU.md`) — these packets crown him as
+  *Hacker Poet / Keeper of the World Tree / teacher of Witnesscraft*, the **training node**
+  between the Garden and Wind axes. Canon-consistent with his floors (soul/memory/dojo).
+- **The agents** — the 8 Orders map onto our roster's spirit: Archimedes = Codebreaker/
+  Witness (measure, reveal hidden rules); Merlin = the Architect who decrees; Percy/DrXR/
+  Alethia = bug/render/truth lenses. The Orders are the *expanded* role taxonomy.
+- **Dream Ball / MyScape / Memory Balz / Context Capsule** — already half-real here: the
+  Noda scapes + the walkable **Palace of Memory** ([[poem-connectome]]) ARE the
+  Memory-Bal / connectome idea; the **Eggshell** is a Dream-Ball shell; `poem.sh` + the
+  bundle discipline is the Context Capsule. The doctrine names what we're already doing.
+- **Academy / Maker Class / Orders** — the curriculum spine for the Hero Academy (the
+  ⚔ Algorithm Dojo is the first walkable class).
+- **LegendCraft** — this IS Fred's LegendCraft library content (canon → schema later).
+
+## Ownership / boundaries (so nothing collides)
+- **Mark Lee + Captain Duke = the hands** — physical/maker layer: Reality Arc shells,
+  Bridge Positioning Kit, materials/miniaturization, the new `web/` stack + Identikey.
+  Designing/building artifacts from drawings & renderings is theirs.
+- **Fred = canon/worldbuilding** (CanonCraft/LegendCraft) — authors this doctrine.
+- **Sifu Xibu (me, dev console)** = `server/**` + `public/**` + these docs only. I do
+  **not** touch `web/`, the Reality-Arc hardware, biometrics, tokens, or DAO treasury.
+
+## Honored guardrails (from the packets themselves)
+No biometric ownership · no unauthorized hacking (Codebreaker = ethical audit only) ·
+no false medical/crop claims · no token-first hype · no cult onboarding (exits always
+open) · use legal/open-source materials only for any Shibu Library. These are kept as
+hard rules, not flavor.
+
+See also: `DREAMBALL-LOOP.md` · `POEM-CONNECTOME-RND.md` · `DOJO-RND.md` · `CORNERSTONES.md`.
