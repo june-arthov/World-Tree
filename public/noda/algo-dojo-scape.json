@@ -1,0 +1,338 @@
+{
+  "name": "Algorithm Dojo",
+  "generated": "distilled-from-labuladong",
+  "nodes": [
+    {
+      "id": "algo",
+      "title": "⚔ Algorithm Dojo",
+      "color": "#6effa0",
+      "shape": "Star",
+      "size": 2,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "labuladong's way: practicing problems cultivates THINKING — learn the framework, not the trick. 举一反三: one pattern solves many problems. Walk the katas around me.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 2.6,
+        "z": -3.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "sliding-window",
+      "title": "Sliding Window",
+      "color": "#5fb8c9",
+      "shape": "Ball",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Two pointers form a window [l,r). Expand r to include; while window valid/over, shrink l. Update the answer at the right moment. One template for substring/subarray problems.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.4,
+        "y": 3.2,
+        "z": -3.8000000000000003,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "binary-search",
+      "title": "Binary Search",
+      "color": "#6ec0ff",
+      "shape": "Diamond",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Search space halving. Master the boundaries: while(l<=r), mid=l+(r-l)/2. Decide: exact, leftmost, or rightmost? The bug is always in <= vs < and l=mid+1 vs r=mid.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.4,
+        "y": 3.2,
+        "z": -3.8000000000000003,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "two-pointers",
+      "title": "Two Pointers",
+      "color": "#9fe8ff",
+      "shape": "Cylinder",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Fast/slow (cycle detection, find middle, remove dupes) · Left/right (sorted pair-sum, palindrome, reverse). Pick the pair by what the data gives you.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -3,
+        "y": 2.2,
+        "z": -3.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dfs-backtrack",
+      "title": "DFS / Backtracking",
+      "color": "#b59cff",
+      "shape": "Tetra",
+      "size": 1.2,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The decision tree: result · path · choice-list · end-condition. for(choice in choices){ make → recurse → undo }. All permutation/combination/subset problems are this one frame.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.5,
+        "y": 1.5,
+        "z": -3.4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "bfs",
+      "title": "BFS",
+      "color": "#ffa64d",
+      "shape": "Box",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Queue, level by level. Shortest path in an unweighted graph/grid. Track visited. Count levels for distance. Sibling of DFS — breadth where DFS goes depth.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.5,
+        "y": 1.5,
+        "z": -3.4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dynamic-programming",
+      "title": "Dynamic Programming",
+      "color": "#F5BE4F",
+      "shape": "Star",
+      "size": 1.4,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Overlapping subproblems + optimal substructure. Frame: 1) state, 2) choices, 3) dp definition, 4) transition, 5) base case. Top-down memo OR bottom-up table — same recurrence.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 1.4,
+        "z": -4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "linked-list",
+      "title": "Linked List",
+      "color": "#9be86a",
+      "shape": "Cylinder",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Dummy head kills edge cases. Two-pointer tricks: nth-from-end, middle, cycle. Reverse: iterate with prev/cur/next, or recurse. Draw the pointers before you code.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 3,
+        "y": 2.2,
+        "z": -3.6,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "binary-tree",
+      "title": "Binary Tree",
+      "color": "#7fe0c0",
+      "shape": "Tetra",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The traverse frame: pre/in/post-order = where you put the work. Ask one question: 'what does THIS node need to do?' then trust recursion for the rest. Most tree problems collapse to that.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.2,
+        "y": 3.6,
+        "z": -4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "monotonic",
+      "title": "Monotonic Stack/Queue",
+      "color": "#e0a86a",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Monotonic stack → next-greater/smaller element in O(n). Monotonic deque → sliding-window maximum. Keep the stack/queue ordered; pop what can never be the answer.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.2,
+        "y": 3.6,
+        "z": -4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    }
+  ],
+  "links": [
+    {
+      "from": "algo",
+      "to": "sliding-window",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "binary-search",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "two-pointers",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "dfs-backtrack",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "bfs",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "dynamic-programming",
+      "title": "kata",
+      "color": "CUp",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "linked-list",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "binary-tree",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "algo",
+      "to": "monotonic",
+      "title": "kata",
+      "color": "#6effa0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "two-pointers",
+      "to": "sliding-window",
+      "title": "window is 2 pointers",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "SUp",
+      "trail": "None"
+    },
+    {
+      "from": "dfs-backtrack",
+      "to": "bfs",
+      "title": "depth ⟷ breadth",
+      "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "SDown",
+      "trail": "None"
+    },
+    {
+      "from": "dfs-backtrack",
+      "to": "dynamic-programming",
+      "title": "memoize the tree",
+      "color": "#F5BE4F",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "CDown",
+      "trail": "None"
+    },
+    {
+      "from": "two-pointers",
+      "to": "linked-list",
+      "title": "fast/slow",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "binary-tree",
+      "to": "dfs-backtrack",
+      "title": "tree = recursion",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "monotonic",
+      "to": "sliding-window",
+      "title": "window max",
+      "color": "#e0a86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    }
+  ]
+}
