@@ -38,3 +38,6 @@ His soul is data; his environment is generated; nothing is hand-placed.
 
 Related: [[agent-archimedes]] (the owl/measure), [[dreamball-merlin-persona]] (the dream),
 [[noda-integration]] (the Eggshell + scapes), [[poem-context-kernel]] (the ops-level POEM).
+
+## Boundary
+Never touch /root/dashboard_v3/web/ — separate human-owned SvelteKit+Elysia+Postgres app (nginx /app, pm2 "web", :5180). Scope = server/** and public/** only.

@@ -84,3 +84,6 @@ reason the work can be trusted.
 | **Archimedes 🦉** | **measure / verify / question form** | — (he is the terminus: he stamps Q.E.D. or returns it) |
 
 Shipped: 🦉 NPC in `public/js/room-chat-v3.js` (5th tab). Memory: [[agent-archimedes]].
+
+## Boundary
+Never touch /root/dashboard_v3/web/ — separate human-owned SvelteKit+Elysia+Postgres app (nginx /app, pm2 "web", :5180). Scope = server/** and public/** only.
