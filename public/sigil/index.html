@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hyper-sigil Forge — World-Tree OS</title>
+<style>
+  *{box-sizing:border-box;margin:0;}
+  :root{ --bg:#0a0c12; --panel:#12141c; --ink:#eaeaf2; --dim:#8a93a6; --line:#2a3142; --gold:#F5BE4F; --pink:#ff7ad0; --cyan:#6fd8ff; }
+  body{ background:radial-gradient(1200px 700px at 50% -10%,#161a2a,#0a0c12); color:var(--ink); font:15px/1.5 system-ui,sans-serif; min-height:100vh; padding:18px; }
+  .wrap{ max-width:760px; margin:0 auto; }
+  header{ text-align:center; margin-bottom:18px; }
+  header h1{ font-size:1.5rem; font-weight:700; letter-spacing:.5px; }
+  header h1 .g{ filter:drop-shadow(0 0 10px var(--pink)); }
+  header p{ color:var(--dim); font-size:.85rem; margin-top:4px; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .card h2{ font-size:.8rem; text-transform:uppercase; letter-spacing:1px; color:var(--cyan); margin-bottom:10px; }
+  label{ display:block; font-size:.75rem; color:var(--dim); margin:8px 0 3px; }
+  input,textarea,select{ width:100%; background:#0e0e14; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:14px ui-monospace,Menlo,monospace; }
+  textarea{ resize:vertical; min-height:64px; }
+  .row{ display:flex; gap:10px; } .row>*{ flex:1; }
+  .sigil-preview{ display:flex; align-items:center; gap:14px; }
+  .glyph-orb{ width:84px; height:84px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center; justify-content:center; font-size:42px;
+    background:radial-gradient(circle at 35% 30%,#2a2440,#12141c); border:1px solid var(--pink); box-shadow:0 0 24px rgba(255,122,208,.4); animation:spin 14s linear infinite; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .media-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-top:10px; }
+  .media{ background:#0e0e14; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  .media img{ width:100%; height:96px; object-fit:cover; border-radius:6px; background:#000; }
+  .media .mname{ font-size:.72rem; color:var(--dim); margin:6px 0 4px; word-break:break-all; }
+  .media select{ font-size:.72rem; padding:5px; }
+  .media .tags{ font-size:.7rem; margin-top:5px; }
+  button{ cursor:pointer; border:1px solid var(--line); background:#1b1f2b; color:var(--cyan); border-radius:9px; padding:10px 14px; font-size:.85rem; }
+  button:active{ transform:translateY(1px); }
+  .btn-go{ background:var(--pink)!important; color:#1a0612!important; border-color:var(--pink)!important; font-weight:700; }
+  .btn-add{ background:var(--cyan)!important; color:#04141c!important; border-color:var(--cyan)!important; }
+  .toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--cyan);
+    padding:10px 16px; border-radius:10px; opacity:0; transition:.25s; pointer-events:none; max-width:90vw; }
+  .toast.show{ opacity:1; }
+  .note{ font-size:.72rem; color:var(--dim); margin-top:8px; }
+  a{ color:var(--cyan); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="g">🜲</span> Hyper-sigil Forge</h1>
+    <p>The initial interface — forge a project's emblem + its naming/classification media set. <a href="/start">← start</a></p>
+  </header>
+
+  <div class="card">
+    <h2>The sigil</h2>
+    <div class="sigil-preview">
+      <div class="glyph-orb" id="orb">🜲</div>
+      <div style="flex:1">
+        <div class="row">
+          <div><label>Glyph (emoji)</label><input id="glyph" maxlength="4" value="🜲" placeholder="🜲"></div>
+          <div style="flex:3"><label>Name</label><input id="name" placeholder="World-Tree OS"></div>
+        </div>
+        <label>Slug (url id — auto)</label><input id="slug" placeholder="world-tree-os">
+      </div>
+    </div>
+    <label>Mythos — the story this sigil holds</label>
+    <textarea id="mythos" placeholder="what world does this symbol open?"></textarea>
+    <label>Operating instructions — what it tells those who enter</label>
+    <textarea id="instructions" placeholder="how to move, what to do, the laws…"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>Naming + classification media set</h2>
+    <div class="row">
+      <div><label>Classification scheme</label>
+        <select id="scheme">
+          <option value="realms">🌀 BOOP realms (mythos)</option>
+          <option value="dreamball">🔮 DREAM.ball phases</option>
+          <option value="freeform">free tags</option>
+        </select>
+      </div>
+      <div style="flex:0 0 auto;display:flex;align-items:flex-end"><button class="btn-add" id="add">+ add media</button></div>
+    </div>
+    <div class="media-grid" id="grid"></div>
+    <p class="note">Each item gets a <b>name</b> + a <b>class</b> from the scheme + free tags — the naming/classification set the backend will index.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn-go" id="save" style="flex:2">🜲 Forge sigil</button>
+      <button id="load">load existing</button>
+    </div>
+    <p class="note" id="seam">Stored locally (<code>game-workspace/sigils/</code>) via <code>/api/public/sigil</code>. Seam ready to bridge to <code>hypersigil-store-backend</code> when access lands — front-end won't change. See <code>HYPERSIGIL-RND.md</code>.</p>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  var SCHEMES = {
+    realms: ['🗺 Cartograph','🚂 Wayfare','🤝 Fellowship','🎨 Forge','🔮 Dreamfield','🐕 Sifu','🔧 Foundation'],
+    dreamball: ['Identikey','Hyper-sigil','MyScape','DreamSeed','Sandbox','Dragonball'],
+    freeform: ['—']
+  };
+  var media = [];
+  var $ = function(id){ return document.getElementById(id); };
+  function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._x); t._x=setTimeout(function(){t.classList.remove('show');},2600); }
+  function slugify(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64); }
+
+  $('glyph').addEventListener('input', function(){ $('orb').textContent = this.value || '🜲'; });
+  $('name').addEventListener('input', function(){ if(!$('slug')._touched) $('slug').value = slugify(this.value); });
+  $('slug').addEventListener('input', function(){ this._touched = true; });
+  $('scheme').addEventListener('change', renderGrid);
+
+  function options(sel){ return SCHEMES[$('scheme').value].map(function(c){ return '<option'+(c===sel?' selected':'')+'>'+c+'</option>'; }).join(''); }
+  function renderGrid(){
+    $('grid').innerHTML = media.map(function(m,i){
+      return '<div class="media">'
+        + (/\.(mp4|webm|ogg)$/i.test(m.url) ? '<video src="'+m.url+'" style="width:100%;height:96px;object-fit:cover;border-radius:6px" muted></video>' : '<img src="'+m.url+'" alt="">')
+        + '<input class="mname" data-i="'+i+'" data-f="name" value="'+(m.name||'').replace(/"/g,'&quot;')+'" placeholder="name…">'
+        + '<select data-i="'+i+'" data-f="classification">'+options(m.classification)+'</select>'
+        + '<input class="tags" data-i="'+i+'" data-f="tags" value="'+(m.tags||[]).join(', ')+'" placeholder="tags, comma">'
+        + '</div>';
+    }).join('');
+    Array.prototype.forEach.call($('grid').querySelectorAll('[data-i]'), function(el){
+      el.addEventListener('change', function(){
+        var i=+el.dataset.i, f=el.dataset.f;
+        if(f==='tags') media[i].tags = el.value.split(',').map(function(s){return s.trim();}).filter(Boolean);
+        else media[i][f] = el.value;
+      });
+    });
+  }
+
+  $('add').addEventListener('click', function(){
+    var inp = document.createElement('input'); inp.type='file'; inp.accept='image/*';
+    inp.onchange = function(){
+      var f = inp.files && inp.files[0]; if(!f) return;
+      if(f.size > 25*1024*1024){ toast('too big (max 25MB)'); return; }
+      toast('uploading '+f.name+'…');
+      var r = new FileReader();
+      r.onload = function(){
+        fetch('/api/public/upload', { method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ name:f.name, mime:f.type, dataBase64:String(r.result).split(',')[1] }) })
+          .then(function(x){return x.json();}).then(function(j){
+            if(j && j.url){ media.push({ url:j.url, name:f.name.replace(/\.[^.]+$/,''), classification:SCHEMES[$('scheme').value][0], tags:[] }); renderGrid(); toast('✓ added'); }
+            else toast('upload failed: '+((j&&j.error)||'?'));
+          }).catch(function(){ toast('upload error'); });
+      };
+      r.readAsDataURL(f);
+    };
+    inp.click();
+  });
+
+  $('save').addEventListener('click', function(){
+    var name = $('name').value.trim(); if(!name){ toast('name the sigil first'); return; }
+    fetch('/api/public/sigil', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({
+      name:name, slug:$('slug').value, glyph:$('glyph').value, mythos:$('mythos').value,
+      instructions:$('instructions').value, classScheme:$('scheme').value, media:media
+    })}).then(function(x){return x.json();}).then(function(j){
+      if(j && j.success){ toast('🜲 forged → '+j.slug); history.replaceState(null,'','?s='+j.slug); }
+      else toast('save failed: '+((j&&j.error)||'?'));
+    }).catch(function(){ toast('save error'); });
+  });
+
+  $('load').addEventListener('click', function(){
+    fetch('/api/public/sigil').then(function(x){return x.json();}).then(function(j){
+      var list = (j&&j.sigils)||[]; if(!list.length){ toast('no sigils yet'); return; }
+      var s = prompt('load which sigil?\n\n'+list.join('\n'), list[0]); if(s) loadSigil(s);
+    });
+  });
+  function loadSigil(s){
+    fetch('/api/public/sigil/'+encodeURIComponent(s)).then(function(x){return x.json();}).then(function(d){
+      if(!d || d.error){ toast('not found'); return; }
+      $('name').value=d.name||''; $('slug').value=d.slug||''; $('slug')._touched=true;
+      $('glyph').value=d.glyph||'🜲'; $('orb').textContent=d.glyph||'🜲';
+      $('mythos').value=d.mythos||''; $('instructions').value=d.instructions||'';
+      $('scheme').value=d.classScheme||'realms'; media=(d.media||[]); renderGrid(); toast('loaded '+s);
+    });
+  }
+
+  // deep-link ?s=slug
+  var qs = new URLSearchParams(location.search).get('s'); if(qs) loadSigil(qs); else renderGrid();
+</script>
+</body>
+</html>
