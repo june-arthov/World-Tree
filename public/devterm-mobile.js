@@ -202,7 +202,16 @@
       '#dt-toast{position:fixed;z-index:2147483647;left:50%;transform:translateX(-50%);bottom:calc(80px + var(--dt-bar-h,0px));',
         'background:#12141c;border:1px solid rgba(54,230,255,.4);color:#cfe9ff;padding:8px 14px;border-radius:10px;',
         'font:13px system-ui;opacity:0;transition:opacity .25s;pointer-events:none;}',
-      '#dt-toast.dt-show{opacity:1;}'
+      '#dt-toast.dt-show{opacity:1;}',
+      // 🩺 Percy diagnostic card
+      '#dt-diag-pop{position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:8px;width:min(88vw,360px);max-height:70vh;',
+        'background:#12141c;border:1px solid rgba(255,122,208,.5);border-radius:14px;padding:12px;',
+        'box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:system-ui,sans-serif;color:#eaeaf2;}',
+      '#dt-diag-pop.dt-show{display:flex;}',
+      '#dt-diag-pop h4{margin:0;font-size:12px;color:#ff7ad0;font-weight:600;display:flex;justify-content:space-between;align-items:center;}',
+      '#dt-diag-pop pre{margin:0;overflow:auto;background:#0e0e14;border:1px solid #2f3a4a;border-radius:8px;padding:10px;',
+        'font:12px/1.5 ui-monospace,Menlo,monospace;color:#cfe9ff;white-space:pre-wrap;word-break:break-word;}',
+      '#dt-diag-pop .dt-diag-x{background:#1b1f2b;border:1px solid #2f3a4a;color:#cfe9ff;border-radius:7px;padding:3px 9px;cursor:pointer;font-size:13px;}'
     ].join('');
     document.head.appendChild(css);
 
@@ -219,6 +228,7 @@
       '<button id="dt-mic" title="voice → text">🎤</button>',
       '<button id="dt-upload" title="upload image to the Library">📤</button>',
       '<button id="dt-md" title="load a .md scroll into the terminal" style="background:#ff7ad0;color:#fff;text-shadow:1px 1px 0 #a83a82;font-weight:700;font-family:monospace">🎈W</button>',
+      '<button id="dt-diag" title="Percy diagnostic — ops health sweep">🩺</button>',
       '<button id="dt-edit" title="compose / edit pane">✎</button>',
       '<button id="dt-set" title="settings">⚙</button>',
       '<button data-a="minus" title="smaller text">A−</button>',
@@ -245,6 +255,11 @@
     ].join('');
     document.body.appendChild(pop);
 
+    var diagPop = document.createElement('div');
+    diagPop.id = 'dt-diag-pop';
+    diagPop.innerHTML = '<h4>🩺 Percy diagnostic <button class="dt-diag-x">close</button></h4><pre id="dt-diag-body">…</pre>';
+    document.body.appendChild(diagPop);
+
     var toast = document.createElement('div'); toast.id = 'dt-toast'; document.body.appendChild(toast);
     var toastT;
     function showToast(msg){ toast.textContent = msg; toast.classList.add('dt-show'); clearTimeout(toastT); toastT = setTimeout(function(){ toast.classList.remove('dt-show'); }, 2200); }
@@ -269,6 +284,31 @@
       };
       inp.click();
     }
+
+    // 🩺 Percy diagnostic — read-only ops health sweep, shown in a card (NOT pasted to the shell).
+    function fmtDiag(j){
+      var L = [];
+      L.push('verdict: ' + j.verdict);
+      if (j.flags && j.flags.length) j.flags.forEach(function(f){ L.push('  ⚠ ' + f); });
+      L.push('');
+      if (j.git) L.push('git    ' + j.git.head + ' (' + j.git.branch + ')' + (j.git.dirty ? ' · ' + j.git.dirty + ' dirty' : ''));
+      if (j.host) L.push('host   load ' + j.host.load1 + ' · mem ' + j.host.memFreePct + '% free · up ' + j.host.uptimeH + 'h');
+      if (j.diskUsedPct != null) L.push('disk   ' + j.diskUsedPct + '% used');
+      if (j.clientModules != null) L.push('client ' + j.clientModules + ' js modules');
+      if (j.pm2) { L.push('pm2:'); j.pm2.forEach(function(p){ L.push('  ' + (p.status === 'online' ? '●' : '○') + ' ' + p.name + ' · ' + p.status + ' · r' + p.restarts + ' · ' + p.cpu + '% · ' + p.memMB + 'MB'); }); }
+      if (j.wishlist) L.push('wishes ' + j.wishlist.total + ' (' + Object.keys(j.wishlist.byStatus).map(function(k){ return k + ':' + j.wishlist.byStatus[k]; }).join(' ') + ')');
+      if (j.boop) { L.push('boop   #' + j.boop.cycle + ' · next «' + (j.boop.next ? j.boop.next.title : '—') + '»'); if (j.boop.realms) L.push('       ' + j.boop.realms.map(function(r){ return r.glyph + r.count; }).join(' ')); }
+      L.push(''); L.push(j.time);
+      return L.join('\n');
+    }
+    function doDiagnose(){
+      var body = document.getElementById('dt-diag-body');
+      body.textContent = 'sweeping…'; diagPop.classList.add('dt-show');
+      fetch('/api/percy/diagnose').then(function(r){ return r.json(); })
+        .then(function(j){ body.textContent = fmtDiag(j); })
+        .catch(function(){ body.textContent = 'diagnostic failed — server unreachable?'; });
+    }
+    diagPop.querySelector('.dt-diag-x').addEventListener('click', function(){ diagPop.classList.remove('dt-show'); });
 
     // 🎈 Wishflower — load a .md scroll into the terminal (paste its text via window.term).
     // An upgrade to the wishlist UX: drop a markdown wish-scroll straight into the session.
@@ -318,6 +358,7 @@
       if (b.id === 'dt-mic'){ toggleMic(); return; }
       if (b.id === 'dt-upload'){ doUpload(); return; }
       if (b.id === 'dt-md'){ doLoadMd(); return; }
+      if (b.id === 'dt-diag'){ doDiagnose(); return; }
       if (b.id === 'dt-edit'){ openCompose(); return; }
       if (b.id === 'dt-set'){ openSettings(); return; }
       var a = b.dataset.a;

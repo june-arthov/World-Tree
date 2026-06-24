@@ -60,6 +60,55 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     res.json({ success: true, file: fname });
   });
 
+  // Percy Diagnostic — READ-ONLY ops health sweep + fix-plan hints. No secrets, no mutations.
+  // Discovers process/pm2/git/disk/module/wishlist/boop state and flags issues Percy can read.
+  app.get("/api/percy/diagnose", (req, res) => {
+    const os = require("os");
+    const { execSync } = require("child_process");
+    const ROOT = path.join(__dirname, "..", "..");
+    const sh = (cmd) => { try { return execSync(cmd, { cwd: ROOT, timeout: 4000 }).toString().trim(); } catch (e) { return null; } };
+    const report = { ok: true, time: new Date().toISOString(), flags: [] };
+
+    // process / host (no env, no secrets)
+    report.host = {
+      uptimeH: +(os.uptime() / 3600).toFixed(1),
+      load1: +os.loadavg()[0].toFixed(2),
+      memFreePct: Math.round((os.freemem() / os.totalmem()) * 100),
+      nodeUptimeH: +(process.uptime() / 3600).toFixed(1),
+    };
+    if (report.host.memFreePct < 10) report.flags.push("LOW MEMORY (<10% free)");
+    if (report.host.load1 > os.cpus().length) report.flags.push("HIGH LOAD (load1 > cores)");
+
+    // git HEAD (read-only)
+    report.git = { head: sh("git rev-parse --short HEAD"), branch: sh("git rev-parse --abbrev-ref HEAD"), dirty: (sh("git status --porcelain") || "").split("\n").filter(Boolean).length };
+
+    // pm2 — pick ONLY safe fields (never pm2_env.env which holds secrets)
+    try {
+      const pm = JSON.parse(sh("pm2 jlist") || "[]");
+      report.pm2 = pm.map(p => ({ name: p.name, status: p.pm2_env && p.pm2_env.status, restarts: p.pm2_env && p.pm2_env.restart_time, cpu: p.monit && p.monit.cpu, memMB: p.monit && Math.round((p.monit.memory || 0) / 1048576) }));
+      report.pm2.forEach(p => { if (p.status !== "online") report.flags.push("pm2 '" + p.name + "' is " + p.status); if (p.restarts > 200) report.flags.push("pm2 '" + p.name + "' restarts=" + p.restarts + " (instability)"); });
+    } catch (e) { report.pm2 = null; }
+
+    // disk
+    const df = sh("df -BG --output=pcent / | tail -1");
+    if (df) { const pct = parseInt(df, 10); report.diskUsedPct = pct; if (pct > 90) report.flags.push("DISK " + pct + "% full"); }
+
+    // client module count (public/js/*.js) — the ~100-module sprawl Percy watches
+    try { report.clientModules = fs.readdirSync(path.join(ROOT, "public", "js")).filter(f => f.endsWith(".js")).length; } catch (e) { report.clientModules = null; }
+
+    // wishlist health
+    try {
+      const counts = {}; wishlist.forEach(w => { const s = (w.status || "pending"); counts[s] = (counts[s] || 0) + 1; });
+      report.wishlist = { total: wishlist.length, byStatus: counts };
+    } catch (e) { report.wishlist = null; }
+
+    // boop quest board (if the curator has run)
+    try { const qb = JSON.parse(fs.readFileSync(path.join(ROOT, "game-workspace", "boop", "quest-board.json"), "utf8")); report.boop = { cycle: qb.cycle, total: qb.total, next: qb.next, realms: qb.realms }; } catch (e) { report.boop = null; }
+
+    report.verdict = report.flags.length ? ("⚠ " + report.flags.length + " issue(s)") : "✓ all green";
+    res.json(report);
+  });
+
   // Bridge to kanban
   app.post("/api/wishlist/:id/to-kanban", (req, res) => {
     const w = wishlist.find(w => w.id === req.params.id);
