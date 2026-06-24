@@ -110,11 +110,26 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
   });
 
   // Public read-only BOOP quest board (so the tribe can watch the pulse in a browser).
-  app.get("/api/public/boop", (req, res) => {
+  const BOOP_DIR = path.join(__dirname, "..", "..", "game-workspace", "boop");
+  const readBoard = () => { try { return JSON.parse(fs.readFileSync(path.join(BOOP_DIR, "quest-board.json"), "utf8")); } catch (e) { return { cycle: 0, total: 0, realms: [], next: null, error: "no board yet" }; } };
+  app.get("/api/public/boop", (req, res) => res.json(readBoard()));
+
+  // Trigger a boop cycle on demand (the red GO BOOP). Data-only: runs the fixed engine
+  // script with NO user input, short timeout. Returns the fresh board.
+  app.post("/api/public/boop/run", (req, res) => {
+    const { execFile } = require("child_process");
+    execFile(process.execPath, [path.join(BOOP_DIR, "boop.js")], { timeout: 8000 }, (err) => {
+      res.json({ ok: !err, board: readBoard() });
+    });
+  });
+
+  // Extend the boop run window by 8h (a property the devterm boop section can set).
+  app.post("/api/public/boop/extend", (req, res) => {
     try {
-      const qb = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "game-workspace", "boop", "quest-board.json"), "utf8"));
-      res.json(qb);
-    } catch (e) { res.json({ cycle: 0, total: 0, realms: [], next: null, error: "no board yet" }); }
+      const until = Date.now() + 8 * 3600 * 1000;
+      fs.writeFileSync(path.join(BOOP_DIR, "boop-until.txt"), String(until));
+      res.json({ ok: true, until, untilISO: new Date(until).toISOString() });
+    } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
   });
 
   // Bridge to kanban

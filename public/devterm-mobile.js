@@ -211,7 +211,21 @@
       '#dt-diag-pop h4{margin:0;font-size:12px;color:#ff7ad0;font-weight:600;display:flex;justify-content:space-between;align-items:center;}',
       '#dt-diag-pop pre{margin:0;overflow:auto;background:#0e0e14;border:1px solid #2f3a4a;border-radius:8px;padding:10px;',
         'font:12px/1.5 ui-monospace,Menlo,monospace;color:#cfe9ff;white-space:pre-wrap;word-break:break-word;}',
-      '#dt-diag-pop .dt-diag-x{background:#1b1f2b;border:1px solid #2f3a4a;color:#cfe9ff;border-radius:7px;padding:3px 9px;cursor:pointer;font-size:13px;}'
+      '#dt-diag-pop .dt-diag-x{background:#1b1f2b;border:1px solid #2f3a4a;color:#cfe9ff;border-radius:7px;padding:3px 9px;cursor:pointer;font-size:13px;}',
+      // 🌀 boop section
+      '#dt-boop-pop{position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:9px;width:min(88vw,360px);max-height:74vh;overflow:auto;',
+        'background:#12141c;border:1px solid rgba(255,122,208,.5);border-radius:14px;padding:13px;',
+        'box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:system-ui,sans-serif;color:#eaeaf2;}',
+      '#dt-boop-pop.dt-show{display:flex;}',
+      '#dt-boop-pop h4{margin:0;font-size:12px;color:#ff7ad0;font-weight:600;display:flex;justify-content:space-between;align-items:center;}',
+      '#dt-boop-pop .bp-next{background:#0e0e14;border:1px solid rgba(255,122,208,.4);border-radius:9px;padding:9px;font-size:13px;}',
+      '#dt-boop-pop .bp-realms{display:flex;flex-wrap:wrap;gap:5px;font-size:12px;color:#cfe9ff;}',
+      '#dt-boop-pop .bp-realms span{background:#0e0e14;border:1px solid #2f3a4a;border-radius:7px;padding:3px 7px;}',
+      '#dt-boop-pop .bp-koan{font-style:italic;color:#F5BE4F;font-size:12px;}',
+      '#dt-boop-pop .bp-row{display:flex;gap:6px;}',
+      '#dt-boop-pop button{border-radius:8px;padding:9px;font-size:13px;cursor:pointer;border:1px solid #2f3a4a;background:#1b1f2b;color:#cfe9ff;}',
+      '#dt-boop-go{flex:2;background:#e23b6d!important;color:#fff!important;border-color:#ff5a85!important;font-weight:700;letter-spacing:.5px;box-shadow:0 0 12px rgba(226,59,109,.5);}',
+      '#dt-boop-pop .bp-x{background:#1b1f2b;border:1px solid #2f3a4a;color:#cfe9ff;border-radius:7px;padding:3px 9px;cursor:pointer;font-size:13px;}'
     ].join('');
     document.head.appendChild(css);
 
@@ -229,6 +243,7 @@
       '<button id="dt-upload" title="upload image to the Library">📤</button>',
       '<button id="dt-md" title="load a .md scroll into the terminal" style="background:#ff7ad0;color:#fff;text-shadow:1px 1px 0 #a83a82;font-weight:700;font-family:monospace">🎈W</button>',
       '<button id="dt-diag" title="Percy diagnostic — ops health sweep">🩺</button>',
+      '<button id="dt-boop" title="BOOP — the wish pulse + go boop">🌀</button>',
       '<button id="dt-edit" title="compose / edit pane">✎</button>',
       '<button id="dt-set" title="settings">⚙</button>',
       '<button data-a="minus" title="smaller text">A−</button>',
@@ -260,6 +275,13 @@
     diagPop.innerHTML = '<h4>🩺 Percy diagnostic <button class="dt-diag-x">close</button></h4><pre id="dt-diag-body">…</pre>';
     document.body.appendChild(diagPop);
 
+    var boopPop = document.createElement('div');
+    boopPop.id = 'dt-boop-pop';
+    boopPop.innerHTML = '<h4>🌀 BOOP — the wish pulse <button class="bp-x">close</button></h4>'
+      + '<div id="dt-boop-body" style="font-size:13px;color:#8a93a6">…</div>'
+      + '<div class="bp-row"><button id="dt-boop-go">🌀 GO BOOP</button><button id="dt-boop-ext" title="extend run window +8h">+8h</button></div>';
+    document.body.appendChild(boopPop);
+
     var toast = document.createElement('div'); toast.id = 'dt-toast'; document.body.appendChild(toast);
     var toastT;
     function showToast(msg){ toast.textContent = msg; toast.classList.add('dt-show'); clearTimeout(toastT); toastT = setTimeout(function(){ toast.classList.remove('dt-show'); }, 2200); }
@@ -284,6 +306,29 @@
       };
       inp.click();
     }
+
+    // 🌀 BOOP section — the wish pulse, with a red GO BOOP trigger + extend-window property.
+    function fmtBoop(j){
+      if (!j || !j.cycle) return 'no board yet — boop hasn\'t run.';
+      var h = '<div style="color:#8a93a6;font-size:12px">boop #' + j.cycle + ' · ' + (j.total||0) + ' wishes'
+        + (j.delta ? (j.delta.arrived ? ' · 🌱'+j.delta.arrived : '') + (j.delta.harvested ? ' · ✅'+j.delta.harvested : '') : '') + '</div>';
+      if (j.next) h += '<div class="bp-next">👉 ' + (j.next.meeting ? '🌟 ' : '') + '«' + (j.next.title||'') + '»<br><span style="color:#8a93a6;font-size:11px">' + (j.next.realm||'') + ' · p' + j.next.priority + '</span></div>';
+      if (j.realms) h += '<div class="bp-realms">' + j.realms.map(function(r){ return '<span>' + r.glyph + ' ' + r.count + '</span>'; }).join('') + '</div>';
+      if (j.koan) h += '<div class="bp-koan">🪶 ' + j.koan + '</div>';
+      return h;
+    }
+    function refreshBoop(){ fetch('/api/public/boop').then(function(r){return r.json();}).then(function(j){ document.getElementById('dt-boop-body').innerHTML = fmtBoop(j); }).catch(function(){}); }
+    function doBoop(){ boopPop.classList.add('dt-show'); refreshBoop(); }
+    boopPop.querySelector('.bp-x').addEventListener('click', function(){ boopPop.classList.remove('dt-show'); });
+    boopPop.querySelector('#dt-boop-go').addEventListener('click', function(){
+      showToast('🌀 booping…'); var b = boopPop.querySelector('#dt-boop-go'); b.disabled = true;
+      fetch('/api/public/boop/run', { method:'POST' }).then(function(r){return r.json();}).then(function(j){
+        b.disabled = false; if (j && j.board){ document.getElementById('dt-boop-body').innerHTML = fmtBoop(j.board); showToast('🌀 boop #' + j.board.cycle); } else showToast('boop failed');
+      }).catch(function(){ b.disabled = false; showToast('boop error'); });
+    });
+    boopPop.querySelector('#dt-boop-ext').addEventListener('click', function(){
+      fetch('/api/public/boop/extend', { method:'POST' }).then(function(r){return r.json();}).then(function(j){ showToast(j && j.ok ? '⏱ run window +8h' : 'extend failed'); }).catch(function(){ showToast('extend error'); });
+    });
 
     // 🩺 Percy diagnostic — read-only ops health sweep, shown in a card (NOT pasted to the shell).
     function fmtDiag(j){
@@ -359,6 +404,7 @@
       if (b.id === 'dt-upload'){ doUpload(); return; }
       if (b.id === 'dt-md'){ doLoadMd(); return; }
       if (b.id === 'dt-diag'){ doDiagnose(); return; }
+      if (b.id === 'dt-boop'){ doBoop(); return; }
       if (b.id === 'dt-edit'){ openCompose(); return; }
       if (b.id === 'dt-set'){ openSettings(); return; }
       var a = b.dataset.a;
