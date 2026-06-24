@@ -198,6 +198,14 @@ deterministically; visually both land adjacent (acceptable for coarse items like
 cards — there is no character-interleave problem because items are atomic).
 Optional: suffix the key with a short actor jitter to reduce ties.
 
+**Key-length growth (rebalance).** Repeated inserts into the *same* gap make
+`FracKey`s grow in length without bound (each `generateKeyBetween` adds digits).
+This is a slow space leak on hot lists, not a correctness bug. Mitigation: a
+periodic **rebalance** — re-emit `pos-set` ops assigning evenly-spaced fresh keys
+to all items in current sort order (itself just LWW ops, so it converges).
+Trigger on a max-key-length threshold per list. Pin one `generateKeyBetween`
+implementation (§16) — the exact key bytes are part of convergence.
+
 **Why this wins:** move = one LWW op (no delete+reinsert, no identity loss, no
 tombstones), inserts are O(1), and the whole thing reduces to primitives we
 already have (Reg + ORSet). Deletion leaves no sequence tombstone.
@@ -220,6 +228,15 @@ materialize tree:
 For depth-1 collections (kanban) cycles are impossible, so `parent` is a plain
 LWW-Register with no cycle pass. Implement the cycle pass only for the general
 scene-graph case.
+
+**Incremental-fold caveat.** The cycle-skip result is deterministic only over a
+*full* re-fold in `≺` order (§7). A late-arriving op with a low HLC can change
+which moves form cycles, so — unlike the lattice primitives — you **cannot**
+simply merge one tree op into a loaded snapshot (§9). For the general scene-graph
+tree, either (a) re-fold the tree view from the op set on each change, or (b)
+adopt Kleppmann's do/undo/redo log for true incremental application. Depth-1
+collections (kanban `parent`) are exempt: no cycles, so plain LWW incremental
+merge is correct, and §9's incremental fold applies as written.
 
 ## 5. Entity & schema model
 
@@ -300,18 +317,32 @@ Note: causal delivery is **not** required. Out-of-order or duplicated ops
 converge because each primitive merge is a semilattice join. Deps are used only
 to (a) seed HLC on receive and (b) compute causal stability for GC (§9).
 
+**Canonical snapshot encoding (MUST).** Byte-equal snapshots across replicas
+(required by §14) depend on the *encoder*, not just on convergent state. Before
+dCBOR encoding, the serializer MUST impose a total order on every unordered
+collection: OR-Set tag sets sorted by tag hash, map keys sorted by key bytes,
+entities sorted by `EntityId`, per-actor counter slots sorted by actor. dCBOR
+canonicalizes primitives and map-key order; collection *contents* ordering is the
+implementer's responsibility. A snapshot encoder that isn't order-normalized will
+hash differently on two replicas that hold identical logical state — silently
+breaking the §14 convergence vectors.
+
 ## 8. Existence & deletion policy
 
 Top-level lifecycle is an LWW-Register `alive: Reg<bool>`:
 
 - `create` ⇒ `alive = true` (k = create op key).
 - `delete` ⇒ `alive = false`.
-- Concurrent `delete` vs `edit`: **delete-wins on tie** — if a delete and a
-  field-edit are concurrent (neither ≺ the other via causality) we bias so the
-  entity reads as deleted. Implementation: `alive` merge prefers `false` when
-  the two contributing keys are causally concurrent *and* HLC-equal; otherwise
-  pure `≺`-max (a later un-delete with higher HLC resurrects, which is the
-  intended "undo delete").
+- **Field edits never race `alive`.** A `delete` writes only the `alive`
+  register; a concurrent field edit (e.g. `title`) lands on its own field and
+  stays in the log, so a later un-delete restores the entity *with* that edit
+  intact (§13.3). While `alive=false` the entity simply reads as hidden — there
+  is no same-register conflict between delete and a field edit.
+- **`alive` races are delete vs (un-)delete/create**, resolved by `≺`-max with a
+  **delete-wins tie-break**: on the (astronomically rare) exact-HLC tie, `alive`
+  merge prefers `false`; otherwise the higher-HLC write wins, so a later
+  un-delete with higher HLC resurrects (the intended "undo delete"). This biases
+  toward Figma-style "delete dominates a racing re-add."
 
 Rationale: in spatial/board editors users expect delete to dominate a racing
 edit (Figma semantics). This is a *policy* choice; switch to add-wins per-type

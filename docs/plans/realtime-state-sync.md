@@ -3,6 +3,8 @@
 > Status: **draft / intent** · Owner: Duke · Date: 2026-06-24
 > Scope: the `web/` stack (SvelteKit + embedded Elysia + Postgres). Legacy
 > Express/WS (`server/`, `public/`) is out of scope and untouched.
+> Companion spec: [`docs/specs/crdt-merge.md`](../specs/crdt-merge.md) — the
+> durable-state CRDT merge rules this plan's category-B state relies on.
 
 ## Goal
 
@@ -96,8 +98,17 @@ Snapshots are materialized to Postgres periodically; the log remains the truth.
 
 ### Asks for DreamBall (we're the first consumer)
 
-Track these as concrete needs; some may already exist, some we add upstream:
+Track these as concrete needs; some may already exist, some we add upstream.
+**The first item is a hard blocker — nothing in the durable layer can be built
+until it lands.**
 
+- [ ] **🚧 BLOCKER — action authoring in JS.** DreamBall's current JS surface
+      exposes parse / verify / cbor-decode but **no `mint` / `sign` for
+      `jelly.action`** (authoring appears CLI-only). We must *create and sign*
+      actions both client-side (browser WASM) and in Bun. Until this exists, the
+      CRDT engine ([`docs/specs/crdt-merge.md`](../specs/crdt-merge.md)) has
+      nothing to emit and the kanban slice cannot start. Everything below is
+      secondary to this.
 - [ ] **HLC (or Lamport) field** on `jelly.action` for LWW tie-breaking that
       composes with parent-hash causality. (Confirm if present; add if not.)
 - [ ] **Deterministic fold/merge helper** API, or at least documented hooks for
