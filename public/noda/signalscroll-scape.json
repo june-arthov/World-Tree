@@ -1,0 +1,334 @@
+{
+  "name": "SignalScroll Console",
+  "generated": "signalscroll",
+  "nodes": [
+    {
+      "id": "console",
+      "title": "📜 SignalScroll Console",
+      "color": "#caa46a",
+      "shape": "Star",
+      "size": 2,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Sifu's console in the secret backroom of the Library. The group's SignalCode workbook — doctrine, source vault, build-law, receipts. Intent starts in words; trust ends in tests, evidence, controls, telemetry.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 2.4,
+        "z": -3.8,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "c1-requirements",
+      "title": "Requirements first",
+      "color": "#9fe8ff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Define interfaces & constraints before prompting for code.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.3,
+        "y": 3,
+        "z": -4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "c2-prompts-in-repo",
+      "title": "Prompts in-repo",
+      "color": "#9fe8ff",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Prompts/instructions are versioned, reviewed artifacts (PROMPTS.md).",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.3,
+        "y": 3,
+        "z": -4,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "c3-test-first",
+      "title": "Test-first oracles",
+      "color": "#9fe8ff",
+      "shape": "Tetra",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Tests define \"correct\" before code is trusted.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -3,
+        "y": 2,
+        "z": -3.8,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "c4-execution",
+      "title": "Execution-grounded",
+      "color": "#9fe8ff",
+      "shape": "Ball",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Run it; verify against execution, not vibes. (Archimedes: show me the bath.)",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 3,
+        "y": 2,
+        "z": -3.8,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "c5-secure-pipeline",
+      "title": "Secure pipelines",
+      "color": "#9fe8ff",
+      "shape": "Plus",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Least privilege, scoped secrets, guard indirect prompt-injection.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.4,
+        "y": 1.4,
+        "z": -3.5999999999999996,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "c6-operability",
+      "title": "Operability by default",
+      "color": "#9fe8ff",
+      "shape": "Cylinder",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Metrics, traces, logs, runbooks from day one.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.4,
+        "y": 1.4,
+        "z": -3.5999999999999996,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "vault-open",
+      "title": "Open Standards",
+      "color": "#caa46a",
+      "shape": "Box",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "NASA SE · NIST 800-218/160/53 · DoD DevSecOps · OWASP · Google SRE · OTel/Prometheus/Grafana/Istio. Mirror-able.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.6,
+        "y": 3.7,
+        "z": -4.2,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "vault-paid",
+      "title": "Paid Books (notes-only)",
+      "color": "#caa46a",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Copyrighted = metadata + TOC + doctrine notes + legal link + citation. NEVER PDFs.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 3.9,
+        "z": -4.2,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "vault-research",
+      "title": "Research (verified only)",
+      "color": "#caa46a",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Surveys/benchmarks/methods. ⚠ verify each arXiv ID is real before canon — some were future-dated.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.6,
+        "y": 3.7,
+        "z": -4.2,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "build-contract",
+      "title": "Build Contract",
+      "color": "#caa46a",
+      "shape": "Tetra",
+      "size": 1.1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Baseline-8: README·ARCHITECTURE·DATA_MODEL·PROMPTS·TEST_PLAN·THREAT_MODEL·RUNBOOK·.env.example + CI + observability per item.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 0.9,
+        "z": -4.1,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "garden",
+      "title": "🌿 The Garden",
+      "color": "#caa46a",
+      "shape": "Ball",
+      "size": 1.3,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Where Sifu teaches the students. Guardian of the Gardens — holds the boundary without becoming the cage. The way clarifies as he teaches.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0,
+        "y": 1.7,
+        "z": -4.8,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    }
+  ],
+  "links": [
+    {
+      "from": "console",
+      "to": "c1-requirements",
+      "title": "law",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "c2-prompts-in-repo",
+      "title": "law",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "c3-test-first",
+      "title": "law",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "c4-execution",
+      "title": "law",
+      "color": "CUp",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "c5-secure-pipeline",
+      "title": "law",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "c6-operability",
+      "title": "law",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "vault-open",
+      "title": "vault",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "vault-paid",
+      "title": "vault",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "vault-research",
+      "title": "vault",
+      "color": "#caa46a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "build-contract",
+      "title": "contract",
+      "color": "SUp",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "console",
+      "to": "garden",
+      "title": "teaches",
+      "color": "CDown",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    }
+  ]
+}

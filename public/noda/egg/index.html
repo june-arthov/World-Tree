@@ -146,7 +146,7 @@
     var scrollsPanel = null;                        // Hall of Scrolls (the wishes, read back)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
     var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
-    var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 }, { name:'poem-connectome-scape', label:'🏺 Palace of Memory', color:0x9fe8ff } ];
+    var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 }, { name:'poem-connectome-scape', label:'🏺 Palace of Memory', color:0x9fe8ff }, { name:'signalscroll-scape', label:'📜 SignalScroll', color:0xcaa46a } ];
 
     function loadThree(cb){
       if (window.THREE) return cb();
@@ -261,6 +261,12 @@
         mesh.position.set(n.location.x, n.location.y, n.location.z); mesh.userData = { node: n };
         latticeGroup.add(mesh); byId[n.id] = mesh; pickable.push(mesh);
         var lb = labelSprite(n.title, n.color); lb.position.set(n.location.x, n.location.y + r + 0.12, n.location.z); latticeGroup.add(lb);
+        // uploaded image? render it as a picture-plane above the node (schematics, sketches)
+        if (n.imageUrl){ (function(nn){ new THREE.TextureLoader().load(nn.imageUrl, function(tex){
+          var ar = (tex.image && tex.image.width/tex.image.height) || 1.4, w = 0.7, h = w/ar;
+          var pic = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+          pic.position.set(nn.location.x, nn.location.y + 0.55, nn.location.z); latticeGroup.add(pic);
+        }, undefined, function(){}); })(n); }
       });
       m.links.forEach(function(l){ var a = byId[l.from], b = byId[l.to]; if (!a || !b) return;
         var g = new THREE.BufferGeometry().setFromPoints([a.position.clone(), b.position.clone()]);
