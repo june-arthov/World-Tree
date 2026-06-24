@@ -151,6 +151,8 @@
     var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false, _wv = null, _wq = null;  // multiplayer
     var micLevel = 0, _micAnalyser = null, _micData = null, micOn = false;   // voice → jaw (Dr XR rig)
     var handJoints = [[],[]], _handPoints = [null, null];                     // native XRHand (spectral-blue) + networked fingers
+    var BUILD = 'egg-mp-hands-2026-06-24';                                    // build stamp — read it in-scene to confirm fresh load
+    var statusSprite = null, _statusCv = null, _statusCtx = null, _statusT = 0;
     var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a }, { name:'algo-dojo-scape', label:'⚔ Algorithm Dojo', color:0x6effa0 }, { name:'poem-connectome-scape', label:'🏺 Palace of Memory', color:0x9fe8ff }, { name:'signalscroll-scape', label:'📜 SignalScroll', color:0xcaa46a } ];
 
     function loadThree(cb){
@@ -221,6 +223,7 @@
         gm.rotation.x = -Math.PI/2; grip.add(gm); dolly.add(grip);
       });
       buildWristMenu();   // ring/bar menu on the left controller (toggle with X/Y)
+      makeStatusHUD();    // always-in-view build/MP/hands readout
       // native XRHand joints — glowing spectral-blue articulated hands (local), in the player rig
       for (var hh=0; hh<2; hh++){ for (var jj=0; jj<25; jj++){ var js = new THREE.Mesh(new THREE.SphereGeometry(0.0085,6,6), new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.92 })); js.visible = false; dolly.add(js); handJoints[hh].push(js); } }
       if (window.CypherHelper) cypher = CypherHelper.mount({ scene: scene, camera: camera, pickable: pickable, agent: 'percy-egg',
@@ -242,7 +245,7 @@
         updateHands(frame);
         locomote(dt); pollMenu(); reflowLinks(); if (cypher) cypher.update(dt);
         if (!portalBusy && portalGroup){ camera.getWorldPosition(_tv); for (var pi=0; pi<portalGroup.children.length; pi++){ var pc = portalGroup.children[pi]; if (pc.userData && pc.userData.portal && _tv.distanceTo(pc.getWorldPosition(_tv2)) < 0.8){ pc.userData.action(); break; } } }
-        updateMic(); sendMove(dt); interpPeers(dt);
+        updateMic(); sendMove(dt); interpPeers(dt); updateStatus(dt);
         // head-rig follows the headset WORLD pose (Phase 3 networks it to peers)
         camera.getWorldPosition(_tv); camera.getWorldQuaternion(_tq);
         if (headRig) { headRig.position.copy(_tv); headRig.quaternion.copy(_tq); }
@@ -394,6 +397,19 @@
           if (pts.length) _handPoints[hi] = pts;
         } catch(e){}
       }
+    }
+    // in-scene status HUD (always in view) — build stamp + MP + hand mode, for real observability
+    function makeStatusHUD(){
+      _statusCv = document.createElement('canvas'); _statusCv.width = 512; _statusCv.height = 64; _statusCtx = _statusCv.getContext('2d');
+      statusSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(_statusCv), transparent: true, depthTest: false }));
+      statusSprite.scale.set(0.5, 0.0625, 1); statusSprite.position.set(0, -0.34, -1); camera.add(statusSprite); drawStatus('booting…');
+    }
+    function drawStatus(txt){ if (!_statusCtx) return; _statusCtx.clearRect(0,0,512,64); _statusCtx.fillStyle='rgba(8,12,20,0.72)'; _statusCtx.fillRect(0,0,512,64); _statusCtx.fillStyle='#6fd8ff'; _statusCtx.font='22px ui-monospace,monospace'; _statusCtx.textBaseline='middle'; _statusCtx.fillText(txt.slice(0,46),12,34); statusSprite.material.map.needsUpdate = true; }
+    function updateStatus(dt){
+      _statusT += dt; if (_statusT < 0.5 || !statusSprite) return; _statusT = 0;
+      var n = 0; for (var id in peers) n++;
+      var hands = (_handPoints[0]||_handPoints[1]) ? 'hands✓' : ((controllers && controllers.length && renderer.xr.isPresenting) ? 'controllers' : '—');
+      drawStatus(BUILD + ' · ' + (netReady ? (n+' peers') : 'solo') + ' · ' + hands);
     }
     function updateMic(){
       if (!micOn || !_micAnalyser) return;
