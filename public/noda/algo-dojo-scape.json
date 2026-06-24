@@ -29,6 +29,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Two pointers form a window [l,r). Expand r to include; while window valid/over, shrink l. Update the answer at the right moment. One template for substring/subarray problems.",
+      "code": "l=0\nfor r in 0..n:\n  add(s[r])\n  while over: remove(s[l++])\n  best = max(best, r-l+1)",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": -2.4,
@@ -47,6 +48,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Search space halving. Master the boundaries: while(l<=r), mid=l+(r-l)/2. Decide: exact, leftmost, or rightmost? The bug is always in <= vs < and l=mid+1 vs r=mid.",
+      "code": "l=0; r=n-1\nwhile l<=r:\n  m=l+(r-l)/2\n  if a[m]==t: return m\n  a[m]<t ? l=m+1 : r=m-1",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 2.4,
@@ -65,6 +67,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Fast/slow (cycle detection, find middle, remove dupes) · Left/right (sorted pair-sum, palindrome, reverse). Pick the pair by what the data gives you.",
+      "code": "slow=fast=head\nwhile fast and fast.next:\n  slow=slow.next\n  fast=fast.next.next\n  if slow==fast: cycle",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": -3,
@@ -83,6 +86,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "The decision tree: result · path · choice-list · end-condition. for(choice in choices){ make → recurse → undo }. All permutation/combination/subset problems are this one frame.",
+      "code": "def bt(path, choices):\n  if end: res.add(path); return\n  for c in choices:\n    path.add(c); bt(path, next)\n    path.pop()  # undo",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": -1.5,
@@ -101,6 +105,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Queue, level by level. Shortest path in an unweighted graph/grid. Track visited. Count levels for distance. Sibling of DFS — breadth where DFS goes depth.",
+      "code": "q=[start]; seen={start}\nwhile q:\n  node=q.pop_front()\n  for nb in adj(node):\n    if nb not seen: seen.add(nb); q.push(nb)",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 1.5,
@@ -119,6 +124,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Overlapping subproblems + optimal substructure. Frame: 1) state, 2) choices, 3) dp definition, 4) transition, 5) base case. Top-down memo OR bottom-up table — same recurrence.",
+      "code": "dp[0]=base\nfor i in 1..n:\n  dp[i]=best(dp[i-1], dp[i-2]+x)\nreturn dp[n]",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 0,
@@ -137,6 +143,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Dummy head kills edge cases. Two-pointer tricks: nth-from-end, middle, cycle. Reverse: iterate with prev/cur/next, or recurse. Draw the pointers before you code.",
+      "code": "dummy=Node(); dummy.next=head\nprev=dummy\n# rewire prev.next ...\nreturn dummy.next",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 3,
@@ -155,6 +162,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "The traverse frame: pre/in/post-order = where you put the work. Ask one question: 'what does THIS node need to do?' then trust recursion for the rest. Most tree problems collapse to that.",
+      "code": "def tr(node):\n  if not node: return\n  tr(node.left)\n  visit(node)   # inorder\n  tr(node.right)",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": -1.2,
@@ -173,6 +181,7 @@
       "opacity": 1,
       "imageUrl": "",
       "notes": "Monotonic stack → next-greater/smaller element in O(n). Monotonic deque → sliding-window maximum. Keep the stack/queue ordered; pop what can never be the answer.",
+      "code": "st=[]\nfor i in 0..n:\n  while st and a[st.top]<a[i]:\n    ans[st.pop()]=i\n  st.push(i)",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 1.2,

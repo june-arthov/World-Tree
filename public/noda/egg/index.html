@@ -621,10 +621,14 @@
 
     function showInfo(n, pos){
       clearGroup(infoGroup); infoGroup = new THREE.Group();
-      var notes = (n.notes||'').match(/.{1,40}(\s|$)/g) || [];
-      var lines = [{ t: n.title, color: n.color, size: 28 }].concat(notes.slice(0,5).map(function(s){ return { t: s.trim(), size: 18 }; }));
-      var p = textPanel(lines, n.color, 0.7, 0.5);
-      infoGroup.add(p); infoGroup.position.set(pos.x, pos.y + 0.35, pos.z); scene.add(infoGroup);
+      var hasCode = !!n.code;
+      var gp = glowPanel(n.color || '#5fb8c9', 0.98, hasCode ? 0.82 : 0.54);
+      var lines = [{ t: n.title, color: n.color, size: 26 }];
+      wrap38(n.notes || '').slice(0, 5).forEach(function(s){ lines.push({ t: s.trim(), color:'#dfe7f2', size:16 }); });
+      if (hasCode){ lines.push({ t:'— template —', color:'#8a93a6', size:14 });
+        n.code.split('\n').slice(0, 6).forEach(function(c){ lines.push({ t: c, color:'#9be86a', size:15 }); }); }
+      gp.render(lines);
+      infoGroup.add(gp.mesh); infoGroup.position.set(pos.x, pos.y + 0.42, pos.z); scene.add(infoGroup);
     }
 
     function wishButton(label, rank, color, y){
