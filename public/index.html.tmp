@@ -1,6 +1,0 @@
-  <script src="js/mode-system.js"></script>
-  <script src="js/npc-bots.js"></script>
-  <script src="js/bot-swarm.js"></script>
-  <script src="js/the-one-camera.js"></script>
-  <script src="js/pirate-radio.js"></script>
-  <script src="js/control-room.js"></script>
