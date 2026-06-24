@@ -218,6 +218,7 @@
       '<button id="dt-wish" title="make a wish">★</button>',
       '<button id="dt-mic" title="voice → text">🎤</button>',
       '<button id="dt-upload" title="upload image to the Library">📤</button>',
+      '<button id="dt-md" title="load a .md scroll into the terminal" style="background:#ff7ad0;color:#fff;text-shadow:1px 1px 0 #a83a82;font-weight:700;font-family:monospace">🎈W</button>',
       '<button id="dt-edit" title="compose / edit pane">✎</button>',
       '<button id="dt-set" title="settings">⚙</button>',
       '<button data-a="minus" title="smaller text">A−</button>',
@@ -269,6 +270,27 @@
       inp.click();
     }
 
+    // 🎈 Wishflower — load a .md scroll into the terminal (paste its text via window.term).
+    // An upgrade to the wishlist UX: drop a markdown wish-scroll straight into the session.
+    function doLoadMd(){
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.md,.markdown,.txt,text/markdown,text/plain';
+      inp.onchange = function(){
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (!/\.(md|markdown|txt)$/i.test(f.name)){ showToast('.md files only'); return; }
+        if (f.size > 2*1024*1024){ showToast('too big (max 2MB)'); return; }
+        var r = new FileReader();
+        r.onload = function(){
+          var text = String(r.result || '');
+          try {
+            if (window.term && typeof window.term.paste === 'function'){ window.term.paste(text); window.term.focus && window.term.focus(); showToast('🎈 loaded ' + f.name + ' (' + text.length + ' chars)'); }
+            else showToast('terminal not ready');
+          } catch (e) { showToast('load error'); }
+        };
+        r.readAsText(f);
+      };
+      inp.click();
+    }
+
     // ── terminal scale (xterm via window.term) ──
     function fit(){ try { if (window.term && window.term.fit) window.term.fit(); } catch (e) {} }
     function getFont(){ try { return (window.term.options ? window.term.options.fontSize : window.term.getOption('fontSize')) || DEF_FONT; } catch (e) { return DEF_FONT; } }
@@ -295,6 +317,7 @@
       if (b.id === 'dt-wish'){ openWish(); return; }
       if (b.id === 'dt-mic'){ toggleMic(); return; }
       if (b.id === 'dt-upload'){ doUpload(); return; }
+      if (b.id === 'dt-md'){ doLoadMd(); return; }
       if (b.id === 'dt-edit'){ openCompose(); return; }
       if (b.id === 'dt-set'){ openSettings(); return; }
       var a = b.dataset.a;
