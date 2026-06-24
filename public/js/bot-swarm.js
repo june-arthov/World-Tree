@@ -198,7 +198,10 @@
   BotAI.prototype.addWish = function(text, priority) {
     var wish = { agent: this.id, text: text, priority: priority || 3, time: new Date().toISOString() };
     this.wishlist.push(wish);
-    if (window.submitWish) {
+    // DISABLED 2026-06-24 — this flooded /api/wishlist (14.5k auto-wishes that drowned the
+    // human scroll). Bots keep their local wishlist for bubbles; they no longer POST.
+    // Re-enable (throttled!) with window.BOT_SWARM_WISHES = true.
+    if (window.submitWish && window.BOT_SWARM_WISHES) {
       window.submitWish(this.id, text, 'Auto-generated from bot perception', priority);
     }
     return wish;

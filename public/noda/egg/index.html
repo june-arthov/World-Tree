@@ -143,6 +143,7 @@
     var statusPanel = null, statusTimer = null;   // auto-check status panel
     var editPanel = null, editTimer = null;        // edit-mode upgrade loop (20s)
     var fpsVal = 0, _fpsFrames = 0, _fpsAcc = 0;   // Dr XR diagnostics
+    var scrollsPanel = null;                        // Hall of Scrolls (the wishes, read back)
     var linkLines = [], wristMenu = null, menuOpen = false, _menuBtnWas = false;             // links + wrist menu
     var latticeGroup = null, portalGroup = null, portalBusy = false;                          // scape swap + portals
     var SCAPES = [ { name:'world-tree-map', label:'🌳 World-Tree', color:0xa06bff }, { name:'sifu-xibu-scape', label:"🐕 Sifu's Dojo", color:0xcaa46a } ];
@@ -239,6 +240,7 @@
         if (wishGroup) wishGroup.quaternion.copy(_tq);
         if (statusPanel) statusPanel.group.quaternion.copy(_tq);
         if (editPanel) editPanel.group.quaternion.copy(_tq);
+        if (scrollsPanel) scrollsPanel.group.quaternion.copy(_tq);
         renderer.render(scene, camera);
       });
       window.addEventListener('resize', function(){
@@ -384,6 +386,7 @@
       var cats = [
         { t: '★  Wish panel', c: '#F5BE4F', a: spawnWishPanelVR },
         { t: '📟  Status', c: '#36e6ff', a: spawnStatusPanel },
+        { t: '📜  Scrolls', c: '#F5BE4F', a: spawnScrollsPanel },
         { t: '🛠  Edit Mode', c: '#caa46a', a: spawnEditPanel },
         { t: '📤  Uploader', c: '#9be86a', a: catUploader },
         { t: '🖥  Share screen', c: '#7fe0c0', a: catShare },
@@ -470,6 +473,34 @@
           { t:'auto-checks every 4s · ✕ to close', color:'#8a93a6', size:14 }
         ]);
       });
+    }
+
+    // 📜 HALL OF SCROLLS — read the human wishes back (the scroll speaks)
+    function spawnScrollsPanel(){
+      if (scrollsPanel){ loadScrolls(); return; }
+      var gp = glowPanel('#F5BE4F', 1.05, 0.74); gp.render([{ t:'📜 HALL OF SCROLLS — reading…', color:'#ffe9a6', size:24 }]);
+      var g = new THREE.Group(); g.add(gp.mesh);
+      var cls = textPanel([{ t:'✕ close', size:16, color:'#ffb3b3' }], '#ff5470', 0.3, 0.085); cls.position.set(0,-0.42,0.003); cls.userData = { action: closeScrolls }; g.add(cls); pickable.push(cls);
+      g.position.set(0, 1.55, -1.6); scene.add(g);
+      scrollsPanel = { group: g, gp: gp, close: cls };
+      loadScrolls();
+    }
+    function closeScrolls(){ if (!scrollsPanel) return; var k = pickable.indexOf(scrollsPanel.close); if (k>=0) pickable.splice(k,1); scene.remove(scrollsPanel.group); scrollsPanel = null; }
+    function loadScrolls(){
+      if (!scrollsPanel) return;
+      fetch('/api/wishlist', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+        if (!scrollsPanel) return;
+        var human = (j.wishes||[]).filter(function(w){ return !/Auto-generated|noticed:/i.test(w.text||''); });
+        var lines = [{ t:'📜 HALL OF SCROLLS · '+human.length+' wishes', color:'#ffe9a6', size:23 }];
+        human.slice(-7).reverse().forEach(function(w){
+          var lens = (w.agent||w.source||'?').toLowerCase();
+          var col = lens.indexOf('percy')>=0 ? '#9be86a' : lens.indexOf('drxr')>=0 ? '#e0a86a' : lens.indexOf('alethia')>=0 ? '#d4af37' : '#cfe9ff';
+          var txt = (w.text||'').replace(/^\[[^\]]*\]\s*/,'').slice(0,42);
+          lines.push({ t:'★ '+txt, color: col, size:16 });
+        });
+        lines.push({ t:'newest first · ✕ to close', color:'#8a93a6', size:14 });
+        scrollsPanel.gp.render(lines);
+      }).catch(function(){ if (scrollsPanel) scrollsPanel.gp.render([{ t:'📜 scroll unreachable', color:'#ffb3b3', size:20 }]); });
     }
 
     // 🛠 EDIT MODE — the self-upgrade loop: screenshot (stored) + Merlin analysis of
