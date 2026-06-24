@@ -22,6 +22,9 @@
   #voicebtn{position:fixed;z-index:11;right:12px;bottom:60px;display:none;background:#3d9950;color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
   #askbtn{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:14px;display:none;background:#143d20;color:#9be86a;border:1px solid #3d9950;border-radius:20px;padding:9px 16px;font-size:13px;cursor:pointer;}
   #kioskbtn{position:fixed;z-index:12;right:12px;bottom:108px;display:none;background:#142233;color:#9fe8ff;border:1px solid #2a3550;border-radius:10px;padding:10px 13px;font-size:14px;cursor:pointer;}
+  #emotebtn{position:fixed;z-index:12;right:12px;bottom:156px;display:none;background:#2a2440;color:#e0c8ff;border:1px solid #4a3a6a;border-radius:10px;padding:10px 13px;font-size:14px;cursor:pointer;}
+  #emoterow{position:fixed;z-index:12;right:62px;bottom:156px;display:none;gap:4px;background:rgba(8,10,16,.72);border-radius:12px;padding:6px;}
+  #emoterow button{background:#1b2230;border:1px solid #2f3a4a;border-radius:8px;font-size:20px;padding:4px 7px;cursor:pointer;}
   #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;}
   /* mobile walk pad */
   #walk{position:fixed;z-index:12;left:18px;bottom:18px;width:78px;height:78px;border-radius:50%;background:rgba(202,164,106,.18);border:2px solid rgba(202,164,106,.5);display:none;align-items:center;justify-content:center;color:#caa46a;font-size:24px;user-select:none;-webkit-user-select:none;}
@@ -36,6 +39,8 @@
 <div id="walk">▲</div>
 <button id="askbtn">💬 Percy</button>
 <button id="kioskbtn">🖼</button>
+<button id="emotebtn">😊</button>
+<div id="emoterow"></div>
 
 <div id="load">
   <canvas id="bill" width="560" height="260"></canvas>
@@ -273,6 +278,7 @@ function connectMultiplayer(){
     if (d.type === 'player-join' && d.player){ ensurePeer(d.player.id, d.player.name); return; }
     if (d.type === 'player-leave'){ removePeer(d.playerId); return; }
     if (d.type === 'player-move' && d.playerId !== myId){ movePeer(d.playerId, d.position, d.rotation, d.animState); return; }
+    if (d.type === 'player-emote' && d.playerId !== myId){ showPeerEmote(d.playerId, d.emoteId); return; }
     // voice signaling
     if (d.type === 'voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid, true); }); return; }
     if (d.type === 'voice-peer-left'){ closePc(d.uid); return; }
@@ -331,6 +337,26 @@ function sendMove(){
 }
 addEventListener('beforeunload', function(){ try{ ws && ws.close(); }catch(e){} });
 
+// ── emotes (harvested from the rooms' player-emote) ──
+function emoteSprite(emoji){
+  var cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; var x = cv.getContext('2d');
+  x.font = '96px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(emoji, 64, 72);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+  sp.scale.set(0.4, 0.4, 1); return sp;
+}
+function floatEmote(group, emoji, baseY){
+  var sp = emoteSprite(emoji); sp.position.set(0, baseY, 0); group.add(sp);
+  var t0 = (clock ? clock.elapsedTime : 0), dur = 2.2;
+  (function rise(){ var e = (clock ? clock.elapsedTime : 0) - t0; if (e > dur || !sp.parent){ if (sp.parent) sp.parent.remove(sp); return; }
+    sp.position.y = baseY + e * 0.4; sp.material.opacity = 1 - (e/dur); requestAnimationFrame(rise); })();
+}
+function showPeerEmote(pid, emoji){ var p = peers[pid]; if (p && p.g && p.scene === current) floatEmote(p.g, emoji, 2.1); }
+function sendEmote(emoji){
+  if (netReady && ws && ws.readyState === 1) ws.send(JSON.stringify({ type:'player-emote', emoteId: emoji }));
+  // local flash above-front so you see your own
+  if (scene && camera){ var g = new THREE.Group(); camera.getWorldPosition(new THREE.Vector3()); g.position.copy(camera.position); g.position.y += 0; scene.add(g); floatEmote(g, emoji, 1.3); setTimeout(function(){ scene.remove(g); }, 2400); }
+}
+
 document.getElementById('enter').onclick = function(){
   if (started) return; started = true;
   cancelAnimationFrame(billRAF);
@@ -349,6 +375,11 @@ document.getElementById('enter').onclick = function(){
       } });
     var ab = document.getElementById('askbtn'); if (ab){ ab.style.display = 'block'; ab.onclick = function(){ if (cypher) cypher.suggest(); }; }
     var kb = document.getElementById('kioskbtn'); if (kb){ kb.style.display = 'block'; kb.onclick = function(){ if (window.PanelKiosk) PanelKiosk.open(); }; }
+    var eb = document.getElementById('emotebtn'), er = document.getElementById('emoterow');
+    if (eb && er){ eb.style.display = 'block';
+      ['👋','✨','🎉','👍','❤️','😂'].forEach(function(em){ var b = document.createElement('button'); b.textContent = em; b.onclick = function(){ sendEmote(em); er.style.display = 'none'; }; er.appendChild(b); });
+      eb.onclick = function(){ er.style.display = (er.style.display === 'flex' ? 'none' : 'flex'); };
+    }
   } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
   var cv = document.getElementById('c'); if (cv.requestPointerLock) cv.requestPointerLock();
 };
