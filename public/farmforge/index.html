@@ -50,6 +50,13 @@
     background:#fff0fa; color:#3a0a28; border:2px solid #ff7ad0; border-radius:14px 14px 14px 2px; padding:10px 13px;
     font-size:.84rem; line-height:1.45; box-shadow:0 8px 26px rgba(0,0,0,.5); }
   #pbubble.show{ display:block; } #pbubble b{ color:#c0327f; } #pbubble .who{ font-weight:800; color:#c0327f; }
+  /* interaction tool rail — cartoony, flatscreen + VR-hint */
+  #tools{ position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:8; display:none; gap:9px; pointer-events:auto; }
+  #tools.show{ display:flex; }
+  #tools button{ cursor:pointer; border:2px solid #3a465c; border-radius:14px; background:linear-gradient(#222838,#171c28); color:#cfe9ff;
+    font-weight:800; font-size:.92rem; padding:11px 15px; box-shadow:0 3px 0 #0c1018; transition:transform .07s,box-shadow .07s; }
+  #tools button:active{ transform:translateY(3px); box-shadow:0 0 0 #0c1018; }
+  #tools button.on{ background:linear-gradient(#48ef7e,#1f9d4d); color:#05330f; border-color:#b6ffd2; }
   /* the door — opens into the field */
   #door{ position:fixed; inset:0; z-index:30; display:none; pointer-events:none; }
   #door.play{ display:block; }
@@ -99,6 +106,12 @@
 <div id="hint">drag to look · W A S D to fly · scroll to zoom</div>
 <div id="toast"></div>
 <div id="pbubble"></div>
+<div id="tools">
+  <button data-t="pin" title="place a pin (VR: trigger)">📍 Pin</button>
+  <button data-t="drop" title="drop media to bloom">🌸 Drop</button>
+  <button data-t="percy" title="ask Percy to perceive">🐝 Percy</button>
+  <button data-t="layers" title="toggle field overlay + ground">👁 Layers</button>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -203,7 +216,8 @@
     starfield(); buildLattice(); loadGeoGround();
     peersGroup = new THREE.Group(); scene.add(peersGroup);
     makePercy();
-    bindInput();
+    setupXRControllers();
+    bindInput(); bindTools();
     renderer.setAnimationLoop(loop);
     addEventListener('resize', function(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
   }
@@ -361,6 +375,57 @@
     }).catch(function(){ var fact=farmFact(); percySay(fact||'I drift the lattice… drop media and I will perceive it.'); });
   }
 
+  // ── INTERACTION: the verbs — pin, drop, percy, layers (flatscreen rail + VR trigger) ──
+  var pinsGroup, pinCount = 0, layersOn = true;
+  function pinLabel(text){
+    var cv=document.createElement('canvas'); cv.width=192; cv.height=48; var c=cv.getContext('2d');
+    c.fillStyle='rgba(40,30,6,0.8)'; c.fillRect(0,0,192,48); c.fillStyle='#ffd86a'; c.font='bold 22px system-ui'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(text,96,24);
+    var sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, depthTest:false }));
+    sp.scale.set(1.4,0.35,1); sp.position.set(0,0.55,0); return sp;
+  }
+  function placePin(from){
+    if(!scene) return;
+    if(!pinsGroup){ pinsGroup=new THREE.Group(); scene.add(pinsGroup); }
+    var p=new THREE.Vector3();
+    if(from && from.getWorldPosition) from.getWorldPosition(p); else if(camera) camera.getWorldPosition(p);
+    var pin=new THREE.Group();
+    pin.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,12,12), new THREE.MeshBasicMaterial({color:0xffd86a})));
+    pin.add(new THREE.Mesh(new THREE.SphereGeometry(0.3,12,12), new THREE.MeshBasicMaterial({color:0xffd86a,transparent:true,opacity:0.28})));
+    pin.add(new THREE.Mesh(new THREE.ConeGeometry(0.09,0.5,10), new THREE.MeshBasicMaterial({color:0xffd86a})).translateY(-0.4));
+    pin.add(pinLabel('Pin '+(++pinCount)));
+    pin.position.copy(p); pinsGroup.add(pin);
+    toast('📍 Pin '+pinCount+' placed');
+  }
+  function toggleLayers(){
+    layersOn=!layersOn;
+    if(window._geoGround) window._geoGround.visible=layersOn;
+    if(window._fieldOverlay) window._fieldOverlay.visible=layersOn;
+    var b=document.querySelector('#tools button[data-t="layers"]'); if(b) b.classList.toggle('on', layersOn);
+    toast(layersOn?'👁 layers on':'👁 layers hidden');
+  }
+  function bindTools(){
+    var t=document.getElementById('tools'); if(!t) return;
+    t.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return;
+      var v=b.dataset.t;
+      if(v==='pin') placePin();
+      else if(v==='drop'){ var d=document.getElementById('drop'); if(d) d.click(); }
+      else if(v==='percy'){ percySpoke=22; percyPerceive(0); }
+      else if(v==='layers') toggleLayers();
+    });
+  }
+  // VR controllers — TRIGGER places a pin, GRIP toggles layers (the VR buttons)
+  function setupXRControllers(){
+    if(!renderer || !renderer.xr) return;
+    for(var i=0;i<2;i++){ (function(i){
+      var ctrl=renderer.xr.getController(i); dolly.add(ctrl);
+      var ray=new THREE.Mesh(new THREE.CylinderGeometry(0.004,0.004,0.6,6), new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:0.5}));
+      ray.rotation.x=-Math.PI/2; ray.position.z=-0.3; ctrl.add(ray);
+      ctrl.addEventListener('selectstart', function(){ placePin(ctrl); });
+      ctrl.addEventListener('squeezestart', function(){ toggleLayers(); });
+    })(i); }
+  }
+
   // ── SHARE: multiplayer via the proven guest-WS + xr protocol (per-scape presence) ──
   var SCAPE = 'farmforge';
   function connectMP(){
@@ -418,7 +483,7 @@
     $('open').style.opacity='0'; $('open').style.pointerEvents='none';
     setTimeout(function(){ d.classList.add('opening'); }, 700);          // hold, then split open
     setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
-    $('hud').style.display='flex'; $('hint').style.display='block'; checkVR();
+    $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); checkVR();
     connectMP();
     setTimeout(function(){ percySay('Welcome, dreamer. We fly above <b>Pryor Farms</b> — Condon Canyon, Oregon. I am <b>Percy</b>; drop media and watch it bloom over the land.'); }, 2600);
     var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent='🌾 Pryor Farms · '+(netReady?(n?n+' dreamers':'solo'):'seeking…'); }, 1500);
