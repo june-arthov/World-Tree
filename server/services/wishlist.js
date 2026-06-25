@@ -1,6 +1,7 @@
 // Wishlist API — receives bot-generated wishes, bridges to kanban
 const fs = require("fs");
 const path = require("path");
+const classify = require("../lib/classify");
 
 module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
   // Load existing wishlist
@@ -14,34 +15,70 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     try { fs.writeFileSync(file, JSON.stringify(wishlist, null, 2)); } catch(e) {}
   }
 
-  // Submit wish
+  const norm = s => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+  // Submit wish — SMART SAVE: dedup, auto-classify (realm + meeting), compute heat/lifecycle.
   app.post("/api/wishlist", (req, res) => {
-    const { agent, text, priority } = req.body;
-    if (!text) return res.status(400).json({ error: "text required" });
-    const wish = {
+    const { agent, text, title, description, priority, source, tags } = req.body;
+    const body = text || description || title;
+    if (!body) return res.status(400).json({ error: "text required" });
+    // dedup: same body (case/space-insensitive) within recent wishes → bump votes instead of duping
+    const dupe = wishlist.find(w => norm(w.text || w.description || w.title) === norm(body));
+    if (dupe) {
+      dupe.votes = (Number(dupe.votes) || 0) + 1;
+      Object.assign(dupe, classify.enrich(dupe, Date.now()));
+      save();
+      return res.json({ success: true, wish: dupe, deduped: true });
+    }
+    let wish = {
       id: "wish-" + Date.now(),
-      agent: agent || "unknown",
-      text: text,
-      priority: priority || 4,
+      agent: agent || source || "unknown",
+      title: title || "",
+      text: body,
+      source: source || agent || "ui",
+      tags: Array.isArray(tags) ? tags.slice(0, 12) : [],
+      priority: Number(priority) || 3,
+      votes: 0,
       status: "pending",
-      time: new Date().toISOString()
+      time: new Date().toISOString(),
     };
+    wish = classify.enrich(wish, Date.now());   // realm, realms, meeting, seed, heat
     wishlist.push(wish);
-    if (wishlist.length > 200) wishlist.shift();
+    if (wishlist.length > 300) wishlist.shift();
     save();
     res.json({ success: true, wish });
   });
 
-  // List wishlist
+  // List wishlist — CATEGORIZED + PRIORITIZED. ?group=realm for realm buckets; sorted by heat.
   app.get("/api/wishlist", (req, res) => {
-    res.json({ success: true, wishes: wishlist });
+    const now = Date.now();
+    const enriched = wishlist.map(w => classify.enrich(w, now)).sort((a, b) => b.heat - a.heat);
+    if (req.query.group === "realm") {
+      const buckets = {};
+      classify.REALMS.forEach(r => buckets[r.key] = { name: r.name, glyph: r.glyph, quest: r.quest, wishes: [] });
+      enriched.forEach(w => { if (!w.seed && buckets[w.realm]) buckets[w.realm].wishes.push(w); });
+      return res.json({ success: true, realms: classify.REALMS.map(r => r.key), buckets, seeds: enriched.filter(w => w.seed).length });
+    }
+    res.json({ success: true, wishes: enriched });
   });
 
-  // Update wish status
+  // Update wish status (lifecycle: seed → pending → dispatched → done)
   app.put("/api/wishlist/:id", (req, res) => {
     const w = wishlist.find(w => w.id === req.params.id);
     if (!w) return res.status(404).json({ error: "not found" });
     if (req.body.status) w.status = req.body.status;
+    if (req.body.priority != null) w.priority = Math.max(1, Math.min(5, Number(req.body.priority) || w.priority));
+    Object.assign(w, classify.enrich(w, Date.now()));
+    save();
+    res.json({ success: true, wish: w });
+  });
+
+  // Vote a wish up (the tribe raises its heat).
+  app.post("/api/wishlist/:id/vote", (req, res) => {
+    const w = wishlist.find(w => w.id === req.params.id);
+    if (!w) return res.status(404).json({ error: "not found" });
+    w.votes = (Number(w.votes) || 0) + 1;
+    Object.assign(w, classify.enrich(w, Date.now()));
     save();
     res.json({ success: true, wish: w });
   });

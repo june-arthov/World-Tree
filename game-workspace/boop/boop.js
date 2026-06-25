@@ -18,24 +18,9 @@ const ROOT = '/root/dashboard_v3';
 const BOOP = path.join(ROOT, 'game-workspace', 'boop');
 const SOURCES = [path.join(ROOT, 'data', 'wishlist.json'), path.join(ROOT, '.data', 'wishes.json')];
 
-// ── the mythos taxonomy: the worlds a wish can belong to ──────────────────────
-// Xibu's Dojo = a cartoon adventure game: maps, travel, collaborative co-creation.
-const REALMS = [
-  { key: 'cartograph', glyph: '🗺', name: 'Cartograph',  quest: 'chart a new map/scape/world',
-    rx: /\b(map|scape|world|room|door|portal|level|terrain|world-?tree|navigat|atlas|biome)\b/i },
-  { key: 'wayfare',    glyph: '🚂', name: 'Wayfare',     quest: 'open a path of travel & exploration',
-    rx: /\b(travel|explore|journey|locomot|teleport|move|walk|fly|vehicle|path|tour|adventure)\b/i },
-  { key: 'fellowship', glyph: '🤝', name: 'Fellowship',  quest: 'deepen a collaborative co-creative mission',
-    rx: /\b(multiplayer|collab|co-?creat|presence|peer|avatar|voice|hand|head|mission|together|social|chat|emote|party)\b/i },
-  { key: 'forge',      glyph: '🎨', name: 'Forge',       quest: 'sharpen a tool of making',
-    rx: /\b(build|edit|creat|tool|asset|upload|model|glb|sculpt|paint|brush|shader|effect|post-?process|camera)\b/i },
-  { key: 'dreamfield', glyph: '🔮', name: 'Dreamfield',  quest: 'advance the 4D spatial dream (DGS / splats / render)',
-    rx: /\b(4d|dgs|gaussian|splat|render|nanite|lod|ibl|hdri|volumetric|spatial|dream\.?ball|eevee|webgpu)\b/i },
-  { key: 'sifu',       glyph: '🐕', name: 'Sifu',        quest: 'tend the mythos, lore & agents',
-    rx: /\b(merlin|percy|sifu|archimedes|drxr|dr xr|alethia|npc|bot|lore|mythos|persona|agent|council|story)\b/i },
-  { key: 'foundation', glyph: '🔧', name: 'Foundation',  quest: 'reinforce the base (fix / infra / classify)',
-    rx: /\b(fix|bug|infra|server|perf|optim|stable|terminal|console|auth|deploy|encapsul|classif|refactor|cleanup)\b/i },
-];
+// ── the mythos taxonomy: shared brain (server/lib/classify.js) — ONE source of truth ──
+const _cls = require(path.join(ROOT, 'server', 'lib', 'classify'));
+const REALMS = _cls.REALMS;
 
 // The question boop carries. It re-asks one each wake so "upgrade" never calcifies
 // into "just add more." An upgrade to the System Tree = more ALIVE, HONEST, SHARED,
@@ -53,8 +38,6 @@ const KOANS = [
 
 // NORTH-STAR (Mark's, 2026-06-24): multiplayer VR-in-browser + collaboration tools — the
 // MEETING. Boop now surfaces wishes that serve it first; presence before features.
-const MEETING_RX = /\b(multiplayer|collab|co-?creat|presence|peer|avatar|voice|hand|head|together|social|whiteboard|shared|mission|party|emote|meet)\b/i;
-
 function readWishes() {
   const out = [];
   for (const f of SOURCES) {
@@ -79,14 +62,11 @@ function norm(w) {
     blob: [title, body, tags, w.source, w.council, w.category].filter(Boolean).join(' '),
     priority: Number(w.priority) || 1,
     status: (w.status || 'pending').toString(),
-    meeting: MEETING_RX.test([title, body, tags, w.source].filter(Boolean).join(' ')),
+    meeting: _cls.isMeeting([title, body, tags, w.source].filter(Boolean).join(' ')),
   };
 }
 
-function classify(w) {
-  const hits = REALMS.filter(r => r.rx.test(w.blob)).map(r => r.key);
-  return hits.length ? hits : ['sifu']; // an unclassifiable wish is a story seed → Sifu tends it
-}
+function classify(w) { return _cls.realmsFor(w.blob); }
 
 function main() {
   // ── self-expiry: rest after the run window ──────────────────────────────────
@@ -105,9 +85,7 @@ function main() {
   // Placeholder/NPC-tap wishes ("yes", "something to fix or test", "a rendering
   // upgrade") aren't real quests — they're seeds. Demote them so the board's
   // next-quest pointer never lies. Counted, not surfaced.
-  const NOISE_RX = /^(yes|no|test|ok|hi|something to (fix|test)|a rendering or engine upgrade|knowledge or lore to add|wants an upgrade here|✨? ?idea for the room.*|.*\bidea for the room\b.*)$/i;
-  const stripTags = s => String(s || '').replace(/\[[^\]]*\]/g, '').replace(/[✨★🐛🜲🌀]/g, '').trim();
-  const isNoise = w => { const core = stripTags(w.body || w.title); return core.length < 12 || NOISE_RX.test(core); };
+  const isNoise = w => _cls.isNoise(w.title, w.body);
   const rawWishes = readWishes().map(norm);
   const seen = new Set(), wishes = [], seeds = [];
   for (const w of rawWishes) {
