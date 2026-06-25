@@ -71,6 +71,12 @@
       </div>
       <button class="send" id="send">✨ make a wish</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <input id="ask" placeholder="ask Percy — &quot;hottest quest?&quot; &quot;what serves the meeting?&quot; &quot;how much in forge?&quot;"
+        style="flex:1;background:#0e0e14;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:13px var(--mono);"
+        onkeydown="if(event.key==='Enter')window._askPercy&&window._askPercy()">
+      <button class="vote" id="askbtn" style="border-color:var(--pink);color:var(--pink)">🐝 ask</button>
+    </div>
   </div>
 
   <div id="board"><div class="empty">loading the tree…</div></div>
@@ -128,9 +134,41 @@
       Array.prototype.forEach.call(el.querySelectorAll('.vote'), function(btn){
         btn.addEventListener('click', function(){ vote(btn.dataset.id); });
       });
-      window._hottest = hottest;
+      window._hottest = hottest; window._buckets = j.buckets || {}; window._realms = order; window._seeds = j.seeds || 0;
     }).catch(function(){ $('board').innerHTML = '<div class="empty">tree unreachable.</div>'; });
+    fetch('/api/public/boop').then(function(r){return r.json();}).then(function(b){ window._boop = b; }).catch(function(){});
   }
+
+  // Percy answers from the LIVE wish data — free, instant, no API. Intent-matched.
+  function askPercy(){
+    var q = ($('ask').value || '').trim().toLowerCase(); if(!q){ percySay('Ask me anything about the wishes 🐝', 3500); return; }
+    var bk = window._buckets || {}, realms = window._realms || [], boop = window._boop || {};
+    var totalQ = realms.reduce(function(n,k){ return n + ((bk[k]&&bk[k].wishes||[]).length); }, 0);
+    var ans;
+    var realmHit = realms.filter(function(k){ var m=REALM_META[k]||{}; return q.indexOf(k)>=0 || (m.n&&q.indexOf(m.n.toLowerCase())>=0); })[0];
+    if(/hottest|next|what should|priorit|top quest/.test(q)){
+      var h = window._hottest;
+      ans = h ? '🔥 Hottest is <b>«'+esc((h.text||'').slice(0,70))+'»</b> — '+(REALM_META[h.realm]||{n:h.realm}).n+', heat '+h.heat+(h.meeting?'. It serves the meeting! 🌟':'.') : 'No quests yet — make a wish!';
+    } else if(/meeting|north.?star|multiplayer|together|presence/.test(q)){
+      var mc = 0, top=null; realms.forEach(function(k){ (bk[k].wishes||[]).forEach(function(w){ if(w.meeting){ mc++; if(!top||w.heat>top.heat) top=w; } }); });
+      ans = mc ? '🌟 '+mc+' wish'+(mc>1?'es':'')+' serve the meeting. Hottest: <b>«'+esc((top.text||'').slice(0,60))+'»</b> (heat '+top.heat+'). Presence before features!' : 'No meeting-wishes yet — the north-star awaits one. 🌟';
+    } else if(realmHit){
+      var m = REALM_META[realmHit], list = (bk[realmHit].wishes||[]);
+      ans = list.length ? m.g+' <b>'+m.n+'</b> holds '+list.length+' quest'+(list.length>1?'s':'')+'. Top: «'+esc((list[0].text||'').slice(0,60))+'» (🔥'+list[0].heat+').' : m.g+' <b>'+m.n+'</b> is an open frontier — no wishes yet!';
+    } else if(/how many|total|count|how much/.test(q)){
+      ans = '🌀 '+totalQ+' real quests across '+realms.filter(function(k){return (bk[k].wishes||[]).length;}).length+' realms'+(window._seeds?', plus '+window._seeds+' seeds held back':'')+'.';
+    } else if(/koan|question|meaning|upgrade/.test(q)){
+      ans = '🪶 '+(boop.koan || 'What did we make more alive, honest, shared, legible?');
+    } else if(/seed/.test(q)){
+      ans = '🌰 '+(window._seeds||0)+' seeds held back — placeholders not yet real quests.';
+    } else if(/help|what can|how do/.test(q)){
+      ans = 'Ask me: <b>hottest quest</b>, <b>what serves the meeting</b>, a realm name (forge, fellowship…), <b>how many</b>, or <b>the koan</b>. 🐝';
+    } else {
+      ans = 'Hmm, I keep the wishes — try "hottest quest", a realm name, or "what serves the meeting". 🐝';
+    }
+    percySay(ans, 8000); $('ask').value='';
+  }
+  window._askPercy = askPercy;
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
 
   function greet(){
@@ -168,6 +206,7 @@
       }).catch(function(){});
   }
 
+  $('askbtn').addEventListener('click', askPercy);
   $('percy-orb').addEventListener('click', function(){ percySay(IDLE[Math.floor(window._ix=(window._ix||0)+1)%IDLE.length], 5500); });
   // idle chatter
   setInterval(function(){ if(Date.now()-lastTalk > 24000) percySay(IDLE[Math.floor(window._ix=(window._ix||0)+1)%IDLE.length], 5000); }, 12000);
