@@ -240,7 +240,8 @@
       '<span id="dt-grip" title="drag">⠿</span>',
       '<button id="dt-wish" title="make a wish">★</button>',
       '<button id="dt-mic" title="voice → text">🎤</button>',
-      '<button id="dt-upload" title="upload image to the Library">📤</button>',
+      '<button id="dt-upload" title="upload media (image / video / audio)">📤</button>',
+      '<button id="dt-send" title="upload media first" style="background:#1f9d4d;color:#fff;border-color:#2ed06a;font-weight:700;opacity:0.4">▶</button>',
       '<button id="dt-md" title="load a .md scroll into the terminal" style="background:#ff7ad0;color:#fff;text-shadow:1px 1px 0 #a83a82;font-weight:700;font-family:monospace">🎈W</button>',
       '<button id="dt-diag" title="Percy diagnostic — ops health sweep">🩺</button>',
       '<button id="dt-boop" title="BOOP — the wish pulse + go boop">🌀</button>',
@@ -287,12 +288,14 @@
     function showToast(msg){ toast.textContent = msg; toast.classList.add('dt-show'); clearTimeout(toastT); toastT = setTimeout(function(){ toast.classList.remove('dt-show'); }, 2200); }
 
     // 📤 upload an image to the Library — no Supabase login (hits /api/public/upload).
+    var _lastUpload = null;   // {abs, kind, filename} — the green ▶ button sends it to the terminal
+    function setSendEnabled(on){ var b = document.getElementById('dt-send'); if (b){ b.style.opacity = on ? '1' : '0.4'; b.title = on ? 'send last upload to terminal' : 'upload media first'; } }
     function doUpload(){
-      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,video/*,audio/*';
       inp.onchange = function(){
         var f = inp.files && inp.files[0]; if (!f) return;
-        if (!/^image\//.test(f.type)){ showToast('images only'); return; }
-        if (f.size > 25*1024*1024){ showToast('too big (max 25MB)'); return; }
+        if (!/^(image|video|audio)\//.test(f.type)){ showToast('image / video / audio only'); return; }
+        if (f.size > 80*1024*1024){ showToast('too big (max 80MB)'); return; }
         showToast('uploading ' + f.name + '…');
         var r = new FileReader();
         r.onload = function(){
@@ -301,11 +304,10 @@
             .then(function(x){ return x.json(); })
             .then(function(j){
               if (j && j.url){
-                // send the saved path to the terminal so Claude-in-session can Read + analyze it
-                var abs = '/root/dashboard_v3/game-workspace/uploads/' + j.filename;
-                paste('analyze this image: ' + abs);
-                if (window.term && window.term.focus) window.term.focus();
-                showToast('🖼 ' + j.filename + ' → terminal (hit ⏎ to analyze)');
+                _lastUpload = { abs: '/root/dashboard_v3/game-workspace/uploads/' + j.filename, kind: j.kind || (f.type.split('/')[0]), filename: j.filename };
+                setSendEnabled(true);
+                var icon = _lastUpload.kind === 'image' ? '🖼' : _lastUpload.kind === 'video' ? '🎬' : '🎵';
+                showToast(icon + ' ' + j.filename + ' uploaded — hit ▶ to send to terminal');
               } else showToast('upload failed: ' + ((j&&j.error)||'?'));
             })
             .catch(function(){ showToast('upload error'); });
@@ -313,6 +315,14 @@
         r.readAsDataURL(f);
       };
       inp.click();
+    }
+    // 🟢 ▶ send last upload to the terminal so Claude-in-session can work with it.
+    function sendLastToTerminal(){
+      if (!_lastUpload){ showToast('upload media first (📤)'); return; }
+      var k = _lastUpload.kind, verb = k === 'image' ? 'analyze this image' : k === 'video' ? 'inspect this video (ffprobe/frames)' : k === 'audio' ? 'inspect this audio (duration/transcribe)' : 'analyze this file';
+      paste(verb + ': ' + _lastUpload.abs);
+      if (window.term && window.term.focus) window.term.focus();
+      showToast('▶ ' + _lastUpload.filename + ' → terminal (hit ⏎)');
     }
 
     // 🌀 BOOP section — the wish pulse, with a red GO BOOP trigger + extend-window property.
@@ -411,6 +421,7 @@
       if (b.id === 'dt-wish'){ openWish(); return; }
       if (b.id === 'dt-mic'){ toggleMic(); return; }
       if (b.id === 'dt-upload'){ doUpload(); return; }
+      if (b.id === 'dt-send'){ sendLastToTerminal(); return; }
       if (b.id === 'dt-md'){ doLoadMd(); return; }
       if (b.id === 'dt-diag'){ doDiagnose(); return; }
       if (b.id === 'dt-boop'){ doBoop(); return; }
