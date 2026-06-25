@@ -98,29 +98,35 @@ Snapshots are materialized to Postgres periodically; the log remains the truth.
 
 ### Asks for DreamBall (we're the first consumer)
 
-Track these as concrete needs; some may already exist, some we add upstream.
-**The first item is a hard blocker — nothing in the durable layer can be built
-until it lands.**
+**Update — 0.1.0 / `ball/1` has landed and is vendored.** The wasm is wired into
+`web/` (`web/src/lib/dreamball.ts`, `web/static/dreamball.wasm`, demo route at
+`web/src/routes/dreamball/`; vanilla loader + demo in `public/vendor/`). Its
+exports already include **authoring** — `mintDreamBall`, `signActionEnvelope`,
+`hashBlake3`, `verifyMlDsa`, `growDreamBall`. So "action authoring in JS" is **no
+longer an upstream blocker**: the binary can sign. The wrapper just doesn't expose
+those yet, and their ABI is undocumented.
 
-- [ ] **🚧 BLOCKER — action authoring in JS.** DreamBall's current JS surface
-      exposes parse / verify / cbor-decode but **no `mint` / `sign` for
-      `jelly.action`** (authoring appears CLI-only). We must *create and sign*
-      actions both client-side (browser WASM) and in Bun. Until this exists, the
-      CRDT engine ([`docs/specs/crdt-merge.md`](../specs/crdt-merge.md)) has
-      nothing to emit and the kanban slice cannot start. Everything below is
-      secondary to this.
+Full handoff + the ABI request live in
+[`dreamball-asks.md`](./dreamball-asks.md). Narrowed asks:
+
+- [ ] **🚧 ABI for the authoring exports** — `signActionEnvelope`,
+      `mintDreamBall`, `hashBlake3` are typed `(...args: number[])` with no
+      documented argument layout, result encoding, or key-handling protocol.
+      This is now the single blocker for the kanban CRDT track; we write the JS
+      wrapper once we have it.
+- [ ] **Nested-slot decoder** — `parseBall` returns rich slots
+      (`look/feel/act/memory/…`) as opaque `__cborTag` wrappers today. We need
+      full structured decode so arbitrary CRDT-op field maps round-trip.
 - [ ] **HLC (or Lamport) field** on `jelly.action` for LWW tie-breaking that
-      composes with parent-hash causality. (Confirm if present; add if not.)
-- [ ] **Deterministic fold/merge helper** API, or at least documented hooks for
-      per-type merge functions over the action DAG (LWW / OR-set / sequence).
-- [ ] **JS/TS ergonomics for the WASM**: a stable import surface for
-      mint/sign/verify/encode/decode of `jelly.action` from the SvelteKit app
-      (the one host seam is `env.getRandomBytes`).
-- [ ] **A pinned release / version tag** we can depend on (npm package or
-      vendored `jelly.wasm` + d.ts), so `web/` builds reproducibly. Decide:
-      vendor the wasm, or publish a package?
-- [ ] Confirm canonical-bytes stability (dCBOR) so `content_hash` is identical
-      browser-side and server-side for the same action.
+      composes with parent-hash causality (spec §3). Native field, or carried in
+      the op payload for now?
+- [ ] **Custom schemas** — how we register/use our own typed field sets
+      (`crdt-op`, `object3d`, `kanban-card`) against DreamBall's schema layer.
+- [ ] Confirm **dCBOR canonical-bytes parity** browser ↔ Bun so `content_hash`
+      is identical across replicas.
+
+Resolved by 0.1.0: JS authoring primitives (in the wasm); a pinned/vendored
+release (`ball/1`, 178 KB, single host seam `env.getRandomBytes`).
 
 ## Persistence
 
