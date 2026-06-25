@@ -56,8 +56,9 @@
   function fracY(lat,z){ var r=lat*Math.PI/180; return (1-Math.asinh(Math.tan(r))/Math.PI)/2*Math.pow(2,z); }
   // project lng/lat into the tile-block's local world space (tiles are 1 unit each, centered)
   function projectGeo(lng,lat,cx,cy,z){ return [ (fracX(lng,z)-cx)-0.5, (fracY(lat,z)-cy)-0.5 ]; }
-  var _ws=null;
+  var _ws=null, _streams=null;
   fetch('/api/public/watershed').then(function(r){return r.json();}).then(function(d){ _ws=d; }).catch(function(){});
+  fetch('/api/public/streams').then(function(r){return r.json();}).then(function(d){ _streams=d; }).catch(function(){});
 
   function init(){
     renderer = new THREE.WebGLRenderer({ canvas:$('c'), antialias:true });
@@ -103,6 +104,14 @@
       var line=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:0x6fd8ff}));
       ground.add(line);
     }
+    // 🏞 NHD streams (real creek lines), projected into the tile space
+    if(_streams && _streams.streams){
+      var smat=new THREE.LineBasicMaterial({color:0x3fa9ff, transparent:true, opacity:0.85});
+      _streams.streams.forEach(function(s){
+        var sp=s.path.map(function(p){ var w=projectGeo(p[0],p[1],cx,cy,z); return new THREE.Vector3(w[0],0.03,w[1]); });
+        ground.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sp), smat));
+      });
+    }
     // anchor via the BDF coordinate stack
     $('out').textContent='landing… loading '+total+' '+layer+' tiles';
     $('attr').textContent = layer==='aerial' ? 'USGS / The National Map — public domain'
@@ -115,6 +124,7 @@
       + 'tile x/y: '+cx+'/'+cy+'<br>'
       + (e? 'ECEF: '+e.x.toFixed(1)+', '+e.y.toFixed(1)+', '+e.z.toFixed(1)+' m<br>BDF tile level (≈120m alt): '+lvl : '')
       + (_ws? '<br>🌊 <b>'+_ws.name+'</b> (HUC '+_ws.huc12+', '+_ws.areaSqKm+' km²)' + (z>12?' — <i>zoom to ~11 to see the whole boundary</i>':'') : '')
+      + (_streams? '<br>🏞 '+_streams.count+' NHD flowlines · '+_streams.named.slice(0,3).join(', ') : '')
       + '<br><i>multiplayer + dreamfield bloom land here next.</i>';
   }
   function animate(){

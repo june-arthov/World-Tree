@@ -59,6 +59,12 @@ module.exports = function (app, WORKSPACE_DIR) {
     });
   });
 
+  // GET /api/public/streams — real USGS NHD flowlines around the farm (cached)
+  app.get('/api/public/streams', (req, res) => {
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'streams.json'), 'utf8'))); }
+    catch (e) { res.status(404).json({ error: 'streams not found' }); }
+  });
+
   // GET /api/public/watershed — real USGS WBD HUC12 boundary for the farm (cached)
   app.get('/api/public/watershed', (req, res) => {
     try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'watershed.json'), 'utf8'))); }
