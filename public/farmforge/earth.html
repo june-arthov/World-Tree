@@ -56,9 +56,10 @@
   function fracY(lat,z){ var r=lat*Math.PI/180; return (1-Math.asinh(Math.tan(r))/Math.PI)/2*Math.pow(2,z); }
   // project lng/lat into the tile-block's local world space (tiles are 1 unit each, centered)
   function projectGeo(lng,lat,cx,cy,z){ return [ (fracX(lng,z)-cx)-0.5, (fracY(lat,z)-cy)-0.5 ]; }
-  var _ws=null, _streams=null;
+  var _ws=null, _streams=null, _sections=null;
   fetch('/api/public/watershed').then(function(r){return r.json();}).then(function(d){ _ws=d; }).catch(function(){});
   fetch('/api/public/streams').then(function(r){return r.json();}).then(function(d){ _streams=d; }).catch(function(){});
+  fetch('/api/public/sections').then(function(r){return r.json();}).then(function(d){ _sections=d; }).catch(function(){});
 
   function init(){
     renderer = new THREE.WebGLRenderer({ canvas:$('c'), antialias:true });
@@ -112,6 +113,14 @@
         ground.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(sp), smat));
       });
     }
+    // 📐 PLSS survey sections (real cadastral grid), projected into the tile space
+    if(_sections && _sections.sections){
+      var secmat=new THREE.LineBasicMaterial({color:0xffd86a, transparent:true, opacity:0.6});
+      _sections.sections.forEach(function(sec){
+        var rp=sec.ring.map(function(p){ var w=projectGeo(p[0],p[1],cx,cy,z); return new THREE.Vector3(w[0],0.01,w[1]); });
+        ground.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(rp), secmat));
+      });
+    }
     // anchor via the BDF coordinate stack
     $('out').textContent='landing… loading '+total+' '+layer+' tiles';
     $('attr').textContent = layer==='aerial' ? 'USGS / The National Map — public domain'
@@ -125,6 +134,7 @@
       + (e? 'ECEF: '+e.x.toFixed(1)+', '+e.y.toFixed(1)+', '+e.z.toFixed(1)+' m<br>BDF tile level (≈120m alt): '+lvl : '')
       + (_ws? '<br>🌊 <b>'+_ws.name+'</b> (HUC '+_ws.huc12+', '+_ws.areaSqKm+' km²)' + (z>12?' — <i>zoom to ~11 to see the whole boundary</i>':'') : '')
       + (_streams? '<br>🏞 '+_streams.count+' NHD flowlines · '+_streams.named.slice(0,3).join(', ') : '')
+      + (_sections? '<br>📐 '+_sections.count+' PLSS survey sections (T/R/Sec grid)' : '')
       + '<br><i>multiplayer + dreamfield bloom land here next.</i>';
   }
   function animate(){
