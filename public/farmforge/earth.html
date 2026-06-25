@@ -31,8 +31,8 @@
     <div><label>longitude</label><input id="lng" value="-120.2104" /></div>
   </div>
   <div class="row">
-    <div><label>zoom (1–19)</label><input id="zoom" value="14" /></div>
-    <div><label>layer</label><select id="layer"><option value="topo">OpenTopoMap</option><option value="osm">OpenStreetMap</option></select></div>
+    <div><label>zoom (1–19)</label><input id="zoom" value="16" /></div>
+    <div><label>layer</label><select id="layer"><option value="aerial">USGS Aerial 🛰</option><option value="topo">OpenTopoMap</option><option value="osm">OpenStreetMap</option></select></div>
   </div>
   <button id="go">🌍 LAND HERE</button>
   <div style="font-size:.68rem;color:#9fb0c8;margin-top:7px">📍 anchored at <b>Pryor Farms</b> — Condon Canyon, Gilliam County, OR</div>
@@ -93,7 +93,8 @@
     }
     // anchor via the BDF coordinate stack
     $('out').textContent='landing… loading '+total+' '+layer+' tiles';
-    $('attr').textContent = layer==='topo' ? '© OpenTopoMap (CC-BY-SA)' : '© OpenStreetMap contributors';
+    $('attr').textContent = layer==='aerial' ? 'USGS / The National Map — public domain'
+      : layer==='topo' ? '© OpenTopoMap (CC-BY-SA)' : layer==='terrain' ? 'AWS Open Data / Mapzen' : '© OpenStreetMap contributors';
   }
   function readout(lat,lng,z,cx,cy){
     var e = (window.CoordStack? CoordStack.geoToECEF(lat,lng,0):null);

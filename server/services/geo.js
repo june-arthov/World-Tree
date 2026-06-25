@@ -9,14 +9,12 @@ const https = require('https');
 module.exports = function (app, WORKSPACE_DIR) {
   const CACHE = path.join(WORKSPACE_DIR, 'farmforge', 'tiles');
 
-  // open-source layer sources ({z}/{x}/{y})
+  // open / public-domain layer sources. Each builds a full upstream tile URL (z,x,y).
   const LAYERS = {
-    osm:     z => `https://tile.openstreetmap.org/${z}`,            // OpenStreetMap (ODbL)
-    topo:    z => `https://a.tile.opentopomap.org/${z}`,           // OpenTopoMap (CC-BY-SA)
-    terrain: z => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}`, // AWS open elevation
-  };
-  const HOST = {
-    osm: 'tile.openstreetmap.org', topo: 'a.tile.opentopomap.org', terrain: 's3.amazonaws.com',
+    osm:     { url: (z,x,y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, ext: 'png', ct: 'image/png' },           // OpenStreetMap (ODbL)
+    topo:    { url: (z,x,y) => `https://a.tile.opentopomap.org/${z}/${x}/${y}.png`, ext: 'png', ct: 'image/png' },          // OpenTopoMap (CC-BY-SA)
+    terrain: { url: (z,x,y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`, ext: 'png', ct: 'image/png' }, // AWS open elevation
+    aerial:  { url: (z,x,y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`, ext: 'jpg', ct: 'image/jpeg' }, // USGS NAIP (PUBLIC DOMAIN) — note {z}/{y}/{x}
   };
   const UA = 'XibuDojo-FarmForge/0.1 (+https://xibudojo.com; admin@xibu.live)';
 
@@ -35,23 +33,25 @@ module.exports = function (app, WORKSPACE_DIR) {
     const n = Math.pow(2, z);
     if (!(z >= 0 && z <= 19 && x >= 0 && x < n && y >= 0 && y < n)) return res.status(400).json({ error: 'tile out of range' });
 
+    const L = LAYERS[layer];
     const dir = path.join(CACHE, layer, String(z), String(x));
-    const file = path.join(dir, y + '.png');
+    const file = path.join(dir, y + '.' + L.ext);
     res.set('Cache-Control', 'public, max-age=604800');
-    if (fs.existsSync(file)) { res.type('png'); return fs.createReadStream(file).pipe(res); }
+    if (fs.existsSync(file)) { res.type(L.ct); return fs.createReadStream(file).pipe(res); }
 
-    fetchTile(LAYERS[layer](z) + `/${x}/${y}.png`, (err, buf) => {
+    fetchTile(L.url(z, x, y), (err, buf) => {
       if (err) return res.status(502).json({ error: 'tile fetch failed: ' + err.message });
       try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, buf); } catch (e) {}
-      res.type('png').send(buf);
+      res.type(L.ct).send(buf);
     });
   });
 
   // GET /api/public/geo/layers — advertise available OSS layers + attribution
   app.get('/api/public/geo/layers', (req, res) => {
     res.json({ layers: [
-      { id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors (ODbL)' },
+      { id: 'aerial', name: 'USGS Aerial (NAIP)', attribution: 'USGS / The National Map — public domain' },
       { id: 'topo', name: 'OpenTopoMap', attribution: '© OpenTopoMap (CC-BY-SA)' },
+      { id: 'osm', name: 'OpenStreetMap', attribution: '© OpenStreetMap contributors (ODbL)' },
       { id: 'terrain', name: 'Terrarium elevation', attribution: 'AWS Open Data / Mapzen' },
     ] });
   });
