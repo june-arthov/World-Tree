@@ -1,0 +1,19 @@
+{
+  "project": "FarmForge / Bio-Intelligent Dream Field",
+  "anchor": "pryor-farms",
+  "datum": "NAD83 / WGS84",
+  "note": "First real-world site. The Earth-scale BDF begins here, then scopes outward.",
+  "sites": {
+    "pryor-farms": {
+      "name": "Pryor Land & Livestock (Pryor Farms)",
+      "address": "59184 City Farm Rd, Condon, OR 97823",
+      "lat": 45.2281, "lng": -120.2104,
+      "entity": "Prycor — wheat + livestock, thousands of acres around Condon"
+    },
+    "condon-town": { "name": "Condon, OR (hub)", "lat": 45.2365, "lng": -120.1848 },
+    "condon-canyon-hwy19": { "name": "Condon Canyon at HWY 19 (water-quality station GILLIAM_SWCD-40101)", "lat": 45.1886, "lng": -120.1841 },
+    "gilliam-county-center": { "name": "Gilliam County center", "lat": 45.3833, "lng": -120.2167 }
+  },
+  "layers": ["topo", "osm", "terrain"],
+  "next_layer": "USGS NAIP aerial (public-domain US farmland imagery) — ideal for seeing actual fields/crops"
+}
