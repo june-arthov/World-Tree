@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Wishing Tree — hosted by Percy</title>
+<style>
+  *{box-sizing:border-box;margin:0;}
+  :root{ --bg:#0a0c12; --panel:#11141d; --panel2:#0e1119; --ink:#eaeaf2; --dim:#8a93a6; --line:#222a3a;
+    --cyan:#6fd8ff; --pink:#ff7ad0; --gold:#F5BE4F; --green:#6effa0; --mono:ui-monospace,Menlo,monospace; }
+  body{ background:radial-gradient(1100px 700px at 50% -10%,#171b2c,#0a0c12); color:var(--ink);
+    font:15px/1.5 system-ui,sans-serif; padding:22px 16px 160px; min-height:100vh; }
+  .wrap{ max-width:720px; margin:0 auto; }
+  header{ text-align:center; margin-bottom:16px; }
+  h1{ font-size:1.5rem; } .sub{ color:var(--dim); font-size:.84rem; margin-top:3px; }
+  .add{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:13px; margin-bottom:16px; }
+  .add textarea{ width:100%; background:#0e0e14; color:var(--ink); border:1px solid var(--line); border-radius:9px;
+    padding:10px; font:14px var(--mono); resize:vertical; min-height:52px; }
+  .add .row{ display:flex; gap:8px; align-items:center; margin-top:9px; }
+  .ranks{ display:flex; gap:4px; flex:1; }
+  .rk{ flex:1; background:#1b1f2b; border:1px solid var(--line); color:var(--dim); border-radius:7px; padding:7px 0; cursor:pointer; font-size:14px; }
+  .rk.on{ background:var(--gold); color:#1a1206; border-color:var(--gold); font-weight:700; }
+  .send{ background:var(--pink); color:#1a0612; border:none; border-radius:9px; padding:9px 16px; font-weight:700; cursor:pointer; }
+  .realm{ margin-bottom:16px; }
+  .realm h2{ font-size:.82rem; color:var(--cyan); margin-bottom:8px; display:flex; align-items:center; gap:7px; }
+  .realm h2 .q{ color:var(--dim); font-weight:400; font-size:.74rem; }
+  .wish{ display:flex; align-items:center; gap:10px; background:var(--panel); border:1px solid var(--line);
+    border-radius:11px; padding:10px 12px; margin-bottom:7px; }
+  .wish.meeting{ border-color:rgba(255,122,208,.4); }
+  .wish .body{ flex:1; font-size:.9rem; }
+  .wish .body .meta{ color:var(--dim); font-size:.72rem; margin-top:2px; }
+  .heat{ font-family:var(--mono); font-size:.74rem; color:var(--gold); white-space:nowrap; }
+  .vote{ background:#1b1f2b; border:1px solid var(--line); color:var(--cyan); border-radius:8px;
+    padding:7px 10px; cursor:pointer; font-size:.8rem; white-space:nowrap; }
+  .vote:active{ transform:translateY(1px); }
+  .empty{ color:var(--dim); font-size:.78rem; font-style:italic; }
+  .foot{ text-align:center; color:var(--dim); font-size:.74rem; margin-top:18px; }
+  a{ color:var(--cyan); }
+  /* ── Percy ── */
+  #percy{ position:fixed; right:18px; bottom:18px; z-index:50; display:flex; align-items:flex-end; gap:10px; flex-direction:row-reverse; }
+  #percy-orb{ width:64px; height:64px; border-radius:50%; flex:0 0 auto; cursor:pointer;
+    background:radial-gradient(circle at 35% 30%, #ffd0ee, #ff7ad0 55%, #c0327f);
+    box-shadow:0 0 26px rgba(255,122,208,.6); position:relative; animation:bob 3.4s ease-in-out infinite; }
+  @keyframes bob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-7px); } }
+  #percy-orb .eye{ position:absolute; top:24px; width:9px; height:13px; background:#1a0612; border-radius:50%; }
+  #percy-orb .eye.l{ left:18px; } #percy-orb .eye.r{ right:18px; }
+  #percy-orb .eye::after{ content:''; position:absolute; top:2px; left:2px; width:3px; height:3px; background:#fff; border-radius:50%; }
+  #percy-orb.talk{ animation:bob 1s ease-in-out infinite; }
+  #bubble{ max-width:min(64vw,300px); background:#fff0fa; color:#3a0a28; border:1px solid var(--pink);
+    border-radius:14px 14px 2px 14px; padding:10px 13px; font-size:.84rem; line-height:1.45;
+    box-shadow:0 8px 26px rgba(0,0,0,.5); opacity:0; transform:translateY(8px) scale(.96); transition:.22s;
+    pointer-events:none; }
+  #bubble.show{ opacity:1; transform:none; }
+  #bubble b{ color:#c0327f; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌳 Wishing Tree</h1>
+    <div class="sub">tell the world-tree what to grow — Percy sorts every wish into a quest</div>
+  </header>
+
+  <div class="add">
+    <textarea id="wtext" placeholder="what should we build next? (a wish becomes a quest)"></textarea>
+    <div class="row">
+      <div class="ranks" id="ranks">
+        <button class="rk" data-r="1">1</button><button class="rk" data-r="2">2</button>
+        <button class="rk on" data-r="3">3</button><button class="rk" data-r="4">4</button>
+        <button class="rk" data-r="5">5</button>
+      </div>
+      <button class="send" id="send">✨ make a wish</button>
+    </div>
+  </div>
+
+  <div id="board"><div class="empty">loading the tree…</div></div>
+  <div class="foot"><a href="/start">← start</a> · <a href="/boop/">🌀 the pulse</a> · sorted by heat, hottest first</div>
+</div>
+
+<div id="percy">
+  <div id="percy-orb" title="poke Percy"><span class="eye l"></span><span class="eye r"></span></div>
+  <div id="bubble"></div>
+</div>
+
+<script>
+  var REALM_META = {
+    cartograph:{g:'🗺',n:'Cartograph',q:'maps & worlds'}, wayfare:{g:'🚂',n:'Wayfare',q:'travel & exploration'},
+    fellowship:{g:'🤝',n:'Fellowship',q:'co-creative missions'}, forge:{g:'🎨',n:'Forge',q:'tools of making'},
+    dreamfield:{g:'🔮',n:'Dreamfield',q:'the 4D spatial dream'}, sifu:{g:'🐕',n:'Sifu',q:'mythos & agents'},
+    foundation:{g:'🔧',n:'Foundation',q:'the base'}
+  };
+  var rank = 3, $ = function(id){ return document.getElementById(id); };
+  var bubbleT, lastTalk = 0;
+  function percySay(html, ms){
+    var b = $('bubble'), orb = $('percy-orb');
+    b.innerHTML = html; b.classList.add('show'); orb.classList.add('talk'); lastTalk = Date.now();
+    clearTimeout(bubbleT); bubbleT = setTimeout(function(){ b.classList.remove('show'); orb.classList.remove('talk'); }, ms || 6000);
+  }
+  var IDLE = [
+    'Booop. Every wish you drop, I turn into a quest. 🌀',
+    'Presence before features — wishes that serve <b>the meeting</b> burn hottest. 🌟',
+    'No wish is ever lost. I sort them all, every half hour.',
+    'Poke me anytime. I keep the tribe\'s dreams in order. 🐝'
+  ];
+
+  // rank picker
+  $('ranks').addEventListener('click', function(e){ var b = e.target.closest('.rk'); if(!b) return;
+    rank = +b.dataset.r; Array.prototype.forEach.call($('ranks').children, function(x){ x.classList.toggle('on', x===b); }); });
+
+  function load(){
+    fetch('/api/wishlist?group=realm').then(function(r){return r.json();}).then(function(j){
+      var el = $('board'), order = j.realms || Object.keys(REALM_META), html = '', hottest = null;
+      order.forEach(function(k){
+        var b = j.buckets && j.buckets[k]; if(!b || !b.wishes || !b.wishes.length) return;
+        var m = REALM_META[k] || {g:'•',n:k,q:''};
+        html += '<div class="realm"><h2>'+m.g+' '+m.n+' <span class="q">— '+m.q+'</span></h2>';
+        b.wishes.forEach(function(w){
+          if(!hottest || w.heat > hottest.heat) hottest = w;
+          html += '<div class="wish'+(w.meeting?' meeting':'')+'">'
+            + '<div class="body">'+(w.meeting?'🌟 ':'')+esc(w.text||w.title||'')
+            + '<div class="meta">p'+w.priority+' · '+w.status+(w.votes?' · ▲'+w.votes:'')+'</div></div>'
+            + '<span class="heat">🔥'+w.heat+'</span>'
+            + '<button class="vote" data-id="'+w.id+'">▲ vote</button></div>';
+        });
+        html += '</div>';
+      });
+      el.innerHTML = html || '<div class="empty">no quests yet — make the first wish above.</div>';
+      Array.prototype.forEach.call(el.querySelectorAll('.vote'), function(btn){
+        btn.addEventListener('click', function(){ vote(btn.dataset.id); });
+      });
+      window._hottest = hottest;
+    }).catch(function(){ $('board').innerHTML = '<div class="empty">tree unreachable.</div>'; });
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+
+  function greet(){
+    percySay('Booop! I\'m <b>Percy</b> 🐝 — keeper of the Wishing Tree. Drop a wish and I\'ll grow it into a quest.', 7000);
+    setTimeout(function(){
+      var h = window._hottest;
+      if(h) percySay('🔥 Hottest quest right now: <b>«'+esc((h.text||'').slice(0,70))+'»</b> ('+(REALM_META[h.realm]||{n:h.realm}).n+'). '+(h.meeting?'It serves the meeting! 🌟':''), 8000);
+    }, 7500);
+  }
+
+  function react(w){
+    var m = REALM_META[w.realm] || {g:'•',n:w.realm};
+    var line = w.meeting
+      ? '🌟 A <b>'+m.n+'</b> wish — presence before features! The meeting grows. 🔥'+w.heat
+      : m.g+' Into <b>'+m.n+'</b> it goes — '+m.q+'. 🔥 heat '+w.heat;
+    percySay(line, 6500);
+  }
+
+  $('send').addEventListener('click', function(){
+    var t = $('wtext').value.trim(); if(!t){ percySay('Whisper something first 🐝', 3000); return; }
+    $('send').disabled = true;
+    fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ text:t, priority:rank, source:'wishing-tree' }) })
+      .then(function(r){return r.json();}).then(function(j){
+        $('send').disabled = false;
+        if(j && j.wish){ $('wtext').value=''; if(j.deduped) percySay('That wish already grows — I gave it a vote instead. ▲ 🔥'+j.wish.heat, 6000); else react(j.wish); load(); }
+        else percySay('Hmm, that wish slipped away. Try again?', 4000);
+      }).catch(function(){ $('send').disabled=false; percySay('The tree didn\'t hear me 😟', 4000); });
+  });
+
+  function vote(id){
+    fetch('/api/wishlist/'+encodeURIComponent(id)+'/vote', { method:'POST' })
+      .then(function(r){return r.json();}).then(function(j){
+        if(j && j.wish){ percySay('▲ Heat rising — 🔥'+j.wish.heat+'! The tribe wants it.', 4500); load(); }
+      }).catch(function(){});
+  }
+
+  $('percy-orb').addEventListener('click', function(){ percySay(IDLE[Math.floor(window._ix=(window._ix||0)+1)%IDLE.length], 5500); });
+  // idle chatter
+  setInterval(function(){ if(Date.now()-lastTalk > 24000) percySay(IDLE[Math.floor(window._ix=(window._ix||0)+1)%IDLE.length], 5000); }, 12000);
+
+  load(); setTimeout(greet, 600);
+</script>
+</body>
+</html>
