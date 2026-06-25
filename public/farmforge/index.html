@@ -75,7 +75,7 @@
 </div>
 
 <div id="hud">
-  <div class="chip" id="stat">solo · seeding</div>
+  <div class="chip" id="stat">🌾 Pryor Farms · solo · seeding</div>
   <div class="right"><div id="drop">＋ drop image to bloom</div></div>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
@@ -183,12 +183,31 @@
     dolly = new THREE.Group(); dolly.add(camera); dolly.position.set(0,0,HALF+5); scene.add(dolly);
     clock = new THREE.Clock(); vel = new THREE.Vector3(); _tv = new THREE.Vector3(); _tq = new THREE.Quaternion();
     scene.add(new THREE.AmbientLight(0xffffff,.5));
-    starfield(); buildLattice();
+    starfield(); buildLattice(); loadGeoGround();
     peersGroup = new THREE.Group(); scene.add(peersGroup);
     makePercy();
     bindInput();
     renderer.setAnimationLoop(loop);
     addEventListener('resize', function(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+  }
+  // ── the real ground: Pryor Farms USGS aerial, laid beneath the lattice ──
+  var FARM = { lat: 45.2281, lng: -120.2104, z: 16 };   // Pryor Land & Livestock, Condon OR
+  function lngTileX(lng,z){ return Math.floor((lng+180)/360*Math.pow(2,z)); }
+  function latTileY(lat,z){ var r=lat*Math.PI/180; return Math.floor((1-Math.asinh(Math.tan(r))/Math.PI)/2*Math.pow(2,z)); }
+  function loadGeoGround(){
+    var z=FARM.z, cx=lngTileX(FARM.lng,z), cy=latTileY(FARM.lat,z), G=4, half=(G-1)/2;
+    var span=GRID*CELL*1.8, tile=span/G, y=-HALF-0.6;       // floor just below the lattice
+    var g=new THREE.Group(); var loader=new THREE.TextureLoader();
+    for(var dx=0;dx<G;dx++) for(var dy=0;dy<G;dy++){
+      (function(dx,dy){
+        var url='/api/public/tile/aerial/'+z+'/'+(cx-half+dx)+'/'+(cy-half+dy)+'.png';
+        loader.load(url, function(tex){ if(tex.colorSpace!==undefined) tex.colorSpace=THREE.SRGBColorSpace||tex.colorSpace;
+          var m=new THREE.Mesh(new THREE.PlaneGeometry(tile,tile), new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.92}));
+          m.rotation.x=-Math.PI/2; m.position.set((dx-half)*tile, y, (dy-half)*tile); g.add(m);
+        }, undefined, function(){});
+      })(dx,dy);
+    }
+    scene.add(g); window._geoGround=g;
   }
   function starfield(){
     var g = new THREE.BufferGeometry(), n = 600, p = new Float32Array(n*3);
@@ -336,8 +355,8 @@
     $('open').style.opacity='0'; $('open').style.pointerEvents='none';
     $('hud').style.display='flex'; $('hint').style.display='block'; checkVR();
     connectMP();
-    setTimeout(function(){ percySay('Welcome, dreamer. I am <b>Percy</b> — I fly the field and watch what wants to grow. Drop media; I will perceive it.'); }, 900);
-    var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent=(netReady?(n?n+' dreamers':'connected · solo'):'seeking field…')+' · '+BUILD; }, 1500);
+    setTimeout(function(){ percySay('Welcome, dreamer. We fly above <b>Pryor Farms</b> — Condon Canyon, Oregon. I am <b>Percy</b>; drop media and watch it bloom over the land.'); }, 900);
+    var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent='🌾 Pryor Farms · '+(netReady?(n?n+' dreamers':'solo'):'seeking…'); }, 1500);
   });
   $('vrbtn').addEventListener('click', enterVR);
 
