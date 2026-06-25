@@ -46,6 +46,19 @@ module.exports = function (app, WORKSPACE_DIR) {
     });
   });
 
+  // GET /api/public/earth-texture — NASA Blue Marble (public domain), proxied + cached
+  const EARTH_TEX = 'https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57752/land_shallow_topo_2048.jpg';
+  app.get('/api/public/earth-texture', (req, res) => {
+    const f = path.join(CACHE, 'earth', 'bluemarble-2048.jpg');
+    res.set('Cache-Control', 'public, max-age=2592000');
+    if (fs.existsSync(f)) { res.type('jpeg'); return fs.createReadStream(f).pipe(res); }
+    fetchTile(EARTH_TEX, (err, buf) => {
+      if (err) return res.status(502).json({ error: 'earth texture fetch failed: ' + err.message });
+      try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); } catch (e) {}
+      res.type('jpeg').send(buf);
+    });
+  });
+
   // GET /api/public/geo/layers — advertise available OSS layers + attribution
   app.get('/api/public/geo/layers', (req, res) => {
     res.json({ layers: [

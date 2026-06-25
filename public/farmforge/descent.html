@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🌍 The Descent — FarmForge</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#000;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{ position:fixed; inset:0; }
+  #ui{ position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    padding:0 24px 8vh; text-align:center; pointer-events:none; transition:opacity .8s; }
+  h1{ font-size:clamp(1.4rem,5vw,2.4rem); font-weight:800; letter-spacing:1px;
+    background:linear-gradient(90deg,#bfe6ff,#6fd8ff,#ffd86a); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 30px rgba(111,216,255,.3); }
+  .tag{ color:#9fb0c8; font-size:.9rem; margin-top:4px; }
+  .big{ pointer-events:auto; cursor:pointer; margin-top:22px; border:3px solid #b6dcff; border-radius:16px; font-weight:900; font-size:1.05rem;
+    padding:14px 28px; background:linear-gradient(#6fd8ff,#2b86c9); color:#04243a; box-shadow:0 5px 0 #0b4a6e; transition:transform .08s,box-shadow .08s; }
+  .big:active{ transform:translateY(5px); box-shadow:0 0 0 #0b4a6e; }
+  #arrive{ display:none; }
+  #cap{ position:fixed; top:14px; left:0; right:0; z-index:9; text-align:center; color:#6fd8ff; font:.8rem ui-monospace,monospace; pointer-events:none; opacity:.85; }
+  #vrbtn{ position:fixed; right:14px; bottom:14px; z-index:11; display:none; pointer-events:auto; cursor:pointer;
+    background:linear-gradient(#6fd8ff,#2b9fd0); color:#042634; border:3px solid #bfefff; border-radius:14px; font-weight:900; padding:11px 17px; box-shadow:0 4px 0 #0b5273; }
+  #flash{ position:fixed; inset:0; z-index:12; background:#fff; opacity:0; pointer-events:none; transition:opacity 1.1s; }
+  .attr{ position:fixed; bottom:6px; left:8px; z-index:9; font-size:.6rem; color:#56607a; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cap">🛰 orbital insertion · target: Pryor Farms, Condon Canyon OR (45.2281, -120.2104)</div>
+<div id="ui">
+  <div id="intro">
+    <h1>🌍 THE DESCENT</h1>
+    <div class="tag">From orbit to your land. Pilot the dream-vessel down to the field.</div>
+    <button class="big" id="launch">🚀 BEGIN DESCENT</button>
+  </div>
+  <div id="arrive">
+    <h1>🝔 ARRIVED</h1>
+    <div class="tag">Street layer · Pryor Farms. The field breathes below.</div>
+    <button class="big" id="enter">ENTER THE DREAM FIELD →</button>
+  </div>
+</div>
+<div id="vrbtn">🥽 Enter VR</div>
+<div id="flash"></div>
+<div class="attr">Earth: NASA Blue Marble (public domain) · ground: USGS (public domain)</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/coords.js"></script>
+<script>
+(function(){
+  'use strict';
+  var renderer, scene, camera, dolly, clock, R = 50;          // planet radius (scene units)
+  var planet, ship, spline, flying = false, flyT = 0, FLY_DUR = 13, street;
+  var FARM = { lat: 45.2281, lng: -120.2104, z: 16 };
+  function $(id){ return document.getElementById(id); }
+
+  // lat/lng -> point on a sphere of radius r (equirectangular convention matching the texture)
+  function geoOnSphere(lat, lng, r){
+    var phi = (90 - lat) * Math.PI/180, th = (lng + 180) * Math.PI/180;
+    return new THREE.Vector3(-r*Math.sin(phi)*Math.cos(th), r*Math.cos(phi), r*Math.sin(phi)*Math.sin(th));
+  }
+  function lngTileX(lng,z){ return Math.floor((lng+180)/360*Math.pow(2,z)); }
+  function latTileY(lat,z){ var rr=lat*Math.PI/180; return Math.floor((1-Math.asinh(Math.tan(rr))/Math.PI)/2*Math.pow(2,z)); }
+
+  function init(){
+    renderer = new THREE.WebGLRenderer({ canvas:$('c'), antialias:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.01, 5000);
+    dolly = new THREE.Group(); dolly.add(camera); scene.add(dolly);
+    clock = new THREE.Clock();
+    scene.add(new THREE.AmbientLight(0xffffff,0.55));
+    var sun = new THREE.DirectionalLight(0xffffff,1.0); sun.position.set(-3,2,5); scene.add(sun);
+    stars(); makePlanet(); makeShip(); buildSpline();
+    // opening shot: far out, looking at the planet
+    dolly.position.copy(spline.getPoint(0)); camera.lookAt(0,0,0);
+    bind(); renderer.setAnimationLoop(loop);
+    addEventListener('resize', function(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+    checkVR();
+  }
+  function stars(){
+    var g=new THREE.BufferGeometry(), n=1400, p=new Float32Array(n*3);
+    for(var i=0;i<n;i++){ var v=new THREE.Vector3((Math.random()-.5),(Math.random()-.5),(Math.random()-.5)).normalize().multiplyScalar(1500+Math.random()*1500); p[i*3]=v.x;p[i*3+1]=v.y;p[i*3+2]=v.z; }
+    g.setAttribute('position',new THREE.BufferAttribute(p,3));
+    scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x88aacc,size:2.5,sizeAttenuation:false})));
+  }
+  function makePlanet(){
+    planet = new THREE.Mesh(new THREE.SphereGeometry(R,64,48), new THREE.MeshPhongMaterial({ color:0x335577 }));
+    new THREE.TextureLoader().load('/api/public/earth-texture', function(t){ if(t.colorSpace!==undefined) t.colorSpace=THREE.SRGBColorSpace||t.colorSpace; planet.material.map=t; planet.material.color.set(0xffffff); planet.material.needsUpdate=true; });
+    scene.add(planet);
+    // atmosphere shell
+    var atm=new THREE.Mesh(new THREE.SphereGeometry(R*1.025,48,32), new THREE.MeshBasicMaterial({ color:0x6fb6ff, transparent:true, opacity:0.16, side:THREE.BackSide }));
+    scene.add(atm);
+    // glowing target pin at Pryor Farms
+    var pin=new THREE.Mesh(new THREE.SphereGeometry(R*0.012,12,12), new THREE.MeshBasicMaterial({color:0xffd86a}));
+    pin.position.copy(geoOnSphere(FARM.lat,FARM.lng,R*1.01)); planet.add(pin); window._pin=pin;
+  }
+  // the spaceship-ball-head + hands (our rig) — rides ahead of the camera (cockpit)
+  function makeShip(){
+    ship=new THREE.Group();
+    var hull=new THREE.Mesh(new THREE.SphereGeometry(0.5,20,20), new THREE.MeshPhongMaterial({color:0x6fd8ff,emissive:0x123, shininess:80}));
+    var glow=new THREE.Mesh(new THREE.SphereGeometry(0.72,16,16), new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.18}));
+    var head=new THREE.Mesh(new THREE.SphereGeometry(0.22,16,16), new THREE.MeshPhongMaterial({color:0xfff0fa}));
+    head.position.set(0,0.18,0.34);
+    var eL=new THREE.Mesh(new THREE.SphereGeometry(0.04,8,8),new THREE.MeshBasicMaterial({color:0x111})); eL.position.set(-0.08,0.2,0.52);
+    var eR=eL.clone(); eR.position.x=0.08;
+    ship.add(hull); ship.add(glow); ship.add(head); ship.add(eL); ship.add(eR);
+    // two spectral-blue hands ahead
+    [-0.45,0.45].forEach(function(x){ var h=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10), new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.85})); h.position.set(x,-0.3,0.6); ship.add(h); });
+    ship.position.set(0,-0.55,-1.4); camera.add(ship);   // cockpit: rides with the camera
+  }
+  // CatmullRom dive: far orbit -> graceful arc -> just above the surface point
+  function buildSpline(){
+    var target=geoOnSphere(FARM.lat,FARM.lng,R), n=target.clone().normalize();
+    var far=n.clone().multiplyScalar(R*3.4).add(new THREE.Vector3(R*1.6,R*0.8,0));
+    var mid=n.clone().multiplyScalar(R*1.9).add(n.clone().cross(new THREE.Vector3(0,1,0)).multiplyScalar(R*0.5));
+    var near=n.clone().multiplyScalar(R*1.18);
+    var end=n.clone().multiplyScalar(R*1.012);            // street level, just above ground
+    spline=new THREE.CatmullRomCurve3([far,mid,near,end]);
+    // street patch: aerial tile plane tangent at the surface point, hidden until arrival
+    var tx=lngTileX(FARM.lng,FARM.z), ty=latTileY(FARM.lat,FARM.z);
+    street=new THREE.Mesh(new THREE.PlaneGeometry(R*0.05,R*0.05), new THREE.MeshBasicMaterial({transparent:true,opacity:0}));
+    new THREE.TextureLoader().load('/api/public/tile/aerial/'+FARM.z+'/'+tx+'/'+ty+'.png', function(t){ street.material.map=t; street.material.needsUpdate=true; });
+    street.position.copy(end); street.lookAt(target.clone().multiplyScalar(2)); scene.add(street);
+  }
+  function ease(t){ return t<0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }   // easeInOutCubic
+
+  function bind(){
+    $('launch').addEventListener('click', function(){ flying=true; flyT=0; $('intro').style.display='none'; $('cap').textContent='🚀 descending…'; });
+    $('enter').addEventListener('click', function(){ $('flash').style.opacity='1'; setTimeout(function(){ location.href='/farm'; }, 700); });
+    $('vrbtn').addEventListener('click', enterVR);
+  }
+  function checkVR(){ if(navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(function(ok){ if(ok) $('vrbtn').style.display='block'; }).catch(function(){}); }
+  function enterVR(){ if(!navigator.xr){ return; } navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']}).then(function(s){ renderer.xr.setSession(s); }).catch(function(){}); }
+
+  function loop(){
+    var dt=clock.getDelta();
+    if(planet && !flying) planet.rotation.y += dt*0.03;     // slow spin in the opening shot
+    if(flying){
+      flyT += dt/FLY_DUR;
+      if(flyT>=1){ flyT=1; flying=false; arrive(); }
+      var t=ease(flyT), p=spline.getPoint(t);
+      dolly.position.copy(p);
+      var look=spline.getPoint(Math.min(1,t+0.02));         // look slightly ahead, toward ground
+      camera.lookAt(t<0.6 ? new THREE.Vector3(0,0,0) : look);
+      // fade the street patch in as we close
+      if(street.material) street.material.opacity = Math.max(0, (t-0.7)/0.3);
+      var alt=Math.round((p.length()-R)/R*6371);            // crude km readout
+      $('cap').textContent = '🚀 descending · ~'+Math.max(0,alt).toLocaleString()+' km';
+    }
+    renderer.render(scene,camera);
+  }
+  function arrive(){ $('cap').textContent='🝔 street layer · Pryor Farms'; if(street.material) street.material.opacity=1; $('arrive').style.display='block'; }
+
+  init();
+})();
+</script>
+</body>
+</html>
