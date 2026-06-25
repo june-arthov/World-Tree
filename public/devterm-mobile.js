@@ -180,6 +180,14 @@
       '#dt-pod button{background:#1b1f2b;color:#cfe9ff;border:1px solid #2f3a4a;border-radius:9px;',
         'font-size:14px;line-height:1;padding:7px 9px;min-width:34px;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
       '#dt-pod button:active{background:#2a3344;}',
+      // 🟢 big cartoony "send to terminal" push button
+      '#dt-send{background:linear-gradient(#48ef7e,#1f9d4d)!important;color:#053316!important;border:3px solid #b6ffd2!important;',
+        'font-weight:900!important;font-size:16px!important;letter-spacing:.5px;padding:10px 16px!important;border-radius:14px!important;',
+        'min-width:88px;text-shadow:0 1px 0 rgba(255,255,255,.5);box-shadow:0 4px 0 #0c5926;transition:transform .08s,box-shadow .08s,opacity .2s;opacity:.35;}',
+      '#dt-send.armed{opacity:1;animation:dtsend 1.1s ease-in-out infinite;}',
+      '#dt-send.armed:active{transform:translateY(4px)!important;box-shadow:0 0 0 #0c5926!important;}',
+      '@keyframes dtsend{0%,100%{box-shadow:0 4px 0 #0c5926,0 0 7px rgba(72,239,126,.55);transform:translateY(0);}',
+        '50%{box-shadow:0 4px 0 #0c5926,0 0 22px rgba(72,239,126,1);transform:translateY(-3px) scale(1.05);}}',
       '#dt-grip{cursor:grab;color:#5f6b80;font-size:15px;padding:0 3px;user-select:none;-webkit-user-select:none;}',
       '#dt-wish{color:#1a1206!important;border:1px solid #ffd76a!important;',
         'background:radial-gradient(circle at 35% 30%,#ffe9a6,#F5BE4F 60%,#e09f1f)!important;',
@@ -241,7 +249,7 @@
       '<button id="dt-wish" title="make a wish">★</button>',
       '<button id="dt-mic" title="voice → text">🎤</button>',
       '<button id="dt-upload" title="upload media (image / video / audio)">📤</button>',
-      '<button id="dt-send" title="upload media first" style="background:#1f9d4d;color:#fff;border-color:#2ed06a;font-weight:700;opacity:0.4">▶</button>',
+      '<button id="dt-send" title="upload media first">▶ SEND</button>',
       '<button id="dt-md" title="load a .md scroll into the terminal" style="background:#ff7ad0;color:#fff;text-shadow:1px 1px 0 #a83a82;font-weight:700;font-family:monospace">🎈W</button>',
       '<button id="dt-diag" title="Percy diagnostic — ops health sweep">🩺</button>',
       '<button id="dt-boop" title="BOOP — the wish pulse + go boop">🌀</button>',
@@ -289,7 +297,7 @@
 
     // 📤 upload an image to the Library — no Supabase login (hits /api/public/upload).
     var _lastUpload = null;   // {abs, kind, filename} — the green ▶ button sends it to the terminal
-    function setSendEnabled(on){ var b = document.getElementById('dt-send'); if (b){ b.style.opacity = on ? '1' : '0.4'; b.title = on ? 'send last upload to terminal' : 'upload media first'; } }
+    function setSendEnabled(on){ var b = document.getElementById('dt-send'); if (b){ b.classList.toggle('armed', !!on); b.title = on ? 'send last upload to terminal' : 'upload media first'; } }
     function doUpload(){
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,video/*,audio/*';
       inp.onchange = function(){
