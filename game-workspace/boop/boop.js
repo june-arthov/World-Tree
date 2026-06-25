@@ -101,14 +101,22 @@ function main() {
     process.exit(0);
   }
 
-  // ── boop: read, dedup, classify, self-organise ──────────────────────────────
-  const raw = readWishes().map(norm);
-  const seen = new Set(), wishes = [];
-  for (const w of raw) {
+  // ── boop: read, dedup, FILTER NOISE, classify, self-organise ────────────────
+  // Placeholder/NPC-tap wishes ("yes", "something to fix or test", "a rendering
+  // upgrade") aren't real quests — they're seeds. Demote them so the board's
+  // next-quest pointer never lies. Counted, not surfaced.
+  const NOISE_RX = /^(yes|no|test|ok|hi|something to (fix|test)|a rendering or engine upgrade|knowledge or lore to add|wants an upgrade here|✨? ?idea for the room.*|.*\bidea for the room\b.*)$/i;
+  const stripTags = s => String(s || '').replace(/\[[^\]]*\]/g, '').replace(/[✨★🐛🜲🌀]/g, '').trim();
+  const isNoise = w => { const core = stripTags(w.body || w.title); return core.length < 12 || NOISE_RX.test(core); };
+  const rawWishes = readWishes().map(norm);
+  const seen = new Set(), wishes = [], seeds = [];
+  for (const w of rawWishes) {
     const k = (w.title + '|' + w.body).toLowerCase();
     if (w.title === '(untitled wish)' && !w.body) continue; // skip empty noise
     if (seen.has(k)) continue;
-    seen.add(k); wishes.push(w);
+    seen.add(k);
+    if (isNoise(w)) { seeds.push(w); continue; } // a seed, not yet a quest
+    wishes.push(w);
   }
 
   const board = {}; REALMS.forEach(r => board[r.key] = []);
@@ -167,12 +175,13 @@ function main() {
   }
   const koan = KOANS[(cyc - 1) % KOANS.length];
   md += `\n---\n## 🌀 The question boop carries (#${cyc})\n> *${koan}*\n>\n> _An upgrade to the System Tree = more **alive · honest · shared · legible** than we found it. The rest is decoration._\n\n`;
-  md += `*Fullest realm: ${fullest.r.glyph} ${fullest.r.name} (${fullest.n}). `;
-  md += `BOOP is a curator — it organises wishes into quests; it does not edit code. Pick a quest, build it live, verify, commit.*\n`;
+  md += `*Fullest realm: ${fullest.r.glyph} ${fullest.r.name} (${fullest.n})`;
+  if (seeds.length) md += ` · 🌰 ${seeds.length} seed${seeds.length > 1 ? 's' : ''} held back (placeholders, not yet quests)`;
+  md += `. BOOP is a curator — it organises wishes into quests; it does not edit code. Pick a quest, build it live, verify, commit.*\n`;
 
   fs.writeFileSync(path.join(BOOP, 'quest-board.md'), md);
   fs.writeFileSync(path.join(BOOP, 'quest-board.json'), JSON.stringify({
-    cycle: cyc, stamp, total: wishes.length, koan,
+    cycle: cyc, stamp, total: wishes.length, koan, seeds: seeds.length,
     delta: { arrived: arrived.length, harvested: harvested.length },
     meetingCount: meetingWishes.length,
     realms: REALMS.map(r => ({ key: r.key, name: r.name, glyph: r.glyph, count: board[r.key].length })),

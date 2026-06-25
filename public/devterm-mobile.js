@@ -299,7 +299,15 @@
           var b64 = String(r.result).split(',')[1];
           fetch('/api/public/upload', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: f.name, mime: f.type, dataBase64: b64 }) })
             .then(function(x){ return x.json(); })
-            .then(function(j){ if (j && j.url){ showToast('✓ in the Library → ' + j.filename); } else showToast('upload failed: ' + ((j&&j.error)||'?')); })
+            .then(function(j){
+              if (j && j.url){
+                // send the saved path to the terminal so Claude-in-session can Read + analyze it
+                var abs = '/root/dashboard_v3/game-workspace/uploads/' + j.filename;
+                paste('analyze this image: ' + abs);
+                if (window.term && window.term.focus) window.term.focus();
+                showToast('🖼 ' + j.filename + ' → terminal (hit ⏎ to analyze)');
+              } else showToast('upload failed: ' + ((j&&j.error)||'?'));
+            })
             .catch(function(){ showToast('upload error'); });
         };
         r.readAsDataURL(f);
@@ -368,7 +376,7 @@
         r.onload = function(){
           var text = String(r.result || '');
           try {
-            if (window.term && typeof window.term.paste === 'function'){ window.term.paste(text); window.term.focus && window.term.focus(); showToast('🎈 loaded ' + f.name + ' (' + text.length + ' chars)'); }
+            if (window.term && typeof window.term.paste === 'function'){ window.term.paste('analyze this ' + (/\.md|\.markdown/i.test(f.name) ? 'markdown scroll' : 'document') + ' «' + f.name + '»:\n' + text); window.term.focus && window.term.focus(); showToast('🎈 loaded ' + f.name + ' (' + text.length + ' chars) → terminal'); }
             else showToast('terminal not ready');
           } catch (e) { showToast('load error'); }
         };
