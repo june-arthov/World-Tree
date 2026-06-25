@@ -50,6 +50,20 @@
     background:#fff0fa; color:#3a0a28; border:2px solid #ff7ad0; border-radius:14px 14px 14px 2px; padding:10px 13px;
     font-size:.84rem; line-height:1.45; box-shadow:0 8px 26px rgba(0,0,0,.5); }
   #pbubble.show{ display:block; } #pbubble b{ color:#c0327f; } #pbubble .who{ font-weight:800; color:#c0327f; }
+  /* the door — opens into the field */
+  #door{ position:fixed; inset:0; z-index:30; display:none; pointer-events:none; }
+  #door.play{ display:block; }
+  #door .leaf{ position:absolute; top:0; bottom:0; width:50.5%; background:linear-gradient(180deg,#0a0f1c,#05080f);
+    transition:transform 1.6s cubic-bezier(.7,0,.3,1); }
+  #door .leaf.l{ left:0; border-right:2px solid #6fd8ff; box-shadow:8px 0 40px rgba(111,216,255,.4) inset; }
+  #door .leaf.r{ right:0; border-left:2px solid #6fd8ff; box-shadow:-8px 0 40px rgba(111,216,255,.4) inset; }
+  #door .glyph2{ position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:72px; z-index:2;
+    filter:drop-shadow(0 0 30px #6fd8ff); transition:opacity .6s, transform 1.6s cubic-bezier(.7,0,.3,1); }
+  #door .seam{ position:absolute; top:0; bottom:0; left:50%; width:2px; transform:translateX(-50%); background:#6fd8ff;
+    box-shadow:0 0 30px 6px #6fd8ff; opacity:0; transition:opacity .5s; }
+  #door.opening .leaf.l{ transform:translateX(-100%); } #door.opening .leaf.r{ transform:translateX(100%); }
+  #door.opening .glyph2{ opacity:0; transform:translate(-50%,-50%) scale(2.4); }
+  #door.opening .seam{ opacity:1; }
 </style>
 </head>
 <body>
@@ -74,6 +88,8 @@
     <a class="big" id="wish" href="/wishes/">✨ WISHLIST</a>
   </div>
 </div>
+
+<div id="door"><span class="seam"></span><div class="leaf l"></div><div class="leaf r"></div><span class="glyph2">🝔</span></div>
 
 <div id="hud">
   <div class="chip" id="stat">🌾 Pryor Farms · solo · seeding</div>
@@ -288,9 +304,24 @@
     if(camera) percy.lookAt(camera.getWorldPosition(_tv));
     if(percyBubbleT > 0){ percyBubbleT -= dt; if(percyBubbleT <= 0) document.getElementById('pbubble').classList.remove('show'); }
   }
-  // perceive: poll the live board, fly attention to the field, speak the next quest
+  // Percy reads the REAL farm data once, then perceives the land + the board.
+  var _farm = null;
+  fetch('/api/public/farm-data').then(function(r){return r.json();}).then(function(d){ _farm=d; }).catch(function(){});
+  function farmFact(){
+    if(!_farm) return null;
+    var f = _farm, picks = [
+      '🌾 We fly over <b>'+f.operation.split(' /')[0]+'</b> — '+f.totals.fieldAcreage.toLocaleString()+' acres, '+f.totals.fieldsCounted+' fields.',
+      '🌾 The land here is '+f.cropMix[0].pct+'% '+f.cropMix[0].crop.toLowerCase()+', '+f.cropMix[2].pct+'% '+f.cropMix[2].crop+'.',
+      '💧 Downstream: '+f.water.flowpath+'. The station at Condon Canyon watches the water.',
+      '🌾 Largest unit: <b>Pryor</b> — 3,757 acres of fallow, hemp, wheat, pasture.',
+      '⛰ '+f.climate.elevationMeters+'m up, ~'+f.climate.annualPrecipInches+'" rain a year. High desert wheat country.'
+    ];
+    return picks[(window._fIx=(window._fIx||0)+1) % picks.length];
+  }
+  // perceive: poll the live board, speak the land + the next quest (alternating)
   function percyPerceive(dt){
     percySpoke += (dt||0); if(percySpoke < 22) return; percySpoke = 0;   // every ~22s, not per-frame
+    if((window._pTurn=(window._pTurn||0)+1) % 2 === 0){ var fact = farmFact(); if(fact){ percySay(fact); return; } }
     fetch('/api/public/boop').then(function(r){return r.json();}).then(function(j){
       var n=0; for(var id in peers) if(peers[id].g.visible) n++;
       var awake = _bloomCount ? (_bloomCount + ' tetrahexels awake · ') : '';
@@ -298,7 +329,7 @@
       if(j && j.next){ line = awake + 'the field wants <b>«'+(j.next.title||'').slice(0,56)+'»</b>'+(j.next.meeting?' 🌟 (serves the meeting)':'')+'. I will keep watch.'; }
       else { line = awake + (n? n+' dreamers here. ':'') + 'a quiet field — drop media and I will see it bloom.'; }
       percySay(line);
-    }).catch(function(){ percySay('I drift the lattice… drop media and I will perceive it.'); });
+    }).catch(function(){ var fact=farmFact(); percySay(fact||'I drift the lattice… drop media and I will perceive it.'); });
   }
 
   // ── SHARE: multiplayer via the proven guest-WS + xr protocol (per-scape presence) ──
@@ -353,10 +384,14 @@
   } else { $('loadbar').style.width=p+'%'; } }, 180);
 
   $('start').addEventListener('click', function(){
+    // cinematic: the door appears, breathes, then opens into the field
+    var d = $('door'); d.classList.add('play');
     $('open').style.opacity='0'; $('open').style.pointerEvents='none';
+    setTimeout(function(){ d.classList.add('opening'); }, 700);          // hold, then split open
+    setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
     $('hud').style.display='flex'; $('hint').style.display='block'; checkVR();
     connectMP();
-    setTimeout(function(){ percySay('Welcome, dreamer. We fly above <b>Pryor Farms</b> — Condon Canyon, Oregon. I am <b>Percy</b>; drop media and watch it bloom over the land.'); }, 900);
+    setTimeout(function(){ percySay('Welcome, dreamer. We fly above <b>Pryor Farms</b> — Condon Canyon, Oregon. I am <b>Percy</b>; drop media and watch it bloom over the land.'); }, 2600);
     var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent='🌾 Pryor Farms · '+(netReady?(n?n+' dreamers':'solo'):'seeking…'); }, 1500);
   });
   $('vrbtn').addEventListener('click', enterVR);

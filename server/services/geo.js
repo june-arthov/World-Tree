@@ -59,6 +59,12 @@ module.exports = function (app, WORKSPACE_DIR) {
     });
   });
 
+  // GET /api/public/farm-data — the real Pryor Farms operation data (for Percy/agents to parse)
+  app.get('/api/public/farm-data', (req, res) => {
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'farm-data.json'), 'utf8'))); }
+    catch (e) { res.status(404).json({ error: 'farm-data not found' }); }
+  });
+
   // GET /api/public/geo/layers — advertise available OSS layers + attribution
   app.get('/api/public/geo/layers', (req, res) => {
     res.json({ layers: [

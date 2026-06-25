@@ -1,0 +1,57 @@
+{
+  "project": "GÜDPHORIA — Green Ecocity within FarmForge / Bio-Intelligent Dream Field",
+  "operation": "Pryor Land & Livestock (Pryor Farms) / Prycor",
+  "place": "Condon, Gilliam County, Oregon",
+  "datum": "NAD83 / WGS84",
+  "anchor": { "name": "Pryor Farms", "address": "59184 City Farm Rd, Condon, OR 97823", "lat": 45.2281, "lng": -120.2104 },
+  "sites": {
+    "condon_town": { "lat": 45.2365, "lng": -120.1848 },
+    "gilliam_county_center": { "lat": 45.3833, "lng": -120.2167 }
+  },
+  "totals": {
+    "fieldAcreage": 14761,
+    "cropAcreage": 8644,
+    "fieldsCounted": 93
+  },
+  "cropMix": [
+    { "crop": "No crop / Fallow", "pct": 41.4 },
+    { "crop": "Pasture", "pct": 32.5 },
+    { "crop": "Soft White Fall Wheat", "pct": 25.8 },
+    { "crop": "Hemp", "pct": 0.24 }
+  ],
+  "managementUnits": [
+    { "name": "Hopkins", "fields": 11, "acres": 958, "crops": ["Soft White Fall Wheat", "Fallow"] },
+    { "name": "McElligott", "fields": 3, "acres": 27, "crops": ["Soft White Fall Wheat", "Fallow"] },
+    { "name": "Meyers", "fields": 11, "acres": 1596, "crops": ["Soft White Fall Wheat", "Fallow"] },
+    { "name": "Prycor LLC", "fields": 11, "acres": 1336, "crops": ["Soft White Fall Wheat", "Fallow"] },
+    { "name": "Pryor", "fields": 18, "acres": 3757, "crops": ["Fallow", "Hemp", "Soft White Fall Wheat", "Pasture"] },
+    { "name": "Pryor Allotment", "fields": 6, "acres": 2892, "crops": ["Pasture", "Soft White Fall Wheat"] },
+    { "name": "Riley", "fields": 7, "acres": 1204, "crops": ["Soft White Fall Wheat", "Pasture"] },
+    { "name": "Russel", "fields": 3, "acres": 885, "crops": ["Fallow"] },
+    { "name": "Smith", "fields": 18, "acres": 1288, "crops": ["Soft White Fall Wheat", "Fallow", "Pasture"] },
+    { "name": "Ungrouped", "fields": 5, "acres": 818, "crops": ["Mixed", "Pasture"] }
+  ],
+  "notableFields": [
+    { "name": "145-21 (Prycor LLC)", "acres": 1279.5 },
+    { "name": "Strickland Place (Pryor)", "acres": 788.8, "crop": "Pasture" },
+    { "name": "Russel", "acres": 772.4, "crop": "Fallow" },
+    { "name": "Barker (Pryor)", "acres": 656.5, "crop": "Hemp, Soft White Fall Wheat" },
+    { "name": "277-4 (Pryor Allotment)", "acres": 2200.4, "crop": "Pasture" },
+    { "name": "Meyers - N", "acres": 466.9, "crop": "Fallow" }
+  ],
+  "water": {
+    "station": { "id": "GILLIAM_SWCD-40101-ORDEQ", "name": "Condon Canyon at HWY 19", "org": "Gilliam SWCD", "lat": 45.1886, "lng": -120.1841 },
+    "report": "https://mywaterway.epa.gov/monitoring-report/STORET/GILLIAM_SWCD/GILLIAM_SWCD-40101-ORDEQ/",
+    "wqp": "https://www.waterqualitydata.us/provider/STORET/GILLIAM_SWCD/GILLIAM_SWCD-40101-ORDEQ/",
+    "watershedHUC": ["17 Pacific Northwest", "1707 Middle Columbia", "170702 Lower John Day", "17070204 Lower John Day", "1707020404 Thirtymile Creek"],
+    "flowpath": "Condon Canyon → Thirtymile Creek → John Day River → Columbia River → Pacific Ocean"
+  },
+  "climate": {
+    "annualPrecipInches": 12,
+    "lastRainfallInches": 0.12,
+    "windGustMphTypical": 22,
+    "elevationMeters": 862
+  },
+  "ossLayers": ["USGS 3DEP elevation (1m/10m)", "USGS NAIP aerial (public domain)", "NLCD land cover", "NHD hydrography", "SSURGO soils", "PRISM precip", "NREL solar/wind", "USGS WBD watersheds", "EPA WQP water quality"],
+  "note": "Real operation data for Percy/agents to parse. The BDF grand spec (4DGS splats, H3, CRDT, coordinate stack, WebRTC mesh) is the north-star roadmap in spec/BDF-GUDPHORIA-SCROLL.md — built incrementally + verified, not faked."
+}
