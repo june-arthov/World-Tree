@@ -59,6 +59,12 @@ module.exports = function (app, WORKSPACE_DIR) {
     });
   });
 
+  // GET /api/public/watershed — real USGS WBD HUC12 boundary for the farm (cached)
+  app.get('/api/public/watershed', (req, res) => {
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'watershed.json'), 'utf8'))); }
+    catch (e) { res.status(404).json({ error: 'watershed not found' }); }
+  });
+
   // GET /api/public/water — real EPA WQP water summary for the Condon Canyon station (cached)
   app.get('/api/public/water', (req, res) => {
     try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'water-summary.json'), 'utf8'))); }
