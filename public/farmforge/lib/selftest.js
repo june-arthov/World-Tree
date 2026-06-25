@@ -3,6 +3,7 @@
  */
 const C = require('./coords.js');
 const P = require('./protocol.js');
+const F = require('./field.js');
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✓' : '✗') + ' ' + m); };
 
@@ -26,6 +27,26 @@ ok(h.type===0x01 && h.payloadSize===32 && h.lamport===12345, 'header roundtrip')
 ok(P.shouldSend({lat:0,lng:0},null)===true, 'delta: first send');
 ok(P.shouldSend({lat:0,lng:0,quat:[0,0,0,1]},{lat:0,lng:0,quat:[0,0,0,1]})===false, 'delta: still -> skip');
 ok(P.shouldSend({lat:0,lng:0.0001,quat:[0,0,0,1]},{lat:0,lng:0,quat:[0,0,0,1]})===true, 'delta: moved -> send');
+
+// ── field (§4) ──
+const field = new F.TetrahexelField(7, 1.2);
+ok(field.nodes.length === 7*7*7*8, 'field = grid^3 * 8 = 2744 tetrahexels');
+ok(field.nodes.filter(n => n.sublattice === 1).length === 2744/2, 'two equal sublattices');
+const near = field.findInRadius([0,0,0], 1.0);
+ok(near.length > 0 && near.length < field.nodes.length, `findInRadius returns a subset (${near.length})`);
+ok(field.findNearest([0,0,0], 5).length === 5, 'findNearest count');
+// synthetic 8x8 image: left half red, right half blue
+const W=8,H=8,data=new Uint8Array(W*H*4);
+for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const o=(y*W+x)*4; data[o]=x<4?255:0; data[o+2]=x<4?0:255; data[o+3]=255; }
+field.projectImage({width:W,height:H,data}, 0, field.half*2, 2.0);
+const lit = field.nodes.filter(n => n.awareness > 0.001);
+ok(lit.length > 0, `projectImage lit ${lit.length} nodes (BLOOM)`);
+ok(lit.some(n => n.emissive[0] > 0.5) && lit.some(n => n.emissive[2] > 0.5), 'projection carried red AND blue regions');
+const gs = field.toGaussianSplatFormat();
+ok(gs.count === lit.length && gs.positions.length === lit.length*3, 'gaussian export matches active count');
+field.clear();
+ok(field.nodes.every(n => n.awareness === 0), 'clear() returns field to dormant');
+ok(F.morton3(1,2,3) === F.morton3(1,2,3) && F.morton3(1,0,0) !== F.morton3(0,1,0), 'morton deterministic + axis-distinct');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
