@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🝔 FarmForge — Bio-Intelligent Dream Field</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;}
+  :root{ --ink:#eaf3ff; --dim:#9fb0c8; --cyan:#6fd8ff; --pink:#ff7ad0; --gold:#ffd86a; --green:#48ef7e; }
+  body{ background:#04060d; color:var(--ink); font:15px/1.5 system-ui,sans-serif; -webkit-tap-highlight-color:transparent; }
+  canvas{ display:block; }
+  #c{ position:fixed; inset:0; z-index:0; }
+  /* overlays */
+  .veil{ position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:24px; transition:opacity .8s; }
+  #load{ background:radial-gradient(900px 600px at 50% 38%, #122a4a, #04060d 70%); }
+  #open{ background:radial-gradient(900px 600px at 50% 40%, rgba(20,42,74,.5), rgba(4,6,13,.82) 70%); opacity:0; pointer-events:none; }
+  .glyph{ font-size:64px; filter:drop-shadow(0 0 24px var(--cyan)); animation:float 6s ease-in-out infinite; }
+  @keyframes float{ 0%,100%{ transform:translateY(0) rotate(-3deg);} 50%{ transform:translateY(-14px) rotate(3deg);} }
+  h1{ font-size:clamp(1.6rem,5vw,2.6rem); font-weight:800; letter-spacing:1px; margin:10px 0 4px;
+    background:linear-gradient(90deg,#bfe6ff,#ff7ad0,#ffd86a); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tag{ color:var(--dim); max-width:540px; font-size:.95rem; line-height:1.6; }
+  .tag em{ color:var(--cyan); font-style:normal; }
+  .bar{ width:min(60vw,280px); height:6px; background:rgba(255,255,255,.08); border-radius:6px; margin-top:22px; overflow:hidden; }
+  .bar i{ display:block; height:100%; width:0; background:linear-gradient(90deg,var(--cyan),var(--pink)); transition:width .3s; }
+  .loadtxt{ color:var(--dim); font-size:.78rem; margin-top:10px; font-family:ui-monospace,monospace; }
+  .btns{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; margin-top:26px; }
+  .big{ cursor:pointer; border:3px solid; border-radius:18px; font-weight:900; font-size:1.05rem; padding:15px 30px;
+    box-shadow:0 5px 0 rgba(0,0,0,.5); transition:transform .08s,box-shadow .08s; }
+  .big:active{ transform:translateY(5px); box-shadow:0 0 0 rgba(0,0,0,.5); }
+  #start{ background:linear-gradient(#48ef7e,#1f9d4d); color:#05330f; border-color:#b6ffd2; }
+  #wish{ background:linear-gradient(#ffe9a6,#F5BE4F); color:#3a2606; border-color:#fff2c8; text-decoration:none; display:inline-block; }
+  /* field HUD */
+  #hud{ position:fixed; top:0; left:0; right:0; z-index:8; display:none; justify-content:space-between; align-items:flex-start;
+    padding:12px 14px; pointer-events:none; font-size:.8rem; }
+  #hud .chip{ background:rgba(8,14,26,.7); border:1px solid rgba(111,216,255,.3); border-radius:10px; padding:7px 11px;
+    color:var(--cyan); pointer-events:auto; }
+  #hud .right{ display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  #drop{ background:rgba(8,14,26,.7); border:1px dashed var(--pink); color:var(--pink); border-radius:10px; padding:7px 11px;
+    cursor:pointer; pointer-events:auto; font-weight:700; }
+  #vrbtn{ position:fixed; right:14px; bottom:14px; z-index:9; display:none; cursor:pointer; pointer-events:auto;
+    background:linear-gradient(#6fd8ff,#2b9fd0); color:#042634; border:3px solid #bfefff; border-radius:14px;
+    font-weight:900; padding:12px 18px; box-shadow:0 4px 0 #0b5273; }
+  #hint{ position:fixed; bottom:14px; left:14px; z-index:8; color:var(--dim); font-size:.74rem; display:none;
+    background:rgba(8,14,26,.6); border-radius:9px; padding:6px 10px; }
+  #toast{ position:fixed; bottom:64px; left:50%; transform:translateX(-50%); z-index:11; background:rgba(8,14,26,.9);
+    border:1px solid var(--cyan); color:var(--ink); padding:9px 15px; border-radius:11px; opacity:0; transition:.25s; font-size:.84rem; }
+  #toast.show{ opacity:1; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="veil" id="load">
+  <div class="glyph">🝔</div>
+  <h1>Bio-Intelligent Dream Field</h1>
+  <div class="tag">a diamond lattice of living light · <em>drop media and watch it bloom</em></div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <div class="loadtxt" id="loadtxt">seeding the lattice…</div>
+</div>
+
+<div class="veil" id="open">
+  <div class="glyph">🝔</div>
+  <h1>FarmForge</h1>
+  <div class="tag">The Tetrahexels breathe. They remember. They dream.<br>
+    Step into the field — <em>fly through it, drop your media, share it</em> with other dreamers.</div>
+  <div class="btns">
+    <button class="big" id="start">▶ ENTER THE FIELD</button>
+    <a class="big" id="wish" href="/wishes/">✨ WISHLIST</a>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="chip" id="stat">solo · seeding</div>
+  <div class="right"><div id="drop">＋ drop image to bloom</div></div>
+</div>
+<div id="vrbtn">🥽 Enter VR</div>
+<div id="hint">drag to look · W A S D to fly · scroll to zoom</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  var BUILD = 'farmforge-v0-2026-06-25';
+  var renderer, scene, camera, dolly, clock, raf;
+  var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
+  var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
+  var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
+  var ws = null, peers = {}, peersGroup, myId = null, netReady = false, lastSend = 0, _tv, _tq;
+
+  function $(id){ return document.getElementById(id); }
+  function toast(m){ var t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._x); t._x = setTimeout(function(){ t.classList.remove('show'); }, 2600); }
+
+  // soft round glow sprite for particles
+  function glowTexture(){
+    var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d');
+    var rg = g.createRadialGradient(32,32,0,32,32,32); rg.addColorStop(0,'rgba(255,255,255,1)');
+    rg.addColorStop(.4,'rgba(255,255,255,.6)'); rg.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle = rg; g.fillRect(0,0,64,64); var t = new THREE.Texture(c); t.needsUpdate = true; return t;
+  }
+
+  // ── diamond cubic lattice: two interpenetrating FCC sublattices (A, B+offset) ──
+  var FCC = [[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5]], OFF = [.25,.25,.25];
+  function buildLattice(){
+    var A = [], B = [];
+    for (var ix=0; ix<GRID; ix++) for (var iy=0; iy<GRID; iy++) for (var iz=0; iz<GRID; iz++)
+      for (var b=0; b<4; b++){
+        A.push([(ix+FCC[b][0])*CELL-HALF, (iy+FCC[b][1])*CELL-HALF, (iz+FCC[b][2])*CELL-HALF]);
+        B.push([(ix+FCC[b][0]+OFF[0])*CELL-HALF, (iy+FCC[b][1]+OFF[1])*CELL-HALF, (iz+FCC[b][2]+OFF[2])*CELL-HALF]);
+      }
+    sprite = glowTexture();
+    latA = makePoints(A, 0x6fd8ff); latB = makePoints(B, 0xff7ad0);
+    posA = latA.geometry.attributes.position.array; posB = latB.geometry.attributes.position.array;
+    baseY_A = sliceY(posA); baseY_B = sliceY(posB);
+    colA = latA.geometry.attributes.color.array; colB = latB.geometry.attributes.color.array;
+    targA = colA.slice(0); targB = colB.slice(0); tcolA = baseY_A.slice(0); tcolB = baseY_B.slice(0);
+    scene.add(latA); scene.add(latB);
+  }
+  function sliceY(arr){ var y = new Float32Array(arr.length/3); for (var i=0;i<y.length;i++) y[i] = arr[i*3+1]; return y; }
+  function makePoints(list, hex){
+    var g = new THREE.BufferGeometry(), n = list.length, p = new Float32Array(n*3), col = new Float32Array(n*3);
+    var c = new THREE.Color(hex);
+    for (var i=0;i<n;i++){ p[i*3]=list[i][0]; p[i*3+1]=list[i][1]; p[i*3+2]=list[i][2]; col[i*3]=c.r*.5; col[i*3+1]=c.g*.5; col[i*3+2]=c.b*.5; }
+    g.setAttribute('position', new THREE.BufferAttribute(p,3)); g.setAttribute('color', new THREE.BufferAttribute(col,3));
+    var m = new THREE.PointsMaterial({ size:0.13, map:sprite, vertexColors:true, transparent:true, opacity:.8,
+      blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true });
+    return new THREE.Points(g, m);
+  }
+
+  // ── DROP → BLOOM: sample an image, colour the lattice + lift by brightness ──
+  function bloomImage(img){
+    var s = 110, cv = document.createElement('canvas'); cv.width = cv.height = s; var ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0, s, s); var data = ctx.getImageData(0,0,s,s).data;
+    function project(pos, targCol, targY){
+      var n = pos.length/3;
+      for (var i=0;i<n;i++){
+        var x = (pos[i*3]+HALF)/(GRID*CELL), z = (pos[i*3+2]+HALF)/(GRID*CELL);
+        var px = Math.min(s-1, Math.max(0, Math.floor(x*s))), pz = Math.min(s-1, Math.max(0, Math.floor(z*s)));
+        var o = (pz*s+px)*4, r = data[o]/255, gg = data[o+1]/255, bb = data[o+2]/255;
+        var bright = (r+gg+bb)/3;
+        targCol[i*3]=r; targCol[i*3+1]=gg; targCol[i*3+2]=bb;
+        targY[i] = (i<targY.length? targY[i]:0); // keep size
+      }
+    }
+    project(posA, targA, tcolA); project(posB, targB, tcolB);
+    // lift targets by brightness (terrain bloom) relative to base
+    liftTargets(posA, targA, tcolA, baseY_A); liftTargets(posB, targB, tcolB, baseY_B);
+    bloomT = 0; toast('🌸 blooming…');
+  }
+  function liftTargets(pos, tcol, ty, baseY){
+    for (var i=0;i<ty.length;i++){ var bright = (tcol[i*3]+tcol[i*3+1]+tcol[i*3+2])/3; ty[i] = baseY[i] + bright*2.0; }
+  }
+
+  function onFile(f){
+    if (!f || !/^image\//.test(f.type)){ toast('drop an image'); return; }
+    var url = URL.createObjectURL(f), img = new Image();
+    img.onload = function(){ bloomImage(img); URL.revokeObjectURL(url);
+      // also upload so it can be shared / analyzed later
+      var rd = new FileReader(); rd.onload = function(){
+        fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({name:f.name,mime:f.type,dataBase64:String(rd.result).split(',')[1]})}).catch(function(){});
+      }; rd.readAsDataURL(f);
+    };
+    img.src = url;
+  }
+
+  // ── scene / fly ──
+  function init(){
+    renderer = new THREE.WebGLRenderer({ canvas:$('c'), antialias:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth, innerHeight);
+    renderer.xr.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+    scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x04060d, 0.018);
+    camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.05, 400);
+    dolly = new THREE.Group(); dolly.add(camera); dolly.position.set(0,0,HALF+5); scene.add(dolly);
+    clock = new THREE.Clock(); vel = new THREE.Vector3(); _tv = new THREE.Vector3(); _tq = new THREE.Quaternion();
+    scene.add(new THREE.AmbientLight(0xffffff,.5));
+    starfield(); buildLattice();
+    peersGroup = new THREE.Group(); scene.add(peersGroup);
+    bindInput();
+    renderer.setAnimationLoop(loop);
+    addEventListener('resize', function(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+  }
+  function starfield(){
+    var g = new THREE.BufferGeometry(), n = 600, p = new Float32Array(n*3);
+    for (var i=0;i<n;i++){ p[i*3]=(Math.random()-.5)*300; p[i*3+1]=(Math.random()-.5)*300; p[i*3+2]=(Math.random()-.5)*300; }
+    g.setAttribute('position', new THREE.BufferAttribute(p,3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0x446688, size:.5, transparent:true, opacity:.6 })));
+  }
+  function bindInput(){
+    var cv = $('c');
+    cv.addEventListener('pointerdown', function(e){ drag=true; lx=e.clientX; ly=e.clientY; });
+    addEventListener('pointerup', function(){ drag=false; });
+    addEventListener('pointermove', function(e){ if(!drag) return; yaw -= (e.clientX-lx)*.005; pitch -= (e.clientY-ly)*.005;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch)); lx=e.clientX; ly=e.clientY; });
+    addEventListener('keydown', function(e){ keys[e.key.toLowerCase()]=true; });
+    addEventListener('keyup', function(e){ keys[e.key.toLowerCase()]=false; });
+    cv.addEventListener('wheel', function(e){ camera.position.z = Math.max(-2, Math.min(20, camera.position.z + e.deltaY*.01)); });
+    // drop
+    ['dragover','drop'].forEach(function(ev){ addEventListener(ev, function(e){ e.preventDefault(); }); });
+    addEventListener('drop', function(e){ if(e.dataTransfer && e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); });
+    $('drop').addEventListener('click', function(){ var i=document.createElement('input'); i.type='file'; i.accept='image/*';
+      i.onchange=function(){ if(i.files[0]) onFile(i.files[0]); }; i.click(); });
+  }
+  function fly(dt){
+    if (renderer.xr.isPresenting) return;
+    var e = new THREE.Euler(pitch, yaw, 0, 'YXZ'); dolly.quaternion.setFromEuler(e);
+    var sp = (keys['shift']?14:6)*dt, f = new THREE.Vector3(0,0,-1).applyEuler(e), r = new THREE.Vector3(1,0,0).applyEuler(e);
+    if (keys['w']) vel.addScaledVector(f, sp); if (keys['s']) vel.addScaledVector(f,-sp);
+    if (keys['a']) vel.addScaledVector(r,-sp); if (keys['d']) vel.addScaledVector(r, sp);
+    if (keys[' ']) vel.y += sp; if (keys['c']) vel.y -= sp;
+    dolly.position.addScaledVector(vel, dt*8); vel.multiplyScalar(0.86);
+  }
+
+  function loop(){
+    var dt = clock ? clock.getDelta() : .016, t = clock.elapsedTime;
+    fly(dt);
+    // BREATHE: bi-lattice resonance — A sin, B cos (moiré shimmer)
+    if (latA){ var a = Math.sin(t*0.7), b = Math.cos(t*0.7);
+      latA.material.opacity = .55+.35*a; latA.material.size = .12+.04*a;
+      latB.material.opacity = .55+.35*b; latB.material.size = .12+.04*b;
+    }
+    // BLOOM lerp
+    if (bloomT < 1 && latA){ bloomT = Math.min(1, bloomT + dt*0.6); blend(latA, posA, baseY_A, tcolA, targA, bloomT); blend(latB, posB, baseY_B, tcolB, targB, bloomT); }
+    xrFly(dt); sendMove(dt); interp(dt);
+    renderer.render(scene, camera);
+  }
+  function blend(pts, pos, baseY, ty, tcol, k){
+    var col = pts.geometry.attributes.color.array, base = pts.userData._baseCol || (pts.userData._baseCol = col.slice(0));
+    for (var i=0;i<pos.length/3;i++){
+      pos[i*3+1] = baseY[i] + (ty[i]-baseY[i])*k;
+      col[i*3]   = base[i*3]   + (tcol[i*3]  -base[i*3])*0; // colors handled below
+    }
+    for (var j=0;j<tcol.length;j++) col[j] = col[j] + (tcol[j]-col[j])*Math.min(1,k*1.5);
+    pts.geometry.attributes.position.needsUpdate = true; pts.geometry.attributes.color.needsUpdate = true;
+  }
+
+  // ── SHARE: multiplayer via the proven guest-WS + xr protocol (per-scape presence) ──
+  var SCAPE = 'farmforge';
+  function connectMP(){
+    try { ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); } catch(e){ return; }
+    ws.onopen = function(){ var tok = localStorage.getItem('vps_token'); ws.send(JSON.stringify(tok?{type:'auth',token:tok}:{type:'auth',guest:true,password:'worldtree'})); };
+    ws.onmessage = function(ev){ var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+      if (d.type==='init'||d.type==='auth-ok'){ myId=d.userId||d.yourId; netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:'Dreamer',avatarConfig:{}})); }
+      else if (d.type==='player-move' && d.id!==myId){ movePeer(d.id,d.position,d.rotation,d.animState); }
+      else if (d.type==='player-join' && d.id!==myId){ ensurePeer(d.id); }
+      else if (d.type==='player-leave'){ removePeer(d.id); }
+    };
+    ws.onclose = function(){ netReady=false; };
+  }
+  function ensurePeer(id){ if (peers[id]) return peers[id];
+    var m = new THREE.Mesh(new THREE.OctahedronGeometry(.4), new THREE.MeshBasicMaterial({ color: peerColor(id), transparent:true, opacity:.9 }));
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(.6,12,12), new THREE.MeshBasicMaterial({ color:peerColor(id), transparent:true, opacity:.2 }));
+    m.add(halo); peersGroup.add(m); peers[id]={g:m,tp:new THREE.Vector3(),scene:null}; return peers[id]; }
+  function removePeer(id){ if(peers[id]){ peersGroup.remove(peers[id].g); delete peers[id]; } }
+  function movePeer(id,p,r,an){ var pe=ensurePeer(id); if(p) pe.tp.set(p.x,p.y,p.z); pe.scene=an; pe.g.visible=(an===SCAPE); }
+  function peerColor(id){ var h=0; for(var i=0;i<(id||'x').length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',70%,62%)'); }
+  function interp(dt){ for(var id in peers){ var p=peers[id]; if(p.g.visible) p.g.position.lerp(p.tp, Math.min(1,dt*6)); p.g.rotation.y+=dt; } }
+  function sendMove(dt){ if(!netReady||!ws||ws.readyState!==1) return; lastSend+=dt; if(lastSend<0.06) return; lastSend=0;
+    camera.getWorldPosition(_tv);
+    ws.send(JSON.stringify({type:'player-move', position:{x:_tv.x,y:_tv.y,z:_tv.z}, rotation:{x:pitch,y:yaw,z:0}, animState:SCAPE})); }
+
+  // ── VR (thumbstick fly) ──
+  var xrCtrls = [];
+  function enterVR(){ if(!navigator.xr) { toast('no WebXR here'); return; }
+    navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']}).then(function(s){ renderer.xr.setSession(s); }); }
+  function xrFly(dt){ if(!renderer.xr.isPresenting) return; var s=renderer.xr.getSession(); if(!s) return;
+    for (var i=0;i<s.inputSources.length;i++){ var src=s.inputSources[i]; if(!src.gamepad) continue; var ax=src.gamepad.axes;
+      if (ax.length>=4){ var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion), r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+        dolly.position.addScaledVector(f, -ax[3]*dt*4); dolly.position.addScaledVector(r, ax[2]*dt*4); } } }
+
+  // ── boot sequence ──
+  var p=0; var li=setInterval(function(){ p+=Math.random()*22; if(p>=100){ p=100; clearInterval(li);
+    $('loadbar').style.width='100%'; $('loadtxt').textContent='lattice seeded · 2744 tetrahexels';
+    setTimeout(function(){ $('load').style.opacity='0'; $('load').style.pointerEvents='none'; $('open').style.opacity='1'; $('open').style.pointerEvents='auto'; }, 500);
+  } else { $('loadbar').style.width=p+'%'; } }, 180);
+
+  $('start').addEventListener('click', function(){
+    $('open').style.opacity='0'; $('open').style.pointerEvents='none';
+    $('hud').style.display='flex'; $('hint').style.display='block'; if(navigator.xr) $('vrbtn').style.display='block';
+    connectMP();
+    var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent=(netReady?(n?n+' dreamers':'connected · solo'):'seeking field…')+' · '+BUILD; }, 1500);
+  });
+  $('vrbtn').addEventListener('click', enterVR);
+
+  init();
+})();
+</script>
+</body>
+</html>

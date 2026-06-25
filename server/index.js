@@ -152,6 +152,9 @@ app.use('/models', express.static(MODELS_DIR));
 // /egg alias -> the Eggshell scene (so /start cards + world-doors can use the clean URL)
 app.get('/egg', (req, res) => { const q = req.originalUrl.indexOf('?'); res.redirect('/noda/egg/' + (q >= 0 ? req.originalUrl.slice(q) : '')); });
 app.get('/egg/', (req, res) => res.redirect('/noda/egg/'));
+// /farm -> the Bio-Intelligent Dream Field (FarmForge) door
+app.get('/farm', (req, res) => res.redirect('/farmforge/'));
+app.get('/farm/', (req, res) => res.redirect('/farmforge/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });
