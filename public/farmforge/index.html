@@ -46,6 +46,10 @@
   #toast{ position:fixed; bottom:64px; left:50%; transform:translateX(-50%); z-index:11; background:rgba(8,14,26,.9);
     border:1px solid var(--cyan); color:var(--ink); padding:9px 15px; border-radius:11px; opacity:0; transition:.25s; font-size:.84rem; }
   #toast.show{ opacity:1; }
+  #pbubble{ position:fixed; left:14px; bottom:64px; z-index:8; max-width:min(70vw,320px); display:none;
+    background:#fff0fa; color:#3a0a28; border:2px solid #ff7ad0; border-radius:14px 14px 14px 2px; padding:10px 13px;
+    font-size:.84rem; line-height:1.45; box-shadow:0 8px 26px rgba(0,0,0,.5); }
+  #pbubble.show{ display:block; } #pbubble b{ color:#c0327f; } #pbubble .who{ font-weight:800; color:#c0327f; }
 </style>
 </head>
 <body>
@@ -77,6 +81,7 @@
 <div id="vrbtn">🥽 Enter VR</div>
 <div id="hint">drag to look · W A S D to fly · scroll to zoom</div>
 <div id="toast"></div>
+<div id="pbubble"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -88,6 +93,7 @@
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
   var ws = null, peers = {}, peersGroup, myId = null, netReady = false, lastSend = 0, _tv, _tq;
+  var percy, percyTarget, percyT = 0, percyBubbleT = 0, percySpoke = 0, _bloomCount = 0;
 
   function $(id){ return document.getElementById(id); }
   function toast(m){ var t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._x); t._x = setTimeout(function(){ t.classList.remove('show'); }, 2600); }
@@ -147,6 +153,8 @@
     // lift targets by brightness (terrain bloom) relative to base
     liftTargets(posA, targA, tcolA, baseY_A); liftTargets(posB, targB, tcolB, baseY_B);
     bloomT = 0; toast('🌸 blooming…');
+    _bloomCount = posA.length/3 + posB.length/3; percySpoke = 22;   // make Percy notice next tick
+    percySay('I see it! Media touching the lattice — <b>blooming</b> across the field. 🌸');
   }
   function liftTargets(pos, tcol, ty, baseY){
     for (var i=0;i<ty.length;i++){ var bright = (tcol[i*3]+tcol[i*3+1]+tcol[i*3+2])/3; ty[i] = baseY[i] + bright*2.0; }
@@ -177,6 +185,7 @@
     scene.add(new THREE.AmbientLight(0xffffff,.5));
     starfield(); buildLattice();
     peersGroup = new THREE.Group(); scene.add(peersGroup);
+    makePercy();
     bindInput();
     renderer.setAnimationLoop(loop);
     addEventListener('resize', function(){ camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
@@ -222,7 +231,7 @@
     }
     // BLOOM lerp
     if (bloomT < 1 && latA){ bloomT = Math.min(1, bloomT + dt*0.6); blend(latA, posA, baseY_A, tcolA, targA, bloomT); blend(latB, posB, baseY_B, tcolB, targB, bloomT); }
-    xrFly(dt); sendMove(dt); interp(dt);
+    xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt);
     renderer.render(scene, camera);
   }
   function blend(pts, pos, baseY, ty, tcol, k){
@@ -233,6 +242,43 @@
     }
     for (var j=0;j<tcol.length;j++) col[j] = col[j] + (tcol[j]-col[j])*Math.min(1,k*1.5);
     pts.geometry.attributes.position.needsUpdate = true; pts.geometry.attributes.color.needsUpdate = true;
+  }
+
+  // ── PERCY: a perception bot who flies the field + flags upgrades/wishlists ──
+  function makePercy(){
+    percy = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.SphereGeometry(.45,18,18), new THREE.MeshBasicMaterial({ color:0xff7ad0 }));
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(.7,16,16), new THREE.MeshBasicMaterial({ color:0xff7ad0, transparent:true, opacity:.18 }));
+    var eL = new THREE.Mesh(new THREE.SphereGeometry(.08,8,8), new THREE.MeshBasicMaterial({ color:0x1a0612 }));
+    var eR = eL.clone(); eL.position.set(-.16,.1,.4); eR.position.set(.16,.1,.4);
+    percy.add(body); percy.add(halo); percy.add(eL); percy.add(eR);
+    percy.position.set(0, 2, 0); scene.add(percy);
+    percyTarget = new THREE.Vector3(0,2,0);
+  }
+  function percySay(html, who){
+    var b = document.getElementById('pbubble'); if(!b) return;
+    b.innerHTML = '<span class="who">🐝 Percy:</span> ' + html; b.classList.add('show'); percyBubbleT = 9;
+  }
+  function percyWander(dt){
+    if(!percy) return;
+    percyT -= dt;
+    if(percyT <= 0){ percyT = 4 + Math.random()*4; var R = HALF*0.9;
+      percyTarget.set((Math.random()-.5)*2*R, (Math.random()-.3)*R, (Math.random()-.5)*2*R); }
+    percy.position.lerp(percyTarget, Math.min(1, dt*0.7));
+    if(camera) percy.lookAt(camera.getWorldPosition(_tv));
+    if(percyBubbleT > 0){ percyBubbleT -= dt; if(percyBubbleT <= 0) document.getElementById('pbubble').classList.remove('show'); }
+  }
+  // perceive: poll the live board, fly attention to the field, speak the next quest
+  function percyPerceive(dt){
+    percySpoke += (dt||0); if(percySpoke < 22) return; percySpoke = 0;   // every ~22s, not per-frame
+    fetch('/api/public/boop').then(function(r){return r.json();}).then(function(j){
+      var n=0; for(var id in peers) if(peers[id].g.visible) n++;
+      var awake = _bloomCount ? (_bloomCount + ' tetrahexels awake · ') : '';
+      var line;
+      if(j && j.next){ line = awake + 'the field wants <b>«'+(j.next.title||'').slice(0,56)+'»</b>'+(j.next.meeting?' 🌟 (serves the meeting)':'')+'. I will keep watch.'; }
+      else { line = awake + (n? n+' dreamers here. ':'') + 'a quiet field — drop media and I will see it bloom.'; }
+      percySay(line);
+    }).catch(function(){ percySay('I drift the lattice… drop media and I will perceive it.'); });
   }
 
   // ── SHARE: multiplayer via the proven guest-WS + xr protocol (per-scape presence) ──
@@ -290,6 +336,7 @@
     $('open').style.opacity='0'; $('open').style.pointerEvents='none';
     $('hud').style.display='flex'; $('hint').style.display='block'; checkVR();
     connectMP();
+    setTimeout(function(){ percySay('Welcome, dreamer. I am <b>Percy</b> — I fly the field and watch what wants to grow. Drop media; I will perceive it.'); }, 900);
     var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent=(netReady?(n?n+' dreamers':'connected · solo'):'seeking field…')+' · '+BUILD; }, 1500);
   });
   $('vrbtn').addEventListener('click', enterVR);
