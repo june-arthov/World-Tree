@@ -305,8 +305,9 @@
     if(percyBubbleT > 0){ percyBubbleT -= dt; if(percyBubbleT <= 0) document.getElementById('pbubble').classList.remove('show'); }
   }
   // Percy reads the REAL farm data once, then perceives the land + the board.
-  var _farm = null;
+  var _farm = null, _water = null;
   fetch('/api/public/farm-data').then(function(r){return r.json();}).then(function(d){ _farm=d; }).catch(function(){});
+  fetch('/api/public/water').then(function(r){return r.json();}).then(function(d){ _water=d; }).catch(function(){});
   function farmFact(){
     if(!_farm) return null;
     var f = _farm, picks = [
@@ -316,6 +317,7 @@
       '🌾 Largest unit: <b>Pryor</b> — 3,757 acres of fallow, hemp, wheat, pasture.',
       '⛰ '+f.climate.elevationMeters+'m up, ~'+f.climate.annualPrecipInches+'" rain a year. High desert wheat country.'
     ];
+    if(_water) picks.push('💧 Condon Canyon water: '+_water.minC+'–'+_water.maxC+'°C ('+_water.readings.toLocaleString()+' real readings), health <b>'+_water.tempHealth+'</b>.');
     return picks[(window._fIx=(window._fIx||0)+1) % picks.length];
   }
   // perceive: poll the live board, speak the land + the next quest (alternating)

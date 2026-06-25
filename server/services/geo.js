@@ -59,6 +59,12 @@ module.exports = function (app, WORKSPACE_DIR) {
     });
   });
 
+  // GET /api/public/water — real EPA WQP water summary for the Condon Canyon station (cached)
+  app.get('/api/public/water', (req, res) => {
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'water-summary.json'), 'utf8'))); }
+    catch (e) { res.status(404).json({ error: 'water summary not found' }); }
+  });
+
   // GET /api/public/farm-data — the real Pryor Farms operation data (for Percy/agents to parse)
   app.get('/api/public/farm-data', (req, res) => {
     try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'farm-data.json'), 'utf8'))); }

@@ -1,0 +1,23 @@
+{
+  "station": {
+    "id": "GILLIAM_SWCD-40101-ORDEQ",
+    "name": "Condon Canyon at HWY 19",
+    "org": "Gilliam SWCD / ODEQ",
+    "lat": 45.1886,
+    "lng": -120.1841
+  },
+  "parameter": "Water temperature (continuous logger)",
+  "readings": 1181,
+  "latest": {
+    "date": "2019-11-13",
+    "tempC": 5.51,
+    "unit": "deg C"
+  },
+  "minC": 4.04,
+  "maxC": 16.46,
+  "meanC": 11.34,
+  "tempHealth": "good",
+  "note": "Real EPA Water Quality Portal data (STORET). This station logs water temperature only — Percy speaks what is measured, nothing invented.",
+  "source": "https://www.waterqualitydata.us/provider/STORET/GILLIAM_SWCD/GILLIAM_SWCD-40101-ORDEQ/",
+  "fetched": "2019-11-13"
+}
