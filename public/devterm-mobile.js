@@ -177,9 +177,11 @@
         'background:rgba(14,16,24,.72);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);',
         'border:1px solid rgba(54,230,255,.30);border-radius:14px;padding:5px 7px;',
         'box-shadow:0 4px 16px rgba(0,0,0,.5);font-family:system-ui,sans-serif;touch-action:none;}',
-      '#dt-pod button{background:#1b1f2b;color:#cfe9ff;border:1px solid #2f3a4a;border-radius:9px;',
-        'font-size:14px;line-height:1;padding:7px 9px;min-width:34px;cursor:pointer;-webkit-tap-highlight-color:transparent;}',
-      '#dt-pod button:active{background:#2a3344;}',
+      // cartoony 8-bit pod buttons: thick outline, bubbly corners, 3D push-shadow that depresses on tap
+      '#dt-pod button{background:linear-gradient(#222838,#171c28);color:#cfe9ff;border:2px solid #3a465c;border-radius:12px;',
+        'font-size:15px;font-weight:700;line-height:1;padding:8px 11px;min-width:38px;cursor:pointer;-webkit-tap-highlight-color:transparent;',
+        'box-shadow:0 3px 0 #0c1018;transition:transform .07s,box-shadow .07s;}',
+      '#dt-pod button:active{transform:translateY(3px);box-shadow:0 0 0 #0c1018;}',
       // 🟢 big cartoony "send to terminal" push button
       '#dt-send{background:linear-gradient(#48ef7e,#1f9d4d)!important;color:#053316!important;border:3px solid #b6ffd2!important;',
         'font-weight:900!important;font-size:16px!important;letter-spacing:.5px;padding:10px 16px!important;border-radius:14px!important;',
