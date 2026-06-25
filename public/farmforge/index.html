@@ -226,6 +226,31 @@
     }
     scene.add(g); window._geoGround=g;
   }
+  // labeled management-unit markers over the ground (acreage-scaled; from live farm-data, not exact parcels)
+  var fieldOverlay = null;
+  function makeFieldOverlay(units){
+    if (fieldOverlay) scene.remove(fieldOverlay);
+    fieldOverlay = new THREE.Group();
+    var y = -HALF-0.5, R = GRID*CELL*0.8, maxAc = Math.max.apply(null, units.map(function(u){return u.acres;}));
+    units.forEach(function(u, i){
+      var ang = (i/units.length)*Math.PI*2, rr = R*(0.35 + 0.6*((i%3)/2));
+      var x = Math.cos(ang)*rr, z = Math.sin(ang)*rr;
+      var rad = 0.4 + 1.6*Math.sqrt(u.acres/maxAc);
+      var disc = new THREE.Mesh(new THREE.CircleGeometry(rad, 28), new THREE.MeshBasicMaterial({ color:0x6effa0, transparent:true, opacity:0.16, side:THREE.DoubleSide }));
+      disc.rotation.x = -Math.PI/2; disc.position.set(x, y+0.05, z); fieldOverlay.add(disc);
+      var ring = new THREE.Mesh(new THREE.RingGeometry(rad*0.96, rad, 28), new THREE.MeshBasicMaterial({ color:0x6effa0, transparent:true, opacity:0.5, side:THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI/2; ring.position.set(x, y+0.06, z); fieldOverlay.add(ring);
+      fieldOverlay.add(unitLabel(u.name + ' · ' + u.acres.toLocaleString() + 'ac', x, y+rad*0.6+0.4, z));
+    });
+    scene.add(fieldOverlay); window._fieldOverlay = fieldOverlay;
+  }
+  function unitLabel(text, x, y, z){
+    var cv=document.createElement('canvas'); cv.width=256; cv.height=64; var c=cv.getContext('2d');
+    c.fillStyle='rgba(8,20,12,0.7)'; c.fillRect(0,0,256,64); c.fillStyle='#9effc0'; c.font='bold 22px system-ui'; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(text, 128, 32);
+    var sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, depthTest:false }));
+    sp.scale.set(2.2, 0.55, 1); sp.position.set(x, y, z); return sp;
+  }
   function starfield(){
     var g = new THREE.BufferGeometry(), n = 600, p = new Float32Array(n*3);
     for (var i=0;i<n;i++){ p[i*3]=(Math.random()-.5)*300; p[i*3+1]=(Math.random()-.5)*300; p[i*3+2]=(Math.random()-.5)*300; }
@@ -306,7 +331,7 @@
   }
   // Percy reads the REAL farm data once, then perceives the land + the board.
   var _farm = null, _water = null;
-  fetch('/api/public/farm-data').then(function(r){return r.json();}).then(function(d){ _farm=d; }).catch(function(){});
+  fetch('/api/public/farm-data').then(function(r){return r.json();}).then(function(d){ _farm=d; if(scene && d.managementUnits) makeFieldOverlay(d.managementUnits); }).catch(function(){});
   fetch('/api/public/water').then(function(r){return r.json();}).then(function(d){ _water=d; }).catch(function(){});
   function farmFact(){
     if(!_farm) return null;
