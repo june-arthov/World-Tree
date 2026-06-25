@@ -1,0 +1,15 @@
+{
+  "mukey": "61123",
+  "mapUnit": "Condon and Valby silt loams, 1 to 7 percent slopes",
+  "samplePoints": 4,
+  "consistentAcrossFarm": true,
+  "components": [
+    { "name": "Condon", "pct": 45, "hydrologicGroup": "C", "taxOrder": "Mollisols", "drainage": "Well drained" },
+    { "name": "Valby", "pct": 35, "hydrologicGroup": "C", "taxOrder": "Mollisols", "drainage": "Well drained" },
+    { "name": "Rhea", "pct": 10, "hydrologicGroup": "B", "taxOrder": "Mollisols", "drainage": "Well drained" },
+    { "name": "Lickskillet", "pct": 5, "hydrologicGroup": "D", "taxOrder": "Mollisols", "drainage": "Well drained" }
+  ],
+  "series": "Condon — the namesake soil: deep, well-drained silt loam formed in loess on plateaus; prime dryland wheat ground in a ~12in/yr semi-arid climate.",
+  "note": "Real USDA NRCS SSURGO data via Soil Data Access (SDA), sampled at 4 points across the farm — all returned the same Condon/Valby map unit.",
+  "source": "https://sdmdataaccess.sc.egov.usda.gov/ (SSURGO / Soil Data Access)"
+}

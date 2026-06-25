@@ -59,6 +59,12 @@ module.exports = function (app, WORKSPACE_DIR) {
     });
   });
 
+  // GET /api/public/soil — real USDA SSURGO soil summary at the farm (cached)
+  app.get('/api/public/soil', (req, res) => {
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'soil-summary.json'), 'utf8'))); }
+    catch (e) { res.status(404).json({ error: 'soil not found' }); }
+  });
+
   // GET /api/public/streams — real USGS NHD flowlines around the farm (cached)
   app.get('/api/public/streams', (req, res) => {
     try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'streams.json'), 'utf8'))); }
