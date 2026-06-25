@@ -179,6 +179,7 @@ require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FIL
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);
+require('./services/geo')(app, WORKSPACE_DIR);
 const { setupSocketIO } = require('./services/socketio-bridge');
 const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);

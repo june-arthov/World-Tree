@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🌍 FarmForge Earth — first slice</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#04060d;color:#eaf3ff;font:14px/1.5 system-ui,sans-serif;}
+  #c{ position:fixed; inset:0; }
+  #panel{ position:fixed; top:12px; left:12px; z-index:5; background:rgba(8,14,26,.82); border:1px solid rgba(111,216,255,.3);
+    border-radius:14px; padding:13px; width:min(92vw,320px); }
+  #panel h1{ font-size:1rem; margin-bottom:8px; } #panel h1 .g{ filter:drop-shadow(0 0 8px #6fd8ff); }
+  label{ display:block; font-size:.72rem; color:#9fb0c8; margin:7px 0 2px; }
+  input,select{ width:100%; background:#0e0e14; color:#eaf3ff; border:1px solid #2a3142; border-radius:8px; padding:8px; font:13px ui-monospace,monospace; }
+  .row{ display:flex; gap:8px; } .row>*{ flex:1; }
+  button{ width:100%; margin-top:10px; cursor:pointer; border:3px solid #b6ffd2; border-radius:12px; font-weight:800; font-size:.95rem;
+    padding:11px; background:linear-gradient(#48ef7e,#1f9d4d); color:#05330f; box-shadow:0 4px 0 #0c5926; }
+  button:active{ transform:translateY(4px); box-shadow:0 0 0 #0c5926; }
+  .readout{ font-family:ui-monospace,monospace; font-size:.7rem; color:#6fd8ff; margin-top:9px; line-height:1.5; word-break:break-all; }
+  .attr{ position:fixed; bottom:6px; right:8px; z-index:5; font-size:.62rem; color:#5f6b80; }
+  .hint{ position:fixed; bottom:8px; left:12px; z-index:5; font-size:.68rem; color:#6a7689; }
+  a{ color:#6fd8ff; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1><span class="g">🌍</span> FarmForge Earth — first slice</h1>
+  <div class="row">
+    <div><label>latitude</label><input id="lat" value="51.4779" /></div>
+    <div><label>longitude</label><input id="lng" value="-0.0015" /></div>
+  </div>
+  <div class="row">
+    <div><label>zoom (1–19)</label><input id="zoom" value="17" /></div>
+    <div><label>layer</label><select id="layer"><option value="osm">OpenStreetMap</option><option value="topo">OpenTopoMap</option></select></div>
+  </div>
+  <button id="go">🌍 LAND HERE</button>
+  <div class="readout" id="out">drop a lat/lng and land — drag to orbit, scroll to zoom</div>
+</div>
+<div class="hint">← <a href="/farm">the Dream Field</a> · OSS layers only (no Google)</div>
+<div class="attr" id="attr">© OpenStreetMap contributors</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/coords.js"></script>
+<script>
+(function(){
+  'use strict';
+  var renderer, scene, camera, clock, ground, drag=false, lx=0,ly=0, yaw=0.6, pitch=0.9, distN=4;
+  function $(id){ return document.getElementById(id); }
+
+  // slippy-map tile math (Web Mercator)
+  function lngToTileX(lng,z){ return Math.floor((lng+180)/360*Math.pow(2,z)); }
+  function latToTileY(lat,z){ var r=lat*Math.PI/180; return Math.floor((1-Math.asinh(Math.tan(r))/Math.PI)/2*Math.pow(2,z)); }
+
+  function init(){
+    renderer = new THREE.WebGLRenderer({ canvas:$('c'), antialias:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+    scene = new THREE.Scene(); scene.background = new THREE.Color(0x04060d); scene.fog = new THREE.FogExp2(0x04060d, 0.03);
+    camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.01, 100);
+    clock = new THREE.Clock();
+    scene.add(new THREE.AmbientLight(0xffffff,0.9));
+    var d = new THREE.DirectionalLight(0xffffff,0.5); d.position.set(3,5,2); scene.add(d);
+    ground = new THREE.Group(); scene.add(ground);
+    bind(); animate();
+    addEventListener('resize', function(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+  }
+  function bind(){
+    var cv=$('c');
+    cv.addEventListener('pointerdown',function(e){ drag=true; lx=e.clientX; ly=e.clientY; });
+    addEventListener('pointerup',function(){ drag=false; });
+    addEventListener('pointermove',function(e){ if(!drag)return; yaw-=(e.clientX-lx)*.005; pitch=Math.max(.2,Math.min(1.5,pitch-(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY; });
+    cv.addEventListener('wheel',function(e){ distN=Math.max(1.5,Math.min(12,distN+e.deltaY*.003)); });
+    $('go').addEventListener('click', land);
+  }
+  // load a GRID x GRID block of tiles centred on (lat,lng) at zoom, as a textured ground
+  function land(){
+    var lat=parseFloat($('lat').value), lng=parseFloat($('lng').value), z=Math.max(1,Math.min(19,parseInt($('zoom').value,10)||17)), layer=$('layer').value;
+    if(isNaN(lat)||isNaN(lng)){ $('out').textContent='enter a valid lat/lng'; return; }
+    while(ground.children.length) ground.remove(ground.children[0]);
+    var cx=lngToTileX(lng,z), cy=latToTileY(lat,z), G=3, half=(G-1)/2, loaded=0, total=G*G;
+    var loader=new THREE.TextureLoader();
+    for(var dx=-half; dx<=half; dx++) for(var dy=-half; dy<=half; dy++){
+      (function(dx,dy){
+        var tx=cx+dx, ty=cy+dy, url='/api/public/tile/'+layer+'/'+z+'/'+tx+'/'+ty+'.png';
+        loader.load(url, function(tex){
+          tex.colorSpace = THREE.SRGBColorSpace || tex.colorSpace;
+          var m=new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({map:tex}));
+          m.rotation.x=-Math.PI/2; m.position.set(dx, 0, dy); ground.add(m);
+          loaded++; if(loaded===total) $('out').innerHTML = readout(lat,lng,z,cx,cy);
+        }, undefined, function(){ loaded++; });
+      })(dx,dy);
+    }
+    // anchor via the BDF coordinate stack
+    $('out').textContent='landing… loading '+total+' '+layer+' tiles';
+    $('attr').textContent = layer==='topo' ? '© OpenTopoMap (CC-BY-SA)' : '© OpenStreetMap contributors';
+  }
+  function readout(lat,lng,z,cx,cy){
+    var e = (window.CoordStack? CoordStack.geoToECEF(lat,lng,0):null);
+    var lvl = (window.CoordStack? CoordStack.chooseTileLevel(120):'?');
+    return 'LANDED · '+lat.toFixed(5)+', '+lng.toFixed(5)+' @z'+z+'<br>'
+      + 'tile x/y: '+cx+'/'+cy+'<br>'
+      + (e? 'ECEF: '+e.x.toFixed(1)+', '+e.y.toFixed(1)+', '+e.z.toFixed(1)+' m<br>BDF tile level (≈120m alt): '+lvl : '')
+      + '<br><i>this is the first slice — multiplayer + dreamfield bloom land here next.</i>';
+  }
+  function animate(){
+    requestAnimationFrame(animate);
+    var r=distN; camera.position.set(Math.sin(yaw)*Math.cos(pitch)*r, Math.sin(pitch)*r, Math.cos(yaw)*Math.cos(pitch)*r);
+    camera.lookAt(0,0,0); renderer.render(scene,camera);
+  }
+  init(); land();
+})();
+</script>
+</body>
+</html>
