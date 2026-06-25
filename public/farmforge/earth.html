@@ -38,15 +38,17 @@
   <div style="font-size:.68rem;color:#9fb0c8;margin-top:7px">📍 anchored at <b>Pryor Farms</b> — Condon Canyon, Gilliam County, OR</div>
   <div class="readout" id="out">drop a lat/lng and land — drag to orbit, scroll to zoom</div>
 </div>
-<div class="hint">← <a href="/farm">the Dream Field</a> · OSS layers only (no Google)</div>
+<div class="hint">← <a href="/farm">the Dream Field</a> · OSS layers only (no Google) · <span id="mode" style="color:#6fd8ff">🔭 orbit</span> — scroll in to FLY (WASD)</div>
 <div class="attr" id="attr">© OpenStreetMap contributors</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/coords.js"></script>
+<script src="/farmforge/lib/camera.js"></script>
 <script>
 (function(){
   'use strict';
   var renderer, scene, camera, clock, ground, drag=false, lx=0,ly=0, yaw=0.6, pitch=0.9, distN=4;
+  var keys={}, flyPos=null, flyVel=[0,0,0], camMode='orbit', _lastT=0;
   function $(id){ return document.getElementById(id); }
 
   // slippy-map tile math (Web Mercator)
@@ -79,6 +81,8 @@
     addEventListener('pointerup',function(){ drag=false; });
     addEventListener('pointermove',function(e){ if(!drag)return; yaw-=(e.clientX-lx)*.005; pitch=Math.max(.2,Math.min(1.5,pitch-(e.clientY-ly)*.005)); lx=e.clientX; ly=e.clientY; });
     cv.addEventListener('wheel',function(e){ distN=Math.max(1.5,Math.min(12,distN+e.deltaY*.003)); });
+    addEventListener('keydown',function(e){ keys[e.key.toLowerCase()]=true; });
+    addEventListener('keyup',function(e){ keys[e.key.toLowerCase()]=false; });
     $('go').addEventListener('click', land);
   }
   // drape a geo point onto the terrain: world (x,z) + sampled height Y (from cached heightfields)
@@ -175,10 +179,29 @@
       + (function(){ var hf=_hfCache[z+'/'+cx+'/'+cy]; return hf? '<br>⛰ elevation '+Math.round(hf.min)+'–'+Math.round(hf.max)+'m (3.5× exaggerated)' : ''; })()
       + '<br><i>multiplayer + dreamfield bloom land here next.</i>';
   }
-  function animate(){
+  function animate(t){
     requestAnimationFrame(animate);
-    var r=distN; camera.position.set(Math.sin(yaw)*Math.cos(pitch)*r, Math.sin(pitch)*r, Math.cos(yaw)*Math.cos(pitch)*r);
-    camera.lookAt(0,0,0); renderer.render(scene,camera);
+    var dt=Math.min(0.05,(t-_lastT)/1000||0.016); _lastT=t;
+    var WC=window.WorldCamera, alt=distN*400;                       // pseudo-altitude from zoom
+    var mode = WC ? WC.pickMode(alt) : 'orbit';
+    if(mode==='orbit'){
+      flyPos=null;
+      var op = WC ? WC.orbitPosition([0,0,0],yaw,pitch,distN) : [Math.sin(yaw)*Math.cos(pitch)*distN, Math.sin(pitch)*distN, Math.cos(yaw)*Math.cos(pitch)*distN];
+      camera.position.set(op[0],op[1],op[2]); camera.lookAt(0,0,0);
+    } else {
+      // FLY / WALK — initialise from the current orbit pos to avoid a snap
+      if(!flyPos){ flyPos=camera.position.clone(); flyVel=[0,0,0]; }
+      var k={ f:keys['w'], b:keys['s'], l:keys['a'], r:keys['d'], up:keys[' '], down:keys['shift'] };
+      flyVel = WC.flyVelocity(flyVel, yaw, pitch, k, distN*1.5, dt);
+      flyPos.x+=flyVel[0]*dt*5; flyPos.y+=flyVel[1]*dt*5; flyPos.z+=flyVel[2]*dt*5;
+      flyVel[0]*=0.85; flyVel[1]*=0.85; flyVel[2]*=0.85;
+      if(mode==='walk') flyPos.y=Math.max(0.12, flyPos.y);
+      camera.position.copy(flyPos);
+      var fx=-Math.sin(yaw)*Math.cos(pitch), fy=Math.sin(pitch), fz=-Math.cos(yaw)*Math.cos(pitch);
+      camera.lookAt(flyPos.x+fx, flyPos.y+fy, flyPos.z+fz);
+    }
+    if(mode!==camMode){ camMode=mode; var me=document.getElementById('mode'); if(me) me.textContent = mode==='orbit'?'🔭 orbit':mode==='fly'?'🕊 fly (WASD)':'🚶 walk'; }
+    renderer.render(scene,camera);
   }
   init(); land();
 })();

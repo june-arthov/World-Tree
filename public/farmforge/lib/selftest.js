@@ -4,6 +4,7 @@
 const C = require('./coords.js');
 const P = require('./protocol.js');
 const F = require('./field.js');
+const CAM = require('./camera.js');
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✓' : '✗') + ' ' + m); };
 
@@ -47,6 +48,16 @@ ok(gs.count === lit.length && gs.positions.length === lit.length*3, 'gaussian ex
 field.clear();
 ok(field.nodes.every(n => n.awareness === 0), 'clear() returns field to dormant');
 ok(F.morton3(1,2,3) === F.morton3(1,2,3) && F.morton3(1,0,0) !== F.morton3(0,1,0), 'morton deterministic + axis-distinct');
+
+// ── unified camera (mode ladder + orbit math) ──
+ok(CAM.pickMode(50000) === 'orbit', 'camera: high altitude -> orbit');
+ok(CAM.pickMode(50) === 'fly', 'camera: mid altitude -> fly');
+ok(CAM.pickMode(2) === 'walk', 'camera: near ground -> walk');
+const op = CAM.orbitPosition([0,0,0], 0, 0, 10);
+ok(Math.abs(op[2]-10) < 1e-9 && Math.abs(op[0]) < 1e-9, 'camera: orbit yaw0 sits on +Z');
+const v = CAM.flyVelocity([0,0,0], 0, 0, {f:true}, 10, 0.1);
+ok(v[2] < 0, 'camera: forward fly moves -Z');
+ok(Math.abs(CAM.damp(0, 10, 5, 0.1) - 3.93) < 0.2, 'camera: damp eases toward target');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
