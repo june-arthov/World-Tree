@@ -21,8 +21,12 @@
     var hMat = new THREE.MeshBasicMaterial({ color:0x6fd8ff, transparent:true, opacity:.9 });   // spectral blue
     var handPools=[[],[]];
     for(var hp=0;hp<2;hp++){ for(var pj=0;pj<6;pj++){ var ps=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8), hMat); ps.visible=false; g.add(ps); handPools[hp].push(ps); } }
+    // floating name label above the head — so you see WHO each dreamer is
+    var lcv=document.createElement('canvas'); lcv.width=256; lcv.height=64; var lc=lcv.getContext('2d');
+    lc.fillStyle='rgba(8,14,26,.72)'; lc.fillRect(0,0,256,64); lc.fillStyle='#cfe9ff'; lc.font='bold 26px system-ui'; lc.textAlign='center'; lc.textBaseline='middle'; lc.fillText(String(name||'dreamer').slice(0,18), 128, 32);
+    var label=new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(lcv), transparent:true, depthTest:false })); label.scale.set(1.1,.28,1); label.position.set(0,.5,0); g.add(label);
     if(group) group.add(g);
-    return { g:g, head:head, handPools:handPools, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
+    return { g:g, head:head, handPools:handPools, label:label, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
   }
 
   // interpolate one peer's pose + hands toward targets (call each frame for visible peers)
