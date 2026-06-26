@@ -1,0 +1,21 @@
+# /plans — the Xibudojo master deck (POEM exported)
+
+The round-table master plan, exported to the Palace and **reconciled against what's already
+standing on the box**. Start with the master; each `0N_*.md` keeps the dream on top and adds a
+`═══ GROUNDED ═══` block (real files/endpoints) + the one next buildable step.
+
+- **[xibudojo_master_plan.md](xibudojo_master_plan.md)** — overview + the reconciliation crosswalk + progression.
+- [01_portal_system.md](01_portal_system.md) — 🟡 doors + descent spline built; portal-object next.
+- [02_dream_field_greenfield.md](02_dream_field_greenfield.md) — 🟢 field + real GIS built; consensus-save next.
+- [03_myscape_inventory.md](03_myscape_inventory.md) — 🟡 save/load proven; silo UI next.
+- [04_dream_ball_composer.md](04_dream_ball_composer.md) — 🟡 composer+blocks+save; MP-sync next; `.ball` ⛔.
+- [05_persona_avatar.md](05_persona_avatar.md) — 🟡 one rig + name labels; per-user lens next.
+- [06_academy_ranking_20_layers.md](06_academy_ranking_20_layers.md) — 📜 rank spine specced; game = NORTH.
+- [07_farm_10000_seeds.md](07_farm_10000_seeds.md) — 🟡 real land+GIS built; seed-game loop next.
+- [08_open_sky_manifesto.md](08_open_sky_manifesto.md) — 📜 the law we hold; publish page next.
+- [09_gps_greenfield_bridge.md](09_gps_greenfield_bridge.md) — 🟢 coord bridge built+tested; units next.
+- [10_terminal_always_on.md](10_terminal_always_on.md) — 🟢 ttyd+tmux+POEM live; command-menu next.
+
+**Authoritative build order** stays `game-workspace/farmforge/rnd/MASTER-ROADMAP.md` (the wire-queue).
+This deck is the *vision layer* over it. The law: one contract · one rig · per-scape presence · verify
+with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's crypto.
