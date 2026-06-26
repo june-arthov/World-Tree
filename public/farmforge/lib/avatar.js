@@ -1,0 +1,39 @@
+/* avatar.js — the ONE peer avatar rig (spectral-blue hands + head + voice-ready).
+ * Cures the avatar half of the triplication (the rig was hand-copied across egg/dojo/farmforge).
+ * Browser module using the global THREE (passed in so it stays test-loadable in node).
+ * makePeer builds the rig; interpPeer lerps pose + hands each frame. Behavior-identical to the
+ * verified FarmForge rig (2026-06-26). New surfaces adopt from birth; proven ones migrate with a
+ * 2-client re-verify (the diagnosis discipline).
+ */
+(function (root) {
+  'use strict';
+  function peerColor(THREE, id){ var h=0; id=String(id||'x'); for(var i=0;i<id.length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',70%,62%)'); }
+
+  // build a peer: glowing body + head + 2 eyes + halo + 2 spectral-blue hand pools (6 joints each)
+  function makePeer(THREE, group, id, name){
+    var g = new THREE.Group(), col = peerColor(THREE, id);
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,.7,10), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.85})); body.position.y=-.1;
+    var head = new THREE.Mesh(new THREE.SphereGeometry(.17,16,16), new THREE.MeshBasicMaterial({color:col}));
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(.55,12,12), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.14}));
+    var eL = new THREE.Mesh(new THREE.SphereGeometry(.035,8,8), new THREE.MeshBasicMaterial({color:0x081018})); eL.position.set(-.06,.03,.15);
+    var eR = eL.clone(); eR.position.x=.06;
+    head.add(eL); head.add(eR); g.add(body); g.add(head); g.add(halo);
+    var hMat = new THREE.MeshBasicMaterial({ color:0x6fd8ff, transparent:true, opacity:.9 });   // spectral blue
+    var handPools=[[],[]];
+    for(var hp=0;hp<2;hp++){ for(var pj=0;pj<6;pj++){ var ps=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8), hMat); ps.visible=false; g.add(ps); handPools[hp].push(ps); } }
+    if(group) group.add(g);
+    return { g:g, head:head, handPools:handPools, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
+  }
+
+  // interpolate one peer's pose + hands toward targets (call each frame for visible peers)
+  function interpPeer(p, dt){
+    var k = Math.min(1, dt*7);
+    p.g.position.lerp(p.tp, k); p.g.rotation.y += (p.tRotY - p.g.rotation.y)*k;
+    if(p.head) p.head.rotation.x += ((p.tPitch||0) - p.head.rotation.x)*k;
+    if(p.handPools && p.th){ for(var hh=0;hh<2;hh++){ var pts=p.th[hh], pool=p.handPools[hh]; if(!pool) continue;
+      for(var j=0;j<pool.length;j++){ var pt=pts&&pts[j]; if(pt){ pool[j].visible=true; pool[j].position.set(pt[0], pt[1]+(p.head?0.1:0), pt[2]); } else pool[j].visible=false; } } }
+  }
+
+  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer };
+  if(typeof module!=='undefined' && module.exports) module.exports = API; else root.Avatar = API;
+})(typeof window!=='undefined' ? window : globalThis);

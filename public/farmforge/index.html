@@ -139,6 +139,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/avatar.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -627,33 +628,13 @@
     };
     ws.onclose = function(){ netReady=false; };
   }
-  function peerColor(id){ var h=0; id=String(id||'x'); for(var i=0;i<id.length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',70%,62%)'); }
-  // avatar rig: glowing body + head + 2 eyes + 2 spectral-blue hand pools (6 joints each)
-  function ensurePeer(id, name){ if (peers[id]) return peers[id];
-    var g = new THREE.Group();
-    var col = peerColor(id);
-    var body = new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,.7,10), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.85})); body.position.y=-.1;
-    var head = new THREE.Mesh(new THREE.SphereGeometry(.17,16,16), new THREE.MeshBasicMaterial({color:col}));
-    var halo = new THREE.Mesh(new THREE.SphereGeometry(.55,12,12), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.14}));
-    var eL = new THREE.Mesh(new THREE.SphereGeometry(.035,8,8), new THREE.MeshBasicMaterial({color:0x081018})); eL.position.set(-.06,.03,.15);
-    var eR = eL.clone(); eR.position.x=.06;
-    head.add(eL); head.add(eR); g.add(body); g.add(head); g.add(halo);
-    var hMat = new THREE.MeshBasicMaterial({ color:0x6fd8ff, transparent:true, opacity:.9 });   // spectral blue
-    var handPools=[[],[]];
-    for(var hp=0;hp<2;hp++){ for(var pj=0;pj<6;pj++){ var ps=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8), hMat); ps.visible=false; g.add(ps); handPools[hp].push(ps); } }
-    peersGroup.add(g);
-    peers[id]={ g:g, head:head, handPools:handPools, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
-    return peers[id];
-  }
+  // avatar rig now lives in lib/avatar.js (the ONE shared rig) — FarmForge delegates to it
+  function peerColor(id){ return Avatar.peerColor(THREE, id); }
+  function ensurePeer(id, name){ if (peers[id]) return peers[id]; peers[id] = Avatar.makePeer(THREE, peersGroup, id, name); return peers[id]; }
   function removePeer(id){ var p=peers[id]; if(!p) return; peersGroup.remove(p.g); delete peers[id]; }
   function movePeer(id,p,r,an,xr){ var pe=ensurePeer(id); if(p) pe.tp.set(p.x,p.y,p.z); if(r) pe.tRotY=r.y||0; pe.scene=an; pe.g.visible=(an===SCAPE);
     if(xr){ pe.tPitch=xr.p||0; if(xr.h) pe.th=xr.h; } }
-  function interp(dt){ for(var id in peers){ var p=peers[id]; if(!p.g.visible) continue; var k=Math.min(1,dt*7);
-    p.g.position.lerp(p.tp,k); p.g.rotation.y += (p.tRotY-p.g.rotation.y)*k;
-    if(p.head) p.head.rotation.x += ((p.tPitch||0)-p.head.rotation.x)*k;
-    if(p.handPools && p.th){ for(var hh=0;hh<2;hh++){ var pts=p.th[hh], pool=p.handPools[hh]; if(!pool) continue;
-      for(var j=0;j<pool.length;j++){ var pt=pts&&pts[j]; if(pt){ pool[j].visible=true; pool[j].position.set(pt[0],pt[1]+ (p.head?0.1:0),pt[2]); } else pool[j].visible=false; } } }
-  } }
+  function interp(dt){ for(var id in peers){ var p=peers[id]; if(!p.g.visible) continue; Avatar.interpPeer(p, dt); } }
   function sendMove(dt){ if(!netReady||!ws||ws.readyState!==1) return; lastSend+=dt; if(lastSend<0.06) return; lastSend=0;
     camera.getWorldPosition(_tv);
     var xr={ p: pitch };
