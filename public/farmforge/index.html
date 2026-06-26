@@ -142,6 +142,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
+<script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -683,6 +684,7 @@
     setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
     $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); $('roster').classList.add('show'); checkVR();
     connectMP();
+    if(window.ScapeCheck)ScapeCheck.mount({label:'farmforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
     else toast('🎙 no mic on this device — presence only');

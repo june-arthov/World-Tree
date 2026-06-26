@@ -57,6 +57,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/net.js?v=1"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
+<script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -146,6 +147,7 @@
       $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
       checkVR(); connectMP();
       if(CAPS.mic&&CAPS.rtc) setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400); else toast('🎙 no mic — presence only');
+      if(window.ScapeCheck)ScapeCheck.mount({label:'dreamballforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       setInterval(status,1200);
     });
   }

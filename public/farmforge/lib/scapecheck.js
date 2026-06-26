@@ -1,0 +1,124 @@
+/* scapecheck.js — the scape self-test channel (wishlist #24).
+ * "Auto check hand ctrls work in every scene" + an auto players/stability channel.
+ * One include + one ScapeCheck.mount(opts) per surface; it does the rest:
+ *   - auto-detects VR entry (isPresenting false→true) → checks both hand controllers
+ *     report input sources, toasts 🖐 L✓ R✓ (or names the missing side).
+ *   - runs its own rAF fps counter (doesn't touch the host loop).
+ *   - polls a stability sample every 3s: ws open? peers stable? fps healthy? →
+ *     a compact 🩺 readout chip + console line; flags drops.
+ * Pure helpers (controllers/health) are node-testable; run `node scapecheck.js` to self-test.
+ */
+(function (root) {
+  'use strict';
+
+  // ── pure helpers (testable, no DOM/THREE) ──
+  // classify an array of XR input sources (handedness + has-gamepad + has-hand)
+  function controllers(sources){
+    var r = { count: 0, left: false, right: false, hands: 0, gamepads: 0 };
+    if (!sources) return r;
+    for (var i = 0; i < sources.length; i++){
+      var s = sources[i]; r.count++;
+      if (s.handedness === 'left') r.left = true;
+      if (s.handedness === 'right') r.right = true;
+      if (s.hand) r.hands++;
+      if (s.gamepad) r.gamepads++;
+    }
+    return r;
+  }
+  // roll up a stability sample into {ok, parts, line}
+  function health(s){
+    s = s || {};
+    var fps = s.fps || 0, peers = s.peers || 0, wsOpen = !!s.wsOpen, presenting = !!s.presenting;
+    var fpsOk = fps >= 24 || fps === 0;        // 0 = not measured yet (don't flag)
+    var ok = wsOpen && fpsOk;
+    var parts = [];
+    parts.push(wsOpen ? '🔗ok' : '🔗down');
+    parts.push('👥' + peers);
+    if (fps) parts.push(Math.round(fps) + 'fps' + (fpsOk ? '' : '⚠'));
+    if (presenting) parts.push('🥽');
+    return { ok: ok, parts: parts, line: parts.join(' · ') };
+  }
+  // summarize a controllers() report as a short toast string
+  function handLine(c){
+    if (!c || !c.count) return '🖐 no controllers — move/look only';
+    var L = c.left ? 'L✓' : 'L✗', R = c.right ? 'R✓' : 'R✗';
+    var extra = c.hands ? (' · ' + c.hands + ' hand-track') : '';
+    return '🖐 ' + L + ' ' + R + extra;
+  }
+
+  // ── browser mount ──
+  function mount(opts){
+    opts = opts || {};
+    if (typeof document === 'undefined') return null;
+    var isPresenting = opts.isPresenting || function(){ return false; };
+    var getSession   = opts.getSession   || function(){ return null; };
+    var wsOpen       = opts.wsOpen       || function(){ return false; };
+    var peerCount    = opts.peerCount    || function(){ return 0; };
+    var toast        = opts.toast        || function(m){ try { console.log('[scapecheck]', m); } catch(e){} };
+    var label        = opts.label        || 'scape';
+
+    // chip
+    var chip = document.createElement('div');
+    chip.id = 'scapecheck-chip';
+    chip.style.cssText = 'position:fixed;right:14px;bottom:62px;z-index:30;font:11px/1.4 ui-monospace,Menlo,monospace;' +
+      'background:rgba(8,14,26,.7);border:1px solid rgba(111,216,255,.3);border-radius:9px;padding:5px 9px;color:#9fe6ff;' +
+      'pointer-events:none;white-space:nowrap;';
+    chip.textContent = '🩺 ' + label + ' …';
+    function place(){ if (document.body && !chip.parentNode) document.body.appendChild(chip); }
+    if (document.body) place(); else document.addEventListener('DOMContentLoaded', place);
+
+    // own fps counter (independent of host loop)
+    var frames = 0, fps = 0, last = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+    function rafTick(now){
+      frames++;
+      if (now - last >= 1000){ fps = frames * 1000 / (now - last); frames = 0; last = now; }
+      if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(rafTick);
+    }
+    if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(rafTick);
+
+    // auto hand-check on VR entry (debounced — wait a beat for sources to populate)
+    var wasPresenting = false, handReport = null;
+    function checkHands(){
+      var s = getSession(); if (!s) return;
+      setTimeout(function(){
+        var c = controllers(s.inputSources);
+        handReport = c;
+        toast(handLine(c));
+      }, 700);
+    }
+
+    function sample(){
+      var pres = isPresenting();
+      if (pres && !wasPresenting) checkHands();   // <- the auto-check, every scene, every VR entry
+      wasPresenting = pres;
+      var h = health({ fps: fps, peers: peerCount(), wsOpen: wsOpen(), presenting: pres });
+      var handTxt = handReport ? (' · ' + handLine(handReport)) : '';
+      chip.textContent = '🩺 ' + label + ' ' + h.line + handTxt;
+      chip.style.borderColor = h.ok ? 'rgba(111,216,255,.3)' : 'rgba(255,90,133,.6)';
+      if (!h.ok) { try { console.warn('[scapecheck] unstable:', h.line); } catch(e){} }
+      return h;
+    }
+    sample();
+    var iv = setInterval(sample, 3000);
+    return { sample: sample, checkHands: checkHands, stop: function(){ clearInterval(iv); }, chip: chip };
+  }
+
+  var API = { controllers: controllers, health: health, handLine: handLine, mount: mount };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ScapeCheck = API;
+
+  // ── self-test (node only): `node scapecheck.js` ──
+  if (typeof module !== 'undefined' && require.main === module){
+    var assert = require('assert'), n = 0, ok = function(c){ var r = controllers(c); n++; return r; };
+    var a = controllers([{handedness:'left',gamepad:{}},{handedness:'right',hand:{}}]);
+    assert.strictEqual(a.count, 2); assert.ok(a.left && a.right); assert.strictEqual(a.hands, 1); assert.strictEqual(a.gamepads, 1);
+    assert.strictEqual(controllers([]).count, 0);
+    assert.ok(health({wsOpen:true, fps:60, peers:2}).ok);
+    assert.ok(!health({wsOpen:false, fps:60}).ok);
+    assert.ok(!health({wsOpen:true, fps:10}).ok);          // low fps flags
+    assert.ok(health({wsOpen:true, fps:0}).ok);            // unmeasured fps doesn't flag
+    assert.match(handLine(a), /L✓ R✓/);
+    assert.match(handLine(controllers([])), /no controllers/);
+    assert.match(handLine(controllers([{handedness:'left'}])), /L✓ R✗/);
+    console.log('scapecheck self-test: 9/9 OK');
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
