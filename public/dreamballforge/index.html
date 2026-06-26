@@ -49,15 +49,17 @@
   <button data-t="media" title="upload media onto the active onion layer">☁ Media</button>
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
   <button data-t="undo" title="remove last">🗑 Undo</button>
+  <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
 <div id="hint">drag look · WASD fly · scroll zoom · 🔮 to compose</div>
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/net.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
+<script src="/farmforge/lib/chat.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -67,7 +69,7 @@
   CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
-  var balls=[],ballCount=0,xrCtrls=[];
+  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={};
   var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -121,15 +123,29 @@
     core.position.set(0,1.4,0); scene.add(core);
     var ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,12,40),new THREE.MeshBasicMaterial({color:0x6fd8ff})); ring.position.copy(core.position); ring.rotation.x=Math.PI/2; scene.add(ring);
   }
-  function composeBall(from){
-    var p=new THREE.Vector3(); if(from&&from.getWorldPosition)from.getWorldPosition(p); else camera.getWorldPosition(p);
-    var col=new THREE.Color('hsl('+((ballCount*53)%360)+',75%,62%)');
+  // build a ball mesh from {id, h(ue), pos:[x,y,z]} — used by both local compose + peer sync
+  function buildBall(id, hue, pos){
+    var col=new THREE.Color('hsl('+(hue%360)+',75%,62%)');
     var b=new THREE.Mesh(new THREE.SphereGeometry(.28,18,18),new THREE.MeshStandardMaterial({color:col,emissive:col.clone().multiplyScalar(.3),transparent:true,opacity:.92}));
     var halo=new THREE.Mesh(new THREE.SphereGeometry(.4,12,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22})); b.add(halo);
-    b.position.copy(p); b.userData={dreamball:true,id:'ball-'+(++ballCount)}; scene.add(b); balls.push(b);
+    b.position.set(pos[0],pos[1],pos[2]); b.userData={dreamball:true,id:id}; scene.add(b); return b;
+  }
+  function netObj(action,od){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(Net.buildObjectSync(action,od))); }
+  function composeBall(from){
+    var p=new THREE.Vector3(); if(from&&from.getWorldPosition)from.getWorldPosition(p); else camera.getWorldPosition(p);
+    var hue=(ballCount*53)%360, id='ball-'+myId+'-'+(++ballCount);
+    var b=buildBall(id,hue,[p.x,p.y,p.z]); balls.push(b);
+    netObj('add',{scape:SCAPE,id:id,kind:'ball',h:hue,pos:[p.x,p.y,p.z]});   // co-creative: peers see your ball
     toast('🔮 dreamball '+ballCount);
   }
-  function undoBall(){ var b=balls.pop(); if(b){ scene.remove(b); ballCount=Math.max(0,ballCount-1); toast('🗑 removed'); } }
+  function undoBall(){ var b=balls.pop(); if(b){ scene.remove(b); ballCount=Math.max(0,ballCount-1); netObj('remove',{scape:SCAPE,id:b.userData.id}); toast('🗑 removed'); } }
+  // peer object events (only rebuild objects tagged with THIS scape)
+  function applyRemoteObj(action,od){
+    if(!od||od.scape!==SCAPE) return;
+    if(action==='add'&&od.kind==='ball'&&!remoteBalls[od.id]){ remoteBalls[od.id]=buildBall(od.id,od.h||0,od.pos||[0,1.5,0]); }
+    else if(action==='remove'){ var rb=remoteBalls[od.id]; if(rb){ scene.remove(rb); delete remoteBalls[od.id]; }
+      else { for(var i=balls.length-1;i>=0;i--){ if(balls[i].userData.id===od.id){ scene.remove(balls[i]); balls.splice(i,1); break; } } } }
+  }
 
   function bind(){
     var cv=$('c');
@@ -139,7 +155,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall(); else if(v==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
@@ -148,6 +164,7 @@
       checkVR(); connectMP();
       if(CAPS.mic&&CAPS.rtc) setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400); else toast('🎙 no mic — presence only');
       if(window.ScapeCheck)ScapeCheck.mount({label:'dreamballforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+      if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       setInterval(status,1200);
     });
   }
@@ -174,6 +191,8 @@
       else if(n.kind==='join'){ ensurePeer(n.id,n.name); }
       else if(n.kind==='leave'){ removePeer(n.id); }
       else if(n.kind==='move' && n.id!==myId){ movePeer(n.id,n.position,n.rotation,n.animState,n.xr); }
+      else if(n.kind==='chat'){ if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId}); }
+      else if(n.kind==='object' && n.id!==myId){ applyRemoteObj(n.action,n.objectData); }
       else handleVoice(d);
     };
     ws.onclose=function(){ netReady=false; };

@@ -139,12 +139,14 @@
   <button data-t="percy" title="ask Percy to perceive">🐝 Percy</button>
   <button data-t="layers" title="toggle field overlay + ground">👁 Layers</button>
   <button data-t="oracle" title="commune with Alethia, Oracle of the World-Tree">🔥 Oracle</button>
+  <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
+<script src="/farmforge/lib/chat.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -157,7 +159,7 @@
     touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
     device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
   };
-  var renderer, scene, camera, dolly, clock, raf, oracle=null;
+  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
@@ -555,6 +557,7 @@
       else if(v==='percy'){ percySpoke=22; percyPerceive(0); }
       else if(v==='layers') toggleLayers();
       else if(v==='oracle'){ if(oracle) oracle.open(); }
+      else if(v==='chat'){ if(chat) chat.toggle(); }
       else if(v==='voice') voiceToggle(b);
     });
   }
@@ -626,6 +629,7 @@
       else if (d.type==='player-join' && d.player){ ensurePeer(d.player.id, d.player.name); }
       else if (d.type==='player-leave'){ removePeer(d.playerId); }
       else if (d.type==='player-move' && d.playerId!==myId){ movePeer(d.playerId,d.position,d.rotation,d.animState,d.xr); }
+      else if (d.type==='room-chat'){ if(chat) chat.recv({id:d.playerId,name:d.playerName,text:d.text,self:d.playerId===myId}); }
       // voice signaling (spatial roomscape)
       else if (d.type==='voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid,true); }); }
       else if (d.type==='voice-peer-left'){ closePc(d.uid); }
@@ -690,6 +694,7 @@
     connectMP();
     if(window.ScapeCheck)ScapeCheck.mount({label:'farmforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[8,0,2],scape:'farmforge',toast:toast});
+    if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'room-chat',text:t}));}});
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
     else toast('🎙 no mic on this device — presence only');

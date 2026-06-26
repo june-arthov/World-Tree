@@ -46,6 +46,7 @@
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
   <button data-t="sparkle" title="toss a sparkle">✨ Sparkle</button>
   <button data-t="oracle" title="commune with Alethia">🔥 Oracle</button>
+  <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
 <div id="hint">drag look · WASD dance · scroll zoom · walk into a 🚪 door to travel</div>
@@ -53,10 +54,11 @@
 <div id="fade"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/net.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
+<script src="/farmforge/lib/chat.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -64,7 +66,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],sparkles=[],doorGroup,portalBusy=false,oracle=null;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],sparkles=[],doorGroup,portalBusy=false,oracle=null,chat=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -113,7 +115,7 @@
     addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
-    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='sparkle')sparkle();else if(b.dataset.t==='oracle'&&oracle)oracle.open();});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='sparkle')sparkle();else if(b.dataset.t==='oracle'&&oracle)oracle.open();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
@@ -122,6 +124,7 @@
       checkVR();connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.ScapeCheck)ScapeCheck.mount({label:'ballroom',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+      if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       setInterval(status,1200);
     });
   }
@@ -151,6 +154,7 @@
       else if(n.kind==='join'){ensurePeer(n.id,n.name);}
       else if(n.kind==='leave'){removePeer(n.id);}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
+      else if(n.kind==='chat'){if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId});}
       else handleVoice(d);};
     ws.onclose=function(){netReady=false;};}
   function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;

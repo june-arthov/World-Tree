@@ -71,6 +71,15 @@ const mv = NET.parse({type:'player-move', playerId:'7', position:{x:1}, animStat
 ok(mv.kind==='move' && mv.id==='7' && mv.animState==='farmforge' && mv.xr.p===0.2, 'net: player-move -> id=playerId + animState + xr');
 ok(NET.buildMove({position:{x:1},rotation:{y:2},animState:'farmforge',xr:{p:1}}).type==='player-move', 'net: buildMove shape');
 ok(NET.buildAuth(null).guest===true && NET.buildAuth('tok').token==='tok', 'net: buildAuth guest/token');
+// collaboration verbs (chat + object-sync + claim/release) — surfaced 2026-06-26
+const ch = NET.parse({type:'room-chat', playerId:'7', playerName:'Mark', text:'hi', timestamp:'t'});
+ok(ch.kind==='chat' && ch.id==='7' && ch.name==='Mark' && ch.text==='hi', 'net: room-chat -> chat{id,name,text}');
+const obj = NET.parse({type:'room-object-sync', action:'add', objectData:{id:'b1'}, seq:3, playerId:'7'});
+ok(obj.kind==='object' && obj.action==='add' && obj.objectData.id==='b1' && obj.id==='7', 'net: room-object-sync -> object{action,objectData,id}');
+ok(NET.parse({type:'room-object-claim', uuid:'b1', playerId:'7'}).kind==='claim', 'net: room-object-claim -> claim');
+ok(NET.parse({type:'room-object-release', uuid:'b1', playerId:'7'}).kind==='release', 'net: room-object-release -> release');
+ok(NET.buildChat('yo').type==='room-chat' && NET.buildObjectSync('add',{id:'b1'}).type==='room-object-sync', 'net: buildChat/buildObjectSync shape');
+ok(NET.buildClaim('b1').type==='room-object-claim' && NET.buildRelease('b1').type==='room-object-release', 'net: buildClaim/buildRelease shape');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
