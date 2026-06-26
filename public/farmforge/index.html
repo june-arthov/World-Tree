@@ -377,7 +377,7 @@
   }
 
   // ── INTERACTION: the verbs — pin, drop, percy, layers (flatscreen rail + VR trigger) ──
-  var pinsGroup, pinCount = 0, layersOn = true;
+  var pinsGroup, pinCount = 0, layersOn = true, xrCtrls = [];
   function pinLabel(text){
     var cv=document.createElement('canvas'); cv.width=192; cv.height=48; var c=cv.getContext('2d');
     c.fillStyle='rgba(40,30,6,0.8)'; c.fillRect(0,0,192,48); c.fillStyle='#ffd86a'; c.font='bold 22px system-ui'; c.textAlign='center'; c.textBaseline='middle';
@@ -420,7 +420,7 @@
   function setupXRControllers(){
     if(!renderer || !renderer.xr) return;
     for(var i=0;i<2;i++){ (function(i){
-      var ctrl=renderer.xr.getController(i); dolly.add(ctrl);
+      var ctrl=renderer.xr.getController(i); dolly.add(ctrl); xrCtrls[i]=ctrl;
       var ray=new THREE.Mesh(new THREE.CylinderGeometry(0.004,0.004,0.6,6), new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:0.5}));
       ray.rotation.x=-Math.PI/2; ray.position.z=-0.3; ctrl.add(ray);
       ctrl.addEventListener('selectstart', function(){ placePin(ctrl); });
@@ -479,10 +479,11 @@
     try { ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); } catch(e){ return; }
     ws.onopen = function(){ var tok = localStorage.getItem('vps_token'); ws.send(JSON.stringify(tok?{type:'auth',token:tok}:{type:'auth',guest:true,password:'worldtree'})); };
     ws.onmessage = function(ev){ var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
-      if (d.type==='init'||d.type==='auth-ok'){ myId=d.userId||d.yourId; netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:'Dreamer',avatarConfig:{}})); }
-      else if (d.type==='player-move' && d.id!==myId){ movePeer(d.id,d.position,d.rotation,d.animState); }
-      else if (d.type==='player-join' && d.id!==myId){ ensurePeer(d.id); }
-      else if (d.type==='player-leave'){ removePeer(d.id); }
+      if (d.type==='init'||d.type==='auth-ok'){ netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:'Dreamer',avatarConfig:{}})); }
+      else if (d.type==='room-joined'||d.type==='room-rejoined'){ myId=d.yourId; (d.players||[]).forEach(function(p){ ensurePeer(p.id,p.name); }); }
+      else if (d.type==='player-join' && d.player){ ensurePeer(d.player.id, d.player.name); }
+      else if (d.type==='player-leave'){ removePeer(d.playerId); }
+      else if (d.type==='player-move' && d.playerId!==myId){ movePeer(d.playerId,d.position,d.rotation,d.animState,d.xr); }
       // voice signaling (spatial roomscape)
       else if (d.type==='voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid,true); }); }
       else if (d.type==='voice-peer-left'){ closePc(d.uid); }
@@ -492,17 +493,42 @@
     };
     ws.onclose = function(){ netReady=false; };
   }
-  function ensurePeer(id){ if (peers[id]) return peers[id];
-    var m = new THREE.Mesh(new THREE.OctahedronGeometry(.4), new THREE.MeshBasicMaterial({ color: peerColor(id), transparent:true, opacity:.9 }));
-    var halo = new THREE.Mesh(new THREE.SphereGeometry(.6,12,12), new THREE.MeshBasicMaterial({ color:peerColor(id), transparent:true, opacity:.2 }));
-    m.add(halo); peersGroup.add(m); peers[id]={g:m,tp:new THREE.Vector3(),scene:null}; return peers[id]; }
-  function removePeer(id){ if(peers[id]){ peersGroup.remove(peers[id].g); delete peers[id]; } }
-  function movePeer(id,p,r,an){ var pe=ensurePeer(id); if(p) pe.tp.set(p.x,p.y,p.z); pe.scene=an; pe.g.visible=(an===SCAPE); }
-  function peerColor(id){ var h=0; for(var i=0;i<(id||'x').length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',70%,62%)'); }
-  function interp(dt){ for(var id in peers){ var p=peers[id]; if(p.g.visible) p.g.position.lerp(p.tp, Math.min(1,dt*6)); p.g.rotation.y+=dt; } }
+  function peerColor(id){ var h=0; id=String(id||'x'); for(var i=0;i<id.length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',70%,62%)'); }
+  // avatar rig: glowing body + head + 2 eyes + 2 spectral-blue hand pools (6 joints each)
+  function ensurePeer(id, name){ if (peers[id]) return peers[id];
+    var g = new THREE.Group();
+    var col = peerColor(id);
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,.7,10), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.85})); body.position.y=-.1;
+    var head = new THREE.Mesh(new THREE.SphereGeometry(.17,16,16), new THREE.MeshBasicMaterial({color:col}));
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(.55,12,12), new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:.14}));
+    var eL = new THREE.Mesh(new THREE.SphereGeometry(.035,8,8), new THREE.MeshBasicMaterial({color:0x081018})); eL.position.set(-.06,.03,.15);
+    var eR = eL.clone(); eR.position.x=.06;
+    head.add(eL); head.add(eR); g.add(body); g.add(head); g.add(halo);
+    var hMat = new THREE.MeshBasicMaterial({ color:0x6fd8ff, transparent:true, opacity:.9 });   // spectral blue
+    var handPools=[[],[]];
+    for(var hp=0;hp<2;hp++){ for(var pj=0;pj<6;pj++){ var ps=new THREE.Mesh(new THREE.SphereGeometry(.05,8,8), hMat); ps.visible=false; g.add(ps); handPools[hp].push(ps); } }
+    peersGroup.add(g);
+    peers[id]={ g:g, head:head, handPools:handPools, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
+    return peers[id];
+  }
+  function removePeer(id){ var p=peers[id]; if(!p) return; peersGroup.remove(p.g); delete peers[id]; }
+  function movePeer(id,p,r,an,xr){ var pe=ensurePeer(id); if(p) pe.tp.set(p.x,p.y,p.z); if(r) pe.tRotY=r.y||0; pe.scene=an; pe.g.visible=(an===SCAPE);
+    if(xr){ pe.tPitch=xr.p||0; if(xr.h) pe.th=xr.h; } }
+  function interp(dt){ for(var id in peers){ var p=peers[id]; if(!p.g.visible) continue; var k=Math.min(1,dt*7);
+    p.g.position.lerp(p.tp,k); p.g.rotation.y += (p.tRotY-p.g.rotation.y)*k;
+    if(p.head) p.head.rotation.x += ((p.tPitch||0)-p.head.rotation.x)*k;
+    if(p.handPools && p.th){ for(var hh=0;hh<2;hh++){ var pts=p.th[hh], pool=p.handPools[hh]; if(!pool) continue;
+      for(var j=0;j<pool.length;j++){ var pt=pts&&pts[j]; if(pt){ pool[j].visible=true; pool[j].position.set(pt[0],pt[1]+ (p.head?0.1:0),pt[2]); } else pool[j].visible=false; } } }
+  } }
   function sendMove(dt){ if(!netReady||!ws||ws.readyState!==1) return; lastSend+=dt; if(lastSend<0.06) return; lastSend=0;
     camera.getWorldPosition(_tv);
-    ws.send(JSON.stringify({type:'player-move', position:{x:_tv.x,y:_tv.y,z:_tv.z}, rotation:{x:pitch,y:yaw,z:0}, animState:SCAPE})); }
+    var xr={ p: pitch };
+    // spectral hands: controller positions as offsets from the head (camera) — 1 point/hand
+    if(renderer.xr.isPresenting && xrCtrls.length){
+      var hs=[[],[]]; for(var i=0;i<2;i++){ var c=xrCtrls[i]; if(c){ var cp=new THREE.Vector3(); c.getWorldPosition(cp); hs[i]=[[cp.x-_tv.x, cp.y-_tv.y, cp.z-_tv.z]]; } }
+      xr.h = hs;
+    }
+    ws.send(JSON.stringify({type:'player-move', position:{x:_tv.x,y:_tv.y,z:_tv.z}, rotation:{x:pitch,y:yaw,z:0}, animState:SCAPE, xr:xr})); }
 
   // ── VR (thumbstick fly) ──
   var xrCtrls = [];
@@ -538,8 +564,16 @@
     setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
     $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); checkVR();
     connectMP();
+    // audio on by default — the ENTER tap is the gesture browsers require for the mic
+    setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
     setTimeout(function(){ percySay('Welcome, dreamer. We fly above <b>Pryor Farms</b> — Condon Canyon, Oregon. I am <b>Percy</b>; drop media and watch it bloom over the land.'); }, 2600);
-    var si=setInterval(function(){ var n=0; for(var k in peers) if(peers[k].g.visible) n++; $('stat').textContent='🌾 Pryor Farms · '+(netReady?(n?n+' dreamers':'solo'):'seeking…'); }, 1500);
+    // auto-test channel: live players-in-room + in-scape + voice + link stability
+    var si=setInterval(function(){
+      var inScape=0, inRoom=0; for(var k in peers){ inRoom++; if(peers[k].g.visible) inScape++; }
+      var wsOK = ws && ws.readyState===1, vlinks=0; for(var v in pcs) vlinks++;
+      $('stat').innerHTML = '🌾 Pryor Farms · ' + (netReady?(inScape+'/'+inRoom+' dreamers'):'seeking…')
+        + ' · ' + (voiceOn?('🎙'+vlinks):'🎙off') + ' · ' + (wsOK?'🔗ok':'🔗down');
+    }, 1200);
   });
   $('vrbtn').addEventListener('click', enterVR);
 
