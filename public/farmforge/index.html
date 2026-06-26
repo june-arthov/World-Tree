@@ -57,6 +57,20 @@
     font-weight:800; font-size:.92rem; padding:11px 15px; box-shadow:0 3px 0 #0c1018; transition:transform .07s,box-shadow .07s; }
   #tools button:active{ transform:translateY(3px); box-shadow:0 0 0 #0c1018; }
   #tools button.on{ background:linear-gradient(#48ef7e,#1f9d4d); color:#05330f; border-color:#b6ffd2; }
+  /* outliner — the scene tree (folders + blocks + pins) */
+  #outliner{ position:fixed; top:54px; right:12px; z-index:9; display:none; width:min(80vw,260px); max-height:62vh; overflow:auto;
+    background:rgba(8,14,26,.92); border:1px solid rgba(111,216,255,.3); border-radius:13px; padding:10px; font-size:.78rem; }
+  #outliner.show{ display:block; }
+  #outliner h4{ font-size:.72rem; color:#6fd8ff; margin-bottom:7px; display:flex; justify-content:space-between; align-items:center; }
+  #outliner .newf{ background:#1b2433; border:1px solid #2f3a4a; color:#9effc0; border-radius:7px; padding:2px 8px; cursor:pointer; font-size:.72rem; }
+  #outliner .row{ display:flex; align-items:center; gap:5px; padding:3px 4px; border-radius:6px; cursor:pointer; }
+  #outliner .row:hover{ background:rgba(111,216,255,.08); }
+  #outliner .row.active{ background:rgba(72,239,126,.16); }
+  #outliner .row.sel{ outline:1px solid #6fd8ff; }
+  #outliner .row .nm{ flex:1; color:#eaf3ff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #outliner .row .act{ color:#8a93a6; padding:0 3px; }
+  #outliner .row .act:hover{ color:#fff; }
+  #outliner .empty{ color:#6a7689; font-style:italic; padding:4px; }
   /* the door — opens into the field */
   #door{ position:fixed; inset:0; z-index:30; display:none; pointer-events:none; }
   #door.play{ display:block; }
@@ -106,9 +120,11 @@
 <div id="hint">drag to look · W A S D to fly · scroll to zoom</div>
 <div id="toast"></div>
 <div id="pbubble"></div>
+<div id="outliner"><h4>🗂 Scene Tree <button class="newf">+ folder</button></h4><div id="tree-body"></div></div>
 <div id="tools">
   <button data-t="pin" title="place a pin (VR: trigger)">📍 Pin</button>
   <button data-t="block" title="place a block — tap to cycle cube/sphere/cone">🧱 Block</button>
+  <button data-t="tree" title="outliner — folders + blocks">🗂 Tree</button>
   <button data-t="undo" title="remove the last placed thing">🗑 Undo</button>
   <button data-t="drop" title="drop media to bloom">🌸 Drop</button>
   <button data-t="voice" title="spatial voice — hear dreamers from where they stand">🎙 Voice</button>
@@ -399,7 +415,36 @@
     b.add(m); b.add(edge); b.position.copy(p);
     b.userData = { block:true, id:'block-'+(++blockCount), type:type };   // composition-tree metadata
     blocksGroup.add(b); placedStack.push({ kind:'block', obj:b, group:blocksGroup });
+    regNode(b.userData.id, 'block', type+' '+blockCount, b);
     toast('🧱 '+type+' placed ('+blockCount+')');
+  }
+  // ── BLOCK-SYSTEM P2: the scene tree (folders + blocks + pins) — ScenePackage.children, touchable ──
+  var sceneTree = {}, activeFolder = null, selectedId = null, folderCount = 0;
+  function regNode(id, kind, name, obj){ sceneTree[id] = { id:id, kind:kind, name:name, parent:activeFolder, obj:obj }; renderTree(); }
+  function newFolder(){ var id='folder-'+(++folderCount); sceneTree[id]={ id:id, kind:'folder', name:'Folder '+folderCount, parent:activeFolder, obj:null }; activeFolder=id; renderTree(); }
+  function setActiveFolder(id){ activeFolder = (activeFolder===id? sceneTree[id].parent : id); renderTree(); }
+  function selectNode(id){ selectedId=id; var n=sceneTree[id]; if(n && n.obj){ var s=n.obj.scale.x; n.obj.scale.multiplyScalar(1.4); setTimeout(function(){ n.obj.scale.setScalar(s); },220); } renderTree(); }
+  function descendants(id){ var out=[id]; for(var k in sceneTree) if(sceneTree[k].parent===id) out=out.concat(descendants(k)); return out; }
+  function deleteNode(id){ descendants(id).forEach(function(d){ var n=sceneTree[d]; if(n && n.obj){ (n.obj.parent||{remove:function(){}}).remove(n.obj); } delete sceneTree[d]; });
+    if(activeFolder===id) activeFolder=null; selectedId=null; renderTree(); }
+  function renameNode(id){ var n=sceneTree[id]; if(!n) return; var nm=prompt('rename', n.name); if(nm){ n.name=nm; renderTree(); } }
+  function moveToActive(id){ if(id===activeFolder) return; var n=sceneTree[id]; if(n){ n.parent=activeFolder; renderTree(); } }
+  function renderTree(){
+    var body=document.getElementById('tree-body'); if(!body) return;
+    function rows(parent, depth){ var html=''; for(var k in sceneTree){ var n=sceneTree[k]; if(n.parent!==parent) continue;
+      var icon = n.kind==='folder'?(activeFolder===n.id?'📂':'📁'):n.kind==='pin'?'📍':'🧱';
+      html += '<div class="row'+(activeFolder===n.id?' active':'')+(selectedId===n.id?' sel':'')+'" data-id="'+n.id+'" style="padding-left:'+(4+depth*12)+'px">'
+        + '<span class="nm">'+icon+' '+n.name+'</span>'
+        + (selectedId===n.id && activeFolder && activeFolder!==n.id ? '<span class="act" data-a="move" title="move into active folder">→📂</span>':'')
+        + '<span class="act" data-a="ren" title="rename">✏</span><span class="act" data-a="del" title="delete">🗑</span></div>';
+      if(n.kind==='folder') html += rows(n.id, depth+1);
+    } return html; }
+    var h=rows(null,0); body.innerHTML = h || '<div class="empty">empty — place a block or + folder</div>';
+    Array.prototype.forEach.call(body.querySelectorAll('.row'), function(r){
+      r.addEventListener('click', function(e){ var id=r.dataset.id, a=e.target.dataset.a;
+        if(a==='del') deleteNode(id); else if(a==='ren') renameNode(id); else if(a==='move') moveToActive(id);
+        else if(sceneTree[id].kind==='folder') setActiveFolder(id); else selectNode(id); });
+    });
   }
   function place(from){ if(placeMode==='block') placeBlock(BLOCK_TYPES[blockTypeIdx], from); else placePin(from); }
   function undoLast(){ var last=placedStack.pop(); if(!last){ toast('nothing to undo'); return; } last.group.remove(last.obj);
@@ -423,6 +468,7 @@
     pin.add(pinLabel('Pin '+(++pinCount)));
     pin.position.copy(p); pinsGroup.add(pin);
     placedStack.push({ kind:'pin', obj:pin, group:pinsGroup });
+    regNode('pin-'+pinCount, 'pin', 'Pin '+pinCount, pin);
     toast('📍 Pin '+pinCount+' placed');
   }
   function toggleLayers(){
@@ -433,12 +479,14 @@
     toast(layersOn?'👁 layers on':'👁 layers hidden');
   }
   function bindTools(){
+    var nf=document.querySelector('#outliner .newf'); if(nf) nf.addEventListener('click', function(e){ e.stopPropagation(); newFolder(); });
     var t=document.getElementById('tools'); if(!t) return;
     t.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return;
       var v=b.dataset.t;
       if(v==='pin'){ placeMode='pin'; placePin(); }
       else if(v==='block'){ if(placeMode==='block') blockTypeIdx=(blockTypeIdx+1)%BLOCK_TYPES.length; placeMode='block'; placeBlock(BLOCK_TYPES[blockTypeIdx]); }
       else if(v==='undo') undoLast();
+      else if(v==='tree'){ var o=document.getElementById('outliner'); o.classList.toggle('show'); renderTree(); }
       else if(v==='drop'){ var d=document.getElementById('drop'); if(d) d.click(); }
       else if(v==='percy'){ percySpoke=22; percyPerceive(0); }
       else if(v==='layers') toggleLayers();
