@@ -45,6 +45,8 @@
 <div id="roster"></div>
 <div id="tools">
   <button data-t="ball" title="forge a dreamball (VR: trigger)">🔮 Dreamball</button>
+  <button data-t="layer" title="skysphere — cycle the active onion layer">🧅 Layer</button>
+  <button data-t="media" title="upload media onto the active onion layer">☁ Media</button>
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
   <button data-t="undo" title="remove last">🗑 Undo</button>
 </div>
@@ -77,12 +79,41 @@
     dolly=new THREE.Group(); dolly.add(camera); dolly.position.set(0,1.4,6); scene.add(dolly);
     clock=new THREE.Clock(); vel=new THREE.Vector3(); _tv=new THREE.Vector3();
     scene.add(new THREE.AmbientLight(0xffffff,.6)); var d=new THREE.DirectionalLight(0xffffff,.6); d.position.set(2,4,1); scene.add(d);
-    stars(); altar(); peersGroup=new THREE.Group(); scene.add(peersGroup);
+    stars(); altar(); makeSkydome(); peersGroup=new THREE.Group(); scene.add(peersGroup);
     setupXR(); bind();
     renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   }
   function stars(){var g=new THREE.BufferGeometry(),n=700,p=new Float32Array(n*3);for(var i=0;i<n;i++){p[i*3]=(Math.random()-.5)*300;p[i*3+1]=(Math.random()-.5)*300;p[i*3+2]=(Math.random()-.5)*300;}g.setAttribute('position',new THREE.BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x6a5a9a,size:.7,transparent:true,opacity:.6})));}
+  // ── SKYSPHERE: concentric onion shells; upload media onto the active layer (epinoia concept) ──
+  var SKY_C=new THREE.Vector3(0,1.4,0), SKY_LAYERS=[4,6,8,10], activeSky=0, skyGroup=null, skyShells=[], skyMedia=[];
+  function makeSkydome(){
+    skyGroup=new THREE.Group(); scene.add(skyGroup);
+    SKY_LAYERS.forEach(function(R,i){
+      var col=new THREE.Color('hsl('+(200+i*30)+',60%,60%)');
+      var shell=new THREE.Mesh(new THREE.SphereGeometry(R,24,16), new THREE.MeshBasicMaterial({color:col,wireframe:true,transparent:true,opacity:i===activeSky?0.22:0.07,side:THREE.BackSide}));
+      shell.position.copy(SKY_C); skyGroup.add(shell); skyShells.push(shell);
+    });
+  }
+  function cycleLayer(){ activeSky=(activeSky+1)%SKY_LAYERS.length;
+    skyShells.forEach(function(s,i){ s.material.opacity = i===activeSky?0.22:0.07; });
+    toast('🧅 onion layer '+(activeSky+1)+'/'+SKY_LAYERS.length+' · r'+SKY_LAYERS[activeSky]); }
+  function placeOnSky(tex){
+    var R=SKY_LAYERS[activeSky], fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
+    var pos=SKY_C.clone().add(fwd.multiplyScalar(R));
+    var sz=R*0.55, m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz), new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+    m.position.copy(pos); m.lookAt(SKY_C); m.userData={skyMedia:true,layer:activeSky};
+    skyGroup.add(m); skyMedia.push(m); toast('🖼 media on layer '+(activeSky+1));
+  }
+  function uploadToSky(){
+    var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+    inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f)return; if(f.size>25*1024*1024){toast('too big (25MB)');return;}
+      toast('uploading '+f.name+'…'); var url=URL.createObjectURL(f), img=new Image();
+      img.onload=function(){ var t=new THREE.Texture(img); t.needsUpdate=true; placeOnSky(t); URL.revokeObjectURL(url);
+        var rd=new FileReader(); rd.onload=function(){ fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type,dataBase64:String(rd.result).split(',')[1]})}).catch(function(){}); }; rd.readAsDataURL(f); };
+      img.src=url; };
+    inp.click();
+  }
   var core;
   function altar(){ // the composer focus — a pulsing dreamball core in a ring
     core=new THREE.Mesh(new THREE.SphereGeometry(.6,24,24),new THREE.MeshStandardMaterial({color:0xc08bff,emissive:0x3a1a6a,emissiveIntensity:.6,transparent:true,opacity:.9}));
@@ -107,7 +138,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
