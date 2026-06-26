@@ -50,6 +50,11 @@
     background:#fff0fa; color:#3a0a28; border:2px solid #ff7ad0; border-radius:14px 14px 14px 2px; padding:10px 13px;
     font-size:.84rem; line-height:1.45; box-shadow:0 8px 26px rgba(0,0,0,.5); }
   #pbubble.show{ display:block; } #pbubble b{ color:#c0327f; } #pbubble .who{ font-weight:800; color:#c0327f; }
+  /* player roster — who's in the scape (count + names), cross-device */
+  #roster{ position:fixed; top:46px; left:14px; z-index:8; display:none; max-width:74vw;
+    background:rgba(8,14,26,.72); border:1px solid rgba(111,216,255,.25); border-radius:9px; padding:5px 10px;
+    font-size:.74rem; color:#cfe9ff; }
+  #roster.show{ display:block; } #roster b{ color:#9effc0; }
   /* interaction tool rail — cartoony, flatscreen + VR-hint */
   #tools{ position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:8; display:none; gap:9px; pointer-events:auto; }
   #tools.show{ display:flex; }
@@ -120,6 +125,7 @@
 <div id="hint">drag to look · W A S D to fly · scroll to zoom</div>
 <div id="toast"></div>
 <div id="pbubble"></div>
+<div id="roster"></div>
 <div id="outliner"><h4>🗂 Scene Tree <span><button class="newf" data-o="folder">+ folder</button> <button class="newf" data-o="save">💾</button> <button class="newf" data-o="load">📂</button></span></h4><div id="tree-body"></div></div>
 <div id="tools">
   <button data-t="pin" title="place a pin (VR: trigger)">📍 Pin</button>
@@ -150,6 +156,9 @@
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
   var ws = null, peers = {}, peersGroup, myId = null, netReady = false, lastSend = 0, _tv, _tq;
+  // self name — for the roster + the avatar label (chosen now; Identikey later)
+  var MYNAME = (function(){ try{ var u=JSON.parse(localStorage.getItem('vps_user')||'{}'); if(u.name||u.email) return (u.name||u.email).split('@')[0]; }catch(e){}
+    var n=localStorage.getItem('ff_name'); if(!n){ n='Dreamer-'+Math.floor(Math.random()*900+100); try{localStorage.setItem('ff_name',n);}catch(e){} } return n; })();
   var percy, percyTarget, percyT = 0, percyBubbleT = 0, percySpoke = 0, _bloomCount = 0;
 
   function $(id){ return document.getElementById(id); }
@@ -604,7 +613,7 @@
     try { ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); } catch(e){ return; }
     ws.onopen = function(){ var tok = localStorage.getItem('vps_token'); ws.send(JSON.stringify(tok?{type:'auth',token:tok}:{type:'auth',guest:true,password:'worldtree'})); };
     ws.onmessage = function(ev){ var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
-      if (d.type==='init'||d.type==='auth-ok'){ netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:'Dreamer',avatarConfig:{}})); }
+      if (d.type==='init'||d.type==='auth-ok'){ netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:MYNAME,avatarConfig:{}})); }
       else if (d.type==='room-joined'||d.type==='room-rejoined'){ myId=d.yourId; (d.players||[]).forEach(function(p){ ensurePeer(p.id,p.name); }); }
       else if (d.type==='player-join' && d.player){ ensurePeer(d.player.id, d.player.name); }
       else if (d.type==='player-leave'){ removePeer(d.playerId); }
@@ -687,7 +696,7 @@
     $('open').style.opacity='0'; $('open').style.pointerEvents='none';
     setTimeout(function(){ d.classList.add('opening'); }, 700);          // hold, then split open
     setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
-    $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); checkVR();
+    $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); $('roster').classList.add('show'); checkVR();
     connectMP();
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
@@ -700,6 +709,10 @@
       $('stat').innerHTML = '🌾 Pryor Farms · ' + (netReady?(inScape+'/'+inRoom+' dreamers'):'seeking…')
         + ' · ' + (voiceOn?('🎙'+vlinks):(CAPS.mic?'🎙off':'🎙n/a')) + ' · ' + (wsOK?'🔗ok':'🔗down')
         + ' · ' + (renderer.xr.isPresenting?'🥽':CAPS.device);
+      // roster: who's in the scape (count + names)
+      var names=[MYNAME+' <span style="opacity:.6">(you)</span>'];
+      for(var pk in peers){ if(peers[pk].g.visible) names.push(peers[pk].name||'dreamer'); }
+      $('roster').innerHTML = '👥 <b>'+names.length+'</b> in scape · ' + names.join(' · ');
     }, 1200);
   });
   $('vrbtn').addEventListener('click', enterVR);
