@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🔮 DreamballForge — Epinoia composer</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#04060d;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;}
+  .veil{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .8s;
+    background:radial-gradient(900px 600px at 50% 40%,#1a1230,#04060d 70%);}
+  .glyph{font-size:64px;filter:drop-shadow(0 0 24px #c08bff);animation:float 6s ease-in-out infinite;}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  h1{font-size:clamp(1.5rem,5vw,2.4rem);font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#c08bff,#6fd8ff,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .tag{color:#9fb0c8;font-size:.9rem;margin-top:4px;max-width:520px;}
+  .big{cursor:pointer;margin-top:24px;border:3px solid #d8bcff;border-radius:16px;font-weight:900;font-size:1.05rem;padding:14px 28px;
+    background:linear-gradient(#c08bff,#7a45d0);color:#1a0830;box-shadow:0 5px 0 #4a1e7a;transition:transform .08s,box-shadow .08s;}
+  .big:active{transform:translateY(5px);box-shadow:0 0 0 #4a1e7a;}
+  #hud{position:fixed;top:0;left:0;right:0;z-index:8;display:none;padding:12px 14px;font-size:.8rem;pointer-events:none;}
+  #stat{background:rgba(8,14,26,.7);border:1px solid rgba(192,139,255,.3);border-radius:10px;padding:7px 11px;color:#c08bff;display:inline-block;}
+  #roster{position:fixed;top:46px;left:14px;z-index:8;display:none;max-width:74vw;background:rgba(8,14,26,.72);border:1px solid rgba(192,139,255,.25);border-radius:9px;padding:5px 10px;font-size:.74rem;color:#cfe9ff;}
+  #roster.show{display:block;} #roster b{color:#d8bcff;}
+  #tools{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;display:none;gap:9px;}
+  #tools.show{display:flex;}
+  #tools button{cursor:pointer;border:2px solid #3a465c;border-radius:14px;background:linear-gradient(#222838,#171c28);color:#cfe9ff;font-weight:800;font-size:.92rem;padding:11px 15px;box-shadow:0 3px 0 #0c1018;transition:transform .07s,box-shadow .07s;}
+  #tools button:active{transform:translateY(3px);box-shadow:0 0 0 #0c1018;}
+  #tools button.on{background:linear-gradient(#c08bff,#7a45d0);color:#1a0830;border-color:#d8bcff;}
+  #vrbtn{position:fixed;right:14px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;border-radius:14px;font-weight:900;padding:11px 17px;box-shadow:0 4px 0 #0b5273;}
+  #hint{position:fixed;bottom:14px;left:14px;z-index:8;color:#6a7689;font-size:.72rem;display:none;background:rgba(8,14,26,.6);border-radius:9px;padding:6px 10px;}
+  #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,14,26,.9);border:1px solid #c08bff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
+  #toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="veil" id="open">
+  <div class="glyph">🔮</div>
+  <h1>DreamballForge</h1>
+  <div class="tag">The Epinoia composer. Forge dreamballs together — see, hear, and gesture with other dreamers. <span style="opacity:.6">(epinoia repo folds in when access lands)</span></div>
+  <button class="big" id="start">▶ ENTER THE FORGE</button>
+</div>
+<div id="hud"><span id="stat">solo · seeding</span></div>
+<div id="roster"></div>
+<div id="tools">
+  <button data-t="ball" title="forge a dreamball (VR: trigger)">🔮 Dreamball</button>
+  <button data-t="voice" title="spatial voice">🎙 Voice</button>
+  <button data-t="undo" title="remove last">🗑 Undo</button>
+</div>
+<div id="vrbtn">🥽 Enter VR</div>
+<div id="hint">drag look · WASD fly · scroll zoom · 🔮 to compose</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/net.js?v=1"></script>
+<script src="/farmforge/lib/avatar.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  var SCAPE='dreamballforge', BUILD='dreamballforge-v0';
+  var CAPS={ mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia), rtc:!!window.RTCPeerConnection, xr:!!navigator.xr,
+    touch:('ontouchstart'in window)||navigator.maxTouchPoints>0 };
+  CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
+  var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
+  var balls=[],ballCount=0,xrCtrls=[];
+  var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
+  function $(id){return document.getElementById(id);}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled=true; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+    scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x04060d,0.02);
+    camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,400);
+    dolly=new THREE.Group(); dolly.add(camera); dolly.position.set(0,1.4,6); scene.add(dolly);
+    clock=new THREE.Clock(); vel=new THREE.Vector3(); _tv=new THREE.Vector3();
+    scene.add(new THREE.AmbientLight(0xffffff,.6)); var d=new THREE.DirectionalLight(0xffffff,.6); d.position.set(2,4,1); scene.add(d);
+    stars(); altar(); peersGroup=new THREE.Group(); scene.add(peersGroup);
+    setupXR(); bind();
+    renderer.setAnimationLoop(loop);
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+  function stars(){var g=new THREE.BufferGeometry(),n=700,p=new Float32Array(n*3);for(var i=0;i<n;i++){p[i*3]=(Math.random()-.5)*300;p[i*3+1]=(Math.random()-.5)*300;p[i*3+2]=(Math.random()-.5)*300;}g.setAttribute('position',new THREE.BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x6a5a9a,size:.7,transparent:true,opacity:.6})));}
+  var core;
+  function altar(){ // the composer focus — a pulsing dreamball core in a ring
+    core=new THREE.Mesh(new THREE.SphereGeometry(.6,24,24),new THREE.MeshStandardMaterial({color:0xc08bff,emissive:0x3a1a6a,emissiveIntensity:.6,transparent:true,opacity:.9}));
+    core.position.set(0,1.4,0); scene.add(core);
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(1.1,.03,12,40),new THREE.MeshBasicMaterial({color:0x6fd8ff})); ring.position.copy(core.position); ring.rotation.x=Math.PI/2; scene.add(ring);
+  }
+  function composeBall(from){
+    var p=new THREE.Vector3(); if(from&&from.getWorldPosition)from.getWorldPosition(p); else camera.getWorldPosition(p);
+    var col=new THREE.Color('hsl('+((ballCount*53)%360)+',75%,62%)');
+    var b=new THREE.Mesh(new THREE.SphereGeometry(.28,18,18),new THREE.MeshStandardMaterial({color:col,emissive:col.clone().multiplyScalar(.3),transparent:true,opacity:.92}));
+    var halo=new THREE.Mesh(new THREE.SphereGeometry(.4,12,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22})); b.add(halo);
+    b.position.copy(p); b.userData={dreamball:true,id:'ball-'+(++ballCount)}; scene.add(b); balls.push(b);
+    toast('🔮 dreamball '+ballCount);
+  }
+  function undoBall(){ var b=balls.pop(); if(b){ scene.remove(b); ballCount=Math.max(0,ballCount-1); toast('🗑 removed'); } }
+
+  function bind(){
+    var cv=$('c');
+    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointerup',function(){drag=false;});
+    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+    cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
+      if(v==='ball')composeBall(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall();});
+    $('vrbtn').addEventListener('click',enterVR);
+    $('start').addEventListener('click',function(){
+      $('open').style.opacity='0';$('open').style.pointerEvents='none';
+      $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
+      checkVR(); connectMP();
+      if(CAPS.mic&&CAPS.rtc) setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400); else toast('🎙 no mic — presence only');
+      setInterval(status,1200);
+    });
+  }
+  function fly(dt){ if(renderer.xr.isPresenting)return; var e=new THREE.Euler(pitch,yaw,0,'YXZ'); dolly.quaternion.setFromEuler(e);
+    var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
+    if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
+    if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp; dolly.position.addScaledVector(vel,dt*8); vel.multiplyScalar(.86); }
+  function loop(){ var dt=clock?clock.getDelta():.016,t=clock.elapsedTime; fly(dt);
+    if(core){ core.material.emissiveIntensity=.5+.3*Math.sin(t*1.5); core.rotation.y+=dt*.3; }
+    xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();
+    renderer.render(scene,camera); }
+
+  // ── MP via the shared net.js contract + avatar.js rig (born correct) ──
+  function ensurePeer(id,name){ if(peers[id])return peers[id]; peers[id]=Avatar.makePeer(THREE,peersGroup,id,name); return peers[id]; }
+  function removePeer(id){ var p=peers[id]; if(!p)return; peersGroup.remove(p.g); delete peers[id]; }
+  function movePeer(id,p,r,an,xr){ var pe=ensurePeer(id); if(p)pe.tp.set(p.x,p.y,p.z); if(r)pe.tRotY=r.y||0; pe.scene=an; pe.g.visible=(an===SCAPE); if(xr){pe.tPitch=xr.p||0; if(xr.h)pe.th=xr.h;} }
+  function interp(dt){ for(var id in peers){ var p=peers[id]; if(!p.g.visible)continue; Avatar.interpPeer(p,dt); } }
+  function connectMP(){
+    try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){return;}
+    ws.onopen=function(){ ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token')))); };
+    ws.onmessage=function(ev){ var d; try{d=JSON.parse(ev.data);}catch(e){return;} var n=Net.parse(d);
+      if(n.kind==='init'){ netReady=true; ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME))); }
+      else if(n.kind==='joined'){ myId=n.self; n.players.forEach(function(p){ensurePeer(p.id,p.name);}); }
+      else if(n.kind==='join'){ ensurePeer(n.id,n.name); }
+      else if(n.kind==='leave'){ removePeer(n.id); }
+      else if(n.kind==='move' && n.id!==myId){ movePeer(n.id,n.position,n.rotation,n.animState,n.xr); }
+      else handleVoice(d);
+    };
+    ws.onclose=function(){ netReady=false; };
+  }
+  function sendMove(dt){ if(!netReady||!ws||ws.readyState!==1)return; lastSend+=dt; if(lastSend<.06)return; lastSend=0;
+    camera.getWorldPosition(_tv); var xr={p:pitch};
+    if(renderer.xr.isPresenting&&xrCtrls.length){ var hs=[[],[]]; for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}} xr.h=hs; }
+    var m=Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr}); ws.send(JSON.stringify(m)); }
+
+  // ── spatial voice (HRTF) ──
+  var ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]}, pcs={}, localStream=null, voiceOn=false, audioCtx=null, _sp=new THREE.Vector3(), _sd=new THREE.Vector3();
+  function vsend(o){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(o)); }
+  function pcFor(pid,init){ if(pcs[pid])return pcs[pid].pc; var pc=new RTCPeerConnection(ICE); pcs[pid]={pc:pc,panner:null,audio:null};
+    if(localStream)localStream.getTracks().forEach(function(t){pc.addTrack(t,localStream);});
+    pc.onicecandidate=function(e){if(e.candidate)vsend({type:'voice-ice',to:pid,candidate:e.candidate});};
+    pc.ontrack=function(e){ var st=e.streams[0]; var a=pcs[pid].audio; if(!a){a=document.createElement('audio');a.autoplay=true;a.playsInline=true;a.muted=true;document.body.appendChild(a);pcs[pid].audio=a;} a.srcObject=st;
+      try{ if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)(); var src=audioCtx.createMediaStreamSource(st); var pan=audioCtx.createPanner(); pan.panningModel='HRTF';pan.distanceModel='inverse';pan.refDistance=2;pan.maxDistance=80;pan.rolloffFactor=1.4; src.connect(pan);pan.connect(audioCtx.destination);pcs[pid].panner=pan; }catch(_){} };
+    if(init)pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){vsend({type:'voice-offer',to:pid,sdp:pc.localDescription});}).catch(function(){}); return pc; }
+  function closePc(pid){ var e=pcs[pid]; if(!e)return; try{e.pc.close();}catch(_){} if(e.audio){e.audio.srcObject=null;e.audio.remove();} delete pcs[pid]; }
+  function voiceToggle(btn){ if(voiceOn){voiceOn=false;if(btn)btn.classList.remove('on');vsend({type:'voice-leave'});for(var id in pcs)closePc(id);if(localStream){localStream.getTracks().forEach(function(t){t.stop();});localStream=null;}toast('🎙 off');return;}
+    if(!CAPS.mic||!CAPS.rtc){toast('voice unsupported');return;}
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){localStream=s;voiceOn=true;if(btn)btn.classList.add('on');if(audioCtx&&audioCtx.resume)audioCtx.resume();vsend({type:'voice-join'});toast('🎙 voice on');}).catch(function(){toast('mic denied');});}
+  function handleVoice(d){ if(d.type==='voice-peers'){(d.peers||[]).forEach(function(pid){pcFor(pid,true);});}
+    else if(d.type==='voice-peer-left'){closePc(d.uid);}
+    else if(d.type==='voice-offer'&&d.from){var pc=pcFor(d.from,false);pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){return pc.createAnswer();}).then(function(a){return pc.setLocalDescription(a);}).then(function(){vsend({type:'voice-answer',to:d.from,sdp:pc.localDescription});}).catch(function(){});}
+    else if(d.type==='voice-answer'&&d.from&&pcs[d.from]){pcs[d.from].pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).catch(function(){});}
+    else if(d.type==='voice-ice'&&d.from&&pcs[d.from]){pcs[d.from].pc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){});} }
+  function updateSpatialAudio(){ if(!audioCtx)return; if(audioCtx.state==='suspended')audioCtx.resume();
+    camera.getWorldPosition(_sp);camera.getWorldDirection(_sd); var L=audioCtx.listener;
+    if(L.positionX){L.positionX.value=_sp.x;L.positionY.value=_sp.y;L.positionZ.value=_sp.z;L.forwardX.value=_sd.x;L.forwardY.value=_sd.y;L.forwardZ.value=_sd.z;L.upX.value=0;L.upY.value=1;L.upZ.value=0;}else if(L.setPosition){L.setPosition(_sp.x,_sp.y,_sp.z);L.setOrientation(_sd.x,_sd.y,_sd.z,0,1,0);}
+    for(var id in pcs){var e=pcs[id];if(e.panner&&peers[id]&&peers[id].g){var p=peers[id].g.position;if(e.panner.positionX){e.panner.positionX.value=p.x;e.panner.positionY.value=p.y;e.panner.positionZ.value=p.z;}else e.panner.setPosition(p.x,p.y,p.z);}} }
+
+  // ── VR ──
+  function setupXR(){ for(var i=0;i<2;i++){(function(i){ var ctrl=renderer.xr.getController(i); dolly.add(ctrl); xrCtrls[i]=ctrl;
+    var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.6,6),new THREE.MeshBasicMaterial({color:0xc08bff,transparent:true,opacity:.5})); ray.rotation.x=-Math.PI/2; ray.position.z=-.3; ctrl.add(ray);
+    ctrl.addEventListener('selectstart',function(){composeBall(ctrl);}); ctrl.addEventListener('squeezestart',undoBall); })(i);} }
+  function checkVR(){ if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){}); }
+  function enterVR(){ if(!navigator.xr){toast('no WebXR');return;} navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']}).then(function(s){renderer.xr.setSession(s);}).catch(function(e){toast('VR failed');}); }
+  function xrFly(dt){ if(!renderer.xr.isPresenting)return; var s=renderer.xr.getSession(); if(!s)return; for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}} }
+
+  function status(){ var inScape=0,inRoom=0; for(var k in peers){inRoom++;if(peers[k].g.visible)inScape++;} var wsOK=ws&&ws.readyState===1,vl=0;for(var v in pcs)vl++;
+    $('stat').innerHTML='🔮 Forge · '+(netReady?(inScape+'/'+inRoom+' dreamers'):'seeking…')+' · '+(voiceOn?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
+    var names=[MYNAME+' <span style="opacity:.6">(you)</span>']; for(var pk in peers){if(peers[pk].g.visible)names.push(peers[pk].name||'dreamer');}
+    $('roster').innerHTML='👥 <b>'+names.length+'</b> in forge · '+names.join(' · '); }
+
+  init();
+})();
+</script>
+</body>
+</html>

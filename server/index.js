@@ -155,6 +155,8 @@ app.get('/egg/', (req, res) => res.redirect('/noda/egg/'));
 // /farm -> the Bio-Intelligent Dream Field (FarmForge) door
 app.get('/farm', (req, res) => res.redirect('/farmforge/'));
 app.get('/farm/', (req, res) => res.redirect('/farmforge/'));
+// /dreamballforge -> the Epinoia dreamball composer
+app.get('/dreamballforge', (req, res) => res.redirect('/dreamballforge/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });
