@@ -138,11 +138,13 @@
   <button data-t="voice" title="spatial voice — hear dreamers from where they stand">🎙 Voice</button>
   <button data-t="percy" title="ask Percy to perceive">🐝 Percy</button>
   <button data-t="layers" title="toggle field overlay + ground">👁 Layers</button>
+  <button data-t="oracle" title="commune with Alethia, Oracle of the World-Tree">🔥 Oracle</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
+<script src="/farmforge/lib/oracle.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -155,7 +157,7 @@
     touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
     device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
   };
-  var renderer, scene, camera, dolly, clock, raf;
+  var renderer, scene, camera, dolly, clock, raf, oracle=null;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
@@ -347,6 +349,7 @@
     // BLOOM lerp
     if (bloomT < 1 && latA){ bloomT = Math.min(1, bloomT + dt*0.6); blend(latA, posA, baseY_A, tcolA, targA, bloomT); blend(latB, posB, baseY_B, tcolB, targB, bloomT); }
     xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt); updateSpatialAudio();
+    if(oracle) oracle.update(dt);
     renderer.render(scene, camera);
   }
   function blend(pts, pos, baseY, ty, tcol, k){
@@ -551,6 +554,7 @@
       else if(v==='drop'){ var d=document.getElementById('drop'); if(d) d.click(); }
       else if(v==='percy'){ percySpoke=22; percyPerceive(0); }
       else if(v==='layers') toggleLayers();
+      else if(v==='oracle'){ if(oracle) oracle.open(); }
       else if(v==='voice') voiceToggle(b);
     });
   }
@@ -685,6 +689,7 @@
     $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); $('roster').classList.add('show'); checkVR();
     connectMP();
     if(window.ScapeCheck)ScapeCheck.mount({label:'farmforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+    if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[8,0,2],scape:'farmforge',toast:toast});
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
     else toast('🎙 no mic on this device — presence only');
