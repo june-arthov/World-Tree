@@ -108,6 +108,8 @@
   <h1>FarmForge</h1>
   <div class="tag">The Tetrahexels breathe. They remember. They dream.<br>
     Step into the field — <em>fly through it, drop your media, share it</em> with other dreamers.</div>
+  <input id="namein" placeholder="your name (so friends see you)" maxlength="24"
+    style="margin-top:18px;width:min(70vw,280px);background:#0e0e14;color:#eaf3ff;border:1px solid #2a3142;border-radius:10px;padding:11px 13px;font:15px system-ui;text-align:center;" />
   <div class="btns">
     <button class="big" id="start">▶ ENTER THE FIELD</button>
     <a class="big" id="orbit" href="/farmforge/descent.html" style="background:linear-gradient(#6fd8ff,#2b86c9);color:#04243a;border-color:#bfefff;text-decoration:none;display:inline-block">🚀 FROM ORBIT</a>
@@ -672,6 +674,8 @@
   } else { $('loadbar').style.width=p+'%'; } }, 180);
 
   $('start').addEventListener('click', function(){
+    // name: take it from the box (so friends see a real name), persist + use for join
+    var nv = ($('namein') && $('namein').value || '').trim(); if(nv){ MYNAME = nv.slice(0,24); try{ localStorage.setItem('ff_name', MYNAME); }catch(e){} }
     // cinematic: the door appears, breathes, then opens into the field
     var d = $('door'); d.classList.add('play');
     $('open').style.opacity='0'; $('open').style.pointerEvents='none';
@@ -698,6 +702,7 @@
   });
   $('vrbtn').addEventListener('click', enterVR);
 
+  if($('namein')) $('namein').value = MYNAME;   // pre-fill the name box
   init();
 })();
 </script>
