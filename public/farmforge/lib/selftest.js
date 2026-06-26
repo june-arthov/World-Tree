@@ -5,6 +5,7 @@ const C = require('./coords.js');
 const P = require('./protocol.js');
 const F = require('./field.js');
 const CAM = require('./camera.js');
+const NET = require('./net.js');
 let pass = 0, fail = 0;
 const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? '✓' : '✗') + ' ' + m); };
 
@@ -58,6 +59,18 @@ ok(Math.abs(op[2]-10) < 1e-9 && Math.abs(op[0]) < 1e-9, 'camera: orbit yaw0 sits
 const v = CAM.flyVelocity([0,0,0], 0, 0, {f:true}, 10, 0.1);
 ok(v[2] < 0, 'camera: forward fly moves -Z');
 ok(Math.abs(CAM.damp(0, 10, 5, 0.1) - 3.93) < 0.2, 'camera: damp eases toward target');
+
+// ── net contract (regression guard for the 2026-06-26 invisible-peers bug) ──
+// These synthetic messages mirror server/ws/handler.js EXACTLY. If the server or a surface
+// diverges from the field names, these fail loudly.
+ok(NET.parse({type:'room-joined', yourId:'42', players:[{id:'7',name:'Mark'}]}).self === '42', 'net: room-joined -> self=yourId');
+ok(NET.parse({type:'room-joined', yourId:'42', players:[{id:'7'}]}).players.length === 1, 'net: room-joined -> players list');
+ok(NET.parse({type:'player-join', player:{id:'7',name:'Mark'}}).id === '7', 'net: player-join -> id=player.id (NOT d.id)');
+ok(NET.parse({type:'player-leave', playerId:'7'}).id === '7', 'net: player-leave -> id=playerId');
+const mv = NET.parse({type:'player-move', playerId:'7', position:{x:1}, animState:'farmforge', xr:{p:0.2}});
+ok(mv.kind==='move' && mv.id==='7' && mv.animState==='farmforge' && mv.xr.p===0.2, 'net: player-move -> id=playerId + animState + xr');
+ok(NET.buildMove({position:{x:1},rotation:{y:2},animState:'farmforge',xr:{p:1}}).type==='player-move', 'net: buildMove shape');
+ok(NET.buildAuth(null).guest===true && NET.buildAuth('tok').token==='tok', 'net: buildAuth guest/token');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
