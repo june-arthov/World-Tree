@@ -77,6 +77,28 @@ module.exports = function (app, WORKSPACE_DIR) {
     catch (e) { res.status(404).json({ error: 'streams not found' }); }
   });
 
+  // ── Scene compositions (BLOCK-SYSTEM P4 / SCENE-PACKAGE F1): save/load the block tree ──
+  const COMP = path.join(WORKSPACE_DIR, 'farmforge', 'compositions');
+  const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  app.get('/api/public/composition', (req, res) => {
+    try { res.json({ compositions: fs.existsSync(COMP) ? fs.readdirSync(COMP).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, '')) : [] }); }
+    catch (e) { res.json({ compositions: [] }); }
+  });
+  app.get('/api/public/composition/:slug', (req, res) => {
+    try { res.json(JSON.parse(fs.readFileSync(path.join(COMP, slugify(req.params.slug) + '.json'), 'utf8'))); }
+    catch (e) { res.status(404).json({ error: 'composition not found' }); }
+  });
+  app.post('/api/public/composition', (req, res) => {
+    try {
+      const b = req.body || {}; const slug = slugify(b.slug || b.name); if (!slug) return res.status(400).json({ error: 'name/slug required' });
+      const nodes = Array.isArray(b.nodes) ? b.nodes.slice(0, 2000) : [];   // cap
+      const doc = { slug, name: String(b.name || slug).slice(0, 120), nodes, savedAt: new Date().toISOString() };
+      if (!fs.existsSync(COMP)) fs.mkdirSync(COMP, { recursive: true });
+      fs.writeFileSync(path.join(COMP, slug + '.json'), JSON.stringify(doc, null, 2));
+      res.json({ success: true, slug, count: nodes.length });
+    } catch (e) { res.status(500).json({ error: 'save failed: ' + e.message }); }
+  });
+
   // GET /api/public/watershed — real USGS WBD HUC12 boundary for the farm (cached)
   app.get('/api/public/watershed', (req, res) => {
     try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'watershed.json'), 'utf8'))); }
