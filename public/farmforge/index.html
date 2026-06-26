@@ -137,6 +137,14 @@
 (function(){
   'use strict';
   var BUILD = 'farmforge-v0-2026-06-25';
+  // hardware defines — detect device caps so presence/voice stay consistent across devices
+  var CAPS = {
+    mic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    rtc: !!window.RTCPeerConnection,
+    xr: !!navigator.xr,
+    touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
+    device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
+  };
   var renderer, scene, camera, dolly, clock, raf;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
@@ -681,15 +689,17 @@
     setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
     $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); checkVR();
     connectMP();
-    // audio on by default — the ENTER tap is the gesture browsers require for the mic
-    setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
+    // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
+    if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
+    else toast('🎙 no mic on this device — presence only');
     setTimeout(function(){ percySay('Welcome, dreamer. We fly above <b>Pryor Farms</b> — Condon Canyon, Oregon. I am <b>Percy</b>; drop media and watch it bloom over the land.'); }, 2600);
     // auto-test channel: live players-in-room + in-scape + voice + link stability
     var si=setInterval(function(){
       var inScape=0, inRoom=0; for(var k in peers){ inRoom++; if(peers[k].g.visible) inScape++; }
       var wsOK = ws && ws.readyState===1, vlinks=0; for(var v in pcs) vlinks++;
       $('stat').innerHTML = '🌾 Pryor Farms · ' + (netReady?(inScape+'/'+inRoom+' dreamers'):'seeking…')
-        + ' · ' + (voiceOn?('🎙'+vlinks):'🎙off') + ' · ' + (wsOK?'🔗ok':'🔗down');
+        + ' · ' + (voiceOn?('🎙'+vlinks):(CAPS.mic?'🎙off':'🎙n/a')) + ' · ' + (wsOK?'🔗ok':'🔗down')
+        + ' · ' + (renderer.xr.isPresenting?'🥽':CAPS.device);
     }, 1200);
   });
   $('vrbtn').addEventListener('click', enterVR);
