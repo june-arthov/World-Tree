@@ -603,3 +603,128 @@
     }
   });
 })();
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * 📊 8-BIT GAUGE CLUSTER (wishlist #40) — sound / net / viewers, honest meters.
+ *   🔊 SOUND  — real mic level (tap to listen; never auto-prompts)
+ *   📶 NET    — navigator.onLine + round-trip latency to /api/health → bars
+ *   👁 VIEWERS — live wss client count (real `wsClients` from /api/health)
+ * Cartoony LED segments matching the pod. Polls every 4s (no main-loop spam).
+ * ───────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+  function ready(fn){ if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
+  ready(function () {
+    var SEG = 8;
+    var css = document.createElement('style');
+    css.textContent = [
+      '#dt-gauges{position:fixed;left:14px;bottom:calc(14px + var(--dt-bar-h,0px));z-index:2147483644;',
+        'display:flex;flex-direction:column;gap:5px;padding:7px 9px;font-family:ui-monospace,Menlo,monospace;',
+        'background:rgba(14,16,24,.72);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);',
+        'border:1px solid rgba(54,230,255,.30);border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.5);',
+        'transition:transform .12s,opacity .12s;}',
+      '#dt-gauges.dt-g-min{transform:translateY(0);}',
+      '#dt-gauges.dt-g-min .dt-g-row{display:none;}',
+      '#dt-gauges .dt-g-head{display:flex;align-items:center;justify-content:space-between;gap:8px;',
+        'font-size:10px;color:#5f6b80;letter-spacing:1px;cursor:pointer;user-select:none;-webkit-user-select:none;}',
+      '#dt-gauges .dt-g-head b{color:#36e6ff;font-weight:700;}',
+      '#dt-gauges .dt-g-row{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfe9ff;}',
+      '#dt-gauges .dt-g-ico{width:16px;text-align:center;cursor:pointer;}',
+      '#dt-gauges .dt-g-bars{display:flex;gap:2px;}',
+      '#dt-gauges .dt-g-cell{width:7px;height:13px;border-radius:2px;background:#1b2230;',
+        'box-shadow:inset 0 0 0 1px #0c1018;transition:background .15s,box-shadow .15s;}',
+      '#dt-gauges .dt-g-cell.on{background:#36e6ff;box-shadow:0 0 5px rgba(54,230,255,.8),inset 0 0 0 1px #0c1018;}',
+      '#dt-gauges .dt-g-cell.warn{background:#ffd76a;box-shadow:0 0 5px rgba(255,215,106,.8),inset 0 0 0 1px #0c1018;}',
+      '#dt-gauges .dt-g-cell.hot{background:#ff5a85;box-shadow:0 0 5px rgba(255,90,133,.9),inset 0 0 0 1px #0c1018;}',
+      '#dt-gauges .dt-g-val{min-width:30px;text-align:right;color:#8a93a6;font-size:10px;}'
+    ].join('');
+    document.head.appendChild(css);
+
+    function row(id, ico, title){
+      var cells = '';
+      for (var i = 0; i < SEG; i++) cells += '<i class="dt-g-cell" data-i="' + i + '"></i>';
+      return '<div class="dt-g-row" id="' + id + '" title="' + title + '">' +
+        '<span class="dt-g-ico">' + ico + '</span>' +
+        '<span class="dt-g-bars">' + cells + '</span>' +
+        '<span class="dt-g-val">–</span></div>';
+    }
+    var box = document.createElement('div');
+    box.id = 'dt-gauges';
+    box.innerHTML =
+      '<div class="dt-g-head"><span>📊 <b>SIGNALS</b></span><span id="dt-g-tog">▾</span></div>' +
+      row('dt-g-snd', '🔊', 'sound — tap to listen (mic level)') +
+      row('dt-g-net', '📶', 'net — online + latency to server') +
+      row('dt-g-view', '👁', 'viewers — live connections to the world');
+    document.body.appendChild(box);
+
+    function paint(rowEl, frac, tone){
+      if (!rowEl) return;
+      var lit = Math.round(Math.max(0, Math.min(1, frac)) * SEG);
+      var cells = rowEl.querySelectorAll('.dt-g-cell');
+      for (var i = 0; i < cells.length; i++){
+        var c = cells[i]; c.className = 'dt-g-cell';
+        if (i < lit){
+          if (tone === 'hot') c.classList.add(i >= SEG - 2 ? 'hot' : (i >= SEG - 4 ? 'warn' : 'on'));
+          else if (tone === 'warn') c.classList.add('warn');
+          else c.classList.add('on');
+        }
+      }
+    }
+    function setVal(rowEl, txt){ if (rowEl) rowEl.querySelector('.dt-g-val').textContent = txt; }
+
+    var sndRow = box.querySelector('#dt-g-snd'),
+        netRow = box.querySelector('#dt-g-net'),
+        viewRow = box.querySelector('#dt-g-view');
+
+    // collapse toggle (persisted)
+    var tog = box.querySelector('#dt-g-tog');
+    function applyMin(min){ box.classList.toggle('dt-g-min', min); tog.textContent = min ? '▸' : '▾'; try { localStorage.setItem('dt_gauges_min', min ? '1' : '0'); } catch (e) {} }
+    box.querySelector('.dt-g-head').addEventListener('click', function (){ applyMin(!box.classList.contains('dt-g-min')); });
+    try { applyMin(localStorage.getItem('dt_gauges_min') === '1'); } catch (e) {}
+
+    // 🔊 SOUND — opt-in mic meter (tap the icon; never auto-prompts)
+    var micCtx = null, analyser = null, micData = null, micOn = false;
+    function micTick(){
+      if (!micOn || !analyser) return;
+      analyser.getByteTimeDomainData(micData);
+      var peak = 0;
+      for (var i = 0; i < micData.length; i++){ var v = Math.abs(micData[i] - 128) / 128; if (v > peak) peak = v; }
+      paint(sndRow, Math.min(1, peak * 2.2), 'hot');
+      setVal(sndRow, Math.round(peak * 100) + '%');
+      requestAnimationFrame(micTick);
+    }
+    sndRow.querySelector('.dt-g-ico').addEventListener('click', function (){
+      if (micOn){ micOn = false; paint(sndRow, 0); setVal(sndRow, 'off'); if (micCtx && micCtx.close) micCtx.close(); micCtx = analyser = null; return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ setVal(sndRow, 'n/a'); return; }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s){
+        micCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var src = micCtx.createMediaStreamSource(s);
+        analyser = micCtx.createAnalyser(); analyser.fftSize = 256; micData = new Uint8Array(analyser.fftSize);
+        src.connect(analyser); micOn = true; micTick();
+      }).catch(function (){ setVal(sndRow, 'denied'); });
+    });
+    setVal(sndRow, 'tap');
+
+    // 📶 NET + 👁 VIEWERS — one /api/health poll feeds both, every 4s
+    function poll(){
+      if (!navigator.onLine){ paint(netRow, 0, 'hot'); setVal(netRow, 'off'); }
+      var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+      fetch('/api/health', { cache: 'no-store' }).then(function (r){ return r.ok ? r.json() : null; }).then(function (j){
+        var t1 = (window.performance && performance.now) ? performance.now() : Date.now();
+        var ms = Math.round(t1 - t0);
+        // latency → bars (≤40ms full, ≥600ms one). lower is better.
+        var frac = Math.max(0.12, Math.min(1, 1 - (ms - 40) / 560));
+        paint(netRow, frac, ms > 350 ? 'warn' : 'on');
+        setVal(netRow, ms + 'ms');
+        if (j && typeof j.wsClients === 'number'){
+          paint(viewRow, Math.min(1, j.wsClients / SEG), j.wsClients >= SEG ? 'warn' : 'on');
+          setVal(viewRow, String(j.wsClients));
+        } else { setVal(viewRow, '?'); }
+      }).catch(function (){ paint(netRow, 0, 'hot'); setVal(netRow, 'down'); paint(viewRow, 0); setVal(viewRow, '–'); });
+    }
+    poll();
+    setInterval(poll, 4000);
+    window.addEventListener('online',  poll);
+    window.addEventListener('offline', poll);
+  });
+})();
