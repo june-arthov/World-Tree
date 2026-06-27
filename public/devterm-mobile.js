@@ -875,6 +875,9 @@
           html += '<div class="sug">'+sug+'</div>';
           html += '<div class="sec">TOP WISHES (by heat)</div>';
           html += top.length ? top.map(function(w){ return '<div class="li">🔥'+(w.heat||0)+' · '+esc(tag(w.text))+'</div>'; }).join('') : '<div class="li" style="color:#6a6070">none pending</div>';
+          var byStack = {}; pending.forEach(function(w){ if (w.stack) byStack[w.stack] = (byStack[w.stack]||0)+1; });
+          var stacks = Object.keys(byStack).sort(function(a,b){ return byStack[b]-byStack[a]; }).slice(0,5);
+          if (stacks.length){ html += '<div class="sec">OPEN WISHES BY STACK</div><div class="li">' + stacks.map(function(s){ return esc(s)+' ·'+byStack[s]; }).join('  ') + '</div>'; }
           html += '<div class="sec">PERCY FLAGS</div>';
           html += flags.length ? flags.slice(0,4).map(function(f){ return '<div class="li flag">⚠ '+esc(f)+'</div>'; }).join('') : '<div class="li" style="color:#6a6070">no flags — base steady</div>';
           if (board.next) html += '<div class="sec">NEXT QUEST</div><div class="li quest">👉 '+esc(tag(board.next.title))+'</div>';

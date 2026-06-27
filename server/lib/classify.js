@@ -27,6 +27,25 @@ const MEETING_RX = /\b(multiplayer|collab|co-?creat|presence|peer|avatar|voice|h
 const NOISE_RX = /^(yes|no|test|ok|hi|something to (fix|test)|a rendering or engine upgrade|knowledge or lore to add|wants an upgrade here|✨? ?idea for the room.*|.*\bidea for the room\b.*)$/i;
 const stripTags = s => String(s || '').replace(/\[[^\]]*\]/g, '').replace(/[✨★🐛🜲🌀]/g, '').trim();
 
+// SL4 — which tool/stack a wish touches, so the heartbeat can say "edit-mode has 3 open wishes".
+const STACKS = [
+  ['edit',    /\b(edit|gizmo|move|rotate|scale|transform|select)\b/i],
+  ['doors',   /\b(door|portal|teleport|world|travel|channel.?surf|\bnav\b|dingdong|dongiverse|dingaverse)\b/i],
+  ['chat',    /\b(chat|message|merlin|\btalk\b)\b/i],
+  ['voice',   /\b(voice|\bmic\b|spatial|\bsound\b|speak|audio)\b/i],
+  ['avatar',  /\b(avatar|hand|finger|\bik\b|\brig\b|spectral|head|body)\b/i],
+  ['touch',   /\b(mobile|touch|joystick|thumb|phone|tablet|ipad)\b/i],
+  ['glb',     /\b(glb|gltf|import|export|\bmodel\b|\bmesh\b|package)\b/i],
+  ['oracle',  /\b(oracle|alethia)\b/i],
+  ['percy',   /\b(percy|perceive|diagnos|scan|inspect)\b/i],
+  ['assemble',/\b(summon|ready.?check|lobby|assemble|invite|roll.?call|gather|beacon)\b/i],
+  ['net',     /\b(multiplayer|presence|sync|peer|roster|websocket|\bws\b)\b/i],
+  ['devterm', /\b(devterm|terminal|console|\bpod\b|gauge|heartbeat)\b/i],
+  ['gis',     /\b(\bgis\b|terrain|\bfarm\b|\bgeo\b|satellite|elevation|watershed|map)\b/i],
+  ['render',  /\b(render|shader|splat|camera|\bfps\b|graphic|visual|light|effect)\b/i],
+];
+function stackFor(blob) { for (const [k, rx] of STACKS) if (rx.test(blob)) return k; return null; }
+
 function realmsFor(blob) {
   const hits = REALMS.filter(r => r.rx.test(blob)).map(r => r.key);
   return hits.length ? hits : ['sifu']; // unclassifiable → a story seed Sifu tends
@@ -60,9 +79,9 @@ function enrich(w, now) {
   const priority = Number(w.priority) || 1;
   const status = w.status || (seed ? 'seed' : 'pending');
   return Object.assign({}, w, {
-    realm: realms[0], realms, meeting, seed, votes, priority, status,
+    realm: realms[0], realms, stack: stackFor(blob), meeting, seed, votes, priority, status,
     heat: heat({ priority, meeting, votes, ageHours, status }),
   });
 }
 
-module.exports = { REALMS, realmsFor, isMeeting, isNoise, stripTags, heat, enrich };
+module.exports = { REALMS, STACKS, realmsFor, stackFor, isMeeting, isNoise, stripTags, heat, enrich };
