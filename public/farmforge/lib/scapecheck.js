@@ -83,6 +83,8 @@
       setTimeout(function(){
         var c = controllers(s.inputSources);
         handReport = c;
+        // SL2: deeper capability report when handtest.js is present (controller vs finger-tracking)
+        if (root.HandTest){ try { var caps = root.HandTest.capabilities(s.inputSources); handReport.caps = caps; toast(root.HandTest.summary(caps)); return; } catch(e){} }
         toast(handLine(c));
       }, 700);
     }
