@@ -174,6 +174,8 @@ app.get('/lobby', (req, res) => res.redirect('/lobby/'));
 app.get('/ballroomdevterm', (req, res) => res.redirect('/ballroomdevterm/'));
 // /webvrx -> the 3-page open-sky multiplayer WebVR delivery (intro -> sub-options -> launch)
 app.get('/webvrx', (req, res) => res.redirect('/webvrx/'));
+// /splat -> Splat Lab: real Gaussian splats (EXPERIMENTAL isolate page, modern-Three ESM)
+app.get('/splat', (req, res) => res.redirect('/splat/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });

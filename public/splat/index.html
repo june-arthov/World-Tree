@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>✨ Splat Lab — real Gaussian splats (isolate)</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#05060e;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;}
+  #ui{position:fixed;left:14px;top:14px;z-index:10;width:min(92vw,360px);background:rgba(10,14,24,.86);border:1px solid rgba(158,255,160,.4);border-radius:14px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6);}
+  h1{font-size:1.2rem;font-weight:800;background:linear-gradient(90deg,#9effa0,#6fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:#9fb0c8;font-size:.82rem;margin-top:3px;}
+  .exp{margin-top:8px;background:rgba(255,216,106,.1);border:1px solid rgba(255,216,106,.4);border-radius:8px;padding:7px 9px;font-size:.76rem;color:#ffd86a;}
+  label{display:block;margin-top:12px;font-size:.78rem;color:#7fae8f;}
+  input[type=file]{margin-top:5px;width:100%;font-size:.8rem;color:#cfe9ff;}
+  input[type=text]{margin-top:5px;width:100%;background:#0e0e14;color:#eaf3ff;border:1px solid #2a3142;border-radius:8px;padding:8px;font:13px system-ui;}
+  button{margin-top:9px;width:100%;cursor:pointer;border:none;border-radius:10px;padding:11px;font-weight:800;background:linear-gradient(#9effa0,#2bd04f);color:#053316;}
+  #st{margin-top:10px;font-size:.78rem;color:#9fb0c8;}
+  .drop{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;color:#6a7689;font-size:1rem;pointer-events:none;}
+  a{color:#6fd8ff;}
+</style>
+</head>
+<body>
+<div class="drop" id="drop">drop a .ksplat / .splat / .ply here</div>
+<div id="ui">
+  <h1>✨ Splat Lab</h1>
+  <div class="sub">Real Gaussian splatting — GaussianSplats3D on modern Three.</div>
+  <div class="exp">⚠ EXPERIMENTAL isolate page. Uses Three 0.160 (ESM) — a separate stack from the r128 scapes (which can't run this lib). The in-scape 🖌 brush stays the particle stand-in. This is the real-splat frontier.</div>
+  <label>load a splat file (local — no upload, no CORS)</label>
+  <input type="file" id="file" accept=".ksplat,.splat,.ply">
+  <label>…or a CORS-open splat URL</label>
+  <input type="text" id="url" placeholder="https://…/scene.ksplat">
+  <button id="loadurl">load URL</button>
+  <div id="st">pick a .ksplat (fastest), .splat, or .ply to begin.</div>
+  <div class="sub" style="margin-top:8px">no splat handy? export one from any 3DGS pipeline (e.g. a phone scan via Polycam/Luma → .ply/.splat), or grab a public .ksplat sample.</div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "@mkkellogg/gaussian-splats-3d": "https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js"
+} }
+</script>
+<script type="module">
+  import * as GS from '@mkkellogg/gaussian-splats-3d';
+  const st = (m)=>{ document.getElementById('st').textContent = m; };
+  let viewer = null, started = false;
+
+  function ensureViewer(){
+    if (viewer) return viewer;
+    viewer = new GS.Viewer({
+      cameraUp: [0, -1, 0],
+      initialCameraPosition: [0, 0, 4],
+      initialCameraLookAt: [0, 0, 0],
+      sharedMemoryForWorkers: false,   // safest cross-host default
+      webXRMode: GS.WebXRMode.VR
+    });
+    return viewer;
+  }
+  function fmtFor(name){
+    if (/\.ply$/i.test(name)) return GS.SceneFormat.Ply;
+    if (/\.ksplat$/i.test(name)) return GS.SceneFormat.KSplat;
+    return GS.SceneFormat.Splat;
+  }
+  function load(url, name){
+    st('loading ' + (name||url) + ' …');
+    document.getElementById('drop').style.display = 'none';
+    const v = ensureViewer();
+    v.addSplatScene(url, { format: fmtFor(name||url), showLoadingUI: true, progressiveLoad: true })
+      .then(()=>{ if(!started){ v.start(); started = true; } st('✨ rendered — drag to orbit · 🥽 VR button bottom-right'); })
+      .catch((e)=>{ st('load failed: ' + (e && e.message || e) + '  (try a .ksplat; some .ply need conversion)'); });
+  }
+
+  document.getElementById('file').addEventListener('change', (e)=>{
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    load(URL.createObjectURL(f), f.name);
+  });
+  document.getElementById('loadurl').addEventListener('click', ()=>{
+    const u = document.getElementById('url').value.trim(); if (!u) return; load(u, u);
+  });
+  // drag-drop
+  addEventListener('dragover', (e)=>{ e.preventDefault(); });
+  addEventListener('drop', (e)=>{ e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) load(URL.createObjectURL(f), f.name); });
+
+  st('ready — Splat Lab loaded (Three ' + (window.__three_ver||'0.160') + ' ESM). Pick a file.');
+</script>
+</body>
+</html>
