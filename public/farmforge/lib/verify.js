@@ -25,6 +25,7 @@
     var getSession = opts.getSession || function(){ return null; };
     var caps = opts.caps || {};
     var wantLibs = opts.libs || ['THREE','Net','Avatar','Chat','Touch','ScapeCheck'];
+    var TARGET = opts.target || 8;   // minimum-people pass quorum
 
     var css = document.createElement('style');
     css.textContent = [
@@ -59,6 +60,7 @@
       { id:'ws',    lbl:'WebSocket connected', fn:function(){ return wsOpen(); } },
       { id:'join',  lbl:'joined the room (have id)', fn:function(){ return !!selfId(); } },
       { id:'peer',  lbl:'another dreamer present', fn:function(){ return peerCount() > 0; }, hint:'needs a 2nd person' },
+      { id:'quorum',lbl:(TARGET+'-person quorum'), fn:function(){ return (peerCount()+1) >= TARGET; }, hint:function(){ return (peerCount()+1)+'/'+TARGET+' here'; } },
       { id:'voice', lbl:'voice link established', fn:function(){ return voiceLinks() > 0; }, hint:'2nd person + mics on' },
       { id:'hands', lbl:'VR hand controllers', fn:function(){ var s=getSession(); if(!s) return null; var n=0; for(var i=0;i<(s.inputSources||[]).length;i++){ if(s.inputSources[i].handedness) n++; } return n>=1; }, hint:'enter VR' }
     ];
@@ -76,7 +78,7 @@
       var rows = '<h4>🧪 Prove the meeting — ' + scape + '</h4>' +
         '<div class="sub">green = auto-confirmed · tap a ⬜ row once it is true · then 📋 copy & send back</div>' +
         '<div class="grp">AUTO (the browser knows)</div>';
-      AUTO.forEach(function(c){ var v=c.fn(); rows += '<div class="r"><span class="dot">'+dot(v)+'</span><span class="lbl">'+c.lbl+'</span>'+(c.hint?'<span class="hint">'+c.hint+'</span>':'')+'</div>'; });
+      AUTO.forEach(function(c){ var v=c.fn(); var hn=(typeof c.hint==='function')?c.hint():c.hint; rows += '<div class="r"><span class="dot">'+dot(v)+'</span><span class="lbl">'+c.lbl+'</span>'+(hn?'<span class="hint">'+hn+'</span>':'')+'</div>'; });
       rows += '<div class="grp">BY EYE (tap when true)</div>';
       MAN.forEach(function(c){ rows += '<div class="r man" data-m="'+c.id+'"><span class="dot">'+dot(manState[c.id]===true?true:false)+'</span><span class="lbl">'+c.lbl+'</span><span class="hint">'+c.hint+'</span></div>'; });
       rows += '<div class="acts"><button id="wt-vcopy">📋 copy report</button><button id="wt-vclose">close</button></div>';

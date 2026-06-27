@@ -199,7 +199,9 @@ let wsIdCounter = 0;
 // Global connection caps — protect the VPS from socket exhaustion / OOM.
 // wss has no built-in limit; without this, unbounded clients = unbounded RAM.
 const MAX_WS_CLIENTS = parseInt(process.env.MAX_WS_CLIENTS || '300', 10);
-const MAX_WS_PER_IP  = parseInt(process.env.MAX_WS_PER_IP  || '8', 10);
+// Per-IP cap raised 8 -> 24 so a test group sharing one network (office/home wifi =
+// one public IP) isn't rejected mid-pass. Still anti-abuse (24 sockets/IP). Override via env.
+const MAX_WS_PER_IP  = parseInt(process.env.MAX_WS_PER_IP  || '24', 10);
 function _wsClientIp(req) {
   return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
 }
