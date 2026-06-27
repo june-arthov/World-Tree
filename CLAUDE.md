@@ -45,6 +45,19 @@ A pre-commit hook gates EVERY commit (yours, the human's, and the auto-committer
 - If a commit is BLOCKED: read the error, FIX it, re-stage, commit again. Do **NOT** `git commit --no-verify` to bypass — that's how the mayhem started. Bypass only for a genuine unrelated emergency, and say so.
 - `eslint`/`globals` are devDeps; `package-lock.json` + `node_modules/` are gitignored. After a fresh clone run `npm install` then `git config core.hooksPath .githooks`.
 
+## 🦉 COMMIT STANDARD — every commit must EARN its place (esp. automated ones)
+The pre-commit gate above is the mechanical FLOOR: it proves code parses, lints, and loads. It does NOT prove the change is correct or worth committing. That judgment is mandatory and is a SEPARATE pass:
+
+**1. Substantive-value bar.** A commit must add something real — a behaviour change, a fix, or a *measured* improvement. It must NOT be churn: no reformat-only, no-op, re-save, "wip", commit-then-revert, or restating what already exists. One logical change per commit; the message says WHAT changed and WHY. Scope = `server/**` + `public/**` only (never `web/`). **If you cannot name the substantive thing it adds, do not commit it.**
+
+**2. Mandatory critic pass — Archimedes — before EVERY commit.** Run the `/archimedes` skill on the staged change (it composes `./archimedes.sh` + the `code-review` skill + the `verify` skill into one verdict). Author and critic are SEPARATE lanes — do not self-approve; let the skeptic weigh it.
+- Commit ONLY on **Q.E.D.** (scale balances, form sound, behaviour observed live).
+- On **BACK TO THE BATH**, fix the named gap or drop the change — NEVER commit over a failed critic.
+
+**3. The layers together:** pre-commit hook (can't-skip mechanical floor) → Archimedes (does it work + is it worth it) → only then `git commit`. Do not `--no-verify`. File any deferred work as a `bd` issue (per AGENTS.md), not a markdown TODO.
+
+This rule exists because an auto-committer that skips the judgment pass is how the mayhem started: parseable, loadable, committed — and still broken or pointless. The gate stops the syntactically-dumb; Archimedes stops the substantively-empty.
+
 PAST INCIDENTS (learn from these): a careless edit left `app`/`DATA_DIR` out of scope in `index.js` → crash-loop → rooms dead. Removing a DOM node (`#terminal-prompt-user`) without removing its `.textContent` setter in `updateUserProfileUI()` → threw → aborted init → WebSocket never connected. Both would have been caught by syntax-gate + verify-after.
 
 ## Current state (already fixed — do NOT redo)

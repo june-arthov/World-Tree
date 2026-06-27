@@ -23,6 +23,11 @@ bd close <id>         # Complete work
 bd dolt push          # Push beads data to remote
 ```
 
+## Commit Standard (READ before committing — esp. automated loops)
+
+Every commit must (1) add something **substantive** — no churn/no-op/wip/reformat commits — and (2) pass the **Archimedes critic pass** (`/archimedes` skill: `archimedes.sh` + `code-review` + `verify` → **Q.E.D.** or **BACK TO THE BATH**) BEFORE `git commit`. Plus the automatic pre-commit gate (compile + lint + tests). Commit only on Q.E.D.; never `--no-verify` around the gate. Full rule + rationale: **CLAUDE.md → "COMMIT STANDARD"**.
+
+
 ## Non-Interactive Shell Commands
 
 **ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
