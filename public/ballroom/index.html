@@ -55,6 +55,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/net.js?v=2"></script>
+<script src="/farmforge/lib/chime.js?v=1"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
@@ -62,7 +63,7 @@
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
-<script src="/farmforge/lib/doors.js?v=2"></script>
+<script src="/farmforge/lib/doors.js?v=3"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
 <script>
 (function(){
@@ -126,6 +127,7 @@
       var nv=($('namein')&&$('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
       $('open').style.opacity='0';$('open').style.pointerEvents='none';
       $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
+      if(window.Chime)Chime.unlock();
       checkVR();connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.ScapeCheck)ScapeCheck.mount({label:'ballroom',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
@@ -161,8 +163,8 @@
     ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
       if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME)));}
       else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
-      else if(n.kind==='join'){ensurePeer(n.id,n.name);}
-      else if(n.kind==='leave'){removePeer(n.id);}
+      else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
+      else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
       else handleVoice(d);};

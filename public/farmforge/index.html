@@ -156,8 +156,9 @@
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
-<script src="/farmforge/lib/doors.js?v=2"></script>
+<script src="/farmforge/lib/doors.js?v=3"></script>
 <script src="/farmforge/lib/edit.js?v=1"></script>
+<script src="/farmforge/lib/chime.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -680,8 +681,8 @@
     ws.onmessage = function(ev){ var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
       if (d.type==='init'||d.type==='auth-ok'){ netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:MYNAME,avatarConfig:{}})); }
       else if (d.type==='room-joined'||d.type==='room-rejoined'){ myId=d.yourId; (d.players||[]).forEach(function(p){ ensurePeer(p.id,p.name); }); }
-      else if (d.type==='player-join' && d.player){ ensurePeer(d.player.id, d.player.name); }
-      else if (d.type==='player-leave'){ removePeer(d.playerId); }
+      else if (d.type==='player-join' && d.player){ ensurePeer(d.player.id, d.player.name); if(window.Chime)Chime.join(); toast('✦ '+(d.player.name||'a dreamer')+' arrived'); }
+      else if (d.type==='player-leave'){ var lp=peers[d.playerId]; removePeer(d.playerId); if(window.Chime)Chime.leave(); toast('↩ '+((lp&&lp.name)||'a dreamer')+' left'); }
       else if (d.type==='player-move' && d.playerId!==myId){ movePeer(d.playerId,d.position,d.rotation,d.animState,d.xr); }
       else if (d.type==='room-chat'){ var cm={id:d.playerId,name:d.playerName,text:d.text,self:d.playerId===myId}; if(!(doors&&doors.onChat(cm))&&chat) chat.recv(cm); }
       else if (d.type==='room-object-sync' && d.playerId!==myId){ ffApplyRemote(d.action, d.objectData); }
@@ -746,6 +747,7 @@
     setTimeout(function(){ d.classList.add('opening'); }, 700);          // hold, then split open
     setTimeout(function(){ d.classList.remove('play','opening'); }, 2500); // door gone, field revealed
     $('hud').style.display='flex'; $('hint').style.display='block'; $('tools').classList.add('show'); $('roster').classList.add('show'); checkVR();
+    if(window.Chime)Chime.unlock();
     connectMP();
     if(window.ScapeCheck)ScapeCheck.mount({label:'farmforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[8,0,2],scape:'farmforge',toast:toast});

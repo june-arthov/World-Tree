@@ -19,6 +19,7 @@
   ];
 
   var FOLLOW = '⁣wtfollow⁣';   // invisible control prefix piggybacked on room-chat
+  var SUMMON = '⁣wtsummon⁣';   // "assemble the team" rally signal (cross-scape)
 
   function mount(opts){
     opts = opts || {};
@@ -78,9 +79,11 @@
           (here ? ' <span class="here-tag">you are here</span>' : '') + '</div>';
       });
       if (send) html += '<label style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12px;color:#c6a6ff;cursor:pointer">' +
-        '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>';
+        '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>' +
+        '<button id="wt-summon" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">📣 summon the team</button>';
       panel.innerHTML = html;
       var bring = panel.querySelector('#wt-bring'); if (bring) bring.addEventListener('change', function(){ bringEveryone = bring.checked; });
+      var sm = panel.querySelector('#wt-summon'); if (sm) sm.addEventListener('click', summon);
       Array.prototype.forEach.call(panel.querySelectorAll('.w'), function(el){
         el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url, el.dataset.key); });
       });
@@ -91,13 +94,38 @@
     // ── "move together": intercept a follow-control piggybacked on room-chat ──
     // The scape calls doors.onChat(msg) for every room-chat; returns true if it was a
     // control message (so the scape does NOT render it as chat). Shows a Follow banner.
+    function summon(){
+      var who = myName;
+      if (send){ try { send(SUMMON + JSON.stringify({ name: who, scape: current })); } catch(e){} }
+      if (root.Chime) root.Chime.summon();
+      toast('📣 you called the team');
+    }
     function onChat(msg){
-      if (!msg || typeof msg.text !== 'string' || msg.text.indexOf(FOLLOW) !== 0) return false;
+      if (!msg || typeof msg.text !== 'string') return false;
+      if (msg.text.indexOf(SUMMON) === 0){
+        if (msg.self) return true;
+        var s; try { s = JSON.parse(msg.text.slice(SUMMON.length)); } catch(e){ s = {}; }
+        if (root.Chime) root.Chime.summon();
+        rallyBanner((s && s.name) || msg.name || 'a teammate', (s && s.scape) || '');
+        return true;
+      }
+      if (msg.text.indexOf(FOLLOW) !== 0) return false;
       if (msg.self) return true;   // swallow my own echoed follow signal
       var data; try { data = JSON.parse(msg.text.slice(FOLLOW.length)); } catch(e){ return true; }
       if (!data || !data.url || data.scape === current) return true;   // already there
       followBanner(data.name || (msg.name||'a dreamer'), data.scape, data.url);
       return true;
+    }
+    function rallyBanner(who, scape){
+      if (banner) banner.remove();
+      banner = document.createElement('div');
+      banner.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:48;display:flex;gap:9px;align-items:center;' +
+        'background:rgba(40,30,6,.96);border:1px solid #ffd86a;border-radius:12px;padding:10px 14px;color:#ffe9a6;font:13px system-ui;box-shadow:0 10px 36px rgba(0,0,0,.6);';
+      banner.innerHTML = '<span>📣 <b>'+(''+who).replace(/[<>]/g,'')+'</b> calls the team — assemble!'+(scape?(' ('+labelFor(scape)+')'):'')+'</span>' +
+        '<button id="wt-rally-x" style="background:#241f12;color:#ffe9a6;border:1px solid #5a4a22;border-radius:8px;padding:6px 10px;cursor:pointer">ok</button>';
+      document.body.appendChild(banner);
+      banner.querySelector('#wt-rally-x').addEventListener('click', function(){ banner.remove(); banner = null; });
+      setTimeout(function(){ if (banner){ banner.remove(); banner = null; } }, 10000);
     }
     var banner = null;
     function followBanner(who, scape, url){
