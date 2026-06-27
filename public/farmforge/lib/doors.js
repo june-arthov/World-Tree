@@ -20,6 +20,8 @@
 
   var FOLLOW = '⁣wtfollow⁣';   // invisible control prefix piggybacked on room-chat
   var SUMMON = '⁣wtsummon⁣';   // "assemble the team" rally signal (cross-scape)
+  var READYCK = '⁣wtreadyck⁣'; // start a ready-check (roll-call)
+  var READY = '⁣wtready⁣';     // "I'm ready" tally vote
 
   function mount(opts){
     opts = opts || {};
@@ -80,10 +82,12 @@
       });
       if (send) html += '<label style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12px;color:#c6a6ff;cursor:pointer">' +
         '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>' +
-        '<button id="wt-summon" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">📣 summon the team</button>';
+        '<button id="wt-summon" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">📣 summon the team</button>' +
+        '<button id="wt-readyck" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#1b2230;color:#9effa0">🙋 start ready-check</button>';
       panel.innerHTML = html;
       var bring = panel.querySelector('#wt-bring'); if (bring) bring.addEventListener('change', function(){ bringEveryone = bring.checked; });
       var sm = panel.querySelector('#wt-summon'); if (sm) sm.addEventListener('click', summon);
+      var rc = panel.querySelector('#wt-readyck'); if (rc) rc.addEventListener('click', startReadyCheck);
       Array.prototype.forEach.call(panel.querySelectorAll('.w'), function(el){
         el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url, el.dataset.key); });
       });
@@ -100,8 +104,38 @@
       if (root.Chime) root.Chime.summon();
       toast('📣 you called the team');
     }
+    // ── ready-check / roll-call (TA1) ──
+    var readyBy = null, readyNames = null, readyEl = null;
+    function startReadyCheck(){ if (send){ try { send(READYCK + JSON.stringify({ name: myName })); } catch(e){} } openReady(myName); }
+    function imReady(){ if (send){ try { send(READY + JSON.stringify({ name: myName })); } catch(e){} } if (readyNames) readyNames[myName] = 1; renderReady(); }
+    function openReady(by){ readyBy = by; readyNames = {}; renderReady(); }
+    function renderReady(){
+      if (!readyNames) return;
+      var n = 0; for (var k in readyNames) n++;
+      if (!readyEl){
+        readyEl = document.createElement('div');
+        readyEl.style.cssText = 'position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:48;display:flex;gap:9px;align-items:center;' +
+          'background:rgba(8,24,14,.96);border:1px solid #2bd04f;border-radius:12px;padding:10px 14px;color:#cfffd8;font:13px system-ui;box-shadow:0 10px 36px rgba(0,0,0,.6);';
+        document.body.appendChild(readyEl);
+      }
+      var meReady = readyNames[myName];
+      readyEl.innerHTML = '<span>🙋 ready-check by <b>'+(''+readyBy).replace(/[<>]/g,'')+'</b> — <b id="wt-rn">'+n+'</b> ready</span>' +
+        (meReady ? '<span style="color:#9effa0">✓ you</span>' : '<button id="wt-imready" style="background:linear-gradient(#9effa0,#2bd04f);color:#053316;border:none;border-radius:8px;padding:7px 11px;font-weight:800;cursor:pointer">✅ I\'m ready</button>') +
+        '<button id="wt-rcx" style="background:#102016;color:#9effd8;border:1px solid #2bd04f;border-radius:8px;padding:7px 9px;cursor:pointer">✕</button>';
+      var ir = readyEl.querySelector('#wt-imready'); if (ir) ir.addEventListener('click', imReady);
+      readyEl.querySelector('#wt-rcx').addEventListener('click', function(){ if (readyEl){ readyEl.remove(); readyEl = null; } readyNames = null; });
+    }
     function onChat(msg){
       if (!msg || typeof msg.text !== 'string') return false;
+      if (msg.text.indexOf(READYCK) === 0){
+        if (msg.self) return true; var rk; try { rk = JSON.parse(msg.text.slice(READYCK.length)); } catch(e){ rk = {}; }
+        if (root.Chime) root.Chime.ping(); openReady((rk && rk.name) || msg.name || 'a teammate'); return true;
+      }
+      if (msg.text.indexOf(READY) === 0){
+        if (msg.self) return true; var rv; try { rv = JSON.parse(msg.text.slice(READY.length)); } catch(e){ rv = {}; }
+        if (readyNames && rv && rv.name){ readyNames[rv.name] = 1; renderReady(); }
+        return true;
+      }
       if (msg.text.indexOf(SUMMON) === 0){
         if (msg.self) return true;
         var s; try { s = JSON.parse(msg.text.slice(SUMMON.length)); } catch(e){ s = {}; }
