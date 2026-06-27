@@ -84,10 +84,13 @@
         '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>' +
         '<button id="wt-summon" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">📣 summon the team</button>' +
         '<button id="wt-readyck" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#1b2230;color:#9effa0">🙋 start ready-check</button>';
+      var sndOn = !(root.Chime && root.Chime.isMuted && root.Chime.isMuted());
+      html += '<button id="wt-snd" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:8px;font-size:12px;cursor:pointer;background:#0e1018;color:#9fb0c8">' + (sndOn?'🔔 sounds on':'🔕 sounds off') + '</button>';
       panel.innerHTML = html;
       var bring = panel.querySelector('#wt-bring'); if (bring) bring.addEventListener('change', function(){ bringEveryone = bring.checked; });
       var sm = panel.querySelector('#wt-summon'); if (sm) sm.addEventListener('click', summon);
       var rc = panel.querySelector('#wt-readyck'); if (rc) rc.addEventListener('click', startReadyCheck);
+      var snd = panel.querySelector('#wt-snd'); if (snd) snd.addEventListener('click', function(){ if (root.Chime){ var m = !root.Chime.isMuted(); root.Chime.setMuted(m); if (!m) root.Chime.ping(); } render(); });
       Array.prototype.forEach.call(panel.querySelectorAll('.w'), function(el){
         el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url, el.dataset.key); });
       });

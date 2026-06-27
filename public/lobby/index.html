@@ -61,13 +61,17 @@
     </div>
     <button id="enter">🫂 ENTER TOGETHER →</button>
     <button id="ready" style="display:none">✅ I'm ready</button>
+
+    <div class="grp">NEXT GATHER</div>
+    <div id="beacon" style="font-size:.85rem;color:#cfe9ff;background:#0e1420;border:1px solid #2a3142;border-radius:9px;padding:9px">no gather set yet</div>
+    <div class="row" style="margin-top:7px"><button id="setgather">📅 Set gather time</button><button id="sndtog">🔔 Sounds on</button></div>
     <div class="note" id="conn">connecting…</div>
   </div>
 </div>
 <div id="toast"></div>
 
 <script src="/farmforge/lib/net.js?v=2"></script>
-<script src="/farmforge/lib/chime.js?v=1"></script>
+<script src="/farmforge/lib/chime.js?v=2"></script>
 <script>
 (function(){
   'use strict';
@@ -132,6 +136,23 @@
   $('readyck').addEventListener('click', function(){ send(READYCK+JSON.stringify({name:MYNAME})); readyBy=MYNAME; readyNames={}; renderReady(); });
   $('ready').addEventListener('click', function(){ send(READY+JSON.stringify({name:MYNAME})); if(readyNames)readyNames[MYNAME]=1; renderReady(); });
 
+  // TA3 — shared gather beacon (reuses the composition store, slug team-gather)
+  function loadBeacon(){
+    fetch('/api/public/composition/team-gather',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      var b=j&&j.nodes&&j.nodes[0];
+      $('beacon').textContent = (b&&b.when) ? ('📅 '+b.when+(b.by?(' · by '+b.by):'')+(b.note?(' — '+b.note):'')) : 'no gather set yet';
+    }).catch(function(){});
+  }
+  $('setgather').addEventListener('click', function(){
+    var when=prompt('Next gather (e.g. "Sat 19:00 UTC"):',''); if(!when)return; var note=prompt('a note (optional):','')||'';
+    fetch('/api/public/composition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:'team-gather',name:'team-gather',nodes:[{when:when.slice(0,80),by:MYNAME,note:note.slice(0,120)}]})})
+      .then(function(r){return r.json();}).then(function(){ toast('📅 gather time set'); loadBeacon(); }).catch(function(){ toast('save failed'); });
+  });
+  // TA5 — sound prefs
+  function renderSnd(){ $('sndtog').textContent = (window.Chime&&Chime.isMuted&&Chime.isMuted())?'🔕 Sounds off':'🔔 Sounds on'; }
+  $('sndtog').addEventListener('click', function(){ if(window.Chime){ Chime.setMuted(!Chime.isMuted()); if(!Chime.isMuted())Chime.ping(); } renderSnd(); });
+
+  var _start=$('start'); _start.addEventListener('click', function(){ setTimeout(function(){ loadBeacon(); renderSnd(); }, 100); });
   if($('namein'))$('namein').value=MYNAME;
 })();
 </script>

@@ -7,13 +7,15 @@
 (function (root) {
   'use strict';
   var ctx = null, muted = false;
+  try { muted = (typeof localStorage !== 'undefined') && localStorage.getItem('ff_muted') === '1'; } catch(e){}   // remembered pref
   function ac(){
     if (typeof window === 'undefined') return null;
     if (!ctx){ try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ ctx = null; } }
     return ctx;
   }
   function unlock(){ var c = ac(); if (c && c.state === 'suspended' && c.resume) c.resume(); }
-  function setMuted(m){ muted = !!m; }
+  function setMuted(m){ muted = !!m; try { localStorage.setItem('ff_muted', muted ? '1' : '0'); } catch(e){} }
+  function isMuted(){ return muted; }
   // one shaped tone
   function tone(freq, startAt, dur, type, gain){
     var c = ac(); if (!c || muted) return;
@@ -30,7 +32,7 @@
   function summon(){ unlock(); tone(880, 0, 0.12, 'triangle', 0.13); tone(880, 0.18, 0.12, 'triangle', 0.13); tone(1175, 0.36, 0.26, 'triangle', 0.14); } // rally
   function ping(){ unlock(); tone(1320, 0, 0.09, 'sine', 0.08); }   // soft generic
 
-  var API = { unlock: unlock, join: join, leave: leave, summon: summon, ping: ping, setMuted: setMuted, tone: tone };
+  var API = { unlock: unlock, join: join, leave: leave, summon: summon, ping: ping, setMuted: setMuted, isMuted: isMuted, tone: tone };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Chime = API;
 
   // self-test (node): functions exist + are no-ops without a browser AudioContext (no throw)
