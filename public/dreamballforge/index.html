@@ -49,6 +49,8 @@
   <button data-t="media" title="upload media onto the active onion layer">☁ Media</button>
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
   <button data-t="undo" title="remove last">🗑 Undo</button>
+  <button data-t="save" title="save this dream composition">💾 Save</button>
+  <button data-t="load" title="reopen a saved dream">📂 Load</button>
   <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
@@ -105,15 +107,16 @@
     var R=SKY_LAYERS[activeSky], fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
     var pos=SKY_C.clone().add(fwd.multiplyScalar(R));
     var sz=R*0.55, m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz), new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
-    m.position.copy(pos); m.lookAt(SKY_C); m.userData={skyMedia:true,layer:activeSky};
-    skyGroup.add(m); skyMedia.push(m); toast('🖼 media on layer '+(activeSky+1));
+    m.position.copy(pos); m.lookAt(SKY_C); m.userData={skyMedia:true,layer:activeSky,url:null};
+    skyGroup.add(m); skyMedia.push(m); toast('🖼 media on layer '+(activeSky+1)); return m;
   }
   function uploadToSky(){
     var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
     inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f)return; if(f.size>25*1024*1024){toast('too big (25MB)');return;}
       toast('uploading '+f.name+'…'); var url=URL.createObjectURL(f), img=new Image();
-      img.onload=function(){ var t=new THREE.Texture(img); t.needsUpdate=true; placeOnSky(t); URL.revokeObjectURL(url);
-        var rd=new FileReader(); rd.onload=function(){ fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type,dataBase64:String(rd.result).split(',')[1]})}).catch(function(){}); }; rd.readAsDataURL(f); };
+      img.onload=function(){ var t=new THREE.Texture(img); t.needsUpdate=true; var m=placeOnSky(t); URL.revokeObjectURL(url);
+        // upload to get a persistable URL so the sky-media survives save/load + is shareable
+        var rd=new FileReader(); rd.onload=function(){ fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type,dataBase64:String(rd.result).split(',')[1]})}).then(function(r){return r.json();}).then(function(j){ if(j&&j.url&&m)m.userData.url=j.url; }).catch(function(){}); }; rd.readAsDataURL(f); };
       img.src=url; };
     inp.click();
   }
@@ -128,7 +131,7 @@
     var col=new THREE.Color('hsl('+(hue%360)+',75%,62%)');
     var b=new THREE.Mesh(new THREE.SphereGeometry(.28,18,18),new THREE.MeshStandardMaterial({color:col,emissive:col.clone().multiplyScalar(.3),transparent:true,opacity:.92}));
     var halo=new THREE.Mesh(new THREE.SphereGeometry(.4,12,12),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.22})); b.add(halo);
-    b.position.set(pos[0],pos[1],pos[2]); b.userData={dreamball:true,id:id}; scene.add(b); return b;
+    b.position.set(pos[0],pos[1],pos[2]); b.userData={dreamball:true,id:id,h:hue}; scene.add(b); return b;
   }
   function netObj(action,od){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(Net.buildObjectSync(action,od))); }
   function composeBall(from){
@@ -147,6 +150,41 @@
       else { for(var i=balls.length-1;i>=0;i--){ if(balls[i].userData.id===od.id){ scene.remove(balls[i]); balls.splice(i,1); break; } } } }
   }
 
+  // ── composition save/load (SCENE-PACKAGE / roadmap #4): dreamballs + sky-media -> reopenable package ──
+  function serializeScene(){
+    var nodes=[];
+    function pushBall(b){ var p=b.position; nodes.push({kind:'ball',id:b.userData.id,h:b.userData.h||0,pos:[p.x,p.y,p.z]}); }
+    balls.forEach(pushBall); for(var k in remoteBalls) pushBall(remoteBalls[k]);
+    skyMedia.forEach(function(m){ if(m.userData.url){ var p=m.position; nodes.push({kind:'sky',layer:m.userData.layer||0,url:m.userData.url,pos:[p.x,p.y,p.z]}); } });
+    return nodes;
+  }
+  function rebuildScene(nodes){
+    balls.forEach(function(b){scene.remove(b);}); balls=[]; ballCount=0;
+    for(var k in remoteBalls){ scene.remove(remoteBalls[k]); } remoteBalls={};
+    skyMedia.forEach(function(m){ skyGroup.remove(m); }); skyMedia=[];
+    (nodes||[]).forEach(function(n){
+      if(n.kind==='ball'){ balls.push(buildBall(n.id||('ball-load-'+(++ballCount)), n.h||0, n.pos||[0,1.5,0])); }
+      else if(n.kind==='sky' && n.url){ new THREE.TextureLoader().load(n.url, function(t){
+        var R=SKY_LAYERS[n.layer||0]||4, sz=R*0.55, m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz), new THREE.MeshBasicMaterial({map:t,transparent:true,side:THREE.DoubleSide}));
+        var p=n.pos||[0,1.4,-R]; m.position.set(p[0],p[1],p[2]); m.lookAt(SKY_C); m.userData={skyMedia:true,layer:n.layer||0,url:n.url}; skyGroup.add(m); skyMedia.push(m);
+      }); }
+    });
+  }
+  function saveComposition(){
+    var name=prompt('name this dream composition:','dream-'+String(Date.now()).slice(-5)); if(!name)return;
+    var slug='dreamballforge-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    fetch('/api/public/composition',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:slug,name:name,nodes:serializeScene()})})
+      .then(function(r){return r.json();}).then(function(j){ toast(j&&j.success?('💾 saved '+j.count+' nodes'):'save failed'); }).catch(function(){ toast('save failed'); });
+  }
+  function loadComposition(){
+    fetch('/api/public/composition').then(function(r){return r.json();}).then(function(j){
+      var mine=(j.compositions||[]).filter(function(s){return s.indexOf('dreamballforge-')===0;});
+      if(!mine.length){ toast('no saved dreams yet'); return; }
+      var s=prompt('load which dream?\n· '+mine.join('\n· '), mine[mine.length-1]); if(!s)return;
+      fetch('/api/public/composition/'+encodeURIComponent(s)).then(function(r){return r.json();}).then(function(d){ rebuildScene(d.nodes||[]); toast('📂 loaded '+(d.nodes||[]).length+' nodes'); }).catch(function(){ toast('load failed'); });
+    }).catch(function(){ toast('load failed'); });
+  }
+
   function bind(){
     var cv=$('c');
     cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
@@ -155,7 +193,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall(); else if(v==='chat'&&chat)chat.toggle();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
