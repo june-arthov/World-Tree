@@ -11,7 +11,7 @@
 
 	async function load() {
 		const { data } = await api.api.wishlist.get();
-		if (data) items = data as Row[];
+		if (data) items = data as unknown as Row[]; // wire JSON: createdAt is a string, Eden infers Date
 	}
 
 	async function add() {
