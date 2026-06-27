@@ -139,10 +139,15 @@
   <button data-t="percy" title="ask Percy to perceive">🐝 Percy</button>
   <button data-t="layers" title="toggle field overlay + ground">👁 Layers</button>
   <button data-t="oracle" title="commune with Alethia, Oracle of the World-Tree">🔥 Oracle</button>
+  <button data-t="glbout" title="export the field as a portable .glb">📦↓</button>
+  <button data-t="glbin" title="import a .glb model into the field">📦↑</button>
   <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/GLTFExporter.js?v=1"></script>
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/glb.js?v=1"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
@@ -444,8 +449,10 @@
     if(!blocksGroup){ blocksGroup=new THREE.Group(); scene.add(blocksGroup); }
     var p=new THREE.Vector3(); if(from && from.getWorldPosition) from.getWorldPosition(p); else if(camera) camera.getWorldPosition(p);
     var b=makeBlock(type, 'block-'+(++blockCount)); b.position.copy(p);
+    b.userData.netId=(myId||'me')+'-block-'+blockCount;
     blocksGroup.add(b); placedStack.push({ kind:'block', obj:b, group:blocksGroup });
     regNode(b.userData.id, 'block', type+' '+blockCount, b);
+    ffNetObj('add',{ scape:SCAPE, id:b.userData.netId, kind:'block', type:type, pos:[p.x,p.y,p.z] });   // peers see your block
     toast('🧱 '+type+' placed ('+blockCount+')');
   }
   // ── P4: save / load the composition (a Scene Package) ──
@@ -484,6 +491,39 @@
     });
     renderTree();
   }
+  // ── GLB import/export (roadmap #2): portable scene package of the placed field ──
+  function exportGLB(){
+    if(!window.GLB){ toast('glb not ready'); return; }
+    var grp=new THREE.Group();
+    if(blocksGroup) blocksGroup.children.forEach(function(o){ grp.add(o.clone()); });
+    if(pinsGroup) pinsGroup.children.forEach(function(o){ grp.add(o.clone()); });
+    if(!grp.children.length){ toast('place a block first'); return; }
+    toast('📦 exporting '+grp.children.length+' objects…');
+    GLB.exportGroup(THREE, grp, 'farmfield-'+String(Date.now()).slice(-6)+'.glb', function(e){ toast(e?('export failed: '+e.message):'📦 .glb downloaded'); });
+  }
+  function importGLB(){
+    if(!window.GLB){ toast('glb not ready'); return; }
+    var inp=document.createElement('input'); inp.type='file'; inp.accept='.glb,.gltf,model/gltf-binary';
+    inp.onchange=function(){ var f=inp.files&&inp.files[0]; if(!f) return; toast('importing '+f.name+'…');
+      GLB.importFile(THREE, f, function(obj){ if(!obj){ toast('import: empty'); return; }
+        var fwd=new THREE.Vector3(); camera.getWorldDirection(fwd); var at=camera.getWorldPosition(new THREE.Vector3()).add(fwd.multiplyScalar(4));
+        obj.position.copy(at); scene.add(obj); toast('📦 imported '+f.name); },
+        function(err){ toast('import failed: '+(err&&err.message||'')); }); };
+    inp.click();
+  }
+  // ── Block MP-sync (roadmap #3, extended to FarmForge — additive; local behavior unchanged) ──
+  var ffRemoteGroup=null, ffRemote={};
+  function ffNetObj(action, od){ if(ws && ws.readyState===1) ws.send(JSON.stringify({ type:'room-object-sync', action:action, objectData:od })); }
+  function ffApplyRemote(action, od){
+    if(!od || od.scape!==SCAPE) return;
+    if(!ffRemoteGroup){ ffRemoteGroup=new THREE.Group(); scene.add(ffRemoteGroup); }
+    if(action==='add' && !ffRemote[od.id]){
+      var o;
+      if(od.kind==='block'){ o=makeBlock(od.type||'cube', od.id); }
+      else { o=new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,12,12), new THREE.MeshBasicMaterial({color:0xffd86a}))); }
+      if(od.pos) o.position.set(od.pos[0],od.pos[1],od.pos[2]); ffRemoteGroup.add(o); ffRemote[od.id]=o;
+    } else if(action==='remove'){ var r=ffRemote[od.id]; if(r){ ffRemoteGroup.remove(r); delete ffRemote[od.id]; } }
+  }
   // ── BLOCK-SYSTEM P2: the scene tree (folders + blocks + pins) — ScenePackage.children, touchable ──
   var sceneTree = {}, activeFolder = null, selectedId = null, folderCount = 0;
   function regNode(id, kind, name, obj){ sceneTree[id] = { id:id, kind:kind, name:name, parent:activeFolder, obj:obj }; renderTree(); }
@@ -514,6 +554,7 @@
   }
   function place(from){ if(placeMode==='block') placeBlock(BLOCK_TYPES[blockTypeIdx], from); else placePin(from); }
   function undoLast(){ var last=placedStack.pop(); if(!last){ toast('nothing to undo'); return; } last.group.remove(last.obj);
+    if(last.obj.userData && last.obj.userData.netId) ffNetObj('remove',{ scape:SCAPE, id:last.obj.userData.netId });
     if(last.kind==='pin') pinCount=Math.max(0,pinCount-1); else blockCount=Math.max(0,blockCount-1); toast('🗑 removed '+last.kind); }
   function pinLabel(text){
     var cv=document.createElement('canvas'); cv.width=192; cv.height=48; var c=cv.getContext('2d');
@@ -532,9 +573,10 @@
     pin.add(new THREE.Mesh(new THREE.SphereGeometry(0.3,12,12), new THREE.MeshBasicMaterial({color:0xffd86a,transparent:true,opacity:0.28})));
     pin.add(new THREE.Mesh(new THREE.ConeGeometry(0.09,0.5,10), new THREE.MeshBasicMaterial({color:0xffd86a})).translateY(-0.4));
     pin.add(pinLabel('Pin '+(++pinCount)));
-    pin.position.copy(p); pinsGroup.add(pin);
+    pin.position.copy(p); pin.userData.netId=(myId||'me')+'-pin-'+pinCount; pinsGroup.add(pin);
     placedStack.push({ kind:'pin', obj:pin, group:pinsGroup });
     regNode('pin-'+pinCount, 'pin', 'Pin '+pinCount, pin);
+    ffNetObj('add',{ scape:SCAPE, id:pin.userData.netId, kind:'pin', pos:[p.x,p.y,p.z] });
     toast('📍 Pin '+pinCount+' placed');
   }
   function toggleLayers(){
@@ -558,6 +600,8 @@
       else if(v==='percy'){ percySpoke=22; percyPerceive(0); }
       else if(v==='layers') toggleLayers();
       else if(v==='oracle'){ if(oracle) oracle.open(); }
+      else if(v==='glbout'){ exportGLB(); }
+      else if(v==='glbin'){ importGLB(); }
       else if(v==='chat'){ if(chat) chat.toggle(); }
       else if(v==='voice') voiceToggle(b);
     });
@@ -631,6 +675,7 @@
       else if (d.type==='player-leave'){ removePeer(d.playerId); }
       else if (d.type==='player-move' && d.playerId!==myId){ movePeer(d.playerId,d.position,d.rotation,d.animState,d.xr); }
       else if (d.type==='room-chat'){ if(chat) chat.recv({id:d.playerId,name:d.playerName,text:d.text,self:d.playerId===myId}); }
+      else if (d.type==='room-object-sync' && d.playerId!==myId){ ffApplyRemote(d.action, d.objectData); }
       // voice signaling (spatial roomscape)
       else if (d.type==='voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid,true); }); }
       else if (d.type==='voice-peer-left'){ closePc(d.uid); }
