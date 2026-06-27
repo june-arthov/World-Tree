@@ -41,3 +41,8 @@ identity-backup-*.tar.gz
 undefined.tmp
 blender-config/.config/pulse/
 _backups/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
