@@ -76,6 +76,7 @@
 <script src="/farmforge/lib/doors.js?v=8"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/devpanel.js?v=1"></script>
+<script src="/farmforge/lib/pulse.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=2"></script>
 <script>
@@ -245,6 +246,7 @@
       if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck','GLB'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var k in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.DevPanel)DevPanel.mount({toast:toast});
+      if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.dreamball;},netSend:function(a,od){netObj(a,od);}});
