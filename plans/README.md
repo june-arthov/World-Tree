@@ -26,3 +26,4 @@ This deck is the *vision layer* over it. The law: one contract · one rig · per
 with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's crypto.
 - [16_dingdong_pattern.md](16_dingdong_pattern.md) — 🌀 revive dingdong's good ideas: portals to Dongiverse/Dingaverse (live) + adopt transition→dashboard→3D pattern; SvelteKit build stays off-limits.
 - [17_node_vr_programming.md](17_node_vr_programming.md) — 🧀 VR Swiss Cheese fold — node-VR programming reconciled to r128 (concepts not TS stack); NV1-NV6, authors the wishing tree; src in rnd/VR-SWISS-CHEESE-PROTOCOL.md
+- [18_ballroomdevterm.md](18_ballroomdevterm.md) — 🖥 dev-cockpit scape: devterm iframe + node-VR tools + MP composition (BDV1-3 shipped; BDV4 verbs / BDV5 bridge next)
