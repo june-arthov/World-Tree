@@ -15,6 +15,9 @@ standing on the box**. Start with the master; each `0N_*.md` keeps the dream on 
 - [08_open_sky_manifesto.md](08_open_sky_manifesto.md) — 📜 the law we hold; publish page next.
 - [09_gps_greenfield_bridge.md](09_gps_greenfield_bridge.md) — 🟢 coord bridge built+tested; units next.
 - [10_terminal_always_on.md](10_terminal_always_on.md) — 🟢 ttyd+tmux+POEM live; command-menu next.
+- [11_characters_council.md](11_characters_council.md) — 🟢 all six Council minds already real (Alicia = **Alethia**); canonize lore over the agents.
+- [12_talkshow_radio_scapes.md](12_talkshow_radio_scapes.md) — 🟡 radio (`pirate-radio.js`) + social scapes built; talk-show + channel-surf next.
+- [13_front_door.md](13_front_door.md) — 🎯 **Phase #2** — onboarding/identity/share; pieces real but disconnected; build after the verify pass.
 
 **Authoritative build order** stays `game-workspace/farmforge/rnd/MASTER-ROADMAP.md` (the wire-queue).
 This deck is the *vision layer* over it. The law: one contract · one rig · per-scape presence · verify
