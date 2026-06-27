@@ -54,6 +54,7 @@
   <button data-t="term" title="open the dev terminal panel">🖥 Terminal</button>
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
   <button data-t="chat" title="world-tree channel (@merlin)">💬 Chat</button>
+  <button data-t="edit" title="edit mode — move/scale/delete a node (synced)">✎ Edit</button>
   <button data-t="clear" title="clear my nodes">🗑 Clear</button>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
@@ -73,6 +74,7 @@
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=8"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
+<script src="/farmforge/lib/edit.js?v=2"></script>
 <script>
 (function(){
   'use strict';
@@ -81,7 +83,7 @@
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],chat=null,doors=null;
-  var nodes={},wires={},nodeCount=0,wireCount=0,selId=null,termLoaded=false;
+  var nodes={},wires={},nodeCount=0,wireCount=0,selId=null,termLoaded=false,edit=null;
   var PCOL={number:0x44ff44,string:0x4444ff,boolean:0xff4444,vector3:0xffff44,object:0xff44ff,event:0xff8844,flow:0x44ffff,wish:0x9effa0,any:0xffffff};
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
@@ -166,7 +168,8 @@
     if(!od||od.scape!==SCAPE)return;
     if(action==='add'&&od.kind==='node'&&!nodes[od.id]){ buildNode(od.id,od.label,od.type,od.pos||[0,1.3,-3]); }
     else if(action==='add'&&od.kind==='wire'){ drawWire(od.id,od.from,od.to); }
-    else if(action==='remove'&&od.kind==='node'){ if(nodes[od.id]){scene.remove(nodes[od.id].g);delete nodes[od.id];} }
+    else if(action==='remove'){ if(nodes[od.id]){scene.remove(nodes[od.id].g);delete nodes[od.id];} }   // node remove (kind optional; edit gizmo omits it)
+    else if(action==='update'&&od.id&&nodes[od.id]){ var g=nodes[od.id].g; if(od.pos)g.position.set(od.pos[0],od.pos[1],od.pos[2]); if(od.rot)g.rotation.set(od.rot[0],od.rot[1],od.rot[2]); if(typeof od.scale==='number')g.scale.setScalar(od.scale); }
   }
 
   // ── devterm in-scene panel ──
@@ -179,6 +182,7 @@
   function bind(){
     var cv=$('c');
     cv.addEventListener('pointerdown',function(e){
+      if(edit&&edit.isBusy())return;   // edit-mode owns the tap (select/move); yield wire-tap + look
       // raycast nodes first; if hit, tap it and DON'T start look-drag
       var r=cv.getBoundingClientRect(),v2=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
       var ray=new THREE.Raycaster();ray.setFromCamera(v2,camera);var hits=ray.intersectObjects(Object.keys(nodes).map(function(k){return nodes[k].g;}),true);
@@ -190,7 +194,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='node')spawnNode(); else if(v==='wish')spawnWish(); else if(v==='term')toggleTerm(); else if(v==='voice')voiceToggle(b); else if(v==='chat'&&chat)chat.toggle(); else if(v==='clear')clearMine();});
+      if(v==='node')spawnNode(); else if(v==='wish')spawnWish(); else if(v==='term')toggleTerm(); else if(v==='voice')voiceToggle(b); else if(v==='chat'&&chat)chat.toggle(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='clear')clearMine();});
     $('term-x').addEventListener('click',toggleTerm);
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
@@ -206,6 +210,7 @@
       if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var v in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
+      if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.node;},netSend:function(a,od){netObj(a,od);}});
       setInterval(status,1200);
     });
   }

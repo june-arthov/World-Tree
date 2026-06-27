@@ -87,7 +87,8 @@
       sync();
     });
 
-    return { toggle: toggle, arm: arm, deselect: deselect, applyPatch: applyPatch };
+    return { toggle: toggle, arm: arm, deselect: deselect, applyPatch: applyPatch,
+             isBusy: function(){ return armed || !!sel; } };   // host can yield taps while editing
   }
 
   var API = { mount: mount, applyPatch: applyPatch };
