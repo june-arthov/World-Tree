@@ -18,13 +18,18 @@
     { key:'start',          url:'/start',          label:'✦ All Worlds' }
   ];
 
+  var FOLLOW = '⁣wtfollow⁣';   // invisible control prefix piggybacked on room-chat
+
   function mount(opts){
     opts = opts || {};
     if (typeof document === 'undefined') return null;
     var current = opts.current || '';
     var peers = opts.peers || function(){ return {}; };
     var toast = opts.toast || function(){};
-    var busy = false;
+    var send = opts.send || null;          // room-chat sender (for "move together")
+    var myName = opts.name || 'a dreamer';
+    var bringEveryone = false, busy = false;
+    function labelFor(key){ for (var i=0;i<WORLDS.length;i++){ if (WORLDS[i].key===key) return WORLDS[i].label; } return key; }
 
     var css = document.createElement('style');
     css.textContent = [
@@ -55,7 +60,12 @@
       c[current] = (c[current]||0) + 1;   // include self
       return c;
     }
-    function go(url){ if (busy) return; busy = true; toast('🌀 traveling…'); setTimeout(function(){ location.href = url; }, 300); }
+    function go(url, key){
+      if (busy) return; busy = true;
+      if (bringEveryone && send && key){ try { send(FOLLOW + JSON.stringify({ url: url, scape: key, name: myName })); } catch(e){} toast('🫂 bringing everyone to ' + labelFor(key)); }
+      else toast('🌀 traveling…');
+      setTimeout(function(){ location.href = url; }, bringEveryone ? 550 : 300);   // let the follow signal flush
+    }
     function render(){
       var c = counts();
       var html = '<h4>🌀 WORLDS — travel together</h4>';
@@ -63,18 +73,48 @@
         var here = w.key === current;
         var n = c[w.key];
         var pop = (typeof n === 'number') ? ('<span class="pop">👥 ' + n + '</span>') : (here ? '' : '<span class="pop" style="color:#6a7689">—</span>');
-        html += '<div class="w'+(here?' here':'')+'" data-url="'+w.url+'" data-here="'+here+'">' +
+        html += '<div class="w'+(here?' here':'')+'" data-url="'+w.url+'" data-key="'+w.key+'" data-here="'+here+'">' +
           '<span class="lbl">'+w.label+'</span>' + pop +
           (here ? ' <span class="here-tag">you are here</span>' : '') + '</div>';
       });
+      if (send) html += '<label style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12px;color:#c6a6ff;cursor:pointer">' +
+        '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>';
       panel.innerHTML = html;
+      var bring = panel.querySelector('#wt-bring'); if (bring) bring.addEventListener('change', function(){ bringEveryone = bring.checked; });
       Array.prototype.forEach.call(panel.querySelectorAll('.w'), function(el){
-        el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url); });
+        el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url, el.dataset.key); });
       });
     }
     btn.addEventListener('click', function(){ var s = !panel.classList.contains('show'); panel.classList.toggle('show', s); if (s) render(); });
     var iv = setInterval(function(){ if (panel.classList.contains('show')) render(); }, 1500);
-    return { render: render, go: go, stop: function(){ clearInterval(iv); }, WORLDS: WORLDS };
+
+    // ── "move together": intercept a follow-control piggybacked on room-chat ──
+    // The scape calls doors.onChat(msg) for every room-chat; returns true if it was a
+    // control message (so the scape does NOT render it as chat). Shows a Follow banner.
+    function onChat(msg){
+      if (!msg || typeof msg.text !== 'string' || msg.text.indexOf(FOLLOW) !== 0) return false;
+      if (msg.self) return true;   // swallow my own echoed follow signal
+      var data; try { data = JSON.parse(msg.text.slice(FOLLOW.length)); } catch(e){ return true; }
+      if (!data || !data.url || data.scape === current) return true;   // already there
+      followBanner(data.name || (msg.name||'a dreamer'), data.scape, data.url);
+      return true;
+    }
+    var banner = null;
+    function followBanner(who, scape, url){
+      if (banner) banner.remove();
+      banner = document.createElement('div');
+      banner.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:48;display:flex;gap:9px;align-items:center;' +
+        'background:rgba(20,12,40,.96);border:1px solid #a06bff;border-radius:12px;padding:10px 13px;color:#eaf3ff;font:13px system-ui;box-shadow:0 10px 36px rgba(0,0,0,.6);';
+      banner.innerHTML = '<span>🫂 <b>'+(''+who).replace(/[<>]/g,'')+'</b> → '+labelFor(scape)+'</span>' +
+        '<button id="wt-follow" style="background:linear-gradient(#a06bff,#6a3ad0);color:#fff;border:none;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer">follow</button>' +
+        '<button id="wt-stay" style="background:#1b1f2b;color:#9fb0c8;border:1px solid #2f3a4a;border-radius:8px;padding:7px 10px;cursor:pointer">stay</button>';
+      document.body.appendChild(banner);
+      banner.querySelector('#wt-follow').addEventListener('click', function(){ go(url); });
+      banner.querySelector('#wt-stay').addEventListener('click', function(){ banner.remove(); banner = null; });
+      setTimeout(function(){ if (banner){ banner.remove(); banner = null; } }, 12000);
+    }
+
+    return { render: render, go: go, onChat: onChat, stop: function(){ clearInterval(iv); }, WORLDS: WORLDS };
   }
   var API = { mount: mount, WORLDS: WORLDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Doors = API;

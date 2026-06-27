@@ -70,7 +70,7 @@
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/verify.js?v=1"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
-<script src="/farmforge/lib/doors.js?v=1"></script>
+<script src="/farmforge/lib/doors.js?v=2"></script>
 <script>
 (function(){
   'use strict';
@@ -80,7 +80,7 @@
   CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
-  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={};
+  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={},doors=null;
   var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -234,7 +234,7 @@
       if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
       if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck','GLB'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var k in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
-      if(window.Doors)Doors.mount({current:SCAPE,peers:function(){return peers;},toast:toast});
+      if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       setInterval(status,1200);
     });
   }
@@ -261,7 +261,7 @@
       else if(n.kind==='join'){ ensurePeer(n.id,n.name); }
       else if(n.kind==='leave'){ removePeer(n.id); }
       else if(n.kind==='move' && n.id!==myId){ movePeer(n.id,n.position,n.rotation,n.animState,n.xr); }
-      else if(n.kind==='chat'){ if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId}); }
+      else if(n.kind==='chat'){ var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId}; if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm); }
       else if(n.kind==='object' && n.id!==myId){ applyRemoteObj(n.action,n.objectData); }
       else handleVoice(d);
     };
