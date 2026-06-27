@@ -728,3 +728,87 @@
     window.addEventListener('offline', poll);
   });
 })();
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * 💬 WORLD-TREE CHANNEL (wishlist #39) — the devterm joins the SAME room-chat
+ * channel as the scapes (ballroom/farmforge/dreamballforge), so terminal +
+ * worlds share one networked channel. Uses the verified server verbs:
+ * guest auth -> join-room world-tree-dojo -> room-chat (incl. the @merlin
+ * real-AI summon). The "radio channel" uniting every surface.
+ * ───────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+  function ready(fn){ if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]; }); }
+  ready(function () {
+    var NAME = (function(){ try { var n = localStorage.getItem('ff_name'); if (n) return n; } catch(e){}
+      var g = 'devterm·' + Math.floor(Math.random()*900+100); try { localStorage.setItem('ff_name', g); } catch(e){} return g; })();
+
+    var css = document.createElement('style');
+    css.textContent = [
+      '#dt-chat-btn{position:fixed;right:14px;bottom:calc(86px + var(--dt-bar-h,0px));z-index:2147483645;cursor:pointer;',
+        'background:linear-gradient(#222838,#171c28);color:#9fe6ff;border:2px solid #3a465c;border-radius:12px;',
+        'font-size:16px;font-weight:700;padding:8px 11px;box-shadow:0 3px 0 #0c1018;}',
+      '#dt-chat-btn:active{transform:translateY(3px);box-shadow:0 0 0 #0c1018;}',
+      '#dt-chat-btn .dt-unseen{background:#ff5a85;color:#fff;border-radius:8px;font-size:10px;padding:0 4px;margin-left:3px;}',
+      '#dt-chat-pop{position:fixed;right:14px;bottom:calc(132px + var(--dt-bar-h,0px));z-index:2147483646;display:none;',
+        'flex-direction:column;width:min(86vw,320px);background:rgba(10,14,24,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);',
+        'border:1px solid rgba(111,216,255,.35);border-radius:13px;overflow:hidden;font-family:system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.6);}',
+      '#dt-chat-pop.dt-show{display:flex;}',
+      '#dt-chat-pop .h{display:flex;justify-content:space-between;align-items:center;padding:7px 11px;background:rgba(111,216,255,.08);font-size:11px;letter-spacing:1px;color:#9fe6ff;}',
+      '#dt-chat-pop .h b{color:#cfe9ff;} #dt-chat-pop .x{cursor:pointer;color:#6a7689;font-size:14px;}',
+      '#dt-chat-log{max-height:42vh;overflow-y:auto;padding:8px 11px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.35;color:#dfeeff;}',
+      '#dt-chat-log .m .n{font-weight:700;color:#6fd8ff;} #dt-chat-log .m.me .n{color:#9effa0;}',
+      '#dt-chat-log .m.merlin{background:rgba(160,107,255,.12);border-left:2px solid #a06bff;padding:3px 6px;border-radius:5px;} #dt-chat-log .m.merlin .n{color:#c6a6ff;}',
+      '#dt-chat-log .sys{color:#6a7689;font-style:italic;font-size:11px;}',
+      '#dt-chat-in{display:flex;gap:6px;padding:8px;border-top:1px solid rgba(111,216,255,.18);}',
+      '#dt-chat-in input{flex:1;background:#0e1018;color:#eaf3ff;border:1px solid #2a3142;border-radius:9px;padding:8px 10px;font:13px system-ui;}',
+      '#dt-chat-in button{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:none;border-radius:9px;padding:0 12px;font-weight:800;cursor:pointer;}'
+    ].join('');
+    document.head.appendChild(css);
+
+    var btn = document.createElement('div'); btn.id = 'dt-chat-btn'; btn.innerHTML = '💬';
+    var pop = document.createElement('div'); pop.id = 'dt-chat-pop';
+    pop.innerHTML = '<div class="h"><span>💬 <b>CHANNEL</b> · world-tree</span><span class="x">▾</span></div>' +
+      '<div id="dt-chat-log"></div>' +
+      '<div id="dt-chat-in"><input maxlength="800" placeholder="say something… (@merlin to ask)" /><button>➤</button></div>';
+    document.body.appendChild(btn); document.body.appendChild(pop);
+    var log = pop.querySelector('#dt-chat-log'), input = pop.querySelector('#dt-chat-in input');
+    var unseen = 0, myId = null;
+
+    function badge(){ btn.innerHTML = '💬' + (unseen ? '<span class="dt-unseen">' + unseen + '</span>' : ''); }
+    function line(html, cls){ var d = document.createElement('div'); d.className = 'm' + (cls?' '+cls:''); d.innerHTML = html;
+      log.appendChild(d); log.scrollTop = log.scrollHeight; while (log.children.length > 80) log.removeChild(log.firstChild); }
+    function sys(t){ line('<span class="sys">' + esc(t) + '</span>'); }
+    function recv(m){ var merlin = /merlin/i.test(m.name||''); var cls = m.self?'me':(merlin?'merlin':'');
+      line('<span class="n">' + esc(m.name||'dreamer') + ':</span> ' + esc(m.text||''), cls);
+      if (!pop.classList.contains('dt-show')){ unseen++; badge(); } }
+
+    // ── WS to the same room as the scapes ──
+    var ws = null, ready2 = false;
+    function connect(){
+      if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+      try { ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://') + location.host); } catch(e){ sys('channel offline'); return; }
+      ws.onopen = function(){ var t; try { t = localStorage.getItem('vps_token'); } catch(e){}
+        ws.send(JSON.stringify(t ? {type:'auth',token:t} : {type:'auth',guest:true,password:'worldtree'})); };
+      ws.onmessage = function(ev){ var d; try { d = JSON.parse(ev.data); } catch(e){ return; }
+        if (d.type==='init'||d.type==='auth-ok'){ myId = d.userId||d.yourId; ready2 = true;
+          ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:NAME,avatarConfig:{}})); sys('joined the world-tree channel as ' + NAME); }
+        else if (d.type==='room-chat'){ recv({ id:d.playerId, name:d.playerName, text:d.text, self:d.playerId===myId }); }
+      };
+      ws.onclose = function(){ ready2 = false; sys('channel dropped — will retry on next open'); };
+    }
+    function fire(){ var t = (input.value||'').trim(); if (!t) return; input.value = '';
+      if (ws && ready2 && ws.readyState===1) ws.send(JSON.stringify({type:'room-chat', text:t}));
+      else { sys('reconnecting…'); connect(); } }
+    pop.querySelector('#dt-chat-in button').addEventListener('click', fire);
+    input.addEventListener('keydown', function(e){ if (e.key==='Enter'){ e.preventDefault(); fire(); } });
+    pop.querySelector('.x').addEventListener('click', function(){ pop.classList.remove('dt-show'); });
+    btn.addEventListener('click', function(){
+      var show = !pop.classList.contains('dt-show');
+      pop.classList.toggle('dt-show', show);
+      if (show){ unseen = 0; badge(); connect(); setTimeout(function(){ input.focus(); }, 50); }
+    });
+    badge();
+  });
+})();
