@@ -44,6 +44,7 @@
     <div class="badge">World-Tree OS</div>
     <h1>🎴 Xibu Dojo</h1>
     <div class="tag">A shared 3D world you can walk into — from a link.</div>
+    <a id="online" href="/lobby" style="display:inline-block;margin-top:8px;text-decoration:none;background:rgba(20,40,26,.7);border:1px solid rgba(110,255,160,.4);color:#9effa0;border-radius:20px;padding:5px 13px;font-size:.82rem;font-weight:600;">● checking who's around…</a>
   </div>
 
   <p class="lead">No app, no install. <b>Open a link and you're inside</b> — walking through rooms,
@@ -121,5 +122,18 @@
 
   <footer>xibudojo.com · share this page to bring someone in</footer>
 </div>
+<script>
+(function(){
+  var el=document.getElementById('online'); if(!el)return;
+  function poll(){
+    fetch('/api/public/online',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+      if(!j){return;} var n=j.inWorld||0;
+      if(n<=0) el.innerHTML='● be the first in — open the lobby →';
+      else { var names=(j.names||[]).slice(0,5).join(', '); el.innerHTML='🟢 <b>'+n+'</b> in the world now'+(names?(' · '+names.replace(/[<>]/g,'')):'')+' — join →'; }
+    }).catch(function(){});
+  }
+  poll(); setInterval(poll,5000);
+})();
+</script>
 </body>
 </html>

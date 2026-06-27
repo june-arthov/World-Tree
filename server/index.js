@@ -137,6 +137,15 @@ app.get('/api/public/cloud', (req, res) => {
   res.json({ endpoint: sc.endpoint || '', bucketName: sc.bucketName || '', syncInterval: sc.syncInterval || 'manual' });
 });
 
+// Who's online (team-assemble TA4): live count + names in the shared world-tree room.
+// Names only (no ids/ips) — for a "🟢 N online" beacon on the front door + lobby.
+app.get('/api/public/online', (req, res) => {
+  try {
+    const ps = roomPlayers['world-tree-dojo'] || [];
+    res.json({ sockets: wss.clients.size, inWorld: ps.length, names: ps.map(p => (p && p.name) || 'dreamer').slice(0, 50) });
+  } catch (e) { res.json({ sockets: 0, inWorld: 0, names: [] }); }
+});
+
 // Static files
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   etag: true, lastModified: true,
