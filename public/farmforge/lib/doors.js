@@ -18,10 +18,10 @@
     { key:'start',          url:'/start',          label:'✦ All Worlds' }
   ];
 
-  var FOLLOW = '⁣wtfollow⁣';   // invisible control prefix piggybacked on room-chat
-  var SUMMON = '⁣wtsummon⁣';   // "assemble the team" rally signal (cross-scape)
-  var READYCK = '⁣wtreadyck⁣'; // start a ready-check (roll-call)
-  var READY = '⁣wtready⁣';     // "I'm ready" tally vote
+  // control prefixes piggybacked on room-chat (invisible U+2063 sentinel; explicit so the
+  // staging /lobby and the in-scape doors agree byte-for-byte on summon/follow/ready).
+  var Z = String.fromCharCode(0x2063);
+  var FOLLOW = Z+'wtfollow'+Z, SUMMON = Z+'wtsummon'+Z, READYCK = Z+'wtreadyck'+Z, READY = Z+'wtready'+Z;
 
   function mount(opts){
     opts = opts || {};

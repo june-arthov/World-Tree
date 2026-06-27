@@ -159,6 +159,8 @@ app.get('/farm/', (req, res) => res.redirect('/farmforge/'));
 app.get('/dreamballforge', (req, res) => res.redirect('/dreamballforge/'));
 // /ballroom -> fresh standalone ballroom XR (our stack; replaces the white-out SvelteKit one)
 app.get('/ballroom', (req, res) => res.redirect('/ballroom/'));
+// /lobby -> the staging lobby (gather the crew, then enter a world together)
+app.get('/lobby', (req, res) => res.redirect('/lobby/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });

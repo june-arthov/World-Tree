@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🫂 Staging Lobby — World-Tree</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;background:#06070f;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  body{display:flex;align-items:center;justify-content:center;padding:18px;}
+  .card{width:min(94vw,440px);background:rgba(12,16,26,.9);border:1px solid rgba(111,216,255,.3);border-radius:18px;padding:20px;box-shadow:0 16px 50px rgba(0,0,0,.5);}
+  h1{font-size:clamp(1.4rem,5vw,2rem);font-weight:800;background:linear-gradient(90deg,#6fd8ff,#9effa0,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:#9fb0c8;font-size:.85rem;margin-top:2px;}
+  input{margin-top:14px;width:100%;background:#0e0e14;color:#eaf3ff;border:1px solid #2a3142;border-radius:10px;padding:11px 13px;font:15px system-ui;text-align:center;}
+  .big{cursor:pointer;margin-top:14px;width:100%;border:3px solid #bfefff;border-radius:14px;font-weight:900;font-size:1.05rem;padding:13px;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;box-shadow:0 5px 0 #0b5273;transition:transform .08s,box-shadow .08s;}
+  .big:active{transform:translateY(4px);box-shadow:0 0 0 #0b5273;}
+  #live{display:none;}
+  .stat{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;}
+  .stat .q{font-size:1.6rem;font-weight:900;color:#9effa0;}
+  .q.go{color:#ffd86a;}
+  .qlbl{font-size:.75rem;color:#7a8699;letter-spacing:1px;}
+  #roster{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;min-height:30px;}
+  .who{background:#0e1420;border:1px solid #2a3142;border-radius:8px;padding:5px 9px;font-size:.8rem;color:#cfe9ff;}
+  .who.you{border-color:#9effa0;color:#9effa0;}
+  .grp{color:#6fd8ff;font-size:.7rem;letter-spacing:1px;margin:10px 0 5px;}
+  .row{display:flex;gap:7px;flex-wrap:wrap;}
+  .row button{flex:1;min-width:96px;cursor:pointer;border:2px solid #3a465c;border-radius:11px;background:linear-gradient(#222838,#171c28);color:#cfe9ff;font-weight:800;font-size:.9rem;padding:11px;box-shadow:0 3px 0 #0c1018;transition:transform .07s;}
+  .row button:active{transform:translateY(2px);}
+  .row button.on{background:linear-gradient(#9effa0,#2bd04f);color:#053316;border-color:#bfffd2;}
+  #enter{margin-top:11px;width:100%;border:none;border-radius:13px;padding:13px;font-weight:900;font-size:1rem;cursor:pointer;background:linear-gradient(#9effa0,#2bd04f);color:#053316;box-shadow:0 5px 0 #14702a;}
+  #enter:active{transform:translateY(4px);box-shadow:0 0 0 #14702a;}
+  #ready{margin-top:7px;width:100%;border:1px solid #2bd04f;border-radius:11px;padding:10px;font-weight:700;cursor:pointer;background:#102016;color:#9effd8;}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#12141c;border:1px solid rgba(111,216,255,.4);color:#cfe9ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.85rem;}
+  #toast.show{opacity:1;}
+  .note{color:#6a7689;font-size:.72rem;margin-top:10px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="open">
+    <h1>🫂 Staging Lobby</h1>
+    <div class="sub">Gather the crew, then step into a world together. You'll hear each arrival.</div>
+    <input id="namein" placeholder="your name" maxlength="24" />
+    <button class="big" id="start">▶ ENTER THE LOBBY</button>
+    <div class="note">Everyone who opens this link lands here together (room: world-tree-dojo).</div>
+  </div>
+
+  <div id="live">
+    <h1>🫂 Staging Lobby</h1>
+    <div class="stat"><div><span class="q" id="qn">1</span><span style="color:#7a8699">/<span id="qt">8</span></span><div class="qlbl">GATHERED</div></div>
+      <div style="text-align:right"><div id="rc" style="font-size:.8rem;color:#9effd8"></div></div></div>
+    <div id="roster"></div>
+
+    <div class="grp">CALL THE TEAM</div>
+    <div class="row"><button id="summon">📣 Summon</button><button id="readyck">🙋 Ready-check</button></div>
+
+    <div class="grp">DESTINATION</div>
+    <div class="row" id="dests">
+      <button data-url="/ballroom" data-key="ballroom" class="on">💃 Ballroom</button>
+      <button data-url="/farm" data-key="farmforge">🝔 FarmForge</button>
+      <button data-url="/dreamballforge" data-key="dreamballforge">🔮 Dreamball</button>
+    </div>
+    <button id="enter">🫂 ENTER TOGETHER →</button>
+    <button id="ready" style="display:none">✅ I'm ready</button>
+    <div class="note" id="conn">connecting…</div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script src="/farmforge/lib/net.js?v=2"></script>
+<script src="/farmforge/lib/chime.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  var TARGET=8, DEST='/ballroom';
+  var Z=String.fromCharCode(0x2063);
+  var FOLLOW=Z+'wtfollow'+Z, SUMMON=Z+'wtsummon'+Z, READYCK=Z+'wtreadyck'+Z, READY=Z+'wtready'+Z;
+  var ws=null, myId=null, roster={}, readyNames=null, readyBy=null, going=false;
+  var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
+  function $(id){return document.getElementById(id);}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
+  function send(t){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(Net.buildChat(t))); }
+
+  function renderRoster(){
+    var names=[{id:myId||'me',name:MYNAME,you:true}];
+    for(var id in roster) names.push({id:id,name:roster[id]});
+    var n=names.length;
+    $('qn').textContent=n; $('qt').textContent=TARGET;
+    $('qn').className='q'+(n>=TARGET?' go':'');
+    $('roster').innerHTML=names.map(function(p){return '<span class="who'+(p.you?' you':'')+'">'+(p.you?'★ ':'')+String(p.name||'dreamer').replace(/[<>]/g,'')+'</span>';}).join('');
+  }
+  function renderReady(){
+    var rc=$('rc'); if(!readyNames){ rc.textContent=''; $('ready').style.display='none'; return; }
+    var n=0; for(var k in readyNames) n++;
+    rc.textContent='🙋 '+n+' ready (by '+readyBy+')';
+    $('ready').style.display = readyNames[MYNAME] ? 'none' : 'block';
+  }
+
+  $('start').addEventListener('click', function(){
+    var nv=($('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
+    $('open').style.display='none'; $('live').style.display='block';
+    if(window.Chime)Chime.unlock();
+    renderRoster(); connect();
+  });
+
+  function connect(){
+    try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ $('conn').textContent='offline'; return; }
+    ws.onopen=function(){ var t=localStorage.getItem('vps_token'); ws.send(JSON.stringify(Net.buildAuth(t))); };
+    ws.onmessage=function(ev){ var d; try{d=JSON.parse(ev.data);}catch(e){return;} var m=Net.parse(d);
+      if(m.kind==='init'){ ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME))); $('conn').textContent='in the lobby — waiting for the crew'; }
+      else if(m.kind==='joined'){ myId=m.self; (m.players||[]).forEach(function(p){ roster[p.id]=p.name; }); renderRoster(); }
+      else if(m.kind==='join'){ roster[m.id]=m.name; if(window.Chime)Chime.join(); toast('✦ '+(m.name||'a dreamer')+' arrived'); renderRoster(); }
+      else if(m.kind==='leave'){ var nm=roster[m.id]; delete roster[m.id]; if(window.Chime)Chime.leave(); toast('↩ '+(nm||'a dreamer')+' left'); renderRoster(); }
+      else if(m.kind==='chat'){ onControl(m); }
+    };
+    ws.onclose=function(){ $('conn').textContent='reconnecting…'; setTimeout(connect,2000); };
+  }
+
+  function onControl(m){
+    var t=m.text||'';
+    if(t.indexOf(FOLLOW)===0){ var f; try{f=JSON.parse(t.slice(FOLLOW.length));}catch(e){return;} if(f&&f.url) goTo(f.url, (f.name||m.name)); }
+    else if(t.indexOf(SUMMON)===0){ if(m.self)return; if(window.Chime)Chime.summon(); var s; try{s=JSON.parse(t.slice(SUMMON.length));}catch(e){s={};} toast('📣 '+((s&&s.name)||'a teammate')+' calls the team!'); }
+    else if(t.indexOf(READYCK)===0){ var rk; try{rk=JSON.parse(t.slice(READYCK.length));}catch(e){rk={};} readyBy=(rk&&rk.name)||m.name||'a teammate'; readyNames={}; if(!m.self&&window.Chime)Chime.ping(); renderReady(); }
+    else if(t.indexOf(READY)===0){ var rv; try{rv=JSON.parse(t.slice(READY.length));}catch(e){rv={};} if(readyNames&&rv&&rv.name){ readyNames[rv.name]=1; renderReady(); } }
+  }
+  function goTo(url, by){ if(going)return; going=true; toast('🫂 entering together'+(by?(' (with '+by+')'):'')+'…'); setTimeout(function(){ location.href=url; }, 600); }
+
+  // dest picker
+  $('dests').addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b)return;
+    DEST=b.dataset.url; Array.prototype.forEach.call($('dests').children,function(c){c.classList.toggle('on',c===b);}); });
+  $('enter').addEventListener('click', function(){ send(FOLLOW+JSON.stringify({url:DEST,scape:'lobby',name:MYNAME})); goTo(DEST); });
+  $('summon').addEventListener('click', function(){ send(SUMMON+JSON.stringify({name:MYNAME,scape:'lobby'})); if(window.Chime)Chime.summon(); toast('📣 you called the team'); });
+  $('readyck').addEventListener('click', function(){ send(READYCK+JSON.stringify({name:MYNAME})); readyBy=MYNAME; readyNames={}; renderReady(); });
+  $('ready').addEventListener('click', function(){ send(READY+JSON.stringify({name:MYNAME})); if(readyNames)readyNames[MYNAME]=1; renderReady(); });
+
+  if($('namein'))$('namein').value=MYNAME;
+})();
+</script>
+</body>
+</html>
