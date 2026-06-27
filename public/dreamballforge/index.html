@@ -70,6 +70,7 @@
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/verify.js?v=1"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
+<script src="/farmforge/lib/doors.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -233,6 +234,7 @@
       if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
       if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck','GLB'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var k in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
+      if(window.Doors)Doors.mount({current:SCAPE,peers:function(){return peers;},toast:toast});
       setInterval(status,1200);
     });
   }
