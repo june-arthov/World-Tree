@@ -53,6 +53,7 @@
   <button data-t="load" title="reopen a saved dream">📂 Load</button>
   <button data-t="glbout" title="export composition as a portable .glb">📦↓</button>
   <button data-t="glbin" title="import a .glb model into the scene">📦↑</button>
+  <button data-t="edit" title="edit mode — select + move/rotate/scale">✎ Edit</button>
   <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
@@ -72,6 +73,7 @@
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=2"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
+<script src="/farmforge/lib/edit.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -81,7 +83,7 @@
   CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
-  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={},doors=null;
+  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={},doors=null,edit=null;
   var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -158,6 +160,8 @@
     if(action==='add'&&od.kind==='ball'&&!remoteBalls[od.id]){ remoteBalls[od.id]=buildBall(od.id,od.h||0,od.pos||[0,1.5,0]); }
     else if(action==='remove'){ var rb=remoteBalls[od.id]; if(rb){ scene.remove(rb); delete remoteBalls[od.id]; }
       else { for(var i=balls.length-1;i>=0;i--){ if(balls[i].userData.id===od.id){ scene.remove(balls[i]); balls.splice(i,1); break; } } } }
+    else if(action==='update'&&od.id){ var t=remoteBalls[od.id]; if(!t){ for(var j=0;j<balls.length;j++){ if(balls[j].userData.id===od.id){ t=balls[j]; break; } } }
+      if(t){ if(od.pos)t.position.set(od.pos[0],od.pos[1],od.pos[2]); if(od.rot)t.rotation.set(od.rot[0],od.rot[1],od.rot[2]); if(typeof od.scale==='number')t.scale.setScalar(od.scale); } }
   }
 
   // ── composition save/load (SCENE-PACKAGE / roadmap #4): dreamballs + sky-media -> reopenable package ──
@@ -222,7 +226,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='chat'&&chat)chat.toggle();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
@@ -237,6 +241,7 @@
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
+      if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.dreamball;},netSend:function(a,od){netObj(a,od);}});
       setInterval(status,1200);
     });
   }

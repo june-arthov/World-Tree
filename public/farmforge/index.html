@@ -141,6 +141,7 @@
   <button data-t="oracle" title="commune with Alethia, Oracle of the World-Tree">🔥 Oracle</button>
   <button data-t="glbout" title="export the field as a portable .glb">📦↓</button>
   <button data-t="glbin" title="import a .glb model into the field">📦↑</button>
+  <button data-t="edit" title="edit mode — select + move/rotate/scale">✎ Edit</button>
   <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
 
@@ -156,6 +157,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=2"></script>
+<script src="/farmforge/lib/edit.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -168,7 +170,7 @@
     touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
     device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
   };
-  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null;
+  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
@@ -526,6 +528,9 @@
       else { o=new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(0.18,12,12), new THREE.MeshBasicMaterial({color:0xffd86a}))); }
       if(od.pos) o.position.set(od.pos[0],od.pos[1],od.pos[2]); ffRemoteGroup.add(o); ffRemote[od.id]=o;
     } else if(action==='remove'){ var r=ffRemote[od.id]; if(r){ ffRemoteGroup.remove(r); delete ffRemote[od.id]; } }
+    else if(action==='update' && od.id){ var t=ffRemote[od.id];
+      if(!t){ for(var i=0;i<placedStack.length;i++){ var po=placedStack[i].obj; if(po&&po.userData&&po.userData.netId===od.id){ t=po; break; } } }
+      if(t){ if(od.pos)t.position.set(od.pos[0],od.pos[1],od.pos[2]); if(od.rot)t.rotation.set(od.rot[0],od.rot[1],od.rot[2]); if(typeof od.scale==='number')t.scale.setScalar(od.scale); } }
   }
   // ── BLOCK-SYSTEM P2: the scene tree (folders + blocks + pins) — ScenePackage.children, touchable ──
   var sceneTree = {}, activeFolder = null, selectedId = null, folderCount = 0;
@@ -605,6 +610,7 @@
       else if(v==='oracle'){ if(oracle) oracle.open(); }
       else if(v==='glbout'){ exportGLB(); }
       else if(v==='glbin'){ importGLB(); }
+      else if(v==='edit'){ if(edit) edit.toggle(); }
       else if(v==='chat'){ if(chat) chat.toggle(); }
       else if(v==='voice') voiceToggle(b);
     });
@@ -748,6 +754,7 @@
     if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck','GLB','Oracle'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var k in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'room-chat',text:t}));}});
+      if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&(o.userData.netId||o.userData.id);},selectable:function(o){return o.userData&&(o.userData.netId||o.userData.id);},netSend:function(a,od){ffNetObj(a,od);}});
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
     else toast('🎙 no mic on this device — presence only');
