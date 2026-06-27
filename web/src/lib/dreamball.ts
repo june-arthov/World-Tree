@@ -103,6 +103,12 @@ export async function fetchBall(url: string): Promise<Uint8Array> {
 export type { Keypair, ActionInput, SignedAction, CborValue, BallWasm } from './dreamball-author';
 export { encodeCanonical, assertCanonicalSubset } from './dreamball-author';
 
+/** The loaded wasm instance — for callers that drive the authoring layer directly
+ *  (e.g. crdt-actions.buildAction). Browser-only; never call during SSR. */
+export async function getWasm(): Promise<BallWasm> {
+	return instantiate();
+}
+
 /** Mint a fresh Ed25519 identity (keypair + signed identity .ball). */
 export async function mint(name: string, opts?: { typeId?: number; created?: number }) {
 	return author.mint(await instantiate(), name, opts);
