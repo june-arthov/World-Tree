@@ -812,3 +812,82 @@
     badge();
   });
 })();
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * 💓 HEARTBEAT (plan 15 SL3) — the devterm auto-pulls the live wishes + Percy
+ * analysis + the BOOP next-quest and surfaces ONE suggested upgrade. Suggests
+ * only — a button logs it as a wish; it never edits code. Pulses the 💓 button
+ * when something new arrives so the loop stays alive without being watched.
+ * ───────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+  function ready(fn){ if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]; }); }
+  function tag(t){ return String(t||'').replace(/^\[[^\]]*\]\s*/,'').slice(0,70); }
+  ready(function () {
+    var css = document.createElement('style');
+    css.textContent = [
+      '#dt-hb.pulse{animation:dthb 1.3s ease-in-out infinite;}',
+      '@keyframes dthb{0%,100%{box-shadow:0 3px 0 #0c1018;}50%{box-shadow:0 3px 0 #0c1018,0 0 14px rgba(255,90,133,.9);}}',
+      '#dt-hb-pop{position:fixed;z-index:2147483647;display:none;flex-direction:column;gap:9px;width:min(90vw,380px);max-height:78vh;overflow:auto;right:14px;top:64px;',
+        'background:#100a14;border:1px solid rgba(255,90,133,.5);border-radius:14px;padding:13px;font-family:system-ui,sans-serif;color:#f3e3ea;box-shadow:0 12px 40px rgba(0,0,0,.65);}',
+      '#dt-hb-pop.show{display:flex;}',
+      '#dt-hb-pop h4{margin:0;font-size:12px;color:#ff7ad0;display:flex;justify-content:space-between;align-items:center;}',
+      '#dt-hb-pop .sec{font-size:10px;letter-spacing:1px;color:#9c8090;margin-top:4px;}',
+      '#dt-hb-pop .sug{background:rgba(255,90,133,.12);border:1px solid rgba(255,90,133,.4);border-radius:9px;padding:9px;font-size:13px;}',
+      '#dt-hb-pop .li{font-size:12.5px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05);}',
+      '#dt-hb-pop .flag{color:#ffb86a;} #dt-hb-pop .quest{color:#9effa0;}',
+      '#dt-hb-pop .row{display:flex;gap:6px;margin-top:4px;}',
+      '#dt-hb-pop button{flex:1;border-radius:8px;padding:8px;font-size:12px;cursor:pointer;border:1px solid #3a2a32;background:#1b1118;color:#f3e3ea;}',
+      '#dt-hb-pop #dt-hb-boop{background:#e23b6d!important;color:#fff!important;border:none;font-weight:700;}'
+    ].join('');
+    document.head.appendChild(css);
+
+    // inject 💓 into the pod (falls back to a fixed button if the pod isn't there)
+    var btn = document.createElement('button'); btn.id = 'dt-hb'; btn.textContent = '💓'; btn.title = 'heartbeat — live wishes + analysis + suggested upgrade';
+    function place(tries){
+      var pod = document.getElementById('dt-pod');
+      if (pod){ var tog = document.getElementById('dt-pod-tog'); pod.insertBefore(btn, tog || null); }
+      else if ((tries||0) < 30){ setTimeout(function(){ place((tries||0)+1); }, 250); }
+      else { btn.style.cssText = 'position:fixed;right:14px;top:14px;z-index:2147483646;cursor:pointer;background:#1b1118;color:#f3e3ea;border:2px solid #e23b6d;border-radius:11px;font-size:15px;padding:7px 10px;'; document.body.appendChild(btn); }
+    }
+    place(0);
+
+    var pop = document.createElement('div'); pop.id = 'dt-hb-pop'; document.body.appendChild(pop);
+    var lastTopWish = null, lastFlags = 0;
+
+    function jget(u){ return fetch(u, { cache:'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); }
+    function refresh(open){
+      return Promise.all([ jget('/api/public/boop'), jget('/api/wishlist'), jget('/api/percy/diagnose') ]).then(function(r){
+        var board = r[0] || {}, wl = (r[1] && r[1].wishes) || [], diag = r[2] || {};
+        var pending = wl.filter(function(w){ return w.status !== 'dispatched' && w.status !== 'done'; });
+        var top = pending.slice(0, 3), flags = diag.flags || [];
+        var next = board.next || (top[0] && { title: top[0].text, realm: top[0].realm });
+        // suggested upgrade: a Percy flag stabilizes the base; else build the next quest
+        var sug = flags.length ? ('🛠 stabilize: ' + esc(flags[0])) : (next ? ('🌱 build next: ' + esc(tag(next.title)) + (next.realm ? ' ('+next.realm+')' : '')) : 'all quiet — plant a wish');
+        // notify pulse if something changed
+        var topKey = (top[0] && top[0].text) || '';
+        if ((topKey && topKey !== lastTopWish) || flags.length !== lastFlags){ btn.classList.add('pulse'); }
+        lastTopWish = topKey; lastFlags = flags.length;
+
+        if (open || pop.classList.contains('show')){
+          var html = '<h4>💓 Heartbeat <span style="font-weight:400;color:#9c8090">boop #'+(board.cycle||'?')+' · '+pending.length+' open</span></h4>';
+          html += '<div class="sug">'+sug+'</div>';
+          html += '<div class="sec">TOP WISHES (by heat)</div>';
+          html += top.length ? top.map(function(w){ return '<div class="li">🔥'+(w.heat||0)+' · '+esc(tag(w.text))+'</div>'; }).join('') : '<div class="li" style="color:#6a6070">none pending</div>';
+          html += '<div class="sec">PERCY FLAGS</div>';
+          html += flags.length ? flags.slice(0,4).map(function(f){ return '<div class="li flag">⚠ '+esc(f)+'</div>'; }).join('') : '<div class="li" style="color:#6a6070">no flags — base steady</div>';
+          if (board.next) html += '<div class="sec">NEXT QUEST</div><div class="li quest">👉 '+esc(tag(board.next.title))+'</div>';
+          html += '<div class="row"><button id="dt-hb-boop">🌀 re-sort (BOOP)</button><button id="dt-hb-copy">📋 copy</button><button id="dt-hb-x">close</button></div>';
+          pop.innerHTML = html;
+          pop.querySelector('#dt-hb-x').onclick = function(){ pop.classList.remove('show'); };
+          pop.querySelector('#dt-hb-copy').onclick = function(){ try { navigator.clipboard.writeText('💓 '+sug+'\nopen wishes: '+pending.length+' · flags: '+flags.length); } catch(e){} };
+          pop.querySelector('#dt-hb-boop').onclick = function(){ fetch('/api/public/boop/run',{method:'POST'}).then(function(){ setTimeout(function(){ refresh(true); }, 400); }).catch(function(){}); };
+        }
+      });
+    }
+    btn.addEventListener('click', function(){ var s = !pop.classList.contains('show'); pop.classList.toggle('show', s); btn.classList.remove('pulse'); if (s) refresh(true); });
+    setTimeout(function(){ refresh(false); }, 4000);    // first beat shortly after load
+    setInterval(function(){ refresh(false); }, 180000); // every 3 min (gentle)
+  });
+})();
