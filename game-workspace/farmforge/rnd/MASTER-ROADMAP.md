@@ -6,24 +6,27 @@ detail; this is the spine. Status: ✅ built+verified · ⏭ next (WIRE) · 🌒
 
 ## ✅ DONE — verified ground
 - **Multiplayer core**: presence + spatial voice + spectral-blue hands (verified live 2026-06-26).
-- **lib spine (38/38)**: coords · protocol · field · camera · **net** (the WS contract, bug-class killed)
-  · **avatar** (the one rig).
+- **lib spine (44/44)**: coords · protocol · field · camera · **net** (the WS contract, now incl.
+  chat/object-sync/claim/release) · **avatar** (the one rig) · **scapecheck** (hand-ctrl+stability self-test).
 - **Surfaces**: /farm (FarmForge field), /farmforge/earth (GIS terrain), /farmforge/descent (planet→street),
-  /dreamballforge (Epinoia composer, born on the libs), + egg/dojo.
+  /dreamballforge (Epinoia composer), **/ballroom (disco XR, replaces the white-out)**, + egg/dojo.
 - **Data-soul**: real terrain elevation, USGS aerial, watershed, NHD creeks, SSURGO soil, PLSS sections,
   water temps — all real public data, served.
-- **Blocks**: P1 place · P2 outliner · P4 save/load composition (round-trip proven).
-- **Open-sky**: R1 roster (count+names) · R2 avatar→lib · R4 name box (friends show real names).
-- **Skysphere v0** (onion shells + media upload, from description — reconcile w/ epinoia on access).
+- **Blocks**: P1 place · P2 outliner · P4 save/load (farmforge + **dreamballforge** round-trips proven).
+- **Open-sky**: R1 roster (count+names) · R2 avatar→lib · R4 name box · **avatar name labels (#1)**.
+- **Collaboration channel**: **chat (#39)** — world-tree `room-chat` surfaced via lib/chat.js across
+  ballroom/farmforge/dreamballforge **+ the devterm**, with the `@merlin` real-AI summon. 2-socket harness PASS.
+- **Block MP-sync (#3, dreamballforge)**: compose/undo broadcast via `room-object-sync`; peers rebuild
+  scape-tagged objects. Harness PASS (object-sync round-trip). *(true multi-user still wants 2-client)*
+- **Alethia Oracle kiosk (#22)** + **devterm 8-bit signal gauges (#40)** + **scapecheck (#24)**.
+- **Skysphere v0** (onion shells + media upload; media now persists via /uploads URL).
 
 ## ⏭ NEXT — the ordered WIRE queue (do in this order)
-1. **Avatar name labels** — names float above each dreamer (not just the roster). One change in
-   lib/avatar.js → every surface. *(fully verifiable cold)*
+1. ~~Avatar name labels~~ ✅ · ~~Block MP-sync (dreamballforge)~~ ✅ · ~~dreamballforge save/load~~ ✅ · ~~chat channel~~ ✅
 2. **GLB import/export** (SCENE-PACKAGE F2 / open-source) — block tree ⟷ .glb; drop a glb → blocks,
    export composition → portable package. *(needs an r128-compatible GLTF build; round-trip provable)*
-3. **Block MP-sync** (BLOCK P3) — shared blocks via the verified `room-object-claim/sync/release`;
-   build the SAME field together. *(2-client verify required — the co-creative heart)*
-4. **Composition save on dreamballforge + skysphere** (extend P4) — dreamballs + sky-media persist.
+3. **FarmForge block MP-sync** — extend #3 to FarmForge's richer block model (folders/types/serializeScene).
+   *(2-client verify required — its proven MP left intact until then)*
 5. **Percy perception targeting** (EPINOIA P3) — ray an object → Percy perceives + names it.
 6. **Channel surf** (BLOCK P7 / OPEN-SKY R3 / SCENE F5) — tune between scapes together; roster per channel.
 7. **Edit-mode gizmo** (BLOCK P5) — move/rotate/scale + click-select/delete in 3D.
