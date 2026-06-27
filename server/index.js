@@ -245,8 +245,8 @@ wss.on('connection', (ws, req) => {
       // shape it expects: merlin.js wants {roomSlug,text}; ai.js wants (slug,pd,text).
       // (Previously the whole object/first-arg was forwarded raw → both got a bare
       // slug string, data.text was undefined, so neither @merlin nor the AI ever fired.)
-      var merlinResult = merlinHooks.onRoomChat ? merlinHooks.onRoomChat({ roomSlug: slug, text: text }) : null;
-      var aiResult = aiHooks.onRoomChat ? aiHooks.onRoomChat(slug, playerData, text) : null;
+      var merlinResult = (merlinHooks && merlinHooks.onRoomChat) ? merlinHooks.onRoomChat({ roomSlug: slug, text: text }) : null;
+      var aiResult = (aiHooks && aiHooks.onRoomChat) ? aiHooks.onRoomChat(slug, playerData, text) : null;
       return merlinResult || aiResult;
     },
     saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,

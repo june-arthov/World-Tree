@@ -1,5 +1,6 @@
 const path = require('path');
 const fs = require('fs');
+const WebSocket = require('ws');
 const { verifySupabaseToken } = require('../auth');
 
 // ── Live object overlay persistence (collaborative VR/room builds) ──────────
