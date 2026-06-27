@@ -36,6 +36,15 @@ This repo is now a **git repo** (`/root/dashboard_v3`). Git is your safety net �
 6. **After any change: VERIFY.** Hit `/api/health` (200?), and actually test the feature in the browser. A change isn't done until verified live.
 7. If you broke something: `git log --oneline`, then `git reset --hard <last-good>` && `./safe-restart.sh`. Don't pile fixes on a broken state.
 
+## ✅ COMMIT QUALITY GATE (auto-runs on every `git commit`)
+A pre-commit hook gates EVERY commit (yours, the human's, and the auto-committer's). Wired via `git config core.hooksPath .githooks` → `.githooks/pre-commit`. Three stages on **staged JS**:
+1. **compile** — `node --check` every staged `.js`.
+2. **lint** — `eslint` (flat config `eslint.config.js`), error-level only. `server/**` is strict: `no-undef` + `no-restricted-globals` (flags browser-only names like `WebSocket`/`document` that DON'T exist on this Node 20 box). `public/**` (the 160-file sprawl) only fails on hard errors (dupe keys, unreachable, etc.).
+3. **tests** — `node --test test/` (built-in runner). `load.test.js` requires every server module except the entrypoints → catches the out-of-scope/crash-loop class.
+- Run it yourself anytime: **`npm run gate`** (= `npm run lint && npm test`). Add tests under `test/*.test.js`.
+- If a commit is BLOCKED: read the error, FIX it, re-stage, commit again. Do **NOT** `git commit --no-verify` to bypass — that's how the mayhem started. Bypass only for a genuine unrelated emergency, and say so.
+- `eslint`/`globals` are devDeps; `package-lock.json` + `node_modules/` are gitignored. After a fresh clone run `npm install` then `git config core.hooksPath .githooks`.
+
 PAST INCIDENTS (learn from these): a careless edit left `app`/`DATA_DIR` out of scope in `index.js` → crash-loop → rooms dead. Removing a DOM node (`#terminal-prompt-user`) without removing its `.textContent` setter in `updateUserProfileUI()` → threw → aborted init → WebSocket never connected. Both would have been caught by syntax-gate + verify-after.
 
 ## Current state (already fixed — do NOT redo)
