@@ -22,11 +22,9 @@ detail; this is the spine. Status: ✅ built+verified · ⏭ next (WIRE) · 🌒
 - **Skysphere v0** (onion shells + media upload; media now persists via /uploads URL).
 
 ## ⏭ NEXT — the ordered WIRE queue (do in this order)
-1. ~~Avatar name labels~~ ✅ · ~~Block MP-sync (dreamballforge)~~ ✅ · ~~dreamballforge save/load~~ ✅ · ~~chat channel~~ ✅
-2. **GLB import/export** (SCENE-PACKAGE F2 / open-source) — block tree ⟷ .glb; drop a glb → blocks,
-   export composition → portable package. *(needs an r128-compatible GLTF build; round-trip provable)*
-3. **FarmForge block MP-sync** — extend #3 to FarmForge's richer block model (folders/types/serializeScene).
-   *(2-client verify required — its proven MP left intact until then)*
+1. ✅ name labels · block MP-sync (dreamballforge **+ farmforge** #3) · dreamballforge save · chat #39 ·
+   **GLB import/export #2** (vendored r128 GLTF, 📦↓/📦↑) · **mobile thumb controls** (lib/touch.js, all scapes).
+   *(GLB visual round-trip + touch feel still want a browser/phone pass.)*
 5. **Percy perception targeting** (EPINOIA P3) — ray an object → Percy perceives + names it.
 6. **Channel surf** (BLOCK P7 / OPEN-SKY R3 / SCENE F5) — tune between scapes together; roster per channel.
 7. **Edit-mode gizmo** (BLOCK P5) — move/rotate/scale + click-select/delete in 3D.
