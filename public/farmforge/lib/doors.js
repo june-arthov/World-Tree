@@ -15,6 +15,8 @@
     { key:'ballroom',       url:'/ballroom',       label:'💃 Ballroom' },
     { key:'farmforge',      url:'/farm',           label:'🝔 FarmForge' },
     { key:'dreamballforge', url:'/dreamballforge', label:'🔮 DreamballForge' },
+    { key:'dongiverse',     url:'/dingdong/dongiverse-scene.html', label:'🌀 Dongiverse' },
+    { key:'dingaverse',     url:'/dingdong/dingaverse-scene.html', label:'🛸 Dingaverse' },
     { key:'start',          url:'/start',          label:'✦ All Worlds' }
   ];
 
