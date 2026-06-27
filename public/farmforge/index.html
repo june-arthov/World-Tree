@@ -147,6 +147,7 @@
 <script src="/farmforge/lib/scapecheck.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
+<script src="/farmforge/lib/touch.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -695,6 +696,7 @@
     if(window.ScapeCheck)ScapeCheck.mount({label:'farmforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[8,0,2],scape:'farmforge',toast:toast});
     if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'room-chat',text:t}));}});
+    if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
     else toast('🎙 no mic on this device — presence only');
