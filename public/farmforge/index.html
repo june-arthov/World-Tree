@@ -158,6 +158,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=7"></script>
+<script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script>
@@ -778,6 +779,7 @@
   $('vrbtn').addEventListener('click', enterVR);
 
   if($('namein')) $('namein').value = MYNAME;   // pre-fill the name box
+  if(window.Dashboard)Dashboard.mount({el:$('open'),scape:SCAPE,tools:[{icon:'📍',label:'Pin'},{icon:'🧱',label:'Block'},{icon:'🗂',label:'Tree'},{icon:'🌸',label:'Drop'},{icon:'🔥',label:'Oracle'},{icon:'📦',label:'GLB'},{icon:'✎',label:'Edit'},{icon:'🐝',label:'Percy'}],worlds:[{label:'💃 Ballroom',url:'/ballroom'},{label:'🔮 Dreamball',url:'/dreamballforge'}]});
   init();
 })();
 </script>

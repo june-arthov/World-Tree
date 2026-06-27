@@ -65,6 +65,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=7"></script>
+<script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
 <script>
 (function(){
@@ -211,6 +212,7 @@
     $('roster').innerHTML='👥 <b>'+names.length+'</b> on the floor · '+names.join(' · ');}
 
   if($('namein'))$('namein').value=MYNAME;
+  if(window.Dashboard)Dashboard.mount({el:$('open'),scape:SCAPE,tools:[{icon:'🎙',label:'Voice'},{icon:'✨',label:'Sparkle'},{icon:'🔥',label:'Oracle'},{icon:'💬',label:'Chat'},{icon:'🌀',label:'Worlds'}],worlds:[{label:'🝔 Farm',url:'/farm'},{label:'🔮 Dreamball',url:'/dreamballforge'}]});
   init();
 })();
 </script>

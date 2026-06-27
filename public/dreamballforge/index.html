@@ -74,6 +74,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=7"></script>
+<script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=1"></script>
 <script>
@@ -319,6 +320,7 @@
     $('roster').innerHTML='👥 <b>'+names.length+'</b> in forge · '+names.join(' · '); }
 
   if($('namein')) $('namein').value = MYNAME;
+  if(window.Dashboard)Dashboard.mount({el:$('open'),scape:SCAPE,tools:[{icon:'🔮',label:'Dreamball'},{icon:'🧅',label:'Layer'},{icon:'☁',label:'Media'},{icon:'💾',label:'Save'},{icon:'📦',label:'GLB'},{icon:'✎',label:'Edit'},{icon:'💬',label:'Chat'}],worlds:[{label:'💃 Ballroom',url:'/ballroom'},{label:'🝔 Farm',url:'/farm'}]});
   init();
 })();
 </script>
