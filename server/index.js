@@ -170,6 +170,8 @@ app.get('/dreamballforge', (req, res) => res.redirect('/dreamballforge/'));
 app.get('/ballroom', (req, res) => res.redirect('/ballroom/'));
 // /lobby -> the staging lobby (gather the crew, then enter a world together)
 app.get('/lobby', (req, res) => res.redirect('/lobby/'));
+// /ballroomdevterm -> the dev-cockpit scape (devterm iframe + node tools + MP composition)
+app.get('/ballroomdevterm', (req, res) => res.redirect('/ballroomdevterm/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });
