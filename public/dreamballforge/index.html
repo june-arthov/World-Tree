@@ -75,6 +75,7 @@
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=8"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
+<script src="/farmforge/lib/guides.js?v=1"></script>
 <script src="/farmforge/lib/devpanel.js?v=1"></script>
 <script src="/farmforge/lib/pulse.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
@@ -248,6 +249,7 @@
       if(window.DevPanel)DevPanel.mount({toast:toast});
       if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
+      if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.dreamball;},netSend:function(a,od){netObj(a,od);}});
       setInterval(status,1200);
