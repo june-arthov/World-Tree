@@ -19,6 +19,7 @@ standing on the box**. Start with the master; each `0N_*.md` keeps the dream on 
 - [12_talkshow_radio_scapes.md](12_talkshow_radio_scapes.md) — 🟡 radio (`pirate-radio.js`) + social scapes built; talk-show + channel-surf next.
 - [13_front_door.md](13_front_door.md) — 🎯 **Phase #2** — onboarding/identity/share; pieces real but disconnected; build after the verify pass.
 - [14_team_assemble.md](14_team_assemble.md) — 🫂 assembly layer — presence chimes + 📣 summon shipped; roll-call/lobby/schedule/roles next (TA1-TA6).
+- [15_self_upgrading_loop.md](15_self_upgrading_loop.md) — ♻️ the engine — cornerstones (comm-tests 9/9) + devterm heartbeat + BOOP + universal-hand loop → safe self-upgrade (SL1-SL6).
 
 **Authoritative build order** stays `game-workspace/farmforge/rnd/MASTER-ROADMAP.md` (the wire-queue).
 This deck is the *vision layer* over it. The law: one contract · one rig · per-scape presence · verify
