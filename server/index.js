@@ -172,6 +172,8 @@ app.get('/ballroom', (req, res) => res.redirect('/ballroom/'));
 app.get('/lobby', (req, res) => res.redirect('/lobby/'));
 // /ballroomdevterm -> the dev-cockpit scape (devterm iframe + node tools + MP composition)
 app.get('/ballroomdevterm', (req, res) => res.redirect('/ballroomdevterm/'));
+// /webvrx -> the 3-page open-sky multiplayer WebVR delivery (intro -> sub-options -> launch)
+app.get('/webvrx', (req, res) => res.redirect('/webvrx/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });

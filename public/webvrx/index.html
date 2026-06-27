@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🌌 WebVRX — open-sky multiplayer VR</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;background:#05060e;color:#eaf3ff;font:15px/1.6 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  body{display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(1100px 700px at 50% 30%,#10183a,#05060e 70%);}
+  .card{width:min(94vw,520px);}
+  .page{display:none;animation:fade .4s;} .page.on{display:block;}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .glyph{font-size:62px;text-align:center;filter:drop-shadow(0 0 22px #6fd8ff);}
+  h1{text-align:center;font-size:clamp(1.6rem,6vw,2.6rem);font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#6fd8ff,#9effa0,#ff7ad0,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{text-align:center;color:#9fb0c8;margin-top:6px;}
+  .dots{display:flex;gap:7px;justify-content:center;margin:16px 0;}
+  .dot{width:8px;height:8px;border-radius:50%;background:#2a3142;} .dot.on{background:#6fd8ff;}
+  .feat{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:14px;}
+  .feat span{background:rgba(111,216,255,.08);border:1px solid rgba(111,216,255,.2);border-radius:8px;padding:5px 10px;font-size:.82rem;color:#cfe9ff;}
+  .opt{display:block;text-align:left;width:100%;cursor:pointer;margin-top:11px;background:#10141d;border:1px solid #222c3a;border-radius:15px;padding:16px;color:inherit;transition:border-color .15s,transform .08s;}
+  .opt:hover{border-color:#6fd8ff;} .opt:active{transform:scale(.99);}
+  .opt .t{font-size:1.15rem;font-weight:800;} .opt .t .e{margin-right:8px;}
+  .opt .d{color:#9fb0c8;font-size:.88rem;margin-top:3px;}
+  .btn{display:block;width:100%;text-align:center;text-decoration:none;cursor:pointer;margin-top:16px;border:3px solid #bfefff;border-radius:14px;font-weight:900;font-size:1.05rem;padding:14px;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;box-shadow:0 5px 0 #0b5273;}
+  .btn:active{transform:translateY(4px);box-shadow:0 0 0 #0b5273;}
+  .ghost{background:none;border:1px solid #2a3142;color:#9fb0c8;box-shadow:none;margin-top:9px;font-size:.9rem;padding:10px;}
+  .online{text-align:center;margin-top:12px;font-size:.84rem;color:#9effa0;}
+  .note{text-align:center;color:#6a7689;font-size:.74rem;margin-top:14px;}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="dots"><span class="dot" data-d="1"></span><span class="dot" data-d="2"></span><span class="dot" data-d="3"></span></div>
+
+  <!-- PAGE 1 — intro -->
+  <div class="page on" id="p1">
+    <div class="glyph">🌌</div>
+    <h1>Open-Sky WebVR</h1>
+    <div class="sub">A shared 3D world you walk into from a link — together, on any device. No app, no install. Browser · phone · headset.</div>
+    <div class="feat"><span>👐 spectral hands</span><span>🎙 spatial voice</span><span>🧩 node tools</span><span>🔮 dreamball layers</span><span>✎ build together</span><span>🖥 in-world terminal</span></div>
+    <div class="online" id="ol1">● checking who's around…</div>
+    <button class="btn" id="go2">▶ Begin →</button>
+    <div class="note">part 1 of 3 · pick a path next</div>
+  </div>
+
+  <!-- PAGE 2 — sub-options -->
+  <div class="page" id="p2">
+    <h1 style="font-size:1.6rem">Choose your path</h1>
+    <div class="sub">Three ways into the open sky. You can travel between them once inside (🌀).</div>
+    <button class="opt" data-go="explore"><div class="t"><span class="e">🌌</span>Explore</div><div class="d">Wander an open-sky scape with friends — fly, dance, the real dream-field over Oregon. See + hear each other.</div></button>
+    <button class="opt" data-go="compose"><div class="t"><span class="e">🔮</span>Compose</div><div class="d">The dreamball + skysphere layered-media composer. Arrange media on onion shells, forge balls, save the scene.</div></button>
+    <button class="opt" data-go="program"><div class="t"><span class="e">🧩</span>Node-program</div><div class="d">The Swiss-Cheese node cockpit — wire grabbable nodes, plant wishes, the live terminal in-scene.</div></button>
+    <button class="ghost btn" id="back1">← back</button>
+  </div>
+
+  <!-- PAGE 3 — launch -->
+  <div class="page" id="p3">
+    <div class="glyph" id="p3g">🌌</div>
+    <h1 id="p3t" style="font-size:1.7rem">Explore</h1>
+    <div class="sub" id="p3d"></div>
+    <div class="feat" id="p3f"></div>
+    <div class="online" id="ol3">●</div>
+    <a class="btn" id="p3enter" href="#">▶ ENTER →</a>
+    <button class="ghost btn" id="back2">← choose another path</button>
+    <div class="note">part 3 of 3 · use the same link as your friends to land together</div>
+  </div>
+</div>
+<script>
+(function(){
+  var PATHS={
+    explore:{g:'🌌',t:'Explore',d:'An open-sky multiplayer scape — fly, gather, the dream-field. Spectral hands, spatial voice, live population.',url:'/farmforge/',feat:['👐 hands','🎙 voice','🌀 worlds','📍 build']},
+    compose:{g:'🔮',t:'Compose',d:'Forge dreamballs + arrange media across the skysphere onion-layers. Save your composition, export .glb.',url:'/dreamballforge/',feat:['🔮 dreamballs','🧅 layers','💾 save','📦 glb']},
+    program:{g:'🧩',t:'Node-program',d:'The Swiss-Cheese node cockpit — wire nodes, plant wishes, the live dev terminal embedded in 3D.',url:'/ballroomdevterm/',feat:['🧩 nodes','🔗 wire','🌱 wish','🖥 terminal']}
+  };
+  function $(id){return document.getElementById(id);}
+  function show(n){ ['p1','p2','p3'].forEach(function(p,i){ $(p).classList.toggle('on',('p'+n)===p); });
+    Array.prototype.forEach.call(document.querySelectorAll('.dot'),function(d){ d.classList.toggle('on', +d.dataset.d<=n); }); }
+  $('go2').onclick=function(){ show(2); };
+  $('back1').onclick=function(){ show(1); };
+  $('back2').onclick=function(){ show(2); };
+  Array.prototype.forEach.call(document.querySelectorAll('.opt'),function(o){ o.onclick=function(){ pick(o.dataset.go); }; });
+  function pick(key){ var p=PATHS[key]; if(!p)return;
+    $('p3g').textContent=p.g; $('p3t').textContent=p.t; $('p3d').textContent=p.d; $('p3enter').href=p.url;
+    $('p3f').innerHTML=p.feat.map(function(f){return '<span>'+f+'</span>';}).join('');
+    show(3); poll($('ol3'));
+  }
+  function poll(el){ fetch('/api/public/online',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){ if(!j||!el)return; var n=j.inWorld||0; el.textContent=n>0?('🟢 '+n+' in the world now — '+((j.names||[]).slice(0,4).join(', '))):'○ be the first in — bring a friend'; }).catch(function(){}); }
+  poll($('ol1')); setInterval(function(){ poll($('ol1')); poll($('ol3')); },6000);
+})();
+</script>
+</body>
+</html>
