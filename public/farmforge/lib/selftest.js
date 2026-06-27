@@ -80,6 +80,9 @@ ok(NET.parse({type:'room-object-claim', uuid:'b1', playerId:'7'}).kind==='claim'
 ok(NET.parse({type:'room-object-release', uuid:'b1', playerId:'7'}).kind==='release', 'net: room-object-release -> release');
 ok(NET.buildChat('yo').type==='room-chat' && NET.buildObjectSync('add',{id:'b1'}).type==='room-object-sync', 'net: buildChat/buildObjectSync shape');
 ok(NET.buildClaim('b1').type==='room-object-claim' && NET.buildRelease('b1').type==='room-object-release', 'net: buildClaim/buildRelease shape');
+const em = NET.parse({type:'player-emote', playerId:'7', emoteId:'tada'});
+ok(em.kind==='emote' && em.id==='7' && em.emote==='tada', 'net: player-emote -> emote{id,emote}');
+ok(NET.buildEmote('tada').type==='player-emote' && NET.buildEmote('tada').emoteId==='tada', 'net: buildEmote shape');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

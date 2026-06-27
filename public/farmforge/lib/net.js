@@ -26,6 +26,7 @@
       case 'room-object-sync':    return { kind: 'object', action: d.action, objectData: d.objectData, seq: d.seq, id: d.playerId };
       case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name };
       case 'room-object-release': return { kind: 'release', uuid: d.uuid, id: d.playerId };
+      case 'player-emote':  return { kind: 'emote', id: d.playerId, emote: d.emoteId };   // 🎉 fun
       default:              return { kind: (d && d.type) || '?', raw: d };
     }
   }
@@ -40,8 +41,9 @@
   function buildObjectSync(action, objectData) { return { type: 'room-object-sync', action: action, objectData: objectData }; }
   function buildClaim(uuid, color, name) { return { type: 'room-object-claim', uuid: String(uuid), color: color || '#6fd8ff', name: name || 'Editor' }; }
   function buildRelease(uuid) { return { type: 'room-object-release', uuid: String(uuid) }; }
+  function buildEmote(emoteId) { return { type: 'player-emote', emoteId: String(emoteId).slice(0, 24) }; }
 
   var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove,
-              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease };
+              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Net = API;
 })(typeof window !== 'undefined' ? window : globalThis);

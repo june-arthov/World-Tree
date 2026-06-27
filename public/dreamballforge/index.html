@@ -64,7 +64,7 @@
 <script src="/farmforge/lib/vendor/GLTFExporter.js?v=1"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/glb.js?v=1"></script>
-<script src="/farmforge/lib/net.js?v=2"></script>
+<script src="/farmforge/lib/net.js?v=3"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
@@ -76,6 +76,7 @@
 <script src="/farmforge/lib/doors.js?v=8"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=1"></script>
+<script src="/farmforge/lib/emotes.js?v=1"></script>
 <script src="/farmforge/lib/devpanel.js?v=1"></script>
 <script src="/farmforge/lib/pulse.js?v=1"></script>
 <script src="/farmforge/lib/splatbrush.js?v=1"></script>
@@ -90,7 +91,7 @@
   CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
-  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={},doors=null,edit=null; var splatbrush=null;
+  var balls=[],ballCount=0,xrCtrls=[],chat=null,remoteBalls={},doors=null,edit=null,emotes=null; var splatbrush=null;
   var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -253,6 +254,7 @@
       if(window.SplatBrush)splatbrush=SplatBrush.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast,selfId:function(){return myId;},netSend:function(a,od){netObj(a,od);}});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
+      if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.dreamball;},netSend:function(a,od){netObj(a,od);}});
       setInterval(status,1200);
@@ -283,6 +285,7 @@
       else if(n.kind==='move' && n.id!==myId){ movePeer(n.id,n.position,n.rotation,n.animState,n.xr); }
       else if(n.kind==='chat'){ var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId}; if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm); }
       else if(n.kind==='object' && n.id!==myId){ applyRemoteObj(n.action,n.objectData); }
+      else if(n.kind==='emote'){if(emotes)emotes.recv(peers[n.id]&&peers[n.id].g.position,n.emote);}
       else handleVoice(d);
     };
     ws.onclose=function(){ netReady=false; };

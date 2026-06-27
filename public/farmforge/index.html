@@ -160,6 +160,7 @@
 <script src="/farmforge/lib/doors.js?v=8"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=1"></script>
+<script src="/farmforge/lib/emotes.js?v=1"></script>
 <script src="/farmforge/lib/devpanel.js?v=1"></script>
 <script src="/farmforge/lib/pulse.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=2"></script>
@@ -176,7 +177,7 @@
     touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
     device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
   };
-  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null;
+  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null,emotes=null;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
@@ -691,6 +692,7 @@
       else if (d.type==='player-move' && d.playerId!==myId){ movePeer(d.playerId,d.position,d.rotation,d.animState,d.xr); }
       else if (d.type==='room-chat'){ var cm={id:d.playerId,name:d.playerName,text:d.text,self:d.playerId===myId}; if(!(doors&&doors.onChat(cm))&&chat) chat.recv(cm); }
       else if (d.type==='room-object-sync' && d.playerId!==myId){ ffApplyRemote(d.action, d.objectData); }
+      else if (d.type==='player-emote'){ if(emotes) emotes.recv(peers[d.playerId]&&peers[d.playerId].g.position, d.emoteId); }
       // voice signaling (spatial roomscape)
       else if (d.type==='voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid,true); }); }
       else if (d.type==='voice-peer-left'){ closePc(d.uid); }
@@ -764,6 +766,7 @@
       if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'room-chat',text:t}));}});
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
+      if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'player-emote',emoteId:id}));}});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&(o.userData.netId||o.userData.id);},selectable:function(o){return o.userData&&(o.userData.netId||o.userData.id);},netSend:function(a,od){ffNetObj(a,od);}});
     // audio on by default — but only if the hardware has a mic (no failed prompt on mic-less devices)
     if(CAPS.mic && CAPS.rtc) setTimeout(function(){ voiceToggle(document.querySelector('#tools button[data-t="voice"]')); }, 1400);
