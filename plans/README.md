@@ -24,3 +24,4 @@ standing on the box**. Start with the master; each `0N_*.md` keeps the dream on 
 **Authoritative build order** stays `game-workspace/farmforge/rnd/MASTER-ROADMAP.md` (the wire-queue).
 This deck is the *vision layer* over it. The law: one contract · one rig · per-scape presence · verify
 with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's crypto.
+- [16_dingdong_pattern.md](16_dingdong_pattern.md) — 🌀 revive dingdong's good ideas: portals to Dongiverse/Dingaverse (live) + adopt transition→dashboard→3D pattern; SvelteKit build stays off-limits.
