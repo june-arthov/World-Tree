@@ -180,6 +180,8 @@ app.get('/splat', (req, res) => res.redirect('/splat/'));
 app.get('/door', (req, res) => res.redirect('/door/'));
 // /starseed -> the Star Seed room (Captain Duke's gift, wrapped in our MP spine)
 app.get('/starseed', (req, res) => res.redirect('/starseed/'));
+// /roundtable -> The Round Table: RND-summary collaborative scene (HDRI sky, podium, seating, mind-maps)
+app.get('/roundtable', (req, res) => res.redirect('/roundtable/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });

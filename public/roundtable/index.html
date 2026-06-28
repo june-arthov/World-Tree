@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>⭕ The Round Table — World-Tree</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#08131f;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;}
+  .veil{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .8s;background:radial-gradient(900px 600px at 50% 40%,#103048,#08131f 70%);}
+  .glyph{font-size:64px;filter:drop-shadow(0 0 24px #6fd8ff);animation:spin 14s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  h1{font-size:clamp(1.5rem,5vw,2.4rem);font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#6fd8ff,#ffd86a,#9effa0);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .tag{color:#9fb0c8;font-size:.9rem;margin-top:4px;max-width:540px;}
+  input{margin-top:18px;width:min(70vw,280px);background:#0e0e14;color:#eaf3ff;border:1px solid #2a3142;border-radius:10px;padding:11px 13px;font:15px system-ui;text-align:center;}
+  .big{cursor:pointer;margin-top:18px;border:3px solid #bfefff;border-radius:16px;font-weight:900;font-size:1.05rem;padding:14px 28px;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;box-shadow:0 5px 0 #0b5273;transition:transform .08s,box-shadow .08s;}
+  .big:active{transform:translateY(5px);box-shadow:0 0 0 #0b5273;}
+  #hud{position:fixed;top:0;left:0;right:0;z-index:8;display:none;padding:12px 14px;font-size:.8rem;pointer-events:none;}
+  #stat{background:rgba(8,14,26,.7);border:1px solid rgba(111,216,255,.3);border-radius:10px;padding:7px 11px;color:#6fd8ff;display:inline-block;}
+  #roster{position:fixed;top:46px;left:14px;z-index:8;display:none;max-width:74vw;background:rgba(8,14,26,.72);border:1px solid rgba(111,216,255,.25);border-radius:9px;padding:5px 10px;font-size:.74rem;color:#cfe9ff;}
+  #roster.show{display:block;} #roster b{color:#bfefff;}
+  #tools{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;display:none;gap:9px;}
+  #tools.show{display:flex;}
+  #tools button{cursor:pointer;border:2px solid #3a465c;border-radius:14px;background:linear-gradient(#222838,#171c28);color:#cfe9ff;font-weight:800;font-size:.92rem;padding:11px 15px;box-shadow:0 3px 0 #0c1018;transition:transform .07s,box-shadow .07s;}
+  #tools button:active{transform:translateY(3px);box-shadow:0 0 0 #0c1018;}
+  #tools button.on{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border-color:#bfefff;}
+  #vrbtn{position:fixed;right:14px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;border-radius:14px;font-weight:900;padding:11px 17px;box-shadow:0 4px 0 #0b5273;}
+  #hint{position:fixed;bottom:14px;left:14px;z-index:8;color:#6a7689;font-size:.72rem;display:none;background:rgba(8,14,26,.6);border-radius:9px;padding:6px 10px;}
+  #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,14,26,.9);border:1px solid #6fd8ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
+  #toast.show{opacity:1;}
+  #fade{position:fixed;inset:0;z-index:12;background:#000;opacity:0;pointer-events:none;transition:opacity .5s;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="veil" id="open">
+  <div class="glyph">⭕</div>
+  <h1>The Round Table</h1>
+  <div class="tag">Sit in the circle. Blue hands of light, spatial voice, and a shared 3D map growing on the table between you. The summary of every world we built — one seat, every skill.</div>
+  <input id="namein" placeholder="your name (so friends see you)" maxlength="24" />
+  <br><button class="big" id="start">▶ TAKE A SEAT</button>
+</div>
+<div id="hud"><span id="stat">solo · seeding</span></div>
+<div id="roster"></div>
+<div id="tools">
+  <button data-t="voice" title="spatial voice">🎙 Voice</button>
+  <button data-t="emote" title="react">🎉 React</button>
+  <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
+</div>
+<div id="vrbtn">🥽 Enter VR</div>
+<div id="hint">drag look · WASD walk · scroll zoom · walk to the table · 🚪/🌀 to travel</div>
+<div id="toast"></div>
+<div id="fade"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/net.js?v=3"></script>
+<script src="/farmforge/lib/chime.js?v=2"></script>
+<script src="/farmforge/lib/avatar.js?v=2"></script>
+<script src="/farmforge/lib/handtest.js?v=1"></script>
+<script src="/farmforge/lib/scapecheck.js?v=4"></script>
+<script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
+<script src="/farmforge/lib/env.js?v=1"></script>
+<script src="/farmforge/lib/chat.js?v=1"></script>
+<script src="/farmforge/lib/readaloud.js?v=1"></script>
+<script src="/farmforge/lib/touch.js?v=1"></script>
+<script src="/farmforge/lib/verify.js?v=2"></script>
+<script src="/farmforge/lib/invite.js?v=1"></script>
+<script src="/farmforge/lib/doors.js?v=11"></script>
+<script src="/farmforge/lib/portals.js?v=1"></script>
+<script src="/farmforge/lib/dashboard.js?v=1"></script>
+<script src="/farmforge/lib/dock.js?v=1"></script>
+<script src="/farmforge/lib/guides.js?v=1"></script>
+<script src="/farmforge/lib/emotes.js?v=1"></script>
+<script src="/farmforge/lib/vrkeys.js?v=1"></script>
+<script src="/farmforge/lib/devpanel.js?v=3"></script>
+<script src="/farmforge/lib/pulse.js?v=1"></script>
+<script src="/farmforge/lib/percy.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  var SCAPE='roundtable';
+  var SEAT_N=8, SEAT_R=5.2, SEAT_Y=0.45;   // parametric seating ring (RT2 will make it sit-able)
+  var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
+  CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
+  var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,chat=null,doors=null,emotes=null,portals=null,portalBusy=false,doorGroup,tableGlow;
+  var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
+  function $(id){return document.getElementById(id);}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xbfe3ff,0.012);
+    camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,500);
+    dolly=new THREE.Group();dolly.add(camera);dolly.position.set(0,1.5,9);scene.add(dolly);
+    clock=new THREE.Clock();vel=new THREE.Vector3();_tv=new THREE.Vector3();
+    scene.add(new THREE.AmbientLight(0xb0c4de,.5));
+    var key=new THREE.DirectionalLight(0xfff4e0,.8);key.position.set(6,10,4);scene.add(key);
+    if(window.Env)env=Env.mount(THREE,{renderer:renderer,scene:scene,theme:'field',toast:toast});
+    roundtableScene();makeDoors();peersGroup=new THREE.Group();scene.add(peersGroup);
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});
+    if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});bind();renderer.setAnimationLoop(loop);
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+
+  // ── the round table: circular floor + 3-step podium + central table + seat ring ──
+  function roundtableScene(){
+    // circular floor
+    var floor=new THREE.Mesh(new THREE.CircleGeometry(14,64),new THREE.MeshStandardMaterial({color:0x14202c,metalness:.2,roughness:.8})); floor.rotation.x=-Math.PI/2; scene.add(floor);
+    var rim=new THREE.Mesh(new THREE.RingGeometry(13.6,14,64),new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.4,side:THREE.DoubleSide})); rim.rotation.x=-Math.PI/2; rim.position.y=.02; scene.add(rim);
+    var ring2=new THREE.Mesh(new THREE.RingGeometry(SEAT_R-0.3,SEAT_R+0.3,64),new THREE.MeshBasicMaterial({color:0x2b9fd0,transparent:true,opacity:.12,side:THREE.DoubleSide})); ring2.rotation.x=-Math.PI/2; ring2.position.y=.02; scene.add(ring2);
+    // podium — 3 steps (stacked discs, decreasing radius)
+    var steps=[[2.2,0.25,0.125],[1.6,0.25,0.375],[1.1,0.25,0.625]];
+    steps.forEach(function(s){ var m=new THREE.Mesh(new THREE.CylinderGeometry(s[0],s[0]+.04,s[1],48),new THREE.MeshStandardMaterial({color:0x223344,metalness:.3,roughness:.6})); m.position.y=s[2]; scene.add(m); });
+    // the small circular table on top of the podium
+    var pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.25,16),new THREE.MeshStandardMaterial({color:0x2b3a4a})); pedestal.position.y=0.875; scene.add(pedestal);
+    var table=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.06,48),new THREE.MeshStandardMaterial({color:0x0e2230,metalness:.5,roughness:.3,emissive:0x0a3a4a,emissiveIntensity:.4})); table.position.y=1.0; scene.add(table);
+    tableGlow=new THREE.Mesh(new THREE.CircleGeometry(.82,48),new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.18,side:THREE.DoubleSide})); tableGlow.rotation.x=-Math.PI/2; tableGlow.position.y=1.035; scene.add(tableGlow);
+    // seat ring (parametric) — visible cushions facing the center (RT2 makes them sit-able)
+    for(var i=0;i<SEAT_N;i++){
+      var a=i/SEAT_N*Math.PI*2, x=Math.cos(a)*SEAT_R, z=Math.sin(a)*SEAT_R;
+      var cushion=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.14,20),new THREE.MeshStandardMaterial({color:0x1c2c3a,metalness:.2,roughness:.7})); cushion.position.set(x,SEAT_Y,z); scene.add(cushion);
+      var back=new THREE.Mesh(new THREE.TorusGeometry(.32,.04,8,20),new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.5})); back.position.set(x,SEAT_Y+.02,z); back.rotation.x=Math.PI/2; scene.add(back);
+    }
+  }
+  // doors to a couple of sibling worlds (Doors panel + portals cover the rest)
+  var DOORS=[{url:'/egg',label:'🥚 Eggshell',c:0x6fd8ff},{url:'/ballroom',label:'💃 Ballroom',c:0xff7ad0},{url:'/starseed',label:'🌟 Star Seed',c:0xffd86a}];
+  function doorLabel(text,c){var cv=document.createElement('canvas');cv.width=256;cv.height=64;var x=cv.getContext('2d');x.fillStyle='rgba(8,12,20,.7)';x.fillRect(0,0,256,64);x.fillStyle='#'+c.toString(16).padStart(6,'0');x.font='bold 24px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,32);var s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true,depthTest:false}));s.scale.set(2,.5,1);return s;}
+  function makeDoors(){
+    doorGroup=new THREE.Group();scene.add(doorGroup);
+    DOORS.forEach(function(dr,i){var col=new THREE.Color(dr.c),a=(i/DOORS.length)*Math.PI*2+Math.PI/2,x=Math.cos(a)*12,z=Math.sin(a)*12;
+      var ring=new THREE.Mesh(new THREE.TorusGeometry(1,.07,12,32),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.7}));ring.position.set(x,1.5,z);ring.userData={url:dr.url};ring.lookAt(0,1.5,0);
+      var lb=doorLabel(dr.label,dr.c);lb.position.set(x,2.7,z);
+      doorGroup.add(ring);doorGroup.add(lb);});
+  }
+  function goWorld(url){if(portalBusy)return;portalBusy=true;$('fade').style.opacity='1';setTimeout(function(){location.href=url;},480);}
+
+  function bind(){
+    var cv=$('c');
+    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointerup',function(){drag=false;});
+    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+    cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='chat'&&chat)chat.toggle();});
+    $('vrbtn').addEventListener('click',enterVR);
+    $('start').addEventListener('click',function(){
+      var nv=($('namein')&&$('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
+      $('open').style.opacity='0';$('open').style.pointerEvents='none';
+      $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
+      if(window.Chime)Chime.unlock();
+      checkVR();connectMP();
+      if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
+      if(window.ScapeCheck)ScapeCheck.mount({label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+      if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
+      if(window.ReadAloud)ReadAloud.mount({toast:toast});
+      if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
+      if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck','Env'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var k in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
+      if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
+      if(window.DevPanel)DevPanel.mount({toast:toast});
+      if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
+      if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
+      if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
+      if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
+      if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
+      if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
+      if(window.Dock)Dock.mount({toast:toast});
+      setInterval(status,1200);
+    });
+  }
+  function fly(dt){if(renderer.xr.isPresenting)return;var e=new THREE.Euler(pitch,yaw,0,'YXZ');dolly.quaternion.setFromEuler(e);
+    var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
+    if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
+    if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
+  function loop(){var dt=clock?clock.getDelta():.016,t=clock.elapsedTime;fly(dt);
+    if(tableGlow)tableGlow.material.opacity=.12+.08*Math.sin(t*1.6);
+    // walk-through doors
+    if(!portalBusy&&doorGroup){camera.getWorldPosition(_tv);for(var di=0;di<doorGroup.children.length;di++){var dc=doorGroup.children[di];if(dc.userData&&dc.userData.url&&_tv.distanceTo(dc.position)<1.1){goWorld(dc.userData.url);break;}}}
+    if(portals)portals.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();renderer.render(scene,camera);}
+
+  // ── MP (net.js) + avatar (avatar.js) ──
+  function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
+  function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
+  function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;}}
+  function interp(dt){for(var id in peers){var p=peers[id];if(!p.g.visible)continue;Avatar.interpPeer(p,dt);}}
+  function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
+    ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
+      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME)));}
+      else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
+      else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
+      else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
+      else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
+      else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
+      else if(n.kind==='object'){if(portals)portals.onObject(n);}
+      else if(n.kind==='emote'){if(emotes)emotes.recv(peers[n.id]&&peers[n.id].g.position,n.emote);}
+      else handleVoice(d);};
+    ws.onclose=function(){netReady=false;};}
+  function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
+    camera.getWorldPosition(_tv);var xr={p:pitch};
+    if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]];for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}}xr.h=hs;}
+    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr})));}
+
+  // ── spatial voice ──
+  var ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]},pcs={},localStream=null,voiceOn=false,audioCtx=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
+  function vsend(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
+  function pcFor(pid,init){if(pcs[pid])return pcs[pid].pc;var pc=new RTCPeerConnection(ICE);pcs[pid]={pc:pc,panner:null,audio:null};
+    if(localStream)localStream.getTracks().forEach(function(t){pc.addTrack(t,localStream);});
+    pc.onicecandidate=function(e){if(e.candidate)vsend({type:'voice-ice',to:pid,candidate:e.candidate});};
+    pc.ontrack=function(e){var st=e.streams[0];var a=pcs[pid].audio;if(!a){a=document.createElement('audio');a.autoplay=true;a.playsInline=true;a.muted=true;document.body.appendChild(a);pcs[pid].audio=a;}a.srcObject=st;
+      try{if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();var src=audioCtx.createMediaStreamSource(st);var pan=audioCtx.createPanner();pan.panningModel='HRTF';pan.distanceModel='inverse';pan.refDistance=2;pan.maxDistance=80;pan.rolloffFactor=1.4;src.connect(pan);pan.connect(audioCtx.destination);pcs[pid].panner=pan;}catch(_){}};
+    if(init)pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){vsend({type:'voice-offer',to:pid,sdp:pc.localDescription});}).catch(function(){});return pc;}
+  function closePc(pid){var e=pcs[pid];if(!e)return;try{e.pc.close();}catch(_){}if(e.audio){e.audio.srcObject=null;e.audio.remove();}delete pcs[pid];}
+  function voiceToggle(btn){if(voiceOn){voiceOn=false;if(btn)btn.classList.remove('on');vsend({type:'voice-leave'});for(var id in pcs)closePc(id);if(localStream){localStream.getTracks().forEach(function(t){t.stop();});localStream=null;}toast('🎙 off');return;}
+    if(!CAPS.mic||!CAPS.rtc){toast('voice unsupported');return;}
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(s){localStream=s;voiceOn=true;if(btn)btn.classList.add('on');if(audioCtx&&audioCtx.resume)audioCtx.resume();vsend({type:'voice-join'});toast('🎙 voice on');}).catch(function(){toast('mic denied');});}
+  function handleVoice(d){if(d.type==='voice-peers'){(d.peers||[]).forEach(function(pid){pcFor(pid,true);});}
+    else if(d.type==='voice-peer-left'){closePc(d.uid);}
+    else if(d.type==='voice-offer'&&d.from){var pc=pcFor(d.from,false);pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){return pc.createAnswer();}).then(function(a){return pc.setLocalDescription(a);}).then(function(){vsend({type:'voice-answer',to:d.from,sdp:pc.localDescription});}).catch(function(){});}
+    else if(d.type==='voice-answer'&&d.from&&pcs[d.from]){pcs[d.from].pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).catch(function(){});}
+    else if(d.type==='voice-ice'&&d.from&&pcs[d.from]){pcs[d.from].pc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){});}}
+  function updateSpatialAudio(){if(!audioCtx)return;if(audioCtx.state==='suspended')audioCtx.resume();
+    camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);var L=audioCtx.listener;
+    if(L.positionX){L.positionX.value=_sp.x;L.positionY.value=_sp.y;L.positionZ.value=_sp.z;L.forwardX.value=_sd.x;L.forwardY.value=_sd.y;L.forwardZ.value=_sd.z;L.upX.value=0;L.upY.value=1;L.upZ.value=0;}else if(L.setPosition){L.setPosition(_sp.x,_sp.y,_sp.z);L.setOrientation(_sd.x,_sd.y,_sd.z,0,1,0);}
+    for(var id in pcs){var e=pcs[id];if(e.panner&&peers[id]&&peers[id].g){var p=peers[id].g.position;if(e.panner.positionX){e.panner.positionX.value=p.x;e.panner.positionY.value=p.y;e.panner.positionZ.value=p.z;}else e.panner.setPosition(p.x,p.y,p.z);}}}
+
+  function setupXR(){for(var i=0;i<2;i++){(function(i){var ctrl=renderer.xr.getController(i);dolly.add(ctrl);xrCtrls[i]=ctrl;
+    var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.6,6),new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.5}));ray.rotation.x=-Math.PI/2;ray.position.z=-.3;ctrl.add(ray);})(i);}}
+  function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
+  function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
+  function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
+
+  function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=0;for(var v in pcs)vl++;
+    $('stat').innerHTML='⭕ Round Table · '+(netReady?(inS+'/'+inR+' seated'):'seeking…')+' · '+(voiceOn?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
+    var names=[MYNAME+' <span style="opacity:.6">(you)</span>'];for(var pk in peers){if(peers[pk].g.visible)names.push(peers[pk].name||'dreamer');}
+    $('roster').innerHTML='👥 <b>'+names.length+'</b> at the table · '+names.join(' · ');}
+
+  if($('namein'))$('namein').value=MYNAME;
+  if(window.Dashboard)Dashboard.mount({el:$('open'),scape:SCAPE,tools:[{icon:'🎙',label:'Voice'},{icon:'🎉',label:'React'},{icon:'💬',label:'Chat'},{icon:'🚪',label:'Portal'},{icon:'🌀',label:'Worlds'}],worlds:[{label:'💃 Ballroom',url:'/ballroom'},{label:'🌟 Star Seed',url:'/starseed'}]});
+  init();
+})();
+</script>
+</body>
+</html>
