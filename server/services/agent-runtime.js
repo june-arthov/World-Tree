@@ -19,6 +19,8 @@ const { loadAgentConfig } = require("./agent-config");
 
 const DEFAULT_CONTEXT_TOKENS = 3000;
 const DEFAULT_MAX_TOKENS = 500;
+const DEFAULT_TIMEOUT_MS = 20000;
+const DEFAULT_FALLBACK = "…";
 
 // ── Anthropic client (lazy, injectable for tests) ───────────────────────────
 let _client = null;
@@ -177,9 +179,85 @@ async function execute(agentId, input, ctx = {}) {
   return { text, fallback: false, agentId };
 }
 
+// ── Reliability & fallback (S3, ADR D4) ─────────────────────────────────────
+// The WS-facing entry point. executeSafe NEVER throws: any inference failure
+// (error, timeout, rate-limit, cost ceiling, even a missing config) degrades to
+// the agent's fallback. This is the exact crash class that previously took down
+// the WebSocket handler — it must die here, not upstream.
+
+function withTimeout(promise, ms) {
+  if (!ms || ms <= 0) return promise;
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const e = new Error(`inference timed out after ${ms}ms`);
+      e.code = "TIMEOUT";
+      reject(e);
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Choose a fallback response. Priority: per-call override (ctx.fallback, used by
+// the Merlin shim to keep its keyword-aware fallback) -> config fallback lines
+// -> a generic default. Never throws.
+function pickFallback(cfg, input, ctx = {}, err) {
+  if (typeof ctx.fallback === "function") {
+    try {
+      const r = ctx.fallback(input, ctx, err);
+      if (typeof r === "string" && r) return r;
+    } catch (e) {
+      /* fall through to config/default */
+    }
+  }
+  if (typeof ctx.fallback === "string" && ctx.fallback) return ctx.fallback;
+  const fb = (cfg && cfg.fallback) || {};
+  if (Array.isArray(fb.lines) && fb.lines.length) return fb.lines[0];
+  return DEFAULT_FALLBACK;
+}
+
+async function executeSafe(agentId, input, ctx = {}) {
+  // Resolve up front so we can fall back even when inference is skipped/failed.
+  let cfg = null;
+  try {
+    cfg = resolve(agentId, { dir: ctx.dir });
+  } catch (e) {
+    // Missing/invalid config still degrades gracefully rather than crashing.
+    return {
+      text: pickFallback(null, input, ctx, e),
+      fallback: true,
+      agentId,
+      error: e.code || "NO_CONFIG",
+    };
+  }
+
+  // Cost-ceiling / disabled gate (S5 wires the real daily counter through this
+  // seam). When tripped we skip inference entirely and serve the fallback.
+  const tripped = typeof ctx.costCeilingTripped === "function"
+    ? ctx.costCeilingTripped(agentId)
+    : ctx.costCeilingTripped;
+  if (tripped) {
+    return { text: pickFallback(cfg, input, ctx), fallback: true, agentId, error: "CEILING" };
+  }
+
+  const prefs = cfg.prefs || {};
+  const timeoutMs = numOr(ctx.timeoutMs, numOr(prefs.timeoutMs, DEFAULT_TIMEOUT_MS));
+  try {
+    return await withTimeout(execute(agentId, input, ctx), timeoutMs);
+  } catch (e) {
+    return {
+      text: pickFallback(cfg, input, ctx, e),
+      fallback: true,
+      agentId,
+      error: e.code || e.message,
+    };
+  }
+}
+
 module.exports = {
   resolve,
   execute,
+  executeSafe,
   getClient,
   setClient,
   clearHistory,
@@ -192,7 +270,11 @@ module.exports = {
     messagesTokens,
     buildParams,
     contextCap,
+    withTimeout,
+    pickFallback,
     DEFAULT_CONTEXT_TOKENS,
     DEFAULT_MAX_TOKENS,
+    DEFAULT_TIMEOUT_MS,
+    DEFAULT_FALLBACK,
   },
 };
