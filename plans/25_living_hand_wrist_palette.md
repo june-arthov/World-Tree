@@ -45,7 +45,7 @@ hover/commit: a **chime + a short haptic pulse** — "point and beep."
   poke / point + an index-ray. Emits hover/select/grab/release events; fires `chime.ping` + a haptic
   pulse on commit. Pure `classify(joints)` helper → node-testable. Flatscreen fallback: mouse = point,
   click = pinch (so the same code path drives desktop). *(cold-testable: gesture math.)*
-- **HW2 — The wrist-palette (`wristmenu` v2).** A small **billboard page/button on the left wrist**;
+- **HW2 — The wrist-palette. ✅ SHIPPED (lib/wristpalette.js).** A small **billboard page/button on the left wrist**;
   the right hand points → it **beeps** → it blooms into a **carousel** of options. Spin the carousel by
   pointing left/right; pinch to choose. Items: 🖥 Terminal · 🖼 Media · 🖥️ Screen-share · 🔗 URL ·
   🌐 Environment · 🧠 Mind-node · 🚪 Portal. *(2-client not needed; cold UI + Quest eyes.)*
