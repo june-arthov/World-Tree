@@ -105,9 +105,21 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
   (node-testable) + sit/stand (snap dolly, face podium) + **seat claim/release** over the claim verbs +
   render peer occupants in their seats. *2-client verify: a claimed seat is exclusive + visible to the
   other client.*
-- **RT3 — The collaborative mind-map** (`lib/mindmap.js`). Generalize devterm node/wire into a mountable
-  builder on the table: place **text nodes** + **tap-to-wire** + `edit.js` move/scale; sync `node`/`wire`.
-  *2-client verify: a node A places appears for B, intact.*
+- **RT3 — The collaborative mind-map (`lib/mindmap.js`) — Noda/Obsidian in the air above the table.**
+  3D floating note-nodes that **parent to each other with lines** (directed edges), graph-style, like
+  the GitHub canon ([vasturiano/3d-force-graph](https://github.com/vasturiano/3d-force-graph),
+  [akasha](https://github.com/chntnm/akasha) = Obsidian-vault→3D, the Obsidian 3D-Graph plugins).
+  Generalize the `ballroomdevterm` node/wire pattern into a mountable lib:
+  - **Node** = a floating card above the podium: title + body text (Obsidian-note flavour; markdown-ish
+    later), a colour by type, in/out pins. Place with the wrist-palette 🧠 Mind-node or a + button.
+  - **Edge / parent** = a line (straight or CubicBezier) from node→node; **tap-to-wire** (devterm
+    pattern): tap A → tap B → linked. Directed = parent/child; bi = association (Obsidian backlink).
+  - **Sync** = `room-object-sync` `kind:'node'` `{id,pos,title,body,nodeType}` + `kind:'wire'`
+    `{id,from,to}` — the proven verbs; **move/scale via `edit.js`** (`update`). Everyone sees the same
+    graph grow.
+  - **Layout** = manual placement first (grab & set, RT/HW); **optional gentle force-directed** pass
+    (d3-force-3d-style, throttled — NOT every frame) as a toggle, since per-frame physics janks.
+  - *2-client verify: a node + an edge A makes appear for B intact; B can re-parent it.*
 - **RT4 — Media nodes.** Drop an image → textured-plane node; drop a `.glb` → model node (reuse
   `glb.js`). A node can carry data *or* media. *Honest on where the media is hosted (our uploads dir).*
 - **RT5 — Hands & the input-mode option.** Spectral blue hands for self + every peer; a **headset UI

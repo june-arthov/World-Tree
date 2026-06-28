@@ -33,3 +33,5 @@ with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's
 - [22_webxr_sandbox_rnd.md](22_webxr_sandbox_rnd.md) — 🕹 WebXR sandbox reconciled: universal hand controller + UI-edit + wishlists-on-everything (WXS1-WXS7); src rnd/WEBXR-MULTIPLAYER-SANDBOX-DIRECTIVE.md; co-pilot mode
 - [23_portal_mask_mythos.md](23_portal_mask_mythos.md) — 🎭 the Portal-Mask mythos: portals between people + wishing-tree dance + blue hands for all + uniting=the game (PM1-PM6)
 - [24_roundtable.md](24_roundtable.md) — ⭕ THE ROUND TABLE (/roundtable): the summary scene — circular floor + HDRI sky + 3-step podium + parametric seating + collaborative 3D mind-maps; folds the whole RND spine; RT0-RT8
+- [25_living_hand_wrist_palette.md](25_living_hand_wrist_palette.md) — ✋ THE LIVING HAND: blue spectral hand as the PRIMAL tool (pinch/poke/grab/point+beep) + wrist-palette carousel (terminal/media/screen-share/url/env panels you grab into the scene); HW1-HW7
+- [26_scene_folders.md](26_scene_folders.md) — 🗂 SCENE FOLDERS: enter new/old scenes as folders — foldered Doors browser + a Library (wrist-palette door) + save/open/new user scenes; SF1-SF4
