@@ -76,6 +76,7 @@
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=11"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
+<script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=1"></script>
 <script src="/farmforge/lib/emotes.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=3"></script>
@@ -218,6 +219,7 @@
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.node;},netSend:function(a,od){netObj(a,od);}});
+      if(window.Dock)Dock.mount({toast:toast});
       setInterval(status,1200);
     });
   }
