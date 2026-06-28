@@ -29,17 +29,29 @@
 
     var btn = document.createElement('div'); btn.id = 'wt-dev-b'; btn.textContent = '🖥'; btn.title = 'open the dev terminal in-scene';
     var panel = document.createElement('div'); panel.id = 'wt-dev';
-    panel.innerHTML = '<div class="bar"><span>🖥 <b>DevTerm</b> · live console, in-world</span><span class="x" id="wt-dev-x">▾ close</span></div><iframe id="wt-dev-if" title="devterm"></iframe>';
+    panel.innerHTML = '<div class="bar"><span>🖥 <b>DevTerm</b> · live console, in-world</span><span><span class="x" id="wt-dev-kbd" title="virtual keyboard (type in VR / mobile)">⌨</span> <span class="x" id="wt-dev-x">▾ close</span></span></div><iframe id="wt-dev-if" title="devterm"></iframe>';
     document.body.appendChild(btn); document.body.appendChild(panel);
+
+    // DTD1 — feed keystrokes into the same-origin ttyd term (no physical keyboard needed)
+    function feedTerm(seq){
+      try {
+        var f = panel.querySelector('#wt-dev-if'), w = f && f.contentWindow;
+        if (w && w.term && w.term.input){ w.term.input(seq, true); }
+        else { toast('open the terminal first'); }
+      } catch (e) { toast('terminal not ready'); }
+    }
+    var kbd = (root.VRKeys && root.VRKeys.mount) ? root.VRKeys.mount({ onKey: feedTerm, toast: toast }) : null;
 
     function toggle(){
       var show = !panel.classList.contains('show');
       if (show && !loaded){ panel.querySelector('#wt-dev-if').src = '/devterm/'; loaded = true; toast('🖥 terminal in-scene'); }
       panel.classList.toggle('show', show);
+      if (!show && kbd) kbd.hide();
     }
     btn.addEventListener('click', toggle);
-    panel.querySelector('#wt-dev-x').addEventListener('click', function(){ panel.classList.remove('show'); });
-    return { toggle: toggle, panel: panel };
+    panel.querySelector('#wt-dev-x').addEventListener('click', function(){ panel.classList.remove('show'); if (kbd) kbd.hide(); });
+    var kb = panel.querySelector('#wt-dev-kbd'); if (kb) kb.addEventListener('click', function(){ if (kbd) kbd.toggle(); else toast('keyboard lib not loaded'); });
+    return { toggle: toggle, panel: panel, kbd: kbd };
   }
   var API = { mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.DevPanel = API;
