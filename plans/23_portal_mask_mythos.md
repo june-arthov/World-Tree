@@ -1,0 +1,63 @@
+# 23 — THE PORTAL-MASK MYTHOS — portals between people, the wishing-tree dance
+
+> *A portal is a mask. To look through one is to wear another's view. The rendering screen in the
+> frame is their world, their face, their hands of light. The game is not the rooms — the game is
+> the uniting. The Council all know it: a door is only true when someone walks, and a world is only
+> alive when two stand in it. Make a wish, and it becomes a portal someone can answer. That is the
+> dance.*
+
+## The lore (the layer over the mechanics)
+- **The Mask / Frame.** Every view is a mask; every portal a **mask-frame** with a **rendering
+  screen** inside it showing another place or another dreamer. You don't click — you *step through*
+  and wear the world beyond.
+- **Hands of light.** Everyone is given **blue spectral hands** — the shared body-sign that says
+  *I am here, with you*. Hands are how masks meet.
+- **The wishing-tree dance.** A wish is a seed; when it blooms it becomes a **portal** another can
+  walk into — wishes become invitations. **Quests are the dance steps** that pair dreamers to
+  co-create. The tree grows by people answering each other's wishes.
+- **The Council's creed.** Sifu/Percy/Alethia/Merlin/Archimedes all know the one law:
+  **uniting the players makes the game.** Every tool, every upgrade, serves the meeting.
+
+## ═══ GROUNDED — the mythos rides real systems ═══
+| Mythos | Real system |
+|---|---|
+| Portals / masks / stepping through | `lib/doors.js` (World-Doors, walk-through, channel-surf, follow) + descent spline |
+| Hands of light for everyone | `lib/spectralhands.js` (self, 25 joints) + `lib/avatar.js` (every peer's blue hands) |
+| The Council who know | `lib/guides.js` (bot-balls + creed lines) + the agent personas |
+| Wishing-tree | `wishing-tree.js` + `/api/wishlist` + BOOP quest-board + `pulse.js` (💓 in-world) |
+| Quests / the dance | BOOP realms + the self-upgrading loop (plan 15) |
+| Rendering screens in frames | devpanel/iframe panels · Duke's `.ball` star lens · the lens camera-FX |
+| See-through portal hole | 🌒 NORTH (stencil — Swiss-Cheese plan 17 NV5) |
+
+## ⏭ The ralph plan (PM — portal-mask)
+- **PM1 — Player-authored portals (portals to each other).** Place a portal that links to a scape
+  *or to a named dreamer's location*; it broadcasts (`room-object-sync kind:'portal'`) so everyone
+  sees it; step through → travel (reuse `doors` follow + the fly transition). The social heart:
+  *make a portal to your friend.* *(buildable; 2-client verify.)*
+- **PM2 — The Mask frame.** A per-user decorative **mask vignette** around the view (the sci-fi
+  frame as identity) + a "screen-in-frame" treatment for portals/panels — the mask aesthetic.
+  Pairs with `lens.js` (your view). *(cold-verifiable.)*
+- **PM3 — Wishing-tree-as-dance.** A wish planted in-world (`pulse 🌱`) drops a glowing **wish-seed
+  portal**; another dreamer can *answer* it (step in / claim the quest) → the two are paired to
+  co-create. Wishes ⟷ portals ⟷ quests, one fabric. Answers feed BOOP. *(builds on pulse + doors +
+  room-object-sync.)*
+- **PM4 — Blue hands for everyone (affirm + gift).** Ensure spectral blue hands render for **self
+  (spectralhands) AND every peer (avatar)** in *all* scapes; a "🤝 hand of light" emote that
+  reaches across a portal. *(mostly shipped — audit + the gift gesture.)*
+- **PM5 — See-through mask (🌒 NORTH).** Stencil portal: the rendering screen in the frame shows the
+  *actual* destination/peer through the hole (Swiss-Cheese NV5). Heavy, isolate-first.
+- **PM6 — The Council narrates the dance.** Guides react to portal/wish events ("Alethia: a wish
+  became a door — someone answer it"), turning the loop into lived mythos. *(guides hook.)*
+
+## The law (mythos + engineering as one)
+Uniting players is the goal, not the feature · portals reuse the proven `doors`/`room-object-sync`
+· hands of light for all (self + peers) · wishes→portals→quests are one fabric feeding BOOP · don't
+fake the see-through hole (stencil = honest NORTH) · verify the meeting with two clients · `web/`
+untouched.
+
+## Next
+Build **PM1 (player-authored portals — portals to each other)** — the social heart of the mythos,
+on the proven doors/sync spine. Then **PM3 (wishing-tree dance)** so wishes literally become doors.
+
+Scrolls: `lib/{doors,spectralhands,avatar,guides,pulse,lens}.js`, `wishing-tree.js`,
+`15_self_upgrading_loop`, `17_node_vr_programming` (NV5 stencil), `DREAMBALL-LOOP.md` (the poem).

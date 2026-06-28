@@ -31,3 +31,4 @@ with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's
 - [20_devterm_dreamball.md](20_devterm_dreamball.md) — 🖥 the live console as an in-scene dreamball + VR/OpenXR keyboard (DTD1 vrkeys shipped; console-as-dreamball/DOM-overlay/in-3D next)
 - [21_spectral_hands.md](21_spectral_hands.md) — 👐 power blue spectral hands (WebXR joint render) + handtracking↔controller auto-check; honest Unity verdict (doesn't port); SH1-SH5
 - [22_webxr_sandbox_rnd.md](22_webxr_sandbox_rnd.md) — 🕹 WebXR sandbox reconciled: universal hand controller + UI-edit + wishlists-on-everything (WXS1-WXS7); src rnd/WEBXR-MULTIPLAYER-SANDBOX-DIRECTIVE.md; co-pilot mode
+- [23_portal_mask_mythos.md](23_portal_mask_mythos.md) — 🎭 the Portal-Mask mythos: portals between people + wishing-tree dance + blue hands for all + uniting=the game (PM1-PM6)
