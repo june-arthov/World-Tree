@@ -63,6 +63,7 @@
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=3"></script>
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
 <script src="/farmforge/lib/readaloud.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
@@ -81,7 +82,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,chat=null,doors=null,emotes=null,guides=null,wristMenu=null;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,chat=null,doors=null,emotes=null,guides=null,wristMenu=null;
   var lights={},lightCount=0,star,starCore,chaos,lens=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
@@ -98,7 +99,8 @@
     scene.add(new THREE.AmbientLight(0x40305a,.7));
     starSeed();chaosField();peersGroup=new THREE.Group();scene.add(peersGroup);
     if(window.Lens)lens=Lens.mount(THREE,{renderer:renderer,scene:scene,camera:camera,toast:toast});   // camera-FX system (bloom+fisheye+chromatic+exposure)
-    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});bind();renderer.setAnimationLoop(loop);
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});
+    if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(lens)lens.resize();});
   }
   function starSeed(){
@@ -218,7 +220,7 @@
     }
     if(lens)lens.setBloomBoost(Math.min(litN*0.07,2.1)+Math.sin(t*1.7)*0.14);  // gathered light -> the star blooms brighter, together (turned up ~20%)
     if(chaos)chaos.rotation.y+=dt*.01;
-    xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();
     if(lens)lens.render(dt);else renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar ──

@@ -69,6 +69,7 @@
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=3"></script>
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
 <script src="/farmforge/lib/readaloud.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
@@ -87,7 +88,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,chat=null,doors=null,emotes=null;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,chat=null,doors=null,emotes=null;
   var nodes={},wires={},nodeCount=0,wireCount=0,selId=null,termLoaded=false,edit=null;
   var PCOL={number:0x44ff44,string:0x4444ff,boolean:0xff4444,vector3:0xffff44,object:0xff44ff,event:0xff8844,flow:0x44ffff,wish:0x9effa0,any:0xffffff};
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
@@ -103,7 +104,8 @@
     clock=new THREE.Clock();vel=new THREE.Vector3();_tv=new THREE.Vector3();
     scene.add(new THREE.AmbientLight(0x4a5a7a,.8));var d=new THREE.DirectionalLight(0xbfe6ff,.5);d.position.set(2,5,2);scene.add(d);
     cockpit();peersGroup=new THREE.Group();scene.add(peersGroup);
-    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});bind();renderer.setAnimationLoop(loop);
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});
+    if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   }
   function cockpit(){
@@ -227,7 +229,7 @@
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
