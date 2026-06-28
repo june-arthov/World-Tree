@@ -86,11 +86,13 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
 
 ## ⏭ The ralph plan (RT — round table)
 - **RT0 — Research + plan. ✅ (this doc.)**
-- **RT1 — The room shell.** `public/roundtable/index.html` on the ballroom template: circular floor,
-  3-step podium + central table, spawn-ring, **`lib/env.js` HDRI sky (+ gradient fallback)**, fog,
-  bloom. Mount the spine: net/avatar/doors/portals/chat+voice/spectralhands/flymode/touch/scapecheck/
-  lens/dock/guides/emotes/pulse/devpanel/invite/verify. Add `/roundtable` alias in `server/index.js`.
-  *Cold-verify: serves 200, inline JS parses, 2-socket MP join, slop🟢 cornerstones🟢.*
+- **RT1 — The room shell. ✅ SHIPPED `9891f43`.** `public/roundtable/index.html` on the ballroom
+  template: circular floor, 3-step podium + central table, parametric seat ring (8 cushions), **`lib/
+  env.js` HDRI sky (procedural gradient fallback — field/dusk/void)**, fog, full spine (net/avatar/
+  doors/portals/chat+voice/spectralhands/flymode/touch/scapecheck/dock/guides/emotes/pulse/devpanel/
+  invite/verify). `/roundtable` alias added. Archimedes caught 2 bugs (emotes.bar()→fire; env throw
+  abort→guarded). Cold-verified: serve 200, env 5/5, parse, 2-socket MP join (animState=roundtable),
+  slop🟢 cornerstones🟢. *Eyes/Quest pass owed.*
 - **RT2 — Parametric seating** (`lib/seating.js`). Pure `seatTransforms(n, radius, seatY, center)` math
   (node-testable) + sit/stand (snap dolly, face podium) + **seat claim/release** over the claim verbs +
   render peer occupants in their seats. *2-client verify: a claimed seat is exclusive + visible to the
@@ -121,8 +123,8 @@ adapt) · HDRI must fall back gracefully (no hard remote dep) · verify the meet
 wishes-on-everything · `web/` untouched · null-guard every engine global.
 
 ## Next
-Build **RT1 (the room shell + `lib/env.js` HDRI)** — cold-verifiable today — then **RT2 (seating)** so
-the circle is real, then **RT3 (the shared mind-map)**, the heart of the table.
+~~RT1~~ ✅ shipped (`9891f43`). Build **RT2 (parametric seating — `lib/seating.js`)** so the circle is
+real (sit/stand, seat = claim verb), then **RT3 (the shared mind-map)**, the heart of the table.
 
 Scrolls: `ballroom/index.html` (template) · `ballroomdevterm` (node/wire) · `lib/{net,avatar,edit,
 spectralhands,flymode,scapecheck,wristmenu,lens,doors,portals,glb}.js` · [[noda-integration]] ·
