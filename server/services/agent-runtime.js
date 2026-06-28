@@ -144,6 +144,76 @@ function extractText(msg) {
   return "";
 }
 
+// Token usage from the API response when present, else estimated (S5).
+function extractUsage(msg, systemText, messages, text) {
+  const u = msg && msg.usage;
+  const input = u && typeof u.input_tokens === "number"
+    ? u.input_tokens : messagesTokens(systemText, messages);
+  const output = u && typeof u.output_tokens === "number"
+    ? u.output_tokens : estimateTokens(text);
+  return { inputTokens: input, outputTokens: output, totalTokens: input + output };
+}
+
+// ── Observability & cost floor (S5, ADR D4) ─────────────────────────────────
+// A per-day token/call counter and a configurable ceiling. When the ceiling is
+// exceeded every agent trips to fallback (full cost system deferred). Each
+// inference emits a structured log line. Ceilings default to 0 (unlimited)
+// unless AGENT_DAILY_TOKEN_CEILING / AGENT_DAILY_CALL_CEILING are set.
+const _usage = { day: null, tokens: 0, calls: 0 };
+let _tokenCeiling = numEnv("AGENT_DAILY_TOKEN_CEILING");
+let _callCeiling = numEnv("AGENT_DAILY_CALL_CEILING");
+let _logger = (line) => console.log("[agent-runtime]", JSON.stringify(line));
+
+function numEnv(name) {
+  const n = parseInt(process.env[name], 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+function utcDay() {
+  return new Date().toISOString().slice(0, 10);
+}
+function rollDay() {
+  const d = utcDay();
+  if (_usage.day !== d) {
+    _usage.day = d;
+    _usage.tokens = 0;
+    _usage.calls = 0;
+  }
+}
+function ceilingTripped() {
+  rollDay();
+  if (_tokenCeiling > 0 && _usage.tokens >= _tokenCeiling) return true;
+  if (_callCeiling > 0 && _usage.calls >= _callCeiling) return true;
+  return false;
+}
+function recordUsage(tokens) {
+  rollDay();
+  _usage.calls += 1;
+  _usage.tokens += tokens > 0 ? tokens : 0;
+}
+function setCeiling(opts = {}) {
+  if (opts.tokens !== undefined) _tokenCeiling = opts.tokens > 0 ? opts.tokens : 0;
+  if (opts.calls !== undefined) _callCeiling = opts.calls > 0 ? opts.calls : 0;
+}
+function resetUsage() {
+  _usage.day = utcDay();
+  _usage.tokens = 0;
+  _usage.calls = 0;
+}
+function getUsage() {
+  rollDay();
+  return { day: _usage.day, tokens: _usage.tokens, calls: _usage.calls };
+}
+function setLogger(fn) {
+  if (typeof fn === "function") _logger = fn;
+}
+function logInference(line) {
+  try {
+    _logger(line);
+  } catch (e) {
+    /* logging must never break inference */
+  }
+}
+
 // ── Public API ──────────────────────────────────────────────────────────────
 function resolve(agentId, opts = {}) {
   return loadAgentConfig(agentId, opts);
@@ -172,11 +242,12 @@ async function execute(agentId, input, ctx = {}) {
 
   const msg = await client.messages.create(buildParams(cfg, systemText, messages));
   const text = extractText(msg);
+  const usage = extractUsage(msg, systemText, messages, text);
 
   if (ctx.record !== false) {
     appendTurn(agentId, session, input, text);
   }
-  return { text, fallback: false, agentId };
+  return { text, fallback: false, agentId, usage };
 }
 
 // ── Reliability & fallback (S3, ADR D4) ─────────────────────────────────────
@@ -217,40 +288,45 @@ function pickFallback(cfg, input, ctx = {}, err) {
 }
 
 async function executeSafe(agentId, input, ctx = {}) {
+  const t0 = Date.now();
+  const fellBack = (text, error) => {
+    logInference({ agentId, tokens: 0, latencyMs: Date.now() - t0, fallback: true, error });
+    return { text, fallback: true, agentId, error, usage: { totalTokens: 0 } };
+  };
+
   // Resolve up front so we can fall back even when inference is skipped/failed.
   let cfg = null;
   try {
     cfg = resolve(agentId, { dir: ctx.dir });
   } catch (e) {
     // Missing/invalid config still degrades gracefully rather than crashing.
-    return {
-      text: pickFallback(null, input, ctx, e),
-      fallback: true,
-      agentId,
-      error: e.code || "NO_CONFIG",
-    };
+    return fellBack(pickFallback(null, input, ctx, e), e.code || "NO_CONFIG");
   }
 
-  // Cost-ceiling / disabled gate (S5 wires the real daily counter through this
-  // seam). When tripped we skip inference entirely and serve the fallback.
-  const tripped = typeof ctx.costCeilingTripped === "function"
-    ? ctx.costCeilingTripped(agentId)
-    : ctx.costCeilingTripped;
+  // Cost-ceiling gate (S5). ctx.costCeilingTripped overrides when provided;
+  // otherwise the runtime's own daily counter decides. When tripped we skip
+  // inference entirely and serve the fallback.
+  let tripped;
+  if (ctx.costCeilingTripped !== undefined) {
+    tripped = typeof ctx.costCeilingTripped === "function"
+      ? ctx.costCeilingTripped(agentId) : ctx.costCeilingTripped;
+  } else {
+    tripped = ceilingTripped();
+  }
   if (tripped) {
-    return { text: pickFallback(cfg, input, ctx), fallback: true, agentId, error: "CEILING" };
+    return fellBack(pickFallback(cfg, input, ctx), "CEILING");
   }
 
   const prefs = cfg.prefs || {};
   const timeoutMs = numOr(ctx.timeoutMs, numOr(prefs.timeoutMs, DEFAULT_TIMEOUT_MS));
   try {
-    return await withTimeout(execute(agentId, input, ctx), timeoutMs);
+    const result = await withTimeout(execute(agentId, input, ctx), timeoutMs);
+    const tokens = (result.usage && result.usage.totalTokens) || 0;
+    recordUsage(tokens);
+    logInference({ agentId, tokens, latencyMs: Date.now() - t0, fallback: false });
+    return result;
   } catch (e) {
-    return {
-      text: pickFallback(cfg, input, ctx, e),
-      fallback: true,
-      agentId,
-      error: e.code || e.message,
-    };
+    return fellBack(pickFallback(cfg, input, ctx, e), e.code || e.message);
   }
 }
 
@@ -262,6 +338,11 @@ module.exports = {
   setClient,
   clearHistory,
   getHistory,
+  // observability & cost floor (S5)
+  setCeiling,
+  getUsage,
+  resetUsage,
+  setLogger,
   // exposed for unit tests
   _internals: {
     composeSystem,
@@ -272,6 +353,8 @@ module.exports = {
     contextCap,
     withTimeout,
     pickFallback,
+    extractUsage,
+    ceilingTripped,
     DEFAULT_CONTEXT_TOKENS,
     DEFAULT_MAX_TOKENS,
     DEFAULT_TIMEOUT_MS,
