@@ -6,6 +6,7 @@
 const Anthropic = require("@anthropic-ai/sdk");
 const fs = require("fs");
 const path = require("path");
+const { executeSafe } = require("./agent-runtime");
 
 // ═══ SOVEREIGN IDENTITY ═══
 const MERLIN_IDENTITY = `You are MERLIN — sovereign intelligence of the World-Tree OS.
@@ -125,6 +126,49 @@ function getClient() {
   return _client;
 }
 
+// ═══ AGENT-RUNTIME MIGRATION (S4 — flag-gated by AGENT_RUNTIME_MERLIN) ═══
+// The project-structure overlay legacy appended to the system prompt. In the
+// runtime path this rides in as the agent's envPrompt, so the composed system
+// equals the legacy system byte-for-byte (merlin.json carries MERLIN_IDENTITY
+// verbatim as personality.system).
+function structureEnvPrompt() {
+  return "World-Tree OS project structure:\n" + JSON.stringify(getProjectStructure(), null, 2);
+}
+
+// The exact legacy Anthropic request — the behavior-parity reference. Built from
+// the same pieces the runtime path uses, so the two are identical by construction
+// (asserted in test/merlin-migration.test.js).
+// `env` defaults to the live structure scan; both this and the runtime path use
+// the same structureEnvPrompt(), so they are identical in production. Tests pass
+// a fixed env to make the parity comparison deterministic on this busy box.
+function legacyParams(text, env) {
+  const overlay = env !== undefined ? env : structureEnvPrompt();
+  return {
+    // claude-sonnet-4-20250514 reached end-of-life 2026-06-15. Migrated to
+    // Sonnet 4.6. Merlin is a snappy chat NPC, so keep thinking off and
+    // effort low (4.6 otherwise defaults to high → slower + costlier).
+    model: "claude-sonnet-4-6",
+    max_tokens: 500,
+    thinking: { type: "disabled" },
+    output_config: { effort: "low" },
+    system: MERLIN_IDENTITY + "\n\n" + overlay,
+    messages: [{ role: "user", content: text }],
+  };
+}
+
+// Runtime path: Merlin answered through the unified agent runtime. Stateless
+// (record:false) with merlinFallback wired in, to preserve the legacy
+// /api/merlin/ask contract exactly.
+async function runtimeAsk(text, username, env) {
+  const out = await executeSafe("merlin", text, {
+    session: "merlin-rest",
+    record: false,
+    envPrompt: env !== undefined ? env : structureEnvPrompt(),
+    fallback: (q) => merlinFallback(q, username),
+  });
+  return { text: out.text, fallback: out.fallback };
+}
+
 // ═══ REGISTER ROUTES ═══
 function register(app) {
   // Health
@@ -147,28 +191,32 @@ function register(app) {
   app.post("/api/merlin/ask", async (req, res) => {
     const { text, username } = req.body;
     if (!text) return res.status(400).json({ error: "text required" });
-    
+
+    // Runtime path (flag on) — Merlin via the unified agent runtime. Default is
+    // OFF; cutover of the default is deferred to a dual-run compare + Archimedes
+    // verify per ADR D1, so production is untouched until the flag is set.
+    if (process.env.AGENT_RUNTIME_MERLIN) {
+      try {
+        const out = await runtimeAsk(text, username);
+        return res.json({ success: true, text: out.text, fallback: out.fallback });
+      } catch (e) {
+        // executeSafe never throws, but never let the endpoint break regardless.
+        console.log("[merlin] runtime path error:", e.message);
+        return res.json({ success: true, text: merlinFallback(text, username), fallback: true });
+      }
+    }
+
+    // Legacy path (flag off) — original contract, untouched.
     const client = getClient();
     if (client) {
       try {
-        const structure = getProjectStructure();
-        const msg = await client.messages.create({
-          // claude-sonnet-4-20250514 reached end-of-life 2026-06-15. Migrated to
-          // Sonnet 4.6. Merlin is a snappy chat NPC, so keep thinking off and
-          // effort low (4.6 otherwise defaults to high → slower + costlier).
-          model: "claude-sonnet-4-6",
-          max_tokens: 500,
-          thinking: { type: "disabled" },
-          output_config: { effort: "low" },
-          system: MERLIN_IDENTITY + "\n\nWorld-Tree OS project structure:\n" + JSON.stringify(structure, null, 2),
-          messages: [{ role: "user", content: text }],
-        });
+        const msg = await client.messages.create(legacyParams(text));
         return res.json({ success: true, text: msg.content[0].text, fallback: false });
       } catch(e) {
         console.log("[merlin] Anthropic error:", e.message);
       }
     }
-    
+
     // Fallback
     const response = merlinFallback(text, username);
     res.json({ success: true, text: response, fallback: true });
@@ -191,4 +239,14 @@ module.exports = function(app, roomsDir, rooms, roomPlayers, broadcastToRoom) {
   if (broadcastToRoom) {
     // handled by separate merlin-inbox.js module
   }
+};
+
+// Exposed for the S4 dual-run parity tests (behavior preservation, ADR D1).
+module.exports._internals = {
+  MERLIN_IDENTITY,
+  getProjectStructure,
+  merlinFallback,
+  structureEnvPrompt,
+  legacyParams,
+  runtimeAsk,
 };
