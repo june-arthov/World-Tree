@@ -161,6 +161,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=11"></script>
+<script src="/farmforge/lib/portals.js?v=1"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=1"></script>
@@ -182,7 +183,7 @@
     touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
     device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
   };
-  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null,emotes=null;
+  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null,emotes=null, portals=null;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
@@ -375,6 +376,7 @@
     }
     // BLOOM lerp
     if (bloomT < 1 && latA){ bloomT = Math.min(1, bloomT + dt*0.6); blend(latA, posA, baseY_A, tcolA, targA, bloomT); blend(latB, posB, baseY_B, tcolB, targB, bloomT); }
+    if(portals)portals.update();
     if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();
     if(oracle) oracle.update(dt);
     renderer.render(scene, camera);
@@ -698,7 +700,7 @@
       else if (d.type==='player-leave'){ var lp=peers[d.playerId]; removePeer(d.playerId); if(window.Chime)Chime.leave(); toast('↩ '+((lp&&lp.name)||'a dreamer')+' left'); }
       else if (d.type==='player-move' && d.playerId!==myId){ movePeer(d.playerId,d.position,d.rotation,d.animState,d.xr); }
       else if (d.type==='room-chat'){ var cm={id:d.playerId,name:d.playerName,text:d.text,self:d.playerId===myId}; if(!(doors&&doors.onChat(cm))&&chat) chat.recv(cm); }
-      else if (d.type==='room-object-sync' && d.playerId!==myId){ ffApplyRemote(d.action, d.objectData); }
+      else if (d.type==='room-object-sync'){ if(!(portals&&portals.onObject({action:d.action,objectData:d.objectData})) && d.playerId!==myId){ ffApplyRemote(d.action, d.objectData); } }
       else if (d.type==='player-emote'){ if(emotes) emotes.recv(peers[d.playerId]&&peers[d.playerId].g.position, d.emoteId); }
       // voice signaling (spatial roomscape)
       else if (d.type==='voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid,true); }); }
@@ -773,6 +775,7 @@
       if(window.DevPanel)DevPanel.mount({toast:toast});
       if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'room-chat',text:t}));}});
+      if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){ffNetObj(a,o);},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'player-emote',emoteId:id}));}});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&(o.userData.netId||o.userData.id);},selectable:function(o){return o.userData&&(o.userData.netId||o.userData.id);},netSend:function(a,od){ffNetObj(a,od);}});
