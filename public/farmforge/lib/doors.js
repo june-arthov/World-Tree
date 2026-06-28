@@ -26,6 +26,7 @@
   // staging /lobby and the in-scape doors agree byte-for-byte on summon/follow/ready).
   var Z = String.fromCharCode(0x2063);
   var FOLLOW = Z+'wtfollow'+Z, SUMMON = Z+'wtsummon'+Z, READYCK = Z+'wtreadyck'+Z, READY = Z+'wtready'+Z;
+  var CONSOLE = Z+'wtconsole'+Z;   // "open the in-scene console for everyone" (DTD2)
 
   function mount(opts){
     opts = opts || {};
@@ -87,13 +88,15 @@
       if (send) html += '<label style="display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12px;color:#c6a6ff;cursor:pointer">' +
         '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>' +
         '<button id="wt-summon" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">📣 summon the team</button>' +
-        '<button id="wt-readyck" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#1b2230;color:#9effa0">🙋 start ready-check</button>';
+        '<button id="wt-readyck" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#1b2230;color:#9effa0">🙋 start ready-check</button>' +
+        '<button id="wt-console" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#101820;color:#36e6ff">📟 open console for all</button>';
       var sndOn = !(root.Chime && root.Chime.isMuted && root.Chime.isMuted());
       html += '<button id="wt-snd" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:8px;font-size:12px;cursor:pointer;background:#0e1018;color:#9fb0c8">' + (sndOn?'🔔 sounds on':'🔕 sounds off') + '</button>';
       panel.innerHTML = html;
       var bring = panel.querySelector('#wt-bring'); if (bring) bring.addEventListener('change', function(){ bringEveryone = bring.checked; });
       var sm = panel.querySelector('#wt-summon'); if (sm) sm.addEventListener('click', summon);
       var rc = panel.querySelector('#wt-readyck'); if (rc) rc.addEventListener('click', startReadyCheck);
+      var cn = panel.querySelector('#wt-console'); if (cn) cn.addEventListener('click', consoleAll);
       var snd = panel.querySelector('#wt-snd'); if (snd) snd.addEventListener('click', function(){ if (root.Chime){ var m = !root.Chime.isMuted(); root.Chime.setMuted(m); if (!m) root.Chime.ping(); } render(); });
       Array.prototype.forEach.call(panel.querySelectorAll('.w'), function(el){
         el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url, el.dataset.key); });
@@ -110,6 +113,11 @@
       if (send){ try { send(SUMMON + JSON.stringify({ name: who, scape: current })); } catch(e){} }
       if (root.Chime) root.Chime.summon();
       toast('📣 you called the team');
+    }
+    function openConsole(){ if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wt-open-console')); }
+    function consoleAll(){
+      if (send){ try { send(CONSOLE + JSON.stringify({ name: myName })); } catch(e){} }
+      openConsole(); if (root.Chime) root.Chime.ping(); toast('📟 console opened for everyone');
     }
     // ── ready-check / roll-call (TA1) ──
     var readyBy = null, readyNames = null, readyEl = null;
@@ -148,6 +156,13 @@
         var s; try { s = JSON.parse(msg.text.slice(SUMMON.length)); } catch(e){ s = {}; }
         if (root.Chime) root.Chime.summon();
         rallyBanner((s && s.name) || msg.name || 'a teammate', (s && s.scape) || '');
+        return true;
+      }
+      if (msg.text.indexOf(CONSOLE) === 0){
+        if (msg.self) return true;
+        var cc; try { cc = JSON.parse(msg.text.slice(CONSOLE.length)); } catch(e){ cc = {}; }
+        if (root.Chime) root.Chime.ping(); openConsole();
+        rallyBanner(((cc && cc.name) || msg.name || 'a teammate') + ' opened the 📟 console', '');
         return true;
       }
       if (msg.text.indexOf(FOLLOW) !== 0) return false;

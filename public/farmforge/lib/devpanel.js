@@ -51,6 +51,8 @@
     btn.addEventListener('click', toggle);
     panel.querySelector('#wt-dev-x').addEventListener('click', function(){ panel.classList.remove('show'); if (kbd) kbd.hide(); });
     var kb = panel.querySelector('#wt-dev-kbd'); if (kb) kb.addEventListener('click', function(){ if (kbd) kbd.toggle(); else toast('keyboard lib not loaded'); });
+    // DTD2 — a teammate summoned the console for everyone (doors 📟): open mine
+    if (typeof window !== 'undefined') window.addEventListener('wt-open-console', function(){ if (!panel.classList.contains('show')) toggle(); });
     return { toggle: toggle, panel: panel, kbd: kbd };
   }
   var API = { mount: mount };
