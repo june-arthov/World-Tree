@@ -19,7 +19,7 @@
     _tick:function(){
       W.time+=W.speed/60; if(W.time>=24)W.time=0
       var cycle=W._getCycle()
-      if(typeof builderScene!=='undefined'){
+      if(typeof builderScene!=='undefined'&&builderScene){
         builderScene.traverse(function(o){
           if(o.isAmbientLight){o.intensity=0.1+cycle*0.5}
         })
@@ -47,7 +47,7 @@
     },
     toggle:function(){W.setWeather(W.weather==='rain'?'clear':'rain')},
   }
-  var iv=setInterval(function(){if(typeof builderScene!=='undefined'){clearInterval(iv);setTimeout(function(){W.init()},2000)}},500)
+  var iv=setInterval(function(){if(typeof builderScene!=='undefined'&&builderScene){clearInterval(iv);setTimeout(function(){W.init()},2000)}},500)
   window.ScapeWeather=W
 })();
 
@@ -99,6 +99,6 @@
     console.log('[MERLIN NPC] @merlin responder active — mention me in room chat')
   }
 }
-var iv2=setInterval(function(){if(typeof builderScene!=='undefined'){clearInterval(iv2);M.init()}},1000)
+var iv2=setInterval(function(){if(typeof builderScene!=='undefined'&&builderScene){clearInterval(iv2);M.init()}},1000)
 window.MerlinNPC=M
 })();
