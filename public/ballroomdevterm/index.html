@@ -274,7 +274,7 @@
     var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.6,6),new THREE.MeshBasicMaterial({color:0x36e6ff,transparent:true,opacity:.5}));ray.rotation.x=-Math.PI/2;ray.position.z=-.3;ctrl.add(ray);
     ctrl.addEventListener('selectstart',function(){spawnNode();});})(i);}}
   function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
-  function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking']}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
+  function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
   function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
 
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=0;for(var v in pcs)vl++;var nc=0;for(var z in nodes)nc++;

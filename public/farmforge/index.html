@@ -725,7 +725,7 @@
   function enterVR(){
     if(!navigator.xr || !navigator.xr.requestSession){ toast('no WebXR in this browser — open in a headset'); return; }
     toast('entering VR…');
-    navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']})
+    navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}})
       .then(function(s){ renderer.xr.setSession(s); toast('🥽 in VR — thumbstick to fly'); })
       .catch(function(err){ toast('VR failed: '+(err&&err.message||err)); });
   }
