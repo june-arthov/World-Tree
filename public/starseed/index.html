@@ -56,6 +56,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
+<script src="/farmforge/lib/lens.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=3"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -77,7 +78,7 @@
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],chat=null,doors=null,emotes=null,guides=null;
-  var lights={},lightCount=0,star,starCore,chaos,composer=null,bloom=null;
+  var lights={},lightCount=0,star,starCore,chaos,lens=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2600);}
@@ -92,16 +93,9 @@
     clock=new THREE.Clock();vel=new THREE.Vector3();_tv=new THREE.Vector3();
     scene.add(new THREE.AmbientLight(0x40305a,.7));
     starSeed();chaosField();peersGroup=new THREE.Group();scene.add(peersGroup);
-    setupBloom();setupXR();bind();renderer.setAnimationLoop(loop);
-    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
-  }
-  function setupBloom(){
-    if(!THREE.EffectComposer||!THREE.UnrealBloomPass)return;
-    composer=new THREE.EffectComposer(renderer);
-    composer.addPass(new THREE.RenderPass(scene,camera));
-    bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.85,0.6,0.5); // strength,radius,threshold — only the emissive star+light glows
-    composer.addPass(bloom);
-    composer.setSize(innerWidth,innerHeight);
+    if(window.Lens)lens=Lens.mount(THREE,{renderer:renderer,scene:scene,camera:camera,toast:toast});   // camera-FX system (bloom+fisheye+chromatic+exposure)
+    setupXR();bind();renderer.setAnimationLoop(loop);
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(lens)lens.resize();});
   }
   function starSeed(){
     star=new THREE.Group();star.position.copy(SC);scene.add(star);
@@ -213,10 +207,10 @@
       if(star.userData.spikes)star.userData.spikes.rotation.x-=dt*.1;
       var grow=1+Math.min(litN*0.02,0.6); star.scale.setScalar(grow+Math.sin(t*1.6)*0.02);   // the seed grows as light is laid
     }
-    if(bloom)bloom.strength=0.75+Math.min(litN*0.06,1.8)+Math.sin(t*1.7)*0.12;  // gathered light -> the star blooms brighter, together
+    if(lens)lens.setBloomBoost(Math.min(litN*0.07,2.1)+Math.sin(t*1.7)*0.14);  // gathered light -> the star blooms brighter, together (turned up ~20%)
     if(chaos)chaos.rotation.y+=dt*.01;
     xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();
-    if(composer&&!renderer.xr.isPresenting)composer.render(dt);else renderer.render(scene,camera);}
+    if(lens)lens.render(dt);else renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
