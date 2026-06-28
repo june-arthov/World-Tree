@@ -29,3 +29,4 @@ with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's
 - [18_ballroomdevterm.md](18_ballroomdevterm.md) — 🖥 dev-cockpit scape: devterm iframe + node-VR tools + MP composition (BDV1-3 shipped; BDV4 verbs / BDV5 bridge next)
 - [19_webvrx_demo.md](19_webvrx_demo.md) — 🌌 WebVRX demo — 3-page delivery + experiential tool canvas (T/R/S MP, splat-brush, save menus); splats=NORTH/particle stand-in (WX1-WX5)
 - [20_devterm_dreamball.md](20_devterm_dreamball.md) — 🖥 the live console as an in-scene dreamball + VR/OpenXR keyboard (DTD1 vrkeys shipped; console-as-dreamball/DOM-overlay/in-3D next)
+- [21_spectral_hands.md](21_spectral_hands.md) — 👐 power blue spectral hands (WebXR joint render) + handtracking↔controller auto-check; honest Unity verdict (doesn't port); SH1-SH5
