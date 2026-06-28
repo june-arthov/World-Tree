@@ -62,10 +62,34 @@
     chip.id = 'scapecheck-chip';
     chip.style.cssText = 'position:fixed;right:14px;bottom:62px;z-index:30;font:11px/1.4 ui-monospace,Menlo,monospace;' +
       'background:rgba(8,14,26,.7);border:1px solid rgba(111,216,255,.3);border-radius:9px;padding:5px 9px;color:#9fe6ff;' +
-      'pointer-events:none;white-space:nowrap;';
+      'cursor:pointer;white-space:nowrap;';   // tap -> Dr-XR diagnostics panel (wishlist)
     chip.textContent = '🩺 ' + label + ' …';
-    function place(){ if (document.body && !chip.parentNode) document.body.appendChild(chip); }
+    chip.title = 'tap for diagnostics';
+    var detail = document.createElement('div');
+    detail.style.cssText = 'position:fixed;right:14px;bottom:92px;z-index:31;display:none;width:min(82vw,230px);' +
+      'background:rgba(8,14,26,.95);border:1px solid rgba(111,216,255,.4);border-radius:11px;padding:10px 12px;' +
+      'font:11px/1.6 ui-monospace,Menlo,monospace;color:#cfe9ff;box-shadow:0 12px 40px rgba(0,0,0,.6);';
+    function place(){ if (document.body){ if (!chip.parentNode) document.body.appendChild(chip); if (!detail.parentNode) document.body.appendChild(detail); } }
     if (document.body) place(); else document.addEventListener('DOMContentLoaded', place);
+    chip.addEventListener('click', function(){ detail.style.display = detail.style.display === 'none' ? 'block' : 'none'; renderDetail(); });
+    // RTT signal — ping /api/health, keep a rolling min/last (the "signal" indicator)
+    var rtt = 0, fpsMin = 999;
+    function pingRtt(){ var t0 = (performance&&performance.now)?performance.now():Date.now();
+      fetch('/api/health',{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(){ rtt = Math.round(((performance&&performance.now)?performance.now():Date.now()) - t0); }).catch(function(){ rtt = -1; }); }
+    pingRtt(); setInterval(pingRtt, 5000);
+    function bars(v, good, bad){ var n = v<0?0:Math.max(1,Math.min(5,Math.round(5*(1-(v-good)/(bad-good))))); return '▮'.repeat(n) + '▯'.repeat(5-n); }
+    function renderDetail(){
+      if (detail.style.display === 'none') return;
+      if (fps && fps < fpsMin) fpsMin = fps;
+      var caps = handReport && handReport.caps;
+      detail.innerHTML = '<div style="color:#9fe6ff;letter-spacing:1px;margin-bottom:4px">🩺 DIAGNOSTICS · ' + label + '</div>' +
+        'fps   ' + Math.round(fps) + ' (min ' + Math.round(fpsMin) + ')<br>' +
+        'signal ' + (rtt<0?'down':rtt+'ms') + ' ' + bars(rtt<0?999:rtt, 40, 400) + '<br>' +
+        'link  ' + (wsOpen()?'🔗 ok':'🔗 down') + '<br>' +
+        'peers ' + peerCount() + ' here<br>' +
+        'hands ' + (caps ? (caps.handTracking?'🖐 finger-tracking':'🎮 controllers') : (isPresenting()?'…':'—')) + '<br>' +
+        'mode  ' + (isPresenting()?'🥽 VR':(caps?'':'flat'));
+    }
 
     // own fps counter (independent of host loop)
     var frames = 0, fps = 0, last = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
@@ -111,6 +135,7 @@
       var handTxt = handReport ? (' · ' + handLine(handReport)) : '';
       chip.textContent = '🩺 ' + label + ' ' + h.line + handTxt;
       chip.style.borderColor = h.ok ? 'rgba(111,216,255,.3)' : 'rgba(255,90,133,.6)';
+      renderDetail();
       if (!h.ok) { try { console.warn('[scapecheck] unstable:', h.line); } catch(e){} }
       return h;
     }
