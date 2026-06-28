@@ -41,7 +41,7 @@ for far targets. (W3C WebXR Hand Input; the pinch=select/squeeze convention.) Fe
 hover/commit: a **chime + a short haptic pulse** — "point and beep."
 
 ## ⏭ The ralph plan (HW — hand & wrist)
-- **HW1 — Hand-gesture lib (`lib/handinput.js`).** From XRHand joints: classify pinch / grab(fist) /
+- **HW1 — Hand-gesture lib (`lib/handinput.js`). ✅ SHIPPED `b2eaf20`.** From XRHand joints: classify pinch / grab(fist) /
   poke / point + an index-ray. Emits hover/select/grab/release events; fires `chime.ping` + a haptic
   pulse on commit. Pure `classify(joints)` helper → node-testable. Flatscreen fallback: mouse = point,
   click = pinch (so the same code path drives desktop). *(cold-testable: gesture math.)*
