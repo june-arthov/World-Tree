@@ -68,6 +68,14 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
   (set controllers down → hands), honestly: we adapt, we don't override the runtime.
 - **Immersive analytics research** (shared pointers to direct attention, annotation, session capture).
   → Borrow a **shared focus pointer** so a speaker can point the table at a node (RT7).
+- **Unity Asset-Store OpenXR demo rooms (honest read).** Unity packages (C#/UPM, Unity engine + the
+  OpenXR plugin + XR Interaction Toolkit) **do NOT port** to our stack (Three r128, vanilla JS, browser
+  WebXR) — there is no drop-in. What DOES transfer is the **interaction vocabulary** those demo rooms
+  standardised, which becomes our parity backlog: ray-interactor + **poke/near-interactor** + grab,
+  **socket/snap placement**, teleport + **snap-turn**, **hand-menu/wrist-menu**, hover/select states,
+  haptics. We already mirror several (spectralhands, wristmenu, flymode, edit-gizmo, scapecheck input-
+  detect); the gaps to mirror → **poke/near-touch UI, snap-sockets for seats/nodes, snap-turn comfort,
+  haptic pulses** (RT5/RT6). Reconciled, not imported — see [[webxr-sandbox-rnd]] [[node-vr-swisscheese]].
 
 *Sources:* [noda.io](https://noda.io/) · [Noda multiplayer (RoadToVR)](https://www.roadtovr.com/noda-vr-mind-mapping-multiplayer-quest-release-date/) · [Mozilla Hubs](https://hacks.mozilla.org/tag/mixed-reality/feed/) · [WebKit: Natural Input for WebXR (transient-pointer)](https://webkit.org/blog/15162/introducing-natural-input-for-webxr-in-apple-vision-pro/) · [W3C WebXR Hand Input](https://www.w3.org/TR/webxr-hand-input-1/) · [Babylon WebXR controller support](https://doc.babylonjs.com/features/featuresDeepDive/webXR/webXRInputControllerSupport) · [three.js PMREMGenerator](https://threejs.org/docs/pages/PMREMGenerator.html) · [Collaborative immersive analytics (MDPI)](https://www.mdpi.com/1999-5903/16/5/147) · [yFiles AR/VR graph viz](https://www.yfiles.com/solutions/use-cases/ar-vr-graph-visualization)
 

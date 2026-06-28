@@ -1,29 +1,30 @@
-/* env.js — the HDRI environment / sky (RT1 of the Round Table, plan 24). Gives a scene an
- * image-based sky + soft IBL lighting, two ways:
- *   1. if an .hdr URL is given AND THREE.RGBELoader is present -> load it, PMREM it, use as
- *      scene.environment + scene.background (true HDRI).
- *   2. otherwise (the default, zero-asset, never-CORS) -> paint a procedural equirect GRADIENT
- *      sky on a canvas, PMREM it for IBL, and use it as the background. So a scene ALWAYS gets a
- *      field/sky + ambient bounce with no remote dependency; an .hdr can be dropped in later.
- * Reusable across scapes (a camera-system upgrade, like lens.js). Mount once after renderer+scene.
+/* env.js v2 — the HDRI environment / sky + the Environment UI (RT1.5 of the Round Table, plan 24).
+ * Gives a scene an image-based sky + soft IBL, AND a control surface for it (a panel you open from
+ * flatscreen or VR via dom-overlay). Two sky sources:
+ *   1. an .hdr (RGBELoader) or equirect image (.jpg/.png/.webp via TextureLoader) — uploaded or by URL.
+ *   2. a zero-asset procedural equirect GRADIENT (field/dusk/void) — the default, never-CORS fallback.
+ * The visible sky is a ROTATABLE skydome (r128 has no native scene.background rotation), and the same
+ * texture is PMREM'd into scene.environment for lighting. Controls: rotation, exposure/emission,
+ * IBL strength, background on/off, presets, upload. Reusable across every scape (like lens.js).
  *
- *   Env.mount(THREE, { renderer, scene, theme:'field'|'dusk'|'void', hdrUrl?, toast })
- *     -> { setTheme(name), texture, dispose() }
+ *   var env = Env.mount(THREE, { renderer, scene, theme, hdrUrl?, toast });
+ *   env.mountUI({ toast });   // builds the 🌐 Environment panel; returns { el, open, close, toggle }
+ *   env.setTheme / loadURL / loadFile / setRotation(deg) / setExposure(v) / setEnvIntensity(v) /
+ *   env.setBackgroundVisible(b) / env.openUI() / env.dispose()
  *
- * Pure helper skyStops(name) is node-testable: `node env.js`.
+ * Pure helpers skyStops(name) + clamp(v,lo,hi) are node-testable: `node env.js`.
  */
 (function (root) {
   'use strict';
 
-  // ── pure helper: the three colour stops (top / horizon / bottom) per theme ──
   var THEMES = {
     field: { top: '#2a6cd0', horizon: '#bfe3ff', bottom: '#3f6b3a' },   // blue sky over a green field
     dusk:  { top: '#241046', horizon: '#ff8f6a', bottom: '#1a0e22' },   // violet dusk, amber horizon
     void:  { top: '#05060e', horizon: '#1b2740', bottom: '#05060e' }    // deep space, faint band
   };
   function skyStops(name){ return THEMES[name] || THEMES.field; }
+  function clamp(v, lo, hi){ v = +v; if (v !== v) return lo; return v < lo ? lo : (v > hi ? hi : v); }
 
-  // ── browser mount ──
   function mount(THREE, opts){
     opts = opts || {};
     THREE = THREE || root.THREE;
@@ -31,66 +32,155 @@
     var toast = opts.toast || function(m){ try { console.log('[env]', m); } catch(e){} };
     if (typeof document === 'undefined' || !THREE || !renderer || !scene) return null;
 
-    var pmrem = null, current = null;
+    var pmrem = null, sky = null, curTex = null, curEnv = null;
+    var state = { theme: opts.theme || 'field', rotation: 0, exposure: renderer.toneMappingExposure || 1, intensity: 1, bgVisible: true };
+
     function getPmrem(){ if (!pmrem){ pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader(); } return pmrem; }
 
-    // paint an equirectangular gradient (top->horizon->bottom) onto a 1024x512 canvas
+    // the rotatable skydome (created once)
+    function ensureSky(){
+      if (sky) return sky;
+      sky = new THREE.Mesh(
+        new THREE.SphereGeometry(400, 48, 32),
+        new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false }));
+      sky.material.fog = false; sky.name = 'env-skydome';
+      scene.add(sky);
+      try { scene.background = null; } catch(e){}   // skydome replaces the flat background
+      return sky;
+    }
+
     function gradientTexture(name){
       var s = skyStops(name);
       var c = document.createElement('canvas'); c.width = 1024; c.height = 512;
       var g = c.getContext('2d');
       var grd = g.createLinearGradient(0, 0, 0, 512);
-      grd.addColorStop(0.0, s.top);
-      grd.addColorStop(0.5, s.horizon);
-      grd.addColorStop(0.52, s.horizon);
-      grd.addColorStop(1.0, s.bottom);
+      grd.addColorStop(0.0, s.top); grd.addColorStop(0.5, s.horizon); grd.addColorStop(0.52, s.horizon); grd.addColorStop(1.0, s.bottom);
       g.fillStyle = grd; g.fillRect(0, 0, 1024, 512);
-      // a soft sun glow near the horizon so the IBL has a key light
       var sun = g.createRadialGradient(512, 250, 4, 512, 250, 150);
       sun.addColorStop(0, 'rgba(255,250,235,0.9)'); sun.addColorStop(1, 'rgba(255,250,235,0)');
-      g.fillStyle = sun; g.fillRect(362, 120, 300, 240);
-      var t = new THREE.CanvasTexture(c);
-      t.mapping = THREE.EquirectangularReflectionMapping;
-      return t;
+      g.fillStyle = sun; g.fillRect(362, 110, 300, 280);
+      var t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; return t;
     }
 
-    function applyEquirect(tex){
-      // a cosmetic sky must NEVER abort the scape's init(); a PMREM/GL hiccup degrades to
-      // "background only" (or nothing) + a toast, it does not throw out of mount().
+    // apply an equirect texture as both the visible skydome map and the PMREM environment
+    function apply(tex){
       try {
+        ensureSky();
+        sky.material.map = tex; sky.material.needsUpdate = true;
         var env = getPmrem().fromEquirectangular(tex).texture;
         scene.environment = env;
-        scene.background = tex;
-        if (current && current.tex && current.tex !== tex && current.tex.dispose) current.tex.dispose();
-        if (current && current.env && current.env !== env && current.env.dispose) current.env.dispose();
-        current = { tex: tex, env: env };
+        if (curTex && curTex !== tex && curTex.dispose) curTex.dispose();
+        if (curEnv && curEnv !== env && curEnv.dispose) curEnv.dispose();
+        curTex = tex; curEnv = env;
+        applyIntensity();
       } catch (e){
-        try { scene.background = tex; } catch(_){}   // at least show the sky if IBL failed
-        toast('sky IBL unavailable — flat background');
+        try { ensureSky(); sky.material.map = tex; sky.material.needsUpdate = true; } catch(_){}
+        toast('sky IBL unavailable — flat sky only');
       }
     }
 
-    function setTheme(name){ applyEquirect(gradientTexture(name)); }
-
-    // 1) real HDRI if available; 2) else the procedural gradient
-    if (opts.hdrUrl && THREE.RGBELoader){
-      try {
-        new THREE.RGBELoader().load(opts.hdrUrl, function(tex){
-          tex.mapping = THREE.EquirectangularReflectionMapping; applyEquirect(tex);
-        }, undefined, function(){ toast('HDR load failed — gradient sky'); setTheme(opts.theme || 'field'); });
-      } catch(e){ setTheme(opts.theme || 'field'); }
-    } else {
-      setTheme(opts.theme || 'field');
+    function applyIntensity(){
+      scene.traverse(function(o){ var m = o && o.material; if (!m) return;
+        var arr = Array.isArray(m) ? m : [m];
+        for (var i=0;i<arr.length;i++){ if (arr[i] && 'envMapIntensity' in arr[i]){ arr[i].envMapIntensity = state.intensity; arr[i].needsUpdate = true; } }
+      });
     }
 
+    function setTheme(name){ state.theme = name; apply(gradientTexture(name)); }
+    function setRotation(deg){ state.rotation = clamp(deg, -360, 360); ensureSky(); sky.rotation.y = state.rotation * Math.PI / 180; }
+    function setExposure(v){ state.exposure = clamp(v, 0.2, 3); renderer.toneMappingExposure = state.exposure; }
+    function setEnvIntensity(v){ state.intensity = clamp(v, 0, 3); applyIntensity(); }
+    function setBackgroundVisible(b){ state.bgVisible = !!b; ensureSky(); sky.visible = state.bgVisible; }
+
+    function done(url){ if (url && url.indexOf('blob:') === 0){ try { URL.revokeObjectURL(url); } catch(e){} } }
+    function loadURL(url, ext){
+      ext = (ext || (url.split('?')[0].split('.').pop() || '')).toLowerCase();
+      if (ext === 'hdr'){
+        if (!THREE.RGBELoader){ toast('RGBELoader missing — using gradient'); return setTheme(state.theme); }
+        var rl = new THREE.RGBELoader();
+        if (rl.setDataType) rl.setDataType(THREE.HalfFloatType);   // correct HDR IBL (matches legacy path)
+        rl.load(url, function(t){ t.mapping = THREE.EquirectangularReflectionMapping; apply(t); done(url); toast('🌐 HDRI sky loaded'); },
+          undefined, function(){ done(url); toast('HDR load failed'); });
+      } else if (ext === 'jpg' || ext === 'jpeg' || ext === 'png' || ext === 'webp'){
+        new THREE.TextureLoader().load(url, function(t){ t.mapping = THREE.EquirectangularReflectionMapping; apply(t); done(url); toast('🌐 sky image loaded'); },
+          undefined, function(){ done(url); toast('image load failed'); });
+      } else if (ext === 'exr'){
+        done(url); toast('EXR needs EXRLoader — use .hdr or an equirect .jpg/.png');
+      } else { done(url); toast('unsupported sky format: .' + ext); }
+    }
+    function loadFile(file){
+      if (!file) return;
+      var ext = (file.name.split('.').pop() || '').toLowerCase();
+      var u = URL.createObjectURL(file);
+      loadURL(u, ext);   // note: object-URL is local to this client (not shared with peers)
+    }
+
+    // initial sky
+    if (opts.hdrUrl){ loadURL(opts.hdrUrl); } else { setTheme(state.theme); }
+    setExposure(state.exposure);
+
+    // ── the Environment UI panel (flatscreen + VR via dom-overlay) ──
+    var ui = null;
+    function mountUI(uo){
+      uo = uo || {};
+      if (ui) return ui;
+      var css = document.createElement('style');
+      css.textContent = [
+        '#wt-env-p{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:47;display:none;width:min(90vw,320px);',
+          'background:rgba(10,18,26,.97);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(111,216,255,.45);',
+          'border-radius:14px;padding:14px;font-family:system-ui,sans-serif;color:#eaf3ff;box-shadow:0 18px 50px rgba(0,0,0,.65);}',
+        '#wt-env-p.show{display:block;}',
+        '#wt-env-p h4{margin:0 0 10px;font-size:13px;color:#9fe6ff;letter-spacing:1px;display:flex;justify-content:space-between;align-items:center;}',
+        '#wt-env-p .row{margin:9px 0;font-size:12px;color:#bcd6ee;}',
+        '#wt-env-p .presets{display:flex;gap:6px;}',
+        '#wt-env-p .presets button,#wt-env-p .up{flex:1;cursor:pointer;border:1px solid #2f3a4a;border-radius:9px;padding:9px 6px;font-weight:700;background:#16202c;color:#cfe9ff;font-size:12px;}',
+        '#wt-env-p .presets button.on{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border-color:#bfefff;}',
+        '#wt-env-p .up{width:100%;margin-top:4px;background:#10202c;color:#9effa0;}',
+        '#wt-env-p input[type=range]{width:100%;}',
+        '#wt-env-p .val{float:right;color:#9fe6ff;}',
+        '#wt-env-p .x{cursor:pointer;border:1px solid #2f3a4a;border-radius:8px;background:#16202c;color:#9fb0c8;padding:3px 9px;font-size:12px;}'
+      ].join('');
+      document.head.appendChild(css);
+      var p = document.createElement('div'); p.id = 'wt-env-p';
+      p.innerHTML =
+        '<h4>🌐 ENVIRONMENT <span class="x" id="wt-env-x">✕</span></h4>' +
+        '<div class="row presets">' +
+          '<button data-th="field">🌅 Field</button><button data-th="dusk">🌆 Dusk</button><button data-th="void">🌌 Void</button>' +
+        '</div>' +
+        '<div class="row"><button class="up" id="wt-env-up">⬆ Upload HDRI / image (.hdr .jpg .png)</button></div>' +
+        '<div class="row">Rotation <span class="val" id="wt-env-rv">0°</span><input type="range" id="wt-env-rot" min="0" max="360" value="0"></div>' +
+        '<div class="row">Exposure / emission <span class="val" id="wt-env-ev">1.0</span><input type="range" id="wt-env-exp" min="0.2" max="3" step="0.05" value="1"></div>' +
+        '<div class="row">IBL strength <span class="val" id="wt-env-iv">1.0</span><input type="range" id="wt-env-int" min="0" max="3" step="0.05" value="1"></div>' +
+        '<div class="row"><label style="cursor:pointer"><input type="checkbox" id="wt-env-bg" checked> show sky background</label></div>' +
+        '<div class="row" style="font-size:10px;color:#6a8299">post-FX (bloom/fisheye/chroma) live in the 👁 View panel · IBL rotation is fixed to the dome</div>';
+      document.body.appendChild(p);
+      function syncPresets(){ Array.prototype.forEach.call(p.querySelectorAll('.presets button'), function(b){ b.classList.toggle('on', b.dataset.th === state.theme); }); }
+      syncPresets();
+      p.querySelector('#wt-env-x').addEventListener('click', function(){ p.classList.remove('show'); });
+      Array.prototype.forEach.call(p.querySelectorAll('.presets button'), function(b){ b.addEventListener('click', function(){ setTheme(b.dataset.th); syncPresets(); }); });
+      p.querySelector('#wt-env-up').addEventListener('click', function(){
+        var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.hdr,.jpg,.jpeg,.png,.webp';
+        inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (f) loadFile(f); }; inp.click();
+      });
+      var rot = p.querySelector('#wt-env-rot'); rot.addEventListener('input', function(){ setRotation(+rot.value); p.querySelector('#wt-env-rv').textContent = rot.value + '°'; });
+      var exp = p.querySelector('#wt-env-exp'); exp.addEventListener('input', function(){ setExposure(+exp.value); p.querySelector('#wt-env-ev').textContent = (+exp.value).toFixed(2); });
+      var inten = p.querySelector('#wt-env-int'); inten.addEventListener('input', function(){ setEnvIntensity(+inten.value); p.querySelector('#wt-env-iv').textContent = (+inten.value).toFixed(2); });
+      var bg = p.querySelector('#wt-env-bg'); bg.addEventListener('change', function(){ setBackgroundVisible(bg.checked); });
+      ui = { el: p, open: function(){ p.classList.add('show'); }, close: function(){ p.classList.remove('show'); }, toggle: function(){ p.classList.toggle('show'); } };
+      return ui;
+    }
+    function openUI(){ (ui || mountUI({})).open(); }
+
     return {
-      setTheme: setTheme,
-      get texture(){ return current && current.tex; },
-      dispose: function(){ try { if (pmrem) pmrem.dispose(); if (current){ current.tex && current.tex.dispose && current.tex.dispose(); current.env && current.env.dispose && current.env.dispose(); } } catch(e){} }
+      setTheme: setTheme, loadURL: loadURL, loadFile: loadFile,
+      setRotation: setRotation, setExposure: setExposure, setEnvIntensity: setEnvIntensity, setBackgroundVisible: setBackgroundVisible,
+      mountUI: mountUI, openUI: openUI, state: state,
+      get texture(){ return curTex; }, get sky(){ return sky; },
+      dispose: function(){ try { if (pmrem) pmrem.dispose(); if (curTex&&curTex.dispose) curTex.dispose(); if (curEnv&&curEnv.dispose) curEnv.dispose(); if (sky){ scene.remove(sky); } } catch(e){} }
     };
   }
 
-  var API = { mount: mount, skyStops: skyStops, THEMES: THEMES };
+  var API = { mount: mount, skyStops: skyStops, clamp: clamp, THEMES: THEMES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Env = API;
 
   // ── self-test (node): `node env.js` ──
@@ -99,8 +189,13 @@
     var f = skyStops('field'); assert.ok(f.top && f.horizon && f.bottom);
     assert.match(f.top, /^#[0-9a-f]{6}$/i); assert.match(f.bottom, /^#[0-9a-f]{6}$/i);
     assert.strictEqual(skyStops('dusk').horizon, '#ff8f6a');
-    assert.strictEqual(skyStops('nope'), skyStops('field'));   // unknown -> field default
+    assert.strictEqual(skyStops('nope'), skyStops('field'));
     assert.ok(Object.keys(THEMES).length >= 3);
-    console.log('env self-test: 5/5 OK');
+    assert.strictEqual(clamp(5, 0, 3), 3);          // above -> hi
+    assert.strictEqual(clamp(-1, 0, 3), 0);         // below -> lo
+    assert.strictEqual(clamp(1.5, 0, 3), 1.5);      // inside -> self
+    assert.strictEqual(clamp('x', 0.2, 3), 0.2);    // NaN -> lo
+    assert.strictEqual(clamp(370, -360, 360), 360); // rotation clamp
+    console.log('env self-test: 10/10 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
