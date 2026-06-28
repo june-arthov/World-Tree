@@ -30,10 +30,13 @@
 | See-through portal hole | 🌒 NORTH (stencil — Swiss-Cheese plan 17 NV5) |
 
 ## ⏭ The ralph plan (PM — portal-mask)
-- **PM1 — Player-authored portals (portals to each other).** Place a portal that links to a scape
-  *or to a named dreamer's location*; it broadcasts (`room-object-sync kind:'portal'`) so everyone
-  sees it; step through → travel (reuse `doors` follow + the fly transition). The social heart:
-  *make a portal to your friend.* *(buildable; 2-client verify.)*
+- **PM1 — Player-authored portals (portals to each other). ✅ SHIPPED `7731e83`.** `lib/portals.js`:
+  🚪 panel places a portal to a WORLD or *to a dreamer* (resolves to the scape that friend is in);
+  broadcasts `room-object-sync kind:'portal'` → whole room sees the ring + rendering-screen; walk in
+  → travel via `doors.go`. Wired into all 5 lib-spine scapes; portal sync intercepted before each
+  scape's own object handler. Archimedes caught + fixed the birth-frame instant-teleport bug
+  (`stepDecision` leave-debounce). Cold-verified: self-test 14/14, 2-socket MP intact. *Eyes-verify
+  (button render + visual step-through) still owed on a real browser/Quest.*
 - **PM2 — The Mask frame.** A per-user decorative **mask vignette** around the view (the sci-fi
   frame as identity) + a "screen-in-frame" treatment for portals/panels — the mask aesthetic.
   Pairs with `lens.js` (your view). *(cold-verifiable.)*
@@ -56,8 +59,9 @@ fake the see-through hole (stencil = honest NORTH) · verify the meeting with tw
 untouched.
 
 ## Next
-Build **PM1 (player-authored portals — portals to each other)** — the social heart of the mythos,
-on the proven doors/sync spine. Then **PM3 (wishing-tree dance)** so wishes literally become doors.
+~~Build PM1~~ ✅ done (`7731e83`). Next: **PM3 (wishing-tree-as-dance)** so wishes literally become
+doors — a planted wish drops a wish-seed portal another dreamer answers. Then **PM2 (mask frame)**
+for the aesthetic. Owed: the live eyes/Quest pass on PM1 (button + visual step-through).
 
 Scrolls: `lib/{doors,spectralhands,avatar,guides,pulse,lens}.js`, `wishing-tree.js`,
 `15_self_upgrading_loop`, `17_node_vr_programming` (NV5 stencil), `DREAMBALL-LOOP.md` (the poem).
