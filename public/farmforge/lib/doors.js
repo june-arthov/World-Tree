@@ -16,6 +16,7 @@
     { key:'farmforge',      url:'/farm',           label:'🝔 FarmForge' },
     { key:'dreamballforge', url:'/dreamballforge', label:'🔮 DreamballForge' },
     { key:'ballroomdevterm',url:'/ballroomdevterm', label:'🖥 DevTerm Cockpit' },
+    { key:'starseed',       url:'/starseed',       label:'🌟 Star Seed' },
     { key:'dongiverse',     url:'/dingdong/dongiverse-scene.html', label:'🌀 Dongiverse' },
     { key:'dingaverse',     url:'/dingdong/dingaverse-scene.html', label:'🛸 Dingaverse' },
     { key:'start',          url:'/start',          label:'✦ All Worlds' }

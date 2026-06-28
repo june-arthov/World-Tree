@@ -178,6 +178,8 @@ app.get('/webvrx', (req, res) => res.redirect('/webvrx/'));
 app.get('/splat', (req, res) => res.redirect('/splat/'));
 // /door -> the project entry-door dashboard (the front page of World-Tree OS)
 app.get('/door', (req, res) => res.redirect('/door/'));
+// /starseed -> the Star Seed room (Captain Duke's gift, wrapped in our MP spine)
+app.get('/starseed', (req, res) => res.redirect('/starseed/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });
