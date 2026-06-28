@@ -211,6 +211,7 @@ const { setupSocketIO } = require('./services/socketio-bridge');
 const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
+const agentRoomHooks = require('./services/agent-room')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 
 // Kanban REST endpoint (read-only) — WS normally provides this via init message
 app.get('/api/kanban', (req, res) => { res.json(kanbanTasks); });
@@ -272,7 +273,8 @@ wss.on('connection', (ws, req) => {
       // slug string, data.text was undefined, so neither @merlin nor the AI ever fired.)
       var merlinResult = (merlinHooks && merlinHooks.onRoomChat) ? merlinHooks.onRoomChat({ roomSlug: slug, text: text }) : null;
       var aiResult = (aiHooks && aiHooks.onRoomChat) ? aiHooks.onRoomChat(slug, playerData, text) : null;
-      return merlinResult || aiResult;
+      var agentResult = (agentRoomHooks && agentRoomHooks.onRoomChat) ? agentRoomHooks.onRoomChat(slug, playerData, text) : null;
+      return merlinResult || aiResult || agentResult;
     },
     saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,
     wsIdCounter
