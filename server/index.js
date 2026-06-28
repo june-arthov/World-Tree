@@ -176,6 +176,8 @@ app.get('/ballroomdevterm', (req, res) => res.redirect('/ballroomdevterm/'));
 app.get('/webvrx', (req, res) => res.redirect('/webvrx/'));
 // /splat -> Splat Lab: real Gaussian splats (EXPERIMENTAL isolate page, modern-Three ESM)
 app.get('/splat', (req, res) => res.redirect('/splat/'));
+// /door -> the project entry-door dashboard (the front page of World-Tree OS)
+app.get('/door', (req, res) => res.redirect('/door/'));
 
 // TURN credentials
 app.get('/api/turn-credentials', (req, res) => { res.json(generateTurnCredentials()); });

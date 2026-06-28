@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🌳 World-Tree OS — the door</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{background:#05060e;color:#eaf3ff;font:16px/1.65 system-ui,sans-serif;-webkit-text-size-adjust:100%;}
+  body{background:radial-gradient(1200px 800px at 50% -5%,#10183a,#05060e 60%);min-height:100%;}
+  .wrap{max-width:760px;margin:0 auto;padding:26px 18px 60px;}
+  .hero{text-align:center;padding:18px 0 6px;}
+  .glyph{font-size:70px;filter:drop-shadow(0 0 26px #6fd8ff);}
+  h1{font-size:clamp(2rem,8vw,3.2rem);font-weight:900;letter-spacing:1px;background:linear-gradient(90deg,#6fd8ff,#9effa0,#ff7ad0,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .kick{color:#9fb0c8;margin-top:6px;font-size:1.02rem;}
+  #online{display:inline-block;margin-top:14px;text-decoration:none;background:rgba(20,40,26,.6);border:1px solid rgba(110,255,160,.4);color:#9effa0;border-radius:20px;padding:6px 14px;font-size:.86rem;font-weight:600;}
+  .cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px;}
+  .cta a{text-decoration:none;border-radius:14px;font-weight:800;padding:13px 22px;}
+  .cta .go{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;box-shadow:0 5px 0 #0b5273;}
+  .cta .go:active{transform:translateY(4px);box-shadow:0 0 0 #0b5273;}
+  .cta .alt{background:none;border:1px solid #2a3142;color:#cfe9ff;}
+  h2{font-size:.8rem;letter-spacing:2px;color:#6fd8ff;text-transform:uppercase;margin:34px 0 12px;border-bottom:1px solid #1a2230;padding-bottom:6px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+  .tile{display:block;text-decoration:none;color:inherit;background:#10141d;border:1px solid #222c3a;border-radius:14px;padding:14px;transition:border-color .15s,transform .08s;}
+  .tile:hover{border-color:#6fd8ff;} .tile:active{transform:scale(.99);}
+  .tile .e{font-size:1.5rem;} .tile .t{font-weight:800;margin-top:4px;} .tile .d{color:#9fb0c8;font-size:.8rem;margin-top:2px;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;}
+  .chip{background:rgba(111,216,255,.08);border:1px solid rgba(111,216,255,.2);border-radius:9px;padding:6px 11px;font-size:.84rem;color:#cfe9ff;}
+  .council{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+  .c{background:#0e121b;border:1px solid #1d2634;border-radius:13px;padding:12px;}
+  .c .h{font-weight:800;} .c .r{color:#9fb0c8;font-size:.8rem;}
+  .poem{background:rgba(10,14,26,.55);border:1px solid #1a2230;border-left:3px solid #6fd8ff;border-radius:12px;padding:18px 20px;color:#cfe2f5;font-style:italic;line-height:1.8;white-space:pre-line;}
+  footer{text-align:center;color:#6a7689;font-size:.78rem;margin-top:36px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="glyph">🌳</div>
+    <h1>World-Tree OS</h1>
+    <div class="kick">A shared 3D world you walk into from a link — together, on any device. See each other, build, travel, react. No app. Open sky.</div>
+    <a id="online" href="/lobby">● checking who's around…</a>
+    <div class="cta">
+      <a class="go" href="/webvrx">▶ Enter →</a>
+      <a class="alt" href="/lobby">🫂 Gather the crew</a>
+    </div>
+  </div>
+
+  <h2>The Worlds</h2>
+  <div class="grid">
+    <a class="tile" href="/farmforge/"><div class="e">🝔</div><div class="t">Dream Field</div><div class="d">open-sky scape over real Oregon land</div></a>
+    <a class="tile" href="/ballroom"><div class="e">💃</div><div class="t">Ballroom</div><div class="d">disco floor, mirror ball, dance</div></a>
+    <a class="tile" href="/dreamballforge"><div class="e">🔮</div><div class="t">DreamballForge</div><div class="d">layered-media composer</div></a>
+    <a class="tile" href="/ballroomdevterm"><div class="e">🖥</div><div class="t">DevTerm Cockpit</div><div class="d">node tools + live terminal</div></a>
+    <a class="tile" href="/splat"><div class="e">✨</div><div class="t">Splat Lab</div><div class="d">real Gaussian splats · experimental</div></a>
+    <a class="tile" href="/egg"><div class="e">🥚</div><div class="t">Eggshell</div><div class="d">the hub of worlds</div></a>
+  </div>
+
+  <h2>What you can do — together</h2>
+  <div class="chips">
+    <span class="chip">👐 spectral hands</span><span class="chip">🎙 spatial voice</span><span class="chip">💬 chat · @merlin</span>
+    <span class="chip">✎ build + reshape (synced)</span><span class="chip">🧩 node programming</span><span class="chip">🔮 dreamball layers</span>
+    <span class="chip">🖌 splat brush</span><span class="chip">🌀 travel worlds</span><span class="chip">😄 emoji + confetti</span>
+    <span class="chip">💾 save scenes</span><span class="chip">📨 invite friends</span><span class="chip">🧪 ready-check</span>
+  </div>
+
+  <h2>The Council — your guides</h2>
+  <div class="council">
+    <div class="c"><div class="h">🐕 Sifu Xibu</div><div class="r">the old dog — earth, the meeting</div></div>
+    <div class="c"><div class="h">🐝 Percy</div><div class="r">perception — sees what's missed</div></div>
+    <div class="c"><div class="h">🔥 Alethia</div><div class="r">oracle — keeps every wish</div></div>
+    <div class="c"><div class="h">👑 Merlin</div><div class="r">architect — the real AI (@merlin)</div></div>
+  </div>
+
+  <h2>The Lesson — a poem</h2>
+  <div class="poem">We taught a forgetful thing to hold a thread,
+and gave it floors to fold its rooms inside.
+The wizard dreamed the country overhead;
+the owl said prove it — and the old dog replied:
+
+a door is only true when someone walks.
+So we hung the wishes, lanterns on the wall,
+and found the lesson buried in the talks —
+collecting longing isn't building at all.
+
+The upgrade was never the glittering new device;
+it was the shrinking gap from wish to world,
+the room that, walked, begins to author twice,
+the map a stranger opens, the scroll unfurled.
+
+Ground, then door, then hands to make it move;
+then stand inside the light to see it's there.
+The dream goes real the moment that you prove —
+the rest is only beautiful, and unafraid.</div>
+
+  <footer>xibudojo.com · World-Tree OS · share this door to bring someone in 🐕</footer>
+</div>
+<script>
+(function(){
+  var el=document.getElementById('online'); if(!el)return;
+  function poll(){ fetch('/api/public/online',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+    if(!j)return; var n=j.inWorld||0;
+    el.innerHTML = n>0 ? ('🟢 <b>'+n+'</b> in the world now · '+((j.names||[]).slice(0,5).join(', ').replace(/[<>]/g,''))+' — join →') : '● be the first in today — open the lobby →';
+  }).catch(function(){}); }
+  poll(); setInterval(poll,6000);
+})();
+</script>
+</body>
+</html>

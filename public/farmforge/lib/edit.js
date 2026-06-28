@@ -50,7 +50,7 @@
     panel.innerHTML = '<div class="t" id="wt-edit-t">edit</div><div class="g">' +
       '<button data-e="xm">⬅</button><button data-e="xp">➡</button><button data-e="ym">⬇</button><button data-e="yp">⬆</button>' +
       '<button data-e="zm">⟸</button><button data-e="zp">⟹</button><button data-e="ryl">⟲</button><button data-e="ryr">⟳</button>' +
-      '<button data-e="sp">＋</button><button data-e="sm">－</button><button class="del" data-e="del">🗑</button><button class="done" data-e="done">✓</button>' +
+      '<button data-e="sp">+</button><button data-e="sm">−</button><button class="del" data-e="del">🗑</button><button class="done" data-e="done">✓</button>' +
       '</div>';
     document.body.appendChild(panel);
 
