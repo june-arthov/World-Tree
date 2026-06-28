@@ -54,6 +54,7 @@
 <div id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=3"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -99,6 +100,20 @@
     star.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.5,1),new THREE.MeshBasicMaterial({color:0xf5c2e7,transparent:true,opacity:.12})));
     var spikes=new THREE.Mesh(new THREE.OctahedronGeometry(2.2,0),new THREE.MeshBasicMaterial({color:0xffd86a,wireframe:true,transparent:true,opacity:.35}));star.add(spikes);star.userData.spikes=spikes;
     star.add(new THREE.PointLight(0xffd8a0,1.6,40));
+    loadDukeStar();   // bring Duke's REAL signed-.ball star GLB into the room
+  }
+  // Duke's dreamball look.asset (the GLB the signed .ball points at) — loaded with our r128 GLTFLoader
+  function loadDukeStar(){
+    if(!THREE.GLTFLoader)return;
+    new THREE.GLTFLoader().load('/workspace/avatars/star-tamagotchi.glb', function(gltf){
+      var s=gltf.scene;
+      var box=new THREE.Box3().setFromObject(s), size=box.getSize(new THREE.Vector3()), ctr=box.getCenter(new THREE.Vector3());
+      var scl=2.4/Math.max(size.x,size.y,size.z,0.001); s.scale.setScalar(scl);
+      s.position.set(-ctr.x*scl,-ctr.y*scl,-ctr.z*scl);   // center it in the star group
+      if(starCore){star.remove(starCore);starCore=null;}  // retire the homage core — the real star is here
+      star.add(s); star.userData.duke=s;
+      toast("🌟 Captain Duke's real star — loaded into the room");
+    }, undefined, function(){ toast('star asset offline — homage core stands in'); });
   }
   function chaosField(){
     var n=900,p=new Float32Array(n*3);for(var i=0;i<n;i++){var r=6+Math.random()*30,a=Math.random()*6.28,b=Math.acos(2*Math.random()-1);p[i*3]=Math.sin(b)*Math.cos(a)*r;p[i*3+1]=1.6+Math.cos(b)*r*.5;p[i*3+2]=Math.sin(b)*Math.sin(a)*r;}
