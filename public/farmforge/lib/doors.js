@@ -27,6 +27,7 @@
   var Z = String.fromCharCode(0x2063);
   var FOLLOW = Z+'wtfollow'+Z, SUMMON = Z+'wtsummon'+Z, READYCK = Z+'wtreadyck'+Z, READY = Z+'wtready'+Z;
   var CONSOLE = Z+'wtconsole'+Z;   // "open the in-scene console for everyone" (DTD2)
+  var DRIVER = Z+'wtdriver'+Z;     // "I'm driving the shared tmux console" (DTD3)
 
   function mount(opts){
     opts = opts || {};
@@ -89,7 +90,8 @@
         '<input type="checkbox" id="wt-bring"'+(bringEveryone?' checked':'')+'/> 🫂 bring everyone with me</label>' +
         '<button id="wt-summon" style="width:100%;margin-top:9px;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">📣 summon the team</button>' +
         '<button id="wt-readyck" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#1b2230;color:#9effa0">🙋 start ready-check</button>' +
-        '<button id="wt-console" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#101820;color:#36e6ff">📟 open console for all</button>';
+        '<button id="wt-console" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:9px;font-weight:700;cursor:pointer;background:#101820;color:#36e6ff">📟 open console for all</button>' +
+        '<button id="wt-driver" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:8px;font-size:12px;cursor:pointer;background:#1a1020;color:#ffb86a">🕹 I\'m driving the console</button>';
       var sndOn = !(root.Chime && root.Chime.isMuted && root.Chime.isMuted());
       html += '<button id="wt-snd" style="width:100%;margin-top:6px;border:1px solid #2f3a4a;border-radius:9px;padding:8px;font-size:12px;cursor:pointer;background:#0e1018;color:#9fb0c8">' + (sndOn?'🔔 sounds on':'🔕 sounds off') + '</button>';
       panel.innerHTML = html;
@@ -97,6 +99,7 @@
       var sm = panel.querySelector('#wt-summon'); if (sm) sm.addEventListener('click', summon);
       var rc = panel.querySelector('#wt-readyck'); if (rc) rc.addEventListener('click', startReadyCheck);
       var cn = panel.querySelector('#wt-console'); if (cn) cn.addEventListener('click', consoleAll);
+      var dv = panel.querySelector('#wt-driver'); if (dv) dv.addEventListener('click', claimDriver);
       var snd = panel.querySelector('#wt-snd'); if (snd) snd.addEventListener('click', function(){ if (root.Chime){ var m = !root.Chime.isMuted(); root.Chime.setMuted(m); if (!m) root.Chime.ping(); } render(); });
       Array.prototype.forEach.call(panel.querySelectorAll('.w'), function(el){
         el.addEventListener('click', function(){ if (el.dataset.here === 'true') return; go(el.dataset.url, el.dataset.key); });
@@ -118,6 +121,10 @@
     function consoleAll(){
       if (send){ try { send(CONSOLE + JSON.stringify({ name: myName })); } catch(e){} }
       openConsole(); if (root.Chime) root.Chime.ping(); toast('📟 console opened for everyone');
+    }
+    function claimDriver(){
+      if (send){ try { send(DRIVER + JSON.stringify({ name: myName })); } catch(e){} }
+      toast('🕹 you have the console — the shared screen is yours to drive');
     }
     // ── ready-check / roll-call (TA1) ──
     var readyBy = null, readyNames = null, readyEl = null;
@@ -163,6 +170,12 @@
         var cc; try { cc = JSON.parse(msg.text.slice(CONSOLE.length)); } catch(e){ cc = {}; }
         if (root.Chime) root.Chime.ping(); openConsole();
         rallyBanner(((cc && cc.name) || msg.name || 'a teammate') + ' opened the 📟 console', '');
+        return true;
+      }
+      if (msg.text.indexOf(DRIVER) === 0){
+        if (msg.self) return true;
+        var dd; try { dd = JSON.parse(msg.text.slice(DRIVER.length)); } catch(e){ dd = {}; }
+        rallyBanner('🕹 ' + ((dd && dd.name) || msg.name || 'a teammate') + ' is driving the console — watch the shared screen', '');
         return true;
       }
       if (msg.text.indexOf(FOLLOW) !== 0) return false;
