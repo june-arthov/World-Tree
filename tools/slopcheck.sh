@@ -42,9 +42,11 @@ echo; echo "▸ 5  typeof-null engine-global bug — NEW code (libs + scapes) mu
 # only the DANGEROUS bare form counts (the '&& builder' truthy-guard form is sanctioned)
 NEWBUG=$(grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/farmforge/lib public/ballroom public/dreamballforge public/ballroomdevterm public/lobby public/webvrx public/door 2>/dev/null | grep -vE "&& *builder" | wc -l)
 [ "$NEWBUG" -eq 0 ] && echo "  ✅ new code clean" || { echo "  ❌ $NEWBUG in new code:"; grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/farmforge/lib public/ballroom public/dreamballforge public/ballroomdevterm 2>/dev/null | grep -vE "&& *builder"; FAIL=1; }
-# legacy sprawl = known debt (MODULE-INVENTORY), report only — don't fail, don't mass-rewrite
-LEGACY=$(grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/js 2>/dev/null | grep -vE "&& *builder|builder[A-Za-z]+\." | wc -l)
-echo "  ℹ legacy public/js dangerous bare-typeof: $LEGACY (known sprawl debt — separate lane)"
+# legacy sprawl = known debt (MODULE-INVENTORY), report only. DANGEROUS = bare block guard with
+# no truthy follow-up: exclude the safe forms — '&& builder' (guard), 'builderX.' / '?' / '!==null'
+# (ternary resolvers that yield null safely). What's left is the real 'block runs on null' bug.
+LEGACY=$(grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/js 2>/dev/null | grep -vE "&& *builder|builder[A-Za-z]+\.|\?|!== *null|!==null" | wc -l)
+echo "  ℹ legacy public/js TRULY-dangerous bare-typeof: $LEGACY (known sprawl debt — separate lane)"
 
 echo; echo "▸ 6  stray non-ASCII in lib code (catches Cyrillic/fullwidth typos; emoji in strings OK)"
 ERR=0
