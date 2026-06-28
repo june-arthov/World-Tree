@@ -105,7 +105,7 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
   (node-testable) + sit/stand (snap dolly, face podium) + **seat claim/release** over the claim verbs +
   render peer occupants in their seats. *2-client verify: a claimed seat is exclusive + visible to the
   other client.*
-- **RT3 — The collaborative mind-map (`lib/mindmap.js`) — Noda/Obsidian in the air above the table.**
+- **RT3 — The collaborative mind-map (`lib/mindmap.js`) — Noda/Obsidian in the air above the table. ✅ SHIPPED `b86de12`.**
   3D floating note-nodes that **parent to each other with lines** (directed edges), graph-style, like
   the GitHub canon ([vasturiano/3d-force-graph](https://github.com/vasturiano/3d-force-graph),
   [akasha](https://github.com/chntnm/akasha) = Obsidian-vault→3D, the Obsidian 3D-Graph plugins).
