@@ -64,6 +64,27 @@ hover/commit: a **chime + a short haptic pulse** — "point and beep."
   universal hand layer), with the flatscreen fallback, so the blue hand is the one way to touch any
   world. Audit self+peer hands render in all (PM4 overlaps). *(sweep + verify.)*
 
+## ═══ REFERENCE REPOS — reconciled to our stack (Juna's June-2026 deep-dive) ═══
+Honest read against our constraints (r128 **global scripts**, custom WS room-broadcast, **no client
+build step**, prod VPS, `web/` untouched). Most are full engines/servers that **do not port**; their
+value is patterns we already largely mirror. The hand tier is where real skills transfer.
+| Repo | License | Verdict | What we take |
+|---|---|---|---|
+| **Handy.js** (stewdio) | MIT | **ADOPT (approach)** | gesture events from the 25-joint XRHand (pinchstart/grab/point) → the brain of **HW1 `handinput.js`** (adapt the joint-distance math; it's ESM, we mirror it as a global IIFE) |
+| **THREE.Interactive** (markuslerner) | MIT | concept | hover/click/**drag** events incl controller rays → HW3 grab/drag (our raycast+`edit.js` already cover most) |
+| Lance.gg | Apache | concept | prediction/interp/reconciliation math — we already interp (`avatar.interpPeer`); reference for smooth throws |
+| Mozilla Hubs | MPL | concept (mirrored) | the **`networked` component** + ownership = exactly our `room-object-sync` + **claim/release** |
+| Ethereal Engine | MIT | study only | ECS + authoritative server — our lightweight version is object-sync; full ECS doesn't fit no-build |
+| Networked-Aframe / Wonderland | MIT / propr. | **skip** | A-Frame / a different engine — not our renderer |
+| Colyseus | MIT | concept | schema'd authoritative state — we have `handler.js`; informs a future state-authority pass |
+| **Yjs** (CRDT) | MIT | **TEAM DECISION** | conflict-free concurrent editing for the mind-map/sandbox. Our model is last-write broadcast; Yjs adds a build step + provider — an architecture call for the human team, not a unilateral bolt-on |
+| **Rapier / Cannon-es** | Apache / MIT | **TEAM DECISION** | server+client deterministic physics (grab/throw). Heavy (WASM/ESM/build) on a no-build prod stack; our objects are kinematic transform-sync today (fine for nodes/panels). Defer; human-team call |
+| Third Room (Matrix) | Apache | study only | CRDT + E2E decentralised — different consistency model; reference if we ever go P2P |
+
+**Action:** mirror Handy.js's gesture vocabulary in **HW1 `handinput.js`** (adapt, don't clone — keeps the
+no-build global-script stack). Do **not** clone engines/servers onto prod. **Yjs** (CRDT sync) and
+**Rapier** (physics) are flagged for the human team (June/Mark/Fred) — both change the architecture.
+
 ## The law
 The hand is the tool (gestures first, menus second) · point-and-beep = chime + haptic on every commit ·
 fully-in-world for media/video/screen-share, dom-overlay for live web (don't fake iframe-on-WebGL) ·
