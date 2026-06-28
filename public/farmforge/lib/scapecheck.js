@@ -89,10 +89,24 @@
       }, 700);
     }
 
+    var lastMode = null;
+    function inputMode(){   // 'hand' | 'controller' | 'none' — what's in hand RIGHT NOW
+      var s = getSession(); if (!s || !s.inputSources) return 'none';
+      var hand = false, ctrl = false;
+      for (var i = 0; i < s.inputSources.length; i++){ if (s.inputSources[i].hand) hand = true; else if (s.inputSources[i].gamepad) ctrl = true; }
+      return hand ? 'hand' : (ctrl ? 'controller' : 'none');
+    }
     function sample(){
       var pres = isPresenting();
-      if (pres && !wasPresenting) checkHands();   // <- the auto-check, every scene, every VR entry
+      if (pres && !wasPresenting){ checkHands(); lastMode = null; }   // <- auto-check on every VR entry
       wasPresenting = pres;
+      if (pres){   // continuous auto-check: catch handtracking <-> controllers switches mid-session
+        var mode = inputMode();
+        if (mode !== 'none' && mode !== lastMode){
+          if (lastMode !== null) toast(mode === 'hand' ? '🖐 switched to hand-tracking' : '🎮 switched to controllers');
+          lastMode = mode; checkHands();
+        }
+      }
       var h = health({ fps: fps, peers: peerCount(), wsOpen: wsOpen(), presenting: pres });
       var handTxt = handReport ? (' · ' + handLine(handReport)) : '';
       chip.textContent = '🩺 ' + label + ' ' + h.line + handTxt;
