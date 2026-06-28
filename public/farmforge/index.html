@@ -155,6 +155,7 @@
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
+<script src="/farmforge/lib/readaloud.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
@@ -762,6 +763,7 @@
     if(window.ScapeCheck)ScapeCheck.mount({label:'farmforge',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[8,0,2],scape:'farmforge',toast:toast});
     if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'room-chat',text:t}));}});
+      if(window.ReadAloud)ReadAloud.mount({toast:toast});
     if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
     if(window.Verify)Verify.mount({scape:SCAPE,caps:CAPS,libs:['THREE','Net','Avatar','Chat','Touch','ScapeCheck','GLB','Oracle'],wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},voiceLinks:function(){var n=0;for(var k in pcs)n++;return n;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();}});
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
