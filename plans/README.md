@@ -36,3 +36,4 @@ with two clients · reuse-or-it's-NORTH · don't fake locked repos/splats/Duke's
 - [25_living_hand_wrist_palette.md](25_living_hand_wrist_palette.md) — ✋ THE LIVING HAND: blue spectral hand as the PRIMAL tool (pinch/poke/grab/point+beep) + wrist-palette carousel (terminal/media/screen-share/url/env panels you grab into the scene); HW1-HW7
 - [26_scene_folders.md](26_scene_folders.md) — 🗂 SCENE FOLDERS: enter new/old scenes as folders — foldered Doors browser + a Library (wrist-palette door) + save/open/new user scenes; SF1-SF4
 - [27_modes_and_bridge_ui.md](27_modes_and_bridge_ui.md) — 🖥️ DEVICE MODES & BRIDGE-UI doctrine: VR/web/phone/AR matrix + one-core-two-surfaces-one-input + billboard share screen; cutting-edge backlog MB1-MB6
+- [28_live_surfaces_2d_3d.md](28_live_surfaces_2d_3d.md) — 🪟 LIVE SURFACES: the 4 UI layers (L-FLAT/L-SURFACE/L-WORLD/L-COMP) + making /devterm functional in 3D (CSS3D flat + xterm→canvas in VR); TL1-TL4, TL2 security-gated
