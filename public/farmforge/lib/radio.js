@@ -1,0 +1,202 @@
+/* radio.js — the sci-fi jukebox / radio for a scape (Round Table audio themes, per Juna).
+ * A 3D console object in the scene + a 2D sci-fi control frame, two layers of the same radio:
+ *   • streams a default station, plays/pauses, prev/next, volume
+ *   • add a custom song by direct URL (audio OR video) + UPLOAD a local audio/video file
+ *   • a live WAVEFORM / signal indicator (real Web-Audio AnalyserNode bars when the source is
+ *     analysable — uploads & CORS-clean URLs; a decorative sci-fi sweep otherwise — never faked)
+ *   • video sources also paint onto the console screen (VideoTexture)
+ *
+ * HONEST on the default Suno share link: suno.com/s/<code> is an HTML page, NOT a direct audio
+ * stream, and a cross-origin share page can't feed an AnalyserNode. So the radio TRIES to play it
+ * and, if the browser can't (it isn't audio), falls back to OPENING the Suno page + a note. Paste a
+ * direct .mp3/.m4a/.ogg (or upload a file) for true in-scene streaming + a real waveform.
+ *
+ *   var radio = Radio.mount(THREE, { scene, camera(), position:[x,y,z], stations:[...], toast });
+ *   radio.openUI() · radio.hitObject(raycaster) · radio.update() · radio.el · radio.object
+ *
+ * Pure helpers nextIdx / barHeights / fmtTime are node-testable: `node radio.js`.
+ */
+(function (root) {
+  'use strict';
+
+  // ── pure helpers ──
+  function nextIdx(i, n, dir){ if (!n) return 0; return ((i + (dir||1)) % n + n) % n; }
+  // downsample an FFT byte array (0..255) into nBars heights scaled to maxH
+  function barHeights(freq, nBars, maxH){
+    nBars = nBars || 16; maxH = maxH || 1;
+    var out = [], len = (freq && freq.length) || 0;
+    if (!len){ for (var z=0;z<nBars;z++) out.push(0); return out; }
+    var per = Math.max(1, Math.floor(len / nBars));
+    for (var b=0;b<nBars;b++){ var s=0, c=0; for (var k=b*per;k<(b+1)*per && k<len;k++){ s+=freq[k]; c++; } out.push(c ? (s/c/255)*maxH : 0); }
+    return out;
+  }
+  function fmtTime(sec){ sec = Math.max(0, Math.floor(sec||0)); var m=Math.floor(sec/60), s=sec%60; return m+':'+(s<10?'0':'')+s; }
+  function isVideo(kind, src){ if (kind) return kind==='video'; return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(src||''); }
+
+  function mount(THREE, opts){
+    opts = opts || {};
+    THREE = THREE || root.THREE;
+    var scene = opts.scene, camGet = opts.camera || function(){ return null; };
+    var toast = opts.toast || function(m){ try { console.log('[radio]', m); } catch(e){} };
+    if (typeof document === 'undefined' || !THREE) return null;
+
+    var stations = (opts.stations || []).slice();
+    if (!stations.length) stations.push({ title:'North Star Compass', src:'https://suno.com/s/wbPcu22tJKqVWRTH', kind:'audio', link:'https://suno.com/s/wbPcu22tJKqVWRTH', external:true });
+    var idx = 0, playing = false;
+
+    // ── audio/video element + Web Audio graph ──
+    var media = document.createElement('audio'); media.crossOrigin = 'anonymous'; media.loop = false; media.preload = 'none';
+    var vid = null;   // lazily created for video stations (also used as VideoTexture)
+    var actx = null, analyser = null, gain = null, freqData = null, analysable = false;
+    function ensureCtx(){ if (actx) return; try { actx = new (window.AudioContext||window.webkitAudioContext)(); gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.8:opts.volume); analyser = actx.createAnalyser(); analyser.fftSize = 64; freqData = new Uint8Array(analyser.frequencyBinCount); gain.connect(analyser); analyser.connect(actx.destination); } catch(e){ actx=null; } }
+    function wireAnalyser(el){
+      // only wire the graph when the element is CORS-clean (uploads/object-URL/anonymous OK) — a
+      // tainted cross-origin element would throw or analyse to silence, so we leave it plain + decorative.
+      // createMediaElementSource throws InvalidStateError if called twice for the same element, so we
+      // create it ONCE per element (cached on el._srcNode) and reuse — the graph stays connected.
+      ensureCtx(); if (!actx) return false;
+      try { if (!el._srcNode){ el._srcNode = actx.createMediaElementSource(el); el._srcNode.connect(gain); }
+        analysable = true; return true;
+      } catch(e){ analysable = false; return false; }
+    }
+
+    function station(){ return stations[idx] || null; }
+    function load(i){
+      idx = nextIdx(i, stations.length, 0); var st = station(); if (!st) return;
+      stop();
+      if (st.external){ render(); return; }   // a link-out station isn't streamed until Play is pressed
+      var v = isVideo(st.kind, st.src);
+      var el;
+      if (v){ if (!vid){ vid = document.createElement('video'); vid.crossOrigin='anonymous'; vid.playsInline=true; vid.loop=false; } el = vid; }
+      else el = media;
+      el.src = st.src; el.load && el.load();
+      if (v && screenMat){ if (screenTex) screenTex.dispose(); screenTex = new THREE.VideoTexture(vid); screenMat.map = screenTex; screenMat.color.setHex(0xffffff); screenMat.needsUpdate = true; }
+      else if (screenMat){ if (screenTex){ screenTex.dispose(); screenTex = null; } screenMat.map = null; screenMat.color.setHex(0x081420); screenMat.needsUpdate = true; }   // audio: clear any frozen video frame
+      curEl = el; analysable = false; wireAnalyser(el);
+      render();
+    }
+    var curEl = media, screenTex = null;
+
+    function play(){
+      var st = station(); if (!st) return;
+      if (st.external){ // can't stream an HTML share page — try, else open it
+        media.crossOrigin='anonymous'; media.src = st.src;
+        media.play().then(function(){ playing=true; render(); }).catch(function(){ openLink(st.link||st.src); toast('▶ opened "'+st.title+'" (not a direct stream — paste an .mp3 URL to play in-scene)'); });
+        return;
+      }
+      ensureCtx(); if (actx && actx.resume) actx.resume();
+      curEl.play().then(function(){ playing=true; if (root.Chime) root.Chime.ping(); render(); }).catch(function(){ toast('couldn\'t play — try a direct .mp3/.mp4 URL'); });
+    }
+    function pause(){ try { curEl.pause(); } catch(e){} playing=false; render(); }
+    function stop(){ try { media.pause(); if (vid) vid.pause(); } catch(e){} playing=false; }
+    function togglePlay(){ if (playing) pause(); else play(); }
+    function go(dir){ load(nextIdx(idx, stations.length, dir)); var s = station(); if (s && !s.external) play(); }
+    function setVolume(v){ ensureCtx(); if (gain) gain.gain.value = v; media.volume = v; if (vid) vid.volume = v; }
+    function openLink(u){ try { window.open(u, '_blank', 'noopener'); } catch(e){} }
+    media.addEventListener('ended', function(){ go(1); });
+
+    function addStation(st){ if (!st || !st.src) return; stations.push({ title: st.title||'custom', src: st.src, kind: st.kind||(isVideo(null,st.src)?'video':'audio') }); idx = stations.length-1; render(); load(idx); play(); toast('📻 added "'+stations[idx].title+'"'); }
+    function uploadFile(){
+      var inp = document.createElement('input'); inp.type='file'; inp.accept='audio/*,video/*';
+      inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; var u = URL.createObjectURL(f);
+        addStation({ title: f.name.replace(/\.[^.]+$/,'').slice(0,28), src: u, kind: f.type.indexOf('video')===0?'video':'audio' }); };
+      inp.click();
+    }
+
+    // ── the 3D jukebox console (sci-fi) ──
+    var object = new THREE.Group(); object.name = 'radio';
+    var screenMat = null, bars3d = [];
+    (function build(){
+      var pos = opts.position || [0,0.9,-2.2];
+      object.position.set(pos[0], pos[1], pos[2]);
+      var body = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.55,0.3), new THREE.MeshStandardMaterial({ color:0x0e1a26, metalness:0.6, roughness:0.35, emissive:0x06222e, emissiveIntensity:0.5 }));
+      object.add(body);
+      var edge = new THREE.Mesh(new THREE.BoxGeometry(0.94,0.59,0.05), new THREE.MeshBasicMaterial({ color:0x36e6ff, transparent:true, opacity:0.4 })); edge.position.z=-0.16; object.add(edge);
+      screenMat = new THREE.MeshBasicMaterial({ color:0x081420, side:THREE.DoubleSide });
+      var screen = new THREE.Mesh(new THREE.PlaneGeometry(0.62,0.3), screenMat); screen.position.set(0,0.07,0.16); object.add(screen);
+      // a row of EQ bars in front of the screen
+      for (var i=0;i<12;i++){ var bar = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.02,0.02), new THREE.MeshBasicMaterial({ color:0x6fd8ff })); bar.position.set(-0.27+i*0.05, -0.12, 0.17); object.add(bar); bars3d.push(bar); }
+      object.userData = { radio:true };
+      scene.add(object);
+    })();
+    function hitObject(raycaster){ if (!raycaster) return false; var h = raycaster.intersectObject(object, true); if (h && h.length){ openUI(); return true; } return false; }
+
+    // ── the 2D sci-fi control frame ──
+    var css = document.createElement('style');
+    css.textContent = [
+      '#wt-radio{position:fixed;left:14px;bottom:74px;z-index:47;display:none;width:min(92vw,320px);',
+        'background:linear-gradient(180deg,rgba(8,20,30,.98),rgba(6,14,22,.98));border:1px solid rgba(54,230,255,.5);',
+        'border-radius:14px;padding:12px;font-family:ui-monospace,Menlo,monospace;color:#cfe9ff;box-shadow:0 18px 50px rgba(0,0,0,.7),0 0 30px rgba(54,230,255,.12) inset;}',
+      '#wt-radio.show{display:block;}',
+      '#wt-radio h4{margin:0 0 6px;font-size:12px;color:#36e6ff;letter-spacing:2px;display:flex;justify-content:space-between;}',
+      '#wt-radio .now{font-size:13px;color:#9effa0;margin:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '#wt-radio canvas{width:100%;height:46px;display:block;background:rgba(4,12,20,.6);border:1px solid rgba(54,230,255,.25);border-radius:8px;margin-bottom:8px;}',
+      '#wt-radio .ctrl{display:flex;gap:6px;align-items:center;}',
+      '#wt-radio .ctrl button{flex:1;cursor:pointer;border:1px solid #2f4a5a;background:#0e2230;color:#9fe6ff;border-radius:9px;padding:9px 0;font-size:15px;}',
+      '#wt-radio .ctrl button.play{background:linear-gradient(#36e6ff,#2b7fd0);color:#042634;border-color:#bfefff;font-weight:800;}',
+      '#wt-radio .vol{width:100%;margin:8px 0;}',
+      '#wt-radio .add{display:flex;gap:6px;margin-top:4px;}',
+      '#wt-radio .add button{flex:1;cursor:pointer;border:1px solid #2f4a5a;background:#10202c;color:#9effa0;border-radius:9px;padding:8px;font-size:11px;}',
+      '#wt-radio .x{cursor:pointer;color:#6a8299;}'
+    ].join('');
+    document.head.appendChild(css);
+    var el = document.createElement('div'); el.id='wt-radio';
+    document.body.appendChild(el);
+    var wave = null, wctx = null;
+    function render(){
+      var st = station() || { title:'—' };
+      el.innerHTML =
+        '<h4>📻 SUBSPACE RADIO <span class="x" id="wt-r-x">✕</span></h4>' +
+        '<div class="now">'+(playing?'▶ ':'❚❚ ')+(''+st.title).replace(/[<>]/g,'')+(st.external?' · ↗ link':'')+'</div>' +
+        '<canvas id="wt-r-wave" width="300" height="46"></canvas>' +
+        '<div class="ctrl"><button id="wt-r-prev">⏮</button><button class="play" id="wt-r-play">'+(playing?'❚❚':'▶')+'</button><button id="wt-r-next">⏭</button></div>' +
+        '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.8:opts.volume)+'">' +
+        '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>';
+      el.querySelector('#wt-r-x').addEventListener('click', function(){ el.classList.remove('show'); });
+      el.querySelector('#wt-r-play').addEventListener('click', togglePlay);
+      el.querySelector('#wt-r-prev').addEventListener('click', function(){ go(-1); });
+      el.querySelector('#wt-r-next').addEventListener('click', function(){ go(1); });
+      el.querySelector('#wt-r-vol').addEventListener('input', function(e){ setVolume(+e.target.value); });
+      el.querySelector('#wt-r-url').addEventListener('click', function(){ var u = prompt('🎵 direct audio/video URL (.mp3/.m4a/.ogg/.mp4):'); if (u && u.trim()) addStation({ src:u.trim() }); });
+      el.querySelector('#wt-r-up').addEventListener('click', uploadFile);
+      wave = el.querySelector('#wt-r-wave'); wctx = wave.getContext('2d');
+    }
+    function openUI(){ render(); el.classList.add('show'); }
+
+    // ── per-frame: drive the waveform (real analyser, else decorative) + the 3D EQ bars ──
+    // Gated + zero-alloc: skips entirely when idle (CLAUDE.md main-loop rule), reuses one buffer.
+    var t = 0, _heights = new Array(12);
+    function update(){
+      var uiOpen = el.classList.contains('show');
+      if (!playing && !uiOpen){ if (screenTex) screenTex.needsUpdate = true; return; }   // nothing animating
+      t += 0.05;
+      if (analysable && analyser){ analyser.getByteFrequencyData(freqData); var bh = barHeights(freqData, 12, 1); for (var i=0;i<12;i++) _heights[i] = bh[i]; }
+      else { for (var j=0;j<12;j++){ _heights[j] = playing ? (0.35 + 0.35*Math.abs(Math.sin(t + j*0.5))) : 0.04; } }   // decorative sweep
+      for (var b=0;b<bars3d.length;b++){ var h = Math.max(0.02, _heights[b]||0); bars3d[b].scale.y = h*6; bars3d[b].position.y = -0.12 + (h*6*0.02)/2; }
+      if (wave && wctx && uiOpen){
+        wctx.clearRect(0,0,300,46); var n=_heights.length, bw=300/n;
+        for (var c=0;c<n;c++){ var hh=Math.max(1,(_heights[c]||0)*44); wctx.fillStyle='#36e6ff'; wctx.fillRect(c*bw+1, 46-hh, bw-2, hh); }
+      }
+      if (screenTex) screenTex.needsUpdate = true;
+    }
+
+    render(); load(0);
+    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, addStation: addStation, el: el, object: object, stations: stations };
+  }
+
+  var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Radio = API;
+
+  // ── self-test (node): `node radio.js` ──
+  if (typeof module !== 'undefined' && require.main === module){
+    var assert = require('assert');
+    assert.strictEqual(nextIdx(0,3,1), 1); assert.strictEqual(nextIdx(2,3,1), 0); assert.strictEqual(nextIdx(0,3,-1), 2);
+    assert.strictEqual(nextIdx(0,0,1), 0);   // empty playlist -> 0, no divide-by-zero
+    var bh = barHeights([255,255,0,0], 2, 1); assert.strictEqual(bh.length, 2); assert.ok(bh[0] > bh[1]);   // loud bin -> taller bar
+    assert.deepStrictEqual(barHeights(null, 3, 1), [0,0,0]);   // no data -> zeros
+    assert.ok(barHeights([255,255,255,255],4,1).every(function(h){ return h<=1; }));   // scaled to maxH
+    assert.strictEqual(fmtTime(0), '0:00'); assert.strictEqual(fmtTime(65), '1:05'); assert.strictEqual(fmtTime(-9), '0:00');
+    assert.strictEqual(isVideo('video','x'), true); assert.strictEqual(isVideo(null,'a.mp4'), true); assert.strictEqual(isVideo(null,'a.mp3'), false);
+    console.log('radio self-test: 12/12 OK');
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

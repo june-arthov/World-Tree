@@ -136,6 +136,16 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
 
 *Each phase also owes the live eyes/Quest pass (button render + in-headset feel) — only the crew can do it.*
 
+## 📻 Subspace Radio (audio themes) — `lib/radio.js` ✅
+A sci-fi jukebox: a 3D console object by the table (glowing screen + EQ bars) + a 2D control frame —
+both layers of one radio (reached via 📻 tool button, the wrist-palette 📻 door, or pointing at the
+console). Default station = **"North Star Compass"** (the Suno link). Play/pause · prev/next · volume ·
+**add a song by direct URL** · **upload audio/video** · live **waveform/signal** indicator. Video
+sources also paint the console screen (VideoTexture). HONEST: a `suno.com/s/<code>` page is HTML, not
+a stream — Radio tries to play it and falls back to OPENING the page; paste a direct `.mp3`/`.mp4`
+(or upload) for true in-scene streaming + a REAL analyser waveform (decorative sweep otherwise, never
+faked). Reusable in any scape.
+
 ## The law
 Reuse the proven spine; build only `env`/`seating`/`mindmap` new · seats = the claim verb (exclusive
 for free) · mind-map = the devterm node/wire generalized · don't force the XR input mode (detect +
