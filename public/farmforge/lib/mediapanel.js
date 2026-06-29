@@ -25,7 +25,8 @@
     var p = o.pos || [0,1.6,-1.5];
     return { id:o.id, kind:'panel', scape:o.scape||'', media:o.media||'image',
       src:(o.src||'').slice(0,2048), by:(o.by||'a dreamer').slice(0,40),
-      pos:[+p[0]||0,+p[1]||0,+p[2]||0], w:+o.w||1.2, h:+o.h||0.74 };
+      pos:[+p[0]||0,+p[1]||0,+p[2]||0], w:+o.w||1.2, h:+o.h||0.74,
+      billboard: o.billboard==null ? (o.media==='share') : !!o.billboard };   // share screens face each viewer by default
   }
   // pure: fit a plane to an image aspect within a max width/height (returns [w,h])
   function aspectScale(iw, ih, maxW, maxH){
@@ -152,7 +153,13 @@
       }
       return true;
     }
-    function update(){ if (shareTex) shareTex.needsUpdate = true; }
+    var _bv = new THREE.Vector3();
+    function update(){
+      if (shareTex) shareTex.needsUpdate = true;
+      var c = camGet(); if (!c) return;
+      c.getWorldPosition(_bv);   // billboard: share/flagged panels face each viewer so any seat can read them
+      for (var id in byId){ var e = byId[id]; if (e.data && e.data.billboard) e.group.lookAt(_bv); }
+    }
 
     // clear panels authored by a departed peer (mitigates the sharer-closed-tab orphan placeholder)
     function clearByOwner(name){ if (!name) return; for (var id in byId){ var d = byId[id].data; if (d && d.by === name) dropPanel(id); } }
