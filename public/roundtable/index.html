@@ -75,6 +75,7 @@
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=1"></script>
 <script src="/farmforge/lib/radio.js?v=1"></script>
+<script src="/farmforge/lib/termconsole.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
 <script src="/farmforge/lib/readaloud.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
@@ -98,7 +99,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -155,7 +156,7 @@
   function rayHitsEnv(){if(!envBtn)return false;var h=_ray.intersectObject(envBtn,true);return h&&h.length>0;}
   // act on whatever _ray currently points at: the env button, else a mind-map node (shared by
   // controller trigger AND hand pinch — the blue hand and the wand do the same thing)
-  function selectRay(){if(wristpalette&&wristpalette.hitButton(_ray))return;if(radio&&radio.hitObject(_ray))return;if(rayHitsEnv()){openEnv();return;}if(mindmap)mindmap.tapRay(_ray);}
+  function selectRay(){if(wristpalette&&wristpalette.hitButton(_ray))return;if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(rayHitsEnv()){openEnv();return;}if(mindmap)mindmap.tapRay(_ray);}
   // the wrist-palette carousel dispatch — maps a chosen door to the real action
   function paletteSelect(id){
     if(id==='node'){var t=prompt('🧠 node title:','');if(t&&mindmap)mindmap.addNode(t);}
@@ -214,9 +215,10 @@
       if(window.Mindmap)mindmap=Mindmap.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[3.2,0.9,-2.6]});
+      if(window.TermConsole)termconsole=TermConsole.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[-3.2,1.2,-2.6],scape:SCAPE,selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},onOpen:function(){if(devpanel)devpanel.toggle();else toast('console unavailable');}});
       if(window.Edit&&mindmap)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,
-        idOf:function(o){return mindmap.idOf(o)||(mediapanel&&mediapanel.idOf(o));},
-        selectable:function(o){return mindmap.selectable(o)||!!(mediapanel&&mediapanel.selectable(o));},
+        idOf:function(o){return mindmap.idOf(o)||(mediapanel&&mediapanel.idOf(o))||(termconsole&&termconsole.idOf(o));},
+        selectable:function(o){return mindmap.selectable(o)||!!(mediapanel&&mediapanel.selectable(o))||!!(termconsole&&termconsole.selectable(o));},
         netSend:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       // HW1: blue-hand gestures. The ACTION on pinch (env/node select) is already handled by the
       // controller selectstart below — in three.js a tracked hand's pinch fires selectstart too, so we
@@ -249,6 +251,7 @@
     if(wristpalette)wristpalette.update();
     if(mediapanel)mediapanel.update();
     if(radio)radio.update();
+    if(termconsole)termconsole.update();
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
     if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();
     if(lens)lens.render(dt);else renderer.render(scene,camera);}
@@ -267,7 +270,7 @@
       else if(n.kind==='leave'){var lp=peers[n.id];if(mediapanel&&lp&&lp.name)mediapanel.clearByOwner(lp.name);removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
-      else if(n.kind==='object'){if(!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
+      else if(n.kind==='object'){if(!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
       else if(n.kind==='emote'){if(emotes)emotes.recv(peers[n.id]&&peers[n.id].g.position,n.emote);}
       else handleVoice(d);};
     ws.onclose=function(){netReady=false;};}
