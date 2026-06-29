@@ -64,7 +64,7 @@
     function load(i){
       idx = nextIdx(i, stations.length, 0); var st = station(); if (!st) return;
       stop();
-      if (st.external){ render(); return; }   // a link-out station isn't streamed until Play is pressed
+      if (st.external){ refresh(); return; }   // a link-out station isn't streamed until Play is pressed
       var v = isVideo(st.kind, st.src);
       var el;
       if (v){ if (!vid){ vid = document.createElement('video'); vid.crossOrigin='anonymous'; vid.playsInline=true; vid.loop=false; } el = vid; }
@@ -73,21 +73,21 @@
       if (v && screenMat){ if (screenTex) screenTex.dispose(); screenTex = new THREE.VideoTexture(vid); screenMat.map = screenTex; screenMat.color.setHex(0xffffff); screenMat.needsUpdate = true; }
       else if (screenMat){ if (screenTex){ screenTex.dispose(); screenTex = null; } screenMat.map = null; screenMat.color.setHex(0x081420); screenMat.needsUpdate = true; }   // audio: clear any frozen video frame
       curEl = el; analysable = false; wireAnalyser(el);
-      render();
+      refresh();
     }
     var curEl = media, screenTex = null;
 
     function play(){
       var st = station(); if (!st) return;
       if (st.external){ // can't stream an HTML share page — try, else open it
-        media.crossOrigin='anonymous'; media.src = st.src;
-        media.play().then(function(){ playing=true; render(); }).catch(function(){ openLink(st.link||st.src); toast('▶ opened "'+st.title+'" (not a direct stream — paste an .mp3 URL to play in-scene)'); });
+        media.crossOrigin='anonymous'; media.src = st.src; curEl = media;   // keep curEl coherent (no desync on toggle back to a real track)
+        media.play().then(function(){ playing=true; refresh(); }).catch(function(){ openLink(st.link||st.src); toast('▶ opened "'+st.title+'" (not a direct stream — paste an .mp3 URL to play in-scene)'); });
         return;
       }
       ensureCtx(); if (actx && actx.resume) actx.resume();
-      curEl.play().then(function(){ playing=true; if (root.Chime) root.Chime.ping(); render(); }).catch(function(){ toast('couldn\'t play — try a direct .mp3/.mp4 URL'); });
+      curEl.play().then(function(){ playing=true; if (root.Chime) root.Chime.ping(); refresh(); }).catch(function(){ toast('couldn\'t play — try a direct .mp3/.mp4 URL'); });
     }
-    function pause(){ try { curEl.pause(); } catch(e){} playing=false; render(); }
+    function pause(){ try { curEl.pause(); } catch(e){} playing=false; refresh(); }
     function stop(){ try { media.pause(); if (vid) vid.pause(); } catch(e){} playing=false; }
     function togglePlay(){ if (playing) pause(); else play(); }
     function go(dir){ load(nextIdx(idx, stations.length, dir)); var s = station(); if (s && !s.external) play(); }
@@ -95,10 +95,11 @@
     function openLink(u){ try { window.open(u, '_blank', 'noopener'); } catch(e){} }
     media.addEventListener('ended', function(){ go(1); });
 
-    function addStation(st){ if (!st || !st.src) return; stations.push({ title: st.title||'custom', src: st.src, kind: st.kind||(isVideo(null,st.src)?'video':'audio') }); idx = stations.length-1; render(); load(idx); play(); toast('📻 added "'+stations[idx].title+'"'); }
+    function addStation(st){ if (!st || !st.src) return; stations.push({ title: st.title||'custom', src: st.src, kind: st.kind||(isVideo(null,st.src)?'video':'audio') }); idx = stations.length-1; refresh(); load(idx); play(); toast('📻 added "'+stations[idx].title+'"'); }
+    var objUrls = [];   // blob URLs kept alive for playlist replay; revoked in dispose()
     function uploadFile(){
       var inp = document.createElement('input'); inp.type='file'; inp.accept='audio/*,video/*';
-      inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; var u = URL.createObjectURL(f);
+      inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; var u = URL.createObjectURL(f); objUrls.push(u);
         addStation({ title: f.name.replace(/\.[^.]+$/,'').slice(0,28), src: u, kind: f.type.indexOf('video')===0?'video':'audio' }); };
       inp.click();
     }
@@ -141,27 +142,30 @@
     ].join('');
     document.head.appendChild(css);
     var el = document.createElement('div'); el.id='wt-radio';
+    // build the panel DOM + listeners ONCE (was rebuilt on every play/pause -> churn + dropped canvas)
+    el.innerHTML =
+      '<h4>📻 SUBSPACE RADIO <span class="x" id="wt-r-x">✕</span></h4>' +
+      '<div class="now" id="wt-r-now">—</div>' +
+      '<canvas id="wt-r-wave" width="300" height="46"></canvas>' +
+      '<div class="ctrl"><button id="wt-r-prev">⏮</button><button class="play" id="wt-r-play">▶</button><button id="wt-r-next">⏭</button></div>' +
+      '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.8:opts.volume)+'">' +
+      '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>';
     document.body.appendChild(el);
-    var wave = null, wctx = null;
-    function render(){
+    el.querySelector('#wt-r-x').addEventListener('click', function(){ el.classList.remove('show'); });
+    el.querySelector('#wt-r-play').addEventListener('click', togglePlay);
+    el.querySelector('#wt-r-prev').addEventListener('click', function(){ go(-1); });
+    el.querySelector('#wt-r-next').addEventListener('click', function(){ go(1); });
+    el.querySelector('#wt-r-vol').addEventListener('input', function(e){ setVolume(+e.target.value); });
+    el.querySelector('#wt-r-url').addEventListener('click', function(){ var u = prompt('🎵 direct audio/video URL (.mp3/.m4a/.ogg/.mp4):'); if (u && u.trim()) addStation({ src:u.trim() }); });
+    el.querySelector('#wt-r-up').addEventListener('click', uploadFile);
+    var nowEl = el.querySelector('#wt-r-now'), playBtn = el.querySelector('#wt-r-play');
+    var wave = el.querySelector('#wt-r-wave'), wctx = wave.getContext('2d');
+    function refresh(){   // only update the two dynamic bits — no DOM rebuild, no re-bind
       var st = station() || { title:'—' };
-      el.innerHTML =
-        '<h4>📻 SUBSPACE RADIO <span class="x" id="wt-r-x">✕</span></h4>' +
-        '<div class="now">'+(playing?'▶ ':'❚❚ ')+(''+st.title).replace(/[<>]/g,'')+(st.external?' · ↗ link':'')+'</div>' +
-        '<canvas id="wt-r-wave" width="300" height="46"></canvas>' +
-        '<div class="ctrl"><button id="wt-r-prev">⏮</button><button class="play" id="wt-r-play">'+(playing?'❚❚':'▶')+'</button><button id="wt-r-next">⏭</button></div>' +
-        '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.8:opts.volume)+'">' +
-        '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>';
-      el.querySelector('#wt-r-x').addEventListener('click', function(){ el.classList.remove('show'); });
-      el.querySelector('#wt-r-play').addEventListener('click', togglePlay);
-      el.querySelector('#wt-r-prev').addEventListener('click', function(){ go(-1); });
-      el.querySelector('#wt-r-next').addEventListener('click', function(){ go(1); });
-      el.querySelector('#wt-r-vol').addEventListener('input', function(e){ setVolume(+e.target.value); });
-      el.querySelector('#wt-r-url').addEventListener('click', function(){ var u = prompt('🎵 direct audio/video URL (.mp3/.m4a/.ogg/.mp4):'); if (u && u.trim()) addStation({ src:u.trim() }); });
-      el.querySelector('#wt-r-up').addEventListener('click', uploadFile);
-      wave = el.querySelector('#wt-r-wave'); wctx = wave.getContext('2d');
+      nowEl.textContent = (playing?'▶ ':'❚❚ ') + (''+st.title) + (st.external?' · ↗ link':'');
+      playBtn.textContent = playing ? '❚❚' : '▶';
     }
-    function openUI(){ render(); el.classList.add('show'); }
+    function openUI(){ refresh(); el.classList.add('show'); }
 
     // ── per-frame: drive the waveform (real analyser, else decorative) + the 3D EQ bars ──
     // Gated + zero-alloc: skips entirely when idle (CLAUDE.md main-loop rule), reuses one buffer.
@@ -180,8 +184,19 @@
       if (screenTex) screenTex.needsUpdate = true;
     }
 
-    render(); load(0);
-    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, addStation: addStation, el: el, object: object, stations: stations };
+    function dispose(){
+      stop();
+      try { if (actx && actx.close) actx.close(); } catch(e){}
+      objUrls.forEach(function(u){ try { URL.revokeObjectURL(u); } catch(e){} }); objUrls = [];
+      if (screenTex){ try { screenTex.dispose(); } catch(e){} screenTex = null; }
+      try { object.traverse(function(o){ if (o.geometry) o.geometry.dispose(); var m=o.material; if (m){ if (m.map&&m.map.dispose) m.map.dispose(); if (m.dispose) m.dispose(); } }); } catch(e){}
+      if (object.parent) object.parent.remove(object);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      if (css && css.parentNode) css.parentNode.removeChild(css);
+    }
+
+    refresh(); load(0);
+    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, addStation: addStation, dispose: dispose, el: el, object: object, stations: stations };
   }
 
   var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo };
