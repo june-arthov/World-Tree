@@ -52,7 +52,7 @@ EITHER L-SURFACE (CSS3D, flatscreen only) OR you render the content yourself int
 - **ttyd** (already running our /devterm) exposes the shell over a websocket xterm.js can attach to.
 
 ## ⏭ The ralph plan (TL — terminal / live-surface)
-- **TL1 — CSS3D live surface (flatscreen).** `lib/css3dlayer.js`: a second CSS3DRenderer over the scape,
+- **TL1 — CSS3D live surface (flatscreen). ✅ SHIPPED `5a5401f`.** `lib/css3dlayer.js`: a second CSS3DRenderer over the scape,
   camera-synced; mount the real /devterm `<iframe>` as a billboarded CSS3DObject on the table — live,
   typeable, in 3D, on desktop/phone. Auto-hide on entering immersive VR (fall back to the L-WORLD anchor
   + dom-overlay). *(no security change; cold + flatscreen-verifiable.)*
