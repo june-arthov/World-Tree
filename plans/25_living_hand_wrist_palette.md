@@ -85,6 +85,32 @@ value is patterns we already largely mirror. The hand tier is where real skills 
 no-build global-script stack). Do **not** clone engines/servers onto prod. **Yjs** (CRDT sync) and
 **Rapier** (physics) are flagged for the human team (June/Mark/Fred) — both change the architecture.
 
+## ═══ THE DEEPLY-LAYERED HAND STACK (RND — each layer its own phase) ═══
+Juna's ask: "ensure users' hand systems are each deeply layered for RND phases… Percy perceptional
+skills could help." The hand is not one feature — it's a stack, each layer independently verifiable.
+The 2026-06-28 bug ("two lines, no hands") was layer 2 missing for controllers — fixed in
+`spectralhands` v2. The full ladder:
+
+| # | Layer | Lib | State |
+|---|---|---|---|
+| L0 | **Presence** — is XR even on, which mode? | `scapecheck.inputMode()` + `handtest.capabilities()` | ✅ done |
+| L1 | **Mode parity** — hands visible in BOTH hand-tracking AND controller mode | `spectralhands` v2 (joints OR glove) + announce | ✅ `3d7bd8d` |
+| L2 | **Self-render** — my own blue hands (25 joints / glove) | `spectralhands` v2 | ✅ |
+| L3 | **Peer-render** — everyone sees everyone's blue hands | `avatar.js` (xr.h field) | ✅ (PM4 audit owed) |
+| L4 | **Gesture brain** — pinch/grab/point + beep | `handinput.js` (HW1) | ✅ `b2eaf20` |
+| L5 | **Perception readout (Percy)** — the user always SEES mode + tracking + gesture, never confused | 🩺 `scapecheck` chip (live `🖐 L✓ R✓ · joints`) + v2 switch-announce | ✅ (reused, not a new module) |
+| L6 | **Grab & place** — pinch-grab an object, drag, release | HW3 (handinput grab + edit) | ⏳ |
+| L7 | **Poke / near-touch UI** — press a 3D button with a fingertip | new (handinput poke + collider) | ⏳ backlog |
+| L8 | **Haptic + audio feedback** everywhere | `chime` + `gamepad.hapticActuators` | partial (HW1) |
+| L9 | **Comfort** — snap-turn, handedness pref, calibration | new | backlog |
+
+**Percy's role (L5):** Percy is our perception agent — "name what you see." Applied to hands, Percy
+makes the invisible visible: a small persistent line — `🖐 hand-tracking · L✓ R✓ · 25 joints` or
+`🎮 controllers · L✓ R✓` or `⚠ no hands detected — put controllers down or wake hand-tracking`. So a
+dreamer is NEVER left wondering "why don't I see hands?" (the exact confusion Juna hit). It already has
+the data (`scapecheck` polls `inputMode`, `handtest` reports joints) — L5 = surface it as a calm,
+always-on hand-status line + a toast on every mode switch (the switch-announce shipped in v2).
+
 ## The law
 The hand is the tool (gestures first, menus second) · point-and-beep = chime + haptic on every commit ·
 fully-in-world for media/video/screen-share, dom-overlay for live web (don't fake iframe-on-WebGL) ·
