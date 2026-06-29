@@ -41,11 +41,16 @@
     if (typeof document === 'undefined' || !THREE) return null;
 
     var stations = (opts.stations || []).slice();
-    if (!stations.length) stations.push({ title:'North Star Compass', src:'https://suno.com/s/wbPcu22tJKqVWRTH', kind:'audio', link:'https://suno.com/s/wbPcu22tJKqVWRTH', external:true });
+    // default = the DIRECT Suno CDN mp3 (resolved from the share page) so it STREAMS in-scene, not a
+    // link-out. CDN sends no CORS header, so it plays in a plain <audio> but can't feed the analyser
+    // (and wiring a non-CORS element through WebAudio would MUTE it) -> cors:false = stream + decorative
+    // waveform. link kept as the human source / error fallback.
+    if (!stations.length) stations.push({ title:'North Star Compass', src:'https://cdn1.suno.ai/878b521d-24cd-4aea-88fe-4b8e29eb5306.mp3', kind:'audio', cors:false, link:'https://suno.com/s/wbPcu22tJKqVWRTH' });
     var idx = 0, playing = false;
 
-    // ── audio/video element + Web Audio graph ──
-    var media = document.createElement('audio'); media.crossOrigin = 'anonymous'; media.loop = false; media.preload = 'none';
+    // ── audio/video element + Web Audio graph (crossOrigin set per-station in load(), NOT here) ──
+    var media = document.createElement('audio'); media.loop = false; media.preload = 'none';
+    media.addEventListener('error', function(){ if (!playing) return; var st=station(); toast('📻 stream error'+(st&&st.link?' — opening source':'')); if (st&&st.link) openLink(st.link); });
     var vid = null;   // lazily created for video stations (also used as VideoTexture)
     var actx = null, analyser = null, gain = null, freqData = null, analysable = false;
     function ensureCtx(){ if (actx) return; try { actx = new (window.AudioContext||window.webkitAudioContext)(); gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.8:opts.volume); analyser = actx.createAnalyser(); analyser.fftSize = 64; freqData = new Uint8Array(analyser.frequencyBinCount); gain.connect(analyser); analyser.connect(actx.destination); } catch(e){ actx=null; } }
@@ -67,12 +72,17 @@
       if (st.external){ refresh(); return; }   // a link-out station isn't streamed until Play is pressed
       var v = isVideo(st.kind, st.src);
       var el;
-      if (v){ if (!vid){ vid = document.createElement('video'); vid.crossOrigin='anonymous'; vid.playsInline=true; vid.loop=false; } el = vid; }
+      if (v){ if (!vid){ vid = document.createElement('video'); vid.playsInline=true; vid.loop=false; vid.addEventListener('error',function(){ if(playing) toast('📻 video stream error'); }); } el = vid; }
       else el = media;
+      // only CORS-clean sources (uploads/blob, or a host that sends ACAO) get crossOrigin + the analyser;
+      // everything else streams as a plain element (audible) with a decorative waveform — wiring a
+      // non-CORS source through createMediaElementSource would silence it.
+      var corsClean = st.cors === true || /^blob:/.test(st.src);
+      if (corsClean) el.crossOrigin = 'anonymous'; else el.removeAttribute('crossorigin');
       el.src = st.src; el.load && el.load();
       if (v && screenMat){ if (screenTex) screenTex.dispose(); screenTex = new THREE.VideoTexture(vid); screenMat.map = screenTex; screenMat.color.setHex(0xffffff); screenMat.needsUpdate = true; }
       else if (screenMat){ if (screenTex){ screenTex.dispose(); screenTex = null; } screenMat.map = null; screenMat.color.setHex(0x081420); screenMat.needsUpdate = true; }   // audio: clear any frozen video frame
-      curEl = el; analysable = false; wireAnalyser(el);
+      curEl = el; analysable = false; if (corsClean) wireAnalyser(el);
       refresh();
     }
     var curEl = media, screenTex = null;
