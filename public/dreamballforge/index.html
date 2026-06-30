@@ -48,6 +48,8 @@
   <button data-t="layer" title="skysphere — cycle the active onion layer">🧅 Layer</button>
   <button data-t="media" title="upload media onto the active onion layer">☁ Media</button>
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
+  <button data-t="seed" title="drop a Dream Seed — a High Potential any dreamer can take (point it to pick up)">🌰 Seed</button>
+  <button data-t="bag" title="your dream-bag — seeds you've received">🎒 Bag</button>
   <button data-t="undo" title="remove last">🗑 Undo</button>
   <button data-t="save" title="save this dream composition">💾 Save</button>
   <button data-t="load" title="reopen a saved dream">📂 Load</button>
@@ -65,6 +67,7 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/glb.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/dreamseeds.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -100,7 +103,7 @@
   CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
-  var balls=[],ballCount=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,remoteBalls={},doors=null,edit=null,emotes=null,portals=null; var splatbrush=null;
+  var balls=[],ballCount=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,remoteBalls={},doors=null,edit=null,emotes=null,portals=null; var splatbrush=null,dreamseeds=null,_dsray=null,_dstm=null,dmoved=false;
   var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -239,13 +242,14 @@
 
   function bind(){
     var cv=$('c');
-    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('pointerdown',function(e){drag=true;dmoved=false;lx=e.clientX;ly=e.clientY;});
     addEventListener('pointerup',function(){drag=false;});
-    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointermove',function(e){if(!drag)return;dmoved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('click',function(e){if(dmoved||!dreamseeds)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;dreamseeds.tapNDC(nx,ny,camera);});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='seed'&&dreamseeds)dreamseeds.give(); else if(v==='bag'&&dreamseeds)dreamseeds.showBag(); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
@@ -269,6 +273,8 @@
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.dreamball;},netSend:function(a,od){netObj(a,od);}});
+      // Dream Seeds (Keystone-3): drop a High Potential; pickup is server-authoritative (single owner)
+      if(window.Dreamseeds){_dsray=new THREE.Raycaster();_dstm=new THREE.Matrix4();dreamseeds=Dreamseeds.mount(THREE,{scene:scene,scape:SCAPE,selfId:function(){return myId;},name:MYNAME,camera:function(){return camera;},toast:toast,send:function(a,od){netObj(a,od);},pickup:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildDreamPickup(id)));}});}
       if(window.Dock)Dock.mount({toast:toast});
       setInterval(status,1200);
     });
@@ -280,7 +286,7 @@
   function loop(){ var dt=clock?clock.getDelta():.016,t=clock.elapsedTime; fly(dt);
     if(core){ core.material.emissiveIntensity=.5+.3*Math.sin(t*1.5); core.rotation.y+=dt*.3; }
     if(portals)portals.update();
-    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(dreamseeds)dreamseeds.update();
     renderer.render(scene,camera); }
 
   // ── MP via the shared net.js contract + avatar.js rig (born correct) ──
@@ -298,7 +304,8 @@
       else if(n.kind==='leave'){ var lp=peers[n.id]; removePeer(n.id); if(window.Chime)Chime.leave(); toast('↩ '+((lp&&lp.name)||'a dreamer')+' left'); }
       else if(n.kind==='move' && n.id!==myId){ movePeer(n.id,n.position,n.rotation,n.animState,n.xr); }
       else if(n.kind==='chat'){ var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId}; if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm); }
-      else if(n.kind==='object'){ if(!(portals&&portals.onObject(n)) && n.id!==myId){ applyRemoteObj(n.action,n.objectData); } }
+      else if(n.kind==='object'){ if(!(dreamseeds&&dreamseeds.onObject(n)) && !(portals&&portals.onObject(n)) && n.id!==myId){ applyRemoteObj(n.action,n.objectData); } }
+      else if(n.kind==='transfer'){ if(dreamseeds)dreamseeds.onTransfer(n); }
       else if(n.kind==='emote'){if(emotes)emotes.recv(peers[n.id]&&peers[n.id].g.position,n.emote);}
       else handleVoice(d);
     };
@@ -324,7 +331,7 @@
   // ── VR ──
   function setupXR(){ for(var i=0;i<2;i++){(function(i){ var ctrl=renderer.xr.getController(i); dolly.add(ctrl); xrCtrls[i]=ctrl;
     var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.6,6),new THREE.MeshBasicMaterial({color:0xc08bff,transparent:true,opacity:.5})); ray.rotation.x=-Math.PI/2; ray.position.z=-.3; ctrl.add(ray);
-    ctrl.addEventListener('selectstart',function(){composeBall(ctrl);}); ctrl.addEventListener('squeezestart',undoBall); })(i);} }
+    ctrl.addEventListener('selectstart',function(){if(_dsray&&dreamseeds){_dstm.identity().extractRotation(ctrl.matrixWorld);_dsray.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);_dsray.ray.direction.set(0,0,-1).applyMatrix4(_dstm);if(dreamseeds.tapRay(_dsray))return;}composeBall(ctrl);}); ctrl.addEventListener('squeezestart',undoBall); })(i);} }
   function checkVR(){ if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){}); }
   function enterVR(){ if(!navigator.xr){toast('no WebXR');return;} navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(e){toast('VR failed');}); }
   function xrFly(dt){ if(!renderer.xr.isPresenting)return; var s=renderer.xr.getSession(); if(!s)return; for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}} }

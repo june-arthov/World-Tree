@@ -1,0 +1,143 @@
+/* dreamseeds.js — Dream Balls Keystone-3 client (rnd/DREAMBALLS-MASTER.md): the Dream Seed /
+ * "High Potential" mechanic on our REAL contract, riding the server-authoritative transfer.
+ *
+ * DROP a seed -> a glowing collectible materializes in the world (room-object-sync kind:'seed' so
+ * peers see it + SF3 persists it). POINT a seed to pick it up -> we ASK THE SERVER (dream-transfer
+ * pickup); the server arbitrates a SINGLE owner, so exactly one player wins it (no duplication) —
+ * we never optimistically remove, we wait for the 'taken' broadcast. The winner's item lands in a
+ * player-owned inventory (localStorage) that persists across scapes/portals.
+ *
+ *   var ds = Dreamseeds.mount(THREE, { scene, scape, selfId(), name, send, pickup, toast, camera() });
+ *   ds.drop(item) · ds.give() · ds.onObject(m) · ds.onTransfer(m) · ds.tapRay(rc) · ds.tapNDC(x,y,cam)
+ *   ds.update() · ds.inventory() · ds.showBag() · ds.group
+ *
+ * Pure helpers makeItem / seedColor are node-testable: `node dreamseeds.js`.
+ */
+(function (root) {
+  'use strict';
+
+  var INV_KEY = 'wt_dreamseeds';
+  var TYPES = ['3D_MODEL', 'TEXT_NOTE', 'MEDIA_LINK', 'AUDIO_CLIP', 'URL_BOOKMARK', 'IMAGE'];
+
+  function makeItem(type, name, data) {
+    if (TYPES.indexOf(type) < 0) type = '3D_MODEL';
+    return { itemId: '', type: type, name: (name == null ? 'a Dream Seed' : String(name)).slice(0, 60),
+      data: data || {}, acquiredAt: '', source: '' };
+  }
+  function seedColor(type) {
+    switch (type) {
+      case 'TEXT_NOTE': return 0x6fd8ff;
+      case 'MEDIA_LINK': case 'IMAGE': return 0xc08bff;
+      case 'AUDIO_CLIP': return 0xffd86a;
+      default: return 0xffd700;   // 3D_MODEL / gift — golden (the Dream Ball hue)
+    }
+  }
+
+  function mount(THREE, opts) {
+    opts = opts || {};
+    THREE = THREE || root.THREE;
+    var scene = opts.scene, scape = opts.scape || '';
+    var camGet = opts.camera || function () { return null; };
+    var selfId = opts.selfId || function () { return null; };
+    var myName = opts.name || 'a dreamer';
+    var send = opts.send || function () {};       // (action, objectData) -> room-object-sync
+    var pickup = opts.pickup || function () {};    // (id) -> dream-transfer pickup (authoritative)
+    var toast = opts.toast || function (m) { try { console.log('[dreamseeds]', m); } catch (e) {} };
+    if (typeof document === 'undefined' || !THREE || !scene) return null;
+
+    var byId = {}, n = 0, seed = Math.random().toString(36).slice(2, 6), _ray = new THREE.Raycaster();
+    var group = new THREE.Group(); group.name = 'dreamseeds'; scene.add(group);
+    function mine() { return selfId() || seed; }
+
+    function inv() { try { return JSON.parse(localStorage.getItem(INV_KEY) || '[]') || []; } catch (e) { return []; } }
+    function setInv(a) { try { localStorage.setItem(INV_KEY, JSON.stringify(a.slice(-200))); } catch (e) {} }
+
+    function build(d) {
+      if (!d || !d.id || byId[d.id]) return byId[d.id];
+      var item = d.item || makeItem('3D_MODEL', 'a Dream Seed');
+      var col = seedColor(item.type);
+      var g = new THREE.Group(); var p = d.pos || [0, 1.4, 0]; g.position.set(p[0], p[1], p[2]);
+      var core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
+      var halo = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending }));
+      g.add(core); g.add(halo);
+      var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; var x = cv.getContext('2d');
+      x.fillStyle = 'rgba(8,12,20,.6)'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#fff6d8'; x.font = '20px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('🌰 ' + String(item.name).slice(0, 16), 128, 32);
+      var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false })); spr.scale.set(1.1, 0.28, 1); spr.position.y = 0.42;
+      g.add(spr);
+      g.userData = { seed: true, id: d.id, core: core, item: item };
+      group.add(g); byId[d.id] = { g: g, item: item }; return byId[d.id];
+    }
+    function remove(id) { var e = byId[id]; if (!e) return; group.remove(e.g); delete byId[id]; }
+
+    function frontPos() { var c = camGet(); if (!c) return [0, 1.4, -1.4]; var p = c.getWorldPosition(new THREE.Vector3()), dr = c.getWorldDirection(new THREE.Vector3()); p.add(dr.multiplyScalar(1.4)); return [+p.x.toFixed(2), +Math.max(0.6, p.y).toFixed(2), +p.z.toFixed(2)]; }
+
+    // materialise an item from your inventory (or a fresh gift) into the shared world as a seed
+    function drop(item) {
+      item = item || makeItem('3D_MODEL', 'a Dream Seed');
+      var d = { id: 'ds-' + mine() + '-' + (++n), kind: 'seed', scape: scape, pos: frontPos(), item: item, by: myName };
+      build(d); try { send('add', d); } catch (e) {}
+      if (root.Chime) root.Chime.ping();
+      toast('🌰 seed dropped — a High Potential for any dreamer to take');
+    }
+    function give() { drop(makeItem('3D_MODEL', 'Gift of ' + myName, { gltfUrl: '', note: 'a shared dream' })); }
+
+    function pick(raycaster) { var cores = []; for (var k in byId) cores.push(byId[k].g.userData.core);
+      var hit = raycaster.intersectObjects(cores, false);
+      for (var i = 0; i < hit.length; i++) { var o = hit[i].object; while (o) { if (o.userData && o.userData.seed) return o.userData.id; o = o.parent; } } return null; }
+    // ask the SERVER for it (authoritative) — do NOT remove locally; wait for 'taken'
+    function tapRay(raycaster) { var id = pick(raycaster); if (id) { try { pickup(id); } catch (e) {} toast('🤲 reaching for the seed…'); return true; } return false; }
+    function tapNDC(xv, yv, cam) { cam = cam || camGet(); if (!cam) return false; _ray.setFromCamera({ x: xv, y: yv }, cam); return tapRay(_ray); }
+
+    function onObject(m) {
+      if (!m || !m.objectData || m.objectData.kind !== 'seed') return false;
+      var od = m.objectData; if (od.scape && od.scape !== scape) return true;
+      if (m.action === 'add') build(od);
+      else if (m.action === 'remove' || m.action === 'delete') remove(od.id);
+      return true;   // consumed (it's a seed) so it won't fall through to other object handlers
+    }
+
+    // the server's authoritative verdict
+    function onTransfer(m) {
+      if (!m || !m.id) return;
+      if (m.action === 'taken') {
+        var e = byId[m.id], item = e && e.item;
+        remove(m.id);
+        if (m.owner && m.owner === selfId()) {                 // I won it
+          if (item) { item = JSON.parse(JSON.stringify(item)); item.itemId = m.id; item.acquiredAt = new Date().toISOString(); item.source = 'high_potential'; var a = inv(); a.push(item); setInv(a); }
+          if (root.Chime) root.Chime.summon();
+          toast('🤝 High Potential — you received ' + ((item && item.name) || 'a Dream Seed') + ' (🎒 ' + inv().length + ')');
+        }
+      } else if (m.action === 'denied') {
+        toast('✋ another dreamer took it first');
+      }
+    }
+
+    function showBag() { var a = inv(); if (!a.length) { toast('🎒 your dream-bag is empty — take a 🌰 seed'); return; }
+      toast('🎒 ' + a.length + ': ' + a.slice(-5).map(function (it) { return it.name; }).join(', ')); }
+
+    var t = 0;
+    function update() { t += 0.03; for (var id in byId) { var u = byId[id].g.userData; if (u.core) { u.core.rotation.y += 0.03; u.core.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); } byId[id].g.position.y += Math.sin(t * 1.5 + id.length) * 0.0008; } }
+
+    return { drop: drop, give: give, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
+      update: update, inventory: inv, showBag: showBag, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
+  }
+
+  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, TYPES: TYPES };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Dreamseeds = API;
+
+  // ── self-test (node): `node dreamseeds.js` ──
+  if (typeof module !== 'undefined' && require.main === module) {
+    var assert = require('assert');
+    var it = makeItem('TEXT_NOTE', 'Ancient Scroll', { text: 'hi' });
+    assert.strictEqual(it.type, 'TEXT_NOTE'); assert.strictEqual(it.name, 'Ancient Scroll');
+    assert.strictEqual(makeItem('BOGUS', 'x').type, '3D_MODEL');     // unknown -> default
+    assert.strictEqual(makeItem(null, null).name, 'a Dream Seed');
+    assert.strictEqual(makeItem('x', 'y'.repeat(200)).name.length, 60);
+    assert.strictEqual(seedColor('3D_MODEL'), 0xffd700);
+    assert.strictEqual(seedColor('TEXT_NOTE'), 0x6fd8ff);
+    assert.strictEqual(seedColor('MEDIA_LINK'), 0xc08bff);
+    assert.strictEqual(typeof mount({}), 'object');                  // headless -> null
+    console.log('dreamseeds self-test: 8/8 OK');
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
