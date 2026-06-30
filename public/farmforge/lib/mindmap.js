@@ -29,7 +29,7 @@
     var p = o.pos || [0,0,0];
     return { id: o.id, kind:'node', scape: o.scape || '', pos:[+p[0]||0,+p[1]||0,+p[2]||0],
       title: (o.title==null?'note':String(o.title)).slice(0,48), body: (o.body==null?'':String(o.body)).slice(0,400),
-      nodeType: o.nodeType || o.type || 'note' };
+      nodeType: o.nodeType || o.type || 'note', media: (o.media==null?'':String(o.media)).slice(0,2048) };
   }
   function wireData(o){ o = o || {}; return { id:o.id, kind:'wire', scape:o.scape||'', from:o.from, to:o.to }; }
   // deterministic golden-angle spread above the table (no Math.random -> reproducible in tests)
@@ -72,6 +72,11 @@
         new THREE.MeshStandardMaterial({ color:0x1a2436, metalness:.5, roughness:.4, emissive:0x0a1426, emissiveIntensity:.5 }));
       g.add(body);
       g.add(label(d.title, col));
+      // RT4: a media node carries an image on its face (CORS-clean via crossOrigin; falls back to the card)
+      if (d.media){ var im = new THREE.Mesh(new THREE.PlaneGeometry(.46,.28), new THREE.MeshBasicMaterial({ color:0x223344, side:THREE.DoubleSide })); im.position.z = .05;
+        var tl = new THREE.TextureLoader(); if (tl.setCrossOrigin) tl.setCrossOrigin('anonymous');
+        tl.load(d.media, function(t){ im.material.map = t; im.material.color.setHex(0xffffff); im.material.needsUpdate = true; }, undefined, function(){});
+        g.add(im); }
       [-0.27, 0.27].forEach(function(px){ var pin = new THREE.Mesh(new THREE.SphereGeometry(.04,10,10),
         new THREE.MeshStandardMaterial({ color:col, emissive:col, emissiveIntensity:.85 })); pin.position.x = px; g.add(pin); });
       g.userData = { node:true, id:d.id, body:body, data:d };
@@ -94,13 +99,14 @@
       nd.body.material.emissive.setHex(on?0x36e6ff:0x0a1426); nd.body.material.emissiveIntensity = on?1.4:.5; }
 
     // ── authoring ──
-    function addNode(title, body, type){
-      var d = nodeData({ id:'nd-'+mine()+'-'+(++n), scape:scape, pos:ringPos(n, baseY), title:title||('note '+n), body:body, nodeType:type });
+    function addNode(title, body, type, media){
+      var d = nodeData({ id:'nd-'+mine()+'-'+(++n), scape:scape, pos:ringPos(n, baseY), title:title||('note '+n), body:body, nodeType:type, media:media });
       build(d); try { send('add', d); } catch(e){}
       if (root.Chime) root.Chime.ping();
-      toast('🧠 "'+d.title+'" — tap it, then another, to link');
+      toast((media?'🖼 ':'🧠 ')+'"'+d.title+'" — tap it, then another, to link');
       return d;
     }
+    function addMediaNode(title, url){ return addNode(title||'media', '', 'media', url); }   // RT4: a media-carrying graph node
     function link(aId, bId){
       if (aId===bId || !nodes[aId] || !nodes[bId]) return;
       var d = wireData({ id:'wr-'+mine()+'-'+(++w), scape:scape, from:aId, to:bId });
@@ -163,7 +169,7 @@
     }
 
     return {
-      addNode: addNode, link: link, onObject: onObject, tap: tap, tapRay: tapRay, tapNDC: tapNDC, update: update, clearMine: clearMine,
+      addNode: addNode, addMediaNode: addMediaNode, link: link, onObject: onObject, tap: tap, tapRay: tapRay, tapNDC: tapNDC, update: update, clearMine: clearMine,
       idOf: function(o){ return o && o.userData && o.userData.id; },
       selectable: function(o){ return !!(o && o.userData && o.userData.node); },
       count: function(){ var c=0; for (var i in nodes) c++; return c; }, group: group

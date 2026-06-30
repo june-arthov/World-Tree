@@ -71,7 +71,7 @@
 <script src="/farmforge/lib/env.js?v=2"></script>
 <script src="/farmforge/lib/lens.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=3"></script>
-<script src="/farmforge/lib/mindmap.js?v=1"></script>
+<script src="/farmforge/lib/mindmap.js?v=2"></script>
 <script src="/farmforge/lib/seating.js?v=1"></script>
 <script src="/farmforge/lib/hoverlift.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=1"></script>
@@ -161,7 +161,7 @@
   function selectRay(){if(wristpalette&&wristpalette.hitButton(_ray))return;if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}if(rayHitsEnv()){openEnv();return;}if(mindmap)mindmap.tapRay(_ray);}
   // the wrist-palette carousel dispatch — maps a chosen door to the real action
   function paletteSelect(id){
-    if(id==='node'){var t=prompt('🧠 node title:','');if(t&&mindmap)mindmap.addNode(t);}
+    if(id==='node'){if(!mindmap)return;var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}
     else if(id==='env')openEnv();
     else if(id==='radio'){if(radio)radio.openUI();}
     else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(devpanel)devpanel.toggle();}
@@ -193,7 +193,7 @@
     addEventListener('pointermove',function(e){hmx=(e.clientX/innerWidth)*2-1;hmy=-(e.clientY/innerHeight)*2+1;if(!drag)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>4)_moved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
-    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t)mindmap.addNode(t);}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
     // flatscreen: click the 🌐 button in-world (guarded so a look-drag doesn't open it)
     cv.addEventListener('click',function(e){if(_moved)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;_ray.setFromCamera({x:nx,y:ny},camera);if(rayHitsEnv()){openEnv();return;}if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}});
     $('vrbtn').addEventListener('click',enterVR);
