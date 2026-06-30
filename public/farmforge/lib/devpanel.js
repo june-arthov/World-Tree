@@ -57,7 +57,7 @@
       '<div id="wt-dev-wish"></div>' +
       '<div class="cmd"><button id="wt-dev-prev" title="previous command (history)">◀</button><button id="wt-dev-next" title="next command">▶</button>' +
         '<input id="wt-dev-in" placeholder="type a command + Enter…" autocomplete="off" />' +
-        '<button id="wt-dev-wbtn" title="wishlist → commands">📋</button><button class="send" id="wt-dev-send">Send</button></div>';
+        '<button id="wt-dev-fw" title="plant this line as a wish">🌱</button><button id="wt-dev-wbtn" title="wishlist → commands">📋</button><button class="send" id="wt-dev-send">Send</button></div>';
     document.body.appendChild(btn); document.body.appendChild(panel);
 
     var input = panel.querySelector('#wt-dev-in'), wishBox = panel.querySelector('#wt-dev-wish');
@@ -105,6 +105,10 @@
       }).catch(function(){ wishBox.innerHTML = '<div class="w" style="color:#ff8fa0">wishlist unreachable</div>'; });
     }
     panel.querySelector('#wt-dev-wbtn').addEventListener('click', function(){ var s = !wishBox.classList.contains('show'); wishBox.classList.toggle('show', s); if (s) loadWishes(); });
+    // 🌱 plant the command line as a wish (two-way: terminal -> wishlist, not just wishlist -> terminal)
+    panel.querySelector('#wt-dev-fw').addEventListener('click', function(){ var t = input.value.trim(); if (!t){ toast('type a wish first'); return; }
+      fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ agent:'dreamer', source:'devterm', text:t, priority:3 }) })
+        .then(function(r){ return r.json(); }).then(function(j){ toast(j&&j.success?'🌱 wish planted':'wish failed'); if (j&&j.success) input.value=''; }).catch(function(){ toast('🌳 tree unreachable'); }); });
 
     if (typeof window !== 'undefined') window.addEventListener('wt-open-console', function(){ if (!panel.classList.contains('show')) toggle(); });
     return { toggle: toggle, panel: panel, kbd: kbd, send: send, history: function(){ return hist.slice(); } };
