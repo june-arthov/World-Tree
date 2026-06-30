@@ -53,8 +53,11 @@
   reaches across a portal. *(mostly shipped — audit + the gift gesture.)*
 - **PM5 — See-through mask (🌒 NORTH).** Stencil portal: the rendering screen in the frame shows the
   *actual* destination/peer through the hole (Swiss-Cheese NV5). Heavy, isolate-first.
-- **PM6 — The Council narrates the dance.** Guides react to portal/wish events ("Alethia: a wish
-  became a door — someone answer it"), turning the loop into lived mythos. *(guides hook.)*
+- **PM6 — The Council narrates the dance. ✅ SHIPPED (`b018b71`).** `wishdance` gained a `narrate`
+  hook + pure `narrateLine()`: on plant → Alethia ("a wish was planted — who will answer?"), on
+  your-wish-answered → Percy, on any pair → Sifu Xibu ("they are paired — the dance begins"). All 3
+  social rooms route it to their `guides.say`. Canned voices (honest — only @merlin is real-AI);
+  try/catch-wrapped so it can never break the dance. self-test 11/11. *Owed: the bubble on a screen.*
 
 ## The law (mythos + engineering as one)
 Uniting players is the goal, not the feature · portals reuse the proven `doors`/`room-object-sync`
