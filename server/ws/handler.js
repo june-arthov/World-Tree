@@ -8,6 +8,7 @@ const { verifySupabaseToken } = require('../auth');
 // We keep a lightweight per-room overlay (uuid -> {json,position,rotation,scale})
 // persisted to live-objects.json, SEPARATE from the heavy editor scene.json.
 const _liveObjects = Object.create(null);
+const _kinded = require('./kinded-store');   // SF3: durable store for farmforge add/update/remove (od.id+kind)
 const _liveSaveTimers = Object.create(null);
 function _liveMap(ROOMS_DIR, slug) {
   if (_liveObjects[slug]) return _liveObjects[slug];
@@ -245,6 +246,13 @@ module.exports = function handleConnection(ws, req, ctx) {
         // Re-announce as a full player-join so peers (who saw player-leave on our
         // disconnect) re-create our avatar. player-rejoin alone is a no-op client-side.
         broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
+        // SF3: replay persisted kinded objects on rejoin too (phone-drop reconnect).
+        try {
+          const _rsnap = _kinded.snapshot(ROOMS_DIR, slug);
+          for (let _j = 0; _j < _rsnap.length; _j++) {
+            if (_rsnap[_j]) ws.send(JSON.stringify({ type: 'room-object-sync', action: 'add', objectData: _rsnap[_j], playerId: 'persist' }));
+          }
+        } catch (e) { /* non-fatal */ }
       }
 
       if (data.type === 'join-room') {
@@ -267,6 +275,14 @@ module.exports = function handleConnection(ws, req, ctx) {
         // the whole event loop for seconds on every join and tripled heap usage.
         ws.send(JSON.stringify({ type: 'room-joined', room: { ...room, password: undefined }, scene: null, players: roomPlayers[slug].filter(p => p.id !== ws._id), yourId: ws._id }));
         broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
+        // SF3: replay persisted kinded objects (wishes/nodes/media/lights) to the joiner only,
+        // as `add` — clients route them through onObject and filter by scape. Survives reload.
+        try {
+          const _snap = _kinded.snapshot(ROOMS_DIR, slug);
+          for (let _i = 0; _i < _snap.length; _i++) {
+            if (_snap[_i]) ws.send(JSON.stringify({ type: 'room-object-sync', action: 'add', objectData: _snap[_i], playerId: 'persist' }));
+          }
+        } catch (e) { /* non-fatal */ }
       }
 
       if (data.type === 'leave-room') {
@@ -312,6 +328,9 @@ module.exports = function handleConnection(ws, req, ctx) {
         if (data.action === 'delete' && uuid && roomObjSeq[ws._roomSlug]) delete roomObjSeq[ws._roomSlug][uuid];
         // Persist so collaborative builds survive reload / rejoin.
         try { _persistLiveObject(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, uuid, od); } catch (e) { /* non-fatal */ }
+        // SF3: the farmforge scapes use add/update/remove keyed by od.id+kind (no uuid) —
+        // record those in the kinded store so wishes/nodes/media/lights survive reload.
+        try { _kinded.record(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, od); } catch (e) { /* non-fatal */ }
         broadcastToRoom(ws._roomSlug, { type: 'room-object-sync', action: data.action, objectData: od, seq, playerId: ws._id }, ws);
       }
 
