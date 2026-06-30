@@ -305,14 +305,36 @@
     var dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
     dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xb8a8ff, size: 0.09, map: stex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); G.add(dust);
 
-    // portal frames floating in a ring, each facing the centre (Object3D.lookAt orients +Z inward)
+    // portal frames floating in a ring, each facing the centre (Object3D.lookAt orients +Z inward).
+    // self-contained — does NOT use buildLounge's nested addFrame (that closure isn't visible here).
+    function dreamPortalTex(name, color) {
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 320;
+      var x = cv.getContext('2d');
+      x.fillStyle = '#15151a'; x.fillRect(0, 0, 512, 320);
+      var gr = x.createRadialGradient(256, 160, 20, 256, 160, 260);
+      gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalAlpha = 0.3; x.fillStyle = gr; x.fillRect(0, 0, 512, 320); x.globalAlpha = 1;
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = 10;
+      x.font = 'bold 44px Inter,Arial,sans-serif'; x.fillText(name, 256, 168);
+      x.font = '20px Inter,Arial,sans-serif'; x.fillStyle = color; x.shadowBlur = 6;
+      x.fillText('▶  ENTER', 256, 230);
+      return new THREE.CanvasTexture(cv);
+    }
     var queue = portals.slice();
     queue.forEach(function (proj, idx) {
+      if (!proj) return;
       var ang = (idx / Math.max(queue.length, 1)) * Math.PI * 2, rad = 11;
       var holder = new THREE.Group();
       holder.position.set(Math.cos(ang) * rad, 2.4, Math.sin(ang) * rad);
       holder.lookAt(0, 2.4, 0);
-      addFrame(holder, 0, 0, proj);
+      var col = proj.color || '#8a6fff';
+      var frame = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.7),
+        new THREE.MeshStandardMaterial({ color: 0x0b0b12, emissive: new THREE.Color(col), emissiveIntensity: 0.3, roughness: 0.5, metalness: 0.3 }));
+      var face = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ map: dreamPortalTex(proj.name, col) }));
+      face.position.z = 0.02;
+      face.userData.portalUrl = proj.url; face.userData.portalName = proj.name;
+      portalFrames.push(face);
+      holder.add(frame); holder.add(face);
       G.add(holder);
     });
 
