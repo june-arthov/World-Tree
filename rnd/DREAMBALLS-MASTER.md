@@ -124,3 +124,7 @@ engines don't port, concepts do.)
 an event log as source of truth — and **player-owned inventory that persists across portals** (a new axis
 vs. our scape-owned objects). This is the spine the **dreamball composer** (`/dreamballforge`) needs to
 share/trade composed balls without duplication or lost edits.
+
+
+## ═══ SHIPPED (safe relative slice, 2026-06-30) ═══
+Keystone-3 **server-authoritative single-owner transfer + append-only event log** (`server/ws/transfer-store.js`, `dream-transfer` verb in handler.js — `a40ead6`) + the **Dream Seed / High Potential** client (`lib/dreamseeds.js` in /dreamballforge — `28ead71`): drop a seed, point it to pick up, server arbitrates ONE owner (no dupe), winner gets a player-owned localStorage inventory. Proven by 2-socket race tests. **Owed:** eyes on a screen + the bigger follow-ons (rich inventory UI, true cross-portal carry, event-log replay-on-join).
