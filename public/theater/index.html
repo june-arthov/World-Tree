@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Theater — World-Tree OS</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0d0d10;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:#e5e5e7}
+  #c{display:block;width:100vw;height:100vh}
+  /* login overlay */
+  #login{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 35%,#16161c,#0a0a0c)}
+  .card{width:340px;max-width:90vw;background:#121214;border:1px solid #2a2a2d;border-radius:14px;
+    padding:30px 28px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .card h1{font-size:20px;margin:0 0 4px;letter-spacing:.01em}
+  .card .sub{color:#707074;font-size:13px;margin:0 0 22px}
+  .card label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#909094;margin:14px 0 5px}
+  .card input{width:100%;background:#0a0a0b;border:1px solid #2a2a2d;border-radius:8px;padding:10px 12px;
+    color:#e5e5e7;font-size:14px;outline:none}
+  .card input:focus{border-color:#5fb89a}
+  .btn{width:100%;margin-top:18px;padding:11px;border-radius:8px;border:none;cursor:pointer;
+    font-weight:600;font-size:14px;background:#5fb89a;color:#06120d}
+  .btn:hover{background:#6fc8aa}
+  .gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;
+    border:1px solid #dadce0;margin-top:10px}
+  .gbtn:hover{background:#f3f3f3}
+  .div{display:flex;align-items:center;gap:10px;margin:18px 0;color:#707074;font-size:12px}
+  .div span{flex:1;height:1px;background:#2a2a2d}
+  .err{color:#d98a8a;font-size:12.5px;margin-top:12px;min-height:16px}
+  /* hud */
+  #hud{position:fixed;left:0;right:0;bottom:0;z-index:10;pointer-events:none;
+    padding:14px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+  #chatlog{max-width:380px;max-height:180px;overflow:hidden;display:flex;flex-direction:column;gap:4px;
+    font-size:13px;text-shadow:0 1px 2px #000}
+  #chatlog .m{background:rgba(18,18,20,.55);padding:4px 9px;border-radius:7px;align-self:flex-start}
+  #chatlog .m b{color:#7fd0b4}
+  #chatin{pointer-events:auto;width:300px;background:rgba(18,18,20,.85);border:1px solid #2a2a2d;
+    border-radius:8px;padding:8px 11px;color:#e5e5e7;font-size:13px;outline:none;display:none}
+  #info{pointer-events:none;font-size:12px;color:#909094;text-align:right;text-shadow:0 1px 2px #000;line-height:1.7}
+  #info b{color:#cfcfd3}
+  #count{color:#7fd0b4}
+  #banner{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:10;
+    background:rgba(18,18,20,.7);padding:7px 16px;border-radius:20px;font-size:13px;color:#cfcfd3;
+    border:1px solid #2a2a2d;pointer-events:none;transition:opacity .5s;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="banner">Click to look · WASD move · F fly · E enter project · Enter chat · 📌 hang art · X remove</div>
+
+  <div id="tools" style="position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:11;display:flex;gap:10px">
+    <button id="micBtn" title="Voice chat" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">🎤</button>
+    <button id="galBtn" title="Gallery" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">🖼️</button>
+    <button id="panelBtn" title="Hang image on faced wall" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">📌</button>
+    <button id="radioBtn" title="Subspace Radio" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">🎵</button>
+    <button id="logoutBtn" title="Sign out" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:18px;cursor:pointer">⏏️</button>
+  </div>
+
+  <div id="gallery" style="position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:12;width:230px;
+    background:rgba(18,18,20,.92);border:1px solid #2a2a2d;border-radius:12px;padding:14px;display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <b style="font-size:13px;letter-spacing:.04em">GALLERY</b>
+      <span id="galX" style="cursor:pointer;color:#909094;pointer-events:auto">✕</span>
+    </div>
+    <div id="galList" style="display:flex;flex-direction:column;gap:6px"></div>
+    <button id="galBack" style="width:100%;margin-top:10px;padding:8px;border-radius:7px;border:1px solid #2a2a2d;
+      background:#1a1a1d;color:#cfcfd3;font-size:12px;cursor:pointer;pointer-events:auto">↩ Back to lobby</button>
+    <div id="galStatus" style="font-size:11px;color:#707074;margin-top:8px;min-height:14px"></div>
+  </div>
+
+  <div id="hud">
+    <div>
+      <div id="chatlog"></div>
+      <input id="chatin" maxlength="500" placeholder="Say something… (Enter)">
+    </div>
+    <div id="info">
+      <div><b>THEATER</b> · World-Tree OS</div>
+      <div><span id="count">0</span> present</div>
+    </div>
+  </div>
+
+  <div id="login">
+    <div class="card">
+      <h1>Theater</h1>
+      <p class="sub">A gallery lounge. Sign in to enter.</p>
+      <label for="em">Email</label>
+      <input id="em" type="email" placeholder="you@email.com" autocomplete="email">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" placeholder="••••••••" autocomplete="current-password">
+      <button class="btn" id="loginBtn">Enter</button>
+      <div class="div"><span></span>OR<span></span></div>
+      <button class="btn gbtn" id="googleBtn">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Sign in with Google
+      </button>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/farmforge/lib/vendor/GLTFLoader.js"></script>
+  <script src="/vendor/supabase-js-2.45.4.min.js"></script>
+  <script src="/farmforge/lib/chime.js?v=2"></script>
+  <script src="/farmforge/lib/doors.js?v=11"></script>
+  <script src="/farmforge/lib/library.js?v=2"></script>
+  <script src="/farmforge/lib/radio.js?v=2"></script>
+  <script src="/theater/app.js?v=20260630a"></script>
+</body>
+</html>

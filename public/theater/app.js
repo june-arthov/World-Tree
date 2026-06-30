@@ -1,0 +1,698 @@
+// ==========================================================================
+// Theater — standalone client engine.  Own Three.js scene, own login, own WS.
+// NO dependency on dashboard app.js or the room system. Talks only to the
+// clean presence server at wss://<host>/theater/ws.
+// ==========================================================================
+(function () {
+  'use strict';
+
+  // ---- config ----
+  var SUPABASE_URL = 'https://ldefbwepuneaapazeqxp.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_Cpu4LGdmAZcA6HR9ysDPpw_MzuH4brB';
+  var EYE = 1.6, HALL = 24, half = HALL / 2;
+
+  var sb = (window.supabase && window.supabase.createClient)
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var errEl = $('err');
+
+  // ====================================================================
+  // AUTH
+  // ====================================================================
+  function showErr(m) { if (errEl) errEl.textContent = m || ''; }
+
+  function startIfSession() {
+    if (!sb) { showErr('Auth SDK failed to load. Disable blockers + reload.'); return; }
+    sb.auth.getSession().then(function (r) {
+      var s = r && r.data && r.data.session;
+      if (s && s.access_token) { enter(s.access_token, s.user); }
+    });
+  }
+
+  function bindLogin() {
+    $('loginBtn').addEventListener('click', function () {
+      if (!sb) return showErr('Auth unavailable.');
+      var email = $('em').value.trim(), pw = $('pw').value;
+      if (!email || !pw) return showErr('Email and password required.');
+      showErr('');
+      sb.auth.signInWithPassword({ email: email, password: pw }).then(function (r) {
+        if (r.error) return showErr(r.error.message);
+        enter(r.data.session.access_token, r.data.user);
+      });
+    });
+    $('googleBtn').addEventListener('click', function () {
+      if (!sb) return showErr('Auth unavailable.');
+      sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/theater/' }
+      }).then(function (r) { if (r.error) showErr(r.error.message); });
+    });
+    $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('loginBtn').click(); });
+  }
+
+  // ====================================================================
+  // ENGINE
+  // ====================================================================
+  var renderer, scene, camera, clock, theaterRadio;
+  var keys = {};
+  var yaw = Math.PI, pitch = 0;          // face -Z toward podium
+  var pos = new THREE.Vector3(0, EYE, 8);
+  var fly = false, locked = false;
+  var avatars = {};                       // id -> { group, tPos, tYaw }
+  var ws = null, myId = null, myUser = null;
+  var lastSent = 0, lastPos = new THREE.Vector3(), lastYaw = 0;
+
+  // voice
+  var voiceOn = false, localStream = null, iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+  var pcs = {};                           // peerId -> RTCPeerConnection
+  var panners = {};                       // peerId -> { panner, audioEl }
+  var audioCtx = null;
+
+  // gallery
+  var packages = [], stagedGroup = null, gltf = null, currentStage = null;
+
+  // panels (Loft)
+  var wallMeshes = [], panelMeshes = {}, texLoader = null, raycaster = null;
+
+  // project portals (wall frames -> enter team projects)
+  var portals = [], portalFrames = [], currentPortal = null;
+
+  function colorFor(id) {
+    var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+    var hue = (h % 360) / 360;
+    return new THREE.Color().setHSL(hue, 0.6, 0.6);
+  }
+
+  function buildLounge() {
+    var G = new THREE.Group(); G.name = 'lounge';
+    scene.background = new THREE.Color(0x0d0d10);
+    scene.fog = new THREE.FogExp2(0x0d0d10, 0.018);
+
+    var floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(HALL, HALL),
+      new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.35, metalness: 0.2 }));
+    floor.geometry.rotateX(-Math.PI / 2); floor.position.y = 0; G.add(floor);
+
+    var ceil = new THREE.Mesh(
+      new THREE.PlaneGeometry(HALL, HALL),
+      new THREE.MeshStandardMaterial({ color: 0x101014, roughness: 0.9 }));
+    ceil.geometry.rotateX(Math.PI / 2); ceil.position.y = 6; G.add(ceil);
+
+    // ---- ceiling light fixtures (glowing panels + real point lights) ----
+    var fixMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d8, emissiveIntensity: 1.1, roughness: 1 });
+    var gx = [-6, 0, 6], gz = [-6, 0, 6];
+    gx.forEach(function (fx, ix) {
+      gz.forEach(function (fz, iz) {
+        var fixture = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.4), fixMat);
+        fixture.geometry.rotateX(Math.PI / 2);
+        fixture.position.set(fx, 5.96, fz);
+        G.add(fixture);
+        // real light only on the center column (3 lights) to cap shader cost
+        if (ix === 1) {
+          var pl = new THREE.PointLight(0xfff0d8, 0.6, 24, 2);
+          pl.position.set(fx, 5.4, fz);
+          G.add(pl);
+        }
+      });
+    });
+
+    // ---- walls + built-in gallery frames (look like a gallery even when empty) ----
+    var wm = new THREE.MeshStandardMaterial({ color: 0x1c1c22, roughness: 0.8, metalness: 0.05 });
+    var frameMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.6, metalness: 0.3 });
+    var matMat = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.95 });   // off-white mat board
+    var canvasMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.9 }); // empty canvas
+    var picLightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe9c2, emissiveIntensity: 1.2, roughness: 1 });
+
+    function portalTexture(name, color) {
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 320;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#15151a'; ctx.fillRect(0, 0, 512, 320);
+      // colored glow band
+      var grd = ctx.createRadialGradient(256, 160, 20, 256, 160, 260);
+      grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.28; ctx.fillStyle = grd; ctx.fillRect(0, 0, 512, 320); ctx.globalAlpha = 1;
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 10;
+      ctx.font = 'bold 44px Inter,Arial,sans-serif'; ctx.fillText(name, 256, 168);
+      ctx.font = '20px Inter,Arial,sans-serif'; ctx.fillStyle = color; ctx.shadowBlur = 6;
+      ctx.fillText('▶  ENTER', 256, 230);
+      return new THREE.CanvasTexture(cv);
+    }
+
+    function addFrame(parent, lx, ly, project) {
+      var f = new THREE.Group();
+      var FW = 2.4, FH = 1.5;
+      var col = project ? new THREE.Color(project.color || '#5fb89a') : new THREE.Color('#3a3a42');
+      var frame = new THREE.Mesh(new THREE.PlaneGeometry(FW + 0.18, FH + 0.18),
+        project ? new THREE.MeshStandardMaterial({ color: 0x0b0b0d, emissive: col, emissiveIntensity: 0.25, roughness: 0.6, metalness: 0.3 }) : frameMat);
+      var matb = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), matMat); matb.position.z = 0.01;
+      var face = project
+        ? new THREE.Mesh(new THREE.PlaneGeometry(FW - 0.4, FH - 0.4), new THREE.MeshBasicMaterial({ map: portalTexture(project.name, project.color || '#5fb89a') }))
+        : new THREE.Mesh(new THREE.PlaneGeometry(FW - 0.4, FH - 0.4), canvasMat);
+      face.position.z = 0.02;
+      var lamp = new THREE.Mesh(new THREE.BoxGeometry(FW * 0.7, 0.08, 0.16), picLightMat);
+      lamp.position.set(0, FH / 2 + 0.28, 0.18);
+      f.add(frame); f.add(matb); f.add(face); f.add(lamp);
+      f.position.set(lx, ly, 0.06);
+      parent.add(f);
+      if (project) {
+        face.userData.portalUrl = project.url;
+        face.userData.portalName = project.name;
+        portalFrames.push(face);
+      }
+    }
+
+    var queue = portals.slice();
+    [[0, -half, 0], [0, half, Math.PI], [-half, 0, Math.PI / 2], [half, 0, -Math.PI / 2]]
+      .forEach(function (w) {
+        var wall = new THREE.Mesh(new THREE.PlaneGeometry(HALL, 6), wm);
+        wall.position.set(w[0], 3, w[1]); wall.rotation.y = w[2]; wall.name = 'twall';
+        G.add(wall); wallMeshes.push(wall);
+        // 4 portal frames per wall, local X along wall, eye height
+        [-8.4, -2.8, 2.8, 8.4].forEach(function (lx) { addFrame(wall, lx, -0.7, queue.shift()); });
+      });
+
+    var podium = new THREE.Mesh(
+      new THREE.CylinderGeometry(3, 3.3, 0.4, 48),
+      new THREE.MeshStandardMaterial({ color: 0x23232a, roughness: 0.5, metalness: 0.25 }));
+    podium.position.y = 0.2; G.add(podium);
+
+    var ring = new THREE.Mesh(
+      new THREE.TorusGeometry(3.15, 0.06, 12, 64),
+      new THREE.MeshBasicMaterial({ color: 0x5fb89a }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.41; G.add(ring);
+
+    G.add(new THREE.AmbientLight(0xffffff, 0.3));
+    var key = new THREE.DirectionalLight(0xffffff, 0.4); key.position.set(8, 14, 6); G.add(key);
+    [[-half + 2, -half + 2], [half - 2, -half + 2], [-half + 2, half - 2], [half - 2, half - 2]]
+      .forEach(function (c) {
+        var sp = new THREE.SpotLight(0x9fd8c4, 0.6, 40, Math.PI / 6, 0.4, 1.2);
+        sp.position.set(c[0], 5.5, c[1]); sp.target.position.set(0, 0.4, 0);
+        G.add(sp); G.add(sp.target);
+      });
+    scene.add(G);
+  }
+
+  function makeAvatar(id, name) {
+    var col = colorFor(id);
+    var g = new THREE.Group();
+    var core = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 24),
+      new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8, roughness: 0.4 }));
+    core.position.y = EYE; g.add(core);
+    var halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 20),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16 }));
+    halo.position.y = EYE; g.add(halo);
+    var light = new THREE.PointLight(col, 0.8, 8); light.position.y = EYE; g.add(light);
+    // name label
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+    var ctx = cv.getContext('2d'); ctx.font = 'bold 30px Inter,sans-serif';
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+    ctx.fillText(name || 'Guest', 128, 42);
+    var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+    spr.scale.set(2, 0.5, 1); spr.position.y = EYE + 0.7; g.add(spr);
+    scene.add(g);
+    return g;
+  }
+
+  function initEngine() {
+    var cv = $('c');
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 500);
+    clock = new THREE.Clock();
+    buildLounge();
+
+    // upgrades (the spine, fitting a gallery lounge): Subspace Radio + Scene-Folders Library
+    var banner = function (m) { var b = $('banner'); if (b) { b.textContent = m; b.style.opacity = '1'; } };
+    if (window.Radio) theaterRadio = Radio.mount(THREE, { scene: scene, camera: function () { return camera; }, position: [6, 0.9, -5], toast: banner });
+    if (window.Library && window.Doors) Library.mount({ worlds: Doors.WORLDS, current: 'theater', peers: function () { return {}; }, toast: banner, go: function (u) { location.href = u; } });
+
+    window.addEventListener('resize', function () {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // pointer lock
+    cv.addEventListener('click', function () { if (!chatFocused) cv.requestPointerLock(); });
+    document.addEventListener('pointerlockchange', function () {
+      locked = (document.pointerLockElement === cv);
+      var b = $('banner'); if (locked && b) { b.style.opacity = '0'; }
+    });
+    document.addEventListener('mousemove', function (e) {
+      if (!locked) return;
+      yaw -= e.movementX * 0.0022;
+      pitch -= e.movementY * 0.0022;
+      pitch = Math.max(-1.4, Math.min(1.4, pitch));
+    });
+    document.addEventListener('keydown', function (e) {
+      if (chatFocused) return;
+      keys[e.code] = true;
+      if (e.code === 'KeyF') fly = !fly;
+      if (e.code === 'KeyX') removeFacedPanel();
+      if (e.code === 'KeyE' && currentPortal) { window.location.href = currentPortal.url; }
+      if (e.code === 'Enter') openChat();
+    });
+    document.addEventListener('keyup', function (e) { keys[e.code] = false; });
+
+    animate();
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.1);
+    var speed = (keys['ShiftLeft'] && !fly ? 2.2 : 5.5) * dt;
+
+    var fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * (fly ? 1 : 1), fly ? Math.sin(pitch) : 0, Math.cos(yaw) * Math.cos(pitch) * (fly ? 1 : 1));
+    if (!fly) { fwd.y = 0; }
+    fwd.normalize();
+    var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    if (!fly) right.y = 0;
+
+    var move = new THREE.Vector3();
+    if (keys['KeyW']) move.add(fwd);
+    if (keys['KeyS']) move.sub(fwd);
+    if (keys['KeyD']) move.add(right);
+    if (keys['KeyA']) move.sub(right);
+    if (fly) {
+      if (keys['Space']) move.y += 1;
+      if (keys['ShiftLeft']) move.y -= 1;
+    }
+    if (move.lengthSq() > 0) { move.normalize().multiplyScalar(speed); pos.add(move); }
+
+    if (!fly) pos.y = EYE;
+    // soft bounds inside hall
+    pos.x = Math.max(-half + 0.5, Math.min(half - 0.5, pos.x));
+    pos.z = Math.max(-half + 0.5, Math.min(half - 0.5, pos.z));
+    if (fly) pos.y = Math.max(0.3, Math.min(5.7, pos.y));
+
+    camera.position.copy(pos);
+    var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    camera.lookAt(pos.clone().add(dir));
+
+    // lerp remote avatars
+    for (var id in avatars) {
+      var a = avatars[id];
+      a.group.position.lerp(a.tPos, Math.min(1, dt * 10));
+    }
+    updateSpatialAudio();
+    spinStage(dt);
+    updatePortalHover();
+
+    // broadcast my position ~12Hz
+    var now = performance.now();
+    if (ws && ws.readyState === 1 && now - lastSent > 80) {
+      if (pos.distanceToSquared(lastPos) > 0.0004 || Math.abs(yaw - lastYaw) > 0.02) {
+        ws.send(JSON.stringify({ type: 'move', pos: { x: pos.x, y: pos.y, z: pos.z }, yaw: yaw }));
+        lastPos.copy(pos); lastYaw = yaw; lastSent = now;
+      }
+    }
+    if (theaterRadio) theaterRadio.update();
+    renderer.render(scene, camera);
+  }
+
+  // ====================================================================
+  // WEBSOCKET (clean presence channel)
+  // ====================================================================
+  function connectWS(token) {
+    var proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(proto + '://' + location.host + '/theater/ws');
+    ws.onopen = function () { ws.send(JSON.stringify({ type: 'auth', token: token })); };
+    ws.onmessage = function (ev) {
+      var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.type === 'welcome') {
+        myId = d.yourId; myUser = d.you;
+        (d.peers || []).forEach(addPeer);
+        updateCount();
+        if (d.stage) loadPackage(d.stage);
+        (d.panels || []).forEach(renderPanel);
+      } else if (d.type === 'stage') {
+        if (d.packageId) loadPackage(d.packageId); else clearStage();
+      } else if (d.type === 'panel-added') {
+        renderPanel(d.panel);
+      } else if (d.type === 'panel-removed') {
+        removePanelMesh(d.id);
+      } else if (d.type === 'panel-error') {
+        chatLine('', d.message, true);
+      } else if (d.type === 'peer-join') {
+        addPeer(d); updateCount(); chatLine('', d.name + ' joined', true);
+      } else if (d.type === 'peer-move') {
+        var a = avatars[d.id]; if (a) { a.tPos.set(d.pos.x, 0, d.pos.z); a.tYaw = d.yaw; }
+      } else if (d.type === 'peer-leave') {
+        if (avatars[d.id]) { scene.remove(avatars[d.id].group); delete avatars[d.id]; updateCount(); }
+        closePC(d.id);
+      } else if (d.type === 'chat') {
+        chatLine(d.name, d.text);
+      } else if (d.type === 'voice-peers') {
+        iceServers = d.ice || iceServers;
+        (d.peers || []).forEach(function (pid) { createPC(pid, true); });
+      } else if (d.type === 'voice-peer-joined') {
+        // new peer will send us an offer; nothing to do until voice-offer
+      } else if (d.type === 'voice-offer') {
+        var pc = createPC(d.from, false);
+        pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: d.sdp }))
+          .then(function () { return pc.createAnswer(); })
+          .then(function (ans) { return pc.setLocalDescription(ans).then(function () { return ans; }); })
+          .then(function (ans) { wsSend({ type: 'voice-answer', to: d.from, sdp: ans.sdp }); })
+          .catch(function (e) { console.warn('voice-offer', e); });
+      } else if (d.type === 'voice-answer') {
+        var pcA = pcs[d.from];
+        if (pcA) pcA.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: d.sdp })).catch(function () {});
+      } else if (d.type === 'voice-ice') {
+        var pcI = pcs[d.from];
+        if (pcI && d.candidate) pcI.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function () {});
+      } else if (d.type === 'voice-peer-left') {
+        closePC(d.from);
+      }
+    };
+    ws.onclose = function (e) {
+      if (e.code === 4401) { chatLine('', 'Session rejected — reload to sign in again', true); return; }
+      chatLine('', 'Disconnected — reconnecting…', true);
+      setTimeout(function () { connectWS(token); }, 2000);
+    };
+    ws.onerror = function () {};
+  }
+
+  function addPeer(p) {
+    if (!p || !p.id || avatars[p.id]) return;
+    var g = makeAvatar(p.id, p.name);
+    g.position.set(p.pos.x, 0, p.pos.z);
+    avatars[p.id] = { group: g, tPos: new THREE.Vector3(p.pos.x, 0, p.pos.z), tYaw: p.yaw || 0 };
+  }
+  function updateCount() {
+    $('count').textContent = (Object.keys(avatars).length + 1);
+  }
+  function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+  // ====================================================================
+  // GALLERY (theater-owned manifest + GLTFLoader onto the podium)
+  // ====================================================================
+  function loadGallery() {
+    fetch('/theater/gallery.json').then(function (r) { return r.json(); }).then(function (j) {
+      packages = (j && j.packages) || [];
+      var list = $('galList'); list.innerHTML = '';
+      packages.forEach(function (p) {
+        var b = document.createElement('button');
+        b.textContent = p.name; b.dataset.id = p.id;
+        b.style.cssText = 'pointer-events:auto;text-align:left;padding:8px 10px;border-radius:7px;border:1px solid #2a2a2d;background:#1a1a1d;color:#e5e5e7;font-size:12.5px;cursor:pointer';
+        b.addEventListener('click', function () { wsSend({ type: 'stage-set', packageId: p.id }); });
+        list.appendChild(b);
+      });
+    }).catch(function () { $('galStatus').textContent = 'Gallery manifest failed to load'; });
+  }
+  function clearStage() {
+    currentStage = null;
+    if (stagedGroup) { scene.remove(stagedGroup); stagedGroup.traverse(function (o) { if (o.geometry) o.geometry.dispose && o.geometry.dispose(); }); stagedGroup = null; }
+    $('galStatus').textContent = '';
+    highlightActive();
+  }
+  function loadPackage(id) {
+    if (id === currentStage) return;
+    var pkg = packages.filter(function (p) { return p.id === id; })[0];
+    if (!pkg) { // manifest not loaded yet? retry shortly
+      setTimeout(function () { if (packages.length) loadPackage(id); }, 600); return;
+    }
+    if (!gltf) { if (THREE.GLTFLoader) gltf = new THREE.GLTFLoader(); else { $('galStatus').textContent = 'GLTFLoader missing'; return; } }
+    currentStage = id;
+    $('galStatus').textContent = 'Loading ' + pkg.name + '…';
+    gltf.load(pkg.url, function (g) {
+      if (currentStage !== id) return; // superseded
+      if (stagedGroup) { scene.remove(stagedGroup); stagedGroup = null; }
+      var model = g.scene || g.scenes[0];
+      // fit onto podium: center + scale bounding box to ~3.4 units, rest on top
+      var box = new THREE.Box3().setFromObject(model);
+      var size = box.getSize(new THREE.Vector3());
+      var center = box.getCenter(new THREE.Vector3());
+      var maxDim = Math.max(size.x, size.y, size.z) || 1;
+      var s = 3.4 / maxDim;
+      var grp = new THREE.Group();
+      model.position.sub(center);                 // center at origin
+      grp.add(model);
+      grp.scale.setScalar(s);
+      grp.position.set(0, 0.4 + (size.y * s) / 2, 0); // sit on podium top (y=0.4)
+      grp.name = 'staged';
+      scene.add(grp);
+      stagedGroup = grp;
+      $('galStatus').textContent = pkg.name;
+      highlightActive();
+    }, undefined, function (err) {
+      console.warn('GLB load', err); $('galStatus').textContent = 'Failed: ' + pkg.name;
+    });
+  }
+  function highlightActive() {
+    var list = $('galList'); if (!list) return;
+    [].forEach.call(list.children, function (b) {
+      b.style.borderColor = (b.dataset.id === currentStage) ? '#5fb89a' : '#2a2a2d';
+      b.style.background = (b.dataset.id === currentStage) ? 'rgba(95,184,154,.18)' : '#1a1a1d';
+    });
+  }
+  function bindGallery() {
+    $('galBtn').addEventListener('click', function () {
+      var g = $('gallery'); g.style.display = (g.style.display === 'none' || !g.style.display) ? 'block' : 'none';
+    });
+    $('galX').addEventListener('click', function () { $('gallery').style.display = 'none'; });
+    var rb = $('radioBtn'); if (rb) rb.addEventListener('click', function () { if (theaterRadio) theaterRadio.openUI(); });
+    $('galBack').addEventListener('click', function () { wsSend({ type: 'stage-set', packageId: null }); });
+  }
+
+  // rotate the staged package slowly (gallery turntable)
+  function spinStage(dt) { if (stagedGroup) stagedGroup.rotation.y += dt * 0.2; }
+
+  // ---- portal hover (look at a wall project frame -> "Press E to enter") ----
+  function updatePortalHover() {
+    if (!portalFrames.length) return;
+    if (!raycaster) raycaster = new THREE.Raycaster();
+    var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+    raycaster.set(pos, dir);
+    var hits = raycaster.intersectObjects(portalFrames, false);
+    var hit = (hits.length && hits[0].distance < 10) ? hits[0].object : null;
+    var b = $('banner');
+    if (hit && hit.userData.portalUrl) {
+      currentPortal = { url: hit.userData.portalUrl, name: hit.userData.portalName };
+      b.textContent = '▶  Press E to enter ' + currentPortal.name;
+      b.style.opacity = '1';
+    } else {
+      if (currentPortal) { currentPortal = null; var bb = $('banner'); bb.style.opacity = locked ? '0' : '1'; if (!locked) bb.textContent = 'Click to look around · WASD move · F fly · Enter chat'; }
+    }
+  }
+
+  // ====================================================================
+  // ANCHORED PANELS (Loft) — image on the wall you face, MP-synced + persisted
+  // ====================================================================
+  function addPanelPrompt() {
+    var url = prompt('Image URL to hang (https://… .png/.jpg, or /workspace/…):');
+    if (!url) return;
+    url = url.trim();
+    // raycast camera-forward to the walls; place panel at the hit point
+    if (!raycaster) raycaster = new THREE.Raycaster();
+    var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+    raycaster.set(pos, dir);
+    var hits = raycaster.intersectObjects(wallMeshes, false);
+    var p, normal;
+    if (hits.length) {
+      p = hits[0].point;
+      normal = new THREE.Vector3(-p.x, 0, -p.z).normalize();   // inward (toward center)
+      p = p.clone().add(normal.clone().multiplyScalar(0.06));
+      p.y = Math.max(1.2, Math.min(4.6, p.y));
+    } else {
+      // not facing a wall — drop one on the front wall
+      p = new THREE.Vector3(0, 2.2, -half + 0.06); normal = new THREE.Vector3(0, 0, 1);
+    }
+    var look = new THREE.Object3D(); look.position.copy(p); look.lookAt(p.clone().add(normal)); look.updateMatrixWorld();
+    var q = look.quaternion;
+    wsSend({ type: 'panel-add', src: url, pos: [p.x, p.y, p.z], quat: [q.x, q.y, q.z, q.w] });
+  }
+
+  function renderPanel(panel) {
+    if (!panel || !panel.id || panelMeshes[panel.id]) return;
+    if (!texLoader) texLoader = new THREE.TextureLoader();
+    texLoader.setCrossOrigin && texLoader.setCrossOrigin('anonymous');
+    var w = panel.w || 2.4, h = panel.h || 1.35;
+    var mat = new THREE.MeshBasicMaterial({ color: 0x888888, side: THREE.DoubleSide });
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.set(panel.pos[0], panel.pos[1], panel.pos[2]);
+    mesh.quaternion.set(panel.quat[0], panel.quat[1], panel.quat[2], panel.quat[3]);
+    mesh.userData.panelId = panel.id;
+    // thin frame
+    var frame = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.12, h + 0.12),
+      new THREE.MeshBasicMaterial({ color: 0x0a0a0c, side: THREE.DoubleSide }));
+    frame.position.z = -0.01; mesh.add(frame); frame.position.z = -0.02;
+    scene.add(mesh);
+    panelMeshes[panel.id] = mesh;
+    texLoader.load(panel.src, function (tex) {
+      mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true;
+      // adjust height to image aspect, keep width
+      var img = tex.image;
+      if (img && img.width && img.height) {
+        var aspect = img.height / img.width;
+        mesh.geometry.dispose();
+        mesh.geometry = new THREE.PlaneGeometry(w, w * aspect);
+        frame.geometry.dispose();
+        frame.geometry = new THREE.PlaneGeometry(w + 0.12, w * aspect + 0.12);
+      }
+    }, undefined, function () { chatLine('', 'Image failed to load', true); });
+  }
+
+  function removePanelMesh(id) {
+    var m = panelMeshes[id];
+    if (m) { scene.remove(m); if (m.geometry) m.geometry.dispose(); delete panelMeshes[id]; }
+  }
+
+  function removeFacedPanel() {
+    if (!raycaster) raycaster = new THREE.Raycaster();
+    var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
+    raycaster.set(pos, dir);
+    var hits = raycaster.intersectObjects(Object.keys(panelMeshes).map(function (k) { return panelMeshes[k]; }), true);
+    if (hits.length) {
+      var o = hits[0].object; while (o && !o.userData.panelId) o = o.parent;
+      if (o && o.userData.panelId) wsSend({ type: 'panel-remove', id: o.userData.panelId });
+    }
+  }
+
+  // ====================================================================
+  // VOICE (WebRTC P2P mesh + HRTF spatial audio)
+  // ====================================================================
+  function toggleVoice() {
+    if (voiceOn) { leaveVoice(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { chatLine('', 'No mic access in this browser', true); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false })
+      .then(function (stream) {
+        localStream = stream;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        voiceOn = true;
+        var b = $('micBtn'); b.textContent = '🔴'; b.style.background = 'rgba(95,184,154,.3)'; b.title = 'Leave voice';
+        wsSend({ type: 'voice-join' });
+        chatLine('', 'Voice on', true);
+      })
+      .catch(function () { chatLine('', 'Mic permission denied', true); });
+  }
+  function leaveVoice() {
+    voiceOn = false;
+    wsSend({ type: 'voice-leave' });
+    Object.keys(pcs).forEach(closePC);
+    if (localStream) { localStream.getTracks().forEach(function (t) { t.stop(); }); localStream = null; }
+    var b = $('micBtn'); b.textContent = '🎤'; b.style.background = 'rgba(18,18,20,.85)'; b.title = 'Voice chat';
+    chatLine('', 'Voice off', true);
+  }
+  function createPC(peerId, initiator) {
+    if (pcs[peerId]) return pcs[peerId];
+    var pc = new RTCPeerConnection({ iceServers: iceServers });
+    pcs[peerId] = pc;
+    if (localStream) localStream.getTracks().forEach(function (t) { pc.addTrack(t, localStream); });
+    pc.onicecandidate = function (e) { if (e.candidate) wsSend({ type: 'voice-ice', to: peerId, candidate: e.candidate }); };
+    pc.ontrack = function (e) { attachRemoteAudio(peerId, e.streams[0]); };
+    pc.onconnectionstatechange = function () {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closePC(peerId);
+    };
+    if (initiator) {
+      pc.createOffer().then(function (o) { return pc.setLocalDescription(o).then(function () { return o; }); })
+        .then(function (o) { wsSend({ type: 'voice-offer', to: peerId, sdp: o.sdp }); })
+        .catch(function (e) { console.warn('offer', e); });
+    }
+    return pc;
+  }
+  function closePC(peerId) {
+    if (pcs[peerId]) { try { pcs[peerId].close(); } catch (e) {} delete pcs[peerId]; }
+    if (panners[peerId]) {
+      try { panners[peerId].audioEl.pause(); panners[peerId].audioEl.srcObject = null; } catch (e) {}
+      delete panners[peerId];
+    }
+  }
+  function attachRemoteAudio(peerId, stream) {
+    if (!stream) return;
+    // Pump the stream via a muted <audio> element (browser quirk) and route the
+    // actual output through a WebAudio HRTF panner positioned at the avatar.
+    var el = new Audio(); el.srcObject = stream; el.muted = true; el.autoplay = true;
+    el.play().catch(function () {});
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var src = audioCtx.createMediaStreamSource(stream);
+    var panner = audioCtx.createPanner();
+    panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse';
+    panner.refDistance = 1.5; panner.maxDistance = 30; panner.rolloffFactor = 1.2;
+    src.connect(panner); panner.connect(audioCtx.destination);
+    panners[peerId] = { panner: panner, audioEl: el };
+  }
+  function updateSpatialAudio() {
+    if (!audioCtx) return;
+    var L = audioCtx.listener;
+    var dir = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    if (L.positionX) {
+      L.positionX.value = pos.x; L.positionY.value = pos.y; L.positionZ.value = pos.z;
+      L.forwardX.value = dir.x; L.forwardY.value = 0; L.forwardZ.value = dir.z;
+      L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0;
+    } else if (L.setPosition) {
+      L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(dir.x, 0, dir.z, 0, 1, 0);
+    }
+    for (var pid in panners) {
+      var a = avatars[pid]; if (!a) continue;
+      var pn = panners[pid].panner; var ap = a.group.position;
+      if (pn.positionX) { pn.positionX.value = ap.x; pn.positionY.value = EYE; pn.positionZ.value = ap.z; }
+      else if (pn.setPosition) pn.setPosition(ap.x, EYE, ap.z);
+    }
+  }
+
+  // ====================================================================
+  // CHAT
+  // ====================================================================
+  var chatFocused = false;
+  function openChat() {
+    var inp = $('chatin'); inp.style.display = 'block'; inp.focus(); chatFocused = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  function closeChat() { var inp = $('chatin'); inp.style.display = 'none'; inp.value = ''; chatFocused = false; }
+  function chatLine(name, text, sys) {
+    var log = $('chatlog'); var d = document.createElement('div'); d.className = 'm';
+    if (sys) { d.style.opacity = '0.7'; d.textContent = text; }
+    else { d.innerHTML = '<b>' + esc(name) + ':</b> ' + esc(text); }
+    log.appendChild(d);
+    while (log.children.length > 8) log.removeChild(log.firstChild);
+    setTimeout(function () { if (d.parentNode) d.style.transition = 'opacity 1s'; }, 8000);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function bindChat() {
+    $('chatin').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        var t = this.value.trim();
+        if (t && ws && ws.readyState === 1) { ws.send(JSON.stringify({ type: 'chat', text: t })); chatLine(myUser ? myUser.name : 'You', t); }
+        closeChat();
+      } else if (e.key === 'Escape') { closeChat(); }
+    });
+  }
+
+  // ====================================================================
+  // ENTER (after auth)
+  // ====================================================================
+  var entered = false;
+  function enter(token, user) {
+    if (entered) return; entered = true;
+    $('login').style.display = 'none';
+    try { history.replaceState({}, document.title, '/theater/'); } catch (e) {}
+    // fetch project portals first (buildLounge needs them), then start
+    fetch('/theater/projects.json').then(function (r) { return r.json(); })
+      .then(function (j) { portals = (j && j.projects) || []; })
+      .catch(function () { portals = []; })
+      .then(function () {
+        initEngine();
+        bindChat();
+        bindGallery();
+        loadGallery();
+        $('micBtn').addEventListener('click', toggleVoice);
+        $('panelBtn').addEventListener('click', addPanelPrompt);
+        $('logoutBtn').addEventListener('click', function () {
+          if (voiceOn) leaveVoice();
+          try { if (ws) ws.close(); } catch (e) {}
+          var done = function () { window.location.replace('/theater/'); };
+          if (sb) { sb.auth.signOut().then(done, done); } else { done(); }
+        });
+        connectWS(token);
+      });
+  }
+
+  // ---- boot ----
+  bindLogin();
+  startIfSession();
+})();
