@@ -48,6 +48,7 @@
   <button data-t="node" title="add a mind-map node above the table">🧠 Node</button>
   <button data-t="palette" title="the wrist-palette: a wheel of doors">🖐 Palette</button>
   <button data-t="radio" title="subspace radio / jukebox">📻 Radio</button>
+  <button data-t="library" title="scene folders — enter other worlds">🗂 Worlds</button>
   <button data-t="env" title="environment / HDRI sky">🌐 Env</button>
   <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
@@ -74,6 +75,7 @@
 <script src="/farmforge/lib/seating.js?v=1"></script>
 <script src="/farmforge/lib/hoverlift.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=1"></script>
+<script src="/farmforge/lib/library.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
@@ -104,7 +106,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,seating=null,hoverlift=null,grab=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,seating=null,hoverlift=null,grab=null,library=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -191,7 +193,7 @@
     addEventListener('pointermove',function(e){hmx=(e.clientX/innerWidth)*2-1;hmy=-(e.clientY/innerHeight)*2+1;if(!drag)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>4)_moved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
-    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t)mindmap.addNode(t);}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t)mindmap.addNode(t);}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
     // flatscreen: click the 🌐 button in-world (guarded so a look-drag doesn't open it)
     cv.addEventListener('click',function(e){if(_moved)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;_ray.setFromCamera({x:nx,y:ny},camera);if(rayHitsEnv()){openEnv();return;}if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}});
     $('vrbtn').addEventListener('click',enterVR);
@@ -211,6 +213,8 @@
       if(window.DevPanel)devpanel=DevPanel.mount({toast:toast});
       if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
+      // SF1 scene folders: enter worlds as folders (reuses Doors.WORLDS + doors.go travel)
+      if(window.Library&&doors)library=Library.mount({worlds:(window.Doors&&Doors.WORLDS),current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u,k){doors.go(u,k);}});
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
       if(window.Mindmap)mindmap=Mindmap.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Seating)seating=Seating.mount(THREE,{scene:scene,dolly:dolly,n:SEAT_N,radius:SEAT_R,seatY:SEAT_Y,name:MYNAME,selfId:function(){return myId;},toast:toast,setYaw:function(y){yaw=y;},sendClaim:function(u,c,nm){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildClaim(u,c,nm)));},sendRelease:function(u){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildRelease(u)));}});
