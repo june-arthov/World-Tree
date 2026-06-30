@@ -154,6 +154,7 @@
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=4"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
+<script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/oracle.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
@@ -286,7 +287,7 @@
     peersGroup = new THREE.Group(); scene.add(peersGroup);
     makePercy();
     setupXRControllers();
-    if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});
+    if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});
     bindInput(); bindTools();
     renderer.setAnimationLoop(loop);
@@ -378,7 +379,7 @@
     // BLOOM lerp
     if (bloomT < 1 && latA){ bloomT = Math.min(1, bloomT + dt*0.6); blend(latA, posA, baseY_A, tcolA, targA, bloomT); blend(latB, posB, baseY_B, tcolB, targB, bloomT); }
     if(portals)portals.update();
-    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();
     if(oracle) oracle.update(dt);
     renderer.render(scene, camera);
   }
@@ -449,7 +450,7 @@
   }
 
   // ── INTERACTION: the verbs — pin, drop, percy, layers (flatscreen rail + VR trigger) ──
-  var pinsGroup, pinCount = 0, layersOn = true, xrCtrls=[],spectralHands=null,flyMode=null;
+  var pinsGroup, pinCount = 0, layersOn = true, xrCtrls=[],spectralHands=null,handinput=null,flyMode=null;
   // ── BLOCK SYSTEM P1: typed blocks + place/undo (the seed of the composition tree) ──
   var blocksGroup, blockCount = 0, placeMode = 'pin', placedStack = [];
   var BLOCK_TYPES = ['cube','sphere','cone'], blockTypeIdx = 0;
