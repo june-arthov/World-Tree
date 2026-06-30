@@ -73,6 +73,7 @@
 <script src="/farmforge/lib/mindmap.js?v=1"></script>
 <script src="/farmforge/lib/seating.js?v=1"></script>
 <script src="/farmforge/lib/hoverlift.js?v=1"></script>
+<script src="/farmforge/lib/grab.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
@@ -103,7 +104,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,seating=null,hoverlift=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,seating=null,hoverlift=null,grab=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -215,6 +216,11 @@
       if(window.Seating)seating=Seating.mount(THREE,{scene:scene,dolly:dolly,n:SEAT_N,radius:SEAT_R,seatY:SEAT_Y,name:MYNAME,selfId:function(){return myId;},toast:toast,setYaw:function(y){yaw=y;},sendClaim:function(u,c,nm){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildClaim(u,c,nm)));},sendRelease:function(u){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildRelease(u)));}});
       // MB2 hover-lift: brighten/lift interactive objects on hover (sprite-free roots + seat cushions only)
       if(window.HoverLift)hoverlift=HoverLift.mount(THREE,{toast:toast,targets:function(){var t=[];if(envBtn)t.push(envBtn);if(radio&&radio.object)t.push(radio.object);if(termconsole&&termconsole.object)t.push(termconsole.object);if(seating&&seating.seats)for(var i=0;i<seating.seats.length;i++)t.push(seating.seats[i].userData.cushion);return t;}});
+      // HW3 grip-to-grab: grip a mind-node or media panel -> it follows your hand -> drop to place (synced)
+      if(window.Grab)grab=Grab.mount(THREE,{renderer:renderer,scene:scene,toast:toast,
+        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);return g;},
+        idOf:function(o){return (mindmap&&mindmap.idOf(o))||(mediapanel&&mediapanel.idOf(o))||null;},
+        onMove:function(id,pos){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',{scape:SCAPE,id:id,pos:pos})));}});
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[3.2,0.9,-2.6]});
       if(window.CSS3DLayer)liveterm=CSS3DLayer.mount({THREE:THREE,camera:function(){return camera;},renderer:renderer,url:'/devterm/',position:[-3.2,1.7,-2.4],toast:toast});
@@ -258,6 +264,7 @@
     if(radio)radio.update();
     if(termconsole)termconsole.update();
     if(liveterm)liveterm.update();
+    if(grab)grab.update(dt);
     if(hoverlift){var hr=null;if(renderer.xr.isPresenting&&xrCtrls[0]){_tm.identity().extractRotation(xrCtrls[0].matrixWorld);_hray.ray.origin.setFromMatrixPosition(xrCtrls[0].matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);hr=_hray;}else if(!renderer.xr.isPresenting){_hray.setFromCamera({x:hmx,y:hmy},camera);hr=_hray;}hoverlift.update(hr,dt);}
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
     if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();
