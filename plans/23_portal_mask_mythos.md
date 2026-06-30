@@ -40,10 +40,14 @@
 - **PM2 — The Mask frame.** A per-user decorative **mask vignette** around the view (the sci-fi
   frame as identity) + a "screen-in-frame" treatment for portals/panels — the mask aesthetic.
   Pairs with `lens.js` (your view). *(cold-verifiable.)*
-- **PM3 — Wishing-tree-as-dance. ✅ SHIPPED (lib/wishdance.js).** A wish planted in-world (`pulse 🌱`) drops a glowing **wish-seed
-  portal**; another dreamer can *answer* it (step in / claim the quest) → the two are paired to
-  co-create. Wishes ⟷ portals ⟷ quests, one fabric. Answers feed BOOP. *(builds on pulse + doors +
-  room-object-sync.)*
+- **PM3 — Wishing-tree-as-dance. ✅ SHIPPED (lib/wishdance.js) + ROLLED to all 3 social rooms.** A
+  wish planted in-world (🌱 tool / VR WristMenu) drops a glowing **wish-seed**; another dreamer
+  *answers* it (VR select-ray or flatscreen click on the seed) → it blooms green, both are announced
+  PAIRED to co-create. Wishes ⟷ portals ⟷ quests, one fabric; answers feed BOOP (`/api/wishlist`).
+  Live in **roundtable** (`e574e55`) + **ballroom & starseed** (`25a767e`) — plant AND answer in
+  both VR and flatscreen everywhere. 2-socket plant+answer=pair proven per scape; sprite-trap
+  guarded (pick = core meshes only); flatscreen answer drag-guarded; VR answer falls through to each
+  scape's native action. *Owed: live eyes (the bloom + pair on a screen).*
 - **PM4 — Blue hands for everyone (affirm + gift).** Ensure spectral blue hands render for **self
   (spectralhands) AND every peer (avatar)** in *all* scapes; a "🤝 hand of light" emote that
   reaches across a portal. *(mostly shipped — audit + the gift gesture.)*
