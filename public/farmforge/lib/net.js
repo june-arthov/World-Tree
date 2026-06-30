@@ -27,6 +27,9 @@
       case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name };
       case 'room-object-release': return { kind: 'release', uuid: d.uuid, id: d.playerId };
       case 'player-emote':  return { kind: 'emote', id: d.playerId, emote: d.emoteId };   // 🎉 fun
+      // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential")
+      case 'dream-transfer': return { kind: 'transfer', action: d.action, id: d.id, owner: d.owner };
+      // NOTE: dream-transfer 'owner' is a server peer id (ws._id), compare to your own self id.
       default:              return { kind: (d && d.type) || '?', raw: d };
     }
   }
@@ -42,8 +45,10 @@
   function buildClaim(uuid, color, name) { return { type: 'room-object-claim', uuid: String(uuid), color: color || '#6fd8ff', name: name || 'Editor' }; }
   function buildRelease(uuid) { return { type: 'room-object-release', uuid: String(uuid) }; }
   function buildEmote(emoteId) { return { type: 'player-emote', emoteId: String(emoteId).slice(0, 24) }; }
+  // ask the server to award a dropped Dream Seed to me (it arbitrates single-owner)
+  function buildDreamPickup(id) { return { type: 'dream-transfer', action: 'pickup', id: String(id).slice(0, 80) }; }
 
   var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove,
-              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote };
+              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Net = API;
 })(typeof window !== 'undefined' ? window : globalThis);

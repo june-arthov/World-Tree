@@ -9,6 +9,7 @@ const { verifySupabaseToken } = require('../auth');
 // persisted to live-objects.json, SEPARATE from the heavy editor scene.json.
 const _liveObjects = Object.create(null);
 const _kinded = require('./kinded-store');   // SF3: durable store for farmforge add/update/remove (od.id+kind)
+const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: authoritative single-owner item transfer
 const _liveSaveTimers = Object.create(null);
 function _liveMap(ROOMS_DIR, slug) {
   if (_liveObjects[slug]) return _liveObjects[slug];
@@ -57,6 +58,7 @@ const ALLOWED_WS_TYPES = new Set([
   'join-room', 'leave-room',
   'player-move', 'player-emote', 'room-chat',
   'room-object-sync', 'room-object-claim', 'room-object-release',
+  'dream-transfer',
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
   'room-hdri-set',
   'avatar-update',
@@ -195,7 +197,7 @@ module.exports = function handleConnection(ws, req, ctx) {
       if (ws._guest) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
           'room-chat':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
-          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1 };
+          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
       }
 
@@ -332,6 +334,21 @@ module.exports = function handleConnection(ws, req, ctx) {
         // record those in the kinded store so wishes/nodes/media/lights survive reload.
         try { _kinded.record(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, od); } catch (e) { /* non-fatal */ }
         broadcastToRoom(ws._roomSlug, { type: 'room-object-sync', action: data.action, objectData: od, seq, playerId: ws._id }, ws);
+      }
+
+      // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential").
+      // A dropped Dream Seed (room-object-sync kind:'seed') is picked up via this verb so EXACTLY
+      // ONE player can win it — no duplication. Additive: touches no existing path.
+      if (data.type === 'dream-transfer' && ws._roomSlug && data.action === 'pickup' && data.id) {
+        const tid = String(data.id).slice(0, 80);
+        const won = _transfer.claim(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, tid, ws._id, Date.now());
+        if (won) {
+          // the seed leaves the world for everyone; SF3 store drops it so it won't replay on join
+          try { _kinded.record(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, 'remove', { id: tid, kind: 'seed' }); } catch (e) { /* non-fatal */ }
+          broadcastToRoom(ws._roomSlug, { type: 'dream-transfer', action: 'taken', id: tid, owner: ws._id }); // to ALL incl. winner
+        } else {
+          ws.send(JSON.stringify({ type: 'dream-transfer', action: 'denied', id: tid, owner: _transfer.ownerOf(ROOMS_DIR, ws._roomSlug, tid) }));
+        }
       }
 
       // Object claim/release
