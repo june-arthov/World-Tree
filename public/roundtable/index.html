@@ -108,6 +108,7 @@
 <script src="/farmforge/lib/guides.js?v=1"></script>
 <script src="/farmforge/lib/emotes.js?v=1"></script>
 <script src="/farmforge/lib/vrkeys.js?v=1"></script>
+<script src="/farmforge/lib/xterm3d.js?v=1"></script>
 <script src="/farmforge/lib/devpanel.js?v=5"></script>
 <script src="/farmforge/lib/pulse.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
@@ -119,7 +120,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv,flying=false,EYE=1.5;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -178,7 +179,7 @@
     if(id==='node'){if(!mindmap)return;var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}
     else if(id==='env')openEnv();
     else if(id==='radio'){if(radio)radio.openUI();}
-    else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(devpanel)devpanel.toggle();}
+    else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(renderer.xr.isPresenting&&xterm3d){xterm3d.toggle();if(vrkeys){if(xterm3d.isOpen())vrkeys.show();else vrkeys.hide();}}else if(devpanel)devpanel.toggle();}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='wish'){if(wishdance){var w=prompt('🌱 plant a wish (a dreamer can answer it):');if(w&&w.trim())wishdance.plant(w.trim());}}else if(id==='library'){if(library)library.toggle();}
     else if(id==='portal'){var pb=document.getElementById('wt-portal-b');if(pb)pb.click();else toast('🚪 portals loading');}
@@ -246,9 +247,14 @@
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[3.2,0.9,-2.6]});
       if(window.CSS3DLayer)liveterm=CSS3DLayer.mount({THREE:THREE,camera:function(){return camera;},renderer:renderer,url:'/devterm/',position:[-3.2,1.7,-2.4],toast:toast});
+      // TL2 (plan 29, GO'd): live terminal IN VR by mirroring the SAME-ORIGIN authed /devterm iframe
+      // (window.term buffer) onto our own CanvasTexture + forwarding keys via window.term.input —
+      // zero auth change, local-only. Kill-switch: localStorage wt_tl2='off'. Safe-degrades if unauthed.
+      try{ if(window.Xterm3D&&localStorage.getItem('wt_tl2')!=='off'&&liveterm)xterm3d=Xterm3D.mount(THREE,{scene:scene,camera:function(){return camera;},renderer:renderer,iframe:function(){return liveterm&&liveterm.iframe;},position:[-3.2,1.6,-2.5],toast:toast}); }catch(e){}
+      if(window.VRKeys)vrkeys=VRKeys.mount({toast:toast,onKey:function(s){if(xterm3d&&xterm3d.isOpen())xterm3d.key(s);else toast('open the VR terminal first (point the console)');}});
       // bridge-UI: tapping the 3D terminal opens the LIVE iframe-in-3D on flatscreen (CSS3D), or the
       // dom-overlay /devterm in immersive VR (CSS3D can't render in a headset session). plan 28.
-      if(window.TermConsole)termconsole=TermConsole.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[-3.2,1.2,-2.6],scape:SCAPE,selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},onOpen:function(){if(renderer.xr.isPresenting){if(devpanel)devpanel.toggle();else toast('console unavailable');}else if(liveterm)liveterm.toggle();else if(devpanel)devpanel.toggle();}});
+      if(window.TermConsole)termconsole=TermConsole.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[-3.2,1.2,-2.6],scape:SCAPE,selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},onOpen:function(){if(renderer.xr.isPresenting){if(xterm3d){xterm3d.open();if(vrkeys)vrkeys.show();}else if(devpanel)devpanel.toggle();else toast('console unavailable');}else if(liveterm)liveterm.toggle();else if(devpanel)devpanel.toggle();}});
       if(window.Edit&&mindmap)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,
         idOf:function(o){return mindmap.idOf(o)||(mediapanel&&mediapanel.idOf(o))||(termconsole&&termconsole.idOf(o));},
         selectable:function(o){return mindmap.selectable(o)||!!(mediapanel&&mediapanel.selectable(o))||!!(termconsole&&termconsole.selectable(o));},
@@ -296,6 +302,7 @@
     if(radio)radio.update();
     if(termconsole)termconsole.update();
     if(liveterm)liveterm.update();
+    if(xterm3d)xterm3d.update();
     if(grab)grab.update(dt);
     if(hoverlift){var hr=null;if(renderer.xr.isPresenting&&xrCtrls[0]){_tm.identity().extractRotation(xrCtrls[0].matrixWorld);_hray.ray.origin.setFromMatrixPosition(xrCtrls[0].matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);hr=_hray;}else if(!renderer.xr.isPresenting){_hray.setFromCamera({x:hmx,y:hmy},camera);hr=_hray;}hoverlift.update(hr,dt);}
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
