@@ -24,10 +24,17 @@ folder browser is one of its carousel doors) and with Doors/Portals (the travel 
 - **SF2 — The Library (`lib/library.js` or a `/library` scape).** A dedicated folder browser: folders
   on the left, scenes as cards (glyph + name + who's inside now), search/filter, "enter". Reachable as
   a **wrist-palette carousel item** (plan 25) and a flatscreen panel. *(cold + Quest.)*
-- **SF3 — Save / open user scenes as folders.** Persist a scene's placed objects (portals, mind-nodes,
-  panels) to `game-workspace/rooms/<slug>` via the rooms API; list them under **"My Scenes"**; open one
-  → it rehydrates the objects. Reuse the room-object-sync object kinds we already broadcast. *(server-
-  touching: stays in `server/**`; safe-restart + verify.)*
+- **SF3 — Persist + replay placed objects. ✅ SHIPPED (`9b6ddc0`).** The core was a gap, not a feature:
+  the farmforge scapes broadcast `add/update/remove` keyed by `od.id`+`kind` (wish/portal/node/
+  lightnode/media/…), which the server never persisted (it only knew legacy `spawn/move/delete` by
+  `uuid`), and `join-room` replayed nothing — so every placement vanished on reload. `server/ws/
+  kinded-store.js` now records the kinded contract to a SEPARATE `kinded-objects.json` per room
+  (legacy untouched; `update` merges so an answer keeps the original text; 8KB + 1000/room caps;
+  debounced atomic save) and `handler.js` replays the snapshot to a joiner (and on rejoin) as `add`
+  — clients already route `add` through `onObject` and filter by scape, so ZERO client change.
+  Verified: unit 6/6, 2-socket replay+merge+disk round-trip, gate 86/86. *Owed: eyes (reload a tab,
+  see placements restored).* **Follow-on:** named **"My Scenes"** folders (save-as / load named
+  snapshots) on top of this store — the persistence spine it needs now exists.
 - **SF4 — New scene from a template folder.** "New scene" → clone a template (blank, or the Round
   Table) into a new slug; you land in it; share the link (the express-invite flow). *(cold + verify.)*
 
