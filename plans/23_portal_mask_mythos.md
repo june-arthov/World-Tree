@@ -40,7 +40,7 @@
 - **PM2 — The Mask frame.** A per-user decorative **mask vignette** around the view (the sci-fi
   frame as identity) + a "screen-in-frame" treatment for portals/panels — the mask aesthetic.
   Pairs with `lens.js` (your view). *(cold-verifiable.)*
-- **PM3 — Wishing-tree-as-dance.** A wish planted in-world (`pulse 🌱`) drops a glowing **wish-seed
+- **PM3 — Wishing-tree-as-dance. ✅ SHIPPED (lib/wishdance.js).** A wish planted in-world (`pulse 🌱`) drops a glowing **wish-seed
   portal**; another dreamer can *answer* it (step in / claim the quest) → the two are paired to
   co-create. Wishes ⟷ portals ⟷ quests, one fabric. Answers feed BOOP. *(builds on pulse + doors +
   room-object-sync.)*
