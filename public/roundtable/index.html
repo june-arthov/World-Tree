@@ -168,6 +168,8 @@
     else if(id==='radio'){if(radio)radio.openUI();}
     else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(devpanel)devpanel.toggle();}
     else if(id==='chat'&&chat)chat.toggle();
+    else if(id==='library'){if(library)library.toggle();}
+    else if(id==='portal'){var pb=document.getElementById('wt-portal-b');if(pb)pb.click();else toast('🚪 portals loading');}
     else if(id==='screen'){if(mediapanel)mediapanel.shareScreen();else toast('🖥️ media unavailable');}
     else if(id==='media'){if(!mediapanel){toast('🖼 media unavailable');return;}var u=prompt('🖼 image URL (blank = upload a file, Cancel = abort):');if(u===null)return;if(u.trim())mediapanel.imageURL(u.trim());else mediapanel.uploadImage();}
   }
@@ -245,7 +247,7 @@
       // HW2: the wrist-palette carousel — point at the ✋ on your wrist (or tap 🖐 Palette) -> a wheel
       // of doors; pick one -> the action. Carousel is DOM (dom-overlay in VR + flatscreen).
       if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],camera:function(){return camera;},toast:toast,
-        items:[{id:'node',e:'🧠',label:'Mind-node'},{id:'env',e:'🌐',label:'Sky'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'chat',e:'💬',label:'Chat'},{id:'screen',e:'🖥️',label:'Screen'},{id:'media',e:'🖼',label:'Media'}],
+        items:[{id:'node',e:'🧠',label:'Mind-node'},{id:'env',e:'🌐',label:'Sky'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'chat',e:'💬',label:'Chat'},{id:'screen',e:'🖥️',label:'Screen'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'}],
         onSelect:paletteSelect});
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
