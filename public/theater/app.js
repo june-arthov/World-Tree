@@ -92,7 +92,7 @@
     var floor = new THREE.Mesh(
       new THREE.PlaneGeometry(HALL, HALL),
       new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.35, metalness: 0.2 }));
-    floor.geometry.rotateX(-Math.PI / 2); floor.position.y = 0; G.add(floor);
+    floor.geometry.rotateX(-Math.PI / 2); floor.position.y = 0; floor.receiveShadow = true; G.add(floor);
 
     var ceil = new THREE.Mesh(
       new THREE.PlaneGeometry(HALL, HALL),
@@ -110,7 +110,7 @@
         G.add(fixture);
         // real light only on the center column (3 lights) to cap shader cost
         if (ix === 1) {
-          var pl = new THREE.PointLight(0xfff0d8, 0.6, 24, 2);
+          var pl = new THREE.PointLight(0xfff0d8, 1.0, 26, 2);
           pl.position.set(fx, 5.4, fz);
           G.add(pl);
         }
@@ -167,7 +167,7 @@
       .forEach(function (w) {
         var wall = new THREE.Mesh(new THREE.PlaneGeometry(HALL, 6), wm);
         wall.position.set(w[0], 3, w[1]); wall.rotation.y = w[2]; wall.name = 'twall';
-        G.add(wall); wallMeshes.push(wall);
+        wall.receiveShadow = true; G.add(wall); wallMeshes.push(wall);
         // 4 portal frames per wall, local X along wall, eye height
         [-8.4, -2.8, 2.8, 8.4].forEach(function (lx) { addFrame(wall, lx, -0.7, queue.shift()); });
       });
@@ -175,15 +175,18 @@
     var podium = new THREE.Mesh(
       new THREE.CylinderGeometry(3, 3.3, 0.4, 48),
       new THREE.MeshStandardMaterial({ color: 0x23232a, roughness: 0.5, metalness: 0.25 }));
-    podium.position.y = 0.2; G.add(podium);
+    podium.position.y = 0.2; podium.castShadow = true; podium.receiveShadow = true; G.add(podium);
 
     var ring = new THREE.Mesh(
       new THREE.TorusGeometry(3.15, 0.06, 12, 64),
       new THREE.MeshBasicMaterial({ color: 0x5fb89a }));
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.41; G.add(ring);
 
-    G.add(new THREE.AmbientLight(0xffffff, 0.3));
-    var key = new THREE.DirectionalLight(0xffffff, 0.4); key.position.set(8, 14, 6); G.add(key);
+    G.add(new THREE.AmbientLight(0x8088a0, 0.22));   // dim cool fill — warm ceiling pools carry the mood
+    var key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(8, 14, 6);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    var sc = key.shadow.camera; sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.near = 0.5; sc.far = 45;
+    key.shadow.bias = -0.0005; G.add(key);
     [[-half + 2, -half + 2], [half - 2, -half + 2], [-half + 2, half - 2], [half - 2, half - 2]]
       .forEach(function (c) {
         var sp = new THREE.SpotLight(0x9fd8c4, 0.6, 40, Math.PI / 6, 0.4, 1.2);
@@ -198,7 +201,7 @@
     var g = new THREE.Group();
     var core = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 24),
       new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.8, roughness: 0.4 }));
-    core.position.y = EYE; g.add(core);
+    core.position.y = EYE; core.castShadow = true; g.add(core);
     var halo = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 20),
       new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16 }));
     halo.position.y = EYE; g.add(halo);
@@ -219,6 +222,10 @@
     renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;          // soft contact shadows (kills the flat "floating" look)
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;        // filmic contrast — moody, not washed-flat
+    renderer.toneMappingExposure = 1.1;
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 500);
     clock = new THREE.Clock();
@@ -423,6 +430,7 @@
       var s = 3.4 / maxDim;
       var grp = new THREE.Group();
       model.position.sub(center);                 // center at origin
+      model.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       grp.add(model);
       grp.scale.setScalar(s);
       grp.position.set(0, 0.4 + (size.y * s) / 2, 0); // sit on podium top (y=0.4)
