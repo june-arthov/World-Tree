@@ -55,7 +55,7 @@ What the field does that we should adopt (sources below):
 - **MB1 — Billboard share-screen.** ✅ ship now: a presentation screen (screen-share / image / video)
   that **billboards** — faces each viewer so it's readable from any seat (the "sovrians box" share
   screen). Per-client lookAt; grabbable; a "present" size. *(extends `mediapanel`.)*
-- **MB2 — Hover-lift affordances.** 3D buttons/objects brighten + lift as the hand/ray approaches
+- **MB2 — Hover-lift affordances. ✅ SHIPPED `7348257`.** 3D buttons/objects brighten + lift as the hand/ray approaches
   (pre-selection feedback). A tiny shared helper any object opts into.
 - **MB3 — Near-field poke UI.** Press a 3D button with a fingertip (poke collider) — `handinput` poke
   already classifies it; wire it to buttons. The Unity-store parity item.

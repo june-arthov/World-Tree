@@ -18,7 +18,7 @@ folder browser is one of its carousel doors) and with Doors/Portals (the travel 
 | Low-friction entry | guest auth + shared `world-tree-dojo` room |
 
 ## ⏭ The ralph plan (SF — scene folders)
-- **SF1 — Foldered world browser.** Upgrade the `doors.js` panel to **group `WORLDS` into folders**
+- **SF1 — Foldered scene browser. ✅ SHIPPED (lib/library.js).** Upgrade the `doors.js` panel to **group `WORLDS` into folders**
   (by realm, or a simple curated set: Worlds / Tools / Experiments / My Scenes), collapsible, with the
   live 👥 pop count per scene. One tap enters; "bring everyone" still works. *(cold + 2-client.)*
 - **SF2 — The Library (`lib/library.js` or a `/library` scape).** A dedicated folder browser: folders

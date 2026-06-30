@@ -49,7 +49,7 @@ hover/commit: a **chime + a short haptic pulse** — "point and beep."
   the right hand points → it **beeps** → it blooms into a **carousel** of options. Spin the carousel by
   pointing left/right; pinch to choose. Items: 🖥 Terminal · 🖼 Media · 🖥️ Screen-share · 🔗 URL ·
   🌐 Environment · 🧠 Mind-node · 🚪 Portal. *(2-client not needed; cold UI + Quest eyes.)*
-- **HW3 — Grab & place.** Choosing a carousel item spawns a **panel mesh in front of you**; pinch-grab
+- **HW3 — Grab & place. ✅ SHIPPED `983ba92`.** Choosing a carousel item spawns a **panel mesh in front of you**; pinch-grab
   it, drag, release to place; it stays. Re-grab to move/resize (reuse `edit.js`). Panels broadcast
   (`room-object-sync kind:'panel'`) so the table sees them. *(2-client verify.)*
 - **HW4 — In-world media & screen-share.** Media item → drop image/video onto a 3D plane (`VideoTexture`
