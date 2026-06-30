@@ -54,7 +54,7 @@
   // ====================================================================
   // ENGINE
   // ====================================================================
-  var renderer, scene, camera, clock, theaterRadio;
+  var renderer, scene, camera, clock;
   var keys = {};
   var yaw = Math.PI, pitch = 0;          // face -Z toward podium
   var pos = new THREE.Vector3(0, EYE, 8);
@@ -224,11 +224,6 @@
     clock = new THREE.Clock();
     buildLounge();
 
-    // upgrades (the spine, fitting a gallery lounge): Subspace Radio + Scene-Folders Library
-    var banner = function (m) { var b = $('banner'); if (b) { b.textContent = m; b.style.opacity = '1'; } };
-    if (window.Radio) theaterRadio = Radio.mount(THREE, { scene: scene, camera: function () { return camera; }, position: [6, 0.9, -5], toast: banner });
-    if (window.Library && window.Doors) Library.mount({ worlds: Doors.WORLDS, current: 'theater', peers: function () { return {}; }, toast: banner, go: function (u) { location.href = u; } });
-
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -309,7 +304,6 @@
         lastPos.copy(pos); lastYaw = yaw; lastSent = now;
       }
     }
-    if (theaterRadio) theaterRadio.update();
     renderer.render(scene, camera);
   }
 
@@ -453,7 +447,6 @@
       var g = $('gallery'); g.style.display = (g.style.display === 'none' || !g.style.display) ? 'block' : 'none';
     });
     $('galX').addEventListener('click', function () { $('gallery').style.display = 'none'; });
-    var rb = $('radioBtn'); if (rb) rb.addEventListener('click', function () { if (theaterRadio) theaterRadio.openUI(); });
     $('galBack').addEventListener('click', function () { wsSend({ type: 'stage-set', packageId: null }); });
   }
 
