@@ -86,6 +86,32 @@
     return new THREE.Color().setHSL(hue, 0.6, 0.6);
   }
 
+  // soft round sprite for particles (PointsMaterial without a map renders as squares)
+  function dotTexture() {
+    var c = document.createElement('canvas'); c.width = c.height = 32;
+    var g = c.getContext('2d');
+    var grd = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  }
+
+  // procedural equirect gradient -> PMREM -> scene.environment: soft IBL reflections + fill,
+  // no HDRI asset and no farmforge (PMREMGenerator is THREE core).
+  function setupEnvironment() {
+    var c = document.createElement('canvas'); c.width = 16; c.height = 64;
+    var g = c.getContext('2d');
+    var grad = g.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0.0, '#1b1f2a');   // ceiling/sky tone
+    grad.addColorStop(0.5, '#0e0f14');   // mid
+    grad.addColorStop(1.0, '#251d14');   // warm floor bounce
+    g.fillStyle = grad; g.fillRect(0, 0, 16, 64);
+    var tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping;
+    var pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader();
+    scene.environment = pmrem.fromEquirectangular(tex).texture;
+    tex.dispose(); pmrem.dispose();
+  }
+
   function buildLounge() {
     var G = new THREE.Group(); G.name = 'lounge';
     scene.background = new THREE.Color(0x0d0d10);
@@ -93,7 +119,7 @@
 
     var floor = new THREE.Mesh(
       new THREE.PlaneGeometry(HALL, HALL),
-      new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.2, metalness: 0.2 }));  // lower roughness = sharper light-pool reflections (polished gallery floor)
+      new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.2, metalness: 0.4 }));  // env-map reflections — polished gallery floor (safe: scene.environment is set)
     floor.geometry.rotateX(-Math.PI / 2); floor.position.y = 0; floor.receiveShadow = true; G.add(floor);
 
     var ceil = new THREE.Mesh(
@@ -215,7 +241,7 @@
     var dn = 240, dp = new Float32Array(dn * 3);
     for (var i = 0; i < dn; i++) { dp[i * 3] = (Math.random() - 0.5) * HALL; dp[i * 3 + 1] = Math.random() * 5.2 + 0.3; dp[i * 3 + 2] = (Math.random() - 0.5) * HALL; }
     var dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
-    dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xfff0d8, size: 0.045, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xfff0d8, size: 0.07, map: dotTexture(), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
     G.add(dust);
 
     scene.add(G);
@@ -255,6 +281,7 @@
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 500);
     clock = new THREE.Clock();
     buildLounge();
+    setupEnvironment();   // IBL: soft reflections on the floor + fill light
 
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
