@@ -1,7 +1,14 @@
 # 29 — TL2 SECURITY DESIGN — a live terminal in VR without weakening the root shell
 
-> **Status: AWAITING HUMAN SIGN-OFF (GO / NO-GO).** No code ships from this doc until Juna approves.
-> This is the security review gating plan 28's TL2 (a real typing terminal inside the headset).
+> **Status: ✅ GO — APPROVED & BUILT (`d94f6b3`).** Juna said "tl2 first". Built **Approach A only**
+> (mirror the same-origin authed iframe + forward keys, local-only, kill-switch flag, zero auth
+> change) in `lib/xterm3d.js`, wired into roundtable. Refinement vs the doc: we mirror the iframe's
+> `window.term` text BUFFER rather than `drawImage` its canvas — ttyd defaults to the webgl renderer
+> whose backbuffer can read back blank, so the buffer path is the robust same-origin read (identical
+> security posture: no cred, no ws, no broadcast, no auth relaxation). Gates 2/3/4/5 verified
+> headless; gate 1 (window.term reachable when authed) + zero-Uncaught + the visual/typing check are
+> Juna's eyes on the Quest.
+> This is the security review that gated plan 28's TL2 (a real typing terminal inside the headset).
 
 ## What TL2 wants
 In immersive VR, CSS3D can't render (plan 28), so the live /devterm can't be the real iframe in 3D.

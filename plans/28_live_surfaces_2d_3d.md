@@ -56,9 +56,16 @@ EITHER L-SURFACE (CSS3D, flatscreen only) OR you render the content yourself int
   camera-synced; mount the real /devterm `<iframe>` as a billboarded CSS3DObject on the table — live,
   typeable, in 3D, on desktop/phone. Auto-hide on entering immersive VR (fall back to the L-WORLD anchor
   + dom-overlay). *(no security change; cold + flatscreen-verifiable.)*
-- **TL2 — xterm→canvas live terminal (VR).** `lib/xterm3d.js`: xterm.js → our canvas → CanvasTexture on
-  the table screen; attach to ttyd ws; vrkeys input. **Behind the security review** (root shell). *(the
-  real in-VR terminal.)*
+- **TL2 — live terminal in VR. ✅ SHIPPED (`d94f6b3`, GO'd via plan 29 Approach A).** `lib/xterm3d.js`:
+  in VR, MIRROR the SAME-ORIGIN already-authed /devterm iframe — read its `window.term` text BUFFER
+  (renderer-independent; NOT drawImage, which ttyd's default webgl renderer reads back blank) → our
+  CanvasTexture; forward keys via `window.term.input()` (the proven devpanel contract) + vrkeys. ZERO
+  auth change (iframe authenticates via ttyd basic-auth as today; we never touch the cred), no ws
+  proxy, LOCAL-ONLY (no send path — shell never crosses the multiplayer WS), safe-degrade if unauthed,
+  kill-switch `localStorage wt_tl2='off'`. Wired into roundtable (reuses liveterm's iframe; ttyd's
+  `tmux main` makes TL1/TL2/devpanel one shell). Security gates 2/3/4/5 verified headless; gate-1
+  runtime + zero-Uncaught + visual = Juna's Quest eyes (plan 29 scoped). *(rejected the old "open
+  ttyd ws directly" idea as cred-touching.)*
 - **TL3 — XRQuadLayer upgrade.** Promote the L-WORLD canvas/video screens to crisp XRQuadLayers where
   supported (feature-detected; fall back to textured plane). *(sharper terminal + share-screen in VR.)*
 - **TL4 — One live-surface widget.** Fold the term anchor (plan 27 termconsole) + CSS3D + xterm3d behind
