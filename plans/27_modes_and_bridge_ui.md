@@ -61,7 +61,7 @@ What the field does that we should adopt (sources below):
   already classifies it; wire it to buttons. The Unity-store parity item.
 - **MB4 — Head-locked HUD ring.** An optional wrist/gaze-anchored ring of the core tools that follows
   you (comfort option) — complements the world-placed `dock`.
-- **MB5 — Shared 3D panel kit (`lib/panel3d.js`).** A reusable world-space panel widget (title bar +
+- **MB5 — Shared 3D panel kit (`lib/panel3d.js`). ✅ SHIPPED.** A reusable world-space panel widget (title bar +
   buttons + grab handle + billboard toggle) so new 3D UIs stop hand-rolling meshes — the CanvasUI/
   UIKitML idea, our-stack-sized. Folds env/radio/term faces onto one widget over time.
 - **MB6 — Mode banner + adapt.** `scapecheck` surfaces the live mode plainly; touch shows the joystick,

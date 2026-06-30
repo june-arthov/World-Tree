@@ -60,7 +60,7 @@ hover/commit: a **chime + a short haptic pulse** — "point and beep."
   dom-overlay window or a same-origin snapshot placed as a 3D image. *(honest live-web path.)*
 - **HW6 — Touch the environment.** Poke the 🌐 env button; grab the sky to rotate it; grab a 3D slider
   to set exposure/bloom — `env.js`/`lens.js` controls as grabbable 3D handles, not just DOM. *(Quest.)*
-- **HW7 — Make it primal everywhere.** Roll `handinput` + the wrist-palette into **every scape** (the
+- **HW7 — Make it primal everywhere. ✅ handinput rolled to all scapes `4382a22` (wristpalette/grab/hoverlift per-scape = follow-up).** Roll `handinput` + the wrist-palette into **every scape** (the
   universal hand layer), with the flatscreen fallback, so the blue hand is the one way to touch any
   world. Audit self+peer hands render in all (PM4 overlaps). *(sweep + verify.)*
 

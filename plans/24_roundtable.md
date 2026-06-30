@@ -120,7 +120,7 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
   - **Layout** = manual placement first (grab & set, RT/HW); **optional gentle force-directed** pass
     (d3-force-3d-style, throttled — NOT every frame) as a toggle, since per-frame physics janks.
   - *2-client verify: a node + an edge A makes appear for B intact; B can re-parent it.*
-- **RT4 — Media nodes.** Drop an image → textured-plane node; drop a `.glb` → model node (reuse
+- **RT4 — Media nodes. ✅ SHIPPED `01d332f`.** Drop an image → textured-plane node; drop a `.glb` → model node (reuse
   `glb.js`). A node can carry data *or* media. *Honest on where the media is hosted (our uploads dir).*
 - **RT5 — Hands & the input-mode option.** Spectral blue hands for self + every peer; a **headset UI
   panel** that reports the live mode (scapecheck `inputMode`) and lets you pick preferred targeting
