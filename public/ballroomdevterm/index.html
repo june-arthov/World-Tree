@@ -78,6 +78,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=11"></script>
+<script src="/farmforge/lib/library.js?v=2"></script>
 <script src="/farmforge/lib/portals.js?v=1"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
@@ -222,7 +223,7 @@
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
-      if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
+      if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});if(window.Library&&window.Doors)Library.mount({worlds:Doors.WORLDS,current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u){if(typeof doors!=="undefined"&&doors)doors.go(u);else location.href=u;}});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.node;},netSend:function(a,od){netObj(a,od);}});
       if(window.Dock)Dock.mount({toast:toast});

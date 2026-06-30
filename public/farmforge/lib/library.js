@@ -91,6 +91,12 @@
     function open(){ render(); el.classList.add('show'); if (!iv) iv = setInterval(function(){ if (el.classList.contains('show')) render(); }, 1500); }
     function close(){ el.classList.remove('show'); if (iv){ clearInterval(iv); iv = null; } }
     function toggle(){ if (el.classList.contains('show')) close(); else open(); }
+    // drop-in self-mounted button (pass button:false to drive it from a host tool/palette instead)
+    if (opts.button !== false){
+      var b = document.createElement('div'); b.id = 'wt-lib-b'; b.textContent = '🗂'; b.title = 'scene folders — enter other worlds';
+      b.style.cssText = 'position:fixed;right:190px;top:14px;z-index:46;cursor:pointer;background:linear-gradient(#3a8f5a,#256b3a);color:#eaffe9;border:2px solid #9effa0;border-radius:11px;font-size:14px;font-weight:800;padding:7px 11px;box-shadow:0 3px 0 #163a22;';
+      b.addEventListener('click', toggle); document.body.appendChild(b);
+    }
     return { toggle: toggle, open: open, close: close, el: el };
   }
 

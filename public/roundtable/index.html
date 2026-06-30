@@ -75,7 +75,7 @@
 <script src="/farmforge/lib/seating.js?v=1"></script>
 <script src="/farmforge/lib/hoverlift.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=1"></script>
-<script src="/farmforge/lib/library.js?v=1"></script>
+<script src="/farmforge/lib/library.js?v=2"></script>
 <script src="/farmforge/lib/panel3d.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
@@ -218,7 +218,7 @@
       if(window.Pulse)Pulse.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       // SF1 scene folders: enter worlds as folders (reuses Doors.WORLDS + doors.go travel)
-      if(window.Library&&doors)library=Library.mount({worlds:(window.Doors&&Doors.WORLDS),current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u,k){doors.go(u,k);}});
+      if(window.Library&&doors)library=Library.mount({worlds:(window.Doors&&Doors.WORLDS),current:SCAPE,peers:function(){return peers;},toast:toast,button:false,go:function(u,k){doors.go(u,k);}});
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
       if(window.Mindmap)mindmap=Mindmap.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Seating)seating=Seating.mount(THREE,{scene:scene,dolly:dolly,n:SEAT_N,radius:SEAT_R,seatY:SEAT_Y,name:MYNAME,selfId:function(){return myId;},toast:toast,setYaw:function(y){yaw=y;},sendClaim:function(u,c,nm){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildClaim(u,c,nm)));},sendRelease:function(u){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildRelease(u)));}});
