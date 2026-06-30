@@ -101,7 +101,7 @@ with spectral blue hands, hand-tracking↔controller choice, spatial voice, and 
   invite/verify). `/roundtable` alias added. Archimedes caught 2 bugs (emotes.bar()→fire; env throw
   abort→guarded). Cold-verified: serve 200, env 5/5, parse, 2-socket MP join (animState=roundtable),
   slop🟢 cornerstones🟢. *Eyes/Quest pass owed.*
-- **RT2 — Parametric seating** (`lib/seating.js`). Pure `seatTransforms(n, radius, seatY, center)` math
+- **RT2 — Parametric seating ✅ SHIPPED `f9ca25e`** (`lib/seating.js`). Pure `seatTransforms(n, radius, seatY, center)` math
   (node-testable) + sit/stand (snap dolly, face podium) + **seat claim/release** over the claim verbs +
   render peer occupants in their seats. *2-client verify: a claimed seat is exclusive + visible to the
   other client.*
