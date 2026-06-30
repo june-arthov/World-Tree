@@ -74,6 +74,8 @@
 
   // panels (Loft)
   var wallMeshes = [], panelMeshes = {}, texLoader = null, raycaster = null;
+  // phase-2 atmosphere: drifting dust + pulsing ceiling pools
+  var dust = null, poolLights = [];
 
   // project portals (wall frames -> enter team projects)
   var portals = [], portalFrames = [], currentPortal = null;
@@ -91,7 +93,7 @@
 
     var floor = new THREE.Mesh(
       new THREE.PlaneGeometry(HALL, HALL),
-      new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.35, metalness: 0.2 }));
+      new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.2, metalness: 0.2 }));  // lower roughness = sharper light-pool reflections (polished gallery floor)
     floor.geometry.rotateX(-Math.PI / 2); floor.position.y = 0; floor.receiveShadow = true; G.add(floor);
 
     var ceil = new THREE.Mesh(
@@ -112,7 +114,7 @@
         if (ix === 1) {
           var pl = new THREE.PointLight(0xfff0d8, 1.0, 26, 2);
           pl.position.set(fx, 5.4, fz);
-          G.add(pl);
+          G.add(pl); poolLights.push(pl);
         }
       });
     });
@@ -168,6 +170,13 @@
         var wall = new THREE.Mesh(new THREE.PlaneGeometry(HALL, 6), wm);
         wall.position.set(w[0], 3, w[1]); wall.rotation.y = w[2]; wall.name = 'twall';
         wall.receiveShadow = true; G.add(wall); wallMeshes.push(wall);
+        // break the hard box edges: baseboard at the foot + warm cove glow strip at the top
+        var base = new THREE.Mesh(new THREE.BoxGeometry(HALL, 0.32, 0.14),
+          new THREE.MeshStandardMaterial({ color: 0x0a0a0d, roughness: 0.5, metalness: 0.3 }));
+        base.position.set(0, -2.85, 0.08); base.castShadow = true; base.receiveShadow = true; wall.add(base);
+        var cove = new THREE.Mesh(new THREE.PlaneGeometry(HALL - 0.6, 0.16),
+          new THREE.MeshBasicMaterial({ color: 0x4a3a20 }));   // unlit warm strip — reads as indirect cove light
+        cove.position.set(0, 2.82, 0.07); wall.add(cove);
         // 4 portal frames per wall, local X along wall, eye height
         [-8.4, -2.8, 2.8, 8.4].forEach(function (lx) { addFrame(wall, lx, -0.7, queue.shift()); });
       });
@@ -182,6 +191,14 @@
       new THREE.MeshBasicMaterial({ color: 0x5fb89a }));
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.41; G.add(ring);
 
+    // rug — grounds the centre + a soft level change under the podium (less bare-box floor)
+    var rug = new THREE.Mesh(new THREE.CircleGeometry(5.2, 64),
+      new THREE.MeshStandardMaterial({ color: 0x241a22, roughness: 0.95, metalness: 0 }));
+    rug.rotation.x = -Math.PI / 2; rug.position.y = 0.012; rug.receiveShadow = true; G.add(rug);
+    var rugRim = new THREE.Mesh(new THREE.RingGeometry(5.0, 5.2, 64),
+      new THREE.MeshBasicMaterial({ color: 0x5fb89a, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+    rugRim.rotation.x = -Math.PI / 2; rugRim.position.y = 0.02; G.add(rugRim);
+
     G.add(new THREE.AmbientLight(0x8088a0, 0.22));   // dim cool fill — warm ceiling pools carry the mood
     var key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(8, 14, 6);
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
@@ -193,6 +210,14 @@
         sp.position.set(c[0], 5.5, c[1]); sp.target.position.set(0, 0.4, 0);
         G.add(sp); G.add(sp.target);
       });
+
+    // drifting dust motes — subtle life in the air
+    var dn = 240, dp = new Float32Array(dn * 3);
+    for (var i = 0; i < dn; i++) { dp[i * 3] = (Math.random() - 0.5) * HALL; dp[i * 3 + 1] = Math.random() * 5.2 + 0.3; dp[i * 3 + 2] = (Math.random() - 0.5) * HALL; }
+    var dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+    dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xfff0d8, size: 0.045, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+    G.add(dust);
+
     scene.add(G);
   }
 
@@ -301,6 +326,7 @@
     }
     updateSpatialAudio();
     spinStage(dt);
+    ambientLife(dt);
     updatePortalHover();
 
     // broadcast my position ~12Hz
@@ -460,6 +486,11 @@
 
   // rotate the staged package slowly (gallery turntable)
   function spinStage(dt) { if (stagedGroup) stagedGroup.rotation.y += dt * 0.2; }
+  function ambientLife(dt) {
+    var t = clock.elapsedTime;
+    if (dust) { dust.rotation.y += dt * 0.015; dust.position.y = Math.sin(t * 0.3) * 0.12; }   // slow air drift
+    for (var i = 0; i < poolLights.length; i++) poolLights[i].intensity = 1.0 + Math.sin(t * 1.3 + i * 2.1) * 0.08;  // gentle pool flicker
+  }
 
   // ---- portal hover (look at a wall project frame -> "Press E to enter") ----
   function updatePortalHover() {
