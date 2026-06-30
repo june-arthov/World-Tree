@@ -76,6 +76,8 @@
   var wallMeshes = [], panelMeshes = {}, texLoader = null, raycaster = null;
   // phase-2 atmosphere: drifting dust + pulsing ceiling pools
   var dust = null, poolLights = [];
+  // dream mode: floating abstract forms animated in the loop
+  var dreamForms = null;
 
   // project portals (wall frames -> enter team projects)
   var portals = [], portalFrames = [], currentPortal = null;
@@ -102,9 +104,9 @@
     var c = document.createElement('canvas'); c.width = 16; c.height = 64;
     var g = c.getContext('2d');
     var grad = g.createLinearGradient(0, 0, 0, 64);
-    grad.addColorStop(0.0, '#1b1f2a');   // ceiling/sky tone
-    grad.addColorStop(0.5, '#0e0f14');   // mid
-    grad.addColorStop(1.0, '#251d14');   // warm floor bounce
+    grad.addColorStop(0.0, '#1a1230');   // indigo sky
+    grad.addColorStop(0.5, '#0a0814');   // mid
+    grad.addColorStop(1.0, '#2a1838');   // magenta floor bounce
     g.fillStyle = grad; g.fillRect(0, 0, 16, 64);
     var tex = new THREE.CanvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping;
     var pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader();
@@ -247,6 +249,91 @@
     scene.add(G);
   }
 
+  // ABSTRACT / DREAMY variant — void space, gradient sky, floating glowing forms, starfield,
+  // reflective floor, portal frames floating in a ring. Reuses addFrame + portalFrames so nav still works.
+  function buildDream() {
+    var G = new THREE.Group(); G.name = 'lounge';
+    scene.background = new THREE.Color(0x06060f);
+    scene.fog = new THREE.FogExp2(0x0a0814, 0.012);
+
+    // gradient sky dome (indigo -> violet -> dark) — backside sphere, ignores fog
+    var sc2 = document.createElement('canvas'); sc2.width = 8; sc2.height = 256;
+    var sg = sc2.getContext('2d'); var grd = sg.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, '#1a1038'); grd.addColorStop(0.45, '#2a1850'); grd.addColorStop(0.72, '#3a2a5e'); grd.addColorStop(1, '#06060f');
+    sg.fillStyle = grd; sg.fillRect(0, 0, 8, 256);
+    var sky = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 24),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), side: THREE.BackSide, fog: false }));
+    G.add(sky);
+
+    // glassy reflective floor disc (catches the IBL env + the colored lights)
+    var floor = new THREE.Mesh(new THREE.CircleGeometry(44, 96),
+      new THREE.MeshStandardMaterial({ color: 0x0c0c18, roughness: 0.14, metalness: 0.6 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; G.add(floor);
+
+    // central floating dais (podium — keeps the gallery focus at y=0.4)
+    var podium = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.2, 0.4, 64),
+      new THREE.MeshStandardMaterial({ color: 0x1a1830, roughness: 0.3, metalness: 0.5, emissive: 0x2a2050, emissiveIntensity: 0.35 }));
+    podium.position.y = 0.2; podium.castShadow = true; podium.receiveShadow = true; G.add(podium);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(3.16, 0.05, 12, 80), new THREE.MeshBasicMaterial({ color: 0x8a6fff }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.42; G.add(ring);
+
+    // floating abstract forms (slow drift + spin), animated in ambientLife
+    dreamForms = [];
+    var pal = [0x8a6fff, 0x5fd8c4, 0xff7ad0, 0xffd86a];
+    for (var i = 0; i < 8; i++) {
+      var col = pal[i % pal.length], gc = i % 3;
+      var geo = gc === 0 ? new THREE.IcosahedronGeometry(1.6 + Math.random() * 1.3, 0)
+        : gc === 1 ? new THREE.TorusGeometry(1.4, 0.16, 12, 40)
+          : new THREE.OctahedronGeometry(1.8, 0);
+      var m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, transparent: true, opacity: 0.5, roughness: 0.3, metalness: 0.2, flatShading: true }));
+      var a = (i / 8) * Math.PI * 2, r = 14 + Math.random() * 10;
+      m.position.set(Math.cos(a) * r, 3 + Math.random() * 7, Math.sin(a) * r);
+      m.userData.spin = (0.05 + Math.random() * 0.12) * (i % 2 ? 1 : -1);
+      m.userData.bob = Math.random() * 6.28;
+      G.add(m); dreamForms.push(m);
+    }
+
+    // starfield (far) + dream motes (near) — both round
+    var stex = dotTexture();
+    var sn = 600, spz = new Float32Array(sn * 3);
+    for (var s = 0; s < sn; s++) { var rr = 45 + Math.random() * 65, aa = Math.random() * 6.28, bb = Math.acos(2 * Math.random() - 1); spz[s * 3] = Math.sin(bb) * Math.cos(aa) * rr; spz[s * 3 + 1] = Math.abs(Math.cos(bb) * rr * 0.6) + 2; spz[s * 3 + 2] = Math.sin(bb) * Math.sin(aa) * rr; }
+    var sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.BufferAttribute(spz, 3));
+    G.add(new THREE.Points(sgeo, new THREE.PointsMaterial({ color: 0xcfc4ff, size: 0.5, map: stex, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })));
+
+    var dn = 260, dp = new Float32Array(dn * 3);
+    for (var k = 0; k < dn; k++) { dp[k * 3] = (Math.random() - 0.5) * 50; dp[k * 3 + 1] = Math.random() * 14 + 0.5; dp[k * 3 + 2] = (Math.random() - 0.5) * 50; }
+    var dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
+    dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xb8a8ff, size: 0.09, map: stex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); G.add(dust);
+
+    // portal frames floating in a ring, each facing the centre (Object3D.lookAt orients +Z inward)
+    var queue = portals.slice();
+    queue.forEach(function (proj, idx) {
+      var ang = (idx / Math.max(queue.length, 1)) * Math.PI * 2, rad = 11;
+      var holder = new THREE.Group();
+      holder.position.set(Math.cos(ang) * rad, 2.4, Math.sin(ang) * rad);
+      holder.lookAt(0, 2.4, 0);
+      addFrame(holder, 0, 0, proj);
+      G.add(holder);
+    });
+
+    // dreamy colored lighting
+    G.add(new THREE.AmbientLight(0x4a4a70, 0.4));
+    poolLights = [];
+    var lc = [0x8a6fff, 0x5fd8c4, 0xff7ad0];
+    for (var L = 0; L < 3; L++) {
+      var la = (L / 3) * Math.PI * 2;
+      var pl = new THREE.PointLight(lc[L], 1.2, 60, 2); pl.position.set(Math.cos(la) * 8, 8, Math.sin(la) * 8);
+      pl.userData.base = 1.2; G.add(pl); poolLights.push(pl);
+    }
+    var key = new THREE.DirectionalLight(0xffffff, 0.4); key.position.set(6, 16, 8);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    var scam = key.shadow.camera; scam.left = -22; scam.right = 22; scam.top = 22; scam.bottom = -22; scam.near = 0.5; scam.far = 55; key.shadow.bias = -0.0005;
+    G.add(key);
+
+    scene.add(G);
+    wallMeshes = [];   // no walls in the dream → panel-hang (📌) is inert here
+  }
+
   function makeAvatar(id, name) {
     var col = colorFor(id);
     var g = new THREE.Group();
@@ -280,7 +367,7 @@
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 500);
     clock = new THREE.Clock();
-    buildLounge();
+    buildDream();         // ABSTRACT/DREAMY variant (swap to buildLounge() for the box gallery)
     setupEnvironment();   // IBL: soft reflections on the floor + fill light
 
     window.addEventListener('resize', function () {
@@ -516,7 +603,8 @@
   function ambientLife(dt) {
     var t = clock.elapsedTime;
     if (dust) { dust.rotation.y += dt * 0.015; dust.position.y = Math.sin(t * 0.3) * 0.12; }   // slow air drift
-    for (var i = 0; i < poolLights.length; i++) poolLights[i].intensity = 1.0 + Math.sin(t * 1.3 + i * 2.1) * 0.08;  // gentle pool flicker
+    for (var i = 0; i < poolLights.length; i++) { var b = poolLights[i].userData.base || 1.0; poolLights[i].intensity = b + Math.sin(t * 1.3 + i * 2.1) * 0.08 * b; }  // gentle flicker (relative to each light's base)
+    if (dreamForms) for (var j = 0; j < dreamForms.length; j++) { var f = dreamForms[j]; f.rotation.y += dt * f.userData.spin; f.rotation.x += dt * f.userData.spin * 0.5; f.position.y += Math.sin(t * 0.4 + f.userData.bob) * dt * 0.35; }
   }
 
   // ---- portal hover (look at a wall project frame -> "Press E to enter") ----
