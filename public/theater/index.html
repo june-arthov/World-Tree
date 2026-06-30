@@ -55,7 +55,19 @@
     <button id="micBtn" title="Voice chat" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">🎤</button>
     <button id="galBtn" title="Gallery" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">🖼️</button>
     <button id="panelBtn" title="Hang image on faced wall" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">📌</button>
+    <button id="musicBtn" title="Music / YouTube" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer">🎵</button>
     <button id="logoutBtn" title="Sign out" style="pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:18px;cursor:pointer">⏏️</button>
+  </div>
+  <!-- music / youtube panel (theater-owned, personal, no farmforge) -->
+  <div id="musicPanel" style="display:none;position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:13;width:min(92vw,460px);background:rgba(12,12,16,.96);border:1px solid #2a2a2d;border-radius:12px;padding:12px;color:#e5e5e7;font:14px system-ui,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.6)">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <input id="musicUrl" placeholder="paste YouTube link or audio URL (mp3/stream)" style="flex:1;min-width:0;background:#1a1a1d;border:1px solid #2a2a2d;border-radius:8px;padding:9px 10px;color:#e5e5e7;font:13px system-ui"/>
+      <button id="musicPlay" style="cursor:pointer;border:1px solid #3a3a3d;border-radius:8px;background:#6b9a7e;color:#04140c;font-weight:800;padding:9px 13px">▶</button>
+      <button id="musicStop" title="stop" style="cursor:pointer;border:1px solid #3a3a3d;border-radius:8px;background:#1a1a1d;color:#cfcfd3;padding:9px 11px">■</button>
+      <button id="musicX" title="close" style="cursor:pointer;border:1px solid #3a3a3d;border-radius:8px;background:#1a1a1d;color:#b0b0b3;padding:9px 11px">✕</button>
+    </div>
+    <div id="musicEmbed"></div>
+    <div style="color:#707074;font-size:11px;margin-top:4px">YouTube plays as video · audio URLs play in the background · personal (others don't hear it) · press Esc to free the mouse for the player</div>
   </div>
 
   <div id="gallery" style="position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:12;width:230px;
@@ -102,6 +114,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="/farmforge/lib/vendor/GLTFLoader.js"></script>
   <script src="/vendor/supabase-js-2.45.4.min.js"></script>
-  <script src="/theater/app.js?v=20260701clean"></script>
+  <script src="/theater/app.js?v=20260701music"></script>
 </body>
 </html>
