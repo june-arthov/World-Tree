@@ -19,6 +19,11 @@
       answeredBy:(o.answeredBy==null?'':String(o.answeredBy)).slice(0,40) }; }
   function pairMsg(by, answeredBy, text){ return '🤝 ' + by + ' & ' + answeredBy + ' paired on: ' + String(text||'a wish').slice(0,48); }
   function seedColor(answered){ return answered ? 0x9effa0 : 0x9b6fff; }   // violet seed -> green when answered
+  // PM6 — the Council narrates the dance: map a wish event to a [personaKey, line] (canned voices).
+  function narrateLine(event, info){ info = info || {}; var t = String(info.text||'a wish').slice(0,40);
+    if (event==='planted')  return ['alethia', '🔥 '+(info.by||'a dreamer')+' planted a wish — "'+t+'". Who will answer it?'];
+    if (event==='answered')  return ['percy',  '🐝 '+(info.answeredBy||'a dreamer')+' answered your wish — build it together.'];
+    return ['xibu', '🐕 '+(info.by||'a dreamer')+' & '+(info.answeredBy||'a dreamer')+' are paired — the dance begins.']; }
 
   function mount(THREE, opts){
     opts = opts || {};
@@ -29,6 +34,8 @@
     var myName = opts.name || 'a dreamer';
     var selfId = opts.selfId || function(){ return null; };
     var toast = opts.toast || function(m){ try { console.log('[wishdance]', m); } catch(e){} };
+    var narrate = opts.narrate || null;   // PM6: function(event, info) -> the Council speaks
+    function speak(ev, info){ if (narrate){ try { narrate(ev, info); } catch(e){} } }
     if (typeof document === 'undefined' || !THREE || !scene) return null;
 
     var byId = {}, n = 0, seed = Math.random().toString(36).slice(2,6), _ray = new THREE.Raycaster();
@@ -65,6 +72,7 @@
       try { fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'dreamer',source:'wishdance',text:String(text).slice(0,140),priority:3})}); } catch(e){}
       if (root.Chime) root.Chime.ping();
       toast('🌱 wish planted — a dreamer can answer it');
+      speak('planted', { by:myName, text:text });
     }
     function answer(id){
       var e = byId[id]; if (!e) return; var d = e.data;
@@ -74,6 +82,7 @@
       try { send('update', { scape:scape, kind:'wish', id:id, answeredBy:myName }); } catch(e2){}
       if (root.Chime) root.Chime.summon();
       toast(pairMsg(d.by, myName, d.text));
+      speak('paired', { by:d.by, answeredBy:myName, text:d.text });
     }
 
     function pick(raycaster){ var cores=[]; for (var k in byId) cores.push(byId[k].g.userData.core);
@@ -87,8 +96,8 @@
       if ((m.action==='update'||m.action==='remove') && od.id && byId[od.id]){
         if (m.action==='remove'){ group.remove(byId[od.id].g); delete byId[od.id]; return true; }
         var e=byId[od.id]; if (od.answeredBy && !e.data.answeredBy){ e.data.answeredBy=od.answeredBy; recolor(od.id);
-          if (e.data.by===myName) { if(root.Chime)root.Chime.summon(); toast('🤝 '+od.answeredBy+' answered YOUR wish: '+String(e.data.text).slice(0,40)+' — paired!'); }
-          else toast(pairMsg(e.data.by, od.answeredBy, e.data.text)); }
+          if (e.data.by===myName) { if(root.Chime)root.Chime.summon(); toast('🤝 '+od.answeredBy+' answered YOUR wish: '+String(e.data.text).slice(0,40)+' — paired!'); speak('answered', { by:e.data.by, answeredBy:od.answeredBy, text:e.data.text }); }
+          else { toast(pairMsg(e.data.by, od.answeredBy, e.data.text)); speak('paired', { by:e.data.by, answeredBy:od.answeredBy, text:e.data.text }); } }
         return true;
       }
       if (od.kind!=='wish') return false;
@@ -104,7 +113,7 @@
       count:function(){var c=0;for(var i in byId)c++;return c;}, group: group };
   }
 
-  var API = { mount: mount, wishData: wishData, pairMsg: pairMsg, seedColor: seedColor };
+  var API = { mount: mount, wishData: wishData, pairMsg: pairMsg, seedColor: seedColor, narrateLine: narrateLine };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Wishdance = API;
 
   // ── self-test (node): `node wishdance.js` ──
@@ -116,6 +125,10 @@
     assert.strictEqual(wishData({text:'x'.repeat(200)}).text.length,140);
     assert.strictEqual(seedColor(false), 0x9b6fff); assert.strictEqual(seedColor(true), 0x9effa0);
     assert.match(pairMsg('June','Mark','build the dojo'), /June & Mark paired on: build the dojo/);
-    console.log('wishdance self-test: 7/7 OK');
+    assert.strictEqual(narrateLine('planted',{by:'June',text:'a map'})[0],'alethia');
+    assert.match(narrateLine('planted',{by:'June',text:'a map'})[1], /June planted a wish/);
+    assert.strictEqual(narrateLine('answered',{answeredBy:'Mark'})[0],'percy');
+    assert.strictEqual(narrateLine('paired',{by:'June',answeredBy:'Mark'})[0],'xibu');
+    console.log('wishdance self-test: 11/11 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

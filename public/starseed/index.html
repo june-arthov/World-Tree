@@ -79,7 +79,7 @@
 <script src="/farmforge/lib/radio.js?v=2"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
 <script src="/farmforge/lib/portals.js?v=1"></script>
-<script src="/farmforge/lib/wishdance.js?v=1"></script>
+<script src="/farmforge/lib/wishdance.js?v=2"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/wristmenu.js?v=1"></script>
@@ -196,7 +196,7 @@
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[4,0.9,-3.5]});
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,oo){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,oo)));}});
-      if(window.Wishdance){_wray=new THREE.Raycaster();_wtm=new THREE.Matrix4();wishdance=Wishdance.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,selfId:function(){return myId;},toast:toast,camera:function(){return camera;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});}
+      if(window.Wishdance){_wray=new THREE.Raycaster();_wtm=new THREE.Matrix4();wishdance=Wishdance.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,selfId:function(){return myId;},toast:toast,camera:function(){return camera;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},narrate:function(ev,info){if(guides){var l=Wishdance.narrateLine(ev,info);guides.say(l[0],l[1]);}}});}
       starTalk();
       if(window.WristMenu&&xrCtrls[0]&&xrCtrls[1])wristMenu=WristMenu.mount(THREE,{host:xrCtrls[0],selector:xrCtrls[1],toast:toast,
         items:[{e:'🌟',label:'Light',id:'light'},{e:'🌱',label:'Wish',id:'wish'},{e:'😄',label:'React',id:'react'},{e:'🔑',label:'Duke',id:'duke'}],
