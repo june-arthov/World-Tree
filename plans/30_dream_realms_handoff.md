@@ -54,9 +54,10 @@ ball → it renders as itself for a peer → they take it → it's in their bag 
   re-establish (~1–2 s silence). True continuity needs single-page realm swaps (no reload) — a big
   architectural change (shared `net`/`voice`/scene-teardown across realms). **Deferred + flagged:**
   document the reload cost; do NOT fake it. Revisit only if/when scapes become SPA-navigated.
-- **B4 — Realm inventory chest.** The "Dream Ball" chest UI (Sky's cloud save) = the bag panel we
-  shipped; B4 = optional per-realm shared chest (a world-owned container others can add to / take
-  from) using the same authoritative transfer keyed to a chest id. Future.
+- **B4 — Realm inventory chest. ✅ SHIPPED (`2993b0a`).** A per-scape shared Dream Chest fixture
+  (`ds.chest([x,y,z])`): tap to deposit your newest bag seed at a ring slot around it (drop-at-pos);
+  take via the existing authoritative pickup (single owner); live '🎁 Dream Chest · N' count. Reuses
+  seeds + transfer — no new server verb. In all 4 scapes.
 
 ## The law
 Reference assets, never inline them (respect the 8 KB cap) · pickup stays server-authoritative ·
