@@ -164,12 +164,27 @@
     var t = 0;
     function update() { t += 0.03; for (var id in byId) { var u = byId[id].g.userData; if (u.core) { u.core.rotation.y += 0.03; u.core.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); } byId[id].g.position.y += Math.sin(t * 1.5 + id.length) * 0.0008; } }
 
-    // B1 (plan 30) — cross-realm handoff: greet the carry so re-dropping a gift here is discoverable
+    // B2 (plan 30) — gift-on-arrival: one tap re-drops your NEWEST carried seed into this world
+    function giftNewest() { var a = inv(); if (!a.length) { toast('🎒 your dream-bag is empty'); return; } dropFromBag(a.length - 1); }
+    var giftBtn = null;
+    function giftBuild() {
+      if (giftBtn) return giftBtn;
+      var css = document.createElement('style');
+      css.textContent = '#wt-gift{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:2147483639;display:none;cursor:pointer;border:2px solid #ffd700;border-radius:14px;background:linear-gradient(#ffd700,#caa000);color:#241a00;font:800 14px system-ui;padding:10px 16px;box-shadow:0 8px 28px rgba(0,0,0,.5);}#wt-gift.show{display:block;}#wt-gift .c{margin-left:9px;opacity:.55;}';
+      document.head.appendChild(css);
+      giftBtn = document.createElement('div'); giftBtn.id = 'wt-gift'; document.body.appendChild(giftBtn);
+      giftBtn.addEventListener('click', function (e) { if (e.target && e.target.classList.contains('c')) { giftHide(); return; } giftNewest(); giftHide(); });
+      return giftBtn;
+    }
+    function giftShow() { var el = giftBuild(); el.innerHTML = '🎁 gift a Dream Seed here <span class="c">✕</span>'; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(giftHide, 12000); }
+    function giftHide() { if (giftBtn) giftBtn.classList.remove('show'); }
+
+    // B1 — cross-realm handoff: greet the carry so re-dropping a gift here is discoverable
     var _greeted = false;
-    function greet() { if (_greeted) return; _greeted = true; var a = inv(); if (a.length) toast('🎒 you carry ' + a.length + ' Dream Seed' + (a.length > 1 ? 's' : '') + ' — 🌰 (🎒 Bag) to re-drop & gift them here'); }
+    function greet() { if (_greeted) return; _greeted = true; var a = inv(); if (a.length) { toast('🎒 you carry ' + a.length + ' Dream Seed' + (a.length > 1 ? 's' : '') + ' — gift one here'); giftShow(); } }
     try { setTimeout(greet, 3500); } catch (e) {}
 
-    return { drop: drop, give: give, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
+    return { drop: drop, give: give, giftNewest: giftNewest, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
       update: update, inventory: inv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
   }
 
