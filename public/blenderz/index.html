@@ -58,6 +58,8 @@
       (m.lights||[]).forEach(function(ld){ var L=bl.createLight(ld); if(L){ if(L.castShadow!==undefined)L.castShadow=true; scene.add(L); } });
       build();
       toast('🚪 '+(m.name||'scene')+' — loaded via blenderload (manifest materials + lights)');
+      // if the manifest names a real GLB export, load it too (materials/lights/animations) — no probe, no 404
+      if(m.glb){ toast('📦 loading blender export…'); bl.loadScene(m.glb,'/blenderz/scene_manifest.json',function(e){ if(!e)toast('📦 blender export loaded'); }); }
       if(window.ScapeCheck)ScapeCheck.mount({label:'blenderz',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return true;},peerCount:function(){return 0;},toast:toast});
       xrmode.detect().then(function(s){ if(s.vr)$('vrbtn').style.display='block'; if(s.ar)$('mrbtn').style.display='block'; });
     }).catch(function(){ toast('manifest load failed'); build(); });
