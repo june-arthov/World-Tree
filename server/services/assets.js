@@ -21,8 +21,11 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
   app.post('/api/public/upload', maxBodySize(Math.ceil(MAX_UPLOAD * 1.4)), uploadLimiter, (req, res) => {
     const { name, mime, dataBase64 } = req.body || {};
     if (!dataBase64) return res.status(400).json({ error: 'dataBase64 required' });
-    const kind = /^(image|video|audio)\//.test(mime || '') ? String(mime).split('/')[0] : null;
-    if (!kind) return res.status(415).json({ error: 'images, video, or audio only' });
+    // images/video/audio + glTF models (Dream Seeds carry a composed .glb by reference — plan 30 A).
+    // GLB/glTF is inert data served statically (parsed client-side by GLTFLoader), not executable.
+    const kind = /^(image|video|audio)\//.test(mime || '') ? String(mime).split('/')[0]
+      : (/^model\/gltf/.test(mime || '') || /\.(glb|gltf)$/i.test(name || '')) ? 'model' : null;
+    if (!kind) return res.status(415).json({ error: 'images, video, audio, or glTF models only' });
     // prefer the real file extension; fall back to the mime subtype
     const nameExt = (String(name || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1];
     const ext = (nameExt || String(mime).split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 5);
