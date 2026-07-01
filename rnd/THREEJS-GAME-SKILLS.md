@@ -48,8 +48,19 @@ pure + unit-tested) surfaced on the 🩺 diagnostics chip + detail panel:
 Opt-in per scape via `getInfo:()=>renderer.info`; wired into roundtable/ballroom/starseed/
 dreamballforge/ballroomdevterm. Backward-compatible (no scorecard if `getInfo` absent).
 
+## ✅ IMPLEMENTED (2) — the headless eyes-pass
+`tools/eyecheck.mjs` (`npm run eyecheck [scape…]`): drives the **already-installed** system
+chromium (`/usr/bin/chromium`) via `puppeteer-core` (devDep, no browser download) to load each
+scape, click ENTER, run the loop, and report a human's first checks — zero Uncaught/pageerror/
+our-origin-404s (favicon + external CDNs ignored) + the scorecard (canvas present, triangles>0,
+no ⚠blank). Dev-only, on-demand, read-only, NOT in the commit gate. **First run immediately caught
+a real `voiceOn is not defined` ReferenceError in 6 scapes** (status() read a var that became
+private to voice.js) — fixed. Composer scapes (lens/bloom) read ~1 triangle via renderer.info's
+final pass, so scapecheck now tracks the per-window PEAK; eyecheck treats triangles>0 (not the
+exact count) as non-blank. This is the biggest single dent in the "OWED eyes" debt.
+
 ## Next candidates (not yet built)
-- **Headless canvas/console smoke check** (needs Juna's OK to add a browser) → real eyes-gap closer.
+- Extend eyecheck: **screenshot artifacts** + a Playwright-style visual diff; run it across ALL scapes.
 - A **"visual scorecard" pass in `/archimedes`** — before a premium/visual claim, require the
   scorecard be non-blank + within budget (encode their "no unverified screenshots" rule).
 - Mobile safe-area/touch-target audit of the tool bars.
