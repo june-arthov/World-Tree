@@ -32,6 +32,7 @@
       default: return 0xffd700;   // 3D_MODEL / gift — golden (the Dream Ball hue)
     }
   }
+  function hexCss(nColor) { var n = (nColor >>> 0) & 0xffffff; return '#' + ('000000' + n.toString(16)).slice(-6); }
 
   function mount(THREE, opts) {
     opts = opts || {};
@@ -132,7 +133,8 @@
     function bagRender() {
       var el = bagBuild(), a = inv();
       var rows = a.length ? a.map(function (it, i) {
-        return '<div class="row"><span class="nm">🌰 ' + esc(it.name) + ' <span class="ty">' + esc(it.type) + '</span></span><button class="dr" data-act="drop" data-i="' + i + '">🌱 drop here</button></div>';
+        var dot = '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + hexCss(seedColor(it.type)) + ';margin-right:5px;vertical-align:middle"></span>';
+        return '<div class="row"><span class="nm">' + dot + esc(it.name) + ' <span class="ty">' + esc(it.type) + '</span></span><button class="dr" data-act="drop" data-i="' + i + '">🌱 drop here</button></div>';
       }).join('') : '<div class="empty">empty — point a 🌰 seed to take one</div>';
       el.innerHTML = '<h4>🎒 Dream-Bag (' + a.length + ') <span class="x" data-act="close">✕</span></h4>' + rows;
     }
@@ -148,11 +150,16 @@
     var t = 0;
     function update() { t += 0.03; for (var id in byId) { var u = byId[id].g.userData; if (u.core) { u.core.rotation.y += 0.03; u.core.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); } byId[id].g.position.y += Math.sin(t * 1.5 + id.length) * 0.0008; } }
 
+    // B1 (plan 30) — cross-realm handoff: greet the carry so re-dropping a gift here is discoverable
+    var _greeted = false;
+    function greet() { if (_greeted) return; _greeted = true; var a = inv(); if (a.length) toast('🎒 you carry ' + a.length + ' Dream Seed' + (a.length > 1 ? 's' : '') + ' — 🌰 (🎒 Bag) to re-drop & gift them here'); }
+    try { setTimeout(greet, 3500); } catch (e) {}
+
     return { drop: drop, give: give, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
-      update: update, inventory: inv, showBag: showBag, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
+      update: update, inventory: inv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
   }
 
-  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, TYPES: TYPES };
+  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, hexCss: hexCss, TYPES: TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Dreamseeds = API;
 
   // ── self-test (node): `node dreamseeds.js` ──
@@ -166,7 +173,10 @@
     assert.strictEqual(seedColor('3D_MODEL'), 0xffd700);
     assert.strictEqual(seedColor('TEXT_NOTE'), 0x6fd8ff);
     assert.strictEqual(seedColor('MEDIA_LINK'), 0xc08bff);
+    assert.strictEqual(hexCss(0xffd700), '#ffd700');
+    assert.strictEqual(hexCss(0x6fd8ff), '#6fd8ff');
+    assert.strictEqual(hexCss(0x000000), '#000000');
     assert.strictEqual(typeof mount({}), 'object');                  // headless -> null
-    console.log('dreamseeds self-test: 8/8 OK');
+    console.log('dreamseeds self-test: 11/11 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

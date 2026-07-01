@@ -67,7 +67,7 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/glb.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=4"></script>
-<script src="/farmforge/lib/dreamseeds.js?v=2"></script>
+<script src="/farmforge/lib/dreamseeds.js?v=3"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -249,7 +249,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='seed'&&dreamseeds)dreamseeds.give(); else if(v==='bag'&&dreamseeds)dreamseeds.showBag(); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='seed'&&dreamseeds){var nm=ballCount>0?('Dreamball by '+MYNAME+' ('+ballCount+' orb'+(ballCount>1?'s':'')+')'):('Gift of '+MYNAME);dreamseeds.drop(Dreamseeds.makeItem('3D_MODEL',nm,{orbs:ballCount}));} else if(v==='bag'&&dreamseeds)dreamseeds.showBag(); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
