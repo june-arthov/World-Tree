@@ -55,8 +55,10 @@ users literally host the gathering in their living room.)
 ## Phases (MR — mixed reality)
 - **MR1 — `lib/xrmode.js` foundation.** Pure helpers (mode support → button set; session opts by
   mode) + the request/blend/restore logic. Self-tested. *(cold-buildable.)*
-- **MR2 — Wire the reference scape (roundtable).** Replace `enterVR()`/`#vrbtn` with `xr.buttons()`;
-  on MR enter hide fog + `env.setBackgroundVisible(false)`; keep a faint floor. Eyes-verify on Quest.
+- **MR2 — Reference scape (roundtable). ✅ SHIPPED (renderer alpha:true + xrmode + 🫧 button).**
+  VR path untouched; a 🫧 Passthrough button (shown only when immersive-ar is supported) calls
+  xrmode.enter('ar') → drops fog/bg + clearAlpha 0 + hides the env skydome (floor kept). Flatscreen
+  eyecheck still PASS; the MR visual is Juna's Quest eyes-pass.
 - **MR3 — Roll to the social scapes** (ballroom/starseed/dreamballforge/ballroomdevterm/farmforge),
   each choosing what to hide (dance floor? star? cockpit?).
 - **MR4 — Per-scape MR polish.** Optional grounding shadow, real-room-scale object placement, a
