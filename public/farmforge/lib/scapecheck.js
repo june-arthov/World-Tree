@@ -38,6 +38,18 @@
     if (presenting) parts.push('🥽');
     return { ok: ok, parts: parts, line: parts.join(' · ') };
   }
+  // roll up renderer.info into a perf/visual scorecard (adopted from threejs-game-skills QA:
+  // a live perf snapshot + a "blank/placeholder scene" signal — presenting but nothing drawn).
+  function scorecard(info, presenting){
+    info = info || {}; var r = info.render || {}, m = info.memory || {};
+    var calls = r.calls || 0, tris = r.triangles || 0, geos = m.geometries || 0, texs = m.textures || 0;
+    function k(nv){ return nv >= 1000 ? (Math.round(nv / 100) / 10) + 'k' : '' + nv; }
+    return { calls: calls, tris: tris, geos: geos, texs: texs,
+      blank: !!presenting && tris === 0,          // in VR/loaded but zero triangles = blank/placeholder
+      heavy: calls > 800,                          // runaway draw calls (perf budget signal)
+      line: '△' + k(tris) + ' ▦' + calls };
+  }
+
   // summarize a controllers() report as a short toast string
   function handLine(c){
     if (!c || !c.count) return '🖐 no controllers — move/look only';
@@ -55,6 +67,7 @@
     var wsOpen       = opts.wsOpen       || function(){ return false; };
     var peerCount    = opts.peerCount    || function(){ return 0; };
     var toast        = opts.toast        || function(m){ try { console.log('[scapecheck]', m); } catch(e){} };
+    var getInfo      = opts.getInfo      || null;   // optional: () => renderer.info  (enables the scorecard)
     var label        = opts.label        || 'scape';
 
     // chip
@@ -88,7 +101,8 @@
         'link  ' + (wsOpen()?'🔗 ok':'🔗 down') + '<br>' +
         'peers ' + peerCount() + ' here<br>' +
         'hands ' + (caps ? (caps.handTracking?'🖐 finger-tracking':'🎮 controllers') : (isPresenting()?'…':'—')) + '<br>' +
-        'mode  ' + (isPresenting()?'🥽 VR':(caps?'':'flat'));
+        'mode  ' + (isPresenting()?'🥽 VR':(caps?'':'flat')) +
+        (getInfo ? (function(){ var sc = scorecard(getInfo(), isPresenting()); return '<br>draws ' + sc.calls + (sc.heavy?' ⚠':'') + '<br>tris  ' + sc.tris + (sc.blank?' ⚠blank':'') + '<br>tex   ' + sc.texs + ' · geo ' + sc.geos; })() : '');
     }
 
     // own fps counter (independent of host loop)
@@ -133,8 +147,11 @@
       }
       var h = health({ fps: fps, peers: peerCount(), wsOpen: wsOpen(), presenting: pres });
       var handTxt = handReport ? (' · ' + handLine(handReport)) : '';
-      chip.textContent = '🩺 ' + label + ' ' + h.line + handTxt;
-      chip.style.borderColor = h.ok ? 'rgba(111,216,255,.3)' : 'rgba(255,90,133,.6)';
+      var sc = getInfo ? scorecard(getInfo(), pres) : null;
+      var scTxt = sc ? (' · ' + sc.line + (sc.blank ? '⚠blank' : (sc.heavy ? '⚠draws' : ''))) : '';
+      chip.textContent = '🩺 ' + label + ' ' + h.line + scTxt + handTxt;
+      chip.style.borderColor = (h.ok && !(sc && (sc.blank || sc.heavy))) ? 'rgba(111,216,255,.3)' : 'rgba(255,90,133,.6)';
+      if (sc && sc.blank) { try { console.warn('[scapecheck] scene renders 0 triangles while presenting — blank/placeholder?'); } catch(e){} }
       renderDetail();
       if (!h.ok) { try { console.warn('[scapecheck] unstable:', h.line); } catch(e){} }
       return h;
@@ -144,7 +161,7 @@
     return { sample: sample, checkHands: checkHands, stop: function(){ clearInterval(iv); }, chip: chip };
   }
 
-  var API = { controllers: controllers, health: health, handLine: handLine, mount: mount };
+  var API = { controllers: controllers, health: health, handLine: handLine, scorecard: scorecard, mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.ScapeCheck = API;
 
   // ── self-test (node only): `node scapecheck.js` ──
@@ -160,6 +177,13 @@
     assert.match(handLine(a), /L✓ R✓/);
     assert.match(handLine(controllers([])), /no controllers/);
     assert.match(handLine(controllers([{handedness:'left'}])), /L✓ R✗/);
-    console.log('scapecheck self-test: 9/9 OK');
+    // scorecard: perf snapshot + blank/heavy signals
+    var sc = scorecard({ render:{ calls:48, triangles:12000 }, memory:{ geometries:10, textures:5 } }, false);
+    assert.strictEqual(sc.calls, 48); assert.strictEqual(sc.tris, 12000); assert.strictEqual(sc.line, '△12k ▦48');
+    assert.strictEqual(sc.blank, false); assert.strictEqual(sc.heavy, false);
+    assert.strictEqual(scorecard({ render:{ calls:0, triangles:0 } }, true).blank, true);   // presenting + 0 tris = blank
+    assert.strictEqual(scorecard({ render:{ calls:900, triangles:5 } }, false).heavy, true); // runaway draws
+    assert.strictEqual(scorecard({}).line, '△0 ▦0');
+    console.log('scapecheck self-test: 14/14 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

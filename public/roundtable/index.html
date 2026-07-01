@@ -77,7 +77,7 @@
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
-<script src="/farmforge/lib/scapecheck.js?v=4"></script>
+<script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/vendor/RGBELoader.js?v=1"></script>
@@ -229,7 +229,7 @@
       if(window.Chime)Chime.unlock();
       checkVR();connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
-      if(window.ScapeCheck)ScapeCheck.mount({label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+      if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.ReadAloud)ReadAloud.mount({toast:toast});
       if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
