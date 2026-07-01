@@ -18,7 +18,7 @@ Builds on: `rnd/DREAMBALLS-MASTER.md` (Keystone 3/4), `server/ws/transfer-store.
 - **Gap:** the seed's `data` is thin (a name + notes). It can't yet hold the actual *creation*
   (a composed dreamball / GLB), and portal traversal is a full page reload (voice re-establishes).
 
-## ═══ PART A — Asset-backed Dream Seeds (Keystone 3½) ═══
+## ═══ PART A — Asset-backed Dream Seeds (Keystone 3½) — ✅ SHIPPED (9b61bb9 + 00a5057) ═══
 **Goal:** a seed can BE a creation — a composed dreamball or an uploaded model — that renders as
 its real geometry and travels intact.
 
@@ -66,5 +66,5 @@ reload · reuse glb.js + the upload seam + doors/portals · verify every step wi
 
 ## Phase order
 ~~DS-core (authoritative transfer)~~ ✅ · ~~bag + cross-world re-drop~~ ✅ · **B1 arrival greeting** ✅
-→ **A (asset-backed seeds)** = next real build (needs the upload seam wired into dreamseeds) →
+→ ~~**A (asset-backed seeds)**~~ ✅ shipped (server accepts GLB + glb.exportBuffer/loadURL + dreamseeds renders assetUrl + composer seals→uploads→drops; rolled to all scapes) →
 **B2 gift-on-arrival** (cheap) → B4 realm chest → B3 voice continuity (only with SPA realms).
