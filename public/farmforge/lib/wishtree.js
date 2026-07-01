@@ -85,6 +85,8 @@
     function answer(g) {
       var u = g.userData; if (u.granted) { toast('🌿 already granted'); return; }
       u.granted = true; u.core.material.color.setHex(0x2effa0); u.core.material.opacity = 1;
+      // WT2 — write the answer back so BOOP's next sort moves it off the board (the tribe fulfils it)
+      try { fetch('/api/wishlist/' + encodeURIComponent(u.wish.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'done' }) }); } catch (e) {}
       try { onAnswer(u.wish); } catch (e) {}
       try { narrate('answered', u.wish); } catch (e) {}
       toast('🌿 you answered "' + String(u.wish.title || 'a wish').slice(0, 30) + '" — it blooms');
