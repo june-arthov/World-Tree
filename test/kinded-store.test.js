@@ -26,11 +26,26 @@ test('apply: remove deletes; remove of missing is a no-op (no change)', () => {
   assert.strictEqual(ks.apply(m, 'remove', { id: 'nope', kind: 'wish' }), false);
 });
 
-test('apply: rejects objects without id or kind (legacy spawn/move/delete pass through untouched)', () => {
+test('apply: rejects objects without id, and ADD without kind (legacy spawn/move/delete pass through)', () => {
   const m = Object.create(null);
-  assert.strictEqual(ks.apply(m, 'add', { uuid: 'x', position: [0, 0, 0] }), false); // legacy shape
+  assert.strictEqual(ks.apply(m, 'add', { uuid: 'x', position: [0, 0, 0] }), false); // legacy shape (no id/kind)
+  assert.strictEqual(ks.apply(m, 'add', { id: 'x', position: [0, 0, 0] }), false);   // add MUST declare a kind
   assert.strictEqual(ks.apply(m, 'move', { id: 'w1', kind: 'wish' }), false);        // unknown action
   assert.strictEqual(Object.keys(m).length, 0);
+});
+
+test('apply: kindless UPDATE patches an existing record (edit.js move persists), ignored if untracked', () => {
+  const m = Object.create(null);
+  ks.apply(m, 'add', { id: 'n1', kind: 'node', pos: [0, 0, 0], label: 'A' });
+  // edit.js broadcasts a move as {id,pos,rot,scale} with NO kind:
+  assert.strictEqual(ks.apply(m, 'update', { id: 'n1', pos: [5, 1, 2], scale: 2 }), true);
+  assert.deepStrictEqual(m.n1.pos, [5, 1, 2]);   // moved position persisted
+  assert.strictEqual(m.n1.scale, 2);
+  assert.strictEqual(m.n1.kind, 'node');         // kind preserved from the add
+  assert.strictEqual(m.n1.label, 'A');           // untouched field preserved
+  // a kindless update of something never added is ignored (e.g. an editor scene object):
+  assert.strictEqual(ks.apply(m, 'update', { id: 'ghost', pos: [1, 1, 1] }), false);
+  assert.strictEqual(m.ghost, undefined);
 });
 
 test('apply: skips absurdly large payloads', () => {

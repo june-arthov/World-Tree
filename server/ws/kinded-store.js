@@ -35,7 +35,7 @@ function load(dir, slug) {
 
 // Pure: mutate `map` for one event. Returns true if the map changed.
 function apply(map, action, od) {
-  if (!map || !od || !od.id || !od.kind) return false;
+  if (!map || !od || !od.id) return false;
   const id = String(od.id);
   if (action === 'remove') {
     if (!map[id]) return false;
@@ -43,6 +43,12 @@ function apply(map, action, od) {
     return true;
   }
   if (action === 'add' || action === 'update') {
+    // An ADD must declare its kind (that's how we know it's a farmforge kinded object, not a legacy
+    // editor object). An UPDATE may be kindless — edit.js broadcasts moves/scales as
+    // {id,pos,rot,scale} with NO kind — so it PATCHES an already-tracked record (we keep the kind
+    // from the add). This is what makes a moved shared object persist for late joiners.
+    if (action === 'add' && !od.kind) return false;
+    if (action === 'update' && !map[id]) return false;     // update of an untracked object -> ignore (legacy)
     let s; try { s = JSON.stringify(od); } catch (e) { return false; }
     if (s.length > MAX_OBJ_BYTES) return false;            // don't persist giant payloads
     map[id] = (action === 'update') ? Object.assign({}, map[id] || {}, od) : od;
