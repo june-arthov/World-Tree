@@ -367,7 +367,7 @@
   function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
 
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=voiceLinks();
-    $('stat').innerHTML='⭕ Round Table · '+(netReady?(inS+'/'+inR+' seated'):'seeking…')+' · '+(voiceOn?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
+    $('stat').innerHTML='⭕ Round Table · '+(netReady?(inS+'/'+inR+' seated'):'seeking…')+' · '+((voice&&voice.isOn())?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
     var names=[MYNAME+' <span style="opacity:.6">(you)</span>'];for(var pk in peers){if(peers[pk].g.visible)names.push(peers[pk].name||'dreamer');}
     $('roster').innerHTML='👥 <b>'+names.length+'</b> at the table · '+names.join(' · ');
     if(plaque)plaque.setLines(['👥 '+names.length+' at the table','the meeting made visible']);}

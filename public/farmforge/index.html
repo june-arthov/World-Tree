@@ -152,7 +152,7 @@
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
-<script src="/farmforge/lib/scapecheck.js?v=4"></script>
+<script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
@@ -753,7 +753,7 @@
       var inScape=0, inRoom=0; for(var k in peers){ inRoom++; if(peers[k].g.visible) inScape++; }
       var wsOK = ws && ws.readyState===1, vlinks=voiceLinks();
       $('stat').innerHTML = '🌾 Pryor Farms · ' + (netReady?(inScape+'/'+inRoom+' dreamers'):'seeking…')
-        + ' · ' + (voiceOn?('🎙'+vlinks):(CAPS.mic?'🎙off':'🎙n/a')) + ' · ' + (wsOK?'🔗ok':'🔗down')
+        + ' · ' + ((voice&&voice.isOn())?('🎙'+vlinks):(CAPS.mic?'🎙off':'🎙n/a')) + ' · ' + (wsOK?'🔗ok':'🔗down')
         + ' · ' + (renderer.xr.isPresenting?'🥽':CAPS.device);
       // roster: who's in the scape (count + names)
       var names=[MYNAME+' <span style="opacity:.6">(you)</span>'];
