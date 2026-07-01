@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🗣 Council Voices — guides of Xibu Dojo</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{min-height:100%;background:radial-gradient(1200px 700px at 50% 0%,#141033,#05060d 70%);color:#e8eefc;font:15px/1.55 system-ui,sans-serif;}
+  header{padding:18px 16px 6px;text-align:center;}
+  h1{font-size:clamp(1.4rem,4.5vw,2.1rem);font-weight:800;background:linear-gradient(90deg,#ffd86a,#9effa0,#c08bff,#6fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:#9fb0c8;font-size:.85rem;margin-top:2px;}
+  .bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0;}
+  .bar button{cursor:pointer;border:1px solid #3a3d6a;background:#171a35;color:#cfe0ff;border-radius:11px;padding:9px 14px;font-weight:700;font-size:.85rem;}
+  .bar button.on{background:linear-gradient(#9effa0,#3fb87e);color:#052012;border-color:#cfffe0;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;padding:8px 16px 40px;max-width:1100px;margin:0 auto;}
+  .card{background:rgba(12,14,30,.9);border:1px solid var(--c,#3a3d6a);border-radius:16px;padding:14px;display:flex;flex-direction:column;box-shadow:0 10px 34px rgba(0,0,0,.5);}
+  .card h3{font-size:1.05rem;display:flex;align-items:center;gap:8px;}
+  .card h3 .em{font-size:1.5rem;filter:drop-shadow(0 0 10px var(--c));}
+  .creed{color:#8fa0c8;font-size:.78rem;font-style:italic;margin:3px 0 8px;}
+  .log{flex:1;min-height:96px;max-height:210px;overflow:auto;background:rgba(5,8,18,.6);border:1px solid #232748;border-radius:10px;padding:8px;font-size:.86rem;display:flex;flex-direction:column;gap:6px;}
+  .log .u{color:#bcd6e6;align-self:flex-end;text-align:right;}
+  .log .a{color:var(--c,#e8eefc);}
+  .row{display:flex;gap:6px;margin-top:8px;}
+  .row input{flex:1;min-width:0;background:#0c0f22;border:1px solid #2a2e52;border-radius:9px;padding:9px 10px;color:#e8eefc;font-size:.86rem;}
+  .row button{cursor:pointer;border:1px solid #2a2e52;background:#161a38;color:#cfe0ff;border-radius:9px;padding:0 12px;font-size:1rem;}
+  .row button.mic.on{background:#c0327f;color:#fff;border-color:#ff9ad0;}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗣 The Council Voices</h1>
+  <div class="sub">the soul-avatars of Xibu Dojo — ask them of the wishing trees, the wishballz, and sharing scenes. (voices via your browser; Merlin answers for real.)</div>
+  <div class="bar">
+    <button id="induct">🎓 Induct the cadets</button>
+    <button id="mute" class="on">🔊 voices on</button>
+    <span class="sub" id="cap"></span>
+  </div>
+</header>
+<div class="grid" id="grid"></div>
+
+<script src="/farmforge/lib/councilvoices.js?v=1"></script>
+<script src="/farmforge/lib/fadehaiku.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = Councilvoices.mount({ toast:function(m){ var c=document.getElementById('cap'); if(c){c.textContent=m; clearTimeout(c._x); c._x=setTimeout(function(){c.textContent='';},2200);} } });
+  var speakOn = true, hue = { percy:'#ffd86a', xibu:'#9effa0', alethia:'#ff9a6a', merlin:'#c08bff', archimedes:'#8fd8ff', drxr:'#6fe0c0' };
+
+  // canned dojo-lore for the non-Merlin heroes, routed by what the cadet asks
+  var LORE = {
+    wish: [ 'A wish is a leaf on the World-Tree. Plant one, then answer another dreamer’s — when it blooms, you are paired to co-create.',
+            'Tap a leaf on the wishing tree to read it; tap again to answer it — it turns green, and a seed is gifted. That is the dance.' ],
+    ball: [ 'A wishball — a Dream Seed — is a creation made to give. Compose it, seal it, drop it; another takes it. The server grants ONE owner, so it never duplicates.',
+            'Carry a seed in your dream-bag across worlds; re-drop it anywhere to gift it. What you make, you can share.' ],
+    share:[ 'When you place an object, it persists and returns for everyone — even after you move it. Reality stays consistent, whoever arrives.',
+            'Only one dreamer can pick up a dropped thing; the rest are gently told “another took it first.” No dupes, no lost work.' ],
+    guide:[ 'Welcome, cadet. Build for the meeting — small, verified, together. Question always.',
+            'The way is simple: make a wish, answer a wish, share what you make. The tree grows by people answering each other.' ]
+  };
+  function theme(t){ t=(t||'').toLowerCase(); if(/wish|tree|leaf/.test(t))return 'wish'; if(/ball|seed|dreamball|compose/.test(t))return 'ball'; if(/shar|object|stab|move|persist|drop|pick/.test(t))return 'share'; return 'guide'; }
+  function cannedReply(key,text){ var arr=LORE[theme(text)]; return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function reply(key,text,cb){
+    if(key==='merlin'){
+      fetch('/api/merlin/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,username:'cadet'})})
+        .then(function(r){return r.json();}).then(function(j){ cb((j&&j.text)||'… the architect is silent. Try again.'); })
+        .catch(function(){ cb('the world-tree channel is quiet — ask me again in-world (@merlin).'); });
+      return;
+    }
+    cb(cannedReply(key,text));
+  }
+
+  var cards={};
+  function addMsg(key,who,txt){ var c=cards[key]; if(!c)return; var d=document.createElement('div'); d.className=who; d.textContent=(who==='u'?'you: ':'')+txt; c.log.appendChild(d); c.log.scrollTop=c.log.scrollHeight; }
+  function send(key,text){ text=(text||'').trim(); if(!text)return; addMsg(key,'u',text); reply(key,text,function(ans){ addMsg(key,'a',ans); if(speakOn)cv.speak(key,ans); }); }
+
+  cv.profiles().forEach(function(p){
+    var el=document.createElement('div'); el.className='card'; el.style.setProperty('--c',hue[p.key]||'#6fd8ff');
+    el.innerHTML='<h3><span class="em">'+p.emoji+'</span> '+p.name+'</h3><div class="creed">“'+p.creed+'”</div>'+
+      '<div class="log"></div>'+
+      '<div class="row"><input placeholder="ask '+p.name+'…" /><button class="mic" title="talk">🎙</button><button class="send" title="send">➤</button></div>';
+    document.getElementById('grid').appendChild(el);
+    var log=el.querySelector('.log'), inp=el.querySelector('input'), mic=el.querySelector('.mic'), snd=el.querySelector('.send');
+    cards[p.key]={log:log};
+    snd.addEventListener('click',function(){ send(p.key,inp.value); inp.value=''; });
+    inp.addEventListener('keydown',function(e){ if(e.key==='Enter'){ send(p.key,inp.value); inp.value=''; } });
+    mic.addEventListener('click',function(){ mic.classList.add('on'); cv.listen(function(t){ mic.classList.remove('on'); if(t){ inp.value=t; send(p.key,t); inp.value=''; } }); setTimeout(function(){mic.classList.remove('on');},6000); });
+  });
+
+  document.getElementById('mute').addEventListener('click',function(){ speakOn=!speakOn; this.classList.toggle('on',speakOn); this.textContent=speakOn?'🔊 voices on':'🔇 muted'; if(!speakOn)cv.stop(); });
+  document.getElementById('induct').addEventListener('click',function(){
+    var ps=cv.profiles(), i=0;
+    (function greet(){ if(i>=ps.length)return; var p=ps[i++]; var line=p.name+' — '+p.creed; addMsg(p.key,'a',line); if(speakOn)cv.speak(p.key,line); setTimeout(greet,speakOn?3200:400); })();
+  });
+  document.getElementById('cap').textContent = (cv.hasTTS?'🔊 speech ready':'no TTS') + (cv.hasSTT?' · 🎙 mic ready':' · no mic');
+})();
+</script>
+</body>
+</html>

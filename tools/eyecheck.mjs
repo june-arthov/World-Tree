@@ -21,7 +21,8 @@ const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const CHROME = process.env.CHROME || '/usr/bin/chromium';
 const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
 // every three.js scape under public/ (loads three.min.js); `all` or no-arg sweeps them all
-const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
+const DOM_OK = ['voices'];   // 2D DOM pages (no 3D canvas) — pass on console-clean
+const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
 const argv = process.argv.slice(2).filter(a => a !== 'all');
 const SCAPES = argv.length ? argv : ALL;
 try { mkdirSync(SHOTDIR, { recursive: true }); } catch (e) { /* ok */ }
@@ -71,7 +72,8 @@ async function checkScape(browser, scape) {
     const blank = /⚠blank/.test(chip), heavy = /⚠draws/.test(chip);
     const triM = chip.match(/△([\d.]+)(k?)/);
     const tris = triM ? (parseFloat(triM[1]) * (triM[2] === 'k' ? 1000 : 1)) : (canvases > 0 ? -1 : 0);
-    const rendered = canvases > 0 && !blank && tris !== 0;
+    const domPage = DOM_OK.includes(scape);
+    const rendered = domPage ? true : (canvases > 0 && !blank && tris !== 0);
     if (info.gated) { verdict = errors.length === 0 ? 'GATED' : 'FAIL'; note = (info.gate || 'gated') + ' (console ' + (errors.length ? errors.length + ' errors)' : 'clean)'); }
     else if (errors.length === 0 && rendered && !heavy) verdict = 'PASS';
     else if (errors.length === 0 && rendered && heavy) { verdict = 'WARN'; note = 'high draw calls'; }
