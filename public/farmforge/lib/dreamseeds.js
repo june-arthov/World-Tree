@@ -106,6 +106,7 @@
         if (m.owner && m.owner === selfId()) {                 // I won it
           if (item) { item = JSON.parse(JSON.stringify(item)); item.itemId = m.id; item.acquiredAt = new Date().toISOString(); item.source = 'high_potential'; var a = inv(); a.push(item); setInv(a); }
           if (root.Chime) root.Chime.summon();
+          if (bagEl && bagEl.classList.contains('show')) bagRender();
           toast('🤝 High Potential — you received ' + ((item && item.name) || 'a Dream Seed') + ' (🎒 ' + inv().length + ')');
         }
       } else if (m.action === 'denied') {
@@ -113,8 +114,36 @@
       }
     }
 
-    function showBag() { var a = inv(); if (!a.length) { toast('🎒 your dream-bag is empty — take a 🌰 seed'); return; }
-      toast('🎒 ' + a.length + ': ' + a.slice(-5).map(function (it) { return it.name; }).join(', ')); }
+    // ── the dream-bag: a real player-owned inventory panel you can re-drop FROM (cross-world carry) ──
+    var bagEl = null;
+    function bagBuild() {
+      if (bagEl) return bagEl;
+      var css = document.createElement('style');
+      css.textContent = '#wt-bag{position:fixed;right:14px;top:64px;z-index:2147483640;display:none;width:min(92vw,300px);max-height:70vh;overflow:auto;background:rgba(10,14,22,.97);border:1px solid rgba(255,215,0,.4);border-radius:12px;padding:12px;color:#eaf3ff;font:13px ui-monospace,monospace;box-shadow:0 14px 44px rgba(0,0,0,.6);}#wt-bag.show{display:block;}#wt-bag h4{margin:0 0 8px;font-size:13px;color:#ffd700;display:flex;justify-content:space-between;}#wt-bag .x{cursor:pointer;color:#9fb0c8;}#wt-bag .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid #1d2740;}#wt-bag .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}#wt-bag .ty{color:#6a8299;font-size:10px;}#wt-bag button.dr{cursor:pointer;border:1px solid #3a3d2a;border-radius:7px;background:linear-gradient(#ffd700,#caa000);color:#241a00;font-weight:800;padding:5px 9px;}#wt-bag .empty{color:#6a8299;padding:8px 2px;}';
+      document.head.appendChild(css);
+      bagEl = document.createElement('div'); bagEl.id = 'wt-bag'; document.body.appendChild(bagEl);
+      bagEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-act]'); if (!b) return;
+        if (b.dataset.act === 'close') { bagEl.classList.remove('show'); return; }
+        if (b.dataset.act === 'drop') { dropFromBag(parseInt(b.dataset.i, 10)); }
+      });
+      return bagEl;
+    }
+    function bagRender() {
+      var el = bagBuild(), a = inv();
+      var rows = a.length ? a.map(function (it, i) {
+        return '<div class="row"><span class="nm">🌰 ' + esc(it.name) + ' <span class="ty">' + esc(it.type) + '</span></span><button class="dr" data-act="drop" data-i="' + i + '">🌱 drop here</button></div>';
+      }).join('') : '<div class="empty">empty — point a 🌰 seed to take one</div>';
+      el.innerHTML = '<h4>🎒 Dream-Bag (' + a.length + ') <span class="x" data-act="close">✕</span></h4>' + rows;
+    }
+    function esc(s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]; }); }
+    function dropFromBag(i) {
+      var a = inv(); if (i < 0 || i >= a.length) return;
+      var it = a.splice(i, 1)[0]; setInv(a);          // take it out of the bag…
+      drop(it);                                         // …and re-materialise it in THIS world (carry across portals)
+      bagRender();
+    }
+    function showBag() { bagRender(); var el = bagBuild(); el.classList.toggle('show'); }
 
     var t = 0;
     function update() { t += 0.03; for (var id in byId) { var u = byId[id].g.userData; if (u.core) { u.core.rotation.y += 0.03; u.core.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); } byId[id].g.position.y += Math.sin(t * 1.5 + id.length) * 0.0008; } }
