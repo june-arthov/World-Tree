@@ -80,6 +80,33 @@
       build(od); try { send('add', od); } catch (e) {}
       if (root.Chime) root.Chime.ping(); toast('🖼 posted to the shared wall');
     }
+    // upload an image straight from the device -> /uploads/<file> (same-origin, no CORS taint) -> post it
+    function postFile() {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (f.size > 20 * 1024 * 1024) { toast('image too big (max 20MB)'); return; }
+        toast('🖼 uploading ' + f.name + '…');
+        var rd = new FileReader();
+        rd.onload = function () {
+          var b64 = String(rd.result).split(',')[1] || '';
+          fetch('/api/public/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, mime: f.type || 'image/png', dataBase64: b64 }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (j && j.url) post(j.url); else toast('upload failed: ' + ((j && j.error) || '?')); })
+            .catch(function () { toast('upload failed'); });
+        };
+        rd.onerror = function () { toast('read failed'); };
+        rd.readAsDataURL(f);
+      };
+      inp.click();
+    }
+    // one affordance: paste a URL, or leave blank to upload from your device
+    function postPrompt() {
+      var u = prompt('🖼 image URL to post on the shared wall — or leave blank to upload from your device:');
+      if (u === null) return;                 // cancelled
+      u = u.trim(); if (u) { post(u); return; }
+      postFile();
+    }
 
     function pick(raycaster) {
       var meshes = []; for (var k in items) meshes.push(items[k].mesh);
@@ -103,7 +130,7 @@
       return true;
     }
 
-    return { post: post, onObject: onObject, tapRay: tapRay, tapNDC: tapNDC,
+    return { post: post, postFile: postFile, postPrompt: postPrompt, onObject: onObject, tapRay: tapRay, tapNDC: tapNDC,
       count: function () { var c = 0; for (var i in items) c++; return c; }, group: group };
   }
 

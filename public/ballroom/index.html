@@ -82,7 +82,7 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/glb.js?v=2"></script>
 <script src="/farmforge/lib/dreamseeds.js?v=6"></script>
-<script src="/farmforge/lib/mediawall.js?v=1"></script>
+<script src="/farmforge/lib/mediawall.js?v=2"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=1"></script>
@@ -149,7 +149,7 @@
     cv.addEventListener('click',function(e){if(dmoved||!_wray)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;_wray.setFromCamera({x:nx,y:ny},camera);if(mediawall&&mediawall.tapRay(_wray))return;if(dreamseeds&&dreamseeds.tapRay(_wray))return;if(wishdance)wishdance.tapRay(_wray);});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
-    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='sparkle')sparkle();else if(b.dataset.t==='oracle'&&oracle)oracle.open();else if(b.dataset.t==='media'&&mediapanel){var u=prompt('🖼 image URL (blank = share your screen):');if(u===null){}else if(u.trim())mediapanel.imageURL(u.trim());else mediapanel.shareScreen();}else if(b.dataset.t==='wish'&&wishdance){var w=prompt('🌱 plant a wish (a dreamer can answer it):');if(w&&w.trim())wishdance.plant(w.trim());}else if(b.dataset.t==='seed'&&dreamseeds)dreamseeds.give();else if(b.dataset.t==='bag'&&dreamseeds)dreamseeds.showBag();else if(b.dataset.t==='wall'&&mediawall){var wu=prompt('🖼 image URL to post on the shared wall:');if(wu&&wu.trim())mediawall.post(wu.trim());}else if(b.dataset.t==='chat'&&chat)chat.toggle();});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='sparkle')sparkle();else if(b.dataset.t==='oracle'&&oracle)oracle.open();else if(b.dataset.t==='media'&&mediapanel){var u=prompt('🖼 image URL (blank = share your screen):');if(u===null){}else if(u.trim())mediapanel.imageURL(u.trim());else mediapanel.shareScreen();}else if(b.dataset.t==='wish'&&wishdance){var w=prompt('🌱 plant a wish (a dreamer can answer it):');if(w&&w.trim())wishdance.plant(w.trim());}else if(b.dataset.t==='seed'&&dreamseeds)dreamseeds.give();else if(b.dataset.t==='bag'&&dreamseeds)dreamseeds.showBag();else if(b.dataset.t==='wall'&&mediawall){mediawall.postPrompt();}else if(b.dataset.t==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
