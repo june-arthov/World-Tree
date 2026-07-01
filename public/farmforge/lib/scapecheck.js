@@ -102,14 +102,19 @@
         'peers ' + peerCount() + ' here<br>' +
         'hands ' + (caps ? (caps.handTracking?'🖐 finger-tracking':'🎮 controllers') : (isPresenting()?'…':'—')) + '<br>' +
         'mode  ' + (isPresenting()?'🥽 VR':(caps?'':'flat')) +
-        (getInfo ? (function(){ var sc = scorecard(getInfo(), isPresenting()); return '<br>draws ' + sc.calls + (sc.heavy?' ⚠':'') + '<br>tris  ' + sc.tris + (sc.blank?' ⚠blank':'') + '<br>tex   ' + sc.texs + ' · geo ' + sc.geos; })() : '');
+        (lastSc ? ('<br>draws ' + lastSc.calls + (lastSc.heavy?' ⚠':'') + '<br>tris  ' + lastSc.tris + (lastSc.blank?' ⚠blank':'') + '<br>tex   ' + lastSc.texs + ' · geo ' + lastSc.geos) : '');
     }
 
-    // own fps counter (independent of host loop)
+    // own fps counter (independent of host loop) + per-window PEAK of renderer.info.
+    // Peak (not instantaneous) because scapes with a post-processing composer leave
+    // renderer.info.render reflecting the final fullscreen pass (~1 triangle) — the peak across
+    // the window captures the real scene pass instead.
     var frames = 0, fps = 0, last = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+    var peakTris = 0, peakCalls = 0, lastSc = null;
     function rafTick(now){
       frames++;
       if (now - last >= 1000){ fps = frames * 1000 / (now - last); frames = 0; last = now; }
+      if (getInfo){ try { var ri = getInfo(); if (ri && ri.render){ if (ri.render.triangles > peakTris) peakTris = ri.render.triangles; if (ri.render.calls > peakCalls) peakCalls = ri.render.calls; } } catch(e){} }
       if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(rafTick);
     }
     if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(rafTick);
@@ -147,7 +152,8 @@
       }
       var h = health({ fps: fps, peers: peerCount(), wsOpen: wsOpen(), presenting: pres });
       var handTxt = handReport ? (' · ' + handLine(handReport)) : '';
-      var sc = getInfo ? scorecard(getInfo(), pres) : null;
+      var sc = getInfo ? scorecard({ render: { calls: peakCalls, triangles: peakTris }, memory: (getInfo().memory || {}) }, pres) : null;
+      lastSc = sc; peakTris = 0; peakCalls = 0;                 // reset the peak for the next window
       var scTxt = sc ? (' · ' + sc.line + (sc.blank ? '⚠blank' : (sc.heavy ? '⚠draws' : ''))) : '';
       chip.textContent = '🩺 ' + label + ' ' + h.line + scTxt + handTxt;
       chip.style.borderColor = (h.ok && !(sc && (sc.blank || sc.heavy))) ? 'rgba(111,216,255,.3)' : 'rgba(255,90,133,.6)';
