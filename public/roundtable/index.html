@@ -93,7 +93,7 @@
 <script src="/farmforge/lib/wishdance.js?v=2"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/glb.js?v=2"></script>
-<script src="/farmforge/lib/dreamseeds.js?v=5"></script>
+<script src="/farmforge/lib/dreamseeds.js?v=6"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
@@ -243,6 +243,7 @@
       if(window.Wishdance)wishdance=Wishdance.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,selfId:function(){return myId;},toast:toast,camera:function(){return camera;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},narrate:function(ev,info){if(guides){var l=Wishdance.narrateLine(ev,info);guides.say(l[0],l[1]);}}});
       // Dream Seeds (Keystone-3): drop/receive High Potentials here too — the cross-world gift economy
       if(window.Dreamseeds)dreamseeds=Dreamseeds.mount(THREE,{scene:scene,scape:SCAPE,selfId:function(){return myId;},name:MYNAME,camera:function(){return camera;},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},pickup:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildDreamPickup(id)));}});
+      if(dreamseeds)dreamseeds.chest([2.6,0.4,1.6]);   // B4 shared Dream Chest
       if(window.Seating)seating=Seating.mount(THREE,{scene:scene,dolly:dolly,n:SEAT_N,radius:SEAT_R,seatY:SEAT_Y,name:MYNAME,selfId:function(){return myId;},toast:toast,setYaw:function(y){yaw=y;},sendClaim:function(u,c,nm){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildClaim(u,c,nm)));},sendRelease:function(u){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildRelease(u)));}});
       // MB2 hover-lift: brighten/lift interactive objects on hover (sprite-free roots + seat cushions only)
       if(window.HoverLift)hoverlift=HoverLift.mount(THREE,{toast:toast,targets:function(){var t=[];if(envBtn)t.push(envBtn);if(radio&&radio.object)t.push(radio.object);if(termconsole&&termconsole.object)t.push(termconsole.object);if(seating&&seating.seats)for(var i=0;i<seating.seats.length;i++)t.push(seating.seats[i].userData.cushion);return t;}});

@@ -33,6 +33,9 @@
     }
   }
   function hexCss(nColor) { var n = (nColor >>> 0) & 0xffffff; return '#' + ('000000' + n.toString(16)).slice(-6); }
+  // pure: the k-th deposit slot on a ring around a chest centre (B4 realm chest)
+  function ringPos(center, k, r) { center = center || [0, 0, 0]; var a = (k || 0) * 0.8; r = r || 0.5;
+    return [ +(center[0] + Math.cos(a) * r).toFixed(2), +(center[1] + 0.4).toFixed(2), +(center[2] + Math.sin(a) * r).toFixed(2) ]; }
 
   function mount(THREE, opts) {
     opts = opts || {};
@@ -87,10 +90,36 @@
 
     function frontPos() { var c = camGet(); if (!c) return [0, 1.4, -1.4]; var p = c.getWorldPosition(new THREE.Vector3()), dr = c.getWorldDirection(new THREE.Vector3()); p.add(dr.multiplyScalar(1.4)); return [+p.x.toFixed(2), +Math.max(0.6, p.y).toFixed(2), +p.z.toFixed(2)]; }
 
+    // ── B4 (plan 30): a per-scape shared Dream Chest — deposit gifts into it, others take them ──
+    var chest = null, chestLbl = null, chestTex = null;
+    function chestCount() { if (!chest) return 0; var c = 0, cp = chest.position; for (var id in byId) { var p = byId[id].g.position, dx = p.x - cp.x, dy = p.y - cp.y, dz = p.z - cp.z; if (dx * dx + dy * dy + dz * dz < 2.25) c++; } return c; }
+    function chestLabelDraw() { if (!chestTex) return; var x = chestTex.image.getContext('2d'); x.clearRect(0, 0, 256, 64); x.fillStyle = 'rgba(8,12,20,.6)'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#ffd700'; x.font = '20px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🎁 Dream Chest · ' + chestCount(), 128, 32); chestTex.needsUpdate = true; }
+    function makeChest(pos) {
+      if (chest) return chest; pos = pos || [0, 0.4, 0];
+      var g = new THREE.Group(); g.position.set(pos[0], pos[1], pos[2]);
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.42, 0.5), new THREE.MeshStandardMaterial({ color: 0x6a4a20, metalness: 0.5, roughness: 0.5, emissive: 0x2a1a06, emissiveIntensity: 0.5 })));
+      var lid = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.14, 0.54), new THREE.MeshStandardMaterial({ color: 0x8a6a30, metalness: 0.6, roughness: 0.4 })); lid.position.y = 0.28; g.add(lid);
+      var glow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending })); glow.position.y = 0.1; g.add(glow);
+      var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; chestTex = new THREE.CanvasTexture(cv);
+      chestLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: chestTex, transparent: true, depthTest: false })); chestLbl.scale.set(1.3, 0.32, 1); chestLbl.position.y = 0.7; g.add(chestLbl);
+      g.userData = { chest: true };
+      chest = g; group.add(g); chestLabelDraw(); return g;
+    }
+    function depositNewest() {
+      if (!chest) { toast('no Dream Chest here'); return; }
+      var a = inv(); if (!a.length) { toast('🎒 bag empty — nothing to deposit'); return; }
+      var it = a.splice(a.length - 1, 1)[0]; setInv(a);
+      var cp = chest.position;
+      drop(it, ringPos([cp.x, cp.y, cp.z], chestCount(), 0.5));   // materialise it at the chest for anyone to take
+      if (root.Chime) root.Chime.ping();
+      toast('🎁 deposited ' + it.name + ' into the Dream Chest');
+      if (bagEl && bagEl.classList.contains('show')) bagRender(); chestLabelDraw();
+    }
+
     // materialise an item from your inventory (or a fresh gift) into the shared world as a seed
-    function drop(item) {
+    function drop(item, pos) {
       item = item || makeItem('3D_MODEL', 'a Dream Seed');
-      var d = { id: 'ds-' + mine() + '-' + (++n), kind: 'seed', scape: scape, pos: frontPos(), item: item, by: myName };
+      var d = { id: 'ds-' + mine() + '-' + (++n), kind: 'seed', scape: scape, pos: pos || frontPos(), item: item, by: myName };
       build(d); try { send('add', d); } catch (e) {}
       if (root.Chime) root.Chime.ping();
       toast('🌰 seed dropped — a High Potential for any dreamer to take');
@@ -101,7 +130,9 @@
       var hit = raycaster.intersectObjects(cores, false);
       for (var i = 0; i < hit.length; i++) { var o = hit[i].object; while (o) { if (o.userData && o.userData.seed) return o.userData.id; o = o.parent; } } return null; }
     // ask the SERVER for it (authoritative) — do NOT remove locally; wait for 'taken'
-    function tapRay(raycaster) { var id = pick(raycaster); if (id) { try { pickup(id); } catch (e) {} toast('🤲 reaching for the seed…'); return true; } return false; }
+    function tapRay(raycaster) {
+      if (chest) { var ch = raycaster.intersectObject(chest, true); if (ch && ch.length) { depositNewest(); return true; } }   // tap chest = deposit your newest
+      var id = pick(raycaster); if (id) { try { pickup(id); } catch (e) {} toast('🤲 reaching for the seed…'); return true; } return false; }
     function tapNDC(xv, yv, cam) { cam = cam || camGet(); if (!cam) return false; _ray.setFromCamera({ x: xv, y: yv }, cam); return tapRay(_ray); }
 
     function onObject(m) {
@@ -161,8 +192,9 @@
     }
     function showBag() { bagRender(); var el = bagBuild(); el.classList.toggle('show'); }
 
-    var t = 0;
-    function update() { t += 0.03; for (var id in byId) { var u = byId[id].g.userData; if (u.core) { u.core.rotation.y += 0.03; u.core.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); } byId[id].g.position.y += Math.sin(t * 1.5 + id.length) * 0.0008; } }
+    var t = 0, _clbl = 0;
+    function update() { t += 0.03; for (var id in byId) { var u = byId[id].g.userData; if (u.core) { u.core.rotation.y += 0.03; u.core.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); } byId[id].g.position.y += Math.sin(t * 1.5 + id.length) * 0.0008; }
+      if (chest) { chest.rotation.y += 0.004; _clbl++; if (_clbl >= 20) { _clbl = 0; chestLabelDraw(); } } }
 
     // B2 (plan 30) — gift-on-arrival: one tap re-drops your NEWEST carried seed into this world
     function giftNewest() { var a = inv(); if (!a.length) { toast('🎒 your dream-bag is empty'); return; } dropFromBag(a.length - 1); }
@@ -184,11 +216,11 @@
     function greet() { if (_greeted) return; _greeted = true; var a = inv(); if (a.length) { toast('🎒 you carry ' + a.length + ' Dream Seed' + (a.length > 1 ? 's' : '') + ' — gift one here'); giftShow(); } }
     try { setTimeout(greet, 3500); } catch (e) {}
 
-    return { drop: drop, give: give, giftNewest: giftNewest, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
+    return { drop: drop, give: give, giftNewest: giftNewest, chest: makeChest, depositNewest: depositNewest, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
       update: update, inventory: inv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
   }
 
-  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, hexCss: hexCss, TYPES: TYPES };
+  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, hexCss: hexCss, ringPos: ringPos, TYPES: TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Dreamseeds = API;
 
   // ── self-test (node): `node dreamseeds.js` ──
@@ -205,7 +237,10 @@
     assert.strictEqual(hexCss(0xffd700), '#ffd700');
     assert.strictEqual(hexCss(0x6fd8ff), '#6fd8ff');
     assert.strictEqual(hexCss(0x000000), '#000000');
+    assert.deepStrictEqual(ringPos([0, 0, 0], 0, 0.5), [0.5, 0.4, 0]);   // k=0 -> +x at r
+    assert.deepStrictEqual(ringPos([2, 0, 0], 0, 1), [3, 0.4, 0]);       // centre offset + r on +x
+    assert.strictEqual(ringPos([0, 0, 0], 5, 0.5).length, 3);            // any k -> a 3-vector
     assert.strictEqual(typeof mount({}), 'object');                  // headless -> null
-    console.log('dreamseeds self-test: 11/11 OK');
+    console.log("dreamseeds self-test: 14/14 OK");
   }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -83,7 +83,7 @@
 <script src="/farmforge/lib/portals.js?v=1"></script>
 <script src="/farmforge/lib/wishdance.js?v=2"></script>
 <script src="/farmforge/lib/glb.js?v=2"></script>
-<script src="/farmforge/lib/dreamseeds.js?v=5"></script>
+<script src="/farmforge/lib/dreamseeds.js?v=6"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/wristmenu.js?v=1"></script>
@@ -202,6 +202,7 @@
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,oo){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,oo)));}});
       if(window.Wishdance){_wray=new THREE.Raycaster();_wtm=new THREE.Matrix4();wishdance=Wishdance.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,selfId:function(){return myId;},toast:toast,camera:function(){return camera;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},narrate:function(ev,info){if(guides){var l=Wishdance.narrateLine(ev,info);guides.say(l[0],l[1]);}}});}
       if(window.Dreamseeds)dreamseeds=Dreamseeds.mount(THREE,{scene:scene,scape:SCAPE,selfId:function(){return myId;},name:MYNAME,camera:function(){return camera;},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},pickup:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildDreamPickup(id)));}});
+      if(dreamseeds)dreamseeds.chest([3,0.4,3]);   // B4 shared Dream Chest
       starTalk();
       if(window.WristMenu&&xrCtrls[0]&&xrCtrls[1])wristMenu=WristMenu.mount(THREE,{host:xrCtrls[0],selector:xrCtrls[1],toast:toast,
         items:[{e:'🌟',label:'Light',id:'light'},{e:'🌱',label:'Wish',id:'wish'},{e:'😄',label:'React',id:'react'},{e:'🔑',label:'Duke',id:'duke'}],
