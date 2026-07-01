@@ -15,11 +15,16 @@
  *   BASE=http://127.0.0.1:3000 node tools/eyecheck.mjs
  */
 import puppeteer from 'puppeteer-core';
+import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const CHROME = process.env.CHROME || '/usr/bin/chromium';
-const SCAPES = process.argv.slice(2).length ? process.argv.slice(2)
-  : ['roundtable', 'ballroom', 'starseed', 'dreamballforge', 'ballroomdevterm'];
+const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
+// every three.js scape under public/ (loads three.min.js); `all` or no-arg sweeps them all
+const ALL = ['ballroom', 'ballroomdevterm', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
+const argv = process.argv.slice(2).filter(a => a !== 'all');
+const SCAPES = argv.length ? argv : ALL;
+try { mkdirSync(SHOTDIR, { recursive: true }); } catch (e) { /* ok */ }
 
 // benign noise we don't fail on: favicon, autoplay/mic gating, external CDNs (Suno radio, etc.),
 // generic resource-load lines (real bad responses are tracked via the response listener with URLs).
@@ -51,16 +56,23 @@ async function checkScape(browser, scape) {
     await new Promise(r => setTimeout(r, 8000));   // let the loop run + scapecheck sample (swiftshader is slow)
     const info = await page.evaluate(() => {
       const c = document.getElementById('scapecheck-chip');
-      return { chip: c ? c.textContent : null, canvases: document.querySelectorAll('canvas').length };
+      const vis = i => i && i.offsetParent !== null;
+      // gated? a visible password/email field = login wall (theater); a visible file input = the
+      // scene needs an asset before it builds (splat viewer). Either means "can't boot headless".
+      const login = Array.from(document.querySelectorAll('input[type=password],input[type=email]')).some(vis);
+      const fileWall = Array.from(document.querySelectorAll('input[type=file]')).some(vis);
+      return { chip: c ? c.textContent : null, canvases: document.querySelectorAll('canvas').length, gated: login || fileWall, gate: login ? 'login wall' : (fileWall ? 'needs a file/asset' : '') };
     });
     chip = info.chip || chip; canvases = info.canvases;
+    try { await page.screenshot({ path: `${SHOTDIR}/${scape}.png` }); } catch (e) { /* headless GL may refuse; non-fatal */ }
     const blank = /⚠blank/.test(chip), heavy = /⚠draws/.test(chip);
     const triM = chip.match(/△([\d.]+)(k?)/);
     const tris = triM ? (parseFloat(triM[1]) * (triM[2] === 'k' ? 1000 : 1)) : (canvases > 0 ? -1 : 0);
     const rendered = canvases > 0 && !blank && tris !== 0;
-    if (errors.length === 0 && rendered && !heavy) verdict = 'PASS';
+    if (info.gated) { verdict = errors.length === 0 ? 'GATED' : 'FAIL'; note = (info.gate || 'gated') + ' (console ' + (errors.length ? errors.length + ' errors)' : 'clean)'); }
+    else if (errors.length === 0 && rendered && !heavy) verdict = 'PASS';
     else if (errors.length === 0 && rendered && heavy) { verdict = 'WARN'; note = 'high draw calls'; }
-    if (!rendered && !note) note = blank ? 'scene BLANK (0 triangles)' : (canvases ? 'no scorecard (add getInfo?)' : 'no canvas');
+    if (verdict === 'FAIL' && !rendered && !note) note = blank ? 'scene BLANK (0 triangles)' : (canvases ? 'no scorecard (add getInfo?)' : 'no canvas');
   } catch (e) { errors.push('load: ' + (e && e.message || e)); note = 'load failed'; }
   await page.close();
   return { scape, verdict, errors, chip, canvases, note };
@@ -73,15 +85,15 @@ async function checkScape(browser, scape) {
       '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'],
   });
   let bad = 0;
+  const ICON = { PASS: '✅', WARN: '🟡', GATED: '🔒', FAIL: '❌' };
   for (const s of SCAPES) {
     const r = await checkScape(browser, s);
-    const icon = r.verdict === 'PASS' ? '✅' : r.verdict === 'WARN' ? '🟡' : '❌';
     if (r.verdict === 'FAIL') bad++;
-    console.log(`\n${icon} ${r.scape} — ${r.verdict}${r.note ? ' (' + r.note + ')' : ''}`);
-    console.log('   chip: ' + (r.chip || '—'));
+    console.log(`\n${ICON[r.verdict] || '❌'} ${r.scape} — ${r.verdict}${r.note ? ' (' + r.note + ')' : ''}`);
+    console.log('   chip: ' + (r.chip || '—') + '   shot: ' + SHOTDIR + '/' + r.scape + '.png');
     if (r.errors.length) { console.log('   errors (' + r.errors.length + '):'); r.errors.slice(0, 8).forEach(e => console.log('     • ' + e)); }
   }
   await browser.close();
-  console.log(`\n${bad === 0 ? '🟢 all scapes rendered clean' : '🔴 ' + bad + ' scape(s) FAILED'}`);
+  console.log(`\n${bad === 0 ? '🟢 no FAILs — all scapes render clean (see 🔒 gated / 🟡 warn above)' : '🔴 ' + bad + ' scape(s) FAILED'}`);
   process.exit(bad === 0 ? 0 : 1);
 })().catch(e => { console.error('eyecheck crashed:', e); process.exit(2); });

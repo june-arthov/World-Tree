@@ -46,3 +46,4 @@ _backups/
 .dolt/
 *.db
 .beads-credential-key
+.eyecheck-shots/
