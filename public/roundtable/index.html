@@ -63,6 +63,7 @@
   <button data-t="seed" title="drop a Dream Seed — a gift any dreamer can take (point it to pick up)">🌰 Seed</button>
   <button data-t="bag" title="your dream-bag — seeds you've gathered (re-drop them here)">🎒 Bag</button>
   <button data-t="wall" title="post an image to the shared media wall (tap your post to remove)">🖼 Wall</button>
+  <button data-t="keys" title="sci-fi 3D keyboard — type at the terminal (grip to move it, trigger to type)">⌨ Keys</button>
   <button data-t="env" title="environment / HDRI sky">🌐 Env</button>
   <button data-t="chat" title="world-tree channel (@merlin to ask)">💬 Chat</button>
 </div>
@@ -106,6 +107,7 @@
 <script src="/farmforge/lib/vendor/CSS3DRenderer.js?v=1"></script>
 <script src="/farmforge/lib/css3dlayer.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/keyboard3d.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
 <script src="/farmforge/lib/readaloud.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
@@ -130,7 +132,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv,flying=false,EYE=1.5;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -185,7 +187,7 @@
   function rayHitsEnv(){if(!envBtn)return false;var h=_ray.intersectObject(envBtn,true);return h&&h.length>0;}
   // act on whatever _ray currently points at: the env button, else a mind-map node (shared by
   // controller trigger AND hand pinch — the blue hand and the wand do the same thing)
-  function selectRay(){if(wristpalette&&wristpalette.hitButton(_ray))return;if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(mediawall&&mediawall.tapRay(_ray))return;if(dreamseeds&&dreamseeds.tapRay(_ray))return;if(wishdance&&wishdance.tapRay(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}if(rayHitsEnv()){openEnv();return;}if(mindmap)mindmap.tapRay(_ray);}
+  function selectRay(){if(wristpalette&&wristpalette.hitButton(_ray))return;if(keyboard3d&&keyboard3d.tapRay(_ray))return;if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(mediawall&&mediawall.tapRay(_ray))return;if(dreamseeds&&dreamseeds.tapRay(_ray))return;if(wishdance&&wishdance.tapRay(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}if(rayHitsEnv()){openEnv();return;}if(mindmap)mindmap.tapRay(_ray);}
   // the wrist-palette carousel dispatch — maps a chosen door to the real action
   function paletteSelect(id){
     if(id==='node'){if(!mindmap)return;var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}
@@ -222,9 +224,9 @@
     addEventListener('pointermove',function(e){hmx=(e.clientX/innerWidth)*2-1;hmy=-(e.clientY/innerHeight)*2+1;if(!drag)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>4)_moved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){var ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable))return;var k=e.key.toLowerCase();keys[k]=true;if(k==='f'&&!e.repeat)flying=!flying;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
-    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='seed'&&dreamseeds)dreamseeds.give();else if(b.dataset.t==='bag'&&dreamseeds)dreamseeds.showBag();else if(b.dataset.t==='wall'&&mediawall){mediawall.postPrompt();}else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='seed'&&dreamseeds)dreamseeds.give();else if(b.dataset.t==='bag'&&dreamseeds)dreamseeds.showBag();else if(b.dataset.t==='wall'&&mediawall){mediawall.postPrompt();}else if(b.dataset.t==='keys'&&keyboard3d)keyboard3d.toggle();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='chat'&&chat)chat.toggle();});
     // flatscreen: click the 🌐 button in-world (guarded so a look-drag doesn't open it)
-    cv.addEventListener('click',function(e){if(_moved)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;_ray.setFromCamera({x:nx,y:ny},camera);if(mediawall&&mediawall.tapRay(_ray))return;if(dreamseeds&&dreamseeds.tapRay(_ray))return;if(wishdance&&wishdance.tapRay(_ray))return;if(rayHitsEnv()){openEnv();return;}if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}});
+    cv.addEventListener('click',function(e){if(_moved)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;_ray.setFromCamera({x:nx,y:ny},camera);if(keyboard3d&&keyboard3d.tapRay(_ray))return;if(mediawall&&mediawall.tapRay(_ray))return;if(dreamseeds&&dreamseeds.tapRay(_ray))return;if(wishdance&&wishdance.tapRay(_ray))return;if(rayHitsEnv()){openEnv();return;}if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}});
     $('vrbtn').addEventListener('click',enterVR);
     $('mrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('ar');});
     $('exit').addEventListener('click',function(){if(seating)seating.stand();goWorld('/');});
@@ -258,7 +260,7 @@
       if(window.HoverLift)hoverlift=HoverLift.mount(THREE,{toast:toast,targets:function(){var t=[];if(envBtn)t.push(envBtn);if(radio&&radio.object)t.push(radio.object);if(termconsole&&termconsole.object)t.push(termconsole.object);if(seating&&seating.seats)for(var i=0;i<seating.seats.length;i++)t.push(seating.seats[i].userData.cushion);return t;}});
       // HW3 grip-to-grab: grip a mind-node or media panel -> it follows your hand -> drop to place (synced)
       if(window.Grab)grab=Grab.mount(THREE,{renderer:renderer,scene:scene,toast:toast,
-        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);return g;},
+        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);if(keyboard3d&&keyboard3d.object)g.push(keyboard3d.object);if(xterm3d&&xterm3d.object)g.push(xterm3d.object);if(termconsole&&termconsole.object)g.push(termconsole.object);return g;},
         idOf:function(o){return (mindmap&&mindmap.idOf(o))||(mediapanel&&mediapanel.idOf(o))||null;},
         onMove:function(id,pos){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',{scape:SCAPE,id:id,pos:pos})));}});
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
@@ -269,6 +271,8 @@
       // zero auth change, local-only. Kill-switch: localStorage wt_tl2='off'. Safe-degrades if unauthed.
       try{ if(window.Xterm3D&&localStorage.getItem('wt_tl2')!=='off'&&liveterm)xterm3d=Xterm3D.mount(THREE,{scene:scene,camera:function(){return camera;},renderer:renderer,iframe:function(){return liveterm&&liveterm.iframe;},position:[-3.2,1.6,-2.5],toast:toast}); }catch(e){}
       if(window.VRKeys)vrkeys=VRKeys.mount({toast:toast,onKey:function(s){if(xterm3d&&xterm3d.isOpen())xterm3d.key(s);else toast('open the VR terminal first (point the console)');}});
+      // sci-fi 3D keyboard: grip-grab to move it, trigger-tap keys to type into the live terminal
+      if(window.Keyboard3D)keyboard3d=Keyboard3D.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[0,0.9,-1.2],onKey:function(s){if(xterm3d&&xterm3d.isOpen()){xterm3d.key(s);return;}try{var f=liveterm&&liveterm.iframe,w=f&&f.contentWindow;if(w&&w.term&&w.term.input){w.term.input(s,true);return;}}catch(e){}toast('open the terminal (🖥) first');}});
       // bridge-UI: tapping the 3D terminal opens the LIVE iframe-in-3D on flatscreen (CSS3D), or the
       // dom-overlay /devterm in immersive VR (CSS3D can't render in a headset session). plan 28.
       if(window.TermConsole)termconsole=TermConsole.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[-3.2,1.2,-2.6],scape:SCAPE,selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},onOpen:function(){if(renderer.xr.isPresenting){if(xterm3d){xterm3d.open();if(vrkeys)vrkeys.show();}else if(devpanel)devpanel.toggle();else toast('console unavailable');}else if(liveterm)liveterm.toggle();else if(devpanel)devpanel.toggle();}});
@@ -314,6 +318,7 @@
     if(mindmap)mindmap.update();
     if(wishdance)wishdance.update();
     if(dreamseeds)dreamseeds.update();
+    if(keyboard3d)keyboard3d.update();
     if(handinput)handinput.update();
     if(wristpalette)wristpalette.update();
     if(mediapanel)mediapanel.update();

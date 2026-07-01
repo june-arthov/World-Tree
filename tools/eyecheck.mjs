@@ -29,7 +29,10 @@ try { mkdirSync(SHOTDIR, { recursive: true }); } catch (e) { /* ok */ }
 // benign noise we don't fail on: favicon, autoplay/mic gating, external CDNs (Suno radio, etc.),
 // generic resource-load lines (real bad responses are tracked via the response listener with URLs).
 const IGNORE = [/favicon/i, /the AudioContext was not allowed/i, /gl_.*extension/i, /WebGL.*deprecat/i,
-  /suno\.ai/i, /cdn1\.suno/i, /Failed to load resource/i, /mic denied/i, /play\(\) request/i, /NotAllowedError/i];
+  /suno\.ai/i, /cdn1\.suno/i, /Failed to load resource/i, /mic denied/i, /play\(\) request/i, /NotAllowedError/i,
+  // external content a user posted (media wall URLs, etc.) that can't load cross-origin — the app
+  // degrades gracefully (slate tile); a smoke check shouldn't fail on user-supplied external URLs.
+  /blocked by CORS/i, /Access to (image|fetch|XMLHttpRequest|script)/i, /ERR_BLOCKED_BY_ORB/i];
 const isExternal = u => !/127\.0\.0\.1|localhost/.test(u);
 
 async function checkScape(browser, scape) {
