@@ -52,6 +52,7 @@
   <button data-t="node" title="spawn a node (tap a node then another to wire them)">🧩 Node</button>
   <button data-t="wish" title="spawn a Wish node (posts to the wishing tree)">🌱 Wish</button>
   <button data-t="term" title="open the dev terminal panel">🖥 Terminal</button>
+  <button data-t="keys" title="sci-fi 3D keyboard — trigger-tap to type at the terminal">⌨ Keys</button>
   <button data-t="voice" title="spatial voice">🎙 Voice</button>
   <button data-t="chat" title="world-tree channel (@merlin)">💬 Chat</button>
   <button data-t="edit" title="edit mode — move/scale/delete a node (synced)">✎ Edit</button>
@@ -87,6 +88,7 @@
 <script src="/farmforge/lib/edit.js?v=3"></script>
 <script src="/farmforge/lib/vrkeys.js?v=1"></script>
 <script src="/farmforge/lib/xterm3d.js?v=1"></script>
+<script src="/farmforge/lib/keyboard3d.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -95,7 +97,7 @@
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,doors=null,emotes=null,portals=null;
-  var nodes={},wires={},nodeCount=0,wireCount=0,selId=null,termLoaded=false,edit=null,xterm3d=null,vrkeys=null;
+  var nodes={},wires={},nodeCount=0,wireCount=0,selId=null,termLoaded=false,edit=null,xterm3d=null,vrkeys=null,keyboard3d=null;
   var PCOL={number:0x44ff44,string:0x4444ff,boolean:0xff4444,vector3:0xffff44,object:0xff44ff,event:0xff8844,flow:0x44ffff,wish:0x9effa0,any:0xffffff};
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
@@ -200,7 +202,9 @@
       if(edit&&edit.isBusy())return;   // edit-mode owns the tap (select/move); yield wire-tap + look
       // raycast nodes first; if hit, tap it and DON'T start look-drag
       var r=cv.getBoundingClientRect(),v2=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
-      var ray=new THREE.Raycaster();ray.setFromCamera(v2,camera);var hits=ray.intersectObjects(Object.keys(nodes).map(function(k){return nodes[k].g;}),true);
+      var ray=new THREE.Raycaster();ray.setFromCamera(v2,camera);
+      if(keyboard3d&&keyboard3d.tapRay(ray))return;   // a key tap doesn't start look-drag
+      var hits=ray.intersectObjects(Object.keys(nodes).map(function(k){return nodes[k].g;}),true);
       if(hits.length){var o=hits[0].object;while(o&&o.parent&&!(o.userData&&o.userData.node))o=o.parent;if(o&&o.userData&&o.userData.node){tapNode(o.userData.id);return;}}
       drag=true;lx=e.clientX;ly=e.clientY;
     });
@@ -209,7 +213,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='node')spawnNode(); else if(v==='wish')spawnWish(); else if(v==='term')toggleTerm(); else if(v==='voice')voiceToggle(b); else if(v==='chat'&&chat)chat.toggle(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='clear')clearMine();});
+      if(v==='node')spawnNode(); else if(v==='wish')spawnWish(); else if(v==='term')toggleTerm(); else if(v==='keys'&&keyboard3d)keyboard3d.toggle(); else if(v==='voice')voiceToggle(b); else if(v==='chat'&&chat)chat.toggle(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='clear')clearMine();});
     $('term-x').addEventListener('click',toggleTerm);
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
@@ -235,6 +239,8 @@
       // Zero auth change, local-only. Kill-switch: localStorage wt_tl2='off'.
       try{ if(window.Xterm3D&&localStorage.getItem('wt_tl2')!=='off')xterm3d=Xterm3D.mount(THREE,{scene:scene,camera:function(){return camera;},renderer:renderer,iframe:function(){return $('term-if');},position:[0,1.6,-3],toast:toast}); }catch(e){}
       if(window.VRKeys)vrkeys=VRKeys.mount({toast:toast,onKey:function(s){if(xterm3d&&xterm3d.isOpen())xterm3d.key(s);else toast('open the VR terminal first (🖥)');}});
+      // sci-fi 3D keyboard for the cockpit terminal — trigger-tap keys to type into #term-if
+      if(window.Keyboard3D)keyboard3d=Keyboard3D.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[0,1.1,-2],onKey:function(s){if(xterm3d&&xterm3d.isOpen()){xterm3d.key(s);return;}try{var f=$('term-if'),w=f&&f.contentWindow;if(w&&w.term&&w.term.input){w.term.input(s,true);return;}}catch(e){}toast('open the terminal (🖥) first');}});
       if(window.Dock)Dock.mount({toast:toast});
       setInterval(status,1200);
     });
@@ -243,7 +249,7 @@
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(portals)portals.update();if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(xterm3d)xterm3d.update();renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(portals)portals.update();if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(xterm3d)xterm3d.update();if(keyboard3d)keyboard3d.update();renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
@@ -282,7 +288,7 @@
 
   function setupXR(){for(var i=0;i<2;i++){(function(i){var ctrl=renderer.xr.getController(i);dolly.add(ctrl);xrCtrls[i]=ctrl;
     var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.6,6),new THREE.MeshBasicMaterial({color:0x36e6ff,transparent:true,opacity:.5}));ray.rotation.x=-Math.PI/2;ray.position.z=-.3;ctrl.add(ray);
-    ctrl.addEventListener('selectstart',function(){spawnNode();});})(i);}}
+    ctrl.addEventListener('selectstart',function(){if(keyboard3d){var _m=new THREE.Matrix4();_m.extractRotation(ctrl.matrixWorld);var _r=new THREE.Raycaster();_r.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);_r.ray.direction.set(0,0,-1).applyMatrix4(_m);if(keyboard3d.tapRay(_r))return;}spawnNode();});})(i);}}
   function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
   function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
   function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
