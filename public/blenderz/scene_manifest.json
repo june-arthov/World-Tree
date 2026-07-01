@@ -1,0 +1,18 @@
+{
+  "name": "The Closet & the Trap Door",
+  "note": "blenderz scene_manifest — drives materials + lights via lib/blenderload.js (no GLB; procedural demo)",
+  "materials": [
+    { "name": "wall",  "base_color": [0.10, 0.09, 0.12, 1.0], "metallic": 0.0, "roughness": 0.92 },
+    { "name": "floor", "base_color": [0.17, 0.12, 0.09, 1.0], "metallic": 0.0, "roughness": 0.8 },
+    { "name": "door",  "base_color": [0.30, 0.17, 0.09, 1.0], "metallic": 0.1, "roughness": 0.55 },
+    { "name": "brass", "base_color": [0.85, 0.66, 0.22, 1.0], "metallic": 1.0, "roughness": 0.28 },
+    { "name": "trap",  "base_color": [0.13, 0.10, 0.08, 1.0], "metallic": 0.0, "roughness": 0.85 },
+    { "name": "sigil", "base_color": [0.25, 0.9, 1.0, 1.0], "emission": [0.15, 0.85, 1.0], "metallic": 0.0, "roughness": 0.4 },
+    { "name": "beam",  "base_color": [0.45, 0.9, 1.0, 0.25], "emission": [0.35, 0.85, 1.0], "alpha": 0.25, "transmission": 0.6 }
+  ],
+  "lights": [
+    { "type": "SUN",   "location": [5, 9, 4],   "color": [1.0, 0.95, 0.85], "energy": 0.55, "shadow_soft_size": 0.5 },
+    { "type": "SPOT",  "location": [0, 3.4, 3.2], "color": [1.0, 0.9, 0.7],  "energy": 20, "spot_size": 1.1 },
+    { "type": "POINT", "location": [0, -0.4, -1.4], "color": [0.3, 0.9, 1.0], "energy": 7, "distance": 6 }
+  ]
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🚪 The Closet & the Trap Door — Blenderz loader demo</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#05060a;color:#dfe8f5;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;}
+  #hud{position:fixed;top:12px;left:14px;z-index:8;background:rgba(8,12,20,.66);border:1px solid rgba(90,200,255,.3);border-radius:10px;padding:7px 12px;font-size:.82rem;color:#9fe6ff;}
+  #hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:8;background:rgba(8,12,20,.6);border-radius:9px;padding:6px 12px;font-size:.74rem;color:#7fb0cc;text-align:center;}
+  #vrbtn{position:fixed;right:14px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;border-radius:14px;font-weight:900;padding:11px 17px;box-shadow:0 4px 0 #0b5273;}
+  #mrbtn{position:fixed;right:150px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;border-radius:14px;font-weight:900;padding:11px 15px;box-shadow:0 4px 0 #40208a;}
+  #toast{position:fixed;bottom:62px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,12,20,.92);border:1px solid #5ac8ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
+  #toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">🚪 <b>The Closet</b> — click the <b>door</b> to open it, then click the glowing <b>sigil</b> on the trap door</div>
+<div id="vrbtn">🥽 Enter VR</div>
+<div id="mrbtn" title="passthrough — the closet in your real room (Quest)">🫧 Passthrough</div>
+<div id="hint">drag to look · scroll to zoom · tap the door / the sigil</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/blenderload.js?v=1"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script src="/farmforge/lib/chime.js?v=2"></script>
+<script>
+(function(){
+  'use strict';
+  var renderer,scene,camera,clock,bl=null,xrmode=null;
+  var MAT={},raycaster,ndc=new THREE.Vector2();
+  var doorPivot,trapPivot,sigil,beam,sigilMat;
+  var doorOpen=false,trapOpen=false;
+  var drag=false,lx=0,ly=0,yaw=0.5,pitch=0.15,dist=6.5,target=new THREE.Vector3(0,1.0,-1.2);
+  function $(id){return document.getElementById(id);}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x05060a,0.03);
+    camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.05,200);
+    clock=new THREE.Clock();raycaster=new THREE.Raycaster();
+    scene.add(new THREE.AmbientLight(0x2a3242,0.5));
+
+    bl=Blenderload.mount(THREE,{scene:scene,toast:toast});
+    xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});
+
+    fetch('/blenderz/scene_manifest.json').then(function(r){return r.json();}).then(function(m){
+      // ── material-manager + light-manager (via blenderload, from the manifest) ──
+      (m.materials||[]).forEach(function(mm){ MAT[mm.name]=bl.createMaterial(mm); });
+      (m.lights||[]).forEach(function(ld){ var L=bl.createLight(ld); if(L){ if(L.castShadow!==undefined)L.castShadow=true; scene.add(L); } });
+      build();
+      toast('🚪 '+(m.name||'scene')+' — loaded via blenderload (manifest materials + lights)');
+      if(window.ScapeCheck)ScapeCheck.mount({label:'blenderz',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return true;},peerCount:function(){return 0;},toast:toast});
+      xrmode.detect().then(function(s){ if(s.vr)$('vrbtn').style.display='block'; if(s.ar)$('mrbtn').style.display='block'; });
+    }).catch(function(){ toast('manifest load failed'); build(); });
+
+    bind();renderer.setAnimationLoop(loop);
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+
+  function mat(n){ return MAT[n]||new THREE.MeshStandardMaterial({color:0x888888}); }
+
+  function build(){
+    // floor
+    var floor=new THREE.Mesh(new THREE.PlaneGeometry(16,16),mat('floor'));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+    // ── the closet room (open front, walls + ceiling) at z=-1.2 ──
+    var W=2.4,H=2.4,Dp=2.2,cz=-1.2;
+    function wall(w,h,x,y,z,ry){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.12),mat('wall'));m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=m.receiveShadow=true;scene.add(m);return m;}
+    wall(W,H,0,H/2,cz-Dp/2);                       // back
+    wall(Dp,H,-W/2,H/2,cz,Math.PI/2);              // left
+    wall(Dp,H,W/2,H/2,cz,Math.PI/2);               // right
+    var ceil=new THREE.Mesh(new THREE.BoxGeometry(W,0.12,Dp),mat('wall'));ceil.position.set(0,H,cz);scene.add(ceil);
+    // front frame (doorway sides + lintel)
+    wall(0.5,H,-(W/2)+0.25,H/2,cz+Dp/2);
+    wall(0.5,H,(W/2)-0.25,H/2,cz+Dp/2);
+    wall(W,0.5,0,H-0.25,cz+Dp/2);
+
+    // ── the DOOR (hinged on the left jamb of the front) ──
+    doorPivot=new THREE.Group();doorPivot.position.set(-(W/2)+0.5,0,cz+Dp/2);scene.add(doorPivot);
+    var door=new THREE.Mesh(new THREE.BoxGeometry(W-1.0,H-0.6,0.09),mat('door'));door.position.set((W-1.0)/2,(H-0.6)/2,0);door.castShadow=true;door.userData={hit:'door'};doorPivot.add(door);
+    // planks + brass knob
+    for(var i=0;i<3;i++){var pl=new THREE.Mesh(new THREE.BoxGeometry(0.05,H-0.7,0.11),mat('brass'));pl.position.set(0.2+i*((W-1.4)/2),(H-0.6)/2,0.01);pl.userData={hit:'door'};doorPivot.add(pl);}
+    var knob=new THREE.Mesh(new THREE.SphereGeometry(0.08,16,16),mat('brass'));knob.position.set(W-1.2,(H-0.6)/2,0.08);knob.userData={hit:'door'};doorPivot.add(knob);
+
+    // ── the TRAP DOOR on the closet floor, with a glowing magical sigil ──
+    trapPivot=new THREE.Group();trapPivot.position.set(-0.55,0.02,cz);scene.add(trapPivot);
+    var hatch=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.08,1.1),mat('trap'));hatch.position.set(0.55,0,0);hatch.castShadow=true;hatch.userData={hit:'trap'};trapPivot.add(hatch);
+    // the sigil (canvas texture, additive glow) on top of the hatch
+    sigilMat=new THREE.MeshBasicMaterial({map:makeSigil(),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+    sigil=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.95),sigilMat);sigil.rotation.x=-Math.PI/2;sigil.position.set(0.55,0.06,0);sigil.userData={hit:'trap'};trapPivot.add(sigil);
+    // the light beam that rises when the trap opens (hidden until then)
+    beam=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.5,3.0,24,1,true),mat('beam'));beam.material.side=THREE.DoubleSide;beam.position.set(0.55,1.5,0);beam.visible=false;trapPivot.add(beam);
+    var glow=new THREE.PointLight(0x4fd8ff,0,6);glow.position.set(0.55,0.3,0);trapPivot.add(glow);beam.userData.glow=glow;
+  }
+
+  // draw a glowing magical symbol (circle + runes + star) on a canvas
+  function makeSigil(){
+    var cv=document.createElement('canvas');cv.width=cv.height=256;var x=cv.getContext('2d');
+    x.clearRect(0,0,256,256);var cx=128,cy=128;
+    x.strokeStyle='#8ff0ff';x.lineWidth=4;x.shadowColor='#5ac8ff';x.shadowBlur=16;
+    x.beginPath();x.arc(cx,cy,104,0,Math.PI*2);x.stroke();
+    x.beginPath();x.arc(cx,cy,80,0,Math.PI*2);x.stroke();
+    // pentagram-ish star
+    x.beginPath();for(var i=0;i<5;i++){var a=-Math.PI/2+i*4*Math.PI/5,px=cx+Math.cos(a)*76,py=cy+Math.sin(a)*76;i?x.lineTo(px,py):x.moveTo(px,py);}x.closePath();x.stroke();
+    // rune ticks around the ring
+    for(var r=0;r<12;r++){var ra=r*Math.PI/6;x.beginPath();x.moveTo(cx+Math.cos(ra)*84,cy+Math.sin(ra)*84);x.lineTo(cx+Math.cos(ra)*100,cy+Math.sin(ra)*100);x.stroke();}
+    var t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t;
+  }
+
+  function toggleDoor(){ doorOpen=!doorOpen; if(window.Chime)Chime.ping(); toast(doorOpen?'🚪 the closet opens…':'🚪 closed'); }
+  function toggleTrap(){ if(!doorOpen){toast('open the closet door first');return;} trapOpen=!trapOpen; if(beam){beam.visible=trapOpen;} if(window.Chime)Chime.summon&&Chime.summon(); toast(trapOpen?'✨ the sigil flares — the trap door yawns open':'the trap door settles shut'); }
+
+  function pick(cx,cy){
+    var r=$('c').getBoundingClientRect();ndc.set(((cx-r.left)/r.width)*2-1,-((cy-r.top)/r.height)*2+1);
+    raycaster.setFromCamera(ndc,camera);
+    var hits=raycaster.intersectObjects(scene.children,true);
+    for(var i=0;i<hits.length;i++){var o=hits[i].object;while(o){if(o.userData&&o.userData.hit){return o.userData.hit;}o=o.parent;}}
+    return null;
+  }
+  function bind(){
+    var cv=$('c');
+    cv.addEventListener('pointerdown',function(e){drag=true;e._m=false;lx=e.clientX;ly=e.clientY;cv._dn=[e.clientX,e.clientY];});
+    addEventListener('pointerup',function(e){drag=false;if(cv._dn){var dx=Math.abs(e.clientX-cv._dn[0]),dy=Math.abs(e.clientY-cv._dn[1]);if(dx<6&&dy<6){var h=pick(e.clientX,e.clientY);if(h==='door')toggleDoor();else if(h==='trap')toggleTrap();}cv._dn=null;}});
+    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.006;pitch=Math.max(-0.4,Math.min(1.2,pitch-(e.clientY-ly)*.006));lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('wheel',function(e){dist=Math.max(2.5,Math.min(12,dist+e.deltaY*.01));});
+    $('vrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('vr');});
+    $('mrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('ar');});
+  }
+
+  var t=0;
+  function loop(){
+    var dt=clock?clock.getDelta():.016;t+=dt;
+    // ease door + trap toward their targets
+    if(doorPivot)doorPivot.rotation.y+=(( doorOpen?-1.5:0)-doorPivot.rotation.y)*Math.min(1,dt*4);
+    if(trapPivot)trapPivot.rotation.z+=(( trapOpen?1.35:0)-trapPivot.rotation.z)*Math.min(1,dt*4);
+    // sigil pulse + spin
+    if(sigilMat){var p=0.55+0.45*Math.sin(t*2.2);sigilMat.opacity=trapOpen?1:p;} if(sigil)sigil.rotation.z+=dt*(trapOpen?1.2:0.3);
+    if(beam&&beam.visible){beam.material.opacity=0.18+0.12*Math.sin(t*3);if(beam.userData.glow)beam.userData.glow.intensity=2+1.5*Math.sin(t*3);}
+    if(bl)bl.update(dt);
+    if(!renderer.xr.isPresenting){
+      var cx=target.x+Math.sin(yaw)*Math.cos(pitch)*dist,cy=target.y+Math.sin(pitch)*dist,cz=target.z+Math.cos(yaw)*Math.cos(pitch)*dist;
+      camera.position.set(cx,Math.max(0.3,cy),cz);camera.lookAt(target);
+    }
+    renderer.render(scene,camera);
+  }
+  init();
+})();
+</script>
+</body>
+</html>

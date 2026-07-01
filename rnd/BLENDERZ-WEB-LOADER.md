@@ -48,8 +48,16 @@ blenderz export drops straight in.
   then `bl.update(dt)` in the loop. **No export asset in-repo yet** → GLB path is eyes-verified when
   aetherpunk108 ships one (or via `eyecheck` on a demo scape once wired).
 
+## ✅ DEMO SCAPE — `/blenderz/` (The Closet & the Trap Door)
+Interactive demo proving the loader with NO GLB: `scene_manifest.json` → `blenderload.createMaterial`/
+`createLight` build a moody closet — wooden door (brass planks + knob, metallic material), walls/floor,
+a warm SPOT + SUN + a cyan POINT, all from the manifest. Click the door → it swings open; click the
+glowing magical **sigil** on the floor trap door → it yawns open with a light beam. Drag-orbit +
+scroll; 🥽/🫧 via xrmode; scapecheck scorecard. eyecheck PASS (△628 tris) + screenshot confirms
+materials+lights render. When a real blenderz `.glb`+manifest lands, `bl.loadScene(...)` drops it in.
+
 ## Next
-- Wire a `/blenderz/` demo scape (or a tool in an existing scape) once a sample `.glb`+manifest lands.
+- Load a real blenderz `.glb` export in the demo once one lands (loadScene path).
 - Vendor a DRACOLoader + decoder if exports use Draco compression.
 - Revisit physics only if we adopt a physics engine (separate decision) — until then `rigid_body`
   data is ignored, not simulated.

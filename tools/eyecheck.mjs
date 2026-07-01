@@ -21,7 +21,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const CHROME = process.env.CHROME || '/usr/bin/chromium';
 const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
 // every three.js scape under public/ (loads three.min.js); `all` or no-arg sweeps them all
-const ALL = ['ballroom', 'ballroomdevterm', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
+const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
 const argv = process.argv.slice(2).filter(a => a !== 'all');
 const SCAPES = argv.length ? argv : ALL;
 try { mkdirSync(SHOTDIR, { recursive: true }); } catch (e) { /* ok */ }
