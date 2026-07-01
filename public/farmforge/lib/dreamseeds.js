@@ -67,7 +67,21 @@
       var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false })); spr.scale.set(1.1, 0.28, 1); spr.position.y = 0.42;
       g.add(spr);
       g.userData = { seed: true, id: d.id, core: core, item: item };
-      group.add(g); byId[d.id] = { g: g, item: item }; return byId[d.id];
+      group.add(g); byId[d.id] = { g: g, item: item };
+      // plan 30 A: if the seed carries a creation by reference (assetUrl), render its real geometry.
+      // Never inlined — just a URL; loads client-side. Degrades to the golden placeholder if GLB/loader absent.
+      if (item.data && item.data.assetUrl && root.GLB && root.GLB.loadURL) {
+        root.GLB.loadURL(THREE, item.data.assetUrl, function (obj) {
+          if (!obj || !byId[d.id]) return;                 // seed removed before the load finished
+          try {
+            var box = new THREE.Box3().setFromObject(obj), sz = box.getSize(new THREE.Vector3());
+            var mx = Math.max(sz.x, sz.y, sz.z) || 1, s = 0.5 / mx; obj.scale.setScalar(s);
+            var ctr = box.getCenter(new THREE.Vector3()); obj.position.sub(ctr.multiplyScalar(s));
+            g.add(obj); core.material.opacity = 0.22;       // dim the placeholder behind the real model
+          } catch (e) {}
+        }, function () { /* load failed -> keep the golden placeholder */ });
+      }
+      return byId[d.id];
     }
     function remove(id) { var e = byId[id]; if (!e) return; group.remove(e.g); delete byId[id]; }
 

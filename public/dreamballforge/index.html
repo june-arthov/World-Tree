@@ -65,9 +65,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFExporter.js?v=1"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
-<script src="/farmforge/lib/glb.js?v=1"></script>
+<script src="/farmforge/lib/glb.js?v=2"></script>
 <script src="/farmforge/lib/net.js?v=4"></script>
-<script src="/farmforge/lib/dreamseeds.js?v=3"></script>
+<script src="/farmforge/lib/dreamseeds.js?v=4"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -215,6 +215,22 @@
     toast('📦 exporting '+grp.children.length+' objects…');
     GLB.exportGroup(THREE,grp,'dreamball-'+String(Date.now()).slice(-6)+'.glb',function(e){ toast(e?('export failed: '+e.message):'📦 .glb downloaded'); });
   }
+  // plan 30 A: seal the composed dreamball into a .glb, upload it (assetUrl — never inlined),
+  // and drop it as a Dream Seed carrying that reference. Peers who take it get the real creation.
+  function seedCreation(){
+    if(!dreamseeds)return;
+    var grp=new THREE.Group(); balls.forEach(function(b){grp.add(b.clone());});
+    if(!window.GLB||!GLB.exportBuffer||!grp.children.length){ dreamseeds.drop(Dreamseeds.makeItem('3D_MODEL',(grp.children.length?'Dreamball by '+MYNAME:'Gift of '+MYNAME),{orbs:ballCount})); return; }
+    toast('🌰 sealing your dreamball into a seed…');
+    GLB.exportBuffer(THREE,grp,function(err,buf){
+      if(err||!buf){ dreamseeds.drop(Dreamseeds.makeItem('3D_MODEL','Dreamball by '+MYNAME,{orbs:ballCount})); toast('seed export failed — dropped a token gift'); return; }
+      var bytes=new Uint8Array(buf),bin='',CH=0x8000; for(var i=0;i<bytes.length;i+=CH){ bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH)); }
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'dreamball-'+String(Date.now()).slice(-6)+'.glb',mime:'model/gltf-binary',dataBase64:btoa(bin)})})
+        .then(function(r){return r.json();})
+        .then(function(j){ if(j&&j.url){ dreamseeds.drop(Dreamseeds.makeItem('3D_MODEL','Dreamball by '+MYNAME+' ('+ballCount+' orb'+(ballCount>1?'s':'')+')',{assetUrl:j.url,orbs:ballCount})); toast('🌰 dropped your dreamball as a seed'); } else { toast('seed upload failed: '+((j&&j.error)||'?')); } })
+        .catch(function(){ toast('seed upload failed'); });
+    });
+  }
   function importGLB(){
     if(!window.GLB){toast('glb not ready');return;}
     var inp=document.createElement('input'); inp.type='file'; inp.accept='.glb,.gltf,model/gltf-binary';
@@ -249,7 +265,7 @@
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;}); addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.dataset.t;
-      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='seed'&&dreamseeds){var nm=ballCount>0?('Dreamball by '+MYNAME+' ('+ballCount+' orb'+(ballCount>1?'s':'')+')'):('Gift of '+MYNAME);dreamseeds.drop(Dreamseeds.makeItem('3D_MODEL',nm,{orbs:ballCount}));} else if(v==='bag'&&dreamseeds)dreamseeds.showBag(); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
+      if(v==='ball')composeBall(); else if(v==='layer')cycleLayer(); else if(v==='media')uploadToSky(); else if(v==='voice')voiceToggle(b); else if(v==='seed')seedCreation(); else if(v==='bag'&&dreamseeds)dreamseeds.showBag(); else if(v==='undo')undoBall(); else if(v==='save')saveComposition(); else if(v==='load')loadComposition(); else if(v==='glbout')exportGLB(); else if(v==='glbin')importGLB(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='chat'&&chat)chat.toggle();});
     $('vrbtn').addEventListener('click',enterVR);
     $('start').addEventListener('click',function(){
       var nv=($('namein')&&$('namein').value||'').trim(); if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
