@@ -53,7 +53,8 @@
     media.addEventListener('error', function(){ if (!playing) return; var st=station(); toast('📻 stream error'+(st&&st.link?' — opening source':'')); if (st&&st.link) openLink(st.link); });
     var vid = null;   // lazily created for video stations (also used as VideoTexture)
     var actx = null, analyser = null, gain = null, freqData = null, analysable = false;
-    function ensureCtx(){ if (actx) return; try { actx = new (window.AudioContext||window.webkitAudioContext)(); gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.8:opts.volume); analyser = actx.createAnalyser(); analyser.fftSize = 64; freqData = new Uint8Array(analyser.frequencyBinCount); gain.connect(analyser); analyser.connect(actx.destination); } catch(e){ actx=null; } }
+    function ensureCtx(){ if (actx) return; try { actx = new (window.AudioContext||window.webkitAudioContext)(); gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.7:opts.volume); analyser = actx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.8; freqData = new Uint8Array(analyser.frequencyBinCount); gain.connect(analyser); analyser.connect(actx.destination); } catch(e){ actx=null; } }
+    var shuffle=false, loopAll=true;
     function wireAnalyser(el){
       // only wire the graph when the element is CORS-clean (uploads/object-URL/anonymous OK) — a
       // tainted cross-origin element would throw or analyse to silence, so we leave it plain + decorative.
@@ -100,10 +101,10 @@
     function pause(){ try { curEl.pause(); } catch(e){} playing=false; refresh(); }
     function stop(){ try { media.pause(); if (vid) vid.pause(); } catch(e){} playing=false; }
     function togglePlay(){ if (playing) pause(); else play(); }
-    function go(dir){ load(nextIdx(idx, stations.length, dir)); var s = station(); if (s && !s.external) play(); }
+    function go(dir){ var ni = shuffle && stations.length>1 ? (function(){var r;do{r=Math.floor(Math.random()*stations.length);}while(r===idx);return r;})() : nextIdx(idx, stations.length, dir); load(ni); var s = station(); if (s && !s.external) play(); }
     function setVolume(v){ ensureCtx(); if (gain) gain.gain.value = v; media.volume = v; if (vid) vid.volume = v; }
     function openLink(u){ try { window.open(u, '_blank', 'noopener'); } catch(e){} }
-    media.addEventListener('ended', function(){ go(1); });
+    media.addEventListener('ended', function(){ if (loopAll || shuffle || idx < stations.length-1) go(1); else pause(); });
 
     function addStation(st){ if (!st || !st.src) return; stations.push({ title: st.title||'custom', src: st.src, kind: st.kind||(isVideo(null,st.src)?'video':'audio') }); idx = stations.length-1; refresh(); load(idx); play(); toast('📻 added "'+stations[idx].title+'"'); }
     var objUrls = [];   // blob URLs kept alive for playlist replay; revoked in dispose()
@@ -148,6 +149,12 @@
       '#wt-radio .vol{width:100%;margin:8px 0;}',
       '#wt-radio .add{display:flex;gap:6px;margin-top:4px;}',
       '#wt-radio .add button{flex:1;cursor:pointer;border:1px solid #2f4a5a;background:#10202c;color:#9effa0;border-radius:9px;padding:8px;font-size:11px;}',
+      '#wt-radio .tgl{display:flex;gap:6px;margin-top:6px;}',
+      '#wt-radio .tgl button{flex:1;cursor:pointer;border:1px solid #2f4a5a;background:#0e2230;color:#9fe6ff;border-radius:9px;padding:6px;font-size:11px;}',
+      '#wt-radio .tgl button.on{background:linear-gradient(#9effa0,#3fb87e);color:#052012;border-color:#cfffe0;}',
+      '#wt-radio .list{max-height:132px;overflow:auto;margin-top:8px;border-top:1px solid #1d3040;}',
+      '#wt-radio .list .row{cursor:pointer;padding:6px 5px;font-size:12px;color:#bcd6e6;border-bottom:1px solid #12242f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '#wt-radio .list .row.cur{color:#9effa0;background:rgba(54,230,255,.08);}',
       '#wt-radio .x{cursor:pointer;color:#6a8299;}'
     ].join('');
     document.head.appendChild(css);
@@ -158,8 +165,10 @@
       '<div class="now" id="wt-r-now">—</div>' +
       '<canvas id="wt-r-wave" width="300" height="46"></canvas>' +
       '<div class="ctrl"><button id="wt-r-prev">⏮</button><button class="play" id="wt-r-play">▶</button><button id="wt-r-next">⏭</button></div>' +
-      '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.8:opts.volume)+'">' +
-      '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>';
+      '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.7:opts.volume)+'">' +
+      '<div class="tgl"><button id="wt-r-shuf">🔀 shuffle</button><button id="wt-r-loop" class="on">🔁 loop</button></div>' +
+      '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>' +
+      '<div class="list" id="wt-r-list"></div>';
     document.body.appendChild(el);
     el.querySelector('#wt-r-x').addEventListener('click', function(){ el.classList.remove('show'); });
     el.querySelector('#wt-r-play').addEventListener('click', togglePlay);
@@ -168,12 +177,19 @@
     el.querySelector('#wt-r-vol').addEventListener('input', function(e){ setVolume(+e.target.value); });
     el.querySelector('#wt-r-url').addEventListener('click', function(){ var u = prompt('🎵 direct audio/video URL (.mp3/.m4a/.ogg/.mp4):'); if (u && u.trim()) addStation({ src:u.trim() }); });
     el.querySelector('#wt-r-up').addEventListener('click', uploadFile);
+    var shufBtn = el.querySelector('#wt-r-shuf'), loopBtn = el.querySelector('#wt-r-loop'), listEl = el.querySelector('#wt-r-list');
+    shufBtn.addEventListener('click', function(){ shuffle=!shuffle; shufBtn.classList.toggle('on',shuffle); toast(shuffle?'🔀 shuffle on':'🔀 shuffle off'); });
+    loopBtn.addEventListener('click', function(){ loopAll=!loopAll; loopBtn.classList.toggle('on',loopAll); toast(loopAll?'🔁 loop playlist':'🔁 loop off'); });
+    // jukebox playlist — click a track to play it
+    listEl.addEventListener('click', function(e){ var r=e.target.closest('[data-i]'); if(!r)return; var i=+r.dataset.i; load(i); var s=station(); if(s&&!s.external)play(); });
+    function renderList(){ listEl.innerHTML = stations.map(function(s,i){ return '<div class="row'+(i===idx?' cur':'')+'" data-i="'+i+'">'+(i===idx?'▶ ':(i+1)+'. ')+String(s.title||'track').replace(/[<>&]/g,'')+'</div>'; }).join(''); }
     var nowEl = el.querySelector('#wt-r-now'), playBtn = el.querySelector('#wt-r-play');
     var wave = el.querySelector('#wt-r-wave'), wctx = wave.getContext('2d');
-    function refresh(){   // only update the two dynamic bits — no DOM rebuild, no re-bind
+    function refresh(){   // only update the dynamic bits — no re-bind
       var st = station() || { title:'—' };
       nowEl.textContent = (playing?'▶ ':'❚❚ ') + (''+st.title) + (st.external?' · ↗ link':'');
       playBtn.textContent = playing ? '❚❚' : '▶';
+      renderList();
     }
     function openUI(){ refresh(); el.classList.add('show'); }
 
@@ -188,8 +204,13 @@
       else { for (var j=0;j<12;j++){ _heights[j] = playing ? (0.35 + 0.35*Math.abs(Math.sin(t + j*0.5))) : 0.04; } }   // decorative sweep
       for (var b=0;b<bars3d.length;b++){ var h = Math.max(0.02, _heights[b]||0); bars3d[b].scale.y = h*6; bars3d[b].position.y = -0.12 + (h*6*0.02)/2; }
       if (wave && wctx && uiOpen){
-        wctx.clearRect(0,0,300,46); var n=_heights.length, bw=300/n;
-        for (var c=0;c<n;c++){ var hh=Math.max(1,(_heights[c]||0)*44); wctx.fillStyle='#36e6ff'; wctx.fillRect(c*bw+1, 46-hh, bw-2, hh); }
+        wctx.clearRect(0,0,300,46);
+        // rich mirrored spectrum: real FFT (many bins) when analysable, else a decorative sweep
+        var spec, n;
+        if (analysable && analyser){ n=32; spec=barHeights(freqData, n, 1); }
+        else { n=32; spec=[]; for (var q=0;q<n;q++) spec.push(playing ? (0.15+0.5*Math.abs(Math.sin(t*2 + q*0.35))*(1-q/n*0.6)) : 0.03); }
+        var bw=300/n;
+        for (var c=0;c<n;c++){ var hh=Math.max(1,(spec[c]||0)*44); var g=wctx.createLinearGradient(0,46,0,46-hh); g.addColorStop(0,'#0a6fa8'); g.addColorStop(1,'#8ff0ff'); wctx.fillStyle=g; wctx.fillRect(c*bw+1, 46-hh, bw-1.5, hh); wctx.fillRect(c*bw+1, 46, bw-1.5, hh*0.18); }
       }
       if (screenTex) screenTex.needsUpdate = true;
     }
@@ -206,7 +227,14 @@
     }
 
     refresh(); load(0);
-    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, addStation: addStation, dispose: dispose, el: el, object: object, stations: stations };
+    // AUTOPLAY at the beginning (per Juna). Browsers block autoplay until a gesture, so we try now
+    // AND arm a one-time gesture that starts it — either way it begins as soon as it's allowed.
+    if (opts.autoplay !== false){
+      setTimeout(function(){ if (!playing){ try { play(); } catch(e){} } }, 500);
+      var armStart = function(){ if (!playing){ try { play(); } catch(e){} } document.removeEventListener('pointerdown', armStart); document.removeEventListener('keydown', armStart); };
+      document.addEventListener('pointerdown', armStart); document.addEventListener('keydown', armStart);
+    }
+    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, dispose: dispose, el: el, object: object, stations: stations };
   }
 
   var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo };
