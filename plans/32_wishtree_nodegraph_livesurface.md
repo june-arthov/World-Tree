@@ -22,8 +22,9 @@ The tree IS the wish UI, everywhere. Wishes are nodes; the tree is the graph.
   size by `heat`/`priority`, dim when `status:granted`. Point a leaf → read the wish (title/text
   panel). Reuses wishdance's answer→**pair** + awards a **Dream Seed** (dreamseeds) on fulfilment.
   Alethia (guides) narrates new blooms. Self-test pure helpers (realm→colour, layout).
-- **WT2 — Answer → quest → reward loop.** Answering a leaf PATCHes the wish status (POST
-  /api/wishlist update) + gifts a seed + closes the BOOP quest. Wish→paired→seed→granted, one loop.
+- **WT2 — Answer → quest → reward loop. ✅ SHIPPED.** Answering a leaf PUTs /api/wishlist/:id
+  {status:'done'} (endpoint existed, guest-reachable) + gifts a seed + Alethia narrates. BOOP's next
+  sort moves it off the board. Wish→answer→reward→granted, one loop — verified live (PUT round-trip).
 - **WT3 — Global + shared.** Same tree in every social scape (wishes are global via the API);
   planting/answering syncs via `room-object-sync kind:'wishleaf'` + SF3 so the tree is consistent
   for everyone in VR-MP.
