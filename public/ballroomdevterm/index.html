@@ -25,6 +25,7 @@
   #tools button:active{transform:translateY(3px);box-shadow:0 0 0 #0c1018;}
   #tools button.on{background:linear-gradient(#36e6ff,#2b7fd0);color:#042634;border-color:#bfefff;}
   #vrbtn{position:fixed;right:14px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#36e6ff,#2b7fd0);color:#042634;border:3px solid #bfefff;border-radius:14px;font-weight:900;padding:11px 17px;box-shadow:0 4px 0 #0b4f73;}
+  #mrbtn{position:fixed;right:150px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;border-radius:14px;font-weight:900;padding:11px 15px;box-shadow:0 4px 0 #40208a;}
   #hint{position:fixed;bottom:14px;left:14px;z-index:8;color:#6a7689;font-size:.72rem;display:none;background:rgba(8,14,26,.6);border-radius:9px;padding:6px 10px;}
   #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,14,26,.9);border:1px solid #36e6ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
   #toast.show{opacity:1;}
@@ -59,12 +60,14 @@
   <button data-t="clear" title="clear my nodes">🗑 Clear</button>
 </div>
 <div id="vrbtn">🥽 Enter VR</div>
+<div id="mrbtn" title="enter in passthrough — this scene in your real room (Quest)">🫧 Passthrough</div>
 <div id="hint">drag look · WASD fly · 🧩 spawn · tap node→node to wire · 🖥 terminal</div>
 <div id="toast"></div>
 <div id="term"><div class="bar"><span>🖥 <b>DevTerm</b> · live console</span><span class="x" id="term-x">▾ close</span></div><iframe id="term-if" title="devterm"></iframe></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -93,6 +96,7 @@
 (function(){
   'use strict';
   var SCAPE='ballroomdevterm';
+  var xrmode=null;
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
@@ -104,7 +108,7 @@
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
 
   function init(){
-    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
     renderer.xr.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
     scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x05070e,0.02);
     camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,400);
@@ -216,12 +220,13 @@
       if(v==='node')spawnNode(); else if(v==='wish')spawnWish(); else if(v==='term')toggleTerm(); else if(v==='keys'&&keyboard3d)keyboard3d.toggle(); else if(v==='voice')voiceToggle(b); else if(v==='chat'&&chat)chat.toggle(); else if(v==='edit'&&edit)edit.toggle(); else if(v==='clear')clearMine();});
     $('term-x').addEventListener('click',toggleTerm);
     $('vrbtn').addEventListener('click',enterVR);
+    $('mrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('ar');});
     $('start').addEventListener('click',function(){
       var nv=($('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
       $('open').style.opacity='0';$('open').style.pointerEvents='none';
       $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
       if(window.Chime)Chime.unlock();
-      checkVR();connectMP();
+      checkVR();if(window.XRMode){xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});xrmode.detect().then(function(ss){if(ss.ar)$('mrbtn').style.display='block';});}connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'cockpit',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});

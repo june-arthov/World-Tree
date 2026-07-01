@@ -331,7 +331,7 @@
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
     if(plaque)plaque.update();
     if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();
-    if(lens)lens.render(dt);else renderer.render(scene,camera);}
+    if(lens&&!(xrmode&&xrmode.isMR()))lens.render(dt);else renderer.render(scene,camera);}   // MR: bypass the opaque bloom pass so passthrough shows
 
   // ── MP (net.js) + avatar (avatar.js) ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}

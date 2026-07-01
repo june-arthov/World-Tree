@@ -59,8 +59,10 @@ users literally host the gathering in their living room.)
   VR path untouched; a 🫧 Passthrough button (shown only when immersive-ar is supported) calls
   xrmode.enter('ar') → drops fog/bg + clearAlpha 0 + hides the env skydome (floor kept). Flatscreen
   eyecheck still PASS; the MR visual is Juna's Quest eyes-pass.
-- **MR3 — Roll to the social scapes** (ballroom/starseed/dreamballforge/ballroomdevterm/farmforge),
-  each choosing what to hide (dance floor? star? cockpit?).
+- **MR3 — Rolled to the social scapes. ✅ (ballroom/starseed/dreamballforge/ballroomdevterm).** Each
+  gets renderer alpha:true + a 🫧 button (feature-gated) + xrmode (nulls fog/bg + clearAlpha 0).
+  Composer scapes (roundtable/starseed use lens/bloom, an opaque fullscreen pass) BYPASS the
+  composer in MR so passthrough shows. farmforge = follow-up (different structure). Quest-eyes-gated.
 - **MR4 — Per-scape MR polish.** Optional grounding shadow, real-room-scale object placement, a
   "recenter" and a floor-toggle in-scene.
 
