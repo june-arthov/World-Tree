@@ -108,7 +108,7 @@
   file — each has an owner and a lineage.
 - **LIVE:** Supabase auth · the two-modes token · single-owner transfer (ownership of seeds/fruit) ·
   per-room ownership · Captain Duke's Identikey vision ([[captain-duke]]).
-- **KEYSTONE:** the **owner-id on every resource** — the root reference the Loom, transfer, MyScape,
+- **KEYSTONE (✅ LOCKED):** the **owner-id on every resource** — the root reference the Loom, transfer, MyScape,
   and governance all resolve against. Selective-disclosure (show proof, not raw data), sovereignty-first.
 - **NET-NEW:** unified identity across users + AI agents + assets; the ownership graph.
 - Weave layer: L0 ground (the root of the resource model).

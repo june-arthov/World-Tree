@@ -37,6 +37,8 @@
     if (policy && Object.prototype.hasOwnProperty.call(policy, key)) return !!policy[key];
     return defaultAllow !== false;
   }
+  // PILLAR I — does (myId/myName) own this resource record? owner-id wins; by-name is the legacy fallback
+  function ownsBy(od, myId, myName){ if (!od) return false; if (od.owner != null) return od.owner === myId; return !!(od.by && od.by === myName); }
 
   function mount(opts){
     opts = opts || {};
@@ -45,6 +47,10 @@
     var policy = opts.policy || {};
     var defaultAllow = opts.defaultAllow;
     var onAudit = opts.onAudit || null;
+    // PILLAR I — the identity root: who owns what this Loom publishes (defaults to window.Identity)
+    var whoFn = opts.identity || (root.Identity && root.Identity.me) || function(){ return { id: 'anon', name: 'anon', kind: 'guest' }; };
+    function who(){ try { var w = whoFn(); return w || { id: 'anon', name: 'anon', kind: 'guest' }; } catch(e){ return { id: 'anon', name: 'anon', kind: 'guest' }; } }
+    function owns(od){ var w = who(); return ownsBy(od, w.id, w.name); }
 
     var registry = {};                                     // name -> descriptor
     function resource(desc){ if (desc && desc.name){ registry[desc.name] = desc; } return desc; }
@@ -60,6 +66,7 @@
     }
     function publish(name, action, data){ var d = get(name) || { name: name }; var ch = channelOf(d);
       var od = {}; for (var k in (data || {})) od[k] = data[k]; if (ch && od.kind == null) od.kind = ch;
+      var w = who(); if (od.owner == null) od.owner = w.id; if (od.by == null) od.by = w.name;   // PILLAR I: stamp the owner
       try { send(action, od); } catch(e){} return od;
     }
     // dispatch an inbound WS message to its resource's subscribers; returns true if handled
@@ -83,7 +90,7 @@
       resource: resource, resources: list, get: get,
       data: makeData(list, get),
       live: { subscribe: subscribe, publish: publish, route: route },
-      can: can, setPolicy: setPolicy,
+      can: can, setPolicy: setPolicy, who: who, owns: owns,
       notify: notify, audit: audit, auditLog: auditLog
     };
   }
@@ -108,7 +115,7 @@
     };
   }
 
-  var API = { mount: mount, channelOf: channelOf, matchChannel: matchChannel, canDecide: canDecide };
+  var API = { mount: mount, channelOf: channelOf, matchChannel: matchChannel, canDecide: canDecide, ownsBy: ownsBy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Loom = API;
 
   // ── self-test (node): `node loom.js` ──
@@ -124,16 +131,25 @@
     assert.strictEqual(canDecide({}, 'place', 'portal', true), true);                   // default allow
     assert.strictEqual(canDecide({}, 'x', 'y', false), false);                          // default deny
 
-    // live seam: publish stamps kind + calls send; route dispatches to the subscriber by kind
-    var sent = [], loom = mount({ send: function(a, o){ sent.push([a, o]); }, resources: rs });
+    // PILLAR I — ownership: owner-id wins, by-name is the legacy fallback
+    assert.strictEqual(ownsBy({ owner: 'user:mark' }, 'user:mark', 'Mark'), true);
+    assert.strictEqual(ownsBy({ owner: 'user:mark' }, 'user:june', 'June'), false);      // owner-id mismatch
+    assert.strictEqual(ownsBy({ by: 'Mark' }, 'user:mark', 'Mark'), true);               // legacy by-name
+    assert.strictEqual(ownsBy(null, 'x', 'y'), false);
+    // live seam: publish stamps kind + OWNER + calls send; route dispatches to the subscriber by kind
+    var sent = [], loom = mount({ send: function(a, o){ sent.push([a, o]); }, resources: rs, identity: function(){ return { id: 'user:mark', name: 'Mark', kind: 'member' }; } });
     loom.live.publish('portal', 'update', { id: 'portal-x', pos: [1, 2, 3] });
     assert.strictEqual(sent[0][0], 'update'); assert.strictEqual(sent[0][1].kind, 'portal');
+    assert.strictEqual(sent[0][1].owner, 'user:mark'); assert.strictEqual(sent[0][1].by, 'Mark');   // PILLAR I stamp
+    assert.strictEqual(loom.owns({ owner: 'user:mark' }), true);                         // I own mine
+    assert.strictEqual(loom.owns({ owner: 'user:june' }), false);                        // not June's
+    assert.strictEqual(loom.who().id, 'user:mark');
     var got = null; loom.live.subscribe('portal', function(m){ got = m.objectData.id; });
     assert.strictEqual(loom.live.route({ action: 'update', objectData: { kind: 'portal', id: 'portal-x' } }), true);
     assert.strictEqual(got, 'portal-x');
     assert.strictEqual(loom.live.route({ action: 'update', objectData: { kind: 'other' } }), false);  // unrouted
     // audit ring
     loom.audit('placed a portal'); assert.strictEqual(loom.auditLog()[0].msg, 'placed a portal');
-    console.log('loom self-test: 14/14 OK');
+    console.log('loom self-test: 25/25 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
