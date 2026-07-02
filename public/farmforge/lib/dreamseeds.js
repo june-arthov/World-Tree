@@ -123,6 +123,7 @@
       build(d); try { send('add', d); } catch (e) {}
       if (root.Chime) root.Chime.ping();
       toast('🌰 seed dropped — a High Potential for any dreamer to take');
+      try { if (root.Loomfeed) root.Loomfeed.note('🌰', myName + ' dropped a Dream Seed — "' + String((item && item.name) || 'a gift').slice(0, 30) + '"'); } catch (e) {}
     }
     function give() { drop(makeItem('3D_MODEL', 'Gift of ' + myName, { gltfUrl: '', note: 'a shared dream' })); }
 
@@ -154,6 +155,7 @@
           if (root.Chime) root.Chime.summon();
           if (bagEl && bagEl.classList.contains('show')) bagRender();
           toast('🤝 High Potential — you received ' + ((item && item.name) || 'a Dream Seed') + ' (🎒 ' + inv().length + ')');
+          try { if (root.Loomfeed) root.Loomfeed.note('🤝', myName + ' received "' + String((item && item.name) || 'a Dream Seed').slice(0, 30) + '"'); } catch (e) {}
         }
       } else if (m.action === 'denied') {
         toast('✋ another dreamer took it first');

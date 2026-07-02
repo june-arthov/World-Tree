@@ -165,10 +165,14 @@
   <footer id="status">
     <span id="stat"></span>
     <span>drag node · click inspect · dbl-click rename · <kbd>Del</kbd> prune · wheel zoom · drag field to pan</span>
+    <span id="weave">🔗 weave: connecting…</span>
     <span class="vr">◈ VR grab-edit — SG4 (handkit)</span>
   </footer>
 </div>
 
+<script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/loom.js?v=1"></script>
+<script src="/farmforge/lib/loomfeed.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -358,11 +362,11 @@
   var drag=null,panning=null,moved=false;
   cv.addEventListener('pointerdown',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);moved=false;if(n){drag={n:n};cv.setPointerCapture(ev.pointerId);}else panning={x:ev.offsetX-view.x,y:ev.offsetY-view.y};});
   cv.addEventListener('pointermove',function(ev){if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
-  cv.addEventListener('pointerup',function(ev){if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
-  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);}return;}
+  cv.addEventListener('pointerup',function(ev){if(drag&&moved&&weaving)skyPublish('update',{nid:drag.n.id,cx:drag.n._px,cy:drag.n._py});if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
+  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);if(weaving)skyPublish('update',{nid:n.id,label:n.label});}return;}
     var e=edgeAt(ev.offsetX,ev.offsetY);if(e){var idx=(REL_ORDER.indexOf(relOf(e))+1)%REL_ORDER.length,nr=REL_ORDER[idx];if(Array.isArray(e)){e[3]=nr;e[2]=nr==='kin'?'':'f';}else{e.rel=nr;e.flow=nr!=='kin';}if(selEdge===e)selectEdge(e);sifu('↔ connection set to <b>'+RELS[nr].label+'</b>');}});
   cv.addEventListener('wheel',function(ev){ev.preventDefault();var w=fromScreen(ev.offsetX,ev.offsetY);view.s=Math.max(0.4,Math.min(2.8,view.s*(ev.deltaY<0?1.1:0.9)));var ns=toScreen(w);view.x+=ev.offsetX-ns.x;view.y+=ev.offsetY-ns.y;},{passive:false});
-  window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[sel.id];E=E.filter(function(e){return e[0]!==sel.id&&e[1]!==sel.id;});select(null);buildLegend();updateStat();}});
+  window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var pid=sel.id;var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[pid];E=E.filter(function(e){return e[0]!==pid&&e[1]!==pid;});select(null);buildLegend();updateStat();if(weaving)skyPublish('remove',{nid:pid});}});
 
   var insp=document.getElementById('inspect');
   function selectEdge(e){sel=null;selEdge=e;if(!e){insp.classList.remove('show');return;}
@@ -421,6 +425,8 @@
     var laneId=document.getElementById('f-lane').value;
     if(laneId&&byId[laneId])E.push([laneId,id,'f']);else if(sel)E.push([sel.id,id,'f']);
     composer.classList.remove('show');select(n);buildLegend();updateStat();
+    var branch=laneId&&byId[laneId]?laneId:(E.length&&E[E.length-1][1]===id?E[E.length-1][0]:null);
+    if(weaving){skyPublish('add',{nid:id,node:{label:n.label,cat:n.cat,realm:n.realm,type:n.type,r:n.r,cx:n._px,cy:n._py,note:n.note,creator:n.creator,purpose:n.purpose,space:n.space,extra:n.extra,branch:branch}});if(window.Loomfeed)Loomfeed.note(t.g,MYNAME+' planted '+t.label+' “'+n.label+'”');}
     sifu(t.g+' <b>'+esc(name)+'</b> planted'+(n.creator?(' by '+esc(n.creator)):'')+' — drag it into place, or branch it further.');
   };
   document.getElementById('saveBtn').onclick=function(){
@@ -449,6 +455,37 @@
 
   window.addEventListener('resize',resize);
   (function buildFlowLegend(){var fl=document.getElementById('flowLegend');if(!fl)return;REL_ORDER.forEach(function(k){var R=RELS[k];var el=document.createElement('div');el.className='leg';el.style.cursor='default';el.innerHTML='<span class="dot" style="color:'+R.color+';background:'+R.color+'"></span><span>'+R.label+'</span>';fl.appendChild(el);});})();
+
+  // ── SG3: THE WEAVE LIVE — co-edit over the Loom (node moves/plants/prunes sync to every weaver) ──
+  var loom=null,feed=null,ws=null,weaving=false;
+  var MYNAME=(function(){try{var n=localStorage.getItem('ff_name');if(n)return n;}catch(e){}return 'Weaver-'+Math.floor(Math.random()*900+100);})();
+  function wsend(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
+  function skyPublish(action,od){if(loom)loom.live.publish('skynode',action,od);}
+  function applySky(m){var od=m&&m.objectData;if(!od||od.kind!=='skynode'||!od.nid)return false;
+    var n=byId[od.nid];
+    if(m.action==='remove'){if(n){var i=N.indexOf(n);if(i>=0)N.splice(i,1);delete byId[od.nid];E=E.filter(function(e){return e[0]!==od.nid&&e[1]!==od.nid;});if(sel===n)select(null);buildLegend();updateStat();}return true;}
+    if(!n&&od.node){var d=od.node;n={id:od.nid,label:d.label||'?',cat:CAT[d.cat]?d.cat:'system',realm:REALM[d.realm]?d.realm:'forge',type:d.type||null,r:d.r||14,note:d.note||'',files:[],creator:d.creator||'',purpose:d.purpose||'',space:d.space||'',extra:d.extra||''};n._px=d.cx!=null?d.cx:0.5;n._py=d.cy!=null?d.cy:0.5;n.x=n._px*W;n.y=n._py*H;N.push(n);byId[n.id]=n;if(d.branch&&byId[d.branch])E.push([d.branch,n.id,'f','owns']);buildLegend();updateStat();}
+    else if(n){if(od.cx!=null){n._px=od.cx;n._py=od.cy;n.x=n._px*W;n.y=n._py*H;}if(od.label){n.label=od.label;if(sel===n)select(n);}}
+    return true;}
+  function weaveStatus(t){var el=document.getElementById('weave');if(el)el.textContent=t;}
+  function weave(){
+    if(!window.Net||!window.Loom)return;
+    try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
+    ws.onopen=function(){wsend(Net.buildAuth(localStorage.getItem('vps_token')));};
+    ws.onclose=function(){weaving=false;weaveStatus('🔗 weave: reconnecting…');setTimeout(weave,5000);};
+    ws.onmessage=function(ev){var n;try{n=Net.parse(ev.data);}catch(e){return;}if(!n)return;
+      if(n.kind==='init'){wsend(Net.buildJoin('world-tree-dojo',MYNAME));}
+      else if(n.kind==='joined'){weaving=true;weaveStatus('🔗 weave: LIVE as '+MYNAME);
+        wsend(Net.buildMove({position:{x:0,y:-99,z:0},rotation:{x:0,y:0,z:0},animState:'skygraph'}));
+        if(!loom){loom=Loom.mount({send:function(a,o){wsend(Net.buildObjectSync(a,o));},toast:function(){},resources:[{name:'skynode'},{name:'feedevt'}]});
+          loom.live.subscribe('skynode',applySky);
+          if(window.Loomfeed){feed=Loomfeed.mount({scape:'skygraph',name:MYNAME,send:function(a,o){wsend(Net.buildObjectSync(a,o));}});if(feed){feed.btn.style.top='58px';feed.el.style.top='106px';loom.live.subscribe('feedevt',feed.onObject);feed.arrive();}}
+        }
+        sifu('🔗 the weave is LIVE — your edits flow to every weaver, and theirs to you.');}
+      else if(n.kind==='object'){if(loom)loom.live.route(n);}
+    };
+  }
+  weave();
   resize();updateStat();buildLegend();requestAnimationFrame(draw);
   setTimeout(function(){sifu('🐕 <b>Sifu Xibu:</b> welcome to the dev field. Every scape, system and root is a seed on the World-Tree — grip one, read it, branch away. The graph is the program.');},700);
 })();

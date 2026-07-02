@@ -89,7 +89,7 @@
       if(opts.autoplay!==false){ try { play(); } catch(e){} } toast('📻 tuned to "'+name+'"'); emitState(); }
     function deleteChannel(name){ var all=loadChannels(); if(all[name]){ delete all[name]; saveChannels(all); toast('🗑 removed channel "'+name+'"'); renderChannels(); } }
     function emitState(){ if (!broadcasting) return; var st=station(); if (st && !/^blob:/.test(st.src)) { try { bsend({ station: serialize(st), playing: playing }); } catch(e){} } }
-    function setBroadcast(b){ broadcasting=!!b; if (broadcasting){ var st=station(); if (st && /^blob:/.test(st.src)) toast('📡 uploaded tracks are local — broadcast a URL/Suno station'); toast('📡 broadcasting — the room tunes to you'); emitState(); } else toast('📡 broadcast off'); }
+    function setBroadcast(b){ broadcasting=!!b; if (broadcasting){ var st=station(); if (st && /^blob:/.test(st.src)) toast('📡 uploaded tracks are local — broadcast a URL/Suno station'); toast('📡 broadcasting — the room tunes to you'); try { if (root.Loomfeed) root.Loomfeed.note('📡', 'a DJ went on-air — "' + String((station() && station().title) || 'a station').slice(0, 30) + '"'); } catch (e) {} emitState(); } else toast('📡 broadcast off'); }
     function onRadioSync(m){ if (broadcasting || !m || !m.station || !m.station.src) return; var st=m.station, found=-1;
       for (var i=0;i<stations.length;i++){ if (stations[i].src===st.src){ found=i; break; } }
       if (found<0){ stations.push(st); found=stations.length-1; }

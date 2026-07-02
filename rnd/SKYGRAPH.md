@@ -91,7 +91,7 @@ VR via handkit — never a parallel engine. Share the 2D v0 now to test with peo
   `ringPos/nodeColor/flowArrow/hitTest`, renders any noda-shaped `{nodes,links}`. This IS DevField DF1.
 - **SG2 — `public/skygraph/` sub-app on the devterm page.** Loads the project map (a generated
   `skygraph.json` from the repo structure) + any noda scape. Edit/add/fork; save back to JSON.
-- **SG3 — Loom multiplayer co-edit.** Register a `skynode` resource; `Loom.live` publishes node moves/
+- **SG3 — Loom multiplayer co-edit. ✅ SHIPPED.** Register a `skynode` resource; `Loom.live` publishes node moves/
   adds/edits; two people shape the same field (Mark's lane — share-first). 2-socket + 2-browser proof.
 - **SG4 — VR grab-edit.** Mount `nodegraph` in a scape; nodes = `handkit` grabbables (id=node id);
   grab → move → `Loom.live.publish`. The spatial payoff.

@@ -89,6 +89,7 @@
       try { fetch('/api/wishlist/' + encodeURIComponent(u.wish.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'done' }) }); } catch (e) {}
       try { onAnswer(u.wish); } catch (e) {}
       try { narrate('answered', u.wish); } catch (e) {}
+      try { if (root.Loomfeed) root.Loomfeed.note('🌱', 'a wish answered: "' + String(u.wish.title || u.wish.text || 'a wish').slice(0, 40) + '"'); } catch (e) {}
       toast('🌿 you answered "' + String(u.wish.title || 'a wish').slice(0, 30) + '" — it blooms');
     }
     function tapRay(raycaster) {
