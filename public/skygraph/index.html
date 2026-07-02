@@ -102,6 +102,7 @@
       <button id="saveBtn">💾 save</button>
       <button id="loadBtn">📂 load</button>
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
+      <button id="mineBtn" title="spotlight the nodes you own (pillar I)">⭐ mine</button>
       <button id="fitBtn">recentre</button>
     </div>
   </header>
@@ -276,6 +277,8 @@
   var byId={};N.forEach(function(n){byId[n.id]=n;});
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var sel=null, selEdge=null, lens='cat', filter={};
+  var MINE=(window.Identity?Identity.me().id:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
+  function burstAt(n){ if(!n)return; _bursts.push({x:n._px,y:n._py,t0:performance.now(),col:'#ffd86a'}); }
   Object.keys(CAT).forEach(function(k){filter[k]=true;}); Object.keys(REALM).forEach(function(k){filter[k]=true;});
   function colorOf(n){ return lens==='cat' ? CAT[n.cat].color : (REALM[n.realm]?REALM[n.realm].color:'#8fb0c8'); }
   function keyOf(n){ return lens==='cat'? n.cat : n.realm; }
@@ -346,13 +349,16 @@
     N.forEach(function(n){
       if(!filter[keyOf(n)])return;var P=toScreen(n),r=n.r*view.s,col=colorOf(n);
       var y=P.y+(reduce?0:Math.sin(t*0.9+n.x*0.01)*1.4);
+      var mine=!!(MINE&&n.owner===MINE);
       var active=sel&&n.id===sel.id, dim=sel&&!active&&!isNeighbor(n.id,sel.id);
+      if(mineOnly&&!mine)dim=true;
       ctx.globalAlpha=dim?0.3:1;
       var grd=ctx.createRadialGradient(P.x,y,0,P.x,y,r*2.5);grd.addColorStop(0,col+(active?'cc':'55'));grd.addColorStop(1,'transparent');
       ctx.fillStyle=grd;ctx.beginPath();ctx.arc(P.x,y,r*2.5,0,7);ctx.fill();
       ctx.beginPath();ctx.arc(P.x,y,r,0,7);ctx.fillStyle=n.cat==='lane'?col:'#0b1524';ctx.fill();
       ctx.lineWidth=active?3:2;ctx.strokeStyle=col;ctx.stroke();
       if(n.cat!=='lane'){ctx.beginPath();ctx.arc(P.x,y,r*0.42,0,7);ctx.fillStyle=col;ctx.fill();}
+      if(mine){ctx.globalAlpha=dim?0.3:1;ctx.beginPath();ctx.arc(P.x,y,r+4+Math.sin(t*2.2)*1.2,0,7);ctx.strokeStyle='#ffd86a';ctx.lineWidth=2;ctx.stroke();ctx.font=(r*0.95)+'px '+gv('--ui');ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('👑',P.x,y-r-6);}   // your crown
       ctx.globalAlpha=dim?0.4:1;
       ctx.font=(n.cat==='lane'?'700 13':'11.5')+'px '+gv('--mono');ctx.textAlign='center';ctx.textBaseline=n.cat==='lane'?'middle':'top';
       ctx.fillStyle=n.cat==='lane'?'#08101c':'#cfe2f5';
@@ -360,6 +366,9 @@
       if(n.type&&TYPES[n.type]){ctx.font='700 '+(r*1.05)+'px '+gv('--ui');ctx.textBaseline='middle';ctx.fillText(TYPES[n.type].g,P.x,y);}
       ctx.globalAlpha=1;
     });
+    // ✨ plant sparkles — a joyful golden burst where a node is born
+    for(var bi=_bursts.length-1;bi>=0;bi--){var bs=_bursts[bi];var age=(now-bs.t0)/650;if(age>=1){_bursts.splice(bi,1);continue;}
+      var bp=toScreen({x:bs.x*W,y:bs.y*H});for(var k=0;k<8;k++){var ang=k/8*6.283+age*2;var rad=age*44*view.s;var sx=bp.x+Math.cos(ang)*rad,sy=bp.y+Math.sin(ang)*rad;ctx.globalAlpha=(1-age)*0.9;ctx.fillStyle=bs.col;ctx.beginPath();ctx.arc(sx,sy,(1-age)*3+0.5,0,7);ctx.fill();}ctx.globalAlpha=1;}
     requestAnimationFrame(draw);
   }
 
@@ -439,7 +448,7 @@
     N.push(n);byId[id]=n;
     var laneId=document.getElementById('f-lane').value;
     if(laneId&&byId[laneId])E.push([laneId,id,'f']);else if(sel)E.push([sel.id,id,'f']);
-    composer.classList.remove('show');select(n);buildLegend();updateStat();
+    composer.classList.remove('show');select(n);buildLegend();updateStat();burstAt(n);
     var branch=laneId&&byId[laneId]?laneId:(E.length&&E[E.length-1][1]===id?E[E.length-1][0]:null);
     if(weaving){skyPublish('add',{nid:id,node:{label:n.label,cat:n.cat,realm:n.realm,type:n.type,r:n.r,cx:n._px,cy:n._py,note:n.note,creator:n.creator,purpose:n.purpose,space:n.space,extra:n.extra,branch:branch}});if(window.Loomfeed)Loomfeed.note(t.g,MYNAME+' planted '+t.label+' “'+n.label+'”');}
     sifu(t.g+' <b>'+esc(name)+'</b> planted'+(n.creator?(' by '+esc(n.creator)):'')+' — drag it into place, or branch it further.');
@@ -472,6 +481,7 @@
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}
   // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
   document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>. this is June’s frame, as a field.'); }); };
+  document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(MINE&&x.owner===MINE)n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
 
   var sifuEl=document.getElementById('sifu'),sifuT=null;
