@@ -86,6 +86,10 @@
 <script src="/farmforge/lib/doors.js?v=11"></script>
 <script src="/farmforge/lib/library.js?v=2"></script>
 <script src="/farmforge/lib/portals.js?v=2"></script>
+<script src="/farmforge/lib/handbeam.js?v=1"></script>
+<script src="/farmforge/lib/handphysics.js?v=1"></script>
+<script src="/farmforge/lib/grab.js?v=2"></script>
+<script src="/farmforge/lib/handkit.js?v=1"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=2"></script>
@@ -102,7 +106,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,doors=null,emotes=null,portals=null;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,doors=null,emotes=null,portals=null;var hands=null;
   var nodes={},wires={},nodeCount=0,wireCount=0,selId=null,termLoaded=false,edit=null,xterm3d=null,vrkeys=null,keyboard3d=null;
   var PCOL={number:0x44ff44,string:0x4444ff,boolean:0xff4444,vector3:0xffff44,object:0xff44ff,event:0xff8844,flow:0x44ffff,wish:0x9effa0,any:0xffffff};
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
@@ -238,6 +242,7 @@
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
+      if(window.Handkit)hands=Handkit.mount(THREE,{renderer:renderer,scene:scene,chime:window.Chime,toast:toast,scape:SCAPE,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},objects:function(){return portals&&portals.groups?portals.groups():[];},idOf:function(o){return portals&&portals.idOf?portals.idOf(o):null;}});
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});if(window.Library&&window.Doors)Library.mount({worlds:Doors.WORLDS,current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u){if(typeof doors!=="undefined"&&doors)doors.go(u);else location.href=u;}});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Edit)edit=Edit.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast,idOf:function(o){return o.userData&&o.userData.id;},selectable:function(o){return o.userData&&o.userData.node;},netSend:function(a,od){netObj(a,od);}});
@@ -256,7 +261,7 @@
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(portals)portals.update();if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(xterm3d)xterm3d.update();if(keyboard3d)keyboard3d.update();renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(portals)portals.update();if(hands)hands.update(dt);if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(xterm3d)xterm3d.update();if(keyboard3d)keyboard3d.update();renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}

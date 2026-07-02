@@ -87,6 +87,10 @@
 <script src="/farmforge/lib/radio.js?v=7"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
 <script src="/farmforge/lib/portals.js?v=2"></script>
+<script src="/farmforge/lib/handbeam.js?v=1"></script>
+<script src="/farmforge/lib/handphysics.js?v=1"></script>
+<script src="/farmforge/lib/grab.js?v=2"></script>
+<script src="/farmforge/lib/handkit.js?v=1"></script>
 <script src="/farmforge/lib/wishdance.js?v=2"></script>
 <script src="/farmforge/lib/glb.js?v=2"></script>
 <script src="/farmforge/lib/dreamseeds.js?v=6"></script>
@@ -104,7 +108,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,doors=null,emotes=null,guides=null,wristMenu=null,portals=null,radio=null,mediapanel=null,wishdance=null,dreamseeds=null,mediawall=null,_wray=null,_wtm=null,dmoved=false;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,doors=null,emotes=null,guides=null,wristMenu=null,portals=null,hands=null,radio=null,mediapanel=null,wishdance=null,dreamseeds=null,mediawall=null,_wray=null,_wtm=null,dmoved=false;
   var lights={},lightCount=0,star,starCore,chaos,lens=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
@@ -205,6 +209,7 @@
       if(window.Invite)Invite.mount({scape:SCAPE,toast:toast});
       if(window.Doors)doors=Doors.mount({current:SCAPE,name:MYNAME,peers:function(){return peers;},toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
+      if(window.Handkit)hands=Handkit.mount(THREE,{renderer:renderer,scene:scene,chime:window.Chime,toast:toast,scape:SCAPE,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},objects:function(){return portals&&portals.groups?portals.groups():[];},idOf:function(o){return portals&&portals.idOf?portals.idOf(o):null;}});
       if(window.Guides)guides=Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});if(window.Library&&window.Doors)Library.mount({worlds:Doors.WORLDS,current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u){if(typeof doors!=="undefined"&&doors)doors.go(u);else location.href=u;}});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[4,0.9,-3.5]});
@@ -251,7 +256,7 @@
     }
     if(lens)lens.setBloomBoost(Math.min(litN*0.07,2.1)+Math.sin(t*1.7)*0.14);  // gathered light -> the star blooms brighter, together (turned up ~20%)
     if(chaos)chaos.rotation.y+=dt*.01;
-    if(portals)portals.update();
+    if(portals)portals.update();if(hands)hands.update(dt);
     if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(radio)radio.update();if(mediapanel)mediapanel.update();if(wishdance)wishdance.update();if(dreamseeds)dreamseeds.update();
     if(lens&&!(xrmode&&xrmode.isMR()))lens.render(dt);else renderer.render(scene,camera);}   // MR: bypass the opaque bloom pass so passthrough shows
 
