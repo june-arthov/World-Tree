@@ -80,6 +80,7 @@
 <script src="/farmforge/lib/net.js?v=4"></script>
 <script src="/farmforge/lib/fadehaiku.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=2"></script>
+<script src="/farmforge/lib/loomfeed.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
@@ -142,7 +143,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv,flying=false,EYE=1.5;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -280,6 +281,7 @@
       // SF1 scene folders: enter worlds as folders (reuses Doors.WORLDS + doors.go travel)
       if(window.Library&&doors)library=Library.mount({worlds:(window.Doors&&Doors.WORLDS),current:SCAPE,peers:function(){return peers;},toast:toast,button:false,go:function(u,k){doors.go(u,k);}});
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
+      if(window.Loomfeed)feed=Loomfeed.mount({scape:SCAPE,name:MYNAME,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},toast:toast});
       if(window.Mindmap)mindmap=Mindmap.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Wishdance)wishdance=Wishdance.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,selfId:function(){return myId;},toast:toast,camera:function(){return camera;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},narrate:function(ev,info){if(guides){var l=Wishdance.narrateLine(ev,info);guides.say(l[0],l[1]);}}});
       // Dream Seeds (Keystone-3): drop/receive High Potentials here too — the cross-world gift economy
@@ -383,12 +385,12 @@
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
     ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
       if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME)));}
-      else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
+      else if(n.kind==='joined'){myId=n.self;if(feed)feed.arrive();n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
       else if(n.kind==='leave'){var lp=peers[n.id];if(mediapanel&&lp&&lp.name)mediapanel.clearByOwner(lp.name);removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
-      else if(n.kind==='object'){if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
+      else if(n.kind==='object'){if(feed){feed.onObject(n);feed.observePortal(n);}if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
       else if(n.kind==='transfer'){if(dreamseeds)dreamseeds.onTransfer(n);}
       else if(n.kind==='claim'){if(seating)seating.onClaim(n);}
       else if(n.kind==='release'){if(seating)seating.onRelease(n);}
