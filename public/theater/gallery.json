@@ -1,0 +1,10 @@
+{
+  "packages": [
+    { "id": "hypersigil3d", "name": "Hypersigil 3D", "url": "/workspace/assets/hypersigil_logo_3d_with_arows-mqjhtvkolfg7.glb" },
+    { "id": "hypersigilblue", "name": "Hypersigil · Blue Arrows", "url": "/workspace/assets/hypersigil_logo_4_blues_arows-mqiiozghlcb4.glb" },
+    { "id": "mosybirts", "name": "Mosy Birts", "url": "/workspace/assets/mosy-birts-sm-2--mqjhxe1a9454.glb" },
+    { "id": "tamagotchi", "name": "Star Tamagotchi", "url": "/workspace/avatars/star-tamagotchi.glb" },
+    { "id": "posts", "name": "Posts", "url": "/workspace/assets/posts-mqiispn3jase.glb" },
+    { "id": "gate", "name": "The Gate", "url": "/workspace/assets/gate-mqiitue2e2oe.glb" }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "projects": [
+    {
+      "name": "FarmForge",
+      "url": "/farmforge/",
+      "color": "#7ec98f",
+      "thumb": "/theater/thumbs/farmforge.png"
+    },
+    {
+      "name": "DreamBall Forge",
+      "url": "/dreamballforge/",
+      "color": "#9a8cff",
+      "thumb": "/theater/thumbs/dreamball-forge.png"
+    },
+    {
+      "name": "Ballroom XR",
+      "url": "/ballroom/",
+      "color": "#ff9ec9",
+      "thumb": "/theater/thumbs/ballroom-xr.png"
+    },
+    {
+      "name": "Ding Dong",
+      "url": "/dingdong/",
+      "color": "#ffcf6b",
+      "thumb": "/theater/thumbs/ding-dong.png"
+    },
+    {
+      "name": "Dojo",
+      "url": "/dojo/",
+      "color": "#6bd0ff",
+      "thumb": "/theater/thumbs/dojo.png"
+    },
+    {
+      "name": "Noda",
+      "url": "/noda/",
+      "color": "#c9a0ff",
+      "thumb": "/theater/thumbs/noda.png"
+    },
+    {
+      "name": "Sigil",
+      "url": "/sigil/",
+      "color": "#ff8f6b",
+      "thumb": "/theater/thumbs/sigil.png"
+    },
+    {
+      "name": "Boop",
+      "url": "/boop/",
+      "color": "#7eecd8",
+      "thumb": "/theater/thumbs/boop.png"
+    },
+    {
+      "name": "Starseed",
+      "url": "/starseed/",
+      "color": "#ffe07e",
+      "thumb": "/theater/thumbs/starseed.png"
+    },
+    {
+      "name": "Splat",
+      "url": "/splat/",
+      "color": "#a0b8ff",
+      "thumb": "/theater/thumbs/splat.png"
+    },
+    {
+      "name": "WebVRX",
+      "url": "/webvrx/",
+      "color": "#8fffa8",
+      "thumb": "/theater/thumbs/webvrx.png"
+    },
+    {
+      "name": "Door",
+      "url": "/door/",
+      "color": "#d0d0d6",
+      "thumb": "/theater/thumbs/door.png"
+    },
+    {
+      "name": "Lobby",
+      "url": "/lobby/",
+      "color": "#b0e0ff",
+      "thumb": "/theater/thumbs/lobby.png"
+    },
+    {
+      "name": "Wishes",
+      "url": "/wishes/",
+      "color": "#ffb0d8",
+      "thumb": "/theater/thumbs/wishes.png"
+    },
+    {
+      "name": "Shop",
+      "url": "/shop.html",
+      "color": "#9affc0",
+      "thumb": "/theater/thumbs/shop.png"
+    },
+    {
+      "name": "The Egg",
+      "url": "/noda/egg/",
+      "color": "#fff0a0",
+      "thumb": "/theater/thumbs/the-egg.png"
+    }
+  ]
+}

@@ -71,6 +71,13 @@
 
   // gallery
   var packages = [], stagedGroup = null, gltf = null, currentStage = null;
+  // ceiling project portals (ring of round screenshot discs overhead)
+  var portalOrbs = [], texLoaderP = null;
+  // WebXR / VR
+  var player = null, vrControllers = [], vrRaycaster = null, vrCursor = null, vrTmpM = null, snapReady = true;
+  // touch (phone/tablet) — coarse-pointer devices get a virtual joystick + drag-look
+  var TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  var joyX = 0, joyY = 0;                 // -1..1 from the virtual joystick
 
   // panels (Loft)
   var wallMeshes = [], panelMeshes = {}, texLoader = null, raycaster = null;
@@ -305,37 +312,62 @@
     var dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dp, 3));
     dust = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0xb8a8ff, size: 0.09, map: stex, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); G.add(dust);
 
-    // portal frames floating in a ring, each facing the centre (Object3D.lookAt orients +Z inward).
-    // self-contained — does NOT use buildLounge's nested addFrame (that closure isn't visible here).
-    function dreamPortalTex(name, color) {
-      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 320;
-      var x = cv.getContext('2d');
-      x.fillStyle = '#15151a'; x.fillRect(0, 0, 512, 320);
-      var gr = x.createRadialGradient(256, 160, 20, 256, 160, 260);
-      gr.addColorStop(0, color); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      x.globalAlpha = 0.3; x.fillStyle = gr; x.fillRect(0, 0, 512, 320); x.globalAlpha = 1;
-      x.fillStyle = '#fff'; x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = 10;
-      x.font = 'bold 44px Inter,Arial,sans-serif'; x.fillText(name, 256, 168);
-      x.font = '20px Inter,Arial,sans-serif'; x.fillStyle = color; x.shadowBlur = 6;
-      x.fillText('▶  ENTER', 256, 230);
-      return new THREE.CanvasTexture(cv);
-    }
+    // project portals as ROUND screenshot discs on the CEILING — a dome of live
+    // project previews overhead. Each disc textured with the project's own page
+    // screenshot (its "tampilan utama"); look up + press E to enter. Animated in
+    // animatePortals() (bob + colored rim shimmer + hover pulse).
+    portalOrbs = [];
+    if (!texLoaderP) { texLoaderP = new THREE.TextureLoader(); texLoaderP.setCrossOrigin && texLoaderP.setCrossOrigin('anonymous'); }
     var queue = portals.slice();
+    // two concentric ceiling rings → shallow dome, less crowding for ~16 items
     queue.forEach(function (proj, idx) {
       if (!proj) return;
-      var ang = (idx / Math.max(queue.length, 1)) * Math.PI * 2, rad = 11;
-      var holder = new THREE.Group();
-      holder.position.set(Math.cos(ang) * rad, 2.4, Math.sin(ang) * rad);
-      holder.lookAt(0, 2.4, 0);
+      var n = queue.length;
+      var inner = idx % 2 === 0;                       // alternate rings
+      var ringN = Math.ceil(n / 2), ringI = Math.floor(idx / 2);
+      var ang = (ringI / Math.max(ringN, 1)) * Math.PI * 2 + (inner ? 0 : Math.PI / ringN);
+      var rad = inner ? 6.0 : 10.5, cy = inner ? 8.6 : 7.4;
       var col = proj.color || '#8a6fff';
-      var frame = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.7),
-        new THREE.MeshStandardMaterial({ color: 0x0b0b12, emissive: new THREE.Color(col), emissiveIntensity: 0.3, roughness: 0.5, metalness: 0.3 }));
-      var face = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4), new THREE.MeshBasicMaterial({ map: dreamPortalTex(proj.name, col) }));
-      face.position.z = 0.02;
-      face.userData.portalUrl = proj.url; face.userData.portalName = proj.name;
-      portalFrames.push(face);
-      holder.add(frame); holder.add(face);
+      var holder = new THREE.Group();
+      holder.position.set(Math.cos(ang) * rad, cy, Math.sin(ang) * rad);
+      holder.lookAt(0, EYE, 0);                        // face the viewer standing near centre
+      // soft backing glow (colored disc behind)
+      var glow = new THREE.Mesh(new THREE.CircleGeometry(1.35, 40),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(col), transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+      glow.position.z = -0.04; holder.add(glow);
+      // round screenshot face
+      var disc = new THREE.Mesh(new THREE.CircleGeometry(1.12, 48),
+        new THREE.MeshBasicMaterial({ color: 0x1a1a20, side: THREE.DoubleSide }));
+      disc.userData.portalUrl = proj.url; disc.userData.portalName = proj.name;
+      portalFrames.push(disc); holder.add(disc);
+      if (proj.thumb) {
+        texLoaderP.load(proj.thumb, function (tex) {
+          if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace; else tex.encoding = THREE.sRGBEncoding;
+          tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+          var im = tex.image;                                 // crop to a CENTERED square so the round disc isn't distorted
+          if (im && im.width && im.height) {
+            if (im.width > im.height) { var r = im.height / im.width; tex.repeat.set(r, 1); tex.offset.set((1 - r) / 2, 0); }
+            else if (im.height > im.width) { var r2 = im.width / im.height; tex.repeat.set(1, r2); tex.offset.set(0, (1 - r2) / 2); }
+          }
+          disc.material.map = tex; disc.material.color.set(0xffffff); disc.material.needsUpdate = true;
+        });
+      }
+      // colored rim ring
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.05, 12, 64),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(col) }));
+      rim.position.z = 0.01; holder.add(rim);
+      var pl = new THREE.PointLight(new THREE.Color(col), 0.35, 7, 2); holder.add(pl);
+      // name label under the disc — FLAT plane (not a Sprite), fixed orientation so it
+      // does NOT billboard/spin when the user moves. Faces the centre, same as the disc.
+      var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+      var x = cv.getContext('2d'); x.font = 'bold 28px Inter,Arial,sans-serif';
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.shadowColor = '#000'; x.shadowBlur = 6;
+      x.fillText(proj.name, 128, 44);
+      var label = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+      label.position.set(0, -1.4, 0.02); holder.add(label);
       G.add(holder);
+      portalOrbs.push({ holder: holder, disc: disc, glow: glow, rim: rim, light: pl, baseY: cy, phase: idx * 0.9, name: proj.name });
     });
 
     // dreamy colored lighting
@@ -386,11 +418,16 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;          // soft contact shadows (kills the flat "floating" look)
     renderer.toneMapping = THREE.ACESFilmicToneMapping;        // filmic contrast — moody, not washed-flat
     renderer.toneMappingExposure = 1.1;
+    renderer.xr.enabled = true;                                // WebXR
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 500);
+    // camera rig: XR head pose is local to `player`; we locomote by moving the rig.
+    player = new THREE.Group(); scene.add(player); player.add(camera);
     clock = new THREE.Clock();
     buildDream();         // ABSTRACT/DREAMY variant (swap to buildLounge() for the box gallery)
     setupEnvironment();   // IBL: soft reflections on the floor + fill light
+    setupVRControllers();
+    addVRButton();
 
     window.addEventListener('resize', function () {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -398,8 +435,8 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // pointer lock
-    cv.addEventListener('click', function () { if (!chatFocused) cv.requestPointerLock(); });
+    // pointer lock (desktop only — touch devices use drag-look instead)
+    cv.addEventListener('click', function () { if (!chatFocused && !TOUCH) cv.requestPointerLock(); });
     document.addEventListener('pointerlockchange', function () {
       locked = (document.pointerLockElement === cv);
       var b = $('banner'); if (locked && b) { b.style.opacity = '0'; }
@@ -420,40 +457,150 @@
     });
     document.addEventListener('keyup', function (e) { keys[e.code] = false; });
 
-    animate();
+    if (TOUCH) setupTouchControls(cv);
+
+    renderer.setAnimationLoop(animate);   // XR-compatible loop (drives both desktop + VR)
+  }
+
+  // ====================================================================
+  // TOUCH CONTROLS (phone/tablet) — virtual joystick + drag-look + tap-to-enter.
+  // Same scape, third body: desktop=pointer-lock, VR=sticks, touch=this.
+  // ====================================================================
+  function setupTouchControls(cv) {
+    cv.style.touchAction = 'none';
+
+    // ---- left virtual joystick (move) ----
+    var JR = 56;                                   // knob travel radius (px)
+    var joy = document.createElement('div');
+    joy.id = 'joy';
+    joy.style.cssText = 'position:fixed;left:22px;bottom:88px;z-index:12;width:132px;height:132px;' +
+      'border-radius:50%;border:1.5px solid rgba(95,184,154,.45);background:rgba(18,18,20,.35);touch-action:none';
+    var knob = document.createElement('div');
+    knob.style.cssText = 'position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;' +
+      'border-radius:50%;background:rgba(95,184,154,.55);box-shadow:0 2px 10px rgba(0,0,0,.5)';
+    joy.appendChild(knob);
+    document.body.appendChild(joy);
+
+    var joyTouch = null;
+    function joyMove(t) {
+      var r = joy.getBoundingClientRect();
+      var dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      var m = Math.sqrt(dx * dx + dy * dy);
+      if (m > JR) { dx = dx / m * JR; dy = dy / m * JR; }
+      joyX = dx / JR; joyY = dy / JR;
+      knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    }
+    function joyEnd() { joyTouch = null; joyX = 0; joyY = 0; knob.style.transform = ''; }
+    joy.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      if (joyTouch === null) { joyTouch = e.changedTouches[0].identifier; joyMove(e.changedTouches[0]); }
+    }, { passive: false });
+    joy.addEventListener('touchmove', function (e) {
+      e.preventDefault();
+      for (var i = 0; i < e.changedTouches.length; i++)
+        if (e.changedTouches[i].identifier === joyTouch) joyMove(e.changedTouches[i]);
+    }, { passive: false });
+    joy.addEventListener('touchend', joyEnd);
+    joy.addEventListener('touchcancel', joyEnd);
+
+    // ---- drag-look on the canvas (first non-joystick touch) ----
+    var lookTouch = null, lastX = 0, lastY = 0;
+    cv.addEventListener('touchstart', function (e) {
+      if (lookTouch === null) {
+        var t = e.changedTouches[0];
+        lookTouch = t.identifier; lastX = t.clientX; lastY = t.clientY;
+      }
+    }, { passive: true });
+    cv.addEventListener('touchmove', function (e) {
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        if (t.identifier !== lookTouch) continue;
+        yaw -= (t.clientX - lastX) * 0.0052;
+        pitch -= (t.clientY - lastY) * 0.0052;
+        pitch = Math.max(-1.4, Math.min(1.4, pitch));
+        lastX = t.clientX; lastY = t.clientY;
+      }
+      e.preventDefault();
+    }, { passive: false });
+    function lookEnd(e) {
+      for (var i = 0; i < e.changedTouches.length; i++)
+        if (e.changedTouches[i].identifier === lookTouch) lookTouch = null;
+    }
+    cv.addEventListener('touchend', lookEnd);
+    cv.addEventListener('touchcancel', lookEnd);
+
+    // ---- tap the banner to enter the aimed portal ----
+    var b = $('banner');
+    if (b) {
+      b.style.pointerEvents = 'auto';
+      b.style.cursor = 'pointer';
+      b.addEventListener('click', function () { if (currentPortal) window.location.href = currentPortal.url; });
+      b.textContent = 'Drag to look · joystick to move · aim at a disc, tap here to enter';
+    }
+
+    // ---- extra HUD buttons only touch needs (keyboard covers these on desktop) ----
+    var tools = $('tools');
+    function tbtn(label, title, fn) {
+      var x = document.createElement('button');
+      x.textContent = label; x.title = title;
+      x.style.cssText = 'pointer-events:auto;width:46px;height:46px;border-radius:50%;border:1px solid #2a2a2d;background:rgba(18,18,20,.85);color:#cfcfd3;font-size:19px;cursor:pointer';
+      x.addEventListener('click', fn);
+      tools.appendChild(x);
+      return x;
+    }
+    tbtn('💬', 'Chat', openChat);
+    var flyBtn = tbtn('🕊️', 'Toggle fly', function () {
+      fly = !fly;
+      flyBtn.style.background = fly ? 'rgba(95,184,154,.3)' : 'rgba(18,18,20,.85)';
+    });
+    tbtn('✕', 'Remove faced panel', removeFacedPanel);
   }
 
   function animate() {
-    requestAnimationFrame(animate);
     var dt = Math.min(clock.getDelta(), 0.1);
-    var speed = (keys['ShiftLeft'] && !fly ? 2.2 : 5.5) * dt;
 
-    var fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch) * (fly ? 1 : 1), fly ? Math.sin(pitch) : 0, Math.cos(yaw) * Math.cos(pitch) * (fly ? 1 : 1));
-    if (!fly) { fwd.y = 0; }
-    fwd.normalize();
-    var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-    if (!fly) right.y = 0;
+    if (renderer.xr.isPresenting) {
+      vrLocomotion(dt);
+      // sync pos/yaw from the headset's world pose so spatial audio + presence broadcast keep working
+      camera.getWorldPosition(pos);
+      var cd = new THREE.Vector3(); camera.getWorldDirection(cd);
+      yaw = Math.atan2(cd.x, cd.z);
+      updateVRHover();
+    } else {
+      var speed = (keys['ShiftLeft'] && !fly ? 2.2 : 5.5) * dt;
+      var fwd = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), fly ? Math.sin(pitch) : 0, Math.cos(yaw) * Math.cos(pitch));
+      if (!fly) { fwd.y = 0; }
+      fwd.normalize();
+      var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+      if (!fly) right.y = 0;
 
-    var move = new THREE.Vector3();
-    if (keys['KeyW']) move.add(fwd);
-    if (keys['KeyS']) move.sub(fwd);
-    if (keys['KeyD']) move.add(right);
-    if (keys['KeyA']) move.sub(right);
-    if (fly) {
-      if (keys['Space']) move.y += 1;
-      if (keys['ShiftLeft']) move.y -= 1;
+      var move = new THREE.Vector3();
+      if (keys['KeyW']) move.add(fwd);
+      if (keys['KeyS']) move.sub(fwd);
+      if (keys['KeyD']) move.add(right);
+      if (keys['KeyA']) move.sub(right);
+      // virtual joystick (touch): analog stick onto the same fwd/right basis
+      if (TOUCH && (Math.abs(joyX) > 0.14 || Math.abs(joyY) > 0.14)) {
+        move.addScaledVector(right, joyX);
+        move.addScaledVector(fwd, -joyY);
+      }
+      if (fly) {
+        if (keys['Space']) move.y += 1;
+        if (keys['ShiftLeft']) move.y -= 1;
+      }
+      if (move.lengthSq() > 0) { move.normalize().multiplyScalar(speed); pos.add(move); }
+
+      if (!fly) pos.y = EYE;
+      // soft bounds inside hall
+      pos.x = Math.max(-half + 0.5, Math.min(half - 0.5, pos.x));
+      pos.z = Math.max(-half + 0.5, Math.min(half - 0.5, pos.z));
+      if (fly) pos.y = Math.max(0.3, Math.min(5.7, pos.y));
+
+      camera.position.copy(pos);
+      var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      camera.lookAt(pos.clone().add(dir));
+      updatePortalHover();
     }
-    if (move.lengthSq() > 0) { move.normalize().multiplyScalar(speed); pos.add(move); }
-
-    if (!fly) pos.y = EYE;
-    // soft bounds inside hall
-    pos.x = Math.max(-half + 0.5, Math.min(half - 0.5, pos.x));
-    pos.z = Math.max(-half + 0.5, Math.min(half - 0.5, pos.z));
-    if (fly) pos.y = Math.max(0.3, Math.min(5.7, pos.y));
-
-    camera.position.copy(pos);
-    var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    camera.lookAt(pos.clone().add(dir));
 
     // lerp remote avatars
     for (var id in avatars) {
@@ -463,7 +610,7 @@
     updateSpatialAudio();
     spinStage(dt);
     ambientLife(dt);
-    updatePortalHover();
+    animatePortals(dt);
 
     // broadcast my position ~12Hz
     var now = performance.now();
@@ -629,6 +776,138 @@
     if (dreamForms) for (var j = 0; j < dreamForms.length; j++) { var f = dreamForms[j]; f.rotation.y += dt * f.userData.spin; f.rotation.x += dt * f.userData.spin * 0.5; f.position.y += Math.sin(t * 0.4 + f.userData.bob) * dt * 0.35; }
   }
 
+  // ---- ceiling project-portal discs: bob + rim shimmer + hover pulse ----
+  function animatePortals(dt) {
+    if (!portalOrbs.length) return;
+    var t = clock.elapsedTime;
+    for (var i = 0; i < portalOrbs.length; i++) {
+      var o = portalOrbs[i];
+      o.holder.position.y = o.baseY + Math.sin(t * 0.5 + o.phase) * 0.14;
+      var hovered = (currentPortal && currentPortal.name === o.name);
+      var pulse = 0.5 + Math.sin(t * 2.2 + o.phase) * 0.5;   // 0..1
+      var boost = hovered ? 1.0 : 0.0;
+      o.glow.material.opacity = 0.18 + pulse * 0.08 + boost * 0.25;
+      o.light.intensity = 0.35 + pulse * 0.15 + boost * 1.4;
+      o.holder.scale.setScalar(1 + boost * 0.14 + Math.sin(t * 1.4 + o.phase) * 0.015);
+    }
+  }
+
+  // ====================================================================
+  // WEBXR / VR — headset + controller ray to pick + enter project portals
+  // ====================================================================
+  function setupVRControllers() {
+    vrRaycaster = new THREE.Raycaster();
+    vrTmpM = new THREE.Matrix4();
+    var lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+    for (var i = 0; i < 2; i++) {
+      var c = renderer.xr.getController(i);
+      c.userData.idx = i;
+      c.addEventListener('selectstart', onVRSelect);
+      var line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x8a6fff, transparent: true, opacity: 0.75 }));
+      line.name = 'ray'; line.scale.z = 8; c.add(line);
+      player.add(c);
+      vrControllers.push(c);
+    }
+    vrCursor = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+    vrCursor.visible = false; scene.add(vrCursor);
+    // enter VR where the desktop user was; restore on exit
+    renderer.xr.addEventListener('sessionstart', function () {
+      player.position.set(pos.x, 0, pos.z); player.rotation.set(0, 0, 0);
+    });
+    renderer.xr.addEventListener('sessionend', function () {
+      var cw = new THREE.Vector3(); camera.getWorldPosition(cw);
+      pos.set(cw.x, EYE, cw.z); player.position.set(0, 0, 0); player.rotation.set(0, 0, 0);
+    });
+  }
+
+  function controllerRay(c) {
+    vrTmpM.identity().extractRotation(c.matrixWorld);
+    vrRaycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(vrTmpM).normalize();
+    var hits = vrRaycaster.intersectObjects(portalFrames, false);
+    return hits.length ? hits[0] : null;
+  }
+
+  function onVRSelect(e) {
+    var h = controllerRay(e.target);
+    if (h && h.object.userData.portalUrl) { window.location.href = h.object.userData.portalUrl; }
+  }
+
+  function updateVRHover() {
+    if (!vrControllers.length) return;
+    var hit = null;
+    for (var i = 0; i < vrControllers.length; i++) {
+      var h = controllerRay(vrControllers[i]);
+      var ray = vrControllers[i].getObjectByName('ray');
+      if (h) {
+        if (ray) ray.scale.z = h.distance;
+        if (!hit || h.distance < hit.distance) hit = h;
+      } else if (ray) { ray.scale.z = 8; }
+    }
+    if (hit && hit.object.userData.portalUrl) {
+      currentPortal = { url: hit.object.userData.portalUrl, name: hit.object.userData.portalName };
+      if (vrCursor) { vrCursor.visible = true; vrCursor.position.copy(hit.point); }
+    } else {
+      currentPortal = null;
+      if (vrCursor) vrCursor.visible = false;
+    }
+  }
+
+  function snapTurn(a) {
+    var cw = new THREE.Vector3(); camera.getWorldPosition(cw);
+    player.rotation.y += a; player.updateMatrixWorld();
+    var cw2 = new THREE.Vector3(); camera.getWorldPosition(cw2);
+    player.position.add(cw.sub(cw2));   // keep head anchored while turning
+  }
+
+  function vrLocomotion(dt) {
+    var session = renderer.xr.getSession(); if (!session) return;
+    var speed = 3.0 * dt, DZ = 0.16;
+    var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y = 0;
+    if (fwd.lengthSq() < 1e-4) return; fwd.normalize();
+    var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    var srcs = session.inputSources;
+    for (var i = 0; i < srcs.length; i++) {
+      var s = srcs[i]; if (!s.gamepad || !s.gamepad.axes) continue;
+      var ax = s.gamepad.axes; var lx = ax[2] !== undefined ? ax[2] : ax[0], ly = ax[3] !== undefined ? ax[3] : ax[1];
+      if (s.handedness === 'right') {
+        if (snapReady) {
+          if (lx > 0.7) { snapTurn(-Math.PI / 6); snapReady = false; }
+          else if (lx < -0.7) { snapTurn(Math.PI / 6); snapReady = false; }
+        } else if (Math.abs(lx) < 0.3) snapReady = true;
+      } else {
+        if (Math.abs(lx) > DZ) player.position.addScaledVector(right, lx * speed);
+        if (Math.abs(ly) > DZ) player.position.addScaledVector(fwd, -ly * speed);
+      }
+    }
+    player.position.x = Math.max(-half + 0.5, Math.min(half - 0.5, player.position.x));
+    player.position.z = Math.max(-half + 0.5, Math.min(half - 0.5, player.position.z));
+  }
+
+  function addVRButton() {
+    if (!navigator.xr || !navigator.xr.isSessionSupported) return;
+    var btn = document.createElement('button');
+    btn.id = 'vrBtn'; btn.textContent = 'VR'; btn.disabled = true;
+    btn.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:40;padding:10px 16px;border-radius:9px;border:1px solid #5fb89a;background:rgba(18,18,20,.85);color:#e5e5e7;font:600 14px Inter,sans-serif;cursor:pointer';
+    document.body.appendChild(btn);
+    navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
+      if (!ok) { btn.textContent = 'VR N/A'; btn.title = 'No VR headset detected'; return; }
+      btn.disabled = false;
+      var session = null;
+      btn.addEventListener('click', function () {
+        if (session) { session.end(); return; }
+        navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })
+          .then(function (s) {
+            session = s; btn.textContent = 'Exit VR';
+            s.addEventListener('end', function () { session = null; btn.textContent = 'VR'; });
+            renderer.xr.setReferenceSpaceType('local-floor');
+            return renderer.xr.setSession(s);
+          }).catch(function (err) { btn.textContent = 'VR failed'; console.warn('XR', err); });
+      });
+    });
+  }
+
   // ---- portal hover (look at a wall project frame -> "Press E to enter") ----
   function updatePortalHover() {
     if (!portalFrames.length) return;
@@ -636,14 +915,18 @@
     var dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).normalize();
     raycaster.set(pos, dir);
     var hits = raycaster.intersectObjects(portalFrames, false);
-    var hit = (hits.length && hits[0].distance < 10) ? hits[0].object : null;
+    var hit = (hits.length && hits[0].distance < 20) ? hits[0].object : null;
     var b = $('banner');
     if (hit && hit.userData.portalUrl) {
       currentPortal = { url: hit.userData.portalUrl, name: hit.userData.portalName };
-      b.textContent = '▶  Press E to enter ' + currentPortal.name;
+      b.textContent = TOUCH ? ('▶  Tap here to enter ' + currentPortal.name) : ('▶  Press E to enter ' + currentPortal.name);
       b.style.opacity = '1';
     } else {
-      if (currentPortal) { currentPortal = null; var bb = $('banner'); bb.style.opacity = locked ? '0' : '1'; if (!locked) bb.textContent = 'Click to look around · WASD move · F fly · Enter chat'; }
+      if (currentPortal) {
+        currentPortal = null; var bb = $('banner'); bb.style.opacity = locked ? '0' : '1';
+        if (!locked) bb.textContent = TOUCH ? 'Drag to look · joystick to move · aim at a disc, tap here to enter'
+                                            : 'Click to look around · WASD move · F fly · Enter chat';
+      }
     }
   }
 
