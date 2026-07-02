@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🕸 SkyGraph — the World-Tree dev field</title>
+<style>
+  :root{
+    --sky:#05080f; --sky2:#0a1120; --panel:#0e1826; --panel2:#122032;
+    --ink:#dbe8f5; --muted:#7f93ab; --line:#1b2a3e;
+    --accent:#36e6ff;
+    --c-scape:#6fd8ff; --c-system:#9effa0; --c-frame:#ffd86a; --c-juna:#c08bff; --c-mark:#ff8fb0; --c-poem:#ffb36a;
+    /* the 7 mythos realms (BOOP's classifications) */
+    --r-cartograph:#6fd8ff; --r-wayfare:#ffb36a; --r-fellowship:#ff8fb0; --r-forge:#ffd86a; --r-dreamfield:#c08bff; --r-sifu:#9effa0; --r-foundation:#8fb0c8;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --ui:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;overflow:hidden;background:var(--sky);color:var(--ink);font-family:var(--ui);-webkit-tap-highlight-color:transparent;}
+  #app{position:fixed;inset:0;display:grid;grid-template-columns:224px 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"bar bar" "rail field" "rail status";}
+  #bar{grid-area:bar;display:flex;align-items:baseline;gap:15px;padding:12px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b1424,var(--sky));}
+  #bar .mark{font-family:var(--mono);font-weight:700;font-size:16px;letter-spacing:.24em;text-transform:uppercase;background:linear-gradient(90deg,#36e6ff,#9effa0,#c08bff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  #bar .thesis{font-size:12.5px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic;}
+  #bar .acts{display:flex;gap:8px;}
+  button{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;transition:.12s;}
+  button:hover{border-color:var(--accent);color:var(--accent);}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  button.primary{background:linear-gradient(180deg,#0f3a4a,#0b2432);border-color:#1c6c82;color:#bff0ff;}
+  button.on{background:linear-gradient(180deg,#123a2a,#0c2620);border-color:#3fb87e;color:#9effa0;}
+  #rail{grid-area:rail;border-right:1px solid var(--line);background:linear-gradient(180deg,var(--sky2),#070c16);padding:14px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:15px;}
+  .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;}
+  .eyebrow a{color:var(--accent);cursor:pointer;font-size:9px;letter-spacing:.08em;text-decoration:none;}
+  .legend{display:flex;flex-direction:column;gap:2px;}
+  .leg{display:flex;align-items:center;gap:9px;padding:6px 7px;border-radius:7px;cursor:pointer;font-size:12.5px;border:1px solid transparent;transition:.12s;user-select:none;}
+  .leg:hover{background:var(--panel);}
+  .leg.off{opacity:.32;}
+  .leg .dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 8px currentColor;}
+  .leg .n{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .lane{border:1px solid var(--line);border-radius:9px;padding:9px 10px;background:var(--panel);margin-bottom:6px;}
+  .lane h4{margin:0 0 3px;font-size:12.5px;display:flex;align-items:center;gap:7px;}
+  .lane h4 .dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 7px currentColor;}
+  .lane p{margin:0;font-size:11px;color:var(--muted);line-height:1.45;}
+  .council{display:flex;flex-wrap:wrap;gap:5px;}
+  .cw{display:flex;align-items:center;gap:6px;font-size:11.5px;padding:5px 8px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--panel);transition:.12s;}
+  .cw:hover{border-color:var(--accent);transform:translateY(-1px);}
+  .cw .g{font-size:14px;}
+  #field{grid-area:field;position:relative;overflow:hidden;}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+  #inspect{position:absolute;top:12px;right:12px;width:294px;max-width:calc(100% - 24px);background:rgba(10,17,30,.95);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:15px;box-shadow:0 22px 64px rgba(0,0,0,.65);transform:translateX(calc(100% + 22px));transition:transform .28s cubic-bezier(.2,.8,.2,1);}
+  #inspect.show{transform:none;}
+  #inspect .chip{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid var(--line);}
+  #inspect .realm{margin-left:6px;font-family:var(--mono);font-size:9.5px;color:var(--muted);}
+  #inspect h3{margin:11px 0 4px;font-size:18px;text-wrap:balance;}
+  #inspect .note{font-size:13px;color:#b9c9dc;line-height:1.5;margin:6px 0 12px;}
+  #inspect .sub{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;}
+  #inspect .files{display:flex;flex-wrap:wrap;gap:5px;}
+  #inspect .files span{font-family:var(--mono);font-size:10.5px;color:#9fb4cc;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 7px;}
+  #inspect .conns{display:flex;flex-direction:column;gap:3px;}
+  #inspect .conns a{font-size:12px;color:var(--accent);cursor:pointer;text-decoration:none;display:flex;gap:6px;align-items:center;}
+  #inspect .conns a:hover{text-decoration:underline;}
+  #inspect .x{position:absolute;top:11px;right:12px;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;background:none;border:none;padding:2px 6px;}
+  #inspect .x:hover{color:var(--ink);}
+  #status{grid-area:status;border-top:1px solid var(--line);background:var(--sky2);padding:8px 18px;font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
+  #status .vr{color:var(--c-system);} #status kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--ink);}
+  #sifu{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(10,17,30,.92);border:1px solid var(--line);border-radius:12px;padding:10px 15px;font-size:13px;color:#cfe2f5;box-shadow:0 12px 40px rgba(0,0,0,.55);opacity:0;transition:opacity .5s;pointer-events:none;max-width:min(88vw,520px);text-align:center;}
+  #sifu.show{opacity:1;} #sifu b{color:#9effa0;}
+  @media(max-width:760px){#app{grid-template-columns:1fr;grid-template-areas:"bar" "field" "status";}#rail{display:none;}#bar .thesis{display:none;}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <div class="mark">Sky·Graph</div>
+    <div class="thesis">the graph is the program · the field is the IDE · grip a node, walk the tree</div>
+    <div class="acts">
+      <button id="lensBtn">lens: category</button>
+      <button id="addBtn" class="primary">+ seed</button>
+      <button id="fitBtn">recentre</button>
+    </div>
+  </header>
+
+  <aside id="rail">
+    <div>
+      <p class="eyebrow"><span id="lensLabel">Categories</span> · filter</p>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div>
+      <p class="eyebrow">The two roots</p>
+      <div class="lane"><h4><span class="dot" style="color:var(--c-juna)"></span>Juna — the builder</h4><p>room scapes, the framework spine, sign-in &amp; systems. the ground the world stands on.</p></div>
+      <div class="lane"><h4><span class="dot" style="color:var(--c-mark)"></span>Mark — the weaver</h4><p>multiplayer &amp; tool-UX. forks off the framework to share fast and test with people.</p></div>
+    </div>
+    <div>
+      <p class="eyebrow">The Council · <a id="muteBtn">🔊 voices</a></p>
+      <div class="council" id="council"></div>
+    </div>
+  </aside>
+
+  <main id="field">
+    <canvas id="cv"></canvas>
+    <div id="sifu"></div>
+    <aside id="inspect" aria-live="polite">
+      <button class="x" id="closeInspect" aria-label="close">✕</button>
+      <span class="chip" id="iChip"></span><span class="realm" id="iRealm"></span>
+      <h3 id="iName"></h3>
+      <div class="note" id="iNote"></div>
+      <div id="iFilesWrap"><div class="sub">Where it lives on the tree</div><div class="files" id="iFiles"></div></div>
+      <div class="sub">Branches to / from</div>
+      <div class="conns" id="iConns"></div>
+    </aside>
+  </main>
+
+  <footer id="status">
+    <span id="stat"></span>
+    <span>drag node · click inspect · dbl-click rename · <kbd>Del</kbd> prune · wheel zoom · drag field to pan</span>
+    <span class="vr">◈ VR grab-edit — SG4 (handkit)</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  function gv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+  var CAT = {
+    lane:{label:"Roots",color:gv('--c-juna')}, scape:{label:"Scapes",color:gv('--c-scape')},
+    system:{label:"Systems",color:gv('--c-system')}, frame:{label:"Framework",color:gv('--c-frame')},
+    poem:{label:"POEM / lore",color:gv('--c-poem')},
+  };
+  var REALM = {
+    cartograph:{glyph:"🗺",label:"Cartograph",color:gv('--r-cartograph')},
+    wayfare:{glyph:"🚂",label:"Wayfare",color:gv('--r-wayfare')},
+    fellowship:{glyph:"🤝",label:"Fellowship",color:gv('--r-fellowship')},
+    forge:{glyph:"🎨",label:"Forge",color:gv('--r-forge')},
+    dreamfield:{glyph:"🔮",label:"Dreamfield",color:gv('--r-dreamfield')},
+    sifu:{glyph:"🐕",label:"Sifu",color:gv('--r-sifu')},
+    foundation:{glyph:"🔧",label:"Foundation",color:gv('--r-foundation')},
+  };
+  var COUNCIL = [
+    {g:"🐕",name:"Sifu Xibu",line:"Build for the meeting. Small, verified, together. Leave the next traveller a clearer map."},
+    {g:"👑",name:"Merlin",line:"The graph is the program; the field is the IDE. The map becomes walkable."},
+    {g:"🦉",name:"Archimedes",line:"Reuse or it is sprawl. This is the editor of the one true map — not a fifth renderer. Prove it."},
+    {g:"🐝",name:"Percy",line:"Every node should show its state — the living scorecard, made pointable."},
+    {g:"🔥",name:"Alethia",line:"Each node can carry a wish. Answer one, and the next fork is planted."},
+    {g:"🩺",name:"Dr XR",line:"Nodes are grabbables with an id. Wire them to the Loom and edits sync. Framerate first."},
+  ];
+
+  // ── the real project as a living field (cat + realm + note + files) ──
+  var N = [
+    {id:"juna",label:"JUNA",cat:"lane",realm:"foundation",cx:0.15,cy:0.5,r:26,note:"The builder — root of scapes, framework and sign-in. The ground the world stands on.",files:["public/*","server/*"]},
+    {id:"mark",label:"MARK",cat:"lane",realm:"fellowship",cx:0.85,cy:0.5,r:26,note:"The weaver — multiplayer + tool-UX, share-first. Forks off the framework to test with people.",files:["farmforge/lib/*","tools/*"]},
+    {id:"net",label:"net.js",cat:"frame",realm:"foundation",cx:0.5,cy:0.22,note:"The WS multiplayer contract — the single realtime wire every scape speaks.",files:["farmforge/lib/net.js"]},
+    {id:"avatar",label:"avatar.js",cat:"frame",realm:"foundation",cx:0.38,cy:0.13,note:"GLB avatars + presence rig (head/hands/voice-driven face).",files:["farmforge/lib/avatar.js"]},
+    {id:"auth",label:"sign-in",cat:"frame",realm:"foundation",cx:0.28,cy:0.27,note:"Supabase auth on the client; the /devterm root shell keeps its own basic-auth (untouched).",files:["public/index.html"]},
+    {id:"srv",label:"server/services",cat:"frame",realm:"foundation",cx:0.5,cy:0.1,note:"22 Express services: rooms, assets, merlin (real Claude), wishlist, files, s3, terminal…",files:["server/services/*"]},
+    {id:"loom",label:"Loom",cat:"system",realm:"foundation",cx:0.5,cy:0.4,note:"The provider weave — data/live/can/notify/audit behind one seam. Realtime routing lives here.",files:["farmforge/lib/loom.js"]},
+    {id:"hands",label:"Handkit",cat:"system",realm:"forge",cx:0.64,cy:0.3,note:"Point (beam) + grab/reposition (grip OR pinch) + throw + haptics — one call per scape.",files:["handkit.js","handbeam.js","grab.js","haptics.js"]},
+    {id:"skroll",label:"DreamSkroll",cat:"system",realm:"forge",cx:0.62,cy:0.48,note:"The terminal in 3D as a layered systems billboard (L0 env · L1 systems HUD · L2 secure terminal).",files:["farmforge/lib/dreamskroll.js"]},
+    {id:"radio",label:"Radio",cat:"system",realm:"forge",cx:0.5,cy:0.58,note:"The pirate-radio PA — playlists, channels, EQ, spectrum, shared broadcast, AI-voice DJ.",files:["farmforge/lib/radio.js"]},
+    {id:"wtree",label:"Wishtree",cat:"system",realm:"dreamfield",cx:0.36,cy:0.6,note:"Alethia's living tree — wishes as leaf-nodes; point to read, again to answer (grants a seed).",files:["wishtree.js","dreamseeds.js"]},
+    {id:"voices",label:"Council voices",cat:"system",realm:"sifu",cx:0.3,cy:0.48,note:"6 soul-avatars speak (per-persona TTS) in every guide scape; Merlin is the real-AI one.",files:["councilvoices.js","guides.js"]},
+    {id:"portals",label:"Portals",cat:"system",realm:"wayfare",cx:0.5,cy:0.5,note:"Player-authored door rings — grabbable, repositionable, synced + persisted across the room.",files:["farmforge/lib/portals.js"]},
+    {id:"devfield",label:"DevField",cat:"system",realm:"cartograph",cx:0.72,cy:0.6,note:"PLANNED — a 3D node-graph of domains/websockets + terminal-in-scene. SkyGraph is its editor.",files:["rnd/DEVFIELD-NODE-DEVTERM.md"]},
+    {id:"skygraph",label:"SkyGraph",cat:"system",realm:"cartograph",cx:0.8,cy:0.33,r:20,note:"THIS — the spatial node-graph editor of the project itself. Reuses mindmap/loom/wishtree; VR grab-edit is the goal.",files:["public/skygraph/"]},
+    {id:"round",label:"roundtable",cat:"scape",realm:"cartograph",cx:0.62,cy:0.72,note:"The reference scape — every skill in one seat: mind-map, hands, radio, terminal, wishtree, portals, voices.",files:["public/roundtable/"]},
+    {id:"ball",label:"ballroom",cat:"scape",realm:"fellowship",cx:0.5,cy:0.8,note:"The XR ballroom — presence + voice + dance; MP verified on headsets.",files:["public/ballroom/"]},
+    {id:"star",label:"starseed",cat:"scape",realm:"dreamfield",cx:0.4,cy:0.78,note:"Starfield scape with the shared media/dream systems.",files:["public/starseed/"]},
+    {id:"dbf",label:"dreamballforge",cat:"scape",realm:"dreamfield",cx:0.72,cy:0.8,note:"The dreamball composer — build + gift dream seeds.",files:["public/dreamballforge/"]},
+    {id:"farm",label:"farmforge",cat:"scape",realm:"dreamfield",cx:0.58,cy:0.88,note:"Mark's breathing bi-lattice dream-field — DROP image → BLOOM, share via guest-WS.",files:["public/farmforge/"]},
+    {id:"dojo",label:"dojo",cat:"scape",realm:"sifu",cx:0.44,cy:0.9,note:"Courtyard→dojo→backroom scene-tunneling + real WS multiplayer.",files:["public/dojo/"]},
+    {id:"cockpit",label:"ballroomdevterm",cat:"scape",realm:"cartograph",cx:0.8,cy:0.72,note:"The cockpit — first scape migrated to the Loom's live routing (the SX2 proof).",files:["public/ballroomdevterm/"]},
+    {id:"more",label:"+16 scapes",cat:"scape",realm:"cartograph",cx:0.66,cy:0.9,note:"egg, lobby, theater, sculpt, sigil, splat, blocks, editor, voices, wishes, door, start… 24 total.",files:["public/*/"]},
+    {id:"poem",label:"POEM memory",cat:"poem",realm:"sifu",cx:0.5,cy:0.32,note:"The persistent-memory kernel — session log + connectome + cross-session facts.",files:["memory/*","poem-connectome/"]},
+    {id:"boop",label:"BOOP",cat:"poem",realm:"sifu",cx:0.4,cy:0.37,note:"The wish-circulation heartbeat — sorts wishes into the 7 realms, points at the next quest.",files:["game-workspace/boop/"]},
+    {id:"noda",label:"noda maps",cat:"poem",realm:"cartograph",cx:0.6,cy:0.37,note:"Node-graphs authored as JSON, enterable as scapes — 'one graph, many surfaces'. SkyGraph reads these.",files:["public/noda/*.json"]},
+  ];
+  var E = [
+    ["juna","auth","f"],["juna","srv","f"],["juna","net","f"],["juna","avatar","f"],["juna","round","f"],["juna","ball","f"],["juna","dojo","f"],
+    ["mark","hands","f"],["mark","loom","f"],["mark","radio","f"],["mark","farm","f"],["mark","skygraph","f"],["mark","devfield","f"],["mark","cockpit","f"],
+    ["net","loom","f"],["srv","auth",""],["avatar","net",""],
+    ["loom","round","f"],["loom","ball","f"],["loom","star","f"],["loom","dbf","f"],["loom","farm","f"],["loom","cockpit","f"],
+    ["hands","round",""],["skroll","round",""],["radio","round",""],["wtree","round",""],["voices","round",""],["portals","round",""],
+    ["poem","boop",""],["noda","skygraph","f"],["poem","noda",""],["skygraph","devfield","f"],["devfield","skroll","f"],["wtree","boop",""],
+  ];
+
+  var cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+  var DPR=Math.min(window.devicePixelRatio||1,2), view={x:0,y:0,s:1}, W=0,H=0;
+  function resize(){var f=document.getElementById('field').getBoundingClientRect();W=f.width;H=f.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout();}
+  function layout(){N.forEach(function(n){if(n._px==null){n.x=n.cx*W;n.y=n.cy*H;n._px=n.cx;n._py=n.cy;}else{n.x=n._px*W;n.y=n._py*H;}n.r=n.r||(n.cat==='lane'?26:14);});}
+  var byId={};N.forEach(function(n){byId[n.id]=n;});
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var sel=null, lens='cat', filter={};
+  Object.keys(CAT).forEach(function(k){filter[k]=true;}); Object.keys(REALM).forEach(function(k){filter[k]=true;});
+  function colorOf(n){ return lens==='cat' ? CAT[n.cat].color : (REALM[n.realm]?REALM[n.realm].color:'#8fb0c8'); }
+  function keyOf(n){ return lens==='cat'? n.cat : n.realm; }
+
+  // ── starfield + World-Tree glow (mythos backdrop) ──
+  var stars=[]; for(var i=0;i<130;i++)stars.push({x:Math.random(),y:Math.random(),z:Math.random()*0.7+0.3,p:Math.random()*6});
+  function drawBg(t){
+    for(var i=0;i<stars.length;i++){var s=stars[i];var tw=reduce?0.7:0.5+0.5*Math.sin(t*1.3+s.p);ctx.globalAlpha=0.15+tw*0.5*s.z;ctx.fillStyle=i%9===0?'#9effa0':(i%5===0?'#c08bff':'#bfe6ff');var sx=(s.x*W+view.x*0.05)%W;if(sx<0)sx+=W;ctx.fillRect(sx,(s.y*H),s.z*1.8,s.z*1.8);}
+    ctx.globalAlpha=1;
+    // the World-Tree: a faint canopy glow rising from the roots (bottom-centre)
+    var g=ctx.createRadialGradient(W*0.5,H*1.02,20,W*0.5,H*0.55,H*0.85);
+    g.addColorStop(0,'rgba(60,120,90,0.16)');g.addColorStop(0.5,'rgba(40,80,120,0.06)');g.addColorStop(1,'transparent');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  }
+
+  var counts=function(){var c={};N.forEach(function(n){var k=keyOf(n);c[k]=(c[k]||0)+1;});return c;};
+  var legend=document.getElementById('legend');
+  function buildLegend(){
+    var src = lens==='cat'?CAT:REALM, cnt=counts(); legend.innerHTML='';
+    Object.keys(src).forEach(function(k){
+      if(lens==='cat'&&k==='lane'&&false)return;
+      var d=src[k], el=document.createElement('div'); el.className='leg'+(filter[k]?'':' off');
+      var g=lens==='realm'?('<span style="font-size:12px">'+REALM[k].glyph+'</span> '):'';
+      el.innerHTML='<span class="dot" style="color:'+d.color+';background:'+d.color+'"></span><span>'+g+d.label+'</span><span class="n">'+(cnt[k]||0)+'</span>';
+      el.onclick=function(){filter[k]=!filter[k];el.classList.toggle('off',!filter[k]);};
+      legend.appendChild(el);
+    });
+  }
+  buildLegend();
+
+  // council strip
+  var speak=true, synth=window.speechSynthesis||null;
+  var cwrap=document.getElementById('council');
+  COUNCIL.forEach(function(c){var el=document.createElement('div');el.className='cw';el.innerHTML='<span class="g">'+c.g+'</span>'+c.name.split(' ')[0];
+    el.onclick=function(){sifu(c.g+' <b>'+c.name+'</b> — '+c.line); if(speak&&synth){try{synth.cancel();var u=new SpeechSynthesisUtterance(c.line);u.rate=0.98;u.pitch=c.name==='Sifu Xibu'?0.8:(c.name==='Percy'?1.3:1.0);synth.speak(u);}catch(e){}}};
+    cwrap.appendChild(el);});
+  document.getElementById('muteBtn').onclick=function(){speak=!speak;this.textContent=speak?'🔊 voices':'🔇 muted';if(!speak&&synth)try{synth.cancel();}catch(e){}};
+
+  function toScreen(p){return{x:(p.x*view.s)+view.x,y:(p.y*view.s)+view.y};}
+  function fromScreen(sx,sy){return{x:(sx-view.x)/view.s,y:(sy-view.y)/view.s};}
+  function nodeAt(sx,sy){var w=fromScreen(sx,sy);for(var i=N.length-1;i>=0;i--){var n=N[i];if(!filter[keyOf(n)])continue;var dx=w.x-n.x,dy=w.y-n.y;if(dx*dx+dy*dy<=(n.r+6)*(n.r+6))return n;}return null;}
+  function qp(a,b,c,t){var u=1-t;return u*u*a+2*u*t*b+t*t*c;}
+  function isNeighbor(id,sid){for(var i=0;i<E.length;i++){var e=E[i];if((e[0]===id&&e[1]===sid)||(e[1]===id&&e[0]===sid))return true;}return false;}
+
+  var t0=performance.now();
+  function draw(now){
+    var t=(now-t0)/1000; ctx.clearRect(0,0,W,H); drawBg(t);
+    E.forEach(function(e){
+      var a=byId[e[0]],b=byId[e[1]];if(!a||!b)return;if(!filter[keyOf(a)]||!filter[keyOf(b)])return;
+      var A=toScreen(a),B=toScreen(b),hot=sel&&(e[0]===sel.id||e[1]===sel.id);
+      var mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1;
+      var cxp=mx-dy/len*len*0.12,cyp=my+dx/len*len*0.12;
+      ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.quadraticCurveTo(cxp,cyp,B.x,B.y);
+      ctx.strokeStyle=hot?'rgba(54,230,255,.9)':'rgba(120,150,180,.2)';ctx.lineWidth=hot?2:1;
+      if(e[2]==='f'&&!reduce){ctx.setLineDash([2,7]);ctx.lineDashOffset=-(t*26)%9;}else ctx.setLineDash([]);
+      ctx.stroke();ctx.setLineDash([]);
+      if(e[2]==='f'){var ta=0.82,ix=qp(A.x,cxp,B.x,ta),iy=qp(A.y,cyp,B.y,ta),jx=qp(A.x,cxp,B.x,ta+0.03),jy=qp(A.y,cyp,B.y,ta+0.03),ang=Math.atan2(jy-iy,jx-ix);
+        ctx.fillStyle=hot?'rgba(54,230,255,.95)':'rgba(140,170,200,.45)';ctx.beginPath();ctx.moveTo(jx,jy);ctx.lineTo(jx-7*Math.cos(ang-0.4),jy-7*Math.sin(ang-0.4));ctx.lineTo(jx-7*Math.cos(ang+0.4),jy-7*Math.sin(ang+0.4));ctx.closePath();ctx.fill();}
+    });
+    N.forEach(function(n){
+      if(!filter[keyOf(n)])return;var P=toScreen(n),r=n.r*view.s,col=colorOf(n);
+      var y=P.y+(reduce?0:Math.sin(t*0.9+n.x*0.01)*1.4);
+      var active=sel&&n.id===sel.id, dim=sel&&!active&&!isNeighbor(n.id,sel.id);
+      ctx.globalAlpha=dim?0.3:1;
+      var grd=ctx.createRadialGradient(P.x,y,0,P.x,y,r*2.5);grd.addColorStop(0,col+(active?'cc':'55'));grd.addColorStop(1,'transparent');
+      ctx.fillStyle=grd;ctx.beginPath();ctx.arc(P.x,y,r*2.5,0,7);ctx.fill();
+      ctx.beginPath();ctx.arc(P.x,y,r,0,7);ctx.fillStyle=n.cat==='lane'?col:'#0b1524';ctx.fill();
+      ctx.lineWidth=active?3:2;ctx.strokeStyle=col;ctx.stroke();
+      if(n.cat!=='lane'){ctx.beginPath();ctx.arc(P.x,y,r*0.42,0,7);ctx.fillStyle=col;ctx.fill();}
+      ctx.globalAlpha=dim?0.4:1;
+      ctx.font=(n.cat==='lane'?'700 13':'11.5')+'px '+gv('--mono');ctx.textAlign='center';ctx.textBaseline=n.cat==='lane'?'middle':'top';
+      ctx.fillStyle=n.cat==='lane'?'#08101c':'#cfe2f5';
+      ctx.fillText(n.label,P.x,n.cat==='lane'?y:y+r+4);
+      ctx.globalAlpha=1;
+    });
+    requestAnimationFrame(draw);
+  }
+
+  var drag=null,panning=null,moved=false;
+  cv.addEventListener('pointerdown',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);moved=false;if(n){drag={n:n};cv.setPointerCapture(ev.pointerId);}else panning={x:ev.offsetX-view.x,y:ev.offsetY-view.y};});
+  cv.addEventListener('pointermove',function(ev){if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=nodeAt(ev.offsetX,ev.offsetY)?'pointer':'default';}});
+  cv.addEventListener('pointerup',function(){if(drag&&!moved)select(drag.n);else if(panning&&!moved)select(null);drag=null;panning=null;});
+  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(!n)return;var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);}});
+  cv.addEventListener('wheel',function(ev){ev.preventDefault();var w=fromScreen(ev.offsetX,ev.offsetY);view.s=Math.max(0.4,Math.min(2.8,view.s*(ev.deltaY<0?1.1:0.9)));var ns=toScreen(w);view.x+=ev.offsetX-ns.x;view.y+=ev.offsetY-ns.y;},{passive:false});
+  window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[sel.id];E=E.filter(function(e){return e[0]!==sel.id&&e[1]!==sel.id;});select(null);buildLegend();updateStat();}});
+
+  var insp=document.getElementById('inspect');
+  function select(n){sel=n;if(!n){insp.classList.remove('show');return;}
+    document.getElementById('iChip').innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:'+colorOf(n)+';box-shadow:0 0 7px '+colorOf(n)+'"></span>'+CAT[n.cat].label;
+    document.getElementById('iChip').style.color=colorOf(n);document.getElementById('iChip').style.borderColor=colorOf(n)+'66';
+    var rm=REALM[n.realm];document.getElementById('iRealm').textContent=rm?(rm.glyph+' '+rm.label+' realm'):'';
+    document.getElementById('iName').textContent=n.label;document.getElementById('iNote').textContent=n.note||'';
+    var fw=document.getElementById('iFilesWrap'),fl=document.getElementById('iFiles');fl.innerHTML='';
+    if(n.files&&n.files.length){fw.style.display='';n.files.forEach(function(f){var s=document.createElement('span');s.textContent=f;fl.appendChild(s);});}else fw.style.display='none';
+    var cn=document.getElementById('iConns');cn.innerHTML='';
+    E.forEach(function(e){var o=null,d='';if(e[0]===n.id){o=byId[e[1]];d='→';}else if(e[1]===n.id){o=byId[e[0]];d='←';}if(o){var a=document.createElement('a');a.innerHTML='<span style="color:'+colorOf(o)+'">'+d+'</span> '+o.label;a.onclick=function(){select(o);};cn.appendChild(a);}});
+    insp.classList.add('show');
+  }
+  document.getElementById('closeInspect').onclick=function(){select(null);};
+
+  document.getElementById('lensBtn').onclick=function(){lens=lens==='cat'?'realm':'cat';this.textContent='lens: '+(lens==='cat'?'category':'realm');document.getElementById('lensLabel').textContent=lens==='cat'?'Categories':'The 7 realms';buildLegend();if(sel)select(sel);};
+  document.getElementById('addBtn').onclick=function(){var label=prompt('name your seed','');if(!label||!label.trim())return;var cat=prompt('category — lane, scape, system, frame, poem','system');if(!CAT[cat])cat='system';var realm=prompt('realm — cartograph, wayfare, fellowship, forge, dreamfield, sifu, foundation','forge');if(!REALM[realm])realm='forge';var w=fromScreen(W/2,H/2),id='n'+Date.now();var n={id:id,label:label.trim(),cat:cat,realm:realm,r:14,x:w.x,y:w.y,_px:w.x/W,_py:w.y/H,note:'(a new seed, planted in SkyGraph)',files:[]};N.push(n);byId[id]=n;if(sel)E.push([sel.id,id,'f']);select(n);buildLegend();updateStat();sifu('🌱 a seed is planted. drag it into place, or branch it from another.');};
+  document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
+
+  var sifuEl=document.getElementById('sifu'),sifuT=null;
+  function sifu(html){sifuEl.innerHTML=html;sifuEl.classList.add('show');clearTimeout(sifuT);sifuT=setTimeout(function(){sifuEl.classList.remove('show');},5200);}
+  function updateStat(){document.getElementById('stat').textContent=N.length+' nodes · '+E.length+' branches · '+Object.keys(REALM).length+' realms';}
+
+  window.addEventListener('resize',resize);
+  resize();updateStat();buildLegend();requestAnimationFrame(draw);
+  setTimeout(function(){sifu('🐕 <b>Sifu Xibu:</b> welcome to the dev field. Every scape, system and root is a seed on the World-Tree — grip one, read it, branch away. The graph is the program.');},700);
+})();
+</script>
+</body>
+</html>

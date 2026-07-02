@@ -84,7 +84,7 @@ VR via handkit — never a parallel engine. Share the 2D v0 now to test with peo
 
 ## 6. Phased plan (SG — each: self-test → eyecheck → gate → Archimedes → commit)
 
-- **SG0 — shareable v0. ✅ SHIPPED (artifact).** A self-contained 2D canvas editor mapping the real
+- **SG0 — v0. ✅ SHIPPED — artifact + LIVE ON SITE at `/skygraph/`.** Mythos-dressed (starfield + World-Tree glow, JUNA/MARK roots, the Council strip w/ TTS, the 7-realm lens). A self-contained 2D canvas editor mapping the real
   project (scapes/systems/framework/POEM + Juna/Mark lanes): drag, inspect, rename, add/fork, flow
   splines, category filter. The thing to share + discuss.
 - **SG1 — `nodegraph.js` (the lib).** Extract v0's engine into a reusable r128/canvas+DOM lib: pure
