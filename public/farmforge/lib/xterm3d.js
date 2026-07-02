@@ -38,6 +38,7 @@
     var camGet = opts.camera || function(){ return null; };
     var renderer = opts.renderer || null;          // for renderer.xr.isPresenting
     var iframeGet = opts.iframe || function(){ return null; };
+    var doBillboard = opts.billboard !== false;    // DreamSkroll hosts the object in its own frame -> pass false
     var toast = opts.toast || function(m){ try { console.log('[xterm3d]', m); } catch(e){} };
     if (typeof document === 'undefined' || !THREE || !scene) return null;
 
@@ -146,7 +147,7 @@
       // only a live, render-worthy surface while actually in the headset; flatscreen uses TL1 (CSS3D)
       if (!(renderer && renderer.xr && renderer.xr.isPresenting)){ object.visible = false; return; }
       object.visible = true;
-      billboard();
+      if (doBillboard) billboard();   // when hosted in DreamSkroll, the scroll billboards instead
       _t += 1; if (_t - _last >= 7){ _last = _t; render(); }   // ~8 fps redraw (loop ~60fps)
     }
 

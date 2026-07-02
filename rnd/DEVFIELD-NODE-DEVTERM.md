@@ -189,6 +189,35 @@ fields (memory `noda-integration`: "one graph, many surfaces").
 
 ---
 
+## 8b. DREAMSKROLL — the dev layers, defined (SHIPPED v1)
+
+Juna: *"define dev layers — a layer or 3 for the terminal in 3d, a systems-scene environment
+billboard, a system to begin."* **DreamSkroll** is that system: the terminal in 3D as a stack of
+named **dev layers**, one billboard. It does not open a new shell path — it *hosts* the already-secure
+`xterm3d` mirror inside a framed, status-topped scroll.
+
+**The dev layers (v1 = L0–L2 shipped; L3–L4 are the DevField roadmap):**
+
+| Layer | Name | What it is | Source (all safe) |
+|---|---|---|---|
+| **L0** | **Environment** | the scroll frame + glowing rails — spatial context, the "systems scene" | pure geometry |
+| **L1** | **Systems HUD** | live read-only status strip (● systems ok · scape · clock) | same-origin `/api/health`, throttled ~5s, room-gated (DF-safe-1) |
+| **L2** | **Surface** | the live terminal screen (hosted `xterm3d`), or a safe placeholder | plan-29 Approach A mirror of the authed `/devterm` iframe |
+| L3 | **Graph** | the DevField node-map of domains/websockets around the scroll | DF1 `nodegraph.js` (next) |
+| L4 | **Council** | voices/guides narrating systems state | `councilvoices` (exists) |
+
+**Shipped (`lib/dreamskroll.js` v1, roundtable):** billboards to the viewer; L0 frame + rails; L1
+header polling `/api/health` for a green/amber systems line + clock; L2 reparents the secure
+`xterm3d` object into the scroll (added `billboard:false` to xterm3d so the scroll orients it), or
+draws a "open /devterm on the HUD, mirrors here in VR" placeholder. The 🖥 palette entry now opens
+DreamSkroll in VR (which opens the hosted terminal). Pure `pad2`/`statusLine` self-tested 6/6; gate
+green; eyecheck roundtable PASS console-clean. **Security unchanged** — reads only `/api/health` +
+hosts the existing mirror; no cred, no ws-proxy, no broadcast. The live terminal *feel* in the
+headset is Juna's Quest eyes.
+
+**Next on DreamSkroll:** L3 — grow the DevField node-graph (DF1 `nodegraph.js`) around the scroll so
+the systems billboard sits inside the map of the machine it monitors.
+
 ## 9. Open questions for Juna / the team
 
 1. **Scope of the graph:** just *our* surfaces (xibudojo domains, node:3000, the ws rooms) — or a

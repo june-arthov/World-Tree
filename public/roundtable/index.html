@@ -129,7 +129,8 @@
 <script src="/farmforge/lib/guides.js?v=2"></script>
 <script src="/farmforge/lib/emotes.js?v=1"></script>
 <script src="/farmforge/lib/vrkeys.js?v=1"></script>
-<script src="/farmforge/lib/xterm3d.js?v=1"></script>
+<script src="/farmforge/lib/xterm3d.js?v=2"></script>
+<script src="/farmforge/lib/dreamskroll.js?v=1"></script>
 <script src="/farmforge/lib/devpanel.js?v=5"></script>
 <script src="/farmforge/lib/pulse.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
@@ -141,7 +142,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv,flying=false,EYE=1.5;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -218,7 +219,7 @@
     if(id==='node'){if(!mindmap)return;var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}
     else if(id==='env')openEnv();
     else if(id==='radio'){if(radio)radio.openUI();}
-    else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(renderer.xr.isPresenting&&xterm3d){xterm3d.toggle();if(vrkeys){if(xterm3d.isOpen())vrkeys.show();else vrkeys.hide();}}else if(devpanel)devpanel.toggle();}
+    else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(renderer.xr.isPresenting&&dreamskroll){dreamskroll.toggle();if(vrkeys){if(xterm3d&&xterm3d.isOpen())vrkeys.show();else vrkeys.hide();}}else if(renderer.xr.isPresenting&&xterm3d){xterm3d.toggle();if(vrkeys){if(xterm3d.isOpen())vrkeys.show();else vrkeys.hide();}}else if(devpanel)devpanel.toggle();}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='wish'){if(wishdance){var w=prompt('🌱 plant a wish (a dreamer can answer it):');if(w&&w.trim())wishdance.plant(w.trim());}}else if(id==='library'){if(library)library.toggle();}
     else if(id==='portal'){var pb=document.getElementById('wt-portal-b');if(pb)pb.click();else toast('🚪 portals loading');}
@@ -290,7 +291,7 @@
       if(window.HoverLift)hoverlift=HoverLift.mount(THREE,{toast:toast,targets:function(){var t=[];if(envBtn)t.push(envBtn);if(radio&&radio.object)t.push(radio.object);if(termconsole&&termconsole.object)t.push(termconsole.object);if(seating&&seating.seats)for(var i=0;i<seating.seats.length;i++)t.push(seating.seats[i].userData.cushion);return t;}});
       // HW3 grip-to-grab: grip a mind-node or media panel -> it follows your hand -> drop to place (synced)
       if(window.Grab)grab=Grab.mount(THREE,{renderer:renderer,scene:scene,toast:toast,
-        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);if(keyboard3d&&keyboard3d.object)g.push(keyboard3d.object);if(xterm3d&&xterm3d.object)g.push(xterm3d.object);if(termconsole&&termconsole.object)g.push(termconsole.object);if(portals&&portals.groups)portals.groups().forEach(function(o){if(o)g.push(o);});return g;},
+        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);if(keyboard3d&&keyboard3d.object)g.push(keyboard3d.object);if(termconsole&&termconsole.object)g.push(termconsole.object);if(portals&&portals.groups)portals.groups().forEach(function(o){if(o)g.push(o);});return g;},
         idOf:function(o){return (mindmap&&mindmap.idOf(o))||(mediapanel&&mediapanel.idOf(o))||(portals&&portals.idOf&&portals.idOf(o))||null;},
         onMove:function(id,pos){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',{scape:SCAPE,id:id,pos:pos})));},
         onRelease:function(rt,vel,id){if(handphysics)handphysics.throwObj(rt,vel,id);}});   // HND3: flung -> physics
@@ -303,7 +304,9 @@
       // TL2 (plan 29, GO'd): live terminal IN VR by mirroring the SAME-ORIGIN authed /devterm iframe
       // (window.term buffer) onto our own CanvasTexture + forwarding keys via window.term.input —
       // zero auth change, local-only. Kill-switch: localStorage wt_tl2='off'. Safe-degrades if unauthed.
-      try{ if(window.Xterm3D&&localStorage.getItem('wt_tl2')!=='off'&&liveterm)xterm3d=Xterm3D.mount(THREE,{scene:scene,camera:function(){return camera;},renderer:renderer,iframe:function(){return liveterm&&liveterm.iframe;},position:[-3.2,1.6,-2.5],toast:toast}); }catch(e){}
+      try{ if(window.Xterm3D&&localStorage.getItem('wt_tl2')!=='off'&&liveterm)xterm3d=Xterm3D.mount(THREE,{scene:scene,camera:function(){return camera;},renderer:renderer,iframe:function(){return liveterm&&liveterm.iframe;},position:[-3.2,1.6,-2.5],billboard:false,toast:toast}); }catch(e){}
+      // DREAMSKROLL — the layered systems-scene billboard that HOSTS the secure terminal in 3D (L0 env · L1 systems HUD · L2 terminal)
+      try{ if(window.DreamSkroll)dreamskroll=DreamSkroll.mount(THREE,{scene:scene,camera:function(){return camera;},renderer:renderer,terminal:xterm3d,scape:SCAPE,position:[-3.2,1.6,-2.5],chime:window.Chime,toast:toast}); }catch(e){}
       if(window.VRKeys)vrkeys=VRKeys.mount({toast:toast,onKey:function(s){if(xterm3d&&xterm3d.isOpen())xterm3d.key(s);else toast('open the VR terminal first (point the console)');}});
       // sci-fi 3D keyboard: grip-grab to move it, trigger-tap keys to type into the live terminal
       if(window.Keyboard3D)keyboard3d=Keyboard3D.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[0,0.9,-1.2],onKey:function(s){if(xterm3d&&xterm3d.isOpen()){xterm3d.key(s);return;}try{var f=liveterm&&liveterm.iframe,w=f&&f.contentWindow;if(w&&w.term&&w.term.input){w.term.input(s,true);return;}}catch(e){}toast('open the terminal (🖥) first');}});
@@ -363,7 +366,7 @@
     if(radio)radio.update();
     if(termconsole)termconsole.update();
     if(liveterm)liveterm.update();
-    if(xterm3d)xterm3d.update();
+    if(xterm3d)xterm3d.update();if(dreamskroll)dreamskroll.update(dt);
     if(grab)grab.update(dt);
     if(hoverlift){var hr=null;if(renderer.xr.isPresenting&&xrCtrls[0]){_tm.identity().extractRotation(xrCtrls[0].matrixWorld);_hray.ray.origin.setFromMatrixPosition(xrCtrls[0].matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);hr=_hray;}else if(!renderer.xr.isPresenting){_hray.setFromCamera({x:hmx,y:hmy},camera);hr=_hray;}hoverlift.update(hr,dt);}
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
