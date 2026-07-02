@@ -8,7 +8,7 @@
 > Keystone-3 transfer, plan-39 well/blessings, heat/lifecycle, Golden Thread, dreamballforge, Loom.
 
 ## Phases (DE) — each: self-test → gate → eyecheck → 2-socket where realtime → Archimedes → commit
-- **DE1 — typed seeds + MP.** `makeItem` grows `seedType` (idea·dream·project·skill·persona·vehicle·
+- **DE1 — typed seeds + MP. ✅ SHIPPED.** `makeItem` grows `seedType` (idea·dream·project·skill·persona·vehicle·
   item) + `mp` (magic power, a small honest number). The give UI = kid-simple type picker (glyph
   grid, like the SkyGraph plant module). Bag + chest show type glyph + MP. No server change (item
   payload already free-form; transfer integrity untouched).

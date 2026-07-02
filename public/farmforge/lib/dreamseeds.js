@@ -18,13 +18,29 @@
 
   var INV_KEY = 'wt_dreamseeds';
   var TYPES = ['3D_MODEL', 'TEXT_NOTE', 'MEDIA_LINK', 'AUDIO_CLIP', 'URL_BOOKMARK', 'IMAGE'];
+  // DE1 (plan 40) — what a seed CARRIES: the kid-facing kinds of the dream economy. Each has a glyph,
+  // a hue, and a default MP (magic power — a small honest number; scarcity comes from the transfer).
+  var SEED_KINDS = {
+    idea:    { g: '💡', hue: 0xfff2a0, mp: 3 },
+    dream:   { g: '🌙', hue: 0xc08bff, mp: 5 },
+    project: { g: '🛠', hue: 0x6fd8ff, mp: 8 },
+    skill:   { g: '✦',  hue: 0x9effa0, mp: 6 },
+    persona: { g: '🎭', hue: 0xff8fb0, mp: 7 },
+    vehicle: { g: '🚀', hue: 0xffb36a, mp: 9 },
+    item:    { g: '🎁', hue: 0xffd700, mp: 4 }
+  };
+  function kindOf(k) { return SEED_KINDS[k] ? k : 'item'; }
+  function kindGlyph(k) { return SEED_KINDS[kindOf(k)].g; }
+  function clampMP(mp, kind) { var v = Math.round(+mp); if (!(v > 0)) v = SEED_KINDS[kindOf(kind)].mp; return Math.min(99, Math.max(1, v)); }
 
-  function makeItem(type, name, data) {
+  function makeItem(type, name, data, seedKind, mp) {
     if (TYPES.indexOf(type) < 0) type = '3D_MODEL';
+    var kind = kindOf(seedKind);
     return { itemId: '', type: type, name: (name == null ? 'a Dream Seed' : String(name)).slice(0, 60),
-      data: data || {}, acquiredAt: '', source: '' };
+      data: data || {}, seedKind: kind, mp: clampMP(mp, kind), acquiredAt: '', source: '' };
   }
-  function seedColor(type) {
+  function seedColor(type, seedKind) {
+    if (seedKind && SEED_KINDS[seedKind]) return SEED_KINDS[seedKind].hue;   // the kind's hue wins
     switch (type) {
       case 'TEXT_NOTE': return 0x6fd8ff;
       case 'MEDIA_LINK': case 'IMAGE': return 0xc08bff;
@@ -59,14 +75,14 @@
     function build(d) {
       if (!d || !d.id || byId[d.id]) return byId[d.id];
       var item = d.item || makeItem('3D_MODEL', 'a Dream Seed');
-      var col = seedColor(item.type);
+      var col = seedColor(item.type, item.seedKind);
       var g = new THREE.Group(); var p = d.pos || [0, 1.4, 0]; g.position.set(p[0], p[1], p[2]);
       var core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
       var halo = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending }));
       g.add(core); g.add(halo);
       var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; var x = cv.getContext('2d');
       x.fillStyle = 'rgba(8,12,20,.6)'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#fff6d8'; x.font = '20px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText('🌰 ' + String(item.name).slice(0, 16), 128, 32);
+      x.fillText((item.seedKind ? kindGlyph(item.seedKind) : '🌰') + ' ' + String(item.name).slice(0, 14) + (item.mp ? ' ·' + item.mp + 'mp' : ''), 128, 32);
       var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false })); spr.scale.set(1.1, 0.28, 1); spr.position.y = 0.42;
       g.add(spr);
       g.userData = { seed: true, id: d.id, core: core, item: item };
@@ -125,7 +141,28 @@
       toast('🌰 seed dropped — a High Potential for any dreamer to take');
       try { if (root.Loomfeed) root.Loomfeed.note('🌰', myName + ' dropped a Dream Seed — "' + String((item && item.name) || 'a gift').slice(0, 30) + '"'); } catch (e) {}
     }
-    function give() { drop(makeItem('3D_MODEL', 'Gift of ' + myName, { gltfUrl: '', note: 'a shared dream' })); }
+    // DE1 — the kid-simple seed picker: big glyphs, tap what your seed carries, name it, done.
+    var pickEl = null;
+    function pickBuild() {
+      if (pickEl) return pickEl;
+      var css = document.createElement('style');
+      css.textContent = '#wt-seedpick{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:2147483641;display:none;background:rgba(12,10,4,.97);border:2px solid #ffd700;border-radius:18px;padding:13px;box-shadow:0 16px 50px rgba(0,0,0,.7),0 0 24px rgba(255,215,0,.15) inset;font-family:system-ui,sans-serif;}#wt-seedpick.show{display:block;}#wt-seedpick h5{margin:0 0 9px;font-size:12px;letter-spacing:1.5px;color:#ffd700;text-align:center;}#wt-seedpick .grid{display:grid;grid-template-columns:repeat(4,64px);gap:8px;}#wt-seedpick .k{cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;border-radius:13px;border:1px solid #3a3020;background:#171204;color:#ffedc2;font-size:10.5px;transition:.1s;}#wt-seedpick .k:hover{border-color:#ffd700;transform:translateY(-2px);}#wt-seedpick .k .g{font-size:24px;}#wt-seedpick .k .mp{font-size:9px;color:#a8853f;}';
+      document.head.appendChild(css);
+      pickEl = document.createElement('div'); pickEl.id = 'wt-seedpick';
+      var h = '<h5>🌰 WHAT DOES YOUR SEED CARRY?</h5><div class="grid">';
+      for (var k in SEED_KINDS) { var K = SEED_KINDS[k]; h += '<div class="k" data-k="' + k + '"><span class="g">' + K.g + '</span>' + k + '<span class="mp">' + K.mp + ' mp</span></div>'; }
+      h += '<div class="k" data-k=""><span class="g">✕</span>never mind<span class="mp">&nbsp;</span></div></div>';
+      pickEl.innerHTML = h; document.body.appendChild(pickEl);
+      pickEl.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-k]'); if (!b) return;
+        pickEl.classList.remove('show');
+        var kind = b.dataset.k; if (!kind) return;
+        var nm = prompt(kindGlyph(kind) + ' name your ' + kind + ':', 'Gift of ' + myName); if (nm == null) return;
+        drop(makeItem('3D_MODEL', (nm.trim() || ('Gift of ' + myName)), { note: 'a shared ' + kind }, kind));
+      });
+      return pickEl;
+    }
+    function give() { var el = pickBuild(); el.classList.toggle('show'); }
 
     function pick(raycaster) { var cores = []; for (var k in byId) cores.push(byId[k].g.userData.core);
       var hit = raycaster.intersectObjects(cores, false);
@@ -180,8 +217,9 @@
     function bagRender() {
       var el = bagBuild(), a = inv();
       var rows = a.length ? a.map(function (it, i) {
-        var dot = '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + hexCss(seedColor(it.type)) + ';margin-right:5px;vertical-align:middle"></span>';
-        return '<div class="row"><span class="nm">' + dot + esc(it.name) + ' <span class="ty">' + esc(it.type) + '</span></span><button class="dr" data-act="drop" data-i="' + i + '">🌱 drop here</button></div>';
+        var dot = '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + hexCss(seedColor(it.type, it.seedKind)) + ';margin-right:5px;vertical-align:middle"></span>';
+        var tag = it.seedKind ? (kindGlyph(it.seedKind) + ' ' + esc(it.seedKind) + (it.mp ? ' · ' + it.mp + 'mp' : '')) : esc(it.type);
+        return '<div class="row"><span class="nm">' + dot + esc(it.name) + ' <span class="ty">' + tag + '</span></span><button class="dr" data-act="drop" data-i="' + i + '">🌱 drop here</button></div>';
       }).join('') : '<div class="empty">empty — point a 🌰 seed to take one</div>';
       el.innerHTML = '<h4>🎒 Dream-Bag (' + a.length + ') <span class="x" data-act="close">✕</span></h4>' + rows;
     }
@@ -222,7 +260,7 @@
       update: update, inventory: inv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
   }
 
-  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, hexCss: hexCss, ringPos: ringPos, TYPES: TYPES };
+  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, SEED_KINDS: SEED_KINDS, kindGlyph: kindGlyph, clampMP: clampMP, hexCss: hexCss, ringPos: ringPos, TYPES: TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Dreamseeds = API;
 
   // ── self-test (node): `node dreamseeds.js` ──
@@ -236,6 +274,14 @@
     assert.strictEqual(seedColor('3D_MODEL'), 0xffd700);
     assert.strictEqual(seedColor('TEXT_NOTE'), 0x6fd8ff);
     assert.strictEqual(seedColor('MEDIA_LINK'), 0xc08bff);
+    // DE1 — typed seeds + MP (the dream economy's kid-facing kinds)
+    var sk = makeItem('3D_MODEL', 'Rocket to the Moon', {}, 'vehicle');
+    assert.strictEqual(sk.seedKind, 'vehicle'); assert.strictEqual(sk.mp, 9);           // kind default MP
+    assert.strictEqual(makeItem('3D_MODEL', 'x', {}, 'bogus').seedKind, 'item');        // unknown kind -> item
+    assert.strictEqual(makeItem('3D_MODEL', 'x', {}, 'idea', 250).mp, 99);              // MP clamped 1..99
+    assert.strictEqual(makeItem('3D_MODEL', 'x', {}, 'idea', -3).mp, 3);                // bad MP -> kind default
+    assert.strictEqual(seedColor('3D_MODEL', 'dream'), 0xc08bff);                       // kind hue wins
+    assert.strictEqual(kindGlyph('skill'), '✦'); assert.strictEqual(kindGlyph('nope'), '🎁');
     assert.strictEqual(hexCss(0xffd700), '#ffd700');
     assert.strictEqual(hexCss(0x6fd8ff), '#6fd8ff');
     assert.strictEqual(hexCss(0x000000), '#000000');
@@ -243,6 +289,6 @@
     assert.deepStrictEqual(ringPos([2, 0, 0], 0, 1), [3, 0.4, 0]);       // centre offset + r on +x
     assert.strictEqual(ringPos([0, 0, 0], 5, 0.5).length, 3);            // any k -> a 3-vector
     assert.strictEqual(typeof mount({}), 'object');                  // headless -> null
-    console.log("dreamseeds self-test: 14/14 OK");
+    console.log("dreamseeds self-test: 23/23 OK");
   }
 })(typeof window !== 'undefined' ? window : globalThis);
