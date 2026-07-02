@@ -15,6 +15,11 @@ here is implemented until it's pulled, scoped, and verified.
   Witnesscraft, Universal Aggro, Narcons, Spectrum Plus, canon locks.
 - `xibu-molt-persona.md` — the XIBU.molt persona packet (Shiba sifu, 108 beads, 9 skills,
   Council of 7). A *variant* persona — reconciled to our canon, not overwriting it.
+- `REFINE-PROVIDERS-SYSTEMS-UX.md` — analysis of refinedev/refine (React CRUD meta-framework) →
+  our Systems-UX upgrade. Engine (React/TS/npm, web/-only) doesn't port; the **provider pattern**
+  (data/auth/access/live/notify/audit behind one seam) + **resource descriptors** + **headless core**
+  DO. Maps every Refine provider onto what we already do scattered; phased SX1–SX5 (biggest win =
+  one `liveProvider` seam over net.js, killing the per-scape onObject drift). Feeds DreamSkroll/DevField.
 - `DEVFIELD-NODE-DEVTERM.md` — node-based programming + dreamfield stack + a 3D devterm ops-room:
   domains/websockets as walkable nodes, terminal-in-scene. Reconciles a 3d-force-graph/WebXR source
   thread to our r128 stack (reuse mindmap/noda/xterm3d, NOT a new graph lib); security spine
