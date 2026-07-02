@@ -111,6 +111,10 @@
       <div class="legend" id="legend"></div>
     </div>
     <div>
+      <p class="eyebrow">Flows · qualities</p>
+      <div class="legend" id="flowLegend"></div>
+    </div>
+    <div>
       <p class="eyebrow">The two roots</p>
       <div class="lane"><h4><span class="dot" style="color:var(--c-juna)"></span>Juna — the builder</h4><p>room scapes, the framework spine, sign-in &amp; systems. the ground the world stands on.</p></div>
       <div class="lane"><h4><span class="dot" style="color:var(--c-mark)"></span>Mark — the weaver</h4><p>multiplayer &amp; tool-UX. forks off the framework to share fast and test with people.</p></div>
@@ -194,6 +198,22 @@
     page:     {g:"📄",label:"Page",         cat:"frame", realm:"cartograph"},
     player:   {g:"🧑",label:"Player",       cat:"lane",  realm:"fellowship"},
   };
+  // connection qualities — colored flows between nodes
+  var RELS = {
+    live:   {label:"live · realtime",  color:"#36e6ff", desc:"a realtime channel — data moving now (the Loom's live wire)."},
+    serves: {label:"serves · provides",color:"#9effa0", desc:"one thing provides a capability to another."},
+    depends:{label:"depends on",       color:"#ffd86a", desc:"needs the other to stand — a foundation link."},
+    owns:   {label:"owns · builds",    color:"#c08bff", desc:"a root builds/owns this — the dovetail & fork."},
+    wish:   {label:"wish · aspires",   color:"#ffb36a", desc:"an aspiration or a wish flowing toward a goal."},
+    kin:    {label:"relates",          color:"#8fb0c8", desc:"a plain relation — kinship, no strong direction."},
+  };
+  var REL_ORDER = ["live","serves","depends","owns","wish","kin"];
+  function relOf(e){ var r=(e&&(e.rel||e[3])); if(r&&RELS[r])return r;
+    var from=e[0]!=null?e[0]:e.from, to=e[1]!=null?e[1]:e.to, flow=(e[2]==='f'||e.flow), f=byId[from];
+    if(f&&f.cat==='lane')return 'owns'; if(from==='loom')return 'live'; if(to==='boop'||from==='wtree')return 'wish';
+    if(from==='net'||from==='srv'||from==='avatar')return 'depends'; return flow?'serves':'kin'; }
+  function isFlow(e){ return relOf(e)!=='kin'; }
+  function hexA(hex,a){var h=hex.replace('#','');var n=parseInt(h,16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
   var COUNCIL = [
     {g:"🐕",name:"Sifu Xibu",line:"Build for the meeting. Small, verified, together. Leave the next traveller a clearer map."},
     {g:"👑",name:"Merlin",line:"The graph is the program; the field is the IDE. The map becomes walkable."},
@@ -247,7 +267,7 @@
   function layout(){N.forEach(function(n){if(n._px==null){n.x=n.cx*W;n.y=n.cy*H;n._px=n.cx;n._py=n.cy;}else{n.x=n._px*W;n.y=n._py*H;}n.r=n.r||(n.cat==='lane'?26:14);});}
   var byId={};N.forEach(function(n){byId[n.id]=n;});
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var sel=null, lens='cat', filter={};
+  var sel=null, selEdge=null, lens='cat', filter={};
   Object.keys(CAT).forEach(function(k){filter[k]=true;}); Object.keys(REALM).forEach(function(k){filter[k]=true;});
   function colorOf(n){ return lens==='cat' ? CAT[n.cat].color : (REALM[n.realm]?REALM[n.realm].color:'#8fb0c8'); }
   function keyOf(n){ return lens==='cat'? n.cat : n.realm; }
@@ -291,21 +311,29 @@
   function nodeAt(sx,sy){var w=fromScreen(sx,sy);for(var i=N.length-1;i>=0;i--){var n=N[i];if(!filter[keyOf(n)])continue;var dx=w.x-n.x,dy=w.y-n.y;if(dx*dx+dy*dy<=(n.r+6)*(n.r+6))return n;}return null;}
   function qp(a,b,c,t){var u=1-t;return u*u*a+2*u*t*b+t*t*c;}
   function isNeighbor(id,sid){for(var i=0;i<E.length;i++){var e=E[i];if((e[0]===id&&e[1]===sid)||(e[1]===id&&e[0]===sid))return true;}return false;}
+  // pick a connection near the pointer (sample the curve, nearest within threshold)
+  function edgeAt(sx,sy){var best=null,bd=10;for(var i=0;i<E.length;i++){var e=E[i],a=byId[e[0]],b=byId[e[1]];if(!a||!b)continue;if(!filter[keyOf(a)]||!filter[keyOf(b)])continue;var A=toScreen(a),B=toScreen(b),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,cxp=mx-dy/len*len*0.12,cyp=my+dx/len*len*0.12;for(var s=0;s<=16;s++){var tt=s/16,px=qp(A.x,cxp,B.x,tt),py=qp(A.y,cyp,B.y,tt),d=Math.hypot(px-sx,py-sy);if(d<bd){bd=d;best=e;}}}return best;}
 
   var t0=performance.now();
   function draw(now){
     var t=(now-t0)/1000; ctx.clearRect(0,0,W,H); drawBg(t);
     E.forEach(function(e){
       var a=byId[e[0]],b=byId[e[1]];if(!a||!b)return;if(!filter[keyOf(a)]||!filter[keyOf(b)])return;
-      var A=toScreen(a),B=toScreen(b),hot=sel&&(e[0]===sel.id||e[1]===sel.id);
+      var A=toScreen(a),B=toScreen(b);
+      var rel=relOf(e),col=RELS[rel].color,flow=isFlow(e);
+      var picked=selEdge===e, near=sel&&(e[0]===sel.id||e[1]===sel.id), hot=picked||near;
+      var dim=(sel||selEdge)&&!hot;
       var mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1;
       var cxp=mx-dy/len*len*0.12,cyp=my+dx/len*len*0.12;
       ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.quadraticCurveTo(cxp,cyp,B.x,B.y);
-      ctx.strokeStyle=hot?'rgba(54,230,255,.9)':'rgba(120,150,180,.2)';ctx.lineWidth=hot?2:1;
-      if(e[2]==='f'&&!reduce){ctx.setLineDash([2,7]);ctx.lineDashOffset=-(t*26)%9;}else ctx.setLineDash([]);
+      ctx.strokeStyle=hexA(col,picked?0.98:(dim?0.1:(near?0.85:0.42)));ctx.lineWidth=picked?3:(hot?2:1.3);
+      if(flow&&!reduce){ctx.setLineDash([2,8]);ctx.lineDashOffset=-(t*26)%10;}else ctx.setLineDash([]);
       ctx.stroke();ctx.setLineDash([]);
-      if(e[2]==='f'){var ta=0.82,ix=qp(A.x,cxp,B.x,ta),iy=qp(A.y,cyp,B.y,ta),jx=qp(A.x,cxp,B.x,ta+0.03),jy=qp(A.y,cyp,B.y,ta+0.03),ang=Math.atan2(jy-iy,jx-ix);
-        ctx.fillStyle=hot?'rgba(54,230,255,.95)':'rgba(140,170,200,.45)';ctx.beginPath();ctx.moveTo(jx,jy);ctx.lineTo(jx-7*Math.cos(ang-0.4),jy-7*Math.sin(ang-0.4));ctx.lineTo(jx-7*Math.cos(ang+0.4),jy-7*Math.sin(ang+0.4));ctx.closePath();ctx.fill();}
+      // a travelling pulse of light along the curve = the flow of quality
+      if(flow&&!reduce&&!dim){var tp=((t*0.22+(a.x*0.0007))%1);var px=qp(A.x,cxp,B.x,tp),py=qp(A.y,cyp,B.y,tp);var pr=(picked?3.4:2.2);var pg=ctx.createRadialGradient(px,py,0,px,py,pr*3);pg.addColorStop(0,hexA(col,.95));pg.addColorStop(1,'transparent');ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,pr*3,0,7);ctx.fill();ctx.fillStyle=hexA(col,1);ctx.beginPath();ctx.arc(px,py,pr,0,7);ctx.fill();}
+      // arrowhead in the quality colour
+      if(flow){var ta=0.82,ix=qp(A.x,cxp,B.x,ta),iy=qp(A.y,cyp,B.y,ta),jx=qp(A.x,cxp,B.x,ta+0.03),jy=qp(A.y,cyp,B.y,ta+0.03),ang=Math.atan2(jy-iy,jx-ix);
+        ctx.fillStyle=hexA(col,dim?0.2:(hot?0.98:0.6));ctx.beginPath();ctx.moveTo(jx,jy);ctx.lineTo(jx-8*Math.cos(ang-0.4),jy-8*Math.sin(ang-0.4));ctx.lineTo(jx-8*Math.cos(ang+0.4),jy-8*Math.sin(ang+0.4));ctx.closePath();ctx.fill();}
     });
     N.forEach(function(n){
       if(!filter[keyOf(n)])return;var P=toScreen(n),r=n.r*view.s,col=colorOf(n);
@@ -329,14 +357,26 @@
 
   var drag=null,panning=null,moved=false;
   cv.addEventListener('pointerdown',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);moved=false;if(n){drag={n:n};cv.setPointerCapture(ev.pointerId);}else panning={x:ev.offsetX-view.x,y:ev.offsetY-view.y};});
-  cv.addEventListener('pointermove',function(ev){if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=nodeAt(ev.offsetX,ev.offsetY)?'pointer':'default';}});
-  cv.addEventListener('pointerup',function(){if(drag&&!moved)select(drag.n);else if(panning&&!moved)select(null);drag=null;panning=null;});
-  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(!n)return;var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);}});
+  cv.addEventListener('pointermove',function(ev){if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
+  cv.addEventListener('pointerup',function(ev){if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
+  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);}return;}
+    var e=edgeAt(ev.offsetX,ev.offsetY);if(e){var idx=(REL_ORDER.indexOf(relOf(e))+1)%REL_ORDER.length,nr=REL_ORDER[idx];if(Array.isArray(e)){e[3]=nr;e[2]=nr==='kin'?'':'f';}else{e.rel=nr;e.flow=nr!=='kin';}if(selEdge===e)selectEdge(e);sifu('↔ connection set to <b>'+RELS[nr].label+'</b>');}});
   cv.addEventListener('wheel',function(ev){ev.preventDefault();var w=fromScreen(ev.offsetX,ev.offsetY);view.s=Math.max(0.4,Math.min(2.8,view.s*(ev.deltaY<0?1.1:0.9)));var ns=toScreen(w);view.x+=ev.offsetX-ns.x;view.y+=ev.offsetY-ns.y;},{passive:false});
   window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[sel.id];E=E.filter(function(e){return e[0]!==sel.id&&e[1]!==sel.id;});select(null);buildLegend();updateStat();}});
 
   var insp=document.getElementById('inspect');
-  function select(n){sel=n;if(!n){insp.classList.remove('show');return;}
+  function selectEdge(e){sel=null;selEdge=e;if(!e){insp.classList.remove('show');return;}
+    var a=byId[e[0]],b=byId[e[1]],R=RELS[relOf(e)];
+    var ch=document.getElementById('iChip');ch.innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:'+R.color+';box-shadow:0 0 7px '+R.color+'"></span>'+R.label;ch.style.color=R.color;ch.style.borderColor=R.color+'66';
+    document.getElementById('iRealm').textContent='connection';
+    document.getElementById('iName').textContent=(a?a.label:e[0])+'  →  '+(b?b.label:e[1]);
+    var nEl=document.getElementById('iNote');nEl.style.whiteSpace='pre-line';nEl.textContent=R.desc+'\n\n(double-click the line to change its quality)';
+    document.getElementById('iFilesWrap').style.display='none';
+    var cn=document.getElementById('iConns');cn.innerHTML='';
+    [[a,'◆ from'],[b,'▷ to']].forEach(function(p){if(!p[0])return;var x=document.createElement('a');x.innerHTML='<span style="color:'+colorOf(p[0])+'">'+p[1]+'</span> '+p[0].label;x.onclick=function(){select(p[0]);};cn.appendChild(x);});
+    insp.classList.add('show');
+  }
+  function select(n){selEdge=null;sel=n;if(!n){insp.classList.remove('show');return;}
     document.getElementById('iChip').innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:'+colorOf(n)+';box-shadow:0 0 7px '+colorOf(n)+'"></span>'+CAT[n.cat].label;
     document.getElementById('iChip').style.color=colorOf(n);document.getElementById('iChip').style.borderColor=colorOf(n)+'66';
     var rm=REALM[n.realm];document.getElementById('iRealm').textContent=rm?(rm.glyph+' '+rm.label+' realm'):'';
@@ -385,7 +425,7 @@
   };
   document.getElementById('saveBtn').onclick=function(){
     var name=prompt('name this composition (saved to the site):','my-field');if(!name||!name.trim())return;
-    var comp={nodes:N.map(function(n){return{id:n.id,label:n.label,cat:n.cat,realm:n.realm,type:n.type||null,cx:n._px,cy:n._py,r:n.r,note:n.note||'',files:n.files||[],creator:n.creator||'',purpose:n.purpose||'',space:n.space||'',extra:n.extra||''};}),edges:E,meta:{title:name.trim(),savedBy:'skygraph'}};
+    var comp={nodes:N.map(function(n){return{id:n.id,label:n.label,cat:n.cat,realm:n.realm,type:n.type||null,cx:n._px,cy:n._py,r:n.r,note:n.note||'',files:n.files||[],creator:n.creator||'',purpose:n.purpose||'',space:n.space||'',extra:n.extra||''};}),edges:E.map(function(e){return[e[0],e[1],isFlow(e)?'f':'',relOf(e)];}),meta:{title:name.trim(),savedBy:'skygraph'}};
     fetch('/api/skygraph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim(),composition:comp})})
       .then(function(r){return r.json();}).then(function(j){sifu(j&&j.success?('💾 saved as <b>'+esc(j.name)+'</b> — 📂 load it anywhere.'):'save failed: '+esc(j&&j.error));})
       .catch(function(){sifu('save failed — the server did not answer.');});
@@ -398,7 +438,7 @@
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;var c=j.composition;
     N.length=0;for(var k in byId)delete byId[k];
     (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
-    E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':''];});
+    E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
     loader.classList.remove('show');select(null);layout();buildLegend();updateStat();sifu('📂 loaded <b>'+esc((c.meta&&c.meta.title)||nm)+'</b>');
   }).catch(function(){sifu('load failed');});}
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
@@ -408,6 +448,7 @@
   function updateStat(){document.getElementById('stat').textContent=N.length+' nodes · '+E.length+' branches · '+Object.keys(REALM).length+' realms';}
 
   window.addEventListener('resize',resize);
+  (function buildFlowLegend(){var fl=document.getElementById('flowLegend');if(!fl)return;REL_ORDER.forEach(function(k){var R=RELS[k];var el=document.createElement('div');el.className='leg';el.style.cursor='default';el.innerHTML='<span class="dot" style="color:'+R.color+';background:'+R.color+'"></span><span>'+R.label+'</span>';fl.appendChild(el);});})();
   resize();updateStat();buildLegend();requestAnimationFrame(draw);
   setTimeout(function(){sifu('🐕 <b>Sifu Xibu:</b> welcome to the dev field. Every scape, system and root is a seed on the World-Tree — grip one, read it, branch away. The graph is the program.');},700);
 })();
