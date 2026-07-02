@@ -60,10 +60,15 @@
     document.head.appendChild(css);
     var btn = document.createElement('div'); btn.id = 'wt-feed-b'; btn.textContent = '🌟'; btn.title = 'the Loom Feed — what flows through the weave';
     var panel = document.createElement('div'); panel.id = 'wt-feed';
-    panel.innerHTML = '<h4>🌟 THE GOLDEN THREAD <span class="x" title="close">✕</span></h4><div class="empty">the weave is quiet — deeds will flow here.</div>';
+    panel.innerHTML = '<h4>🌟 THE GOLDEN THREAD <span id="wt-feed-n"></span><span class="x" title="close">✕</span></h4><div class="empty">the weave is quiet — deeds will flow here.</div>';
     document.body.appendChild(btn); document.body.appendChild(panel);
     btn.addEventListener('click', function(){ panel.classList.toggle('show'); });
     panel.querySelector('.x').addEventListener('click', function(){ panel.classList.remove('show'); });
+
+    // DE5 (plan 40) — the TORUS COUNTER: every deed is a turn of the weave; a milestone marks each 10.
+    var turns = 0;
+    function updateHeader(){ var n = document.getElementById('wt-feed-n'); if (n) n.textContent = turns ? ('🌀 ×' + turns + ' ') : ''; }
+    function bumpTurns(){ turns++; updateHeader(); if (turns % 10 === 0) render('🌀', 'the weave has turned ×' + turns + ' — the torus circulates'); }
 
     function render(g, text, ts){
       var empty = panel.querySelector('.empty'); if (empty) empty.remove();
@@ -78,9 +83,9 @@
       if (root.Chime && root.Chime.tone) try { root.Chime.tone(1320, 0, 0.05, 'sine', 0.04); } catch(e){}
     }
 
-    function local(g, text, ts){ render(g, text, ts); }
+    function local(g, text, ts){ render(g, text, ts); bumpTurns(); }
     function push(g, text){
-      var ts = Date.now(); render(g, text, ts);
+      var ts = Date.now(); render(g, text, ts); bumpTurns();
       var od = { kind:'feedevt', id: ringId(scape, ++seq), scape: scape, g: g || '✨', t: trimText(text), by: myName, ts: ts };
       seen[od.id + ':' + ts] = 1;
       try { send('add', od); } catch(e){}
@@ -90,7 +95,7 @@
       var od = m && m.objectData; if (!od || od.kind !== 'feedevt') return false;
       if (od.scape && od.scape !== scape) return true;             // another world's river
       var key = od.id + ':' + od.ts; if (seen[key]) return true; seen[key] = 1;
-      render(od.g, od.t, od.ts);
+      render(od.g, od.t, od.ts); bumpTurns();
       return true;
     }
     // free instrumentation via the Loom: portal adds become "a door opened" deeds

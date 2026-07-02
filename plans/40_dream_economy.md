@@ -20,7 +20,7 @@
 - **DE4 — the easter-egg hunt. ✅ SHIPPED.** Seeds HIDDEN in scapes (deterministic spots seeded from the day +
   scape), findable by wandering; found → granted through the same authoritative transfer; the
   Thread whispers "a seed was found in the ballroom…". Circulation becomes play.
-- **DE5 — torus on the Thread.** Instrument the loop: wish→answer→seed→gift→new-wish counted; a
+- **DE5 — torus on the Thread. ✅ SHIPPED.** Instrument the loop: wish→answer→seed→gift→new-wish counted; a
   tiny "the torus turned ×N today" line in the well + feed. Circulation measured honestly.
 - **DE6 — THE FRUIT. ✅ SHIPPED.** In dreamballforge: compose N seeds (+ a wish) into a DREAMBALL — a composed
   item carrying its ingredient seeds' story; sealed via the same single-owner transfer; hangs as
