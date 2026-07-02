@@ -21,11 +21,13 @@
     var grabbables = opts.grabbables || function(){ return []; };
     var idOf = opts.idOf || function(){ return null; };
     var onMove = opts.onMove || function(){};
+    var onRelease = opts.onRelease || function(){};   // HND3: (root,[vx,vy,vz],id) on a fast release = a throw
     var toast = opts.toast || function(){};
     if (!THREE || !renderer || !renderer.xr || !scene) return null;
 
     var held = [null, null], orig = [null, null];   // per controller: grabbed root + its original parent
     var _tm = new THREE.Matrix4(), _ray = new THREE.Raycaster(), _v = new THREE.Vector3();
+    var _prev = [null, null], _vel = [new THREE.Vector3(), new THREE.Vector3()];   // hand velocity for throws
 
     // raycast ONLY mesh descendants of grabbables (never Sprites — Sprite.raycast needs a camera the
     // manual controller ray lacks) and resolve a hit back to its registered grabbable root.
@@ -54,8 +56,11 @@
       var rt = held[i]; if (!rt) return;
       (orig[i] || scene).attach(rt);          // back to its world, where you dropped it
       rt.getWorldPosition(_v);
-      held[i] = null; orig[i] = null;
+      var v = _vel[i], sp = Math.sqrt(v.x*v.x + v.y*v.y + v.z*v.z);
+      held[i] = null; orig[i] = null; _prev[i] = null;
       try { onMove(idOf(rt), [+_v.x.toFixed(3), +_v.y.toFixed(3), +_v.z.toFixed(3)]); } catch(e){}
+      if (sp > 0.8) { try { onRelease(rt, [v.x, v.y, v.z], idOf(rt)); } catch(e){} }   // flung -> physics takes over
+      _vel[i].set(0,0,0);
     }
 
     for (var i=0;i<2;i++){ (function(i){
@@ -67,7 +72,12 @@
     // live drag sync (throttled) so peers see the object move while held, not only on drop
     var acc = 0;
     function update(dt){
-      acc += (dt || 0.016); if (acc < 0.12) return; acc = 0;
+      dt = dt || 0.016;
+      // track hand velocity every frame (for throws) — unthrottled
+      for (var v0=0; v0<2; v0++){ var h = held[v0]; if (!h) { _prev[v0] = null; continue; } h.getWorldPosition(_v);
+        if (_prev[v0]) _vel[v0].set((_v.x-_prev[v0].x)/dt, (_v.y-_prev[v0].y)/dt, (_v.z-_prev[v0].z)/dt);
+        (_prev[v0] || (_prev[v0] = new THREE.Vector3())).copy(_v); }
+      acc += dt; if (acc < 0.12) return; acc = 0;   // throttle the peer sync only
       for (var i=0;i<2;i++){ var rt = held[i]; if (!rt) continue; rt.getWorldPosition(_v);
         try { onMove(idOf(rt), [+_v.x.toFixed(3), +_v.y.toFixed(3), +_v.z.toFixed(3)]); } catch(e){} }
     }
