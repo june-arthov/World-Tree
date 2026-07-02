@@ -299,7 +299,7 @@
     try { setTimeout(greet, 3500); } catch (e) {}
 
     return { drop: drop, give: give, giftNewest: giftNewest, chest: makeChest, depositNewest: depositNewest, onObject: onObject, onTransfer: onTransfer, tapRay: tapRay, tapNDC: tapNDC,
-      update: update, inventory: inv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
+      update: update, inventory: inv, setInventory: setInv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
   }
 
   var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, SEED_KINDS: SEED_KINDS, kindGlyph: kindGlyph, clampMP: clampMP, dayKey: dayKey, eggId: eggId, eggSpot: eggSpot, eggKindOf: eggKindOf, hexCss: hexCss, ringPos: ringPos, TYPES: TYPES };

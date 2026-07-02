@@ -22,7 +22,7 @@
   Thread whispers "a seed was found in the ballroom…". Circulation becomes play.
 - **DE5 — torus on the Thread.** Instrument the loop: wish→answer→seed→gift→new-wish counted; a
   tiny "the torus turned ×N today" line in the well + feed. Circulation measured honestly.
-- **DE6 — THE FRUIT.** In dreamballforge: compose N seeds (+ a wish) into a DREAMBALL — a composed
+- **DE6 — THE FRUIT. ✅ SHIPPED.** In dreamballforge: compose N seeds (+ a wish) into a DREAMBALL — a composed
   item carrying its ingredient seeds' story; sealed via the same single-owner transfer; hangs as
   fruit others can wish on. Shared composition with voices = the social heart.
 - **⛔ finance tributary — deferred** (RND-LIBRARY guardrail: no token-first hype; sovereignty
