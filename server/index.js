@@ -79,6 +79,7 @@ app.use(async (req, res, next) => {
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
+  if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/public")) return next();
@@ -205,6 +206,7 @@ require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
+require('./services/skygraph')(app, DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);
 require('./services/geo')(app, WORKSPACE_DIR);
 const { setupSocketIO } = require('./services/socketio-bridge');

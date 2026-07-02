@@ -64,6 +64,30 @@
   #status .vr{color:var(--c-system);} #status kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--ink);}
   #sifu{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(10,17,30,.92);border:1px solid var(--line);border-radius:12px;padding:10px 15px;font-size:13px;color:#cfe2f5;box-shadow:0 12px 40px rgba(0,0,0,.55);opacity:0;transition:opacity .5s;pointer-events:none;max-width:min(88vw,520px);text-align:center;}
   #sifu.show{opacity:1;} #sifu b{color:#9effa0;}
+  /* composer + loader — rounded, playful */
+  #composer,#loader{position:absolute;top:12px;left:12px;width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;background:rgba(10,18,30,.96);backdrop-filter:blur(9px);border:1px solid var(--line);border-radius:18px;padding:15px;box-shadow:0 22px 64px rgba(0,0,0,.66);display:none;}
+  #composer.show,#loader.show{display:block;}
+  .ch{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:700;margin-bottom:12px;}
+  .ch .wt{font-size:22px;filter:drop-shadow(0 0 10px #9effa0);}
+  .ch .x{margin-left:auto;cursor:pointer;color:var(--muted);background:none;border:none;font-size:16px;padding:2px 6px;}
+  .ch .x:hover{color:var(--ink);}
+  .types{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .types button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:13px 6px;border-radius:14px;font-family:var(--ui);font-size:12px;background:var(--panel);border:1px solid var(--line);}
+  .types button .g{font-size:24px;}
+  .types button:hover{border-color:var(--accent);transform:translateY(-2px);background:var(--panel2);}
+  #cform{display:flex;flex-direction:column;gap:9px;}
+  #cform .ftype{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:700;padding:8px 11px;border-radius:12px;background:var(--panel2);}
+  #cform .ftype .g{font-size:20px;}
+  #cform label{display:flex;flex-direction:column;gap:4px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  #cform input,#cform textarea,#cform select{font-family:var(--ui);font-size:13px;color:var(--ink);background:var(--sky2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;text-transform:none;letter-spacing:0;}
+  #cform input:focus,#cform textarea:focus,#cform select:focus{outline:none;border-color:var(--accent);}
+  #cform .frow{display:flex;gap:9px;}#cform .frow>*{flex:1;}
+  .llist{display:flex;flex-direction:column;gap:6px;}
+  .llist .lr{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);cursor:pointer;}
+  .llist .lr:hover{border-color:var(--accent);background:var(--panel2);}
+  .llist .lr b{font-size:13px;}
+  .llist .lr span{font-family:var(--mono);font-size:10px;color:var(--muted);}
+  .llist .empty{font-size:12px;color:var(--muted);padding:8px;}
   @media(max-width:760px){#app{grid-template-columns:1fr;grid-template-areas:"bar" "field" "status";}#rail{display:none;}#bar .thesis{display:none;}}
 </style>
 </head>
@@ -74,7 +98,9 @@
     <div class="thesis">the graph is the program · the field is the IDE · grip a node, walk the tree</div>
     <div class="acts">
       <button id="lensBtn">lens: category</button>
-      <button id="addBtn" class="primary">+ seed</button>
+      <button id="plantBtn" class="primary">🌳 plant</button>
+      <button id="saveBtn">💾 save</button>
+      <button id="loadBtn">📂 load</button>
       <button id="fitBtn">recentre</button>
     </div>
   </header>
@@ -107,6 +133,29 @@
       <div class="sub">Branches to / from</div>
       <div class="conns" id="iConns"></div>
     </aside>
+
+    <div id="composer">
+      <div class="ch"><span class="wt">🌳</span> Plant something new <button class="x" id="compX" aria-label="close">✕</button></div>
+      <div class="types" id="typeGrid"></div>
+      <form id="cform">
+        <div class="ftype" id="fType"></div>
+        <label>name<input id="f-name" required maxlength="40" autocomplete="off"></label>
+        <label>creator<input id="f-creator" maxlength="32" autocomplete="off"></label>
+        <label>purpose<input id="f-purpose" maxlength="90" autocomplete="off"></label>
+        <label>space / where<input id="f-space" maxlength="70" autocomplete="off"></label>
+        <label>extra data<textarea id="f-extra" rows="2" maxlength="500"></textarea></label>
+        <div class="frow">
+          <label>realm<select id="f-realm"></select></label>
+          <label>root<select id="f-lane"></select></label>
+        </div>
+        <div class="frow"><button type="button" id="fBack">← types</button><button type="submit" class="primary">🌱 plant it</button></div>
+      </form>
+    </div>
+
+    <div id="loader">
+      <div class="ch"><span class="wt">📂</span> Load a composition <button class="x" id="loadX" aria-label="close">✕</button></div>
+      <div class="llist" id="loadList"></div>
+    </div>
   </main>
 
   <footer id="status">
@@ -133,6 +182,17 @@
     dreamfield:{glyph:"🔮",label:"Dreamfield",color:gv('--r-dreamfield')},
     sifu:{glyph:"🐕",label:"Sifu",color:gv('--r-sifu')},
     foundation:{glyph:"🔧",label:"Foundation",color:gv('--r-foundation')},
+  };
+  // entity types you can plant (the Create module)
+  var TYPES = {
+    room:     {g:"🚪",label:"Room / Scape",cat:"scape", realm:"cartograph"},
+    skill:    {g:"✦", label:"Skill",       cat:"system",realm:"forge"},
+    character:{g:"🎭",label:"Character",    cat:"poem",  realm:"sifu"},
+    chest:    {g:"🎁",label:"Chest",        cat:"system",realm:"dreamfield"},
+    library:  {g:"📚",label:"Library",      cat:"poem",  realm:"forge"},
+    myscape:  {g:"🌌",label:"MyScape",      cat:"scape", realm:"dreamfield"},
+    page:     {g:"📄",label:"Page",         cat:"frame", realm:"cartograph"},
+    player:   {g:"🧑",label:"Player",       cat:"lane",  realm:"fellowship"},
   };
   var COUNCIL = [
     {g:"🐕",name:"Sifu Xibu",line:"Build for the meeting. Small, verified, together. Leave the next traveller a clearer map."},
@@ -261,6 +321,7 @@
       ctx.font=(n.cat==='lane'?'700 13':'11.5')+'px '+gv('--mono');ctx.textAlign='center';ctx.textBaseline=n.cat==='lane'?'middle':'top';
       ctx.fillStyle=n.cat==='lane'?'#08101c':'#cfe2f5';
       ctx.fillText(n.label,P.x,n.cat==='lane'?y:y+r+4);
+      if(n.type&&TYPES[n.type]){ctx.font='700 '+(r*1.05)+'px '+gv('--ui');ctx.textBaseline='middle';ctx.fillText(TYPES[n.type].g,P.x,y);}
       ctx.globalAlpha=1;
     });
     requestAnimationFrame(draw);
@@ -279,7 +340,9 @@
     document.getElementById('iChip').innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:'+colorOf(n)+';box-shadow:0 0 7px '+colorOf(n)+'"></span>'+CAT[n.cat].label;
     document.getElementById('iChip').style.color=colorOf(n);document.getElementById('iChip').style.borderColor=colorOf(n)+'66';
     var rm=REALM[n.realm];document.getElementById('iRealm').textContent=rm?(rm.glyph+' '+rm.label+' realm'):'';
-    document.getElementById('iName').textContent=n.label;document.getElementById('iNote').textContent=n.note||'';
+    document.getElementById('iName').textContent=(n.type&&TYPES[n.type]?TYPES[n.type].g+' ':'')+n.label;
+    var meta=[];if(n.creator)meta.push('by '+n.creator);if(n.space)meta.push('where: '+n.space);if(n.extra)meta.push(n.extra);
+    var nEl=document.getElementById('iNote');nEl.style.whiteSpace='pre-line';nEl.textContent=(n.note||'')+(meta.length?('\n\n'+meta.join('\n')):'');
     var fw=document.getElementById('iFilesWrap'),fl=document.getElementById('iFiles');fl.innerHTML='';
     if(n.files&&n.files.length){fw.style.display='';n.files.forEach(function(f){var s=document.createElement('span');s.textContent=f;fl.appendChild(s);});}else fw.style.display='none';
     var cn=document.getElementById('iConns');cn.innerHTML='';
@@ -289,7 +352,55 @@
   document.getElementById('closeInspect').onclick=function(){select(null);};
 
   document.getElementById('lensBtn').onclick=function(){lens=lens==='cat'?'realm':'cat';this.textContent='lens: '+(lens==='cat'?'category':'realm');document.getElementById('lensLabel').textContent=lens==='cat'?'Categories':'The 7 realms';buildLegend();if(sel)select(sel);};
-  document.getElementById('addBtn').onclick=function(){var label=prompt('name your seed','');if(!label||!label.trim())return;var cat=prompt('category — lane, scape, system, frame, poem','system');if(!CAT[cat])cat='system';var realm=prompt('realm — cartograph, wayfare, fellowship, forge, dreamfield, sifu, foundation','forge');if(!REALM[realm])realm='forge';var w=fromScreen(W/2,H/2),id='n'+Date.now();var n={id:id,label:label.trim(),cat:cat,realm:realm,r:14,x:w.x,y:w.y,_px:w.x/W,_py:w.y/H,note:'(a new seed, planted in SkyGraph)',files:[]};N.push(n);byId[id]=n;if(sel)E.push([sel.id,id,'f']);select(n);buildLegend();updateStat();sifu('🌱 a seed is planted. drag it into place, or branch it from another.');};
+  // ── the Composer: plant typed entities, save + load compositions ──
+  var composer=document.getElementById('composer'), loader=document.getElementById('loader'), cform=document.getElementById('cform'), pendType=null;
+  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,'');}
+  function buildTypes(){var g=document.getElementById('typeGrid');g.innerHTML='';Object.keys(TYPES).forEach(function(k){var t=TYPES[k];var b=document.createElement('button');b.type='button';b.innerHTML='<span class="g">'+t.g+'</span>'+t.label;b.onclick=function(){pickType(k);};g.appendChild(b);});}
+  function openComposer(){loader.classList.remove('show');composer.classList.add('show');cform.style.display='none';document.getElementById('typeGrid').style.display='grid';buildTypes();}
+  function pickType(k){pendType=k;var t=TYPES[k];document.getElementById('typeGrid').style.display='none';cform.style.display='flex';
+    document.getElementById('fType').innerHTML='<span class="g">'+t.g+'</span> new '+t.label;
+    var rs=document.getElementById('f-realm');rs.innerHTML='';Object.keys(REALM).forEach(function(rk){var o=document.createElement('option');o.value=rk;o.textContent=REALM[rk].glyph+' '+REALM[rk].label;rs.appendChild(o);});rs.value=t.realm;
+    var ls=document.getElementById('f-lane');ls.innerHTML='<option value="">(no root)</option>';N.filter(function(n){return n.cat==='lane';}).forEach(function(n){var o=document.createElement('option');o.value=n.id;o.textContent=n.label;ls.appendChild(o);});
+    ['f-name','f-creator','f-purpose','f-space','f-extra'].forEach(function(id){document.getElementById(id).value='';});
+    setTimeout(function(){document.getElementById('f-name').focus();},40);
+  }
+  document.getElementById('plantBtn').onclick=openComposer;
+  document.getElementById('fBack').onclick=function(){cform.style.display='none';document.getElementById('typeGrid').style.display='grid';};
+  document.getElementById('compX').onclick=function(){composer.classList.remove('show');};
+  document.getElementById('loadX').onclick=function(){loader.classList.remove('show');};
+  cform.onsubmit=function(ev){ev.preventDefault();var t=TYPES[pendType];if(!t)return;
+    var name=(document.getElementById('f-name').value||'').trim();if(!name)return;
+    var purpose=(document.getElementById('f-purpose').value||'').trim();
+    var w=fromScreen(W/2,H/2),id=pendType+'-'+Date.now();
+    var n={id:id,label:name,cat:t.cat,realm:document.getElementById('f-realm').value||t.realm,type:pendType,
+      r:t.cat==='lane'?24:14,x:w.x,y:w.y,_px:w.x/W,_py:w.y/H,
+      creator:(document.getElementById('f-creator').value||'').trim(),purpose:purpose,
+      space:(document.getElementById('f-space').value||'').trim(),extra:(document.getElementById('f-extra').value||'').trim(),
+      note:t.label+(purpose?(' — '+purpose):''),files:[]};
+    N.push(n);byId[id]=n;
+    var laneId=document.getElementById('f-lane').value;
+    if(laneId&&byId[laneId])E.push([laneId,id,'f']);else if(sel)E.push([sel.id,id,'f']);
+    composer.classList.remove('show');select(n);buildLegend();updateStat();
+    sifu(t.g+' <b>'+esc(name)+'</b> planted'+(n.creator?(' by '+esc(n.creator)):'')+' — drag it into place, or branch it further.');
+  };
+  document.getElementById('saveBtn').onclick=function(){
+    var name=prompt('name this composition (saved to the site):','my-field');if(!name||!name.trim())return;
+    var comp={nodes:N.map(function(n){return{id:n.id,label:n.label,cat:n.cat,realm:n.realm,type:n.type||null,cx:n._px,cy:n._py,r:n.r,note:n.note||'',files:n.files||[],creator:n.creator||'',purpose:n.purpose||'',space:n.space||'',extra:n.extra||''};}),edges:E,meta:{title:name.trim(),savedBy:'skygraph'}};
+    fetch('/api/skygraph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim(),composition:comp})})
+      .then(function(r){return r.json();}).then(function(j){sifu(j&&j.success?('💾 saved as <b>'+esc(j.name)+'</b> — 📂 load it anywhere.'):'save failed: '+esc(j&&j.error));})
+      .catch(function(){sifu('save failed — the server did not answer.');});
+  };
+  document.getElementById('loadBtn').onclick=function(){composer.classList.remove('show');loader.classList.add('show');var L=document.getElementById('loadList');L.innerHTML='<div class="empty">loading…</div>';
+    fetch('/api/skygraph').then(function(r){return r.json();}).then(function(j){var cs=(j&&j.compositions)||[];if(!cs.length){L.innerHTML='<div class="empty">no saved compositions yet — plant some things, then 💾 save.</div>';return;}
+      L.innerHTML='';cs.forEach(function(c){var d=document.createElement('div');d.className='lr';d.innerHTML='<b>'+esc(c.title||c.name)+'</b><span>'+c.nodes+' nodes · '+c.edges+' branches'+(c.savedBy?(' · '+esc(c.savedBy)):'')+'</span>';d.onclick=function(){loadComp(c.name);};L.appendChild(d);});
+    }).catch(function(){L.innerHTML='<div class="empty">couldn’t reach the server.</div>';});
+  };
+  function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;var c=j.composition;
+    N.length=0;for(var k in byId)delete byId[k];
+    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
+    E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':''];});
+    loader.classList.remove('show');select(null);layout();buildLegend();updateStat();sifu('📂 loaded <b>'+esc((c.meta&&c.meta.title)||nm)+'</b>');
+  }).catch(function(){sifu('load failed');});}
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
 
   var sifuEl=document.getElementById('sifu'),sifuT=null;
