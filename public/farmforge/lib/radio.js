@@ -53,8 +53,20 @@
     var media = document.createElement('audio'); media.loop = false; media.preload = 'none';
     media.addEventListener('error', function(){ if (!playing) return; var st=station(); toast('📻 stream error'+(st&&st.link?' — opening source':'')); if (st&&st.link) openLink(st.link); });
     var vid = null;   // lazily created for video stations (also used as VideoTexture)
-    var actx = null, analyser = null, gain = null, freqData = null, analysable = false;
-    function ensureCtx(){ if (actx) return; try { actx = new (window.AudioContext||window.webkitAudioContext)(); gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.7:opts.volume); analyser = actx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.8; freqData = new Uint8Array(analyser.frequencyBinCount); gain.connect(analyser); analyser.connect(actx.destination); } catch(e){ actx=null; } }
+    var actx = null, analyser = null, gain = null, freqData = null, tdata = null, analysable = false;
+    var eqLow = null, eqMid = null, eqHigh = null;   // RX3 audio dials
+    function ensureCtx(){ if (actx) return; try {
+      actx = new (window.AudioContext||window.webkitAudioContext)();
+      gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.7:opts.volume);
+      eqLow  = actx.createBiquadFilter(); eqLow.type='lowshelf';  eqLow.frequency.value=200;
+      eqMid  = actx.createBiquadFilter(); eqMid.type='peaking';   eqMid.frequency.value=1000; eqMid.Q.value=1;
+      eqHigh = actx.createBiquadFilter(); eqHigh.type='highshelf'; eqHigh.frequency.value=4000;
+      analyser = actx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.8;
+      freqData = new Uint8Array(analyser.frequencyBinCount); tdata = new Uint8Array(analyser.fftSize);
+      // source -> gain -> EQ(bass/mid/treble) -> analyser -> out  (EQ only shapes CORS-clean sources)
+      gain.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(analyser); analyser.connect(actx.destination);
+    } catch(e){ actx=null; } }
+    function setEQ(band, db){ ensureCtx(); var n = band==='bass'?eqLow : band==='mid'?eqMid : band==='treble'?eqHigh : null; if (n) n.gain.value = +db; }
     var shuffle=false, loopAll=true;
     // RX5 — the pirate network: a 📡 broadcaster pushes its station to the scape; listeners auto-tune.
     var broadcasting=false, bsend = opts.send || function(){};
@@ -179,6 +191,7 @@
       '<div class="ctrl"><button id="wt-r-prev">⏮</button><button class="play" id="wt-r-play">▶</button><button id="wt-r-next">⏭</button></div>' +
       '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.7:opts.volume)+'">' +
       '<div class="tgl"><button id="wt-r-shuf">🔀 shuffle</button><button id="wt-r-loop" class="on">🔁 loop</button><button id="wt-r-bcast">📡 broadcast</button></div>' +
+      '<div class="eq" style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:10px;color:#7fb8cc">'+'<span>🎚</span>'+'<label style="flex:1">bass<input id="wt-r-bass" type="range" min="-12" max="12" step="1" value="0" style="width:100%"></label>'+'<label style="flex:1">mid<input id="wt-r-mid" type="range" min="-12" max="12" step="1" value="0" style="width:100%"></label>'+'<label style="flex:1">treble<input id="wt-r-treb" type="range" min="-12" max="12" step="1" value="0" style="width:100%"></label></div>' +
       '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>' +
       '<div class="list" id="wt-r-list"></div>';
     document.body.appendChild(el);
@@ -192,6 +205,9 @@
     var shufBtn = el.querySelector('#wt-r-shuf'), loopBtn = el.querySelector('#wt-r-loop'), listEl = el.querySelector('#wt-r-list');
     shufBtn.addEventListener('click', function(){ shuffle=!shuffle; shufBtn.classList.toggle('on',shuffle); toast(shuffle?'🔀 shuffle on':'🔀 shuffle off'); });
     loopBtn.addEventListener('click', function(){ loopAll=!loopAll; loopBtn.classList.toggle('on',loopAll); toast(loopAll?'🔁 loop playlist':'🔁 loop off'); });
+    el.querySelector('#wt-r-bass').addEventListener('input',function(e){setEQ('bass',e.target.value);});
+    el.querySelector('#wt-r-mid').addEventListener('input',function(e){setEQ('mid',e.target.value);});
+    el.querySelector('#wt-r-treb').addEventListener('input',function(e){setEQ('treble',e.target.value);});
     var bcastBtn = el.querySelector('#wt-r-bcast'); bcastBtn.addEventListener('click', function(){ setBroadcast(!broadcasting); bcastBtn.classList.toggle('on',broadcasting); });
     // jukebox playlist — click a track to play it
     listEl.addEventListener('click', function(e){ var r=e.target.closest('[data-i]'); if(!r)return; var i=+r.dataset.i; load(i); var s=station(); if(s&&!s.external)play(); });
@@ -224,6 +240,8 @@
         else { n=32; spec=[]; for (var q=0;q<n;q++) spec.push(playing ? (0.15+0.5*Math.abs(Math.sin(t*2 + q*0.35))*(1-q/n*0.6)) : 0.03); }
         var bw=300/n;
         for (var c=0;c<n;c++){ var hh=Math.max(1,(spec[c]||0)*44); var g=wctx.createLinearGradient(0,46,0,46-hh); g.addColorStop(0,'#0a6fa8'); g.addColorStop(1,'#8ff0ff'); wctx.fillStyle=g; wctx.fillRect(c*bw+1, 46-hh, bw-1.5, hh); wctx.fillRect(c*bw+1, 46, bw-1.5, hh*0.18); }
+        // RX4: oscilloscope (time domain) + a VU meter, from the real analyser
+        if (analysable && analyser && tdata){ analyser.getByteTimeDomainData(tdata); wctx.strokeStyle='rgba(158,255,160,.8)'; wctx.beginPath(); var rms=0; for (var s2=0;s2<tdata.length;s2++){ var yv=tdata[s2]/128-1; rms+=yv*yv; var x2=s2/tdata.length*300, y2=23+yv*20; s2?wctx.lineTo(x2,y2):wctx.moveTo(x2,y2); } wctx.stroke(); rms=Math.sqrt(rms/tdata.length); wctx.fillStyle='#9effa0'; wctx.fillRect(0,44,Math.min(300,rms*600),2); }
       }
       if (screenTex) screenTex.needsUpdate = true;
     }
@@ -247,7 +265,7 @@
       var armStart = function(){ if (!playing){ try { play(); } catch(e){} } document.removeEventListener('pointerdown', armStart); document.removeEventListener('keydown', armStart); };
       document.addEventListener('pointerdown', armStart); document.addEventListener('keydown', armStart);
     }
-    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, setBroadcast: setBroadcast, onRadioSync: onRadioSync, isBroadcasting: function(){ return broadcasting; }, dispose: dispose, el: el, object: object, stations: stations };
+    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, setBroadcast: setBroadcast, onRadioSync: onRadioSync, setEQ: setEQ, isBroadcasting: function(){ return broadcasting; }, dispose: dispose, el: el, object: object, stations: stations };
   }
 
   var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo };

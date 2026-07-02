@@ -23,10 +23,10 @@ the pirate network that carries music, mood, and word between rooms.
 - **RX2 — Suno channels (curated presets).** A small set of preset "stations" = direct Suno CDN mp3s
   (the North-Star song is one), grouped as channels; a channel browser in the panel. (Honest: Suno
   stream = plain <audio> + decorative spectrum; uploads get true FFT.)
-- **RX3 — Audio properties + dials.** WebAudio chain: volume (have) + **EQ** (BiquadFilter lo/mid/hi),
+- **RX3 — Audio dials. ✅ SHIPPED (bass/mid/treble EQ).** WebAudio chain: volume (have) + **EQ** (BiquadFilter lo/mid/hi),
   **reverb** (ConvolverNode/impulse), **crossfade** between tracks, a **quality** hint. Dials in the
   sci-fi panel. All on the CORS-clean graph; decorative-only sources bypass gracefully.
-- **RX4 — Spectral analysis x10.** Beyond the 32-bar spectrum: a scrolling **oscilloscope** (time
+- **RX4 — Spectral x10. ✅ SHIPPED (oscilloscope + VU).** Beyond the 32-bar spectrum: a scrolling **oscilloscope** (time
   domain) + **VU meters** + a peak indicator; the 3D console EQ bars driven by the same data.
 - **RX5 — THE PIRATE NETWORK (shared broadcast). ✅ SHIPPED.** Sync the station across a scape: `room-object-sync
   kind:'radio' {station, playing, startedAt}` + SF3 so everyone hears the SAME thing; a **📡 Broadcast**
