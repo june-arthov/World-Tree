@@ -86,6 +86,8 @@
       n.bub.material.map = bubbleTex(THREE, text, n.c.color); n.bub.material.needsUpdate = true;
       n.life = 7;   // seconds visible
       toast(n.c.emoji + ' ' + n.c.name + ': ' + text);
+      // RX7/VO3: the Council actually SPEAKS (councilvoices), if present + not muted
+      try { if (root.Councilvoices && root.Councilvoices.speak && (typeof localStorage==='undefined' || localStorage.getItem('wt_guidevoice')!=='off')) root.Councilvoices.speak(key, text); } catch(e){}
     }
 
     // awareness: explain a tool when its button is tapped (delegated, zero per-scape wiring)

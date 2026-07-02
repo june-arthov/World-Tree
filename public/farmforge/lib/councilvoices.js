@@ -80,7 +80,10 @@
       profiles: function () { return CAST.slice(); }, personaProfile: personaProfile, hasTTS: !!synth, hasSTT: !!Rec };
   }
 
-  var API = { mount: mount, personaProfile: personaProfile, pickVoice: pickVoice, CAST: CAST };
+  // singleton speak so any lib (guides, radio DJ…) can voice a persona without managing an instance
+  var _one = null;
+  function speak(key, text) { if (typeof window === 'undefined') return; if (!_one) _one = mount({}); if (_one) _one.speak(key, text); }
+  var API = { mount: mount, speak: speak, personaProfile: personaProfile, pickVoice: pickVoice, CAST: CAST };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Councilvoices = API;
 
   // ── self-test (node): `node councilvoices.js` ──
