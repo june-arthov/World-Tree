@@ -10,6 +10,11 @@ const { verifySupabaseToken } = require('../auth');
 const _liveObjects = Object.create(null);
 const _kinded = require('./kinded-store');   // SF3: durable store for farmforge add/update/remove (od.id+kind)
 const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: authoritative single-owner item transfer
+// plan 41 — TWO MODES: which object-sync kinds a GUEST may emit. Ephemeral-social only (the Golden
+// Thread feed + egg-found tombstones = look/hear/learn/play); authoring shared structure
+// (portal/seed/node/wire/wallitem/wishball/blendscene/radio/skynode/lightnode…) requires sign-in.
+const GUEST_OBJECT_KINDS = { feedevt: 1, eggdone: 1, skynode: 1 };   // skynode = the SkyGraph open co-edit sandbox (data-only, Mark's share-first tool)
+function _guestObjectOK(od) { return !!(od && GUEST_OBJECT_KINDS[od.kind]); }
 const _liveSaveTimers = Object.create(null);
 function _liveMap(ROOMS_DIR, slug) {
   if (_liveObjects[slug]) return _liveObjects[slug];
@@ -199,6 +204,11 @@ module.exports = function handleConnection(ws, req, ctx) {
           'room-chat':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
           'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
+        // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
+        // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
+        // live reactions); authored kinds (portals/seeds/nodes/walls/skynodes…) require sign-in.
+        // The authoritative boundary — the client badge is only the friendly hint.
+        if (data.type === 'room-object-sync' && !_guestObjectOK(data.objectData)) return;
       }
 
       // === DASHBOARD ===

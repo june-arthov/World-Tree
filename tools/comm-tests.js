@@ -44,16 +44,16 @@ const TESTS = [
   }],
   ['object-sync add + remove', async () => {
     const a = await client('A'), b = await client('B'); await sleep(300); b.got.length=0;
-    a.send({type:'room-object-sync',action:'add',objectData:{scape:'dreamballforge',id:'ball-x',kind:'ball',h:120,pos:[1,2,3]}});
-    a.send({type:'room-object-sync',action:'remove',objectData:{scape:'dreamballforge',id:'ball-x'}});
+    a.send({type:'room-object-sync',action:'add',objectData:{scape:'commtest',id:'skynode-x',kind:'skynode',nid:'x',pos:[1,2,3]}});
+    a.send({type:'room-object-sync',action:'remove',objectData:{scape:'commtest',id:'skynode-x',kind:'skynode'}});
     await sleep(300);
-    const ok = has(b.got, m => m.type==='room-object-sync' && m.action==='add' && m.objectData.id==='ball-x' && m.playerId)
+    const ok = has(b.got, m => m.type==='room-object-sync' && m.action==='add' && m.objectData.id==='skynode-x' && m.playerId)
             && has(b.got, m => m.type==='room-object-sync' && m.action==='remove');
     a.ws.close(); b.ws.close(); return ok;
   }],
   ['object-sync update (edit gizmo)', async () => {
     const a = await client('A'), b = await client('B'); await sleep(300); b.got.length=0;
-    a.send({type:'room-object-sync',action:'update',objectData:{scape:'dreamballforge',id:'ball-1',pos:[2,3,1],rot:[0,1.5,0],scale:1.5}});
+    a.send({type:'room-object-sync',action:'update',objectData:{scape:'commtest',id:'skynode-1',kind:'skynode',pos:[2,3,1],rot:[0,1.5,0],scale:1.5}});
     await sleep(300);
     const ok = has(b.got, m => m.type==='room-object-sync' && m.action==='update' && m.objectData.scale===1.5 && m.playerId);
     a.ws.close(); b.ws.close(); return ok;

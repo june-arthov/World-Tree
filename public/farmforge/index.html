@@ -168,6 +168,7 @@
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=1"></script>
 <script src="/farmforge/lib/loomfeed.js?v=1"></script>
+<script src="/farmforge/lib/modes.js?v=1"></script>
 <script src="/farmforge/lib/wishwell.js?v=2"></script>
 <script src="/farmforge/lib/handbeam.js?v=2"></script>
 <script src="/farmforge/lib/handphysics.js?v=1"></script>
@@ -195,7 +196,7 @@
     touch: ('ontouchstart' in window) || navigator.maxTouchPoints > 0,
     device: (('ontouchstart' in window)||navigator.maxTouchPoints>0) ? (navigator.xr?'headset?':'mobile') : 'desktop'
   };
-  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null,emotes=null, portals=null;var loom=null;var feed=null;var well=null;var hands=null;
+  var renderer, scene, camera, dolly, clock, raf, oracle=null, chat=null, doors=null, edit=null,emotes=null, portals=null;var loom=null;var feed=null;var modes=null;var well=null;var hands=null;
   var latA, latB, posA, posB, baseY_A, baseY_B, colA, colB, targA, targB, tcolA, tcolB, bloomT = 1;
   var GRID = 7, CELL = 1.2, HALF = GRID * CELL / 2;
   var keys = {}, drag = false, lx = 0, ly = 0, yaw = 0, pitch = 0, vel, sprite;
@@ -751,6 +752,7 @@
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){ffNetObj(a,o);},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
       if(window.Loom){loom=Loom.mount({send:ffNetObj,toast:toast,resources:[{name:'portal',live:'portal'}]});loom.live.subscribe('portal',function(m){return portals&&portals.onObject(m);});}
       if(window.Loomfeed){feed=Loomfeed.mount({scape:SCAPE,name:MYNAME,send:function(a,o){ffNetObj(a,o);},toast:toast});if(feed&&loom){loom.resource({name:'feedevt'});loom.live.subscribe('feedevt',feed.onObject);loom.live.subscribe('portal',feed.observePortal);}}
+      if(window.Modes){modes=Modes.mount({toast:toast});modes.gateTools(document.getElementById('tools'),['pin','block','tree','undo','drop','glbout','glbin','edit','layers']);modes.lockIds(['wt-portal-b']);}
       if(window.Wishwell)well=Wishwell.mount(THREE,{scene:scene,name:MYNAME,toast:toast});
       if(window.Handkit)hands=Handkit.mount(THREE,{renderer:renderer,scene:scene,chime:window.Chime,toast:toast,scape:SCAPE,send:function(a,o){ffNetObj(a,o);},objects:function(){return portals&&portals.groups?portals.groups():[];},idOf:function(o){return portals&&portals.idOf?portals.idOf(o):null;}});
       if(window.Guides)Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});if(window.Library&&window.Doors)Library.mount({worlds:Doors.WORLDS,current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u){if(typeof doors!=="undefined"&&doors)doors.go(u);else location.href=u;}});
