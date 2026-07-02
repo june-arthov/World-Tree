@@ -15,6 +15,7 @@ here is implemented until it's pulled, scoped, and verified.
   Witnesscraft, Universal Aggro, Narcons, Spectrum Plus, canon locks.
 - `xibu-molt-persona.md` — the XIBU.molt persona packet (Shiba sifu, 108 beads, 9 skills,
   Council of 7). A *variant* persona — reconciled to our canon, not overwriting it.
+- `SKYGRAPH.md` — SkyGraph: the spatial node-graph EDITOR for the project (Mark's tool-UX lane). Renders any node/edge set (project map / noda lore / DevField infra / Loom resources / wishtree) as vertices+splines with flow; grip/edit/add/fork in 2D + VR. Reuses mindmap/loom/handkit/wishtree/noda — NOT a new engine (it's nodegraph.js grown an editor). Shareable v0 artifact live. Phased SG0-SG6; council-blessed.
 - `REFINE-PROVIDERS-SYSTEMS-UX.md` — analysis of refinedev/refine (React CRUD meta-framework) →
   our Systems-UX upgrade. Engine (React/TS/npm, web/-only) doesn't port; the **provider pattern**
   (data/auth/access/live/notify/audit behind one seam) + **resource descriptors** + **headless core**
