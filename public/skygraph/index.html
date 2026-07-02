@@ -134,6 +134,7 @@
       <span class="chip" id="iChip"></span><span class="realm" id="iRealm"></span>
       <h3 id="iName"></h3>
       <div class="note" id="iNote"></div>
+      <div id="iDetail"></div>
       <div id="iFilesWrap"><div class="sub">Where it lives on the tree</div><div class="files" id="iFiles"></div></div>
       <div class="sub">Branches to / from</div>
       <div class="conns" id="iConns"></div>
@@ -175,7 +176,7 @@
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
-<script src="/farmforge/lib/projectbridge.js?v=1"></script>
+<script src="/farmforge/lib/projectbridge.js?v=2"></script>
 <script>
 (function(){
   "use strict";
@@ -378,7 +379,7 @@
     document.getElementById('iRealm').textContent='connection';
     document.getElementById('iName').textContent=(a?a.label:e[0])+'  →  '+(b?b.label:e[1]);
     var nEl=document.getElementById('iNote');nEl.style.whiteSpace='pre-line';nEl.textContent=R.desc+'\n\n(double-click the line to change its quality)';
-    document.getElementById('iFilesWrap').style.display='none';
+    document.getElementById('iFilesWrap').style.display='none';var _d=document.getElementById('iDetail');if(_d)_d.style.display='none';
     var cn=document.getElementById('iConns');cn.innerHTML='';
     [[a,'◆ from'],[b,'▷ to']].forEach(function(p){if(!p[0])return;var x=document.createElement('a');x.innerHTML='<span style="color:'+colorOf(p[0])+'">'+p[1]+'</span> '+p[0].label;x.onclick=function(){select(p[0]);};cn.appendChild(x);});
     insp.classList.add('show');
@@ -390,6 +391,14 @@
     document.getElementById('iName').textContent=(n.type&&TYPES[n.type]?TYPES[n.type].g+' ':'')+n.label;
     var meta=[];if(n.creator)meta.push('by '+n.creator);if(n.space)meta.push('where: '+n.space);if(n.extra)meta.push(n.extra);
     var nEl=document.getElementById('iNote');nEl.style.whiteSpace='pre-line';nEl.textContent=(n.note||'')+(meta.length?('\n\n'+meta.join('\n')):'');
+    // FU3 — structured detail (the dashboard twin): a labelled table + an "open in dashboard" link
+    var dEl=document.getElementById('iDetail');
+    if(n.detail&&n.detail.length){var dh='<div class="sub">Detail</div><div style="display:flex;flex-direction:column;gap:3px;font-size:12px">';
+      n.detail.forEach(function(row){dh+='<div style="display:flex;gap:8px"><span style="color:var(--muted);min-width:82px">'+esc(row.label)+'</span><span style="font-family:var(--mono);font-size:11px">'+esc(row.value)+'</span></div>';});
+      dh+='</div>';
+      if(n.open)dh+='<a href="'+esc(n.open)+'" style="display:inline-block;margin-top:9px;font-size:12px;color:var(--accent);text-decoration:none">🏛 open in dashboard ↗</a>';
+      dEl.innerHTML=dh;dEl.style.display='';
+    } else dEl.style.display='none';
     var fw=document.getElementById('iFilesWrap'),fl=document.getElementById('iFiles');fl.innerHTML='';
     if(n.files&&n.files.length){fw.style.display='';n.files.forEach(function(f){var s=document.createElement('span');s.textContent=f;fl.appendChild(s);});}else fw.style.display='none';
     var cn=document.getElementById('iConns');cn.innerHTML='';
@@ -446,7 +455,7 @@
   };
   function applyComposition(c){ if(!c)return;
     N.length=0;for(var k in byId)delete byId[k];
-    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
+    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
     E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
     select(null);layout();buildLegend();updateStat();}
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}

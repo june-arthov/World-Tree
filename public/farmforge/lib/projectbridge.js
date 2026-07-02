@@ -22,12 +22,23 @@
     var edges = [];
     rooms.forEach(function (rm, i) {
       var xy = ringXY(i, rooms.length), id = 'room-' + (rm.slug || i);
+      var created = ''; try { created = rm.createdAt ? new Date(rm.createdAt).toISOString().slice(0, 10) : ''; } catch (e) {}
       nodes.push({ id: id, label: rm.name || rm.slug || 'room', cat: 'scape', realm: 'cartograph', type: 'room',
         cx: xy[0], cy: xy[1], r: 14,
         note: (rm.description || 'a room') + ' · env: ' + (rm.environment || 'default'),
         creator: rm.ownerId || '', owner: rm.ownerId ? ('user:' + rm.ownerId) : '',
         space: (rm.playerCount || 0) + ' here / ' + (rm.maxPlayers || 0) + ' max' + (rm.password ? ' · 🔒' : ''),
-        files: ['game-workspace/rooms/' + (rm.slug || '')] });
+        files: ['game-workspace/rooms/' + (rm.slug || '')],
+        // FU3 — the structured detail panel (dashboard-style), the twin of opening this room in June's dashboard
+        detail: [
+          { label: 'slug', value: rm.slug || '' },
+          { label: 'environment', value: rm.environment || 'default' },
+          { label: 'players', value: (rm.playerCount || 0) + ' / ' + (rm.maxPlayers || 0) },
+          { label: 'owner', value: rm.ownerId || '—' },
+          { label: 'locked', value: rm.password ? 'yes 🔒' : 'no' },
+          { label: 'created', value: created || '—' }
+        ],
+        open: '/#dashboard' });
       edges.push(['project-root', id, 'f', 'owns']);
     });
     return { nodes: nodes, edges: edges, meta: { title: 'The Project (live)', savedBy: 'bridge' } };
@@ -54,12 +65,16 @@
     assert.strictEqual(g.nodes[1].type, 'room');
     assert.deepStrictEqual(g.edges[0], ['project-root', 'room-dojo', 'f', 'owns']);
     assert.ok(g.nodes[1].space.indexOf('2 here / 8 max') >= 0);
+    // FU3 — the structured detail rows (the dashboard twin)
+    assert.ok(Array.isArray(g.nodes[1].detail) && g.nodes[1].detail.length >= 5);
+    assert.strictEqual(g.nodes[1].detail[0].label, 'slug'); assert.strictEqual(g.nodes[1].detail[0].value, 'dojo');
+    assert.strictEqual(g.nodes[1].open, '/#dashboard');
     var empty = roomsToGraph([]);
     assert.strictEqual(empty.nodes.length, 1);                    // just the hub
     assert.strictEqual(empty.edges.length, 0);
     assert.deepStrictEqual(roomsToGraph(null).edges, []);        // null-safe
     var xy = ringXY(0, 4); assert.ok(xy[0] > 0.5 && Math.abs(xy[1] - 0.5) < 0.001);   // i=0 -> +x
     assert.strictEqual(roomsToGraph([{ slug: 'x' }]).nodes[1].owner, '');             // no ownerId -> no owner
-    console.log('projectbridge self-test: 11/11 OK');
+    console.log('projectbridge self-test: 14/14 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

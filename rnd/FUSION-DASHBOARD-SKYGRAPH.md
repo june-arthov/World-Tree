@@ -91,7 +91,7 @@ The fused surface a *user* sees (not a dev):
   existing `/api/rooms` etc. Read-only first. No dashboard change — a new adapter lib.
 - **FU2 — SkyGraph reads the real project. ✅ SHIPPED (🏛 Project lens).** A "🏛 Project" lens in SkyGraph that renders June's rooms/
   board/files as node clusters from FU1 (replacing hand-authored map nodes with the live truth).
-- **FU3 — node ⇄ detail.** Click a project node → a structured detail panel (dashboard-style) in
+- **FU3 — node ⇄ detail. ✅ SHIPPED.** Click a project node → a structured detail panel (dashboard-style) in
   SkyGraph; opening the same room in the dashboard is the twin. UI-blend law.
 - **FU4 — write-back (member, gated).** Plant/rename a room-node in SkyGraph → PUT to `/api/rooms`
   (two-mode gated, Archimedes-reviewed). Now the graph edits the real structure.
