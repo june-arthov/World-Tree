@@ -15,6 +15,7 @@ here is implemented until it's pulled, scoped, and verified.
   Witnesscraft, Universal Aggro, Narcons, Spectrum Plus, canon locks.
 - `xibu-molt-persona.md` — the XIBU.molt persona packet (Shiba sifu, 108 beads, 9 skills,
   Council of 7). A *variant* persona — reconciled to our canon, not overwriting it.
+- `DREAM-ECONOMY-TRIBUTARIES.md` — Mark's dream economy: seeds=universal value-carrier (MP; token-honest via single-owner transfer), the cylindrical WISH-WALL (social channels page on the well), tributaries (qualities/awareness/time/blocks/toroidal; finances DEFERRED by guardrail), dreamball FRUIT composed from seeds. Kid-simple-first ladder. Phased in plans/40.
 - `THE-WEAVE-CODEX.md` — the layer classifications (L0 GROUND / L1 FRAME / L2 SCAPE / L3 ORGANS / L4 UI-BLEND / L5 REALTIME / L6 MYTHOS), the blend rule (2D twin · 3D surface · VR palette), the social-circuitry glue map (skills/time/attention/ideas/dreams -> organs+buttons), and the law: mythos always gets a button. Names the missing glue organ: the LOOM FEED.
 - `SKYGRAPH.md` — SkyGraph: the spatial node-graph EDITOR for the project (Mark's tool-UX lane). Renders any node/edge set (project map / noda lore / DevField infra / Loom resources / wishtree) as vertices+splines with flow; grip/edit/add/fork in 2D + VR. Reuses mindmap/loom/handkit/wishtree/noda — NOT a new engine (it's nodegraph.js grown an editor). Shareable v0 artifact live. Phased SG0-SG6; council-blessed.
 - `REFINE-PROVIDERS-SYSTEMS-UX.md` — analysis of refinedev/refine (React CRUD meta-framework) →
