@@ -67,10 +67,22 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     const w = wishlist.find(w => w.id === req.params.id);
     if (!w) return res.status(404).json({ error: "not found" });
     if (req.body.status) w.status = req.body.status;
+    // WW1 blessings (plan 39) — remember the kind hand that answered this wish
+    if (req.body.helper) { w.helper = String(req.body.helper).slice(0, 32); w.helpedAt = new Date().toISOString(); }
     if (req.body.priority != null) w.priority = Math.max(1, Math.min(5, Number(req.body.priority) || w.priority));
     Object.assign(w, classify.enrich(w, Date.now()));
     save();
     res.json({ success: true, wish: w });
+  });
+
+  // WW1 (plan 39) — the Book of Kind Hands: tally of helpers on answered wishes (derived, no extra store)
+  app.get("/api/wishlist/helpers", (req, res) => {
+    const tally = {};
+    wishlist.forEach(w => {
+      if (w.helper && (w.status === "done" || w.status === "granted")) tally[w.helper] = (tally[w.helper] || 0) + 1;
+    });
+    const hands = Object.keys(tally).map(name => ({ name, blessings: tally[name] })).sort((a, b) => b.blessings - a.blessings);
+    res.json({ success: true, hands });
   });
 
   // Vote a wish up (the tribe raises its heat).

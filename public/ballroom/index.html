@@ -64,6 +64,7 @@
 <script src="/farmforge/lib/net.js?v=4"></script>
 <script src="/farmforge/lib/loom.js?v=1"></script>
 <script src="/farmforge/lib/loomfeed.js?v=1"></script>
+<script src="/farmforge/lib/wishwell.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=2"></script>
 <script src="/farmforge/lib/fadehaiku.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
@@ -111,7 +112,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,sparkles=[],doorGroup,portalBusy=false,oracle=null,chat=null,doors=null,emotes=null,portals=null,loom=null,feed=null,hands=null,mediapanel=null,wishdance=null,dreamseeds=null,mediawall=null,guides=null,_wray=null,_wtm=null,dmoved=false;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,sparkles=[],doorGroup,portalBusy=false,oracle=null,chat=null,doors=null,emotes=null,portals=null,loom=null,feed=null,well=null,hands=null,mediapanel=null,wishdance=null,dreamseeds=null,mediawall=null,guides=null,_wray=null,_wtm=null,dmoved=false;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -184,6 +185,7 @@
       if(window.Portals)portals=Portals.mount({THREE:THREE,scene:scene,current:SCAPE,name:MYNAME,peers:function(){return peers;},getPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},travel:function(d){if(doors)doors.go(d.url,d.key);else location.href=d.url;}});
       if(window.Loom){loom=Loom.mount({send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},toast:toast,resources:[{name:'portal',live:'portal'}]});loom.live.subscribe('portal',function(m){return portals&&portals.onObject(m);});}
       if(window.Loomfeed){feed=Loomfeed.mount({scape:SCAPE,name:MYNAME,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},toast:toast});if(feed&&loom){loom.resource({name:'feedevt'});loom.live.subscribe('feedevt',feed.onObject);loom.live.subscribe('portal',feed.observePortal);}}
+      if(window.Wishwell)well=Wishwell.mount(THREE,{scene:scene,name:MYNAME,toast:toast});
       if(window.Handkit)hands=Handkit.mount(THREE,{renderer:renderer,scene:scene,chime:window.Chime,toast:toast,scape:SCAPE,send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));},objects:function(){return portals&&portals.groups?portals.groups():[];},idOf:function(o){return portals&&portals.idOf?portals.idOf(o):null;}});
       if(window.Guides)guides=Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});if(window.Library&&window.Doors)Library.mount({worlds:Doors.WORLDS,current:SCAPE,peers:function(){return peers;},toast:toast,go:function(u){if(typeof doors!=="undefined"&&doors)doors.go(u);else location.href=u;}});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
@@ -208,7 +210,7 @@
     // walk-through doors
     if(!portalBusy&&doorGroup){camera.getWorldPosition(_tv);for(var di=0;di<doorGroup.children.length;di++){var dc=doorGroup.children[di];if(dc.userData&&dc.userData.url&&_tv.distanceTo(dc.position)<1.1){goWorld(dc.userData.url);break;}}}
     if(oracle)oracle.update(dt);
-    if(portals)portals.update();if(hands)hands.update(dt);
+    if(portals)portals.update();if(well)well.update(dt);if(hands)hands.update(dt);
     if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(mediapanel)mediapanel.update();if(wishdance)wishdance.update();if(dreamseeds)dreamseeds.update();renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar (avatar.js) ──
