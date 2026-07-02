@@ -85,11 +85,18 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     res.json({ success: true, hands });
   });
 
-  // Vote a wish up (the tribe raises its heat).
+  // Vote a wish up (the tribe raises its heat). DE3 (plan 40): an optional `kind` makes it an
+  // emoticon REACTION — same light heat bump, plus a per-emoji tally the wish-wall displays.
+  const REACTION_KINDS = ["😍", "✨", "🔥", "🌱", "🙏"];
   app.post("/api/wishlist/:id/vote", (req, res) => {
     const w = wishlist.find(w => w.id === req.params.id);
     if (!w) return res.status(404).json({ error: "not found" });
     w.votes = (Number(w.votes) || 0) + 1;
+    const kind = req.body && req.body.kind;
+    if (kind && REACTION_KINDS.indexOf(kind) >= 0) {
+      w.reactions = w.reactions || {};
+      w.reactions[kind] = (Number(w.reactions[kind]) || 0) + 1;
+    }
     Object.assign(w, classify.enrich(w, Date.now()));
     save();
     res.json({ success: true, wish: w });

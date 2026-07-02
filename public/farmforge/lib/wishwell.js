@@ -19,6 +19,13 @@
   function realmRows(buckets){ var out=[]; for (var k in (buckets||{})){ var b=buckets[k]||{}; out.push({ key:k, name:b.name||k, glyph:b.glyph||'✨', quest:b.quest||'', count:(b.wishes||[]).length }); } out.sort(function(a,b){ return b.count-a.count; }); return out; }
   function handRows(hands){ return (hands||[]).slice(0,7).map(function(h,i){ return { rank:i+1, name:String(h.name||'?').slice(0,24), blessings:+h.blessings||0 }; }); }
   function wishLine(w){ var t=String((w&&(w.title||w.text))||'a wish').replace(/\s+/g,' ').trim(); return t.length>70?t.slice(0,69)+'…':t; }
+  // DE2 — the wish-wall (pure geometry of the cylinder texture)
+  var REALM_HUES = { cartograph:'#6fd8ff', wayfare:'#ffb36a', fellowship:'#ff8fb0', forge:'#ffd86a', dreamfield:'#c08bff', sifu:'#9effa0', foundation:'#8fb0c8' };
+  var REACTIONS = ['😍','✨','🔥'];
+  function realmHue(k){ return REALM_HUES[k] || '#bfe6ff'; }
+  function hashFrac(s){ s=String(s||''); var h=0; for (var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))>>>0; } return (h%1000)/1000; }   // stable 0..1 from an id
+  // vertical drift: fresh wishes near the rim (top), aging sinks, answered rests by the water (bottom)
+  function yFrac(status, ageDays){ if (status==='done'||status==='granted') return 0.88; var a=+ageDays; if(!(a>=0)) a=0; return Math.min(0.8, 0.12 + a*0.045); }
 
   function mount(THREE, opts){
     opts = opts || {};
@@ -41,10 +48,41 @@
     var glow = new THREE.PointLight(0x6fd8ff, 0.6, 3); glow.position.y = 0.8; object.add(glow);
     var spark = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: 0xbdefff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
     spark.position.y = 0.6; object.add(spark);
+    // DE2 — THE WISH-WALL: the tribe's wishes wrap a slow-turning cylinder above the water like a
+    // living channels page. Realm = tile hue · heat = glow · fresh near the rim, ripe sinks low.
+    var wcv = document.createElement('canvas'); wcv.width = 1024; wcv.height = 384;
+    var wtex = new THREE.CanvasTexture(wcv); wtex.wrapS = THREE.RepeatWrapping;
+    var wall = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 1.35, 24, 1, true),
+      new THREE.MeshBasicMaterial({ map: wtex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false }));
+    wall.position.y = 1.5; object.add(wall);
+    function wallDraw(wishes){
+      var x = wcv.getContext('2d'); x.clearRect(0,0,1024,384);
+      x.fillStyle = 'rgba(5,14,22,.42)'; x.fillRect(0,0,1024,384);
+      var now = Date.now();
+      (wishes||[]).slice(0,36).forEach(function(w){
+        var fx = hashFrac(w.id), age = w.time ? (now-new Date(w.time).getTime())/864e5 : 0;
+        var tx = fx*1024, ty = yFrac(w.status, age)*340 + 14;
+        var hue = realmHue(w.realm), heat = Math.min(1, (+w.heat||0)/10 + (+w.votes||0)*0.06 + 0.25);
+        var label = wishLine(w).slice(0, 26);
+        x.font = '15px system-ui,sans-serif'; var tw = Math.min(300, x.measureText(label).width + 22);
+        x.globalAlpha = 0.25 + heat*0.5; x.fillStyle = hue;
+        x.beginPath(); x.roundRect ? x.roundRect(tx-4, ty-13, tw, 24, 9) : x.fillRect(tx-4, ty-13, tw, 24); x.fill();
+        x.globalAlpha = 0.95; x.fillStyle = '#08131c'; x.fillText(label, tx+6, ty+5);
+        if (tx+tw > 1024){ x.globalAlpha = 0.25 + heat*0.5; x.fillStyle = hue;                       // wrap the seam
+          x.beginPath(); x.roundRect ? x.roundRect(tx-1024-4, ty-13, tw, 24, 9) : x.fillRect(tx-1024-4, ty-13, tw, 24); x.fill();
+          x.globalAlpha = 0.95; x.fillStyle = '#08131c'; x.fillText(label, tx-1024+6, ty+5); }
+        x.globalAlpha = 1;
+      });
+      wtex.needsUpdate = true;
+    }
+    var _wallAcc = 55;   // first refresh ~5s after mount
+    function wallRefresh(){ fetch('/api/wishlist').then(function(r){ return r.json(); }).then(function(j){ wallDraw((j&&j.wishes)||[]); }).catch(function(){}); }
     object.userData = { wishwell: true, id: 'wishwell' };
     scene.add(object);
     var _t = 0;
-    function update(dt){ _t += (dt||0.016); water.material.opacity = 0.45 + 0.15*Math.sin(_t*1.4); spark.position.y = 0.6 + ((_t*0.35)%0.9); spark.material.opacity = 0.9 - ((_t*0.35)%0.9); }
+    function update(dt){ _t += (dt||0.016); water.material.opacity = 0.45 + 0.15*Math.sin(_t*1.4); spark.position.y = 0.6 + ((_t*0.35)%0.9); spark.material.opacity = 0.9 - ((_t*0.35)%0.9);
+      wall.rotation.y += (dt||0.016)*0.06;                                   // the wall slowly turns
+      _wallAcc += (dt||0.016); if (_wallAcc >= 60){ _wallAcc = 0; wallRefresh(); } }   // gentle 60s refresh
 
     // ── the folder UI (rounded, watery) ──
     var css = document.createElement('style');
@@ -107,12 +145,19 @@
       h += '<div class="empty" style="padding:4px 6px 10px;text-align:left">quest: '+esc(b.quest||'—')+'</div>';
       var ws = (b.wishes||[]).slice(0, 12);
       if (!ws.length) h += '<div class="empty">no wishes here yet — an open adventure.</div>';
-      ws.forEach(function(w,i){ h += '<div class="wish" data-i="'+i+'">'+esc(wishLine(w))+' <span style="color:#5a86a0;font-size:10px">♥'+(w.votes||0)+'</span><div class="acts"><button data-a="raise">⭐ raise</button><button data-a="answer">🌿 answer</button></div></div>'; });
+      ws.forEach(function(w,i){
+        var rx=''; if (w.reactions){ for (var rk in w.reactions){ rx += ' '+rk+String(w.reactions[rk]); } }
+        h += '<div class="wish" data-i="'+i+'">'+esc(wishLine(w))+' <span style="color:#5a86a0;font-size:10px">♥'+(w.votes||0)+esc(rx)+'</span><div class="acts"><button data-a="raise">⭐</button>'+REACTIONS.map(function(e){ return '<button data-a="react" data-e="'+e+'">'+e+'</button>'; }).join('')+'<button data-a="answer">🌿 answer</button></div></div>'; });
       h += '<div class="bar"><button data-a="wish">✍ wish into this realm</button><button data-a="back">← folders</button></div>';
       panel.innerHTML = h; wireX();
       Array.prototype.forEach.call(panel.querySelectorAll('.wish'), function(el){
         var w = ws[+el.dataset.i];
         el.querySelector('[data-a="raise"]').onclick=function(){ fetch('/api/wishlist/'+encodeURIComponent(w.id)+'/vote',{method:'POST'}).then(function(){ toast('⭐ raised — the tribe hears it'); }); };
+        Array.prototype.forEach.call(el.querySelectorAll('[data-a="react"]'), function(rb){
+          rb.onclick=function(){ var e=rb.dataset.e;
+            fetch('/api/wishlist/'+encodeURIComponent(w.id)+'/vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:e})})
+              .then(function(){ toast(e+' — your warmth lands on the wall'); if (root.Loomfeed) root.Loomfeed.note(e, myName+' reacted '+e+' to "'+wishLine(w).slice(0,28)+'"'); if (root.Chime) root.Chime.ping(); }); };
+        });
         el.querySelector('[data-a="answer"]').onclick=function(){ answer(w); };
       });
       panel.querySelector('[data-a="wish"]').onclick=function(){ makeWish(key); };
@@ -157,7 +202,7 @@
     return { openUI: openUI, update: update, object: object, btn: btn, el: panel, dispose: dispose };
   }
 
-  var API = { mount: mount, realmRows: realmRows, handRows: handRows, wishLine: wishLine };
+  var API = { mount: mount, realmRows: realmRows, handRows: handRows, wishLine: wishLine, realmHue: realmHue, hashFrac: hashFrac, yFrac: yFrac, REACTIONS: REACTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Wishwell = API;
 
   // ── self-test (node): `node wishwell.js` ──
@@ -175,6 +220,15 @@
     assert.strictEqual(wishLine({text:new Array(100).join('w')}).length, 70);            // trimmed
     assert.strictEqual(wishLine(null), 'a wish');
     assert.strictEqual(mount({}), null);                                                 // headless -> null
-    console.log('wishwell self-test: 12/12 OK');
+    // DE2/DE3 — wall geometry + reactions
+    assert.strictEqual(realmHue('forge'), '#ffd86a');
+    assert.strictEqual(realmHue('nope'), '#bfe6ff');                                     // unknown -> default
+    var f1 = hashFrac('wish-123'); assert.ok(f1 >= 0 && f1 < 1);
+    assert.strictEqual(hashFrac('wish-123'), f1);                                        // stable
+    assert.strictEqual(yFrac('done', 0), 0.88);                                          // answered rests by the water
+    assert.ok(yFrac('pending', 0) < yFrac('pending', 10));                               // aging sinks
+    assert.strictEqual(yFrac('pending', 999), 0.8);                                      // clamped above the water
+    assert.strictEqual(REACTIONS.length, 3);
+    console.log('wishwell self-test: 20/20 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

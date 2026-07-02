@@ -12,10 +12,10 @@
   item) + `mp` (magic power, a small honest number). The give UI = kid-simple type picker (glyph
   grid, like the SkyGraph plant module). Bag + chest show type glyph + MP. No server change (item
   payload already free-form; transfer integrity untouched).
-- **DE2 — the WISH-WALL.** The well's cylindrical 3D surface: wishes wrap the inner wall as tiles
+- **DE2 — the WISH-WALL. ✅ SHIPPED.** The well's cylindrical 3D surface: wishes wrap the inner wall as tiles
   (realm = band color, heat = glow, fresh near the rim → ripe sinks toward the water — all from
   data that already exists). Flat folder UI stays as the 2D twin (UI-blend law).
-- **DE3 — reactions (awareness tributary).** 😍✨🔥 emoticon taps on a wish tile/row → a light-heat
+- **DE3 — reactions (awareness tributary). ✅ SHIPPED.** 😍✨🔥 emoticon taps on a wish tile/row → a light-heat
   bump (extend vote endpoint with `kind`) + a deed on the Golden Thread. Likes for the wall.
 - **DE4 — the easter-egg hunt.** Seeds HIDDEN in scapes (deterministic spots seeded from the day +
   scape), findable by wandering; found → granted through the same authoritative transfer; the
