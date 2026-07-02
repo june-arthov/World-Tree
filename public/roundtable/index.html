@@ -122,7 +122,7 @@
 <script src="/farmforge/lib/verify.js?v=2"></script>
 <script src="/farmforge/lib/invite.js?v=1"></script>
 <script src="/farmforge/lib/doors.js?v=11"></script>
-<script src="/farmforge/lib/portals.js?v=1"></script>
+<script src="/farmforge/lib/portals.js?v=2"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
 <script src="/farmforge/lib/guides.js?v=2"></script>
@@ -159,7 +159,7 @@
     if(window.XRMode)xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast,onEnterMR:function(){if(env&&env.setBackgroundVisible)env.setBackgroundVisible(false);},onExit:function(){if(env&&env.setBackgroundVisible)env.setBackgroundVisible(true);}});
     if(window.Blenderload)blenderload=Blenderload.mount(THREE,{scene:scene,toast:toast});   // shared Blender scenes in the room
     // HND1: the blue hands' ray-laser reaches out to touch the interactables (grabbables + tree + seeds)
-    if(window.Handbeam)handbeam=Handbeam.mount(THREE,{renderer:renderer,chime:window.Chime,toast:toast,targets:function(){var g=[];[mindmap&&mindmap.group,mediapanel&&mediapanel.group,wishtree&&wishtree.group,dreamseeds&&dreamseeds.group,mediawall&&mediawall.group,keyboard3d&&keyboard3d.object,termconsole&&termconsole.object].forEach(function(o){if(o)g.push(o);});return g;}});
+    if(window.Handbeam)handbeam=Handbeam.mount(THREE,{renderer:renderer,chime:window.Chime,toast:toast,targets:function(){var g=[];[mindmap&&mindmap.group,mediapanel&&mediapanel.group,wishtree&&wishtree.group,dreamseeds&&dreamseeds.group,mediawall&&mediawall.group,keyboard3d&&keyboard3d.object,termconsole&&termconsole.object].forEach(function(o){if(o)g.push(o);});if(portals&&portals.groups)portals.groups().forEach(function(o){if(o)g.push(o);});return g;}});
     if(window.Wishtree)wishtree=Wishtree.mount(THREE,{scene:scene,position:[6.5,0,-4],camera:function(){return camera;},toast:toast,onAnswer:function(w){if(dreamseeds)dreamseeds.drop(Dreamseeds.makeItem("3D_MODEL","Granted: "+String(w.title||"a wish").slice(0,30),{wish:w.id}));},narrate:function(kind,w){if(guides)guides.say("alethia",(kind==="answered"?"🔥 a wish answered — ":"🔥 ")+String(w.title||w.text||"a wish").slice(0,44)+(kind==="answered"?" — I keep it on the tree.":""));}});
     if(window.Panel3D)plaque=Panel3D.mount(THREE,{scene:scene,position:[0,2.7,0],title:'⭕ THE ROUND TABLE',lines:['the meeting made visible'],width:1.6,billboard:true,camera:function(){return camera;}});
     roundtableScene();makeEnvButton();makeDoors();peersGroup=new THREE.Group();scene.add(peersGroup);
@@ -289,8 +289,8 @@
       if(window.HoverLift)hoverlift=HoverLift.mount(THREE,{toast:toast,targets:function(){var t=[];if(envBtn)t.push(envBtn);if(radio&&radio.object)t.push(radio.object);if(termconsole&&termconsole.object)t.push(termconsole.object);if(seating&&seating.seats)for(var i=0;i<seating.seats.length;i++)t.push(seating.seats[i].userData.cushion);return t;}});
       // HW3 grip-to-grab: grip a mind-node or media panel -> it follows your hand -> drop to place (synced)
       if(window.Grab)grab=Grab.mount(THREE,{renderer:renderer,scene:scene,toast:toast,
-        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);if(keyboard3d&&keyboard3d.object)g.push(keyboard3d.object);if(xterm3d&&xterm3d.object)g.push(xterm3d.object);if(termconsole&&termconsole.object)g.push(termconsole.object);return g;},
-        idOf:function(o){return (mindmap&&mindmap.idOf(o))||(mediapanel&&mediapanel.idOf(o))||null;},
+        grabbables:function(){var g=[];if(mindmap&&mindmap.group)for(var i=0;i<mindmap.group.children.length;i++){var c=mindmap.group.children[i];if(c.userData&&c.userData.node)g.push(c);}if(mediapanel&&mediapanel.group)for(var j=0;j<mediapanel.group.children.length;j++)g.push(mediapanel.group.children[j]);if(keyboard3d&&keyboard3d.object)g.push(keyboard3d.object);if(xterm3d&&xterm3d.object)g.push(xterm3d.object);if(termconsole&&termconsole.object)g.push(termconsole.object);if(portals&&portals.groups)portals.groups().forEach(function(o){if(o)g.push(o);});return g;},
+        idOf:function(o){return (mindmap&&mindmap.idOf(o))||(mediapanel&&mediapanel.idOf(o))||(portals&&portals.idOf&&portals.idOf(o))||null;},
         onMove:function(id,pos){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',{scape:SCAPE,id:id,pos:pos})));},
         onRelease:function(rt,vel,id){if(handphysics)handphysics.throwObj(rt,vel,id);}});   // HND3: flung -> physics
       // HND3 throw physics: gravity + floor bounce + collisions + sound; re-broadcasts the arc

@@ -109,6 +109,7 @@
         new THREE.MeshBasicMaterial({ map: screenTexture(data), transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
       screen.position.z = -0.02; grp.add(screen);
       grp.userData.portal = data; grp.userData.ring = ring;
+      grp.userData.id = data.id; grp.userData.grab = true;   // grabbable: point + grip to REPOSITION the door
       scene.add(grp);
       return grp;
     }
@@ -133,8 +134,13 @@
     function onObject(m){
       if (!m || !m.objectData) return false;
       var od = m.objectData;
-      if (od.kind !== 'portal') return false;
+      // claim portal messages by kind OR by id-prefix (a grab 'update' carries {id,pos} but no kind)
+      if (od.kind !== 'portal' && !(od.id && od.id.indexOf('portal-') === 0)) return false;
       if (m.action === 'remove'){ var e = byId[od.id]; if (e){ scene.remove(e.group); delete byId[od.id]; } return true; }
+      if (m.action === 'update' && byId[od.id]){                       // a peer (or we) repositioned this door
+        var g = byId[od.id]; if (od.pos && g.group.parent === scene){ g.group.position.set(+od.pos[0]||0, +od.pos[1]||0, +od.pos[2]||0); g.data.pos = [+od.pos[0]||0, +od.pos[1]||0, +od.pos[2]||0]; }
+        return true;
+      }
       add(od);
       return true;
     }
@@ -146,7 +152,9 @@
         var e = byId[id]; if (!e) continue;
         if (e.group.userData.ring) e.group.userData.ring.rotation.z += 0.01;
         if (!pos) continue;
-        var inside = reached(pos, e.data.pos, 1.5);
+        if (e.group.parent !== scene) continue;   // held/being-moved (reparented to a hand) -> no travel
+        var gp = e.group.position;                 // live ring position (== world; group is a scene child)
+        var inside = reached(pos, [gp.x, gp.y, gp.z], 1.5);
         var dec = stepDecision(inside, !!cooldownUntilLeave[id]);
         cooldownUntilLeave[id] = dec.blocked;
         if (dec.travel){
@@ -210,7 +218,11 @@
     }
     btn.addEventListener('click', function(){ var s=!panel.classList.contains('show'); panel.classList.toggle('show', s); if (s) render(); });
 
-    return { place: place, onObject: onObject, update: update, add: add, count: function(){ var k=0; for (var i in byId) k++; return k; }, btn: btn };
+    // the ring groups, for the hand system to point at + grab (handbeam targets + grab grabbables)
+    function groups(){ var a=[]; for (var id in byId){ if (byId[id]) a.push(byId[id].group); } return a; }
+    // resolve a grabbed root back to its portal id (grab idOf seam)
+    function idOf(o){ while (o){ if (o.userData && o.userData.portal) return o.userData.id; o = o.parent; } return null; }
+    return { place: place, onObject: onObject, update: update, add: add, groups: groups, idOf: idOf, count: function(){ var k=0; for (var i in byId) k++; return k; }, btn: btn };
   }
 
   var API = { mount: mount, portalData: portalData, reached: reached, destLabel: destLabel, stepDecision: stepDecision };
