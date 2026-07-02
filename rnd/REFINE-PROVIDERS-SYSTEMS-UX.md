@@ -121,14 +121,21 @@ own way. With the provider seam:
 
 ---
 
+> **Named THE LOOM** (Juna: "call it something cool") — the World-Tree's provider weave; `lib/loom.js`,
+> global `Loom`. Threads: `Loom.data / Loom.live / Loom.can / Loom.notify / Loom.audit`.
+
 ## 6. Phased plan (SX — each: pure-helper + self-test → eyecheck → gate → Archimedes → commit)
 
-- **SX1 — `lib/providers.js` (headless).** Define `Sys` = `{ data, live, notify, can, audit }` as thin
-  vanilla adapters over what exists (fetch, net.js, toast, a `can()` allow-table, poem/feed). No
-  Three, no DOM render. Pure resource-registry + `can()` logic self-tested. Zero behaviour change —
-  it's the seam.
-- **SX2 — wrap `net.js` as `Sys.live`.** `subscribe(resource, cb)` / `publish(resource, action, data)`
-  over object-sync. Migrate ONE scape's `onObject` chain to it as proof; keep others until parity.
+- **SX1 — `lib/loom.js` (headless). ✅ SHIPPED.** `Loom.mount({send,toast,resources,policy})` →
+  `{ data, live, notify, can, audit }` as thin vanilla adapters over what exists (fetch, net.js,
+  toast, a `can()` allow-table, audit ring). No Three, no DOM render. Pure `channelOf`/`matchChannel`/
+  `canDecide` self-tested 14/14. Zero behaviour change — it's the seam.
+- **SX2 — `net.js` as `Loom.live`. ✅ SHIPPED (proof scape: ballroomdevterm).** `subscribe(resource,cb)`
+  / `publish(resource,action,data)` / `route(msg)` over object-sync. ballroomdevterm's hand-rolled
+  `portals.onObject` chain replaced by `loom.live.route(n)` (portal registered as a resource; its
+  subscriber IS `portals.onObject`, dispatched by kind + id-prefix). comm-tests 9/9 (server contract
+  intact), eyecheck PASS. Roll to the other scapes once parity holds. OWED: 2-browser portal-reposition-
+  through-Loom (Quest/browser eyes).
 - **SX3 — resource descriptors** for `devnode` + `wish` + `dreamseed`; DevField/DreamSkroll render
   from them (feeds DF1 `nodegraph.js`). One schema, 2D+3D surfaces.
 - **SX4 — `Sys.can` security gate.** Fold the plan-29 terminal rules + GUEST_OK + broadcast checks
