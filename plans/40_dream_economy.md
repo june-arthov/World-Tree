@@ -17,7 +17,7 @@
   data that already exists). Flat folder UI stays as the 2D twin (UI-blend law).
 - **DE3 — reactions (awareness tributary). ✅ SHIPPED.** 😍✨🔥 emoticon taps on a wish tile/row → a light-heat
   bump (extend vote endpoint with `kind`) + a deed on the Golden Thread. Likes for the wall.
-- **DE4 — the easter-egg hunt.** Seeds HIDDEN in scapes (deterministic spots seeded from the day +
+- **DE4 — the easter-egg hunt. ✅ SHIPPED.** Seeds HIDDEN in scapes (deterministic spots seeded from the day +
   scape), findable by wandering; found → granted through the same authoritative transfer; the
   Thread whispers "a seed was found in the ballroom…". Circulation becomes play.
 - **DE5 — torus on the Thread.** Instrument the loop: wish→answer→seed→gift→new-wish counted; a

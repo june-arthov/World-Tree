@@ -49,6 +49,17 @@
     }
   }
   function hexCss(nColor) { var n = (nColor >>> 0) & 0xffffff; return '#' + ('000000' + n.toString(16)).slice(-6); }
+  // DE4 (plan 40) — THE EASTER-EGG HUNT: every day, each scape hides a couple of eggs at spots every
+  // client computes identically (deterministic from scape+day+k), so no server change is needed —
+  // finding one rides the SAME authoritative transfer (one winner, no dupes; taken eggs leave SF3).
+  var EGGS_PER_DAY = 2;
+  function hashFrac(s) { s = String(s || ''); var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return (h % 1000) / 1000; }
+  function dayKey(ts) { var d = new Date(ts || 0); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()); }
+  function eggId(scape, day, k) { return 'egg-' + scape + '-' + day + '-' + k; }
+  // a spot on a ring 5..9m out — same answer on every client
+  function eggSpot(scape, day, k) { var a = hashFrac(scape + day + k) * 6.283, r = 5 + hashFrac(k + day + scape + 'r') * 4;
+    return [ +(Math.cos(a) * r).toFixed(2), 0.45, +(Math.sin(a) * r).toFixed(2) ]; }
+  function eggKindOf(scape, day, k) { var keys = Object.keys(SEED_KINDS); return keys[Math.floor(hashFrac('kind' + scape + day + k) * keys.length) % keys.length]; }
   // pure: the k-th deposit slot on a ring around a chest centre (B4 realm chest)
   function ringPos(center, k, r) { center = center || [0, 0, 0]; var a = (k || 0) * 0.8; r = r || 0.5;
     return [ +(center[0] + Math.cos(a) * r).toFixed(2), +(center[1] + 0.4).toFixed(2), +(center[2] + Math.sin(a) * r).toFixed(2) ]; }
@@ -174,12 +185,39 @@
     function tapNDC(xv, yv, cam) { cam = cam || camGet(); if (!cam) return false; _ray.setFromCamera({ x: xv, y: yv }, cam); return tapRay(_ray); }
 
     function onObject(m) {
-      if (!m || !m.objectData || m.objectData.kind !== 'seed') return false;
-      var od = m.objectData; if (od.scape && od.scape !== scape) return true;
+      if (!m || !m.objectData) return false;
+      var od = m.objectData;
+      if (od.kind === 'eggdone') {   // DE4 tombstone: this egg was found — never re-hide it, drop any ghost
+        if (od.scape && od.scape !== scape) return true;
+        _tomb[od.id] = 1; var eid = String(od.id).replace(/^eggdone-/, ''); if (byId[eid]) remove(eid);
+        return true;
+      }
+      if (od.kind !== 'seed') return false;
+      if (od.scape && od.scape !== scape) return true;
       if (m.action === 'add') build(od);
       else if (m.action === 'remove' || m.action === 'delete') remove(od.id);
       return true;   // consumed (it's a seed) so it won't fall through to other object handlers
     }
+
+    // DE4 — hide today's eggs (idempotent: deterministic ids; skip built/found; clean yesterday's)
+    var _tomb = {};
+    function hideEggs() {
+      if (!scape) return;
+      var day = dayKey(Date.now()), yday = dayKey(Date.now() - 864e5), k;
+      for (k = 0; k < EGGS_PER_DAY; k++) {   // yesterday's leftovers + tombstones leave the store
+        try { send('remove', { kind: 'seed', id: eggId(scape, yday, k), scape: scape }); } catch (e) {}
+        try { send('remove', { kind: 'eggdone', id: 'eggdone-' + eggId(scape, yday, k), scape: scape }); } catch (e) {}
+      }
+      for (k = 0; k < EGGS_PER_DAY; k++) {
+        var id = eggId(scape, day, k);
+        if (byId[id] || _tomb['eggdone-' + id]) continue;             // already hidden, or already found
+        var kind = eggKindOf(scape, day, k);
+        var item = makeItem('3D_MODEL', 'a hidden egg', { note: 'found wandering the ' + scape }, kind);
+        var d = { id: id, kind: 'seed', scape: scape, pos: eggSpot(scape, day, k), item: item, by: 'the World-Tree' };
+        build(d); try { send('add', d); } catch (e) {}
+      }
+    }
+    if (opts.eggs !== false && scape) { try { setTimeout(hideEggs, 8000); } catch (e) {} }   // after SF3 replay settles
 
     // the server's authoritative verdict
     function onTransfer(m) {
@@ -192,6 +230,10 @@
           if (root.Chime) root.Chime.summon();
           if (bagEl && bagEl.classList.contains('show')) bagRender();
           toast('🤝 High Potential — you received ' + ((item && item.name) || 'a Dream Seed') + ' (🎒 ' + inv().length + ')');
+          if (m.id.indexOf('egg-') === 0) {   // DE4: I found a hidden egg — tombstone it + tell the Thread
+            try { send('add', { kind: 'eggdone', id: 'eggdone-' + m.id, scape: scape }); } catch (e) {}
+            try { if (root.Loomfeed) root.Loomfeed.note('🥚', myName + ' found a hidden egg in the ' + scape + '!'); } catch (e) {}
+          }
           try { if (root.Loomfeed) root.Loomfeed.note('🤝', myName + ' received "' + String((item && item.name) || 'a Dream Seed').slice(0, 30) + '"'); } catch (e) {}
         }
       } else if (m.action === 'denied') {
@@ -260,7 +302,7 @@
       update: update, inventory: inv, showBag: showBag, greet: greet, count: function () { var c = 0; for (var i in byId) c++; return c; }, group: group };
   }
 
-  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, SEED_KINDS: SEED_KINDS, kindGlyph: kindGlyph, clampMP: clampMP, hexCss: hexCss, ringPos: ringPos, TYPES: TYPES };
+  var API = { mount: mount, makeItem: makeItem, seedColor: seedColor, SEED_KINDS: SEED_KINDS, kindGlyph: kindGlyph, clampMP: clampMP, dayKey: dayKey, eggId: eggId, eggSpot: eggSpot, eggKindOf: eggKindOf, hexCss: hexCss, ringPos: ringPos, TYPES: TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Dreamseeds = API;
 
   // ── self-test (node): `node dreamseeds.js` ──
@@ -282,6 +324,14 @@
     assert.strictEqual(makeItem('3D_MODEL', 'x', {}, 'idea', -3).mp, 3);                // bad MP -> kind default
     assert.strictEqual(seedColor('3D_MODEL', 'dream'), 0xc08bff);                       // kind hue wins
     assert.strictEqual(kindGlyph('skill'), '✦'); assert.strictEqual(kindGlyph('nope'), '🎁');
+    // DE4 — the easter-egg hunt (deterministic: every client computes the same hunt)
+    assert.strictEqual(dayKey(0), '1970-01-01');
+    assert.strictEqual(eggId('ballroom', '2026-07-02', 1), 'egg-ballroom-2026-07-02-1');
+    assert.deepStrictEqual(eggSpot('ballroom', '2026-07-02', 0), eggSpot('ballroom', '2026-07-02', 0));  // stable
+    var sp = eggSpot('dojo', '2026-07-02', 1), rr = Math.hypot(sp[0], sp[2]);
+    assert.ok(rr >= 5 && rr <= 9 && sp[1] === 0.45);                                     // on the 5..9m ring
+    assert.notDeepStrictEqual(eggSpot('a', 'd', 0), eggSpot('b', 'd', 0));               // scapes differ
+    assert.ok(SEED_KINDS[eggKindOf('ballroom', '2026-07-02', 0)]);                       // a real kind, stable
     assert.strictEqual(hexCss(0xffd700), '#ffd700');
     assert.strictEqual(hexCss(0x6fd8ff), '#6fd8ff');
     assert.strictEqual(hexCss(0x000000), '#000000');
@@ -289,6 +339,6 @@
     assert.deepStrictEqual(ringPos([2, 0, 0], 0, 1), [3, 0.4, 0]);       // centre offset + r on +x
     assert.strictEqual(ringPos([0, 0, 0], 5, 0.5).length, 3);            // any k -> a 3-vector
     assert.strictEqual(typeof mount({}), 'object');                  // headless -> null
-    console.log("dreamseeds self-test: 23/23 OK");
+    console.log("dreamseeds self-test: 29/29 OK");
   }
 })(typeof window !== 'undefined' ? window : globalThis);
