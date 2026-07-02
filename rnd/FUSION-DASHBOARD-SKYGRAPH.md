@@ -93,7 +93,7 @@ The fused surface a *user* sees (not a dev):
   board/files as node clusters from FU1 (replacing hand-authored map nodes with the live truth).
 - **FU3 — node ⇄ detail. ✅ SHIPPED.** Click a project node → a structured detail panel (dashboard-style) in
   SkyGraph; opening the same room in the dashboard is the twin. UI-blend law.
-- **FU4 — write-back (member, gated).** Plant/rename a room-node in SkyGraph → PUT to `/api/rooms`
+- **FU4 — write-back (member, gated). ✅ SHIPPED (rename).** Plant/rename a room-node in SkyGraph → PUT to `/api/rooms`
   (two-mode gated, Archimedes-reviewed). Now the graph edits the real structure.
 - **FU5 — MyScape.** A per-user field+project container; the "upgrade your own system" home.
 - **FU6 — the lens toggle in the dashboard.** A "graph view" button on `#dashboard` that shows the

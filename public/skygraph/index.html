@@ -176,7 +176,7 @@
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
-<script src="/farmforge/lib/projectbridge.js?v=2"></script>
+<script src="/farmforge/lib/projectbridge.js?v=3"></script>
 <script>
 (function(){
   "use strict";
@@ -397,7 +397,10 @@
       n.detail.forEach(function(row){dh+='<div style="display:flex;gap:8px"><span style="color:var(--muted);min-width:82px">'+esc(row.label)+'</span><span style="font-family:var(--mono);font-size:11px">'+esc(row.value)+'</span></div>';});
       dh+='</div>';
       if(n.open)dh+='<a href="'+esc(n.open)+'" style="display:inline-block;margin-top:9px;font-size:12px;color:var(--accent);text-decoration:none">🏛 open in dashboard ↗</a>';
+      var _member=false;try{_member=!!localStorage.getItem('vps_token');}catch(e){}
+      if(n.type==='room'&&n.slug){dh+= _member ? '<button id="iRename" style="display:block;margin-top:10px;font-size:12px">✎ rename in project</button>' : '<div class="sub" style="margin-top:10px;color:var(--muted)">🔒 sign in to edit the project</div>';}
       dEl.innerHTML=dh;dEl.style.display='';
+      var _rb=document.getElementById('iRename'); if(_rb) _rb.onclick=function(){ renameRoom(n); };
     } else dEl.style.display='none';
     var fw=document.getElementById('iFilesWrap'),fl=document.getElementById('iFiles');fl.innerHTML='';
     if(n.files&&n.files.length){fw.style.display='';n.files.forEach(function(f){var s=document.createElement('span');s.textContent=f;fl.appendChild(s);});}else fw.style.display='none';
@@ -455,9 +458,17 @@
   };
   function applyComposition(c){ if(!c)return;
     N.length=0;for(var k in byId)delete byId[k];
-    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
+    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||'',slug:nd.slug||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
     E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
     select(null);layout();buildLegend();updateStat();}
+  // FU4 — member-gated write-back: rename a room-node -> real PUT /api/rooms/:slug (Bearer token; guests rejected server-side)
+  function renameRoom(n){ var tok=null; try{tok=localStorage.getItem('vps_token');}catch(e){} if(!tok){sifu('🔒 sign in to edit the project');return;}
+    var nv=prompt('✎ rename "'+n.label+'" in June’s project (writes to /api/rooms):', n.label); if(nv==null||!nv.trim()||nv.trim()===n.label)return;
+    var nm=nv.trim().slice(0,60);
+    fetch('/api/rooms/'+encodeURIComponent(n.slug),{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({name:nm})})
+      .then(function(r){ if(!r.ok) throw new Error(r.status===401||r.status===403?'not allowed (sign in)':('http '+r.status)); return r.json(); })
+      .then(function(j){ n.label=(j&&j.room&&j.room.name)||nm; if(sel===n)select(n); sifu('✎ renamed to <b>'+esc(n.label)+'</b> in the project'); })
+      .catch(function(e){ sifu('rename failed — '+esc(e.message||'error')); }); }
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}
   // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
   document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>. this is June’s frame, as a field.'); }); };
