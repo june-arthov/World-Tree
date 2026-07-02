@@ -38,6 +38,7 @@
     THREE = THREE || root.THREE;
     var scene = opts.scene, camGet = opts.camera || function(){ return null; };
     var toast = opts.toast || function(m){ try { console.log('[radio]', m); } catch(e){} };
+    var onTrack = opts.onTrack || function(){};   // RX6: (station) -> AI-voice DJ announces the track
     if (typeof document === 'undefined' || !THREE) return null;
 
     var stations = (opts.stations || []).slice();
@@ -84,7 +85,7 @@
       if (v && screenMat){ if (screenTex) screenTex.dispose(); screenTex = new THREE.VideoTexture(vid); screenMat.map = screenTex; screenMat.color.setHex(0xffffff); screenMat.needsUpdate = true; }
       else if (screenMat){ if (screenTex){ screenTex.dispose(); screenTex = null; } screenMat.map = null; screenMat.color.setHex(0x081420); screenMat.needsUpdate = true; }   // audio: clear any frozen video frame
       curEl = el; analysable = false; if (corsClean) wireAnalyser(el);
-      refresh();
+      refresh(); try { onTrack(st); } catch(e){}
     }
     var curEl = media, screenTex = null;
 
