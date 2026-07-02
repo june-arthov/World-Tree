@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🏛 MyScape — your corner of the World-Tree</title>
+<style>
+  :root{
+    --sky:#070b14; --panel:#0e1626; --panel2:#131f33; --ink:#e6eefb; --muted:#8296b0; --line:#1c2b42;
+    --gold:#ffd86a; --cyan:#36e6ff; --green:#9effa0; --violet:#c08bff; --rose:#ff8fb0;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --ui:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;} html,body{margin:0;min-height:100%;background:radial-gradient(1100px 700px at 50% -5%,#12203a,var(--sky) 65%);color:var(--ink);font-family:var(--ui);-webkit-tap-highlight-color:transparent;}
+  .wrap{max-width:940px;margin:0 auto;padding:20px 16px 60px;}
+  header.hero{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,rgba(20,32,56,.9),rgba(10,16,28,.9));box-shadow:0 16px 50px rgba(0,0,0,.5);}
+  .orb{width:64px;height:64px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:radial-gradient(circle at 35% 30%,#2a3a5e,#0c1424);border:2px solid var(--cyan);box-shadow:0 0 22px rgba(54,230,255,.3);}
+  header .who h1{margin:0;font-size:clamp(1.3rem,4vw,1.9rem);}
+  header .who .id{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;}
+  .pill{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--ui);padding:4px 11px;border-radius:999px;margin-top:7px;}
+  .pill.member{background:linear-gradient(180deg,#123a2a,#0c2620);border:1px solid #3fb87e;color:var(--green);}
+  .pill.guest{background:linear-gradient(180deg,#1a2436,#0e1626);border:1px solid #3a4a63;color:#bcd6ee;}
+  .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:26px 4px 10px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;}
+  .card{border:1px solid var(--line);border-radius:16px;padding:15px;background:linear-gradient(160deg,var(--panel),#0b1120);}
+  .card h3{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px;}
+  .card .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .card .sub{color:var(--muted);font-size:12px;margin-top:2px;}
+  .row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:13px;}
+  .row .g{font-size:18px;flex:none;} .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .row .mp{font-family:var(--mono);font-size:10px;color:var(--gold);}
+  .row a{color:var(--cyan);text-decoration:none;} .row a:hover{text-decoration:underline;}
+  .empty{color:var(--muted);font-size:12px;font-style:italic;padding:10px 4px;}
+  .tools{display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;}
+  .tools a{text-decoration:none;font:600 13px var(--ui);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 15px;transition:.12s;}
+  .tools a:hover{border-color:var(--cyan);color:var(--cyan);transform:translateY(-2px);}
+  .share{margin-top:8px;display:flex;gap:8px;} .share input{flex:1;min-width:0;background:#0a1120;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink);font:12px var(--mono);}
+  .share button{cursor:pointer;background:linear-gradient(180deg,#0f3a4a,#0b2432);border:1px solid #1c6c82;color:#bff0ff;border-radius:10px;padding:9px 13px;font:700 12px var(--ui);}
+  .foot{margin-top:30px;text-align:center;color:var(--muted);font-size:11px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="orb" id="orb">🏛</div>
+    <div class="who">
+      <h1 id="name">MyScape</h1>
+      <div class="id" id="idline"></div>
+      <span class="pill" id="modepill"></span>
+    </div>
+  </header>
+
+  <div class="eyebrow">your holdings</div>
+  <div class="grid">
+    <div class="card"><h3>🎒 Dream-bag</h3><div class="big" id="c-seeds">0</div><div class="sub" id="c-seeds-mp">0 mp carried</div></div>
+    <div class="card"><h3>🕸 Compositions</h3><div class="big" id="c-comps">0</div><div class="sub">SkyGraph fields you saved</div></div>
+    <div class="card"><h3>🙏 Blessings</h3><div class="big" id="c-bless">0</div><div class="sub">wishes you answered</div></div>
+    <div class="card"><h3>🌠 Standing</h3><div class="big" id="c-rank">—</div><div class="sub">on the Book of Kind Hands</div></div>
+  </div>
+
+  <div class="eyebrow">your seeds</div>
+  <div id="bag"></div>
+
+  <div class="eyebrow">your fields (SkyGraph)</div>
+  <div id="comps"></div>
+
+  <div class="eyebrow">enter</div>
+  <div class="tools">
+    <a href="/skygraph/">🕸 SkyGraph</a>
+    <a href="/roundtable/">⭕ Round Table</a>
+    <a href="/dreamballforge/">🔮 Dreamball Forge</a>
+    <a href="/farmforge/">🌾 FarmForge</a>
+    <a href="/voices/">🗣 Council</a>
+  </div>
+
+  <div class="eyebrow">your outward door · share your scape</div>
+  <div class="card">
+    <div class="sub">a link others can open to meet you here (read-only for guests, per the two modes).</div>
+    <div class="share"><input id="sharelink" readonly /><button id="copy">copy</button></div>
+  </div>
+
+  <div class="foot" id="foot">MyScape · pillar H · owned by your identity (pillar I) · sovereignty first</div>
+</div>
+
+<script src="/farmforge/lib/identity.js?v=1"></script>
+<script>
+(function(){
+  "use strict";
+  var me = (window.Identity && Identity.me()) || { id:'anon', name:'dreamer', kind:'guest' };
+  function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,''); }
+  var glyph = me.kind==='member' ? '🔧' : '👁';
+  document.getElementById('orb').textContent = me.name ? me.name[0].toUpperCase() : '🏛';
+  document.getElementById('name').textContent = esc(me.name) + "'s MyScape";
+  document.getElementById('idline').textContent = (window.Identity? Identity.label(me.id) : me.id) + ' · ' + me.kind;
+  var pill = document.getElementById('modepill'); pill.className = 'pill ' + me.kind;
+  pill.textContent = me.kind==='member' ? '🔧 Member · dev tools on' : '👁 Guest · look · hear · learn';
+
+  // 🎒 inventory (localStorage — the same dream-bag the scapes carry)
+  try {
+    var bag = JSON.parse(localStorage.getItem('wt_dreamseeds')||'[]')||[];
+    document.getElementById('c-seeds').textContent = bag.length;
+    var mp = bag.reduce(function(s,it){ return s + (+it.mp||0); }, 0);
+    document.getElementById('c-seeds-mp').textContent = mp + ' mp carried';
+    var kg = { idea:'💡', dream:'🌙', project:'🛠', skill:'✦', persona:'🎭', vehicle:'🚀', item:'🎁' };
+    var be = document.getElementById('bag');
+    be.innerHTML = bag.length ? bag.slice(-14).reverse().map(function(it){
+      return '<div class="row"><span class="g">'+(kg[it.seedKind]||'🌰')+'</span><span class="nm">'+esc(it.name)+'</span><span class="mp">'+(+it.mp||0)+' mp</span></div>';
+    }).join('') : '<div class="empty">no seeds yet — find an egg or receive a gift in a scape.</div>';
+  } catch(e){ document.getElementById('bag').innerHTML='<div class="empty">bag unavailable.</div>'; }
+
+  // 🕸 your saved SkyGraph fields (owned by your identity — pillar I filter)
+  fetch('/api/skygraph?owner='+encodeURIComponent(me.id)).then(function(r){return r.json();}).then(function(j){
+    var cs = (j&&j.compositions)||[];
+    document.getElementById('c-comps').textContent = cs.length;
+    var ce = document.getElementById('comps');
+    ce.innerHTML = cs.length ? cs.map(function(c){
+      return '<div class="row"><span class="g">🕸</span><span class="nm">'+esc(c.title||c.name)+' <span style="color:var(--muted);font-size:11px">'+c.nodes+' nodes</span></span><a href="/skygraph/">open ↗</a></div>';
+    }).join('') : '<div class="empty">no saved fields yet — compose one in SkyGraph and 💾 save (sign in to build).</div>';
+  }).catch(function(){ document.getElementById('comps').innerHTML='<div class="empty">could not reach your fields.</div>'; });
+
+  // 🙏 your blessings (Book of Kind Hands)
+  fetch('/api/wishlist/helpers').then(function(r){return r.json();}).then(function(j){
+    var hands = (j&&j.hands)||[]; var mine=null, rank='—';
+    for (var i=0;i<hands.length;i++){ if (hands[i].name===me.name){ mine=hands[i]; rank='#'+(i+1); break; } }
+    document.getElementById('c-bless').textContent = mine ? mine.blessings : 0;
+    document.getElementById('c-rank').textContent = mine ? rank : '—';
+  }).catch(function(){});
+
+  // outward door
+  var link = location.origin + '/myscape/';
+  document.getElementById('sharelink').value = link;
+  document.getElementById('copy').addEventListener('click', function(){
+    try { navigator.clipboard.writeText(link); this.textContent='copied ✓'; var b=this; setTimeout(function(){b.textContent='copy';},1500); } catch(e){}
+  });
+})();
+</script>
+</body>
+</html>

@@ -432,7 +432,7 @@
   };
   document.getElementById('saveBtn').onclick=function(){
     var name=prompt('name this composition (saved to the site):','my-field');if(!name||!name.trim())return;
-    var comp={nodes:N.map(function(n){return{id:n.id,label:n.label,cat:n.cat,realm:n.realm,type:n.type||null,cx:n._px,cy:n._py,r:n.r,note:n.note||'',files:n.files||[],creator:n.creator||'',purpose:n.purpose||'',space:n.space||'',extra:n.extra||''};}),edges:E.map(function(e){return[e[0],e[1],isFlow(e)?'f':'',relOf(e)];}),meta:{title:name.trim(),savedBy:'skygraph'}};
+    var comp={nodes:N.map(function(n){return{id:n.id,label:n.label,cat:n.cat,realm:n.realm,type:n.type||null,cx:n._px,cy:n._py,r:n.r,note:n.note||'',files:n.files||[],creator:n.creator||'',purpose:n.purpose||'',space:n.space||'',extra:n.extra||''};}),edges:E.map(function(e){return[e[0],e[1],isFlow(e)?'f':'',relOf(e)];}),meta:{title:name.trim(),savedBy:(window.Identity?Identity.me().name:'skygraph'),owner:(window.Identity?Identity.me().id:'')}};
     fetch('/api/skygraph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.trim(),composition:comp})})
       .then(function(r){return r.json();}).then(function(j){sifu(j&&j.success?('💾 saved as <b>'+esc(j.name)+'</b> — 📂 load it anywhere.'):'save failed: '+esc(j&&j.error));})
       .catch(function(){sifu('save failed — the server did not answer.');});

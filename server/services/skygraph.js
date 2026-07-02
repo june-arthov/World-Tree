@@ -18,20 +18,22 @@ module.exports = function(app, DATA_DIR) {
     try {
       return fs.readdirSync(DIR).filter(f => f.endsWith(".json")).map(f => {
         const full = path.join(DIR, f);
-        let nodes = 0, edges = 0, savedBy = "", savedAt = 0, title = "";
+        let nodes = 0, edges = 0, savedBy = "", savedAt = 0, title = "", owner = "";
         try {
           const j = JSON.parse(fs.readFileSync(full, "utf8"));
           nodes = (j.nodes || []).length; edges = (j.edges || j.links || []).length;
-          savedBy = j.meta && j.meta.savedBy || ""; savedAt = j.meta && j.meta.savedAt || 0; title = j.meta && j.meta.title || "";
+          savedBy = j.meta && j.meta.savedBy || ""; savedAt = j.meta && j.meta.savedAt || 0; title = j.meta && j.meta.title || ""; owner = j.meta && j.meta.owner || "";
         } catch (e) {}
-        return { name: f.replace(/\.json$/, ""), title, nodes, edges, savedBy, savedAt };
+        return { name: f.replace(/\.json$/, ""), title, nodes, edges, savedBy, savedAt, owner };
       }).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
     } catch (e) { return []; }
   }
 
-  // list saved compositions
+  // list saved compositions — MyScape (H): filter to an owner with ?owner=<id>
   app.get("/api/skygraph", (req, res) => {
-    res.json({ success: true, compositions: list() });
+    let comps = list();
+    if (req.query.owner) comps = comps.filter(c => c.owner === req.query.owner);
+    res.json({ success: true, compositions: comps });
   });
 
   // load one composition

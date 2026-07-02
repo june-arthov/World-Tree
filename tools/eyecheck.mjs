@@ -21,7 +21,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const CHROME = process.env.CHROME || '/usr/bin/chromium';
 const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
 // every three.js scape under public/ (loads three.min.js); `all` or no-arg sweeps them all
-const DOM_OK = ['voices'];   // 2D DOM pages (no 3D canvas) — pass on console-clean
+const DOM_OK = ['voices', 'myscape'];   // 2D DOM pages (no 3D canvas) — pass on console-clean
 const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
 const argv = process.argv.slice(2).filter(a => a !== 'all');
 const SCAPES = argv.length ? argv : ALL;
