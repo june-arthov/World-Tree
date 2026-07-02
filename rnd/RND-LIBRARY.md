@@ -15,6 +15,10 @@ here is implemented until it's pulled, scoped, and verified.
   Witnesscraft, Universal Aggro, Narcons, Spectrum Plus, canon locks.
 - `xibu-molt-persona.md` — the XIBU.molt persona packet (Shiba sifu, 108 beads, 9 skills,
   Council of 7). A *variant* persona — reconciled to our canon, not overwriting it.
+- `DEVFIELD-NODE-DEVTERM.md` — node-based programming + dreamfield stack + a 3D devterm ops-room:
+  domains/websockets as walkable nodes, terminal-in-scene. Reconciles a 3d-force-graph/WebXR source
+  thread to our r128 stack (reuse mindmap/noda/xterm3d, NOT a new graph lib); security spine
+  inherited from plan 29 (devterm auth sacred); phased DF1–DF8 with a SAFE read-only status source.
 
 ## Archimedes' source-tiering (from the Research Grounding Report)
 The packets braid four layers. Keep them distinct — that's the whole discipline:
