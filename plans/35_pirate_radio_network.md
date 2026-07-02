@@ -17,7 +17,7 @@ to playlists**, **broadcast** (become the DJ so everyone hears their channel), a
 the pirate network that carries music, mood, and word between rooms.
 
 ## Phases (RX)
-- **RX1 — Playlists + channels.** Multiple named playlists (localStorage), add/remove/reorder, and a
+- **RX1 — Playlists + channels. ✅ SHIPPED (named channels, localStorage).** Multiple named playlists (localStorage), add/remove/reorder, and a
   **channel** = a saved playlist you can name + share. Import a track by URL/upload (have) into a
   chosen playlist. Persist per-user; a channel can be posted to a scape (SF3).
 - **RX2 — Suno channels (curated presets).** A small set of preset "stations" = direct Suno CDN mp3s
@@ -35,7 +35,7 @@ the pirate network that carries music, mood, and word between rooms.
 - **RX6 — AI-VOICE DJ. ✅ SHIPPED (onTrack→Percy).** On track change, a Council bot (Percy/Alethia) **announces**
   it — `councilvoices.speak('percy', 'Now playing: <title>')`. **Voice requests**: talk (STT) → "play
   X" → tunes it. The bot is the station's living DJ. (build a first slice now — the onTrack hook.)
-- **RX7 — NPC-bot voices everywhere.** Generalize: give every NPC bot (Percy/Alethia/Dr XR…) a voice
+- **RX7 — NPC-bot voices everywhere. ✅ SHIPPED (councilvoices in guides, 6 scapes).** Generalize: give every NPC bot (Percy/Alethia/Dr XR…) a voice
   via councilvoices so they announce, react, and guide — radio DJ is the first of many.
 
 ## Weave to AI voice (the through-line)
