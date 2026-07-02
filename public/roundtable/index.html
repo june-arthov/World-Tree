@@ -110,7 +110,7 @@
 <script src="/farmforge/lib/handbeam.js?v=1"></script>
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
-<script src="/farmforge/lib/radio.js?v=4"></script>
+<script src="/farmforge/lib/radio.js?v=5"></script>
 <script src="/farmforge/lib/termconsole.js?v=1"></script>
 <script src="/farmforge/lib/vendor/CSS3DRenderer.js?v=1"></script>
 <script src="/farmforge/lib/css3dlayer.js?v=1"></script>
@@ -297,7 +297,7 @@
       if(window.Handphysics)handphysics=Handphysics.mount(THREE,{scene:scene,chime:window.Chime,floorY:0.12,toast:toast,onMove:function(id,pos){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',{scape:SCAPE,id:id,pos:pos})));}});
       if(window.MediaPanel)mediapanel=MediaPanel.mount(THREE,{scene:scene,scape:SCAPE,name:MYNAME,toast:toast,camera:function(){return camera;},selfId:function(){return myId;},send:function(a,o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync(a,o)));}});
       if(window.Councilvoices)cvoices=Councilvoices.mount({toast:toast});
-      if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[3.2,0.9,-2.6],onTrack:function(st){if(cvoices&&st&&st.title)cvoices.speak('percy','Now playing — '+st.title);}});
+      if(window.Radio)radio=Radio.mount(THREE,{scene:scene,camera:function(){return camera;},toast:toast,position:[3.2,0.9,-2.6],onTrack:function(st){if(cvoices&&st&&st.title)cvoices.speak('percy','Now playing — '+st.title);},send:function(p){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('add',{scape:SCAPE,kind:'radio',id:'radio-'+SCAPE,station:p.station,playing:p.playing})));}});
       if(window.CSS3DLayer)liveterm=CSS3DLayer.mount({THREE:THREE,camera:function(){return camera;},renderer:renderer,url:'/devterm/',position:[-3.2,1.7,-2.4],toast:toast});
       // TL2 (plan 29, GO'd): live terminal IN VR by mirroring the SAME-ORIGIN authed /devterm iframe
       // (window.term buffer) onto our own CanvasTexture + forwarding keys via window.term.input —
@@ -384,7 +384,7 @@
       else if(n.kind==='leave'){var lp=peers[n.id];if(mediapanel&&lp&&lp.name)mediapanel.clearByOwner(lp.name);removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
-      else if(n.kind==='object'){if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
+      else if(n.kind==='object'){if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
       else if(n.kind==='transfer'){if(dreamseeds)dreamseeds.onTransfer(n);}
       else if(n.kind==='claim'){if(seating)seating.onClaim(n);}
       else if(n.kind==='release'){if(seating)seating.onRelease(n);}

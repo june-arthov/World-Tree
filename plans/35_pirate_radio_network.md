@@ -28,11 +28,11 @@ the pirate network that carries music, mood, and word between rooms.
   sci-fi panel. All on the CORS-clean graph; decorative-only sources bypass gracefully.
 - **RX4 — Spectral analysis x10.** Beyond the 32-bar spectrum: a scrolling **oscilloscope** (time
   domain) + **VU meters** + a peak indicator; the 3D console EQ bars driven by the same data.
-- **RX5 — THE PIRATE NETWORK (shared broadcast).** Sync the station across a scape: `room-object-sync
+- **RX5 — THE PIRATE NETWORK (shared broadcast). ✅ SHIPPED.** Sync the station across a scape: `room-object-sync
   kind:'radio' {station, playing, startedAt}` + SF3 so everyone hears the SAME thing; a **📡 Broadcast**
   toggle = you become the DJ (your channel plays for all); listeners auto-tune. This is the comms
   layer — the tribe's shared frequency.
-- **RX6 — AI-VOICE DJ (weave councilvoices).** On track change, a Council bot (Percy/Alethia) **announces**
+- **RX6 — AI-VOICE DJ. ✅ SHIPPED (onTrack→Percy).** On track change, a Council bot (Percy/Alethia) **announces**
   it — `councilvoices.speak('percy', 'Now playing: <title>')`. **Voice requests**: talk (STT) → "play
   X" → tunes it. The bot is the station's living DJ. (build a first slice now — the onTrack hook.)
 - **RX7 — NPC-bot voices everywhere.** Generalize: give every NPC bot (Percy/Alethia/Dr XR…) a voice

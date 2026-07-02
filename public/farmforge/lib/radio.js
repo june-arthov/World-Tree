@@ -56,6 +56,17 @@
     var actx = null, analyser = null, gain = null, freqData = null, analysable = false;
     function ensureCtx(){ if (actx) return; try { actx = new (window.AudioContext||window.webkitAudioContext)(); gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.7:opts.volume); analyser = actx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.8; freqData = new Uint8Array(analyser.frequencyBinCount); gain.connect(analyser); analyser.connect(actx.destination); } catch(e){ actx=null; } }
     var shuffle=false, loopAll=true;
+    // RX5 — the pirate network: a 📡 broadcaster pushes its station to the scape; listeners auto-tune.
+    var broadcasting=false, bsend = opts.send || function(){};
+    function serialize(st){ return st ? { title:st.title, src:st.src, kind:st.kind, cors:st.cors, link:st.link } : null; }
+    function emitState(){ if (!broadcasting) return; var st=station(); if (st && !/^blob:/.test(st.src)) { try { bsend({ station: serialize(st), playing: playing }); } catch(e){} } }
+    function setBroadcast(b){ broadcasting=!!b; if (broadcasting){ var st=station(); if (st && /^blob:/.test(st.src)) toast('📡 uploaded tracks are local — broadcast a URL/Suno station'); toast('📡 broadcasting — the room tunes to you'); emitState(); } else toast('📡 broadcast off'); }
+    function onRadioSync(m){ if (broadcasting || !m || !m.station || !m.station.src) return; var st=m.station, found=-1;
+      for (var i=0;i<stations.length;i++){ if (stations[i].src===st.src){ found=i; break; } }
+      if (found<0){ stations.push(st); found=stations.length-1; }
+      if (found!==idx) load(found);
+      if (m.playing){ if (!playing) play(); } else if (playing) pause();
+    }
     function wireAnalyser(el){
       // only wire the graph when the element is CORS-clean (uploads/object-URL/anonymous OK) — a
       // tainted cross-origin element would throw or analyse to silence, so we leave it plain + decorative.
@@ -85,7 +96,7 @@
       if (v && screenMat){ if (screenTex) screenTex.dispose(); screenTex = new THREE.VideoTexture(vid); screenMat.map = screenTex; screenMat.color.setHex(0xffffff); screenMat.needsUpdate = true; }
       else if (screenMat){ if (screenTex){ screenTex.dispose(); screenTex = null; } screenMat.map = null; screenMat.color.setHex(0x081420); screenMat.needsUpdate = true; }   // audio: clear any frozen video frame
       curEl = el; analysable = false; if (corsClean) wireAnalyser(el);
-      refresh(); try { onTrack(st); } catch(e){}
+      refresh(); try { onTrack(st); } catch(e){} emitState();
     }
     var curEl = media, screenTex = null;
 
@@ -97,9 +108,9 @@
         return;
       }
       ensureCtx(); if (actx && actx.resume) actx.resume();
-      curEl.play().then(function(){ playing=true; if (root.Chime) root.Chime.ping(); refresh(); }).catch(function(){ toast('couldn\'t play — try a direct .mp3/.mp4 URL'); });
+      curEl.play().then(function(){ playing=true; if (root.Chime) root.Chime.ping(); refresh(); emitState(); }).catch(function(){ toast('couldn\'t play — try a direct .mp3/.mp4 URL'); });
     }
-    function pause(){ try { curEl.pause(); } catch(e){} playing=false; refresh(); }
+    function pause(){ try { curEl.pause(); } catch(e){} playing=false; refresh(); emitState(); }
     function stop(){ try { media.pause(); if (vid) vid.pause(); } catch(e){} playing=false; }
     function togglePlay(){ if (playing) pause(); else play(); }
     function go(dir){ var ni = shuffle && stations.length>1 ? (function(){var r;do{r=Math.floor(Math.random()*stations.length);}while(r===idx);return r;})() : nextIdx(idx, stations.length, dir); load(ni); var s = station(); if (s && !s.external) play(); }
@@ -167,7 +178,7 @@
       '<canvas id="wt-r-wave" width="300" height="46"></canvas>' +
       '<div class="ctrl"><button id="wt-r-prev">⏮</button><button class="play" id="wt-r-play">▶</button><button id="wt-r-next">⏭</button></div>' +
       '<input class="vol" type="range" id="wt-r-vol" min="0" max="1" step="0.02" value="'+(opts.volume==null?0.7:opts.volume)+'">' +
-      '<div class="tgl"><button id="wt-r-shuf">🔀 shuffle</button><button id="wt-r-loop" class="on">🔁 loop</button></div>' +
+      '<div class="tgl"><button id="wt-r-shuf">🔀 shuffle</button><button id="wt-r-loop" class="on">🔁 loop</button><button id="wt-r-bcast">📡 broadcast</button></div>' +
       '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>' +
       '<div class="list" id="wt-r-list"></div>';
     document.body.appendChild(el);
@@ -181,6 +192,7 @@
     var shufBtn = el.querySelector('#wt-r-shuf'), loopBtn = el.querySelector('#wt-r-loop'), listEl = el.querySelector('#wt-r-list');
     shufBtn.addEventListener('click', function(){ shuffle=!shuffle; shufBtn.classList.toggle('on',shuffle); toast(shuffle?'🔀 shuffle on':'🔀 shuffle off'); });
     loopBtn.addEventListener('click', function(){ loopAll=!loopAll; loopBtn.classList.toggle('on',loopAll); toast(loopAll?'🔁 loop playlist':'🔁 loop off'); });
+    var bcastBtn = el.querySelector('#wt-r-bcast'); bcastBtn.addEventListener('click', function(){ setBroadcast(!broadcasting); bcastBtn.classList.toggle('on',broadcasting); });
     // jukebox playlist — click a track to play it
     listEl.addEventListener('click', function(e){ var r=e.target.closest('[data-i]'); if(!r)return; var i=+r.dataset.i; load(i); var s=station(); if(s&&!s.external)play(); });
     function renderList(){ listEl.innerHTML = stations.map(function(s,i){ return '<div class="row'+(i===idx?' cur':'')+'" data-i="'+i+'">'+(i===idx?'▶ ':(i+1)+'. ')+String(s.title||'track').replace(/[<>&]/g,'')+'</div>'; }).join(''); }
@@ -235,7 +247,7 @@
       var armStart = function(){ if (!playing){ try { play(); } catch(e){} } document.removeEventListener('pointerdown', armStart); document.removeEventListener('keydown', armStart); };
       document.addEventListener('pointerdown', armStart); document.addEventListener('keydown', armStart);
     }
-    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, dispose: dispose, el: el, object: object, stations: stations };
+    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, setBroadcast: setBroadcast, onRadioSync: onRadioSync, isBroadcasting: function(){ return broadcasting; }, dispose: dispose, el: el, object: object, stations: stations };
   }
 
   var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo };
