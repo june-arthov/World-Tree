@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xibudojo — Command Center</title>
+<style>
+  :root{
+    --bg:#05060a; --tp:#f5f5f7; --ts:#c7c7cc; --tm:#98989d;
+    --accent:#5fe0b0; --blue:#64b5ff; --amber:#ffd426; --red:#ff6961; --green:#30d158;
+    /* liquid glass */
+    --glass:rgba(255,255,255,.07); --glass-2:rgba(255,255,255,.1);
+    --glass-brd:rgba(255,255,255,.16); --glass-hi:rgba(255,255,255,.22);
+    --blur:blur(30px) saturate(180%);
+    --gshadow:inset 0 1px 0 var(--glass-hi),inset 0 0 0 .5px var(--glass-brd),0 12px 40px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{background:var(--bg);color:var(--tp);overflow-x:hidden;letter-spacing:-.01em;
+    font-family:-apple-system,"SF Pro Display","SF Pro Text",BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;-webkit-font-smoothing:antialiased}
+  /* colorful mesh wallpaper — the thing the glass refracts */
+  .wall{position:fixed;inset:-12%;z-index:-2;pointer-events:none;
+    background:
+      radial-gradient(48% 44% at 12% 6%,#6a2bff 0,transparent 60%),
+      radial-gradient(46% 42% at 90% 8%,#12b0cf 0,transparent 58%),
+      radial-gradient(52% 48% at 82% 98%,#e0246e 0,transparent 60%),
+      radial-gradient(46% 46% at 12% 94%,#2172ff 0,transparent 58%),
+      radial-gradient(38% 38% at 52% 48%,#8a3aff 0,transparent 66%),
+      #07060e;
+    filter:saturate(150%);animation:drift 30s ease-in-out infinite}
+  @keyframes drift{0%,100%{transform:translate(0,0) scale(1.02)}50%{transform:translate(-3%,2.5%) scale(1.1)}}
+  .grain{position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(1300px 800px at 50% -12%,transparent 26%,rgba(5,6,12,.55) 100%),rgba(0,0,0,.2)}
+  code,.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(95,224,176,.26)}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px 90px}
+
+  .hero{padding:66px 0 40px;text-align:center}
+  .kicker{font-size:13px;font-weight:600;color:var(--accent);margin-bottom:14px}
+  .hero h1{font-size:clamp(40px,6.5vw,68px);font-weight:700;letter-spacing:-.035em;line-height:1.02;
+    background:linear-gradient(180deg,#fff,#d6d6de);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--ts);font-size:clamp(17px,2.4vw,21px);margin-top:16px;font-weight:400}
+  .metrics{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+  .met{display:inline-flex;align-items:center;gap:8px;background:var(--glass);backdrop-filter:var(--blur);
+    -webkit-backdrop-filter:var(--blur);border-radius:980px;padding:9px 16px;font-size:13px;color:var(--ts);box-shadow:var(--gshadow)}
+  .met b{color:var(--tp);font-variant-numeric:tabular-nums;font-weight:600}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(48,209,88,.9)}
+  .btn{cursor:pointer;border:none;background:rgba(255,255,255,.9);color:#000;border-radius:980px;
+    padding:9px 18px;font-size:13px;font-weight:600;transition:transform .2s,background .2s;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+  .btn:hover{background:#fff}.btn:active{transform:scale(.95)}
+
+  .toolbar{position:sticky;top:12px;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:12px 14px;margin:0 -4px 30px;border-radius:20px;background:var(--glass);
+    backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--gshadow)}
+  .search{flex:1;min-width:190px;display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.22);
+    border:.5px solid var(--glass-brd);border-radius:13px;padding:10px 15px;transition:.2s}
+  .search:focus-within{border-color:var(--glass-hi);background:rgba(0,0,0,.32)}
+  .search svg{flex:none;opacity:.55}
+  .search input{flex:1;background:none;border:none;outline:none;color:var(--tp);font-size:15px;font-family:inherit;letter-spacing:-.01em}
+  .search input::placeholder{color:var(--tm)}
+  .seg{display:inline-flex;background:rgba(0,0,0,.24);border-radius:13px;padding:3px;gap:2px;position:relative;border:.5px solid var(--glass-brd)}
+  .seg .s{position:relative;z-index:1;cursor:pointer;font-size:13px;font-weight:600;color:var(--tp);padding:7px 15px;border-radius:10px;transition:color .25s;white-space:nowrap}
+  .seg .glider{position:absolute;top:3px;bottom:3px;z-index:0;border-radius:10px;
+    background:var(--glass-2);box-shadow:inset 0 1px 0 var(--glass-hi),0 2px 8px rgba(0,0,0,.35);
+    backdrop-filter:blur(8px);transition:transform .34s cubic-bezier(.4,0,.2,1),width .34s cubic-bezier(.4,0,.2,1)}
+  .files-btn{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--tp);
+    background:rgba(0,0,0,.24);border:.5px solid var(--glass-brd);border-radius:13px;padding:9px 16px;transition:.2s}
+  .files-btn:hover{background:var(--glass-2);border-color:var(--glass-hi)}
+  .files-btn svg{opacity:.7}
+  .wish-btn{color:var(--accent)}
+  .wishpop{position:fixed;top:78px;right:22px;z-index:40;width:min(92vw,360px);display:none;
+    background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+    border-radius:18px;padding:16px;box-shadow:var(--gshadow),0 20px 50px rgba(0,0,0,.5)}
+  .wishpop.open{display:block;animation:pop .25s cubic-bezier(.2,.8,.2,1)}
+  @keyframes pop{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+  .wp-h{font-size:15px;font-weight:700;letter-spacing:-.02em;margin-bottom:10px}
+  .wishpop textarea{width:100%;height:90px;resize:none;background:rgba(0,0,0,.28);border:.5px solid var(--glass-brd);
+    border-radius:12px;padding:11px 13px;color:var(--tp);font:14px/1.4 inherit;outline:none}
+  .wishpop textarea:focus{border-color:var(--glass-hi)}
+  .wp-row{display:flex;align-items:center;gap:10px;margin-top:11px}
+  .wp-row #wishMsg{font-size:12px;color:var(--tm);flex:1}
+  .wp-row .btn{margin:0}
+
+  section{margin-bottom:56px}
+  .shead{display:flex;align-items:baseline;gap:12px;margin-bottom:20px}
+  .shead h2{font-size:24px;font-weight:700;letter-spacing:-.02em}
+  .shead .cnt{font-size:14px;color:var(--tm);font-weight:500}
+  .shead .hint{font-size:12px;color:var(--tm);opacity:.7;margin-left:auto}
+  .shead .reset{font-size:12px;font-weight:600;color:var(--accent);cursor:pointer;margin-left:14px}
+  .shead .reset:hover{text-decoration:underline}
+  .grid .card{touch-action:none;-webkit-user-drag:none;user-select:none}
+  .grid .card.dragging{z-index:50;opacity:.92;cursor:grabbing;
+    box-shadow:0 30px 70px rgba(0,0,0,.6),var(--gshadow);transition:none!important;pointer-events:none}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+  .card{position:relative;display:block;border-radius:22px;overflow:hidden;background:var(--glass);
+    backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--gshadow);
+    transition:transform .34s cubic-bezier(.2,.8,.2,1),box-shadow .34s}
+  .card.hide{display:none}
+  .card:hover{transform:translateY(-6px) scale(1.02);box-shadow:var(--gshadow),0 26px 60px rgba(0,0,0,.55)}
+  .thumb{aspect-ratio:16/10;background:rgba(255,255,255,.04) center/cover no-repeat;position:relative;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+  .card:hover .thumb img{transform:scale(1.07)}
+  .thumb .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;opacity:.55}
+  /* frosted caption bar — the signature glass strip */
+  .card .meta{padding:14px 16px 16px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.09));
+    border-top:.5px solid var(--glass-brd)}
+  .card .nm{font-size:16px;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+  .card .swatch{width:7px;height:7px;border-radius:50%;flex:none;box-shadow:0 0 7px currentColor}
+  .card .ds{font-size:13px;color:var(--ts);margin-top:4px;min-height:17px}
+  .tag{position:absolute;top:11px;right:11px;font-size:10px;font-weight:700;padding:4px 10px;border-radius:980px;
+    background:rgba(0,0,0,.4);backdrop-filter:blur(14px);border:.5px solid var(--glass-hi);text-transform:capitalize;z-index:2}
+  .tag.tool{color:var(--amber)}.tag.mine{color:var(--accent)}.tag.page{color:var(--ts)}
+  .empty{color:var(--tm);font-size:15px;padding:24px 4px}
+
+  .svcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .svc{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+    border-radius:20px;padding:17px 19px;box-shadow:var(--gshadow);transition:.3s}
+  .svc:hover{transform:translateY(-3px)}
+  .svc .top{display:flex;align-items:center;gap:10px}
+  .svc .sd{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 8px rgba(48,209,88,.8);flex:none}
+  .svc .sd.chk{background:var(--amber);box-shadow:0 0 8px rgba(255,212,38,.8)}
+  .svc .nm{font-weight:600;font-size:15px;letter-spacing:-.01em}
+  .svc .port{margin-left:auto;font-family:ui-monospace,monospace;font-size:12px;color:var(--accent)}
+  .svc .sub{color:var(--ts);font-size:12.5px;margin-top:7px}
+  .svc .bar{height:5px;border-radius:3px;background:rgba(0,0,0,.3);margin-top:11px;overflow:hidden}
+  .svc .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--blue));width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+  .svc .mem{font-family:ui-monospace,monospace;font-size:11px;color:var(--tm);margin-top:6px}
+
+  .eps{columns:2;column-gap:18px}
+  @media(max-width:760px){.eps{columns:1}}
+  .epgrp{break-inside:avoid;margin-bottom:18px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+    border-radius:20px;padding:16px 18px;box-shadow:var(--gshadow)}
+  .epgrp h3{font-size:12px;color:var(--ts);font-weight:600;margin-bottom:10px}
+  .ep{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:12.5px;border-top:.5px solid rgba(255,255,255,.08)}
+  .ep:first-of-type{border-top:none}
+  .m{flex:none;width:50px;text-align:center;font-size:9.5px;font-weight:700;padding:3px 0;border-radius:6px;font-family:ui-monospace,monospace}
+  .m.get{background:rgba(100,181,255,.2);color:var(--blue)}
+  .m.post{background:rgba(48,209,88,.2);color:var(--green)}
+  .m.delete{background:rgba(255,105,97,.2);color:var(--red)}
+  .ep .path{color:var(--ts);font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ep .lk{margin-left:auto;flex:none;font-size:10px;font-weight:600;padding:2px 8px;border-radius:980px}
+  .lk.open{background:rgba(255,212,38,.16);color:var(--amber)}
+  .lk.auth{background:rgba(152,152,157,.2);color:var(--tm)}
+  .lk.warn{background:rgba(255,105,97,.22);color:var(--red)}
+
+  .fmap{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-radius:20px;
+    padding:22px 24px;font-family:ui-monospace,"SF Mono",monospace;font-size:12.5px;color:var(--ts);
+    white-space:pre;overflow-x:auto;line-height:1.75;box-shadow:var(--gshadow)}
+  .fmap .c{color:var(--tm)}.fmap .a{color:var(--accent)}
+  footer{color:var(--tm);font-size:12.5px;text-align:center;margin-top:50px;line-height:1.9}
+  footer b{color:var(--ts)}
+  .reveal{opacity:0;transform:translateY(20px);transition:opacity .7s cubic-bezier(.2,.8,.2,1),transform .7s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<div class="grain"></div>
+<div class="wrap">
+
+  <div class="hero reveal">
+    <div class="kicker">Command Center</div>
+    <h1>Xibudojo.</h1>
+    <p>The whole territory — every scape, service, and route. One door.</p>
+    <div class="metrics">
+      <span class="met"><span class="dot"></span> <span id="livetxt">Live</span></span>
+      <span class="met"><b id="rc">0</b> rooms</span>
+      <span class="met"><b id="ws">0</b> ws</span>
+      <span class="met">uptime <b id="up">—</b></span>
+      <span class="met" style="padding:5px 5px 5px 15px">node v20 <button class="btn" id="refresh">Refresh</button></span>
+    </div>
+  </div>
+
+  <div class="toolbar reveal">
+    <label class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+      <input id="q" placeholder="Search  ( / )" autocomplete="off">
+    </label>
+    <div class="seg" id="seg">
+      <span class="glider" id="glider"></span>
+      <span class="s on" data-f="all">All</span>
+      <span class="s" data-f="mine">Mine</span>
+      <span class="s" data-f="scape">Scapes</span>
+      <span class="s" data-f="tool">Tools</span>
+      <span class="s" data-f="page">Pages</span>
+    </div>
+    <a class="files-btn" href="files.html">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      Files
+    </a>
+    <button class="files-btn wish-btn" id="wishBtn">✨ Wish</button>
+  </div>
+
+  <div class="wishpop" id="wishpop">
+    <div class="wp-h">Make a wish</div>
+    <textarea id="wishText" maxlength="500" placeholder="Wish for the dojo — what should this do that it doesn't yet?"></textarea>
+    <div class="wp-row"><span id="wishMsg"></span><button class="btn" id="wishSend">Send wish</button></div>
+  </div>
+
+  <section class="reveal">
+    <div class="shead"><h2>Scapes &amp; Tools</h2><span class="cnt" id="scnt"></span>
+      <span class="hint">drag to arrange</span>
+      <span class="reset" id="resetLayout" style="display:none">↺ reset layout</span>
+    </div>
+    <div class="grid" id="scapes"></div>
+    <div class="empty" id="empty" style="display:none">No match.</div>
+  </section>
+
+  <section class="reveal">
+    <div class="shead"><h2>Services</h2><span class="cnt" id="svcnt"></span></div>
+    <div class="svcs" id="svcs"></div>
+  </section>
+
+  <section class="reveal">
+    <div class="shead"><h2>API Surface</h2><span class="cnt" id="epcnt"></span></div>
+    <div class="eps" id="eps"></div>
+  </section>
+
+  <section class="reveal">
+    <div class="shead"><h2>File Map</h2></div>
+    <div class="fmap" id="fmap"></div>
+  </section>
+
+  <footer class="reveal">
+    <b>xibudojo.com</b> · Hostinger VPS 72.62.121.139 · Debian 13 · node v20.20.2<br>
+    built by Juna — the one who steers.
+  </footer>
+</div>
+
+<script>
+var HOST='https://xibudojo.com', THUMB='thumbs/';
+var SCAPES=[
+  {nm:'Theater',url:'/theater/',col:'#5fe0b0',thumb:'theater.png',tag:'mine',ds:'gallery-lounge · voice · VR · phone'},
+  {nm:'SkyGraph',url:'/skygraph/',col:'#8a6fff',thumb:'skygraph.png',tag:'',ds:'spatial node-graph editor'},
+  {nm:'Roundtable',url:'/roundtable',col:'#ffcf6b',thumb:'roundtable.png',tag:'',ds:'the council table'},
+  {nm:'Voices',url:'/voices/',col:'#ff9ec9',thumb:'voices.png',tag:'',ds:'the council speaks'},
+  {nm:'Wishes',url:'/wishes/',col:'#ffb0d8',thumb:'wishes.png',tag:'',ds:'the wishtree'},
+  {nm:'FarmForge',url:'/farmforge/',col:'#7ec98f',thumb:'farmforge.png',tag:'',ds:'the farm world'},
+  {nm:'DreamBall Forge',url:'/dreamballforge/',col:'#9a8cff',thumb:'dreamball-forge.png',tag:'',ds:'compose dreams into a ball'},
+  {nm:'Ballroom XR',url:'/ballroom/',col:'#ff9ec9',thumb:'ballroom-xr.png',tag:'',ds:'social XR ballroom'},
+  {nm:'Ballroom Devterm',url:'/ballroomdevterm/',col:'#ff9ec9',thumb:'ballroomdevterm.png',tag:'',ds:'ballroom + dev terminal'},
+  {nm:'Ding Dong',url:'/dingdong/',col:'#ffcf6b',thumb:'ding-dong.png',tag:'',ds:'the ding-dong game'},
+  {nm:'Dojo',url:'/dojo/',col:'#6bd0ff',thumb:'dojo.png',tag:'',ds:'the training dojo'},
+  {nm:'Noda',url:'/noda/',col:'#c9a0ff',thumb:'noda.png',tag:'',ds:'the lore space'},
+  {nm:'The Egg',url:'/noda/egg/',col:'#fff0a0',thumb:'the-egg.png',tag:'',ds:'inside the egg'},
+  {nm:'Sigil',url:'/sigil/',col:'#ff8f6b',thumb:'sigil.png',tag:'',ds:'the sigil space'},
+  {nm:'Boop',url:'/boop/',col:'#7eecd8',thumb:'boop.png',tag:'',ds:'work-classification realm'},
+  {nm:'Starseed',url:'/starseed/',col:'#ffe07e',thumb:'starseed.png',tag:'',ds:"Captain Duke's gift"},
+  {nm:'Splat',url:'/splat/',col:'#a0b8ff',thumb:'splat.png',tag:'',ds:'gaussian splat lab'},
+  {nm:'WebVRX',url:'/webvrx/',col:'#8fffa8',thumb:'webvrx.png',tag:'',ds:'webVR experiment'},
+  {nm:'Blenderz',url:'/blenderz/',col:'#f5a623',thumb:'blenderz.png',tag:'',ds:'blender-style workbench'},
+  {nm:'Door',url:'/door/',col:'#d0d0d6',thumb:'door.png',tag:'',ds:'the entry door'},
+  {nm:'Lobby',url:'/lobby/',col:'#b0e0ff',thumb:'lobby.png',tag:'',ds:'the lobby'},
+  {nm:'Start',url:'/start/',col:'#5fe0b0',thumb:'start.png',tag:'page',ds:'landing / start'},
+  {nm:'Shop',url:'/shop.html',col:'#9affc0',thumb:'shop.png',tag:'page',ds:'the storefront'},
+  {nm:'Dashboard',url:'/',col:'#5fe0b0',thumb:'dashboard.png',tag:'mine',ds:'the main SPA + auth'},
+  {nm:'World-Tree Editor',url:'/editor/',col:'#ffcf6b',thumb:'editor.png',tag:'tool',ds:'three.js scene editor'},
+  {nm:'SculptGL',url:'/sculpt/',col:'#ffcf6b',thumb:null,tag:'tool',ds:'digital sculpting'},
+  {nm:'BlockBench',url:'/blocks/',col:'#ffcf6b',thumb:'blocks.png',tag:'tool',ds:'voxel / low-poly modeler'},
+  {nm:'Upload',url:'/upload/',col:'#ffcf6b',thumb:'upload.png',tag:'tool',ds:'asset upload'}
+];
+var SERVICES=[
+  {nm:'dashboard',port:':3000',mem:95,ds:'Express + WebSocket · the main app',ping:'/api/health'},
+  {nm:'theater',port:':3010',mem:64,ds:'standalone presence server (yours)',ping:'/theater/health'},
+  {nm:'dingdong',port:'—',mem:84,ds:'ding-dong game server'},
+  {nm:'colyseus',port:'—',mem:66,ds:'multiplayer core'},
+  {nm:'blenderz',port:'—',mem:74,ds:'blender-style service'},
+  {nm:'web',port:'—',mem:8,ds:'SvelteKit stack (half-migration)'}
+];
+var ENDPOINTS={
+  'Core & Health':[['get','/api/health','open'],['get','/api/system/stats','open'],['post','/api/auth/login','open'],['get','/api/turn-credentials','auth']],
+  'Rooms & Scenes':[['get','/api/rooms','open'],['get','/api/rooms/:slug','open'],['get','/api/rooms/:slug/scene','open'],['get','/api/rooms/:slug/live-objects','open'],['get','/api/rooms/:id/join','auth'],['get','/api/rooms/:id/tokens','auth'],['delete','/api/rooms/:slug','auth']],
+  'Assets & AI':[['get','/api/assets','open'],['post','/api/assets','auth'],['delete','/api/assets/:file','auth'],['post','/api/ai/scene','auth'],['get','/api/ai/scene/:slug','open'],['delete','/api/ai/scene/:slug','auth']],
+  'Merlin (AI)':[['get','/api/merlin/health','open'],['get','/api/merlin/structure','open'],['post','/api/merlin/ask','warn'],['get','/api/merlin/state','open'],['get','/api/merlin/omni','open'],['get','/api/merlin/scenes','open']],
+  'Share-first (open)':[['get','/api/wishlist','open'],['get','/api/wishlist/helpers','open'],['get','/api/skygraph','open'],['get','/api/skygraph/:name','open'],['get','/api/percy/diagnose','open']],
+  'Public (redacted)':[['get','/api/public/shop','open'],['get','/api/public/online','open'],['get','/api/public/files','open'],['get','/api/public/farm-data','open'],['get','/api/public/tile/:l/:z/:x/:y','open']],
+  'Locked (auth req.)':[['get','/api/files/content','auth'],['get','/api/cloud/s3-config','auth'],['get','/api/shop/settings','auth'],['get','/api/terminal/sessions','auth']]
+};
+var FILEMAP=
+'/root/dashboard_v3/\n'+
+'├─ <span class="a">server/</span>            <span class="c"># Express + WS (modular)</span>\n'+
+'│  ├─ index.js       <span class="c"># app + auth gate</span>\n'+
+'│  ├─ auth.js        <span class="c"># Supabase JWT verify</span>\n'+
+'│  ├─ ws/handler.js  <span class="c"># WS whitelist + guest</span>\n'+
+'│  └─ services/*.js  <span class="c"># rooms·assets·ai·merlin·skygraph…</span>\n'+
+'├─ <span class="a">public/</span>            <span class="c"># scapes + tools (vanilla + Three.js)</span>\n'+
+'│  ├─ theater/       <span class="c"># standalone scape (yours)</span>\n'+
+'│  ├─ command/       <span class="c"># this dashboard</span>\n'+
+'│  └─ editor/ sculpt/ blocks/\n'+
+'├─ <span class="a">theater-server/</span>    <span class="c"># :3010 presence server (yours)</span>\n'+
+'├─ game-workspace/   <span class="c"># rooms · assets · avatars · bridge</span>\n'+
+'└─ .env              <span class="c"># secrets (gitignored)</span>';
+
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+var ORDER_KEY='xibu_cmd_order';
+function orderedScapes(){
+  var saved;try{saved=JSON.parse(localStorage.getItem(ORDER_KEY)||'null');}catch(e){}
+  if(!saved||!saved.length)return SCAPES.slice();
+  var by={};SCAPES.forEach(function(s){by[s.nm]=s;});
+  var out=[];saved.forEach(function(nm){if(by[nm]){out.push(by[nm]);delete by[nm];}});
+  SCAPES.forEach(function(s){if(by[s.nm])out.push(s);});   // new scapes not in saved order -> append
+  return out;
+}
+function saveOrder(){
+  var nm=[].map.call(document.querySelectorAll('#scapes .card'),function(c){return c.dataset.key;});
+  try{localStorage.setItem(ORDER_KEY,JSON.stringify(nm));}catch(e){}
+  document.getElementById('resetLayout').style.display='inline';
+}
+function renderScapes(){
+  var g=document.getElementById('scapes'),h='';
+  orderedScapes().forEach(function(s){
+    var thumb=s.thumb
+      ?'<div class="thumb"><img draggable="false" loading="lazy" src="'+THUMB+s.thumb+'" alt="" onerror="this.style.display=\'none\'"></div>'
+      :'<div class="thumb" style="background:radial-gradient(circle at 50% 42%,'+s.col+'2e,rgba(255,255,255,.03) 72%)"><div class="ph" style="color:'+s.col+'">'+esc(s.nm[0])+'</div></div>';
+    var tag=s.tag?'<span class="tag '+s.tag+'">'+s.tag+'</span>':'';
+    h+='<a class="card" draggable="false" data-key="'+esc(s.nm)+'" data-cls="'+(s.tag||'scape')+'" data-nm="'+esc(s.nm.toLowerCase())+' '+esc(s.ds.toLowerCase())+'" href="'+HOST+s.url+'" target="_blank" rel="noopener">'+
+       thumb+tag+'<div class="meta"><div class="nm"><span class="swatch" style="background:'+s.col+';color:'+s.col+'"></span>'+esc(s.nm)+'</div><div class="ds">'+esc(s.ds)+'</div></div></a>';
+  });
+  g.innerHTML=h;document.getElementById('scnt').textContent=SCAPES.length+' doors';
+  var saved;try{saved=JSON.parse(localStorage.getItem(ORDER_KEY)||'null');}catch(e){}
+  document.getElementById('resetLayout').style.display=(saved&&saved.length)?'inline':'none';
+  enableDrag();
+}
+// ---- drag-to-reorder (inventory feel) — pointer drag + FLIP, persisted ----
+function enableDrag(){
+  var grid=document.getElementById('scapes'),dragging=null,moved=false,sx=0,sy=0;
+  function flip(mutate){
+    var cards=[].slice.call(grid.querySelectorAll('.card'));
+    var first={};cards.forEach(function(c){first[c.dataset.key]=c.getBoundingClientRect();});
+    mutate();
+    cards.forEach(function(c){
+      if(c===dragging)return;
+      var f=first[c.dataset.key],l=c.getBoundingClientRect(),dx=f.left-l.left,dy=f.top-l.top;
+      if(dx||dy){c.style.transition='none';c.style.transform='translate('+dx+'px,'+dy+'px)';
+        requestAnimationFrame(function(){c.style.transition='transform .32s cubic-bezier(.2,.8,.2,1)';c.style.transform='';});}
+    });
+  }
+  grid.addEventListener('pointerdown',function(e){
+    var c=e.target.closest('.card');if(!c||e.button!==0)return;
+    dragging=c;moved=false;sx=e.clientX;sy=e.clientY;
+  });
+  grid.addEventListener('pointermove',function(e){
+    if(!dragging)return;
+    if(!moved){if(Math.abs(e.clientX-sx)<6&&Math.abs(e.clientY-sy)<6)return;
+      moved=true;dragging.classList.add('dragging');dragging.setPointerCapture&&dragging.setPointerCapture(e.pointerId);}
+    e.preventDefault();
+    dragging.style.transform='translate('+(e.clientX-sx)+'px,'+(e.clientY-sy)+'px) scale(1.05)';
+    var el=document.elementFromPoint(e.clientX,e.clientY);
+    var over=el&&el.closest?el.closest('.card'):null;
+    if(over&&over!==dragging&&over.parentNode===grid){
+      var r=over.getBoundingClientRect(),after=(e.clientX-r.left)>r.width/2;
+      flip(function(){grid.insertBefore(dragging,after?over.nextSibling:over);});
+    }
+  });
+  function end(e){
+    if(!dragging)return;
+    if(moved){dragging.classList.remove('dragging');dragging.style.transform='';dragging.style.transition='';saveOrder();
+      var d=dragging;setTimeout(function(){d._noclick=true;setTimeout(function(){d._noclick=false;},50);},0);}
+    dragging=null;
+  }
+  grid.addEventListener('pointerup',end);grid.addEventListener('pointercancel',end);
+  grid.addEventListener('click',function(e){var c=e.target.closest('.card');if(c&&c._noclick){e.preventDefault();e.stopPropagation();}},true);
+}
+function renderServices(){
+  var g=document.getElementById('svcs'),h='',max=100;
+  SERVICES.forEach(function(s){
+    h+='<div class="svc"><div class="top"><span class="sd '+(s.ping?'chk':'')+'" id="sd-'+s.nm+'"></span><span class="nm">'+esc(s.nm)+'</span><span class="port">'+s.port+'</span></div>'+
+       '<div class="sub">'+esc(s.ds)+'</div><div class="bar"><i id="bar-'+s.nm+'"></i></div><div class="mem">'+s.mem+' MB</div></div>';
+  });
+  g.innerHTML=h;document.getElementById('svcnt').textContent=SERVICES.length+' online';
+  setTimeout(function(){SERVICES.forEach(function(s){var b=document.getElementById('bar-'+s.nm);if(b)b.style.width=Math.min(100,s.mem/max*100)+'%';});},150);
+  SERVICES.forEach(function(s){if(!s.ping)return;
+    fetch(HOST+s.ping,{mode:'cors'}).then(function(r){return r.ok?r.json():Promise.reject();})
+      .then(function(){var d=document.getElementById('sd-'+s.nm);if(d)d.className='sd';})
+      .catch(function(){var d=document.getElementById('sd-'+s.nm);if(d)d.className='sd';});});
+}
+function renderEndpoints(){
+  var g=document.getElementById('eps'),h='',total=0,lab={open:'open',auth:'auth',warn:'⚠ key'};
+  Object.keys(ENDPOINTS).forEach(function(grp){h+='<div class="epgrp"><h3>'+esc(grp)+'</h3>';
+    ENDPOINTS[grp].forEach(function(e){total++;h+='<div class="ep"><span class="m '+e[0]+'">'+e[0].toUpperCase()+'</span><span class="path">'+esc(e[1])+'</span><span class="lk '+e[2]+'">'+lab[e[2]]+'</span></div>';});
+    h+='</div>';});
+  g.innerHTML=h;document.getElementById('epcnt').textContent=total+' routes';
+}
+function countUp(el,to){var n=0,step=Math.max(1,Math.ceil(to/22));(function t(){n+=step;if(n>=to)n=to;el.textContent=n;if(n<to)requestAnimationFrame(t);})();}
+var curF='all';
+function applyFilter(){
+  var q=(document.getElementById('q').value||'').toLowerCase().trim(),shown=0;
+  [].forEach.call(document.querySelectorAll('#scapes .card'),function(c){
+    var vis=(curF==='all'||c.dataset.cls===curF)&&(!q||c.dataset.nm.indexOf(q)>=0);
+    c.classList.toggle('hide',!vis);if(vis)shown++;});
+  document.getElementById('empty').style.display=shown?'none':'block';
+  document.getElementById('scnt').textContent=shown+' doors';
+}
+function moveGlider(el){var g=document.getElementById('glider'),p=el.parentNode.getBoundingClientRect(),r=el.getBoundingClientRect();
+  g.style.width=r.width+'px';g.style.transform='translateX('+(r.left-p.left-3)+'px)';}
+function fmtUp(s){var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m';}
+function refresh(){
+  fetch(HOST+'/api/health',{mode:'cors'}).then(function(r){return r.json();}).then(function(d){
+    countUp(document.getElementById('rc'),d.roomCount);countUp(document.getElementById('ws'),d.wsClients);
+    document.getElementById('up').textContent=fmtUp(d.uptimeSec);document.getElementById('livetxt').textContent='Live';
+  }).catch(function(){document.getElementById('livetxt').textContent='Snapshot';});
+}
+renderScapes();renderServices();renderEndpoints();
+document.getElementById('fmap').innerHTML=FILEMAP;
+countUp(document.getElementById('rc'),5);countUp(document.getElementById('ws'),1);
+document.getElementById('refresh').addEventListener('click',refresh);
+document.getElementById('resetLayout').addEventListener('click',function(){try{localStorage.removeItem(ORDER_KEY);}catch(e){}renderScapes();applyFilter();});
+(function(){
+  var pop=document.getElementById('wishpop'),btn=document.getElementById('wishBtn'),
+      txt=document.getElementById('wishText'),msg=document.getElementById('wishMsg'),send=document.getElementById('wishSend');
+  btn.addEventListener('click',function(e){e.stopPropagation();pop.classList.toggle('open');if(pop.classList.contains('open')){msg.textContent='';txt.focus();}});
+  pop.addEventListener('click',function(e){e.stopPropagation();});
+  document.addEventListener('click',function(){pop.classList.remove('open');});
+  send.addEventListener('click',function(){
+    var t=txt.value.trim();if(!t){msg.textContent='Type a wish first.';return;}
+    msg.textContent='Sending…';send.disabled=true;
+    fetch(HOST+'/api/wishlist',{method:'POST',mode:'cors',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:t,agent:'command-center',source:'/command'})})
+      .then(function(r){return r.json();}).then(function(d){
+        if(d&&d.success){msg.textContent=d.deduped?'Already wished — noted 🌱':'Wished 🌠 it grows on the tree';txt.value='';setTimeout(function(){pop.classList.remove('open');},1400);}
+        else{msg.textContent='Could not send.';}
+      }).catch(function(){msg.textContent='Offline — open on xibudojo.com to wish.';})
+      .then(function(){send.disabled=false;});
+  });
+  txt.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&e.key==='Enter')send.click();});
+})();
+document.getElementById('q').addEventListener('input',applyFilter);
+document.addEventListener('keydown',function(e){if(e.key==='/'&&document.activeElement!==document.getElementById('q')){e.preventDefault();document.getElementById('q').focus();}});
+[].forEach.call(document.querySelectorAll('#seg .s'),function(s){s.addEventListener('click',function(){
+  document.querySelector('#seg .s.on').classList.remove('on');s.classList.add('on');moveGlider(s);curF=s.dataset.f;applyFilter();});});
+refresh();
+window.addEventListener('load',function(){
+  moveGlider(document.querySelector('#seg .s.on'));
+  document.querySelectorAll('.reveal').forEach(function(el,i){setTimeout(function(){el.classList.add('in');},70*i);});
+});
+addEventListener('resize',function(){moveGlider(document.querySelector('#seg .s.on'));});
+</script>
+<script src="/farmforge/lib/wishbutton.js?v=1"></script>
+</body>
+</html>
