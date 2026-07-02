@@ -52,6 +52,7 @@
       ctrl.attach(rt);                        // reparent preserving world transform -> follows the hand
       held[i] = rt; mode[i] = how;
       if (root.Chime) root.Chime.ping();
+      if (root.Haptics) root.Haptics.buzz(renderer, { hand: i, strength: 0.7, ms: 55 });   // felt grab
       toast('✊ grabbed — ' + (how === 'pinch' ? 'open your hand to place' : 'release to place'));
     }
     function release(i){
@@ -60,6 +61,7 @@
       rt.getWorldPosition(_v);
       var v = _vel[i], sp = Math.sqrt(v.x*v.x + v.y*v.y + v.z*v.z);
       held[i] = null; orig[i] = null; mode[i] = null; _prev[i] = null;
+      if (root.Haptics) root.Haptics.buzz(renderer, { hand: i, strength: 0.35, ms: 30 });   // felt release
       try { onMove(idOf(rt), [+_v.x.toFixed(3), +_v.y.toFixed(3), +_v.z.toFixed(3)]); } catch(e){}
       if (sp > 0.8) { try { onRelease(rt, [v.x, v.y, v.z], idOf(rt)); } catch(e){} }   // flung -> physics takes over
       _vel[i].set(0,0,0);

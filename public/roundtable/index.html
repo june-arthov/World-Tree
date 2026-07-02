@@ -95,7 +95,7 @@
 <script src="/farmforge/lib/mindmap.js?v=2"></script>
 <script src="/farmforge/lib/seating.js?v=1"></script>
 <script src="/farmforge/lib/hoverlift.js?v=1"></script>
-<script src="/farmforge/lib/grab.js?v=3"></script>
+<script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/handphysics.js?v=1"></script>
 <script src="/farmforge/lib/library.js?v=2"></script>
 <script src="/farmforge/lib/panel3d.js?v=1"></script>
@@ -107,8 +107,9 @@
 <script src="/farmforge/lib/dreamseeds.js?v=6"></script>
 <script src="/farmforge/lib/mediawall.js?v=2"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
-<script src="/farmforge/lib/handbeam.js?v=1"></script>
-<script src="/farmforge/lib/wristpalette.js?v=1"></script>
+<script src="/farmforge/lib/haptics.js?v=1"></script>
+<script src="/farmforge/lib/handbeam.js?v=2"></script>
+<script src="/farmforge/lib/wristpalette.js?v=2"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
 <script src="/farmforge/lib/radio.js?v=7"></script>
 <script src="/farmforge/lib/termconsole.js?v=1"></script>
@@ -225,8 +226,8 @@
     else if(id==='media'){if(!mediapanel){toast('🖼 media unavailable');return;}var u=prompt('🖼 image URL (blank = upload a file, Cancel = abort):');if(u===null)return;if(u.trim())mediapanel.imageURL(u.trim());else mediapanel.uploadImage();}
     // HND2 palette classifications (fill later)
     else if(id==='upload'){if(mediawall)mediawall.postFile();else toast('⬆ upload — pick an image/model');}
-    else if(id==='camera')toast('🎥 camera — classified (view/FX presets fill later)');
-    else if(id==='tools')toast('🛠 tools — classified (grab · measure · draw fill later)');
+    else if(id==='camera'){var lb=document.getElementById('wt-lens-b');if(lb){lb.click();toast('🎥 camera — view + post-FX (bloom · fisheye · exposure)');}else toast('🎥 camera — lens loading');}
+    else if(id==='tools'){if(devpanel){devpanel.toggle();toast('🛠 tools — the dev panel');}else toast('🛠 tools loading');}
     else if(id==='wishes'){if(wishtree)wishtree.refresh();toast('🌳 the wishing tree — point a leaf to read, again to answer');}
   }
 
@@ -320,7 +321,7 @@
       if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
       // HW2: the wrist-palette carousel — point at the ✋ on your wrist (or tap 🖐 Palette) -> a wheel
       // of doors; pick one -> the action. Carousel is DOM (dom-overlay in VR + flatscreen).
-      if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],camera:function(){return camera;},toast:toast,
+      if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],renderer:renderer,camera:function(){return camera;},toast:toast,
         items:[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'}],
         onSelect:paletteSelect});
       if(window.Guides)guides=Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});

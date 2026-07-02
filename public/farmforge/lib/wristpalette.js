@@ -27,6 +27,8 @@
     var onSelect = opts.onSelect || function(){};
     var chime = opts.chime || root.Chime || null;
     var toast = opts.toast || function(){};
+    var renderer = opts.renderer || null;   // for the haptic buzz on open/choose (optional)
+    function buzz(strength, ms){ if (renderer && root.Haptics) root.Haptics.buzz(renderer, { strength: strength, ms: ms }); }
     if (typeof document === 'undefined' || !THREE) return null;
 
     var idx = 0;
@@ -56,8 +58,8 @@
       Array.prototype.forEach.call(el.querySelectorAll('.arrow'), function(a){ a.addEventListener('click', function(){ idx = stepIdx(idx, +a.dataset.d, items.length); render(); }); });
       Array.prototype.forEach.call(el.querySelectorAll('.it'), function(d){ d.addEventListener('click', function(){ var i=+d.dataset.i; if (i===idx){ choose(); } else { idx=i; render(); } }); });
     }
-    function choose(){ var it = items[idx]; if (!it) return; close(); if (chime && chime.ping) try { chime.ping(); } catch(e){} onSelect(it.id); }
-    function open(){ render(); el.classList.add('show'); if (chime && chime.ping) try { chime.ping(); } catch(e){} }
+    function choose(){ var it = items[idx]; if (!it) return; close(); if (chime && chime.ping) try { chime.ping(); } catch(e){} buzz(0.6, 45); onSelect(it.id); }
+    function open(){ render(); el.classList.add('show'); if (chime && chime.ping) try { chime.ping(); } catch(e){} buzz(0.4, 30); }
     function close(){ el.classList.remove('show'); }
     function toggle(){ if (el.classList.contains('show')) close(); else open(); }
 

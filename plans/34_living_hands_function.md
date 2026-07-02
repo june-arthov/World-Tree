@@ -26,7 +26,7 @@ plan 32) → light hand-rolled physics. Law: reconcile, reuse, one lib per conce
 - **HND4 — 2D parity.** The same actions on flatscreen: click-drag to grab/throw (pointer velocity),
   a reticle for the beam, the wrist palette as a corner radial. Bridge-UI: one input brain, two
   surfaces.
-- **HND5 — polish + classify.** Fill the palette classifications with real function, per-object grab
+- **HND5 — polish + classify.** Fill the palette classifications with real function, per-object grab  [✅ haptics + camera/tools filled]
   affordances, haptics (`gamepad.hapticActuators`) on touch/grab.
 
 ## Verify

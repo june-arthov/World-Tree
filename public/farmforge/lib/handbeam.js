@@ -64,7 +64,7 @@
       if (hover !== _lastHover) {
         if (_lastHover && _lastHover.userData) _lastHover.userData._hbPulse = 0;
         _lastHover = hover;
-        if (hover && chime && chime.tone) { var now = (performance && performance.now) ? performance.now() : 0; if (now - _lastBeep > 120) { chime.tone(880, 0, 0.04, 'sine', 0.05); _lastBeep = now; } }
+        if (hover && chime && chime.tone) { var now = (performance && performance.now) ? performance.now() : 0; if (now - _lastBeep > 120) { chime.tone(880, 0, 0.04, 'sine', 0.05); if (root.Haptics) root.Haptics.buzz(renderer, { strength: 0.25, ms: 18 }); _lastBeep = now; } }   // felt hover tick
       }
       // soft pulse on the hovered object's material emissive (if any)
       if (hover) { hover.traverse && hover.traverse(function (c) { if (c.isMesh && c.material && c.material.emissive) { c.material.emissiveIntensity = 0.6 + 0.4 * Math.abs(Math.sin((performance.now ? performance.now() : 0) * 0.006)); } }); }
