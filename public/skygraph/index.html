@@ -277,7 +277,10 @@
   var byId={};N.forEach(function(n){byId[n.id]=n;});
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var sel=null, selEdge=null, lens='cat', filter={};
-  var MINE=(window.Identity?Identity.me().id:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
+  var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
+  // owns a node if the owner-id matches OR the owner's handle matches your name — reconciles the
+  // dashboard's ownerId ('juna') with an identity ('user:juna@…') so builders see their real stuff crowned.
+  function mineNode(n){ if(!n||!n.owner)return false; if(MINE&&n.owner===MINE)return true; return !!(MYHANDLE&&window.Identity&&Identity.label(n.owner)===MYHANDLE); }
   function burstAt(n){ if(!n)return; _bursts.push({x:n._px,y:n._py,t0:performance.now(),col:'#ffd86a'}); }
   Object.keys(CAT).forEach(function(k){filter[k]=true;}); Object.keys(REALM).forEach(function(k){filter[k]=true;});
   function colorOf(n){ return lens==='cat' ? CAT[n.cat].color : (REALM[n.realm]?REALM[n.realm].color:'#8fb0c8'); }
@@ -349,7 +352,7 @@
     N.forEach(function(n){
       if(!filter[keyOf(n)])return;var P=toScreen(n),r=n.r*view.s,col=colorOf(n);
       var y=P.y+(reduce?0:Math.sin(t*0.9+n.x*0.01)*1.4);
-      var mine=!!(MINE&&n.owner===MINE);
+      var mine=mineNode(n);
       var active=sel&&n.id===sel.id, dim=sel&&!active&&!isNeighbor(n.id,sel.id);
       if(mineOnly&&!mine)dim=true;
       ctx.globalAlpha=dim?0.3:1;
@@ -481,7 +484,7 @@
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}
   // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
   document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>. this is June’s frame, as a field.'); }); };
-  document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(MINE&&x.owner===MINE)n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
+  document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
 
   var sifuEl=document.getElementById('sifu'),sifuT=null;
