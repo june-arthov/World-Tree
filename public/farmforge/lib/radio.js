@@ -32,6 +32,10 @@
   }
   function fmtTime(sec){ sec = Math.max(0, Math.floor(sec||0)); var m=Math.floor(sec/60), s=sec%60; return m+':'+(s<10?'0':'')+s; }
   function isVideo(kind, src){ if (kind) return kind==='video'; return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(src||''); }
+  // RX1 — channels: serialize a station for persistence; keep only re-loadable (non-blob) tracks; dedupe by src.
+  function serializeStation(st){ return st ? { title:st.title, src:st.src, kind:st.kind, cors:st.cors, link:st.link } : null; }
+  function saveableStations(list){ var out=[]; for (var i=0;i<(list||[]).length;i++){ var s=list[i]; if (s && s.src && !/^blob:/.test(s.src)) out.push(serializeStation(s)); } return out; }
+  function dedupeBySrc(list){ var seen={}, out=[]; for (var i=0;i<(list||[]).length;i++){ var s=list[i]; if (!s||!s.src||seen[s.src]) continue; seen[s.src]=1; out.push(s); } return out; }
 
   function mount(THREE, opts){
     opts = opts || {};
@@ -70,7 +74,20 @@
     var shuffle=false, loopAll=true;
     // RX5 — the pirate network: a 📡 broadcaster pushes its station to the scape; listeners auto-tune.
     var broadcasting=false, bsend = opts.send || function(){};
-    function serialize(st){ return st ? { title:st.title, src:st.src, kind:st.kind, cors:st.cors, link:st.link } : null; }
+    var serialize = serializeStation;
+    // RX1 — named channels persisted to this browser (localStorage). A channel = a saved playlist of
+    // re-loadable stations (uploads/blob are local-only, so they're excluded from what's saved).
+    var CH_KEY = 'wt_radio_channels';
+    function loadChannels(){ try { return JSON.parse(localStorage.getItem(CH_KEY)||'{}') || {}; } catch(e){ return {}; } }
+    function saveChannels(o){ try { localStorage.setItem(CH_KEY, JSON.stringify(o)); } catch(e){} }
+    function channelNames(){ return Object.keys(loadChannels()); }
+    function saveChannel(name){ name=String(name||'').trim().slice(0,40); if(!name) return; var st=saveableStations(stations);
+      if(!st.length){ toast('📻 nothing saveable — add a URL/Suno station (uploads are local-only)'); return; }
+      var all=loadChannels(); all[name]=st; saveChannels(all); toast('💾 saved channel "'+name+'" ('+st.length+' tracks)'); renderChannels(); }
+    function loadChannelByName(name){ var list=loadChannels()[name]; if(!list||!list.length){ toast('📻 channel empty'); return; }
+      stations.length=0; dedupeBySrc(list).forEach(function(s){ stations.push(s); }); idx=0; refresh(); load(0);
+      if(opts.autoplay!==false){ try { play(); } catch(e){} } toast('📻 tuned to "'+name+'"'); emitState(); }
+    function deleteChannel(name){ var all=loadChannels(); if(all[name]){ delete all[name]; saveChannels(all); toast('🗑 removed channel "'+name+'"'); renderChannels(); } }
     function emitState(){ if (!broadcasting) return; var st=station(); if (st && !/^blob:/.test(st.src)) { try { bsend({ station: serialize(st), playing: playing }); } catch(e){} } }
     function setBroadcast(b){ broadcasting=!!b; if (broadcasting){ var st=station(); if (st && /^blob:/.test(st.src)) toast('📡 uploaded tracks are local — broadcast a URL/Suno station'); toast('📡 broadcasting — the room tunes to you'); emitState(); } else toast('📡 broadcast off'); }
     function onRadioSync(m){ if (broadcasting || !m || !m.station || !m.station.src) return; var st=m.station, found=-1;
@@ -176,6 +193,9 @@
       '#wt-radio .tgl{display:flex;gap:6px;margin-top:6px;}',
       '#wt-radio .tgl button{flex:1;cursor:pointer;border:1px solid #2f4a5a;background:#0e2230;color:#9fe6ff;border-radius:9px;padding:6px;font-size:11px;}',
       '#wt-radio .tgl button.on{background:linear-gradient(#9effa0,#3fb87e);color:#052012;border-color:#cfffe0;}',
+      '#wt-radio .chan{display:flex;gap:6px;margin-top:6px;}',
+      '#wt-radio .chan select{flex:1;min-width:0;background:#0e2230;color:#9fe6ff;border:1px solid #2f4a5a;border-radius:9px;padding:7px;font-size:11px;}',
+      '#wt-radio .chan button{cursor:pointer;border:1px solid #2f4a5a;background:#10202c;color:#9effa0;border-radius:9px;padding:7px 10px;font-size:12px;}',
       '#wt-radio .list{max-height:132px;overflow:auto;margin-top:8px;border-top:1px solid #1d3040;}',
       '#wt-radio .list .row{cursor:pointer;padding:6px 5px;font-size:12px;color:#bcd6e6;border-bottom:1px solid #12242f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '#wt-radio .list .row.cur{color:#9effa0;background:rgba(54,230,255,.08);}',
@@ -193,6 +213,7 @@
       '<div class="tgl"><button id="wt-r-shuf">🔀 shuffle</button><button id="wt-r-loop" class="on">🔁 loop</button><button id="wt-r-bcast">📡 broadcast</button></div>' +
       '<div class="eq" style="display:flex;gap:8px;align-items:center;margin:6px 0;font-size:10px;color:#7fb8cc">'+'<span>🎚</span>'+'<label style="flex:1">bass<input id="wt-r-bass" type="range" min="-12" max="12" step="1" value="0" style="width:100%"></label>'+'<label style="flex:1">mid<input id="wt-r-mid" type="range" min="-12" max="12" step="1" value="0" style="width:100%"></label>'+'<label style="flex:1">treble<input id="wt-r-treb" type="range" min="-12" max="12" step="1" value="0" style="width:100%"></label></div>' +
       '<div class="add"><button id="wt-r-url">+ song URL</button><button id="wt-r-up">⬆ upload audio/video</button></div>' +
+      '<div class="chan"><select id="wt-r-chan"><option value="">— channels —</option></select><button id="wt-r-chsave" title="save current playlist as a channel">💾</button><button id="wt-r-chdel" title="remove selected channel">🗑</button></div>' +
       '<div class="list" id="wt-r-list"></div>';
     document.body.appendChild(el);
     el.querySelector('#wt-r-x').addEventListener('click', function(){ el.classList.remove('show'); });
@@ -209,6 +230,13 @@
     el.querySelector('#wt-r-mid').addEventListener('input',function(e){setEQ('mid',e.target.value);});
     el.querySelector('#wt-r-treb').addEventListener('input',function(e){setEQ('treble',e.target.value);});
     var bcastBtn = el.querySelector('#wt-r-bcast'); bcastBtn.addEventListener('click', function(){ setBroadcast(!broadcasting); bcastBtn.classList.toggle('on',broadcasting); });
+    // RX1 — channel select + save/delete
+    var chanSel = el.querySelector('#wt-r-chan');
+    function renderChannels(){ var names=channelNames(); chanSel.innerHTML='<option value="">— channels ('+names.length+') —</option>'+names.map(function(n){ var e=String(n).replace(/[<>&"]/g,''); return '<option value="'+e+'">'+e+'</option>'; }).join(''); }
+    chanSel.addEventListener('change', function(){ if (chanSel.value) loadChannelByName(chanSel.value); });
+    el.querySelector('#wt-r-chsave').addEventListener('click', function(){ var n=prompt('💾 name this channel (saved to this browser):'); if (n) saveChannel(n); });
+    el.querySelector('#wt-r-chdel').addEventListener('click', function(){ if (chanSel.value && confirm('remove channel "'+chanSel.value+'"?')) deleteChannel(chanSel.value); });
+    renderChannels();
     // jukebox playlist — click a track to play it
     listEl.addEventListener('click', function(e){ var r=e.target.closest('[data-i]'); if(!r)return; var i=+r.dataset.i; load(i); var s=station(); if(s&&!s.external)play(); });
     function renderList(){ listEl.innerHTML = stations.map(function(s,i){ return '<div class="row'+(i===idx?' cur':'')+'" data-i="'+i+'">'+(i===idx?'▶ ':(i+1)+'. ')+String(s.title||'track').replace(/[<>&]/g,'')+'</div>'; }).join(''); }
@@ -265,10 +293,10 @@
       var armStart = function(){ if (!playing){ try { play(); } catch(e){} } document.removeEventListener('pointerdown', armStart); document.removeEventListener('keydown', armStart); };
       document.addEventListener('pointerdown', armStart); document.addEventListener('keydown', armStart);
     }
-    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, setBroadcast: setBroadcast, onRadioSync: onRadioSync, setEQ: setEQ, isBroadcasting: function(){ return broadcasting; }, dispose: dispose, el: el, object: object, stations: stations };
+    return { openUI: openUI, hitObject: hitObject, update: update, play: play, pause: pause, go: go, addStation: addStation, setBroadcast: setBroadcast, onRadioSync: onRadioSync, setEQ: setEQ, isBroadcasting: function(){ return broadcasting; }, saveChannel: saveChannel, loadChannel: loadChannelByName, channels: channelNames, deleteChannel: deleteChannel, dispose: dispose, el: el, object: object, stations: stations };
   }
 
-  var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo };
+  var API = { mount: mount, nextIdx: nextIdx, barHeights: barHeights, fmtTime: fmtTime, isVideo: isVideo, serializeStation: serializeStation, saveableStations: saveableStations, dedupeBySrc: dedupeBySrc };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Radio = API;
 
   // ── self-test (node): `node radio.js` ──
@@ -281,6 +309,12 @@
     assert.ok(barHeights([255,255,255,255],4,1).every(function(h){ return h<=1; }));   // scaled to maxH
     assert.strictEqual(fmtTime(0), '0:00'); assert.strictEqual(fmtTime(65), '1:05'); assert.strictEqual(fmtTime(-9), '0:00');
     assert.strictEqual(isVideo('video','x'), true); assert.strictEqual(isVideo(null,'a.mp4'), true); assert.strictEqual(isVideo(null,'a.mp3'), false);
-    console.log('radio self-test: 12/12 OK');
+    // RX1 channels — pure helpers
+    assert.strictEqual(serializeStation(null), null);
+    assert.strictEqual(serializeStation({title:'A',src:'http://a',extra:9}).extra, undefined);  // only whitelisted fields
+    assert.strictEqual(saveableStations([{src:'blob:x'},{src:'http://a',title:'A'}]).length, 1); // blob excluded
+    assert.strictEqual(saveableStations([{src:'http://a'}])[0].src, 'http://a');
+    assert.strictEqual(dedupeBySrc([{src:'a'},{src:'a'},{src:'b'}]).length, 2);                 // dedupe by src
+    console.log('radio self-test: 17/17 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
