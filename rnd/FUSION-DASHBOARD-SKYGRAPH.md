@@ -87,9 +87,9 @@ The fused surface a *user* sees (not a dev):
 
 ## 6. Fusion plan (FU) — bridge, never rewrite June's live dashboard
 
-- **FU1 — the resource bridge.** Loom descriptors for June's units (`room`, `file`, `task`) reading her
+- **FU1 — the resource bridge. ✅ SHIPPED (projectbridge.js).** Loom descriptors for June's units (`room`, `file`, `task`) reading her
   existing `/api/rooms` etc. Read-only first. No dashboard change — a new adapter lib.
-- **FU2 — SkyGraph reads the real project.** A "🏛 Project" lens in SkyGraph that renders June's rooms/
+- **FU2 — SkyGraph reads the real project. ✅ SHIPPED (🏛 Project lens).** A "🏛 Project" lens in SkyGraph that renders June's rooms/
   board/files as node clusters from FU1 (replacing hand-authored map nodes with the live truth).
 - **FU3 — node ⇄ detail.** Click a project node → a structured detail panel (dashboard-style) in
   SkyGraph; opening the same room in the dashboard is the twin. UI-blend law.

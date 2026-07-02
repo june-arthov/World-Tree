@@ -101,6 +101,7 @@
       <button id="plantBtn" class="primary">🌳 plant</button>
       <button id="saveBtn">💾 save</button>
       <button id="loadBtn">📂 load</button>
+      <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
       <button id="fitBtn">recentre</button>
     </div>
   </header>
@@ -174,6 +175,7 @@
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
+<script src="/farmforge/lib/projectbridge.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -442,12 +444,14 @@
       L.innerHTML='';cs.forEach(function(c){var d=document.createElement('div');d.className='lr';d.innerHTML='<b>'+esc(c.title||c.name)+'</b><span>'+c.nodes+' nodes · '+c.edges+' branches'+(c.savedBy?(' · '+esc(c.savedBy)):'')+'</span>';d.onclick=function(){loadComp(c.name);};L.appendChild(d);});
     }).catch(function(){L.innerHTML='<div class="empty">couldn’t reach the server.</div>';});
   };
-  function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;var c=j.composition;
+  function applyComposition(c){ if(!c)return;
     N.length=0;for(var k in byId)delete byId[k];
-    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
+    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
     E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
-    loader.classList.remove('show');select(null);layout();buildLegend();updateStat();sifu('📂 loaded <b>'+esc((c.meta&&c.meta.title)||nm)+'</b>');
-  }).catch(function(){sifu('load failed');});}
+    select(null);layout();buildLegend();updateStat();}
+  function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}
+  // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
+  document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>. this is June’s frame, as a field.'); }); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
 
   var sifuEl=document.getElementById('sifu'),sifuT=null;
