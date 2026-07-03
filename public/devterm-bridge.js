@@ -43,7 +43,7 @@
     return;
   }
 
-  var ROOM = 'devterm', since = 0, log = [], bodyEl = null, lastReply = '', started = false;
+  var ROOM = 'devterm', since = 0, log = [], seen = {}, bodyEl = null, lastReply = '', started = false;
   // ── the "remote enter" pulse — both ends of the seam light up when a message crosses ──
   function beep(hz){ try { var a = new (window.AudioContext||window.webkitAudioContext)(); var o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz||660; o.type='sine'; o.connect(g); g.connect(a.destination); g.gain.value = 0.06; o.start(); setTimeout(function(){ try { o.stop(); a.close&&a.close(); } catch(e){} }, 120); } catch(e){} }
   function flashTab(strong){
@@ -55,12 +55,20 @@
   function pulse(strong){ flashTab(strong); beep(strong ? 988 : 620); }   // send = soft blue blip · reply = gold "remote enter"
   function briefToast(m){ var t = document.getElementById('wt-br-toast'); if (!t){ t = document.createElement('div'); t.id='wt-br-toast'; t.style.cssText='position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:1000001;background:rgba(18,12,5,.97);border:1px solid #ffd86a;color:#ffe8d2;padding:6px 12px;border-radius:9px;font:12px system-ui;opacity:0;transition:.2s;pointer-events:none;'; document.body.appendChild(t); } t.textContent=m; t.style.opacity='1'; clearTimeout(t._x); t._x=setTimeout(function(){ t.style.opacity='0'; }, 1800); }
 
-  function post(text){ if (!text) return; fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
-    .then(function(r){ return r.json(); }).then(function(){ log.push({ from:'user', text:text }); pulse(false); render(); }).catch(function(){}); }
+  // ── status indicator: ● live · ✓ sent · … thinking (awaiting reply) · ⏎ received ──
+  var awaiting = false, statusEl = null;
+  function setStatus(txt, color){ if (statusEl){ statusEl.textContent = txt; statusEl.style.color = color || '#37e06a'; } }
+  // post -> inbox; no optimistic echo — poll() reflects it (with its real id) so nothing duplicates
+  function post(text){ if (!text) return; setStatus('✓ sent', '#ffb84d');
+    fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
+    .then(function(r){ return r.json(); }).then(function(){ awaiting = true; setStatus('… thinking', '#ffd86a'); pulse(false); poll(); }).catch(function(){ setStatus('✗ send failed', '#ff5a5a'); }); }
+  // MEMORY: since=0 on load backfills the FULL persisted conversation (your msgs + mine, incl. the
+  // images/links) from the server inbox (merlin-inbox.json) — survives reload + other devices. Deduped by id.
   function poll(){ fetch('/api/merlin/poll?room='+ROOM+'&since='+since, { cache:'no-store' })
-    .then(function(r){ return r.json(); }).then(function(j){ if (!j) return; var was = since; if (j.lastId) since = j.lastId; var got = false;
-      (j.msgs||[]).forEach(function(m){ if (m.from === 'merlin'){ log.push({ from:'merlin', text:m.text }); lastReply = m.text; got = true; } });
-      if (got && started){ pulse(true); briefToast('⏎ dev-AI replied'); }   // the remote-enter effect on arrival (not on the first backfill)
+    .then(function(r){ return r.json(); }).then(function(j){ if (!j) return; if (j.lastId) since = j.lastId; var gotReply = false;
+      (j.msgs||[]).forEach(function(m){ if (!m || seen[m.id]) return; seen[m.id] = 1; log.push({ id:m.id, from:m.from, text:m.text }); if (m.from === 'merlin'){ lastReply = m.text; gotReply = true; } });
+      while (log.length > 80) log.shift();
+      if (gotReply && started){ pulse(true); briefToast('⏎ dev-AI replied'); awaiting = false; setStatus('⏎ received', '#ffd86a'); setTimeout(function(){ if (!awaiting) setStatus('● live'); }, 1600); }   // remote-enter only on genuinely new replies, not the load backfill
       started = true; render(); }).catch(function(){}); }
 
   function attach(){
@@ -95,11 +103,12 @@
       '.br-bar{display:flex;gap:6px;padding:6px 8px 0;}' +
       '.br-bar button{cursor:pointer;font:700 11px system-ui;background:#1a1207;color:#ffdcae;border:1px solid #5a3f1c;border-radius:7px;padding:5px 8px;}' +
       '</style>' +
-      '<div class="br-wrap"><div class="br-bar"><button class="cp">⧉ copy last reply</button></div>' +
+      '<div class="br-wrap"><div class="br-bar"><span class="br-status" style="font:700 11px system-ui;color:#37e06a;align-self:center;margin-right:auto">● live</span><button class="cp">⧉ copy last reply</button></div>' +
       '<div class="br-log"></div><div class="br-in">' +
       '<button class="clip" title="attach a screenshot/image for the AI">📎</button>' +
       '<textarea placeholder="message the dev-AI… (async: the heartbeat surfaces it, the reply lands here)"></textarea>' +
       '<button class="snd">➤</button></div></div>';
+    statusEl = panel.querySelector('.br-status'); setStatus(awaiting ? '… thinking' : '● live', awaiting ? '#ffd86a' : '#37e06a');
     var ta = panel.querySelector('textarea');
     function fire(){ var t = ta.value.trim(); if (!t) return; post(t); ta.value=''; }
     panel.querySelector('.snd').addEventListener('click', fire);
