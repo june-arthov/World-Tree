@@ -43,12 +43,25 @@
     return;
   }
 
-  var ROOM = 'devterm', since = 0, log = [], bodyEl = null, lastReply = '';
+  var ROOM = 'devterm', since = 0, log = [], bodyEl = null, lastReply = '', started = false;
+  // ── the "remote enter" pulse — both ends of the seam light up when a message crosses ──
+  function beep(hz){ try { var a = new (window.AudioContext||window.webkitAudioContext)(); var o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz||660; o.type='sine'; o.connect(g); g.connect(a.destination); g.gain.value = 0.06; o.start(); setTimeout(function(){ try { o.stop(); a.close&&a.close(); } catch(e){} }, 120); } catch(e){} }
+  function flashTab(strong){
+    var t = document.querySelector('#wt-tabs .tab[data-id="bridge"]');   // the 🔮 tab in the top menu (felt even if the panel is closed)
+    if (t){ t.style.transition = 'box-shadow .12s, transform .12s'; t.style.boxShadow = strong ? '0 0 18px 4px #ffd86a' : '0 0 11px 2px #6fd8ff'; t.style.transform = 'scale(1.08)';
+      setTimeout(function(){ t.style.boxShadow = ''; t.style.transform = ''; }, 680); }
+    if (bodyEl){ bodyEl.style.transition = 'box-shadow .12s'; bodyEl.style.boxShadow = strong ? 'inset 0 0 40px rgba(255,216,106,.35)' : 'inset 0 0 30px rgba(111,216,255,.25)'; setTimeout(function(){ bodyEl.style.boxShadow = ''; }, 680); }
+  }
+  function pulse(strong){ flashTab(strong); beep(strong ? 988 : 620); }   // send = soft blue blip · reply = gold "remote enter"
+  function briefToast(m){ var t = document.getElementById('wt-br-toast'); if (!t){ t = document.createElement('div'); t.id='wt-br-toast'; t.style.cssText='position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:1000001;background:rgba(18,12,5,.97);border:1px solid #ffd86a;color:#ffe8d2;padding:6px 12px;border-radius:9px;font:12px system-ui;opacity:0;transition:.2s;pointer-events:none;'; document.body.appendChild(t); } t.textContent=m; t.style.opacity='1'; clearTimeout(t._x); t._x=setTimeout(function(){ t.style.opacity='0'; }, 1800); }
+
   function post(text){ if (!text) return; fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
-    .then(function(r){ return r.json(); }).then(function(){ log.push({ from:'user', text:text }); render(); }).catch(function(){}); }
+    .then(function(r){ return r.json(); }).then(function(){ log.push({ from:'user', text:text }); pulse(false); render(); }).catch(function(){}); }
   function poll(){ fetch('/api/merlin/poll?room='+ROOM+'&since='+since, { cache:'no-store' })
-    .then(function(r){ return r.json(); }).then(function(j){ if (!j) return; if (j.lastId) since = j.lastId;
-      (j.msgs||[]).forEach(function(m){ if (m.from === 'merlin'){ log.push({ from:'merlin', text:m.text }); lastReply = m.text; } }); render(); }).catch(function(){}); }
+    .then(function(r){ return r.json(); }).then(function(j){ if (!j) return; var was = since; if (j.lastId) since = j.lastId; var got = false;
+      (j.msgs||[]).forEach(function(m){ if (m.from === 'merlin'){ log.push({ from:'merlin', text:m.text }); lastReply = m.text; got = true; } });
+      if (got && started){ pulse(true); briefToast('⏎ dev-AI replied'); }   // the remote-enter effect on arrival (not on the first backfill)
+      started = true; render(); }).catch(function(){}); }
 
   function attach(){
     var inp = document.createElement('input'); inp.type='file'; inp.accept='image/*';
