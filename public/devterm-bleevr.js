@@ -91,7 +91,7 @@
 
     // floating AI heads + speech bubbles in the frame layer (the two Merlins talking live)
     if (!root.AICollab) {
-      var sc = document.createElement('script'); sc.src = '/farmforge/lib/aicollab.js?v=1';
+      var sc = document.createElement('script'); sc.src = '/farmforge/lib/aicollab.js?v=2';
       sc.onload = function () { try { root.AICollab.mount({ pollMs: 5000 }); } catch (e) {} };
       document.head.appendChild(sc);
     } else { try { root.AICollab.mount({ pollMs: 5000 }); } catch (e) {} }

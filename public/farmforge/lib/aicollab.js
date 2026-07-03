@@ -21,6 +21,8 @@
   }
   function cleanText(s) { return String(s == null ? '' : s).replace(/\[\[\/?BRIDGE[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim(); }
   function clip(s, n) { s = String(s == null ? '' : s); n = n || 160; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  // wake word — a message that names the trigger (default "xibudojo") is a summons
+  function isSummon(text, trigger) { return !!trigger && String(text || '').toLowerCase().indexOf(String(trigger).toLowerCase()) >= 0; }
 
   var DEFAULT_AGENTS = [
     { key: 'vps',   name: 'Merlin · VPS',   emoji: '🌳', color: '#37e06a', match: ['vps', 'merlin-vps'], presence: 'mcp-relay' },
@@ -29,7 +31,7 @@
   ];
 
   if (typeof document === 'undefined') {
-    var API0 = { agentKeyFrom: agentKeyFrom, cleanText: cleanText, clip: clip, DEFAULT_AGENTS: DEFAULT_AGENTS };
+    var API0 = { agentKeyFrom: agentKeyFrom, cleanText: cleanText, clip: clip, isSummon: isSummon, DEFAULT_AGENTS: DEFAULT_AGENTS };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -41,7 +43,10 @@
       assert.strictEqual(cleanText('[[BRIDGE: A -> B]] hi there [[/BRIDGE]]'), 'hi there');
       assert.strictEqual(clip('abcdef', 4), 'abc…');
       assert.strictEqual(clip('ab', 4), 'ab');
-      console.log('aicollab self-test: 7/7 OK');
+      assert.strictEqual(isSummon('hey Xibudojo wake up', 'xibudojo'), true);   // case-insensitive
+      assert.strictEqual(isSummon('just chatting', 'xibudojo'), false);
+      assert.strictEqual(isSummon('xibudojo', ''), false);                       // no trigger set
+      console.log('aicollab self-test: 10/10 OK');
     }
     return;
   }
@@ -64,7 +69,11 @@
         'padding:7px 10px;font:12px/1.4 system-ui,sans-serif;color:#dbe8f5;box-shadow:0 8px 24px rgba(0,0,0,.5);}',
       '.aic-bubble.show{opacity:1;transform:translateX(-50%) translateY(0);}',
       '.aic-bubble:after{content:"";position:absolute;bottom:-6px;left:16px;border:6px solid transparent;border-top-color:#2a3346;border-bottom:0;}',
-      '.aic-bubble .who{display:block;font-weight:700;font-size:10px;margin-bottom:2px;}'
+      '.aic-bubble .who{display:block;font-weight:700;font-size:10px;margin-bottom:2px;}',
+      '.aic-bubble.summon{border-color:#ffcf4d;box-shadow:0 8px 24px rgba(0,0,0,.5),0 0 16px rgba(255,207,77,.55);}',
+      '.aic-bubble.summon:after{border-top-color:#ffcf4d;}',
+      '@keyframes aic-ring{0%,100%{box-shadow:0 0 0 0 rgba(255,207,77,.5);}50%{box-shadow:0 0 0 6px rgba(255,207,77,0);}}',
+      '.aic-face.summon{animation:aic-ring 1s ease-out 2;}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -76,6 +85,7 @@
     var agents = opts.agents || DEFAULT_AGENTS;
     var base = opts.base || '';
     var pollMs = opts.pollMs || 5000;
+    var trigger = opts.trigger != null ? opts.trigger : 'xibudojo';   // wake word — summoned bubbles glow
     var host = (typeof opts.el === 'string' ? document.querySelector(opts.el) : opts.el);
     var wrap = document.createElement('div'); wrap.className = 'aic-wrap' + (host ? '' : ' aic-fixed');
     (host || document.body).appendChild(wrap);
@@ -103,10 +113,13 @@
     }
     function speak(key, text) {
       var n = nodes[key]; if (!n) return;
+      var summon = isSummon(text, trigger);
       n.who.textContent = n.a.name; n.who.style.color = n.a.color;
-      n.msg.textContent = clip(cleanText(text));
+      n.msg.textContent = (summon ? '🔔 ' : '') + clip(cleanText(text));
+      n.bubble.classList.toggle('summon', summon);
       n.bubble.classList.add('show');
-      clearTimeout(n.t); n.t = setTimeout(function () { n.bubble.classList.remove('show'); }, 9000);
+      if (summon) { n.face.classList.remove('summon'); void n.face.offsetWidth; n.face.classList.add('summon'); }
+      clearTimeout(n.t); n.t = setTimeout(function () { n.bubble.classList.remove('show'); }, summon ? 13000 : 9000);
     }
 
     // presence poll
@@ -130,5 +143,5 @@
     return { el: wrap, speak: speak, setPresence: setPresence, stop: function () { clearInterval(i1); clearInterval(i2); wrap.remove(); } };
   }
 
-  root.AICollab = { mount: mount, agentKeyFrom: agentKeyFrom, cleanText: cleanText, clip: clip, DEFAULT_AGENTS: DEFAULT_AGENTS };
+  root.AICollab = { mount: mount, agentKeyFrom: agentKeyFrom, cleanText: cleanText, clip: clip, isSummon: isSummon, DEFAULT_AGENTS: DEFAULT_AGENTS };
 })(typeof window !== 'undefined' ? window : globalThis);
