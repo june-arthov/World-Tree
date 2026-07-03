@@ -87,13 +87,13 @@ VR via handkit — never a parallel engine. Share the 2D v0 now to test with peo
 - **SG0 — v0. ✅ SHIPPED — artifact + LIVE ON SITE at `/skygraph/`.** Mythos-dressed (starfield + World-Tree glow, JUNA/MARK roots, the Council strip w/ TTS, the 7-realm lens). A self-contained 2D canvas editor mapping the real
   project (scapes/systems/framework/POEM + Juna/Mark lanes): drag, inspect, rename, add/fork, flow
   splines, category filter. The thing to share + discuss.
-- **SG1 — `nodegraph.js` (the lib).** Extract v0's engine into a reusable r128/canvas+DOM lib: pure
+- **SG1 — `nodegraph.js` (the lib). ✅ SHIPPED (3D engine; DevField v0 mounts it).** Extract v0's engine into a reusable r128/canvas+DOM lib: pure
   `ringPos/nodeColor/flowArrow/hitTest`, renders any noda-shaped `{nodes,links}`. This IS DevField DF1.
 - **SG2 — `public/skygraph/` sub-app on the devterm page.** Loads the project map (a generated
   `skygraph.json` from the repo structure) + any noda scape. Edit/add/fork; save back to JSON.
 - **SG3 — Loom multiplayer co-edit. ✅ SHIPPED.** Register a `skynode` resource; `Loom.live` publishes node moves/
   adds/edits; two people shape the same field (Mark's lane — share-first). 2-socket + 2-browser proof.
-- **SG4 — VR grab-edit.** Mount `nodegraph` in a scape; nodes = `handkit` grabbables (id=node id);
+- **SG4 — VR grab-edit.** (nodes are handkit grabbables now — nodegraph userData.grab+id ready; needs a scape mount + Loom publish.) Mount `nodegraph` in a scape; nodes = `handkit` grabbables (id=node id);
   grab → move → `Loom.live.publish`. The spatial payoff.
 - **SG5 — wishtree + data indicators inside. 🌱 status pips SHIPPED (live rooms pulse); wishtree-in-graph still ahead.** `wishtree` nodes live in the graph (answer = plant a
   fork); each node shows its `data.status` (Percy's pointable scorecard).

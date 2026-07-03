@@ -153,7 +153,7 @@ Safe options, cheapest→richest:
 
 ## 7. Phased plan (each phase: small · self-tested · eyecheck · gate · commit · poem)
 
-- **DF1 — `nodegraph.js` (the layout lib).** A tiny reusable force/ring layout over r128: pure
+- **DF1 — `nodegraph.js` (the layout lib). ✅ SHIPPED (3D engine + /devfield/ v0).** A tiny reusable force/ring layout over r128: pure
   helpers (`ringPos(tier,i,n)`, `nodeColor(status)`, `nodeScale(metric)`, one lightweight
   spring/repulse step) with a node self-test. No fetch, no DOM. Renders spheres + line links from a
   noda-shaped JSON. Reuse `mindmap`'s sync/grab seam.

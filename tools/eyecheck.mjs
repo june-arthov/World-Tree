@@ -22,7 +22,7 @@ const CHROME = process.env.CHROME || '/usr/bin/chromium';
 const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
 // every three.js scape under public/ (loads three.min.js); `all` or no-arg sweeps them all
 const DOM_OK = ['voices', 'myscape', 'command'];   // 2D DOM pages (no 3D canvas) — pass on console-clean
-const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater'];
+const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater', 'devfield'];
 const argv = process.argv.slice(2).filter(a => a !== 'all');
 const SCAPES = argv.length ? argv : ALL;
 try { mkdirSync(SHOTDIR, { recursive: true }); } catch (e) { /* ok */ }

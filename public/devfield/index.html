@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🛰 DevField — the project as a 3D field</title>
+<style>
+  :root{ --ink:#dbe8f5; --muted:#8296b0; --line:#1b2a3e; --accent:#36e6ff; --mono:ui-monospace,Menlo,monospace; --ui:system-ui,-apple-system,sans-serif; }
+  *{box-sizing:border-box;} html,body{height:100%;margin:0;overflow:hidden;background:#05080f;color:var(--ink);font-family:var(--ui);-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;display:block;touch-action:none;}
+  #bar{position:fixed;top:0;left:0;right:0;z-index:8;display:flex;align-items:baseline;gap:14px;padding:11px 16px;background:linear-gradient(180deg,rgba(11,20,36,.92),transparent);pointer-events:none;}
+  #bar .mark{font-family:var(--mono);font-weight:700;letter-spacing:.22em;text-transform:uppercase;background:linear-gradient(90deg,#36e6ff,#9effa0,#c08bff);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:15px;}
+  #bar .thesis{font-size:12px;color:var(--muted);font-style:italic;}
+  #bar .acts{margin-left:auto;pointer-events:auto;display:flex;gap:8px;}
+  button{font-family:var(--mono);font-size:11px;color:var(--ink);background:#122032;border:1px solid var(--line);border-radius:8px;padding:7px 11px;cursor:pointer;}
+  button:hover{border-color:var(--accent);color:var(--accent);}
+  #insp{position:fixed;top:52px;right:12px;z-index:9;width:min(88vw,280px);background:rgba(10,17,30,.95);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform:translateX(calc(100% + 20px));transition:transform .26s cubic-bezier(.2,.8,.2,1);}
+  #insp.show{transform:none;}
+  #insp .chip{display:inline-flex;gap:6px;align-items:center;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid var(--line);}
+  #insp h3{margin:10px 0 4px;font-size:17px;} #insp .note{font-size:13px;color:#b9c9dc;line-height:1.5;margin:0 0 10px;}
+  #insp .sub{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:10px 0 5px;}
+  #insp .drow{display:flex;gap:8px;font-size:12px;margin-bottom:3px;} #insp .drow span:first-child{color:var(--muted);min-width:80px;}
+  #insp .drow span:last-child{font-family:var(--mono);font-size:11px;} #insp a{color:var(--accent);text-decoration:none;font-size:12px;}
+  #insp .x{position:absolute;top:10px;right:12px;cursor:pointer;color:var(--muted);background:none;border:none;font-size:15px;}
+  #hint{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:8;font-family:var(--mono);font-size:11px;color:var(--muted);background:rgba(8,14,26,.6);border-radius:9px;padding:6px 12px;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><div class="mark">🛰 DevField</div><div class="thesis">June's project, as a 3D field · drag to orbit · click a node</div>
+  <div class="acts"><button id="reload">↻ refresh</button></div></div>
+<div id="insp"><button class="x" id="ix">✕</button><span class="chip" id="ichip"></span><h3 id="iname"></h3><div class="note" id="inote"></div><div id="idetail"></div></div>
+<div id="hint">🛰 the live project — rooms glow green when a dreamer is inside</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/identity.js?v=1"></script>
+<script src="/farmforge/lib/projectbridge.js?v=4"></script>
+<script src="/farmforge/lib/nodegraph.js?v=1"></script>
+<script>
+(function(){
+  "use strict";
+  var scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x05080f,0.03);
+  var cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,200);
+  var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+  scene.add(new THREE.HemisphereLight(0xbfd8ff,0x101828,1.1));
+  var grid=new THREE.GridHelper(24,24,0x1c3350,0x0e1c30); grid.position.y=-0.6; scene.add(grid);
+  // starfield
+  (function(){var g=new THREE.BufferGeometry(),p=[];for(var i=0;i<400;i++){p.push((Math.random()-0.5)*120,(Math.random()-0.2)*60,(Math.random()-0.5)*120);}g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x6fd8ff,size:0.14,transparent:true,opacity:0.5})));})();
+
+  var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:'');
+  function mineId(){ return MINE; }
+  var ng=Nodegraph.mount(THREE,{scene:scene,camera:function(){return cam;},span:7,mine:mineId,onSelect:showNode});
+
+  // orbit camera (spherical around origin)
+  var az=0.7, pol=1.0, rad=16, tgt=new THREE.Vector3(0,0.5,0);
+  function place(){ cam.position.set(tgt.x+rad*Math.sin(pol)*Math.cos(az), tgt.y+rad*Math.cos(pol), tgt.z+rad*Math.sin(pol)*Math.sin(az)); cam.lookAt(tgt); }
+  place();
+  var cv=document.getElementById('c'), drag=null, moved=false;
+  cv.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY};moved=false;});
+  cv.addEventListener('pointermove',function(e){ if(!drag)return; var dx=e.clientX-drag.x,dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>3)moved=true; az-=dx*0.006; pol=Math.max(0.25,Math.min(1.5,pol-dy*0.006)); drag={x:e.clientX,y:e.clientY}; place(); });
+  cv.addEventListener('pointerup',function(e){ if(drag&&!moved)pick(e); drag=null; });
+  cv.addEventListener('wheel',function(e){ e.preventDefault(); rad=Math.max(6,Math.min(40,rad*(e.deltaY<0?0.9:1.1))); place(); },{passive:false});
+
+  var _ray=new THREE.Raycaster();
+  function pick(e){ var r=cv.getBoundingClientRect(); var nx=((e.clientX-r.left)/r.width)*2-1, ny=-((e.clientY-r.top)/r.height)*2+1; _ray.setFromCamera({x:nx,y:ny},cam); if(!ng.raycast(_ray)) hideNode(); }
+
+  var insp=document.getElementById('insp');
+  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,'');}
+  function showNode(n){
+    var col=Nodegraph.catColor(n.cat);
+    var ch=document.getElementById('ichip'); ch.textContent=(n.type||n.cat); ch.style.color=col; ch.style.borderColor=col+'66';
+    document.getElementById('iname').textContent=(n.owner&&(n.owner===MINE||(window.Identity&&Identity.label(n.owner)===MYHANDLE))?'👑 ':'')+esc(n.label);
+    document.getElementById('inote').textContent=esc(n.note||'');
+    var d=document.getElementById('idetail'); d.innerHTML='';
+    if(n.detail&&n.detail.length){ d.innerHTML='<div class="sub">Detail</div>'+n.detail.map(function(r){return '<div class="drow"><span>'+esc(r.label)+'</span><span>'+esc(r.value)+'</span></div>';}).join('');
+      if(n.open)d.innerHTML+='<a href="'+esc(n.open)+'" style="display:inline-block;margin-top:8px">🏛 open in dashboard ↗</a>'; }
+    insp.classList.add('show');
+  }
+  function hideNode(){ insp.classList.remove('show'); }
+  document.getElementById('ix').onclick=hideNode;
+
+  function load(){ Projectbridge.load(function(g){ ng.setData(g||{nodes:[],links:[]}); }); }
+  document.getElementById('reload').onclick=load; load();
+  setInterval(load, 15000);   // breathe: live occupancy refresh
+
+  var clock=new THREE.Clock();
+  renderer.setAnimationLoop(function(){ ng.update(clock.getDelta()); renderer.render(scene,cam); });
+  window.addEventListener('resize',function(){ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+})();
+</script>
+<script src="/farmforge/lib/loomfeed.js?v=2"></script>
+<script src="/farmforge/lib/wishbutton.js?v=1"></script>
+</body>
+</html>
