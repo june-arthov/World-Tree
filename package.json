@@ -10,7 +10,8 @@
     "lint:all": "eslint .",
     "test": "node --test test/",
     "gate": "npm run lint && npm test",
-    "eyecheck": "node tools/eyecheck.mjs"
+    "eyecheck": "node tools/eyecheck.mjs",
+    "bridge-check": "node tools/bridge-check.cjs"
   },
   "keywords": [
     "gamedev",

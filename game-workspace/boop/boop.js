@@ -157,6 +157,16 @@ function main() {
   if (seeds.length) md += ` · 🌰 ${seeds.length} seed${seeds.length > 1 ? 's' : ''} held back (placeholders, not yet quests)`;
   md += `. BOOP is a curator — it organises wishes into quests; it does not edit code. Pick a quest, build it live, verify, commit.*\n`;
 
+  // 🌉 bridge pulse — read-only probe of the BLEEVR desktop<->web<->VPS bridge (bounded, never throws)
+  let bridge = null;
+  try { bridge = JSON.parse(execSync('node tools/bridge-check.cjs --json', { cwd: ROOT, timeout: 15000 }).toString()); }
+  catch (e) { try { bridge = e.stdout ? JSON.parse(e.stdout.toString()) : null; } catch (_) { bridge = null; } }
+  if (bridge && bridge.checks) {
+    md += `\n---\n## 🌉 Bridge pulse — ${bridge.overall}\n`;
+    for (const c of bridge.checks) md += `- ${c.ok ? '🟢' : (c.warnOnly ? '🟡' : '🔴')} **${c.label}** — ${c.detail}\n`;
+    md += `\n`;
+  }
+
   fs.writeFileSync(path.join(BOOP, 'quest-board.md'), md);
   fs.writeFileSync(path.join(BOOP, 'quest-board.json'), JSON.stringify({
     cycle: cyc, stamp, total: wishes.length, koan, seeds: seeds.length,
@@ -164,10 +174,11 @@ function main() {
     meetingCount: meetingWishes.length,
     realms: REALMS.map(r => ({ key: r.key, name: r.name, glyph: r.glyph, count: board[r.key].length })),
     next: nextWish ? { title: nextWish.title, priority: nextWish.priority, realm: realmOf(nextWish).key, meeting: !!nextWish.meeting } : null,
+    bridge: bridge ? { overall: bridge.overall, checks: bridge.checks.map(c => ({ key: c.key, ok: c.ok })) } : null,
   }, null, 2));
 
   fs.appendFileSync(path.join(BOOP, 'boop-log.md'),
-    `- ${stamp} — 🌀 boop #${cyc}: ${wishes.length} wishes → ${fullest.r.glyph}${fullest.r.name} fullest (${fullest.n}); next «${nextWish ? nextWish.title : '—'}». 🪶 ${koan}\n`);
+    `- ${stamp} — 🌀 boop #${cyc}: ${wishes.length} wishes → ${fullest.r.glyph}${fullest.r.name} fullest (${fullest.n}); next «${nextWish ? nextWish.title : '—'}»${bridge ? ` · 🌉 ${bridge.overall}` : ''}. 🪶 ${koan}\n`);
 
   // breadcrumb to the session journal every 4th boop (avoid spam)
   if (cyc % 4 === 1) {
