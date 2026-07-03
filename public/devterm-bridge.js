@@ -58,10 +58,20 @@
   // ── status indicator: ● live · ✓ sent · … thinking (awaiting reply) · ⏎ received ──
   var awaiting = false, statusEl = null;
   function setStatus(txt, color){ if (statusEl){ statusEl.textContent = txt; statusEl.style.color = color || '#37e06a'; } }
-  // post -> inbox; no optimistic echo — poll() reflects it (with its real id) so nothing duplicates
+  // post -> inbox; no optimistic echo — poll() reflects it (with its real id) so nothing duplicates.
+  // Then fire the real-time @merlin (/api/merlin/ask) for an INSTANT reply so "thinking" never hangs;
+  // the reply is persisted via /respond (memory) and poll() renders it + pulses. (Instant reply is the
+  // canned Merlin fallback until ANTHROPIC_API_KEY is set in .env, then it becomes real Claude.)
   function post(text){ if (!text) return; setStatus('✓ sent', '#ffb84d');
     fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
-    .then(function(r){ return r.json(); }).then(function(){ awaiting = true; setStatus('… thinking', '#ffd86a'); pulse(false); poll(); }).catch(function(){ setStatus('✗ send failed', '#ff5a5a'); }); }
+    .then(function(r){ return r.json(); }).then(function(){ awaiting = true; setStatus('… thinking', '#ffd86a'); pulse(false); poll(); askMerlin(text); }).catch(function(){ setStatus('✗ send failed', '#ff5a5a'); }); }
+  function askMerlin(text){
+    if (/^📸/.test(text)) return;   // images go to the dev-AI to look at, not the text model
+    fetch('/api/merlin/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, username: 'scroll' }) })
+      .then(function(r){ return r.json(); }).then(function(j){ if (j && j.text){
+        fetch('/api/merlin/respond', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: j.text, room: ROOM }) }).then(function(){ poll(); }); } })
+      .catch(function(){});
+  }
   // MEMORY: since=0 on load backfills the FULL persisted conversation (your msgs + mine, incl. the
   // images/links) from the server inbox (merlin-inbox.json) — survives reload + other devices. Deduped by id.
   function poll(){ fetch('/api/merlin/poll?room='+ROOM+'&since='+since, { cache:'no-store' })
