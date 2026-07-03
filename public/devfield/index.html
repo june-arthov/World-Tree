@@ -40,7 +40,7 @@
 <div id="termpanel"><div class="tbar"><span>🖥 <b>DevTerm</b> · your own authed console (same-origin, plan-29)</span><span class="x" id="termx">▾ close</span></div><iframe id="termif" title="devterm"></iframe></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/identity.js?v=1"></script>
-<script src="/farmforge/lib/projectbridge.js?v=4"></script>
+<script src="/farmforge/lib/projectbridge.js?v=5"></script>
 <script src="/farmforge/lib/nodegraph.js?v=2"></script>
 <script>
 (function(){
@@ -102,7 +102,7 @@
   if(_member) termbtn.style.display='';
   function toggleTerm(){ var s=!termpanel.classList.contains('show'); if(s&&!termif.src)termif.src='/devterm/'; termpanel.classList.toggle('show',s); }
   termbtn.onclick=toggleTerm; document.getElementById('termx').onclick=function(){termpanel.classList.remove('show');};
-  function load(){ Projectbridge.load(function(g){ ng.setData(g||{nodes:[],links:[]}); applySaved(); }); }
+  function load(){ Projectbridge.loadFull(function(g){ ng.setData(g||{nodes:[],links:[]}); applySaved(); }); }
   document.getElementById('reload').onclick=load; load();
   setInterval(load, 15000);   // breathe: live occupancy refresh
 

@@ -51,7 +51,33 @@
       .catch(function () { cb && cb(null); });
   }
 
-  var API = { roomsToGraph: roomsToGraph, ringXY: ringXY, load: load };
+  // DF-safe-1 — the machine's VITALS as nodes, from our own read-only endpoints (no secrets, no shell):
+  // /api/health + /api/public/online. Domain -> server -> ws hub, each with live status.
+  function fmtUptime(sec) { sec = +sec || 0; return sec < 3600 ? (Math.round(sec / 60) + 'm') : ((sec / 3600).toFixed(1) + 'h'); }
+  function systemNodes(health, online) {
+    health = health || {}; online = online || {}; var up = health.status === 'ok';
+    var nodes = [
+      { id: 'sys-domain', label: 'xibudojo.com', cat: 'frame', type: 'domain', status: 'live', cx: 0.5, cy: 0.14, r: 16, owner: '', note: 'the front door', files: [],
+        detail: [{ label: 'served', value: 'yes' }, { label: 'rooms', value: (health.roomCount != null ? String(health.roomCount) : '—') }] },
+      { id: 'sys-server', label: 'node:3000', cat: 'frame', type: 'service', status: up ? 'live' : 'down', cx: 0.33, cy: 0.24, r: 15, owner: '', note: 'the app server', files: ['server/'],
+        detail: [{ label: 'status', value: up ? 'ok' : 'down' }, { label: 'uptime', value: fmtUptime(health.uptimeSec) }, { label: 'node', value: health.nodeVersion || '—' }, { label: 'pid', value: (health.pid != null ? String(health.pid) : '—') }] },
+      { id: 'sys-ws', label: 'ws hub', cat: 'system', type: 'socket', status: (up || (online.sockets > 0)) ? 'live' : 'idle', cx: 0.67, cy: 0.24, r: 15, owner: '', note: 'the multiplayer wire', files: ['farmforge/lib/net.js'],
+        detail: [{ label: 'sockets', value: (online.sockets != null ? String(online.sockets) : (health.wsClients != null ? String(health.wsClients) : '—')) }, { label: 'in world', value: (online.inWorld != null ? String(online.inWorld) : '—') }] }
+    ];
+    var edges = [['project-root', 'sys-domain', 'f', 'serves'], ['sys-domain', 'sys-server', 'f', 'serves'], ['sys-server', 'sys-ws', 'f', 'live']];
+    return { nodes: nodes, edges: edges };
+  }
+  // full field = rooms + system vitals, merged
+  function loadFull(cb) {
+    if (typeof fetch === 'undefined') { cb && cb(roomsToGraph([])); return; }
+    var get = function (u) { return fetch(u).then(function (r) { return r.json(); }).catch(function () { return null; }); };
+    Promise.all([get('/api/rooms'), get('/api/health'), get('/api/public/online')]).then(function (res) {
+      var g = roomsToGraph((res[0] && res[0].rooms) || []); var sys = systemNodes(res[1], res[2]);
+      g.nodes = g.nodes.concat(sys.nodes); g.edges = g.edges.concat(sys.edges); cb && cb(g);
+    }).catch(function () { cb && cb(null); });
+  }
+
+  var API = { roomsToGraph: roomsToGraph, ringXY: ringXY, load: load, systemNodes: systemNodes, loadFull: loadFull, fmtUptime: fmtUptime };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Projectbridge = API;
 
   // ── self-test (node): `node projectbridge.js` ──
@@ -78,6 +104,13 @@
     assert.deepStrictEqual(roomsToGraph(null).edges, []);        // null-safe
     var xy = ringXY(0, 4); assert.ok(xy[0] > 0.5 && Math.abs(xy[1] - 0.5) < 0.001);   // i=0 -> +x
     assert.strictEqual(roomsToGraph([{ slug: 'x' }]).nodes[1].owner, '');             // no ownerId -> no owner
-    console.log('projectbridge self-test: 17/17 OK');
+    // DF-safe-1 — system vitals nodes
+    var sys = systemNodes({ status: 'ok', uptimeSec: 7200, nodeVersion: 'v20', pid: 42, roomCount: 5 }, { sockets: 3, inWorld: 2 });
+    assert.strictEqual(sys.nodes.length, 3);
+    assert.strictEqual(sys.nodes[1].status, 'live');                                   // server ok -> live
+    assert.strictEqual(systemNodes({ status: 'down' }, {}).nodes[1].status, 'down');   // server down -> down
+    assert.strictEqual(fmtUptime(120), '2m'); assert.strictEqual(fmtUptime(7200), '2.0h');
+    assert.strictEqual(sys.edges[0][0], 'project-root');                               // wired to the hub
+    console.log('projectbridge self-test: 22/22 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

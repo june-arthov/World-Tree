@@ -107,7 +107,7 @@ it does not open a Approach-B/C path.
 The graph wants "is this domain up? latency? which ws is live?" **without** exposing anything.
 Safe options, cheapest→richest:
 
-- **DF-safe-1 — same-origin, self-reported.** Nodes for *our own* surfaces read status from data we
+- **DF-safe-1 — same-origin, self-reported. ✅ SHIPPED (system vitals in the field).** Nodes for *our own* surfaces read status from data we
   already serve read-only: `/api/health` (200?), the scape's own `scapecheck` info, and the client's
   **own** live WS readyState (we know which room/ws *this* client holds). Zero new endpoint, zero
   secrets. Honest scope: shows *my* view of the network, not a god's-eye monitor.
