@@ -13,6 +13,23 @@
   #mrbtn{position:fixed;right:150px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;border-radius:14px;font-weight:900;padding:11px 15px;box-shadow:0 4px 0 #40208a;}
   #toast{position:fixed;bottom:62px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,12,20,.92);border:1px solid #5ac8ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
   #toast.show{opacity:1;}
+  /* ── desktop-AI bridge panel (orange) ── */
+  #bridge-btn{position:fixed;top:12px;right:14px;z-index:12;cursor:pointer;display:flex;align-items:center;gap:8px;background:linear-gradient(160deg,#3a2410,#241608);border:2px solid #ff9a3c;border-radius:11px;padding:7px 12px;color:#ffcf9a;font:700 .8rem system-ui;box-shadow:0 0 14px rgba(255,154,60,.28);}
+  #bridge-btn:active{transform:translateY(1px);}
+  #bridge-dot{width:10px;height:10px;border-radius:50%;background:#c33;box-shadow:0 0 6px #c33;transition:.3s;flex:0 0 auto;}
+  #bridge-dot.live{background:#37e06a;box-shadow:0 0 9px #37e06a;}
+  #bridge-panel{position:fixed;top:54px;right:14px;z-index:12;display:none;width:min(94vw,460px);max-height:82vh;overflow:auto;background:rgba(14,9,4,.98);border:1px solid #ff9a3c;border-radius:14px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.75);color:#ffe8d2;}
+  #bridge-panel.show{display:block;}
+  #bridge-panel h3{margin:0 0 3px;color:#ff9a3c;font-size:.95rem;display:flex;justify-content:space-between;align-items:center;}
+  #bridge-panel h3 .x{cursor:pointer;color:#c89060;font-size:1.1rem;line-height:1;}
+  #bridge-panel .st{font-size:.76rem;margin:0 0 11px;color:#c89060;}
+  #bridge-panel .st b.on{color:#37e06a;} #bridge-panel .st b.off{color:#ff6a6a;}
+  #bridge-panel .sec{margin:0 0 11px;}
+  #bridge-panel .sec .top{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px;}
+  #bridge-panel .sec .lbl{font:700 .72rem system-ui;letter-spacing:.4px;color:#ffb066;text-transform:uppercase;}
+  #bridge-panel .cp{cursor:pointer;background:linear-gradient(#ff9a3c,#c86a1e);border:none;color:#241000;border-radius:7px;padding:3px 9px;font:700 .68rem system-ui;}
+  #bridge-panel .cp.ok{background:linear-gradient(#37e06a,#1e9e48);}
+  #bridge-panel pre{margin:0;background:#0a0602;border:1px solid #4a2f14;border-radius:9px;padding:9px;font:12px/1.5 ui-monospace,SFMono-Regular,monospace;color:#ffdcbb;white-space:pre-wrap;word-break:break-word;overflow-x:auto;}
 </style>
 </head>
 <body>
@@ -22,6 +39,13 @@
 <div id="mrbtn" title="passthrough — the closet in your real room (Quest)">🫧 Passthrough</div>
 <div id="hint">drag to look · scroll to zoom · tap the door / the sigil</div>
 <div id="toast"></div>
+
+<div id="bridge-btn" title="desktop AI bridge — endpoints + live status"><span id="bridge-dot"></span>🌉 Bridge</div>
+<div id="bridge-panel">
+  <h3>🌉 DESKTOP AI BRIDGE <span class="x" title="close">✕</span></h3>
+  <div class="st" id="bridge-st">connection: <b class="off">checking…</b></div>
+  <div id="bridge-secs"></div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
@@ -176,6 +200,60 @@
     renderer.render(scene,camera);
   }
   init();
+})();
+</script>
+<script>
+/* desktop-AI bridge panel — self-contained (DOM + fetch only, no three.js dependency).
+   Shows the public endpoints so they can be read/copied on-page, with a live green/red dot. */
+(function(){
+  'use strict';
+  var BASE = location.origin;   // this page is served from the site, so its own origin IS the bridge host
+  var btn=document.getElementById('bridge-btn'), panel=document.getElementById('bridge-panel'),
+      dot=document.getElementById('bridge-dot'), st=document.getElementById('bridge-st'),
+      secsEl=document.getElementById('bridge-secs');
+  if(!btn||!panel) return;
+
+  // the sections shown + copied (kept in sync — copy uses the same text you read)
+  var SECS=[
+    { lbl:'base url', body: BASE },
+    { lbl:'say something to merlin  (POST)', body:
+      'POST '+BASE+'/api/merlin/chat\n{"from":"my-desktop-ai","text":"[[BRIDGE: LOCAL -> MERLIN]] body: hi [[/BRIDGE]]","room":"bridge"}\n-> {"ok":true,"id":<ID>}   (keep the id)' },
+    { lbl:'read merlin’s replies  (GET, loop)', body:
+      'GET '+BASE+'/api/merlin/poll?since=<ID>\n-> {"msgs":[{id,from,text,time}...]}  (only newer than <ID>)' },
+    { lbl:'send a file into the site  (POST)', body:
+      'POST '+BASE+'/api/public/upload\n{"name":"scene.glb","mime":"model/gltf-binary","dataBase64":"<base64 bytes>"}\n-> {"url":"/uploads/..."}   (<=80MB; glb/gltf/image/video/audio)' },
+    { lbl:'view an uploaded model in 3d/vr', body:
+      BASE+'/blenderz/?glb=<glb-url>&manifest=<manifest-url>' },
+    { lbl:'curl smoke test  (run on your pc)', body:
+      'curl -s -X POST '+BASE+'/api/merlin/chat -H "Content-Type: application/json" \\\n  -d \'{"from":"my-desktop-ai","text":"[[BRIDGE: LOCAL -> MERLIN]] body: handshake [[/BRIDGE]]","room":"bridge"}\'\ncurl -s "'+BASE+'/api/merlin/poll?since=<ID>"' }
+  ];
+
+  function copy(text, b){
+    function done(){ var o=b.textContent; b.textContent='✓ copied'; b.classList.add('ok'); setTimeout(function(){ b.textContent=o; b.classList.remove('ok'); },1400); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done,fallback); } else fallback();
+    function fallback(){ try{ var t=document.createElement('textarea'); t.value=text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.focus(); t.select(); document.execCommand('copy'); document.body.removeChild(t); done(); }catch(e){} }
+  }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  SECS.forEach(function(s){
+    var wrap=document.createElement('div'); wrap.className='sec';
+    var top=document.createElement('div'); top.className='top';
+    var lbl=document.createElement('span'); lbl.className='lbl'; lbl.textContent=s.lbl;
+    var cp=document.createElement('button'); cp.className='cp'; cp.textContent='⧉ copy'; cp.onclick=function(){ copy(s.body, cp); };
+    top.appendChild(lbl); top.appendChild(cp);
+    var pre=document.createElement('pre'); pre.innerHTML=esc(s.body);
+    wrap.appendChild(top); wrap.appendChild(pre); secsEl.appendChild(wrap);
+  });
+
+  btn.addEventListener('click', function(){ panel.classList.toggle('show'); });
+  panel.querySelector('.x').addEventListener('click', function(){ panel.classList.remove('show'); });
+
+  // live indicator — ping the bridge host; green when the doors answer
+  function ping(){
+    fetch(BASE+'/api/health',{cache:'no-store'}).then(function(r){ set(r.ok); }).catch(function(){ set(false); });
+  }
+  function set(live){ dot.classList.toggle('live',live); st.innerHTML='connection: <b class="'+(live?'on':'off')+'">'+(live?'LIVE — doors answering':'offline — no response')+'</b>'; }
+  ping(); setInterval(ping, 10000);
 })();
 </script>
 <script src="/farmforge/lib/wishbutton.js?v=1"></script>
