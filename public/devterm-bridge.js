@@ -1,0 +1,107 @@
+/* devterm-bridge.js — WS(bridge) of the Wizard Scroll (plan 43): the two-way seam to the dev-AI.
+ * A 🔮 class on the scroll that widens the terminal seam: post a message (or attach a screenshot/
+ * image) from the browser -> it lands in the merlin-inbox (/api/merlin/chat, room 'devterm'); the
+ * dev-AI reads it (in a session, or surfaced by the 20-min heartbeat) and replies via
+ * /api/merlin/respond; this panel polls /api/merlin/poll and shows the reply. Async, safe (no
+ * autonomous root-shell daemon) — user -> AI -> user. Distinct from quick in-world @merlin: this is
+ * the channel to the DEV AI with the codebase + memory.
+ *
+ * Pure helpers unanswered / esc are node-testable: `node devterm-bridge.js`.
+ */
+(function (root) {
+  'use strict';
+
+  // pure: how many user messages are awaiting a reply (from:'user' after the last from:'merlin')
+  function unanswered(msgs){
+    if (!msgs || !msgs.length) return 0;
+    var lastMerlin = -1;
+    for (var i = 0; i < msgs.length; i++) if (msgs[i] && msgs[i].from === 'merlin') lastMerlin = i;
+    var n = 0; for (var j = lastMerlin + 1; j < msgs.length; j++) if (msgs[j] && msgs[j].from === 'user') n++;
+    return n;
+  }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function mediaHtml(text){
+    return esc(text).replace(/(\/uploads\/[^\s]+|https?:\/\/[^\s]+)/g, function(u){
+      if (/\.(png|jpe?g|gif|webp)$/i.test(u)) return '<br><img src="'+u+'" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:4px">';
+      return ' <a href="'+u+'" target="_blank" style="color:#6fd8ff">'+u+'</a>';
+    });
+  }
+
+  if (typeof document === 'undefined') {
+    var API0 = { unanswered: unanswered, esc: esc, mediaHtml: mediaHtml };
+    if (typeof module !== 'undefined' && module.exports) module.exports = API0;
+    if (typeof module !== 'undefined' && require.main === module) {
+      var assert = require('assert');
+      assert.strictEqual(unanswered([]), 0);
+      assert.strictEqual(unanswered([{from:'user'},{from:'user'}]), 2);          // none answered yet
+      assert.strictEqual(unanswered([{from:'user'},{from:'merlin'}]), 0);        // answered
+      assert.strictEqual(unanswered([{from:'user'},{from:'merlin'},{from:'user'}]), 1); // one new since reply
+      assert.strictEqual(esc('<a>&'), '&lt;a&gt;&amp;');
+      assert.ok(mediaHtml('see /uploads/x.png').indexOf('<img') >= 0);
+      console.log('devterm-bridge self-test: 6/6 OK');
+    }
+    return;
+  }
+
+  var ROOM = 'devterm', since = 0, log = [], bodyEl = null, lastReply = '';
+  function post(text){ if (!text) return; fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
+    .then(function(r){ return r.json(); }).then(function(){ log.push({ from:'user', text:text }); render(); }).catch(function(){}); }
+  function poll(){ fetch('/api/merlin/poll?room='+ROOM+'&since='+since, { cache:'no-store' })
+    .then(function(r){ return r.json(); }).then(function(j){ if (!j) return; if (j.lastId) since = j.lastId;
+      (j.msgs||[]).forEach(function(m){ if (m.from === 'merlin'){ log.push({ from:'merlin', text:m.text }); lastReply = m.text; } }); render(); }).catch(function(){}); }
+
+  function attach(){
+    var inp = document.createElement('input'); inp.type='file'; inp.accept='image/*';
+    inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; var rd = new FileReader();
+      rd.onload = function(){ var b64 = String(rd.result).split(',')[1];
+        fetch('/api/public/upload', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name:f.name, mime:f.type, dataBase64:b64 }) })
+          .then(function(r){ return r.json(); }).then(function(j){ if (j && j.url) post('📸 screenshot for the dev-AI: ' + location.origin + j.url); }).catch(function(){}); };
+      rd.readAsDataURL(f); };
+    inp.click();
+  }
+
+  function render(){
+    if (!bodyEl) return; var l = bodyEl.querySelector('.br-log'); if (!l) return;
+    l.innerHTML = log.slice(-40).map(function(m){ return '<div class="br-m '+(m.from)+'"><b>'+(m.from==='merlin'?'🔮 dev-AI':'you')+'</b> '+mediaHtml(m.text)+'</div>'; }).join('')
+      || '<div style="color:#8a8f98">Send a note or a screenshot to the dev-AI. It lands in the inbox; the heartbeat surfaces it; the reply appears here.</div>';
+    l.scrollTop = l.scrollHeight;
+  }
+  function view(panel){
+    bodyEl = panel;
+    panel.innerHTML =
+      '<style>' +
+      '.br-wrap{display:flex;flex-direction:column;height:100%;}' +
+      '.br-log{flex:1;overflow:auto;padding:10px;font:13px system-ui;color:#ffe8d2;}' +
+      '.br-m{padding:6px 9px;border-radius:9px;margin:3px 0;background:rgba(255,255,255,.03);}' +
+      '.br-m.merlin{background:rgba(111,216,255,.10);} .br-m.user{background:rgba(255,184,77,.10);}' +
+      '.br-m b{color:#e8c98c;}' +
+      '.br-in{display:flex;gap:6px;padding:8px;border-top:1px solid #33260f;}' +
+      '.br-in textarea{flex:1;background:#120c05;color:#ffe8d2;border:1px solid #5a3f1c;border-radius:8px;padding:8px;font:13px system-ui;resize:none;height:44px;}' +
+      '.br-in button{cursor:pointer;border:none;border-radius:8px;padding:0 12px;font:800 14px system-ui;background:linear-gradient(#6fd8ff,#2b7fd0);color:#042634;}' +
+      '.br-in .clip{background:#1a1207;color:#ffdcae;border:1px solid #5a3f1c;}' +
+      '.br-bar{display:flex;gap:6px;padding:6px 8px 0;}' +
+      '.br-bar button{cursor:pointer;font:700 11px system-ui;background:#1a1207;color:#ffdcae;border:1px solid #5a3f1c;border-radius:7px;padding:5px 8px;}' +
+      '</style>' +
+      '<div class="br-wrap"><div class="br-bar"><button class="cp">⧉ copy last reply</button></div>' +
+      '<div class="br-log"></div><div class="br-in">' +
+      '<button class="clip" title="attach a screenshot/image for the AI">📎</button>' +
+      '<textarea placeholder="message the dev-AI… (async: the heartbeat surfaces it, the reply lands here)"></textarea>' +
+      '<button class="snd">➤</button></div></div>';
+    var ta = panel.querySelector('textarea');
+    function fire(){ var t = ta.value.trim(); if (!t) return; post(t); ta.value=''; }
+    panel.querySelector('.snd').addEventListener('click', fire);
+    ta.addEventListener('keydown', function(e){ if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); fire(); } });
+    panel.querySelector('.clip').addEventListener('click', attach);
+    panel.querySelector('.cp').addEventListener('click', function(){ if (lastReply && navigator.clipboard) navigator.clipboard.writeText(lastReply).catch(function(){}); });
+    render();
+  }
+
+  function mount(){
+    setInterval(poll, 6000); poll();
+    function reg(){ if (root.DevtermTabs){ root.DevtermTabs.add({ id:'bridge', icon:'🔮', label:'Ask AI', title:'the two-way seam to the dev-AI (async via the inbox + heartbeat)', onOpen: view }); } else setTimeout(reg, 500); }
+    reg();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+
+  root.DevtermBridge = { mount: mount, view: view, post: post, unanswered: unanswered, esc: esc, mediaHtml: mediaHtml };
+})(typeof window !== 'undefined' ? window : globalThis);

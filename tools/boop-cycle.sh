@@ -19,8 +19,15 @@ bash tools/slopcheck.sh   >/dev/null 2>&1 && SLOP="🟢" || SLOP="🔴"
 WISHES=$(curl -s --max-time 8 http://127.0.0.1:3000/api/wishlist 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{var w=(JSON.parse(d).wishes)||[];console.log(w.filter(function(x){return x.status!=="dispatched"&&x.status!=="done";}).length);}catch(e){console.log("?");}});' 2>/dev/null)
 [ -z "$WISHES" ] && WISHES="?"
 
-# 4) record to POEM (the "add to poem if yes" — and also if no, so a 🔴 is never silent)
-"$POEM" log "🌀 auto-cycle (20m): cornerstones $CORN · slop $SLOP · open-wishes $WISHES" >/dev/null 2>&1
+# 3b) BRIDGE loop-back: surface user->AI messages awaiting a reply (merlin-inbox) so the terminal
+#     sees them every cycle — the user->AI->user seam, made visible. (read-only GET)
+PENDING=$(curl -s --max-time 8 http://127.0.0.1:3000/api/merlin/inbox 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{var m=(JSON.parse(d).msgs)||[];var last=-1;for(var i=0;i<m.length;i++)if(m[i].from==="merlin")last=i;var n=0,t="";for(var j=last+1;j<m.length;j++)if(m[j].from==="user"){n++;t=m[j].text||"";}console.log(n+"|"+String(t).slice(0,80));}catch(e){console.log("0|");}});' 2>/dev/null)
+PN=${PENDING%%|*}; PT=${PENDING#*|}; [ -z "$PN" ] && PN=0
+
+# 4) record to POEM (the "add to poem if yes" — and also if no, so a 🔴 is never silent).
+#    Includes the wishlist + bridge loop-backs, so the scroll's wishes + user messages reach the terminal.
+BR=""; [ "$PN" != "0" ] && BR=" · 🔮 $PN awaiting reply: «$PT»"
+"$POEM" log "🌀 auto-cycle (20m): cornerstones $CORN · slop $SLOP · open-wishes $WISHES$BR" >/dev/null 2>&1
 
 # exit clean only when both gates hold
 [ "$CORN" = "🟢" ] && [ "$SLOP" = "🟢" ]
