@@ -59,6 +59,7 @@
       '<div class="acts">' +
       '<a href="/blenderz/" target="_blank">▸ open BLEEVR nerve center</a>' +
       '<button id="bleevr-cp">⧉ copy desktop connect (wss + token)</button>' +
+      '<button id="bleevr-reset">⟲ reset HUD layout</button>' +
       '</div>';
     document.body.appendChild(btn); document.body.appendChild(pop);
 
@@ -89,12 +90,18 @@
     }
     poll(); setInterval(function () { if (pop.classList.contains('show')) poll(); else poll(); }, 10000);
 
-    // grabbable, repositionable modules + floating AI heads in the frame layer
+    // grabbable / resizable / collapsible modules + floating AI heads in the frame layer
+    var dragrefs = [];
     function loadScript(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = cb; s.onerror = cb; document.head.appendChild(s); }
-    loadScript('/farmforge/lib/draggable.js?v=1', function () {
-      if (root.Draggable) { root.Draggable.make(btn, { key: 'devterm-b' }); root.Draggable.make(pop, { key: 'devterm-bp' }); }
+    loadScript('/farmforge/lib/draggable.js?v=2', function () {
+      if (root.Draggable) {
+        dragrefs.push(root.Draggable.make(btn, { key: 'devterm-b' }));
+        dragrefs.push(root.Draggable.make(pop, { key: 'devterm-bp', resize: true, collapse: true }));
+      }
+      var rb = document.getElementById('bleevr-reset');
+      if (rb) rb.addEventListener('click', function () { dragrefs.forEach(function (d) { if (d && d.reset) d.reset(); }); });
       loadScript('/farmforge/lib/aicollab.js?v=2', function () {
-        try { var col = root.AICollab && root.AICollab.mount({ pollMs: 5000 }); if (root.Draggable && col && col.el) root.Draggable.make(col.el, { key: 'devterm-heads' }); } catch (e) {}
+        try { var col = root.AICollab && root.AICollab.mount({ pollMs: 5000 }); if (root.Draggable && col && col.el) dragrefs.push(root.Draggable.make(col.el, { key: 'devterm-heads', collapse: true })); } catch (e) {}
       });
     });
   }
