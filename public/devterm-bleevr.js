@@ -88,6 +88,13 @@
         .catch(function () { dot.style.background = '#ff5a5a'; inds.textContent = 'status endpoint unreachable'; });
     }
     poll(); setInterval(function () { if (pop.classList.contains('show')) poll(); else poll(); }, 10000);
+
+    // floating AI heads + speech bubbles in the frame layer (the two Merlins talking live)
+    if (!root.AICollab) {
+      var sc = document.createElement('script'); sc.src = '/farmforge/lib/aicollab.js?v=1';
+      sc.onload = function () { try { root.AICollab.mount({ pollMs: 5000 }); } catch (e) {} };
+      document.head.appendChild(sc);
+    } else { try { root.AICollab.mount({ pollMs: 5000 }); } catch (e) {} }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
