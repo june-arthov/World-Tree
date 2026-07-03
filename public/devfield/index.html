@@ -33,7 +33,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="bar"><div class="mark">🛰 DevField</div><div class="thesis">June's project, as a 3D field · drag to orbit · click a node</div>
-  <div class="acts"><button id="guidebtn">🧙 guide</button><button id="termbtn" style="display:none">🖥 console</button><button id="reload">↻ refresh</button></div></div>
+  <div class="acts"><button id="vrbtn" style="display:none">🥽 VR</button><button id="guidebtn">🧙 guide</button><button id="termbtn" style="display:none">🖥 console</button><button id="reload">↻ refresh</button></div></div>
 <div id="insp"><button class="x" id="ix">✕</button><span class="chip" id="ichip"></span><h3 id="iname"></h3><div class="note" id="inote"></div><div id="idetail"></div></div>
 <div id="guidepanel" style="position:fixed;top:52px;left:12px;z-index:9;width:min(88vw,300px);background:rgba(10,17,30,.95);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:none;"><div style="font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:9px;display:flex;justify-content:space-between">🧙 ask the council · grounded in the machine <span id="gpx" style="cursor:pointer">✕</span></div><div id="gmount"></div></div>
 <div id="hint">🛰 the live project — rooms glow green when a dreamer is inside</div>
@@ -43,6 +43,11 @@
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/projectbridge.js?v=5"></script>
 <script src="/farmforge/lib/nodegraph.js?v=3"></script>
+<script src="/farmforge/lib/chime.js?v=2"></script>
+<script src="/farmforge/lib/haptics.js?v=1"></script>
+<script src="/farmforge/lib/spectralhands.js?v=2"></script>
+<script src="/farmforge/lib/handbeam.js?v=2"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/personas.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=3"></script>
 <script src="/farmforge/lib/councilask.js?v=1"></script>
@@ -53,7 +58,8 @@
   var scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0x05080f,0.03);
   var cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,200);
   var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); renderer.xr.enabled=true;
+  var dolly=new THREE.Group(); scene.add(dolly); dolly.add(cam);
   scene.add(new THREE.HemisphereLight(0xbfd8ff,0x101828,1.1));
   var grid=new THREE.GridHelper(24,24,0x1c3350,0x0e1c30); grid.position.y=-0.6; scene.add(grid);
   // starfield
@@ -65,7 +71,7 @@
 
   // orbit camera (spherical around origin)
   var az=0.7, pol=1.0, rad=16, tgt=new THREE.Vector3(0,0.5,0);
-  function place(){ cam.position.set(tgt.x+rad*Math.sin(pol)*Math.cos(az), tgt.y+rad*Math.cos(pol), tgt.z+rad*Math.sin(pol)*Math.sin(az)); cam.lookAt(tgt); }
+  function place(){ if(renderer.xr.isPresenting)return; cam.position.set(tgt.x+rad*Math.sin(pol)*Math.cos(az), tgt.y+rad*Math.cos(pol), tgt.z+rad*Math.sin(pol)*Math.sin(az)); cam.lookAt(tgt); }
   place();
   var cv=document.getElementById('c'), drag=null, moved=false, nodeDrag=null;
   var _dray=new THREE.Raycaster(), _plane=new THREE.Plane(), _pt=new THREE.Vector3();
@@ -118,8 +124,16 @@
   document.getElementById('reload').onclick=load; load();
   setInterval(load, 15000);   // breathe: live occupancy refresh
 
+  // SG4-VR — walk the field in a headset: blue hands + point a beam to inspect a node
+  var hands=null,hbeam=null,xrm=null;
+  if(window.SpectralHands) hands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly,toast:function(){}});
+  if(window.Handbeam) hbeam=Handbeam.mount(THREE,{renderer:renderer,chime:window.Chime,targets:function(){return ng.nodeObjects();}});
+  for(var ci=0;ci<2;ci++){ (function(){ var ctrl=renderer.xr.getController(ci); ctrl.addEventListener('selectstart',function(){ var h=hbeam&&hbeam.hovered(); if(h&&h.userData&&h.userData.node) showNode(h.userData.node); }); })(); }
+  if(window.XRMode){ xrm=XRMode.mount({renderer:renderer,scene:scene,toast:function(){}}); try{ xrm.detect().then(function(ss){ if(ss&&ss.vr)document.getElementById('vrbtn').style.display=''; }); }catch(e){}
+    document.getElementById('vrbtn').onclick=function(){ dolly.position.set(0,1.2,11); try{xrm.enter('vr');}catch(e){} };
+    renderer.xr.addEventListener('sessionend',function(){ dolly.position.set(0,0,0); }); }
   var clock=new THREE.Clock();
-  renderer.setAnimationLoop(function(){ ng.update(clock.getDelta()); renderer.render(scene,cam); });
+  renderer.setAnimationLoop(function(){ ng.update(clock.getDelta()); if(hbeam)hbeam.update(); if(hands)hands.update(); renderer.render(scene,cam); });
   window.addEventListener('resize',function(){ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 })();
 </script>
