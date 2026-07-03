@@ -1,0 +1,149 @@
+/* devterm-layers.js — LY1 of plan 44: the Photoshop LAYERS panel for the scroll frame.
+ * A grabbable panel that surfaces every HUD layer (front UX · mid · back terminal · hidden) with, per
+ * layer: 👁 show/hide, and an expand ▸ button that opens SUB-FIELDS of properties — opacity, blend
+ * mode, and tier (front/mid/back/hidden) so you can bring a hidden layer to front. One registry ends
+ * the scattered-z-index wars: modules call DevtermLayers.register({id,name,el,tier,blend}). A layer is
+ * a node — the seed of node-to-node wiring in 3D VR (LY4-6). Injected HUD only; root shell untouched.
+ *
+ * Pure helpers tierZ / clamp01 are node-testable: `node devterm-layers.js`.
+ */
+(function (root) {
+  'use strict';
+
+  function tierZ(t){ return ({ front: 999996, mid: 999993, back: 5, hidden: 0 })[t]; }   // undefined for unknown tier
+  function clamp01(v){ v = +v; if (v !== v) return 1; return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+  if (typeof document === 'undefined') {
+    var API0 = { tierZ: tierZ, clamp01: clamp01 };
+    if (typeof module !== 'undefined' && module.exports) module.exports = API0;
+    if (typeof module !== 'undefined' && require.main === module) {
+      var assert = require('assert');
+      assert.strictEqual(tierZ('front') > tierZ('mid'), true);
+      assert.strictEqual(tierZ('mid') > tierZ('back'), true);
+      assert.strictEqual(tierZ('back') > tierZ('hidden'), true);
+      assert.strictEqual(tierZ('nope'), undefined);
+      assert.strictEqual(clamp01(1.5), 1); assert.strictEqual(clamp01(-1), 0); assert.strictEqual(clamp01(0.5), 0.5); assert.strictEqual(clamp01('x'), 1);
+      console.log('devterm-layers self-test: 8/8 OK');
+    }
+    return;
+  }
+
+  var TIERS = ['front','mid','back','hidden'], BLENDS = ['normal','screen','lighten','multiply','overlay'];
+  var layers = {}, order = [], panel = null, list = null, styled = false;
+  var KEY = 'devterm-layers-state';
+  function saveState(){ try { var s = {}; for (var id in layers){ var L = layers[id]; s[id] = { visible:L.visible, opacity:L.opacity, blend:L.blend, tier:L.tier, expanded:L.expanded }; } localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} }
+  function loadState(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } }
+
+  function apply(L){
+    var el = L.el; if (!el) return;
+    el.style.display = L.visible ? '' : 'none';
+    el.style.opacity = String(L.opacity);
+    el.style.mixBlendMode = (L.blend && L.blend !== 'normal') ? L.blend : '';
+    var z = tierZ(L.tier); if (z !== undefined && L.tier !== 'back') el.style.zIndex = String(z);
+  }
+
+  function ensureStyle(){
+    if (styled) return; styled = true;
+    var css = document.createElement('style');
+    css.textContent = [
+      '#wt-ly-b{position:fixed;top:8px;left:8px;z-index:999997;cursor:pointer;width:34px;height:34px;display:flex;align-items:center;justify-content:center;',
+        'background:linear-gradient(160deg,#12202c,#0a141c);border:2px solid #6fd8ff;border-radius:9px;color:#bfefff;font:16px system-ui;box-shadow:0 0 12px rgba(111,216,255,.35);}',
+      '#wt-ly{position:fixed;top:50px;left:8px;z-index:999996;display:none;width:min(90vw,300px);max-height:74vh;overflow:auto;',
+        'background:linear-gradient(180deg,rgba(10,18,26,.98),rgba(6,12,18,.98));border:1px solid #6fd8ff;border-radius:13px;padding:10px;',
+        '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 16px 46px rgba(0,0,0,.7),0 0 22px rgba(111,216,255,.12) inset;font-family:system-ui,sans-serif;color:#cfe9ff;}',
+      '#wt-ly.show{display:block;}',
+      '#wt-ly h4{margin:0 0 8px;font:800 12px system-ui;letter-spacing:2px;color:#6fd8ff;display:flex;justify-content:space-between;}',
+      '#wt-ly h4 .x{cursor:pointer;color:#7a97ab;}',
+      '#wt-ly .ly{border:1px solid #223442;border-radius:10px;margin:5px 0;background:rgba(255,255,255,.02);}',
+      '#wt-ly .lh{display:flex;align-items:center;gap:8px;padding:8px 9px;cursor:pointer;}',
+      '#wt-ly .lh .eye{cursor:pointer;font-size:15px;width:20px;text-align:center;}',
+      '#wt-ly .lh .nm{flex:1;font:700 12px system-ui;color:#eaf3ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '#wt-ly .lh .tg{font:700 9px system-ui;color:#8fb6d8;border:1px solid #2f4a5a;border-radius:6px;padding:2px 5px;}',
+      '#wt-ly .lh .car{color:#6fd8ff;font-size:11px;}',
+      '#wt-ly .ly.off .nm,#wt-ly .ly.off .tg{opacity:.4;}',
+      '#wt-ly .sub{display:none;padding:4px 10px 10px;border-top:1px solid #223442;}',
+      '#wt-ly .ly.open .sub{display:block;}',
+      '#wt-ly .fld{display:flex;align-items:center;gap:8px;margin:7px 0;font:11px system-ui;color:#9fc0d8;}',
+      '#wt-ly .fld label{width:56px;} #wt-ly .fld input[type=range]{flex:1;} #wt-ly .fld select{flex:1;background:#0e2230;color:#cfe9ff;border:1px solid #2f4a5a;border-radius:6px;padding:4px;}',
+      '#wt-ly .fld .v{width:34px;text-align:right;color:#6fd8ff;}'
+    ].join('');
+    document.head.appendChild(css);
+  }
+
+  function build(){
+    ensureStyle();
+    var btn = document.createElement('div'); btn.id = 'wt-ly-b'; btn.title = 'Layers'; btn.textContent = '🗂';
+    panel = document.createElement('div'); panel.id = 'wt-ly';
+    panel.innerHTML = '<h4>🗂 LAYERS <span class="x" title="close">✕</span></h4><div id="wt-ly-list"></div>';
+    document.body.appendChild(btn); document.body.appendChild(panel);
+    list = panel.querySelector('#wt-ly-list');
+    btn.addEventListener('click', function(){ panel.classList.toggle('show'); if (panel.classList.contains('show')) render(); });
+    panel.querySelector('.x').addEventListener('click', function(){ panel.classList.remove('show'); });
+    // grab: the panel is draggable + persists (lazy-load draggable)
+    function drag(){ if (root.Draggable){ root.Draggable.make(panel, { key:'devterm-ly-pos' }); root.Draggable.make(btn, { key:'devterm-ly-btn' }); } }
+    if (root.Draggable) drag(); else { var s = document.createElement('script'); s.src = '/farmforge/lib/draggable.js?v=2'; s.onload = drag; s.onerror = function(){}; document.head.appendChild(s); }
+  }
+
+  function register(spec){
+    if (!spec || !spec.id) return; if (!panel) build();
+    var saved = loadState()[spec.id] || {};
+    var L = layers[spec.id];
+    if (!L){ L = layers[spec.id] = {}; order.push(spec.id); }
+    L.id = spec.id; L.name = spec.name || spec.id; L.el = spec.el || L.el || null;
+    L.tier = saved.tier || L.tier || spec.tier || 'mid';
+    L.blend = saved.blend || L.blend || spec.blend || 'normal';
+    L.opacity = (saved.opacity != null ? saved.opacity : (L.opacity != null ? L.opacity : 1));
+    L.visible = (saved.visible != null ? saved.visible : (L.visible != null ? L.visible : true));
+    L.expanded = saved.expanded || false;
+    apply(L); render();
+    return L;
+  }
+
+  function render(){
+    if (!list) return;
+    // front first, then mid, back, hidden
+    var sorted = order.slice().sort(function(a,b){ return TIERS.indexOf(layers[a].tier) - TIERS.indexOf(layers[b].tier); });
+    list.innerHTML = '';
+    sorted.forEach(function(id){ var L = layers[id];
+      var row = document.createElement('div'); row.className = 'ly' + (L.visible ? '' : ' off') + (L.expanded ? ' open' : '');
+      row.innerHTML =
+        '<div class="lh"><span class="eye" title="show/hide">'+(L.visible?'👁':'🙈')+'</span>' +
+          '<span class="nm">'+String(L.name).replace(/[<>]/g,'')+'</span><span class="tg">'+L.tier+'</span><span class="car">'+(L.expanded?'▾':'▸')+'</span></div>' +
+        '<div class="sub">' +
+          '<div class="fld"><label>opacity</label><input type="range" class="op" min="0" max="1" step="0.05" value="'+L.opacity+'"><span class="v">'+Math.round(L.opacity*100)+'%</span></div>' +
+          '<div class="fld"><label>blend</label><select class="bl">'+BLENDS.map(function(b){return '<option'+(b===L.blend?' selected':'')+'>'+b+'</option>';}).join('')+'</select></div>' +
+          '<div class="fld"><label>tier</label><select class="ti">'+TIERS.map(function(t){return '<option'+(t===L.tier?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div>' +
+        '</div>';
+      var eye = row.querySelector('.eye'), head = row.querySelector('.lh');
+      head.addEventListener('click', function(e){ if (e.target === eye) return; L.expanded = !L.expanded; render(); saveState(); });
+      eye.addEventListener('click', function(e){ e.stopPropagation(); L.visible = !L.visible; apply(L); render(); saveState(); });
+      row.querySelector('.op').addEventListener('input', function(){ L.opacity = clamp01(this.value); apply(L); this.parentNode.querySelector('.v').textContent = Math.round(L.opacity*100)+'%'; saveState(); });
+      row.querySelector('.bl').addEventListener('change', function(){ L.blend = this.value; apply(L); saveState(); });
+      row.querySelector('.ti').addEventListener('change', function(){ L.tier = this.value; apply(L); render(); saveState(); });   // bring hidden -> front here
+      list.appendChild(row);
+    });
+  }
+
+  // ── auto-register the known HUD layers once the frame has mounted ──
+  function grab(id, name, tier, sel){ var el = document.querySelector(sel); if (el) register({ id:id, name:name, tier:tier, el:el }); }
+  function autoRegister(){
+    // a dim overlay standing in for the BACK terminal layer (dim/blur the console to focus the HUD) —
+    // we never touch ttyd's internals; this is a controllable veil over it.
+    if (!document.getElementById('wt-ly-termveil')){
+      var v = document.createElement('div'); v.id = 'wt-ly-termveil';
+      v.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;background:#05060c;opacity:0;transition:opacity .2s;';
+      document.body.appendChild(v);
+      // "visible" veil = terminal dimmed; start OFF (veil hidden) so the terminal shows.
+      layers['back-terminal'] = { id:'back-terminal', name:'Terminal (back)', el:v, tier:'back', blend:'normal', opacity:0, visible:true, expanded:false }; order.push('back-terminal');
+    }
+    grab('front-tabs',   'Top Menu (tabs)',  'front', '#wt-tabs');
+    grab('front-scroll', '🪄 Scroll palette', 'front', '#wt-pal-scroll');
+    grab('front-bridge', '🔮 Bridge / B',     'front', '#bleevr-p');
+    grab('mid-heads',    'AI heads',          'mid',   '#aicollab, .aicollab, #wt-heads');
+    render();
+  }
+  function mount(){ build(); autoRegister(); setTimeout(autoRegister, 1500); setTimeout(autoRegister, 4000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+
+  root.DevtermLayers = { mount: mount, register: register, apply: apply, tierZ: tierZ, clamp01: clamp01, layers: layers };
+})(typeof window !== 'undefined' ? window : globalThis);
