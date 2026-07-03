@@ -47,6 +47,7 @@
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/handbeam.js?v=2"></script>
+<script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/personas.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=3"></script>
@@ -128,12 +129,16 @@
   var hands=null,hbeam=null,xrm=null;
   if(window.SpectralHands) hands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly,toast:function(){}});
   if(window.Handbeam) hbeam=Handbeam.mount(THREE,{renderer:renderer,chime:window.Chime,targets:function(){return ng.nodeObjects();}});
+  var grabber=null;
+  if(window.Grab) grabber=Grab.mount(THREE,{renderer:renderer,scene:scene,chime:window.Chime,toast:function(){},
+    grabbables:function(){return ng.nodeObjects();}, idOf:function(o){return ng.idOf(o);},
+    onMove:function(id,pos){ if(!id)return; savedPos[id]=[+(+pos[0]).toFixed(2),+(+pos[2]).toFixed(2)]; try{localStorage.setItem('wt_devfield_pos',JSON.stringify(savedPos));}catch(e){} }});
   for(var ci=0;ci<2;ci++){ (function(){ var ctrl=renderer.xr.getController(ci); ctrl.addEventListener('selectstart',function(){ var h=hbeam&&hbeam.hovered(); if(h&&h.userData&&h.userData.node) showNode(h.userData.node); }); })(); }
   if(window.XRMode){ xrm=XRMode.mount({renderer:renderer,scene:scene,toast:function(){}}); try{ xrm.detect().then(function(ss){ if(ss&&ss.vr)document.getElementById('vrbtn').style.display=''; }); }catch(e){}
     document.getElementById('vrbtn').onclick=function(){ dolly.position.set(0,1.2,11); try{xrm.enter('vr');}catch(e){} };
     renderer.xr.addEventListener('sessionend',function(){ dolly.position.set(0,0,0); }); }
   var clock=new THREE.Clock();
-  renderer.setAnimationLoop(function(){ ng.update(clock.getDelta()); if(hbeam)hbeam.update(); if(hands)hands.update(); renderer.render(scene,cam); });
+  renderer.setAnimationLoop(function(){ var dt=clock.getDelta(); ng.update(dt); if(hbeam)hbeam.update(); if(grabber)grabber.update(dt); if(hands)hands.update(); renderer.render(scene,cam); });
   window.addEventListener('resize',function(){ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 })();
 </script>
