@@ -101,7 +101,7 @@
 
   function render(){
     if (!bodyEl) return; var l = bodyEl.querySelector('.br-log'); if (!l) return;
-    l.innerHTML = log.slice(-40).map(function(m){ return '<div class="br-m '+(m.from)+'"><b>'+(m.from==='merlin'?'🔮 dev-AI':'you')+'</b> '+mediaHtml(m.text)+'</div>'; }).join('')
+    l.innerHTML = log.slice(-40).map(function(m){ return '<div class="br-m '+(m.from)+'"><b>'+(m.from==='merlin'?'🐕 XIBU':'you')+'</b> '+mediaHtml(m.text)+'</div>'; }).join('')
       || '<div style="color:#8a8f98">Send a note or a screenshot to the dev-AI. It lands in the inbox; the heartbeat surfaces it; the reply appears here.</div>';
     l.scrollTop = l.scrollHeight;
   }
@@ -144,7 +144,7 @@
 
   function mount(){
     setInterval(poll, 6000); poll();
-    function reg(){ if (root.DevtermTabs){ root.DevtermTabs.add({ id:'bridge', icon:'🔮', label:'Ask AI', title:'the two-way seam to the dev-AI (async via the inbox + heartbeat)', onOpen: view }); } else setTimeout(reg, 500); }
+    function reg(){ if (root.DevtermTabs){ root.DevtermTabs.add({ id:'bridge', icon:'🐕', label:'XIBU', title:'XIBU — Sifu of the dojo · the two-way seam to the dev-AI (inbox + heartbeat + wishing tree)', onOpen: view }); } else setTimeout(reg, 500); }
     reg();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

@@ -29,5 +29,18 @@ PN=${PENDING%%|*}; PT=${PENDING#*|}; [ -z "$PN" ] && PN=0
 BR=""; [ "$PN" != "0" ] && BR=" · 🔮 $PN awaiting reply: «$PT»"
 "$POEM" log "🌀 auto-cycle (20m): cornerstones $CORN · slop $SLOP · open-wishes $WISHES$BR" >/dev/null 2>&1
 
+# 5) 🌱 the WISHING TREE awakens: deploy the next open wish into the XIBU chat box (room 'devterm'),
+#    rotating through the list one per cycle so it walks the whole tree over time (deduped by index).
+WBODY=$(curl -s --max-time 8 http://127.0.0.1:3000/api/wishlist 2>/dev/null | node -e '
+  let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{ try {
+    const fs=require("fs");
+    var w=(JSON.parse(d).wishes||[]).filter(function(x){return x.status!=="dispatched"&&x.status!=="done";});
+    if(!w.length){ console.log(""); return; }
+    var f="game-workspace/boop/wish-deploy-idx.txt"; var idx=0; try{ idx=parseInt(fs.readFileSync(f,"utf8"))||0; }catch(e){}
+    var pick=w[idx % w.length]; fs.writeFileSync(f, String(idx+1));
+    console.log(JSON.stringify({ text:"🌱 the wishing tree stirs — a quest for the dojo: "+String(pick.text||"").slice(0,220), room:"devterm" }));
+  } catch(e){ console.log(""); } });' 2>/dev/null)
+[ -n "$WBODY" ] && curl -s --max-time 8 -X POST http://127.0.0.1:3000/api/merlin/respond -H 'Content-Type: application/json' -d "$WBODY" >/dev/null 2>&1
+
 # exit clean only when both gates hold
 [ "$CORN" = "🟢" ] && [ "$SLOP" = "🟢" ]
