@@ -89,8 +89,12 @@
     function raycast(rc) { if (!rc) return null; var meshes = []; nodeObjs.forEach(function (g) { g.traverse(function (c) { if (c.isMesh) meshes.push(c); }); });
       var hit = rc.intersectObjects(meshes, false); for (var h = 0; h < hit.length; h++) { var o = hit[h].object; while (o) { if (o.userData && o.userData.node) { onSelect(o.userData.node); return o.userData.node; } o = o.parent; } } return null; }
 
+    // SG4 — resolve a ray to a node GROUP (for grab/drag), without firing onSelect
+    function groupAt(rc) { if (!rc) return null; var meshes = []; nodeObjs.forEach(function (g) { g.traverse(function (c) { if (c.isMesh) meshes.push(c); }); });
+      var hit = rc.intersectObjects(meshes, false); for (var h = 0; h < hit.length; h++) { var o = hit[h].object; while (o) { if (o.userData && o.userData.node) return o; o = o.parent; } } return null; }
+    function nodeById(id) { return byId[id] || null; }
     function dispose() { try { clear(); scene.remove(group); } catch (e) {} }
-    return { setData: setData, update: update, raycast: raycast, group: group, nodeObjects: function () { return nodeObjs.slice(); }, idOf: function (o) { while (o) { if (o.userData && o.userData.id) return o.userData.id; o = o.parent; } return null; }, dispose: dispose };
+    return { setData: setData, update: update, raycast: raycast, groupAt: groupAt, nodeById: nodeById, group: group, nodeObjects: function () { return nodeObjs.slice(); }, idOf: function (o) { while (o) { if (o.userData && o.userData.id) return o.userData.id; o = o.parent; } return null; }, dispose: dispose };
   }
 
   var API = { mount: mount, discPos: discPos, catColor: catColor, statusColor: statusColor };
