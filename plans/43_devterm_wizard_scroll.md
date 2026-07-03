@@ -53,7 +53,7 @@ wishlists) — all as the crew's shared workbench.
 - **WS3 — Voice + transcription palette.** 🎙 push-to-talk + ✍ Web-Speech transcription → terminal/notes.
 - **WS4 — Papyrus + skills palette.** 📜 a notes scroll (write/keep/share) + 🎓 a skills launcher.
 - **WS5 — Media→terminal palette.** 📎 upload/drop media into the console context (POST /api/public/upload).
-- **WS6 — Team chat (Crew palette).** 💬 text+media thread for the crew (WhatsApp-like) + ⭐ add-to-wishlist,
+- **WS6 — Team chat (Crew palette). ✅ SHIPPED.** 💬 text+media thread for the crew (WhatsApp-like) + ⭐ add-to-wishlist,
   wired to the wishing tree. *(server work stays in server/**; auth respected.)*
 - **WS7 — Mythos skin.** The scroll aesthetic (papyrus/parchment sci-fi), Sifu Xibu framing, the wishing
   tree growing in the margin — the wizard-scroll look x10.
