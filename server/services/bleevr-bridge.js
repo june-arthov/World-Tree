@@ -235,6 +235,22 @@ module.exports = function(app, uploadMiddleware) {
     res.json(healthCheck());
   });
 
+  // Cached 4-layer bridge status for the devterm B module — async probe, never blocks the loop.
+  // Reuses the single source of truth (tools/bridge-check.cjs --json); refreshes lazily, max ~10s stale.
+  var _bridge = { overall: 'probing', checks: [], at: 0 }, _probing = false;
+  function refreshBridge() {
+    if (_probing) return; _probing = true;
+    exec('node /root/dashboard_v3/tools/bridge-check.cjs --json', { timeout: 15000 }, function(err, stdout) {
+      _probing = false;
+      try { var j = JSON.parse(stdout || (err && err.stdout) || '{}'); if (j && j.checks) _bridge = { overall: j.overall, checks: j.checks, at: Date.now() }; } catch (e) {}
+    });
+  }
+  refreshBridge();
+  app.get('/api/bleevr/bridge-status', function(req, res) {
+    if (Date.now() - _bridge.at > 10000) refreshBridge();
+    res.json(_bridge);
+  });
+
   // Convert .blend → glTF
   app.post('/api/bleevr/convert', uploadMiddleware || require('multer')({ 
     storage: require('multer').memoryStorage(),
@@ -265,5 +281,5 @@ module.exports = function(app, uploadMiddleware) {
     });
   });
 
-  console.log('[BLEEVR] Bridge routes registered — /api/bleevr/health, /api/bleevr/convert');
+  console.log('[BLEEVR] Bridge routes registered — /api/bleevr/health, /api/bleevr/bridge-status, /api/bleevr/convert');
 };
