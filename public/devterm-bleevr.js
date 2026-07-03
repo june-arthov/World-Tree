@@ -89,12 +89,14 @@
     }
     poll(); setInterval(function () { if (pop.classList.contains('show')) poll(); else poll(); }, 10000);
 
-    // floating AI heads + speech bubbles in the frame layer (the two Merlins talking live)
-    if (!root.AICollab) {
-      var sc = document.createElement('script'); sc.src = '/farmforge/lib/aicollab.js?v=2';
-      sc.onload = function () { try { root.AICollab.mount({ pollMs: 5000 }); } catch (e) {} };
-      document.head.appendChild(sc);
-    } else { try { root.AICollab.mount({ pollMs: 5000 }); } catch (e) {} }
+    // grabbable, repositionable modules + floating AI heads in the frame layer
+    function loadScript(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = cb; s.onerror = cb; document.head.appendChild(s); }
+    loadScript('/farmforge/lib/draggable.js?v=1', function () {
+      if (root.Draggable) { root.Draggable.make(btn, { key: 'devterm-b' }); root.Draggable.make(pop, { key: 'devterm-bp' }); }
+      loadScript('/farmforge/lib/aicollab.js?v=2', function () {
+        try { var col = root.AICollab && root.AICollab.mount({ pollMs: 5000 }); if (root.Draggable && col && col.el) root.Draggable.make(col.el, { key: 'devterm-heads' }); } catch (e) {}
+      });
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
