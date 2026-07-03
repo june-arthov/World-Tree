@@ -45,7 +45,7 @@ wishlists) — all as the crew's shared workbench.
 | 🐕 **The crew** | Crew | Sifu Xibu + Council presence/among the heads (already floating) | aicollab heads |
 
 ## ⏭ The ralph plan (WS — wizard scroll)
-- **WS1 — The palette shell (`devterm-palettes.js`).** The keystone: a registry + a draggable/collapsible
+- **WS1 — The palette shell (`devterm-palettes.js`). ✅ SHIPPED.** The keystone: a registry + a draggable/collapsible
   palette container with mini-buttons + hover-pulldowns; migrate the existing 🅱 bridge button + heads
   into it; persist. Everything else appends here. *(injected HUD; verify serve + self-test + eyes.)*
 - **WS2 — Hardware-agnostic reflow.** Palettes auto-place by `CAPS` (thumb-zone/phone, rail/desktop);
