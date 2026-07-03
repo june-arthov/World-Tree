@@ -53,6 +53,23 @@
     bl=Blenderload.mount(THREE,{scene:scene,toast:toast});
     xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});
 
+    // ── DESKTOP-BRIDGE: render a real Blender export sent from the PC ──
+    // /blenderz/?glb=/uploads/scene.glb&manifest=/uploads/scene_manifest.json
+    // (the export is POSTed to /api/public/upload by the desktop sender, then this URL opens it)
+    var Q=new URLSearchParams(location.search), qGlb=Q.get('glb'), qMan=Q.get('manifest');
+    if(qGlb){
+      scene.add(new THREE.HemisphereLight(0xbfd8ff,0x20242e,0.55)); // safety fill if the export ships no lights
+      $('hud').innerHTML='📦 <b>Blender export</b> — '+qGlb.split('/').pop();
+      $('hint').textContent='drag to look · scroll to zoom · sent from your desktop';
+      toast('📦 loading blender export…');
+      bl.loadScene(qGlb, qMan||null, function(e){ if(e){ toast('export load failed — check the paths'); return; } frameTo(bl.group); toast('📦 blender export loaded'); });
+      if(window.ScapeCheck)ScapeCheck.mount({label:'blenderz-export',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return true;},peerCount:function(){return 0;},toast:toast});
+      xrmode.detect().then(function(s){ if(s.vr)$('vrbtn').style.display='block'; if(s.ar)$('mrbtn').style.display='block'; });
+      bind();renderer.setAnimationLoop(loop);
+      addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+      return;
+    }
+
     fetch('/blenderz/scene_manifest.json').then(function(r){return r.json();}).then(function(m){
       // ── material-manager + light-manager (via blenderload, from the manifest) ──
       (m.materials||[]).forEach(function(mm){ MAT[mm.name]=bl.createMaterial(mm); });
@@ -70,6 +87,10 @@
   }
 
   function mat(n){ return MAT[n]||new THREE.MeshStandardMaterial({color:0x888888}); }
+
+  // frame the orbit camera to a loaded object's bounds (so any-sized export fills the view)
+  function frameTo(obj){ if(!obj)return; var box=new THREE.Box3().setFromObject(obj); if(box.isEmpty())return;
+    var c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()); target.copy(c); dist=Math.max(2.5,Math.max(s.x,s.y,s.z)*1.7); }
 
   function build(){
     // floor
