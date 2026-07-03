@@ -165,7 +165,7 @@ Safe options, cheapest→richest:
   readyState + scapecheck. Down node → red pulse + haptic on hover. Throttled, room-gated.
 - **DF5 — terminal in reach. ✅ SHIPPED (console panel in DevField).** Dock `xterm3d`/`termconsole` in the DevField; "shell here" pre-fills a
   *suggested* command for the selected node — **you** run it in your own authed devterm (plan 29).
-- **DF6 — traffic particles.** Instanced point stream along active links (signal of live routing).
+- **DF6 — traffic particles. ✅ SHIPPED.** Instanced point stream along active links (signal of live routing).
   Cheap, room-gated, zero-alloc per frame.
 - **DF7 — shared graph (optional).** Sync graph + alert state over our WS (object-sync kind:'devnode')
   so the team stands in one map. Terminal stays local (rule 4).

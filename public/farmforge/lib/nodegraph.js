@@ -33,7 +33,7 @@
 
     var group = new THREE.Group(); group.name = 'nodegraph'; scene.add(group);
     var linkGroup = new THREE.Group(); group.add(linkGroup);
-    var byId = {}, nodeObjs = [], data = { nodes: [], links: [] }, _t = 0;
+    var byId = {}, nodeObjs = [], data = { nodes: [], links: [] }, _t = 0, pulses = [];
 
     function label(text, color) {
       var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; var x = cv.getContext('2d');
@@ -58,16 +58,20 @@
       return g;
     }
 
-    function clear() { for (var i = 0; i < nodeObjs.length; i++) group.remove(nodeObjs[i]); nodeObjs = []; byId = {};
+    function clear() { for (var i = 0; i < nodeObjs.length; i++) group.remove(nodeObjs[i]); nodeObjs = []; byId = {}; pulses = [];
       while (linkGroup.children.length) linkGroup.remove(linkGroup.children[0]); }
 
     function setData(d) {
       clear(); data = { nodes: (d && d.nodes) || [], links: (d && d.links) || [] };
       data.nodes.forEach(build);
-      data.links.forEach(function (e) { var a = byId[e[0] != null ? e[0] : e.from], b = byId[e[1] != null ? e[1] : e.to]; if (!a || !b) return;
+      data.links.forEach(function (e, i) { var a = byId[e[0] != null ? e[0] : e.from], b = byId[e[1] != null ? e[1] : e.to]; if (!a || !b) return;
         var geo = new THREE.BufferGeometry().setFromPoints([a.position, b.position]);
         var line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.28 }));
         line.userData = { a: a, b: b }; linkGroup.add(line);
+        // DF6 — traffic: a light travels a->b along flow links (both ends live glow brighter)
+        var flow = (e[2] === 'f') || e.flow;
+        if (flow) { var pm = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+          linkGroup.add(pm); pulses.push({ a: a, b: b, m: pm, off: (i * 0.17) % 1 }); }
       });
     }
 
@@ -83,7 +87,15 @@
       }
       // links follow their (possibly moved/grabbed) endpoints
       for (var j = 0; j < linkGroup.children.length; j++) { var l = linkGroup.children[j];
+        if (!l.userData || !l.userData.a) continue;
         try { l.geometry.setFromPoints([l.userData.a.getWorldPosition(new THREE.Vector3()), l.userData.b.getWorldPosition(new THREE.Vector3())]); } catch (e) {} }
+      // DF6 — move the traffic lights along their links (fresh live nodes = brighter/faster)
+      for (var k = 0; k < pulses.length; k++) { var pu = pulses[k];
+        var live = (pu.a.userData.node && pu.a.userData.node.status === 'live') || (pu.b.userData.node && pu.b.userData.node.status === 'live');
+        var frac = ((_t * (live ? 0.5 : 0.22) + pu.off) % 1 + 1) % 1;
+        pu.m.position.lerpVectors(pu.a.position, pu.b.position, frac);
+        pu.m.material.opacity = (live ? 0.95 : 0.5) * (0.5 + 0.5 * Math.sin(frac * Math.PI));   // fade at the ends
+      }
     }
 
     function raycast(rc) { if (!rc) return null; var meshes = []; nodeObjs.forEach(function (g) { g.traverse(function (c) { if (c.isMesh) meshes.push(c); }); });
