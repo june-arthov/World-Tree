@@ -65,6 +65,14 @@
   function post(text){ if (!text) return; setStatus('✓ sent', '#ffb84d');
     fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
     .then(function(r){ return r.json(); }).then(function(){ awaiting = true; setStatus('… thinking', '#ffd86a'); pulse(false); poll(); askMerlin(text); }).catch(function(){ setStatus('✗ send failed', '#ff5a5a'); }); }
+  // the "instant relationship": type the text into the BACK terminal layer (ttyd's xterm) + hit Enter,
+  // reaching the live dev-AI (the claude in tmux) directly — same as if you typed it there yourself
+  // (you're already authed to the terminal; this injects nothing new, just your text + a return).
+  function toTerminal(text){
+    var t = window.term;
+    if (!t || typeof t.paste !== 'function') return false;
+    try { t.paste(text); if (typeof t.input === 'function') t.input('\r', true); return true; } catch(e){ return false; }
+  }
   function askMerlin(text){
     if (/^📸/.test(text)) return;   // images go to the dev-AI to look at, not the text model
     fetch('/api/merlin/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, username: 'scroll' }) })
@@ -116,13 +124,19 @@
       '<div class="br-wrap"><div class="br-bar"><span class="br-status" style="font:700 11px system-ui;color:#37e06a;align-self:center;margin-right:auto">● live</span><button class="cp">⧉ copy last reply</button></div>' +
       '<div class="br-log"></div><div class="br-in">' +
       '<button class="clip" title="attach a screenshot/image for the AI">📎</button>' +
-      '<textarea placeholder="message the dev-AI… (async: the heartbeat surfaces it, the reply lands here)"></textarea>' +
-      '<button class="snd">➤</button></div></div>';
+      '<textarea placeholder="message the dev-AI…  ➤ inbox+@merlin  ·  ⚡ straight to live-AI in the terminal"></textarea>' +
+      '<button class="snd" title="send to inbox + instant @merlin reply">➤</button>' +
+      '<button class="live" title="⚡ send straight to the LIVE dev-AI in the terminal (types it + Enter)" style="background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">⚡</button></div></div>';
     statusEl = panel.querySelector('.br-status'); setStatus(awaiting ? '… thinking' : '● live', awaiting ? '#ffd86a' : '#37e06a');
     var ta = panel.querySelector('textarea');
     function fire(){ var t = ta.value.trim(); if (!t) return; post(t); ta.value=''; }
+    function fireLive(){ var t = ta.value.trim(); if (!t) return; post(t);   // record it (inbox) too
+      var ok = toTerminal(t); setStatus(ok ? '⚡ to live-AI' : '➤ inbox (terminal not reachable)', ok ? '#ffd86a' : '#ffb84d');
+      briefToast(ok ? '⚡ sent straight to the live AI in the terminal' : 'terminal layer not reachable — sent to inbox'); ta.value=''; }
     panel.querySelector('.snd').addEventListener('click', fire);
-    ta.addEventListener('keydown', function(e){ if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); fire(); } });
+    panel.querySelector('.live').addEventListener('click', fireLive);
+    // Enter = inbox+@merlin · Shift+Enter = newline · Ctrl/Cmd+Enter = ⚡ straight to the live terminal-AI
+    ta.addEventListener('keydown', function(e){ if (e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); fireLive(); } else if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); fire(); } });
     panel.querySelector('.clip').addEventListener('click', attach);
     panel.querySelector('.cp').addEventListener('click', function(){ if (lastReply && navigator.clipboard) navigator.clipboard.writeText(lastReply).catch(function(){}); });
     render();
