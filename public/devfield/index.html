@@ -33,8 +33,9 @@
 <body>
 <canvas id="c"></canvas>
 <div id="bar"><div class="mark">🛰 DevField</div><div class="thesis">June's project, as a 3D field · drag to orbit · click a node</div>
-  <div class="acts"><button id="termbtn" style="display:none">🖥 console</button><button id="reload">↻ refresh</button></div></div>
+  <div class="acts"><button id="guidebtn">🧙 guide</button><button id="termbtn" style="display:none">🖥 console</button><button id="reload">↻ refresh</button></div></div>
 <div id="insp"><button class="x" id="ix">✕</button><span class="chip" id="ichip"></span><h3 id="iname"></h3><div class="note" id="inote"></div><div id="idetail"></div></div>
+<div id="guidepanel" style="position:fixed;top:52px;left:12px;z-index:9;width:min(88vw,300px);background:rgba(10,17,30,.95);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:none;"><div style="font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:9px;display:flex;justify-content:space-between">🧙 ask the council · grounded in the machine <span id="gpx" style="cursor:pointer">✕</span></div><div id="gmount"></div></div>
 <div id="hint">🛰 the live project — rooms glow green when a dreamer is inside</div>
 
 <div id="termpanel"><div class="tbar"><span>🖥 <b>DevTerm</b> · your own authed console (same-origin, plan-29)</span><span class="x" id="termx">▾ close</span></div><iframe id="termif" title="devterm"></iframe></div>
@@ -42,6 +43,9 @@
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/projectbridge.js?v=5"></script>
 <script src="/farmforge/lib/nodegraph.js?v=3"></script>
+<script src="/farmforge/lib/personas.js?v=1"></script>
+<script src="/farmforge/lib/councilvoices.js?v=3"></script>
+<script src="/farmforge/lib/councilask.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -102,7 +106,14 @@
   if(_member) termbtn.style.display='';
   function toggleTerm(){ var s=!termpanel.classList.contains('show'); if(s&&!termif.src)termif.src='/devterm/'; termpanel.classList.toggle('show',s); }
   termbtn.onclick=toggleTerm; document.getElementById('termx').onclick=function(){termpanel.classList.remove('show');};
-  function load(){ Projectbridge.loadFull(function(g){ ng.setData(g||{nodes:[],links:[]}); applySaved(); }); }
+  var lastGraph=null;
+  function load(){ Projectbridge.loadFull(function(g){ lastGraph=g; ng.setData(g||{nodes:[],links:[]}); applySaved(); }); }
+  function machineCtx(){ var g=lastGraph||{nodes:[]}; var rooms=g.nodes.filter(function(n){return n.type==='room';}); var live=rooms.filter(function(n){return n.status==='live';}).length; var srv=g.nodes.filter(function(n){return n.id==='sys-server';})[0]; var srvst=srv?srv.status:'?';
+    return { summary:'The machine: server node:3000 is '+srvst+', '+rooms.length+' rooms ('+live+' live now).', perception:'I see '+rooms.length+' rooms, '+live+' live; server '+srvst+'. '+(srvst!=='live'?'the server node is not green - check it.':(live>0?'dreamers are inside - the field is warm.':'quiet field - no one in the rooms yet.')) }; }
+  (function(){ if(!window.Councilask)return; var gp=document.getElementById('guidepanel'), ga=null;
+    document.getElementById('guidebtn').onclick=function(){ var s=!gp.classList.contains('show'); if(s&&!ga)ga=Councilask.mount({el:'#gmount',context:machineCtx,start:'percy'}); gp.classList.toggle('show',s); gp.style.display=s?'block':'none'; };
+    document.getElementById('gpx').onclick=function(){ gp.classList.remove('show'); gp.style.display='none'; };
+  })();
   document.getElementById('reload').onclick=load; load();
   setInterval(load, 15000);   // breathe: live occupancy refresh
 

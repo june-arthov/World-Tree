@@ -97,7 +97,7 @@
   storefront / fundraise / services) to meet other users.
 - **LIVE (pieces):** the fusion MyScape keystone (FU5) · dreamseeds inventory · SkyGraph compositions ·
   dreamballforge · the wishwell · per-user name/identity.
-- **KEYSTONE (🌱 H1+H2 shipped — /myscape/ + AI harness):** the **MyScape container** = identity + private store + graph-field + AI harness +
+- **KEYSTONE (🌱 H1+H2 shipped — /myscape/ + shared voiced AI guide on MyScape & DevField):** the **MyScape container** = identity + private store + graph-field + AI harness +
   outward surface, all gated by two-modes.
 - **NET-NEW (big):** GB quota + secret store · the per-user AI harness · outward service surfaces.
 - Weave layers: spans all — it's the *user's slice* of the whole tree.

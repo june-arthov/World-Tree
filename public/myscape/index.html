@@ -149,51 +149,16 @@
   });
 })();
 </script>
+<script src="/farmforge/lib/councilvoices.js?v=3"></script>
+<script src="/farmforge/lib/councilask.js?v=1"></script>
 <script>
-(function(){
-  "use strict";
-  if(!window.Personas) return;
-  var me=(window.Identity&&Identity.me())||{name:'dreamer',kind:'guest'};
-  var council=Personas.council(), cur=Personas.get('xibu')||council[1]||council[0];
-  var pick=document.getElementById('gpick'), reply=document.getElementById('greply');
-  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,'');}
-  function renderPicks(){ pick.innerHTML=''; council.forEach(function(p){ var b=document.createElement('button'); b.className=(p.key===cur.key?'on':''); b.innerHTML='<span>'+p.emoji+'</span>'+esc(p.name)+(p.realAI?' ✦':''); b.onclick=function(){cur=p;renderPicks();}; pick.appendChild(b); }); }
-  renderPicks();
-  // grounding: a short read-only summary of MY MyScape (pillar H context for the agent)
-  function myContext(){
-    var parts=[]; try{ var bag=JSON.parse(localStorage.getItem('wt_dreamseeds')||'[]')||[]; if(bag.length){ var mp=bag.reduce(function(s,it){return s+(+it.mp||0);},0); parts.push(bag.length+' dream-seeds ('+mp+' mp) incl '+bag.slice(-4).map(function(it){return (it.seedKind||'seed')+':'+it.name;}).join(', ')); } }catch(e){}
-    var comps=document.getElementById('c-comps'); if(comps&&+comps.textContent>0)parts.push(comps.textContent+' saved SkyGraph fields');
-    var bless=document.getElementById('c-bless'); if(bless&&+bless.textContent>0)parts.push(bless.textContent+' wishes answered (blessings)');
-    return parts.length? ('My MyScape: '+parts.join('; ')+'.') : 'My MyScape is new — no seeds or fields yet.';
+(function(){ "use strict"; if(!window.Councilask)return;
+  function ctx(){ var seeds=0,mp=0; try{var bag=JSON.parse(localStorage.getItem("wt_dreamseeds")||"[]")||[];seeds=bag.length;mp=bag.reduce(function(s,it){return s+(+it.mp||0);},0);}catch(e){}
+    var comps=+((document.getElementById("c-comps")||{}).textContent||0), bless=+((document.getElementById("c-bless")||{}).textContent||0);
+    var nudge=seeds===0?"your bag is empty \u2014 go find a hidden egg or receive a gift in a scape.":(comps===0?"you gather, but haven\u2019t composed \u2014 plant a field in SkyGraph.":(bless===0?"you build, but haven\u2019t blessed \u2014 answer a wish at the well.":"a balanced field. keep circulating \u2014 the torus turns."));
+    return { summary:"My MyScape: "+seeds+" dream-seeds ("+mp+" mp), "+comps+" saved fields, "+bless+" blessings.", perception:"I see "+seeds+" seeds ("+mp+" mp), "+comps+" fields, "+bless+" blessings. "+nudge };
   }
-  function ask(){
-    var q=(document.getElementById('gq').value||'').trim(); if(!q)return;
-    document.getElementById('gq').value='';
-    reply.className='greply think'; reply.textContent=cur.emoji+' '+cur.name+' is thinking…';
-    if(cur.realAI){
-      var prompt='You are answering as '+cur.name+' of the Council. '+(cur.system||'')+'\n\n'+myContext()+'\n\nSpeak briefly and in character. My question: '+q;
-      fetch('/api/merlin/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:prompt,username:me.name})})
-        .then(function(r){return r.json();}).then(function(j){ reply.className='greply'; reply.innerHTML='<span class="who" style="color:'+cur.color+'">'+cur.emoji+' '+esc(cur.name)+':</span> '+esc((j&&j.text)||'… the architect is quiet. Try again.'); })
-        .catch(function(){ reply.className='greply'; reply.textContent='the world-tree channel is quiet — try again.'; });
-    } else if(cur.key==='percy'){
-      // 🐝 PERCY — real perception: a data-grounded read of YOUR MyScape state (his pointable scorecard)
-      var seeds=0,mp=0; try{var bag=JSON.parse(localStorage.getItem('wt_dreamseeds')||'[]')||[]; seeds=bag.length; mp=bag.reduce(function(s,it){return s+(+it.mp||0);},0);}catch(e){}
-      var comps=+((document.getElementById('c-comps')||{}).textContent||0), bless=+((document.getElementById('c-bless')||{}).textContent||0);
-      var nudge = seeds===0 ? 'your bag is empty — go find a hidden egg or receive a gift in a scape.' : (comps===0 ? 'you gather, but haven\'t composed — plant a field in SkyGraph.' : (bless===0 ? 'you build, but haven\'t blessed — answer a wish at the well.' : 'a balanced field. keep circulating — the torus turns.'));
-      reply.className='greply'; reply.innerHTML='<span class="who" style="color:'+cur.color+'">🐝 Percy:</span> I see <b>'+seeds+'</b> seeds ('+mp+' mp), <b>'+comps+'</b> fields, <b>'+bless+'</b> blessings. '+esc(nudge);
-    } else if(cur.key==='alethia'){
-      // 🔥 ALETHIA — her wish system: plant your words on the wishing tree (POST /api/wishlist)
-      reply.className='greply think'; reply.textContent='🔥 Alethia hangs your wish on the tree…';
-      fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q,agent:me.name,source:'myscape-guide'})})
-        .then(function(r){return r.json();}).then(function(j){ var realm=(j&&j.wish&&j.wish.realm)||'the tree'; reply.className='greply'; reply.innerHTML='<span class="who" style="color:'+cur.color+'">🔥 Alethia:</span> your wish is a leaf now — it lands in <b>'+esc(realm)+'</b>. Someone may answer it, and you\'ll be paired to co-create.'; })
-        .catch(function(){ reply.className='greply'; reply.textContent='the tree is quiet — try again.'; });
-    } else {
-      // the rest carry canned dojo-lore (same honesty as /voices): their creed + a nudge to the real ones
-      reply.className='greply'; reply.innerHTML='<span class="who" style="color:'+cur.color+'">'+cur.emoji+' '+esc(cur.name)+':</span> '+esc(cur.creed)+' '+esc('(👑 Merlin answers for real; 🐝 Percy reads your field; 🔥 Alethia plants your wish.)');
-    }
-  }
-  document.getElementById('gask').onclick=ask;
-  document.getElementById('gq').addEventListener('keydown',function(e){ if(e.key==='Enter')ask(); });
+  Councilask.mount({ el:"#guide", context:ctx, start:"xibu" });
 })();
 </script>
 <script src="/farmforge/lib/wishbutton.js?v=1"></script>
