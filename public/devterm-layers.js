@@ -77,11 +77,12 @@
     ensureStyle();
     var btn = document.createElement('div'); btn.id = 'wt-ly-b'; btn.title = 'Layers'; btn.textContent = '🗂';
     panel = document.createElement('div'); panel.id = 'wt-ly';
-    panel.innerHTML = '<h4>🗂 LAYERS <span class="x" title="close">✕</span></h4><div id="wt-ly-list"></div>';
+    panel.innerHTML = '<h4>🗂 LAYERS <span><span class="g" title="graph view" style="cursor:pointer;color:#9fc0d8;margin-right:10px">◇ graph</span><span class="x" title="close">✕</span></span></h4><svg id="wt-ly-graph" style="display:none;width:100%;height:150px;background:rgba(4,12,20,.5);border:1px solid #223442;border-radius:9px;margin-bottom:8px"></svg><div id="wt-ly-list"></div>';
     document.body.appendChild(btn); document.body.appendChild(panel);
     list = panel.querySelector('#wt-ly-list');
     btn.addEventListener('click', function(){ panel.classList.toggle('show'); if (panel.classList.contains('show')) render(); });
     panel.querySelector('.x').addEventListener('click', function(){ panel.classList.remove('show'); });
+    panel.querySelector('.g').addEventListener('click', function(){ var g = panel.querySelector('#wt-ly-graph'); var on = g.style.display === 'none'; g.style.display = on ? 'block' : 'none'; this.style.color = on ? '#6fd8ff' : '#9fc0d8'; if (on) drawGraph(); });
     // grab: the panel is draggable + persists (lazy-load draggable)
     function drag(){ if (root.Draggable){ root.Draggable.make(panel, { key:'devterm-ly-pos' }); root.Draggable.make(btn, { key:'devterm-ly-btn' }); } }
     if (root.Draggable) drag(); else { var s = document.createElement('script'); s.src = '/farmforge/lib/draggable.js?v=2'; s.onload = drag; s.onerror = function(){}; document.head.appendChild(s); }
@@ -130,6 +131,25 @@
       Array.prototype.forEach.call(row.querySelectorAll('.qk button'), function(qb){ qb.addEventListener('click', function(e){ e.stopPropagation(); quick(L, qb.dataset.q); }); });
       list.appendChild(row);
     });
+    drawGraph();
+  }
+
+  // ◇ graph view (LY4 capstone): layers as nodes in tier-lanes, reveal-links as arrows — SkyGraph-lite
+  function drawGraph(){
+    var svg = panel && panel.querySelector('#wt-ly-graph'); if (!svg || svg.style.display === 'none') return;
+    var W = svg.clientWidth || 260, H = 150, laneY = { front:26, mid:60, back:94, hidden:128 }, pos = {};
+    var byTier = { front:[], mid:[], back:[], hidden:[] };
+    order.forEach(function(id){ (byTier[layers[id].tier] || byTier.mid).push(id); });
+    var NS = 'http://www.w3.org/2000/svg', out = ['<defs><marker id="wt-ar" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0L6,3L0,6" fill="#6fd8ff"/></marker></defs>'];
+    Object.keys(byTier).forEach(function(t){ var arr = byTier[t]; arr.forEach(function(id, i){ var x = 26 + i * ((W-52)/Math.max(1,arr.length-1||1)); if (arr.length===1) x = W/2; pos[id] = { x:x, y:laneY[t] }; }); });
+    Object.keys(laneY).forEach(function(t){ out.push('<text x="4" y="'+(laneY[t]-10)+'" fill="#4a6478" font-size="8" font-family="system-ui">'+t+'</text>'); });
+    // reveal arrows
+    order.forEach(function(id){ var L = layers[id]; if (L.reveals && pos[id] && pos[L.reveals]){ var a=pos[id], b=pos[L.reveals]; out.push('<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="#6fd8ff" stroke-width="1.5" opacity=".7" marker-end="url(#wt-ar)"/>'); } });
+    // nodes
+    order.forEach(function(id){ var L = layers[id], p = pos[id]; if (!p) return;
+      out.push('<circle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="'+(L.visible?'#0e2230':'#1a1a1a')+'" stroke="'+(L.visible?'#6fd8ff':'#3a4a56')+'" stroke-width="2"/>');
+      out.push('<text x="'+p.x+'" y="'+(p.y+15)+'" fill="#9fc0d8" font-size="8" font-family="system-ui" text-anchor="middle">'+String(L.name).replace(/[<>&]/g,'').split(' ')[0].slice(0,10)+'</text>'); });
+    svg.setAttribute('viewBox', '0 0 '+W+' '+H); svg.innerHTML = out.join('');
   }
 
   // node link (LY4): showing a layer cascades to reveal the layer it points at (cycle-guarded)
