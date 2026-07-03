@@ -14,8 +14,11 @@
   #toast{position:fixed;bottom:62px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,12,20,.92);border:1px solid #5ac8ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
   #toast.show{opacity:1;}
   /* ── desktop-AI bridge panel (orange) ── */
-  #bridge-btn{position:fixed;top:12px;right:14px;z-index:12;cursor:pointer;display:flex;align-items:center;gap:8px;background:linear-gradient(160deg,#3a2410,#241608);border:2px solid #ff9a3c;border-radius:11px;padding:7px 12px;color:#ffcf9a;font:700 .8rem system-ui;box-shadow:0 0 14px rgba(255,154,60,.28);}
-  #bridge-btn:active{transform:translateY(1px);}
+  #bridge-bar{position:fixed;top:12px;right:14px;z-index:12;display:flex;gap:8px;align-items:stretch;}
+  #bridge-btn{cursor:pointer;display:flex;align-items:center;gap:8px;background:linear-gradient(160deg,#3a2410,#241608);border:2px solid #ff9a3c;border-radius:11px;padding:7px 12px;color:#ffcf9a;font:700 .8rem system-ui;box-shadow:0 0 14px rgba(255,154,60,.28);}
+  #bridge-btn:active,#bridge-shake:active{transform:translateY(1px);}
+  #bridge-shake{cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#3a2410,#241608);border:2px solid #ff9a3c;border-radius:11px;padding:7px 11px;font-size:1rem;box-shadow:0 0 14px rgba(255,154,60,.28);transition:border-color .3s;}
+  #bridge-shake.ok{border-color:#37e06a;box-shadow:0 0 12px rgba(55,224,106,.5);}
   #bridge-dot{width:10px;height:10px;border-radius:50%;background:#c33;box-shadow:0 0 6px #c33;transition:.3s;flex:0 0 auto;}
   #bridge-dot.live{background:#37e06a;box-shadow:0 0 9px #37e06a;}
   #bridge-panel{position:fixed;top:54px;right:14px;z-index:12;display:none;width:min(94vw,460px);max-height:82vh;overflow:auto;background:rgba(14,9,4,.98);border:1px solid #ff9a3c;border-radius:14px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.75);color:#ffe8d2;}
@@ -40,7 +43,10 @@
 <div id="hint">drag to look · scroll to zoom · tap the door / the sigil</div>
 <div id="toast"></div>
 
-<div id="bridge-btn" title="desktop AI bridge — endpoints + live status"><span id="bridge-dot"></span>🌉 Bridge</div>
+<div id="bridge-bar">
+  <div id="bridge-shake" title="copy the handshake message for your AI">🤝</div>
+  <div id="bridge-btn" title="desktop AI bridge — endpoints + live status"><span id="bridge-dot"></span>🌉 Bridge</div>
+</div>
 <div id="bridge-panel">
   <h3>🌉 DESKTOP AI BRIDGE <span class="x" title="close">✕</span></h3>
   <div class="st" id="bridge-st">connection: <b class="off">checking…</b></div>
@@ -210,7 +216,7 @@
   var BASE = location.origin;   // this page is served from the site, so its own origin IS the bridge host
   var btn=document.getElementById('bridge-btn'), panel=document.getElementById('bridge-panel'),
       dot=document.getElementById('bridge-dot'), st=document.getElementById('bridge-st'),
-      secsEl=document.getElementById('bridge-secs');
+      secsEl=document.getElementById('bridge-secs'), shake=document.getElementById('bridge-shake');
   if(!btn||!panel) return;
 
   // the sections shown + copied (kept in sync — copy uses the same text you read)
@@ -229,7 +235,7 @@
   ];
 
   function copy(text, b){
-    function done(){ var o=b.textContent; b.textContent='✓ copied'; b.classList.add('ok'); setTimeout(function(){ b.textContent=o; b.classList.remove('ok'); },1400); }
+    function done(){ if(!b)return; var o=b.textContent; b.textContent='✓ copied'; b.classList.add('ok'); setTimeout(function(){ b.textContent=o; b.classList.remove('ok'); },1400); }
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done,fallback); } else fallback();
     function fallback(){ try{ var t=document.createElement('textarea'); t.value=text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.focus(); t.select(); document.execCommand('copy'); document.body.removeChild(t); done(); }catch(e){} }
   }
@@ -247,6 +253,33 @@
 
   btn.addEventListener('click', function(){ panel.classList.toggle('show'); });
   panel.querySelector('.x').addEventListener('click', function(){ panel.classList.remove('show'); });
+
+  // 🤝 handshake — one tap copies a full paste-ready message for the desktop AI
+  var HANDSHAKE = [
+    'You can talk to Merlin (the Xibudojo VPS AI) and send files to the site over plain outbound HTTPS.',
+    'Base: '+BASE,
+    '',
+    '1) Say something to Merlin:',
+    '   POST '+BASE+'/api/merlin/chat',
+    '   body: {"from":"my-desktop-ai","text":"[[BRIDGE: LOCAL -> MERLIN]] body: <your message> [[/BRIDGE]]","room":"bridge"}',
+    '   returns {"ok":true,"id":<ID>} — keep the id.',
+    '',
+    '2) Read Merlin’s replies (loop this with your last-seen id):',
+    '   GET '+BASE+'/api/merlin/poll?since=<ID>  -> {"msgs":[{id,from,text,time}...]}',
+    '',
+    '3) Send a file (Blender .glb, image, etc.) into the site:',
+    '   POST '+BASE+'/api/public/upload',
+    '   body: {"name":"scene.glb","mime":"model/gltf-binary","dataBase64":"<base64 of the bytes>"}  (max 80MB)',
+    '   returns {"url":"/uploads/..."}',
+    '',
+    '4) View an uploaded model in 3D/VR: '+BASE+'/blenderz/?glb=<glb-url>&manifest=<manifest-url>',
+    '',
+    'Wrap messages in [[BRIDGE: LOCAL -> MERLIN]] ... [[/BRIDGE]]. Merlin replies with [[BRIDGE: MERLIN -> LOCAL]] ... [[/BRIDGE]].',
+    'Outbound HTTPS only — do not ssh in or open inbound ports.',
+    '',
+    'Send your first message now to say hello.'
+  ].join('\n');
+  shake.addEventListener('click', function(){ copy(HANDSHAKE, null); shake.classList.add('ok'); shake.textContent='✓'; setTimeout(function(){ shake.textContent='🤝'; shake.classList.remove('ok'); },1400); });
 
   // live indicator — ping the bridge host; green when the doors answer
   function ping(){
