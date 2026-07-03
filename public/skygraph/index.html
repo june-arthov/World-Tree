@@ -177,7 +177,7 @@
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
-<script src="/farmforge/lib/projectbridge.js?v=3"></script>
+<script src="/farmforge/lib/projectbridge.js?v=4"></script>
 <script>
 (function(){
   "use strict";
@@ -362,6 +362,7 @@
       ctx.lineWidth=active?3:2;ctx.strokeStyle=col;ctx.stroke();
       if(n.cat!=='lane'){ctx.beginPath();ctx.arc(P.x,y,r*0.42,0,7);ctx.fillStyle=col;ctx.fill();}
       if(mine){ctx.globalAlpha=dim?0.3:1;ctx.beginPath();ctx.arc(P.x,y,r+4+Math.sin(t*2.2)*1.2,0,7);ctx.strokeStyle='#ffd86a';ctx.lineWidth=2;ctx.stroke();ctx.font=(r*0.95)+'px '+gv('--ui');ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillText('👑',P.x,y-r-6);}   // your crown
+      if(n.status==='live'){var pr=(2.6+Math.sin(t*4)*1.1)*Math.max(0.6,view.s);var px=P.x+r*0.72,py=y-r*0.72;ctx.globalAlpha=dim?0.4:1;var pg=ctx.createRadialGradient(px,py,0,px,py,pr*2.6);pg.addColorStop(0,'#9effa0');pg.addColorStop(1,'transparent');ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,pr*2.6,0,7);ctx.fill();ctx.fillStyle='#9effa0';ctx.beginPath();ctx.arc(px,py,pr,0,7);ctx.fill();}
       ctx.globalAlpha=dim?0.4:1;
       ctx.font=(n.cat==='lane'?'700 13':'11.5')+'px '+gv('--mono');ctx.textAlign='center';ctx.textBaseline=n.cat==='lane'?'middle':'top';
       ctx.fillStyle=n.cat==='lane'?'#08101c':'#cfe2f5';
@@ -470,7 +471,7 @@
   };
   function applyComposition(c){ if(!c)return;
     N.length=0;for(var k in byId)delete byId[k];
-    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||'',slug:nd.slug||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
+    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||'',slug:nd.slug||'',status:nd.status||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
     E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
     select(null);layout();buildLegend();updateStat();}
   // FU4 — member-gated write-back: rename a room-node -> real PUT /api/rooms/:slug (Bearer token; guests rejected server-side)

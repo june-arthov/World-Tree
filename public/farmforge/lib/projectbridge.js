@@ -24,7 +24,7 @@
       var xy = ringXY(i, rooms.length), id = 'room-' + (rm.slug || i);
       var created = ''; try { created = rm.createdAt ? new Date(rm.createdAt).toISOString().slice(0, 10) : ''; } catch (e) {}
       nodes.push({ id: id, label: rm.name || rm.slug || 'room', cat: 'scape', realm: 'cartograph', type: 'room',
-        cx: xy[0], cy: xy[1], r: 14, slug: rm.slug || '',
+        cx: xy[0], cy: xy[1], r: 14, slug: rm.slug || '', status: ((rm.playerCount || 0) > 0) ? 'live' : 'idle',
         note: (rm.description || 'a room') + ' · env: ' + (rm.environment || 'default'),
         creator: rm.ownerId || '', owner: rm.ownerId ? ('user:' + rm.ownerId) : '',
         space: (rm.playerCount || 0) + ' here / ' + (rm.maxPlayers || 0) + ' max' + (rm.password ? ' · 🔒' : ''),
@@ -70,12 +70,14 @@
     assert.strictEqual(g.nodes[1].detail[0].label, 'slug'); assert.strictEqual(g.nodes[1].detail[0].value, 'dojo');
     assert.strictEqual(g.nodes[1].open, '/#dashboard');
     assert.strictEqual(g.nodes[1].slug, 'dojo');   // FU4: slug carried for write-back
+    assert.strictEqual(g.nodes[1].status, 'live');  // SG5: occupied room is live (playerCount 2)
+    assert.strictEqual(roomsToGraph([{slug:'q'}]).nodes[1].status, 'idle');  // empty -> idle
     var empty = roomsToGraph([]);
     assert.strictEqual(empty.nodes.length, 1);                    // just the hub
     assert.strictEqual(empty.edges.length, 0);
     assert.deepStrictEqual(roomsToGraph(null).edges, []);        // null-safe
     var xy = ringXY(0, 4); assert.ok(xy[0] > 0.5 && Math.abs(xy[1] - 0.5) < 0.001);   // i=0 -> +x
     assert.strictEqual(roomsToGraph([{ slug: 'x' }]).nodes[1].owner, '');             // no ownerId -> no owner
-    console.log('projectbridge self-test: 15/15 OK');
+    console.log('projectbridge self-test: 17/17 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

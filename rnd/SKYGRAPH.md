@@ -95,7 +95,7 @@ VR via handkit — never a parallel engine. Share the 2D v0 now to test with peo
   adds/edits; two people shape the same field (Mark's lane — share-first). 2-socket + 2-browser proof.
 - **SG4 — VR grab-edit.** Mount `nodegraph` in a scape; nodes = `handkit` grabbables (id=node id);
   grab → move → `Loom.live.publish`. The spatial payoff.
-- **SG5 — wishtree + data indicators inside.** `wishtree` nodes live in the graph (answer = plant a
+- **SG5 — wishtree + data indicators inside. 🌱 status pips SHIPPED (live rooms pulse); wishtree-in-graph still ahead.** `wishtree` nodes live in the graph (answer = plant a
   fork); each node shows its `data.status` (Percy's pointable scorecard).
 - **SG6 — generators.** Auto-build `skygraph.json` from the repo (folders/libs/scapes/plans) + from
   Loom's resource registry, so the map stays true without hand-editing.
