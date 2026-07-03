@@ -469,7 +469,14 @@
       L.innerHTML='';cs.forEach(function(c){var d=document.createElement('div');d.className='lr';d.innerHTML='<b>'+esc(c.title||c.name)+'</b><span>'+c.nodes+' nodes · '+c.edges+' branches'+(c.savedBy?(' · '+esc(c.savedBy)):'')+'</span>';d.onclick=function(){loadComp(c.name);};L.appendChild(d);});
     }).catch(function(){L.innerHTML='<div class="empty">couldn’t reach the server.</div>';});
   };
-  function applyComposition(c){ if(!c)return;
+  var _projTimer=null;
+  function stopProjLive(){ if(_projTimer){clearInterval(_projTimer);_projTimer=null;} }
+  // SG5 — the project field breathes: patch live status/occupancy in place (no reposition, no reselect)
+  function refreshProj(){ if(!window.Projectbridge)return; Projectbridge.load(function(g){ if(!g)return; var lit=0;
+    g.nodes.forEach(function(nd){ var n=byId[nd.id]; if(!n||nd.type!=='room')return; n.status=nd.status; n.space=nd.space; if(nd.status==='live')lit++;
+      if(n.detail&&nd.detail){ for(var i=0;i<n.detail.length;i++){ if(n.detail[i].label==='players'){ for(var j=0;j<nd.detail.length;j++){ if(nd.detail[j].label==='players'){ n.detail[i].value=nd.detail[j].value; } } } } }
+      if(sel===n)select(n); }); }); }
+  function applyComposition(c){ if(!c)return; stopProjLive();
     N.length=0;for(var k in byId)delete byId[k];
     (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||'',slug:nd.slug||'',status:nd.status||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
     E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
@@ -484,7 +491,7 @@
       .catch(function(e){ sifu('rename failed — '+esc(e.message||'error')); }); }
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}
   // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
-  document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>. this is June’s frame, as a field.'); }); };
+  document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); _projTimer=setInterval(refreshProj,15000); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>, breathing live. this is June’s frame, as a field.'); }); };
   document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
 
