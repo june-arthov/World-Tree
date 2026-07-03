@@ -41,7 +41,7 @@ A draggable panel listing every registered layer, top = front:
 place layer visibility/order/blend live, ending the scattered-z-index wars (CLAUDE.md's known pain).
 
 ## ⏭ The ralph plan (LY — layers)
-- **LY1 — The Layers panel + registry (`lib/layers.js`, injected on the scroll).** The panel (👁 /
+- **LY1 — The Layers panel + registry. ✅ SHIPPED (public/devterm-layers.js).** The panel (👁 /
   opacity / blend / reorder / hidden bin) + `Layers.register(...)`; wire the existing HUD groups
   (tabs=front, palettes=front, heads=mid, terminal=back) as the first layers; persist. *(injected HUD;
   serve + self-test + eyes.)*
