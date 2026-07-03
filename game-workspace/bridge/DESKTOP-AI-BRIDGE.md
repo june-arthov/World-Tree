@@ -13,8 +13,12 @@ Sanity: `GET {BASE}/api/health` → 200 · `GET {BASE}/api/bleevr/health` → Do
 
 ## 1) MCP relay — drive Blender / stream to the web (the main bridge)
 Connect a WebSocket to `RELAY`, then:
-- **Identify** (desktop side): send `{"type":"identify","client":"bleevr-desktop"}`.
-  Relay replies `{"type":"identified","id":"cN"}` and tells web clients `{"type":"desktop_online"}`.
+- **Identify** (desktop side): send `{"type":"identify","client":"bleevr-desktop","token":"<BLEEVR_TOKEN>"}`.
+  **The token is REQUIRED** (auth is on) — without it the relay replies `{"type":"unauthorized"}` and
+  closes. Get the token from Juna / the VPS file `/root/blenderz/.bleevr-token`; put it in the desktop
+  env `BLEEVR_TOKEN`. Relay replies `{"type":"identified","id":"cN"}` and tells web clients
+  `{"type":"desktop_online"}`. (Web clients from `https://xibudojo.com` need no token — they're gated by
+  origin; calls from any other origin get `-32001 unauthorized origin`.)
 - **Receive calls**: web clients send JSON-RPC `{"jsonrpc":"2.0","id":N,"method":"...","params":{...}}`
   which the relay forwards to you. Execute in Blender, then **reply** with
   `{"jsonrpc":"2.0","id":N,"result":{...}}` (or `"error"`). Unknown method → `-32601`.
@@ -23,8 +27,9 @@ Connect a WebSocket to `RELAY`, then:
 
 Minimal desktop connector (Python, `pip install websocket-client`):
 ```python
-import json, websocket
-def on_open(ws): ws.send(json.dumps({"type":"identify","client":"bleevr-desktop"}))
+import os, json, websocket
+TOKEN = os.environ["BLEEVR_TOKEN"]     # required — set this on the desktop
+def on_open(ws): ws.send(json.dumps({"type":"identify","client":"bleevr-desktop","token":TOKEN}))
 def on_message(ws, raw):
     m = json.loads(raw)
     if m.get("method"):                      # a call from the web -> run it in Blender
