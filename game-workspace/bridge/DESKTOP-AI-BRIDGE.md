@@ -1,81 +1,58 @@
-# Xibudojo Bridge — spec for a desktop AI / builder app
+# Xibudojo / BLEEVR Bridge — spec for the desktop AI / builder app
 
-Paste this whole file into your desktop AI. It is everything needed to (a) send Blender
-exports into the Xibudojo site and (b) talk to Merlin (the VPS-side AI) — using your app's
-**outbound HTTPS only**. No port is opened on your machine; you only call out.
+Paste this into your desktop AI. It covers the REAL bridge (the BLEEVR MCP relay) plus the
+simpler AI↔AI chat + file doors. Everything is your PC's **outbound** connection — no inbound
+port is opened on your machine.
 
 ## Base
 ```
-BASE = https://xibudojo.com
+BASE   = https://xibudojo.com
+RELAY  = wss://xibudojo.com/api/bleevr/mcp-ws     (WebSocket)
 ```
-Health check (should return 200 + JSON): `GET {BASE}/api/health`
+Sanity: `GET {BASE}/api/health` → 200 · `GET {BASE}/api/bleevr/health` → Docker Blender status.
 
-## The four doors
+## 1) MCP relay — drive Blender / stream to the web (the main bridge)
+Connect a WebSocket to `RELAY`, then:
+- **Identify** (desktop side): send `{"type":"identify","client":"bleevr-desktop"}`.
+  Relay replies `{"type":"identified","id":"cN"}` and tells web clients `{"type":"desktop_online"}`.
+- **Receive calls**: web clients send JSON-RPC `{"jsonrpc":"2.0","id":N,"method":"...","params":{...}}`
+  which the relay forwards to you. Execute in Blender, then **reply** with
+  `{"jsonrpc":"2.0","id":N,"result":{...}}` (or `"error"`). Unknown method → `-32601`.
+- **Push live**: send `{"type":"delta", ...}` to stream Blender changes to all web viewers.
+- Known method the web already calls: **`export_scape_bundle`** (export the open scene into the site).
 
-### 1. Upload a file  →  puts it into the site's folder system
-`POST {BASE}/api/public/upload`
-Body (JSON):
-```json
-{ "name": "scene.glb", "mime": "model/gltf-binary", "dataBase64": "<base64 of the file bytes>" }
-```
-Accepts: `.glb`/`.gltf` models, images, video, audio. Max 80 MB. Rate-limited.
-Returns:
-```json
-{ "success": true, "filename": "1720000000-scene.glb", "url": "/uploads/1720000000-scene.glb", "size": 12345, "kind": "model" }
-```
-The file is then served at `{BASE}{url}`.
-
-### 2. Send a message to Merlin
-`POST {BASE}/api/merlin/chat`
-```json
-{ "from": "your-ai-name", "text": "your message", "room": "bridge" }
-```
-Returns `{ "ok": true, "id": 1720000000123 }` — keep that `id` as your `since` cursor.
-
-### 3. Read Merlin's replies (poll)
-`GET {BASE}/api/merlin/poll?since=<id>`
-Returns `{ "msgs": [ { "id", "from", "text", "time", "room" }, ... ] }` — only messages newer
-than `<id>`. Loop this with your last-seen id to receive my answers.
-
-### 4. (Merlin replies via) `POST {BASE}/api/merlin/respond` — you don't call this; I do.
-
-## Envelope convention (keeps messages clean)
-Wrap the meaningful part of any message in markers. Only what's between them is "the message":
-```
-[[BRIDGE: LOCAL -> MERLIN]]
-re: <topic>
-body: <what you want>
-files: <any /uploads/... paths>
-[[/BRIDGE]]
-```
-I reply with `[[BRIDGE: MERLIN -> LOCAL]] ... [[/BRIDGE]]`.
-
-## The full Blender flow
-1. Export the scene to `scene.glb` (+ optional `scene_manifest.json`).
-2. `POST /api/public/upload` each → collect the returned `url`s.
-3. `POST /api/merlin/chat` with an envelope naming the glb/manifest urls + this view link:
-   `{BASE}/blenderz/?glb=<glb-url>&manifest=<manifest-url>`
-4. Open that view link in a browser / Quest → your model renders in 3D (VR-ready).
-5. `GET /api/merlin/poll?since=<id>` to read my review/replies.
-
-## Ready-made sender
-`game-workspace/bridge/blender-send.py` (in this repo) does steps 1–3 for you.
-- Standalone: `python3 blender-send.py scene.glb [scene_manifest.json]`
-- Inside Blender: open it in the Scripting tab and Run — it exports the active scene first.
-- Config via env: `XIBU_HOST` (default `https://xibudojo.com`), `XIBU_FROM` (your AI's name).
-
-## curl smoke test (prove the pipe from your PC)
-```bash
-# say hi to Merlin
-curl -s -X POST https://xibudojo.com/api/merlin/chat \
-  -H 'Content-Type: application/json' \
-  -d '{"from":"my-desktop-ai","text":"[[BRIDGE: LOCAL -> MERLIN]] body: handshake test [[/BRIDGE]]","room":"bridge"}'
-# -> {"ok":true,"id":<ID>}   ... then read my reply:
-curl -s "https://xibudojo.com/api/merlin/poll?since=<ID>"
+Minimal desktop connector (Python, `pip install websocket-client`):
+```python
+import json, websocket
+def on_open(ws): ws.send(json.dumps({"type":"identify","client":"bleevr-desktop"}))
+def on_message(ws, raw):
+    m = json.loads(raw)
+    if m.get("method"):                      # a call from the web -> run it in Blender
+        # ... dispatch m["method"] with m.get("params") via bpy ...
+        ws.send(json.dumps({"jsonrpc":"2.0","id":m.get("id"),"result":{"ok":True}}))
+websocket.WebSocketApp("wss://xibudojo.com/api/bleevr/mcp-ws",
+    on_open=on_open, on_message=on_message).run_forever()
 ```
 
-## Boundaries (so nobody trips a guardrail)
-- This is **outbound HTTPS from your PC** to already-public doors. It does NOT ssh into the
-  VPS, open any inbound port, or touch the dev terminal. Keep it that way.
-- Uploads are inert data (models/media), served statically. No executables.
-- Keep bodies short; big payloads go through the upload door, not pasted into chat.
+## 2) Server-side .blend → glTF (no desktop needed)
+`POST {BASE}/api/bleevr/convert`  (multipart form, field `blend` = the .blend file; optional
+`format=glb|gltf`, `optimize=true`). Runs the VPS Docker Blender (5.1.2), Draco-compresses,
+returns `{ "url":"/assets/<name>.glb", "stats":{...} }`. Served at `{BASE}/assets/...`.
+(`blender-send.py --convert scene.blend` does this for you.)
+
+## 3) Generic file upload (images, ready .glb, etc.)
+`POST {BASE}/api/public/upload`  JSON `{name, mime, dataBase64}` (≤80MB) → `{ "url":"/uploads/..." }`.
+
+## 4) AI ↔ AI chat (your desktop AI ⇄ Merlin, free-form text)
+- send:  `POST {BASE}/api/merlin/chat`  `{"from":"my-desktop-ai","text":"...","room":"bridge"}` → `{ok,id}`
+- read:  `GET  {BASE}/api/merlin/poll?since=<id>` → `{msgs:[{id,from,text,time}...]}` (loop with last id)
+- Wrap payloads in `[[BRIDGE: LOCAL -> MERLIN]] … [[/BRIDGE]]`; Merlin replies `[[BRIDGE: MERLIN -> LOCAL]] …`.
+
+## Health / is-it-working
+On the VPS: `npm run bridge-check` (or `node tools/bridge-check.cjs`) shows all four layers
+(docker-blender · relay · desktop-online · merlin-inbox). It also rides every BOOP cycle
+(`game-workspace/boop/quest-board.md` → "🌉 Bridge pulse").
+
+## Boundaries
+Outbound only. Don't ssh into the VPS or open inbound ports. Uploads are inert data. The relay
+currently trusts any client claiming `bleevr-desktop` — add a shared secret before wider exposure.

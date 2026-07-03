@@ -13,6 +13,9 @@ TWO WAYS TO RUN
        python3 blender-send.py path/to/scene.glb [path/to/scene_manifest.json]
   2) Inside Blender (Scripting tab -> run this file): it exports the current scene
      to a temp .glb first, then sends it. (Needs Blender's bundled Python; uses bpy.)
+  3) Server-side convert (no desktop Blender needed):
+       python3 blender-send.py --convert path/to/scene.blend
+     Uploads the .blend to the VPS Docker Blender (/api/bleevr/convert) -> /assets/x.glb.
 
 CONFIG: set HOST below (or env XIBU_HOST / XIBU_FROM).
 """
@@ -72,6 +75,31 @@ def send(glb_path, manifest_path=None):
     return view
 
 
+def convert(blend_path):
+    """Server-side .blend -> glTF via the VPS Docker Blender (no desktop needed)."""
+    import uuid
+    with open(blend_path, "rb") as f:
+        payload = f.read()
+    boundary = "----xibu" + uuid.uuid4().hex
+    name = os.path.basename(blend_path)
+    pre = ("--%s\r\nContent-Disposition: form-data; name=\"blend\"; filename=\"%s\"\r\n"
+           "Content-Type: application/octet-stream\r\n\r\n" % (boundary, name)).encode()
+    post = ("\r\n--%s--\r\n" % boundary).encode()
+    body = pre + payload + post
+    req = urllib.request.Request(HOST + "/api/bleevr/convert", data=body,
+                                 headers={"Content-Type": "multipart/form-data; boundary=" + boundary}, method="POST")
+    print("↑ converting %s via Docker Blender …" % name)
+    with urllib.request.urlopen(req, timeout=180) as r:
+        res = json.loads(r.read().decode("utf-8"))
+    if not res.get("url"):
+        raise RuntimeError("convert failed: %s" % res)
+    view = HOST + "/blenderz/?glb=" + res["url"]
+    print("\n✅ converted.")
+    print("   glb  :", HOST + res["url"], "(" + str(res.get("stats", {}).get("compression", "")) + ")")
+    print("   view :", view)
+    return view
+
+
 def from_blender():
     import bpy  # only exists inside Blender
     tmp = os.path.join(tempfile.gettempdir(), "xibu_export.glb")
@@ -81,7 +109,9 @@ def from_blender():
 
 
 if __name__ == "__main__":
-    if "bpy" in sys.modules or os.environ.get("BLENDER_ADDON"):
+    if len(sys.argv) >= 3 and sys.argv[1] == "--convert":
+        convert(sys.argv[2])
+    elif "bpy" in sys.modules or os.environ.get("BLENDER_ADDON"):
         from_blender()
     elif len(sys.argv) >= 2:
         send(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
