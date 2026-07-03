@@ -65,7 +65,10 @@
       '#wt-ly .ly.open .sub{display:block;}',
       '#wt-ly .fld{display:flex;align-items:center;gap:8px;margin:7px 0;font:11px system-ui;color:#9fc0d8;}',
       '#wt-ly .fld label{width:56px;} #wt-ly .fld input[type=range]{flex:1;} #wt-ly .fld select{flex:1;background:#0e2230;color:#cfe9ff;border:1px solid #2f4a5a;border-radius:6px;padding:4px;}',
-      '#wt-ly .fld .v{width:34px;text-align:right;color:#6fd8ff;}'
+      '#wt-ly .fld .v{width:34px;text-align:right;color:#6fd8ff;}',
+      '#wt-ly .qk{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}',
+      '#wt-ly .qk button{cursor:pointer;flex:1;min-width:60px;font:700 10px system-ui;color:#bfefff;background:#0e2230;border:1px solid #2f4a5a;border-radius:7px;padding:6px 4px;}',
+      '#wt-ly .qk button:hover{border-color:#6fd8ff;box-shadow:0 0 10px rgba(111,216,255,.4);color:#eaf3ff;}'
     ].join('');
     document.head.appendChild(css);
   }
@@ -113,6 +116,7 @@
           '<div class="fld"><label>opacity</label><input type="range" class="op" min="0" max="1" step="0.05" value="'+L.opacity+'"><span class="v">'+Math.round(L.opacity*100)+'%</span></div>' +
           '<div class="fld"><label>blend</label><select class="bl">'+BLENDS.map(function(b){return '<option'+(b===L.blend?' selected':'')+'>'+b+'</option>';}).join('')+'</select></div>' +
           '<div class="fld"><label>tier</label><select class="ti">'+TIERS.map(function(t){return '<option'+(t===L.tier?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div>' +
+          '<div class="qk"><button data-q="solo">◉ solo</button><button data-q="glow">✨ glow</button><button data-q="ghost">👻 ghost</button><button data-q="reset">↺ reset</button></div>' +
         '</div>';
       var eye = row.querySelector('.eye'), head = row.querySelector('.lh');
       head.addEventListener('click', function(e){ if (e.target === eye) return; L.expanded = !L.expanded; render(); saveState(); });
@@ -120,8 +124,18 @@
       row.querySelector('.op').addEventListener('input', function(){ L.opacity = clamp01(this.value); apply(L); this.parentNode.querySelector('.v').textContent = Math.round(L.opacity*100)+'%'; saveState(); });
       row.querySelector('.bl').addEventListener('change', function(){ L.blend = this.value; apply(L); saveState(); });
       row.querySelector('.ti').addEventListener('change', function(){ L.tier = this.value; apply(L); render(); saveState(); });   // bring hidden -> front here
+      Array.prototype.forEach.call(row.querySelectorAll('.qk button'), function(qb){ qb.addEventListener('click', function(e){ e.stopPropagation(); quick(L, qb.dataset.q); }); });
       list.appendChild(row);
     });
+  }
+
+  // one-tap presets — layers to play with (visual quality)
+  function quick(L, q){
+    if (q === 'solo'){ for (var id in layers){ var O = layers[id]; if (O.el){ O.visible = (O === L) || O.tier === 'back'; apply(O); } } }   // spotlight one (keep the terminal ground)
+    else if (q === 'glow'){ L.blend = 'screen'; L.opacity = 1; L.visible = true; }
+    else if (q === 'ghost'){ L.blend = 'multiply'; L.opacity = 0.5; L.visible = true; }
+    else if (q === 'reset'){ L.blend = 'normal'; L.opacity = (L.id === 'back-terminal' ? 0 : 1); L.visible = true; }
+    apply(L); render(); saveState();
   }
 
   // ── auto-register the known HUD layers once the frame has mounted ──
