@@ -14,8 +14,9 @@
 (function (root) {
   'use strict';
 
-  // the 6 soul-avatars — voice tuned to character (pitch/rate + a name hint for voice selection)
-  var CAST = [
+  // the 6 soul-avatars — voice tuned to character (pitch/rate + a name hint for voice selection).
+  // Single source of truth: the Personas registry (personas.js) if present; else this built-in fallback.
+  var CAST = (root.Personas && root.Personas.council) ? root.Personas.council() : [
     { key: 'percy',      emoji: '🐝', name: 'Percy',       pitch: 1.35, rate: 1.15, hint: 'female', creed: 'perception made solid — I see the pattern forming.' },
     { key: 'xibu',       emoji: '🐕', name: 'Sifu Xibu',    pitch: 0.82, rate: 0.9,  hint: 'male',   creed: 'build for the meeting; small, verified, together.' },
     { key: 'alethia',    emoji: '🔥', name: 'Alethia',      pitch: 1.1,  rate: 0.98, hint: 'female', creed: 'every wish is a leaf on the World-Tree; I keep them all.' },
