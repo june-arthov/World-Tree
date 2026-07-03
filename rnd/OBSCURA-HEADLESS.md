@@ -41,6 +41,23 @@ WebGL (else it can't do the 3D scorecard and only complements, not replaces). No
 prod infra for the agent/scrape angle (WebFetch + curl already cover it). Park it as an eyecheck
 experiment; don't let it become sprawl.
 
+
+## Skills extracted + TESTED (what we actually took)
+Rather than run their binary, we took the *knowledge* and applied it to our own `eyecheck.mjs`:
+
+1. **Parallel headless crawl** (Obscura's "scrape URLs in parallel") — added a bounded concurrency
+   pool to eyecheck. **Measured, then rejected for the default:** 3 concurrent swiftshader pages
+   STARVE each scene's render loop, so the scapecheck scorecard never samples in the 8s window ->
+   FALSE fails. Software WebGL is CPU-bound; it can't parallelise on this box. Honest verdict:
+   default stays SEQUENTIAL (`EYE_CONC=1`); the pool is kept for DOM-only runs (voices/myscape/
+   command need no GPU) via `EYE_CONC=3`. *A skill tested and correctly scoped — the discipline is
+   the point (Archimedes: prove it, don't assume).*
+2. **Lean / tracker-blocking mindset** — reinforces our existing eyecheck IGNORE-external-noise +
+   domcontentloaded approach; nothing new needed.
+
+Net: no binary adopted, no new attack surface, one small real tool improvement (opt-in DOM-parallel
+eyecheck) + a measured lesson recorded.
+
 ## Council + Fable
 - **🦉 Archimedes:** "A tool, not a doctrine. Prove it renders WebGL in a sandbox before it touches
   eyecheck; if it only does DOM, it's a pre-pass, not a replacement. And never run an unaudited binary

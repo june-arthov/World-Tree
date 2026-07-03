@@ -91,13 +91,22 @@ async function checkScape(browser, scape) {
   });
   let bad = 0;
   const ICON = { PASS: '✅', WARN: '🟡', GATED: '🔒', FAIL: '❌' };
-  for (const s of SCAPES) {
-    const r = await checkScape(browser, s);
+  // Obscura's "parallel headless crawl" skill — TESTED + MEASURED here (Archimedes: prove it):
+  // running 3 swiftshader pages at once STARVES each scene's render loop -> the scapecheck scorecard
+  // never samples in the 8s window -> FALSE fails. Software WebGL is CPU-bound; it can't parallelise
+  // on this box. So the honest verdict: default SEQUENTIAL (CONC=1, correct). The pool is kept for
+  // DOM-only runs (voices/myscape/command need no GPU) — opt in with EYE_CONC=3 for those.
+  const CONC = Math.max(1, Math.min(SCAPES.length || 1, parseInt(process.env.EYE_CONC || '1', 10) || 1));
+  const results = new Array(SCAPES.length);
+  let next = 0;
+  async function worker() { for (;;) { const i = next++; if (i >= SCAPES.length) return; results[i] = await checkScape(browser, SCAPES[i]); } }
+  await Promise.all(Array.from({ length: CONC }, worker));
+  results.forEach(r => {
     if (r.verdict === 'FAIL') bad++;
     console.log(`\n${ICON[r.verdict] || '❌'} ${r.scape} — ${r.verdict}${r.note ? ' (' + r.note + ')' : ''}`);
     console.log('   chip: ' + (r.chip || '—') + '   shot: ' + SHOTDIR + '/' + r.scape + '.png');
     if (r.errors.length) { console.log('   errors (' + r.errors.length + '):'); r.errors.slice(0, 8).forEach(e => console.log('     • ' + e)); }
-  }
+  });
   await browser.close();
   console.log(`\n${bad === 0 ? '🟢 no FAILs — all scapes render clean (see 🔒 gated / 🟡 warn above)' : '🔴 ' + bad + ' scape(s) FAILED'}`);
   process.exit(bad === 0 ? 0 : 1);
