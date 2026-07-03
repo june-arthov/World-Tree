@@ -31,7 +31,7 @@
   var TIERS = ['front','mid','back','hidden'], BLENDS = ['normal','screen','lighten','multiply','overlay'];
   var layers = {}, order = [], panel = null, list = null, styled = false;
   var KEY = 'devterm-layers-state';
-  function saveState(){ try { var s = {}; for (var id in layers){ var L = layers[id]; s[id] = { visible:L.visible, opacity:L.opacity, blend:L.blend, tier:L.tier, expanded:L.expanded }; } localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} }
+  function saveState(){ try { var s = {}; for (var id in layers){ var L = layers[id]; s[id] = { visible:L.visible, opacity:L.opacity, blend:L.blend, tier:L.tier, expanded:L.expanded, reveals:L.reveals }; } localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} }
   function loadState(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } }
 
   function apply(L){
@@ -98,6 +98,7 @@
     L.opacity = (saved.opacity != null ? saved.opacity : (L.opacity != null ? L.opacity : 1));
     L.visible = (saved.visible != null ? saved.visible : (L.visible != null ? L.visible : true));
     L.expanded = saved.expanded || false;
+    L.reveals = (saved.reveals != null ? saved.reveals : (L.reveals || spec.reveals || ''));   // node link: this layer reveals ->
     apply(L); render();
     return L;
   }
@@ -116,18 +117,24 @@
           '<div class="fld"><label>opacity</label><input type="range" class="op" min="0" max="1" step="0.05" value="'+L.opacity+'"><span class="v">'+Math.round(L.opacity*100)+'%</span></div>' +
           '<div class="fld"><label>blend</label><select class="bl">'+BLENDS.map(function(b){return '<option'+(b===L.blend?' selected':'')+'>'+b+'</option>';}).join('')+'</select></div>' +
           '<div class="fld"><label>tier</label><select class="ti">'+TIERS.map(function(t){return '<option'+(t===L.tier?' selected':'')+'>'+t+'</option>';}).join('')+'</select></div>' +
+          '<div class="fld"><label>reveals →</label><select class="rv"><option value="">(none)</option>'+order.filter(function(o){return o!==id;}).map(function(o){return '<option value="'+o+'"'+(o===L.reveals?' selected':'')+'>'+String(layers[o].name).replace(/[<>]/g,'')+'</option>';}).join('')+'</select></div>' +
           '<div class="qk"><button data-q="solo">◉ solo</button><button data-q="glow">✨ glow</button><button data-q="ghost">👻 ghost</button><button data-q="reset">↺ reset</button></div>' +
         '</div>';
       var eye = row.querySelector('.eye'), head = row.querySelector('.lh');
       head.addEventListener('click', function(e){ if (e.target === eye) return; L.expanded = !L.expanded; render(); saveState(); });
-      eye.addEventListener('click', function(e){ e.stopPropagation(); L.visible = !L.visible; apply(L); render(); saveState(); });
+      eye.addEventListener('click', function(e){ e.stopPropagation(); L.visible = !L.visible; if (L.visible) revealChain(L, {}); apply(L); render(); saveState(); });
       row.querySelector('.op').addEventListener('input', function(){ L.opacity = clamp01(this.value); apply(L); this.parentNode.querySelector('.v').textContent = Math.round(L.opacity*100)+'%'; saveState(); });
       row.querySelector('.bl').addEventListener('change', function(){ L.blend = this.value; apply(L); saveState(); });
       row.querySelector('.ti').addEventListener('change', function(){ L.tier = this.value; apply(L); render(); saveState(); });   // bring hidden -> front here
+      row.querySelector('.rv').addEventListener('change', function(){ L.reveals = this.value; saveState(); if (L.reveals && L.visible) revealChain(L, {}); apply(L); });
       Array.prototype.forEach.call(row.querySelectorAll('.qk button'), function(qb){ qb.addEventListener('click', function(e){ e.stopPropagation(); quick(L, qb.dataset.q); }); });
       list.appendChild(row);
     });
   }
+
+  // node link (LY4): showing a layer cascades to reveal the layer it points at (cycle-guarded)
+  function revealChain(L, seen){ if (!L || seen[L.id]) return; seen[L.id] = 1; var tgt = L.reveals && layers[L.reveals];
+    if (tgt){ tgt.visible = true; apply(tgt); revealChain(tgt, seen); } }
 
   // one-tap presets — layers to play with (visual quality)
   function quick(L, q){
