@@ -51,14 +51,16 @@ Plain WS, messages are JSON. Two client roles, chosen at handshake:
 Known method in use by the web app: **`export_scape_bundle`** (desktop exports the open Blender
 scene as a scape bundle into the site). The desktop rejects unknown methods with `-32601`.
 
-**Auth (plan 42 / A1, SHIPPED 2026-07-03):** the desktop role now requires a shared secret —
-`identify` must carry `token` matching `BLEEVR_TOKEN` (env, or `/root/blenderz/.bleevr-token`, chmod
-600), else `{type:'unauthorized'}` + close. Web calls are gated to `Origin: https://xibudojo.com`
-(foreign origins get `-32001 unauthorized origin`). Fail-open only if the token file is missing (so a
-lost file can't lock everyone out). Verified: desktop-no-token rejected, desktop-with-token identified,
-web-good-origin allowed, web-bad-origin blocked. NOTE: `/root/blenderz` is not a git repo — server.js
-change lives on disk with a `.bak`; not version-controlled in World-Tree. A2 (full accounts/sessions,
-reusing dashboard identity) is a follow-up needing the SvelteKit source.
+**Auth (plan 42 / A1, BUILT + VERIFIED, ROLLED BACK pending desktop adoption — 2026-07-03):** the
+gate makes the desktop role require a shared secret — `identify` must carry `token` === `BLEEVR_TOKEN`
+(env, or `/root/blenderz/.bleevr-token`, chmod 600), else `{type:'unauthorized'}` + close — and gates
+web calls to `Origin: https://xibudojo.com` (foreign → `-32001`). All four paths verified. BUT the
+live BLEEVR desktop (MERLIN_OS on WSL2) connects with a tokenless `identify` and auto-retries, so the
+gate rejected it in a loop and the desktop wouldn't boot → **rolled back to the open relay** to restore
+service. The auth version is saved at `/root/blenderz/server.js.auth-plan42`; RE-APPLY once MERLIN_OS
+adds `token` to its identify (coordinated via the merlin-inbox). NOTE: `/root/blenderz` is not a git
+repo — server.js lives on disk with `.bak` + `.auth-plan42`; not version-controlled in World-Tree.
+A2 (full accounts/sessions reusing dashboard identity) = follow-up needing the SvelteKit source.
 
 ## How the two AIs talk
 
