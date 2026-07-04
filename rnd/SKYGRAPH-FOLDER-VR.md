@@ -13,6 +13,23 @@ together. An **AI co-worker with full MCP connections** lives in the space: it c
 read the graph + traces to suggest priorities, and add real artifacts through its tools — bounded by our
 safety law. One spine (the graph), many surfaces (2D canvas · 3D field · VR), one brain.
 
+## Unified systems — the WISHING TREE *is* the folder graph
+The wishing tree (`/api/wishlist` + BOOP's 7-realm quest-board + the in-scape wishwells + the wishing-tree
+heartbeat) and the folder graph are **not two systems — they are one substrate at different maturity**:
+- **A wish is a proto-folder.** It has answered **WHY** (an intent) but not yet WHAT/WHO/WHEN/HOW-MUCH. The
+  decision LENS *is the promotion path*: fill the lens → a wish becomes a **folder/quest** → build it →
+  it's **done**. One node type, a lifecycle: `wish → folder → built → learned`.
+- **BOOP's 7 realms = the top-level folders.** Cartograph/Wayfare/Fellowship/Forge/Dreamfield/Sifu/Foundation
+  are the root folders; every wish AND every folder sorts into one → a single shared taxonomy, not two.
+- **One data spine, unified.** `/api/wishlist` (wishes) + `/api/skygraph` (compositions) + `poemgraph`
+  (knowledge) converge: a wish, a folder, and a knowledge-node are the **same node** at different states.
+  BOOP curates the wish-end; SkyGraph shapes the folder-end; Recall/brain grounds the learned-end.
+- **Multiplayer makes it a living tree.** Wishes/folders weave live (F3 CRDT) — a teammate plants a wish and
+  everyone sees the seed appear; the AI proposes its WHAT; BOOP's **heartbeat** is the graph's pulse (new
+  seed-folders arrive on a timer, the AI drafts the lens, humans approve the promotion).
+So the same field shows **wishes as seeds, folders as branches, built work as fruit** — the wishing-tree
+mythos and the project-management folder OS are literally the same walkable, multiplayer, VR space.
+
 ## Dev-architecture priorities (the ORDER, and why)
 The through-line: **data model → single surface → collaboration → dimensionality → AI agency.** Never pull a
 later layer forward before the earlier one is proven (verify-after law). In priority order:
@@ -57,14 +74,17 @@ outward action is **human-approved**. The AI answers the same WHO/WHAT/WHY/WHEN/
 
 ## The plan (ralphed) — phases F0 → F6
 Each phase ships behind its own proof (the discipline in parentheses).
-- **F0 · folder MODEL** — a node gains `{kind:'folder', contents:[childIds], quality:{why,what,who,when,howMuch,score}}`;
-  save/load carries it. *(pure, node-testable)*
+- **F0 · folder MODEL (unified with wishes)** — a node gains `{state:'wish'|'folder'|'built', contents:[childIds],
+  realm, quality:{why,what,who,when,howMuch,score}}`. A wish = state:'wish' (only WHY filled); promoting =
+  filling the lens → state:'folder'. `/api/wishlist` items map to wish-nodes; BOOP realms = root folders.
+  Save/load + the lifecycle transitions. *(pure, node-testable)*
 - **F1 · folder ENTRY UX (2D)** — enter a folder (dbl-click / ⏎) → zoom into its child field; breadcrumb + back;
   nested compositions persist. This is the "entry + entry-UX + name" ask, in 2D first. *(eyecheck console-clean)*
 - **F2 · QUALITY aspects** — a folder shows name + quality chips; an editor for the WHO/WHAT/WHY/WHEN/HOW-MUCH
   rubric; the quality score drives node size/glow. *(eyecheck; the lens becomes visible)*
-- **F3 · MULTIPLAYER (CRDT)** — folder edits weave conflict-free via the yjs Lamport concept ([[yjs-ingest]]);
-  add-wins + tombstones over `net.js`. *(2-client verify — the farmforge-mp method)*
+- **F3 · MULTIPLAYER (CRDT) + live wishing tree** — folder/wish edits weave conflict-free via the yjs Lamport
+  concept ([[yjs-ingest]]); add-wins + tombstones over `net.js`. A teammate plants a wish → the seed appears
+  for all; BOOP's heartbeat feeds new seed-folders; the AI drafts their WHAT. *(2-client verify — the farmforge-mp method)*
 - **F4 · 3D field** — `nodegraph.js` renders folders as walkable discs/rooms; entering = descending. *(eyecheck 3D chip)*
 - **F5 · VR grab-edit (SG4)** — enter + wire folders in VR with `controller-indicators`. *(headset eyes-pass)*
 - **F6 · AI-with-MCP** — `brain.js` + MCP shapes/adds folders *through the lens*, bounded + verify-after. *(human-approved)*
@@ -74,4 +94,5 @@ File each phase as a `bd` epic when it's picked up; don't front-load.
 ## Ties
 [[skygraph]] · [[fusion-dashboard-skygraph]] (June's dashboard = the structured twin) · [[yjs-ingest]] (F3) ·
 [[uitars-ingest]] (the MCP bound) · [[hermes-agent-ingest]] (the brain) · [[rowboat-ingest]] (one graph, many
-surfaces) · [[halo-ingest]] (learn-from-traces) · [[weave-codex]] · [[pillars-a-i]] (which pillar each folder serves).
+surfaces) · [[halo-ingest]] (learn-from-traces) · [[weave-codex]] · [[pillars-a-i]] (which pillar each folder serves) ·
+[[boop-wish-curator]] (BOOP curates the wish-end + the heartbeat) · [[dream-economy]] (seeds→fruit, the wishing-tree value spine).
