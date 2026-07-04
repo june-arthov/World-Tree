@@ -91,6 +91,15 @@
   .shead .hint{font-size:12px;color:var(--tm);opacity:.7;margin-left:auto}
   .shead .reset{font-size:12px;font-weight:600;color:var(--accent);cursor:pointer;margin-left:14px}
   .shead .reset:hover{text-decoration:underline}
+  .shead .tree-link{margin-left:auto;font-size:13px;font-weight:600;color:var(--accent)}
+  .shead .tree-link:hover{text-decoration:underline}
+  .wishlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:13px}
+  .wish{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+    border-radius:16px;padding:14px 16px;box-shadow:var(--gshadow)}
+  .wish .rtag{display:inline-block;font-size:10px;font-weight:700;padding:3px 10px;border-radius:980px;text-transform:capitalize}
+  .wish .wtxt{font-size:13.5px;color:var(--tp);margin-top:9px;line-height:1.45}
+  .wish .wby{font-size:11px;color:var(--tm);margin-top:9px;font-family:ui-monospace,monospace}
+  .wstate{color:var(--tm);font-size:14px;padding:20px 4px}
   .grid .card{touch-action:none;-webkit-user-drag:none;user-select:none}
   .grid .card.dragging{z-index:50;opacity:.92;cursor:grabbing;
     box-shadow:0 30px 70px rgba(0,0,0,.6),var(--gshadow);transition:none!important;pointer-events:none}
@@ -208,6 +217,13 @@
     </div>
     <div class="grid" id="scapes"></div>
     <div class="empty" id="empty" style="display:none">No match.</div>
+  </section>
+
+  <section class="reveal">
+    <div class="shead"><h2>Wishes</h2><span class="cnt" id="wcnt"></span>
+      <a class="tree-link" href="https://xibudojo.com/wishes/" target="_blank" rel="noopener">Wishing Tree →</a>
+    </div>
+    <div class="wishlist" id="wishlist"><div class="wstate">Loading wishes…</div></div>
   </section>
 
   <section class="reveal">
@@ -403,8 +419,28 @@ function refresh(){
     countUp(document.getElementById('rc'),d.roomCount);countUp(document.getElementById('ws'),d.wsClients);
     document.getElementById('up').textContent=fmtUp(d.uptimeSec);document.getElementById('livetxt').textContent='Live';
   }).catch(function(){document.getElementById('livetxt').textContent='Snapshot';});
+  renderWishes();
 }
-renderScapes();renderServices();renderEndpoints();
+var REALMC={cartograph:'#6bd0ff',wayfare:'#7ec98f',fellowship:'#ff9ec9',forge:'#f5a623',dreamfield:'#9a8cff',sifu:'#ffd426',foundation:'#8fffa8'};
+function renderWishes(){
+  var el=document.getElementById('wishlist');
+  fetch(HOST+'/api/wishlist',{mode:'cors'}).then(function(r){return r.json();}).then(function(d){
+    var w=(d&&d.wishes)||[];
+    document.getElementById('wcnt').textContent=w.length+' wishes';
+    var recent=w.slice().reverse().slice(0,12);
+    if(!recent.length){el.innerHTML='<div class="wstate">No wishes yet.</div>';return;}
+    el.innerHTML=recent.map(function(x){
+      var realm=(x.realm||'').toLowerCase(),col=REALMC[realm]||'#98989d';
+      var by=x.agent||x.source||'someone';
+      return '<div class="wish"><span class="rtag" style="background:'+col+'22;color:'+col+'">'+esc(realm||'wish')+'</span>'+
+             '<div class="wtxt">'+esc(String(x.text||'').slice(0,180))+'</div>'+
+             '<div class="wby">— '+esc(by)+'</div></div>';
+    }).join('');
+  }).catch(function(){
+    el.innerHTML='<div class="wstate">Open on xibudojo.com to load wishes (live).</div>';
+  });
+}
+renderScapes();renderServices();renderEndpoints();renderWishes();
 document.getElementById('fmap').innerHTML=FILEMAP;
 countUp(document.getElementById('rc'),5);countUp(document.getElementById('ws'),1);
 document.getElementById('refresh').addEventListener('click',refresh);
@@ -439,6 +475,5 @@ window.addEventListener('load',function(){
 });
 addEventListener('resize',function(){moveGlider(document.querySelector('#seg .s.on'));});
 </script>
-<script src="/farmforge/lib/wishbutton.js?v=1"></script>
 </body>
 </html>

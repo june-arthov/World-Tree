@@ -28,19 +28,35 @@
     var r = Math.round(clamp01(c[0]) * 255), g = Math.round(clamp01(c[1]) * 255), b = Math.round(clamp01(c[2]) * 255);
     return (r << 16) | (g << 8) | b;
   }
-  // one manifest material → MeshStandardMaterial params (Blender Principled BSDF → three)
+  // one manifest material → three material params (Blender Principled BSDF → three).
+  // Reads the "material-extras" sidecar (ior/specular/clearcoat/sheen/emission_strength/transmission/
+  // normal_scale) that glTF export drops — forward-compatible: when the Forge versions the manifest with
+  // these, they rebuild via MeshPhysicalMaterial; absent, it stays MeshStandardMaterial (no change).
   function materialParams(m) {
     m = m || {};
     var alpha = num(m.alpha, (m.base_color && m.base_color.length > 3) ? clamp01(m.base_color[3]) : 1);
     var emis = m.emission || [0, 0, 0];
+    var hasEmis = !!(emis[0] || emis[1] || emis[2]);
+    var transmission = clamp01(num(m.transmission, 0));
+    var physical = !!(m.ior != null || m.specular != null || m.clearcoat || m.sheen || transmission > 0 || m.emission_strength != null || m.thickness != null);
     return {
       color: colorToThree(m.base_color || [0.8, 0.8, 0.8]),
       metalness: clamp01(num(m.metallic, 0)),
       roughness: clamp01(num(m.roughness, 0.5)),
       emissive: colorToThree(emis),
-      emissiveIntensity: (emis[0] || emis[1] || emis[2]) ? 1 : 0,
+      emissiveIntensity: num(m.emission_strength, hasEmis ? 1 : 0), // HDR emission survives (Blender > 1)
       opacity: alpha,
-      transparent: alpha < 1 || num(m.transmission, 0) > 0
+      transparent: alpha < 1 || transmission > 0,
+      // physical extras (glTF-lossy) — applied when present + supported by the three build
+      ior: num(m.ior, 1.5),
+      specularIntensity: num(m.specular, 1),
+      clearcoat: clamp01(num(m.clearcoat, 0)),
+      clearcoatRoughness: clamp01(num(m.clearcoat_roughness, 0)),
+      sheen: clamp01(num(m.sheen, 0)),
+      transmission: transmission,
+      thickness: num(m.thickness, 0),
+      normalScale: num(m.normal_scale, 1),
+      physical: physical
     };
   }
   // Blender light type → three class name (AREA has no r128 equivalent unless RectAreaLight present)
@@ -73,8 +89,20 @@
 
     function createMaterial(m) {
       var p = materialParams(m);
-      return new THREE.MeshStandardMaterial({ color: p.color, metalness: p.metalness, roughness: p.roughness,
-        emissive: p.emissive, emissiveIntensity: p.emissiveIntensity, transparent: p.transparent, opacity: p.opacity });
+      var base = { color: p.color, metalness: p.metalness, roughness: p.roughness,
+        emissive: p.emissive, emissiveIntensity: p.emissiveIntensity, transparent: p.transparent, opacity: p.opacity };
+      if (p.physical && THREE.MeshPhysicalMaterial) {
+        var mat = new THREE.MeshPhysicalMaterial(base);
+        // set only props the running three build actually has (r128 has clearcoat/transmission; ior/sheen came later)
+        if ('ior' in mat) mat.ior = p.ior;
+        if ('specularIntensity' in mat) mat.specularIntensity = p.specularIntensity;
+        if ('clearcoat' in mat) { mat.clearcoat = p.clearcoat; mat.clearcoatRoughness = p.clearcoatRoughness; }
+        if ('sheen' in mat) mat.sheen = p.sheen;
+        if ('transmission' in mat) mat.transmission = p.transmission;
+        if ('thickness' in mat) mat.thickness = p.thickness;
+        return mat;
+      }
+      return new THREE.MeshStandardMaterial(base);
     }
     function createLight(d) {
       d = d || {}; var cls = lightClass(d.type), col = colorToThree(d.color || [1, 1, 1]), e = num(d.energy, 1), L;
@@ -150,6 +178,13 @@
     assert.strictEqual(mp.color, 0xcc331a); assert.strictEqual(mp.metalness, 1); assert.strictEqual(mp.roughness, 0.3);
     assert.strictEqual(mp.opacity, 0.5); assert.strictEqual(mp.transparent, true);
     assert.strictEqual(materialParams({}).transparent, false);       // opaque default
+    // physical-extras (glTF-lossy sidecar) — forward-compatible rebuild
+    assert.strictEqual(materialParams({}).physical, false);          // plain material stays MeshStandard
+    var pe = materialParams({ ior: 1.45, specular: 0.6, clearcoat: 0.8, transmission: 0.9, emission_strength: 4 });
+    assert.strictEqual(pe.physical, true);
+    assert.strictEqual(pe.ior, 1.45); assert.strictEqual(pe.clearcoat, 0.8);
+    assert.strictEqual(pe.transmission, 0.9); assert.strictEqual(pe.transparent, true);
+    assert.strictEqual(pe.emissiveIntensity, 4);                     // HDR emission preserved
     assert.strictEqual(lightClass('SUN'), 'DirectionalLight');
     assert.strictEqual(lightClass('spot'), 'SpotLight');
     assert.strictEqual(lightClass('weird'), 'PointLight');
@@ -157,6 +192,6 @@
     assert.strictEqual(validateManifest(null).ok, false);
     assert.strictEqual(validateManifest({ materials: {} }).ok, false);
     assert.strictEqual(typeof mount({}), 'object');                  // headless -> null
-    console.log('blenderload self-test: 16/16 OK');
+    console.log('blenderload self-test: 22/22 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

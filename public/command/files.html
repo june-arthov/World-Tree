@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Files — Xibudojo</title>
+<style>
+  :root{
+    --bg:#05060a; --tp:#f5f5f7; --ts:#c7c7cc; --tm:#98989d;
+    --accent:#5fe0b0; --blue:#64b5ff; --amber:#ffd426; --red:#ff6961;
+    --glass:rgba(255,255,255,.07); --glass-2:rgba(255,255,255,.1);
+    --glass-brd:rgba(255,255,255,.16); --glass-hi:rgba(255,255,255,.22);
+    --blur:blur(30px) saturate(180%);
+    --gshadow:inset 0 1px 0 var(--glass-hi),inset 0 0 0 .5px var(--glass-brd),0 12px 40px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--tp);overflow-x:hidden;letter-spacing:-.01em;min-height:100vh;
+    font-family:-apple-system,"SF Pro Display","SF Pro Text",BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;-webkit-font-smoothing:antialiased}
+  .wall{position:fixed;inset:-12%;z-index:-2;pointer-events:none;
+    background:
+      radial-gradient(48% 44% at 12% 6%,#6a2bff 0,transparent 60%),
+      radial-gradient(46% 42% at 90% 8%,#12b0cf 0,transparent 58%),
+      radial-gradient(52% 48% at 82% 98%,#e0246e 0,transparent 60%),
+      radial-gradient(46% 46% at 12% 94%,#2172ff 0,transparent 58%),
+      radial-gradient(38% 38% at 52% 48%,#8a3aff 0,transparent 66%),#07060e;
+    filter:saturate(150%);animation:drift 30s ease-in-out infinite}
+  @keyframes drift{0%,100%{transform:translate(0,0) scale(1.02)}50%{transform:translate(-3%,2.5%) scale(1.1)}}
+  .grain{position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:radial-gradient(1300px 800px at 50% -12%,transparent 26%,rgba(5,6,12,.55) 100%),rgba(0,0,0,.2)}
+  code,.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+  a{color:inherit;text-decoration:none}
+  ::selection{background:rgba(95,224,176,.26)}
+  ::-webkit-scrollbar{width:12px;height:12px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:10px;border:3px solid transparent;background-clip:content-box}
+  .wrap{max-width:900px;margin:0 auto;padding:0 22px 80px}
+
+  .top{position:sticky;top:14px;z-index:20;margin:22px 0 22px;padding:12px 14px;border-radius:20px;
+    background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--gshadow);
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .back{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;color:var(--tp);
+    background:rgba(0,0,0,.24);border:.5px solid var(--glass-brd);border-radius:12px;padding:8px 14px;transition:.2s}
+  .back:hover{background:var(--glass-2);border-color:var(--glass-hi)}
+  .title{font-size:16px;font-weight:700;letter-spacing:-.02em}
+  .title small{color:var(--tm);font-weight:500;font-size:12px;margin-left:6px}
+  .up{margin-left:auto;display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;color:var(--tp);
+    background:rgba(0,0,0,.24);border:.5px solid var(--glass-brd);border-radius:12px;padding:8px 14px;transition:.2s}
+  .up:hover{background:var(--glass-2)}.up.off{opacity:.4;pointer-events:none}
+
+  .crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:16px;font-size:13.5px;color:var(--tm)}
+  .crumbs a{color:var(--accent);cursor:pointer}
+  .crumbs a:hover{text-decoration:underline}
+  .crumbs .sep{opacity:.5}
+
+  .list{background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+    border-radius:20px;box-shadow:var(--gshadow);overflow:hidden}
+  .row{display:flex;align-items:center;gap:13px;padding:13px 18px;border-top:.5px solid rgba(255,255,255,.08);
+    cursor:default;transition:background .15s}
+  .row:first-child{border-top:none}
+  .row.dir{cursor:pointer}
+  .row.dir:hover{background:rgba(255,255,255,.06)}
+  .ic{width:26px;height:26px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px}
+  .row .nm{font-size:14.5px;font-weight:500;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .nm .ext{color:var(--tm);font-size:12px;margin-left:2px}
+  .row .rt{margin-left:auto;flex:none;display:flex;align-items:center;gap:10px}
+  .row .lock{font-size:11px;color:var(--tm);display:inline-flex;align-items:center;gap:5px}
+  .row .chev{opacity:.35}
+  .badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:980px;background:rgba(100,181,255,.16);color:var(--blue)}
+  .state{padding:28px 18px;color:var(--tm);font-size:14px;text-align:center}
+  .foot{color:var(--tm);font-size:12px;text-align:center;margin-top:22px}
+  .note{margin-top:14px;font-size:12px;color:var(--tm);text-align:center;line-height:1.7}
+  .note b{color:var(--ts)}
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<div class="grain"></div>
+<div class="wrap">
+
+  <div class="top">
+    <a class="back" href="/command/">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>
+      Command
+    </a>
+    <span class="title">Files <small>game-workspace</small></span>
+    <span class="up off" id="up">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      Up
+    </span>
+  </div>
+
+  <div class="crumbs" id="crumbs"></div>
+  <div class="list" id="list"><div class="state">Loading…</div></div>
+  <div class="note">Browse-only view of <b>game-workspace</b> via <b>/api/public/files</b>. File contents are auth-gated — open the dashboard signed in to read them.</div>
+  <div class="foot">xibudojo.com · command center</div>
+</div>
+
+<script>
+var API='https://xibudojo.com/api/public/files?path=';
+var cur='';
+function icon(name,isDir){
+  if(isDir)return '📁';
+  var e=(name.split('.').pop()||'').toLowerCase();
+  if(/^(png|jpg|jpeg|gif|webp|svg|bmp)$/.test(e))return '🖼️';
+  if(/^(json|jsonl)$/.test(e))return '🗂️';
+  if(/^(js|ts|mjs|cjs)$/.test(e))return '📜';
+  if(/^(md|txt)$/.test(e))return '📄';
+  if(/^(glb|gltf|obj|fbx)$/.test(e))return '🧊';
+  if(/^(mp3|wav|ogg)$/.test(e))return '🎵';
+  if(/^(mp4|webm|mov)$/.test(e))return '🎬';
+  if(/^(html|css)$/.test(e))return '🌐';
+  return '📦';
+}
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+function renderCrumbs(){
+  var c=document.getElementById('crumbs'),parts=cur?cur.split('/'):[],h='<a data-p="">game-workspace</a>',acc='';
+  parts.forEach(function(p){acc=acc?acc+'/'+p:p;h+='<span class="sep">›</span><a data-p="'+esc(acc)+'">'+esc(p)+'</a>';});
+  c.innerHTML=h;
+  [].forEach.call(c.querySelectorAll('a'),function(a){a.addEventListener('click',function(){load(a.dataset.p);});});
+  var up=document.getElementById('up');up.classList.toggle('off',!cur);
+}
+function load(path){
+  cur=path||'';renderCrumbs();
+  var L=document.getElementById('list');L.innerHTML='<div class="state">Loading…</div>';
+  fetch(API+encodeURIComponent(cur),{mode:'cors'}).then(function(r){return r.json();}).then(function(d){
+    var files=(d&&d.files)||[];
+    files.sort(function(a,b){return (b.isDir-a.isDir)||a.name.localeCompare(b.name);});
+    if(!files.length){L.innerHTML='<div class="state">Empty folder.</div>';return;}
+    var h='';
+    files.forEach(function(f){
+      var nm=esc(f.name);
+      if(f.isDir){
+        h+='<div class="row dir" data-p="'+esc(f.relativePath)+'"><span class="ic">📁</span>'+
+           '<span class="nm">'+nm+'</span><span class="rt"><span class="badge">folder</span>'+
+           '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span></div>';
+      }else{
+        h+='<div class="row"><span class="ic">'+icon(f.name,false)+'</span><span class="nm">'+nm+'</span>'+
+           '<span class="rt"><span class="lock">🔒 locked</span></span></div>';
+      }
+    });
+    L.innerHTML=h;
+    [].forEach.call(L.querySelectorAll('.row.dir'),function(r){r.addEventListener('click',function(){load(r.dataset.p);});});
+  }).catch(function(){
+    L.innerHTML='<div class="state">Could not reach /api/public/files.<br>Open this on xibudojo.com (live), not a local file.</div>';
+  });
+}
+document.getElementById('up').addEventListener('click',function(){
+  if(!cur)return;var i=cur.lastIndexOf('/');load(i<0?'':cur.slice(0,i));
+});
+load('');
+</script>
+</body>
+</html>
