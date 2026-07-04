@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🌍 World — Xibudojo</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#05060a;color:#dfe8f5;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;}
+  #open{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 40%,#101a2e,#05060a);transition:opacity .5s;}
+  #open h1{font-size:1.4rem;color:#9fe6ff;font-weight:800;} #open .sub{color:#7fa0c0;font-size:.85rem;}
+  #open input{background:#0a1120;border:1px solid #1c3350;border-radius:10px;padding:10px 14px;color:#dfe8f5;font:15px system-ui;text-align:center;}
+  #open button{cursor:pointer;background:linear-gradient(180deg,#2b9fd0,#1c6c9c);border:none;color:#eaf7ff;border-radius:12px;padding:11px 26px;font:800 15px system-ui;box-shadow:0 4px 0 #0b3a52;}
+  #hud{position:fixed;top:12px;left:14px;z-index:8;display:none;background:rgba(8,12,20,.66);border:1px solid rgba(90,200,255,.3);border-radius:10px;padding:7px 12px;font-size:.8rem;color:#9fe6ff;}
+  #roster{position:fixed;top:12px;right:14px;z-index:8;display:none;background:rgba(8,12,20,.66);border:1px solid rgba(90,200,255,.25);border-radius:10px;padding:7px 12px;font-size:.75rem;color:#bfe0ff;max-width:46vw;}
+  #back{position:fixed;left:14px;bottom:16px;z-index:9;text-decoration:none;background:rgba(10,16,26,.85);border:1px solid #5ac8ff;color:#bfe9ff;border-radius:11px;padding:8px 13px;font-size:.8rem;}
+  #hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:8;display:none;background:rgba(8,12,20,.6);border-radius:9px;padding:6px 12px;font-size:.72rem;color:#7fb0cc;}
+  #vrbtn{position:fixed;right:14px;bottom:16px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;border-radius:14px;font-weight:900;padding:10px 15px;box-shadow:0 4px 0 #0b5273;}
+  #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,12,20,.92);border:1px solid #5ac8ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
+  #toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="open">
+  <h1>🌍 <span id="wname">a world</span></h1>
+  <div class="sub" id="wsub">a walkable Xibudojo scape</div>
+  <input id="namein" placeholder="your name" maxlength="24" autocomplete="off" />
+  <button id="start">ENTER ▸</button>
+</div>
+<div id="hud"><span id="stat">…</span></div>
+<div id="roster"></div>
+<a id="back" href="/egg">🚪 the tree</a>
+<div id="hint">WASD + drag to look · scroll · space/c up-down · 🥽 VR</div>
+<div id="vrbtn">🥽 VR</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/blenderload.js?v=1"></script>
+<script src="/farmforge/lib/scapeenv.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/avatar.js?v=2"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script src="/farmforge/lib/chime.js?v=2"></script>
+<script>
+(function(){
+  'use strict';
+  var Q=new URLSearchParams(location.search);
+  var SCENE_ID=(Q.get('scene')||'').toLowerCase(), DIRECT_GLB=Q.get('glb');
+  var SCAPE='world-'+(SCENE_ID||'glb');
+  var MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
+  var renderer,scene,camera,dolly,clock,bl=null,xrmode=null;
+  var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0;
+  var keys={},vel=new THREE.Vector3(),yaw=0,pitch=0,drag=false,lx=0,ly=0,dmoved=false;
+  var _tv=new THREE.Vector3();
+  function $(id){return document.getElementById(id);}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    if(THREE.sRGBEncoding)renderer.outputEncoding=THREE.sRGBEncoding;
+    scene=new THREE.Scene();scene.background=new THREE.Color(0x0a0f18);
+    if(window.ScapeEnv)ScapeEnv.apply(THREE,renderer,scene,{}); // IBL — real reflections on the imported PBR
+    camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.05,3000);
+    dolly=new THREE.Group();dolly.position.set(0,1.6,6);dolly.add(camera);scene.add(dolly);
+    clock=new THREE.Clock();
+    peersGroup=new THREE.Group();scene.add(peersGroup);
+    scene.add(new THREE.HemisphereLight(0xcfe2ff,0x20242e,0.7));
+    var dl=new THREE.DirectionalLight(0xffffff,1.6);dl.position.set(6,12,6);dl.castShadow=true;
+    dl.shadow.mapSize.set(1024,1024);dl.shadow.camera.far=60;dl.shadow.normalBias=0.03;scene.add(dl);
+
+    bl=Blenderload.mount(THREE,{scene:scene,toast:toast});
+    xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});
+    loadWorld();
+    bind();renderer.setAnimationLoop(loop);
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+
+  function frameTo(obj){if(!obj)return;var box=new THREE.Box3().setFromObject(obj);if(box.isEmpty())return;
+    var c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3());var d=Math.max(s.x,s.z)||6;
+    dolly.position.set(c.x,Math.max(1.6,c.y+s.y*0.15),c.z+d*0.9);yaw=0;pitch=-0.05;}
+
+  function loadWorld(){
+    function open(url,label){ $('wname').textContent=label||SCENE_ID||'a world'; $('wsub').textContent='a walkable Xibudojo scape';
+      toast('📦 loading '+(label||'world')+'…');
+      bl.loadScene(url,null,function(e){ if(e){toast('world load failed');return;} frameTo(bl.group); toast('🌍 '+(label||'world')+' — walk it');
+        if(window.ScapeCheck)ScapeCheck.mount({label:SCAPE,getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast}); }); }
+    if(DIRECT_GLB){ open(DIRECT_GLB,'export'); return; }
+    fetch('/api/scenes').then(function(r){return r.json();}).then(function(d){
+      var sc=(d.scenes||[]).find(function(s){return String(s.id).toLowerCase()===SCENE_ID;})||(d.scenes||[])[0];
+      if(!sc){toast('no scenes published yet');return;}
+      SCENE_ID=String(sc.id).toLowerCase();SCAPE='world-'+SCENE_ID;
+      open(sc.url,sc.name||sc.id);
+    }).catch(function(){toast('scene list unreachable');});
+  }
+
+  // ── MP (net.js + avatar.js) — same proven contract as ballroom/egg ──
+  function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
+  function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
+  function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;}}
+  function interp(dt){for(var id in peers){if(peers[id].g.visible)Avatar.interpPeer(peers[id],dt);}}
+  function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
+    ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
+      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(SCAPE,MYNAME)));}
+      else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
+      else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join&&Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
+      else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
+      else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
+    };
+    ws.onclose=function(){netReady=false;};}
+  function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
+    camera.getWorldPosition(_tv);
+    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:{p:pitch}})));}
+
+  function fly(dt){if(renderer.xr.isPresenting)return;var e=new THREE.Euler(pitch,yaw,0,'YXZ');dolly.quaternion.setFromEuler(e);
+    var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
+    if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
+    if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(bl)bl.update(dt);sendMove(dt);interp(dt);renderer.render(scene,camera);}
+
+  function bind(){
+    var cv=$('c');
+    cv.addEventListener('pointerdown',function(e){drag=true;dmoved=false;lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointerup',function(){drag=false;});
+    addEventListener('pointermove',function(e){if(!drag)return;dmoved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+    $('vrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('vr');});
+    $('start').addEventListener('click',function(){
+      var nv=($('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
+      $('open').style.opacity='0';$('open').style.pointerEvents='none';
+      $('hud').style.display='block';$('roster').style.display='block';$('hint').style.display='block';
+      if(window.Chime)Chime.unlock&&Chime.unlock();
+      connectMP();
+      xrmode.detect().then(function(s){if(s.vr)$('vrbtn').style.display='block';});
+      setInterval(status,1200);
+    });
+    if($('namein'))$('namein').value=MYNAME;
+  }
+  function status(){var inS=0;for(var k in peers)if(peers[k].g.visible)inS++;var wsOK=ws&&ws.readyState===1;
+    $('stat').innerHTML='🌍 '+(SCENE_ID||'world')+' · '+(netReady?(inS+' with you'):'seeking…')+' · '+(wsOK?'🔗ok':'🔗down')+(renderer.xr.isPresenting?' · 🥽':'');
+    var names=[MYNAME+' (you)'];for(var pk in peers)if(peers[pk].g.visible)names.push(peers[pk].name||'dreamer');
+    $('roster').innerHTML='👥 <b>'+names.length+'</b> · '+names.join(' · ');}
+
+  init();
+})();
+</script>
+<script src="/farmforge/lib/wishbutton.js?v=1"></script>
+</body>
+</html>
