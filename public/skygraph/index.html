@@ -102,6 +102,10 @@
   #askPanel .chip{font-family:var(--mono);font-size:11px;color:#9fe0ff;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;}
   #askPanel .chip:hover{border-color:#7fe0ff;color:#eaf7ff;}
   #askPanel .model{font-size:10.5px;color:var(--muted);margin-top:8px;}
+  /* folder breadcrumb (Folder-VR OS) */
+  #crumb{position:absolute;left:14px;top:12px;z-index:6;display:none;align-items:center;gap:6px;flex-wrap:wrap;
+    background:rgba(10,17,30,.9);border:1px solid var(--line);border-radius:9px;padding:6px 11px;font-size:12px;color:#cfe2f5;box-shadow:0 8px 26px rgba(0,0,0,.5);}
+  #crumb .cb{cursor:pointer;color:#9fe0ff;} #crumb .cb:hover{color:#eaf7ff;text-decoration:underline;} #crumb .sep{color:var(--muted);}
 </style>
 </head>
 <body>
@@ -116,6 +120,7 @@
       <button id="loadBtn">📂 load</button>
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
       <button id="knowBtn" title="the World-Tree knowledge graph — rnd + plans, from poemgraph">🧠 knowledge</button>
+      <button id="foldersBtn" title="the Folder-VR OS — wishes+folders+knowledge as one tree; dbl-click a realm to enter">🌳 folders</button>
       <input id="askIn" placeholder="ask the graph…" autocomplete="off" spellcheck="false" title="spotlight matching nodes + get a grounded answer (DeepSeek + Recall)" />
       <button id="askBtn" title="ask the graph">🧠 ask</button>
       <button id="mineBtn" title="spotlight the nodes you own (pillar I)">⭐ mine</button>
@@ -144,6 +149,7 @@
   </aside>
 
   <main id="field">
+    <div id="crumb"></div>
     <canvas id="cv"></canvas>
     <div id="sifu"></div>
     <div id="askPanel"></div>
@@ -296,6 +302,7 @@
   var sel=null, selEdge=null, lens='cat', filter={};
   var queryOn=false, queryHits={};   // ask-the-graph spotlight
   var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
+  var foldersMode=false, _fgFull=null, _fgStack=[];   // Folder-VR OS (plan 45 L2): the folder tree view
   // owns a node if the owner-id matches OR the owner's handle matches your name — reconciles the
   // dashboard's ownerId ('juna') with an identity ('user:juna@…') so builders see their real stuff crowned.
   function mineNode(n){ if(!n||!n.owner)return false; if(MINE&&n.owner===MINE)return true; return !!(MYHANDLE&&window.Identity&&Identity.label(n.owner)===MYHANDLE); }
@@ -399,7 +406,7 @@
   cv.addEventListener('pointerdown',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);moved=false;if(n){drag={n:n};cv.setPointerCapture(ev.pointerId);}else panning={x:ev.offsetX-view.x,y:ev.offsetY-view.y};});
   cv.addEventListener('pointermove',function(ev){if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
   cv.addEventListener('pointerup',function(ev){if(drag&&moved&&weaving)skyPublish('update',{nid:drag.n.id,cx:drag.n._px,cy:drag.n._py});if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
-  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);if(weaving)skyPublish('update',{nid:n.id,label:n.label});}return;}
+  cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){if(foldersMode&&(n.state==='folder'||/^realm:/.test(n.id))){enterFolder(n);return;}var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);if(weaving)skyPublish('update',{nid:n.id,label:n.label});}return;}
     var e=edgeAt(ev.offsetX,ev.offsetY);if(e){var idx=(REL_ORDER.indexOf(relOf(e))+1)%REL_ORDER.length,nr=REL_ORDER[idx];if(Array.isArray(e)){e[3]=nr;e[2]=nr==='kin'?'':'f';}else{e.rel=nr;e.flow=nr!=='kin';}if(selEdge===e)selectEdge(e);sifu('↔ connection set to <b>'+RELS[nr].label+'</b>');}});
   cv.addEventListener('wheel',function(ev){ev.preventDefault();var w=fromScreen(ev.offsetX,ev.offsetY);view.s=Math.max(0.4,Math.min(2.8,view.s*(ev.deltaY<0?1.1:0.9)));var ns=toScreen(w);view.x+=ev.offsetX-ns.x;view.y+=ev.offsetY-ns.y;},{passive:false});
   window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var pid=sel.id;var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[pid];E=E.filter(function(e){return e[0]!==pid&&e[1]!==pid;});select(null);buildLegend();updateStat();if(weaving)skyPublish('remove',{nid:pid});}});
@@ -497,9 +504,9 @@
       if(sel===n)select(n); }); }); }
   function applyComposition(c){ if(!c)return; stopProjLive();
     N.length=0;for(var k in byId)delete byId[k];
-    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||'',slug:nd.slug||'',status:nd.status||''};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
+    (c.nodes||[]).forEach(function(nd){var n={id:nd.id,label:nd.label,cat:CAT[nd.cat]?nd.cat:'system',realm:REALM[nd.realm]?nd.realm:'foundation',type:nd.type||null,cx:nd.cx!=null?nd.cx:0.5,cy:nd.cy!=null?nd.cy:0.5,r:nd.r||14,note:nd.note||'',files:nd.files||[],creator:nd.creator||'',purpose:nd.purpose||'',space:nd.space||'',extra:nd.extra||'',owner:nd.owner||'',detail:nd.detail||null,open:nd.open||'',slug:nd.slug||'',status:nd.status||'',state:nd.state||null,contents:nd.contents||[],quality:nd.quality||null,proposed:!!nd.proposed};n._px=n.cx;n._py=n.cy;N.push(n);byId[n.id]=n;});
     E=(c.edges||c.links||[]).map(function(e){return Array.isArray(e)?e:[e.from,e.to,e.flow?'f':'',e.rel||''];});
-    select(null);layout();buildLegend();updateStat();}
+    select(null);layout();buildLegend();updateStat();foldersMode=false;drawCrumb();}
   // FU4 — member-gated write-back: rename a room-node -> real PUT /api/rooms/:slug (Bearer token; guests rejected server-side)
   function renameRoom(n){ var tok=null; try{tok=localStorage.getItem('vps_token');}catch(e){} if(!tok){sifu('🔒 sign in to edit the project');return;}
     var nv=prompt('✎ rename "'+n.label+'" in June’s project (writes to /api/rooms):', n.label); if(nv==null||!nv.trim()||nv.trim()===n.label)return;
@@ -519,6 +526,28 @@
       applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
   document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
+
+  // ── 🌳 the Folder-VR OS view (plan 45 L2): wishes(seeds) + folders(branches) + built(fruit) + learned(halo) ──
+  function fgCat(s){return s==='built'||s==='folder'?'system':s==='learned'?'frame':'scape';}   // wish→scape(cyan seed)
+  function fgR(n){var sc=(n.quality&&n.quality.score)||0;return /^realm:/.test(n.id)?24:n.state==='wish'?9:n.state==='learned'?10:n.state==='built'?20:13+Math.round(sc*8);}
+  function fgNode(n){return {id:n.id,label:(n.label||n.id).slice(0,40),cat:/^realm:/.test(n.id)?'lane':fgCat(n.state),realm:n.realm,note:(n.quality&&n.quality.why)||n.note||'',status:n.state==='built'?'live':'',state:n.state,contents:n.contents||[],quality:n.quality||null,proposed:!!n.proposed};}
+  function fgMembers(folderId){var all=(_fgFull&&_fgFull.nodes)||[];
+    if(!folderId)return all.filter(function(n){return /^realm:/.test(n.id);});
+    if(/^realm:/.test(folderId)){var rk=folderId.slice(6);return all.filter(function(n){return n.realm===rk&&!/^realm:/.test(n.id);});}
+    var f=all.find(function(n){return n.id===folderId;});var kids=(f&&f.contents)||[];
+    return all.filter(function(n){return n.parent===folderId||kids.indexOf(n.id)>=0;});}
+  function renderFolder(folderId){var mem=fgMembers(folderId);var ids={};
+    var nodes=mem.map(function(n,i){var m=fgNode(n);var a=i/Math.max(1,mem.length)*6.283;m.cx=0.5+Math.cos(a)*0.34;m.cy=0.5+Math.sin(a)*0.34;m.r=fgR(n);ids[n.id]=1;return m;});
+    var edges=((_fgFull&&_fgFull.links)||[]).filter(function(l){return ids[l[0]]&&ids[l[1]];});
+    applyComposition({nodes:nodes,edges:edges});foldersMode=true;drawCrumb();
+    sifu(folderId?('🌳 <b>'+mem.length+'</b> here'+(mem.length?' — dbl-click a branch to go deeper':' — empty; plant or promote a wish')):('🌳 the folder tree — <b>'+mem.length+'</b> realms. dbl-click one to enter.'));}
+  function enterFolder(n){_fgStack.push({id:n.id,label:n.label});renderFolder(n.id);}
+  function drawCrumb(){var c=document.getElementById('crumb');if(!c)return;if(!foldersMode){c.style.display='none';return;}c.style.display='flex';
+    var html='<span class="cb" data-i="-1">🌳 realms</span>';_fgStack.forEach(function(s,i){html+=' <span class="sep">/</span> <span class="cb" data-i="'+i+'">'+esc(s.label)+'</span>';});
+    c.innerHTML=html;Array.prototype.forEach.call(c.querySelectorAll('.cb'),function(el){el.onclick=function(){var i=+el.getAttribute('data-i');_fgStack=_fgStack.slice(0,i+1);renderFolder(i<0?null:_fgStack[i].id);};});}
+  document.getElementById('foldersBtn').onclick=function(){sifu('🌳 loading the folder tree…');
+    fetch('/api/foldergraph',{cache:'no-store'}).then(function(r){return r.json();}).then(function(g){_fgFull=g;_fgStack=[];foldersMode=true;renderFolder(null);
+      sifu('🌳 the Folder-VR OS — <b>'+g.stats.nodes+'</b> nodes · wishes=seeds · folders=branches · built=fruit. dbl-click a realm to enter.');}).catch(function(){sifu('folder tree unreachable');});};
 
   // ── ask-the-graph: spotlight matching nodes + a grounded brain answer (DeepSeek + Recall) ──
   function askClear(){queryOn=false;queryHits={};var p=document.getElementById('askPanel');if(p)p.classList.remove('show');}
