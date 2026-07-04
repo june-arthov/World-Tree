@@ -5,7 +5,7 @@
       "kind": "rnd",
       "title": "BLEEVR Bridge — desktop Blender ⇄ web ⇄ VPS AIs (as-built map)",
       "desc": "",
-      "degree": 2
+      "degree": 4
     },
     {
       "id": "blenderz-web-loader",
@@ -33,7 +33,7 @@
       "kind": "rnd",
       "title": "🟡 DREAM BALLS — MASTER DEVELOPMENT DOCUMENT",
       "desc": "",
-      "degree": 3
+      "degree": 4
     },
     {
       "id": "ecc-ingest",
@@ -46,6 +46,13 @@
       "id": "fusion-dashboard-skygraph",
       "kind": "rnd",
       "title": "FUSION — June's Dashboard (structured) ⇄ SkyGraph (open): one spine, two surfaces",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "hermes-agent-ingest",
+      "kind": "rnd",
+      "title": "R&D — NousResearch/hermes-agent (ingested, reconciled) — \"can we nest a Hermes in Xibudojo?\"",
       "desc": "",
       "degree": 3
     },
@@ -89,7 +96,7 @@
       "kind": "rnd",
       "title": "R&D — LLMQuant/quant-mind (ingested, reconciled)",
       "desc": "",
-      "degree": 1
+      "degree": 2
     },
     {
       "id": "refine-providers-systems-ux",
@@ -110,7 +117,7 @@
       "kind": "rnd",
       "title": "R&D — rowboatlabs/rowboat (ingested, reconciled) — the CONVERGENCE",
       "desc": "",
-      "degree": 1
+      "degree": 2
     },
     {
       "id": "signalscroll",
@@ -146,6 +153,13 @@
       "title": "R&D — threejs-game-skills (majidmanzarpour) — analysis + what we adopt",
       "desc": "",
       "degree": 3
+    },
+    {
+      "id": "ui-tars-ingest",
+      "kind": "rnd",
+      "title": "R&D — bytedance/UI-TARS-desktop + Agent-TARS (ingested, reconciled) — \"integrate this\"",
+      "desc": "",
+      "degree": 5
     },
     {
       "id": "voicebox-council-voices",
@@ -509,7 +523,7 @@
       "kind": "plan",
       "title": "/plans — the Xibudojo master deck (POEM exported)",
       "desc": "",
-      "degree": 38
+      "degree": 39
     },
     {
       "id": "xibudojo_master_plan",
@@ -523,6 +537,14 @@
     {
       "source": "fusion-dashboard-skygraph",
       "target": "skygraph"
+    },
+    {
+      "source": "hermes-agent-ingest",
+      "target": "quantmind-ingest"
+    },
+    {
+      "source": "hermes-agent-ingest",
+      "target": "bleevr-bridge"
     },
     {
       "source": "pillars-a-i",
@@ -539,6 +561,18 @@
     {
       "source": "skygraph",
       "target": "devfield-node-devterm"
+    },
+    {
+      "source": "ui-tars-ingest",
+      "target": "bleevr-bridge"
+    },
+    {
+      "source": "ui-tars-ingest",
+      "target": "hermes-agent-ingest"
+    },
+    {
+      "source": "ui-tars-ingest",
+      "target": "rowboat-ingest"
     },
     {
       "source": "43_devterm_wizard_scroll",
@@ -681,6 +715,16 @@
     {
       "source": "threejs-game-skills",
       "target": "dreamballs-master",
+      "co": true
+    },
+    {
+      "source": "ui-tars-ingest",
+      "target": "dreamballs-master",
+      "co": true
+    },
+    {
+      "source": "ui-tars-ingest",
+      "target": "readme",
       "co": true
     },
     {
@@ -1025,7 +1069,7 @@
     }
   ],
   "stats": {
-    "nodes": 74,
-    "links": 102
+    "nodes": 76,
+    "links": 109
   }
 }

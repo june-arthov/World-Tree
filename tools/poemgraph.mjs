@@ -61,7 +61,7 @@ if (process.argv.includes('--selftest')) {
 // ── CLI build ──
 const argv = process.argv.slice(2);
 let out = null; const dirs = [];
-for (let i = 0; i < argv.length; i++) { if (argv[i] === '--out') out = argv[++i]; else dirs.push(argv[i]); }
+for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--out') out = argv[++i]; else if (a.startsWith('--')) continue; else dirs.push(a); }
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const MEM = '/root/.claude/projects/-root-dashboard-v3/memory';
 const SOURCES = dirs.length ? dirs : [MEM, path.join(ROOT, 'rnd'), path.join(ROOT, 'plans')];
