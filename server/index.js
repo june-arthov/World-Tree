@@ -80,6 +80,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
+  if (req.path.startsWith('/api/scenes')) return next();     // published-GLB scene list — read-only (worlds/ + hermterm; was a missing endpoint)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
   // BRAIN writers (config = API keys, persona = new agents) MUST require owner auth — NOT public.
@@ -164,6 +165,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 
 app.use('/workspace', express.static(WORKSPACE_DIR));
 app.use('/models', express.static(MODELS_DIR));
+app.use('/scenes', express.static('/var/www/scenes'));   // published GLB scenes (worlds/ loads these via /api/scenes)
 
 // /egg alias -> the Eggshell scene (so /start cards + world-doors can use the clean URL)
 app.get('/egg', (req, res) => { const q = req.originalUrl.indexOf('?'); res.redirect('/noda/egg/' + (q >= 0 ? req.originalUrl.slice(q) : '')); });
@@ -330,6 +332,7 @@ bleevrBridge(app);
 require("./services/recall")(app);   // World-Tree Recall — /api/recall retrieval over our knowledge corpus
 require("./services/minutes")(app);  // Scape Minutes — /api/minutes session minutes + action-items->wishes
 require("./services/brain")(app);    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
+require("./services/scenes")(app);   // /api/scenes — published-GLB scene list (read-only; worlds/ + hermterm)
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });
