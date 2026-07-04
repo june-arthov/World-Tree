@@ -89,6 +89,19 @@
   .llist .lr span{font-family:var(--mono);font-size:10px;color:var(--muted);}
   .llist .empty{font-size:12px;color:var(--muted);padding:8px;}
   @media(max-width:760px){#app{grid-template-columns:1fr;grid-template-areas:"bar" "field" "status";}#rail{display:none;}#bar .thesis{display:none;}}
+  /* ask-the-graph — query box + brain answer (DeepSeek + Recall) */
+  #askIn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:13px var(--ui);padding:7px 11px;width:190px;outline:none;}
+  #askIn:focus{border-color:#7fe0ff;box-shadow:0 0 0 2px rgba(127,224,255,.14);}
+  #askPanel{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);background:rgba(10,17,30,.96);border:1px solid var(--line);border-radius:12px;padding:13px 16px;font-size:13px;color:#cfe2f5;box-shadow:0 14px 46px rgba(0,0,0,.6);opacity:0;transition:opacity .35s;pointer-events:none;max-width:min(90vw,560px);max-height:46vh;overflow-y:auto;line-height:1.5;}
+  #askPanel.show{opacity:1;pointer-events:auto;}
+  #askPanel .qh{display:flex;align-items:center;gap:8px;font-weight:700;color:#eaf7ff;margin-bottom:7px;}
+  #askPanel .qh .x{margin-left:auto;cursor:pointer;color:var(--muted);border:none;background:none;font-size:15px;}
+  #askPanel .ans{color:#c8dbf0;white-space:pre-wrap;}
+  #askPanel .src{margin-top:9px;display:flex;flex-wrap:wrap;gap:5px;}
+  #askPanel .src b{width:100%;font-size:10.5px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;font-weight:700;}
+  #askPanel .chip{font-family:var(--mono);font-size:11px;color:#9fe0ff;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;}
+  #askPanel .chip:hover{border-color:#7fe0ff;color:#eaf7ff;}
+  #askPanel .model{font-size:10.5px;color:var(--muted);margin-top:8px;}
 </style>
 </head>
 <body>
@@ -103,6 +116,8 @@
       <button id="loadBtn">📂 load</button>
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
       <button id="knowBtn" title="the World-Tree knowledge graph — rnd + plans, from poemgraph">🧠 knowledge</button>
+      <input id="askIn" placeholder="ask the graph…" autocomplete="off" spellcheck="false" title="spotlight matching nodes + get a grounded answer (DeepSeek + Recall)" />
+      <button id="askBtn" title="ask the graph">🧠 ask</button>
       <button id="mineBtn" title="spotlight the nodes you own (pillar I)">⭐ mine</button>
       <button id="fitBtn">recentre</button>
     </div>
@@ -131,6 +146,7 @@
   <main id="field">
     <canvas id="cv"></canvas>
     <div id="sifu"></div>
+    <div id="askPanel"></div>
     <aside id="inspect" aria-live="polite">
       <button class="x" id="closeInspect" aria-label="close">✕</button>
       <span class="chip" id="iChip"></span><span class="realm" id="iRealm"></span>
@@ -278,6 +294,7 @@
   var byId={};N.forEach(function(n){byId[n.id]=n;});
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var sel=null, selEdge=null, lens='cat', filter={};
+  var queryOn=false, queryHits={};   // ask-the-graph spotlight
   var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
   // owns a node if the owner-id matches OR the owner's handle matches your name — reconciles the
   // dashboard's ownerId ('juna') with an identity ('user:juna@…') so builders see their real stuff crowned.
@@ -356,6 +373,7 @@
       var mine=mineNode(n);
       var active=sel&&n.id===sel.id, dim=sel&&!active&&!isNeighbor(n.id,sel.id);
       if(mineOnly&&!mine)dim=true;
+      if(queryOn&&!queryHits[n.id])dim=true;   // ask-the-graph spotlight
       ctx.globalAlpha=dim?0.3:1;
       var grd=ctx.createRadialGradient(P.x,y,0,P.x,y,r*2.5);grd.addColorStop(0,col+(active?'cc':'55'));grd.addColorStop(1,'transparent');
       ctx.fillStyle=grd;ctx.beginPath();ctx.arc(P.x,y,r*2.5,0,7);ctx.fill();
@@ -501,6 +519,31 @@
       applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
   document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
+
+  // ── ask-the-graph: spotlight matching nodes + a grounded brain answer (DeepSeek + Recall) ──
+  function askClear(){queryOn=false;queryHits={};var p=document.getElementById('askPanel');if(p)p.classList.remove('show');}
+  function askShow(html){var p=document.getElementById('askPanel');p.innerHTML=html;p.classList.add('show');var x=document.getElementById('askXbtn');if(x)x.onclick=askClear;}
+  function askLocal(q){var terms=q.toLowerCase().split(/\s+/).filter(function(w){return w.length>=3;});(terms.length?terms:[q.toLowerCase()]).forEach(function(t){N.forEach(function(n){var hay=((n.label||'')+' '+(n.note||'')+' '+(n.id||'')+' '+((n.files||[]).join(' '))).toLowerCase();if(hay.indexOf(t)>=0)queryHits[n.id]=true;});});}
+  function ask(q){q=(q||'').trim();if(!q){askClear();return;}
+    queryHits={};askLocal(q);queryOn=true;var recall=[];
+    askShow('<div class="qh"><span>🧠 asking the graph…</span><button class="x" id="askXbtn">✕</button></div><div class="ans">…the brain is thinking, grounded in the World-Tree.</div>');
+    fetch('/api/recall?q='+encodeURIComponent(q)+'&k=6',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){recall=(j&&j.results)||[];recall.forEach(function(x){if(byId[x.id])queryHits[x.id]=true;});}).catch(function(){})
+    .finally(function(){
+      fetch('/api/brain',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:q,persona:'xibu'})}).then(function(r){return r.json();}).then(function(j){
+        var ids=Object.keys(queryHits);
+        var chips=ids.slice(0,12).map(function(id){var n=byId[id];return n?'<span class="chip" data-id="'+esc(id)+'">'+esc(n.label)+'</span>':'';}).join('');
+        var srcs=recall.slice(0,4).map(function(x){return '<span class="chip" title="'+esc(x.desc||'')+'">'+esc(String(x.title||'').slice(0,42))+'</span>';}).join('');
+        askShow('<div class="qh"><span>🧠 '+esc(q)+'</span><button class="x" id="askXbtn">✕</button></div>'
+          +'<div class="ans">'+esc(j.text||'(no answer)')+'</div>'
+          +(chips?'<div class="src"><b>spotlit nodes ('+ids.length+')</b>'+chips+'</div>':'<div class="src"><b>no matching nodes on this field</b></div>')
+          +(srcs?'<div class="src"><b>from the World-Tree memory</b>'+srcs+'</div>':'')
+          +'<div class="model">'+(j.model?('☤ '+esc(j.model)+' · grounded in Recall'):'grounded fallback — set LLM_* for a live model')+'</div>');
+        var p=document.getElementById('askPanel');Array.prototype.forEach.call(p.querySelectorAll('.chip[data-id]'),function(c){c.onclick=function(){var n=byId[c.getAttribute('data-id')];if(n)select(n);};});
+      }).catch(function(){askShow('<div class="qh"><span>🧠 '+esc(q)+'</span><button class="x" id="askXbtn">✕</button></div><div class="ans">the brain is unreachable.</div>');});
+    });
+  }
+  document.getElementById('askBtn').onclick=function(){ask(document.getElementById('askIn').value);};
+  document.getElementById('askIn').addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();ask(this.value);}else if(ev.key==='Escape'){this.value='';askClear();}});
 
   var sifuEl=document.getElementById('sifu'),sifuT=null;
   function sifu(html){sifuEl.innerHTML=html;sifuEl.classList.add('show');clearTimeout(sifuT);sifuT=setTimeout(function(){sifuEl.classList.remove('show');},5200);}
