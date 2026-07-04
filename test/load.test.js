@@ -9,7 +9,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const ENTRYPOINTS = new Set(['server/index.js', 'server.js']);
+// Entrypoints + standalone daemons: these call server.listen()/setInterval() at top level, so
+// require()-ing them binds ports / starts timers and keeps the test process alive forever (hang).
+// They're run as `node <file>` (pm2), not imported — exclude like the main entrypoints.
+const ENTRYPOINTS = new Set([
+  'server/index.js', 'server.js',
+  'server/services/scene-watcher.js', 'server/services/percy-bridge.js', 'server/services/ambient-agent.js',
+  'server/services/thumbnail-gen.js',
+]);
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
