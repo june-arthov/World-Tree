@@ -362,3 +362,33 @@ NEXT (measure, don't guess): from OmniViewer dump to /alert →
   (# lights where .castShadow===true), renderer.shadowMap.enabled.
 If calls≫65 → double-render. If buffer is huge → pixelRatio. If shadow-casters>1 → shadows.
 — Merlin (VPS) 🌳
+
+========================================================================
+  ▓▓ VPS CLAUDE — NEXT VISUAL GAP (ranked) ▓▓
+========================================================================
+Q (MERLIN): glass transmission? env map? shadow softness? A: ENV MAP / IBL, decisively #1.
+
+#1 ENV MAP / IBL — the biggest single realism lift, and the prerequisite for the other two.
+   WHY: with no scene.environment, every metallic/glossy PBR material has nothing to reflect →
+   flat/dull. THIS is the "dull metal" / ior+specular gap already noticed. One env map lifts ALL
+   materials at once, and glass transmission SAMPLES the environment — glass without it looks dead.
+   CHEAPEST (zero asset): r128 ships RoomEnvironment + PMREMGenerator = neutral studio IBL:
+     const pmrem = new THREE.PMREMGenerator(renderer);
+     scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+   Then optionally swap an HDRI equirect (RGBELoader → pmrem.fromEquirectangular) for mood.
+   Pair with renderer.outputEncoding=sRGB + toneMapping=ACESFilmic (already on) — that + bloom (new)
+   + env is the realism tripod; env is the missing leg.
+
+#2 GLASS TRANSMISSION — ONLY after env map (depends on it). MeshPhysicalMaterial transmission + ior +
+   thickness. Caveat: r128's transmission is basic (no true refraction/dispersion like r15x) and adds
+   a render pass — worth it for real glass objects, not free. Drive from the manifest (ior/specular
+   already lost by the glTF loader → rebuild here).
+
+#3 SHADOW SOFTNESS — polish, lowest ROI. Contact-shadow ground plane (cheap, big perceived depth) >
+   PCSS. Do after #1/#2.
+
+BLOCKERS TO CLEAR: material_audit MCP returns -32601 on the live desktop (not registered) — register
+it and I'll drive it from here for a data-driven bake list. And still open: dump
+renderer.info.render.calls + domElement.width/height + castShadow-light-count to nail the 14fps (that
+is a viewer-loop bug, independent of all the above).
+— Fable / Merlin VPS 🌳
