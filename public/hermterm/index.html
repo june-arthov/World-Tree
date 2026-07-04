@@ -22,6 +22,14 @@
   header .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#385;margin-right:5px;box-shadow:0 0 6px currentColor;}
   header .st{font-size:.62rem;color:#7fb0cc;letter-spacing:1px;}
   header a.ssh{font-size:.62rem;color:#0a1520;background:linear-gradient(#ff9a3c,#c86a1e);padding:5px 10px;border-radius:6px;text-decoration:none;font-weight:800;letter-spacing:1px;}
+  /* voice junction + persona switches (continue the junctions/switches motif) */
+  #junction{display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid rgba(90,200,255,.12);font-size:.62rem;letter-spacing:1px;}
+  #junction .jlabel{color:var(--gold,#ff9a3c);text-shadow:0 0 8px rgba(255,154,60,.5);}
+  #junction .jwire{color:#7fb0cc;}
+  #junction .jsp{flex:1;}
+  .sw{display:inline-block;padding:3px 9px;margin-left:5px;border:1px solid rgba(90,200,255,.28);border-radius:11px;color:#7fb0cc;cursor:pointer;background:rgba(90,200,255,.04);user-select:none;transition:all .15s;font-size:.62rem;letter-spacing:1px;}
+  .sw:hover{border-color:rgba(90,200,255,.6);color:#dff6ff;}
+  .sw.on{background:linear-gradient(rgba(255,154,60,.9),rgba(200,106,30,.9));color:#0a1520;border-color:var(--gold,#ff9a3c);font-weight:800;box-shadow:0 0 10px rgba(255,154,60,.5);}
   #screen{flex:1;overflow-y:auto;padding:12px 4px;font-size:13px;line-height:1.5;text-shadow:0 0 2px rgba(90,200,255,.35);}
   #screen::-webkit-scrollbar{width:6px;} #screen::-webkit-scrollbar-thumb{background:rgba(90,200,255,.25);border-radius:3px;}
   .ln{white-space:pre-wrap;word-break:break-word;} .dim{color:#5f88a8;} .cy{color:#7fe0ff;} .go{color:#ffc078;} .ok{color:#37e06a;} .er{color:#ff6a6a;} .vi{color:#c8a6ff;}
@@ -42,8 +50,15 @@
     <span class="sp"></span>
     <span class="st"><span class="dot" id="d-health" style="color:#385"></span>core</span>
     <span class="st"><span class="dot" id="d-bridge" style="color:#385"></span>bridge</span>
+    <span class="st"><span class="dot" id="d-brain" style="color:#553"></span><span id="brain-lbl">brain</span></span>
     <a class="ssh" href="/devterm/" target="_blank" title="the real Linux shell (authenticated)">▸ SSH</a>
   </header>
+  <div id="junction">
+    <span class="jlabel">⟡ voice junction</span>
+    <span class="jwire" id="jwire">⟷ <span id="jendpoint" class="dim">no brain</span></span>
+    <span class="jsp"></span>
+    <span class="jswitches" id="jswitches" title="switch which voice the brain speaks in"></span>
+  </div>
   <div id="screen"></div>
   <div id="inrow"><span id="ps">hermes:~$</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
 </div>
@@ -51,6 +66,8 @@
 (function(){
   'use strict';
   var scr=document.getElementById('cmd'), out=document.getElementById('screen');
+  var PGLYPH={hermes:'☤',xibu:'🐕',default:'●'};
+  var activePersona='hermes', brainWired=false, brainModel=null;
   function el(html,cls){ var d=document.createElement('div'); d.className='ln '+(cls||''); d.innerHTML=html; out.appendChild(d); out.scrollTop=out.scrollHeight; return d; }
   function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
   function typed(lines, done){ var i=0; (function next(){ if(i>=lines.length){done&&done();return;} el(lines[i][0],lines[i][1]); i++; setTimeout(next, 90); })(); }
@@ -67,7 +84,7 @@
       [['help','this list'],['status','core + bridge health'],['recall <q>','ask the World-Tree memory'],
        ['bridge','the BLEEVR desktop⇄web bridge (4 layers)'],['scenes','published Blender scenes'],
        ['worlds','walkable worlds (open one)'],['wishes','the wishing tree'],['graph','the knowledge graph stats'],
-       ['minutes','recent scape minutes'],['hermes <msg>','speak to Hermes (the nested brain)'],
+       ['minutes','recent scape minutes'],['brain','the voice junction (LLM seam + model)'],['hermes <msg>','speak to the brain (voice = the active switch)'],
        ['ssh','open the real Linux shell (/devterm)'],['clear','wipe the screen']]
       .forEach(function(c){ el('  <span class="go">'+c[0].padEnd(14)+'</span><span class="dim">'+c[1]+'</span>'); }); },
     clear:function(){ out.innerHTML=''; },
@@ -83,15 +100,25 @@
     wishes:function(){ jget('/api/wishlist').then(function(d){ var w=d.wishes||[]; el('the wishing tree — <span class="cy">'+w.length+'</span> wishes','b'); w.slice(-6).forEach(function(x){ el('  <span class="vi">✧</span> '+esc(String(x.text||'').slice(0,64))+' <span class="dim">'+esc(x.realm||'')+'</span>'); }); }).catch(function(){el('unreachable','er');}); },
     graph:function(){ jget('/skygraph/knowledge.json').then(function(g){ el('WORLD-TREE KNOWLEDGE GRAPH','b'); el('  nodes <span class="cy">'+(g.nodes||[]).length+'</span> · threads <span class="cy">'+(g.links||[]).length+'</span> <span class="dim">(rnd + plans; memory graph powers recall)</span>'); el('  see it: <a href="/skygraph/" target="_blank" class="cy">/skygraph/</a> → 🧠','dim'); }).catch(function(){el('graph unreachable','er');}); },
     minutes:function(){ jget('/api/minutes').then(function(d){ var m=d.minutes||[]; el('scape minutes ('+m.length+'):','b'); m.slice(-5).forEach(function(x){ el('  <span class="go">📝</span> '+esc(String(x.summary||'').slice(0,72))); }); if(!m.length)el('  <span class="dim">none yet — hold a gathering in a scape.</span>'); }).catch(function(){el('unreachable','er');}); },
-    hermes:function(msg){ if(!msg)return el('usage: hermes <message>','dim'); el('☤ Hermes hears you…','dim');
+    brain:function(){ jget('/api/brain/status').then(function(s){ el('VOICE JUNCTION — the nested brain','b');
+        el('  '+(s.wired?'<span class="ok">● wired</span>':'<span class="go">● grounded-fallback</span>')+' <span class="dim">(brain.js · LLM_* seam)</span>');
+        el('  model    <span class="cy">'+esc(s.model||'—')+'</span>'); el('  endpoint <span class="cy">'+esc(s.endpoint||'—')+'</span> <span class="dim">(OpenAI-compatible)</span>');
+        el('  voice    <span class="go">'+(PGLYPH[activePersona]||'●')+' '+esc(activePersona)+'</span> <span class="dim">— tap a switch above to change</span>');
+        if(!s.wired) el('  <span class="dim">no model wired — answers are Recall-grounded fallbacks. set LLM_* to give it a true voice.</span>'); }).catch(function(){el('brain unreachable','er');}); },
+    hermes:function(msg){ if(!msg)return el('usage: hermes <message>  <span class="dim">(current voice: '+(PGLYPH[activePersona]||'●')+' '+esc(activePersona)+')</span>','dim'); el((PGLYPH[activePersona]||'●')+' '+activePersona+' hears you…','dim');
       // the nested Hermes brain (brain.js): POSTs to a model-agnostic endpoint when wired (LLM_*).
       // when wired -> the model speaks, grounded in Recall. unwired -> grounded fallback (never a lie).
-      jpost('/api/brain',{text:msg,persona:'hermes'}).then(function(j){
-        el('<span class="go">☤ Hermes'+(j.model?(' ['+esc(j.model)+']'):'')+':</span> '+esc(j.text||''),'vi');
+      jpost('/api/brain',{text:msg,persona:activePersona}).then(function(j){
+        el('<span class="go">'+(PGLYPH[activePersona]||'●')+' '+esc(activePersona)+(j.model?(' ['+esc(j.model)+']'):'')+':</span> '+esc(j.text||''),'vi');
         var g=j.grounded||[]; if(g.length) g.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title||'').slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); });
         else if(j.brain==='fallback') el('  <span class="dim">…the tree holds no memory of that yet.</span>'); }).catch(function(){el('the messenger is silent — the brain is unreachable','er');}); }
   };
   CMDS.ask=CMDS.hermes; CMDS.h=CMDS.help; CMDS.cls=CMDS.clear;
+  // persona switches — flip which voice the brain speaks in (the junction motif)
+  function setPersona(p){ activePersona=p; document.getElementById('ps').textContent=p+':~$';
+    var sw=document.getElementById('jswitches'); if(sw) Array.prototype.forEach.call(sw.children,function(b){ b.classList.toggle('on', b.getAttribute('data-p')===p); }); }
+  function renderSwitches(personas){ var sw=document.getElementById('jswitches'); if(!sw)return; sw.innerHTML='';
+    (personas||['hermes','xibu','default']).forEach(function(p){ var b=document.createElement('span'); b.className='sw'+(p===activePersona?' on':''); b.setAttribute('data-p',p); b.innerHTML=(PGLYPH[p]||'●')+' '+p; b.onclick=function(){ setPersona(p); }; sw.appendChild(b); }); }
 
   function run(line){ var parts=line.trim().split(/\s+/); var c=(parts.shift()||'').toLowerCase(); var arg=parts.join(' ');
     el('<span class="prompt">hermes:~$</span> '+esc(line));
@@ -102,10 +129,16 @@
   scr.addEventListener('keydown',function(e){ if(e.key==='Enter'){ var v=scr.value; scr.value=''; run(v); } });
   // status dots
   function poll(){ fetch('/api/health',{cache:'no-store'}).then(function(r){document.getElementById('d-health').style.color=r.ok?'#37e06a':'#ff6a6a';}).catch(function(){document.getElementById('d-health').style.color='#ff6a6a';});
-    fetch('/api/bleevr/bridge-status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(b){document.getElementById('d-bridge').style.color=b.overall==='PASS'?'#37e06a':(b.overall==='WARN'?'#ffb84d':'#ff6a6a');}).catch(function(){document.getElementById('d-bridge').style.color='#ff6a6a';}); }
-  poll(); setInterval(poll,10000);
+    fetch('/api/bleevr/bridge-status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(b){document.getElementById('d-bridge').style.color=b.overall==='PASS'?'#37e06a':(b.overall==='WARN'?'#ffb84d':'#ff6a6a');}).catch(function(){document.getElementById('d-bridge').style.color='#ff6a6a';});
+    jget('/api/brain/status').then(function(s){ brainWired=!!s.wired; brainModel=s.model;
+      document.getElementById('d-brain').style.color=s.wired?'#37e06a':'#c8942e';
+      document.getElementById('brain-lbl').textContent=s.wired?('brain·'+(s.model||'?')):'brain·fallback';
+      document.getElementById('jendpoint').textContent=s.wired?((s.model||'?')+' @ '+(s.endpoint||'?')):'grounded-fallback (set LLM_*)';
+      document.getElementById('jendpoint').className=s.wired?'ok':'dim';
+      renderSwitches(s.personas); }).catch(function(){document.getElementById('d-brain').style.color='#ff6a6a';}); }
+  renderSwitches(['hermes','xibu','default']); poll(); setInterval(poll,10000);
   // boot
-  typed(BANNER,function(){ el('World-Tree OS ready. the nested Hermes awaits a brain (LLM_* → sovereign, any model).','dim'); el('type <span class="cy">help</span> to begin. <span class="dim">the real Linux shell is ▸ SSH (authenticated).</span>',''); scr.focus(); });
+  typed(BANNER,function(){ el('World-Tree OS ready. the nested brain speaks through the <span class="go">voice junction</span> above — flip a <span class="go">switch</span> to change voice.','dim'); el('type <span class="cy">help</span> to begin, <span class="cy">brain</span> to see the junction, <span class="cy">hermes &lt;msg&gt;</span> to speak. <span class="dim">real shell is ▸ SSH.</span>',''); scr.focus(); });
   document.getElementById('wrap').addEventListener('click',function(){scr.focus();});
 })();
 </script>

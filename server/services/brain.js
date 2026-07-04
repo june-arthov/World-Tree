@@ -40,6 +40,12 @@ module.exports = function (app) {
     });
   }
 
+  app.get('/api/brain/status', function (req, res) {
+    let host = '';
+    try { host = BASE ? new URL(BASE).host : ''; } catch (e) { host = ''; }
+    res.json({ wired: !!(BASE && KEY), model: (BASE && KEY) ? MODEL : null, endpoint: host || null, personas: Object.keys(SYS) });
+  });
+
   app.post('/api/brain', function (req, res) {
     const body = req.body || {};
     const text = String(body.text || '').slice(0, 2000);
