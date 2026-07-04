@@ -44,6 +44,7 @@
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
+<script src="/farmforge/lib/wishwell.js?v=2"></script>
 <script>
 (function(){
   'use strict';
@@ -52,7 +53,7 @@
   var SCAPE='world-'+(SCENE_ID||'glb');
   var MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
   var renderer,scene,camera,dolly,clock,bl=null,xrmode=null;
-  var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0;
+  var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,well=null;
   var keys={},vel=new THREE.Vector3(),yaw=0,pitch=0,drag=false,lx=0,ly=0,dmoved=false;
   var _tv=new THREE.Vector3();
   function $(id){return document.getElementById(id);}
@@ -122,7 +123,7 @@
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(bl)bl.update(dt);sendMove(dt);interp(dt);renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(bl)bl.update(dt);if(well)well.update(dt);sendMove(dt);interp(dt);renderer.render(scene,camera);}
 
   function bind(){
     var cv=$('c');
@@ -137,6 +138,7 @@
       $('hud').style.display='block';$('roster').style.display='block';$('hint').style.display='block';
       if(window.Chime)Chime.unlock&&Chime.unlock();
       connectMP();
+      if(window.Wishwell)well=Wishwell.mount(THREE,{scene:scene,name:MYNAME,toast:toast}); // wishes live IN the world (plan 44-B)
       xrmode.detect().then(function(s){if(s.vr)$('vrbtn').style.display='block';});
       setInterval(status,1200);
     });
@@ -150,6 +152,5 @@
   init();
 })();
 </script>
-<script src="/farmforge/lib/wishbutton.js?v=1"></script>
 </body>
 </html>
