@@ -9,9 +9,10 @@
     "lint": "eslint server server.js test",
     "lint:all": "eslint .",
     "test": "node --test test/",
-    "gate": "npm run lint && npm test",
+    "gate": "npm run secretscan && npm run lint && npm test",
     "eyecheck": "node tools/eyecheck.mjs",
-    "bridge-check": "node tools/bridge-check.cjs"
+    "bridge-check": "node tools/bridge-check.cjs",
+    "secretscan": "bash tools/secretscan.sh"
   },
   "keywords": [
     "gamedev",
@@ -24,6 +25,7 @@
   "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.1",
+    "canvas": "^3.2.3",
     "express": "^4.19.2",
     "multer": "^2.2.0",
     "node-pty": "^1.1.0",
