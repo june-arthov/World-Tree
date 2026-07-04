@@ -162,6 +162,7 @@
       <div id="iFilesWrap"><div class="sub">Where it lives on the tree</div><div class="files" id="iFiles"></div></div>
       <div class="sub">Branches to / from</div>
       <div class="conns" id="iConns"></div>
+      <div id="iAct"></div>
     </aside>
 
     <div id="composer">
@@ -445,7 +446,25 @@
     if(n.files&&n.files.length){fw.style.display='';n.files.forEach(function(f){var s=document.createElement('span');s.textContent=f;fl.appendChild(s);});}else fw.style.display='none';
     var cn=document.getElementById('iConns');cn.innerHTML='';
     E.forEach(function(e){var o=null,d='';if(e[0]===n.id){o=byId[e[1]];d='→';}else if(e[1]===n.id){o=byId[e[0]];d='←';}if(o){var a=document.createElement('a');a.innerHTML='<span style="color:'+colorOf(o)+'">'+d+'</span> '+o.label;a.onclick=function(){select(o);};cn.appendChild(a);}});
+    var aEl=document.getElementById('iAct');
+    if(aEl){ if(n.state==='wish'){ aEl.innerHTML='<div class="sub" style="margin-top:12px">🌱 A wish — fill the lens to grow it into a folder</div><button id="iPromote" style="margin-top:6px;font-size:12px">🌱 promote to folder</button>'; aEl.style.display=''; var pb=document.getElementById('iPromote'); if(pb)pb.onclick=function(){promoteWish(n);}; }
+      else if(n.quality&&n.state){ aEl.innerHTML='<div class="sub" style="margin-top:12px">'+esc(n.state)+' · quality '+Math.round(((n.quality.score)||0)*100)+'%</div>'; aEl.style.display=''; }
+      else aEl.style.display='none'; }
     insp.classList.add('show');
+  }
+  // 🌱 promote a wish → folder by filling the decision lens (auth via vps_token, like renameRoom)
+  function promoteWish(n){
+    var tok=null; try{tok=localStorage.getItem('vps_token');}catch(e){}
+    if(!tok){sifu('🔒 sign in on xibudojo.com to promote a wish into a folder');return;}
+    var what=prompt('WHAT — the one concrete buildable thing:',''); if(what==null||!what.trim())return;
+    var who=prompt('WHO — owner / lane (+ who verifies):', n.creator||''); if(who==null)return;
+    var when=prompt('WHEN — the phase / what unblocks it:',''); if(when==null)return;
+    var howMuch=prompt('HOW MUCH — effort · blast-radius · value:',''); if(howMuch==null)return;
+    sifu('🌱 promoting…');
+    fetch('/api/foldergraph/promote',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({wishId:n.id,quality:{what:what.trim(),who:who.trim(),when:when.trim(),howMuch:howMuch.trim()}})})
+      .then(function(r){if(!r.ok)throw new Error(r.status===401||r.status===403?'sign in required':('http '+r.status));return r.json();})
+      .then(function(j){ if(j&&j.ok){ sifu('🌱 <b>'+esc(n.label)+'</b> is now a folder (quality '+Math.round(((j.node.quality&&j.node.quality.score)||1)*100)+'%). reloading the tree…'); var fb=document.getElementById('foldersBtn'); if(foldersMode&&fb)fb.onclick(); } else sifu('promote failed: '+esc((j&&j.error)||'?')); })
+      .catch(function(e){sifu('promote failed — '+esc(e.message||'error'));});
   }
   document.getElementById('closeInspect').onclick=function(){select(null);};
 
