@@ -29,30 +29,48 @@ const SIGNATURES = [
 ];
 
 // ── pure, node-testable core ──
+// v2: line-based, and each match is classified OPEN vs RESOLVED. The v1 raw-mention count was naive —
+// it inflated a class the more we WROTE about fixing it (a resolution line counted as another failure),
+// so the retro rewarded discussion, not repair. Now a matched line that also carries a resolution marker
+// (fixed/locked/hardened/PASS/shipped/…) counts as RESOLVED; ranking is by OPEN (the honest signal).
+const RESOLVED = /\b(fix|fixed|fixes|lock|locked|harden|hardened|resolv|closed?|beaten|address(ed)?|done|shipped|pass|passes|q\.?e\.?d)\b|✅|🟢/i;
 export function analyze(texts, signatures) {
-  const blob = (Array.isArray(texts) ? texts : [texts]).filter(Boolean).join('\n');
-  const tallies = signatures.map((s) => {
-    const m = blob.match(s.re);
-    return { key: s.key, label: s.label, why: s.why, count: m ? m.length : 0 };
-  });
-  const ranked = [...tallies].sort((a, b) => b.count - a.count);
-  return { tallies, ranked, total: tallies.reduce((n, t) => n + t.count, 0) };
+  const lines = (Array.isArray(texts) ? texts : [texts]).filter(Boolean).join('\n').split('\n');
+  const tallies = signatures.map((s) => ({ key: s.key, label: s.label, why: s.why, open: 0, resolved: 0, count: 0 }));
+  const idx = {}; tallies.forEach((t, i) => { idx[t.key] = i; });
+  for (const line of lines) {
+    const done = RESOLVED.test(line);
+    for (const s of signatures) {
+      const re = new RegExp(s.re.source, s.re.flags.replace('g', ''));   // per-line test, once (no double-count)
+      if (re.test(line)) { const t = tallies[idx[s.key]]; if (done) t.resolved++; else t.open++; }
+    }
+  }
+  tallies.forEach((t) => { t.count = t.open; });   // rank by OPEN
+  const ranked = [...tallies].sort((a, b) => b.open - a.open);
+  return { tallies, ranked, total: tallies.reduce((n, t) => n + t.open, 0), totalResolved: tallies.reduce((n, t) => n + t.resolved, 0) };
 }
 
 // ── selftest ──
 if (process.argv.includes('--selftest')) {
   const assert = (await import('node:assert')).default;
   const r = analyze(
-    ['gate hang: self-listening daemon never exits', 'typeof null null-guard needed', 'OWED eyes on real /devterm; OWED again', 'nothing here'],
+    [
+      'gate hang: self-listening daemon never exits',   // open (no resolution marker)
+      'typeof null null-guard needed',                  // open
+      'OWED eyes on real /devterm',                     // open
+      'eyes-owed backlog FIXED by hardened eyecheck',   // RESOLVED (fix/hardened present)
+      'nothing here',
+    ],
     SIGNATURES,
   );
-  const by = (k) => r.tallies.find((t) => t.key === k).count;
-  assert.ok(by('gate-hang') >= 1, 'gate-hang detected');
-  assert.ok(by('null-guard') >= 1, 'null-guard detected');
-  assert.ok(by('eyes-owed') >= 2, 'eyes-owed counted twice');
-  assert.strictEqual(by('glb-magic'), 0, 'absent class stays 0');
-  assert.strictEqual(r.ranked[0].count >= r.ranked[r.ranked.length - 1].count, true, 'ranked desc');
-  console.log('harness-retro self-test: 5/5 OK');
+  const t = (k) => r.tallies.find((x) => x.key === k);
+  assert.strictEqual(t('gate-hang').open, 1, 'gate-hang open=1');
+  assert.strictEqual(t('null-guard').open, 1, 'null-guard open=1');
+  assert.strictEqual(t('eyes-owed').open, 1, 'eyes-owed open=1 (one raising line)');
+  assert.strictEqual(t('eyes-owed').resolved, 1, 'eyes-owed resolved=1 (the FIXED line)');
+  assert.strictEqual(t('glb-magic').open, 0, 'absent class stays 0');
+  assert.ok(r.ranked[0].open >= r.ranked[r.ranked.length - 1].open, 'ranked by open desc');
+  console.log('harness-retro self-test: 6/6 OK');
   process.exit(0);
 }
 
@@ -89,9 +107,9 @@ function callBrain(text) {
 }
 
 const table = recurring.length
-  ? recurring.map((t) => `| ${t.count} | **${t.label}** | ${t.why} |`).join('\n')
-  : '| 0 | _(no known failure classes found in the traces)_ | — |';
-const promptForBrain = `You are reviewing the World-Tree OS dev harness. These are MEASURED recurring failure-class counts from our own traces (SESSION-LOG + boop-log + git log over recent history). Do NOT invent classes beyond these tallies. In 4-6 terse lines: name what keeps breaking, why, and the SINGLE highest-value next fix.\n\n${recurring.map((t) => `- ${t.label}: ${t.count} (${t.why})`).join('\n') || '- (none found)'}`;
+  ? recurring.map((t) => `| ${t.open} | ${t.resolved} | **${t.label}** | ${t.why} |`).join('\n')
+  : '| 0 | 0 | _(no OPEN failure classes in the traces)_ | — |';
+const promptForBrain = `You are reviewing the World-Tree OS dev harness. These are MEASURED OPEN failure-class counts (lines that raise a class WITHOUT a resolution marker) from our own traces (SESSION-LOG + boop-log + git log). Do NOT invent classes beyond these. In 4-6 terse lines: name what keeps breaking, why, and the SINGLE highest-value next fix.\n\n${recurring.map((t) => `- ${t.label}: ${t.open} open / ${t.resolved} resolved (${t.why})`).join('\n') || '- (none found)'}`;
 
 let brainNarrative = '';
 let brainMode = 'skipped';
@@ -104,11 +122,12 @@ const now = new Date().toISOString();
 const report = `# 🔁 Harness Retro — ${now}
 
 *The HALO concept, sovereign: learn from our OWN traces. Sources analysed: ${present.join(', ') || 'none'}.*
-*Total failure-signal hits: ${result.total} · recurring classes: ${recurring.length}.*
+*OPEN failure-signals: ${result.total} · resolved mentions: ${result.totalResolved} · open classes: ${recurring.length}.*
+*(OPEN = a line raising a class with no resolution marker; RESOLVED = a line that also says fixed/locked/hardened/PASS/… — so writing about a repair no longer inflates the failure count.)*
 
-## Recurring failure classes (measured, most-frequent first)
-| hits | class | why it happens |
-|---:|---|---|
+## Recurring failure classes (ranked by OPEN, most-open first)
+| open | resolved | class | why it happens |
+|---:|---:|---|---|
 ${table}
 
 ## The brain's read (${brainMode})
@@ -121,13 +140,13 @@ ${brainNarrative || '_(brain enrichment skipped or no recurring classes — the 
 const outPath = out || path.join(ROOT, 'game-workspace/retro/harness-retro.md');
 try { fs.mkdirSync(path.dirname(outPath), { recursive: true }); fs.writeFileSync(outPath, report); } catch (e) {}
 
-console.log(`harness-retro: ${result.total} hits across ${present.length} sources → ${recurring.length} recurring classes`);
-console.log('top 3:', recurring.slice(0, 3).map((t) => `${t.label}(${t.count})`).join(' · ') || '(none)');
+console.log(`harness-retro: ${result.total} OPEN signals (${result.totalResolved} resolved) across ${present.length} sources → ${recurring.length} open classes`);
+console.log('top 3 open:', recurring.slice(0, 3).map((t) => `${t.label}(${t.open} open/${t.resolved} resolved)`).join(' · ') || '(none)');
 console.log('report →', outPath, brainMode === 'skipped' ? '' : `· ${brainMode}`);
 
 if (doWish && recurring.length) {
   const top = recurring[0];
-  const payload = JSON.stringify({ text: `harness-retro: reduce recurring "${top.label}" (${top.count} hits) — ${top.why}`, agent: 'harness-retro', source: 'retro' });
+  const payload = JSON.stringify({ text: `harness-retro: reduce OPEN "${top.label}" (${top.open} open) — ${top.why}`, agent: 'harness-retro', source: 'retro' });
   const req = http.request({ host: '127.0.0.1', port: 3000, path: '/api/wishlist', method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }, timeout: 4000 }, () => {});
   req.on('error', () => {}); req.on('timeout', () => req.destroy()); req.write(payload); req.end();
