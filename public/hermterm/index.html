@@ -3,143 +3,282 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>☤ HERMTERM — Xibudojo</title>
+<title>☤ HERMTERM — Xibudojo Control Console</title>
 <link rel="stylesheet" href="/farmforge/lib/design-tokens.css" />
 <style>
   *{box-sizing:border-box;margin:0;} html,body{height:100%;}
-  body{background:#03060b;color:#bff0ff;font-family:var(--font-mono,"JetBrains Mono",monospace);overflow:hidden;
-    background-image:radial-gradient(circle at 50% 0%,rgba(90,200,255,.10),transparent 60%),radial-gradient(circle at 80% 100%,rgba(255,154,60,.07),transparent 55%);}
-  /* CRT scanlines + flicker */
-  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
-    background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.16) 2px 3px);mix-blend-mode:multiply;opacity:.5;}
-  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.55));}
-  #wrap{position:fixed;inset:0;display:flex;flex-direction:column;padding:14px 16px 8px;}
-  header{display:flex;align-items:center;gap:12px;padding-bottom:8px;border-bottom:1px solid rgba(90,200,255,.22);}
+  body{background:#03060b;color:#bff0ff;font-family:var(--font-mono,"JetBrains Mono",monospace);min-height:100%;
+    background-image:radial-gradient(circle at 50% -10%,rgba(90,200,255,.10),transparent 60%),radial-gradient(circle at 90% 110%,rgba(255,154,60,.07),transparent 55%);
+    -webkit-tap-highlight-color:transparent;}
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.14) 2px 3px);mix-blend-mode:multiply;opacity:.5;}
+  #wrap{position:relative;z-index:2;max-width:1100px;margin:0 auto;padding:12px 12px 40px;}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid rgba(90,200,255,.22);}
   header .glyph{font-size:22px;color:var(--gold,#ff9a3c);text-shadow:0 0 12px rgba(255,154,60,.7);}
   header h1{font-size:.95rem;letter-spacing:3px;color:#dff6ff;font-weight:800;text-shadow:0 0 10px rgba(90,200,255,.5);}
-  header .v{font-size:.6rem;color:#5f88a8;letter-spacing:2px;}
-  header .sp{flex:1;}
-  header .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#385;margin-right:5px;box-shadow:0 0 6px currentColor;}
-  header .st{font-size:.62rem;color:#7fb0cc;letter-spacing:1px;}
-  header a.ssh{font-size:.62rem;color:#0a1520;background:linear-gradient(#ff9a3c,#c86a1e);padding:5px 10px;border-radius:6px;text-decoration:none;font-weight:800;letter-spacing:1px;}
-  /* voice junction + persona switches (continue the junctions/switches motif) */
-  #junction{display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid rgba(90,200,255,.12);font-size:.62rem;letter-spacing:1px;}
-  #junction .jlabel{color:var(--gold,#ff9a3c);text-shadow:0 0 8px rgba(255,154,60,.5);}
-  #junction .jwire{color:#7fb0cc;}
-  #junction .jsp{flex:1;}
-  .sw{display:inline-block;padding:3px 9px;margin-left:5px;border:1px solid rgba(90,200,255,.28);border-radius:11px;color:#7fb0cc;cursor:pointer;background:rgba(90,200,255,.04);user-select:none;transition:all .15s;font-size:.62rem;letter-spacing:1px;}
+  header .v{font-size:.55rem;color:#5f88a8;letter-spacing:2px;}
+  header .sp{flex:1;min-width:8px;}
+  .st{font-size:.62rem;color:#7fb0cc;letter-spacing:1px;white-space:nowrap;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#385;margin-right:5px;box-shadow:0 0 6px currentColor;vertical-align:middle;}
+  a.ssh,button.ssh{font-size:.62rem;color:#0a1520;background:linear-gradient(#ff9a3c,#c86a1e);padding:6px 11px;border-radius:6px;text-decoration:none;font-weight:800;letter-spacing:1px;border:none;cursor:pointer;}
+  /* panel grid */
+  .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:12px;}
+  .panel{background:linear-gradient(160deg,rgba(12,24,38,.85),rgba(6,12,20,.85));border:1px solid rgba(90,200,255,.18);border-radius:12px;padding:13px 14px;box-shadow:0 0 22px rgba(0,0,0,.4),inset 0 0 30px rgba(90,200,255,.03);}
+  .panel.wide{grid-column:1/-1;}
+  .ph{display:flex;align-items:center;gap:8px;font-size:.72rem;letter-spacing:2px;color:#dff6ff;font-weight:800;text-transform:uppercase;margin-bottom:10px;}
+  .ph .ico{font-size:1rem;color:var(--gold,#ff9a3c);text-shadow:0 0 8px rgba(255,154,60,.5);}
+  .ph .tail{flex:1;height:1px;background:linear-gradient(90deg,rgba(90,200,255,.3),transparent);}
+  label.f{display:block;font-size:.58rem;letter-spacing:1px;color:#7fb0cc;margin:9px 0 3px;text-transform:uppercase;}
+  input.i,textarea.i,select.i{width:100%;background:rgba(3,8,14,.75);border:1px solid rgba(90,200,255,.25);border-radius:7px;color:#dff6ff;
+    font:12px var(--font-mono,monospace);padding:8px 10px;outline:none;}
+  input.i:focus,textarea.i:focus,select.i:focus{border-color:rgba(255,154,60,.7);box-shadow:0 0 0 2px rgba(255,154,60,.12);}
+  textarea.i{resize:vertical;min-height:64px;line-height:1.4;}
+  .btn{display:inline-flex;align-items:center;gap:6px;background:rgba(90,200,255,.08);border:1px solid rgba(90,200,255,.3);border-radius:8px;color:#dff6ff;
+    font:12px var(--font-mono,monospace);font-weight:700;padding:8px 13px;cursor:pointer;letter-spacing:.5px;transition:all .14s;}
+  .btn:hover{border-color:rgba(90,200,255,.65);background:rgba(90,200,255,.16);}
+  .btn.go{background:linear-gradient(rgba(255,154,60,.95),rgba(200,106,30,.95));color:#0a1520;border-color:var(--gold,#ff9a3c);box-shadow:0 0 10px rgba(255,154,60,.4);}
+  .btn.sm{padding:5px 9px;font-size:.62rem;}
+  .btn.dng{border-color:rgba(255,106,106,.5);color:#ff9a9a;}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+  /* switches (persona junction) */
+  .sw{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border:1px solid rgba(90,200,255,.28);border-radius:20px;color:#9fc4dc;cursor:pointer;
+    background:rgba(90,200,255,.04);user-select:none;transition:all .14s;font-size:.72rem;font-weight:700;}
   .sw:hover{border-color:rgba(90,200,255,.6);color:#dff6ff;}
-  .sw.on{background:linear-gradient(rgba(255,154,60,.9),rgba(200,106,30,.9));color:#0a1520;border-color:var(--gold,#ff9a3c);font-weight:800;box-shadow:0 0 10px rgba(255,154,60,.5);}
-  #screen{flex:1;overflow-y:auto;padding:12px 4px;font-size:13px;line-height:1.5;text-shadow:0 0 2px rgba(90,200,255,.35);}
-  #screen::-webkit-scrollbar{width:6px;} #screen::-webkit-scrollbar-thumb{background:rgba(90,200,255,.25);border-radius:3px;}
-  .ln{white-space:pre-wrap;word-break:break-word;} .dim{color:#5f88a8;} .cy{color:#7fe0ff;} .go{color:#ffc078;} .ok{color:#37e06a;} .er{color:#ff6a6a;} .vi{color:#c8a6ff;}
-  .b{color:#eaf7ff;font-weight:700;}
-  .prompt{color:var(--gold,#ff9a3c);}
-  #inrow{display:flex;align-items:center;gap:8px;padding:6px 4px 4px;border-top:1px solid rgba(90,200,255,.15);}
-  #ps{color:var(--gold,#ff9a3c);font-size:13px;white-space:nowrap;text-shadow:0 0 8px rgba(255,154,60,.6);}
-  #cmd{flex:1;background:transparent;border:none;outline:none;color:#dff6ff;font:13px var(--font-mono,monospace);caret-color:#5ac8ff;}
-  .cur{display:inline-block;width:9px;height:15px;background:#5ac8ff;box-shadow:0 0 8px #5ac8ff;animation:bl 1s steps(1) infinite;vertical-align:-2px;}
-  @keyframes bl{50%{opacity:0;}}
+  .sw.on{background:linear-gradient(rgba(255,154,60,.95),rgba(200,106,30,.95));color:#0a1520;border-color:var(--gold,#ff9a3c);box-shadow:0 0 12px rgba(255,154,60,.5);}
+  .sw .bi{font-size:.9rem;}
+  /* dials */
+  .dial{margin-top:12px;}
+  .dial .dh{display:flex;justify-content:space-between;font-size:.6rem;letter-spacing:1px;color:#7fb0cc;text-transform:uppercase;}
+  .dial .dv{color:var(--gold,#ff9a3c);font-weight:800;}
+  input[type=range]{-webkit-appearance:none;width:100%;height:5px;border-radius:3px;background:linear-gradient(90deg,rgba(255,154,60,.7),rgba(90,200,255,.5));outline:none;margin-top:6px;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#ffce9a;box-shadow:0 0 8px rgba(255,154,60,.9);cursor:pointer;border:2px solid #c86a1e;}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#ffce9a;box-shadow:0 0 8px rgba(255,154,60,.9);cursor:pointer;border:2px solid #c86a1e;}
+  /* answer + lists */
+  .ans{margin-top:11px;background:rgba(3,8,14,.6);border:1px solid rgba(200,166,255,.2);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:#c8a6ff;white-space:pre-wrap;word-break:break-word;min-height:38px;}
+  .ans .who{color:#ffc078;font-weight:800;}
+  .note{color:#5f88a8;font-size:.62rem;line-height:1.5;margin-top:8px;}
+  .lock{color:#ffb84d;font-size:.62rem;margin-top:8px;}
+  .list{margin-top:10px;display:flex;flex-direction:column;gap:6px;}
+  .item{display:flex;align-items:center;gap:8px;font-size:12px;background:rgba(3,8,14,.5);border:1px solid rgba(90,200,255,.12);border-radius:7px;padding:7px 9px;}
+  .item .g{font-size:1rem;} .item .n{font-weight:700;color:#eaf7ff;} .item .m{flex:1;color:#9fc4dc;word-break:break-word;} .item .bdg{font-size:.52rem;color:#5f88a8;letter-spacing:1px;border:1px solid rgba(90,200,255,.2);border-radius:4px;padding:1px 5px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .hidden{display:none;}
+  .ok{color:#37e06a;} .er{color:#ff6a6a;} .cy{color:#7fe0ff;} .dim{color:#5f88a8;} .go2{color:#ffc078;}
+  /* mini terminal */
+  #screen{background:rgba(3,8,14,.7);border:1px solid rgba(90,200,255,.14);border-radius:8px;padding:9px 10px;height:150px;overflow-y:auto;font-size:12px;line-height:1.45;}
+  #screen::-webkit-scrollbar{width:5px;} #screen::-webkit-scrollbar-thumb{background:rgba(90,200,255,.25);border-radius:3px;}
+  .ln{white-space:pre-wrap;word-break:break-word;} .vi{color:#c8a6ff;} .b{color:#eaf7ff;font-weight:700;} .prompt{color:var(--gold,#ff9a3c);}
+  #inrow{display:flex;align-items:center;gap:8px;margin-top:8px;}
+  #ps{color:var(--gold,#ff9a3c);font-size:12px;white-space:nowrap;}
+  #cmd{flex:1;background:rgba(3,8,14,.6);border:1px solid rgba(90,200,255,.2);border-radius:6px;color:#dff6ff;font:12px var(--font-mono,monospace);padding:7px 9px;outline:none;caret-color:#5ac8ff;}
 </style>
 </head>
 <body>
 <div id="wrap">
   <header>
     <span class="glyph">☤</span>
-    <h1>HERMTERM</h1><span class="v">// WORLD-TREE OS · HERMES CONSOLE</span>
+    <h1>HERMTERM</h1><span class="v">// WORLD-TREE OS · CONTROL CONSOLE</span>
     <span class="sp"></span>
     <span class="st"><span class="dot" id="d-health" style="color:#385"></span>core</span>
     <span class="st"><span class="dot" id="d-bridge" style="color:#385"></span>bridge</span>
     <span class="st"><span class="dot" id="d-brain" style="color:#553"></span><span id="brain-lbl">brain</span></span>
-    <a class="ssh" href="/devterm/" target="_blank" title="the real Linux shell (authenticated)">▸ SSH</a>
+    <a class="ssh" href="/devterm/" target="_blank" title="the real Linux shell (authenticated)">⛶ TERMINAL</a>
   </header>
-  <div id="junction">
-    <span class="jlabel">⟡ voice junction</span>
-    <span class="jwire" id="jwire">⟷ <span id="jendpoint" class="dim">no brain</span></span>
-    <span class="jsp"></span>
-    <span class="jswitches" id="jswitches" title="switch which voice the brain speaks in"></span>
+
+  <div class="panels">
+
+    <!-- VOICE -->
+    <section class="panel wide">
+      <div class="ph"><span class="ico">☤</span>Voice Junction<span class="tail"></span><span class="st" id="j-endpoint">— no brain</span></div>
+      <div id="jswitches" class="row"></div>
+      <div class="grid2">
+        <div class="dial"><div class="dh"><span>temperature</span><span class="dv" id="tv">0.7</span></div><input type="range" id="temp" min="0" max="2" step="0.1" value="0.7"></div>
+        <div class="dial"><div class="dh"><span>max tokens</span><span class="dv" id="mv">500</span></div><input type="range" id="maxt" min="64" max="2000" step="64" value="500"></div>
+      </div>
+      <label class="f">speak to the brain</label>
+      <textarea class="i" id="say" placeholder="ask anything — grounded in the World-Tree memory…"></textarea>
+      <div class="row"><button class="btn go" id="speakBtn">▸ SPEAK</button><button class="btn sm" id="clearAns">clear</button></div>
+      <div class="ans" id="ans"><span class="dim">the brain is ready. pick a voice, tune the dials, ask.</span></div>
+    </section>
+
+    <!-- BRAIN CONFIG -->
+    <section class="panel">
+      <div class="ph"><span class="ico">⚙</span>Brain Config<span class="tail"></span><button class="btn sm" id="editCfg">edit</button></div>
+      <div id="cfgView" class="note">endpoint <span class="cy" id="cv-ep">—</span> · model <span class="cy" id="cv-model">—</span> · <span id="cv-wired">—</span></div>
+      <div id="cfgEdit" class="hidden">
+        <div class="row" style="margin-top:4px"><span class="st dim">presets:</span>
+          <button class="btn sm" data-preset="deepseek">DeepSeek</button>
+          <button class="btn sm" data-preset="openrouter">OpenRouter</button>
+          <button class="btn sm" data-preset="local">Local</button>
+        </div>
+        <label class="f">base url (OpenAI-compatible)</label><input class="i" id="cfg-base" placeholder="https://api.deepseek.com/v1">
+        <label class="f">model</label><input class="i" id="cfg-model" placeholder="deepseek-chat">
+        <label class="f">api key (write-only — never shown back)</label><input class="i" id="cfg-key" type="password" placeholder="sk-…  leave blank to keep current">
+        <div class="row"><button class="btn go" id="saveCfg">💾 save</button><button class="btn sm" id="cancelCfg">cancel</button></div>
+        <div class="lock" id="cfgLock"></div>
+        <div class="note">keys are stored server-side in .env (gitignored, never committed) and require owner login to write.</div>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section class="panel">
+      <div class="ph"><span class="ico">🧑‍🚀</span>Agents<span class="tail"></span><button class="btn sm" id="newAgentBtn">＋ new</button></div>
+      <div class="list" id="agentList"></div>
+      <div id="agentForm" class="hidden">
+        <div class="grid2"><div><label class="f">glyph</label><input class="i" id="ag-glyph" maxlength="4" placeholder="◈"></div><div><label class="f">name (a-z0-9)</label><input class="i" id="ag-name" placeholder="oracle"></div></div>
+        <label class="f">system prompt (who this agent is)</label><textarea class="i" id="ag-sys" placeholder="You are …, grounded in the World-Tree notes provided."></textarea>
+        <div class="row"><button class="btn go" id="saveAgent">＋ add agent</button><button class="btn sm" id="cancelAgent">cancel</button></div>
+        <div class="lock" id="agLock"></div>
+      </div>
+    </section>
+
+    <!-- BRIDGE -->
+    <section class="panel">
+      <div class="ph"><span class="ico">🔗</span>BLEEVR Bridge<span class="tail"></span><button class="btn sm" id="refBridge">↻</button></div>
+      <div class="list" id="bridgeList"><span class="dim note">pinging…</span></div>
+    </section>
+
+    <!-- WISHES -->
+    <section class="panel">
+      <div class="ph"><span class="ico">✧</span>Wishing Tree<span class="tail"></span><button class="btn sm" id="refWish">↻</button></div>
+      <div class="list" id="wishList"></div>
+      <label class="f">plant a wish</label>
+      <div class="row" style="margin-top:4px"><input class="i" id="wishIn" placeholder="a quest for the dojo…" style="flex:1;min-width:150px"><button class="btn go" id="addWish">✧ wish</button></div>
+    </section>
+
+    <!-- PROPERTIES -->
+    <section class="panel">
+      <div class="ph"><span class="ico">📊</span>Properties<span class="tail"></span><button class="btn sm" id="refProps">↻</button></div>
+      <div class="list" id="propList"><span class="dim note">reading…</span></div>
+    </section>
+
+    <!-- TERMINAL -->
+    <section class="panel wide">
+      <div class="ph"><span class="ico">▸</span>Console<span class="tail"></span><a class="btn sm" href="/devterm/" target="_blank">⛶ launch full shell</a></div>
+      <div id="screen"></div>
+      <div id="inrow"><span id="ps">hermes:~$</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="help · status · recall <q> · scenes · worlds · graph"></div>
+    </section>
+
   </div>
-  <div id="screen"></div>
-  <div id="inrow"><span id="ps">hermes:~$</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
 </div>
 <script>
 (function(){
   'use strict';
-  var scr=document.getElementById('cmd'), out=document.getElementById('screen');
-  var PGLYPH={hermes:'☤',xibu:'🐕',default:'●'};
-  var activePersona='hermes', brainWired=false, brainModel=null;
-  function el(html,cls){ var d=document.createElement('div'); d.className='ln '+(cls||''); d.innerHTML=html; out.appendChild(d); out.scrollTop=out.scrollHeight; return d; }
-  function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
-  function typed(lines, done){ var i=0; (function next(){ if(i>=lines.length){done&&done();return;} el(lines[i][0],lines[i][1]); i++; setTimeout(next, 90); })(); }
-  function jget(u){ return fetch(u,{cache:'no-store'}).then(function(r){return r.json();}); }
-  function jpost(u,b){ return fetch(u,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json();}); }
+  function $(id){return document.getElementById(id);}
+  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});}
+  function jget(u){return fetch(u,{cache:'no-store'}).then(function(r){return r.json();});}
+  function token(){try{return localStorage.getItem('vps_token');}catch(e){return null;}}
+  function jpost(u,b,auth){var h={'Content-Type':'application/json'};if(auth){var t=token();if(t)h.Authorization='Bearer '+t;}
+    return fetch(u,{method:'POST',cache:'no-store',headers:h,body:JSON.stringify(b||{})}).then(function(r){return r.json().then(function(j){j._status=r.status;return j;});});}
 
-  var BANNER=[
-    ['        ☤  H E R M E S   T E R M I N A L','go b'],
-    ['     the messenger nested in the World-Tree','dim'],
-    ['────────────────────────────────────────────','dim'],
-  ];
-  var CMDS={
-    help:function(){ el('commands:','b');
-      [['help','this list'],['status','core + bridge health'],['recall <q>','ask the World-Tree memory'],
-       ['bridge','the BLEEVR desktop⇄web bridge (4 layers)'],['scenes','published Blender scenes'],
-       ['worlds','walkable worlds (open one)'],['wishes','the wishing tree'],['graph','the knowledge graph stats'],
-       ['minutes','recent scape minutes'],['brain','the voice junction (LLM seam + model)'],['hermes <msg>','speak to the brain (voice = the active switch)'],
-       ['ssh','open the real Linux shell (/devterm)'],['clear','wipe the screen']]
-      .forEach(function(c){ el('  <span class="go">'+c[0].padEnd(14)+'</span><span class="dim">'+c[1]+'</span>'); }); },
-    clear:function(){ out.innerHTML=''; },
-    ssh:function(){ el('opening the real shell → <a href="/devterm/" target="_blank" class="cy">/devterm/</a> (authenticated)','dim'); window.open('/devterm/','_blank'); },
-    status:function(){ el('scanning…','dim'); jget('/api/health').then(function(h){ el('core   <span class="ok">● online</span> <span class="dim">'+esc(h.status||'ok')+'</span>'); }).catch(function(){el('core <span class="er">● down</span>');});
-      jget('/api/bleevr/bridge-status').then(function(b){ (b.checks||[]).forEach(function(c){ el('  '+(c.ok?'<span class="ok">●</span>':'<span class="er">●</span>')+' '+esc(c.label)+' <span class="dim">'+esc(c.detail||'')+'</span>'); }); }).catch(function(){}); },
-    bridge:function(){ el('pinging the bridge…','dim'); jget('/api/bleevr/bridge-status').then(function(b){ el('BLEEVR BRIDGE — <span class="'+(b.overall==='PASS'?'ok':'go')+'">'+esc(b.overall||'?')+'</span>','b'); (b.checks||[]).forEach(function(c){ el('  '+(c.ok?'<span class="ok">●</span>':'<span class="go">●</span>')+' '+esc(c.label)+' <span class="dim">— '+esc(c.detail||'')+'</span>'); }); }).catch(function(){el('bridge unreachable','er');}); },
-    recall:function(q){ if(!q)return el('usage: recall <query>','dim'); el('🧠 searching the World-Tree memory for "'+esc(q)+'"…','dim');
-      jget('/api/recall?q='+encodeURIComponent(q)+'&k=6').then(function(j){ var r=j.results||[]; if(!r.length)return el('nothing recalled — plant a wish.','dim');
-        el('recalled from <span class="cy">'+j.corpus+'</span> notes:','b'); r.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title).slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); }); }).catch(function(){el('memory unreachable','er');}); },
-    scenes:function(){ jget('/api/scenes').then(function(d){ var s=d.scenes||[]; el('published scenes ('+s.length+'):','b'); s.forEach(function(x){ el('  <span class="go">'+esc(x.id)+'</span> <span class="dim">'+esc((x.stats&&x.stats.size)||'')+'</span>'); }); }).catch(function(){el('scene list unreachable','er');}); },
-    worlds:function(a){ jget('/api/scenes').then(function(d){ var s=d.scenes||[]; if(a){ var m=s.find(function(x){return String(x.id).toLowerCase()===a.toLowerCase();}); if(m){el('entering <span class="go">'+esc(m.id)+'</span> →','dim');window.open('/worlds/?scene='+encodeURIComponent(m.id),'_blank');return;} el('no such world: '+esc(a),'er');return; } el('walkable worlds — <span class="dim">worlds &lt;id&gt; to enter</span>:','b'); s.forEach(function(x){ el('  <span class="cy">◍</span> <span class="go">'+esc(x.id)+'</span>'); }); }).catch(function(){el('unreachable','er');}); },
-    wishes:function(){ jget('/api/wishlist').then(function(d){ var w=d.wishes||[]; el('the wishing tree — <span class="cy">'+w.length+'</span> wishes','b'); w.slice(-6).forEach(function(x){ el('  <span class="vi">✧</span> '+esc(String(x.text||'').slice(0,64))+' <span class="dim">'+esc(x.realm||'')+'</span>'); }); }).catch(function(){el('unreachable','er');}); },
-    graph:function(){ jget('/skygraph/knowledge.json').then(function(g){ el('WORLD-TREE KNOWLEDGE GRAPH','b'); el('  nodes <span class="cy">'+(g.nodes||[]).length+'</span> · threads <span class="cy">'+(g.links||[]).length+'</span> <span class="dim">(rnd + plans; memory graph powers recall)</span>'); el('  see it: <a href="/skygraph/" target="_blank" class="cy">/skygraph/</a> → 🧠','dim'); }).catch(function(){el('graph unreachable','er');}); },
-    minutes:function(){ jget('/api/minutes').then(function(d){ var m=d.minutes||[]; el('scape minutes ('+m.length+'):','b'); m.slice(-5).forEach(function(x){ el('  <span class="go">📝</span> '+esc(String(x.summary||'').slice(0,72))); }); if(!m.length)el('  <span class="dim">none yet — hold a gathering in a scape.</span>'); }).catch(function(){el('unreachable','er');}); },
-    brain:function(){ jget('/api/brain/status').then(function(s){ el('VOICE JUNCTION — the nested brain','b');
-        el('  '+(s.wired?'<span class="ok">● wired</span>':'<span class="go">● grounded-fallback</span>')+' <span class="dim">(brain.js · LLM_* seam)</span>');
-        el('  model    <span class="cy">'+esc(s.model||'—')+'</span>'); el('  endpoint <span class="cy">'+esc(s.endpoint||'—')+'</span> <span class="dim">(OpenAI-compatible)</span>');
-        el('  voice    <span class="go">'+(PGLYPH[activePersona]||'●')+' '+esc(activePersona)+'</span> <span class="dim">— tap a switch above to change</span>');
-        if(!s.wired) el('  <span class="dim">no model wired — answers are Recall-grounded fallbacks. set LLM_* to give it a true voice.</span>'); }).catch(function(){el('brain unreachable','er');}); },
-    hermes:function(msg){ if(!msg)return el('usage: hermes <message>  <span class="dim">(current voice: '+(PGLYPH[activePersona]||'●')+' '+esc(activePersona)+')</span>','dim'); el((PGLYPH[activePersona]||'●')+' '+activePersona+' hears you…','dim');
-      // the nested Hermes brain (brain.js): POSTs to a model-agnostic endpoint when wired (LLM_*).
-      // when wired -> the model speaks, grounded in Recall. unwired -> grounded fallback (never a lie).
-      jpost('/api/brain',{text:msg,persona:activePersona}).then(function(j){
-        el('<span class="go">'+(PGLYPH[activePersona]||'●')+' '+esc(activePersona)+(j.model?(' ['+esc(j.model)+']'):'')+':</span> '+esc(j.text||''),'vi');
-        var g=j.grounded||[]; if(g.length) g.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title||'').slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); });
-        else if(j.brain==='fallback') el('  <span class="dim">…the tree holds no memory of that yet.</span>'); }).catch(function(){el('the messenger is silent — the brain is unreachable','er');}); }
-  };
-  CMDS.ask=CMDS.hermes; CMDS.h=CMDS.help; CMDS.cls=CMDS.clear;
-  // persona switches — flip which voice the brain speaks in (the junction motif)
-  function setPersona(p){ activePersona=p; document.getElementById('ps').textContent=p+':~$';
-    var sw=document.getElementById('jswitches'); if(sw) Array.prototype.forEach.call(sw.children,function(b){ b.classList.toggle('on', b.getAttribute('data-p')===p); }); }
-  function renderSwitches(personas){ var sw=document.getElementById('jswitches'); if(!sw)return; sw.innerHTML='';
-    (personas||['hermes','xibu','default']).forEach(function(p){ var b=document.createElement('span'); b.className='sw'+(p===activePersona?' on':''); b.setAttribute('data-p',p); b.innerHTML=(PGLYPH[p]||'●')+' '+p; b.onclick=function(){ setPersona(p); }; sw.appendChild(b); }); }
+  var PGLYPH={hermes:'☤',xibu:'🐕','default':'●'};
+  var activePersona='hermes';
 
-  function run(line){ var parts=line.trim().split(/\s+/); var c=(parts.shift()||'').toLowerCase(); var arg=parts.join(' ');
-    el('<span class="prompt">hermes:~$</span> '+esc(line));
-    if(!c) return;
-    if(CMDS[c]) { try{ CMDS[c](arg); }catch(e){ el('error: '+esc(e.message),'er'); } }
-    else el('unknown: <span class="go">'+esc(c)+'</span> — type <span class="cy">help</span>','er'); }
+  // ── voice junction: switches + dials + speak ──
+  function setPersona(p){activePersona=p;$('ps').textContent=p+':~$';
+    Array.prototype.forEach.call($('jswitches').children,function(b){b.classList.toggle('on',b.getAttribute('data-p')===p);});}
+  function renderSwitches(personas){var sw=$('jswitches');sw.innerHTML='';
+    (personas||[{name:'hermes',glyph:'☤'},{name:'xibu',glyph:'🐕'},{name:'default',glyph:'●'}]).forEach(function(p){
+      PGLYPH[p.name]=p.glyph||PGLYPH[p.name]||'●';
+      var b=document.createElement('span');b.className='sw'+(p.name===activePersona?' on':'');b.setAttribute('data-p',p.name);
+      b.innerHTML='<span class="bi">'+esc(p.glyph||'●')+'</span> '+esc(p.name);b.onclick=function(){setPersona(p.name);};sw.appendChild(b);});
+    if(!(personas||[]).some(function(p){return p.name===activePersona;}))setPersona('hermes');}
+  $('temp').oninput=function(){$('tv').textContent=this.value;};
+  $('maxt').oninput=function(){$('mv').textContent=this.value;};
+  $('clearAns').onclick=function(){$('ans').innerHTML='<span class="dim">cleared.</span>';};
+  $('speakBtn').onclick=function(){var msg=$('say').value.trim();if(!msg){$('ans').innerHTML='<span class="dim">…say something first.</span>';return;}
+    var g=PGLYPH[activePersona]||'●';$('ans').innerHTML='<span class="dim">'+esc(g+' '+activePersona)+' is thinking…</span>';
+    jpost('/api/brain',{text:msg,persona:activePersona,temperature:parseFloat($('temp').value),maxTokens:parseInt($('maxt').value,10)}).then(function(j){
+      var h='<span class="who">'+esc(g+' '+activePersona)+(j.model?(' ['+esc(j.model)+']'):' [fallback]')+':</span> '+esc(j.text||'');
+      var gr=j.grounded||[];if(gr.length){h+='\n';gr.forEach(function(x){h+='\n  ◆ '+esc(String(x.title||'').slice(0,60));});}
+      $('ans').innerHTML=h;}).catch(function(){$('ans').innerHTML='<span class="er">the messenger is silent — brain unreachable.</span>';});};
 
-  scr.addEventListener('keydown',function(e){ if(e.key==='Enter'){ var v=scr.value; scr.value=''; run(v); } });
-  // status dots
-  function poll(){ fetch('/api/health',{cache:'no-store'}).then(function(r){document.getElementById('d-health').style.color=r.ok?'#37e06a':'#ff6a6a';}).catch(function(){document.getElementById('d-health').style.color='#ff6a6a';});
-    fetch('/api/bleevr/bridge-status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(b){document.getElementById('d-bridge').style.color=b.overall==='PASS'?'#37e06a':(b.overall==='WARN'?'#ffb84d':'#ff6a6a');}).catch(function(){document.getElementById('d-bridge').style.color='#ff6a6a';});
-    jget('/api/brain/status').then(function(s){ brainWired=!!s.wired; brainModel=s.model;
-      document.getElementById('d-brain').style.color=s.wired?'#37e06a':'#c8942e';
-      document.getElementById('brain-lbl').textContent=s.wired?('brain·'+(s.model||'?')):'brain·fallback';
-      document.getElementById('jendpoint').textContent=s.wired?((s.model||'?')+' @ '+(s.endpoint||'?')):'grounded-fallback (set LLM_*)';
-      document.getElementById('jendpoint').className=s.wired?'ok':'dim';
-      renderSwitches(s.personas); }).catch(function(){document.getElementById('d-brain').style.color='#ff6a6a';}); }
-  renderSwitches(['hermes','xibu','default']); poll(); setInterval(poll,10000);
+  // ── brain config (edit mode, auth) ──
+  var PRESETS={deepseek:{base:'https://api.deepseek.com/v1',model:'deepseek-chat'},openrouter:{base:'https://openrouter.ai/api/v1',model:'deepseek/deepseek-chat'},local:{base:'http://127.0.0.1:11434/v1',model:'llama3'}};
+  $('editCfg').onclick=function(){$('cfgEdit').classList.toggle('hidden');$('cfgLock').textContent=token()?'':'🔒 owner login on xibudojo.com required to save.';};
+  $('cancelCfg').onclick=function(){$('cfgEdit').classList.add('hidden');};
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'),function(b){b.onclick=function(){var p=PRESETS[b.getAttribute('data-preset')];if(p){$('cfg-base').value=p.base;$('cfg-model').value=p.model;}};});
+  $('saveCfg').onclick=function(){if(!token()){$('cfgLock').textContent='🔒 log in on xibudojo.com first — then reload here.';return;}
+    var body={};if($('cfg-base').value.trim())body.base=$('cfg-base').value.trim();if($('cfg-model').value.trim())body.model=$('cfg-model').value.trim();if($('cfg-key').value.trim())body.key=$('cfg-key').value.trim();
+    $('cfgLock').textContent='saving…';jpost('/api/brain/config',body,true).then(function(j){
+      if(j._status===401){$('cfgLock').textContent='🔒 login expired — re-login on xibudojo.com.';return;}
+      if(j.ok){$('cfgLock').innerHTML='<span class="ok">saved ✓ '+esc(j.model||'')+' @ '+esc(j.endpoint||'')+'</span>';$('cfg-key').value='';pollStatus();setTimeout(function(){$('cfgEdit').classList.add('hidden');$('cfgLock').textContent='';},1800);}
+      else $('cfgLock').textContent='error: '+esc(j.error||'save failed');}).catch(function(){$('cfgLock').textContent='save failed — network';});};
+
+  // ── agents (list + add/remove, auth) ──
+  function loadAgents(){jget('/api/brain/personas').then(function(d){var L=$('agentList');L.innerHTML='';(d.personas||[]).forEach(function(p){
+    var it=document.createElement('div');it.className='item';
+    it.innerHTML='<span class="g">'+esc(p.glyph||'●')+'</span><span class="n">'+esc(p.name)+'</span><span class="m dim">'+esc(String(p.system||'').slice(0,60))+'…</span>'+(p.builtin?'<span class="bdg">core</span>':'<button class="btn sm dng" data-rm="'+esc(p.name)+'">✕</button>');
+    L.appendChild(it);});
+    Array.prototype.forEach.call(L.querySelectorAll('[data-rm]'),function(b){b.onclick=function(){if(!token()){$('agLock').textContent='🔒 login required.';return;}
+      jpost('/api/brain/persona',{name:b.getAttribute('data-rm'),remove:true},true).then(function(j){if(j.ok){loadAgents();pollStatus();}else $('agLock').textContent='error: '+esc(j.error||j._status);});};});
+  }).catch(function(){});}
+  $('newAgentBtn').onclick=function(){$('agentForm').classList.toggle('hidden');$('agLock').textContent=token()?'':'🔒 owner login required to add an agent.';};
+  $('cancelAgent').onclick=function(){$('agentForm').classList.add('hidden');};
+  $('saveAgent').onclick=function(){if(!token()){$('agLock').textContent='🔒 log in on xibudojo.com first.';return;}
+    var body={name:$('ag-name').value.trim(),glyph:$('ag-glyph').value.trim()||'◈',system:$('ag-sys').value.trim()};
+    if(!body.name||!body.system){$('agLock').textContent='name + system prompt required.';return;}
+    $('agLock').textContent='adding…';jpost('/api/brain/persona',body,true).then(function(j){
+      if(j._status===401){$('agLock').textContent='🔒 login expired.';return;}
+      if(j.ok){$('agLock').innerHTML='<span class="ok">added '+esc(body.name)+' ✓</span>';$('ag-name').value='';$('ag-sys').value='';$('ag-glyph').value='';loadAgents();pollStatus();setTimeout(function(){$('agentForm').classList.add('hidden');$('agLock').textContent='';},1500);}
+      else $('agLock').textContent='error: '+esc(j.error||'failed');}).catch(function(){$('agLock').textContent='failed — network';});};
+
+  // ── bridge ──
+  function loadBridge(){jget('/api/bleevr/bridge-status').then(function(b){var L=$('bridgeList');L.innerHTML='';
+    (b.checks||[]).forEach(function(c){var it=document.createElement('div');it.className='item';
+      it.innerHTML='<span class="'+(c.ok?'ok':'er')+'">●</span><span class="n">'+esc(c.label)+'</span><span class="m dim">'+esc(c.detail||'')+'</span>';L.appendChild(it);});
+  }).catch(function(){$('bridgeList').innerHTML='<span class="er note">bridge unreachable</span>';});}
+  $('refBridge').onclick=loadBridge;
+
+  // ── wishes ──
+  function loadWishes(){jget('/api/wishlist').then(function(d){var w=d.wishes||[],L=$('wishList');L.innerHTML='';
+    w.slice(-6).reverse().forEach(function(x){var it=document.createElement('div');it.className='item';
+      it.innerHTML='<span class="g" style="color:#c8a6ff">✧</span><span class="m">'+esc(String(x.text||'').slice(0,70))+'</span><span class="bdg">'+esc(x.realm||'')+'</span>';L.appendChild(it);});
+    if(!w.length)L.innerHTML='<span class="dim note">no wishes yet.</span>';}).catch(function(){});}
+  $('refWish').onclick=loadWishes;
+  $('addWish').onclick=function(){var t=$('wishIn').value.trim();if(!t)return;
+    jpost('/api/wishlist',{text:t,agent:'hermterm',source:'hermterm'}).then(function(){$('wishIn').value='';loadWishes();}).catch(function(){});};
+
+  // ── properties ──
+  function loadProps(){var L=$('propList');L.innerHTML='';
+    function add(k,v,cls){var it=document.createElement('div');it.className='item';it.innerHTML='<span class="n">'+esc(k)+'</span><span class="m '+(cls||'cy')+'">'+esc(v)+'</span>';L.appendChild(it);}
+    jget('/api/health').then(function(h){add('core',(h.status||'ok')+' · up '+Math.round((h.uptimeSec||0)/60)+'m','ok');add('ws clients',String(h.wsClients==null?'?':h.wsClients));add('rooms',String(h.roomCount==null?'?':h.roomCount));}).catch(function(){add('core','down','er');});
+    jget('/skygraph/knowledge.json').then(function(g){add('graph',(g.nodes||[]).length+' nodes · '+(g.links||[]).length+' threads');}).catch(function(){});
+    jget('/api/scenes').then(function(d){add('scenes',String((d.scenes||[]).length));}).catch(function(){});
+    jget('/api/minutes').then(function(d){add('minutes',String((d.minutes||[]).length));}).catch(function(){});}
+  $('refProps').onclick=loadProps;
+
+  // ── status poll (dots + junction + dials defaults) ──
+  function pollStatus(){
+    fetch('/api/health',{cache:'no-store'}).then(function(r){$('d-health').style.color=r.ok?'#37e06a':'#ff6a6a';}).catch(function(){$('d-health').style.color='#ff6a6a';});
+    jget('/api/bleevr/bridge-status').then(function(b){$('d-bridge').style.color=b.overall==='PASS'?'#37e06a':(b.overall==='WARN'?'#ffb84d':'#ff6a6a');}).catch(function(){$('d-bridge').style.color='#ff6a6a';});
+    jget('/api/brain/status').then(function(s){
+      $('d-brain').style.color=s.wired?'#37e06a':'#c8942e';
+      $('brain-lbl').textContent=s.wired?('brain·'+(s.model||'?')):'brain·fallback';
+      $('j-endpoint').innerHTML=s.wired?('<span class="ok">'+esc(s.model)+' @ '+esc(s.endpoint)+'</span>'):'<span class="dim">grounded-fallback (set config)</span>';
+      $('cv-ep').textContent=s.endpoint||'—';$('cv-model').textContent=s.model||'—';
+      $('cv-wired').innerHTML=s.wired?'<span class="ok">● wired</span>':'<span class="go2">● fallback</span>';
+      renderSwitches(s.personas);}).catch(function(){$('d-brain').style.color='#ff6a6a';});}
+
+  // ── mini console (curated commands) ──
+  var out=$('screen'),cmd=$('cmd');
+  function el(h,c){var d=document.createElement('div');d.className='ln '+(c||'');d.innerHTML=h;out.appendChild(d);out.scrollTop=out.scrollHeight;}
+  var CMDS={help:function(){el('commands: <span class="go2">help status recall &lt;q&gt; scenes worlds &lt;id&gt; wishes graph minutes clear</span> — or use the panels above.','dim');},
+    clear:function(){out.innerHTML='';},
+    status:function(){jget('/api/health').then(function(h){el('core <span class="ok">● '+esc(h.status||'ok')+'</span> up '+Math.round((h.uptimeSec||0)/60)+'m');});},
+    recall:function(q){if(!q)return el('usage: recall <query>','dim');jget('/api/recall?q='+encodeURIComponent(q)+'&k=5').then(function(j){var r=j.results||[];if(!r.length)return el('nothing recalled.','dim');r.forEach(function(x){el('◆ <span class="b">'+esc(String(x.title).slice(0,58))+'</span>','vi');});});},
+    scenes:function(){jget('/api/scenes').then(function(d){(d.scenes||[]).forEach(function(x){el('◍ <span class="go2">'+esc(x.id)+'</span>');});});},
+    worlds:function(a){if(a){window.open('/worlds/?scene='+encodeURIComponent(a),'_blank');el('entering '+esc(a)+' →','dim');return;}jget('/api/scenes').then(function(d){(d.scenes||[]).forEach(function(x){el('◍ '+esc(x.id));});});},
+    wishes:function(){loadWishes();el('→ see the Wishing Tree panel','dim');},
+    graph:function(){jget('/skygraph/knowledge.json').then(function(g){el((g.nodes||[]).length+' nodes · '+(g.links||[]).length+' threads — <a href="/skygraph/" target="_blank" class="cy">/skygraph/</a>','dim');});},
+    minutes:function(){jget('/api/minutes').then(function(d){el((d.minutes||[]).length+' scape minutes','dim');});}};
+  CMDS.h=CMDS.help;CMDS.cls=CMDS.clear;
+  cmd.addEventListener('keydown',function(e){if(e.key==='Enter'){var line=cmd.value.trim();cmd.value='';if(!line)return;el('<span class="prompt">hermes:~$</span> '+esc(line));var p=line.split(/\s+/),c=(p.shift()||'').toLowerCase(),a=p.join(' ');if(CMDS[c]){try{CMDS[c](a);}catch(err){el('err: '+esc(err.message),'er');}}else el('unknown: '+esc(c)+' — try help','er');}});
+
   // boot
-  typed(BANNER,function(){ el('World-Tree OS ready. the nested brain speaks through the <span class="go">voice junction</span> above — flip a <span class="go">switch</span> to change voice.','dim'); el('type <span class="cy">help</span> to begin, <span class="cy">brain</span> to see the junction, <span class="cy">hermes &lt;msg&gt;</span> to speak. <span class="dim">real shell is ▸ SSH.</span>',''); scr.focus(); });
-  document.getElementById('wrap').addEventListener('click',function(){scr.focus();});
+  renderSwitches(); pollStatus(); loadAgents(); loadBridge(); loadWishes(); loadProps();
+  setInterval(pollStatus,12000);
+  el('☤ HERMTERM control console online. panels live · brain wired · type help.','dim');
 })();
 </script>
 </body>

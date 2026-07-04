@@ -1,20 +1,56 @@
 // brain.js — the model-agnostic BRAIN for the Council/XIBU/Hermes (hermes-agent ingest: any model, no
-// lock-in). POST /api/brain {text, persona} grounds the query in World-Tree Recall, then calls a
-// CONFIGURABLE OpenAI-compatible endpoint (env LLM_BASE_URL / LLM_KEY / LLM_MODEL — OpenRouter, a local
-// model, Nous Portal, anything). No endpoint set / call fails -> graceful GROUNDED fallback (returns
-// the recalled notes, honestly says the brain isn't wired). Sovereign: dodges the Anthropic billing wall.
+// lock-in). Grounds queries in World-Tree Recall, then calls a CONFIGURABLE OpenAI-compatible endpoint
+// (env LLM_BASE_URL / LLM_KEY / LLM_MODEL — DeepSeek, OpenRouter, a local model, anything). No endpoint
+// -> graceful GROUNDED fallback (real recalled notes, never invents). Sovereign: dodges the billing wall.
+//
+// Endpoints:
+//   POST /api/brain            {text,persona,temperature,maxTokens}  -> ask (grounded)         [public]
+//   GET  /api/brain/status                                           -> KEYLESS status         [public]
+//   GET  /api/brain/personas                                         -> agent list + prompts   [public]
+//   POST /api/brain/config     {base,key,model,temperature,maxTokens}-> set + persist to .env  [AUTH]
+//   POST /api/brain/persona    {name,glyph,system,remove}            -> add/edit/remove agent  [AUTH]
+// The two writers are auth-gated in index.js (NOT allow-listed). The key is write-only — never returned.
+const fs = require('fs');
+const path = require('path');
 const http = require('http');
 const https = require('https');
 
 module.exports = function (app) {
-  const BASE = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
-  const KEY = process.env.LLM_KEY || '';
-  const MODEL = process.env.LLM_MODEL || 'gpt-3.5-turbo';
-  const SYS = {
-    hermes: 'You are Hermes ☤, the messenger-agent nested in Xibudojo (World-Tree OS). Terse, wise, sci-fi-warm. Answer grounded in the provided World-Tree notes; if they do not cover it, say so plainly. Never invent facts about the project.',
-    xibu: 'You are Sifu Xibu 🐕, the wise-old-dog master of the dojo — grounded, kind, measure-and-verify. Answer from the provided World-Tree notes; be honest about what is unknown.',
-    default: 'You are a guide of the World-Tree OS council. Answer grounded in the provided notes; be honest about what is not known. Never invent project facts.',
+  const ENV_PATH = '/root/dashboard_v3/.env';
+  const PERSONA_FILE = path.join('/root/dashboard_v3/data', 'brain-personas.json');
+  const BUILTIN = {
+    hermes: { glyph: '☤', system: 'You are Hermes ☤, the messenger-agent nested in Xibudojo (World-Tree OS). Terse, wise, sci-fi-warm. Answer grounded in the provided World-Tree notes; if they do not cover it, say so plainly. Never invent facts about the project.' },
+    xibu: { glyph: '🐕', system: 'You are Sifu Xibu 🐕, the wise-old-dog master of the dojo — grounded, kind, measure-and-verify. Answer from the provided World-Tree notes; be honest about what is unknown.' },
+    default: { glyph: '●', system: 'You are a guide of the World-Tree OS council. Answer grounded in the provided notes; be honest about what is not known. Never invent project facts.' },
   };
+
+  const cfg = {
+    base: (process.env.LLM_BASE_URL || '').replace(/\/$/, ''),
+    key: process.env.LLM_KEY || '',
+    model: process.env.LLM_MODEL || 'deepseek-chat',
+    temperature: 0.7,
+    maxTokens: 500,
+  };
+  let custom = {};
+  try { custom = JSON.parse(fs.readFileSync(PERSONA_FILE, 'utf8')) || {}; } catch (e) { custom = {}; }
+
+  function personas() {
+    const o = {};
+    Object.keys(BUILTIN).forEach(function (k) { o[k] = { glyph: BUILTIN[k].glyph, system: BUILTIN[k].system, builtin: true }; });
+    Object.keys(custom).forEach(function (k) { o[k] = { glyph: (custom[k] && custom[k].glyph) || '●', system: (custom[k] && custom[k].system) || '', builtin: false }; });
+    return o;
+  }
+  function systemFor(p) { const all = personas(); return (all[p] && all[p].system) || BUILTIN.default.system; }
+  function persistEnv(updates) {
+    let txt = ''; try { txt = fs.readFileSync(ENV_PATH, 'utf8'); } catch (e) {}
+    Object.keys(updates).forEach(function (k) {
+      const line = k + '=' + updates[k];
+      const re = new RegExp('^' + k + '=.*$', 'm');
+      if (re.test(txt)) txt = txt.replace(re, line);
+      else txt = txt.replace(/\s*$/, '') + '\n' + line + '\n';
+    });
+    fs.writeFileSync(ENV_PATH, txt);
+  }
 
   function recall(q) {
     return new Promise(function (resolve) {
@@ -24,46 +60,85 @@ module.exports = function (app) {
       req.on('error', function () { resolve([]); }); req.on('timeout', function () { req.destroy(); resolve([]); }); req.end();
     });
   }
-  function callLLM(system, user) {
+  function callLLM(system, user, temperature, maxTokens) {
     return new Promise(function (resolve, reject) {
-      if (!BASE || !KEY) { reject(new Error('no-endpoint')); return; }
-      let url; try { url = new URL(BASE + '/chat/completions'); } catch (e) { reject(new Error('bad-base-url')); return; }
+      if (!cfg.base || !cfg.key) { reject(new Error('no-endpoint')); return; }
+      let url; try { url = new URL(cfg.base + '/chat/completions'); } catch (e) { reject(new Error('bad-base-url')); return; }
       const lib = url.protocol === 'https:' ? https : http;
-      const payload = JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: 500, temperature: 0.7 });
+      const payload = JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: Math.max(32, Math.min(4000, maxTokens || cfg.maxTokens)), temperature: Math.max(0, Math.min(2, temperature == null ? cfg.temperature : temperature)) });
       const req = lib.request({ hostname: url.hostname, port: url.port || (url.protocol === 'https:' ? 443 : 80), path: url.pathname + (url.search || ''), method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + KEY, 'Content-Length': Buffer.byteLength(payload) }, timeout: 30000 }, function (r) {
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key, 'Content-Length': Buffer.byteLength(payload) }, timeout: 45000 }, function (r) {
         let b = ''; r.on('data', function (c) { b += c; }); r.on('end', function () {
-          try { const j = JSON.parse(b); const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (t) resolve(String(t).trim()); else reject(new Error('bad-response')); } catch (e) { reject(e); }
+          try { const j = JSON.parse(b); const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (t) resolve(String(t).trim()); else reject(new Error((j && j.error && j.error.message) || 'bad-response')); } catch (e) { reject(e); }
         });
       });
       req.on('error', reject); req.on('timeout', function () { req.destroy(); reject(new Error('timeout')); }); req.write(payload); req.end();
     });
   }
 
-  app.get('/api/brain/status', function (req, res) {
-    let host = '';
-    try { host = BASE ? new URL(BASE).host : ''; } catch (e) { host = ''; }
-    res.json({ wired: !!(BASE && KEY), model: (BASE && KEY) ? MODEL : null, endpoint: host || null, personas: Object.keys(SYS) });
-  });
-
+  // ── ask (public) ──
   app.post('/api/brain', function (req, res) {
     const body = req.body || {};
     const text = String(body.text || '').slice(0, 2000);
-    const system = SYS[body.persona] || SYS.default;
+    const system = systemFor(body.persona);
     if (!text) return res.status(400).json({ error: 'text required' });
     recall(text).then(function (notes) {
       const ground = notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)';
-      callLLM(system + '\n\n' + ground, text)
-        .then(function (answer) { res.json({ text: answer, model: MODEL, brain: 'llm', grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
+      callLLM(system + '\n\n' + ground, text, body.temperature, body.maxTokens)
+        .then(function (answer) { res.json({ text: answer, model: cfg.model, brain: 'llm', grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
-          res.json({
-            brain: 'fallback', reason: e.message, model: null,
-            text: notes.length ? 'no model-brain wired yet (set LLM_BASE_URL / LLM_KEY / LLM_MODEL to nest one, sovereign). the tree recalls:' : 'no model-brain wired, and the tree holds no memory of that yet. set LLM_* to nest a Hermes.',
-            grounded: notes.map(function (n) { return { id: n.id, title: n.title, desc: n.desc }; }),
-          });
+          res.json({ brain: 'fallback', reason: e.message, model: null,
+            text: notes.length ? 'no model-brain wired yet (set the endpoint in the CONFIG panel). the tree recalls:' : 'no model-brain wired, and the tree holds no memory of that yet. set the endpoint to nest a brain.',
+            grounded: notes.map(function (n) { return { id: n.id, title: n.title, desc: n.desc }; }) });
         });
     });
   });
 
-  console.log('[brain] /api/brain ready — ' + (BASE && KEY ? ('LLM ' + MODEL + ' @ ' + BASE) : 'no LLM configured (grounded fallback)'));
+  // ── status (public, KEYLESS) ──
+  app.get('/api/brain/status', function (req, res) {
+    let host = ''; try { host = cfg.base ? new URL(cfg.base).host : ''; } catch (e) { host = ''; }
+    const all = personas();
+    res.json({ wired: !!(cfg.base && cfg.key), model: (cfg.base && cfg.key) ? cfg.model : null, endpoint: host || null,
+      temperature: cfg.temperature, maxTokens: cfg.maxTokens, base: cfg.base || null,
+      personas: Object.keys(all).map(function (k) { return { name: k, glyph: all[k].glyph, builtin: all[k].builtin }; }) });
+  });
+
+  // ── personas list (public — system prompts are not secrets; used by edit mode) ──
+  app.get('/api/brain/personas', function (req, res) {
+    const all = personas();
+    res.json({ personas: Object.keys(all).map(function (k) { return { name: k, glyph: all[k].glyph, system: all[k].system, builtin: all[k].builtin }; }) });
+  });
+
+  // ── config write (AUTH-gated in index.js) — never returns the key ──
+  app.post('/api/brain/config', function (req, res) {
+    const b = req.body || {};
+    const env = {};
+    if (typeof b.base === 'string' && b.base.trim()) { cfg.base = b.base.trim().replace(/\/$/, ''); env.LLM_BASE_URL = cfg.base; process.env.LLM_BASE_URL = cfg.base; }
+    if (typeof b.key === 'string' && b.key.trim()) { cfg.key = b.key.trim(); env.LLM_KEY = cfg.key; process.env.LLM_KEY = cfg.key; }
+    if (typeof b.model === 'string' && b.model.trim()) { cfg.model = b.model.trim(); env.LLM_MODEL = cfg.model; process.env.LLM_MODEL = cfg.model; }
+    if (b.temperature != null && isFinite(b.temperature)) cfg.temperature = Math.max(0, Math.min(2, Number(b.temperature)));
+    if (b.maxTokens != null && isFinite(b.maxTokens)) cfg.maxTokens = Math.max(32, Math.min(4000, Math.round(Number(b.maxTokens))));
+    let persisted = false;
+    if (Object.keys(env).length) { try { persistEnv(env); persisted = true; } catch (e) {} }
+    let host = ''; try { host = cfg.base ? new URL(cfg.base).host : ''; } catch (e) {}
+    res.json({ ok: true, wired: !!(cfg.base && cfg.key), model: cfg.model, endpoint: host || null, temperature: cfg.temperature, maxTokens: cfg.maxTokens, persisted: persisted });
+  });
+
+  // ── persona add/edit/remove (AUTH-gated in index.js) ──
+  app.post('/api/brain/persona', function (req, res) {
+    const b = req.body || {};
+    const name = String(b.name || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+    if (!name) return res.status(400).json({ error: 'name required (a-z0-9_-)' });
+    if (BUILTIN[name]) return res.status(400).json({ error: 'cannot overwrite a built-in agent: ' + name });
+    if (b.remove) { delete custom[name]; }
+    else {
+      const system = String(b.system || '').slice(0, 4000);
+      if (!system) return res.status(400).json({ error: 'system prompt required' });
+      custom[name] = { glyph: String(b.glyph || '◈').slice(0, 4), system: system };
+    }
+    try { fs.mkdirSync(path.dirname(PERSONA_FILE), { recursive: true }); fs.writeFileSync(PERSONA_FILE, JSON.stringify(custom, null, 2)); } catch (e) { return res.status(500).json({ error: 'persist failed' }); }
+    res.json({ ok: true, removed: !!b.remove, name: name, personas: Object.keys(personas()) });
+  });
+
+  console.log('[brain] /api/brain ready — ' + (cfg.base && cfg.key ? ('LLM ' + cfg.model + ' @ ' + cfg.base) : 'no LLM configured (grounded fallback)') + ' · ' + Object.keys(custom).length + ' custom agent(s)');
 };

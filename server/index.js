@@ -82,7 +82,9 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
-  if (req.path.startsWith('/api/brain')) return next();      // BRAIN — model-agnostic Council/XIBU/Hermes voice (hermes-agent ingest); grounded + graceful fallback
+  // BRAIN writers (config = API keys, persona = new agents) MUST require owner auth — NOT public.
+  if (/^\/api\/brain\/(config|persona)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
+  if (req.path.startsWith('/api/brain')) return next();      // BRAIN ask/status/personas — model-agnostic voice (hermes-agent ingest); grounded + graceful fallback
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/percy")) return next();
