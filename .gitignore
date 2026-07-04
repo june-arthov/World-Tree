@@ -47,3 +47,6 @@ _backups/
 *.db
 .beads-credential-key
 .eyecheck-shots/
+
+# harness-retro generated reports (runtime artifact)
+game-workspace/retro/
