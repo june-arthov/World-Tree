@@ -51,7 +51,15 @@ Plain WS, messages are JSON. Two client roles, chosen at handshake:
 Known method in use by the web app: **`export_scape_bundle`** (desktop exports the open Blender
 scene as a scape bundle into the site). The desktop rejects unknown methods with `-32601`.
 
-**Auth (plan 42 / A1, BUILT + VERIFIED, ROLLED BACK pending desktop adoption — 2026-07-03):** the
+**Relay hardening (SHIPPED 2026-07-04):** the box has NO firewall (ufw inactive, iptables ACCEPT) and
+the relay was listening on `0.0.0.0:3181` — i.e. anyone on the internet could hit `<vps>:3181/api/mcp`
+directly, bypass nginx, and drive Blender. Fixed by binding the relay to **`127.0.0.1`** (env
+`HOST_PUBLIC=1` re-exposes if ever needed). It's now reachable ONLY via nginx
+(`wss://xibudojo.com/api/bleevr/mcp-ws`); the desktop connects through nginx so nothing breaks. This is
+the enforceable security win that needs nothing from the desktop. Remaining gap: a curl *through* nginx
+can still spoof Origin, so full lock still wants the token (below).
+
+**Auth (plan 42 / A1, BUILT + VERIFIED, NOT ENFORCED pending desktop adoption — 2026-07-03/04):** the
 gate makes the desktop role require a shared secret — `identify` must carry `token` === `BLEEVR_TOKEN`
 (env, or `/root/blenderz/.bleevr-token`, chmod 600), else `{type:'unauthorized'}` + close — and gates
 web calls to `Origin: https://xibudojo.com` (foreign → `-32001`). All four paths verified. BUT the
