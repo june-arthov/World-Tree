@@ -26,6 +26,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/blenderload.js?v=1"></script>
+<script src="/farmforge/lib/scapeenv.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/fadehaiku.js?v=1"></script>
@@ -46,6 +47,7 @@
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
     renderer.xr.enabled=true;renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
     scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x05060a,0.03);
+    if(window.ScapeEnv)ScapeEnv.apply(THREE,renderer,scene,{}); // IBL: real ambient reflection for all PBR
     camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.05,200);
     clock=new THREE.Clock();raycaster=new THREE.Raycaster();
     scene.add(new THREE.AmbientLight(0x2a3242,0.5));
