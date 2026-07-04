@@ -89,6 +89,7 @@
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
@@ -124,7 +125,7 @@
   CAPS.device = CAPS.touch ? (CAPS.xr?'headset?':'mobile') : 'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0;
-  var balls=[],ballCount=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,remoteBalls={},doors=null,edit=null,emotes=null,portals=null;var loom=null;var feed=null;var modes=null;var well=null;var hands=null; var splatbrush=null,dreamseeds=null,dreamball=null,_dsray=null,_dstm=null,dmoved=false;
+  var balls=[],ballCount=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,chat=null,remoteBalls={},doors=null,edit=null,emotes=null,portals=null;var loom=null;var feed=null;var modes=null;var well=null;var hands=null; var splatbrush=null,dreamseeds=null,dreamball=null,_dsray=null,_dstm=null,dmoved=false,ctrlInd=null;
   var MYNAME=(function(){ try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){} var n=localStorage.getItem('ff_name'); if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}} return n; })();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -138,7 +139,7 @@
     clock=new THREE.Clock(); vel=new THREE.Vector3(); _tv=new THREE.Vector3();
     scene.add(new THREE.AmbientLight(0xffffff,.6)); var d=new THREE.DirectionalLight(0xffffff,.6); d.position.set(2,4,1); scene.add(d);
     stars(); altar(); makeSkydome(); peersGroup=new THREE.Group(); scene.add(peersGroup);
-    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast}); bind();
     renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
@@ -331,7 +332,7 @@
   function loop(){ var dt=clock?clock.getDelta():.016,t=clock.elapsedTime; fly(dt);
     if(core){ core.material.emissiveIntensity=.5+.3*Math.sin(t*1.5); core.rotation.y+=dt*.3; }
     if(portals)portals.update();if(well)well.update(dt);if(hands)hands.update(dt);
-    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(dreamseeds)dreamseeds.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handinput)handinput.update();if(dreamseeds)dreamseeds.update();
     renderer.render(scene,camera); }
 
   // ── MP via the shared net.js contract + avatar.js rig (born correct) ──
