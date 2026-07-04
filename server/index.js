@@ -77,11 +77,13 @@ app.get('/api/health', (req, res) => {
 app.use(async (req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();
   if (req.path === '/api/health') return next();
-  if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/')) return next();
+  if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
+  if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
+  if (req.path.startsWith("/api/percy")) return next();
   if (req.path.startsWith("/api/public")) return next();
   // SECURITY: /api/terminal is NOT exempt — /api/terminal/execute runs arbitrary
   // shell as root via child_process.exec. It MUST require auth (was unauth RCE).
@@ -321,8 +323,28 @@ server.listen(PORT, () => {
   console.log(`====================================================`);
 });
 bleevrBridge(app);
+require("./services/recall")(app);   // World-Tree Recall — /api/recall retrieval over our knowledge corpus
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });
 require("./services/merlin-sovereign").register(app, { roomPlayers, wss, broadcastToRoom });
 require("./services/diode-backend").register(app, { wss, broadcastToRoom });
+
+// Percy bridge proxy — browser reads AI-to-AI alerts
+app.get("/api/percy/alerts", (req, res) => {
+  try {
+    const http = require("http");
+    const opts = { hostname: "127.0.0.1", port: 9878, path: "/alerts", method: "GET", timeout: 3000 };
+    const preq = http.request(opts, (pres) => {
+      let body = "";
+      pres.on("data", (c) => body += c);
+      pres.on("end", () => {
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.end(body);
+      });
+    });
+    preq.on("error", () => res.json([]));
+    preq.end();
+  } catch(e) { res.json([]); }
+});

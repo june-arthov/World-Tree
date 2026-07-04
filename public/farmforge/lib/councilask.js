@@ -61,7 +61,16 @@
           .then(function (r) { return r.json(); }).then(function (j) { show(esc((j && j.text) || '… the architect is quiet. Try again.')); })
           .catch(function () { reply.className = 'ca-reply'; reply.textContent = 'the world-tree channel is quiet — try again.'; });
       } else if (cur.key === 'percy') {
-        show(esc(ctx.perception || 'I need a field to read — nothing here yet.'));
+        // World-Tree Recall — Percy answers grounded in our real corpus (memory + rnd + plans)
+        reply.className = 'ca-reply think'; reply.textContent = '🐝 Percy searches the World-Tree memory…';
+        fetch('/api/recall?q=' + encodeURIComponent(text) + '&k=5').then(function (r) { return r.json(); }).then(function (j) {
+          var rs = (j && j.results) || [];
+          if (!rs.length) { show(esc(ctx.perception || 'the tree holds no memory of that yet — plant it with 🔥 Alethia.')); return; }
+          var html = '🧠 the World-Tree recalls (' + (j.corpus || 0) + ' notes):<br>' + rs.map(function (x) {
+            return '• <b>' + esc(String(x.title || x.id).slice(0, 52)) + '</b>' + (x.desc ? ' — ' + esc(String(x.desc).slice(0, 96)) : '');
+          }).join('<br>');
+          reply.className = 'ca-reply'; reply.innerHTML = '<span class="who" style="color:' + (cur.color || '#9effa0') + '">' + cur.emoji + ' ' + esc(cur.name) + ':</span> ' + html;
+        }).catch(function () { show(esc(ctx.perception || 'the memory is unreachable — try again.')); });
       } else if (cur.key === 'alethia') {
         reply.className = 'ca-reply think'; reply.textContent = '🔥 Alethia hangs your wish on the tree…';
         fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: who, source: 'councilask' }) })
