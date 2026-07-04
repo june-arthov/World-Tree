@@ -82,6 +82,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
+  if (req.path.startsWith('/api/brain')) return next();      // BRAIN — model-agnostic Council/XIBU/Hermes voice (hermes-agent ingest); grounded + graceful fallback
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/percy")) return next();
@@ -326,6 +327,7 @@ server.listen(PORT, () => {
 bleevrBridge(app);
 require("./services/recall")(app);   // World-Tree Recall — /api/recall retrieval over our knowledge corpus
 require("./services/minutes")(app);  // Scape Minutes — /api/minutes session minutes + action-items->wishes
+require("./services/brain")(app);    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });

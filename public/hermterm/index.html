@@ -55,6 +55,7 @@
   function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
   function typed(lines, done){ var i=0; (function next(){ if(i>=lines.length){done&&done();return;} el(lines[i][0],lines[i][1]); i++; setTimeout(next, 90); })(); }
   function jget(u){ return fetch(u,{cache:'no-store'}).then(function(r){return r.json();}); }
+  function jpost(u,b){ return fetch(u,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json();}); }
 
   var BANNER=[
     ['        ☤  H E R M E S   T E R M I N A L','go b'],
@@ -83,12 +84,12 @@
     graph:function(){ jget('/skygraph/knowledge.json').then(function(g){ el('WORLD-TREE KNOWLEDGE GRAPH','b'); el('  nodes <span class="cy">'+(g.nodes||[]).length+'</span> · threads <span class="cy">'+(g.links||[]).length+'</span> <span class="dim">(rnd + plans; memory graph powers recall)</span>'); el('  see it: <a href="/skygraph/" target="_blank" class="cy">/skygraph/</a> → 🧠','dim'); }).catch(function(){el('graph unreachable','er');}); },
     minutes:function(){ jget('/api/minutes').then(function(d){ var m=d.minutes||[]; el('scape minutes ('+m.length+'):','b'); m.slice(-5).forEach(function(x){ el('  <span class="go">📝</span> '+esc(String(x.summary||'').slice(0,72))); }); if(!m.length)el('  <span class="dim">none yet — hold a gathering in a scape.</span>'); }).catch(function(){el('unreachable','er');}); },
     hermes:function(msg){ if(!msg)return el('usage: hermes <message>','dim'); el('☤ Hermes hears you…','dim');
-      // the nested Hermes brain: routes to a model-agnostic endpoint when wired (brain.js / LLM_*).
-      // until then, Hermes answers from the World-Tree memory (grounded, sovereign) — never a lie.
-      jget('/api/recall?q='+encodeURIComponent(msg)+'&k=3').then(function(j){ var r=j.results||[];
-        el('<span class="go">☤ Hermes:</span> the model-brain is not yet wired (set LLM_* to nest one). but the tree recalls this for you:','vi');
-        if(r.length) r.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title).slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); });
-        else el('  <span class="dim">…the tree holds no memory of that yet.</span>'); }).catch(function(){el('the messenger is silent — memory unreachable','er');}); }
+      // the nested Hermes brain (brain.js): POSTs to a model-agnostic endpoint when wired (LLM_*).
+      // when wired -> the model speaks, grounded in Recall. unwired -> grounded fallback (never a lie).
+      jpost('/api/brain',{text:msg,persona:'hermes'}).then(function(j){
+        el('<span class="go">☤ Hermes'+(j.model?(' ['+esc(j.model)+']'):'')+':</span> '+esc(j.text||''),'vi');
+        var g=j.grounded||[]; if(g.length) g.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title||'').slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); });
+        else if(j.brain==='fallback') el('  <span class="dim">…the tree holds no memory of that yet.</span>'); }).catch(function(){el('the messenger is silent — the brain is unreachable','er');}); }
   };
   CMDS.ask=CMDS.hermes; CMDS.h=CMDS.help; CMDS.cls=CMDS.clear;
 
