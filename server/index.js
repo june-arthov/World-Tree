@@ -81,6 +81,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
+  if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/percy")) return next();
@@ -324,6 +325,7 @@ server.listen(PORT, () => {
 });
 bleevrBridge(app);
 require("./services/recall")(app);   // World-Tree Recall — /api/recall retrieval over our knowledge corpus
+require("./services/minutes")(app);  // Scape Minutes — /api/minutes session minutes + action-items->wishes
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });
