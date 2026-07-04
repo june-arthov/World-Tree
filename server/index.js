@@ -86,6 +86,9 @@ app.use(async (req, res, next) => {
   // BRAIN writers (config = API keys, persona = new agents) MUST require owner auth — NOT public.
   if (/^\/api\/brain\/(config|persona)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
   if (req.path.startsWith('/api/brain')) return next();      // BRAIN ask/status/personas — model-agnostic voice (hermes-agent ingest); grounded + graceful fallback
+  // FOLDERGRAPH writers (node/promote/propose) require owner auth; GET /api/foldergraph is public read.
+  if (/^\/api\/foldergraph\/(node|promote|propose)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
+  if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/percy")) return next();
@@ -333,6 +336,7 @@ require("./services/recall")(app);   // World-Tree Recall — /api/recall retrie
 require("./services/minutes")(app);  // Scape Minutes — /api/minutes session minutes + action-items->wishes
 require("./services/brain")(app);    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
 require("./services/scenes")(app);   // /api/scenes — published-GLB scene list (read-only; worlds/ + hermterm)
+require("./services/foldergraph")(app, DATA_DIR);  // /api/foldergraph — Folder-VR OS unified graph (plan 45 L1)
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });
