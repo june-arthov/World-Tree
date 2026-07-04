@@ -74,7 +74,7 @@ function drawBill(){
 drawBill();
 
 // ───────── three.js world ─────────
-var renderer, scene, camera, sceneRoot, particles, clock, raf, cypher = null;
+var renderer, scene, camera, sceneRoot, particles, clock, raf, cypher = null, ctrlInd = null;
 var keys = {}, yaw = 0, pitch = 0, doors = [], transitioning = false, started = false;
 var walkHeld = false, touchLook = null;
 
@@ -191,6 +191,7 @@ function initThree(){
   if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(function(ok){ if(ok) document.getElementById('vrbtn').style.display='block'; });
   document.getElementById('vrbtn').onclick = enterVR;
 
+  if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,scene:scene,toast:function(){}});
   renderer.setAnimationLoop(render);
 }
 
@@ -217,6 +218,7 @@ function render(){
   interpPeers(dt);
   if (particles) particles.rotation.y += dt*0.02;
   if (cypher) cypher.update(dt);
+  if (ctrlInd) ctrlInd.update();
   window.__xrPresenting = renderer.xr.isPresenting;
   renderer.render(scene, camera);
 }
@@ -386,5 +388,6 @@ document.getElementById('enter').onclick = function(){
 })();
 </script>
 <script src="/farmforge/lib/wishbutton.js?v=1"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 </body>
 </html>

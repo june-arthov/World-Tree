@@ -95,6 +95,7 @@
 <script src="/farmforge/lib/handbeam.js?v=2"></script>
 <script src="/farmforge/lib/handphysics.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=4"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handkit.js?v=1"></script>
 <script src="/farmforge/lib/wishdance.js?v=2"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
@@ -117,7 +118,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,sparkles=[],doorGroup,portalBusy=false,oracle=null,chat=null,doors=null,emotes=null,portals=null,loom=null,feed=null,modes=null,well=null,hands=null,mediapanel=null,wishdance=null,dreamseeds=null,mediawall=null,guides=null,_wray=null,_wtm=null,dmoved=false;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,handinput=null,flyMode=null,sparkles=[],doorGroup,portalBusy=false,oracle=null,chat=null,doors=null,emotes=null,portals=null,loom=null,feed=null,modes=null,well=null,hands=null,mediapanel=null,wishdance=null,dreamseeds=null,mediawall=null,guides=null,_wray=null,_wtm=null,dmoved=false,ctrlInd=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -132,7 +133,7 @@
     scene.add(new THREE.AmbientLight(0x404060,.7));
     ballroom();makeDoors();peersGroup=new THREE.Group();scene.add(peersGroup);
     if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[-7,0,-3],scape:'ballroom',toast:toast});
-    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   }
@@ -217,7 +218,7 @@
     if(!portalBusy&&doorGroup){camera.getWorldPosition(_tv);for(var di=0;di<doorGroup.children.length;di++){var dc=doorGroup.children[di];if(dc.userData&&dc.userData.url&&_tv.distanceTo(dc.position)<1.1){goWorld(dc.userData.url);break;}}}
     if(oracle)oracle.update(dt);
     if(portals)portals.update();if(well)well.update(dt);if(hands)hands.update(dt);
-    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(handinput)handinput.update();if(mediapanel)mediapanel.update();if(wishdance)wishdance.update();if(dreamseeds)dreamseeds.update();renderer.render(scene,camera);}
+    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handinput)handinput.update();if(mediapanel)mediapanel.update();if(wishdance)wishdance.update();if(dreamseeds)dreamseeds.update();renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar (avatar.js) ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}

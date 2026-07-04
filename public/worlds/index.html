@@ -42,6 +42,7 @@
 <script src="/farmforge/lib/net.js?v=4"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/wishwell.js?v=2"></script>
@@ -52,7 +53,7 @@
   var SCENE_ID=(Q.get('scene')||'').toLowerCase(), DIRECT_GLB=Q.get('glb');
   var SCAPE='world-'+(SCENE_ID||'glb');
   var MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
-  var renderer,scene,camera,dolly,clock,bl=null,xrmode=null;
+  var renderer,scene,camera,dolly,clock,bl=null,xrmode=null,ctrlInd=null;
   var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,well=null;
   var keys={},vel=new THREE.Vector3(),yaw=0,pitch=0,drag=false,lx=0,ly=0,dmoved=false;
   var _tv=new THREE.Vector3();
@@ -77,6 +78,7 @@
 
     bl=Blenderload.mount(THREE,{scene:scene,toast:toast});
     xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});
+    if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast,parent:dolly});
     loadWorld();
     bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
@@ -123,7 +125,7 @@
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(bl)bl.update(dt);if(well)well.update(dt);sendMove(dt);interp(dt);renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(bl)bl.update(dt);if(well)well.update(dt);if(ctrlInd)ctrlInd.update();sendMove(dt);interp(dt);renderer.render(scene,camera);}
 
   function bind(){
     var cv=$('c');
