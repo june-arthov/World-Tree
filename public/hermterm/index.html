@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>☤ HERMTERM — Xibudojo</title>
+<link rel="stylesheet" href="/farmforge/lib/design-tokens.css" />
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;}
+  body{background:#03060b;color:#bff0ff;font-family:var(--font-mono,"JetBrains Mono",monospace);overflow:hidden;
+    background-image:radial-gradient(circle at 50% 0%,rgba(90,200,255,.10),transparent 60%),radial-gradient(circle at 80% 100%,rgba(255,154,60,.07),transparent 55%);}
+  /* CRT scanlines + flicker */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
+    background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.16) 2px 3px);mix-blend-mode:multiply;opacity:.5;}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 62%,rgba(0,0,0,.55));}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column;padding:14px 16px 8px;}
+  header{display:flex;align-items:center;gap:12px;padding-bottom:8px;border-bottom:1px solid rgba(90,200,255,.22);}
+  header .glyph{font-size:22px;color:var(--gold,#ff9a3c);text-shadow:0 0 12px rgba(255,154,60,.7);}
+  header h1{font-size:.95rem;letter-spacing:3px;color:#dff6ff;font-weight:800;text-shadow:0 0 10px rgba(90,200,255,.5);}
+  header .v{font-size:.6rem;color:#5f88a8;letter-spacing:2px;}
+  header .sp{flex:1;}
+  header .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#385;margin-right:5px;box-shadow:0 0 6px currentColor;}
+  header .st{font-size:.62rem;color:#7fb0cc;letter-spacing:1px;}
+  header a.ssh{font-size:.62rem;color:#0a1520;background:linear-gradient(#ff9a3c,#c86a1e);padding:5px 10px;border-radius:6px;text-decoration:none;font-weight:800;letter-spacing:1px;}
+  #screen{flex:1;overflow-y:auto;padding:12px 4px;font-size:13px;line-height:1.5;text-shadow:0 0 2px rgba(90,200,255,.35);}
+  #screen::-webkit-scrollbar{width:6px;} #screen::-webkit-scrollbar-thumb{background:rgba(90,200,255,.25);border-radius:3px;}
+  .ln{white-space:pre-wrap;word-break:break-word;} .dim{color:#5f88a8;} .cy{color:#7fe0ff;} .go{color:#ffc078;} .ok{color:#37e06a;} .er{color:#ff6a6a;} .vi{color:#c8a6ff;}
+  .b{color:#eaf7ff;font-weight:700;}
+  .prompt{color:var(--gold,#ff9a3c);}
+  #inrow{display:flex;align-items:center;gap:8px;padding:6px 4px 4px;border-top:1px solid rgba(90,200,255,.15);}
+  #ps{color:var(--gold,#ff9a3c);font-size:13px;white-space:nowrap;text-shadow:0 0 8px rgba(255,154,60,.6);}
+  #cmd{flex:1;background:transparent;border:none;outline:none;color:#dff6ff;font:13px var(--font-mono,monospace);caret-color:#5ac8ff;}
+  .cur{display:inline-block;width:9px;height:15px;background:#5ac8ff;box-shadow:0 0 8px #5ac8ff;animation:bl 1s steps(1) infinite;vertical-align:-2px;}
+  @keyframes bl{50%{opacity:0;}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <span class="glyph">☤</span>
+    <h1>HERMTERM</h1><span class="v">// WORLD-TREE OS · HERMES CONSOLE</span>
+    <span class="sp"></span>
+    <span class="st"><span class="dot" id="d-health" style="color:#385"></span>core</span>
+    <span class="st"><span class="dot" id="d-bridge" style="color:#385"></span>bridge</span>
+    <a class="ssh" href="/devterm/" target="_blank" title="the real Linux shell (authenticated)">▸ SSH</a>
+  </header>
+  <div id="screen"></div>
+  <div id="inrow"><span id="ps">hermes:~$</span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var scr=document.getElementById('cmd'), out=document.getElementById('screen');
+  function el(html,cls){ var d=document.createElement('div'); d.className='ln '+(cls||''); d.innerHTML=html; out.appendChild(d); out.scrollTop=out.scrollHeight; return d; }
+  function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
+  function typed(lines, done){ var i=0; (function next(){ if(i>=lines.length){done&&done();return;} el(lines[i][0],lines[i][1]); i++; setTimeout(next, 90); })(); }
+  function jget(u){ return fetch(u,{cache:'no-store'}).then(function(r){return r.json();}); }
+
+  var BANNER=[
+    ['        ☤  H E R M E S   T E R M I N A L','go b'],
+    ['     the messenger nested in the World-Tree','dim'],
+    ['────────────────────────────────────────────','dim'],
+  ];
+  var CMDS={
+    help:function(){ el('commands:','b');
+      [['help','this list'],['status','core + bridge health'],['recall <q>','ask the World-Tree memory'],
+       ['bridge','the BLEEVR desktop⇄web bridge (4 layers)'],['scenes','published Blender scenes'],
+       ['worlds','walkable worlds (open one)'],['wishes','the wishing tree'],['graph','the knowledge graph stats'],
+       ['minutes','recent scape minutes'],['hermes <msg>','speak to Hermes (the nested brain)'],
+       ['ssh','open the real Linux shell (/devterm)'],['clear','wipe the screen']]
+      .forEach(function(c){ el('  <span class="go">'+c[0].padEnd(14)+'</span><span class="dim">'+c[1]+'</span>'); }); },
+    clear:function(){ out.innerHTML=''; },
+    ssh:function(){ el('opening the real shell → <a href="/devterm/" target="_blank" class="cy">/devterm/</a> (authenticated)','dim'); window.open('/devterm/','_blank'); },
+    status:function(){ el('scanning…','dim'); jget('/api/health').then(function(h){ el('core   <span class="ok">● online</span> <span class="dim">'+esc(h.status||'ok')+'</span>'); }).catch(function(){el('core <span class="er">● down</span>');});
+      jget('/api/bleevr/bridge-status').then(function(b){ (b.checks||[]).forEach(function(c){ el('  '+(c.ok?'<span class="ok">●</span>':'<span class="er">●</span>')+' '+esc(c.label)+' <span class="dim">'+esc(c.detail||'')+'</span>'); }); }).catch(function(){}); },
+    bridge:function(){ el('pinging the bridge…','dim'); jget('/api/bleevr/bridge-status').then(function(b){ el('BLEEVR BRIDGE — <span class="'+(b.overall==='PASS'?'ok':'go')+'">'+esc(b.overall||'?')+'</span>','b'); (b.checks||[]).forEach(function(c){ el('  '+(c.ok?'<span class="ok">●</span>':'<span class="go">●</span>')+' '+esc(c.label)+' <span class="dim">— '+esc(c.detail||'')+'</span>'); }); }).catch(function(){el('bridge unreachable','er');}); },
+    recall:function(q){ if(!q)return el('usage: recall <query>','dim'); el('🧠 searching the World-Tree memory for "'+esc(q)+'"…','dim');
+      jget('/api/recall?q='+encodeURIComponent(q)+'&k=6').then(function(j){ var r=j.results||[]; if(!r.length)return el('nothing recalled — plant a wish.','dim');
+        el('recalled from <span class="cy">'+j.corpus+'</span> notes:','b'); r.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title).slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); }); }).catch(function(){el('memory unreachable','er');}); },
+    scenes:function(){ jget('/api/scenes').then(function(d){ var s=d.scenes||[]; el('published scenes ('+s.length+'):','b'); s.forEach(function(x){ el('  <span class="go">'+esc(x.id)+'</span> <span class="dim">'+esc((x.stats&&x.stats.size)||'')+'</span>'); }); }).catch(function(){el('scene list unreachable','er');}); },
+    worlds:function(a){ jget('/api/scenes').then(function(d){ var s=d.scenes||[]; if(a){ var m=s.find(function(x){return String(x.id).toLowerCase()===a.toLowerCase();}); if(m){el('entering <span class="go">'+esc(m.id)+'</span> →','dim');window.open('/worlds/?scene='+encodeURIComponent(m.id),'_blank');return;} el('no such world: '+esc(a),'er');return; } el('walkable worlds — <span class="dim">worlds &lt;id&gt; to enter</span>:','b'); s.forEach(function(x){ el('  <span class="cy">◍</span> <span class="go">'+esc(x.id)+'</span>'); }); }).catch(function(){el('unreachable','er');}); },
+    wishes:function(){ jget('/api/wishlist').then(function(d){ var w=d.wishes||[]; el('the wishing tree — <span class="cy">'+w.length+'</span> wishes','b'); w.slice(-6).forEach(function(x){ el('  <span class="vi">✧</span> '+esc(String(x.text||'').slice(0,64))+' <span class="dim">'+esc(x.realm||'')+'</span>'); }); }).catch(function(){el('unreachable','er');}); },
+    graph:function(){ jget('/skygraph/knowledge.json').then(function(g){ el('WORLD-TREE KNOWLEDGE GRAPH','b'); el('  nodes <span class="cy">'+(g.nodes||[]).length+'</span> · threads <span class="cy">'+(g.links||[]).length+'</span> <span class="dim">(rnd + plans; memory graph powers recall)</span>'); el('  see it: <a href="/skygraph/" target="_blank" class="cy">/skygraph/</a> → 🧠','dim'); }).catch(function(){el('graph unreachable','er');}); },
+    minutes:function(){ jget('/api/minutes').then(function(d){ var m=d.minutes||[]; el('scape minutes ('+m.length+'):','b'); m.slice(-5).forEach(function(x){ el('  <span class="go">📝</span> '+esc(String(x.summary||'').slice(0,72))); }); if(!m.length)el('  <span class="dim">none yet — hold a gathering in a scape.</span>'); }).catch(function(){el('unreachable','er');}); },
+    hermes:function(msg){ if(!msg)return el('usage: hermes <message>','dim'); el('☤ Hermes hears you…','dim');
+      // the nested Hermes brain: routes to a model-agnostic endpoint when wired (brain.js / LLM_*).
+      // until then, Hermes answers from the World-Tree memory (grounded, sovereign) — never a lie.
+      jget('/api/recall?q='+encodeURIComponent(msg)+'&k=3').then(function(j){ var r=j.results||[];
+        el('<span class="go">☤ Hermes:</span> the model-brain is not yet wired (set LLM_* to nest one). but the tree recalls this for you:','vi');
+        if(r.length) r.forEach(function(x){ el('  <span class="cy">◆</span> <span class="b">'+esc(String(x.title).slice(0,54))+'</span> <span class="dim">'+esc(String(x.desc||'').slice(0,80))+'</span>'); });
+        else el('  <span class="dim">…the tree holds no memory of that yet.</span>'); }).catch(function(){el('the messenger is silent — memory unreachable','er');}); }
+  };
+  CMDS.ask=CMDS.hermes; CMDS.h=CMDS.help; CMDS.cls=CMDS.clear;
+
+  function run(line){ var parts=line.trim().split(/\s+/); var c=(parts.shift()||'').toLowerCase(); var arg=parts.join(' ');
+    el('<span class="prompt">hermes:~$</span> '+esc(line));
+    if(!c) return;
+    if(CMDS[c]) { try{ CMDS[c](arg); }catch(e){ el('error: '+esc(e.message),'er'); } }
+    else el('unknown: <span class="go">'+esc(c)+'</span> — type <span class="cy">help</span>','er'); }
+
+  scr.addEventListener('keydown',function(e){ if(e.key==='Enter'){ var v=scr.value; scr.value=''; run(v); } });
+  // status dots
+  function poll(){ fetch('/api/health',{cache:'no-store'}).then(function(r){document.getElementById('d-health').style.color=r.ok?'#37e06a':'#ff6a6a';}).catch(function(){document.getElementById('d-health').style.color='#ff6a6a';});
+    fetch('/api/bleevr/bridge-status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(b){document.getElementById('d-bridge').style.color=b.overall==='PASS'?'#37e06a':(b.overall==='WARN'?'#ffb84d':'#ff6a6a');}).catch(function(){document.getElementById('d-bridge').style.color='#ff6a6a';}); }
+  poll(); setInterval(poll,10000);
+  // boot
+  typed(BANNER,function(){ el('World-Tree OS ready. the nested Hermes awaits a brain (LLM_* → sovereign, any model).','dim'); el('type <span class="cy">help</span> to begin. <span class="dim">the real Linux shell is ▸ SSH (authenticated).</span>',''); scr.focus(); });
+  document.getElementById('wrap').addEventListener('click',function(){scr.focus();});
+})();
+</script>
+</body>
+</html>
