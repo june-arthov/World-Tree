@@ -38,19 +38,28 @@ const isExternal = u => !/127\.0\.0\.1|localhost/.test(u);
 
 async function checkScape(browser, scape) {
   const url = `${BASE}/${scape}/`;
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 800 });
   const errors = [];
-  page.on('pageerror', e => errors.push('pageerror: ' + (e && e.message || e)));
-  page.on('console', m => { if (m.type() === 'error') { const t = m.text(); if (!IGNORE.some(r => r.test(t))) errors.push('console: ' + t.slice(0, 200)); } });
-  page.on('requestfailed', r => { const u = r.url(); if (!isExternal(u) && !IGNORE.some(rx => rx.test(u))) errors.push('reqfail: ' + u.slice(0, 120) + ' (' + (r.failure() && r.failure().errorText) + ')'); });
-  // real 404s/500s on OUR origin (with the URL), ignoring favicon + external CDNs
-  page.on('response', r => { const s = r.status(), u = r.url(); if (s >= 400 && !isExternal(u) && !/favicon/i.test(u)) errors.push('http ' + s + ': ' + u.replace(BASE, '').slice(0, 120)); });
-
+  let page = null;
   let chip = '(no scapecheck chip)', canvases = 0, verdict = 'FAIL', note = '';
   try {
-    // live scapes hold the WS + audio open forever, so networkidle never settles — use domcontentloaded
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    // newPage() itself can throw on a flaky/dying browser (protocol timeout) — keep it INSIDE the try so
+    // one bad scape returns a FAIL result instead of rejecting Promise.all and crashing the whole sweep.
+    page = await browser.newPage();
+    await page.setViewport({ width: 1280, height: 800 });
+    page.on('pageerror', e => errors.push('pageerror: ' + (e && e.message || e)));
+    page.on('console', m => { if (m.type() === 'error') { const t = m.text(); if (!IGNORE.some(r => r.test(t))) errors.push('console: ' + t.slice(0, 200)); } });
+    page.on('requestfailed', r => { const u = r.url(); if (!isExternal(u) && !IGNORE.some(rx => rx.test(u))) errors.push('reqfail: ' + u.slice(0, 120) + ' (' + (r.failure() && r.failure().errorText) + ')'); });
+    // real 404s/500s on OUR origin (with the URL), ignoring favicon + external CDNs
+    page.on('response', r => { const s = r.status(), u = r.url(); if (s >= 400 && !isExternal(u) && !/favicon/i.test(u)) errors.push('http ' + s + ': ' + u.replace(BASE, '').slice(0, 120)); });
+
+    // live scapes hold the WS + audio open forever, so networkidle never settles — use domcontentloaded.
+    // one retry: transient nav timeouts (the flakiness) self-heal instead of failing the scape.
+    let navErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 }); navErr = null; break; }
+      catch (e) { navErr = e; }
+    }
+    if (navErr) throw navErr;
     // boot the scene: click the enter/start affordance if present
     await page.evaluate(() => {
       const b = document.getElementById('start') || Array.from(document.querySelectorAll('button,.big'))
@@ -78,17 +87,23 @@ async function checkScape(browser, scape) {
     else if (errors.length === 0 && rendered && !heavy) verdict = 'PASS';
     else if (errors.length === 0 && rendered && heavy) { verdict = 'WARN'; note = 'high draw calls'; }
     if (verdict === 'FAIL' && !rendered && !note) note = blank ? 'scene BLANK (0 triangles)' : (canvases ? 'no scorecard (add getInfo?)' : 'no canvas');
-  } catch (e) { errors.push('load: ' + (e && e.message || e)); note = 'load failed'; }
-  await page.close();
+  } catch (e) { errors.push('load: ' + (e && e.message || e)); note = note || 'load failed'; }
+  finally { if (page) { try { await page.close(); } catch (e) { /* browser already gone — ignore */ } } }
   return { scape, verdict, errors, chip, canvases, note };
 }
 
 (async () => {
-  const browser = await puppeteer.launch({
+  const launchOpts = {
     executablePath: CHROME, headless: 'new',
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
       '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'],
-  });
+  };
+  // launch with one retry — a transient protocol/launch timeout (the flakiness) self-heals on retry.
+  let browser = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { browser = await puppeteer.launch(launchOpts); break; }
+    catch (e) { if (attempt === 1) throw e; await new Promise(r => setTimeout(r, 1500)); }
+  }
   let bad = 0;
   const ICON = { PASS: '✅', WARN: '🟡', GATED: '🔒', FAIL: '❌' };
   // Obscura's "parallel headless crawl" skill — TESTED + MEASURED here (Archimedes: prove it):
