@@ -1,0 +1,1031 @@
+{
+  "nodes": [
+    {
+      "id": "bleevr-bridge",
+      "kind": "rnd",
+      "title": "BLEEVR Bridge — desktop Blender ⇄ web ⇄ VPS AIs (as-built map)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "blenderz-web-loader",
+      "kind": "rnd",
+      "title": "R&D — Blenderz web-loader (aetherpunk108/blenderz) — implemented + reconciled",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "devfield-node-devterm",
+      "kind": "rnd",
+      "title": "DEVFIELD — node-based programming, the dreamfield stack & a 3D devterm ops-room",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "dream-economy-tributaries",
+      "kind": "rnd",
+      "title": "THE DREAM ECONOMY — seeds as value, the wish-wall, tributaries, and the fruit of dreamballs",
+      "desc": "",
+      "degree": 5
+    },
+    {
+      "id": "dreamballs-master",
+      "kind": "rnd",
+      "title": "🟡 DREAM BALLS — MASTER DEVELOPMENT DOCUMENT",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "ecc-ingest",
+      "kind": "rnd",
+      "title": "R&D — affaan-m/ECC (ingested, reconciled)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "fusion-dashboard-skygraph",
+      "kind": "rnd",
+      "title": "FUSION — June's Dashboard (structured) ⇄ SkyGraph (open): one spine, two surfaces",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "meetily-ingest",
+      "kind": "rnd",
+      "title": "R&D — Zackriya-Solutions/meetily (ingested, reconciled)",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "obscura-headless",
+      "kind": "rnd",
+      "title": "OBSCURA — a lightweight Rust headless browser (studied read-only)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "open-design-ingest",
+      "kind": "rnd",
+      "title": "R&D — nexu-io/open-design (ingested, reconciled)",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "open-webui-comparison",
+      "kind": "rnd",
+      "title": "OPEN WEBUI — compared (studied read-only): wisdom for the Council + MyScape's AI harness",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "pillars-a-i",
+      "kind": "rnd",
+      "title": "THE NINE PILLARS (A–I) — the master classification of Xibudojo / World-Tree OS",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "quantmind-ingest",
+      "kind": "rnd",
+      "title": "R&D — LLMQuant/quant-mind (ingested, reconciled)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "refine-providers-systems-ux",
+      "kind": "rnd",
+      "title": "REFINE → the Systems-UX upgrade: providers, resources, headless",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "rnd-library",
+      "kind": "rnd",
+      "title": "R&D Library — the back-thought room",
+      "desc": "",
+      "degree": 14
+    },
+    {
+      "id": "rowboat-ingest",
+      "kind": "rnd",
+      "title": "R&D — rowboatlabs/rowboat (ingested, reconciled) — the CONVERGENCE",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "signalscroll",
+      "kind": "rnd",
+      "title": "Sifu Xibu's SignalScroll — the group SignalCode workbook",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "skygraph",
+      "kind": "rnd",
+      "title": "SKYGRAPH — the spatial node-graph editor for the World-Tree dev field",
+      "desc": "",
+      "degree": 12
+    },
+    {
+      "id": "the-lattice-mindcastle-mvp",
+      "kind": "rnd",
+      "title": "THE LATTICE / MindCastle — MVP Plan (Sifu Xibu's memory-palace + awareness update)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "the-weave-codex",
+      "kind": "rnd",
+      "title": "THE WEAVE — classifications of frame · scape · UI · realtime · mythos",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "threejs-game-skills",
+      "kind": "rnd",
+      "title": "R&D — threejs-game-skills (majidmanzarpour) — analysis + what we adopt",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "voicebox-council-voices",
+      "kind": "rnd",
+      "title": "R&D — voicebox (jamiepine) → Council Voices, reconciled",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "vr-swiss-cheese-protocol",
+      "kind": "rnd",
+      "title": "🧀 VR SWISS CHEESE PROTOCOL — source blueprint (ingested 2026-06-27)",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "webxr-multiplayer-sandbox-directive",
+      "kind": "rnd",
+      "title": "WEBXR MULTIPLAYER SANDBOX — operational directive (ingested 2026-06-28)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "myscape-doctrine-v0.3",
+      "kind": "rnd",
+      "title": "Myscape Doctrine v0.3 — Maker Class, Reality Arcs, Atomic Dream Ball",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "signalscroll-console-schematic",
+      "kind": "rnd",
+      "title": "SignalScroll Console — build schematic (for Mark's hands)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "world-tree-orders-codex",
+      "kind": "rnd",
+      "title": "World Tree Orders & Humanitarian Technology Codex",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "xibu-molt-persona",
+      "kind": "rnd",
+      "title": "XIBU.molt — persona packet (variant, reconciled)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "01_portal_system",
+      "kind": "plan",
+      "title": "01 — PORTAL SYSTEM",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "02_dream_field_greenfield",
+      "kind": "plan",
+      "title": "02 — DREAM FIELD (the greenfield)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "03_myscape_inventory",
+      "kind": "plan",
+      "title": "03 — MYSCAPE / OURSPACE (the personal silo)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "04_dream_ball_composer",
+      "kind": "plan",
+      "title": "04 — DREAM BALL COMPOSER",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "05_persona_avatar",
+      "kind": "plan",
+      "title": "05 — PERSONA / AVATAR",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "06_academy_ranking_20_layers",
+      "kind": "plan",
+      "title": "06 — ACADEMY RANKING (20 layers)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "07_farm_10000_seeds",
+      "kind": "plan",
+      "title": "07 — FARM SYSTEM (10,000 seeds)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "08_open_sky_manifesto",
+      "kind": "plan",
+      "title": "08 — OPEN SKY MANIFESTO",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "09_gps_greenfield_bridge",
+      "kind": "plan",
+      "title": "09 — GPS GREENFIELD BRIDGE",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "10_terminal_always_on",
+      "kind": "plan",
+      "title": "10 — TERMINAL — ALWAYS ON",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "11_characters_council",
+      "kind": "plan",
+      "title": "11 — CHARACTERS: THE COUNCIL OF THE DOJO",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "12_talkshow_radio_scapes",
+      "kind": "plan",
+      "title": "12 — THE TALK SHOW · THE RADIO STATION · THE SOCIAL SCAPES",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "13_front_door",
+      "kind": "plan",
+      "title": "13 — THE FRONT DOOR (onboarding · identity · share)",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "14_team_assemble",
+      "kind": "plan",
+      "title": "14 — TEAM ASSEMBLE (tools · protocols · skills)",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "15_self_upgrading_loop",
+      "kind": "plan",
+      "title": "15 — THE SELF-UPGRADING LOOP (combine the tested stacks → heartbeat → upgrade)",
+      "desc": "",
+      "degree": 7
+    },
+    {
+      "id": "16_dingdong_pattern",
+      "kind": "plan",
+      "title": "16 — DINGDONG: revive the good ideas (transition → dashboard → 3D scene)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "17_node_vr_programming",
+      "kind": "plan",
+      "title": "17 — NODE-BASED VR PROGRAMMING (the Swiss-Cheese fold → universal upgrades)",
+      "desc": "",
+      "degree": 6
+    },
+    {
+      "id": "18_ballroomdevterm",
+      "kind": "plan",
+      "title": "18 — /ballroomdevterm — the dev-cockpit scape (devterm + nodes + MP composition)",
+      "desc": "",
+      "degree": 5
+    },
+    {
+      "id": "19_webvrx_demo",
+      "kind": "plan",
+      "title": "19 — WEBVRX DEMO — the experiential tool canvas (3-page delivery)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "20_devterm_dreamball",
+      "kind": "plan",
+      "title": "20 — DEVTERM DREAMBALL — the live console, in-scene, for everyone (incl. VR)",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "21_spectral_hands",
+      "kind": "plan",
+      "title": "21 — SPECTRAL HANDS & WebXR hand systems (+ the honest Unity verdict)",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "22_webxr_sandbox_rnd",
+      "kind": "plan",
+      "title": "22 — WebXR MULTIPLAYER SANDBOX — reconciled RND (universal hand controller · UI-edit · wishlists-on-everything)",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "23_portal_mask_mythos",
+      "kind": "plan",
+      "title": "23 — THE PORTAL-MASK MYTHOS — portals between people, the wishing-tree dance",
+      "desc": "",
+      "degree": 5
+    },
+    {
+      "id": "24_roundtable",
+      "kind": "plan",
+      "title": "24 — THE ROUND TABLE — xibudojo.com/roundtable",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "25_living_hand_wrist_palette",
+      "kind": "plan",
+      "title": "25 — THE LIVING HAND & THE WRIST-PALETTE — the blue hand as the primal tool",
+      "desc": "",
+      "degree": 4
+    },
+    {
+      "id": "26_scene_folders",
+      "kind": "plan",
+      "title": "26 — SCENE FOLDERS — enter new & old scenes as folders",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "27_modes_and_bridge_ui",
+      "kind": "plan",
+      "title": "27 — DEVICE MODES & THE BRIDGE-UI DOCTRINE",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "28_live_surfaces_2d_3d",
+      "kind": "plan",
+      "title": "28 — LIVE SURFACES: the 2D⇄3D layer doctrine (making /devterm functional in 3D)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "29_tl2_terminal_security_design",
+      "kind": "plan",
+      "title": "29 — TL2 SECURITY DESIGN — a live terminal in VR without weakening the root shell",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "30_dream_realms_handoff",
+      "kind": "plan",
+      "title": "30 — DREAM REALMS: asset-backed seeds + cross-realm handoff (Keystone 3½ / 4)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "31_passthrough_mr_mode",
+      "kind": "plan",
+      "title": "31 — PASSTHROUGH / MIXED-REALITY MODE — enter a scape over your real room",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "32_wishtree_nodegraph_livesurface",
+      "kind": "plan",
+      "title": "32 — THE WISHING-TREE NODE-GRAPH + FOLDER-SCAPES + THE LIVE-SURFACE TERMINAL",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "33_council_voices",
+      "kind": "plan",
+      "title": "33 — COUNCIL VOICES — the soul-avatars speak (voicebox, reconciled)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "34_living_hands_function",
+      "kind": "plan",
+      "title": "34 — LIVING HANDS: function for the blue spectral hands (2D + 3D)",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "35_pirate_radio_network",
+      "kind": "plan",
+      "title": "35 — PIRATE RADIO NETWORK — the radio as the dojo's voice (x10, + AI-voice DJ)",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "38_skygraph_composer",
+      "kind": "plan",
+      "title": "38 — SKYGRAPH COMPOSER — save the map, add people, plant new things",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "39_wishing_well",
+      "kind": "plan",
+      "title": "39 — THE WISHING WELL — Alethia's wish system, whole",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "40_dream_economy",
+      "kind": "plan",
+      "title": "40 — THE DREAM ECONOMY — typed seeds · the wish-wall · tributaries · the fruit",
+      "desc": "",
+      "degree": 3
+    },
+    {
+      "id": "41_two_modes",
+      "kind": "plan",
+      "title": "41 — TWO MODES — free entry (look·hear·learn) vs signed-in (dev tools)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "42_bleevr_auth_and_devterm_module",
+      "kind": "plan",
+      "title": "Plan 42 — BLEEVR auth (relay password/accounts) + devterm \"B\" module",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "43_devterm_wizard_scroll",
+      "kind": "plan",
+      "title": "43 — DEVTERM: THE WIZARD SCROLL (x10 HUD — palettes, layers, the crew's workbench)",
+      "desc": "",
+      "degree": 1
+    },
+    {
+      "id": "43_joint_forge_loom_roadmap",
+      "kind": "plan",
+      "title": "Plan 43 — Joint Forge⇄Loom Roadmap (the bigger picture, both halves)",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "44_layers_stack",
+      "kind": "plan",
+      "title": "44 — LAYERS — the Photoshop stack of the frame (→ node-wiring in 3D VR, across devices)",
+      "desc": "",
+      "degree": 2
+    },
+    {
+      "id": "44_wishlist_heartbeat_xibu_chat",
+      "kind": "plan",
+      "title": "Plan 44 — Wishlist Heartbeat + XIBU Chat (upgrade the soul layer)",
+      "desc": "",
+      "degree": 0
+    },
+    {
+      "id": "readme",
+      "kind": "plan",
+      "title": "/plans — the Xibudojo master deck (POEM exported)",
+      "desc": "",
+      "degree": 38
+    },
+    {
+      "id": "xibudojo_master_plan",
+      "kind": "plan",
+      "title": "XIBUDOJO — MASTER DEVELOPMENT PLAN",
+      "desc": "",
+      "degree": 2
+    }
+  ],
+  "links": [
+    {
+      "source": "fusion-dashboard-skygraph",
+      "target": "skygraph"
+    },
+    {
+      "source": "pillars-a-i",
+      "target": "fusion-dashboard-skygraph"
+    },
+    {
+      "source": "refine-providers-systems-ux",
+      "target": "devfield-node-devterm"
+    },
+    {
+      "source": "signalscroll",
+      "target": "rnd-library"
+    },
+    {
+      "source": "skygraph",
+      "target": "devfield-node-devterm"
+    },
+    {
+      "source": "43_devterm_wizard_scroll",
+      "target": "bleevr-bridge"
+    },
+    {
+      "source": "44_layers_stack",
+      "target": "skygraph"
+    },
+    {
+      "source": "devfield-node-devterm",
+      "target": "threejs-game-skills",
+      "co": true
+    },
+    {
+      "source": "dream-economy-tributaries",
+      "target": "dreamballs-master",
+      "co": true
+    },
+    {
+      "source": "dream-economy-tributaries",
+      "target": "rnd-library",
+      "co": true
+    },
+    {
+      "source": "dream-economy-tributaries",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "dream-economy-tributaries",
+      "target": "the-weave-codex",
+      "co": true
+    },
+    {
+      "source": "ecc-ingest",
+      "target": "readme",
+      "co": true
+    },
+    {
+      "source": "obscura-headless",
+      "target": "readme",
+      "co": true
+    },
+    {
+      "source": "open-webui-comparison",
+      "target": "readme",
+      "co": true
+    },
+    {
+      "source": "pillars-a-i",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "quantmind-ingest",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "refine-providers-systems-ux",
+      "target": "threejs-game-skills",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "devfield-node-devterm",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "fusion-dashboard-skygraph",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "obscura-headless",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "open-webui-comparison",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "pillars-a-i",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "refine-providers-systems-ux",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "the-weave-codex",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "myscape-doctrine-v0.3",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "world-tree-orders-codex",
+      "co": true
+    },
+    {
+      "source": "rnd-library",
+      "target": "xibu-molt-persona",
+      "co": true
+    },
+    {
+      "source": "rowboat-ingest",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "signalscroll",
+      "target": "readme",
+      "co": true
+    },
+    {
+      "source": "the-lattice-mindcastle-mvp",
+      "target": "readme",
+      "co": true
+    },
+    {
+      "source": "the-weave-codex",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "threejs-game-skills",
+      "target": "dreamballs-master",
+      "co": true
+    },
+    {
+      "source": "voicebox-council-voices",
+      "target": "33_council_voices",
+      "co": true
+    },
+    {
+      "source": "vr-swiss-cheese-protocol",
+      "target": "17_node_vr_programming",
+      "co": true
+    },
+    {
+      "source": "webxr-multiplayer-sandbox-directive",
+      "target": "22_webxr_sandbox_rnd",
+      "co": true
+    },
+    {
+      "source": "signalscroll-console-schematic",
+      "target": "signalscroll",
+      "co": true
+    },
+    {
+      "source": "03_myscape_inventory",
+      "target": "myscape-doctrine-v0.3",
+      "co": true
+    },
+    {
+      "source": "13_front_door",
+      "target": "05_persona_avatar",
+      "co": true
+    },
+    {
+      "source": "13_front_door",
+      "target": "08_open_sky_manifesto",
+      "co": true
+    },
+    {
+      "source": "14_team_assemble",
+      "target": "06_academy_ranking_20_layers",
+      "co": true
+    },
+    {
+      "source": "14_team_assemble",
+      "target": "08_open_sky_manifesto",
+      "co": true
+    },
+    {
+      "source": "14_team_assemble",
+      "target": "13_front_door",
+      "co": true
+    },
+    {
+      "source": "17_node_vr_programming",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "18_ballroomdevterm",
+      "target": "vr-swiss-cheese-protocol",
+      "co": true
+    },
+    {
+      "source": "18_ballroomdevterm",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "18_ballroomdevterm",
+      "target": "17_node_vr_programming",
+      "co": true
+    },
+    {
+      "source": "19_webvrx_demo",
+      "target": "17_node_vr_programming",
+      "co": true
+    },
+    {
+      "source": "20_devterm_dreamball",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "20_devterm_dreamball",
+      "target": "18_ballroomdevterm",
+      "co": true
+    },
+    {
+      "source": "21_spectral_hands",
+      "target": "20_devterm_dreamball",
+      "co": true
+    },
+    {
+      "source": "22_webxr_sandbox_rnd",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "22_webxr_sandbox_rnd",
+      "target": "21_spectral_hands",
+      "co": true
+    },
+    {
+      "source": "23_portal_mask_mythos",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "23_portal_mask_mythos",
+      "target": "17_node_vr_programming",
+      "co": true
+    },
+    {
+      "source": "24_roundtable",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "24_roundtable",
+      "target": "23_portal_mask_mythos",
+      "co": true
+    },
+    {
+      "source": "25_living_hand_wrist_palette",
+      "target": "23_portal_mask_mythos",
+      "co": true
+    },
+    {
+      "source": "25_living_hand_wrist_palette",
+      "target": "24_roundtable",
+      "co": true
+    },
+    {
+      "source": "26_scene_folders",
+      "target": "25_living_hand_wrist_palette",
+      "co": true
+    },
+    {
+      "source": "30_dream_realms_handoff",
+      "target": "dreamballs-master",
+      "co": true
+    },
+    {
+      "source": "38_skygraph_composer",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "40_dream_economy",
+      "target": "dream-economy-tributaries",
+      "co": true
+    },
+    {
+      "source": "40_dream_economy",
+      "target": "rnd-library",
+      "co": true
+    },
+    {
+      "source": "40_dream_economy",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "41_two_modes",
+      "target": "skygraph",
+      "co": true
+    },
+    {
+      "source": "42_bleevr_auth_and_devterm_module",
+      "target": "bleevr-bridge",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "vr-swiss-cheese-protocol",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "webxr-multiplayer-sandbox-directive",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "01_portal_system",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "02_dream_field_greenfield",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "03_myscape_inventory",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "04_dream_ball_composer",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "05_persona_avatar",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "06_academy_ranking_20_layers",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "07_farm_10000_seeds",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "08_open_sky_manifesto",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "09_gps_greenfield_bridge",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "10_terminal_always_on",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "11_characters_council",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "12_talkshow_radio_scapes",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "13_front_door",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "14_team_assemble",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "15_self_upgrading_loop",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "16_dingdong_pattern",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "17_node_vr_programming",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "18_ballroomdevterm",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "19_webvrx_demo",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "20_devterm_dreamball",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "21_spectral_hands",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "22_webxr_sandbox_rnd",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "23_portal_mask_mythos",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "24_roundtable",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "25_living_hand_wrist_palette",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "26_scene_folders",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "27_modes_and_bridge_ui",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "28_live_surfaces_2d_3d",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "29_tl2_terminal_security_design",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "44_layers_stack",
+      "co": true
+    },
+    {
+      "source": "readme",
+      "target": "xibudojo_master_plan",
+      "co": true
+    },
+    {
+      "source": "xibudojo_master_plan",
+      "target": "myscape-doctrine-v0.3",
+      "co": true
+    }
+  ],
+  "stats": {
+    "nodes": 74,
+    "links": 102
+  }
+}

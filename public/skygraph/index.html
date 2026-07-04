@@ -102,6 +102,7 @@
       <button id="saveBtn">💾 save</button>
       <button id="loadBtn">📂 load</button>
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
+      <button id="knowBtn" title="the World-Tree knowledge graph — rnd + plans, from poemgraph">🧠 knowledge</button>
       <button id="mineBtn" title="spotlight the nodes you own (pillar I)">⭐ mine</button>
       <button id="fitBtn">recentre</button>
     </div>
@@ -492,6 +493,12 @@
   function loadComp(nm){fetch('/api/skygraph/'+encodeURIComponent(nm)).then(function(r){return r.json();}).then(function(j){if(!j||!j.composition)return;applyComposition(j.composition);loader.classList.remove('show');sifu('📂 loaded <b>'+esc((j.composition.meta&&j.composition.meta.title)||nm)+'</b>');}).catch(function(){sifu('load failed');});}
   // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
   document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); _projTimer=setInterval(refreshProj,15000); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>, breathing live. this is June’s frame, as a field.'); }); };
+  // 🧠 the World-Tree knowledge graph — poemgraph (rnd + plans) rendered as a field; memory graph powers Recall server-side
+  document.getElementById('knowBtn').onclick=function(){ sifu('🧠 loading the World-Tree knowledge graph…');
+    fetch('/skygraph/knowledge.json').then(function(r){return r.json();}).then(function(k){
+      var comp={ nodes:(k.nodes||[]).map(function(n){ return { id:n.id, label:(n.title||n.id).slice(0,44), cat:'system', realm:(n.kind==='plan'?'foundation':'dreamfield'), note:(n.desc||n.kind||''), r:12+Math.min(12,(n.degree||0)) }; }),
+        edges:(k.links||[]).map(function(l){ return [l.source,l.target,'',l.co?'mentions':'links']; }) };
+      applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
   document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
 

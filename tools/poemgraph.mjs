@@ -79,6 +79,17 @@ for (const dir of SOURCES) {
   }
 }
 const g = build(docs);
+// --comention: also connect docs that name another doc's id-slug in their body (rnd/plans rarely use
+// [[links]] but do reference each other by name) — thickens the topic graph without touching the pure build.
+if (argv.includes('--comention')) {
+  const ids = docs.map((d) => d.id).filter((x) => x.length >= 6);
+  const has = new Set(g.links.map((l) => l.source + '>' + l.target).concat(g.links.map((l) => l.target + '>' + l.source)));
+  const nmap = {}; g.nodes.forEach((n) => { nmap[n.id] = n; });
+  docs.forEach((d) => { const low = d.body.toLowerCase(); ids.forEach((id) => {
+    if (id !== d.id && low.includes(id)) { const k = d.id + '>' + id;
+      if (!has.has(k)) { has.add(k); has.add(id + '>' + d.id); g.links.push({ source: d.id, target: id, co: true }); if (nmap[d.id]) nmap[d.id].degree++; if (nmap[id]) nmap[id].degree++; } } }); });
+  g.stats.links = g.links.length;
+}
 // top hubs
 const hubs = [...g.nodes].sort((a, b) => b.degree - a.degree).slice(0, 8).map((n) => `${n.id}(${n.degree})`);
 console.log(`poemgraph: ${g.stats.nodes} nodes, ${g.stats.links} links from ${SOURCES.length} sources`);
