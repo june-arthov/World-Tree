@@ -63,6 +63,8 @@
     // reach the SAME-ORIGIN xterm Terminal the iframe exposes as window.term.
     // cross-origin access throws -> caught -> null -> safe degrade. We never touch creds here.
     function term(){ try { var f = iframeGet(); var w = f && f.contentWindow; return (w && w.term && w.term.buffer) ? w.term : null; } catch (e){ return null; } }
+    // deep-dive diagnostic: WHY is the mirror blank? (turned into an in-headset message)
+    function termState(){ try { var f = iframeGet(); if (!f) return 'no iframe element yet'; if (!f.contentWindow) return 'iframe not loaded'; var w = f.contentWindow; if (!w.term) return 'ttyd not ready — open /devterm on desktop + log in, then re-enter VR'; if (!w.term.buffer) return 'terminal has no buffer yet — give it a moment'; return 'ok'; } catch (e){ return 'cross-origin blocked: ' + String(e.message || e).slice(0, 48); } }
 
     function drawDegraded(msg){
       x.fillStyle = '#04100a'; x.fillRect(0,0,CW,CH);
@@ -115,7 +117,7 @@
 
     function render(){
       var t = term();
-      if (!t){ if (!degraded){ drawDegraded(); degraded = true; } return; }
+      if (!t){ drawDegraded([ '🖥 DEVTERM (VR) — not live yet', '', 'reason: ' + termState(), '', 'fix: open /devterm on the flatscreen,', 'pass the login, then re-enter VR —', 'it mirrors here, live + private.' ]); degraded = true; return; }
       degraded = false;
       try { drawBuffer(t); } catch (e){ drawDegraded(['terminal read error — using HUD fallback', String(e.message||e).slice(0,60)]); }
     }
