@@ -20,6 +20,7 @@
   #shelf .lbl{width:100%;font-size:.58rem;letter-spacing:1px;color:#5f88a8;text-transform:uppercase;}
   /* vine progress */
   #vine{height:14px;border-radius:9px;background:rgba(111,216,255,.08);border:1px solid rgba(111,216,255,.2);overflow:hidden;margin:12px 0 4px;position:relative;}
+  #belt{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 6px;}
   #fill{height:100%;width:0;background:linear-gradient(90deg,#4fc86a,#9effa0,#6fd8ff);transition:width .7s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 14px rgba(159,224,122,.4);}
   #prog{font-size:.66rem;color:#9fc4dc;text-align:center;margin-bottom:16px;}
   /* hero */
@@ -63,12 +64,14 @@
   <div id="shelf"><span class="lbl">🏆 your trophy shelf</span></div>
   <div id="vine"><div id="fill"></div></div>
   <div id="prog">…</div>
+  <div id="belt"></div>
   <div id="hero"></div>
   <div id="list"></div>
   <div class="foot">the tester quest-line — the eyes-pass, as a journey. mark your steps; everyone sees the grove grow. 🌱→🍑</div>
 </div>
 <div id="banner"><div class="big">🌳✨</div><h2>THE TREE IS WITNESSED</h2><div style="color:#cfe2f5;font-size:.82rem">every quest walked — the whole grove is yours. 🏆</div></div>
 <div id="cheer"></div>
+<script src="/farmforge/lib/ranks.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -99,10 +102,10 @@
     return el;
   }
   function render(){
-    var u=me.value,total=DATA.quests.length,mine=0,next=null;
+    var u=me.value,total=DATA.quests.length,mine=0,next=null,doneIds=[];
     // trophy shelf
     var shelf=$('shelf'); shelf.innerHTML='<span class="lbl">🏆 your trophy shelf</span>';
-    DATA.quests.forEach(function(q){var done=myState(q.id)==='done';if(done)mine++;else if(!next)next=q;
+    DATA.quests.forEach(function(q){var done=myState(q.id)==='done';if(done){mine++;doneIds.push(q.id);}else if(!next)next=q;
       var tp=document.createElement('span');tp.className='tp'+(done?' earned':'');tp.textContent=q.reward.split(' ')[0];tp.title=q.reward+(done?' ✓':' — locked');shelf.appendChild(tp);});
     // celebrate freshly-earned rewards
     DATA.quests.forEach(function(q){var done=myState(q.id)==='done';if(done&&!_prevDone[q.id])cheer('🎉 earned '+q.reward+'!');_prevDone[q.id]=done;});
@@ -124,6 +127,12 @@
     var pct=total?Math.round(mine/total*100):0;
     $('fill').style.width=pct+'%';$('prog').textContent=esc(u)+' — '+mine+' / '+total+' quests · '+pct+'%'+(mine===total&&total?'  🏆 complete':'');
     $('banner').classList.toggle('show',total>0&&mine===total);
+    // belt of rank + medallions of virtue (plan 48 X4-ranks)
+    if(window.Ranks){var rk=Ranks.rankFor(mine),meds=Ranks.medallionsFor(DATA.quests,doneIds);
+      var medHtml=meds.length?meds.map(function(m){return '<span title="'+esc(m.realm)+' realm mastered" style="font-size:1.05rem">'+m.glyph+'</span>';}).join(''):'<span style="color:#5f6b80;font-size:.7rem">— no medallions yet —</span>';
+      var nextTxt=rk.next?('<span style="color:#9fb0c8;font-size:.68rem">'+rk.toNext+' quest'+(rk.toNext===1?'':'s')+' to <b style="color:'+esc(rk.next.rank==="Sifu"?"#cbd6e6":rk.color)+'">'+esc(rk.next.rank)+'</b></span>'):'<span style="color:#ffcf4d;font-size:.68rem">the summit — Sifu 🐕</span>';
+      $('belt').innerHTML='<span style="display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:16px;background:'+esc(rk.color)+'22;border:1px solid '+esc(rk.color)+';"><span style="width:22px;height:10px;border-radius:3px;background:'+esc(rk.color)+';box-shadow:0 0 8px '+esc(rk.color)+'88;"></span><b style="color:'+esc(rk.color==='#e6ebf2'?'#e6ebf2':rk.color)+';font-size:.8rem;letter-spacing:1px">'+esc(rk.rank)+'</b><span style="color:#8fa4c4;font-size:.62rem;text-transform:uppercase">'+esc(rk.belt)+' belt</span></span> <span style="margin:0 8px">'+medHtml+'</span> '+nextTxt;
+    }
   }
   load();setInterval(load,7000);
 })();
