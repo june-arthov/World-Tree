@@ -34,6 +34,18 @@
     return '[delivery: ' + n.lol + '% playful, ' + n.wtf + '% uncanny, ' + n.mystery + '% mystery, ' + n.soul + '% soul; educational always]';
   }
   function clip(s, n) { s = String(s == null ? '' : s); n = n || 400; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  // X4 onboarding — quest ids this cadet has completed, and the next open trial
+  function doneIdsFor(statuses, user) {
+    if (!statuses || !user) return [];
+    var mine = statuses[user]; if (!mine || typeof mine !== 'object') return [];
+    return Object.keys(mine).filter(function (id) { return mine[id] === 'done'; });
+  }
+  function nextQuest(quests, doneIds) {
+    quests = Array.isArray(quests) ? quests : [];
+    var done = {}; (doneIds || []).forEach(function (id) { done[id] = 1; });
+    for (var i = 0; i < quests.length; i++) if (!done[quests[i].id]) return quests[i];
+    return null;
+  }
   // fold the recent turns + the new question into one grounded message for /api/brain (long context)
   function foldContext(history, maxTurns, userText, dial) {
     history = Array.isArray(history) ? history : [];
@@ -46,7 +58,7 @@
 
   // ── node self-test ──
   if (typeof document === 'undefined') {
-    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, DEFAULT_DIAL: DEFAULT_DIAL };
+    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, doneIdsFor: doneIdsFor, nextQuest: nextQuest, DEFAULT_DIAL: DEFAULT_DIAL };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -64,7 +76,15 @@
       assert.ok(fc.indexOf('Cadet: what is value?') > 0);
       var fc2 = foldContext([], 8, 'hello', DEFAULT_DIAL);
       assert.ok(fc2.indexOf('Recent conversation:') < 0);
-      console.log('sifu-voicebox self-test: 10/10 OK');
+      // X4 onboarding helpers
+      assert.deepStrictEqual(doneIdsFor({ mark: { a: 'done', b: 'doing', c: 'done' } }, 'mark').sort(), ['a', 'c']);
+      assert.deepStrictEqual(doneIdsFor({}, 'nobody'), []);
+      assert.deepStrictEqual(doneIdsFor(null, null), []);
+      var QS = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+      assert.strictEqual(nextQuest(QS, ['a']).id, 'b');
+      assert.strictEqual(nextQuest(QS, ['a', 'b', 'c']), null);
+      assert.strictEqual(nextQuest(QS, []).id, 'a');
+      console.log('sifu-voicebox self-test: 16/16 OK');
     }
     return;
   }
@@ -139,6 +159,8 @@
     if (!isFinite(temperature)) temperature = 0.8;
     var history = [];
     var speakOn = false, busy = false;
+
+    var user = opts.user || root.MYNAME || lsGet('wt-name', '') || '';
 
     // optional deps (all null-guarded)
     var CV = (root.Councilvoices && root.Councilvoices.mount) ? root.Councilvoices.mount({ toast: toast }) : null;
@@ -218,10 +240,11 @@
     // input row
     var inRow = el('div', 'sfv-in');
     var ta = el('textarea'); ta.placeholder = 'ask Sifu…'; ta.rows = 1;
+    var quest = el('div', 'sfv-ic', '🎯'); quest.title = 'set my next quest';
     var mic = el('div', 'sfv-ic', '🎙'); mic.title = 'speak (transcribe)';
     var spk = el('div', 'sfv-ic', '🔊'); spk.title = 'read Sifu\'s replies aloud';
     var send = el('div', 'sfv-ic', '➤'); send.title = 'send';
-    inRow.appendChild(ta); inRow.appendChild(mic); inRow.appendChild(spk); inRow.appendChild(send);
+    inRow.appendChild(ta); inRow.appendChild(quest); inRow.appendChild(mic); inRow.appendChild(spk); inRow.appendChild(send);
     box.appendChild(inRow);
     document.body.appendChild(box);
 
@@ -254,6 +277,33 @@
       CV.listen(function (t) { mic.classList.remove('on'); if (t) { ta.value = (ta.value ? ta.value + ' ' : '') + t; ta.focus(); } });
     });
     spk.addEventListener('click', function () { speakOn = !speakOn; spk.classList.toggle('on', speakOn); if (!speakOn && CV && CV.stop) CV.stop(); toast(speakOn ? '🔊 read-aloud on' : '🔊 off'); });
+
+    // narrate a directive in Sifu's voice (no "you" bubble) — used by onboarding
+    function narrate(directive, note) {
+      if (busy) return; busy = true;
+      var think = bubble('sys', note || 'Sifu considers…');
+      fetch(base + '/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: deliveryHint(dial) + '\n' + directive, persona: persona, temperature: temperature }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (think.parentNode) think.parentNode.removeChild(think);
+          var answer = (j && j.text) || '…the tree is quiet.';
+          addMsg('sifu', answer);
+          if (speakOn && CV && CV.speak) { try { CV.speak('sifu', answer); } catch (e) {} }
+        })
+        .catch(function () { if (think.parentNode) think.parentNode.removeChild(think); addMsg('sys', 'the tree is quiet.'); })
+        .then(function () { busy = false; });
+    }
+    // X4 — Sifu sets the cadet their next open quest, pulled live from /api/quests
+    quest.addEventListener('click', function () {
+      if (busy) return;
+      fetch(base + '/api/quests').then(function (r) { return r.json(); }).then(function (j) {
+        var q = nextQuest(j && j.quests, doneIdsFor(j && j.statuses, user));
+        if (!q) { narrate('The cadet has completed every quest. In your voice, honour them — the tree is witnessed — and hint that mastery is a spiral, not a finish line.', '🎯 …'); return; }
+        var d = 'Welcome the cadet and set them THIS trial as their next quest, in your voice (short, warm, a spark of mystery). Quest: "' + q.title + '" (realm: ' + (q.realm || '') + '). What to do: ' + (q.do || '') + '. Where: ' + (q.where || '') + '. Reward on completion: ' + (q.reward || '') + '.';
+        narrate(d, '🎯 seeking your next trial…');
+      }).catch(function () { addMsg('sys', 'the quest board is unreachable.'); });
+    });
 
     function open() { box.classList.add('sfv-on'); if (!history.length) addMsg('sifu', 'Welcome, cadet. 🐕 The bell is ringing. Ask, and we walk the path together.'); ta.focus(); }
     function close() { box.classList.remove('sfv-on'); }
