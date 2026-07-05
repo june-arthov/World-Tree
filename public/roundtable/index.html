@@ -93,6 +93,7 @@
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script src="/farmforge/lib/mpcheck.js?v=1"></script>
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
@@ -280,6 +281,7 @@
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.ScapeShell)ScapeShell.mount({title:'Round Table',home:'/egg/'});
+      if(window.MPCheck)MPCheck.mount({scape:SCAPE,wsOpen:function(){return ws&&ws.readyState===1;},selfId:function(){return myId;},peers:function(){return peers;},env:function(){return env?{theme:(env.state&&env.state.theme),custom:!!env.texture,shared:false}:{};},isPresenting:function(){return renderer.xr.isPresenting;},toast:toast});
       if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.ReadAloud)ReadAloud.mount({toast:toast});
       if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
