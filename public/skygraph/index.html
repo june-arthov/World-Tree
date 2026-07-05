@@ -450,6 +450,7 @@
     E.forEach(function(e){var o=null,d='';if(e[0]===n.id){o=byId[e[1]];d='→';}else if(e[1]===n.id){o=byId[e[0]];d='←';}if(o){var a=document.createElement('a');a.innerHTML='<span style="color:'+colorOf(o)+'">'+d+'</span> '+o.label;a.onclick=function(){select(o);};cn.appendChild(a);}});
     var aEl=document.getElementById('iAct');
     if(aEl){ if(n.state==='wish'){ aEl.innerHTML='<div class="sub" style="margin-top:12px">🌱 A wish — fill the lens to grow it into a folder</div><button id="iPromote" style="margin-top:6px;font-size:12px">🌱 promote to folder</button>'; aEl.style.display=''; var pb=document.getElementById('iPromote'); if(pb)pb.onclick=function(){promoteWish(n);}; }
+      else if(/^realm:/.test(n.id)){ aEl.innerHTML='<div class="sub" style="margin-top:12px">✨ let the brain propose a folder for this realm (you approve + promote)</div><button id="iSuggest" style="margin-top:6px;font-size:12px">✨ AI suggest a folder</button>'; aEl.style.display=''; var sb=document.getElementById('iSuggest'); if(sb)sb.onclick=function(){suggestFolder(n);}; }
       else if(n.quality&&n.state){ aEl.innerHTML='<div class="sub" style="margin-top:12px">'+esc(n.state)+' · quality '+Math.round(((n.quality.score)||0)*100)+'%</div>'; aEl.style.display=''; }
       else aEl.style.display='none'; }
     insp.classList.add('show');
@@ -467,6 +468,20 @@
       .then(function(r){if(!r.ok)throw new Error(r.status===401||r.status===403?'sign in required':('http '+r.status));return r.json();})
       .then(function(j){ if(j&&j.ok){ sifu('🌱 <b>'+esc(n.label)+'</b> is now a folder (quality '+Math.round(((j.node.quality&&j.node.quality.score)||1)*100)+'%). reloading the tree…'); var fb=document.getElementById('foldersBtn'); if(foldersMode&&fb)fb.onclick(); } else sifu('promote failed: '+esc((j&&j.error)||'?')); })
       .catch(function(e){sifu('promote failed — '+esc(e.message||'error'));});
+  }
+  // ✨ F6 (bounded AI lane): the brain proposes a folder for a realm; owner approves + promotes. Never auto-builds.
+  function suggestFolder(realmNode){
+    var tok=null; try{tok=localStorage.getItem('vps_token');}catch(e){}
+    if(!tok){sifu('🔒 sign in — the brain proposes, you approve');return;}
+    var realm=realmNode.realm; sifu('✨ asking the brain for a '+esc(realm)+' folder…');
+    fetch('/api/brain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Propose ONE concrete, buildable folder/quest for the "'+realm+'" realm of the World-Tree OS. Reply with just a short title line, no preamble.',persona:'xibu'})})
+      .then(function(r){return r.json();}).then(function(j){
+        var idea=String((j&&j.text)||'').split('\n')[0].replace(/^[-*\d.\s]+/,'').slice(0,90); if(!idea){sifu('the brain had no idea — try again');return;}
+        fetch('/api/foldergraph/propose',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({why:idea,realm:realm,who:'ai'})})
+          .then(function(r){if(!r.ok)throw new Error(r.status===401?'sign in required':('http '+r.status));return r.json();})
+          .then(function(pj){ if(pj&&pj.ok){ sifu('✨ proposed: <b>'+esc(idea)+'</b> — select it + 🌱 promote to grow it into a folder'); var fb=document.getElementById('foldersBtn'); if(fb)fb.onclick(); } else sifu('propose failed: '+esc((pj&&pj.error)||'?')); })
+          .catch(function(e){sifu('propose failed — '+esc(e.message||'error'));});
+      }).catch(function(){sifu('the brain is unreachable');});
   }
   document.getElementById('closeInspect').onclick=function(){select(null);};
 
