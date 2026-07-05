@@ -46,6 +46,17 @@
     for (var i = 0; i < quests.length; i++) if (!done[quests[i].id]) return quests[i];
     return null;
   }
+  // X5 speak-into-frame — parse Sifu's distilled "WHY: … | REALM: …" into a proposal
+  var REALMS = ['cartograph', 'wayfare', 'fellowship', 'forge', 'dreamfield', 'sifu', 'foundation'];
+  function parseProposal(text) {
+    text = String(text || '');
+    var whyM = text.match(/WHY:\s*([^\n|]+)/i);
+    var realmM = text.match(/REALM:\s*([a-z]+)/i);
+    var why = (whyM ? whyM[1] : text.split('\n')[0]).trim().replace(/[|].*$/, '').trim();
+    var realm = (realmM ? realmM[1] : '').toLowerCase();
+    if (REALMS.indexOf(realm) < 0) realm = 'sifu';
+    return { why: clip(why, 300), realm: realm };
+  }
   // fold the recent turns + the new question into one grounded message for /api/brain (long context)
   function foldContext(history, maxTurns, userText, dial) {
     history = Array.isArray(history) ? history : [];
@@ -58,7 +69,7 @@
 
   // ── node self-test ──
   if (typeof document === 'undefined') {
-    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, doneIdsFor: doneIdsFor, nextQuest: nextQuest, DEFAULT_DIAL: DEFAULT_DIAL };
+    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, doneIdsFor: doneIdsFor, nextQuest: nextQuest, parseProposal: parseProposal, DEFAULT_DIAL: DEFAULT_DIAL };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -84,7 +95,13 @@
       assert.strictEqual(nextQuest(QS, ['a']).id, 'b');
       assert.strictEqual(nextQuest(QS, ['a', 'b', 'c']), null);
       assert.strictEqual(nextQuest(QS, []).id, 'a');
-      console.log('sifu-voicebox self-test: 16/16 OK');
+      // X5 proposal parsing
+      var pp = parseProposal('WHY: a shared bamboo bell to mark session start | REALM: forge');
+      assert.strictEqual(pp.why, 'a shared bamboo bell to mark session start');
+      assert.strictEqual(pp.realm, 'forge');
+      assert.strictEqual(parseProposal('WHY: tend the lore | REALM: nonsense').realm, 'sifu'); // unknown -> sifu
+      assert.strictEqual(parseProposal('just a loose thought').why, 'just a loose thought');
+      console.log('sifu-voicebox self-test: 20/20 OK');
     }
     return;
   }
@@ -234,6 +251,9 @@
       } else { toast('wishing tree not loaded here'); }
     });
     cfg.appendChild(wishBtn);
+    var propBtn = el('button', 'sfv-wish', '🌿 Sifu: propose from our talk');
+    propBtn.style.marginTop = '6px'; propBtn.style.background = 'linear-gradient(#a9d16a,#6b9138)';
+    cfg.appendChild(propBtn);
     box.appendChild(cfg);
     gear.addEventListener('click', function () { cfg.classList.toggle('on'); });
 
@@ -303,6 +323,36 @@
         var d = 'Welcome the cadet and set them THIS trial as their next quest, in your voice (short, warm, a spark of mystery). Quest: "' + q.title + '" (realm: ' + (q.realm || '') + '). What to do: ' + (q.do || '') + '. Where: ' + (q.where || '') + '. Reward on completion: ' + (q.reward || '') + '.';
         narrate(d, '🎯 seeking your next trial…');
       }).catch(function () { addMsg('sys', 'the quest board is unreachable.'); });
+    });
+
+    // X5 speak-into-frame — Sifu distills the conversation into ONE proposal, posts it as a seed
+    // for a human to approve (/api/foldergraph/propose, auth). Falls back to the public wishlist if
+    // the cadet is not the owner. Never auto-builds — always a human-approved seed.
+    propBtn.addEventListener('click', function () {
+      if (busy) return; busy = true;
+      var think = bubble('sys', '🌿 Sifu shapes a proposal from our talk…');
+      var directive = 'From our conversation, distill ONE concrete, buildable proposal for the World-Tree. '
+        + 'Reply on a single line EXACTLY as: WHY: <one-line intent> | REALM: <cartograph|wayfare|fellowship|forge|dreamfield|sifu|foundation>';
+      fetch(base + '/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: foldContext(history, 10, directive, dial), persona: persona, temperature: 0.5 }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var pr = parseProposal((j && j.text) || '');
+          if (think.parentNode) think.parentNode.removeChild(think);
+          if (!pr.why) { addMsg('sys', 'the talk held no clear seed yet.'); busy = false; return; }
+          addMsg('sifu', '🌿 I would plant this in the frame:\n"' + pr.why + '"  (realm: ' + pr.realm + ')');
+          // try the auth AI-lane; fall back to the public wishing tree
+          fetch(base + '/api/foldergraph/propose', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ why: pr.why, realm: pr.realm, who: 'sifu' }) })
+            .then(function (r2) {
+              if (r2.ok) { addMsg('sys', '🌿 proposed into the frame — a human fills the lens + promotes.'); return; }
+              if (WISH && WISH.raise) { WISH.raise(pr.why, { module: 'sifu-voicebox', why: 'Sifu proposal from talk', route: location.pathname, origin: 'sifu', realm: pr.realm }); addMsg('sys', '🌱 the frame needs an owner — planted as a wish instead.'); }
+              else addMsg('sys', 'proposal ready — an owner can add it to the frame.');
+            })
+            .catch(function () { addMsg('sys', 'the frame is unreachable right now.'); })
+            .then(function () { busy = false; });
+        })
+        .catch(function () { if (think.parentNode) think.parentNode.removeChild(think); addMsg('sys', 'the tree is quiet.'); busy = false; });
     });
 
     function open() { box.classList.add('sfv-on'); if (!history.length) addMsg('sifu', 'Welcome, cadet. 🐕 The bell is ringing. Ask, and we walk the path together.'); ta.focus(); }
