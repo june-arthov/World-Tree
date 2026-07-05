@@ -84,6 +84,7 @@
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
+<script src="/farmforge/lib/wish.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
@@ -196,8 +197,10 @@
   function spawnWish(){
     var text=prompt('🌱 wish to plant into the world-tree:',''); if(!text)return;
     spawnNode('🌱 '+text.slice(0,14),'wish');
-    fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'node',source:'ballroomdevterm',text:'[node·cockpit] '+text,priority:3})})
-      .then(function(r){return r.json();}).then(function(j){toast(j&&j.deduped?'🌱 already growing — raised it':'🌱 wish planted in the tree');}).catch(function(){toast('tree unreachable');});
+    // adopt Wish.raise -> the wish carries its ORIGIN CIRCUITRY (module/scape/why); graceful fallback if absent
+    var p = window.Wish ? Wish.raise('[node·cockpit] '+text, { by:'node', module:'ballroomdevterm-cockpit', why:'planted from the node cockpit' })
+      : fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'node',source:'ballroomdevterm',text:'[node·cockpit] '+text,priority:3})}).then(function(r){return r.json();});
+    p.then(function(j){toast(j&&j.deduped?'🌱 already growing — raised it':'🌱 wish planted (with its context)');}).catch(function(){toast('tree unreachable');});
   }
 
   function netObj(action,od){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(Net.buildObjectSync(action,od))); }
