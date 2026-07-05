@@ -1,0 +1,271 @@
+/* sifu-voicebox.js — the floating Sifu Xibu voice-box (plan 48 X1/X2): a broadcast from the
+ * Mother Tree, not a widget. Bamboo frame + ink paint-daubs + drifting paw-prints + a portal
+ * shimmer. A round orange-stroke avatar (default glyph X, uploadable). WhatsApp-shaped chat over
+ * the REAL Sifu (/api/brain persona:xibu, DeepSeek). Mic transcribe + read-aloud via Councilvoices.
+ * A ⚙ panel: the persona DIAL (20% lol / 5% wtf / 30% mystery / 45% soul, tunable), temperature,
+ * and a wishlist button scoped to Sifu (Wish.raise origin sifu).
+ *
+ *   SifuVoicebox.mount({ base?, persona?, open?, toast? })  -> { open, close, toggle, say, el }
+ *
+ * Degrades gracefully: Draggable / Councilvoices / Wish are all optional (null-guarded). Pure
+ * helpers clampDial / normDial / deliveryHint / foldContext / clip are node-testable: `node sifu-voicebox.js`.
+ */
+(function (root) {
+  'use strict';
+
+  var DEFAULT_DIAL = { lol: 20, wtf: 5, mystery: 30, soul: 45 };
+
+  function clampDial(d) {
+    d = d || {};
+    function c(v, dflt) { v = Number(v); if (!isFinite(v)) v = dflt; return Math.max(0, Math.min(100, Math.round(v))); }
+    return { lol: c(d.lol, DEFAULT_DIAL.lol), wtf: c(d.wtf, DEFAULT_DIAL.wtf),
+             mystery: c(d.mystery, DEFAULT_DIAL.mystery), soul: c(d.soul, DEFAULT_DIAL.soul) };
+  }
+  // normalize the 4 weights to percentages summing to 100 (for display + hint)
+  function normDial(d) {
+    d = clampDial(d);
+    var sum = d.lol + d.wtf + d.mystery + d.soul;
+    if (sum <= 0) return { lol: 25, wtf: 25, mystery: 25, soul: 25 };
+    function p(v) { return Math.round(v / sum * 100); }
+    return { lol: p(d.lol), wtf: p(d.wtf), mystery: p(d.mystery), soul: p(d.soul) };
+  }
+  function deliveryHint(d) {
+    var n = normDial(d);
+    return '[delivery: ' + n.lol + '% playful, ' + n.wtf + '% uncanny, ' + n.mystery + '% mystery, ' + n.soul + '% soul; educational always]';
+  }
+  function clip(s, n) { s = String(s == null ? '' : s); n = n || 400; return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  // fold the recent turns + the new question into one grounded message for /api/brain (long context)
+  function foldContext(history, maxTurns, userText, dial) {
+    history = Array.isArray(history) ? history : [];
+    maxTurns = maxTurns || 8;
+    var recent = history.slice(-maxTurns * 2);
+    var lines = recent.map(function (m) { return (m.who === 'sifu' ? 'Sifu' : 'Cadet') + ': ' + clip(m.text, 300); });
+    var ctx = lines.length ? ('Recent conversation:\n' + lines.join('\n') + '\n\n') : '';
+    return deliveryHint(dial) + '\n' + ctx + 'Cadet: ' + clip(userText, 800);
+  }
+
+  // ── node self-test ──
+  if (typeof document === 'undefined') {
+    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, DEFAULT_DIAL: DEFAULT_DIAL };
+    if (typeof module !== 'undefined' && module.exports) module.exports = API0;
+    if (typeof module !== 'undefined' && require.main === module) {
+      var assert = require('assert');
+      assert.deepStrictEqual(clampDial({ lol: -5, wtf: 200, mystery: 30, soul: 45 }), { lol: 0, wtf: 100, mystery: 30, soul: 45 });
+      assert.deepStrictEqual(clampDial({}), DEFAULT_DIAL);
+      var n = normDial({ lol: 20, wtf: 5, mystery: 30, soul: 45 });
+      assert.strictEqual(n.lol + n.wtf + n.mystery + n.soul, 100);
+      assert.deepStrictEqual(normDial({ lol: 0, wtf: 0, mystery: 0, soul: 0 }), { lol: 25, wtf: 25, mystery: 25, soul: 25 });
+      assert.ok(deliveryHint(DEFAULT_DIAL).indexOf('% soul') > 0);
+      assert.ok(deliveryHint(DEFAULT_DIAL).indexOf('educational') > 0);
+      assert.strictEqual(clip('abcdef', 4), 'abc…');
+      var fc = foldContext([{ who: 'you', text: 'hi' }, { who: 'sifu', text: 'greetings cadet' }], 8, 'what is value?', DEFAULT_DIAL);
+      assert.ok(fc.indexOf('[delivery:') === 0);
+      assert.ok(fc.indexOf('Recent conversation:') > 0);
+      assert.ok(fc.indexOf('Cadet: what is value?') > 0);
+      var fc2 = foldContext([], 8, 'hello', DEFAULT_DIAL);
+      assert.ok(fc2.indexOf('Recent conversation:') < 0);
+      console.log('sifu-voicebox self-test: 10/10 OK');
+    }
+    return;
+  }
+
+  var LS_DIAL = 'sfv-dial', LS_AVATAR = 'sfv-avatar', LS_TEMP = 'sfv-temp';
+  function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  var _css = false;
+  function ensureCss() {
+    if (_css) return; _css = true;
+    var s = document.createElement('style');
+    s.textContent = [
+      '.sfv-launch{position:fixed;right:18px;bottom:18px;z-index:999992;width:56px;height:56px;border-radius:50%;cursor:pointer;',
+      '  border:3px solid #ff8a34;background:radial-gradient(circle at 35% 30%,#1a2438,#0a1020);color:#ffcf4d;font-size:26px;',
+      '  display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px rgba(255,138,52,.45),0 0 0 4px rgba(255,207,77,.08);',
+      '  transition:transform .15s;animation:sfvPulse 3.4s ease-in-out infinite;}',
+      '.sfv-launch:hover{transform:scale(1.08) rotate(-4deg);}',
+      '@keyframes sfvPulse{0%,100%{box-shadow:0 6px 24px rgba(255,138,52,.4),0 0 0 4px rgba(255,207,77,.06);}50%{box-shadow:0 6px 30px rgba(255,138,52,.7),0 0 0 8px rgba(255,207,77,.12);}}',
+      '.sfv{position:fixed;right:18px;bottom:84px;z-index:999993;width:340px;max-width:92vw;max-height:74vh;display:none;flex-direction:column;',
+      '  background:linear-gradient(170deg,#0b1120,#0c1424 60%,#0a0f1a);border:2px solid #6b9138;border-radius:16px;overflow:hidden;',
+      '  box-shadow:0 18px 60px rgba(0,0,0,.6),inset 0 0 0 1px rgba(169,209,106,.18),0 0 34px rgba(255,138,52,.10);color:#dfe7f3;',
+      '  font-family:Inter,system-ui,sans-serif;}',
+      '.sfv.sfv-on{display:flex;}',
+      /* bamboo side rails + portal shimmer */
+      '.sfv::before,.sfv::after{content:"";position:absolute;top:0;bottom:0;width:8px;pointer-events:none;z-index:2;',
+      '  background:linear-gradient(90deg,#3f5a24,#7fae44 45%,#a9d16a 55%,#6b9138 70%,#354a1e);opacity:.55;}',
+      '.sfv::before{left:0;} .sfv::after{right:0;}',
+      '.sfv-head{position:relative;padding:12px 14px 10px;text-align:center;background:linear-gradient(180deg,rgba(139,30,30,.4),transparent);}',
+      '.sfv-av{width:56px;height:56px;border-radius:50%;margin:0 auto 6px;border:3px solid #ff8a34;background:#12213a center/cover no-repeat;',
+      '  display:flex;align-items:center;justify-content:center;font:800 24px Cinzel,serif;color:#ffcf4d;cursor:pointer;box-shadow:0 0 16px rgba(255,138,52,.5);}',
+      '.sfv-name{font:700 .95rem Cinzel,serif;letter-spacing:2px;color:#ffcf4d;}',
+      '.sfv-sub{font-size:.62rem;letter-spacing:1px;color:#8fa4c4;text-transform:uppercase;margin-top:2px;}',
+      '.sfv-x{position:absolute;top:8px;right:12px;cursor:pointer;color:#8fa4c4;font-size:18px;z-index:3;}',
+      '.sfv-gear{position:absolute;top:8px;left:12px;cursor:pointer;color:#8fa4c4;font-size:15px;z-index:3;}',
+      '.sfv-paw{position:absolute;font-size:15px;opacity:.10;pointer-events:none;color:#ffcf4d;}',
+      '.sfv-log{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-height:120px;}',
+      '.sfv-b{max-width:82%;padding:8px 11px;border-radius:14px;font-size:.82rem;line-height:1.4;white-space:pre-wrap;word-wrap:break-word;}',
+      '.sfv-b.you{align-self:flex-end;background:linear-gradient(#ff9a44,#ff7a24);color:#160a02;border-bottom-right-radius:4px;}',
+      '.sfv-b.sifu{align-self:flex-start;background:rgba(107,145,56,.22);border:1px solid rgba(169,209,106,.3);border-bottom-left-radius:4px;}',
+      '.sfv-b.sys{align-self:center;background:none;color:#7f8ca6;font-size:.7rem;font-style:italic;}',
+      '.sfv-in{display:flex;gap:6px;padding:8px 10px;border-top:1px solid rgba(169,209,106,.18);align-items:flex-end;}',
+      '.sfv-in textarea{flex:1;resize:none;height:38px;max-height:96px;background:rgba(0,0,0,.3);border:1px solid rgba(169,209,106,.25);',
+      '  color:#eaf0fa;border-radius:10px;padding:8px 10px;font:inherit;font-size:.82rem;outline:none;}',
+      '.sfv-ic{cursor:pointer;width:34px;height:34px;flex:0 0 34px;border-radius:9px;display:flex;align-items:center;justify-content:center;',
+      '  background:rgba(255,138,52,.14);border:1px solid rgba(255,138,52,.4);color:#ffcf4d;font-size:15px;user-select:none;}',
+      '.sfv-ic.on{background:#ff8a34;color:#160a02;}',
+      '.sfv-ic:hover{filter:brightness(1.15);}',
+      '.sfv-cfg{display:none;padding:10px 14px;border-top:1px solid rgba(169,209,106,.18);background:rgba(0,0,0,.22);font-size:.74rem;}',
+      '.sfv-cfg.on{display:block;}',
+      '.sfv-row{display:flex;align-items:center;gap:8px;margin:6px 0;}',
+      '.sfv-row label{flex:0 0 82px;color:#a9c0e0;}',
+      '.sfv-row input[type=range]{flex:1;accent-color:#ff8a34;}',
+      '.sfv-row .v{flex:0 0 34px;text-align:right;color:#ffcf4d;}',
+      '.sfv-wish{width:100%;margin-top:8px;padding:8px;border-radius:9px;cursor:pointer;border:1px solid #ffcf4d;',
+      '  background:linear-gradient(#ffcf4d,#ff8a34);color:#160a02;font-weight:700;font-size:.78rem;}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function el(tag, cls, txt) { var d = document.createElement(tag); if (cls) d.className = cls; if (txt != null) d.textContent = txt; return d; }
+
+  function mount(opts) {
+    opts = opts || {};
+    if (typeof document === 'undefined') return null;
+    ensureCss();
+    var base = (opts.base || '').replace(/\/$/, '');
+    var persona = opts.persona || 'xibu';
+    var toast = opts.toast || function (m) { try { console.log('[sifu]', m); } catch (e) {} };
+    var dial = clampDial(JSON.parse(lsGet(LS_DIAL, 'null')) || opts.dial || DEFAULT_DIAL);
+    var temperature = Number(lsGet(LS_TEMP, opts.temperature != null ? opts.temperature : 0.8));
+    if (!isFinite(temperature)) temperature = 0.8;
+    var history = [];
+    var speakOn = false, busy = false;
+
+    // optional deps (all null-guarded)
+    var CV = (root.Councilvoices && root.Councilvoices.mount) ? root.Councilvoices.mount({ toast: toast }) : null;
+    var WISH = root.Wish || null;
+
+    // launcher
+    var launch = el('div', 'sfv-launch', '🐕'); launch.title = 'Sifu Xibu'; document.body.appendChild(launch);
+
+    // panel
+    var box = el('div', 'sfv'); box.id = 'sifu-voicebox';
+    ['top:16%;left:10px', 'top:78%;left:14px', 'top:30%;right:12px', 'top:64%;right:10px'].forEach(function (p) {
+      var pw = el('span', 'sfv-paw', '🐾'); pw.setAttribute('style', p); box.appendChild(pw);
+    });
+    var head = el('div', 'sfv-head');
+    var gear = el('div', 'sfv-gear', '⚙'); gear.title = 'settings';
+    var x = el('div', 'sfv-x', '✕'); x.title = 'close';
+    var av = el('div', 'sfv-av');
+    var savedAv = lsGet(LS_AVATAR, '');
+    if (savedAv) av.style.backgroundImage = 'url(' + savedAv + ')'; else av.textContent = 'X';
+    av.title = 'click or drop an image to set Sifu\'s face';
+    head.appendChild(gear); head.appendChild(x); head.appendChild(av);
+    head.appendChild(el('div', 'sfv-name', 'SIFU XIBU'));
+    head.appendChild(el('div', 'sfv-sub', 'a signal from the Mother Tree'));
+    box.appendChild(head);
+
+    // avatar upload (click + drag-drop)
+    var fileIn = el('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.style.display = 'none';
+    box.appendChild(fileIn);
+    function setAvatar(dataUrl) { av.style.backgroundImage = 'url(' + dataUrl + ')'; av.textContent = ''; lsSet(LS_AVATAR, dataUrl); }
+    function readImg(file) { if (!file || !/^image\//.test(file.type)) return; var fr = new FileReader(); fr.onload = function () { setAvatar(fr.result); toast('🐕 face set'); }; fr.readAsDataURL(file); }
+    av.addEventListener('click', function () { fileIn.click(); });
+    fileIn.addEventListener('change', function () { readImg(fileIn.files && fileIn.files[0]); });
+    av.addEventListener('dragover', function (e) { e.preventDefault(); });
+    av.addEventListener('drop', function (e) { e.preventDefault(); readImg(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+
+    // log
+    var log = el('div', 'sfv-log'); box.appendChild(log);
+    function bubble(who, text) {
+      var b = el('div', 'sfv-b ' + who, text); log.appendChild(b); log.scrollTop = log.scrollHeight; return b;
+    }
+    function addMsg(who, text) { history.push({ who: who, text: text }); return bubble(who, text); }
+
+    // settings panel (persona dial + temperature + wishlist)
+    var cfg = el('div', 'sfv-cfg');
+    function dialRow(key, label) {
+      var row = el('div', 'sfv-row');
+      row.appendChild(el('label', null, label));
+      var r = el('input'); r.type = 'range'; r.min = 0; r.max = 100; r.value = dial[key];
+      var v = el('span', 'v', dial[key] + '%');
+      r.addEventListener('input', function () { dial[key] = Number(r.value); v.textContent = r.value + '%'; lsSet(LS_DIAL, JSON.stringify(clampDial(dial))); });
+      row.appendChild(r); row.appendChild(v); return row;
+    }
+    cfg.appendChild(el('div', null, 'Persona dial — how Sifu speaks:'));
+    cfg.appendChild(dialRow('lol', '😄 lol'));
+    cfg.appendChild(dialRow('wtf', '🌀 wtf'));
+    cfg.appendChild(dialRow('mystery', '🔮 mystery'));
+    cfg.appendChild(dialRow('soul', '💛 soul'));
+    var tRow = el('div', 'sfv-row');
+    tRow.appendChild(el('label', null, '🌡 temp'));
+    var tr = el('input'); tr.type = 'range'; tr.min = 0; tr.max = 1.5; tr.step = 0.1; tr.value = temperature;
+    var tv = el('span', 'v', temperature.toFixed(1));
+    tr.addEventListener('input', function () { temperature = Number(tr.value); tv.textContent = temperature.toFixed(1); lsSet(LS_TEMP, String(temperature)); });
+    tRow.appendChild(tr); tRow.appendChild(tv); cfg.appendChild(tRow);
+    var wishBtn = el('button', 'sfv-wish', '🌱 raise a wish in Sifu\'s voice');
+    wishBtn.addEventListener('click', function () {
+      var txt = prompt('A seed for the wishing tree, in Sifu\'s voice:');
+      if (!txt) return;
+      if (WISH && WISH.raise) {
+        WISH.raise(txt, { module: 'sifu-voicebox', why: 'raised in Sifu\'s voice', route: location.pathname, origin: 'sifu' });
+        toast('🌱 wish planted'); addMsg('sys', 'a wish was planted: ' + clip(txt, 80));
+      } else { toast('wishing tree not loaded here'); }
+    });
+    cfg.appendChild(wishBtn);
+    box.appendChild(cfg);
+    gear.addEventListener('click', function () { cfg.classList.toggle('on'); });
+
+    // input row
+    var inRow = el('div', 'sfv-in');
+    var ta = el('textarea'); ta.placeholder = 'ask Sifu…'; ta.rows = 1;
+    var mic = el('div', 'sfv-ic', '🎙'); mic.title = 'speak (transcribe)';
+    var spk = el('div', 'sfv-ic', '🔊'); spk.title = 'read Sifu\'s replies aloud';
+    var send = el('div', 'sfv-ic', '➤'); send.title = 'send';
+    inRow.appendChild(ta); inRow.appendChild(mic); inRow.appendChild(spk); inRow.appendChild(send);
+    box.appendChild(inRow);
+    document.body.appendChild(box);
+
+    // draggable (optional)
+    if (root.Draggable && root.Draggable.make) { try { root.Draggable.make(box, { key: 'sifu-voicebox', collapse: false }); } catch (e) {} }
+
+    function ask(text) {
+      text = String(text || '').trim(); if (!text || busy) return;
+      addMsg('you', text); ta.value = '';
+      busy = true; var think = bubble('sys', 'Sifu is listening…');
+      var payload = { text: foldContext(history, 8, text, dial), persona: persona, temperature: temperature };
+      fetch(base + '/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (think.parentNode) think.parentNode.removeChild(think);
+          var answer = (j && j.text) || '…the tree is quiet.';
+          addMsg('sifu', answer);
+          if (speakOn && CV && CV.speak) { try { CV.speak('sifu', answer); } catch (e) {} }
+        })
+        .catch(function () { if (think.parentNode) think.parentNode.removeChild(think); addMsg('sys', 'the bridge to the tree is down.'); })
+        .then(function () { busy = false; });
+    }
+
+    send.addEventListener('click', function () { ask(ta.value); });
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(ta.value); } });
+    ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(96, ta.scrollHeight) + 'px'; });
+    mic.addEventListener('click', function () {
+      if (!CV || !CV.listen || !CV.hasSTT) { toast('mic transcription unsupported here'); return; }
+      mic.classList.add('on');
+      CV.listen(function (t) { mic.classList.remove('on'); if (t) { ta.value = (ta.value ? ta.value + ' ' : '') + t; ta.focus(); } });
+    });
+    spk.addEventListener('click', function () { speakOn = !speakOn; spk.classList.toggle('on', speakOn); if (!speakOn && CV && CV.stop) CV.stop(); toast(speakOn ? '🔊 read-aloud on' : '🔊 off'); });
+
+    function open() { box.classList.add('sfv-on'); if (!history.length) addMsg('sifu', 'Welcome, cadet. 🐕 The bell is ringing. Ask, and we walk the path together.'); ta.focus(); }
+    function close() { box.classList.remove('sfv-on'); }
+    function toggle() { box.classList.contains('sfv-on') ? close() : open(); }
+    launch.addEventListener('click', toggle);
+    x.addEventListener('click', close);
+
+    if (opts.open) open();
+    return { open: open, close: close, toggle: toggle, say: function (t) { ask(t); }, el: box };
+  }
+
+  var API = { mount: mount, clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, DEFAULT_DIAL: DEFAULT_DIAL };
+  root.SifuVoicebox = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : this);
