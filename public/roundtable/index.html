@@ -121,6 +121,7 @@
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/handbeam.js?v=2"></script>
 <script src="/farmforge/lib/wristpalette.js?v=2"></script>
+<script src="/farmforge/lib/wristtouch.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
 <script src="/farmforge/lib/radio.js?v=8"></script>
 <script src="/farmforge/lib/termconsole.js?v=1"></script>
@@ -153,7 +154,9 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv,flying=false,EYE=1.5;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null;
+  // V2 (plan 50): left-wrist touch → dev sub-palette actions
+  function subSelect(id){if(id==='postfx'){if(env&&env.openUI)env.openUI();toast('👁 emission/exposure — full VR post-FX is V4');}else if(id==='settings'){if(devpanel)devpanel.toggle();else toast('🎛 settings');}else if(id==='diag'){toast('🩺 diagnostics — coming');}else toast('🔧 to develop');}
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -346,6 +349,7 @@
       if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],renderer:renderer,camera:function(){return camera;},toast:toast,
         items:[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'}],
         onSelect:paletteSelect});
+      if(window.WristTouch)wristtouch=WristTouch.mount(THREE,{renderer:renderer,chime:window.Chime,toast:toast,items:[{id:'postfx',e:'👁',label:'Post-FX'},{id:'settings',e:'🎛',label:'Settings'},{id:'diag',e:'🩺',label:'Diag'},{id:'dev',e:'🔧',label:'Dev'}],onSelect:subSelect});
       if(window.Guides)guides=Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
@@ -381,6 +385,7 @@
     if(handphysics)handphysics.update(dt);
     if(handinput)handinput.update();
     if(wristpalette)wristpalette.update();
+    if(wristtouch)wristtouch.update();
     if(mediapanel)mediapanel.update();
     if(radio)radio.update();
     if(termconsole)termconsole.update();
