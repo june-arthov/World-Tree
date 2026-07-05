@@ -395,9 +395,13 @@
   function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
   function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;}}
   function interp(dt){for(var id in peers){var p=peers[id];if(!p.g.visible)continue;Avatar.interpPeer(p,dt);}}
+  var _triedGuest=false;
   function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
-    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}
+      // resilient auth: a stale/expired vps_token is rejected — drop it and rejoin as a guest (world-tree rooms allow guests)
+      if(d.type==='auth-failed'){if(!_triedGuest&&d.reason!=='bad-room-password'){_triedGuest=true;try{localStorage.removeItem('vps_token');}catch(e){}toast('↻ joining as guest…');try{ws.close();}catch(e){}setTimeout(connectMP,300);}else toast('multiplayer unavailable ('+((d&&d.reason)||'auth')+')');return;}
+      var n=Net.parse(d);
       if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME)));}
       else if(n.kind==='joined'){myId=n.self;if(feed)feed.arrive();n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
