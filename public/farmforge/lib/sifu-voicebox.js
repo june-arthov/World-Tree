@@ -46,6 +46,11 @@
     for (var i = 0; i < quests.length; i++) if (!done[quests[i].id]) return quests[i];
     return null;
   }
+  // X3 council wire — format one triangle message as a feed line
+  function wireLine(m) {
+    if (!m) return '';
+    return (m.from || '?') + ' → ' + (m.to || 'all') + ': ' + clip(m.text, 240);
+  }
   // X5 speak-into-frame — parse Sifu's distilled "WHY: … | REALM: …" into a proposal
   var REALMS = ['cartograph', 'wayfare', 'fellowship', 'forge', 'dreamfield', 'sifu', 'foundation'];
   function parseProposal(text) {
@@ -69,7 +74,7 @@
 
   // ── node self-test ──
   if (typeof document === 'undefined') {
-    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, doneIdsFor: doneIdsFor, nextQuest: nextQuest, parseProposal: parseProposal, DEFAULT_DIAL: DEFAULT_DIAL };
+    var API0 = { clampDial: clampDial, normDial: normDial, deliveryHint: deliveryHint, foldContext: foldContext, clip: clip, doneIdsFor: doneIdsFor, nextQuest: nextQuest, parseProposal: parseProposal, wireLine: wireLine, DEFAULT_DIAL: DEFAULT_DIAL };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -101,7 +106,11 @@
       assert.strictEqual(pp.realm, 'forge');
       assert.strictEqual(parseProposal('WHY: tend the lore | REALM: nonsense').realm, 'sifu'); // unknown -> sifu
       assert.strictEqual(parseProposal('just a loose thought').why, 'just a loose thought');
-      console.log('sifu-voicebox self-test: 20/20 OK');
+      // X3 council wire
+      assert.strictEqual(wireLine({ from: 'merlin', to: 'all', text: 'hi' }), 'merlin → all: hi');
+      assert.strictEqual(wireLine({ from: 'deepseek', text: 'yo' }), 'deepseek → all: yo');
+      assert.strictEqual(wireLine(null), '');
+      console.log('sifu-voicebox self-test: 23/23 OK');
     }
     return;
   }
@@ -157,7 +166,20 @@
       '.sfv-row input[type=range]{flex:1;accent-color:#ff8a34;}',
       '.sfv-row .v{flex:0 0 34px;text-align:right;color:#ffcf4d;}',
       '.sfv-wish{width:100%;margin-top:8px;padding:8px;border-radius:9px;cursor:pointer;border:1px solid #ffcf4d;',
-      '  background:linear-gradient(#ffcf4d,#ff8a34);color:#160a02;font-weight:700;font-size:.78rem;}'
+      '  background:linear-gradient(#ffcf4d,#ff8a34);color:#160a02;font-weight:700;font-size:.78rem;}',
+      /* X3 council wire */
+      '.sfv-wire{display:none;flex-direction:column;border-top:1px solid rgba(120,180,255,.2);background:rgba(10,16,30,.4);}',
+      '.sfv-wire.on{display:flex;}',
+      '.sfv-status{display:flex;gap:10px;padding:7px 12px 4px;font-size:.66rem;color:#9fb0c8;flex-wrap:wrap;}',
+      '.sfv-status .d{display:inline-flex;align-items:center;gap:4px;}',
+      '.sfv-status .dot{width:7px;height:7px;border-radius:50%;background:#3a4658;}',
+      '.sfv-status .dot.live{background:#37e06a;box-shadow:0 0 6px #37e06a;}',
+      '.sfv-feed{max-height:140px;overflow-y:auto;padding:2px 12px 8px;display:flex;flex-direction:column;gap:4px;}',
+      '.sfv-fmsg{font-size:.72rem;line-height:1.35;color:#cdd8ea;}',
+      '.sfv-fmsg .frm{color:#8fd0ff;font-weight:700;}',
+      '.sfv-targets{display:flex;gap:5px;padding:4px 12px 8px;flex-wrap:wrap;}',
+      '.sfv-tgt{cursor:pointer;font-size:.66rem;padding:3px 8px;border-radius:10px;border:1px solid rgba(120,180,255,.3);color:#9fb0c8;background:rgba(120,180,255,.06);}',
+      '.sfv-tgt.on{background:#3a6ea5;color:#eaf3ff;border-color:#8fd0ff;}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -263,8 +285,60 @@
     var quest = el('div', 'sfv-ic', '🎯'); quest.title = 'set my next quest';
     var mic = el('div', 'sfv-ic', '🎙'); mic.title = 'speak (transcribe)';
     var spk = el('div', 'sfv-ic', '🔊'); spk.title = 'read Sifu\'s replies aloud';
+    var wire = el('div', 'sfv-ic', '📡'); wire.title = 'council wire — the live 3-AI channel';
     var send = el('div', 'sfv-ic', '➤'); send.title = 'send';
-    inRow.appendChild(ta); inRow.appendChild(quest); inRow.appendChild(mic); inRow.appendChild(spk); inRow.appendChild(send);
+    inRow.appendChild(ta); inRow.appendChild(quest); inRow.appendChild(mic); inRow.appendChild(spk); inRow.appendChild(wire); inRow.appendChild(send);
+    // X3 council wire — the live 3-AI channel, present in every Xibu box
+    var me = opts.ai || user || 'cadet';
+    var wireOn = false, wireSince = 0, wireTimer = null, wireTarget = 'all', wireSeen = {};
+    var wirePanel = el('div', 'sfv-wire');
+    var statusRow = el('div', 'sfv-status');
+    var feed = el('div', 'sfv-feed');
+    var targets = el('div', 'sfv-targets');
+    ['all', 'merlin', 'xibu', 'deepseek', 'fable'].forEach(function (t) {
+      var c = el('div', 'sfv-tgt' + (t === wireTarget ? ' on' : ''), '@' + t);
+      c.addEventListener('click', function () { wireTarget = t; for (var i = 0; i < targets.children.length; i++) targets.children[i].classList.remove('on'); c.classList.add('on'); ta.focus(); });
+      targets.appendChild(c);
+    });
+    wirePanel.appendChild(statusRow); wirePanel.appendChild(feed); wirePanel.appendChild(targets);
+    box.appendChild(wirePanel);
+
+    function renderStatus(ais) {
+      statusRow.innerHTML = '';
+      if (!ais || !ais.length) { statusRow.textContent = '…no heartbeats yet'; return; }
+      ais.forEach(function (a) {
+        var d = el('div', 'd'); d.appendChild(el('span', 'dot' + (a.alive ? ' live' : '')));
+        d.appendChild(document.createTextNode(a.ai)); statusRow.appendChild(d);
+      });
+    }
+    function feedMsg(m) {
+      if (!m || wireSeen[m.id]) return; wireSeen[m.id] = 1;
+      var line = el('div', 'sfv-fmsg');
+      line.appendChild(el('span', 'frm', (m.from || '?') + ' → ' + (m.to || 'all') + ': '));
+      line.appendChild(document.createTextNode(clip(m.text, 240)));
+      feed.appendChild(line); feed.scrollTop = feed.scrollHeight;
+    }
+    function wirePoll() {
+      if (!wireOn) return;
+      fetch(base + '/api/triangle/poll?ai=' + encodeURIComponent(me) + '&since=' + wireSince)
+        .then(function (r) { return r.json(); })
+        .then(function (j) { (j.msgs || []).forEach(feedMsg); if (j.lastId) wireSince = Math.max(wireSince, j.lastId); }).catch(function () {});
+      fetch(base + '/api/triangle/status').then(function (r) { return r.json(); }).then(function (j) { renderStatus(j.ais); }).catch(function () {});
+    }
+    function wireStart() { if (wireTimer) return; wirePoll(); wireTimer = setInterval(function () { if (wireOn && box.classList.contains('sfv-on')) wirePoll(); }, 4000); }
+    function wireStop() { if (wireTimer) { clearInterval(wireTimer); wireTimer = null; } }
+    function sendWire(text) {
+      text = String(text || '').trim(); if (!text) return; ta.value = '';
+      fetch(base + '/api/triangle/say', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: me, to: wireTarget, text: text, type: 'message' }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { feedMsg({ id: (j && j.id) || Date.now(), from: me, to: wireTarget, text: text }); }).catch(function () {});
+    }
+    wire.addEventListener('click', function () {
+      wireOn = !wireOn; wire.classList.toggle('on', wireOn); wirePanel.classList.toggle('on', wireOn);
+      ta.placeholder = wireOn ? ('📡 to @' + wireTarget + '…') : 'ask Sifu…';
+      if (wireOn) wireStart();
+    });
+
     box.appendChild(inRow);
     document.body.appendChild(box);
 
@@ -288,8 +362,9 @@
         .then(function () { busy = false; });
     }
 
-    send.addEventListener('click', function () { ask(ta.value); });
-    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(ta.value); } });
+    function dispatch() { if (wireOn) sendWire(ta.value); else ask(ta.value); }
+    send.addEventListener('click', dispatch);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); dispatch(); } });
     ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(96, ta.scrollHeight) + 'px'; });
     mic.addEventListener('click', function () {
       if (!CV || !CV.listen || !CV.hasSTT) { toast('mic transcription unsupported here'); return; }
@@ -355,8 +430,8 @@
         .catch(function () { if (think.parentNode) think.parentNode.removeChild(think); addMsg('sys', 'the tree is quiet.'); busy = false; });
     });
 
-    function open() { box.classList.add('sfv-on'); if (!history.length) addMsg('sifu', 'Welcome, cadet. 🐕 The bell is ringing. Ask, and we walk the path together.'); ta.focus(); }
-    function close() { box.classList.remove('sfv-on'); }
+    function open() { box.classList.add('sfv-on'); if (!history.length) addMsg('sifu', 'Welcome, cadet. 🐕 The bell is ringing. Ask, and we walk the path together.'); if (wireOn) wireStart(); ta.focus(); }
+    function close() { box.classList.remove('sfv-on'); wireStop(); }
     function toggle() { box.classList.contains('sfv-on') ? close() : open(); }
     launch.addEventListener('click', toggle);
     x.addEventListener('click', close);
