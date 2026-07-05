@@ -120,7 +120,7 @@
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/handbeam.js?v=2"></script>
-<script src="/farmforge/lib/wristpalette.js?v=2"></script>
+<script src="/farmforge/lib/wristpalette.js?v=3"></script>
 <script src="/farmforge/lib/wristtouch.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
 <script src="/farmforge/lib/radio.js?v=8"></script>
@@ -385,6 +385,8 @@
     if(handphysics)handphysics.update(dt);
     if(handinput)handinput.update();
     if(wristpalette)wristpalette.update();
+    // hover-indicate the wrist node: highlight it when either controller points at it (expanded hit target)
+    if(wristpalette&&wristpalette.setHover&&renderer.xr.isPresenting){var _hov=false;for(var _ci=0;_ci<xrCtrls.length;_ci++){var _c=xrCtrls[_ci];if(!_c)continue;_tm.identity().extractRotation(_c.matrixWorld);_hray.ray.origin.setFromMatrixPosition(_c.matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);if(wristpalette.hitTest(_hray)){_hov=true;break;}}wristpalette.setHover(_hov);}
     if(wristtouch)wristtouch.update();
     if(mediapanel)mediapanel.update();
     if(radio)radio.update();

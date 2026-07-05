@@ -70,15 +70,19 @@
       x.fillStyle = 'rgba(8,20,30,.9)'; x.beginPath(); x.arc(64,64,58,0,Math.PI*2); x.fill();
       x.strokeStyle = '#6fd8ff'; x.lineWidth = 5; x.stroke();
       x.font = '60px serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('✋', 64, 66);
-      button = new THREE.Mesh(new THREE.CircleGeometry(.035, 24), new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, depthTest:false, side:THREE.DoubleSide }));
+      button = new THREE.Mesh(new THREE.CircleGeometry(.053, 24), new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, opacity:0.92, depthTest:false, side:THREE.DoubleSide }));
       button.position.set(0, 0.04, 0.06);   // on the back of the wrist
       button.userData = { wristpalette:true }; button.renderOrder = 6;
       opts.host.add(button);
     }
-    function hitButton(raycaster){ if (!button || !raycaster) return false; var h = raycaster.intersectObject(button, false); if (h && h.length){ open(); return true; } return false; }
+    // pure hit test (no side effect) — used for both hover-indicate and select
+    function hitTest(raycaster){ if (!button || !raycaster) return false; var h = raycaster.intersectObject(button, false); return !!(h && h.length); }
+    function hitButton(raycaster){ if (hitTest(raycaster)){ open(); return true; } return false; }
+    var _hov = false;
+    function setHover(on){ if (!button || on === _hov) return; _hov = on; button.scale.setScalar(on ? 1.35 : 1); if (button.material) button.material.opacity = on ? 1 : 0.92; if (on) buzz(0.2, 15); }
     function update(){ if (button && opts.camera){ var c = opts.camera(); if (c) button.lookAt(c.getWorldPosition(new THREE.Vector3())); } }
 
-    return { toggle: toggle, open: open, close: close, hitButton: hitButton, update: update, el: el, button: button };
+    return { toggle: toggle, open: open, close: close, hitButton: hitButton, hitTest: hitTest, setHover: setHover, update: update, el: el, button: button };
   }
 
   var API = { mount: mount, stepIdx: stepIdx };
