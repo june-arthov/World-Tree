@@ -115,11 +115,9 @@
       '<button data-a="fit">🧲 Fit all on-screen</button>' +
       '<button data-a="reset">🔄 Refresh layout (defaults)</button>' +
       '<button data-a="save">💾 Save layout</button>' +
-      '<button data-a="restore">♻ Restore layout</button>' +
       '<div class="sep"></div>' +
-      '<div class="hd">✎ Compose (soon)</div>' +
-      '<button data-a="wish">🌱 Wish a UI change</button>' +
-      '<div class="soon">upgrade · theme · properties — coming</div>';
+      '<button data-a="compose">✎ Compose UI… (opacity · panels · layouts)</button>' +
+      '<button data-a="wish">🌱 Wish a UI change</button>';
     document.body.appendChild(btn); document.body.appendChild(menu);
 
     function showAt(x, y) { menu.classList.add('on'); var r = menu.getBoundingClientRect(); var c = clampPos({ left: x, top: y }, vw(), vh(), Math.max(r.width, r.height) + 8 || 60); menu.style.left = c.left + 'px'; menu.style.top = c.top + 'px'; }
@@ -136,7 +134,7 @@
       if (a === 'fit') { var n = clampAll(); toast(n ? ('🧲 pulled ' + n + ' panel(s) back') : '✓ all panels on-screen'); }
       else if (a === 'reset') { if (confirm('Refresh layout — reset every panel to its default position?')) resetLayout(); }
       else if (a === 'save') { var nm = prompt('Save this layout as:', 'default'); if (nm) { saveLayout(nm.trim() || 'default'); toast('💾 layout saved'); } }
-      else if (a === 'restore') { var nm2 = prompt('Restore which saved layout?', 'default'); if (nm2) { if (!restoreLayout(nm2.trim() || 'default')) toast('no saved layout «' + nm2 + '»'); } }
+      else if (a === 'compose') { openComposer(); }
       else if (a === 'wish') { wishUi(); }
     });
     return menu;
@@ -154,8 +152,69 @@
       .then(function () { toast('🌱 UI wish planted'); }).catch(function () { toast('wish failed'); });
   }
 
+  // ── UI composer: HUD opacity · panel show/hide · saved layouts ──
+  var PANELS = [['#wt-tabs', 'Tabs'], ['#dt-mobile-bar', 'Keys / paste bar'], ['#dt-gauges', 'SIGNALS'], ['#dt-pod', 'Tool pod']];
+  function eachEl(sel, fn) { try { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); } catch (e) {} }
+  function applyHudOpacity(v) {
+    v = Math.max(0.35, Math.min(1, parseFloat(v) || 1));
+    SELECTORS.forEach(function (sel) { eachEl(sel, function (el) { el.style.opacity = v < 1 ? v : ''; }); });
+    try { localStorage.setItem('dt-hud-op', String(v)); } catch (e) {}
+    return v;
+  }
+  function visKey(sel) { return 'dt-vis-' + sel.replace(/[^a-z0-9]/gi, ''); }
+  function applyPanelVis(sel, on) { eachEl(sel, function (el) { el.style.display = on ? '' : 'none'; }); try { localStorage.setItem(visKey(sel), on ? '1' : '0'); } catch (e) {} }
+  function isPanelOn(sel) { try { return localStorage.getItem(visKey(sel)) !== '0'; } catch (e) { return true; } }
+  function savedLayoutNames() { var out = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('devterm-layout-') === 0) out.push(k.slice(15)); } return out; }
+
+  var composer = null;
+  function openComposer() {
+    if (!composer) {
+      var cs = document.createElement('style');
+      cs.textContent = [
+        '#dt-composer{position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2147483647;width:min(320px,92vw);max-height:74vh;overflow:auto;',
+        '  background:rgba(16,18,26,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,225,77,.35);',
+        '  border-radius:13px;box-shadow:0 16px 50px rgba(0,0,0,.65);color:#ffe8d2;font-family:system-ui,sans-serif;font-size:13px;}',
+        '#dt-composer .ch{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;cursor:grab;border-bottom:1px solid rgba(255,255,255,.08);}',
+        '#dt-composer .ch b{color:#ffe14d;letter-spacing:1px;} #dt-composer .cx{cursor:pointer;color:#8a93a6;}',
+        '#dt-composer .cs{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06);}',
+        '#dt-composer .cs h5{margin:0 0 7px;font-size:10px;letter-spacing:1px;color:#8a93a6;text-transform:uppercase;}',
+        '#dt-composer .rw{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0;}',
+        '#dt-composer input[type=range]{flex:1;accent-color:#ffe14d;}',
+        '#dt-composer .lay{display:flex;gap:6px;align-items:center;margin:4px 0;}',
+        '#dt-composer .lay .nm{flex:1;color:#cfe9ff;}',
+        '#dt-composer button{cursor:pointer;background:rgba(255,225,77,.14);border:1px solid rgba(255,225,77,.4);color:#ffe14d;border-radius:7px;padding:5px 9px;font-size:12px;}',
+        '#dt-composer button.del{background:rgba(255,90,133,.14);border-color:rgba(255,90,133,.5);color:#ff9ab0;}',
+        '#dt-composer input[type=text]{flex:1;min-width:0;background:rgba(14,14,20,.6);border:1px solid rgba(255,225,77,.3);color:#ffe14d;border-radius:7px;padding:6px 8px;font-size:12px;}',
+        '#dt-composer label.tg{display:flex;align-items:center;gap:7px;cursor:pointer;color:#cfe9ff;margin:5px 0;}'
+      ].join('');
+      document.head.appendChild(cs);
+      composer = document.createElement('div'); composer.id = 'dt-composer';
+      document.body.appendChild(composer);
+    }
+    var opNow = 1; try { opNow = parseFloat(localStorage.getItem('dt-hud-op')) || 1; } catch (e) {}
+    var vis = PANELS.map(function (p) { return '<label class="tg"><input type="checkbox" data-vis="' + p[0] + '"' + (isPanelOn(p[0]) ? ' checked' : '') + '> ' + p[1] + '</label>'; }).join('');
+    var lays = savedLayoutNames();
+    var laysHtml = lays.length ? lays.map(function (n) { return '<div class="lay"><span class="nm">' + n.replace(/[<>]/g, '') + '</span><button data-load="' + n + '">load</button><button class="del" data-del="' + n + '">✕</button></div>'; }).join('') : '<div style="color:#6a7385;font-size:12px">no saved layouts yet</div>';
+    composer.innerHTML =
+      '<div class="ch"><b>✎ COMPOSE UI</b><span class="cx" title="close">✕</span></div>' +
+      '<div class="cs"><h5>HUD opacity</h5><div class="rw"><span>👻</span><input id="dt-op" type="range" min="0.35" max="1" step="0.05" value="' + opNow + '"><span id="dt-opv">' + Math.round(opNow * 100) + '%</span></div></div>' +
+      '<div class="cs"><h5>Show / hide panels</h5>' + vis + '</div>' +
+      '<div class="cs"><h5>Layouts</h5>' + laysHtml + '<div class="lay" style="margin-top:8px"><input type="text" id="dt-lay-name" placeholder="name this layout" maxlength="24"><button id="dt-lay-save">💾 save</button></div></div>';
+    composer.style.display = 'block';
+    composer.querySelector('.cx').onclick = function () { composer.style.display = 'none'; };
+    var op = composer.querySelector('#dt-op'), opv = composer.querySelector('#dt-opv');
+    op.oninput = function () { applyHudOpacity(op.value); opv.textContent = Math.round(op.value * 100) + '%'; };
+    Array.prototype.forEach.call(composer.querySelectorAll('[data-vis]'), function (cb) { cb.onchange = function () { applyPanelVis(cb.getAttribute('data-vis'), cb.checked); }; });
+    Array.prototype.forEach.call(composer.querySelectorAll('[data-load]'), function (b) { b.onclick = function () { restoreLayout(b.getAttribute('data-load')); }; });
+    Array.prototype.forEach.call(composer.querySelectorAll('[data-del]'), function (b) { b.onclick = function () { try { localStorage.removeItem('devterm-layout-' + b.getAttribute('data-del')); } catch (e) {} openComposer(); }; });
+    composer.querySelector('#dt-lay-save').onclick = function () { var n = (composer.querySelector('#dt-lay-name').value || '').trim(); if (!n) { toast('name it first'); return; } saveLayout(n); toast('💾 saved «' + n + '»'); openComposer(); };
+    var ch = composer.querySelector('.ch'); if (window.__dtDrag) window.__dtDrag(composer, ch, 'dt_composer_pos');
+  }
+
   function mount() {
     ensureMenu();
+    // apply saved HUD opacity + panel visibility once panels have mounted
+    setTimeout(function () { try { var o = localStorage.getItem('dt-hud-op'); if (o) applyHudOpacity(o); } catch (e) {} PANELS.forEach(function (p) { if (!isPanelOn(p[0])) applyPanelVis(p[0], false); }); }, 1600);
     // clamp on load (panels mount async), on resize, and on orientation change
     [500, 1500, 3000].forEach(function (d) { setTimeout(clampAll, d); });
     var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(clampAll, 150); });
@@ -163,5 +222,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 
-  root.DevtermLayout = { clampAll: clampAll, clampPos: clampPos, needsClamp: needsClamp, isLayoutKey: isLayoutKey, resetLayout: resetLayout, saveLayout: saveLayout, restoreLayout: restoreLayout };
+  root.DevtermLayout = { clampAll: clampAll, clampPos: clampPos, needsClamp: needsClamp, isLayoutKey: isLayoutKey, resetLayout: resetLayout, saveLayout: saveLayout, restoreLayout: restoreLayout, openComposer: openComposer, applyHudOpacity: applyHudOpacity };
 })(typeof window !== 'undefined' ? window : globalThis);
