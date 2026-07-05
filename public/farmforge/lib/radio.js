@@ -50,7 +50,7 @@
     // link-out. CDN sends no CORS header, so it plays in a plain <audio> but can't feed the analyser
     // (and wiring a non-CORS element through WebAudio would MUTE it) -> cors:false = stream + decorative
     // waveform. link kept as the human source / error fallback.
-    if (!stations.length) stations.push({ title:'North Star Compass', src:'https://cdn1.suno.ai/878b521d-24cd-4aea-88fe-4b8e29eb5306.mp3', kind:'audio', cors:false, link:'https://suno.com/s/wbPcu22tJKqVWRTH' });
+    if (!stations.length) stations.push({ title:'Round Table — AETHER PUNK', src:'https://audiopipe.suno.ai/?item_id=90f5d113-121a-4846-b50f-d4a568431118&transport=bus', kind:'audio', cors:false, link:'https://suno.com/s/n7tZrd9YK1vV2D7h' });
     var idx = 0, playing = false;
 
     // ── audio/video element + Web Audio graph (crossOrigin set per-station in load(), NOT here) ──
