@@ -157,6 +157,7 @@
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null;
   // V2 (plan 50): left-wrist touch → dev sub-palette actions
   function subSelect(id){if(id==='postfx'){if(env&&env.openUI)env.openUI();toast('👁 emission/exposure — full VR post-FX is V4');}else if(id==='settings'){if(devpanel)devpanel.toggle();else toast('🎛 settings');}else if(id==='diag'){toast('🩺 diagnostics — coming');}else toast('🔧 to develop');}
+  var _wpHover=false;   // is a controller currently pointing at the wrist node? (A activates it)
   // spawn a world-space object in front of the viewer (so VR panels land where you're looking, not a fixed anchor)
   function placeInFront(obj,dist,h){if(!obj||!camera)return;var cp=camera.getWorldPosition(new THREE.Vector3());var dir=camera.getWorldDirection(new THREE.Vector3());dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();obj.position.set(cp.x+dir.x*(dist||1.5),(h!=null?h:cp.y),cp.z+dir.z*(dist||1.5));}
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
@@ -393,7 +394,7 @@
     if(handinput)handinput.update();
     if(wristpalette)wristpalette.update();
     // hover-indicate the wrist node: highlight it when either controller points at it (expanded hit target)
-    if(wristpalette&&wristpalette.setHover&&renderer.xr.isPresenting){var _hov=false;for(var _ci=0;_ci<xrCtrls.length;_ci++){var _c=xrCtrls[_ci];if(!_c)continue;_tm.identity().extractRotation(_c.matrixWorld);_hray.ray.origin.setFromMatrixPosition(_c.matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);if(wristpalette.hitTest(_hray)){_hov=true;break;}}wristpalette.setHover(_hov);}
+    if(wristpalette&&wristpalette.setHover&&renderer.xr.isPresenting){_wpHover=false;for(var _ci=0;_ci<xrCtrls.length;_ci++){var _c=xrCtrls[_ci];if(!_c)continue;_tm.identity().extractRotation(_c.matrixWorld);_hray.ray.origin.setFromMatrixPosition(_c.matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);if(wristpalette.hitTest(_hray)){_wpHover=true;break;}}wristpalette.setHover(_wpHover);}else _wpHover=false;
     if(wristtouch)wristtouch.update();
     if(mediapanel)mediapanel.update();
     if(radio)radio.update();
@@ -465,7 +466,7 @@
   function xrButtons(){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;
     for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad||!src.gamepad.buttons)continue;
       var b=src.gamepad.buttons,hand=src.handedness||('h'+i),ctrl=xrCtrls[i];
-      _edge(hand+'-A',!!(b[4]&&b[4].pressed),(function(c){return function(){if(c&&_ray){_tm.identity().extractRotation(c.matrixWorld);_ray.ray.origin.setFromMatrixPosition(c.matrixWorld);_ray.ray.direction.set(0,0,-1).applyMatrix4(_tm);selectRay();}};})(ctrl));
+      _edge(hand+'-A',!!(b[4]&&b[4].pressed),(function(c){return function(){if(_wpHover&&wristpalette){wristpalette.toggle();return;}if(c&&_ray){_tm.identity().extractRotation(c.matrixWorld);_ray.ray.origin.setFromMatrixPosition(c.matrixWorld);_ray.ray.direction.set(0,0,-1).applyMatrix4(_tm);selectRay();}};})(ctrl));
       _edge(hand+'-B',!!(b[5]&&b[5].pressed),function(){if(wristpalette)wristpalette.toggle();});
     }}
 
