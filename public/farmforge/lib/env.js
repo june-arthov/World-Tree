@@ -36,7 +36,7 @@
     if (typeof document === 'undefined' || !THREE || !renderer || !scene) return null;
 
     var pmrem = null, sky = null, curTex = null, curEnv = null;
-    var state = { theme: opts.theme || 'field', rotation: 0, exposure: renderer.toneMappingExposure || 1, intensity: 1, bgVisible: true };
+    var state = { theme: opts.theme || 'field', rotation: 0, exposure: renderer.toneMappingExposure || 1, intensity: 1, bgVisible: true, emission: 1 };
 
     function getPmrem(){ if (!pmrem){ pmrem = new THREE.PMREMGenerator(renderer); pmrem.compileEquirectangularShader(); } return pmrem; }
 
@@ -93,6 +93,15 @@
     function setRotation(deg){ state.rotation = clamp(deg, -360, 360); ensureSky(); sky.rotation.y = state.rotation * Math.PI / 180; }
     function setExposure(v){ state.exposure = clamp(v, 0.2, 3); renderer.toneMappingExposure = state.exposure; }
     function setEnvIntensity(v){ state.intensity = clamp(v, 0, 3); applyIntensity(); }
+    // VR-safe "post-FX": boost emissive materials so they read as glow WITHOUT an EffectComposer
+    // (which WebXR can't run). The cheap emission-layers win of plan 50 V4; true VR bloom is R&D.
+    function setEmission(v){ state.emission = clamp(v, 0, 4);
+      scene.traverse(function(o){ var m = o && o.material; if (!m) return; var arr = Array.isArray(m) ? m : [m];
+        for (var i=0;i<arr.length;i++){ var mat = arr[i]; if (!mat || !mat.emissive) continue;
+          if (mat._baseEmis == null) mat._baseEmis = ('emissiveIntensity' in mat) ? mat.emissiveIntensity : 1;
+          mat.emissiveIntensity = mat._baseEmis * state.emission; mat.needsUpdate = true;
+        } });
+    }
     function setBackgroundVisible(b){ state.bgVisible = !!b; ensureSky(); sky.visible = state.bgVisible; }
 
     function done(url){ if (url && url.indexOf('blob:') === 0){ try { URL.revokeObjectURL(url); } catch(e){} } }
@@ -156,6 +165,7 @@
         '<div class="row">Rotation <span class="val" id="wt-env-rv">0°</span><input type="range" id="wt-env-rot" min="0" max="360" value="0"></div>' +
         '<div class="row">Exposure / emission <span class="val" id="wt-env-ev">1.0</span><input type="range" id="wt-env-exp" min="0.2" max="3" step="0.05" value="1"></div>' +
         '<div class="row">IBL strength <span class="val" id="wt-env-iv">1.0</span><input type="range" id="wt-env-int" min="0" max="3" step="0.05" value="1"></div>' +
+        '<div class="row">✨ Emission glow (VR post-FX) <span class="val" id="wt-env-emv">1.0</span><input type="range" id="wt-env-em" min="0" max="4" step="0.1" value="1"></div>' +
         '<div class="row"><label style="cursor:pointer"><input type="checkbox" id="wt-env-bg" checked> show sky background</label></div>' +
         '<div class="row" style="font-size:10px;color:#6a8299">post-FX (bloom/fisheye/chroma) live in the 👁 View panel · IBL rotation is fixed to the dome</div>';
       document.body.appendChild(p);
@@ -174,6 +184,7 @@
       var rot = p.querySelector('#wt-env-rot'); rot.addEventListener('input', function(){ setRotation(+rot.value); p.querySelector('#wt-env-rv').textContent = rot.value + '°'; });
       var exp = p.querySelector('#wt-env-exp'); exp.addEventListener('input', function(){ setExposure(+exp.value); p.querySelector('#wt-env-ev').textContent = (+exp.value).toFixed(2); });
       var inten = p.querySelector('#wt-env-int'); inten.addEventListener('input', function(){ setEnvIntensity(+inten.value); p.querySelector('#wt-env-iv').textContent = (+inten.value).toFixed(2); });
+      var emi = p.querySelector('#wt-env-em'); if (emi) emi.addEventListener('input', function(){ setEmission(+emi.value); p.querySelector('#wt-env-emv').textContent = (+emi.value).toFixed(1); });
       var bg = p.querySelector('#wt-env-bg'); bg.addEventListener('change', function(){ setBackgroundVisible(bg.checked); });
       ui = { el: p, open: function(){ p.classList.add('show'); }, close: function(){ p.classList.remove('show'); }, toggle: function(){ p.classList.toggle('show'); } };
       return ui;
@@ -181,12 +192,13 @@
     function openUI(){ (ui || mountUI({})).open(); }
 
     // serialize the shareable env state; apply a peer's state (no re-broadcast); sync the panel sliders
-    function serialize(){ return { theme: state.theme, hdri: lastHdriUrl, rotation: state.rotation, exposure: state.exposure, intensity: state.intensity, bg: state.bgVisible }; }
+    function serialize(){ return { theme: state.theme, hdri: lastHdriUrl, rotation: state.rotation, exposure: state.exposure, intensity: state.intensity, bg: state.bgVisible, emission: state.emission }; }
     function refreshUI(){ if (!ui || !ui.el) return; var q = function(s){ return ui.el.querySelector(s); }; try {
       var r = q('#wt-env-rot'); if (r){ r.value = state.rotation; q('#wt-env-rv').textContent = Math.round(state.rotation) + '°'; }
       var e = q('#wt-env-exp'); if (e){ e.value = state.exposure; q('#wt-env-ev').textContent = state.exposure.toFixed(2); }
       var it = q('#wt-env-int'); if (it){ it.value = state.intensity; q('#wt-env-iv').textContent = state.intensity.toFixed(2); }
       var bg = q('#wt-env-bg'); if (bg) bg.checked = state.bgVisible;
+      var em = q('#wt-env-em'); if (em){ em.value = state.emission; q('#wt-env-emv').textContent = state.emission.toFixed(1); }
       Array.prototype.forEach.call(ui.el.querySelectorAll('.presets button'), function(b){ b.classList.toggle('on', b.dataset.th === state.theme); });
     } catch(_){} }
     function applyRemote(s){ if (!s) return;
@@ -195,12 +207,13 @@
       if (s.exposure != null) setExposure(+s.exposure);
       if (s.intensity != null) setEnvIntensity(+s.intensity);
       if (s.bg != null) setBackgroundVisible(!!s.bg);
+      if (s.emission != null) setEmission(+s.emission);
       refreshUI();
     }
 
     return {
       setTheme: setTheme, loadURL: loadURL, loadFile: loadFile, serialize: serialize, applyRemote: applyRemote,
-      setRotation: setRotation, setExposure: setExposure, setEnvIntensity: setEnvIntensity, setBackgroundVisible: setBackgroundVisible,
+      setRotation: setRotation, setExposure: setExposure, setEnvIntensity: setEnvIntensity, setBackgroundVisible: setBackgroundVisible, setEmission: setEmission,
       mountUI: mountUI, openUI: openUI, state: state,
       get texture(){ return curTex; }, get sky(){ return sky; },
       dispose: function(){ try { if (pmrem) pmrem.dispose(); if (curTex&&curTex.dispose) curTex.dispose(); if (curEnv&&curEnv.dispose) curEnv.dispose(); if (sky){ scene.remove(sky); } } catch(e){} }
