@@ -13,7 +13,7 @@ const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: author
 // plan 41 — TWO MODES: which object-sync kinds a GUEST may emit. Ephemeral-social only (the Golden
 // Thread feed + egg-found tombstones = look/hear/learn/play); authoring shared structure
 // (portal/seed/node/wire/wallitem/wishball/blendscene/radio/skynode/lightnode…) requires sign-in.
-const GUEST_OBJECT_KINDS = { feedevt: 1, eggdone: 1, skynode: 1 };   // skynode = the SkyGraph open co-edit sandbox (data-only, Mark's share-first tool)
+const GUEST_OBJECT_KINDS = { feedevt: 1, eggdone: 1, skynode: 1, env: 1 };   // skynode = SkyGraph co-edit sandbox; env = shared room sky (data-only url+params, low-risk ambient consistency)
 function _guestObjectOK(od) { return !!(od && GUEST_OBJECT_KINDS[od.kind]); }
 const _liveSaveTimers = Object.create(null);
 function _liveMap(ROOMS_DIR, slug) {

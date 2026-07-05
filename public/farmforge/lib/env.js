@@ -30,6 +30,9 @@
     THREE = THREE || root.THREE;
     var renderer = opts.renderer, scene = opts.scene;
     var toast = opts.toast || function(m){ try { console.log('[env]', m); } catch(e){} };
+    var uploadFn = opts.upload || null;    // (file)->Promise<url> : upload the sky so peers can load it
+    var onSave = opts.onSave || null;      // (state)->void      : broadcast/persist the env for everyone
+    var lastHdriUrl = opts.hdrUrl || null; // the last real (non-blob) sky URL — what we share
     if (typeof document === 'undefined' || !THREE || !renderer || !scene) return null;
 
     var pmrem = null, sky = null, curTex = null, curEnv = null;
@@ -94,6 +97,7 @@
 
     function done(url){ if (url && url.indexOf('blob:') === 0){ try { URL.revokeObjectURL(url); } catch(e){} } }
     function loadURL(url, ext){
+      if (url && url.indexOf('blob:') !== 0) lastHdriUrl = url;   // remember shareable URLs (not local blobs)
       ext = (ext || (url.split('?')[0].split('.').pop() || '')).toLowerCase();
       if (ext === 'hdr'){
         if (!THREE.RGBELoader){ toast('RGBELoader missing — using gradient'); return setTheme(state.theme); }
@@ -148,6 +152,7 @@
           '<button data-th="field">🌅 Field</button><button data-th="dusk">🌆 Dusk</button><button data-th="void">🌌 Void</button>' +
         '</div>' +
         '<div class="row"><button class="up" id="wt-env-up">⬆ Upload HDRI / image (.hdr .jpg .png)</button></div>' +
+        (onSave ? '<div class="row"><button class="up" id="wt-env-save" style="background:#10240f;color:#ffe14d;border-color:#4a6a2c">💾 Save sky for everyone (now + future)</button></div>' : '') +
         '<div class="row">Rotation <span class="val" id="wt-env-rv">0°</span><input type="range" id="wt-env-rot" min="0" max="360" value="0"></div>' +
         '<div class="row">Exposure / emission <span class="val" id="wt-env-ev">1.0</span><input type="range" id="wt-env-exp" min="0.2" max="3" step="0.05" value="1"></div>' +
         '<div class="row">IBL strength <span class="val" id="wt-env-iv">1.0</span><input type="range" id="wt-env-int" min="0" max="3" step="0.05" value="1"></div>' +
@@ -160,8 +165,12 @@
       Array.prototype.forEach.call(p.querySelectorAll('.presets button'), function(b){ b.addEventListener('click', function(){ setTheme(b.dataset.th); syncPresets(); }); });
       p.querySelector('#wt-env-up').addEventListener('click', function(){
         var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.hdr,.jpg,.jpeg,.png,.webp';
-        inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (f) loadFile(f); }; inp.click();
+        inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return;
+          if (uploadFn){ toast('⬆ uploading sky…'); Promise.resolve(uploadFn(f)).then(function(url){ if (url){ loadURL(url); if (onSave) onSave(serialize()); } else { toast('upload failed — showing locally'); loadFile(f); } }).catch(function(){ toast('upload failed — showing locally'); loadFile(f); }); }
+          else { loadFile(f); }
+        }; inp.click();
       });
+      var sv = p.querySelector('#wt-env-save'); if (sv && onSave) sv.addEventListener('click', function(){ onSave(serialize()); toast('💾 sky saved for the room'); });
       var rot = p.querySelector('#wt-env-rot'); rot.addEventListener('input', function(){ setRotation(+rot.value); p.querySelector('#wt-env-rv').textContent = rot.value + '°'; });
       var exp = p.querySelector('#wt-env-exp'); exp.addEventListener('input', function(){ setExposure(+exp.value); p.querySelector('#wt-env-ev').textContent = (+exp.value).toFixed(2); });
       var inten = p.querySelector('#wt-env-int'); inten.addEventListener('input', function(){ setEnvIntensity(+inten.value); p.querySelector('#wt-env-iv').textContent = (+inten.value).toFixed(2); });
@@ -171,8 +180,26 @@
     }
     function openUI(){ (ui || mountUI({})).open(); }
 
+    // serialize the shareable env state; apply a peer's state (no re-broadcast); sync the panel sliders
+    function serialize(){ return { theme: state.theme, hdri: lastHdriUrl, rotation: state.rotation, exposure: state.exposure, intensity: state.intensity, bg: state.bgVisible }; }
+    function refreshUI(){ if (!ui || !ui.el) return; var q = function(s){ return ui.el.querySelector(s); }; try {
+      var r = q('#wt-env-rot'); if (r){ r.value = state.rotation; q('#wt-env-rv').textContent = Math.round(state.rotation) + '°'; }
+      var e = q('#wt-env-exp'); if (e){ e.value = state.exposure; q('#wt-env-ev').textContent = state.exposure.toFixed(2); }
+      var it = q('#wt-env-int'); if (it){ it.value = state.intensity; q('#wt-env-iv').textContent = state.intensity.toFixed(2); }
+      var bg = q('#wt-env-bg'); if (bg) bg.checked = state.bgVisible;
+      Array.prototype.forEach.call(ui.el.querySelectorAll('.presets button'), function(b){ b.classList.toggle('on', b.dataset.th === state.theme); });
+    } catch(_){} }
+    function applyRemote(s){ if (!s) return;
+      if (s.hdri){ lastHdriUrl = s.hdri; loadURL(s.hdri); } else if (s.theme){ setTheme(s.theme); }
+      if (s.rotation != null) setRotation(+s.rotation);
+      if (s.exposure != null) setExposure(+s.exposure);
+      if (s.intensity != null) setEnvIntensity(+s.intensity);
+      if (s.bg != null) setBackgroundVisible(!!s.bg);
+      refreshUI();
+    }
+
     return {
-      setTheme: setTheme, loadURL: loadURL, loadFile: loadFile,
+      setTheme: setTheme, loadURL: loadURL, loadFile: loadFile, serialize: serialize, applyRemote: applyRemote,
       setRotation: setRotation, setExposure: setExposure, setEnvIntensity: setEnvIntensity, setBackgroundVisible: setBackgroundVisible,
       mountUI: mountUI, openUI: openUI, state: state,
       get texture(){ return curTex; }, get sky(){ return sky; },

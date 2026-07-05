@@ -100,7 +100,7 @@
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/vendor/RGBELoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
-<script src="/farmforge/lib/env.js?v=2"></script>
+<script src="/farmforge/lib/env.js?v=3"></script>
 <script src="/farmforge/lib/lens.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=3"></script>
 <script src="/farmforge/lib/mindmap.js?v=2"></script>
@@ -167,7 +167,10 @@
     clock=new THREE.Clock();vel=new THREE.Vector3();_tv=new THREE.Vector3();_ray=new THREE.Raycaster();_hray=new THREE.Raycaster();_tm=new THREE.Matrix4();
     scene.add(new THREE.AmbientLight(0xb0c4de,.5));
     var key=new THREE.DirectionalLight(0xfff4e0,.8);key.position.set(6,10,4);scene.add(key);
-    if(window.Env){env=Env.mount(THREE,{renderer:renderer,scene:scene,theme:'field',toast:toast});env.mountUI({toast:toast});}
+    if(window.Env){env=Env.mount(THREE,{renderer:renderer,scene:scene,theme:'field',toast:toast,
+      upload:function(f){return uploadSky(f);},
+      onSave:function(st){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('add',{id:'env-'+SCAPE,kind:'env',theme:st.theme,hdri:st.hdri,rotation:st.rotation,exposure:st.exposure,intensity:st.intensity,bg:st.bg})));toast('🌐 sky shared + saved for the table');}});
+      env.mountUI({toast:toast});}
     // MR2 (plan 31): passthrough entry — xrmode drops fog/bg + clears alpha 0; we hide the skydome so the real room shows
     if(window.XRMode)xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast,onEnterMR:function(){if(env&&env.setBackgroundVisible)env.setBackgroundVisible(false);},onExit:function(){if(env&&env.setBackgroundVisible)env.setBackgroundVisible(true);}});
     if(window.Blenderload)blenderload=Blenderload.mount(THREE,{scene:scene,toast:toast});   // shared Blender scenes in the room
@@ -395,6 +398,8 @@
   function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
   function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;}}
   function interp(dt){for(var id in peers){var p=peers[id];if(!p.g.visible)continue;Avatar.interpPeer(p,dt);}}
+  // upload a sky (HDRI/image) to the server so peers can load it (blob URLs are local-only)
+  function uploadSky(file){return new Promise(function(res,rej){if(!file){rej();return;}var r=new FileReader();r.onload=function(){var b64=String(r.result).split(',')[1];fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,mime:file.type||'application/octet-stream',dataBase64:b64})}).then(function(x){return x.json();}).then(function(j){res(j&&j.url?j.url:null);}).catch(function(){rej();});};r.onerror=function(){rej();};r.readAsDataURL(file);});}
   var _triedGuest=false;
   function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
@@ -408,7 +413,7 @@
       else if(n.kind==='leave'){var lp=peers[n.id];if(mediapanel&&lp&&lp.name)mediapanel.clearByOwner(lp.name);removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
-      else if(n.kind==='object'){if(feed){feed.onObject(n);feed.observePortal(n);}if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
+      else if(n.kind==='object'){if(feed){feed.onObject(n);feed.observePortal(n);}if(n.objectData&&n.objectData.kind==='env'){if(env&&env.applyRemote)env.applyRemote(n.objectData);}else if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
       else if(n.kind==='transfer'){if(dreamseeds)dreamseeds.onTransfer(n);}
       else if(n.kind==='claim'){if(seating)seating.onClaim(n);}
       else if(n.kind==='release'){if(seating)seating.onRelease(n);}
