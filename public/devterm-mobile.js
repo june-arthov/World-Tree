@@ -24,11 +24,28 @@
   function send(data)  { try { window.term.input(data, true); } catch (e) {} }
   function paste(text) { if (!text) return; try { window.term.paste(text); } catch (e) {} }
 
+  // grab-n-move: drag `el` by `handle`, persist to localStorage[key]; double-tap the handle resets.
+  // For the bottom bar we also release the reserved terminal height (--dt-bar-h) while it floats.
+  function dtDrag(el, handle, key) {
+    var isBar = el.id === 'dt-mobile-bar';
+    function floatIt() { el.style.right = 'auto'; el.style.bottom = 'auto'; if (isBar) { if (!el.style.width) el.style.width = el.offsetWidth + 'px'; document.documentElement.style.setProperty('--dt-bar-h', '0px'); } }
+    function reset() { el.style.left = el.style.top = el.style.right = el.style.bottom = el.style.width = ''; try { localStorage.removeItem(key); } catch (e) {} }
+    try { var s = JSON.parse(localStorage.getItem(key) || 'null'); if (s) { floatIt(); el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; if (isBar && s.w) el.style.width = s.w + 'px'; } } catch (e) {}
+    var dg = false, moved = false, ox = 0, oy = 0;
+    handle.style.cursor = 'grab'; handle.style.touchAction = 'none';
+    handle.addEventListener('pointerdown', function (e) { dg = true; moved = false; var r = el.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top; try { handle.setPointerCapture(e.pointerId); } catch (x) {} });
+    handle.addEventListener('pointermove', function (e) { if (!dg) return; if (!moved) { moved = true; floatIt(); } var x = Math.max(0, Math.min(window.innerWidth - 44, e.clientX - ox)), y = Math.max(0, Math.min(window.innerHeight - 30, e.clientY - oy)); el.style.left = x + 'px'; el.style.top = y + 'px'; e.preventDefault(); });
+    handle.addEventListener('pointerup', function () { if (!dg) return; dg = false; if (!moved) return; try { localStorage.setItem(key, JSON.stringify({ x: parseInt(el.style.left, 10) || 0, y: parseInt(el.style.top, 10) || 0, w: el.offsetWidth })); } catch (x) {} });
+    handle.addEventListener('dblclick', function (e) { e.preventDefault(); e.stopPropagation(); reset(); });
+  }
+  window.__dtDrag = dtDrag;   // shared across the module's separate IIFEs (bar, gauges, …)
+
   waitForTerm(function () {
     var bar = document.createElement('div');
     bar.id = 'dt-mobile-bar';
     bar.innerHTML = [
       '<div id="dt-row-keys">',
+        '<span id="dt-bar-grip" class="dt-k" title="drag me · double-tap to reset">⠿</span>',
         '<button data-k="esc"   class="dt-k">Esc</button>',
         '<button data-k="tab"   class="dt-k">Tab</button>',
         '<button data-k="cc"    class="dt-k">^C</button>',
@@ -51,19 +68,22 @@
     var css = document.createElement('style');
     css.textContent =
       '#dt-mobile-bar{position:fixed;left:0;right:0;bottom:0;z-index:2147483646;' +
-        'background:#16161c;border-top:1px solid #2c2c38;font-family:system-ui,sans-serif;' +
-        'padding:5px 6px calc(5px + env(safe-area-inset-bottom)) 6px;box-sizing:border-box;' +
-        'box-shadow:0 -2px 12px rgba(0,0,0,.5);}' +
-      '#dt-mobile-bar button{background:#262633;color:#d8d8e4;border:1px solid #3a3a4a;' +
+        'background:rgba(18,18,26,.5);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);' +
+        'border-top:1px solid rgba(255,225,77,.35);font-family:system-ui,sans-serif;' +
+        'padding:5px 6px calc(5px + env(safe-area-inset-bottom)) 6px;box-sizing:border-box;border-radius:12px;' +
+        'box-shadow:0 -2px 16px rgba(0,0,0,.45);}' +
+      '#dt-mobile-bar button,#dt-mobile-bar #dt-bar-grip{background:rgba(38,38,51,.5);color:#ffe14d;border:1px solid rgba(255,225,77,.4);' +
         'border-radius:7px;font-size:15px;line-height:1;padding:9px 10px;min-width:38px;' +
-        'cursor:pointer;-webkit-tap-highlight-color:transparent;}' +
-      '#dt-mobile-bar button:active{background:#3a3a52;}' +
+        'cursor:pointer;-webkit-tap-highlight-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.6);}' +
+      '#dt-mobile-bar button:active{background:rgba(255,225,77,.28);}' +
+      '#dt-bar-grip{display:inline-flex;align-items:center;justify-content:center;color:#ffe14d;font-size:16px;}' +
       '#dt-row-keys{display:flex;gap:5px;margin-bottom:5px;flex-wrap:wrap;}' +
       '#dt-collapse{margin-left:auto;}' +
       '#dt-row-paste{display:flex;gap:5px;align-items:flex-end;}' +
-      '#dt-text{flex:1;min-width:0;resize:none;max-height:120px;background:#0e0e14;' +
-        'color:#eaeaf2;border:1px solid #3a3a4a;border-radius:7px;padding:9px;' +
+      '#dt-text{flex:1;min-width:0;resize:none;max-height:120px;background:rgba(14,14,20,.55);' +
+        'color:#ffe14d;caret-color:#ffe14d;border:1px solid rgba(255,225,77,.4);border-radius:7px;padding:9px;' +
         'font:14px/1.3 ui-monospace,Menlo,monospace;box-sizing:border-box;}' +
+      '#dt-text::placeholder{color:rgba(255,225,77,.5);}' +
       '#dt-mobile-bar.dt-min #dt-row-keys{margin-bottom:0;}' +
       '#dt-mobile-bar.dt-min #dt-row-paste,' +
       '#dt-mobile-bar.dt-min .dt-k:not(#dt-collapse){display:none;}' +
@@ -73,6 +93,9 @@
       // container with a ResizeObserver and refits the PTY automatically.
       'html #terminal-container{height:calc(100% - var(--dt-bar-h,0px))!important;}';
     document.head.appendChild(css);
+
+    // grab-n-move the bottom bar by its ⠿ grip (double-tap to snap back to the bottom)
+    var _barGrip = bar.querySelector('#dt-bar-grip'); if (_barGrip) dtDrag(bar, _barGrip, 'dt_bar_pos');
 
     var KEYS = { esc:'\x1b', tab:'\t', cc:'\x03',
                  up:'\x1b[A', down:'\x1b[B', right:'\x1b[C', left:'\x1b[D' };
@@ -630,6 +653,7 @@
       '#dt-gauges .dt-g-head{display:flex;align-items:center;justify-content:space-between;gap:8px;',
         'font-size:10px;color:#5f6b80;letter-spacing:1px;cursor:pointer;user-select:none;-webkit-user-select:none;}',
       '#dt-gauges .dt-g-head b{color:#36e6ff;font-weight:700;}',
+      '#dt-gauges .dt-g-grip{cursor:grab;color:#36e6ff;font-size:13px;touch-action:none;}',
       '#dt-gauges .dt-g-row{display:flex;align-items:center;gap:7px;font-size:11px;color:#cfe9ff;}',
       '#dt-gauges .dt-g-ico{width:16px;text-align:center;cursor:pointer;}',
       '#dt-gauges .dt-g-bars{display:flex;gap:2px;}',
@@ -653,11 +677,13 @@
     var box = document.createElement('div');
     box.id = 'dt-gauges';
     box.innerHTML =
-      '<div class="dt-g-head"><span>📊 <b>SIGNALS</b></span><span id="dt-g-tog">▾</span></div>' +
+      '<div class="dt-g-head"><span class="dt-g-grip" title="drag · dbl-tap reset">⠿</span><span>📊 <b>SIGNALS</b></span><span id="dt-g-tog">▾</span></div>' +
       row('dt-g-snd', '🔊', 'sound — tap to listen (mic level)') +
       row('dt-g-net', '📶', 'net — online + latency to server') +
       row('dt-g-view', '👁', 'viewers — live connections to the world');
     document.body.appendChild(box);
+    // grab-n-move SIGNALS by its ⠿ grip (dbl-tap to reset); grip click must not toggle the panel
+    var _gGrip = box.querySelector('.dt-g-grip'); if (_gGrip && window.__dtDrag) { _gGrip.addEventListener('click', function (e) { e.stopPropagation(); }); window.__dtDrag(box, _gGrip, 'dt_gauges_pos'); }
 
     function paint(rowEl, frac, tone){
       if (!rowEl) return;
