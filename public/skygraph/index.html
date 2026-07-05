@@ -200,6 +200,7 @@
 <script src="/farmforge/lib/net.js?v=4"></script>
 <script src="/farmforge/lib/crdt-core.js?v=1"></script>
 <script src="/farmforge/lib/foldergraph-core.js?v=1"></script>
+<script src="/farmforge/lib/input.js?v=1"></script>
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
@@ -305,6 +306,7 @@
   var sel=null, selEdge=null, lens='cat', filter={};
   var queryOn=false, queryHits={};   // ask-the-graph spotlight
   var _cursors={}, _lastCur=0, _mwx=0, _mwy=0, _curcol='#'+(0x1000000+Math.floor(Math.random()*0xdfffff)+0x100000).toString(16).slice(1);   // live Miro-style cursors + selection-awareness
+  var IN=window.Input?Input.mount({}):null, _mymode=function(){return IN?IN.mode():'mouse';};   // unified input — peer-visible modality
   var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
   var foldersMode=false, _fgFull=null, _fgStack=[];   // Folder-VR OS (plan 45 L2): the folder tree view
   // owns a node if the owner-id matches OR the owner's handle matches your name — reconciles the
@@ -403,14 +405,14 @@
     // ✨ plant sparkles — a joyful golden burst where a node is born
     for(var bi=_bursts.length-1;bi>=0;bi--){var bs=_bursts[bi];var age=(now-bs.t0)/650;if(age>=1){_bursts.splice(bi,1);continue;}
       var bp=toScreen({x:bs.x*W,y:bs.y*H});for(var k=0;k<8;k++){var ang=k/8*6.283+age*2;var rad=age*44*view.s;var sx=bp.x+Math.cos(ang)*rad,sy=bp.y+Math.sin(ang)*rad;ctx.globalAlpha=(1-age)*0.9;ctx.fillStyle=bs.col;ctx.beginPath();ctx.arc(sx,sy,(1-age)*3+0.5,0,7);ctx.fill();}ctx.globalAlpha=1;}
-    drawCursors();   // Miro-style live peer cursors, on top
+    if(IN)IN.poll();drawCursors();   // input poll + Miro-style live peer cursors (with mode glyph), on top
     requestAnimationFrame(draw);
   }
 
   var drag=null,panning=null,moved=false;
   cv.addEventListener('pointerdown',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);moved=false;if(n){drag={n:n};cv.setPointerCapture(ev.pointerId);}else panning={x:ev.offsetX-view.x,y:ev.offsetY-view.y};});
   cv.addEventListener('pointermove',function(ev){
-    var nc=Date.now(); if(loom&&weaving&&nc-_lastCur>60){_lastCur=nc;var wc=fromScreen(ev.offsetX,ev.offsetY);_mwx=wc.x;_mwy=wc.y;loom.live.publish('cursor','move',{cx:wc.x,cy:wc.y,name:MYNAME,col:_curcol,sel:(sel?sel.id:null)});}   // broadcast my cursor + selection (Miro-style)
+    var nc=Date.now(); if(loom&&weaving&&nc-_lastCur>60){_lastCur=nc;var wc=fromScreen(ev.offsetX,ev.offsetY);_mwx=wc.x;_mwy=wc.y;loom.live.publish('cursor','move',{cx:wc.x,cy:wc.y,name:MYNAME,col:_curcol,sel:(sel?sel.id:null),mode:_mymode()});}   // broadcast my cursor + selection (Miro-style)
     if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
   cv.addEventListener('pointerup',function(ev){if(drag&&moved&&weaving)skyPublish('update',{nid:drag.n.id,cx:drag.n._px,cy:drag.n._py});if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
   cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){if(foldersMode&&(n.state==='folder'||/^realm:/.test(n.id))){enterFolder(n);return;}var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);if(weaving)skyPublish('update',{nid:n.id,label:n.label});}return;}
@@ -430,7 +432,7 @@
     [[a,'◆ from'],[b,'▷ to']].forEach(function(p){if(!p[0])return;var x=document.createElement('a');x.innerHTML='<span style="color:'+colorOf(p[0])+'">'+p[1]+'</span> '+p[0].label;x.onclick=function(){select(p[0]);};cn.appendChild(x);});
     insp.classList.add('show');
   }
-  function select(n){selEdge=null;sel=n;if(loom&&weaving)loom.live.publish('cursor','move',{cx:_mwx,cy:_mwy,name:MYNAME,col:_curcol,sel:(n?n.id:null)});if(!n){insp.classList.remove('show');return;}
+  function select(n){selEdge=null;sel=n;if(loom&&weaving)loom.live.publish('cursor','move',{cx:_mwx,cy:_mwy,name:MYNAME,col:_curcol,sel:(n?n.id:null),mode:_mymode()});if(!n){insp.classList.remove('show');return;}
     document.getElementById('iChip').innerHTML='<span style="width:9px;height:9px;border-radius:50%;background:'+colorOf(n)+';box-shadow:0 0 7px '+colorOf(n)+'"></span>'+CAT[n.cat].label;
     document.getElementById('iChip').style.color=colorOf(n);document.getElementById('iChip').style.borderColor=colorOf(n)+'66';
     var rm=REALM[n.realm];document.getElementById('iRealm').textContent=rm?(rm.glyph+' '+rm.label+' realm'):'';
@@ -628,13 +630,13 @@
   var _crdt = window.CRDT ? CRDT.newState() : null;
   var _cid = (MYHANDLE || 'sky') + '-' + Math.random().toString(36).slice(2, 8);
   // live cursors (Miro-style realtime perception of where everyone is)
-  function onCursor(m){var od=m&&m.objectData;if(!od||od.cx==null||m.id==null)return;_cursors[m.id]={x:od.cx,y:od.cy,name:od.name||'dreamer',col:od.col||'#6fd8ff',sel:od.sel||null,t:Date.now()};}
+  function onCursor(m){var od=m&&m.objectData;if(!od||od.cx==null||m.id==null)return;_cursors[m.id]={x:od.cx,y:od.cy,name:od.name||'dreamer',col:od.col||'#6fd8ff',sel:od.sel||null,mode:od.mode||'mouse',t:Date.now()};}
   function drawCursors(){var now=Date.now();for(var id in _cursors){var c=_cursors[id];var age=now-c.t;if(age>4000){delete _cursors[id];continue;}
     var sp=toScreen({x:c.x,y:c.y});var a=age>2500?Math.max(0,1-(age-2500)/1500):1;ctx.globalAlpha=a;
     if(c.sel&&byId[c.sel]){var sn=byId[c.sel],rp=toScreen({x:sn.x,y:sn.y}),rr=(sn.r+7)*view.s;ctx.strokeStyle=c.col;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(rp.x,rp.y,rr,0,7);ctx.stroke();}   // peer's selection ring
     ctx.fillStyle=c.col;ctx.beginPath();ctx.moveTo(sp.x,sp.y);ctx.lineTo(sp.x+12,sp.y+4.5);ctx.lineTo(sp.x+5.5,sp.y+6.5);ctx.lineTo(sp.x+4.5,sp.y+13);ctx.closePath();ctx.fill();
     ctx.font='11px '+gv('--ui');ctx.textAlign='left';ctx.textBaseline='top';
-    var nm=String(c.name).slice(0,16),tw=ctx.measureText(nm).width;
+    var mg=(window.Input&&Input.GLYPH[c.mode])||'';var nm=(mg?mg+' ':'')+String(c.name).slice(0,16),tw=ctx.measureText(nm).width;
     ctx.fillStyle='rgba(6,12,20,.7)';ctx.fillRect(sp.x+13,sp.y+8,tw+8,15);ctx.fillStyle=c.col;ctx.fillText(nm,sp.x+17,sp.y+10);}
     ctx.globalAlpha=1;}
   function skyPublish(action,od){ if(!loom)return; if(_crdt&&od&&od.nid){ od.k=CRDT.tick(_crdt); od.c=_cid; CRDT.apply(_crdt,{id:od.nid,clock:od.k,client:od.c,action:(action==='remove'?'del':'set'),data:1}); } loom.live.publish('skynode',action,od); }
