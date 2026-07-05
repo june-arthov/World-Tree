@@ -199,6 +199,7 @@
 
 <script src="/farmforge/lib/net.js?v=4"></script>
 <script src="/farmforge/lib/crdt-core.js?v=1"></script>
+<script src="/farmforge/lib/foldergraph-core.js?v=1"></script>
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
@@ -551,11 +552,8 @@
   function fgCat(s){return s==='built'||s==='folder'?'system':s==='learned'?'frame':'scape';}   // wish→scape(cyan seed)
   function fgR(n){var sc=(n.quality&&n.quality.score)||0;return /^realm:/.test(n.id)?24:n.state==='wish'?9:n.state==='learned'?10:n.state==='built'?20:13+Math.round(sc*8);}
   function fgNode(n){return {id:n.id,label:(n.label||n.id).slice(0,40),cat:/^realm:/.test(n.id)?'lane':fgCat(n.state),realm:n.realm,note:(n.quality&&n.quality.why)||n.note||'',status:n.state==='built'?'live':'',state:n.state,contents:n.contents||[],quality:n.quality||null,proposed:!!n.proposed};}
-  function fgMembers(folderId){var all=(_fgFull&&_fgFull.nodes)||[];
-    if(!folderId)return all.filter(function(n){return /^realm:/.test(n.id);});
-    if(/^realm:/.test(folderId)){var rk=folderId.slice(6);return all.filter(function(n){return n.realm===rk&&!/^realm:/.test(n.id);});}
-    var f=all.find(function(n){return n.id===folderId;});var kids=(f&&f.contents)||[];
-    return all.filter(function(n){return n.parent===folderId||kids.indexOf(n.id)>=0;});}
+  // canonical members() lives in foldergraph-core (one source for 2D + 3D — no drift)
+  function fgMembers(folderId){return window.FolderGraph?FolderGraph.members((_fgFull&&_fgFull.nodes)||[],folderId):[];}
   function renderFolder(folderId){var mem=fgMembers(folderId);var ids={};
     var nodes=mem.map(function(n,i){var m=fgNode(n);var a=i/Math.max(1,mem.length)*6.283;m.cx=0.5+Math.cos(a)*0.34;m.cy=0.5+Math.sin(a)*0.34;m.r=fgR(n);ids[n.id]=1;return m;});
     var edges=((_fgFull&&_fgFull.links)||[]).filter(function(l){return ids[l[0]]&&ids[l[1]];});
