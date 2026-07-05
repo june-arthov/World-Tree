@@ -92,7 +92,18 @@
     return { nodes: nodes, links: links };
   }
 
-  var API = { REALMS: REALMS, STATES: STATES, LENS: LENS, emptyQuality: emptyQuality, qualityScore: qualityScore,
+  // members of a folder (canonical for BOTH 2D + 3D surfaces — one source, no drift). folderId null =
+  // the top level (the 7 realm roots); 'realm:X' = that realm's non-root nodes; else = a folder's children.
+  function members(nodes, folderId) {
+    nodes = nodes || [];
+    if (!folderId) return nodes.filter(function (n) { return /^realm:/.test(n.id); });
+    if (/^realm:/.test(folderId)) { var rk = folderId.slice(6); return nodes.filter(function (n) { return n.realm === rk && !/^realm:/.test(n.id); }); }
+    var f = null; for (var i = 0; i < nodes.length; i++) if (nodes[i].id === folderId) { f = nodes[i]; break; }
+    var kids = (f && f.contents) || [];
+    return nodes.filter(function (n) { return n.parent === folderId || kids.indexOf(n.id) >= 0; });
+  }
+
+  var API = { REALMS: REALMS, STATES: STATES, LENS: LENS, emptyQuality: emptyQuality, qualityScore: qualityScore, members: members,
     withScore: withScore, wishToNode: wishToNode, canAdvance: canAdvance, promote: promote, advance: advance,
     validateNode: validateNode, unify: unify };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.FolderGraph = API;
@@ -117,6 +128,9 @@
     a.strictEqual(g.nodes.filter(function (n) { return n.state === 'folder'; }).length, 7, '7 realm roots');
     a.ok(g.nodes.find(function (n) { return n.id === 'w1'; }), 'wish in graph');
     a.ok(g.links.find(function (l) { return l[0] === 'w1' && l[1] === 'realm:forge'; }), 'wish → realm link');
-    console.log('foldergraph-core self-test: 15/15 OK');
+    a.strictEqual(members(g.nodes, null).length, 7, 'members(null) = 7 realm roots');
+    a.ok(members(g.nodes, 'realm:forge').some(function (n) { return n.id === 'w1'; }), 'members(realm:forge) has the wish');
+    a.strictEqual(members(g.nodes, 'realm:forge').every(function (n) { return !/^realm:/.test(n.id); }), true, 'realm members exclude roots');
+    console.log('foldergraph-core self-test: 18/18 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

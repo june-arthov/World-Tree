@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>◈ SkyGraph 3D — the Folder-VR OS, in space</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#05070d;color:#cfe2f5;
+    font-family:"JetBrains Mono",ui-monospace,monospace;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;display:block;touch-action:none;}
+  #hud{position:fixed;left:14px;top:12px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    background:rgba(8,14,24,.86);border:1px solid rgba(111,216,255,.25);border-radius:10px;padding:7px 12px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);}
+  #hud .t{font-weight:800;letter-spacing:2px;color:#dff2ff;} #hud .v{font-size:.58rem;color:#5f88a8;letter-spacing:1px;}
+  #hud .cb{cursor:pointer;color:#9fe0ff;} #hud .cb:hover{color:#eaf7ff;text-decoration:underline;} #hud .sep{color:#5f88a8;}
+  #hud a.two{margin-left:6px;color:#0a1520;background:linear-gradient(#6fd8ff,#3aa0c8);padding:4px 9px;border-radius:6px;text-decoration:none;font-weight:800;font-size:.6rem;}
+  #tip{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;background:rgba(8,14,24,.9);
+    border:1px solid rgba(111,216,255,.2);border-radius:10px;padding:8px 14px;font-size:12px;color:#bcd;opacity:0;transition:opacity .4s;max-width:88vw;text-align:center;}
+  #tip.show{opacity:1;}
+  #legend{position:fixed;right:14px;bottom:16px;z-index:5;font-size:.6rem;color:#7fa0bc;line-height:1.7;background:rgba(8,14,24,.7);border:1px solid rgba(111,216,255,.15);border-radius:8px;padding:8px 11px;}
+  #legend b{color:#cfe2f5;font-weight:700;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span class="t">◈ SKYGRAPH 3D</span><span class="v">FOLDER-VR OS</span><span class="sep">·</span><span id="crumb"></span><a class="two" href="/skygraph/">2D ↗</a></div>
+<div id="tip"></div>
+<div id="legend"><b>drag</b> orbit · <b>wheel</b> zoom · <b>click a folder</b> to enter<br><span style="color:#6fd8ff">●</span> wish-seed · <span style="color:#9effa0">●</span> folder/built · <span style="color:#ffd86a">●</span> learned · <span style="color:#c08bff">●</span> realm</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/foldergraph-core.js?v=1"></script>
+<script src="/farmforge/lib/nodegraph.js?v=1"></script>
+<script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id);};
+  var renderer,scene,camera,ng,clock,raf;
+  var FULL={nodes:[],links:[]}, stack=[];   // stack = breadcrumb of {id,label}
+  var yaw=0.7,pitch=0.55,rad=15,tgt=new THREE.Vector3(0,0,0);
+  function tip(m){var e=$('tip');e.textContent=m;e.classList.add('show');clearTimeout(e._x);e._x=setTimeout(function(){e.classList.remove('show');},2600);}
+
+  // state → the nodegraph render fields (mirrors the 2D folder view; realm roots big + purple)
+  function fgCat(n){ if(/^realm:/.test(n.id))return 'lane'; var s=n.state; return s==='learned'?'frame':(s==='wish'?'scape':'system'); }
+  function toRender(nodes){
+    return nodes.map(function(n,i){ var a=i/Math.max(1,nodes.length)*Math.PI*2;
+      return { id:n.id, label:(n.label||n.id).slice(0,18), cat:fgCat(n), status:(n.state==='built'?'live':''), owner:n.owner||'',
+        type:/^realm:/.test(n.id)?'hub':null, cx:0.5+Math.cos(a)*0.36, cy:0.5+Math.sin(a)*0.36, r:/^realm:/.test(n.id)?22:12 }; });
+  }
+  function place(){ camera.position.set(tgt.x+rad*Math.cos(pitch)*Math.sin(yaw), tgt.y+rad*Math.sin(pitch), tgt.z+rad*Math.cos(pitch)*Math.cos(yaw)); camera.lookAt(tgt); }
+  function crumb(){ var c=$('crumb'); var h='<span class="cb" data-i="-1">🌳 realms</span>'; stack.forEach(function(s,i){h+=' <span class="sep">/</span> <span class="cb" data-i="'+i+'">'+String(s.label).replace(/[<>&]/g,'')+'</span>';});
+    c.innerHTML=h; Array.prototype.forEach.call(c.querySelectorAll('.cb'),function(el){el.onclick=function(){var i=+el.getAttribute('data-i');stack=stack.slice(0,i+1);render(i<0?null:stack[i].id);};}); }
+  function render(folderId){ var mem=FolderGraph.members(FULL.nodes,folderId); ng.setData({nodes:toRender(mem),links:[]}); crumb();
+    tip(folderId?(mem.length+' here — click a branch to go deeper'):('the folder tree — '+mem.length+' realms; click one to enter')); }
+  function enter(node){ if(!node)return; if(/^realm:/.test(node.id)||node.__state==='folder'){ stack.push({id:node.id,label:node.label}); render(node.id); } else tip(node.label); }
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+    scene=new THREE.Scene(); scene.background=new THREE.Color(0x05070d);
+    scene.add(new THREE.HemisphereLight(0xbfe0ff,0x101820,0.8));
+    camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.05,2000); place();
+    // a faint ground grid for spatial sense
+    var grid=new THREE.GridHelper(24,24,0x1a3448,0x122232); grid.material.opacity=0.35; grid.material.transparent=true; scene.add(grid);
+    ng=Nodegraph.mount(THREE,{scene:scene,camera:function(){return camera;},span:6,onSelect:function(n){ /* map render node back to full node for state */ var full=FULL.nodes.find(function(x){return x.id===n.id;}); enter({id:n.id,label:n.label,__state:full&&full.state}); }});
+    if(window.ScapeCheck)ScapeCheck.mount({label:'skygraph3d',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr&&renderer.xr.isPresenting;},wsOpen:function(){return false;},peerCount:function(){return 0;},toast:function(){}});
+    bind(); clock=new THREE.Clock();
+    fetch('/api/foldergraph',{cache:'no-store'}).then(function(r){return r.json();}).then(function(g){ FULL={nodes:g.nodes||[],links:g.links||[]}; render(null); }).catch(function(){tip('folder graph unreachable');});
+    loop();
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+  function bind(){
+    var cv=$('c'),drag=false,lx=0,ly=0,moved=false;
+    cv.addEventListener('pointerdown',function(e){drag=true;moved=false;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId);});
+    cv.addEventListener('pointermove',function(e){if(!drag)return;var dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;yaw-=dx*0.005;pitch=Math.max(0.06,Math.min(1.5,pitch+dy*0.005));place();});
+    cv.addEventListener('pointerup',function(e){drag=false; if(!moved){ var rc=new THREE.Raycaster(); var nd={x:(e.clientX/innerWidth)*2-1,y:-(e.clientY/innerHeight)*2+1}; rc.setFromCamera(nd,camera); ng.raycast(rc); } });
+    cv.addEventListener('wheel',function(e){rad=Math.max(4,Math.min(60,rad*(1+(e.deltaY>0?0.08:-0.08))));place();e.preventDefault();},{passive:false});
+  }
+  function loop(){raf=requestAnimationFrame(loop); var dt=clock?clock.getDelta():0.016; if(ng)ng.update(dt); renderer.render(scene,camera);}
+  init();
+})();
+</script>
+</body>
+</html>
