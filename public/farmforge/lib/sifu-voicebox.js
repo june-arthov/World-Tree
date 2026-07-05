@@ -393,9 +393,11 @@
     quest.addEventListener('click', function () {
       if (busy) return;
       fetch(base + '/api/quests').then(function (r) { return r.json(); }).then(function (j) {
-        var q = nextQuest(j && j.quests, doneIdsFor(j && j.statuses, user));
-        if (!q) { narrate('The cadet has completed every quest. In your voice, honour them — the tree is witnessed — and hint that mastery is a spiral, not a finish line.', '🎯 …'); return; }
-        var d = 'Welcome the cadet and set them THIS trial as their next quest, in your voice (short, warm, a spark of mystery). Quest: "' + q.title + '" (realm: ' + (q.realm || '') + '). What to do: ' + (q.do || '') + '. Where: ' + (q.where || '') + '. Reward on completion: ' + (q.reward || '') + '.';
+        var doneIds = doneIdsFor(j && j.statuses, user);
+        var rankTxt = root.Ranks ? (' Address them by their rank: ' + root.Ranks.rankFor(doneIds.length).rank + '.') : '';
+        var q = nextQuest(j && j.quests, doneIds);
+        if (!q) { narrate('The cadet has completed every quest — they have reached Sifu, the summit. In your voice, honour them (the tree is witnessed) and hint that mastery is a spiral, not a finish line.', '🎯 …'); return; }
+        var d = 'Welcome the cadet and set them THIS trial as their next quest, in your voice (short, warm, a spark of mystery).' + rankTxt + ' Quest: "' + q.title + '" (realm: ' + (q.realm || '') + '). What to do: ' + (q.do || '') + '. Where: ' + (q.where || '') + '. Reward on completion: ' + (q.reward || '') + '.';
         narrate(d, '🎯 seeking your next trial…');
       }).catch(function () { addMsg('sys', 'the quest board is unreachable.'); });
     });
