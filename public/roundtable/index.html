@@ -390,7 +390,7 @@
     if(hoverlift){var hr=null;if(renderer.xr.isPresenting&&xrCtrls[0]){_tm.identity().extractRotation(xrCtrls[0].matrixWorld);_hray.ray.origin.setFromMatrixPosition(xrCtrls[0].matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);hr=_hray;}else if(!renderer.xr.isPresenting){_hray.setFromCamera({x:hmx,y:hmy},camera);hr=_hray;}hoverlift.update(hr,dt);}
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
     if(plaque)plaque.update();
-    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt);xrButtons();sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();
     if(lens&&!(xrmode&&xrmode.isMR()))lens.render(dt);else renderer.render(scene,camera);}   // MR: bypass the opaque bloom pass so passthrough shows
 
   // ── MP (net.js) + avatar (avatar.js) ──
@@ -445,6 +445,15 @@
   function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
   function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
   function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
+  // V1 (plan 50): A/X (button 4) = select · B/Y (button 5) = wrist palette. Rising-edge, either hand.
+  var _btn={};
+  function _edge(key,down,fn){if(down&&!_btn[key]){_btn[key]=1;try{fn();}catch(e){}}else if(!down&&_btn[key]){_btn[key]=0;}}
+  function xrButtons(){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;
+    for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad||!src.gamepad.buttons)continue;
+      var b=src.gamepad.buttons,hand=src.handedness||('h'+i),ctrl=xrCtrls[i];
+      _edge(hand+'-A',!!(b[4]&&b[4].pressed),(function(c){return function(){if(c&&_ray){_tm.identity().extractRotation(c.matrixWorld);_ray.ray.origin.setFromMatrixPosition(c.matrixWorld);_ray.ray.direction.set(0,0,-1).applyMatrix4(_tm);selectRay();}};})(ctrl));
+      _edge(hand+'-B',!!(b[5]&&b[5].pressed),function(){if(wristpalette)wristpalette.toggle();});
+    }}
 
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=voiceLinks();
     $('stat').innerHTML='⭕ Round Table · '+(netReady?(inS+'/'+inR+' seated'):'seeking…')+' · '+((voice&&voice.isOn())?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
