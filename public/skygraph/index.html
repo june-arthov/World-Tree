@@ -198,6 +198,7 @@
 </div>
 
 <script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/crdt-core.js?v=1"></script>
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
@@ -604,8 +605,15 @@
   var loom=null,feed=null,ws=null,weaving=false;
   var MYNAME=(function(){try{var n=localStorage.getItem('ff_name');if(n)return n;}catch(e){}return 'Weaver-'+Math.floor(Math.random()*900+100);})();
   function wsend(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}
-  function skyPublish(action,od){if(loom)loom.live.publish('skynode',action,od);}
+  // CRDT weave (plan 45 L3): stamp every op {k:clock,c:client} INSIDE od (server relays it verbatim — no
+  // server change) and gate remote ops through crdt-core so concurrent edits converge, never clobber.
+  // Graceful: if CRDT is absent or a peer sends no stamp, it degrades to the old last-write-wins behavior.
+  var _crdt = window.CRDT ? CRDT.newState() : null;
+  var _cid = (MYHANDLE || 'sky') + '-' + Math.random().toString(36).slice(2, 8);
+  function skyPublish(action,od){ if(!loom)return; if(_crdt&&od&&od.nid){ od.k=CRDT.tick(_crdt); od.c=_cid; CRDT.apply(_crdt,{id:od.nid,clock:od.k,client:od.c,action:(action==='remove'?'del':'set'),data:1}); } loom.live.publish('skynode',action,od); }
   function applySky(m){var od=m&&m.objectData;if(!od||od.kind!=='skynode'||!od.nid)return false;
+    // CRDT gate: drop a remote op that a higher-stamped edit already beat (deterministic, order-independent)
+    if(_crdt&&od.k!=null){ if(!CRDT.apply(_crdt,{id:od.nid,clock:od.k,client:od.c,action:(m.action==='remove'?'del':'set'),data:1})) return true; }
     var n=byId[od.nid];
     if(m.action==='remove'){if(n){var i=N.indexOf(n);if(i>=0)N.splice(i,1);delete byId[od.nid];E=E.filter(function(e){return e[0]!==od.nid&&e[1]!==od.nid;});if(sel===n)select(null);buildLegend();updateStat();}return true;}
     if(!n&&od.node){var d=od.node;n={id:od.nid,label:d.label||'?',cat:CAT[d.cat]?d.cat:'system',realm:REALM[d.realm]?d.realm:'forge',type:d.type||null,r:d.r||14,note:d.note||'',files:[],creator:d.creator||'',purpose:d.purpose||'',space:d.space||'',extra:d.extra||''};n._px=d.cx!=null?d.cx:0.5;n._py=d.cy!=null?d.cy:0.5;n.x=n._px*W;n.y=n._py*H;N.push(n);byId[n.id]=n;if(d.branch&&byId[d.branch])E.push([d.branch,n.id,'f','owns']);buildLegend();updateStat();}
