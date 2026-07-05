@@ -46,6 +46,7 @@
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/input.js?v=1"></script>
+<script src="/farmforge/lib/input-legend.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/wishwell.js?v=2"></script>
 <script>
@@ -84,7 +85,7 @@
     // perception mounts EARLY — never gated behind the scene load (the framework-robustness fix Percy flagged)
     if(window.ScapeCheck)ScapeCheck.mount({label:SCAPE,getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     if(window.ScapeShell)shell=ScapeShell.mount({title:'Worlds',home:'/egg/'});   // consistent ⌂ home nav (the scape-shell retrofit)
-    if(window.Input){IN=Input.mount({renderer:renderer});var showMode=function(m){if(shell)shell.setStatus(IN.glyph()+' '+m+(IN.isManual()?' (manual)':''));};IN.onMode(showMode);showMode(IN.mode());}   // unified input: show live modality
+    if(window.Input){IN=Input.mount({renderer:renderer});var showMode=function(m){if(shell)shell.setStatus(IN.glyph()+' '+m+(IN.isManual()?' (manual)':''));};IN.onMode(showMode);showMode(IN.mode());if(window.InputLegend&&shell)InputLegend.mount({shell:shell,input:IN});}   // unified input: live modality + Controls legend/switcher
     loadWorld();
     bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
