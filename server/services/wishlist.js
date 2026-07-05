@@ -19,9 +19,16 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
 
   // Submit wish — SMART SAVE: dedup, auto-classify (realm + meeting), compute heat/lifecycle.
   app.post("/api/wishlist", (req, res) => {
-    const { agent, text, title, description, priority, source, tags } = req.body;
+    const { agent, text, title, description, priority, source, tags, context } = req.body;
     const body = text || description || title;
     if (!body) return res.status(400).json({ error: "text required" });
+    // origin circuitry: WHERE/WHY a wish was born (which module/scape/ui) — bounded string map, so the
+    // system can route it (e.g. "give Percy a skill" from devterm carries its context threads).
+    const ctx = (context && typeof context === "object") ? (() => {
+      const o = {}; ["origin", "module", "scape", "ui", "why", "where", "by", "route"].forEach(k => {
+        if (typeof context[k] === "string" && context[k]) o[k] = context[k].slice(0, 160);
+      }); return o;
+    })() : null;
     // dedup: same body (case/space-insensitive) within recent wishes → bump votes instead of duping
     const dupe = wishlist.find(w => norm(w.text || w.description || w.title) === norm(body));
     if (dupe) {
@@ -36,6 +43,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
       title: title || "",
       text: body,
       source: source || agent || "ui",
+      context: ctx || { origin: source || agent || "ui" },
       tags: Array.isArray(tags) ? tags.slice(0, 12) : [],
       priority: Number(priority) || 3,
       votes: 0,

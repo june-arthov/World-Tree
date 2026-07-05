@@ -25,8 +25,17 @@
   }
   function withScore(q) { q = Object.assign(emptyQuality(), q || {}); q.score = qualityScore(q); return q; }
 
+  // the origin circuitry of a wish — WHERE/WHO/WHEN it was born (module/scape/ui it came from), so the
+  // system can route it. Built from the wish's own fields, enriched by any explicit context block it carries.
+  function originContext(w) {
+    var base = { origin: w.source || w.agent || '', by: w.agent || '', at: w.time || null,
+      realm: REALMS.indexOf(w.realm) >= 0 ? w.realm : null, stack: w.stack || null };
+    if (w.context && typeof w.context === 'object') { for (var k in w.context) if (w.context[k] != null) base[k] = w.context[k]; }
+    return base;
+  }
+
   // project a wishlist item (already enriched with realm/heat/seed by server/lib/classify) into a wish-node.
-  // The wish text IS the WHY; the rest of the lens is empty until promotion.
+  // The wish text IS the WHY; the rest of the lens is empty until promotion. It carries its origin context.
   function wishToNode(w) {
     w = w || {};
     var text = String(w.text || w.title || '');
@@ -36,6 +45,7 @@
       realm: REALMS.indexOf(w.realm) >= 0 ? w.realm : 'sifu',
       state: 'wish', parent: null, contents: [],
       quality: withScore({ why: text, who: w.agent || '' }),
+      context: originContext(w),
       heat: +w.heat || 0, note: '', files: [], owner: w.owner || '', creator: w.agent || '',
       createdAt: w.time || null, seed: !!w.seed,
     };
@@ -116,6 +126,9 @@
     var wn = wishToNode({ id: 'w1', text: 'build a door', realm: 'wayfare', agent: 'mark', heat: 3 });
     a.strictEqual(wn.state, 'wish'); a.strictEqual(wn.realm, 'wayfare'); a.strictEqual(wn.quality.why, 'build a door');
     a.strictEqual(wn.quality.score, 0.4, 'wish has why+who filled = 0.4');
+    a.strictEqual(wn.context.origin, 'mark', 'wish carries origin (agent) when no source');
+    a.strictEqual(wishToNode({ text: 'x', source: 'devterm', agent: 'a', context: { module: 'devterm-voice', why: 'add STT' } }).context.module, 'devterm-voice', 'explicit context threads merge');
+    a.strictEqual(wishToNode({ text: 'x', source: 'ballroom' }).context.origin, 'ballroom', 'origin = source');
     a.strictEqual(wishToNode({ text: 'x', realm: 'bogus' }).realm, 'sifu', 'bad realm → sifu');
     var bad = promote(wn, { what: 'a portal' });
     a.strictEqual(bad.ok, false); a.ok(/incomplete/.test(bad.error), 'partial lens rejected');
@@ -131,6 +144,6 @@
     a.strictEqual(members(g.nodes, null).length, 7, 'members(null) = 7 realm roots');
     a.ok(members(g.nodes, 'realm:forge').some(function (n) { return n.id === 'w1'; }), 'members(realm:forge) has the wish');
     a.strictEqual(members(g.nodes, 'realm:forge').every(function (n) { return !/^realm:/.test(n.id); }), true, 'realm members exclude roots');
-    console.log('foldergraph-core self-test: 18/18 OK');
+    console.log('foldergraph-core self-test: 21/21 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
