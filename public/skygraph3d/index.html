@@ -28,6 +28,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/foldergraph-core.js?v=1"></script>
 <script src="/farmforge/lib/nodegraph.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script>
 (function(){
@@ -36,6 +38,9 @@
   var renderer,scene,camera,ng,clock,raf;
   var FULL={nodes:[],links:[]}, stack=[];   // stack = breadcrumb of {id,label}
   var yaw=0.7,pitch=0.55,rad=15,tgt=new THREE.Vector3(0,0,0);
+  // multiplayer presence (net.js + avatar.js — same proven contract as worlds/ballroom)
+  var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,_tv=new THREE.Vector3();
+  var SCAPE='skygraph3d', MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
   function tip(m){var e=$('tip');e.textContent=m;e.classList.add('show');clearTimeout(e._x);e._x=setTimeout(function(){e.classList.remove('show');},2600);}
 
   // state → the nodegraph render fields (mirrors the 2D folder view; realm roots big + purple)
@@ -60,8 +65,9 @@
     camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.05,2000); place();
     // a faint ground grid for spatial sense
     var grid=new THREE.GridHelper(24,24,0x1a3448,0x122232); grid.material.opacity=0.35; grid.material.transparent=true; scene.add(grid);
+    peersGroup=new THREE.Group(); scene.add(peersGroup);
     ng=Nodegraph.mount(THREE,{scene:scene,camera:function(){return camera;},span:6,onSelect:function(n){ /* map render node back to full node for state */ var full=FULL.nodes.find(function(x){return x.id===n.id;}); enter({id:n.id,label:n.label,__state:full&&full.state}); }});
-    if(window.ScapeCheck)ScapeCheck.mount({label:'skygraph3d',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr&&renderer.xr.isPresenting;},wsOpen:function(){return false;},peerCount:function(){return 0;},toast:function(){}});
+    if(window.ScapeCheck)ScapeCheck.mount({label:'skygraph3d',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr&&renderer.xr.isPresenting;},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var k,n=0;for(k in peers)if(peers[k].g.visible)n++;return n;},toast:function(){}});
     bind(); clock=new THREE.Clock();
     fetch('/api/foldergraph',{cache:'no-store'}).then(function(r){return r.json();}).then(function(g){ FULL={nodes:g.nodes||[],links:g.links||[]}; render(null); }).catch(function(){tip('folder graph unreachable');});
     loop();
@@ -74,8 +80,29 @@
     cv.addEventListener('pointerup',function(e){drag=false; if(!moved){ var rc=new THREE.Raycaster(); var nd={x:(e.clientX/innerWidth)*2-1,y:-(e.clientY/innerHeight)*2+1}; rc.setFromCamera(nd,camera); ng.raycast(rc); } });
     cv.addEventListener('wheel',function(e){rad=Math.max(4,Math.min(60,rad*(1+(e.deltaY>0?0.08:-0.08))));place();e.preventDefault();},{passive:false});
   }
-  function loop(){raf=requestAnimationFrame(loop); var dt=clock?clock.getDelta():0.016; if(ng)ng.update(dt); renderer.render(scene,camera);}
+  function loop(){raf=requestAnimationFrame(loop); var dt=clock?clock.getDelta():0.016; if(ng)ng.update(dt); sendMove(dt); interp(dt); renderer.render(scene,camera);}
+
+  // ── MP presence (net.js + avatar.js) — you + peers walking the folder space ──
+  function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
+  function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
+  function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;}}
+  function interp(dt){for(var id in peers){if(peers[id].g.visible)Avatar.interpPeer(peers[id],dt);}}
+  function connectMP(){ if(!window.Net||!window.Avatar)return; try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
+    ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
+      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(SCAPE,MYNAME)));}
+      else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
+      else if(n.kind==='join'){ensurePeer(n.id,n.name);tip('✦ '+(n.name||'a dreamer')+' arrived');}
+      else if(n.kind==='leave'){removePeer(n.id);}
+      else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
+    };
+    ws.onclose=function(){netReady=false;};}
+  function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<0.06)return;lastSend=0;
+    camera.getWorldPosition(_tv);
+    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:{p:pitch}})));}
+
   init();
+  if(window.Net&&window.Avatar)connectMP();
 })();
 </script>
 </body>
