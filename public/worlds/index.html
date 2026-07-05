@@ -44,6 +44,7 @@
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/wishwell.js?v=2"></script>
 <script>
@@ -79,6 +80,9 @@
     bl=Blenderload.mount(THREE,{scene:scene,toast:toast});
     xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});
     if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast,parent:dolly});
+    // perception mounts EARLY — never gated behind the scene load (the framework-robustness fix Percy flagged)
+    if(window.ScapeCheck)ScapeCheck.mount({label:SCAPE,getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+    if(window.ScapeShell)ScapeShell.mount({title:'Worlds',home:'/egg/'});   // consistent ⌂ home nav (the scape-shell retrofit)
     loadWorld();
     bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
@@ -91,8 +95,7 @@
   function loadWorld(){
     function open(url,label){ $('wname').textContent=label||SCENE_ID||'a world'; $('wsub').textContent='a walkable Xibudojo scape';
       toast('📦 loading '+(label||'world')+'…');
-      bl.loadScene(url,null,function(e){ if(e){toast('world load failed');return;} frameTo(bl.group); toast('🌍 '+(label||'world')+' — walk it');
-        if(window.ScapeCheck)ScapeCheck.mount({label:SCAPE,getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast}); }); }
+      bl.loadScene(url,null,function(e){ if(e){toast('world load failed');return;} frameTo(bl.group); toast('🌍 '+(label||'world')+' — walk it'); }); }
     if(DIRECT_GLB){ open(DIRECT_GLB,'export'); return; }
     fetch('/api/scenes').then(function(r){return r.json();}).then(function(d){
       var sc=(d.scenes||[]).find(function(s){return String(s.id).toLowerCase()===SCENE_ID;})||(d.scenes||[])[0];
