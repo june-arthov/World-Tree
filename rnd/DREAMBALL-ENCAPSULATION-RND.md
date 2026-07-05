@@ -105,6 +105,56 @@ same node** — a walkable space that is also a living project record. The R&D s
 node, many facets), let the surface decide what to show (SkyGraph shows the document face; /skygraph3d + a
 future /ball shows the world face). Don't fork them. That unity is the whole idea.
 
+## 10. The `.ball` file — a portable world-in-a-zip (Mark's refinement)
+A `.ball` is a **zip archive** = a game-engine cartridge + a project record. Contents:
+```
+myproject.ball  (zip)
+├── manifest.json        # the DreamBall record (§1): owner, roles, mythos, north-star, share, geo, ledger
+├── scene/               # the 3D environment(s) — GLBs, layout, env (blenderload-ready)
+├── inventory/           # asset library (models, textures, media) — the "engine assets"
+├── harnesses/           # AI harness configs (brain.js personas/system prompts scoped to this ball)
+├── time/                # timestamps + milestones + the CRDT event log (replay = time-travel)
+├── trust/               # connections: who's in, grants, links to OTHER .balls (the trust network)
+├── ledger/              # finance tributaries — flows/blocks that support both UI + humans
+└── media/               # dev / art / product / doc facets
+```
+This makes a ball **sovereign + portable** (export/import; your ball, your file — §5) and is the concrete
+form of the save seam (§7). Implementable with a client zip (JSZip) or a server bundle; `manifest.json` IS
+the foldergraph node. Balls reference balls (`trust/`) → the trust network of interconnected projects.
+
+## 11. The door — a ball is a sphere until you're let in
+From outside, a ball is just **a shaded sphere** (a shader-orb in the Dreamfield). Entering runs a **door
+check** — the security membrane: **who · what · where · when · data-layers** (§3 share + §5 Identikey). The
+door decides not just *if* you enter but *what layer* you enter at (§12). This is the portal-mask made literal:
+the sphere's surface is the mask; the door is the grant.
+
+## 12. Inside — the empty scene + the mirrored terminal (god-mode), class-gated
+The inside is deliberately an **open-ended dev question** — EXCEPT for the one fixed cornerstone: a **mirrored
+UI/terminal, exactly like the devterm page**, floating in an otherwise empty 3D scene. *That terminal is the
+project* — god-mode control of everything in the ball. Grounding: **we already have this pattern** — the
+devterm page (terminal + injected HUD) and roundtable's `termconsole`/`xterm3d`/`liveterm` (a terminal in a
+3D scene). So "terminal-in-scene god-mode" is not new; it's devterm, placed inside a ball.
+- **Class-layered access** (the reveal): the terminal + UI expose different powers by the user's rank —
+  **cadet → scout → guardian → captain → sifu** (the XIBU Academy ranks — [[sifu-xibu-inner-voice]]). Low
+  ranks see/act on their slice; higher ranks unlock deeper decisions (who decides what, by layer). The UI is
+  *secondary/progressive*, gated by class — each player's own knowledge-graph, terminology, and media surface.
+  God-mode is the sifu layer; a cadet gets a safe sandbox slice. (Maps to the WHO in the lens + Identikey grants.)
+
+## 13. The Round Table = the ball's cockpit (the axiom starting block)
+**Start every Dream Ball at the Round Table** — because it already *is* the birthing engine. `/roundtable`
+([[roundtable-scene]]) is a circular floor + a **3-step podium** + parametric seating + **3D mind-maps** +
+termconsole. Mark's spec of "a layered stack of a podium and a table with buttons to open/create keys, text
+inputs to edit AI harnesses + project mythos + north-star + roles, and a nodegraph above the table for
+mind-mapping/composing media" **is the Round Table, named as the ball cockpit.** The design:
+- **The table** = the control surface: buttons (open/create/new-key), text inputs that write the manifest's
+  **mythos · north-star · roles · AI-harnesses** (brain.js personas scoped to this ball).
+- **Above the table** = a `nodegraph.js` mind-map for composing the project's data + media.
+- **The podium layers** = the class stack (§12) — you approach the depth of UI your rank grants.
+- So: enter a ball → arrive at its Round Table → humans + AI compose the project from the table + the nodegraph
+  above it → the ball fills with scenes/assets/harnesses → it becomes a walkable dev-world.
+This gives the "open-ended inside" a **fixed, familiar starting cockpit** — the axiom 3D engine-block — while
+leaving everything past it free. The Round Table is where a ball is born and governed.
+
 ## The synthesis
 A Dream Ball is **an owned, saveable, multiplayer space that is also a living project** — seeds grow into
 balls, balls nest into MyScapes, MyScapes anchor (optionally) to the real world, and everything is the user's
