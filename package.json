@@ -13,6 +13,7 @@
     "eyecheck": "node tools/eyecheck.mjs",
     "retro": "node tools/harness-retro.mjs",
     "new-scape": "node tools/new-scape.mjs",
+    "percy": "node tools/percy.mjs",
     "bridge-check": "node tools/bridge-check.cjs",
     "secretscan": "bash tools/secretscan.sh"
   },

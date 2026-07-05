@@ -15,7 +15,7 @@
  *   BASE=http://127.0.0.1:3000 node tools/eyecheck.mjs
  */
 import puppeteer from 'puppeteer-core';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const CHROME = process.env.CHROME || '/usr/bin/chromium';
@@ -123,6 +123,8 @@ async function checkScape(browser, scape) {
     if (r.errors.length) { console.log('   errors (' + r.errors.length + '):'); r.errors.slice(0, 8).forEach(e => console.log('     • ' + e)); }
   });
   await browser.close();
+  // machine-readable results so Percy (the AI perception layer) can READ render-health
+  try { writeFileSync(`${SHOTDIR}/results.json`, JSON.stringify({ at: new Date().toISOString(), results: results.map(r => ({ scape: r.scape, verdict: r.verdict, note: r.note, chip: r.chip, errors: r.errors.length })) }, null, 2)); } catch (e) { /* non-fatal */ }
   console.log(`\n${bad === 0 ? '🟢 no FAILs — all scapes render clean (see 🔒 gated / 🟡 warn above)' : '🔴 ' + bad + ' scape(s) FAILED'}`);
   process.exit(bad === 0 ? 0 : 1);
 })().catch(e => { console.error('eyecheck crashed:', e); process.exit(2); });
