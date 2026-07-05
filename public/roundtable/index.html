@@ -157,6 +157,8 @@
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null;
   // V2 (plan 50): left-wrist touch → dev sub-palette actions
   function subSelect(id){if(id==='postfx'){if(env&&env.openUI)env.openUI();toast('👁 emission/exposure — full VR post-FX is V4');}else if(id==='settings'){if(devpanel)devpanel.toggle();else toast('🎛 settings');}else if(id==='diag'){toast('🩺 diagnostics — coming');}else toast('🔧 to develop');}
+  // spawn a world-space object in front of the viewer (so VR panels land where you're looking, not a fixed anchor)
+  function placeInFront(obj,dist,h){if(!obj||!camera)return;var cp=camera.getWorldPosition(new THREE.Vector3());var dir=camera.getWorldDirection(new THREE.Vector3());dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();obj.position.set(cp.x+dir.x*(dist||1.5),(h!=null?h:cp.y),cp.z+dir.z*(dist||1.5));}
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -236,7 +238,12 @@
     if(id==='node'){if(!mindmap)return;var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}
     else if(id==='env')openEnv();
     else if(id==='radio'){if(radio)radio.openUI();}
-    else if(id==='term'){if(!renderer.xr.isPresenting&&liveterm)liveterm.toggle();else if(renderer.xr.isPresenting&&dreamskroll){dreamskroll.toggle();if(vrkeys){if(xterm3d&&xterm3d.isOpen())vrkeys.show();else vrkeys.hide();}}else if(renderer.xr.isPresenting&&xterm3d){xterm3d.toggle();if(vrkeys){if(xterm3d.isOpen())vrkeys.show();else vrkeys.hide();}}else if(devpanel)devpanel.toggle();}
+    else if(id==='term'){
+      if(!renderer.xr.isPresenting){ if(liveterm)liveterm.toggle(); else if(devpanel)devpanel.toggle(); }
+      else if(dreamskroll){ dreamskroll.toggle(); if(dreamskroll.isOpen&&dreamskroll.isOpen()){ placeInFront(dreamskroll.object,1.5); toast('🖥 terminal — if blank, open /devterm on desktop once to log in'); } if(vrkeys){ if(xterm3d&&xterm3d.isOpen())vrkeys.show(); else vrkeys.hide(); } }
+      else if(xterm3d){ xterm3d.toggle(); if(xterm3d.isOpen()){ placeInFront(xterm3d.object,1.5); } if(vrkeys){ if(xterm3d.isOpen())vrkeys.show(); else vrkeys.hide(); } }
+      else if(devpanel)devpanel.toggle();
+    }
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='wish'){if(wishdance){var w=prompt('🌱 plant a wish (a dreamer can answer it):');if(w&&w.trim())wishdance.plant(w.trim());}}else if(id==='library'){if(library)library.toggle();}
     else if(id==='portal'){var pb=document.getElementById('wt-portal-b');if(pb)pb.click();else toast('🚪 portals loading');}
