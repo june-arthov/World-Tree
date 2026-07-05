@@ -331,8 +331,10 @@
       if (!_lastUpload){ showToast('upload media first (📤)'); return; }
       var k = _lastUpload.kind, verb = k === 'image' ? 'analyze this image' : k === 'video' ? 'inspect this video (ffprobe/frames)' : k === 'audio' ? 'inspect this audio (duration/transcribe)' : 'analyze this file';
       paste(verb + ': ' + _lastUpload.abs);
-      if (window.term && window.term.focus) window.term.focus();
-      showToast('▶ ' + _lastUpload.filename + ' → terminal (hit ⏎)');
+      // auto-press Enter so it actually SENDS (no manual ⏎ needed — the whole point on a phone).
+      // small delay lets the bracketed paste settle before the newline.
+      setTimeout(function(){ send('\r'); if (window.term && window.term.focus) window.term.focus(); }, 120);
+      showToast('▶ ' + _lastUpload.filename + ' → sent to the AI');
     }
 
     // 🌀 BOOP section — the wish pulse, with a red GO BOOP trigger + extend-window property.
