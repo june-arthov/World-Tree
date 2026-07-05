@@ -123,6 +123,7 @@
 <script src="/farmforge/lib/wristpalette.js?v=3"></script>
 <script src="/farmforge/lib/wristtouch.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=1"></script>
+<script src="/farmforge/lib/xrmenu.js?v=1"></script>
 <script src="/farmforge/lib/mediapanel.js?v=2"></script>
 <script src="/farmforge/lib/radio.js?v=9"></script>
 <script src="/farmforge/lib/termconsole.js?v=1"></script>
@@ -158,7 +159,7 @@
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null;
   // V2 (plan 50): left-wrist touch → dev sub-palette actions
   function subSelect(id){if(id==='postfx'){if(env&&env.openUI)env.openUI();toast('👁 emission/exposure — full VR post-FX is V4');}else if(id==='settings'){if(devpanel)devpanel.toggle();else toast('🎛 settings');}else if(id==='diag'){toast('🩺 diagnostics — coming');}else toast('🔧 to develop');}
-  var _wpHover=false,xrpointer=null,menuOrb=null;   // _wpHover: controller pointing at wrist node; xrpointer: universal laser+select (plan 51)
+  var _wpHover=false,xrpointer=null,menuOrb=null,xrmenu=null;   // _wpHover: controller pointing at wrist node; xrpointer: universal laser+select; xrmenu: 3D panel menu (plan 51)
   // spawn a world-space object in front of the viewer (so VR panels land where you're looking, not a fixed anchor)
   function placeInFront(obj,dist,h){if(!obj||!camera)return;var cp=camera.getWorldPosition(new THREE.Vector3());var dir=camera.getWorldDirection(new THREE.Vector3());dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();obj.position.set(cp.x+dir.x*(dist||1.5),(h!=null?h:cp.y),cp.z+dir.z*(dist||1.5));}
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
@@ -355,15 +356,16 @@
       if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
       // HW2: the wrist-palette carousel — point at the ✋ on your wrist (or tap 🖐 Palette) -> a wheel
       // of doors; pick one -> the action. Carousel is DOM (dom-overlay in VR + flatscreen).
-      if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],renderer:renderer,camera:function(){return camera;},toast:toast,
-        items:[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'}],
-        onSelect:paletteSelect});
+      var PALETTE_ITEMS=[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'}];
+      if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],renderer:renderer,camera:function(){return camera;},toast:toast,items:PALETTE_ITEMS,onSelect:paletteSelect});
       if(window.WristTouch)wristtouch=WristTouch.mount(THREE,{renderer:renderer,chime:window.Chime,toast:toast,items:[{id:'postfx',e:'👁',label:'Post-FX'},{id:'settings',e:'🎛',label:'Settings'},{id:'diag',e:'🩺',label:'Diag'},{id:'dev',e:'🔧',label:'Dev'}],onSelect:subSelect});
       // plan 51 P1: universal laser+reticle+select (controllers AND hands) + a world-anchored menu orb
       if(window.XRPointer){ xrpointer=XRPointer.mount(THREE,{renderer:renderer,scene:scene,camera:function(){return camera;}});
         menuOrb=new THREE.Mesh(new THREE.SphereGeometry(0.09,20,16),new THREE.MeshStandardMaterial({color:0x102036,emissive:0x2b7fd0,emissiveIntensity:0.7,roughness:0.4}));
         menuOrb.position.set(0,1.5,-1.4); menuOrb.name='menu-orb'; scene.add(menuOrb);
-        xrpointer.register(menuOrb,{onSelect:function(){if(wristpalette)wristpalette.toggle();},onHover:function(on){menuOrb.material.emissiveIntensity=on?1.5:0.7;menuOrb.scale.setScalar(on?1.25:1);}}); }
+        // plan 51 P2: the 3D panel menu — pointer-clickable buttons (standard flow, both modes)
+        if(window.XRMenu)xrmenu=XRMenu.mount(THREE,{scene:scene,pointer:xrpointer,camera:function(){return camera;},items:PALETTE_ITEMS,onSelect:paletteSelect,toast:toast});
+        xrpointer.register(menuOrb,{onSelect:function(){if(xrmenu)xrmenu.toggle();else if(wristpalette)wristpalette.toggle();},onHover:function(on){menuOrb.material.emissiveIntensity=on?1.5:0.7;menuOrb.scale.setScalar(on?1.25:1);}}); }
       if(window.Guides)guides=Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
@@ -463,7 +465,7 @@
     ctrl.addEventListener('selectstart',function(){if(!_ray)return;_tm.identity().extractRotation(ctrl.matrixWorld);_ray.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);_ray.ray.direction.set(0,0,-1).applyMatrix4(_tm);selectRay();});
     // grip (squeeze) on EITHER hand opens the wrist palette — the app-wide "grip=palette" convention,
     // so there's always a reliable button to summon the menu in VR (no need to aim at the wrist dot).
-    ctrl.addEventListener('squeezestart',function(){if(wristpalette)wristpalette.toggle();});})(i);}}
+    ctrl.addEventListener('squeezestart',function(){if(xrmenu)xrmenu.toggle();else if(wristpalette)wristpalette.toggle();});})(i);}}
   function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
   function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
   function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
@@ -473,8 +475,8 @@
   function xrButtons(){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;
     for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad||!src.gamepad.buttons)continue;
       var b=src.gamepad.buttons,hand=src.handedness||('h'+i),ctrl=xrCtrls[i];
-      _edge(hand+'-A',!!(b[4]&&b[4].pressed),(function(c){return function(){if(_wpHover&&wristpalette){wristpalette.toggle();return;}if(c&&_ray){_tm.identity().extractRotation(c.matrixWorld);_ray.ray.origin.setFromMatrixPosition(c.matrixWorld);_ray.ray.direction.set(0,0,-1).applyMatrix4(_tm);selectRay();}};})(ctrl));
-      _edge(hand+'-B',!!(b[5]&&b[5].pressed),function(){if(wristpalette)wristpalette.toggle();});
+      _edge(hand+'-A',!!(b[4]&&b[4].pressed),(function(c){return function(){if(_wpHover){if(xrmenu)xrmenu.toggle();else if(wristpalette)wristpalette.toggle();return;}if(c&&_ray){_tm.identity().extractRotation(c.matrixWorld);_ray.ray.origin.setFromMatrixPosition(c.matrixWorld);_ray.ray.direction.set(0,0,-1).applyMatrix4(_tm);selectRay();}};})(ctrl));
+      _edge(hand+'-B',!!(b[5]&&b[5].pressed),function(){if(xrmenu)xrmenu.toggle();else if(wristpalette)wristpalette.toggle();});
     }}
 
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=voiceLinks();
