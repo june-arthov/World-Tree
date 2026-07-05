@@ -81,6 +81,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/scenes')) return next();     // published-GLB scene list — read-only (worlds/ + hermterm; was a missing endpoint)
+  if (req.path.startsWith('/api/quests')) return next();     // tester quest board — data-only, share-first (like wishlist)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
   // BRAIN writers (config = API keys, persona = new agents) MUST require owner auth — NOT public.
@@ -337,6 +338,7 @@ require("./services/minutes")(app);  // Scape Minutes — /api/minutes session m
 require("./services/brain")(app);    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
 require("./services/scenes")(app);   // /api/scenes — published-GLB scene list (read-only; worlds/ + hermterm)
 require("./services/foldergraph")(app, DATA_DIR);  // /api/foldergraph — Folder-VR OS unified graph (plan 45 L1)
+require("./services/quests")(app, DATA_DIR);       // /api/quests — tester quest board (Mark + June eyes-pass, gamified)
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🌳 Quest Board — Xibudojo</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{min-height:100%;}
+  body{background:#05070d;color:#cfe2f5;font-family:"JetBrains Mono",ui-monospace,monospace;padding:16px 14px 60px;
+    background-image:radial-gradient(circle at 50% -8%,rgba(90,200,255,.10),transparent 60%),radial-gradient(circle at 88% 108%,rgba(159,224,122,.07),transparent 55%);}
+  #wrap{max-width:840px;margin:0 auto;}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid rgba(111,216,255,.22);padding-bottom:12px;}
+  header .g{font-size:24px;} header h1{font-size:1rem;letter-spacing:3px;font-weight:800;color:#dff2ff;}
+  header .sp{flex:1;min-width:8px;}
+  .who{font-size:.66rem;color:#8fb0cc;} .who select{background:#0e1a2a;color:#dff2ff;border:1px solid rgba(111,216,255,.3);border-radius:7px;padding:5px 8px;font:inherit;font-size:.72rem;}
+  #bar{height:12px;border-radius:8px;background:rgba(111,216,255,.1);border:1px solid rgba(111,216,255,.2);overflow:hidden;margin:14px 0 4px;}
+  #fill{height:100%;width:0;background:linear-gradient(90deg,#9effa0,#6fd8ff);transition:width .5s;}
+  #prog{font-size:.66rem;color:#8fb0cc;text-align:center;margin-bottom:14px;}
+  .q{background:linear-gradient(160deg,rgba(12,24,38,.85),rgba(6,12,20,.85));border:1px solid rgba(111,216,255,.18);border-radius:12px;padding:13px 15px;margin-bottom:11px;}
+  .q.done{border-color:rgba(159,224,122,.5);box-shadow:0 0 18px rgba(159,224,122,.12);}
+  .qh{display:flex;align-items:center;gap:9px;}
+  .qh .rw{font-size:1.15rem;filter:grayscale(1) opacity(.4);} .q.done .qh .rw{filter:none;}
+  .qh .t{font-weight:800;color:#eaf7ff;font-size:.92rem;} .qh .sp{flex:1;}
+  .qh a.go{font-size:.62rem;color:#0a1520;background:linear-gradient(#6fd8ff,#3aa0c8);padding:5px 10px;border-radius:6px;text-decoration:none;font-weight:800;}
+  .do{color:#9fc4dc;font-size:.8rem;line-height:1.5;margin:8px 0 10px;}
+  .row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+  .st{font-size:.62rem;letter-spacing:1px;padding:5px 11px;border-radius:16px;border:1px solid rgba(111,216,255,.28);color:#9fc4dc;cursor:pointer;background:rgba(111,216,255,.04);user-select:none;}
+  .st:hover{border-color:rgba(111,216,255,.6);color:#eaf7ff;}
+  .st.on-seen{background:#3a4a5c;color:#dff2ff;border-color:#5a7a9c;}
+  .st.on-doing{background:linear-gradient(#ffd86a,#e0a83c);color:#1a1204;border-color:#ffd86a;}
+  .st.on-done{background:linear-gradient(#9effa0,#4fc86a);color:#062012;border-color:#9effa0;}
+  .peers{margin-left:auto;font-size:.62rem;color:#7fa0bc;display:flex;gap:8px;flex-wrap:wrap;}
+  .peers b{color:#cfe2f5;}
+  #done-banner{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:20;background:rgba(4,8,14,.86);text-align:center;flex-direction:column;gap:10px;}
+  #done-banner.show{display:flex;} #done-banner .big{font-size:3rem;} #done-banner h2{color:#9effa0;letter-spacing:2px;}
+  .foot{margin-top:16px;font-size:.6rem;color:#5f88a8;text-align:center;line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <span class="g">🌳</span><h1>QUEST BOARD</h1>
+    <span class="sp"></span>
+    <span class="who">you are <select id="me"><option>mark</option><option>june</option><option>fred</option><option>guest</option></select></span>
+  </header>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="prog">…</div>
+  <div id="list"></div>
+  <div class="foot">the tester quest-line — the eyes-pass, as a game. mark your progress; everyone sees it. earn the badges; finish the tree. 🌱→🍑</div>
+</div>
+<div id="done-banner"><div class="big">🌳✨</div><h2>THE TREE IS WITNESSED</h2><div style="color:#cfe2f5;font-size:.8rem">every quest done — you've walked the whole grove. 🏆</div></div>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id);};
+  var ORDER={seen:1,doing:2,done:3};
+  var me=$('me');
+  try{ var saved=localStorage.getItem('quest_user'); if(saved){me.value=saved;} }catch(e){}
+  me.onchange=function(){ try{localStorage.setItem('quest_user',me.value);}catch(e){} render(); };
+  var DATA={quests:[],statuses:{}};
+  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});}
+  function load(){ fetch('/api/quests',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){DATA=d;render();}).catch(function(){$('prog').textContent='board unreachable';}); }
+  function setState(id,state){ var u=me.value; var cur=(DATA.statuses[id]||{})[u];
+    fetch('/api/quests/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,state:(cur===state?'clear':state)})})
+      .then(function(r){return r.json();}).then(function(j){ if(j&&j.ok){ DATA.statuses[id]=j.statuses; render(); } }); }
+  function render(){
+    var u=me.value, L=$('list'); L.innerHTML='';
+    var mine=0, total=DATA.quests.length;
+    DATA.quests.forEach(function(q){
+      var st=DATA.statuses[q.id]||{}; var myState=st[u]||''; if(myState==='done')mine++;
+      var card=document.createElement('div'); card.className='q'+(myState==='done'?' done':'');
+      var peers=Object.keys(st).filter(function(p){return p!==u;}).map(function(p){return '<span><b>'+esc(p)+'</b> '+(st[p]==='done'?'✓':(st[p]==='doing'?'…':'👀'))+'</span>';}).join('');
+      card.innerHTML=
+        '<div class="qh"><span class="rw">'+esc(q.reward.split(' ')[0])+'</span><span class="t">'+esc(q.title)+'</span><span class="sp"></span><a class="go" href="'+esc(q.where)+'" target="_blank">go ↗</a></div>'+
+        '<div class="do">'+esc(q.do)+'</div>'+
+        '<div class="row">'+
+          '<span class="st '+(myState==='seen'?'on-seen':'')+'" data-s="seen">👀 seen</span>'+
+          '<span class="st '+(myState==='doing'?'on-doing':'')+'" data-s="doing">… doing</span>'+
+          '<span class="st '+(myState==='done'?'on-done':'')+'" data-s="done">✓ done '+(myState==='done'?'· '+esc(q.reward.slice(2)):'')+'</span>'+
+          '<span class="peers">'+peers+'</span>'+
+        '</div>';
+      Array.prototype.forEach.call(card.querySelectorAll('.st'),function(el){el.onclick=function(){setState(q.id,el.getAttribute('data-s'));};});
+      L.appendChild(card);
+    });
+    var pct=total?Math.round(mine/total*100):0;
+    $('fill').style.width=pct+'%'; $('prog').textContent=esc(u)+' — '+mine+' / '+total+' quests done · '+pct+'%'+(mine===total&&total?'  🏆':'');
+    $('done-banner').classList.toggle('show', total>0 && mine===total);
+  }
+  load(); setInterval(load, 8000);   // poll so players see each other's progress
+})();
+</script>
+</body>
+</html>
