@@ -121,6 +121,7 @@
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
       <button id="knowBtn" title="the World-Tree knowledge graph — rnd + plans, from poemgraph">🧠 knowledge</button>
       <button id="foldersBtn" title="the Folder-VR OS — wishes+folders+knowledge as one tree; dbl-click a realm to enter">🌳 folders</button>
+      <button id="fieldBtn" title="field physics — nodes breathe + self-untangle with a slight wobble">⚛ field</button>
       <input id="askIn" placeholder="ask the graph…" autocomplete="off" spellcheck="false" title="spotlight matching nodes + get a grounded answer (DeepSeek + Recall)" />
       <button id="askBtn" title="ask the graph">🧠 ask</button>
       <button id="mineBtn" title="spotlight the nodes you own (pillar I)">⭐ mine</button>
@@ -305,6 +306,7 @@
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var sel=null, selEdge=null, lens='cat', filter={};
   var queryOn=false, queryHits={};   // ask-the-graph spotlight
+  var _physics=false, _autoT=null;
   var _cursors={}, _lastCur=0, _mwx=0, _mwy=0, _curcol='#'+(0x1000000+Math.floor(Math.random()*0xdfffff)+0x100000).toString(16).slice(1);   // live Miro-style cursors + selection-awareness
   var IN=window.Input?Input.mount({}):null, _mymode=function(){return IN?IN.mode():'mouse';};   // unified input — peer-visible modality
   var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
@@ -360,7 +362,7 @@
   function edgeAt(sx,sy){var best=null,bd=10;for(var i=0;i<E.length;i++){var e=E[i],a=byId[e[0]],b=byId[e[1]];if(!a||!b)continue;if(!filter[keyOf(a)]||!filter[keyOf(b)])continue;var A=toScreen(a),B=toScreen(b),mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,len=Math.hypot(dx,dy)||1,cxp=mx-dy/len*len*0.12,cyp=my+dx/len*len*0.12;for(var s=0;s<=16;s++){var tt=s/16,px=qp(A.x,cxp,B.x,tt),py=qp(A.y,cyp,B.y,tt),d=Math.hypot(px-sx,py-sy);if(d<bd){bd=d;best=e;}}}return best;}
 
   var t0=performance.now();
-  function draw(now){
+  function draw(now){if(_physics)field();
     var t=(now-t0)/1000; ctx.clearRect(0,0,W,H); drawBg(t);
     E.forEach(function(e){
       var a=byId[e[0]],b=byId[e[1]];if(!a||!b)return;if(!filter[keyOf(a)]||!filter[keyOf(b)])return;
@@ -414,11 +416,11 @@
   cv.addEventListener('pointermove',function(ev){
     var nc=Date.now(); if(loom&&weaving&&nc-_lastCur>60){_lastCur=nc;var wc=fromScreen(ev.offsetX,ev.offsetY);_mwx=wc.x;_mwy=wc.y;loom.live.publish('cursor','move',{cx:wc.x,cy:wc.y,name:MYNAME,col:_curcol,sel:(sel?sel.id:null),mode:_mymode()});}   // broadcast my cursor + selection (Miro-style)
     if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
-  cv.addEventListener('pointerup',function(ev){if(drag&&moved&&weaving)skyPublish('update',{nid:drag.n.id,cx:drag.n._px,cy:drag.n._py});if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
+  cv.addEventListener('pointerup',function(ev){if(drag&&moved&&weaving)skyPublish('update',{nid:drag.n.id,cx:drag.n._px,cy:drag.n._py});if(drag&&moved)scheduleAutosave();if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
   cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){if(foldersMode&&(n.state==='folder'||/^realm:/.test(n.id))){enterFolder(n);return;}var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);if(weaving)skyPublish('update',{nid:n.id,label:n.label});}return;}
     var e=edgeAt(ev.offsetX,ev.offsetY);if(e){var idx=(REL_ORDER.indexOf(relOf(e))+1)%REL_ORDER.length,nr=REL_ORDER[idx];if(Array.isArray(e)){e[3]=nr;e[2]=nr==='kin'?'':'f';}else{e.rel=nr;e.flow=nr!=='kin';}if(selEdge===e)selectEdge(e);sifu('↔ connection set to <b>'+RELS[nr].label+'</b>');}});
   cv.addEventListener('wheel',function(ev){ev.preventDefault();var w=fromScreen(ev.offsetX,ev.offsetY);view.s=Math.max(0.4,Math.min(2.8,view.s*(ev.deltaY<0?1.1:0.9)));var ns=toScreen(w);view.x+=ev.offsetX-ns.x;view.y+=ev.offsetY-ns.y;},{passive:false});
-  window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var pid=sel.id;var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[pid];E=E.filter(function(e){return e[0]!==pid&&e[1]!==pid;});select(null);buildLegend();updateStat();if(weaving)skyPublish('remove',{nid:pid});}});
+  window.addEventListener('keydown',function(ev){if(ev.key==='Delete'&&sel){var pid=sel.id;var i=N.indexOf(sel);if(i>=0)N.splice(i,1);delete byId[pid];E=E.filter(function(e){return e[0]!==pid&&e[1]!==pid;});select(null);buildLegend();updateStat();if(weaving)skyPublish('remove',{nid:pid});scheduleAutosave();}});
 
   var insp=document.getElementById('inspect');
   function selectEdge(e){sel=null;selEdge=e;if(!e){insp.classList.remove('show');return;}
@@ -568,6 +570,7 @@
       applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
   document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
+  document.getElementById('fieldBtn').onclick=function(){_physics=!_physics;this.classList.toggle('on',_physics);sifu(_physics?'⚛ field on — the graph breathes + self-untangles':'⚛ field off — still');};
 
   // ── 🌳 the Folder-VR OS view (plan 45 L2): wishes(seeds) + folders(branches) + built(fruit) + learned(halo) ──
   function fgCat(s){return s==='built'||s==='folder'?'system':s==='learned'?'frame':'scape';}   // wish→scape(cyan seed)
@@ -629,6 +632,14 @@
   // Graceful: if CRDT is absent or a peer sends no stamp, it degrades to the old last-write-wins behavior.
   var _crdt = window.CRDT ? CRDT.newState() : null;
   var _cid = (MYHANDLE || 'sky') + '-' + Math.random().toString(36).slice(2, 8);
+  // ⚛ field physics — gentle breathing + soft self-untangle around each node's curated home (_px/_py preserved)
+  function field(){var t=(typeof performance!=='undefined'?performance.now():Date.now())*0.001;
+    for(var i=0;i<N.length;i++){var n=N[i];if(drag&&drag.n===n)continue;var hx=n._px*W,hy=n._py*H;
+      n.x+=(hx-n.x)*0.05+Math.sin(t*0.9+i*1.7)*0.25;n.y+=(hy-n.y)*0.05+Math.cos(t*0.8+i*2.1)*0.25;
+      for(var j=i+1;j<N.length;j++){var m=N[j];var dx=n.x-m.x,dy=n.y-m.y,d2=dx*dx+dy*dy,mn=n.r+m.r+12;if(d2>0.5&&d2<mn*mn){var d=Math.sqrt(d2),f=(mn-d)/d*0.06;n.x+=dx*f;n.y+=dy*f;m.x-=dx*f;m.y-=dy*f;}}}}
+  // debounced autosave of the arrangement (saves _px/_py homes to a per-user _autosave composition)
+  function buildComp(nm){return {nodes:N.map(function(n){return{id:n.id,label:n.label,cat:n.cat,realm:n.realm,type:n.type||null,cx:n._px,cy:n._py,r:n.r,note:n.note||'',files:n.files||[],state:n.state||null,contents:n.contents||[],quality:n.quality||null};}),edges:E.map(function(e){return[e[0],e[1],isFlow(e)?'f':'',relOf(e)];}),meta:{title:nm,auto:true}};}
+  function scheduleAutosave(){clearTimeout(_autoT);_autoT=setTimeout(function(){var nm='_autosave-'+(MYHANDLE||'me');fetch('/api/skygraph',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildComp(nm))}).catch(function(){});},2500);}
   // live cursors (Miro-style realtime perception of where everyone is)
   function onCursor(m){var od=m&&m.objectData;if(!od||od.cx==null||m.id==null)return;_cursors[m.id]={x:od.cx,y:od.cy,name:od.name||'dreamer',col:od.col||'#6fd8ff',sel:od.sel||null,mode:od.mode||'mouse',t:Date.now()};}
   function drawCursors(){var now=Date.now();for(var id in _cursors){var c=_cursors[id];var age=now-c.t;if(age>4000){delete _cursors[id];continue;}
