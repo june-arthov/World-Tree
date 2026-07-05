@@ -70,3 +70,17 @@ try { fs.mkdirSync(path.dirname(outPath), { recursive: true }); fs.writeFileSync
 console.log('👁 percy:', health ? health.status : 'core DOWN', '·', `${t.wish}w/${t.folder}f/${t.built}b`, '·', `render ${eye.pass}✓/${eye.fail}✗`);
 if (eye.fails.length) console.log('   failing scapes:', eye.fails.join(', '));
 console.log('   report →', outPath, mode === 'skipped' ? '' : '· ' + mode);
+
+// ── Percy raises his own wish when he perceives a gap (plan 46 P2) — a proposal, never auto-built ──
+if (argv.includes('--wish')) {
+  let gap = null;
+  if (!health) gap = { text: 'Percy perceives: core is UNREACHABLE — restore the server', why: 'health check failed' };
+  else if (eye.fail > 0) gap = { text: 'Percy perceives: render FAIL in ' + eye.fails.join(', ') + ' — heal the scape', why: 'eyecheck FAIL' };
+  else if (t.wish > 0 && t.built === 0) gap = { text: 'Percy perceives: ' + t.wish + ' wishes, 0 built — drive a wish to fruition', why: 'no built output yet' };
+  if (gap) {
+    const payload = JSON.stringify({ text: gap.text, agent: 'percy', source: 'percy', context: { origin: 'percy', by: 'percy', why: gap.why, route: 'council' } });
+    const r = http.request({ host: '127.0.0.1', port: 3000, path: '/api/wishlist', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }, timeout: 4000 }, () => {});
+    r.on('error', () => {}); r.on('timeout', () => r.destroy()); r.write(payload); r.end();
+    console.log('   🌱 Percy raised a wish:', gap.text.slice(0, 60));
+  } else console.log('   🌱 --wish: no gap Percy would wish on (the tree is whole here)');
+}
