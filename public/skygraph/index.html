@@ -304,6 +304,7 @@
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var sel=null, selEdge=null, lens='cat', filter={};
   var queryOn=false, queryHits={};   // ask-the-graph spotlight
+  var _cursors={}, _lastCur=0, _curcol='#'+(0x1000000+Math.floor(Math.random()*0xdfffff)+0x100000).toString(16).slice(1);   // live Miro-style cursors
   var MINE=(window.Identity?Identity.me().id:''), MYHANDLE=(window.Identity?Identity.me().name:''), mineOnly=false, _bursts=[];   // pillar I/H: your slice, made visible + fun
   var foldersMode=false, _fgFull=null, _fgStack=[];   // Folder-VR OS (plan 45 L2): the folder tree view
   // owns a node if the owner-id matches OR the owner's handle matches your name — reconciles the
@@ -402,12 +403,15 @@
     // ✨ plant sparkles — a joyful golden burst where a node is born
     for(var bi=_bursts.length-1;bi>=0;bi--){var bs=_bursts[bi];var age=(now-bs.t0)/650;if(age>=1){_bursts.splice(bi,1);continue;}
       var bp=toScreen({x:bs.x*W,y:bs.y*H});for(var k=0;k<8;k++){var ang=k/8*6.283+age*2;var rad=age*44*view.s;var sx=bp.x+Math.cos(ang)*rad,sy=bp.y+Math.sin(ang)*rad;ctx.globalAlpha=(1-age)*0.9;ctx.fillStyle=bs.col;ctx.beginPath();ctx.arc(sx,sy,(1-age)*3+0.5,0,7);ctx.fill();}ctx.globalAlpha=1;}
+    drawCursors();   // Miro-style live peer cursors, on top
     requestAnimationFrame(draw);
   }
 
   var drag=null,panning=null,moved=false;
   cv.addEventListener('pointerdown',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);moved=false;if(n){drag={n:n};cv.setPointerCapture(ev.pointerId);}else panning={x:ev.offsetX-view.x,y:ev.offsetY-view.y};});
-  cv.addEventListener('pointermove',function(ev){if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
+  cv.addEventListener('pointermove',function(ev){
+    var nc=Date.now(); if(loom&&weaving&&nc-_lastCur>60){_lastCur=nc;var wc=fromScreen(ev.offsetX,ev.offsetY);loom.live.publish('cursor','move',{cx:wc.x,cy:wc.y,name:MYNAME,col:_curcol});}   // broadcast my cursor (Miro-style)
+    if(drag){var w=fromScreen(ev.offsetX,ev.offsetY);drag.n.x=w.x;drag.n.y=w.y;drag.n._px=w.x/W;drag.n._py=w.y/H;moved=true;}else if(panning){view.x=ev.offsetX-panning.x;view.y=ev.offsetY-panning.y;moved=true;}else{cv.style.cursor=(nodeAt(ev.offsetX,ev.offsetY)||edgeAt(ev.offsetX,ev.offsetY))?'pointer':'default';}});
   cv.addEventListener('pointerup',function(ev){if(drag&&moved&&weaving)skyPublish('update',{nid:drag.n.id,cx:drag.n._px,cy:drag.n._py});if(drag&&!moved)select(drag.n);else if(panning&&!moved){var e=edgeAt(ev.offsetX,ev.offsetY);if(e)selectEdge(e);else select(null);}drag=null;panning=null;});
   cv.addEventListener('dblclick',function(ev){var n=nodeAt(ev.offsetX,ev.offsetY);if(n){if(foldersMode&&(n.state==='folder'||/^realm:/.test(n.id))){enterFolder(n);return;}var v=prompt('rename node',n.label);if(v!=null&&v.trim()){n.label=v.trim();if(sel===n)select(n);if(weaving)skyPublish('update',{nid:n.id,label:n.label});}return;}
     var e=edgeAt(ev.offsetX,ev.offsetY);if(e){var idx=(REL_ORDER.indexOf(relOf(e))+1)%REL_ORDER.length,nr=REL_ORDER[idx];if(Array.isArray(e)){e[3]=nr;e[2]=nr==='kin'?'':'f';}else{e.rel=nr;e.flow=nr!=='kin';}if(selEdge===e)selectEdge(e);sifu('↔ connection set to <b>'+RELS[nr].label+'</b>');}});
@@ -623,6 +627,15 @@
   // Graceful: if CRDT is absent or a peer sends no stamp, it degrades to the old last-write-wins behavior.
   var _crdt = window.CRDT ? CRDT.newState() : null;
   var _cid = (MYHANDLE || 'sky') + '-' + Math.random().toString(36).slice(2, 8);
+  // live cursors (Miro-style realtime perception of where everyone is)
+  function onCursor(m){var od=m&&m.objectData;if(!od||od.cx==null||m.id==null)return;_cursors[m.id]={x:od.cx,y:od.cy,name:od.name||'dreamer',col:od.col||'#6fd8ff',t:Date.now()};}
+  function drawCursors(){var now=Date.now();for(var id in _cursors){var c=_cursors[id];var age=now-c.t;if(age>4000){delete _cursors[id];continue;}
+    var sp=toScreen({x:c.x,y:c.y});var a=age>2500?Math.max(0,1-(age-2500)/1500):1;ctx.globalAlpha=a;
+    ctx.fillStyle=c.col;ctx.beginPath();ctx.moveTo(sp.x,sp.y);ctx.lineTo(sp.x+12,sp.y+4.5);ctx.lineTo(sp.x+5.5,sp.y+6.5);ctx.lineTo(sp.x+4.5,sp.y+13);ctx.closePath();ctx.fill();
+    ctx.font='11px '+gv('--ui');ctx.textAlign='left';ctx.textBaseline='top';
+    var nm=String(c.name).slice(0,16),tw=ctx.measureText(nm).width;
+    ctx.fillStyle='rgba(6,12,20,.7)';ctx.fillRect(sp.x+13,sp.y+8,tw+8,15);ctx.fillStyle=c.col;ctx.fillText(nm,sp.x+17,sp.y+10);}
+    ctx.globalAlpha=1;}
   function skyPublish(action,od){ if(!loom)return; if(_crdt&&od&&od.nid){ od.k=CRDT.tick(_crdt); od.c=_cid; CRDT.apply(_crdt,{id:od.nid,clock:od.k,client:od.c,action:(action==='remove'?'del':'set'),data:1}); } loom.live.publish('skynode',action,od); }
   function applySky(m){var od=m&&m.objectData;if(!od||od.kind!=='skynode'||!od.nid)return false;
     // CRDT gate: drop a remote op that a higher-stamped edit already beat (deterministic, order-independent)
@@ -642,8 +655,9 @@
       if(n.kind==='init'){wsend(Net.buildJoin('world-tree-dojo',MYNAME));}
       else if(n.kind==='joined'){weaving=true;weaveStatus('🔗 weave: LIVE as '+MYNAME);
         wsend(Net.buildMove({position:{x:0,y:-99,z:0},rotation:{x:0,y:0,z:0},animState:'skygraph'}));
-        if(!loom){loom=Loom.mount({send:function(a,o){wsend(Net.buildObjectSync(a,o));},toast:function(){},resources:[{name:'skynode'},{name:'feedevt'}]});
+        if(!loom){loom=Loom.mount({send:function(a,o){wsend(Net.buildObjectSync(a,o));},toast:function(){},resources:[{name:'skynode'},{name:'feedevt'},{name:'cursor'}]});
           loom.live.subscribe('skynode',applySky);
+          loom.live.subscribe('cursor',onCursor);
           if(window.Loomfeed){feed=Loomfeed.mount({scape:'skygraph',name:MYNAME,send:function(a,o){wsend(Net.buildObjectSync(a,o));}});if(feed){feed.btn.style.top='58px';feed.el.style.top='106px';loom.live.subscribe('feedevt',feed.onObject);feed.arrive();}}
         }
         sifu('🔗 the weave is LIVE — your edits flow to every weaver, and theirs to you.');}
