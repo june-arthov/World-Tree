@@ -190,6 +190,59 @@ function updateUserProfileUI() {
   }
 }
 
+function buildUserFromSupabase(user) {
+  const roleMapping = {
+    admin: { name: 'System Administrator & Lead Dev', role: 'System Administrator & Lead Dev', avatar: '👑', color: '#ff4b4b' },
+    dev1: { name: 'Gameplay Programmer', role: 'Gameplay Programmer', avatar: '💻', color: '#00f2fe' },
+    dev2: { name: 'Database & Core Backend Engineer', role: 'Database & Core Backend Engineer', avatar: '🌐', color: '#b92bff' },
+    designer: { name: 'Asset Modder & Level Artist', role: 'Asset Modder & Level Artist', avatar: '🎨', color: '#39ff14' }
+  };
+  const email = (user.email || '').toLowerCase();
+  const emailPrefix = email.split('@')[0] || 'member';
+  let matchedRole = null;
+  if      (emailPrefix.includes('admin'))    matchedRole = 'admin';
+  else if (emailPrefix.includes('dev1'))     matchedRole = 'dev1';
+  else if (emailPrefix.includes('dev2'))     matchedRole = 'dev2';
+  else if (emailPrefix.includes('designer')) matchedRole = 'designer';
+  const meta = user.user_metadata || {};
+  // Google OAuth populates full_name / name / avatar_url / picture.
+  const displayName = meta.display_name || meta.full_name || meta.name
+    || (emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1));
+  const mapped = matchedRole ? roleMapping[matchedRole] : null;
+  return {
+    username: emailPrefix,
+    name: displayName,
+    role: meta.role || (mapped ? mapped.role : 'Workspace Member'),
+    avatar: meta.avatar || (mapped ? mapped.avatar : '🧑‍💻'),
+    color: meta.color || (mapped ? mapped.color : '#00f2fe'),
+    email: user.email,
+    displayName: displayName,
+    avatarUrl: meta.avatar_url || meta.picture || null,
+    supabaseUserId: user.id,
+  };
+}
+
+async function signInWithGoogle() {
+  const errorAlert = document.getElementById('login-error');
+  const errorMessage = document.getElementById('error-message');
+  if (!useSupabase || !supabase) {
+    if (errorMessage) errorMessage.textContent = 'Auth service failed to load. Disable any ad/privacy blocker for this site, then hard-reload (Ctrl+Shift+R).';
+    if (errorAlert) errorAlert.classList.remove('hidden');
+    return;
+  }
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin + window.location.pathname }
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error('Google OAuth error:', e);
+    if (errorMessage) errorMessage.textContent = e.message || 'Google sign-in failed';
+    if (errorAlert) errorAlert.classList.remove('hidden');
+  }
+}
+
 async function handleLogin(event) {
   event.preventDefault();
   const emailInput = document.getElementById('login-email');
@@ -1946,6 +1999,19 @@ window.addEventListener('DOMContentLoaded', async () => {
       const { data } = await supabase.auth.getSession();
       if (data && data.session && data.session.access_token) {
         localStorage.setItem('vps_token', data.session.access_token);
+        // OAuth return (Google etc.): SDK set the token but vps_user isn't built
+        // yet. Construct it from the session user so checkSession() routes in.
+        if (!localStorage.getItem('vps_user') && data.session.user) {
+          const userObj = buildUserFromSupabase(data.session.user);
+          localStorage.setItem('vps_user', JSON.stringify(userObj));
+          currentUser = userObj;
+          try { history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
+          // OAuth return paints the landing page before this async getSession
+          // resolves; route into the dashboard explicitly (a manual refresh did
+          // this only because localStorage was already populated by then).
+          updateUserProfileUI();
+          if (typeof router !== 'undefined' && router.navigate) router.navigate('dashboard');
+        }
       } else {
         localStorage.removeItem('vps_token');
         localStorage.removeItem('vps_user');

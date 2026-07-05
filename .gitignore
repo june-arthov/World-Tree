@@ -50,3 +50,6 @@ _backups/
 
 # harness-retro generated reports (runtime artifact)
 game-workspace/retro/
+
+# local quarantine graveyard (reversible; not tracked)
+_attic/
