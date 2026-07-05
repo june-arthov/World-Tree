@@ -677,6 +677,7 @@
     try { ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); } catch(e){ return; }
     ws.onopen = function(){ var tok = localStorage.getItem('vps_token'); ws.send(JSON.stringify(tok?{type:'auth',token:tok}:{type:'auth',guest:true,password:'worldtree'})); };
     ws.onmessage = function(ev){ var d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+      if (d.type==='auth-failed'){ if(!window._ffAuthRetried && d.reason!=='bad-room-password'){ window._ffAuthRetried=true; try{localStorage.removeItem('vps_token');}catch(e){} setTimeout(connectMP,300); } return; }   // stale token -> rejoin as guest
       if (d.type==='init'||d.type==='auth-ok'){ netReady=true; ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:MYNAME,avatarConfig:{}})); }
       else if (d.type==='room-joined'||d.type==='room-rejoined'){ if(feed)feed.arrive(); myId=d.yourId; (d.players||[]).forEach(function(p){ ensurePeer(p.id,p.name); }); }
       else if (d.type==='player-join' && d.player){ ensurePeer(d.player.id, d.player.name); if(window.Chime)Chime.join(); toast('✦ '+(d.player.name||'a dreamer')+' arrived'); }

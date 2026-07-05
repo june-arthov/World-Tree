@@ -70,7 +70,7 @@
 </div>
 <div id="toast"></div>
 
-<script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/net.js?v=5"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script>
 (function(){
@@ -109,7 +109,7 @@
   function connect(){
     try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ $('conn').textContent='offline'; return; }
     ws.onopen=function(){ var t=localStorage.getItem('vps_token'); ws.send(JSON.stringify(Net.buildAuth(t))); };
-    ws.onmessage=function(ev){ var d; try{d=JSON.parse(ev.data);}catch(e){return;} var m=Net.parse(d);
+    ws.onmessage=function(ev){ var d; try{d=JSON.parse(ev.data);}catch(e){return;} if(window.Net&&Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; var m=Net.parse(d);
       if(m.kind==='init'){ ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME))); $('conn').textContent='in the lobby — waiting for the crew'; }
       else if(m.kind==='joined'){ myId=m.self; (m.players||[]).forEach(function(p){ roster[p.id]=p.name; }); renderRoster(); }
       else if(m.kind==='join'){ roster[m.id]=m.name; if(window.Chime)Chime.join(); toast('✦ '+(m.name||'a dreamer')+' arrived'); renderRoster(); }

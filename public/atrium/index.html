@@ -10,7 +10,7 @@
 <body>
 <canvas id="c"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/net.js?v=5"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapeenv.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
@@ -75,7 +75,7 @@
   function interp(dt){for(var id in peers){if(peers[id].g.visible)Avatar.interpPeer(peers[id],dt);}}
   function connectMP(){ if(!window.Net||!window.Avatar)return; try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
-    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}if(window.Net&&Net.handleAuthFailed&&Net.handleAuthFailed(d,connectMP))return;var n=Net.parse(d);
       if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(SCAPE,MYNAME)));}
       else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);toast('✦ '+(n.name||'a dreamer')+' arrived');}

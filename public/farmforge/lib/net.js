@@ -48,7 +48,22 @@
   // ask the server to award a dropped Dream Seed to me (it arbitrates single-owner)
   function buildDreamPickup(id) { return { type: 'dream-transfer', action: 'pickup', id: String(id).slice(0, 80) }; }
 
+  // resilient auth: a stale/expired vps_token is rejected + the socket closed. On 'auth-failed',
+  // drop the bad token and reconnect ONCE as a guest (world-tree rooms allow guests). Returns true
+  // when it consumed the message (the caller should `return`). Shared so every scape gets the fix.
+  var _authRetried = false;
+  function handleAuthFailed(d, reconnect) {
+    if (!d || d.type !== 'auth-failed') return false;
+    if (!_authRetried && d.reason !== 'bad-room-password') {
+      _authRetried = true;
+      try { localStorage.removeItem('vps_token'); } catch (e) {}
+      if (typeof reconnect === 'function') setTimeout(reconnect, 300);
+    }
+    return true;
+  }
+
   var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove,
-              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup };
+              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup,
+              handleAuthFailed: handleAuthFailed };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Net = API;
 })(typeof window !== 'undefined' ? window : globalThis);

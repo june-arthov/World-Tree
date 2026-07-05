@@ -61,7 +61,7 @@
 <div id="fade"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/net.js?v=4"></script>
+<script src="/farmforge/lib/net.js?v=5"></script>
 <script src="/farmforge/lib/identity.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=2"></script>
 <script src="/farmforge/lib/loomfeed.js?v=2"></script>
@@ -229,7 +229,7 @@
   function interp(dt){for(var id in peers){var p=peers[id];if(!p.g.visible)continue;Avatar.interpPeer(p,dt);}}
   function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
-    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}var n=Net.parse(d);
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}if(window.Net&&Net.handleAuthFailed&&Net.handleAuthFailed(d,connectMP))return;var n=Net.parse(d);
       if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin('world-tree-dojo',MYNAME)));}
       else if(n.kind==='joined'){myId=n.self;if(feed)feed.arrive();n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
