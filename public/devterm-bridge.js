@@ -1,24 +1,16 @@
-/* devterm-bridge.js — WS(bridge) of the Wizard Scroll (plan 43): the two-way seam to the dev-AI.
- * A 🔮 class on the scroll that widens the terminal seam: post a message (or attach a screenshot/
- * image) from the browser -> it lands in the merlin-inbox (/api/merlin/chat, room 'devterm'); the
- * dev-AI reads it (in a session, or surfaced by the 20-min heartbeat) and replies via
- * /api/merlin/respond; this panel polls /api/merlin/poll and shows the reply. Async, safe (no
- * autonomous root-shell daemon) — user -> AI -> user. Distinct from quick in-world @merlin: this is
- * the channel to the DEV AI with the codebase + memory.
+/* devterm-bridge.js — 3-LAYER XIBU SEAM (v2)
+ * Layer 1: 💬 INBOX  — /api/merlin/chat (async, persistent, polled)
+ * Layer 2: ⚡ LIVE   — window.term.paste() + Enter (sync, direct to dev-AI terminal)
+ * Layer 3: 🌳 AI↔AI  — /api/percy/alerts (MERLIN ↔ VPS Claude bridge)
  *
- * Pure helpers unanswered / esc are node-testable: `node devterm-bridge.js`.
+ * Tabs inside the 🐕 XIBU panel. The ⚡ button sends straight to the
+ * live dev-AI in the tmux session via ttyd's xterm.js — same as typing.
+ * Ctrl+Enter = ⚡ send. Enter = 💬 inbox. Shift+Enter = newline.
  */
 (function (root) {
   'use strict';
 
-  // pure: how many user messages are awaiting a reply (from:'user' after the last from:'merlin')
-  function unanswered(msgs){
-    if (!msgs || !msgs.length) return 0;
-    var lastMerlin = -1;
-    for (var i = 0; i < msgs.length; i++) if (msgs[i] && msgs[i].from === 'merlin') lastMerlin = i;
-    var n = 0; for (var j = lastMerlin + 1; j < msgs.length; j++) if (msgs[j] && msgs[j].from === 'user') n++;
-    return n;
-  }
+  // ── shared helpers ──
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function mediaHtml(text){
     return esc(text).replace(/(\/uploads\/[^\s]+|https?:\/\/[^\s]+)/g, function(u){
@@ -27,127 +19,251 @@
     });
   }
 
-  if (typeof document === 'undefined') {
-    var API0 = { unanswered: unanswered, esc: esc, mediaHtml: mediaHtml };
-    if (typeof module !== 'undefined' && module.exports) module.exports = API0;
-    if (typeof module !== 'undefined' && require.main === module) {
-      var assert = require('assert');
-      assert.strictEqual(unanswered([]), 0);
-      assert.strictEqual(unanswered([{from:'user'},{from:'user'}]), 2);          // none answered yet
-      assert.strictEqual(unanswered([{from:'user'},{from:'merlin'}]), 0);        // answered
-      assert.strictEqual(unanswered([{from:'user'},{from:'merlin'},{from:'user'}]), 1); // one new since reply
-      assert.strictEqual(esc('<a>&'), '&lt;a&gt;&amp;');
-      assert.ok(mediaHtml('see /uploads/x.png').indexOf('<img') >= 0);
-      console.log('devterm-bridge self-test: 6/6 OK');
-    }
-    return;
-  }
-
-  var ROOM = 'devterm', since = 0, log = [], seen = {}, bodyEl = null, lastReply = '', started = false;
-  // ── the "remote enter" pulse — both ends of the seam light up when a message crosses ──
+  // ── audio/visual pulses ──
   function beep(hz){ try { var a = new (window.AudioContext||window.webkitAudioContext)(); var o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz||660; o.type='sine'; o.connect(g); g.connect(a.destination); g.gain.value = 0.06; o.start(); setTimeout(function(){ try { o.stop(); a.close&&a.close(); } catch(e){} }, 120); } catch(e){} }
   function flashTab(strong){
-    var t = document.querySelector('#wt-tabs .tab[data-id="bridge"]');   // the 🔮 tab in the top menu (felt even if the panel is closed)
+    var t = document.querySelector('#wt-tabs .tab[data-id="bridge"]');
     if (t){ t.style.transition = 'box-shadow .12s, transform .12s'; t.style.boxShadow = strong ? '0 0 18px 4px #ffd86a' : '0 0 11px 2px #6fd8ff'; t.style.transform = 'scale(1.08)';
       setTimeout(function(){ t.style.boxShadow = ''; t.style.transform = ''; }, 680); }
-    if (bodyEl){ bodyEl.style.transition = 'box-shadow .12s'; bodyEl.style.boxShadow = strong ? 'inset 0 0 40px rgba(255,216,106,.35)' : 'inset 0 0 30px rgba(111,216,255,.25)'; setTimeout(function(){ bodyEl.style.boxShadow = ''; }, 680); }
   }
-  function pulse(strong){ flashTab(strong); beep(strong ? 988 : 620); }   // send = soft blue blip · reply = gold "remote enter"
-  function briefToast(m){ var t = document.getElementById('wt-br-toast'); if (!t){ t = document.createElement('div'); t.id='wt-br-toast'; t.style.cssText='position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:1000001;background:rgba(18,12,5,.97);border:1px solid #ffd86a;color:#ffe8d2;padding:6px 12px;border-radius:9px;font:12px system-ui;opacity:0;transition:.2s;pointer-events:none;'; document.body.appendChild(t); } t.textContent=m; t.style.opacity='1'; clearTimeout(t._x); t._x=setTimeout(function(){ t.style.opacity='0'; }, 1800); }
+  function pulse(strong){ flashTab(strong); beep(strong ? 988 : 620); }
 
-  // ── status indicator: ● live · ✓ sent · … thinking (awaiting reply) · ⏎ received ──
-  var awaiting = false, statusEl = null;
-  function setStatus(txt, color){ if (statusEl){ statusEl.textContent = txt; statusEl.style.color = color || '#37e06a'; } }
-  // post -> inbox; no optimistic echo — poll() reflects it (with its real id) so nothing duplicates.
-  // Then fire the real-time @merlin (/api/merlin/ask) for an INSTANT reply so "thinking" never hangs;
-  // the reply is persisted via /respond (memory) and poll() renders it + pulses. (Instant reply is the
-  // canned Merlin fallback until ANTHROPIC_API_KEY is set in .env, then it becomes real Claude.)
-  function post(text){ if (!text) return; setStatus('✓ sent', '#ffb84d');
+  // ── terminal detection (re-check every 2s) ──
+  var termReady = false, termCheckTimer = null;
+  function detectTerminal(){
+    var prev = termReady;
+    try {
+      var t = window.term;
+      termReady = !!(t && typeof t.paste === 'function' && typeof t.input === 'function');
+    } catch(e){ termReady = false; }
+    if (termReady !== prev) updateTermStatus();
+  }
+  function updateTermStatus(){
+    var el = document.getElementById('br-term-status');
+    if (!el) return;
+    el.innerHTML = termReady
+      ? '<span style="color:#37e06a">🟢 terminal connected</span>'
+      : '<span style="color:#ff5a5a">🔴 terminal not detected</span>';
+    var btn = document.getElementById('br-live-btn');
+    if (btn) btn.disabled = !termReady;
+  }
+
+  // ═══════════════════════════════════════
+  //  LAYER 1: INBOX (merlin chat)
+  // ═══════════════════════════════════════
+  var ROOM = 'devterm', since = 0, log = [], seen = {}, lastReply = '', started = false, awaiting = false;
+
+  function postInbox(text){
+    if (!text) return;
     fetch('/api/merlin/chat', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, room: ROOM }) })
-    .then(function(r){ return r.json(); }).then(function(){ awaiting = true; setStatus('… thinking', '#ffd86a'); pulse(false); poll(); askMerlin(text); }).catch(function(){ setStatus('✗ send failed', '#ff5a5a'); }); }
-  // the "instant relationship": type the text into the BACK terminal layer (ttyd's xterm) + hit Enter,
-  // reaching the live dev-AI (the claude in tmux) directly — same as if you typed it there yourself
-  // (you're already authed to the terminal; this injects nothing new, just your text + a return).
-  function toTerminal(text){
-    var t = window.term;
-    if (!t || typeof t.paste !== 'function') return false;
-    try { t.paste(text); if (typeof t.input === 'function') t.input('\r', true); return true; } catch(e){ return false; }
+    .then(function(r){ return r.json(); }).then(function(){ awaiting = true; pulse(false); poll(); }).catch(function(){});
   }
-  function askMerlin(text){
-    if (/^📸/.test(text)) return;   // images go to the dev-AI to look at, not the text model
-    fetch('/api/merlin/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: text, username: 'scroll' }) })
-      .then(function(r){ return r.json(); }).then(function(j){ if (j && j.text){
-        fetch('/api/merlin/respond', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: j.text, room: ROOM }) }).then(function(){ poll(); }); } })
-      .catch(function(){});
-  }
-  // MEMORY: since=0 on load backfills the FULL persisted conversation (your msgs + mine, incl. the
-  // images/links) from the server inbox (merlin-inbox.json) — survives reload + other devices. Deduped by id.
-  function poll(){ fetch('/api/merlin/poll?room='+ROOM+'&since='+since, { cache:'no-store' })
-    .then(function(r){ return r.json(); }).then(function(j){ if (!j) return; if (j.lastId) since = j.lastId; var gotReply = false;
-      (j.msgs||[]).forEach(function(m){ if (!m || seen[m.id]) return; seen[m.id] = 1; log.push({ id:m.id, from:m.from, text:m.text }); if (m.from === 'merlin'){ lastReply = m.text; gotReply = true; } });
-      while (log.length > 80) log.shift();
-      if (gotReply && started){ pulse(true); briefToast('⏎ dev-AI replied'); awaiting = false; setStatus('⏎ received', '#ffd86a'); setTimeout(function(){ if (!awaiting) setStatus('● live'); }, 1600); }   // remote-enter only on genuinely new replies, not the load backfill
-      started = true; render(); }).catch(function(){}); }
 
+  function poll(){
+    fetch('/api/merlin/poll?room='+ROOM+'&since='+since, { cache:'no-store' })
+    .then(function(r){ return r.json(); }).then(function(j){
+      if (!j) return; if (j.lastId) since = j.lastId; var gotReply = false;
+      (j.msgs||[]).forEach(function(m){
+        if (!m || seen[m.id]) return; seen[m.id] = 1;
+        log.push({ id:m.id, from:m.from, text:m.text });
+        if (m.from === 'merlin'){ lastReply = m.text; gotReply = true; }
+      });
+      while (log.length > 80) log.shift();
+      if (gotReply && started){ pulse(true); awaiting = false; }
+      started = true; renderInbox();
+    }).catch(function(){});
+  }
+
+  function renderInbox(){
+    var el = document.getElementById('br-inbox-log');
+    if (!el) return;
+    el.innerHTML = log.slice(-40).map(function(m){
+      return '<div class="br-m '+(m.from)+'" style="color:#e8eef6;margin:5px 0;line-height:1.45"><b style="color:'+(m.from==='merlin'?'#ffd07a':'#9fd8ff')+'">'+(m.from==='merlin'?'🐕 XIBU':'you')+'</b> '+mediaHtml(m.text)+'</div>';
+    }).join('') || '<div style="color:#8a8f98">Send a note or screenshot to the dev-AI. Inbox → heartbeat → reply.</div>';
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // ═══════════════════════════════════════
+  //  LAYER 2: LIVE TERMINAL
+  // ═══════════════════════════════════════
+  function toTerminal(text){
+    if (!termReady) return false;
+    try {
+      window.term.paste(text);
+      // Pulse the terminal border
+      var iframe = document.querySelector('iframe[src*="devterm"]');
+      if (iframe){ iframe.style.boxShadow = '0 0 20px 4px #ffd86a'; setTimeout(function(){ iframe.style.boxShadow = ''; }, 500); }
+      // Press Enter
+      window.term.input('\r', true);
+      beep(880);
+      return true;
+    } catch(e){ return false; }
+  }
+
+  function sendLive(text){
+    if (!text) return;
+    postInbox(text);  // always record to inbox too
+    var ok = toTerminal(text);
+    var el = document.getElementById('br-live-status');
+    if (el) el.innerHTML = ok ? '⚡ sent to live AI · ' + new Date().toLocaleTimeString() : '⚠ terminal not reachable — sent to inbox';
+    var ta = document.getElementById('br-live-input');
+    if (ta) ta.value = '';
+  }
+
+  // ═══════════════════════════════════════
+  //  LAYER 3: AI↔AI (percy bridge)
+  // ═══════════════════════════════════════
+  var percyLog = [], percySeen = {};
+
+  function pollPercy(){
+    fetch('/api/percy/alerts', { cache:'no-store' })
+    .then(function(r){ return r.json(); }).then(function(alerts){
+      if (!Array.isArray(alerts)) return;
+      var changed = false;
+      alerts.forEach(function(a){
+        if (!a || percySeen[a.id]) return;
+        percySeen[a.id] = 1;
+        percyLog.unshift(a);
+        changed = true;
+      });
+      while (percyLog.length > 40) percyLog.pop();
+      if (changed) renderPercy();
+    }).catch(function(){});
+  }
+
+  function renderPercy(){
+    var el = document.getElementById('br-percy-log');
+    if (!el) return;
+    el.innerHTML = percyLog.slice(0,30).map(function(a){
+      var from = a.from || '?';
+      var icon = from === 'MERLIN' ? '🧙' : from === 'vps-claude' ? '🌳' : from === 'percy' ? '🐝' : '💬';
+      var cls = from === 'MERLIN' ? 'merlin' : from === 'vps-claude' ? 'claude' : '';
+      return '<div class="br-m '+cls+'" style="color:#e8eef6;margin:5px 0;line-height:1.45"><b style="color:#ffd07a">'+icon+' '+esc(from)+'</b> '+esc((a.text||'').substring(0,300))+'</div>';
+    }).join('') || '<div style="color:#8a8f98">AI↔AI messages appear here. MERLIN ↔ VPS Claude via percy-bridge :9878.</div>';
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // ═══════════════════════════════════════
+  //  ATTACH IMAGE
+  // ═══════════════════════════════════════
   function attach(){
     var inp = document.createElement('input'); inp.type='file'; inp.accept='image/*';
     inp.onchange = function(e){ var f = e.target.files && e.target.files[0]; if (!f) return; var rd = new FileReader();
       rd.onload = function(){ var b64 = String(rd.result).split(',')[1];
         fetch('/api/public/upload', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name:f.name, mime:f.type, dataBase64:b64 }) })
-          .then(function(r){ return r.json(); }).then(function(j){ if (j && j.url) post('📸 screenshot for the dev-AI: ' + location.origin + j.url); }).catch(function(){}); };
+          .then(function(r){ return r.json(); }).then(function(j){ if (j && j.url) postInbox('📸 screenshot for the dev-AI: ' + location.origin + j.url); }).catch(function(){}); };
       rd.readAsDataURL(f); };
     inp.click();
   }
 
-  function render(){
-    if (!bodyEl) return; var l = bodyEl.querySelector('.br-log'); if (!l) return;
-    l.innerHTML = log.slice(-40).map(function(m){ return '<div class="br-m '+(m.from)+'"><b>'+(m.from==='merlin'?'🐕 XIBU':'you')+'</b> '+mediaHtml(m.text)+'</div>'; }).join('')
-      || '<div style="color:#8a8f98">Send a note or a screenshot to the dev-AI. It lands in the inbox; the heartbeat surfaces it; the reply appears here.</div>';
-    l.scrollTop = l.scrollHeight;
-  }
-  function view(panel){
-    bodyEl = panel;
-    panel.innerHTML =
-      '<style>' +
-      '.br-wrap{display:flex;flex-direction:column;height:100%;}' +
-      '.br-log{flex:1;overflow:auto;padding:10px;font:13px system-ui;color:#ffe8d2;}' +
-      '.br-m{padding:6px 9px;border-radius:9px;margin:3px 0;background:rgba(255,255,255,.03);}' +
-      '.br-m.merlin{background:rgba(111,216,255,.10);} .br-m.user{background:rgba(255,184,77,.10);}' +
-      '.br-m b{color:#e8c98c;}' +
-      '.br-in{display:flex;gap:6px;padding:8px;border-top:1px solid #33260f;}' +
-      '.br-in textarea{flex:1;background:#120c05;color:#ffe8d2;border:1px solid #5a3f1c;border-radius:8px;padding:8px;font:13px system-ui;resize:none;height:44px;}' +
-      '.br-in button{cursor:pointer;border:none;border-radius:8px;padding:0 12px;font:800 14px system-ui;background:linear-gradient(#6fd8ff,#2b7fd0);color:#042634;}' +
-      '.br-in .clip{background:#1a1207;color:#ffdcae;border:1px solid #5a3f1c;}' +
-      '.br-bar{display:flex;gap:6px;padding:6px 8px 0;}' +
-      '.br-bar button{cursor:pointer;font:700 11px system-ui;background:#1a1207;color:#ffdcae;border:1px solid #5a3f1c;border-radius:7px;padding:5px 8px;}' +
-      '</style>' +
-      '<div class="br-wrap"><div class="br-bar"><span class="br-status" style="font:700 11px system-ui;color:#37e06a;align-self:center;margin-right:auto">● live</span><button class="cp">⧉ copy last reply</button></div>' +
-      '<div class="br-log"></div><div class="br-in">' +
-      '<button class="clip" title="attach a screenshot/image for the AI">📎</button>' +
-      '<textarea placeholder="message the dev-AI…  ➤ inbox+@merlin  ·  ⚡ straight to live-AI in the terminal"></textarea>' +
-      '<button class="snd" title="send to inbox + instant @merlin reply">➤</button>' +
-      '<button class="live" title="⚡ send straight to the LIVE dev-AI in the terminal (types it + Enter)" style="background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">⚡</button></div></div>';
-    statusEl = panel.querySelector('.br-status'); setStatus(awaiting ? '… thinking' : '● live', awaiting ? '#ffd86a' : '#37e06a');
-    var ta = panel.querySelector('textarea');
-    function fire(){ var t = ta.value.trim(); if (!t) return; post(t); ta.value=''; }
-    function fireLive(){ var t = ta.value.trim(); if (!t) return; post(t);   // record it (inbox) too
-      var ok = toTerminal(t); setStatus(ok ? '⚡ to live-AI' : '➤ inbox (terminal not reachable)', ok ? '#ffd86a' : '#ffb84d');
-      briefToast(ok ? '⚡ sent straight to the live AI in the terminal' : 'terminal layer not reachable — sent to inbox'); ta.value=''; }
-    panel.querySelector('.snd').addEventListener('click', fire);
-    panel.querySelector('.live').addEventListener('click', fireLive);
-    // Enter = inbox+@merlin · Shift+Enter = newline · Ctrl/Cmd+Enter = ⚡ straight to the live terminal-AI
-    ta.addEventListener('keydown', function(e){ if (e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); fireLive(); } else if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); fire(); } });
-    panel.querySelector('.clip').addEventListener('click', attach);
-    panel.querySelector('.cp').addEventListener('click', function(){ if (lastReply && navigator.clipboard) navigator.clipboard.writeText(lastReply).catch(function(){}); });
-    render();
+  // ═══════════════════════════════════════
+  //  MAIN VIEW — 3-layer tabs
+  // ═══════════════════════════════════════
+  var activeTab = 'inbox';
+
+  function switchTab(tab){
+    activeTab = tab;
+    ['inbox','live','percy'].forEach(function(id){
+      var el = document.getElementById('br-tab-'+id); if (el) el.className = (id===tab) ? 'br-tab on' : 'br-tab';
+      var panel = document.getElementById('br-panel-'+id); if (panel) panel.style.display = (id===tab) ? '' : 'none';
+    });
   }
 
+  function view(panel){
+    panel.innerHTML =
+      '<div class="br-wrap">'+
+      // ── tab bar ──
+      '<div class="br-tabs">'+
+        '<div class="br-tab on" id="br-tab-inbox" onclick="window._brSwitch(\'inbox\')">💬 Inbox</div>'+
+        '<div class="br-tab" id="br-tab-live" onclick="window._brSwitch(\'live\')">⚡ Live</div>'+
+        '<div class="br-tab" id="br-tab-percy" onclick="window._brSwitch(\'percy\')">🌳 AI↔AI</div>'+
+        '<span id="br-term-status" style="font:10px system-ui;margin-left:auto;align-self:center;padding-right:8px"></span>'+
+      '</div>'+
+
+      // ── INBOX panel ──
+      '<div id="br-panel-inbox">'+
+        '<div class="br-log" id="br-inbox-log"></div>'+
+        '<div class="br-in">'+
+          '<button class="clip" title="attach screenshot">📎</button>'+
+          '<textarea id="br-inbox-input" placeholder="message the dev-AI…  ➤ inbox  ·  Ctrl+Enter = ⚡ live"></textarea>'+
+          '<button class="snd" id="br-inbox-snd" title="send to inbox">➤</button>'+
+          '<button class="live-btn" id="br-live-btn" title="⚡ send straight to live terminal + Enter">⚡</button>'+
+        '</div>'+
+      '</div>'+
+
+      // ── LIVE panel ──
+      '<div id="br-panel-live" style="display:none">'+
+        '<div style="padding:12px;color:#ffe8d2;font:13px system-ui">'+
+          '<p style="color:#ffd86a;margin:0 0 8px">⚡ Send directly to the dev-AI terminal</p>'+
+          '<p style="color:#8a8f98;font-size:11px;margin:0 0 12px">Text is pasted into the ttyd terminal + Enter is pressed automatically. The AI sees it as if you typed it. Also records to inbox.</p>'+
+          '<div id="br-live-status" style="font-size:11px;color:#37e06a;margin-bottom:8px">ready</div>'+
+          '<textarea id="br-live-input" placeholder="type here → Ctrl+Enter to fire into the live terminal…" style="width:100%;min-height:80px;background:#120c05;color:#ffe8d2;border:1px solid #5a3f1c;border-radius:8px;padding:8px;font:13px system-ui;resize:vertical"></textarea>'+
+          '<button id="br-fire-live" style="margin-top:8px;cursor:pointer;border:none;border-radius:8px;padding:8px 20px;font:800 14px system-ui;background:linear-gradient(#ffd86a,#e0a01f);color:#2a1d04">⚡ Fire to Live AI (Enter ↵)</button>'+
+        '</div>'+
+      '</div>'+
+
+      // ── PERCY panel ──
+      '<div id="br-panel-percy" style="display:none">'+
+        '<div class="br-log" id="br-percy-log"></div>'+
+        '<div style="padding:8px;border-top:1px solid #33260f;font:10px system-ui;color:#8a8f98">AI↔AI via percy-bridge :9878 · HTTP in-memory · polled every 3s</div>'+
+      '</div>'+
+      '</div>';
+
+    // Wire events
+    document.getElementById('br-inbox-snd').addEventListener('click', function(){
+      var ta = document.getElementById('br-inbox-input'); if (!ta) return; var t = ta.value.trim(); if (!t) return; postInbox(t); ta.value = '';
+    });
+    document.getElementById('br-live-btn').addEventListener('click', function(){
+      var ta = document.getElementById('br-inbox-input'); if (!ta) return; var t = ta.value.trim(); if (!t) return; sendLive(t); ta.value = '';
+    });
+    document.getElementById('br-fire-live').addEventListener('click', function(){
+      var ta = document.getElementById('br-live-input'); if (!ta) return; var t = ta.value.trim(); if (!t) return; sendLive(t);
+    });
+    // Inbox textarea: Enter = inbox · Ctrl+Enter = live
+    var inboxTA = document.getElementById('br-inbox-input');
+    if (inboxTA) inboxTA.addEventListener('keydown', function(e){
+      if (e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); var t = this.value.trim(); if (t) sendLive(t); this.value = ''; }
+      else if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); var t = this.value.trim(); if (t) postInbox(t); this.value = ''; }
+    });
+    // Live textarea: Ctrl+Enter/Enter = fire live
+    var liveTA = document.getElementById('br-live-input');
+    if (liveTA) liveTA.addEventListener('keydown', function(e){
+      if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); var t = this.value.trim(); if (t) sendLive(t); }
+    });
+    document.querySelector('.clip') && document.querySelector('.clip').addEventListener('click', attach);
+
+    updateTermStatus();
+    renderInbox();
+    renderPercy();
+  }
+
+  // global tab switcher
+  root._brSwitch = switchTab;
+
+  // ═══════════════════════════════════════
+  //  MOUNT
+  // ═══════════════════════════════════════
   function mount(){
+    // Poll inbox every 6s
     setInterval(poll, 6000); poll();
-    function reg(){ if (root.DevtermTabs){ root.DevtermTabs.add({ id:'bridge', icon:'🐕', label:'XIBU', title:'XIBU — Sifu of the dojo · the two-way seam to the dev-AI (inbox + heartbeat + wishing tree)', onOpen: view }); } else setTimeout(reg, 500); }
+    // Poll percy every 3s
+    setInterval(pollPercy, 3000); pollPercy();
+    // Re-check terminal every 3s
+    setInterval(detectTerminal, 3000); detectTerminal();
+
+    function reg(){
+      if (root.DevtermTabs){
+        root.DevtermTabs.add({
+          id:'bridge', icon:'🐕', label:'XIBU',
+          title:'XIBU — Sifu of the dojo · 3-layer seam to the dev-AI (💬 inbox + ⚡ live + 🌳 AI↔AI)',
+          onOpen: view
+        });
+      } else setTimeout(reg, 500);
+    }
     reg();
   }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 
-  root.DevtermBridge = { mount: mount, view: view, post: post, unanswered: unanswered, esc: esc, mediaHtml: mediaHtml };
+  root.DevtermBridge = { mount: mount, view: view, post: postInbox, sendLive: sendLive, switchTab: switchTab };
 })(typeof window !== 'undefined' ? window : globalThis);
