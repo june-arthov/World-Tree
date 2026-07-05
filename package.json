@@ -12,6 +12,7 @@
     "gate": "npm run secretscan && npm run lint && npm test",
     "eyecheck": "node tools/eyecheck.mjs",
     "retro": "node tools/harness-retro.mjs",
+    "new-scape": "node tools/new-scape.mjs",
     "bridge-check": "node tools/bridge-check.cjs",
     "secretscan": "bash tools/secretscan.sh"
   },
