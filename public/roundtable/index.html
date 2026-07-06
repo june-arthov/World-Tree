@@ -104,7 +104,7 @@
 <script src="/farmforge/lib/vendor/RGBELoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
 <script src="/farmforge/lib/env.js?v=4"></script>
-<script src="/farmforge/lib/env-layers.js?v=1"></script>
+<script src="/farmforge/lib/env-layers.js?v=2"></script>
 <script src="/farmforge/lib/lens.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=3"></script>
 <script src="/farmforge/lib/mindmap.js?v=2"></script>
@@ -236,6 +236,8 @@
     if(u===null)return;
     if(u.trim()){envLayers.setOverlay(u.trim());envLayers.crossfadeOverlay(1,1400);
       var bl=prompt('blend mode: normal / add / multiply / screen / difference','screen');if(bl&&bl.trim())envLayers.setBlend(bl.trim());
+      var rx=prompt('🎧 audio-reactive amount 0–2 — the sky PULSES to the room\'s music (0 = off):','1');
+      if(rx!==null&&+rx>0){envLayers.setReact(1,+rx);envLayers.listenMic();}
     }else{envLayers.crossfadeOverlay(0,1400);}
     setTimeout(shareLayers,120);shareLayers();
     toast('🎚 sky layer shared with the table');
