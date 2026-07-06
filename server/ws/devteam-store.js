@@ -6,15 +6,25 @@
 const fs = require('fs');
 const path = require('path');
 
-let DIR = '.', db = { roster: {}, allow: [] }, loaded = false, saveT = null;
+let DIR = '.', db = { roster: {}, allow: [] }, loaded = false, saveT = null, _mtime = 0;
 
 function _file() { return path.join(DIR, 'devteam.json'); }
+function _read() { try { return JSON.parse(fs.readFileSync(_file(), 'utf8')) || {}; } catch (e) { return {}; } }
 function load(dir) {
   if (dir) DIR = dir;
-  try { const j = JSON.parse(fs.readFileSync(_file(), 'utf8')); if (j && typeof j === 'object') { db.roster = j.roster || {}; db.allow = Array.isArray(j.allow) ? j.allow : []; } } catch (e) {}
+  const j = _read(); if (j && typeof j === 'object') { db.roster = j.roster || {}; db.allow = Array.isArray(j.allow) ? j.allow : []; }
+  try { _mtime = fs.statSync(_file()).mtimeMs; } catch (e) { _mtime = 0; }
   loaded = true; return db;
 }
-function _save() { clearTimeout(saveT); saveT = setTimeout(() => { try { fs.writeFileSync(_file(), JSON.stringify(db)); } catch (e) {} }, 1500); }
+// pick up out-of-process edits (the CLI / manual allowlist changes) without a restart
+function _sync() { if (!loaded) return load(); try { const m = fs.statSync(_file()).mtimeMs; if (m > _mtime) { const j = _read(); db.allow = Array.isArray(j.allow) ? j.allow : db.allow; _mtime = m; } } catch (e) {} }
+function _save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { const disk = _read(); const union = {}; (Array.isArray(disk.allow) ? disk.allow : []).concat(db.allow).forEach((ip) => { union[ip] = 1; }); db.allow = Object.keys(union); // merge allow (survive concurrent CLI edits)
+      fs.writeFileSync(_file(), JSON.stringify(db)); _mtime = fs.statSync(_file()).mtimeMs; } catch (e) {}
+  }, 1500);
+}
 
 function record(ip, name) {
   if (!ip) return; if (!loaded) load();
@@ -24,16 +34,16 @@ function record(ip, name) {
   r.last = now; r.seen = (r.seen || 0) + 1;
   _save(); return r;
 }
-function isDevTeam(ip) { if (!loaded) load(); return db.allow.indexOf(ip) >= 0; }
+function isDevTeam(ip) { _sync(); return db.allow.indexOf(ip) >= 0; }
 function allow(ip, remove) {
-  if (!ip) return db.allow; if (!loaded) load();
+  if (!ip) return db.allow; _sync();
   const i = db.allow.indexOf(ip);
   if (remove) { if (i >= 0) db.allow.splice(i, 1); } else if (i < 0) db.allow.push(ip);
   _save(); return db.allow.slice();
 }
 // who's been seen recently (default 5 min) — "in scene now"
 function present(freshMs) {
-  if (!loaded) load(); const now = Date.now(), fresh = freshMs || 5 * 60 * 1000;
+  _sync(); const now = Date.now(), fresh = freshMs || 5 * 60 * 1000;
   return Object.keys(db.roster).map((ip) => {
     const r = db.roster[ip];
     return { ip, name: r.name || '?', last: r.last, seen: r.seen, present: (now - (r.last || 0)) <= fresh, dev: db.allow.indexOf(ip) >= 0 };
