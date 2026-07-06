@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🥽 VR Lab — World-Tree</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#05060e;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;}
+  .veil{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .8s;background:radial-gradient(1000px 700px at 50% 40%,#141033,#05060e 72%);}
+  .glyph{font-size:66px;filter:drop-shadow(0 0 26px #7fd8ff);animation:spin 14s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  h1{font-size:clamp(1.6rem,5vw,2.6rem);font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#7fd8ff,#c08bff,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .tag{color:#9fb0c8;font-size:.92rem;margin-top:6px;max-width:560px;}
+  input{margin-top:18px;width:min(70vw,300px);background:#0e0e18;color:#eaf3ff;border:1px solid #2a3150;border-radius:10px;padding:11px 13px;font:15px system-ui;text-align:center;}
+  .big{cursor:pointer;margin-top:18px;border:3px solid #bfe4ff;border-radius:16px;font-weight:900;font-size:1.06rem;padding:14px 30px;background:linear-gradient(#7fd8ff,#3a86c0);color:#04202e;box-shadow:0 5px 0 #1b5170;transition:transform .08s,box-shadow .08s;}
+  .big:active{transform:translateY(5px);box-shadow:0 0 0 #1b5170;}
+  #hud{position:fixed;top:0;left:0;right:0;z-index:8;display:none;padding:12px 14px;font-size:.8rem;pointer-events:none;}
+  #stat{background:rgba(8,14,26,.7);border:1px solid rgba(127,216,255,.3);border-radius:10px;padding:7px 11px;color:#7fd8ff;display:inline-block;}
+  #roster{position:fixed;top:46px;left:14px;z-index:8;display:none;max-width:74vw;background:rgba(8,14,26,.72);border:1px solid rgba(127,216,255,.25);border-radius:9px;padding:5px 10px;font-size:.74rem;color:#cfe9ff;}
+  #roster.show{display:block;} #roster b{color:#bfe4ff;}
+  #tools{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;display:none;gap:9px;flex-wrap:wrap;justify-content:center;}
+  #tools.show{display:flex;}
+  #tools button{cursor:pointer;border:2px solid #3a465c;border-radius:14px;background:linear-gradient(#222838,#171c28);color:#cfe9ff;font-weight:800;font-size:.9rem;padding:10px 14px;box-shadow:0 3px 0 #0c1018;}
+  #tools button:active{transform:translateY(3px);box-shadow:0 0 0 #0c1018;}
+  #vrbtn{position:fixed;right:14px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;border-radius:14px;font-weight:900;padding:11px 17px;box-shadow:0 4px 0 #0b5273;}
+  #mrbtn{position:fixed;right:150px;bottom:14px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;border-radius:14px;font-weight:900;padding:11px 15px;box-shadow:0 4px 0 #40208a;}
+  #hint{position:fixed;bottom:14px;left:14px;z-index:8;color:#6a7689;font-size:.72rem;display:none;background:rgba(8,14,26,.6);border-radius:9px;padding:6px 10px;}
+  #load{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:8;color:#7fd8ff;font-size:.8rem;background:rgba(8,14,26,.8);border-radius:9px;padding:6px 12px;display:none;}
+  #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:11;background:rgba(8,14,26,.9);border:1px solid #7fd8ff;color:#eaf3ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.84rem;}
+  #toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="veil" id="open">
+  <div class="glyph">🥽</div>
+  <h1>VR Lab</h1>
+  <div class="tag">The flagship — our whole immersive interaction stack in the World-Tree tower. Laser + reticle select · spatial hand-menu · wrist gestures · swim-fly · spectral hands · spatial voice · live multiplayer. Grab (grip) opens the menu; point + trigger/pinch selects; open both hands forward to swim.</div>
+  <input id="namein" placeholder="your name (so friends see you)" maxlength="24" />
+  <br><button class="big" id="start">▶ ENTER THE LAB</button>
+</div>
+<div id="hud"><span id="stat">solo · seeding</span></div>
+<div id="roster"></div>
+<div id="tools">
+  <button data-t="voice">🎙 Voice</button>
+  <button data-t="menu">🧭 Menu</button>
+  <button data-t="swim">🐬 Swim</button>
+  <button data-t="chat">💬 Chat</button>
+  <button data-t="recenter">⌖ Recenter</button>
+</div>
+<div id="vrbtn">🥽 Enter VR</div>
+<div id="mrbtn" title="passthrough (Quest)">🫧 Passthrough</div>
+<div id="hint">drag look · WASD move · space/c up-down · scroll zoom</div>
+<div id="load">🌌 building the tower…</div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=5"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/voice.js?v=1"></script>
+<script src="/farmforge/lib/chime.js?v=2"></script>
+<script src="/farmforge/lib/avatar.js?v=2"></script>
+<script src="/farmforge/lib/spectralhands.js?v=2"></script>
+<script src="/farmforge/lib/handinput.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-thrust.js?v=3"></script>
+<script src="/farmforge/lib/xrpointer.js?v=1"></script>
+<script src="/farmforge/lib/xrmenu.js?v=1"></script>
+<script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script src="/farmforge/lib/chat.js?v=1"></script>
+<script src="/farmforge/lib/touch.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  var SCAPE='vrlab', ROOM='world-tree-worlds';
+  var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
+  CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
+  var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0.2,pitch=-0.05,vel,_tv,spawn=new THREE.Vector3(0,1.6,8);
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[];
+  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null;
+  var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
+  function $(id){return document.getElementById(id);}
+  function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+    renderer.xr.enabled=true;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    scene=new THREE.Scene();scene.background=new THREE.Color(0x070912);scene.fog=new THREE.FogExp2(0x070912,0.006);
+    camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,0.05,4000);
+    dolly=new THREE.Group();dolly.add(camera);dolly.position.copy(spawn);scene.add(dolly);
+    clock=new THREE.Clock();vel=new THREE.Vector3();_tv=new THREE.Vector3();
+    scene.add(new THREE.HemisphereLight(0xbfd8ff,0x202038,1.0));var dl=new THREE.DirectionalLight(0xffffff,1.1);dl.position.set(6,14,8);scene.add(dl);
+    peersGroup=new THREE.Group();scene.add(peersGroup);
+    setupXR();
+    if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});
+    if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
+    if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});
+    if(window.HandIndicators)window.__hi=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
+    if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});
+    if(window.HandThrust)handThrust=HandThrust.mount(THREE,{renderer:renderer,dolly:dolly,camera:function(){return camera;},handinput:handinput,toast:toast});
+    if(window.XRPointer)pointer=XRPointer.mount(THREE,{renderer:renderer,scene:scene,dolly:dolly,camera:function(){return camera;},toast:toast});
+    if(window.XRMenu)menu=XRMenu.mount(THREE,{scene:scene,pointer:pointer,camera:function(){return camera;},dolly:dolly,toast:toast,items:MENU_ITEMS,onSelect:onMenu});
+    bind();loadTower();renderer.setAnimationLoop(loop);
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+
+  // load the World-Tree tower (pre-positioned parts) — progressive so first paint is fast
+  var TOWER=['00-skybox','01-ground','02-lobby','03-tower-base','04-tower-mid','05-tower-top','06-tree','07-crystals'];
+  function loadTower(){
+    $('load').style.display='block';var loader=new THREE.GLTFLoader(),i=0;
+    (function next(){
+      if(i>=TOWER.length){$('load').style.display='none';toast('🌌 the tower stands');return;}
+      loader.load('/dingdong/wtm-scene/tower/'+TOWER[i]+'.glb',function(g){scene.add(g.scene);$('load').textContent='🌌 '+(i+1)+'/'+TOWER.length+' — '+TOWER[i].slice(3);i++;next();},undefined,function(){i++;next();});
+    })();
+  }
+
+  var MENU_ITEMS=[{id:'voice',label:'🎙 Voice'},{id:'swim',label:'🐬 Swim'},{id:'recenter',label:'⌖ Recenter'},{id:'chat',label:'💬 Chat'},{id:'sparkle',label:'✨ Sparkle'}];
+  function onMenu(id){ if(id==='voice')voiceToggle($('tools').querySelector('[data-t=voice]'));
+    else if(id==='swim'&&handThrust&&handThrust.toggleUI)handThrust.toggleUI();
+    else if(id==='recenter'){dolly.position.copy(spawn);vel.set(0,0,0);}
+    else if(id==='chat'&&chat)chat.toggle();
+    else if(id==='sparkle')sparkle(); }
+  function sparkle(){var col=new THREE.Color('hsl('+Math.floor(Math.random()*360)+',90%,68%)');var s=new THREE.Mesh(new THREE.SphereGeometry(.06,8,8),new THREE.MeshBasicMaterial({color:col}));camera.getWorldPosition(_tv);s.position.copy(_tv);var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));s.userData={v:dir.multiplyScalar(7),life:2};scene.add(s);sparkles.push(s);toast('✨');}
+  var sparkles=[];
+
+  function bind(){
+    var cv=$('c');
+    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointerup',function(){drag=false;});
+    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+    cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(22,camera.position.z+e.deltaY*.01));});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;onMenu(b.dataset.t==='menu'?(menu&&menu.toggle&&menu.toggle()):b.dataset.t);});
+    $('vrbtn').addEventListener('click',enterVR);
+    $('mrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('ar');});
+    $('start').addEventListener('click',function(){
+      var nv=($('namein')&&$('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
+      $('open').style.opacity='0';$('open').style.pointerEvents='none';
+      $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
+      if(window.Chime)Chime.unlock();
+      checkVR();if(window.XRMode){xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});xrmode.detect().then(function(s){if(s.ar)$('mrbtn').style.display='block';});}
+      connectMP();
+      if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t=voice]'));},1400);else toast('🎙 no mic — presence only');
+      if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'vrlab',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
+      if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
+      if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
+      setInterval(status,1200);
+    });
+  }
+  function fly(dt){if(renderer.xr.isPresenting)return;var e=new THREE.Euler(pitch,yaw,0,'YXZ');dolly.quaternion.setFromEuler(e);
+    var sp=(keys['shift']?14:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
+    if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
+    if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);
+    if(flyMode)flyMode.update(dt);else xrFly(dt);
+    if(handThrust)handThrust.update(dt);
+    sendMove(dt);interp(dt);updateSpatialAudio();
+    if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();
+    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);
+    for(var s=sparkles.length-1;s>=0;s--){var sp=sparkles[s];sp.position.addScaledVector(sp.userData.v,dt);sp.userData.v.y-=dt*4;sp.userData.life-=dt;if(sp.userData.life<=0){scene.remove(sp);sparkles.splice(s,1);}}
+    renderer.render(scene,camera);}
+
+  // ── MP (net.js + avatar.js) ──
+  function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
+  function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
+  function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;}}
+  function interp(dt){for(var id in peers){if(peers[id].g.visible)Avatar.interpPeer(peers[id],dt);}}
+  function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
+    ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
+    ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}if(window.Net&&Net.handleAuthFailed&&Net.handleAuthFailed(d,connectMP))return;var n=Net.parse(d);
+      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(ROOM,MYNAME)));}
+      else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
+      else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
+      else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
+      else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
+      else if(n.kind==='chat'){if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId});}
+      else handleVoice(d);};
+    ws.onclose=function(){netReady=false;};}
+  function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
+    camera.getWorldPosition(_tv);var xr={p:pitch};
+    if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]];for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}}xr.h=hs;}
+    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr})));}
+
+  // ── voice ──
+  var voice=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
+  if(window.Voice)voice=Voice.mount({caps:CAPS,toast:toast,send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
+    listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};},
+    peerPos:function(id){var p=peers[id];return (p&&p.g)?p.g.position:null;}});
+  function voiceToggle(btn){if(voice)voice.toggle(btn);else toast('voice unsupported');}
+  function handleVoice(d){if(voice)voice.handle(d);}
+  function updateSpatialAudio(){if(voice)voice.update();}
+  function voiceLinks(){return voice?voice.links():0;}
+
+  function setupXR(){for(var i=0;i<2;i++){(function(i){var ctrl=renderer.xr.getController(i);dolly.add(ctrl);xrCtrls[i]=ctrl;
+    var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.5,6),new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.5}));ray.rotation.x=-Math.PI/2;ray.position.z=-.25;ctrl.add(ray);
+    ctrl.addEventListener('squeezestart',function(){if(menu&&menu.toggle)menu.toggle();});})(i);}}
+  function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
+  function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
+  function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
+
+  function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1;
+    $('stat').innerHTML='🥽 VR Lab · '+(netReady?(inS+'/'+inR+' present'):'seeking…')+' · '+((voice&&voice.isOn())?('🎙'+voiceLinks()):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
+    var names=[MYNAME+' <span style="opacity:.6">(you)</span>'];for(var pk in peers){if(peers[pk].g.visible)names.push(peers[pk].name||'dreamer');}
+    $('roster').innerHTML='👥 <b>'+names.length+'</b> in the lab · '+names.join(' · ');}
+
+  if($('namein'))$('namein').value=MYNAME;
+  init();
+})();
+</script>
+</body>
+</html>
