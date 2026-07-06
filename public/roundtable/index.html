@@ -98,6 +98,7 @@
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/hand-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-thrust.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/vendor/RGBELoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
@@ -161,7 +162,8 @@
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,radio=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null;
   // V2 (plan 50): left-wrist touch → dev sub-palette actions
   function subSelect(id){if(id==='postfx'){if(env&&env.openUI)env.openUI();toast('👁 emission/exposure — full VR post-FX is V4');}else if(id==='settings'){if(devpanel)devpanel.toggle();else toast('🎛 settings');}else if(id==='diag'){toast('🩺 diagnostics — coming');}else toast('🔧 to develop');}
-  var _wpHover=false,xrpointer=null,menuOrb=null,xrmenu=null,sharedterm=null,handIndic=null;   // _wpHover: controller pointing at wrist node; xrpointer: universal laser+select; xrmenu: 3D panel menu (plan 51)
+  var _wpHover=false,xrpointer=null,menuOrb=null,xrmenu=null,sharedterm=null,handIndic=null;
+  var handThrust=null;   // _wpHover: controller pointing at wrist node; xrpointer: universal laser+select; xrmenu: 3D panel menu (plan 51)
   // spawn a world-space object in front of the viewer (so VR panels land where you're looking, not a fixed anchor)
   function placeInFront(obj,dist,h){if(!obj||!camera)return;var cp=camera.getWorldPosition(new THREE.Vector3());var dir=camera.getWorldDirection(new THREE.Vector3());dir.y=0;if(dir.lengthSq()<1e-4)dir.set(0,0,-1);dir.normalize();obj.position.set(cp.x+dir.x*(dist||1.5),(h!=null?h:cp.y),cp.z+dir.z*(dist||1.5));}
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
@@ -358,6 +360,7 @@
       // the pinch "beep" feedback (its step() chimes on pinchstart) + grab/point for HW2.
       if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
       if(window.HandIndicators)handIndic=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
+      if(window.HandThrust)handThrust=HandThrust.mount(THREE,{renderer:renderer,dolly:dolly,handinput:handinput,camera:function(){return camera;}});
       // HW2: the wrist-palette carousel — point at the ✋ on your wrist (or tap 🖐 Palette) -> a wheel
       // of doors; pick one -> the action. Carousel is DOM (dom-overlay in VR + flatscreen).
       var PALETTE_ITEMS=[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'},{id:'shareterm',e:'📡',label:'Share Term'}];
@@ -421,7 +424,7 @@
     if(hoverlift){var hr=null;if(renderer.xr.isPresenting&&xrCtrls[0]){_tm.identity().extractRotation(xrCtrls[0].matrixWorld);_hray.ray.origin.setFromMatrixPosition(xrCtrls[0].matrixWorld);_hray.ray.direction.set(0,0,-1).applyMatrix4(_tm);hr=_hray;}else if(!renderer.xr.isPresenting){_hray.setFromCamera({x:hmx,y:hmy},camera);hr=_hray;}hoverlift.update(hr,dt);}
     if(envBtn)envBtn.lookAt(camera.getWorldPosition(_tv));   // billboard toward the viewer
     if(plaque)plaque.update();
-    if(flyMode)flyMode.update(dt);else xrFly(dt);xrButtons();sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handIndic)handIndic.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt);xrButtons();sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handIndic)handIndic.update();if(handThrust)handThrust.update(dt);
     if(lens&&!(xrmode&&xrmode.isMR()))lens.render(dt);else renderer.render(scene,camera);}   // MR: bypass the opaque bloom pass so passthrough shows
 
   // ── MP (net.js) + avatar (avatar.js) ──
