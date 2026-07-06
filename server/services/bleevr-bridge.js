@@ -276,8 +276,30 @@ module.exports = function(app, uploadMiddleware) {
     res.json(_stream);
   });
 
+  // Seal 3 — the Mirror of Fidelity (plan 57): capture the current Blender viewport to a web-servable path
+  // so the /fidelity page can diff it against our live web render of the same asset. Graceful when the
+  // desktop is away. Also the standardized path MERLIN(LOCAL) can populate at publish time.
+  app.post('/api/bleevr/capture', function (req, res) {
+    var id = String((req.body && req.body.id) || req.query.id || 'current').replace(/[^a-z0-9_-]/gi, '').slice(0, 60) || 'current';
+    var outPath = '/var/www/scenes/fidelity/' + id + '.png';
+    try { fs.mkdirSync('/var/www/scenes/fidelity', { recursive: true }); } catch (e) {}
+    var payload = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'capture_viewport', params: { path: outPath } });
+    var http = require('http');
+    var r = http.request({ hostname: '127.0.0.1', port: 3181, path: '/api/mcp', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }, timeout: 30000 }, function (resp) {
+      var b = ''; resp.on('data', function (d) { b += d; }); resp.on('end', function () {
+        var j = null; try { j = JSON.parse(b); } catch (e) {}
+        if (j && j.error) return res.json({ ok: false, error: j.error, url: null });
+        res.json({ ok: true, url: '/scenes/fidelity/' + id + '.png?t=' + Date.now(), relay: j && j.result });
+      });
+    });
+    r.on('timeout', function () { r.destroy(); res.status(504).json({ ok: false, error: 'relay timeout (desktop capturing?)' }); });
+    r.on('error', function (e) { res.status(502).json({ ok: false, error: 'relay unreachable: ' + e.message }); });
+    r.write(payload); r.end();
+  });
+
   // Convert .blend → glTF
-  app.post('/api/bleevr/convert', uploadMiddleware || require('multer')({ 
+  app.post('/api/bleevr/convert', uploadMiddleware || require('multer')({
     storage: require('multer').memoryStorage(),
     limits: { fileSize: 200 * 1024 * 1024 } // 200MB limit
   }).single('blend'), function(req, res) {

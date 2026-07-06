@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>👁 Mirror of Fidelity — Xibudojo</title>
+<style>
+  *{box-sizing:border-box;margin:0;} body{background:#070a12;color:#e8eefc;font:14px/1.5 system-ui,sans-serif;padding:14px;}
+  h1{font-size:19px;margin:0 0 2px;background:linear-gradient(90deg,#6fffbf,#6fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:#8a99b8;font-size:12.5px;margin-bottom:12px;}
+  .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#111725;border:1px solid #20304a;border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:12px;}
+  .bar label{color:#9fc4e0;display:flex;align-items:center;gap:5px;}
+  .bar select,.bar input[type=range]{accent-color:#6fffbf;background:#0a1424;color:#eaf3ff;border:1px solid #20304a;border-radius:6px;padding:3px 6px;}
+  .bar button{cursor:pointer;border:none;border-radius:8px;font-weight:800;font-size:12px;color:#052a18;background:linear-gradient(#6fffbf,#27a06f);padding:7px 11px;}
+  .bar button.alt{color:#04121f;background:linear-gradient(#6fd8ff,#2b7fd0);}
+  .panes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+  @media(max-width:900px){.panes{grid-template-columns:1fr;}}
+  .pane{background:#0a0f1a;border:1px solid #20304a;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;}
+  .pane .hd{font-size:11px;font-weight:800;letter-spacing:.5px;color:#9fc4e0;padding:7px 10px;border-bottom:1px solid #20304a;display:flex;justify-content:space-between;}
+  .pane .cvwrap{position:relative;aspect-ratio:16/10;background:#05070d;}
+  .pane canvas,.pane img{width:100%;height:100%;display:block;object-fit:contain;}
+  .pane .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#5a6f8a;font-size:12px;padding:16px;}
+  #readout{font-weight:800;}
+  .foot{color:#8a99b8;font-size:11.5px;margin-top:12px;} .foot a{color:#6fd8ff;}
+</style>
+</head>
+<body>
+  <h1>👁 Mirror of Fidelity</h1>
+  <div class="sub">Blender's viewport vs our live web render of the same world — orbit the web view to match, then <b>Diff</b> to measure export drift (tone-map · color · IBL). Seal 3 of the <a href="/gallery/" style="color:#6fd8ff">Blender Wizard Scroll</a>.</div>
+
+  <div class="bar">
+    <label>tone-map <select id="tone"><option value="aces">ACES (Blender-like)</option><option value="none">None</option><option value="reinhard">Reinhard</option></select></label>
+    <label>exposure <input id="exp" type="range" min="0.2" max="2.5" step="0.05" value="1"></label>
+    <label>color <select id="enc"><option value="srgb">sRGB</option><option value="linear">Linear</option></select></label>
+    <label>ambient <input id="amb" type="range" min="0" max="2" step="0.05" value="0.8"></label>
+    <button id="cap" class="alt">📸 Capture Blender</button>
+    <button id="diff">🔍 Diff</button>
+  </div>
+
+  <div class="panes">
+    <div class="pane"><div class="hd"><span>🎨 BLENDER (capture_viewport)</span><span id="blstate">—</span></div>
+      <div class="cvwrap"><img id="blimg" alt=""><div class="empty" id="blempty">No Blender capture yet.<br>Click “📸 Capture Blender” (desktop must be connected) — or it’s auto-filled at publish time.</div></div></div>
+    <div class="pane"><div class="hd"><span>🌐 WEB (our engine)</span><span id="webstate">loading…</span></div>
+      <div class="cvwrap"><canvas id="web"></canvas></div></div>
+    <div class="pane"><div class="hd"><span>🔬 DIFF</span><span id="readout">—</span></div>
+      <div class="cvwrap"><canvas id="dcv"></canvas><div class="empty" id="dempty">Capture Blender + orbit the web view to match, then Diff.</div></div></div>
+  </div>
+  <div class="foot">drag the web pane to orbit · scroll to zoom · <a href="/gallery/">← gallery</a> · lower “mean drift %” = truer export</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  var Q=new URLSearchParams(location.search), ID=(Q.get('id')||'').toLowerCase();
+  function $(i){return document.getElementById(i);}
+  var renderer,scene,camera,clock,root=null,yaw=0.4,pitch=-0.1,dist=6,drag=false,lx=0,ly=0,ctr=new THREE.Vector3();
+  var amb,hemi;
+
+  function init(){
+    var cv=$('web');
+    renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    scene=new THREE.Scene();scene.background=new THREE.Color(0x0a0f18);
+    camera=new THREE.PerspectiveCamera(50,16/10,0.05,3000);
+    amb=new THREE.AmbientLight(0xffffff,0.8);scene.add(amb);
+    hemi=new THREE.HemisphereLight(0xcfe2ff,0x20242e,0.6);scene.add(hemi);
+    var dl=new THREE.DirectionalLight(0xffffff,1.0);dl.position.set(5,10,6);scene.add(dl);
+    applyKnobs(); size(); loadGLB();
+    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointerup',function(){drag=false;});
+    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.008;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.008));lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('wheel',function(e){dist=Math.max(.5,Math.min(60,dist+e.deltaY*.01));e.preventDefault();},{passive:false});
+    addEventListener('resize',size);
+    renderer.setAnimationLoop(loop);
+  }
+  function size(){var w=$('web').clientWidth||480,h=w*10/16;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  function applyKnobs(){
+    var t=$('tone').value;
+    renderer.toneMapping = t==='aces'?THREE.ACESFilmicToneMapping : t==='reinhard'?THREE.ReinhardToneMapping : THREE.NoToneMapping;
+    renderer.toneMappingExposure=parseFloat($('exp').value);
+    renderer.outputEncoding = $('enc').value==='srgb'?THREE.sRGBEncoding:THREE.LinearEncoding;
+    amb.intensity=parseFloat($('amb').value);
+  }
+  ['tone','exp','enc','amb'].forEach(function(id){$(id).addEventListener('input',function(){applyKnobs();if(root)root.traverse(function(o){if(o.material)o.material.needsUpdate=true;});});});
+
+  function loadGLB(){
+    fetch('/api/scenes',{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      var list=(j&&j.scenes)||[],s=null;
+      for(var i=0;i<list.length;i++){if(String(list[i].id).toLowerCase()===ID){s=list[i];break;}}
+      if(!s&&list.length)s=list[0];
+      if(!s){$('webstate').textContent='no scenes';return;}
+      $('blimg').src='/scenes/fidelity/'+s.id+'.png?t='+Date.now();
+      $('blimg').onload=function(){$('blempty').style.display='none';$('blstate').textContent='loaded';};
+      new THREE.GLTFLoader().load(s.url,function(g){
+        root=g.scene;scene.add(root);
+        var box=new THREE.Box3().setFromObject(root);box.getCenter(ctr);var sz=box.getSize(new THREE.Vector3());
+        dist=Math.max(2,Math.max(sz.x,sz.y,sz.z)*1.6);
+        $('webstate').textContent=s.name||s.id;
+      },undefined,function(){$('webstate').textContent='GLB load failed';});
+    });
+  }
+  function loop(){var e=new THREE.Euler(pitch,yaw,0,'YXZ');var off=new THREE.Vector3(0,0,dist).applyEuler(e);camera.position.copy(ctr).add(off);camera.lookAt(ctr);renderer.render(scene,camera);}
+
+  // capture Blender
+  $('cap').addEventListener('click',function(){
+    var b=this;b.textContent='📸 capturing…';$('blstate').textContent='requesting…';
+    fetch('/api/bleevr/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:ID||'current'})})
+      .then(function(r){return r.json();}).then(function(j){
+        b.textContent='📸 Capture Blender';
+        if(j.ok&&j.url){$('blimg').src=j.url;$('blimg').onload=function(){$('blempty').style.display='none';$('blstate').textContent='captured';};}
+        else{$('blstate').textContent=(j.error||'failed').slice(0,40);}
+      }).catch(function(){b.textContent='📸 Capture Blender';$('blstate').textContent='error';});
+  });
+
+  // pure-ish diff: draw both to a common canvas, per-pixel abs difference -> heatmap + mean %
+  function toCanvas(srcImgOrCanvas,w,h){var c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(srcImgOrCanvas,0,0,w,h);return c;}
+  $('diff').addEventListener('click',function(){
+    var img=$('blimg');
+    if(!img.src||!img.complete||!img.naturalWidth){$('readout').textContent='no Blender capture';return;}
+    var W=512,H=320;
+    var a=toCanvas($('web'),W,H).getContext('2d').getImageData(0,0,W,H);
+    var b=toCanvas(img,W,H).getContext('2d').getImageData(0,0,W,H);
+    var dcv=$('dcv');dcv.width=W;dcv.height=H;var dc=dcv.getContext('2d');var out=dc.createImageData(W,H);
+    var sum=0,n=W*H;
+    for(var i=0;i<a.data.length;i+=4){
+      var dr=Math.abs(a.data[i]-b.data[i]),dg=Math.abs(a.data[i+1]-b.data[i+1]),db=Math.abs(a.data[i+2]-b.data[i+2]);
+      var m=(dr+dg+db)/3;sum+=m;
+      out.data[i]=Math.min(255,m*2.2);out.data[i+1]=Math.min(255,m*0.6);out.data[i+2]=Math.min(255,(255-m)*0.25);out.data[i+3]=255;
+    }
+    dc.putImageData(out,0,0);$('dempty').style.display='none';
+    var pct=(sum/n/255*100);
+    $('readout').textContent='mean drift '+pct.toFixed(1)+'%';
+    $('readout').style.color = pct<6?'#37e06a':pct<15?'#ffb84d':'#ff5a7e';
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
