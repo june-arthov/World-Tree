@@ -94,6 +94,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
+  if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
   if (req.path.startsWith("/api/percy")) return next();
   if (req.path.startsWith("/api/public")) return next();
   // SECURITY: /api/terminal is NOT exempt — /api/terminal/execute runs arbitrary
@@ -229,6 +230,7 @@ const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlay
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
+require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 // dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)
 const _devteam = require("./ws/devteam-store"); _devteam.load(DATA_DIR);
 app.get("/api/devteam", (req, res) => res.json({ present: _devteam.present() }));

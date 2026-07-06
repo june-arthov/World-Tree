@@ -2062,6 +2062,8 @@ onmouseleave="this.style.transform='scale(1)';this.style.boxShadow='0 4px 24px r
 onmousedown="this.style.transform='scale(0.92)';"
 onmouseup="this.style.transform='scale(1.1)';"
 >SAVE</button>
+<!-- SN3 failover (plan 56): if this node is unreachable from the visitor's network, offer trusted mirror/onion ways in (host-allowlisted, no open redirect). -->
+<script src="/farmforge/lib/failover.js?v=1"></script>
 <!-- SN1 reach beacon (plan 56): PII-free — reports only coarse timezone so we can SEE if a whole region/cohort goes dark (the VPN case). No IP, no PII. -->
 <script>
 (function(){ try {
