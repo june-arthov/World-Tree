@@ -1,0 +1,14 @@
+# World-Tree OS self-host — auto-TLS reverse proxy (SN4).
+# Replace node.example.com with YOUR domain. Caddy fetches a Let's Encrypt cert automatically.
+# WebSocket (multiplayer/voice signalling) is proxied transparently by reverse_proxy.
+node.example.com {
+	encode zstd gzip
+	reverse_proxy node:3000
+}
+
+# A raw-IP / no-domain fallback (self-signed) so the node is reachable before DNS is set.
+# Visitors accept a cert warning — matches the SN3 "direct IP" manual fallback.
+:443 {
+	tls internal
+	reverse_proxy node:3000
+}

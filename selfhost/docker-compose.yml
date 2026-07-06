@@ -1,0 +1,37 @@
+# World-Tree OS — self-host stack (SN4, plan 56). "Fork your own node."
+#   node  = the metaverse server (server.js) on :3000
+#   caddy = auto-TLS reverse proxy (edit Caddyfile with your domain; comment out to use your own proxy)
+# Sovereignty by multiplication: block one node, the tree still grows on a hundred others.
+services:
+  node:
+    build:
+      context: ..                     # repo root — the Dockerfile COPYs server.js/server/public only
+      dockerfile: selfhost/Dockerfile
+    restart: unless-stopped
+    env_file: .env                    # copy .env.example -> .env and fill in (all keys optional; features degrade)
+    environment:
+      PORT: "3000"
+    volumes:
+      - wt-data:/app/data             # rooms/aggregates persist across restarts
+      - wt-workspace:/app/game-workspace
+    expose:
+      - "3000"
+    # For a bare node without caddy, swap `expose` for `ports: ["3000:3000"]` and put your own TLS in front.
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [node]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  wt-data:
+  wt-workspace:
+  caddy-data:
+  caddy-config:
