@@ -16,7 +16,9 @@
     "percy": "node tools/percy.mjs",
     "wishscan": "node tools/wishscan.mjs",
     "bridge-check": "node tools/bridge-check.cjs",
-    "secretscan": "bash tools/secretscan.sh"
+    "secretscan": "bash tools/secretscan.sh",
+    "questgen": "node tools/questgen.mjs",
+    "devteam": "node tools/devteam.mjs"
   },
   "keywords": [
     "gamedev",
