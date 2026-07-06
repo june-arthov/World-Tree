@@ -161,6 +161,11 @@ app.get('/api/public/online', (req, res) => {
   } catch (e) { res.json({ sockets: 0, inWorld: 0, names: [] }); }
 });
 
+// BLEEVR MP scape (dashboard_v3-85d) — the promised /blenderz/scape/<id> URL from the MCP skill.
+// Reuse the EXISTING walkable MP Blender viewer (public/worlds/) rather than a duplicate — one redirect.
+app.get('/blenderz/scape/:id', (req, res) =>
+  res.redirect(302, '/worlds/?scene=' + encodeURIComponent(req.params.id)));
+
 // Static files
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   etag: true, lastModified: true,

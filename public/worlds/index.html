@@ -54,7 +54,8 @@
   'use strict';
   var Q=new URLSearchParams(location.search);
   var SCENE_ID=(Q.get('scene')||'').toLowerCase(), DIRECT_GLB=Q.get('glb');
-  var SCAPE='world-'+(SCENE_ID||'glb');
+  var SCAPE='world-'+(SCENE_ID||'glb');            // animState filter — same-scene dreamers see each other
+  var ROOM='world-tree-worlds';                     // shared GUEST-ALLOWED room (world-tree* prefix) so friends without an account can walk together
   var MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
   var renderer,scene,camera,dolly,clock,bl=null,xrmode=null,ctrlInd=null,shell=null,IN=null;
   var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,well=null;
@@ -116,7 +117,7 @@
   function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
     ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}if(window.Net&&Net.handleAuthFailed&&Net.handleAuthFailed(d,connectMP))return;var n=Net.parse(d);
-      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(SCAPE,MYNAME)));}
+      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(ROOM,MYNAME)));}
       else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join&&Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
       else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
