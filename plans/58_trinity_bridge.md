@@ -45,3 +45,7 @@ Everything else — hands, feet, eyes, ears, autonomy — YES.
 ## Build order
 TB1 worldstate (cheap, now) → TB2 capability-bridge (the hands) → TB5 deploy lane (unblocks MERLIN) → TB3
 Dream Ball sandbox (the feet) → TB4 daemon. Each gated + logged + reversible.
+
+
+## STATUS (2026-07-06)
+TB1 ✅ /api/worldstate · TB2 ✅ the Hand (/incoming drop, /sandbox parse-check, /propose code→staged-for-gated-review) · TB3 ✅ sandbox parse-check (true exec-sandbox=TB3.2 Docker, deferred) · TB5 ✅ deploy lane (/promote owner→/dropzone) · /bridge/ console ✅. DEFERRED: http.fetch (a public one would be an open web-proxy / SSRF abuse vector — build owner-gated only if needed). TB4 daemon = next. Shared MP wire = mp-protocol.mjs (VR-MP-port).

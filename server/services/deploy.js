@@ -87,7 +87,43 @@ module.exports = function (app, DATA_DIR) {
   });
   app.get('/api/deploy/sandbox', function (req, res) { res.json({ sandboxes: list(SANDBOX) }); });
 
-  console.log('[deploy] TB3/TB5 lane ready — /incoming (bounded), /sandbox (parse-check), /promote (owner-only)');
+  // TB2 — propose.commit (the Hand that BUILDS): a vertex proposes a CODE change (files + intended repo
+  // target paths + a message). Staged to game-workspace/proposals/<slug>/ with a manifest, JS parse-checked.
+  // NEVER auto-applied to the tree — owner reviews the proposal + applies through the normal gate/safe-restart.
+  // This is how a vertex proposes real upgrades (Sifu's "invent/build") without touching the live tree.
+  const PROPOSALS = path.join(ROOT, 'game-workspace', 'proposals');
+  try { fs.mkdirSync(PROPOSALS, { recursive: true }); } catch (e) {}
+  app.post('/api/deploy/propose', function (req, res) {
+    var b = req.body || {}, slug = safeName(b.slug) || ('p' + list(PROPOSALS).length);
+    var files = Array.isArray(b.files) ? b.files.slice(0, 60) : [];
+    if (!files.length) return res.status(400).json({ error: 'files[] required' });
+    var dir = path.join(PROPOSALS, slug);
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    var manifest = { slug: slug, message: String(b.message || '').slice(0, 300), by: String(b.by || 'anon').slice(0, 40), at: Date.now(), files: [] };
+    files.forEach(function (f) {
+      var name = safeName(f.name || (f.target || f.path || '').split(/[\\/]/).pop());
+      var target = String(f.target || f.path || '').replace(/\.\.+/g, '').replace(/^\/+/, '').slice(0, 200);  // intended repo path (metadata only)
+      if (!name || !allowed(name)) { manifest.files.push({ name: f.name, target: target, ok: false, err: 'bad/disallowed name' }); return; }
+      var buf; try { buf = Buffer.from(String(f.content || ''), f.encoding === 'base64' ? 'base64' : 'utf8'); } catch (e) { manifest.files.push({ name: name, target: target, ok: false, err: 'bad content' }); return; }
+      if (buf.length > MAX_BYTES) { manifest.files.push({ name: name, target: target, ok: false, err: 'too big' }); return; }
+      try { fs.writeFileSync(path.join(dir, name), buf); } catch (e) { manifest.files.push({ name: name, target: target, ok: false, err: 'write failed' }); return; }
+      var entry = { name: name, target: target, ok: true, bytes: buf.length };
+      if (/\.(js|mjs)$/.test(name)) {
+        try { execFileSync('node', ['--check', path.join(dir, name)], { timeout: 5000, stdio: ['ignore', 'ignore', 'pipe'] }); entry.check = 'parse ok'; }
+        catch (e) { entry.ok = false; entry.err = String(e.stderr || e.message).slice(0, 200); }
+      }
+      manifest.files.push(entry);
+    });
+    try { fs.writeFileSync(path.join(dir, 'proposal.json'), JSON.stringify(manifest, null, 2)); } catch (e) {}
+    console.log('[deploy] PROPOSAL ' + slug + ' by ' + manifest.by + ' — ' + manifest.files.filter(function (f) { return f.ok; }).length + '/' + manifest.files.length + ' ok');
+    res.json({ ok: manifest.files.every(function (f) { return f.ok; }), slug: slug, proposal: manifest, note: 'staged for OWNER review — apply through the gate, never auto-applied to the tree' });
+  });
+  app.get('/api/deploy/proposals', function (req, res) {
+    var out = list(PROPOSALS).map(function (d) { try { return JSON.parse(fs.readFileSync(path.join(PROPOSALS, d.name, 'proposal.json'), 'utf8')); } catch (e) { return { slug: d.name, err: 'no manifest' }; } });
+    res.json({ proposals: out });
+  });
+
+  console.log('[deploy] TB2/TB3/TB5 Hand ready — /incoming /sandbox /propose (bounded), /promote (owner-only)');
 };
 module.exports.safeName = safeName;
 module.exports.allowed = allowed;
