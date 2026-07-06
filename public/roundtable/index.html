@@ -427,7 +427,7 @@
   // ── MP (net.js) + avatar (avatar.js) ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
   function removePeer(id){var p=peers[id];if(!p)return;peersGroup.remove(p.g);delete peers[id];}
-  function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;}}
+  function movePeer(id,p,r,an,xr){var pe=ensurePeer(id);if(p)pe.tp.set(p.x,p.y,p.z);if(r)pe.tRotY=r.y||0;pe.scene=an;pe.g.visible=(an===SCAPE);if(xr){pe.tPitch=xr.p||0;if(xr.h)pe.th=xr.h;if(xr.r)pe.tr=xr.r;if(xr.g)pe.tg=xr.g;}}   // XP1: store peer ray+gesture for XP2 render
   function interp(dt){for(var id in peers){var p=peers[id];if(!p.g.visible)continue;Avatar.interpPeer(p,dt);}}
   // upload a sky (HDRI/image) to the server so peers can load it (blob URLs are local-only)
   function uploadSky(file){return new Promise(function(res,rej){if(!file){rej();return;}var r=new FileReader();r.onload=function(){var b64=String(r.result).split(',')[1];fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,mime:file.type||'application/octet-stream',dataBase64:b64})}).then(function(x){return x.json();}).then(function(j){res(j&&j.url?j.url:null);}).catch(function(){rej();});};r.onerror=function(){rej();};r.readAsDataURL(file);});}
@@ -453,7 +453,11 @@
     ws.onclose=function(){netReady=false;};}
   function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
     camera.getWorldPosition(_tv);var xr={p:pitch};
-    if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]];for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}}xr.h=hs;}
+    if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]],rs=[null,null],gs=[0,0];var sess=renderer.xr.getSession&&renderer.xr.getSession();for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];
+      // XP1 (plan 54): per-hand ray dir + gesture, so peers can see where I point + what I do
+      _tm.identity().extractRotation(c.matrixWorld);var dr=new THREE.Vector3(0,0,-1).applyMatrix4(_tm).normalize();rs[i]=[+dr.x.toFixed(3),+dr.y.toFixed(3),+dr.z.toFixed(3)];
+      var src=sess&&sess.inputSources&&sess.inputSources[i],b=src&&src.gamepad&&src.gamepad.buttons;if(b){if(b[0]&&b[0].pressed)gs[i]=1;else if(b[1]&&b[1].pressed)gs[i]=2;}}}
+      xr.h=hs;xr.r=rs;xr.g=gs;}
     ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr})));}
 
   // ── spatial voice (shared lib/voice.js — the ONE voice contract; was inline-duplicated) ──
