@@ -10,6 +10,13 @@
 
   var DEF = { reachFwd: 0.32, backZ: -0.02, hipDown: 0.35, rampUp: 2.2, decay: 3.0, maxSpeed: 4, revSpeed: 2.2, damp: 0.92,
               chargeRate: 0.7, chargeMax: 2.5, chargeDecay: 0.8, headBlend: 0.5 };  // charge = incremental accel; headBlend = head vs hands aim
+  // tap-a-profile presets — far friendlier in VR than dragging sliders
+  var PRESETS = {
+    gentle:   { e: '🐢', label: 'Gentle',   maxSpeed: 2, revSpeed: 1.4, rampUp: 1.5, chargeRate: 0.4, chargeMax: 1.2, damp: 0.90, headBlend: 0.6, levelFlight: true },
+    cruise:   { e: '🏊', label: 'Cruise',   maxSpeed: 4, revSpeed: 2.2, rampUp: 2.2, chargeRate: 0.7, chargeMax: 2.5, damp: 0.92, headBlend: 0.5, levelFlight: false },
+    fast:     { e: '🚀', label: 'Fast',     maxSpeed: 6, revSpeed: 3.0, rampUp: 3.0, chargeRate: 1.0, chargeMax: 3.5, damp: 0.94, headBlend: 0.45, levelFlight: false },
+    superman: { e: '🦸', label: 'Superman', maxSpeed: 8, revSpeed: 3.5, rampUp: 3.5, chargeRate: 1.3, chargeMax: 4.5, damp: 0.95, headBlend: 0.4, levelFlight: false },
+  };
 
   // hands = [{gesture:'open'|'fist'|..., forward:m in front of head (+fwd), down:m below head}, {...}]
   // → 'fwd' (both open + both reached forward) | 'rev' (both fist + both pulled back/low) | 'idle'
@@ -48,7 +55,7 @@
   }
 
   if (typeof document === 'undefined') {
-    var API0 = { classifyThrust: classifyThrust, stepThrust: stepThrust, DEF: DEF };
+    var API0 = { classifyThrust: classifyThrust, stepThrust: stepThrust, DEF: DEF, PRESETS: PRESETS };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -69,7 +76,10 @@
       assert.ok(s.vel < v0 && s.charge < DEF.chargeMax, 'idle glides down + charge decays');
       var r = { thrust: 0, vel: 0, charge: 0 }; for (i = 0; i < 30; i++) stepThrust(r, 'rev', 1 / 30, DEF, 1);
       assert.ok(r.vel < 0, 'reverse builds negative speed');
-      console.log('hand-thrust self-test: 10/10 OK');
+      // presets escalate speed gentle < cruise < fast < superman
+      assert.ok(PRESETS.gentle.maxSpeed < PRESETS.cruise.maxSpeed && PRESETS.cruise.maxSpeed < PRESETS.superman.maxSpeed, 'presets escalate');
+      assert.strictEqual(PRESETS.gentle.levelFlight, true); assert.strictEqual(PRESETS.superman.levelFlight, false);
+      console.log('hand-thrust self-test: 12/12 OK');
     }
     return;
   }
@@ -85,6 +95,7 @@
     function persist() { try { localStorage.setItem('hand-thrust-cfg', JSON.stringify(Object.assign({}, cfg, { levelFlight: levelFlight, enabled: enabled }))); } catch (e) {} }
     function setCfg(p) { if (!p) return; if ('levelFlight' in p) levelFlight = !!p.levelFlight; if ('enabled' in p) enabled = !!p.enabled; Object.keys(p).forEach(function (k) { if (k in cfg && typeof p[k] === 'number') cfg[k] = p[k]; }); persist(); }
     function getCfg() { return Object.assign({}, cfg, { levelFlight: levelFlight, enabled: enabled }); }
+    function applyPreset(name) { var p = PRESETS[name]; if (!p) return; setCfg(p); if (ui && ui.refresh) ui.refresh(); }
     // track gesture per hand from handinput events
     var gest = ['open', 'open'];
     if (hi && hi.on) { hi.on('grabstart', function (e) { if (e.hand === 0 || e.hand === 1) gest[e.hand] = 'fist'; }); hi.on('grabend', function (e) { if (e.hand === 0 || e.hand === 1) gest[e.hand] = 'open'; }); }
@@ -127,6 +138,7 @@
       var p = document.createElement('div'); p.id = 'ht-set'; p.className = 'scape-ui';
       function row(key, label, min, max, step) { return '<div class="r">' + label + ' <span class="v" id="ht-' + key + 'v"></span><input type="range" id="ht-' + key + '" min="' + min + '" max="' + max + '" step="' + step + '"></div>'; }
       p.innerHTML = '<h4>🐬 SWIM SETTINGS <span class="x">✕</span></h4>' +
+        '<div class="r" style="display:flex;gap:5px;flex-wrap:wrap">' + Object.keys(PRESETS).map(function (k) { return '<button class="pz" data-pz="' + k + '" style="flex:1 0 44%;cursor:pointer;border:1px solid rgba(111,216,255,.4);background:rgba(111,216,255,.1);color:#cfe9ff;border-radius:8px;padding:8px 4px;font-size:12px">' + PRESETS[k].e + ' ' + PRESETS[k].label + '</button>'; }).join('') + '</div>' +
         '<label class="t"><input type="checkbox" id="ht-en"> enabled</label>' +
         row('maxSpeed', '🚀 max speed', 1, 8, 0.5) + row('revSpeed', '⏪ reverse speed', 0.5, 5, 0.5) +
         row('rampUp', '📈 thrust ramp', 0.5, 5, 0.1) + row('reachFwd', '✋ reach to engage', 0.15, 0.5, 0.01) +
@@ -138,12 +150,14 @@
       ['maxSpeed', 'revSpeed', 'rampUp', 'reachFwd', 'chargeRate', 'chargeMax', 'headBlend', 'damp'].forEach(bindRange);
       var en = p.querySelector('#ht-en'); en.checked = enabled; en.addEventListener('change', function () { setCfg({ enabled: en.checked }); });
       var lv = p.querySelector('#ht-lvl'); lv.checked = levelFlight; lv.addEventListener('change', function () { setCfg({ levelFlight: lv.checked }); });
+      function refresh() { ['maxSpeed', 'revSpeed', 'rampUp', 'reachFwd', 'chargeRate', 'chargeMax', 'headBlend', 'damp'].forEach(function (key) { var el = p.querySelector('#ht-' + key), vl = p.querySelector('#ht-' + key + 'v'); if (el) { el.value = cfg[key]; vl.textContent = (+cfg[key]).toFixed(2); } }); en.checked = enabled; lv.checked = levelFlight; }
+      Array.prototype.forEach.call(p.querySelectorAll('.pz'), function (bz) { bz.addEventListener('click', function () { setCfg(PRESETS[bz.getAttribute('data-pz')]); refresh(); }); });
       p.querySelector('.x').addEventListener('click', function () { p.classList.remove('on'); });
-      ui = { el: p, open: function () { p.classList.add('on'); }, close: function () { p.classList.remove('on'); }, toggle: function () { p.classList.toggle('on'); } };
+      ui = { el: p, open: function () { p.classList.add('on'); }, close: function () { p.classList.remove('on'); }, toggle: function () { p.classList.toggle('on'); }, refresh: refresh };
       return ui;
     }
     function openUI() { mountUI().open(); }
-    return { update: update, setEnabled: function (b) { enabled = !!b; persist(); }, setCfg: setCfg, getCfg: getCfg, mountUI: mountUI, openUI: openUI, toggleUI: function () { mountUI().toggle(); }, state: state, classifyThrust: classifyThrust, stepThrust: stepThrust };
+    return { update: update, setEnabled: function (b) { enabled = !!b; persist(); }, setCfg: setCfg, getCfg: getCfg, applyPreset: applyPreset, PRESETS: PRESETS, mountUI: mountUI, openUI: openUI, toggleUI: function () { mountUI().toggle(); }, state: state, classifyThrust: classifyThrust, stepThrust: stepThrust };
   }
 
   var API = { mount: mount, classifyThrust: classifyThrust, stepThrust: stepThrust, DEF: DEF };
