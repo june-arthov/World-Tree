@@ -53,3 +53,7 @@ game-workspace/retro/
 
 # local quarantine graveyard (reversible; not tracked)
 _attic/
+
+# TB5 Trinity Bridge — agent deploy lane (runtime)
+game-workspace/incoming/
+public/dropzone/

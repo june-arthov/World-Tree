@@ -95,6 +95,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
+  if (req.path === "/api/worldstate") return next();       // TB1: read-only situational awareness (PII/path/secret-free)
+  if (req.path === "/api/deploy/incoming" || req.path === "/api/deploy/dropzone") return next(); // TB5: bounded drop/list; /api/deploy/promote stays owner-auth
   if (req.path.startsWith("/api/percy")) return next();
   if (req.path.startsWith("/api/public")) return next();
   // SECURITY: /api/terminal is NOT exempt — /api/terminal/execute runs arbitrary
@@ -238,6 +240,8 @@ require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
+require("./services/worldstate")(app, DATA_DIR);  // TB1 Trinity Bridge — read-only situational awareness (plan 58)
+require("./services/deploy")(app, DATA_DIR);      // TB5 Trinity Bridge — bounded drop + owner-gated promote-to-live (plan 58)
 // dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)
 const _devteam = require("./ws/devteam-store"); _devteam.load(DATA_DIR);
 app.get("/api/devteam", (req, res) => res.json({ present: _devteam.present() }));

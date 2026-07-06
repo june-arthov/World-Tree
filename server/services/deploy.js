@@ -1,0 +1,80 @@
+// deploy.js — TB2/TB5 (plan 58): the bounded Hand + autonomous deploy lane. Lets a vertex (MERLIN-LOCAL,
+// Sifu, Fable) SHIP without me-in-the-loop and without a root SSH key.
+//   POST /api/deploy/incoming  {name, content, encoding?}  -> stage a STATIC file in game-workspace/incoming/
+//        (public but BOUNDED: safe extensions only, ≤4MB, ≤300 staged, name sanitized, no traversal, never served)
+//   GET  /api/deploy/incoming                              -> list what's staged
+//   POST /api/deploy/promote   {name}                      -> OWNER-ONLY: incoming/<name> -> public/dropzone/<name> (goes LIVE at /dropzone/)
+//   GET  /api/deploy/dropzone                              -> list what's live
+// The one line: NEVER writes server/**, /etc, keys, or arbitrary public/ paths — only the incoming staging
+// dir and the scoped public/dropzone/ subdir. Promotion (the step that goes live) stays owner-gated.
+const fs = require('fs');
+const path = require('path');
+
+const OK_EXT = { html: 1, htm: 1, js: 1, mjs: 1, css: 1, json: 1, txt: 1, md: 1, csv: 1, svg: 1,
+  png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, ico: 1, glb: 1, gltf: 1, bin: 1, hdr: 1, exr: 1, ktx2: 1,
+  mp4: 1, webm: 1, mp3: 1, ogg: 1, wav: 1, wasm: 1, woff: 1, woff2: 1 };
+const MAX_BYTES = 4 * 1024 * 1024;   // 4MB per file
+const MAX_FILES = 300;
+
+// pure: sanitize a drop name to a single safe flat filename (no dirs, no traversal)
+function safeName(name) {
+  var n = String(name == null ? '' : name).replace(/[\\/]/g, '_').replace(/\.\.+/g, '_').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 80);
+  return (n && n[0] !== '.') ? n : '';
+}
+function extOf(name) { var m = /\.([A-Za-z0-9]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
+function allowed(name) { return !!OK_EXT[extOf(name)]; }
+
+module.exports = function (app, DATA_DIR) {
+  const INBOX = path.join(__dirname, '..', 'game-workspace', 'incoming');
+  const DROP = path.join(__dirname, '..', 'public', 'dropzone');
+  try { fs.mkdirSync(INBOX, { recursive: true }); fs.mkdirSync(DROP, { recursive: true }); } catch (e) {}
+  function list(dir) { try { return fs.readdirSync(dir).filter(function (f) { return f[0] !== '.'; }).map(function (f) { var st = fs.statSync(path.join(dir, f)); return { name: f, size: st.size, at: st.mtimeMs }; }); } catch (e) { return []; } }
+
+  // stage a static file (public, bounded — the Hand's file.write, scoped to incoming/)
+  app.post('/api/deploy/incoming', function (req, res) {
+    var b = req.body || {}, name = safeName(b.name);
+    if (!name) return res.status(400).json({ error: 'bad name' });
+    if (!allowed(name)) return res.status(400).json({ error: 'extension not allowed (static assets only)' });
+    if (list(INBOX).length >= MAX_FILES) return res.status(429).json({ error: 'staging full — promote or clear first' });
+    var buf;
+    try { buf = Buffer.from(String(b.content || ''), b.encoding === 'base64' ? 'base64' : 'utf8'); } catch (e) { return res.status(400).json({ error: 'bad content' }); }
+    if (buf.length > MAX_BYTES) return res.status(413).json({ error: 'too big (max 4MB)' });
+    try { fs.writeFileSync(path.join(INBOX, name), buf); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
+    console.log('[deploy] staged incoming/' + name + ' (' + buf.length + 'b) from ' + (b.by || 'anon'));
+    res.json({ ok: true, name: name, size: buf.length, staged: true });
+  });
+  app.get('/api/deploy/incoming', function (req, res) { res.json({ incoming: list(INBOX) }); });
+  app.get('/api/deploy/dropzone', function (req, res) { res.json({ dropzone: list(DROP), base: '/dropzone/' }); });
+
+  // promote to LIVE — owner-only (not in the public allow-list -> falls through to requireAuth)
+  app.post('/api/deploy/promote', function (req, res) {
+    var name = safeName((req.body || {}).name);
+    if (!name || !allowed(name)) return res.status(400).json({ error: 'bad/disallowed name' });
+    var src = path.join(INBOX, name);
+    if (!fs.existsSync(src)) return res.status(404).json({ error: 'not staged' });
+    try { fs.copyFileSync(src, path.join(DROP, name)); } catch (e) { return res.status(500).json({ error: 'promote failed' }); }
+    console.log('[deploy] PROMOTED ' + name + ' -> /dropzone/' + name);
+    res.json({ ok: true, name: name, url: '/dropzone/' + name });
+  });
+
+  console.log('[deploy] TB5 deploy lane ready — POST /api/deploy/incoming (bounded), /promote (owner-only)');
+};
+module.exports.safeName = safeName;
+module.exports.allowed = allowed;
+module.exports.extOf = extOf;
+
+if (require.main === module) {
+  var assert = require('assert');
+  var trav = safeName('../../etc/passwd');
+  assert.ok(!/[\\/]/.test(trav) && trav.indexOf('..') === -1, 'traversal not neutralized: ' + trav);  // no / and no ..
+  assert.strictEqual(safeName('a/b/c.html'), 'a_b_c.html');            // dirs flattened
+  assert.strictEqual(safeName('.env'), '');                            // dotfiles rejected
+  assert.strictEqual(safeName(''), '');
+  assert.strictEqual(allowed('scene.glb'), true);
+  assert.strictEqual(allowed('index.html'), true);
+  assert.strictEqual(allowed('hack.sh'), false);                       // executables rejected
+  assert.strictEqual(allowed('server.py'), false);
+  assert.strictEqual(allowed('noext'), false);
+  assert.strictEqual(extOf('a.HTML'), 'html');
+  console.log('deploy self-test: 10/10 OK');
+}
