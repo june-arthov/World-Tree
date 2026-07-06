@@ -31,11 +31,12 @@
 <script src="/farmforge/lib/net.js?v=5"></script>
 <script src="/farmforge/lib/avatar.js?v=2"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script>
 (function(){
   'use strict';
   var $=function(id){return document.getElementById(id);};
-  var renderer,scene,camera,ng,clock,raf;
+  var renderer,scene,camera,ng,clock,raf,cind=null;
   var FULL={nodes:[],links:[]}, stack=[];   // stack = breadcrumb of {id,label}
   var yaw=0.7,pitch=0.55,rad=15,tgt=new THREE.Vector3(0,0,0);
   // multiplayer presence (net.js + avatar.js — same proven contract as worlds/ballroom)
@@ -70,6 +71,7 @@
     peersGroup=new THREE.Group(); scene.add(peersGroup);
     ng=Nodegraph.mount(THREE,{scene:scene,camera:function(){return camera;},span:6,onSelect:function(n){ /* map render node back to full node for state */ var full=FULL.nodes.find(function(x){return x.id===n.id;}); enter({id:n.id,label:n.label,__state:full&&full.state}); }});
     if(window.ScapeCheck)ScapeCheck.mount({label:'skygraph3d',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr&&renderer.xr.isPresenting;},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var k,n=0;for(k in peers)if(peers[k].g.visible)n++;return n;},toast:function(){}});
+    if(window.ControllerIndicators)cind=ControllerIndicators.mount(THREE,{renderer:renderer,toast:function(){}});
     bind(); clock=new THREE.Clock();
     fetch('/api/foldergraph',{cache:'no-store'}).then(function(r){return r.json();}).then(function(g){ FULL={nodes:g.nodes||[],links:g.links||[]}; render(null); }).catch(function(){tip('folder graph unreachable');});
     loop();
@@ -82,7 +84,7 @@
     cv.addEventListener('pointerup',function(e){drag=false; if(!moved){ var rc=new THREE.Raycaster(); var nd={x:(e.clientX/innerWidth)*2-1,y:-(e.clientY/innerHeight)*2+1}; rc.setFromCamera(nd,camera); ng.raycast(rc); } });
     cv.addEventListener('wheel',function(e){rad=Math.max(4,Math.min(60,rad*(1+(e.deltaY>0?0.08:-0.08))));place();e.preventDefault();},{passive:false});
   }
-  function loop(){raf=requestAnimationFrame(loop); var dt=clock?clock.getDelta():0.016; if(ng)ng.update(dt); sendMove(dt); interp(dt); renderer.render(scene,camera);}
+  function loop(){raf=requestAnimationFrame(loop); var dt=clock?clock.getDelta():0.016; if(ng)ng.update(dt); if(cind)cind.update(); sendMove(dt); interp(dt); renderer.render(scene,camera);}
 
   // ── MP presence (net.js + avatar.js) — you + peers walking the folder space ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
