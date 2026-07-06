@@ -8,7 +8,8 @@
 (function (root) {
   'use strict';
 
-  var DEF = { reachFwd: 0.32, backZ: -0.02, hipDown: 0.35, rampUp: 2.2, decay: 3.0, maxSpeed: 4, revSpeed: 2.2, damp: 0.92 };
+  var DEF = { reachFwd: 0.32, backZ: -0.02, hipDown: 0.35, rampUp: 2.2, decay: 3.0, maxSpeed: 4, revSpeed: 2.2, damp: 0.92,
+              chargeRate: 0.7, chargeMax: 2.5, chargeDecay: 0.8, headBlend: 0.5 };  // charge = incremental accel; headBlend = head vs hands aim
 
   // hands = [{gesture:'open'|'fist'|..., forward:m in front of head (+fwd), down:m below head}, {...}]
   // → 'fwd' (both open + both reached forward) | 'rev' (both fist + both pulled back/low) | 'idle'
@@ -24,15 +25,25 @@
     return { mode: 'idle', reach: 0 };
   }
 
-  // advance the signed velocity (accel while gesturing, damped glide otherwise). state={thrust,vel}.
-  function stepThrust(state, mode, dt, cfg) {
-    cfg = cfg || DEF; state = state || { thrust: 0, vel: 0 }; dt = Math.max(0, Math.min(0.1, dt || 0));
-    if (mode === 'fwd') { state.thrust = Math.min(1, state.thrust + cfg.rampUp * dt); state.vel += state.thrust * cfg.maxSpeed * dt; }
-    else if (mode === 'rev') { state.thrust = Math.min(1, state.thrust + cfg.rampUp * dt); state.vel -= state.thrust * cfg.revSpeed * dt; }
-    else { state.thrust = Math.max(0, state.thrust - cfg.decay * dt); }
+  // advance the signed velocity. INCREMENTAL: a `charge` grows while gesturing (longer + deeper reach →
+  // more), boosting both accel and the top-speed cap, so sustained/repeated strokes keep building speed
+  // (Superman). Released → thrust + charge decay, you glide to a stop. state={thrust,vel,charge}.
+  function stepThrust(state, mode, dt, cfg, reach) {
+    cfg = cfg || DEF; state = state || { thrust: 0, vel: 0, charge: 0 }; if (state.charge == null) state.charge = 0;
+    dt = Math.max(0, Math.min(0.1, dt || 0)); reach = (reach == null) ? 0.5 : Math.max(0, Math.min(1, reach));
+    if (mode === 'fwd' || mode === 'rev') {
+      state.thrust = Math.min(1, state.thrust + cfg.rampUp * dt);
+      state.charge = Math.min(cfg.chargeMax, state.charge + cfg.chargeRate * dt * (0.5 + reach));   // deeper/longer = more
+      var accel = state.thrust * (mode === 'fwd' ? cfg.maxSpeed : cfg.revSpeed) * (1 + state.charge) * dt;
+      state.vel += (mode === 'fwd' ? accel : -accel);
+    } else {
+      state.thrust = Math.max(0, state.thrust - cfg.decay * dt);
+      state.charge = Math.max(0, state.charge - cfg.chargeDecay * dt);
+    }
     state.vel *= Math.pow(cfg.damp, dt * 60);                       // frame-rate-independent glide/damping
-    if (Math.abs(state.vel) < 0.001) state.vel = 0;                 // dead-stop threshold
-    state.vel = Math.max(-cfg.revSpeed, Math.min(cfg.maxSpeed, state.vel));  // hard safety clamp
+    if (Math.abs(state.vel) < 0.001) state.vel = 0;
+    var cap = cfg.maxSpeed * (1 + state.charge), rcap = cfg.revSpeed * (1 + state.charge);  // top speed grows with charge
+    state.vel = Math.max(-rcap, Math.min(cap, state.vel));
     return state;
   }
 
@@ -46,16 +57,19 @@
       assert.strictEqual(classifyThrust([{ gesture: 'fist', forward: -0.1, down: 0.5 }, { gesture: 'fist', forward: -0.1, down: 0.5 }]).mode, 'rev');
       assert.strictEqual(classifyThrust([{ gesture: 'fist', forward: 0.4 }, { gesture: 'open', forward: 0.4 }]).mode, 'idle'); // mixed
       assert.strictEqual(classifyThrust(null).mode, 'idle');
-      // ramp: forward accelerates then a release decays + glides down toward 0
-      var s = { thrust: 0, vel: 0 };
-      for (var i = 0; i < 30; i++) stepThrust(s, 'fwd', 1 / 30);
-      assert.ok(s.vel > 0 && s.vel <= DEF.maxSpeed, 'forward builds speed, capped');
-      var v0 = s.vel; for (var j = 0; j < 60; j++) stepThrust(s, 'idle', 1 / 30);
-      assert.ok(s.vel < v0, 'idle glides down');
-      // reverse goes negative
-      var r = { thrust: 0, vel: 0 }; for (var k = 0; k < 30; k++) stepThrust(r, 'rev', 1 / 30);
-      assert.ok(r.vel < 0 && r.vel >= -DEF.revSpeed, 'reverse builds negative speed, capped');
-      console.log('hand-thrust self-test: 8/8 OK');
+      // INCREMENTAL: a sustained stroke keeps accelerating (charge grows accel + cap)
+      var s = { thrust: 0, vel: 0, charge: 0 }, i;
+      for (i = 0; i < 15; i++) stepThrust(s, 'fwd', 1 / 30, DEF, 1);
+      var vShort = s.vel;
+      for (i = 0; i < 90; i++) stepThrust(s, 'fwd', 1 / 30, DEF, 1);
+      assert.ok(s.vel > vShort, 'sustained stroke keeps accelerating (incremental)');
+      assert.ok(s.charge > 0, 'charge builds with reach + time');
+      assert.ok(s.vel <= DEF.maxSpeed * (1 + s.charge) + 0.01, 'capped by charged max speed');
+      var v0 = s.vel; for (i = 0; i < 150; i++) stepThrust(s, 'idle', 1 / 30);
+      assert.ok(s.vel < v0 && s.charge < DEF.chargeMax, 'idle glides down + charge decays');
+      var r = { thrust: 0, vel: 0, charge: 0 }; for (i = 0; i < 30; i++) stepThrust(r, 'rev', 1 / 30, DEF, 1);
+      assert.ok(r.vel < 0, 'reverse builds negative speed');
+      console.log('hand-thrust self-test: 10/10 OK');
     }
     return;
   }
@@ -64,7 +78,7 @@
   function mount(THREE, opts) {
     opts = opts || {}; THREE = THREE || root.THREE;
     var renderer = opts.renderer, dolly = opts.dolly, hi = opts.handinput || null, camGet = opts.camera || function () { return null; };
-    var cfg = Object.assign({}, DEF, opts.cfg || {}), levelFlight = opts.levelFlight !== false;
+    var cfg = Object.assign({}, DEF, opts.cfg || {}), levelFlight = opts.levelFlight === true;   // default free-fly (Superman: any direction)
     if (!THREE || !renderer || !dolly) return null;
     // live-tunable, persisted settings
     try { var saved = JSON.parse(localStorage.getItem('hand-thrust-cfg') || 'null'); if (saved) { cfg = Object.assign(cfg, saved); if (typeof saved.levelFlight === 'boolean') levelFlight = saved.levelFlight; } } catch (e) {}
@@ -74,20 +88,29 @@
     // track gesture per hand from handinput events
     var gest = ['open', 'open'];
     if (hi && hi.on) { hi.on('grabstart', function (e) { if (e.hand === 0 || e.hand === 1) gest[e.hand] = 'fist'; }); hi.on('grabend', function (e) { if (e.hand === 0 || e.hand === 1) gest[e.hand] = 'open'; }); }
-    var state = { thrust: 0, vel: 0 }, _h = new THREE.Vector3(), _hd = new THREE.Vector3(), _fwd = new THREE.Vector3(), enabled = opts.enabled !== false;
+    var state = { thrust: 0, vel: 0, charge: 0 }, _h = new THREE.Vector3(), _hd = new THREE.Vector3(), _fwd = new THREE.Vector3(), _aim = new THREE.Vector3(), _dir = new THREE.Vector3(), enabled = opts.enabled !== false;
     function handInfo(i, head, headFwd) {
       var hand = renderer.xr.getHand && renderer.xr.getHand(i); if (!hand || !hand.joints) return null;
       var w = hand.joints['wrist']; if (!w || !w.getWorldPosition) return null; w.getWorldPosition(_h);
       var rel = _h.clone().sub(head);
-      return { gesture: gest[i], forward: rel.dot(headFwd), down: -rel.y, dir: _h.clone() };
+      return { gesture: gest[i], forward: rel.dot(headFwd), down: -rel.y, rel: rel };   // rel = hand aim (arms point where you fly)
     }
     function update(dt) {
       if (!enabled || !(renderer.xr && renderer.xr.isPresenting)) { state.vel = 0; return; }
       var cam = camGet(); if (!cam) return;
-      cam.getWorldPosition(_hd); cam.getWorldDirection(_fwd); if (levelFlight) { _fwd.y = 0; if (_fwd.lengthSq() < 1e-4) _fwd.set(0, 0, -1); _fwd.normalize(); }
-      var l = handInfo(0, _hd, _fwd), r = handInfo(1, _hd, _fwd); if (!l || !r) { state.vel *= 0.9; return; }
-      var c = classifyThrust([l, r], cfg); stepThrust(state, c.mode, dt, cfg);
-      if (state.vel) dolly.position.addScaledVector(_fwd, state.vel * dt);
+      cam.getWorldPosition(_hd); cam.getWorldDirection(_fwd);
+      var flatFwd = _fwd.clone(); flatFwd.y = 0; if (flatFwd.lengthSq() < 1e-4) flatFwd.set(0, 0, -1); flatFwd.normalize();
+      var l = handInfo(0, _hd, flatFwd), r = handInfo(1, _hd, flatFwd); if (!l || !r) { state.vel *= 0.9; return; }
+      var c = classifyThrust([l, r], cfg);
+      var reachN = Math.max(0, Math.min(1, (c.reach - cfg.reachFwd) / 0.4));   // how far beyond engage → more charge
+      stepThrust(state, c.mode, dt, cfg, reachN);
+      // SUPERMAN direction: blend where the HEAD looks with where the HANDS aim (arms extended). Free-fly (3D) unless level.
+      _aim.copy(l.rel).add(r.rel).multiplyScalar(0.5);
+      var head3 = levelFlight ? flatFwd : _fwd;
+      _dir.copy(head3).multiplyScalar(cfg.headBlend).addScaledVector(_aim.normalize(), 1 - cfg.headBlend);
+      if (levelFlight) _dir.y = 0;
+      if (_dir.lengthSq() < 1e-5) _dir.copy(head3); _dir.normalize();
+      if (state.vel) dolly.position.addScaledVector(_dir, state.vel * dt);
     }
     // ── settings panel (flatscreen + VR via dom-overlay) — tune the swim live ──
     var ui = null;
@@ -107,11 +130,12 @@
         '<label class="t"><input type="checkbox" id="ht-en"> enabled</label>' +
         row('maxSpeed', '🚀 max speed', 1, 8, 0.5) + row('revSpeed', '⏪ reverse speed', 0.5, 5, 0.5) +
         row('rampUp', '📈 thrust ramp', 0.5, 5, 0.1) + row('reachFwd', '✋ reach to engage', 0.15, 0.5, 0.01) +
-        row('damp', '🌊 glide (damping)', 0.85, 0.99, 0.01) +
-        '<label class="t"><input type="checkbox" id="ht-lvl"> level flight (off = free-fly incl. up/down)</label>';
+        row('chargeRate', '⚡ accel build (hold to go faster)', 0, 2, 0.1) + row('chargeMax', '⚡ max charge', 0.5, 5, 0.5) +
+        row('headBlend', '🧭 steer: hands ↔ head', 0, 1, 0.05) + row('damp', '🌊 glide (damping)', 0.85, 0.99, 0.01) +
+        '<label class="t"><input type="checkbox" id="ht-lvl"> level flight (off = free-fly / Superman)</label>';
       document.body.appendChild(p);
       function bindRange(key) { var el = p.querySelector('#ht-' + key), vl = p.querySelector('#ht-' + key + 'v'); el.value = cfg[key]; vl.textContent = (+cfg[key]).toFixed(2); el.addEventListener('input', function () { var o = {}; o[key] = +el.value; setCfg(o); vl.textContent = (+el.value).toFixed(2); }); }
-      ['maxSpeed', 'revSpeed', 'rampUp', 'reachFwd', 'damp'].forEach(bindRange);
+      ['maxSpeed', 'revSpeed', 'rampUp', 'reachFwd', 'chargeRate', 'chargeMax', 'headBlend', 'damp'].forEach(bindRange);
       var en = p.querySelector('#ht-en'); en.checked = enabled; en.addEventListener('change', function () { setCfg({ enabled: en.checked }); });
       var lv = p.querySelector('#ht-lvl'); lv.checked = levelFlight; lv.addEventListener('change', function () { setCfg({ levelFlight: lv.checked }); });
       p.querySelector('.x').addEventListener('click', function () { p.classList.remove('on'); });
