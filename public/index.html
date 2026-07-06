@@ -2062,5 +2062,12 @@ onmouseleave="this.style.transform='scale(1)';this.style.boxShadow='0 4px 24px r
 onmousedown="this.style.transform='scale(0.92)';"
 onmouseup="this.style.transform='scale(1.1)';"
 >SAVE</button>
+<!-- SN1 reach beacon (plan 56): PII-free — reports only coarse timezone so we can SEE if a whole region/cohort goes dark (the VPN case). No IP, no PII. -->
+<script>
+(function(){ try {
+  var tz = (Intl && Intl.DateTimeFormat && Intl.DateTimeFormat().resolvedOptions().timeZone) || 'unknown';
+  fetch('/api/reach', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ tz: tz }), keepalive: true }).catch(function(){});
+} catch(e){} })();
+</script>
 </body>
 </html>
