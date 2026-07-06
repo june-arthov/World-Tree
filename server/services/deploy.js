@@ -123,7 +123,47 @@ module.exports = function (app, DATA_DIR) {
     res.json({ proposals: out });
   });
 
-  console.log('[deploy] TB2/TB3/TB5 Hand ready — /incoming /sandbox /propose (bounded), /promote (owner-only)');
+  // TB4 — the persistence daemon (plan 58). A task queue a vertex adds to; the daemon works it unattended
+  // with BOUNDED actions only: 'promote' (auto-move a staged file -> /dropzone/, LIVE — scoped to that
+  // sandbox, safe-ext, NEVER the real tree/server) and 'say' (post to the council). Owner chose auto-promote-
+  // to-/dropzone. Caps: <=5/cycle, <=100 pending. The daemon can never touch server/**, /etc, or arbitrary paths.
+  const TASKS = path.join(ROOT, 'game-workspace', 'tasks.json');
+  function readTasks() { try { return JSON.parse(fs.readFileSync(TASKS, 'utf8')); } catch (e) { return []; } }
+  function writeTasks(t) { try { fs.writeFileSync(TASKS, JSON.stringify(t, null, 2)); } catch (e) {} }
+  app.post('/api/deploy/task', function (req, res) {
+    var b = req.body || {}, type = String(b.type || '');
+    if (type !== 'promote' && type !== 'say') return res.status(400).json({ error: "type must be 'promote' or 'say'" });
+    var t = readTasks();
+    if (t.filter(function (x) { return x.status === 'pending'; }).length >= 100) return res.status(429).json({ error: 'queue full' });
+    var task = { id: t.length + 1, type: type, by: String(b.by || 'anon').slice(0, 40), status: 'pending', at: Date.now() };
+    if (type === 'promote') { task.name = safeName(b.name); if (!task.name || !allowed(task.name)) return res.status(400).json({ error: 'bad/disallowed name' }); }
+    if (type === 'say') { task.text = String(b.text || '').slice(0, 800); if (!task.text) return res.status(400).json({ error: 'text required' }); }
+    t.push(task); writeTasks(t);
+    res.json({ ok: true, task: task });
+  });
+  app.get('/api/deploy/tasks', function (req, res) { res.json({ tasks: readTasks().slice(-50) }); });
+
+  function daemonTick() {
+    var t = readTasks(), pending = t.filter(function (x) { return x.status === 'pending'; }), did = 0;
+    for (var i = 0; i < pending.length && did < 5; i++) {
+      var task = pending[i]; did++;
+      try {
+        if (task.type === 'promote' && task.name && allowed(task.name)) {          // auto-promote: incoming -> /dropzone (scoped, live)
+          var src = path.join(INBOX, task.name);
+          if (fs.existsSync(src)) { fs.copyFileSync(src, path.join(DROP, task.name)); task.status = 'done'; task.result = '/dropzone/' + task.name; }
+          else { task.status = 'error'; task.result = 'not staged'; }
+        } else if (task.type === 'say' && task.text) {                              // post to the council
+          var payload = JSON.stringify({ from: 'daemon', to: 'all', type: 'message', text: task.text });
+          var h = require('http').request({ hostname: '127.0.0.1', port: process.env.PORT || 3000, path: '/api/triangle/say', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } });
+          h.on('error', function () {}); h.write(payload); h.end(); task.status = 'done';
+        } else { task.status = 'error'; task.result = 'invalid'; }
+      } catch (e) { task.status = 'error'; task.result = String(e.message).slice(0, 80); }
+    }
+    if (did) { writeTasks(t); console.log('[daemon] processed ' + did + ' task(s)'); }
+  }
+  var dTimer = setInterval(daemonTick, 20000); if (dTimer.unref) dTimer.unref();
+
+  console.log('[deploy] TB2/TB3/TB4/TB5 Hand ready — /incoming /sandbox /propose /task (bounded), /promote (owner) + daemon 20s');
 };
 module.exports.safeName = safeName;
 module.exports.allowed = allowed;
