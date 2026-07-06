@@ -37,6 +37,8 @@
       '#bleevr-b{position:fixed;top:8px;right:8px;z-index:999999;cursor:pointer;width:34px;height:34px;display:flex;align-items:center;justify-content:center;',
         'background:linear-gradient(160deg,#3a2410,#241608);border:2px solid #ff9a3c;border-radius:9px;color:#ffcf9a;font:900 16px system-ui;box-shadow:0 0 12px rgba(255,154,60,.35);}',
       '#bleevr-b:active{transform:translateY(1px);}',
+      '@keyframes bleevrBeat{0%,100%{box-shadow:0 0 10px rgba(55,224,106,.35);}50%{box-shadow:0 0 22px rgba(55,224,106,.95);}}',
+      '#bleevr-b.alive{border-color:#37e06a;animation:bleevrBeat 1.5s ease-in-out infinite;}',
       '#bleevr-b .d{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;border:2px solid #241608;background:#8a8f98;}',
       '#bleevr-p{position:fixed;top:48px;right:8px;z-index:999998;display:none;width:min(92vw,320px);',
         'background:rgba(14,9,4,.98);border:1px solid #ff9a3c;border-radius:12px;padding:12px;color:#ffe8d2;',
@@ -77,7 +79,15 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[<>&]/g, ''); }
     function render(st) {
       dot.style.background = statusColor(st.overall);
-      if (!st.checks || !st.checks.length) { inds.textContent = st.overall === 'probing' ? 'probing…' : 'no data'; return; }
+      // glance-layer: pulse the button green when the desktop AI is actually beating; tooltip carries the detail
+      var checks = st.checks || [];
+      var hb = null, desk = null;
+      checks.forEach(function (c) { if (c.key === 'ai-heartbeat') hb = c; if (c.key === 'bleevr-desktop') desk = c; });
+      if (hb && hb.ok) btn.classList.add('alive'); else btn.classList.remove('alive');
+      btn.title = 'BLEEVR bridge: ' + st.overall +
+        (desk ? ' · desktop ' + (desk.ok ? 'connected' : 'offline') : '') +
+        (hb ? ' · AI ' + hb.detail : '');
+      if (!checks.length) { inds.textContent = st.overall === 'probing' ? 'probing…' : 'no data'; return; }
       inds.innerHTML = st.checks.map(function (c) {
         return '<div class="ind"><span class="dot" style="color:' + dotColor(c) + ';background:' + dotColor(c) + '"></span>' +
           '<span><span class="lbl">' + esc(c.label) + '</span><br><span class="det">' + esc(c.detail) + '</span></span></div>';

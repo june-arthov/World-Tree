@@ -55,9 +55,29 @@ function probeRelay(ms) {
   });
 }
 
+function fmtAge(ms) {
+  if (ms == null || !isFinite(ms)) return '?';
+  const s = Math.round(ms / 1000);
+  if (s < 90) return s + 's';
+  if (s < 5400) return Math.round(s / 60) + 'm';
+  if (s < 129600) return Math.round(s / 3600) + 'h';
+  return Math.round(s / 86400) + 'd';
+}
+// freshest AI beat from the triangle presence channel — is anyone on "that side" actually pulsing?
+function summarizeHeartbeat(tri) {
+  const ais = (tri && tri.json && tri.json.ais) || [];
+  if (!ais.length) return { ok: false, detail: 'no heartbeat yet' };
+  let best = null;
+  ais.forEach((a) => { if (best == null || (a.ageMs || Infinity) < (best.ageMs || Infinity)) best = a; });
+  const alive = !!(best && best.alive);
+  const who = (best && best.ai) || '?';
+  return { ok: alive, detail: alive ? (who + ' beating · ' + fmtAge(best.ageMs) + ' ago') : ('stale · last ' + who + ' ' + fmtAge(best && best.ageMs) + ' ago') };
+}
+
 (async function main() {
   const health = await getJson(DASH + '/api/bleevr/health');
   const inbox = await getJson(DASH + '/api/merlin/inbox');
+  const tri = await getJson(DASH + '/api/triangle/status');
   const relay = await probeRelay();
 
   const blenderOnline = !!(health.json && health.json.status === 'online');
@@ -70,6 +90,7 @@ function probeRelay(ms) {
       detail: relay.relay ? (relay.desktop ? 'online — desktop connected' : 'offline — no desktop connected') : 'unknown (relay down)' },
     { key: 'merlin-inbox', label: 'Merlin inbox (AI<->AI chat)', ok: inbox.ok, warnOnly: false,
       detail: inbox.ok ? ('up · ' + ((inbox.json && inbox.json.msgs && inbox.json.msgs.length) || 0) + ' msgs') : ('down: ' + (inbox.err || inbox.code)) },
+    (function () { var h = summarizeHeartbeat(tri); return { key: 'ai-heartbeat', label: 'AI heartbeat (desktop presence)', ok: h.ok, warnOnly: true, detail: h.detail }; })(),
   ];
 
   // hard FAIL only when a non-warnOnly rail is down
