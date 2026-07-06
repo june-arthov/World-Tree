@@ -66,6 +66,11 @@
     var renderer = opts.renderer, dolly = opts.dolly, hi = opts.handinput || null, camGet = opts.camera || function () { return null; };
     var cfg = Object.assign({}, DEF, opts.cfg || {}), levelFlight = opts.levelFlight !== false;
     if (!THREE || !renderer || !dolly) return null;
+    // live-tunable, persisted settings
+    try { var saved = JSON.parse(localStorage.getItem('hand-thrust-cfg') || 'null'); if (saved) { cfg = Object.assign(cfg, saved); if (typeof saved.levelFlight === 'boolean') levelFlight = saved.levelFlight; } } catch (e) {}
+    function persist() { try { localStorage.setItem('hand-thrust-cfg', JSON.stringify(Object.assign({}, cfg, { levelFlight: levelFlight, enabled: enabled }))); } catch (e) {} }
+    function setCfg(p) { if (!p) return; if ('levelFlight' in p) levelFlight = !!p.levelFlight; if ('enabled' in p) enabled = !!p.enabled; Object.keys(p).forEach(function (k) { if (k in cfg && typeof p[k] === 'number') cfg[k] = p[k]; }); persist(); }
+    function getCfg() { return Object.assign({}, cfg, { levelFlight: levelFlight, enabled: enabled }); }
     // track gesture per hand from handinput events
     var gest = ['open', 'open'];
     if (hi && hi.on) { hi.on('grabstart', function (e) { if (e.hand === 0 || e.hand === 1) gest[e.hand] = 'fist'; }); hi.on('grabend', function (e) { if (e.hand === 0 || e.hand === 1) gest[e.hand] = 'open'; }); }
@@ -84,7 +89,37 @@
       var c = classifyThrust([l, r], cfg); stepThrust(state, c.mode, dt, cfg);
       if (state.vel) dolly.position.addScaledVector(_fwd, state.vel * dt);
     }
-    return { update: update, setEnabled: function (b) { enabled = !!b; }, state: state, classifyThrust: classifyThrust, stepThrust: stepThrust };
+    // ── settings panel (flatscreen + VR via dom-overlay) — tune the swim live ──
+    var ui = null;
+    function mountUI() {
+      if (ui) return ui;
+      var css = document.createElement('style');
+      css.textContent = ['#ht-set{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:49;display:none;width:min(92vw,300px);',
+        'background:rgba(8,18,26,.97);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);border:1px solid rgba(111,216,255,.45);border-radius:13px;',
+        'padding:13px;font-family:system-ui,sans-serif;color:#eaf3ff;box-shadow:0 16px 46px rgba(0,0,0,.6);}',
+        '#ht-set.on{display:block;} #ht-set h4{margin:0 0 9px;font-size:13px;color:#9fe6ff;letter-spacing:1px;display:flex;justify-content:space-between;}',
+        '#ht-set .r{margin:8px 0;font-size:12px;color:#bcd6ee;} #ht-set .v{float:right;color:#9fe6ff;} #ht-set input[type=range]{width:100%;accent-color:#6fd8ff;}',
+        '#ht-set label.t{display:flex;align-items:center;gap:7px;cursor:pointer;margin:7px 0;} #ht-set .x{cursor:pointer;color:#8fa4c4;}'].join('');
+      document.head.appendChild(css);
+      var p = document.createElement('div'); p.id = 'ht-set'; p.className = 'scape-ui';
+      function row(key, label, min, max, step) { return '<div class="r">' + label + ' <span class="v" id="ht-' + key + 'v"></span><input type="range" id="ht-' + key + '" min="' + min + '" max="' + max + '" step="' + step + '"></div>'; }
+      p.innerHTML = '<h4>🐬 SWIM SETTINGS <span class="x">✕</span></h4>' +
+        '<label class="t"><input type="checkbox" id="ht-en"> enabled</label>' +
+        row('maxSpeed', '🚀 max speed', 1, 8, 0.5) + row('revSpeed', '⏪ reverse speed', 0.5, 5, 0.5) +
+        row('rampUp', '📈 thrust ramp', 0.5, 5, 0.1) + row('reachFwd', '✋ reach to engage', 0.15, 0.5, 0.01) +
+        row('damp', '🌊 glide (damping)', 0.85, 0.99, 0.01) +
+        '<label class="t"><input type="checkbox" id="ht-lvl"> level flight (off = free-fly incl. up/down)</label>';
+      document.body.appendChild(p);
+      function bindRange(key) { var el = p.querySelector('#ht-' + key), vl = p.querySelector('#ht-' + key + 'v'); el.value = cfg[key]; vl.textContent = (+cfg[key]).toFixed(2); el.addEventListener('input', function () { var o = {}; o[key] = +el.value; setCfg(o); vl.textContent = (+el.value).toFixed(2); }); }
+      ['maxSpeed', 'revSpeed', 'rampUp', 'reachFwd', 'damp'].forEach(bindRange);
+      var en = p.querySelector('#ht-en'); en.checked = enabled; en.addEventListener('change', function () { setCfg({ enabled: en.checked }); });
+      var lv = p.querySelector('#ht-lvl'); lv.checked = levelFlight; lv.addEventListener('change', function () { setCfg({ levelFlight: lv.checked }); });
+      p.querySelector('.x').addEventListener('click', function () { p.classList.remove('on'); });
+      ui = { el: p, open: function () { p.classList.add('on'); }, close: function () { p.classList.remove('on'); }, toggle: function () { p.classList.toggle('on'); } };
+      return ui;
+    }
+    function openUI() { mountUI().open(); }
+    return { update: update, setEnabled: function (b) { enabled = !!b; persist(); }, setCfg: setCfg, getCfg: getCfg, mountUI: mountUI, openUI: openUI, toggleUI: function () { mountUI().toggle(); }, state: state, classifyThrust: classifyThrust, stepThrust: stepThrust };
   }
 
   var API = { mount: mount, classifyThrust: classifyThrust, stepThrust: stepThrust, DEF: DEF };
