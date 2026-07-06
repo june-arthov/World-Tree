@@ -25,8 +25,9 @@ function extOf(name) { var m = /\.([A-Za-z0-9]+)$/.exec(name || ''); return m ? 
 function allowed(name) { return !!OK_EXT[extOf(name)]; }
 
 module.exports = function (app, DATA_DIR) {
-  const INBOX = path.join(__dirname, '..', 'game-workspace', 'incoming');
-  const DROP = path.join(__dirname, '..', 'public', 'dropzone');
+  const ROOT = path.join(__dirname, '..', '..');   // server/services/ -> server/ -> repo root
+  const INBOX = path.join(ROOT, 'game-workspace', 'incoming');
+  const DROP = path.join(ROOT, 'public', 'dropzone');
   try { fs.mkdirSync(INBOX, { recursive: true }); fs.mkdirSync(DROP, { recursive: true }); } catch (e) {}
   function list(dir) { try { return fs.readdirSync(dir).filter(function (f) { return f[0] !== '.'; }).map(function (f) { var st = fs.statSync(path.join(dir, f)); return { name: f, size: st.size, at: st.mtimeMs }; }); } catch (e) { return []; } }
 
@@ -57,7 +58,36 @@ module.exports = function (app, DATA_DIR) {
     res.json({ ok: true, name: name, url: '/dropzone/' + name });
   });
 
-  console.log('[deploy] TB5 deploy lane ready — POST /api/deploy/incoming (bounded), /promote (owner-only)');
+  // TB3 — the Dream Ball sandbox (the Feet), SAFE layer: a vertex assembles a multi-file proposal in an
+  // isolated dir and gets it SYNTAX-CHECKED (node --check = parse-only, NEVER executes the code). This is the
+  // safe floor; true arbitrary execution needs a locked Docker sandbox (TB3.2). Promotion stays gated.
+  const { execFileSync } = require('child_process');
+  const SANDBOX = path.join(ROOT, 'game-workspace', 'sandbox');
+  app.post('/api/deploy/sandbox', function (req, res) {
+    var b = req.body || {}, slug = safeName(b.slug) || ('s' + list(SANDBOX).length);
+    var files = Array.isArray(b.files) ? b.files.slice(0, 60) : [];
+    if (!files.length) return res.status(400).json({ error: 'files[] required' });
+    var dir = path.join(SANDBOX, slug);
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    var checks = [];
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], name = safeName(f.name);
+      if (!name || !allowed(name)) { checks.push({ name: f && f.name, ok: false, err: 'bad/disallowed name' }); continue; }
+      var buf; try { buf = Buffer.from(String(f.content || ''), f.encoding === 'base64' ? 'base64' : 'utf8'); } catch (e) { checks.push({ name: name, ok: false, err: 'bad content' }); continue; }
+      if (buf.length > MAX_BYTES) { checks.push({ name: name, ok: false, err: 'too big' }); continue; }
+      var fp = path.join(dir, name);
+      try { fs.writeFileSync(fp, buf); } catch (e) { checks.push({ name: name, ok: false, err: 'write failed' }); continue; }
+      if (/\.(js|mjs)$/.test(name)) {
+        try { execFileSync('node', ['--check', fp], { timeout: 5000, stdio: ['ignore', 'ignore', 'pipe'] }); checks.push({ name: name, ok: true, check: 'parse ok' }); }
+        catch (e) { checks.push({ name: name, ok: false, err: String(e.stderr || e.message).slice(0, 200) }); }
+      } else { checks.push({ name: name, ok: true, check: 'staged' }); }
+    }
+    console.log('[deploy] sandbox ' + slug + ' — ' + checks.filter(function (c) { return c.ok; }).length + '/' + checks.length + ' ok');
+    res.json({ ok: checks.every(function (c) { return c.ok; }), slug: slug, checks: checks, note: 'parse-checked in isolation (not executed). Promotion is owner-gated.' });
+  });
+  app.get('/api/deploy/sandbox', function (req, res) { res.json({ sandboxes: list(SANDBOX) }); });
+
+  console.log('[deploy] TB3/TB5 lane ready — /incoming (bounded), /sandbox (parse-check), /promote (owner-only)');
 };
 module.exports.safeName = safeName;
 module.exports.allowed = allowed;
