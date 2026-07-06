@@ -231,6 +231,7 @@ require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
+require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
 // dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)
 const _devteam = require("./ws/devteam-store"); _devteam.load(DATA_DIR);
 app.get("/api/devteam", (req, res) => res.json({ present: _devteam.present() }));

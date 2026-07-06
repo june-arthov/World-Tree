@@ -32,6 +32,11 @@
   <h1>🛰 Reach Map</h1>
   <div class="sub">SN1 · who's reaching this node, by coarse timezone (PII-free — no IPs). A steady zone that falls silent = probable block. Source: <code>GET /api/reach/map</code> (owner-only).</div>
   <div id="root">Loading…</div>
+
+  <h1 style="margin-top:26px">🌍 OONI censorship cross-check</h1>
+  <div class="sub">SN2 · independent measurements from <a href="https://ooni.org" style="color:var(--gold)">OONI</a> (the global open censorship observatory) for this domain. Corroborates a block with data. Source: <code>GET /api/ooni</code> (owner-only, 6h cache).</div>
+  <div id="ooni">Loading…</div>
+
   <div class="foot">Auto-refresh 60s · <a href="/">← home</a></div>
 
 <script>
@@ -61,6 +66,22 @@
     root.innerHTML = html;
   }
 
+  function renderOoni(o) {
+    var el = document.getElementById('ooni'), d = (o && o.data) || {};
+    var html = '';
+    var cls = d.blocked ? 'alert' : 'login';
+    html += '<div class="' + cls + '">' + (d.blocked ? '<b>⚠ blocks measured</b><br>' : '') + esc(d.note || 'No data.') + '</div>';
+    if (d.countries && d.countries.length) {
+      html += '<table><thead><tr><th>Country</th><th class="num">Confirmed</th><th class="num">Anomalies</th><th class="num">Measurements</th></tr></thead><tbody>';
+      d.countries.forEach(function (c) {
+        html += '<tr><td>' + esc(c.cc) + '</td><td class="num">' + c.confirmed + '</td><td class="num">' + c.anomalies + '</td><td class="num">' + c.measurements + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    if (o && o.checkedAt) html += '<div class="foot">checked ' + ago(o.checkedAt) + ' ago' + (o.cached ? ' (cached)' : '') + '</div>';
+    el.innerHTML = html;
+  }
+
   function load() {
     var t = tok();
     if (!t) return loginPrompt('No owner token found in this browser.');
@@ -68,6 +89,10 @@
       .then(function (r) { if (r.status === 401) { loginPrompt('Token missing or expired.'); return null; } return r.json(); })
       .then(function (d) { if (d) render(d); })
       .catch(function () { root.innerHTML = '<div class="login">Could not reach <code>/api/reach/map</code>. Is the node up?</div>'; });
+    fetch('/api/ooni', { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' })
+      .then(function (r) { return r.status === 401 ? null : r.json(); })
+      .then(function (o) { if (o) renderOoni(o); })
+      .catch(function () { document.getElementById('ooni').innerHTML = '<div class="login">OONI check unavailable.</div>'; });
   }
   load();
   setInterval(load, 60000);
