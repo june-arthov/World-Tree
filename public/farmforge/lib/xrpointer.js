@@ -22,9 +22,11 @@
     return null;
   }
   function laserLen(hitDist, maxDist) { maxDist = maxDist || 5; if (hitDist == null || hitDist < 0) return maxDist; return Math.min(hitDist, maxDist); }
+  // near/poke: press when the tip is within `cm`; re-arm only after it leaves past 1.6× (hysteresis)
+  function pokeState(distM, wasPoked, cm) { var on = (cm || 4) / 100; if (distM <= on) return true; if (wasPoked && distM > on * 1.6) return false; return wasPoked; }
 
   if (typeof document === 'undefined') {
-    var API0 = { firstRegistered: firstRegistered, laserLen: laserLen };
+    var API0 = { firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -39,7 +41,12 @@
       assert.strictEqual(laserLen(2, 5), 2);
       assert.strictEqual(laserLen(9, 5), 5);
       assert.strictEqual(laserLen(null, 5), 5);
-      console.log('xrpointer self-test: 5/5 OK');
+      // poke: press within 4cm; stays pressed until it leaves past 6.4cm (hysteresis)
+      assert.strictEqual(pokeState(0.03, false, 4), true);
+      assert.strictEqual(pokeState(0.05, true, 4), true);    // in the dead-band → holds
+      assert.strictEqual(pokeState(0.08, true, 4), false);   // past 1.6× → releases
+      assert.strictEqual(pokeState(0.08, false, 4), false);
+      console.log('xrpointer self-test: 9/9 OK');
     }
     return;
   }
@@ -55,8 +62,15 @@
     var enabled = true;
 
     var raycaster = new THREE.Raycaster(); raycaster.far = maxDist;
-    var tmpM = new THREE.Matrix4();
+    var tmpM = new THREE.Matrix4(), tipV = new THREE.Vector3(), worldV = new THREE.Vector3();
     var pointers = [];                      // per-source { ctrl, laser, reticle, hover }
+    var POKE_CM = opts.pokeCm || 4;
+    // the tip to poke with: the index fingertip (hands) or the controller position
+    function getTip(i) {
+      try { var h = renderer.xr.getHand && renderer.xr.getHand(i); if (h && h.joints) { var j = h.joints['index-finger-tip']; if (j && j.getWorldPosition) { j.getWorldPosition(tipV); if (tipV.lengthSq() > 1e-6) return tipV; } } } catch (e) {}
+      var c = pointers[i] && pointers[i].ctrl; if (c) { c.getWorldPosition(tipV); return tipV; } return null;
+    }
+    function pulse(i) { try { var s = renderer.xr.getSession && renderer.xr.getSession(); var src = s && s.inputSources[i]; var act = src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0]; if (act && act.pulse) act.pulse(0.4, 25); } catch (e) {} }
 
     function makeLaser() {
       var g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
@@ -110,6 +124,18 @@
         p.laser.scale.z = laserLen(d, maxDist);
         if (found) { p.reticle.visible = true; p.reticle.position.copy(found.hit.point); var cam = camGet(); if (cam) p.reticle.lookAt(cam.getWorldPosition(new THREE.Vector3())); }
         else p.reticle.visible = false;
+
+        // near/poke: press a registered mesh when the tip comes within POKE_CM of it
+        var tip = getTip(i);
+        if (tip) {
+          for (var k = 0; k < entries.length; k++) {
+            var e2 = entries[k]; if (!e2.mesh.visible && e2.mesh.parent && !e2.mesh.parent.visible) continue;
+            e2.mesh.getWorldPosition(worldV);
+            var was = !!e2._poked, now = pokeState(tip.distanceTo(worldV), was, POKE_CM);
+            if (now && !was) { try { if (e2.onSelect) e2.onSelect(e2.mesh); } catch (x) {} pulse(i); }
+            e2._poked = now;
+          }
+        }
       }
     }
 
@@ -125,6 +151,6 @@
     return { register: register, unregister: unregister, update: update, setEnabled: setEnabled, dispose: dispose, firstRegistered: firstRegistered, laserLen: laserLen };
   }
 
-  var API = { mount: mount, firstRegistered: firstRegistered, laserLen: laserLen };
+  var API = { mount: mount, firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.XRPointer = API;
 })(typeof window !== 'undefined' ? window : globalThis);
