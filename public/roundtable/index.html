@@ -244,6 +244,8 @@
   function paletteSelect(id){
     if(id==='node'){if(!mindmap)return;var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}
     else if(id==='env')openEnv();
+    else if(id==='swim'){if(handThrust)handThrust.toggleUI();else toast('swim unavailable');}
+    else if(id==='postfx'){if(env&&env.openUI)env.openUI();else toast('👁 post-fx');}
     else if(id==='shareterm'){if(sharedterm){var on=sharedterm.setHost(!sharedterm.isHosting());toast(on?'📡 sharing terminal — open /devterm on desktop to drive':'📡 stopped sharing');}}
     else if(id==='radio'){if(radio)radio.openUI();}
     else if(id==='term'){
@@ -363,9 +365,9 @@
       if(window.HandThrust)handThrust=HandThrust.mount(THREE,{renderer:renderer,dolly:dolly,handinput:handinput,camera:function(){return camera;}});
       // HW2: the wrist-palette carousel — point at the ✋ on your wrist (or tap 🖐 Palette) -> a wheel
       // of doors; pick one -> the action. Carousel is DOM (dom-overlay in VR + flatscreen).
-      var PALETTE_ITEMS=[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'},{id:'shareterm',e:'📡',label:'Share Term'}];
+      var PALETTE_ITEMS=[{id:'wishes',e:'🌳',label:'Wishlist'},{id:'env',e:'🌐',label:'Env'},{id:'camera',e:'🎥',label:'Camera'},{id:'upload',e:'⬆',label:'Upload'},{id:'tools',e:'🛠',label:'Tools'},{id:'node',e:'🧠',label:'Mind-node'},{id:'radio',e:'📻',label:'Radio'},{id:'term',e:'🖥',label:'Terminal'},{id:'media',e:'🖼',label:'Media'},{id:'library',e:'🗂',label:'Worlds'},{id:'portal',e:'🚪',label:'Portal'},{id:'wish',e:'🌱',label:'Plant wish'},{id:'shareterm',e:'📡',label:'Share Term'},{id:'swim',e:'🐬',label:'Swim Set'},{id:'postfx',e:'👁',label:'Post-FX'}];
       if(window.WristPalette)wristpalette=WristPalette.mount(THREE,{host:xrCtrls[0],renderer:renderer,camera:function(){return camera;},toast:toast,items:PALETTE_ITEMS,onSelect:paletteSelect});
-      if(window.WristTouch)wristtouch=WristTouch.mount(THREE,{renderer:renderer,chime:window.Chime,toast:toast,items:[{id:'postfx',e:'👁',label:'Post-FX'},{id:'settings',e:'🎛',label:'Settings'},{id:'diag',e:'🩺',label:'Diag'},{id:'dev',e:'🔧',label:'Dev'}],onSelect:subSelect});
+      if(window.WristTouch)wristtouch=WristTouch.mount(THREE,{renderer:renderer,chime:window.Chime,toast:toast,cm:9,items:[{id:'postfx',e:'👁',label:'Post-FX'},{id:'settings',e:'🎛',label:'Settings'},{id:'diag',e:'🩺',label:'Diag'},{id:'dev',e:'🔧',label:'Dev'}],onSelect:subSelect});
       // plan 51 P1: universal laser+reticle+select (controllers AND hands) + a world-anchored menu orb
       if(window.XRPointer){ xrpointer=XRPointer.mount(THREE,{renderer:renderer,scene:scene,camera:function(){return camera;}});
         menuOrb=new THREE.Mesh(new THREE.SphereGeometry(0.09,20,16),new THREE.MeshStandardMaterial({color:0x102036,emissive:0x2b7fd0,emissiveIntensity:0.7,roughness:0.4}));
