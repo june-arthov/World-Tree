@@ -91,6 +91,7 @@
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
@@ -140,7 +141,7 @@
     clock=new THREE.Clock(); vel=new THREE.Vector3(); _tv=new THREE.Vector3();
     scene.add(new THREE.AmbientLight(0xffffff,.6)); var d=new THREE.DirectionalLight(0xffffff,.6); d.position.set(2,4,1); scene.add(d);
     stars(); altar(); makeSkydome(); peersGroup=new THREE.Group(); scene.add(peersGroup);
-    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});if(window.HandIndicators)window.__handIndic=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast}); bind();
     renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
@@ -334,7 +335,7 @@
   function loop(){ var dt=clock?clock.getDelta():.016,t=clock.elapsedTime; fly(dt);
     if(core){ core.material.emissiveIntensity=.5+.3*Math.sin(t*1.5); core.rotation.y+=dt*.3; }
     if(portals)portals.update();if(well)well.update(dt);if(hands)hands.update(dt);
-    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handinput)handinput.update();if(dreamseeds)dreamseeds.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__handIndic)window.__handIndic.update();if(handinput)handinput.update();if(dreamseeds)dreamseeds.update();
     renderer.render(scene,camera); }
 
   // ── MP via the shared net.js contract + avatar.js rig (born correct) ──

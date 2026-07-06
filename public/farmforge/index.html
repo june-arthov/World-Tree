@@ -175,6 +175,7 @@
 <script src="/farmforge/lib/handphysics.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handkit.js?v=1"></script>
 <script src="/farmforge/lib/dashboard.js?v=1"></script>
 <script src="/farmforge/lib/dock.js?v=1"></script>
@@ -303,7 +304,7 @@
     peersGroup = new THREE.Group(); scene.add(peersGroup);
     makePercy();
     setupXRControllers();
-    if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});
+    if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});if(window.HandIndicators)window.__handIndic=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});
     bindInput(); bindTools();
     renderer.setAnimationLoop(loop);
@@ -395,7 +396,7 @@
     // BLOOM lerp
     if (bloomT < 1 && latA){ bloomT = Math.min(1, bloomT + dt*0.6); blend(latA, posA, baseY_A, tcolA, targA, bloomT); blend(latB, posB, baseY_B, tcolB, targB, bloomT); }
     if(portals)portals.update();if(well)well.update(dt);if(hands)hands.update(dt);
-    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handinput)handinput.update();
+    if(flyMode)flyMode.update(dt);else xrFly(dt); sendMove(dt); interp(dt); percyWander(dt); percyPerceive(dt); updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__handIndic)window.__handIndic.update();if(handinput)handinput.update();
     if(oracle) oracle.update(dt);
     renderer.render(scene, camera);
   }

@@ -97,6 +97,7 @@
 <script src="/farmforge/lib/handphysics.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handkit.js?v=1"></script>
 <script src="/farmforge/lib/wishdance.js?v=2"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
@@ -134,7 +135,7 @@
     scene.add(new THREE.AmbientLight(0x404060,.7));
     ballroom();makeDoors();peersGroup=new THREE.Group();scene.add(peersGroup);
     if(window.Oracle)oracle=Oracle.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),position:[-7,0,-3],scape:'ballroom',toast:toast});
-    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});
+    setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});if(window.HandIndicators)window.__handIndic=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});bind();renderer.setAnimationLoop(loop);
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   }
@@ -220,7 +221,7 @@
     if(!portalBusy&&doorGroup){camera.getWorldPosition(_tv);for(var di=0;di<doorGroup.children.length;di++){var dc=doorGroup.children[di];if(dc.userData&&dc.userData.url&&_tv.distanceTo(dc.position)<1.1){goWorld(dc.userData.url);break;}}}
     if(oracle)oracle.update(dt);
     if(portals)portals.update();if(well)well.update(dt);if(hands)hands.update(dt);
-    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(handinput)handinput.update();if(mediapanel)mediapanel.update();if(wishdance)wishdance.update();if(dreamseeds)dreamseeds.update();renderer.render(scene,camera);}
+    if(flyMode)flyMode.update(dt);else xrFly(dt);sendMove(dt);interp(dt);updateSpatialAudio();if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__handIndic)window.__handIndic.update();if(handinput)handinput.update();if(mediapanel)mediapanel.update();if(wishdance)wishdance.update();if(dreamseeds)dreamseeds.update();renderer.render(scene,camera);}
 
   // ── MP (net.js) + avatar (avatar.js) ──
   function ensurePeer(id,name){if(peers[id])return peers[id];peers[id]=Avatar.makePeer(THREE,peersGroup,id,name);return peers[id];}
