@@ -251,6 +251,31 @@ module.exports = function(app, uploadMiddleware) {
     res.json(_bridge);
   });
 
+  // Live PROJECT-DATA STREAM between the BLEEVR Blender addon and here (dashboard_v3-*): the observable
+  // stream metadata from the relay — current .blend, command throughput (rate/s from deltas), clients,
+  // desktop online, uptime. Lazy-cached ~4s; the relay internals (per-command feed) live in /root/blenderz.
+  var _stream = { at: 0, scene: '', totalCommands: 0, cmdRate: 0, clients: 0, desktop: false, uptime: 0, online: false }, _sProbing = false, _sPrev = null;
+  function refreshStream() {
+    if (_sProbing) return; _sProbing = true;
+    exec('bleevr bridge_status', { timeout: 5000 }, function(err, stdout) {
+      _sProbing = false;
+      try {
+        var r = (JSON.parse(stdout || '{}').result) || {};
+        var now = Date.now(), tc = r.total_commands || 0, rate = 0;
+        if (_sPrev && now > _sPrev.t && tc >= _sPrev.tc) rate = (tc - _sPrev.tc) / ((now - _sPrev.t) / 1000);
+        _sPrev = { t: now, tc: tc };
+        _stream = { at: now, online: !!r.mcp_running, desktop: !!r.bleevr_desktop, clients: r.mcp_clients || 0,
+          totalCommands: tc, cmdRate: Math.round(rate * 10) / 10, uptime: r.uptime || 0,
+          scene: String(r.scene || '').split(/[\\/]/).pop() || '(none)' };
+      } catch (e) { _stream = Object.assign({}, _stream, { at: Date.now(), online: false }); }
+    });
+  }
+  refreshStream();
+  app.get('/api/bleevr/stream', function(req, res) {
+    if (Date.now() - _stream.at > 4000) refreshStream();
+    res.json(_stream);
+  });
+
   // Convert .blend → glTF
   app.post('/api/bleevr/convert', uploadMiddleware || require('multer')({ 
     storage: require('multer').memoryStorage(),

@@ -49,6 +49,14 @@
       '#bleevr-p .ind{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0;color:#ffdcbb;}',
       '#bleevr-p .ind .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 6px currentColor;}',
       '#bleevr-p .ind .lbl{font-weight:700;} #bleevr-p .ind .det{color:#c89060;font-size:11px;}',
+      '#bleevr-stream{margin-top:9px;border-top:1px solid #4a2f14;padding-top:9px;font-size:11px;color:#ffdcbb;}',
+      '#bleevr-stream .hd{color:#ff9a3c;font-weight:800;letter-spacing:.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px;}',
+      '#bleevr-stream .hd .pulse{width:7px;height:7px;border-radius:50%;background:#5a6472;}',
+      '#bleevr-stream.flowing .hd .pulse{background:#37e06a;animation:bleevrBeat 1s ease-in-out infinite;}',
+      '#bleevr-stream .kv{display:flex;justify-content:space-between;gap:8px;margin:2px 0;}',
+      '#bleevr-stream .kv .k{color:#c89060;} #bleevr-stream .kv .v{color:#ffe8d2;font-weight:700;text-align:right;word-break:break-word;}',
+      '#bleevr-stream .bar{height:5px;border-radius:3px;background:#3a2410;overflow:hidden;margin-top:3px;}',
+      '#bleevr-stream .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3c,#37e06a);width:0;transition:width .4s;}',
       '#bleevr-p .acts{margin-top:10px;border-top:1px solid #4a2f14;padding-top:9px;display:flex;flex-direction:column;gap:6px;}',
       '#bleevr-p .acts a,#bleevr-p .acts button{cursor:pointer;text-decoration:none;font:700 11px system-ui;color:#241000;background:linear-gradient(#ff9a3c,#c86a1e);border:none;border-radius:7px;padding:6px 9px;text-align:center;}',
       '#bleevr-p .acts button.ok{background:linear-gradient(#37e06a,#1e9e48);}'
@@ -58,6 +66,7 @@
     var btn = document.createElement('div'); btn.id = 'bleevr-b'; btn.title = 'BLEEVR bridge status'; btn.innerHTML = 'B<span class="d" id="bleevr-d"></span>';
     var pop = document.createElement('div'); pop.id = 'bleevr-p';
     pop.innerHTML = '<h4>◆ BLEEVR BRIDGE <span class="x" title="close">✕</span></h4><div id="bleevr-inds">probing…</div>' +
+      '<div id="bleevr-stream"><div class="hd"><span class="pulse"></span>PROJECT DATA STREAM · Blender ⇄ blenderz</div><div id="bleevr-stream-body">…</div></div>' +
       '<div class="acts">' +
       '<a href="/blenderz/" target="_blank">▸ open BLEEVR nerve center</a>' +
       '<button id="bleevr-cp">⧉ copy desktop connect (wss + token)</button>' +
@@ -98,7 +107,27 @@
         .then(function (r) { return r.json(); }).then(render)
         .catch(function () { dot.style.background = '#ff5a5a'; inds.textContent = 'status endpoint unreachable'; });
     }
-    poll(); setInterval(function () { if (pop.classList.contains('show')) poll(); else poll(); }, 10000);
+    var streamBox = document.getElementById('bleevr-stream'), streamBody = document.getElementById('bleevr-stream-body');
+    function fmtUp(s) { s = s || 0; if (s < 90) return s + 's'; if (s < 5400) return Math.round(s / 60) + 'm'; return Math.round(s / 3600) + 'h'; }
+    function renderStream(s) {
+      if (!streamBody) return;
+      var flowing = (s.cmdRate || 0) > 0.1 && s.desktop;
+      streamBox.classList.toggle('flowing', !!flowing);
+      var barPct = Math.max(0, Math.min(100, (s.cmdRate || 0) * 8));   // ~12/s fills the bar
+      streamBody.innerHTML =
+        '<div class="kv"><span class="k">scene (.blend)</span><span class="v">' + esc(s.scene || '(none)') + '</span></div>' +
+        '<div class="kv"><span class="k">flow</span><span class="v">' + (s.desktop ? ((s.cmdRate || 0) + ' cmd/s') : 'desktop offline') + '</span></div>' +
+        '<div class="bar"><i style="width:' + barPct + '%"></i></div>' +
+        '<div class="kv"><span class="k">total commands</span><span class="v">' + (s.totalCommands || 0).toLocaleString() + '</span></div>' +
+        '<div class="kv"><span class="k">clients · relay</span><span class="v">' + (s.clients || 0) + ' · ' + (s.online ? 'up' : 'down') + ' · up ' + fmtUp(s.uptime) + '</span></div>';
+    }
+    function pollStream() {
+      fetch('/api/bleevr/stream', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(renderStream)
+        .catch(function () { if (streamBody) streamBody.textContent = 'stream unreachable'; });
+    }
+    poll(); pollStream();
+    setInterval(poll, 10000);
+    setInterval(function () { if (pop.classList.contains('show')) pollStream(); }, 4000);
 
     // grabbable / resizable / collapsible modules + floating AI heads in the frame layer
     var dragrefs = [];
