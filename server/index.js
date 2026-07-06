@@ -227,6 +227,10 @@ const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, bro
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
+// dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)
+const _devteam = require("./ws/devteam-store"); _devteam.load(DATA_DIR);
+app.get("/api/devteam", (req, res) => res.json({ present: _devteam.present() }));
+app.post("/api/devteam/allow", (req, res) => { const b = req.body || {}; if (!b.ip) return res.status(400).json({ error: "ip required" }); res.json({ ok: true, allow: _devteam.allow(String(b.ip), !!b.remove) }); });
 const agentRoomHooks = require('./services/agent-room')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 
 // Kanban REST endpoint (read-only) — WS normally provides this via init message

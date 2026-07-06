@@ -10,6 +10,7 @@ const { verifySupabaseToken } = require('../auth');
 const _liveObjects = Object.create(null);
 const _kinded = require('./kinded-store');   // SF3: durable store for farmforge add/update/remove (od.id+kind)
 const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: authoritative single-owner item transfer
+const _devteam = require('./devteam-store');  // awareness roster (who is in scene, by IP) + dev-team host allowlist
 // plan 41 — TWO MODES: which object-sync kinds a GUEST may emit. Ephemeral-social only (the Golden
 // Thread feed + egg-found tombstones = look/hear/learn/play); authoring shared structure
 // (portal/seed/node/wire/wallitem/wishball/blendscene/radio/skynode/lightnode…) requires sign-in.
@@ -208,7 +209,8 @@ module.exports = function handleConnection(ws, req, ctx) {
         // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
         // live reactions); authored kinds (portals/seeds/nodes/walls/skynodes…) require sign-in.
         // The authoritative boundary — the client badge is only the friendly hint.
-        if (data.type === 'room-object-sync' && !_guestObjectOK(data.objectData)) return;
+        // guests author only ephemeral-social kinds — EXCEPT a dev-team IP may host the shared terminal
+        if (data.type === 'room-object-sync' && !_guestObjectOK(data.objectData) && !(data.objectData && data.objectData.kind === 'sharedterm' && _devteam.isDevTeam(ws._ip))) return;
       }
 
       // === DASHBOARD ===
@@ -280,6 +282,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         }
         ws._roomSlug = slug;
         ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
+        try { _devteam.record(ws._ip, ws._playerData.name); } catch (e) {}   // awareness: who is in the scene, by IP
         if (!roomPlayers[slug]) roomPlayers[slug] = [];
         roomPlayers[slug].push(ws._playerData);
         // Scene is NOT embedded — clients fetch GET /api/rooms/:slug/scene (streamed).
