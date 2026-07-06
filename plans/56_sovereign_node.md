@@ -1,5 +1,10 @@
 # Plan 56 — Sovereign node: work-with-VPN + censorship-aware + self-hostable
 
+> **STATUS (2026-07-06):** SN1 ✅ SN2 ✅ SN3 ✅ SN4 ✅ shipped + verified (see memory
+> [[sovereign-node-plan56]]). SN0 (the concrete VPN fix) is BLOCKED on Mark: friend's 2 tests + a mirror
+> domain (bd `dashboard_v3-a60`). SN5/SN6 need external infra (Tor service / a 2nd running node) to build
+> AND verify — SN4's self-host kit makes standing up that 2nd node one command, which unblocks them.
+
 > Triggered by a REAL report: a friend in the Philippines — "the site doesn't work with my VPN (Surfshark)
 > on, ANY location, various browsers; works with VPN off." People WILL run VPNs (that's the sovereign
 > point). Plus Mark's R&D: know when regions are blocked + let anyone run their own node. See
