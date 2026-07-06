@@ -129,7 +129,10 @@
     }
 
     function ensureLoaded(){
-      // make sure the same-origin iframe is at /devterm (auth prompt appears on flatscreen).
+      // NEVER load the shell iframe while in immersive VR — ttyd's HTTP basic-auth prompt can't render in
+      // a headset session and FREEZES/crashes it. Only load on flatscreen (auth prompt shows normally);
+      // in VR we mirror an iframe that was already authed on flatscreen, else safe-degrade to the notice.
+      if (renderer && renderer.xr && renderer.xr.isPresenting) return;
       try { var f = iframeGet(); if (f && !f.src){ f.src = '/devterm/'; } } catch (e){}
     }
 
