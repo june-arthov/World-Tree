@@ -331,6 +331,11 @@ wss.on('close', () => clearInterval(wsHeartbeat));
 
 // ─── Start ─────────────────────────────────────────────────────────────────
 
+// Root-level shortcuts to DingDong scapes (e.g. /ballroomxr -> /dingdong/ballroomxr) so the bare URLs work
+["ballroomxr", "ballroom", "arcade", "forge", "atelier", "genesis", "drxr", "bridge"].forEach((p) => {
+  app.get("/" + p, (req, res) => res.redirect(302, "/dingdong/" + p));
+});
+
 // SvelteKit clean URL routing for DingDong
 app.get("/dingdong/:page", (req, res) => {
   var page = req.params.page;
