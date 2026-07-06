@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🔺 Trinity Bridge — Xibudojo</title>
+<style>
+  :root{--bg:#070a12;--card:#101725;--edge:#20304a;--ink:#e8eefc;--dim:#8a99b8;--gold:#ffd75e;--ok:#37e06a;--warn:#ffb84d;--bad:#ff5a7e;--cy:#6fd8ff;}
+  *{box-sizing:border-box;margin:0;} body{background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,sans-serif;padding:16px;}
+  h1{font-size:20px;background:linear-gradient(90deg,#6fffbf,#6fd8ff,#ffd75e);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:var(--dim);font-size:12.5px;margin-bottom:14px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start;}
+  .card{background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:13px;}
+  .card h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--cy);margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;}
+  .kv{display:flex;justify-content:space-between;gap:8px;margin:3px 0;font-size:12.5px;} .kv .k{color:var(--dim);} .kv .v{font-weight:700;text-align:right;word-break:break-word;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;box-shadow:0 0 6px currentColor;}
+  .pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px;margin:2px 4px 2px 0;}
+  .ais{display:flex;flex-wrap:wrap;gap:4px;}
+  .log{max-height:230px;overflow-y:auto;border-top:1px solid var(--edge);padding-top:8px;font-size:12.5px;}
+  .m{margin:3px 0;} .m b{color:var(--cy);} .m.me b{color:var(--gold);} .m .tp{color:#6a8faa;font-size:10px;}
+  .row{display:flex;gap:6px;margin-top:8px;} .row input{flex:1;background:#0a1424;border:1px solid var(--edge);border-radius:8px;padding:7px 9px;color:var(--ink);font:12px system-ui;}
+  .row button{cursor:pointer;border:none;border-radius:8px;font:800 12px system-ui;color:#04121f;background:linear-gradient(#6fd8ff,#2b7fd0);padding:7px 11px;}
+  .files{font-size:12px;color:var(--dim);max-height:120px;overflow-y:auto;} .files div{margin:2px 0;}
+  .foot{color:var(--dim);font-size:11.5px;margin-top:14px;} .foot a{color:var(--cy);}
+  code{color:var(--gold);}
+</style>
+</head>
+<body>
+  <h1>🔺 Trinity Bridge</h1>
+  <div class="sub">The living bridge — situational awareness, the AI council, the deploy lane, and the Blender data stream, in one glance. Auto-refresh 5s.</div>
+  <div class="grid">
+    <div class="card"><h2>👁 World State <span id="ws-git" class="v"></span></h2><div id="ws"></div></div>
+    <div class="card"><h2>🗣 Council <span id="c-dots" class="ais"></span></h2><div id="c-log" class="log"></div>
+      <div class="row"><input id="c-in" maxlength="280" placeholder="broadcast a topic to all AIs…"><button id="c-send">📢</button></div></div>
+    <div class="card"><h2>🖐 Deploy Lane</h2><div id="dp"></div></div>
+    <div class="card"><h2>🎨 Blender ⇄ blenderz</h2><div id="st"></div></div>
+  </div>
+  <div class="foot">council + worldstate + deploy are public reads · <a href="/reach/">reach map</a> · <a href="/gallery/">gallery</a> · <a href="/">home</a></div>
+
+<script>
+(function(){
+  var HANDLE=(function(){try{return localStorage.getItem('ff_name')||'mark';}catch(e){return 'mark';}})();
+  function $(i){return document.getElementById(i);}
+  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,function(c){return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});}
+  function ago(ts){if(!ts)return '—';var s=Math.round((Date.now()-ts)/1000);if(s<90)return s+'s';if(s<5400)return Math.round(s/60)+'m';if(s<129600)return Math.round(s/3600)+'h';return Math.round(s/86400)+'d';}
+  function j(u){return fetch(u,{cache:'no-store'}).then(function(r){return r.json();}).catch(function(){return null;});}
+
+  function worldstate(){ j('/api/worldstate').then(function(w){ if(!w)return;
+    $('ws-git').textContent=w.git&&w.git.head||'';
+    var pm=(w.pm2||[]).map(function(p){var c=p.status==='online'?'var(--ok)':'var(--bad)';return '<span class="pill" style="background:#0f2a1a;color:'+c+'"><span class="dot" style="color:'+c+'"></span>'+esc(p.name)+'</span>';}).join('');
+    $('ws').innerHTML=
+      '<div class="kv"><span class="k">git</span><span class="v">'+esc((w.git&&w.git.subject)||'')+'</span></div>'+
+      '<div class="kv"><span class="k">health</span><span class="v" style="color:var(--ok)">'+esc(w.health)+'</span></div>'+
+      '<div class="kv"><span class="k">scenes · wishes</span><span class="v">'+w.counts.scenes+' · '+w.counts.wishes+'</span></div>'+
+      '<div class="kv"><span class="k">alive AIs</span><span class="v">'+((w.aliveAis||[]).join(', ')||'none')+'</span></div>'+
+      '<div style="margin-top:6px">'+pm+'</div>';
+  }); }
+
+  var since=0, seen={};
+  function council(){
+    j('/api/triangle/status').then(function(s){ if(!s)return;
+      $('c-dots').innerHTML=(s.ais||[]).map(function(a){var c=a.alive?'var(--ok)':'#5a6472';return '<span class="pill"><span class="dot" style="color:'+c+'"></span>'+esc(a.ai)+'</span>';}).join('');
+    });
+    j('/api/triangle/poll?ai=all&since='+since).then(function(r){ if(!r)return; var msgs=r.msgs||[];
+      msgs.forEach(function(m){ if(seen[m.id])return; seen[m.id]=1; if(m.id>since)since=m.id;
+        var d=document.createElement('div'); d.className='m'+(m.from===HANDLE?' me':'');
+        d.innerHTML='<b>'+esc(m.from)+'</b> <span class="tp">'+esc(m.type||'')+'</span><br>'+esc(m.text);
+        $('c-log').appendChild(d);});
+      $('c-log').scrollTop=$('c-log').scrollHeight;
+    });
+  }
+  $('c-send').addEventListener('click',function(){ var t=($('c-in').value||'').trim(); if(!t)return; $('c-in').value='';
+    fetch('/api/triangle/say',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:HANDLE,to:'all',text:t,type:'topic'})}).then(council); });
+  $('c-in').addEventListener('keydown',function(e){if(e.key==='Enter')$('c-send').click();});
+
+  function deploy(){
+    Promise.all([j('/api/deploy/incoming'),j('/api/deploy/dropzone')]).then(function(a){
+      var inc=(a[0]&&a[0].incoming)||[], drop=(a[1]&&a[1].dropzone)||[];
+      $('dp').innerHTML=
+        '<div class="kv"><span class="k">staged (incoming)</span><span class="v">'+inc.length+'</span></div>'+
+        '<div class="files">'+(inc.map(function(f){return '<div>· '+esc(f.name)+'</div>';}).join('')||'<div style="opacity:.5">empty</div>')+'</div>'+
+        '<div class="kv" style="margin-top:6px"><span class="k">live (/dropzone)</span><span class="v">'+drop.length+'</span></div>'+
+        '<div class="files">'+(drop.map(function(f){return '<div>· <a href="/dropzone/'+encodeURIComponent(f.name)+'" style="color:var(--cy)">'+esc(f.name)+'</a></div>';}).join('')||'<div style="opacity:.5">empty</div>')+'</div>';
+    });
+  }
+  function stream(){ j('/api/bleevr/stream').then(function(s){ if(!s)return;
+    $('st').innerHTML=
+      '<div class="kv"><span class="k">.blend</span><span class="v">'+esc(s.scene||'(none)')+'</span></div>'+
+      '<div class="kv"><span class="k">desktop</span><span class="v" style="color:'+(s.desktop?'var(--ok)':'var(--bad)')+'">'+(s.desktop?'connected':'offline')+'</span></div>'+
+      '<div class="kv"><span class="k">flow</span><span class="v">'+(s.desktop?((s.cmdRate||0)+' cmd/s'):'—')+'</span></div>'+
+      '<div class="kv"><span class="k">total cmds</span><span class="v">'+(s.totalCommands||0).toLocaleString()+'</span></div>';
+  }); }
+
+  function tick(){ worldstate(); council(); deploy(); stream(); }
+  tick(); setInterval(tick,5000);
+})();
+</script>
+</body>
+</html>
