@@ -87,6 +87,12 @@
     fetch('/api/quests/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,state:(cur===state?'clear':state)})})
       .then(function(r){return r.json();}).then(function(j){if(j&&j.ok){DATA.statuses[id]=j.statuses;render();}});}
   function myState(id){return (DATA.statuses[id]||{})[me.value]||'';}
+  function noteIssue(q){
+    var t=prompt('⚠ Issue with «'+q.title+'» — what went wrong?\n(goes to the wishing tree for the dev team)');
+    if(!t||!t.trim())return;
+    fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'[quest·'+q.id+' issue] '+t.trim(),by:(me.value||'tester'),module:'quests',why:'issue found while testing '+q.id,route:q.where,origin:'quest'})})
+      .then(function(){cheer('🌱 issue sent to the wishing tree');}).catch(function(){cheer('⚠ send failed — try again');});
+  }
   function questCard(q){
     var st=DATA.statuses[q.id]||{},ms=st[me.value]||'';
     var peers=Object.keys(st).filter(function(p){return p!==me.value;}).map(function(p){return '<span><b>'+esc(p)+'</b> '+(st[p]==='done'?'✓':(st[p]==='doing'?'…':'👀'))+'</span>';}).join('');
@@ -97,8 +103,10 @@
         '<span class="st '+(ms==='seen'?'on-seen':'')+'" data-s="seen">👀 seen</span>'+
         '<span class="st '+(ms==='doing'?'on-doing':'')+'" data-s="doing">… doing</span>'+
         '<span class="st '+(ms==='done'?'on-done':'')+'" data-s="done">✓ done'+(ms==='done'?' · '+esc(q.reward.slice(2)):'')+'</span>'+
+        '<span class="ib" title="report a problem — it goes to the wishing tree" style="cursor:pointer;font-size:.6rem;letter-spacing:1px;padding:5px 11px;border-radius:16px;border:1px solid rgba(255,159,106,.5);color:#ffd0a8;background:rgba(255,159,106,.06);user-select:none">⚠ note issue</span>'+
         '<span class="peers">'+peers+'</span></div>';
     Array.prototype.forEach.call(el.querySelectorAll('.st'),function(b){b.onclick=function(){setState(q.id,b.getAttribute('data-s'));};});
+    var ib=el.querySelector('.ib'); if(ib)ib.onclick=function(){noteIssue(q);};
     return el;
   }
   function render(){

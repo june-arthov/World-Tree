@@ -18,18 +18,34 @@ const QUESTS = [
 
 module.exports = function (app, DATA_DIR) {
   const FILE = path.join(DATA_DIR, 'quests.json');
+  const EXTRA = path.join(DATA_DIR, 'quests-extra.json');   // dynamically-created verification quests
   function load() { try { const j = JSON.parse(fs.readFileSync(FILE, 'utf8')); return (j && j.statuses) ? j : { statuses: {} }; } catch (e) { return { statuses: {} }; } }
   function save(s) { try { fs.writeFileSync(FILE, JSON.stringify(s, null, 2)); } catch (e) {} }
+  function extra() { try { const j = JSON.parse(fs.readFileSync(EXTRA, 'utf8')); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
+  function allQuests() { const seen = {}; return QUESTS.concat(extra()).filter((q) => q && q.id && !seen[q.id] && (seen[q.id] = 1)); }
   const STATES = ['seen', 'doing', 'done'];
 
   app.get('/api/quests', (req, res) => {
     const st = load();
-    res.json({ quests: QUESTS, statuses: st.statuses, users: Object.keys((function () { const u = {}; Object.values(st.statuses).forEach((m) => Object.keys(m).forEach((k) => { u[k] = 1; })); return u; })()) });
+    res.json({ quests: allQuests(), statuses: st.statuses, users: Object.keys((function () { const u = {}; Object.values(st.statuses).forEach((m) => Object.keys(m).forEach((k) => { u[k] = 1; })); return u; })()) });
+  });
+
+  // create a verification/interaction-test quest (data-only, public — like the board). Appends to quests-extra.json.
+  app.post('/api/quests/add', (req, res) => {
+    const b = req.body || {};
+    const id = String(b.id || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+    const title = String(b.title || '').trim().slice(0, 100);
+    if (!id || !title) return res.status(400).json({ error: 'id + title required' });
+    const list = extra();
+    if (list.find((q) => q.id === id) || QUESTS.find((q) => q.id === id)) return res.json({ ok: true, existed: true, id });
+    list.push({ id, realm: String(b.realm || 'foundation').slice(0, 24), title, where: String(b.where || '').slice(0, 120), do: String(b.do || '').slice(0, 300), reward: String(b.reward || '✅ Verified').slice(0, 40), test: true });
+    try { fs.writeFileSync(EXTRA, JSON.stringify(list, null, 2)); } catch (e) {}
+    res.json({ ok: true, id, count: list.length });
   });
 
   app.post('/api/quests/:id', (req, res) => {
     const id = String(req.params.id);
-    if (!QUESTS.find((q) => q.id === id)) return res.status(404).json({ error: 'no such quest' });
+    if (!allQuests().find((q) => q.id === id)) return res.status(404).json({ error: 'no such quest' });
     const user = String((req.body && req.body.user) || '').trim().slice(0, 24) || 'player';
     const state = String((req.body && req.body.state) || '');
     if (STATES.indexOf(state) < 0 && state !== 'clear') return res.status(400).json({ error: 'state = seen|doing|done|clear' });
