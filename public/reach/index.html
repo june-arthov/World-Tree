@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reach Map — World-Tree</title>
+<style>
+  :root { --bg:#0d0a18; --panel:#171029; --edge:#2c1f52; --gold:#ffd75e; --ink:#e8e2ff; --dim:#9a8fc0; --ok:#5ee08a; --dark:#ff5e7e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,sans-serif; padding:20px; }
+  h1 { font-size:20px; margin:0 0 2px; }
+  .sub { color:var(--dim); font-size:13px; margin-bottom:18px; }
+  .sub code { color:var(--gold); }
+  .alert { background:#2a0f1c; border:1px solid var(--dark); color:#ffb3c4; border-radius:10px; padding:12px 14px; margin-bottom:16px; }
+  .alert b { color:var(--dark); }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--edge); border-radius:12px; overflow:hidden; }
+  th,td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--edge); }
+  th { color:var(--dim); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  tr:last-child td { border-bottom:none; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px; }
+  .pill.live { background:#0f2a1a; color:var(--ok); }
+  .pill.dark { background:#2a0f1c; color:var(--dark); }
+  .foot { color:var(--dim); font-size:12px; margin-top:14px; }
+  .foot a { color:var(--gold); }
+  .login { background:var(--panel); border:1px solid var(--edge); border-radius:12px; padding:20px; max-width:440px; }
+  .login a { color:var(--gold); }
+</style>
+</head>
+<body>
+  <h1>🛰 Reach Map</h1>
+  <div class="sub">SN1 · who's reaching this node, by coarse timezone (PII-free — no IPs). A steady zone that falls silent = probable block. Source: <code>GET /api/reach/map</code> (owner-only).</div>
+  <div id="root">Loading…</div>
+  <div class="foot">Auto-refresh 60s · <a href="/">← home</a></div>
+
+<script>
+(function () {
+  var root = document.getElementById('root');
+  function tok() { try { return localStorage.getItem('vps_token'); } catch (e) { return null; } }
+  function ago(ts) { if (!ts) return '—'; var s = Math.round((Date.now() - ts) / 1000); if (s < 90) return s + 's'; if (s < 5400) return Math.round(s / 60) + 'm'; return Math.round(s / 3600) + 'h'; }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  function loginPrompt(msg) {
+    root.innerHTML = '<div class="login"><b>Owner sign-in required.</b><br><br>' + esc(msg || '') +
+      '<br><br>Log in on the <a href="/">dashboard</a> first (this page reads your owner token), then reload.</div>';
+  }
+
+  function render(d) {
+    var zones = d.zones || [], dark = d.dark || [];
+    var html = '';
+    if (dark.length) html += '<div class="alert"><b>⚠ ' + dark.length + ' zone(s) went dark</b> — steady traffic then silence: ' + dark.map(esc).join(', ') + '. Possible block. Cross-check with a VPN test (plan 56 SN0).</div>';
+    if (!zones.length) { root.innerHTML = html + '<div class="login">No reach data yet. As visitors load the site, their coarse timezone is counted here.</div>'; return; }
+    html += '<table><thead><tr><th>Timezone</th><th class="num">Recent (2h)</th><th class="num">Baseline</th><th>State</th><th class="num">Last seen</th></tr></thead><tbody>';
+    zones.forEach(function (z) {
+      html += '<tr><td>' + esc(z.tz) + '</td><td class="num">' + z.recent + '</td><td class="num">' + z.baseline + '</td><td>' +
+        (z.dropoff ? '<span class="pill dark">dark</span>' : z.present ? '<span class="pill live">live</span>' : '<span class="pill">quiet</span>') +
+        '</td><td class="num">' + ago(z.last) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    root.innerHTML = html;
+  }
+
+  function load() {
+    var t = tok();
+    if (!t) return loginPrompt('No owner token found in this browser.');
+    fetch('/api/reach/map', { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' })
+      .then(function (r) { if (r.status === 401) { loginPrompt('Token missing or expired.'); return null; } return r.json(); })
+      .then(function (d) { if (d) render(d); })
+      .catch(function () { root.innerHTML = '<div class="login">Could not reach <code>/api/reach/map</code>. Is the node up?</div>'; });
+  }
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>
