@@ -63,7 +63,13 @@ module.exports = function (app, DATA_DIR, opts) {
   }
 
   const timer = setInterval(tick, POLL_MS); if (timer.unref) timer.unref();
-  console.log('[council-merlin] auto-reply armed — Merlin answers triangle topics/plans (cap ' + REPLIES_PER_HOUR + '/h, poll ' + (POLL_MS / 1000) + 's)');
+
+  // VPS PRESENCE — beat the triangle so the desktop AI (and the council heartbeat indicator) sees the VPS
+  // node ONLINE, not stale. Fresh window is 90s; beat every 30s. This closes the two-way presence loop.
+  function beat() { postJSON(BASE, '/api/triangle/beat', { ai: 'merlin-vps', note: 'VPS council live · DeepSeek brain answering' }).catch(function () {}); }
+  beat(); const hb = setInterval(beat, 30000); if (hb.unref) hb.unref();
+
+  console.log('[council-merlin] auto-reply armed — Merlin answers triangle topics/plans (cap ' + REPLIES_PER_HOUR + '/h, poll ' + (POLL_MS / 1000) + 's) + merlin-vps heartbeat 30s');
 };
 module.exports.pickPrompt = pickPrompt;
 
