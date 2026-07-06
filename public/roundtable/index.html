@@ -479,8 +479,10 @@
       _edge(hand+'-B',!!(b[5]&&b[5].pressed),function(){if(xrmenu)xrmenu.toggle();else if(wristpalette)wristpalette.toggle();});
     }}
 
+  // plan 51 P3: which VR input is active right now — hands vs controllers (answers "which mode am I in?")
+  function vrInputMode(){if(!renderer.xr.isPresenting)return '';var s=renderer.xr.getSession();if(!s)return ' 🥽';var hands=false,ctrls=false;for(var i=0;i<s.inputSources.length;i++){if(s.inputSources[i].hand)hands=true;else if(s.inputSources[i].targetRayMode==='tracked-pointer')ctrls=true;}return hands?' 🥽🖐 hands':(ctrls?' 🥽🎮 controllers':' 🥽');}
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=voiceLinks();
-    $('stat').innerHTML='⭕ Round Table · '+(netReady?(inS+'/'+inR+' seated'):'seeking…')+' · '+((voice&&voice.isOn())?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
+    $('stat').innerHTML='⭕ Round Table · '+(netReady?(inS+'/'+inR+' seated'):'seeking…')+' · '+((voice&&voice.isOn())?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?vrInputMode():CAPS.device);
     var names=[MYNAME+' <span style="opacity:.6">(you)</span>'];for(var pk in peers){if(peers[pk].g.visible)names.push(peers[pk].name||'dreamer');}
     $('roster').innerHTML='👥 <b>'+names.length+'</b> at the table · '+names.join(' · ');
     if(plaque)plaque.setLines(['👥 '+names.length+' at the table','the meeting made visible']);}
