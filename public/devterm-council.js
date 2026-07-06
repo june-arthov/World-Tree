@@ -63,7 +63,7 @@
     pop.innerHTML = '<h4>🗣 AI COUNCIL <span class="x" title="close">✕</span></h4>' +
       '<div id="council-dots">seeking the council…</div>' +
       '<div id="council-log"></div>' +
-      '<div id="council-row"><input id="council-in" maxlength="280" placeholder="topic → broadcast to all AIs…" /><button id="council-send">📢</button></div>';
+      '<div id="council-row"><input id="council-in" maxlength="280" placeholder="topic → all · or @percy @drxr @alethia @merlin" /><button id="council-send">📢</button></div>';
     document.body.appendChild(btn); document.body.appendChild(pop);
 
     var dot = document.getElementById('council-d'), dots = document.getElementById('council-dots'),
@@ -98,8 +98,11 @@
     function send() {
       var t = clip((inp.value || '').trim(), 280); if (!t) return;
       inp.value = '';
+      // @mention routing: "@percy ..." -> that agent answers; no @ -> broadcast topic (Merlin answers)
+      var m = t.match(/^@(percy|drxr|alethia|merlin)\s+([\s\S]+)/i), to = 'all', type = 'topic', text = t;
+      if (m) { var who = m[1].toLowerCase(); text = m[2]; if (who !== 'merlin') { to = who; type = 'message'; } }
       fetch('/api/triangle/say', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: HANDLE, to: 'all', text: t, type: 'topic' }) })
+        body: JSON.stringify({ from: HANDLE, to: to, type: type, text: text }) })
         .then(function () { pollMsgs(); }).catch(function () {});
     }
     document.getElementById('council-send').addEventListener('click', send);

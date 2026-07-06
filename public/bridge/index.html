@@ -31,7 +31,7 @@
   <div class="grid">
     <div class="card"><h2>👁 World State <span id="ws-git" class="v"></span></h2><div id="ws"></div></div>
     <div class="card"><h2>🗣 Council <span id="c-dots" class="ais"></span></h2><div id="c-log" class="log"></div>
-      <div class="row"><input id="c-in" maxlength="280" placeholder="broadcast a topic to all AIs…"><button id="c-send">📢</button></div></div>
+      <div class="row"><input id="c-in" maxlength="280" placeholder="topic → all AIs · or @percy / @drxr / @alethia / @merlin …"><button id="c-send">📢</button></div></div>
     <div class="card"><h2>🖐 Deploy Lane</h2><div id="dp"></div></div>
     <div class="card"><h2>🎨 Blender ⇄ blenderz</h2><div id="st"></div></div>
   </div>
@@ -69,8 +69,14 @@
       $('c-log').scrollTop=$('c-log').scrollHeight;
     });
   }
+  // @mention routing: "@percy ..." -> to:percy (that agent answers); no @ -> broadcast topic (Merlin answers)
+  function routeSay(t){
+    var m=t.match(/^@(percy|drxr|alethia|merlin)\s+([\s\S]+)/i), to='all', type='topic', text=t;
+    if(m){ var who=m[1].toLowerCase(); text=m[2]; if(who==='merlin'){to='all';type='topic';} else {to=who;type='message';} }
+    return {from:HANDLE,to:to,type:type,text:text};
+  }
   $('c-send').addEventListener('click',function(){ var t=($('c-in').value||'').trim(); if(!t)return; $('c-in').value='';
-    fetch('/api/triangle/say',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:HANDLE,to:'all',text:t,type:'topic'})}).then(council); });
+    fetch('/api/triangle/say',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(routeSay(t))}).then(council); });
   $('c-in').addEventListener('keydown',function(e){if(e.key==='Enter')$('c-send').click();});
 
   function deploy(){
