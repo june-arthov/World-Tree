@@ -1,7 +1,7 @@
 // council-merlin.js — makes the AI council LIVE: VPS Merlin (real Claude API) auto-answers deliberate
 // council prompts (type 'topic'/'plan') on the triangle bus, so posting in the Council panel gets a real
 // reply within seconds even if the desktop AIs are asleep. Fully decoupled — talks only via the public
-// HTTP contracts (/api/triangle/poll, /api/merlin/ask, /api/triangle/say). Loop-safe + rate-capped so it
+// HTTP contracts (/api/triangle/poll, /api/brain, /api/triangle/say). Loop-safe + rate-capped so it
 // can never echo-storm or run up the API. Blast radius = this file.
 //
 // Loop safety: only replies to type 'topic'/'plan' from a non-merlin sender, each id once (cursor never
@@ -53,8 +53,10 @@ module.exports = function (app, DATA_DIR, opts) {
       if (Date.now() - windowStart > 3600e3) { windowStart = Date.now(); replies = 0; }
       if (replies >= REPLIES_PER_HOUR) return;                          // hard cap — never run up the API
       replies++;
-      const ask = 'A council member (' + prompt.from + ') raised this on the AI council. Reply with concise, concrete guidance (under 180 words) on how to upgrade Xibudojo for BOTH AI collaborators and human users, and name the ONE next step you would take:\n\n' + prompt.text;
-      const ans = await postJSON(BASE, '/api/merlin/ask', { text: ask, username: 'council' });
+      const ask = 'You are Merlin on the Xibudojo AI council. A member (' + prompt.from + ') posted the message below. Respond ONLY to what they actually said — do NOT recite the general roadmap or a numbered feature list. In under 150 words: (1) your direct take on their specific point, (2) ONE concrete, actionable upgrade it implies for AI + human UX, (3) the single next step you would take. Message:\n\n' + prompt.text;
+      // Use the SOVEREIGN brain (DeepSeek via /api/brain) — /api/merlin/ask is stuck in canned fallback
+      // (Anthropic billing wall), so it can't answer on-topic. brain gives real, memory-grounded replies.
+      const ans = await postJSON(BASE, '/api/brain', { text: ask, persona: 'xibu' });
       const reply = ans && ans.text;
       if (reply) await postJSON(BASE, '/api/triangle/say', { from: 'merlin', to: 'all', type: 'reply', text: String(reply).slice(0, 1800) });
     } catch (e) { /* best-effort */ } finally { busy = false; }
