@@ -53,6 +53,52 @@ module.exports = function (app, DATA_DIR) {
     console.log('[deploy] staged incoming/' + name + ' (' + buf.length + 'b, ' + rec.kind + ') from ' + rec.by + ' @ ' + rec.where + ' -> ' + rec.dest);
     res.json({ ok: true, name: name, size: buf.length, staged: true, kind: rec.kind, dest: rec.dest });
   });
+  // ── ZIP ingest (plan 60 x devterm-upload UX): drag a whole archive (or many) — server unpacks
+  // BOUNDED via python3 zipfile (no new npm deps): ≤300 entries, ≤300MB uncompressed, ≤80MB/entry,
+  // allowed extensions only, traversal-proof names. Entries land in public/dropzone/<zipstem>/
+  // (served at /dropzone/<zipstem>/...), each one classified + provenance-ledgered.
+  app.post('/api/deploy/zip', require('express').raw({ type: function () { return true; }, limit: 120 * 1024 * 1024 }), function (req, res) {
+    var name = safeName(req.query.name || 'archive.zip');
+    if (!/\.zip$/i.test(name)) return res.status(400).json({ error: 'zip only' });
+    if (!Buffer.isBuffer(req.body) || req.body.length < 22) return res.status(400).json({ error: 'raw zip body required' });
+    var stem = name.replace(/\.zip$/i, '').slice(0, 60) + '-' + Date.now().toString(36).slice(-4);
+    var os = require('os'); var cp = require('child_process');
+    var tmp = path.join(os.tmpdir(), 'zip-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.zip');
+    var outDir = path.join(DROP, stem);
+    try { fs.writeFileSync(tmp, req.body); fs.mkdirSync(outDir, { recursive: true }); } catch (e) { return res.status(500).json({ error: 'tmp write failed' }); }
+    var py = [
+      'import zipfile, sys, os, json, re',
+      'zp, out = sys.argv[1], sys.argv[2]',
+      'OK = set("' + Object.keys(OK_EXT).join(' ') + '".split())',
+      'results, total = [], 0',
+      'z = zipfile.ZipFile(zp)',
+      'for info in z.infolist()[:300]:',
+      '    if info.is_dir(): continue',
+      '    base = os.path.basename(info.filename)',
+      '    if not base or base.startswith("."): continue',
+      '    ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""',
+      '    if ext not in OK: results.append({"name": base, "skipped": "ext"}); continue',
+      '    if info.file_size > 80*1024*1024: results.append({"name": base, "skipped": "size"}); continue',
+      '    total += info.file_size',
+      '    if total > 300*1024*1024: results.append({"name": base, "skipped": "budget"}); break',
+      '    safe = re.sub(r"[^A-Za-z0-9._-]", "_", base)[:80]',
+      '    with z.open(info) as src, open(os.path.join(out, safe), "wb") as dst: dst.write(src.read())',
+      '    results.append({"name": safe, "size": info.file_size, "ext": ext})',
+      'print(json.dumps(results))',
+    ].join('\n');
+    cp.execFile('python3', ['-c', py, tmp, outDir], { timeout: 120000, maxBuffer: 4 * 1024 * 1024 }, function (err, stdout) {
+      try { fs.unlinkSync(tmp); } catch (e) {}
+      if (err) { try { fs.rmdirSync(outDir); } catch (e2) {} return res.status(400).json({ error: 'unzip failed (corrupt zip?)' }); }
+      var entries = []; try { entries = JSON.parse(stdout) || []; } catch (e) {}
+      var kept = entries.filter(function (x) { return !x.skipped; });
+      kept.forEach(function (x) {
+        logIngest({ name: stem + '/' + x.name, kind: x.ext, size: x.size, by: String(req.query.by || 'devterm').slice(0, 40), where: 'devterm-zip', at: Date.now(), dest: 'dropzone' });
+      });
+      console.log('[deploy] zip ' + name + ' -> dropzone/' + stem + ' (' + kept.length + ' files, ' + entries.length + ' entries seen)');
+      res.json({ ok: true, zip: name, dir: '/dropzone/' + stem + '/', entries: entries.map(function (x) { return x.skipped ? x : { name: x.name, size: x.size, ext: x.ext, url: '/dropzone/' + stem + '/' + x.name }; }) });
+    });
+  });
+
   app.get('/api/deploy/incoming', function (req, res) { res.json({ incoming: list(INBOX) }); });
   app.get('/api/ingest/log', function (req, res) { var a = []; try { a = JSON.parse(fs.readFileSync(ILOG, 'utf8')) || []; } catch (e) {} res.json({ log: a.slice(-50) }); });
   app.get('/api/deploy/dropzone', function (req, res) { res.json({ dropzone: list(DROP), base: '/dropzone/' }); });

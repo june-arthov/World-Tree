@@ -13,14 +13,14 @@
     image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'], hdri: ['hdr', 'exr'],
     model: ['glb', 'gltf'], splat: ['ply', 'splat', 'ksplat'],
     audio: ['mp3', 'wav', 'ogg', 'flac', 'm4a'], video: ['mp4', 'webm', 'mov'],
-    text: ['txt', 'md', 'json', 'csv'], code: ['js', 'mjs', 'css', 'html']
+    text: ['txt', 'md', 'json', 'csv'], code: ['js', 'mjs', 'css', 'html'], archive: ['zip']
   };
   function extOf(name) { var m = /\.([A-Za-z0-9]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
   function kindOf(name) { var e = extOf(name); for (var k in KIND) if (KIND[k].indexOf(e) !== -1) return k; return e ? 'other' : 'unknown'; }
   function routeHint(kind) {
     return ({ image: 'media wall / asset (or a skydome layer)', hdri: 'the skydome / env layer',
       model: '/var/www/scenes → walkable in /gallery', splat: 'the splat pipeline', audio: 'the room jukebox',
-      video: 'a skydome video layer / watch-party', text: 'World-Tree Recall (or raise a wish)', code: 'a proposal (gated review)' }[kind]) || 'staged for review';
+      video: 'a skydome video layer / watch-party', text: 'World-Tree Recall (or raise a wish)', code: 'a proposal (gated review)', archive: 'unpacked into /dropzone/<name>/ (server-side, bounded)' }[kind]) || 'staged for review';
   }
   function fmtSize(b) { b = +b || 0; return b < 1024 ? b + 'B' : b < 1048576 ? (b / 1024).toFixed(0) + 'KB' : (b / 1048576).toFixed(1) + 'MB'; }
 
@@ -37,10 +37,12 @@
       assert.strictEqual(kindOf('cloud.ply'), 'splat');
       assert.strictEqual(kindOf('weird.xyz'), 'other');
       assert.strictEqual(kindOf('noext'), 'unknown');
+      assert.strictEqual(kindOf('pack.ZIP'), 'archive');
+      assert.ok(/unpacked/.test(routeHint('archive')));
       assert.ok(/gallery/.test(routeHint('model')));
       assert.strictEqual(fmtSize(2097152), '2.0MB');
       assert.strictEqual(fmtSize(500), '500B');
-      console.log('devterm-ingest self-test: 10/10 OK');
+      console.log('devterm-ingest self-test: 12/12 OK');
     }
     return;
   }
@@ -59,7 +61,18 @@
       '#ingest-toast .t{background:rgba(6,14,10,.96);border:1px solid #37e06a;border-radius:10px;padding:8px 11px;color:#dfffe8;font:12px/1.4 system-ui;box-shadow:0 8px 24px rgba(0,0,0,.6);}',
       '#ingest-toast .t b{color:#6fffbf;}',
       '#ingest-menu{position:fixed;z-index:2147483200;display:none;background:rgba(6,14,10,.98);border:1px solid #37e06a;border-radius:9px;padding:5px;font:13px system-ui;color:#dfffe8;box-shadow:0 10px 30px rgba(0,0,0,.7);}',
-      '#ingest-menu.on{display:block;} #ingest-menu div{padding:7px 12px;cursor:pointer;border-radius:6px;white-space:nowrap;} #ingest-menu div:hover{background:#123a26;}'
+      '#ingest-menu.on{display:block;} #ingest-menu div{padding:7px 12px;cursor:pointer;border-radius:6px;white-space:nowrap;} #ingest-menu div:hover{background:#123a26;}',
+      '#ingest-queue{position:fixed;left:10px;bottom:10px;z-index:2147483050;width:min(92vw,360px);max-height:46vh;display:none;flex-direction:column;background:rgba(6,14,10,.97);border:1px solid #37e06a;border-radius:12px;font:12px/1.4 system-ui;color:#dfffe8;box-shadow:0 10px 30px rgba(0,0,0,.7);}',
+      '#ingest-queue.on{display:flex;}',
+      '#ingest-queue header{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #1c4a30;font-weight:900;color:#6fffbf;}',
+      '#ingest-queue header .sp{flex:1;} #ingest-queue header span{cursor:pointer;}',
+      '#ingest-queue .rows{overflow-y:auto;padding:4px 6px;}',
+      '#ingest-queue .row{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;}',
+      '#ingest-queue .row:hover{background:#0d2418;}',
+      '#ingest-queue .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '#ingest-queue .row .st{color:#8fd8b0;font-size:11px;white-space:nowrap;}',
+      '#ingest-queue .row .cp{cursor:pointer;opacity:.7;} #ingest-queue .row .cp:hover{opacity:1;}',
+      '#ingest-queue .row.sub{padding-left:18px;font-size:11px;color:#bfe8d0;}'
     ].join('');
     document.head.appendChild(css);
     var veil = el('div', 'ingest-veil', '🐝 drop it — Percy will taste it'); document.body.appendChild(veil);
@@ -67,6 +80,26 @@
     var menu = document.createElement('div'); menu.id = 'ingest-menu';
     menu.innerHTML = '<div data-a="media">📂 Load media…</div><div data-a="folder">🗂 Load folder…</div><div data-a="percy">🐝 Ask Percy to sort a file</div>';
     document.body.appendChild(menu);
+    var queue = document.createElement('div'); queue.id = 'ingest-queue';
+    queue.innerHTML = '<header>📥 UPLOADS <span class="sp"></span><span id="iq-copy" title="copy all landed paths — paste into the terminal">📋 paths</span> <span id="iq-x">✕</span></header><div class="rows"></div>';
+    document.body.appendChild(queue);
+    var qRows = queue.querySelector('.rows'), landed = [];
+    queue.querySelector('#iq-x').onclick = function () { queue.classList.remove('on'); };
+    queue.querySelector('#iq-copy').onclick = function () {
+      var txt = landed.join('\n');
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('📋 ' + landed.length + ' path(s) copied — paste into the terminal'); })
+        .catch(function () { prompt('copy the landed paths:', txt); });
+    };
+    function qAdd(name, size, sub) {
+      queue.classList.add('on');
+      var r = document.createElement('div'); r.className = 'row' + (sub ? ' sub' : '');
+      r.innerHTML = '<span class="nm">' + esc(name) + '</span><span class="st">⏳ ' + fmtSize(size) + '</span><span class="cp" title="copy path">📋</span>';
+      r.querySelector('.cp').style.display = 'none';
+      qRows.appendChild(r); qRows.scrollTop = qRows.scrollHeight;
+      return { done: function (stTxt, url) { r.querySelector('.st').textContent = stTxt;
+          if (url) { landed.push(url); var cp = r.querySelector('.cp'); cp.style.display = ''; cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).catch(function () { prompt('path:', url); }); toast('📋 ' + esc(url)); }; } },
+        fail: function (msg) { r.querySelector('.st').textContent = '❌ ' + msg; r.querySelector('.st').style.color = '#ff8a8a'; } };
+    }
 
     function el(t, id, html) { var e = document.createElement(t); if (id) e.id = id; if (html) e.innerHTML = html; return e; }
     function toast(html, ms) { var t = el('div', '', html); t.className = 't'; toasts.appendChild(t); setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 400); }, ms || 6000); return t; }
@@ -90,26 +123,48 @@
     }
 
     function ingestFiles(files) {
-      Array.prototype.forEach.call(files, function (f) {
+      var batch = Array.prototype.slice.call(files);
+      if (batch.length > 1) toast('📥 batch: <b>' + batch.length + '</b> files — watch the UPLOADS panel');
+      batch.forEach(function (f) {
         var kind = kindOf(f.name);
-        if (f.size > MAX_DROP) { toast('⚠ <b>' + esc(f.name) + '</b> ' + fmtSize(f.size) + ' — over 4MB; large ' + kind + ' uploads use /api/assets (coming). Skipped staging.'); askPercy(f.name, kind, f.size, true); return; }
+        if (kind === 'archive') { ingestZip(f); return; }
+        var row = qAdd(f.name, f.size);
+        if (f.size > MAX_DROP) { row.fail('over 4MB — zip it and drop the zip'); askPercy(f.name, kind, f.size, true); return; }
         var r = new FileReader();
         r.onload = function () {
           var b64 = String(r.result).split(',')[1] || '';
           fetch('/api/deploy/incoming', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, content: b64, encoding: 'base64', by: HANDLE(), kind: kind, where: 'devterm' }) })
             .then(function (x) { return x.json(); })
-            .then(function (j) { toast('📥 <b>' + esc(f.name) + '</b> (' + kind + ', ' + fmtSize(f.size) + ') ' + (j.ok ? 'staged' : ('✗ ' + esc(j.error || 'rejected'))) + ' · route: ' + routeHint(kind)); askPercy(f.name, kind, f.size, !j.ok); })
-            .catch(function () { toast('✗ upload failed: ' + esc(f.name)); });
+            .then(function (j) { if (j.ok) { row.done('🟢 ' + kind + ' · staged', 'game-workspace/incoming/' + f.name); askPercy(f.name, kind, f.size, false); } else row.fail(j.error || 'rejected'); })
+            .catch(function () { row.fail('upload failed'); });
         };
         r.readAsDataURL(f);
       });
+    }
+    // ZIP: many files at once — server unpacks (bounded), classifies + ledgers each entry
+    function ingestZip(f) {
+      var row = qAdd('🗜 ' + f.name, f.size);
+      fetch('/api/deploy/zip?name=' + encodeURIComponent(f.name) + '&by=' + encodeURIComponent(HANDLE()), { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: f })
+        .then(function (x) { return x.json(); })
+        .then(function (j) {
+          if (!j.ok) { row.fail(j.error || 'unzip failed'); return; }
+          var kept = j.entries.filter(function (x) { return !x.skipped; }), skipped = j.entries.length - kept.length;
+          row.done('🟢 ' + kept.length + ' files → ' + j.dir + (skipped ? ' (' + skipped + ' skipped)' : ''), j.dir);
+          var kinds = {};
+          kept.forEach(function (x) { kinds[kindOf(x.name)] = (kinds[kindOf(x.name)] || 0) + 1;
+            qAdd(x.name, x.size, true).done(kindOf(x.name), x.url); });
+          var summary = Object.keys(kinds).map(function (k) { return kinds[k] + ' ' + k; }).join(', ');
+          fetch('/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ persona: 'percy', text: 'An archive "' + f.name + '" was unpacked into ' + j.dir + ' — contents: ' + (summary || 'nothing kept') + '. In ONE short line: taste the haul, where should it flow?' }) })
+            .then(function (x) { return x.json(); }).then(function (jj) { if (jj && jj.text) toast('🐝 <b>Percy:</b> ' + esc(jj.text).slice(0, 240)); }).catch(function () {});
+        })
+        .catch(function () { row.fail('zip upload failed'); });
     }
     function askPercy(name, kind, size, noted) {
       fetch('/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ persona: 'percy', text: 'A file was just dropped into the ingest: name="' + name + '", kind=' + kind + ', size=' + fmtSize(size) + (noted ? ' (too big to stage)' : '') + '. In ONE short line: what is it, and where should it go?' }) })
         .then(function (x) { return x.json(); }).then(function (j) { if (j && j.text) toast('🐝 <b>Percy:</b> ' + esc(j.text).slice(0, 240)); }).catch(function () {});
     }
     function esc(s) { return String(s == null ? '' : s).replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; }); }
-    toast('📥 media ingest ready — <b>drop a file</b> or right-click → Load. Percy tastes it.', 8000);
+    toast('📥 media ingest ready — <b>drop files or whole ZIPs</b> (many at once) or right-click → Load. Percy tastes the haul.', 8000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
