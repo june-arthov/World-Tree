@@ -47,6 +47,14 @@
 <script src="/farmforge/lib/avatar.js?v=3"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/spectralhands.js?v=2"></script>
+<script src="/farmforge/lib/handinput.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
+<script src="/farmforge/lib/hand-thrust.js?v=3"></script>
+<script src="/farmforge/lib/xrpointer.js?v=1"></script>
+<script src="/farmforge/lib/xrmenu.js?v=1"></script>
+<script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/input.js?v=1"></script>
@@ -73,6 +81,7 @@
   var renderer,scene,camera,dolly,clock,bl=null,xrmode=null,ctrlInd=null,shell=null,IN=null;
   var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,well=null;
   var voice=null,anodes=null,echohunt=null,recorder=null,vizw=null,ear=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
+  var spectralHands=null,handinput=null,flyMode=null,handThrust=null,pointer=null,menu=null,xrCtrls=[];
   var keys={},vel=new THREE.Vector3(),yaw=0,pitch=0,drag=false,lx=0,ly=0,dmoved=false;
   var _tv=new THREE.Vector3();
   function $(id){return document.getElementById(id);}
@@ -97,6 +106,22 @@
     bl=Blenderload.mount(THREE,{scene:scene,toast:toast});
     xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});
     if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast,parent:dolly});
+    // ── the FULL VR hands/UI kit (plan 64: same tools in every scape) ──
+    for(var ci=0;ci<2;ci++){(function(i){var ctrl=renderer.xr.getController(i);dolly.add(ctrl);xrCtrls[i]=ctrl;
+      var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.5,6),new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.5}));ray.rotation.x=-Math.PI/2;ray.position.z=-.25;ctrl.add(ray);
+      ctrl.addEventListener('squeezestart',function(){if(menu&&menu.toggle)menu.toggle();});})(ci);}
+    if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});
+    if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});
+    if(window.HandIndicators)window.__hi=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
+    if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast});
+    if(window.HandThrust)handThrust=HandThrust.mount(THREE,{renderer:renderer,dolly:dolly,camera:function(){return camera;},handinput:handinput,toast:toast});
+    if(window.XRPointer)pointer=XRPointer.mount(THREE,{renderer:renderer,scene:scene,dolly:dolly,camera:function(){return camera;},toast:toast});
+    if(window.XRMenu)menu=XRMenu.mount(THREE,{scene:scene,pointer:pointer,camera:function(){return camera;},dolly:dolly,toast:toast,
+      items:[{id:'voice',label:'🎙 Voice'},{id:'ear',label:'👂 Ear'},{id:'recenter',label:'⌖ Recenter'}],
+      onSelect:function(id){ if(id==='voice'){if(voice)voice.toggle($('voicebtn'));}
+        else if(id==='ear'){$('earbtn').click();}
+        else if(id==='recenter'){dolly.position.set(0,1.6,6);vel.set(0,0,0);} }});
+    if(window.Touch)Touch.mount({keys:keys,caps:{touch:('ontouchstart'in window)||navigator.maxTouchPoints>0},toast:toast});
     // perception mounts EARLY — never gated behind the scene load (the framework-robustness fix Percy flagged)
     if(window.ScapeCheck)ScapeCheck.mount({label:SCAPE,getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
     if(window.ScapeShell)shell=ScapeShell.mount({title:'Worlds',home:'/egg/'});   // consistent ⌂ home nav (the scape-shell retrofit)
@@ -165,14 +190,15 @@
     };
     ws.onclose=function(){netReady=false;if(window.Net&&Net.scheduleReconnect)Net.scheduleReconnect(connectMP);};}
   function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
-    camera.getWorldPosition(_tv);
-    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:{p:pitch}})));}
+    camera.getWorldPosition(_tv);var xr={p:pitch};
+    if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]];for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}}xr.h=hs;}
+    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr})));}
 
   function fly(dt){if(renderer.xr.isPresenting)return;var e=new THREE.Euler(pitch,yaw,0,'YXZ');dolly.quaternion.setFromEuler(e);
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(bl)bl.update(dt);if(well)well.update(dt);if(ctrlInd)ctrlInd.update();if(IN)IN.poll();if(voice)voice.update();if(anodes)anodes.update();if(echohunt)echohunt.update();if(vizw)vizw.update();sendMove(dt);interp(dt);renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(flyMode)flyMode.update(dt);if(handThrust)handThrust.update(dt);if(spectralHands)spectralHands.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(bl)bl.update(dt);if(well)well.update(dt);if(ctrlInd)ctrlInd.update();if(IN)IN.poll();if(voice)voice.update();if(anodes)anodes.update();if(echohunt)echohunt.update();if(vizw)vizw.update();sendMove(dt);interp(dt);renderer.render(scene,camera);}
 
   function bind(){
     var cv=$('c');
