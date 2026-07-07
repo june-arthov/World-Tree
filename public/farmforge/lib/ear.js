@@ -90,6 +90,15 @@
         w.appendChild(bs); w.appendChild(bz);
         if (opts.vizwave) { var bv = document.createElement('button'); bv.className = 'ear-mute'; bv.textContent = '📊 wave wall';
           bv.onclick = function () { opts.vizwave.place(); }; w.appendChild(bv); }
+        if (opts.recorder) {
+          var br = document.createElement('button'); br.className = 'ear-mute'; br.textContent = '🔴 loop seed';
+          br.title = 'record 8s of your mic and plant it in the world as a looping sound';
+          br.onclick = function () { var r = opts.recorder(); if (r) r.loopSeed(function (url) { return opts.audionode ? opts.audionode.place(url, { loop: true }) : null; }); };
+          var bm = document.createElement('button'); bm.className = 'ear-mute'; bm.textContent = '💿 mix';
+          bm.title = 'record 15s of the master mix (announces to the room when voices are live)';
+          bm.onclick = function () { var r = opts.recorder(); if (r) r.mix(15); };
+          w.appendChild(br); w.appendChild(bm);
+        }
         panel.appendChild(w);
       }
       document.body.appendChild(panel);

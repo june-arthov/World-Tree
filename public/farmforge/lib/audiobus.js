@@ -121,6 +121,10 @@
     try { wetG.gain.setTargetAtTime(target, ctx.currentTime, 0.4); } catch (e) { wetG.gain.value = target; }
   };
   API.reverbWet = function () { return wetG ? wetG.gain.value : 0; };
+  // recording tap (plan 63 E12): the master mix as a MediaStream for MediaRecorder — cached,
+  // pre-reverb-rail (records what the buses carry; the room acoustic colors it via the rail's input)
+  var recDst = null;
+  API.recordTap = function () { if (!ensure()) return null; if (!recDst) { recDst = ctx.createMediaStreamDestination(); master.connect(recDst); } return recDst.stream; };
   API.resume = function () { if (ensure() && ctx.state === 'suspended') ctx.resume(); };
   API.state = function () { loadState(); return JSON.parse(JSON.stringify(state)); };
 

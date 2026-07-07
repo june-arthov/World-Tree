@@ -61,12 +61,13 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=6"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
-<script src="/farmforge/lib/audiobus.js?v=2"></script>
-<script src="/farmforge/lib/ear.js?v=3"></script>
+<script src="/farmforge/lib/audiobus.js?v=3"></script>
+<script src="/farmforge/lib/ear.js?v=4"></script>
 <script src="/farmforge/lib/audionode.js?v=1"></script>
 <script src="/farmforge/lib/voicemask.js?v=1"></script>
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/vizwave.js?v=1"></script>
+<script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=3"></script>
@@ -132,7 +133,7 @@
   function onMenu(id){ if(id==='voice')voiceToggle($('tools').querySelector('[data-t=voice]'));
     else if(id==='swim'&&handThrust&&handThrust.toggleUI)handThrust.toggleUI();
     else if(id==='recenter'){dolly.position.copy(spawn);vel.set(0,0,0);}
-    else if(id==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes,vizwave:{place:function(){var v=ensureVizw();return v&&v.place();}},voice:function(){return voice;},echohunt:function(){return echohunt;}});if(ear)ear.toggle();}
+    else if(id==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes,vizwave:{place:function(){var v=ensureVizw();return v&&v.place();}},recorder:function(){return recorder;},voice:function(){return voice;},echohunt:function(){return echohunt;}});if(ear)ear.toggle();}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='sparkle')sparkle();
     else if(id==='face'){
@@ -225,6 +226,9 @@
       send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
       listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
     return vizw;}
+  var recorder=null;
+  if(window.Recorder)recorder=Recorder.mount({toast:toast,name:MYNAME,voice:function(){return voice;},
+    send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}});
   var echohunt=null;
   if(window.Echohunt&&window.Audiobus)echohunt=Echohunt.mount({toast:toast,
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
