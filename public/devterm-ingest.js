@@ -109,7 +109,26 @@
     window.addEventListener('dragenter', function (e) { if (e.dataTransfer && Array.prototype.some.call(e.dataTransfer.types || [], function (t) { return t === 'Files'; })) { dc++; veil.classList.add('on'); } });
     window.addEventListener('dragover', function (e) { if (veil.classList.contains('on')) e.preventDefault(); });
     window.addEventListener('dragleave', function () { dc = Math.max(0, dc - 1); if (!dc) veil.classList.remove('on'); });
-    window.addEventListener('drop', function (e) { e.preventDefault(); dc = 0; veil.classList.remove('on'); var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) ingestFiles(fs); });
+    window.addEventListener('drop', function (e) {
+      e.preventDefault(); dc = 0; veil.classList.remove('on');
+      var items = e.dataTransfer && e.dataTransfer.items;
+      // FOLDER drag support: walk directory entries recursively (webkitGetAsEntry), bounded to 200
+      // files per drop; plain files fall through to the same lane
+      if (items && items.length && items[0].webkitGetAsEntry) {
+        var got = [], pending = 0, CAP = 200, capped = false;
+        var finish = function () { if (pending === 0) { if (capped) toast('⚠ folder drop capped at ' + CAP + ' files — zip the rest'); if (got.length) ingestFiles(got); } };
+        var walk = function (entry) {
+          if (got.length >= CAP) { capped = true; return; }
+          if (entry.isFile) { pending++; entry.file(function (f) { if (got.length < CAP) got.push(f); pending--; finish(); }, function () { pending--; finish(); }); }
+          else if (entry.isDirectory) { pending++; var rd = entry.createReader();
+            (function readAll() { rd.readEntries(function (es) { if (!es.length) { pending--; finish(); return; } es.forEach(walk); readAll(); }, function () { pending--; finish(); }); })(); }
+        };
+        for (var i = 0; i < items.length; i++) { var en = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry(); if (en) walk(en); }
+        if (pending === 0 && !got.length) { var fs0 = e.dataTransfer.files; if (fs0 && fs0.length) ingestFiles(fs0); }
+        return;
+      }
+      var fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) ingestFiles(fs);
+    });
 
     // right-click menu
     window.addEventListener('contextmenu', function (e) { if (e.shiftKey) return; e.preventDefault(); menu.style.left = Math.min(e.clientX, innerWidth - 200) + 'px'; menu.style.top = Math.min(e.clientY, innerHeight - 120) + 'px'; menu.classList.add('on'); });
