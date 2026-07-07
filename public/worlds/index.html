@@ -33,6 +33,7 @@
 <a id="back" href="/egg">🚪 the tree</a>
 <div id="hint">WASD + drag to look · scroll · space/c up-down · 🥽 VR</div>
 <div id="vrbtn">🥽 VR</div>
+<div id="mrbtn" title="passthrough (Quest)" style="position:fixed;right:100px;bottom:16px;z-index:9;display:none;cursor:pointer;background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;border-radius:14px;font-weight:900;padding:10px 14px;box-shadow:0 4px 0 #40208a;">🫧 Passthrough</div>
 <div id="abtns" style="position:fixed;right:14px;bottom:64px;z-index:9;display:none;flex-direction:column;gap:8px;">
   <button id="voicebtn" style="cursor:pointer;background:#101a2e;border:2px solid #3a5a80;color:#bfe9ff;border-radius:12px;font:800 13px system-ui;padding:9px 13px;">🎙 Voice</button>
   <button id="earbtn" style="cursor:pointer;background:#101a2e;border:2px solid #3a5a80;color:#bfe9ff;border-radius:12px;font:800 13px system-ui;padding:9px 13px;">👂 Ear</button>
@@ -207,6 +208,7 @@
     addEventListener('pointermove',function(e){if(!drag)return;dmoved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     $('vrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('vr');});
+    $('mrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('ar');});
     $('start').addEventListener('click',function(){
       var nv=($('namein').value||'').trim();if(nv){MYNAME=nv.slice(0,24);try{localStorage.setItem('ff_name',MYNAME);}catch(e){}}
       $('open').style.opacity='0';$('open').style.pointerEvents='none';
@@ -217,7 +219,7 @@
       $('abtns').style.display='flex';
       $('voicebtn').addEventListener('click',function(){if(voice)voice.toggle(this);else toast('voice unsupported');});
       $('earbtn').addEventListener('click',function(){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes,vizwave:vizw,recorder:function(){return recorder;},voice:function(){return voice;},echohunt:function(){return echohunt;}});if(ear)ear.toggle();});
-      xrmode.detect().then(function(s){if(s.vr)$('vrbtn').style.display='block';});
+      xrmode.detect().then(function(s){if(s.vr)$('vrbtn').style.display='block';if(s.ar)$('mrbtn').style.display='block';});
       setInterval(status,1200);
     });
     if($('namein'))$('namein').value=MYNAME;
