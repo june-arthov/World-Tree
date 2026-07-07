@@ -40,6 +40,19 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     } catch (e) { res.status(500).json({ error: 'write failed' }); }
   });
 
+  // Our Library (plan 63 E16): list the tribe's own uploaded AUDIO — loop seeds, mixes, tracks.
+  // The scape radio plays these as its FIRST station: sovereign music before external streams.
+  app.get('/api/public/uploads', (req, res) => {
+    try {
+      const files = fs.readdirSync(UPLOADS_DIR)
+        .filter(f => /\.(mp3|ogg|wav|m4a|webm|flac)$/i.test(f))
+        .map(f => { const st = fs.statSync(path.join(UPLOADS_DIR, f)); return { name: f, url: '/uploads/' + f, size: st.size, at: st.mtimeMs }; })
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 24);
+      res.json({ files });
+    } catch (e) { res.json({ files: [] }); }
+  });
+
   // Upload asset
   app.post('/api/assets', maxBodySize(100 * 1024 * 1024), uploadLimiter, (req, res) => {
     const { name, mime, dataBase64, category } = req.body || {};

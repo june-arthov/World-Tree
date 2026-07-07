@@ -52,6 +52,21 @@
     // waveform. link kept as the human source / error fallback.
     if (!stations.length) stations.push({ title:'Round Table — AETHER PUNK', src:'https://audiopipe.suno.ai/?item_id=90f5d113-121a-4846-b50f-d4a568431118&transport=bus', kind:'audio', cors:false, link:'https://suno.com/s/n7tZrd9YK1vV2D7h' });
     var idx = 0, playing = false;
+    // E16 sovereign radio: OUR LIBRARY first — the tribe's own uploads (loop seeds, mixes, tracks).
+    // Same-origin => cors:true => these tracks feed the analyser: REAL waveforms, unlike the CDN.
+    try {
+      fetch('/api/public/uploads').then(function(r){ return r.json(); }).then(function(j){
+        var libs = ((j && j.files) || []).map(function(f){
+          return { title:'🌳 ' + String(f.name).replace(/^\d+-/, '').replace(/\.[a-z0-9]+$/i, ''), src: f.url, kind:'audio', cors:true };
+        });
+        var have = {}; stations.forEach(function(st){ have[st.src] = 1; });
+        libs = libs.filter(function(st){ return !have[st.src]; });
+        if (!libs.length) return;
+        if (!playing) { Array.prototype.unshift.apply(stations, libs); idx = 0; try { refresh(); } catch(e){} try { load(0); } catch(e){} }
+        else Array.prototype.push.apply(stations, libs);
+        toast('🌳 library on air — ' + libs.length + ' of our own tracks');
+      }).catch(function(){});
+    } catch(e){}
 
     // ── audio/video element + Web Audio graph (crossOrigin set per-station in load(), NOT here) ──
     var media = document.createElement('audio'); media.loop = false; media.preload = 'none';
