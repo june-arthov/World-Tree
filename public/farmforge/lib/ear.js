@@ -59,6 +59,27 @@
       var spec = document.createElement('canvas'); spec.width = 256; spec.height = 34; panel.appendChild(spec);
       panel.appendChild(row('master'));
       AB.BUSES.forEach(function (b) { panel.appendChild(row(b)); });
+      // voice masks (E6): cycle 🎭 off/guardian/percy/echo on the live mic
+      if (opts.voice) {
+        var vr = document.createElement('div'); vr.className = 'ear-row'; vr.style.borderTop = '1px solid #20304a'; vr.style.paddingTop = '6px';
+        var vlab = document.createElement('span'); vlab.className = 'ear-lab'; vlab.textContent = '🎭 mask';
+        var vb = document.createElement('button'); vb.className = 'ear-mute';
+        var curMask = function () { var v = opts.voice(); return (v && v.mask) ? v.mask() : 'off'; };
+        vb.textContent = curMask();
+        vb.onclick = function () {
+          var v = opts.voice(); if (!v || !v.setMask || !root.Voicemask) return;
+          var Ms = root.Voicemask.MASKS, nx = Ms[(Ms.indexOf(curMask()) + 1) % Ms.length];
+          vb.textContent = v.setMask(nx);
+        };
+        vr.appendChild(vlab); vr.appendChild(vb); panel.appendChild(vr);
+      }
+      // echo hunt (E9): the first audio game
+      if (opts.echohunt) {
+        var gr = document.createElement('div'); gr.className = 'ear-row';
+        var gb = document.createElement('button'); gb.className = 'ear-mute'; gb.textContent = '🎯 echo hunt';
+        gb.onclick = function () { var h = opts.echohunt(); if (!h) return; if (h.active()) h.stop(); else h.start(); };
+        gr.appendChild(gb); panel.appendChild(gr);
+      }
       // world section (plan 63 E3/E4): place sound + reverb-zone tools when an Audionode engine is mounted
       if (opts.audionode) {
         var w = document.createElement('div'); w.className = 'ear-row'; w.style.borderTop = '1px solid #20304a'; w.style.paddingTop = '6px';

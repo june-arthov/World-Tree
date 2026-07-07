@@ -65,10 +65,31 @@
       for (var pid in pcs){ var e = pcs[pid]; if (e.vsender){ try { e.pc.removeTrack(e.vsender); } catch(_){} e.vsender = null; reneg(pid); } }
     }
 
+    // 🎭 voice masks (plan 63 E6): a Voicemask chain between mic and the outgoing track; switching
+    // masks mid-call is a sender replaceTrack (no renegotiation). Null-guarded — no Voicemask lib,
+    // no masks, voice unchanged.
+    var maskName = 'off', masked = null;
+    function outStream(){ return (masked && masked.stream) || localStream; }
+    function applyMask(){
+      if (masked){ try { masked.dispose(); } catch(_){} masked = null; }
+      if (localStream && root.Voicemask && root.Voicemask.isReal(maskName)){
+        var mctx = (root.Audiobus && root.Audiobus.ctx()) || audioCtx;
+        if (mctx) masked = root.Voicemask.apply(mctx, localStream, maskName);
+      }
+      var os = outStream(); var t = os && os.getAudioTracks()[0]; if (!t) return;
+      for (var pid in pcs){ try { pcs[pid].pc.getSenders().forEach(function(sn){ if (sn.track && sn.track.kind === 'audio') sn.replaceTrack(t); }); } catch(_){} }
+    }
+    function setMask(name){
+      maskName = (root.Voicemask && root.Voicemask.MASKS.indexOf(name) >= 0) ? name : 'off';
+      if (voiceOn) applyMask();
+      return maskName;
+    }
+
     function pcFor(pid, init){
       if (pcs[pid]) return pcs[pid].pc;
       var pc = new RTCPeerConnection(ICE); pcs[pid] = { pc:pc, panner:null, audio:null };
-      if (localStream) localStream.getTracks().forEach(function(t){ pc.addTrack(t, localStream); });
+      var _os = outStream();
+      if (_os) _os.getAudioTracks().forEach(function(t){ pc.addTrack(t, _os); });
       if (localVideoTrack){ try { pcs[pid].vsender = pc.addTrack(localVideoTrack, localStream || new MediaStream([localVideoTrack])); } catch(_){} }
       pc.onicecandidate = function(e){ if (e.candidate) send({ type:'voice-ice', to:pid, candidate:e.candidate }); };
       pc.ontrack = function(e){
@@ -103,9 +124,9 @@
       delete pcs[pid]; }
 
     function toggle(btn){
-      if (voiceOn){ voiceOn = false; if (btn) btn.classList.remove('on'); send({ type:'voice-leave' }); for (var id in pcs) closePc(id); if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } toast('🎙 off'); return; }
+      if (voiceOn){ voiceOn = false; if (btn) btn.classList.remove('on'); send({ type:'voice-leave' }); for (var id in pcs) closePc(id); if (masked){ try { masked.dispose(); } catch(_){} masked = null; } if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } toast('🎙 off'); return; }
       if (!caps.mic || !caps.rtc){ toast('voice unsupported'); return; }
-      navigator.mediaDevices.getUserMedia({ audio:true }).then(function(s){ localStream = s; voiceOn = true; if (btn) btn.classList.add('on'); if (audioCtx && audioCtx.resume) audioCtx.resume(); send({ type:'voice-join' }); if (chime && chime.ping) chime.ping(); toast('🎙 voice on'); }).catch(function(){ toast('mic denied'); });
+      navigator.mediaDevices.getUserMedia({ audio:true }).then(function(s){ localStream = s; voiceOn = true; if (maskName !== 'off') applyMask(); if (btn) btn.classList.add('on'); if (audioCtx && audioCtx.resume) audioCtx.resume(); send({ type:'voice-join' }); if (chime && chime.ping) chime.ping(); toast('🎙 voice on'); }).catch(function(){ toast('mic denied'); });
     }
 
     function handle(d){
@@ -137,9 +158,9 @@
     }
 
     function links(){ var n = 0; for (var k in pcs) n++; return n; }
-    function stop(){ for (var id in pcs) closePc(id); if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } voiceOn = false; }
+    function stop(){ for (var id in pcs) closePc(id); if (masked){ try { masked.dispose(); } catch(_){} masked = null; } if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } voiceOn = false; }
 
-    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack };
+    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; } };
   }
 
   var API = { mount: mount, isVoiceMsg: isVoiceMsg };

@@ -62,9 +62,11 @@
 <script src="/farmforge/lib/net.js?v=6"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=2"></script>
-<script src="/farmforge/lib/ear.js?v=2"></script>
+<script src="/farmforge/lib/ear.js?v=3"></script>
 <script src="/farmforge/lib/audionode.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=3"></script>
+<script src="/farmforge/lib/voicemask.js?v=1"></script>
+<script src="/farmforge/lib/echohunt.js?v=1"></script>
+<script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=3"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
@@ -129,7 +131,7 @@
   function onMenu(id){ if(id==='voice')voiceToggle($('tools').querySelector('[data-t=voice]'));
     else if(id==='swim'&&handThrust&&handThrust.toggleUI)handThrust.toggleUI();
     else if(id==='recenter'){dolly.position.copy(spawn);vel.set(0,0,0);}
-    else if(id==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes});if(ear)ear.toggle();}
+    else if(id==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes,voice:function(){return voice;},echohunt:function(){return echohunt;}});if(ear)ear.toggle();}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='sparkle')sparkle();
     else if(id==='face'){
@@ -177,7 +179,7 @@
     if(handThrust)handThrust.update(dt);
     sendMove(dt);interp(dt);updateSpatialAudio();
     if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();
-    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(anodes)anodes.update();
+    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(anodes)anodes.update();if(echohunt)echohunt.update();
     for(var s=sparkles.length-1;s>=0;s--){var sp=sparkles[s];sp.position.addScaledVector(sp.userData.v,dt);sp.userData.v.y-=dt*4;sp.userData.life-=dt;if(sp.userData.life<=0){scene.remove(sp);sparkles.splice(s,1);}}
     renderer.render(scene,camera);}
 
@@ -215,6 +217,9 @@
       var v=document.createElement('video');v.srcObject=stream;v.autoplay=true;v.muted=true;v.playsInline=true;v.play().catch(function(){});var vt=new THREE.VideoTexture(v);p._facev=v;Avatar.setFace(THREE,p,vt,1);v.onloadedmetadata=function(){Avatar.setFace(THREE,p,vt,(v.videoWidth/v.videoHeight)||1);};}});
   if(window.Audionode&&window.Audiobus)anodes=Audionode.mount(THREE,{scape:SCAPE,roomPreset:'dry',toast:toast,
     send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
+    listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
+  var echohunt=null;
+  if(window.Echohunt&&window.Audiobus)echohunt=Echohunt.mount({toast:toast,
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
   function voiceToggle(btn){if(voice)voice.toggle(btn);else toast('voice unsupported');}
   function handleVoice(d){if(voice)voice.handle(d);}
