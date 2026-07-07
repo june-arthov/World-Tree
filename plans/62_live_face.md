@@ -55,3 +55,19 @@ watching indicator** (see who has cam on, the audio-roster's video sibling — p
 Bounds: sovereign (P2P now, self-host SFU later — never Twilio); camera opt-in + consent indicator; reuse
 voice.js/avatar.js (no new backend, no protocol fork); r128; WebRTC media changes 2-client verified before
 prod. Ties [[web-vr-ui-rnd]] (presence), [[dojo-experience]] (spatial voice), plan 61 (audiocheck sibling).
+
+
+## Face-effects layer (deep-research: bg-removal + alpha frame)
+Mark: alpha frame the face (soft gaussian round-window transparency) + auto-remove background/body.
+Findings:
+- **Alpha frame** — a canvas/shader **radial soft-alpha** (opaque center -> feathered transparent edge) on
+  the face texture = the round window. Cheap, local, no ML. (three.js VignetteShader is the reference.)
+- **Background/body removal** — **MediaPipe Selfie Segmentation** (@mediapipe/selfie_segmentation, jsdelivr
+  CDN, MobileNetV3, powers Google Meet): client-side, real-time, per-frame mask -> alpha out the bg. Apache-2.
+  Reference pipeline: **Volcomix/virtual-background** (WebGL2 + GLSL + WASM TFLite). Sovereign: runs IN the
+  browser, no data leaves; REFUSE cloud bg-removal APIs.
+SHIPPED in facecam v2: effect pipeline 'raw' / 'frame' (radial soft-alpha window) / 'cutout' (MediaPipe
+selfie-seg, on-demand load, falls back to 'frame' if blocked); processing canvas -> CanvasTexture; self-
+preview PiP with ✨ effect-cycle + ✕ off = the user access/enable UX. Pure softAlpha/EFFECTS tested.
+UX next: expose the toggle+effects in /roundtable + the avatar face-plane (stone 2) so peers see the framed
+face. Sources: MediaPipe selfie_segmentation, Volcomix/virtual-background, three.js VignetteShader/VideoTexture.
