@@ -290,6 +290,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         // the whole event loop for seconds on every join and tripled heap usage.
         ws.send(JSON.stringify({ type: 'room-joined', room: { ...room, password: undefined }, scene: null, players: roomPlayers[slug].filter(p => p.id !== ws._id), yourId: ws._id }));
         broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
+        if (ctx.onRoomJoin) { try { ctx.onRoomJoin(slug, ws._playerData); } catch (e) { /* Percy must never break a join */ } }
         // SF3: replay persisted kinded objects (wishes/nodes/media/lights) to the joiner only,
         // as `add` — clients route them through onObject and filter by scape. Survives reload.
         try {

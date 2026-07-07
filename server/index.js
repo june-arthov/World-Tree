@@ -248,6 +248,7 @@ app.post('/api/auth/login', (req, res) => {
 require('./services/system')(app);
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
+const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
 require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
@@ -339,6 +340,7 @@ wss.on('connection', (ws, req) => {
       var agentResult = (agentRoomHooks && agentRoomHooks.onRoomChat) ? agentRoomHooks.onRoomChat(slug, playerData, text) : null;
       return merlinResult || aiResult || agentResult;
     },
+    onRoomJoin: percyWake.onRoomJoin,
     saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,
     wsIdCounter
   });

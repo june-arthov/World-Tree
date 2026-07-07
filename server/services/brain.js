@@ -58,6 +58,17 @@ module.exports = function (app) {
     Object.keys(custom).forEach(function (k) { o[k] = { glyph: (custom[k] && custom[k].glyph) || '●', system: (custom[k] && custom[k].system) || '', builtin: false }; });
     return o;
   }
+  // per-persona credentials: LLM_KEY_PERCY / LLM_MODEL_PERCY / LLM_BASE_URL_PERCY in .env give an
+  // agent its OWN key+model (attributable + revocable + balance-capped) without a second harness.
+  function cfgFor(persona) {
+    const P = String(persona || '').toUpperCase().replace(/[^A-Z0-9]/g, '_');
+    return {
+      base: (process.env['LLM_BASE_URL_' + P] || cfg.base || '').replace(/\/$/, ''),
+      key: process.env['LLM_KEY_' + P] || cfg.key,
+      model: process.env['LLM_MODEL_' + P] || cfg.model,
+      own: !!process.env['LLM_KEY_' + P],
+    };
+  }
   function systemFor(p) { const all = personas(); return (all[p] && all[p].system) || BUILTIN.default.system; }
   function persistEnv(updates) {
     let txt = ''; try { txt = fs.readFileSync(ENV_PATH, 'utf8'); } catch (e) {}
@@ -78,14 +89,15 @@ module.exports = function (app) {
       req.on('error', function () { resolve([]); }); req.on('timeout', function () { req.destroy(); resolve([]); }); req.end();
     });
   }
-  function callLLM(system, user, temperature, maxTokens) {
+  function callLLM(system, user, temperature, maxTokens, o) {
+    o = o || cfg;
     return new Promise(function (resolve, reject) {
-      if (!cfg.base || !cfg.key) { reject(new Error('no-endpoint')); return; }
-      let url; try { url = new URL(cfg.base + '/chat/completions'); } catch (e) { reject(new Error('bad-base-url')); return; }
+      if (!o.base || !o.key) { reject(new Error('no-endpoint')); return; }
+      let url; try { url = new URL(o.base + '/chat/completions'); } catch (e) { reject(new Error('bad-base-url')); return; }
       const lib = url.protocol === 'https:' ? https : http;
-      const payload = JSON.stringify({ model: cfg.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: Math.max(32, Math.min(4000, maxTokens || cfg.maxTokens)), temperature: Math.max(0, Math.min(2, temperature == null ? cfg.temperature : temperature)) });
+      const payload = JSON.stringify({ model: o.model, messages: [{ role: 'system', content: system }, { role: 'user', content: user }], max_tokens: Math.max(32, Math.min(4000, maxTokens || cfg.maxTokens)), temperature: Math.max(0, Math.min(2, temperature == null ? cfg.temperature : temperature)) });
       const req = lib.request({ hostname: url.hostname, port: url.port || (url.protocol === 'https:' ? 443 : 80), path: url.pathname + (url.search || ''), method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key, 'Content-Length': Buffer.byteLength(payload) }, timeout: 45000 }, function (r) {
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + o.key, 'Content-Length': Buffer.byteLength(payload) }, timeout: 45000 }, function (r) {
         let b = ''; r.on('data', function (c) { b += c; }); r.on('end', function () {
           try { const j = JSON.parse(b); const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content; if (t) resolve({ text: String(t).trim(), usage: (j && j.usage) || null }); else reject(new Error((j && j.error && j.error.message) || 'bad-response')); } catch (e) { reject(e); }
         });
@@ -101,10 +113,11 @@ module.exports = function (app) {
     const system = systemFor(body.persona);
     if (!text) return res.status(400).json({ error: 'text required' });
     const who = String(body.persona || 'default').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'default';
+    const pcfg = cfgFor(who);
     recall(text).then(function (notes) {
       const ground = notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)';
-      callLLM(system + '\n\n' + ground, text, body.temperature, body.maxTokens)
-        .then(function (r) { recordUsage(who, r.usage, true); res.json({ text: r.text, model: cfg.model, brain: 'llm', grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
+      callLLM(system + '\n\n' + ground, text, body.temperature, body.maxTokens, pcfg)
+        .then(function (r) { recordUsage(who, r.usage, true); res.json({ text: r.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
           if (e.message !== 'no-endpoint') recordUsage(who, null, false);   // attempted LLM call that failed; keyless fallback costs nothing
           res.json({ brain: 'fallback', reason: e.message, model: null,
@@ -120,7 +133,7 @@ module.exports = function (app) {
     const all = personas();
     res.json({ wired: !!(cfg.base && cfg.key), model: (cfg.base && cfg.key) ? cfg.model : null, endpoint: host || null,
       temperature: cfg.temperature, maxTokens: cfg.maxTokens, base: cfg.base || null,
-      personas: Object.keys(all).map(function (k) { return { name: k, glyph: all[k].glyph, builtin: all[k].builtin }; }) });
+      personas: Object.keys(all).map(function (k) { const pc = cfgFor(k); return { name: k, glyph: all[k].glyph, builtin: all[k].builtin, ownKey: pc.own, model: pc.own ? pc.model : undefined }; }) });
   });
 
   // ── usage ledger (public read — counts only, no content/keys). "is Percy eating tokens?" = one curl ──
