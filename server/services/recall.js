@@ -8,11 +8,21 @@ const path = require('path');
 module.exports = function (app) {
   const ROOT = '/root/dashboard_v3';
   const MEM = '/root/.claude/projects/-root-dashboard-v3/memory';
+  // [dir, base, recurse?] — recurse walks nested .md (bounded), skipping code/asset/log dirs
   const SOURCES = [[MEM, 'memory'], [path.join(ROOT, 'rnd'), 'rnd'], [path.join(ROOT, 'plans'), 'plan'],
-    ['/root/percy-soul', 'percy-soul'],
-    ['/root/percy-condensed/rnd/notes', 'percy-lore'],        // Percy's session notes
-    ['/root/percy-condensed/rnd/experiments', 'percy-lore'],  // his experiments
-    ['/root/percy-condensed/rnd/scaffolds', 'percy-lore']];   // his scaffolds/visions
+    ['/root/percy-soul', 'percy-soul'],                         // top-level master docs
+    ['/root/percy-condensed', 'percy-lore', true],             // digest + rnd notes/experiments/scaffolds
+    ['/root/percy-soul/docs', 'percy-doc', true]];             // his mythos / guides / research
+  const SKIP = { node_modules: 1, '.git': 1, snapshots: 1, logs: 1, assets: 1, dist: 1, build: 1 };
+  function collect(dir, recurse, depth) {
+    var res = [], ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return res; }
+    for (var i = 0; i < ents.length; i++) { var e = ents[i]; if (e.name[0] === '.' || SKIP[e.name]) continue;
+      var full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (recurse && depth < 4) res = res.concat(collect(full, recurse, depth + 1)); }
+      else if (e.name.endsWith('.md') && e.name !== 'MEMORY.md') res.push(full);
+    }
+    return res;
+  }
 
   function front(md) { const o = {}; const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(md || ''); if (m) for (const line of m[1].split('\n')) { const mm = /^\s*([a-zA-Z_]+):\s*(.*)$/.exec(line); if (mm && mm[2]) o[mm[1]] = mm[2].replace(/^["']|["']$/g, '').trim(); } return o; }
   function links(t) { return [...String(t || '').matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1].split('|')[0].trim().toLowerCase()); }
@@ -20,14 +30,16 @@ module.exports = function (app) {
 
   let DOCS = [], builtAt = 0;
   function buildIndex() {
-    const out = [];
-    for (const [dir, base] of SOURCES) {
-      let files = []; try { files = fs.readdirSync(dir); } catch (e) { continue; }
-      for (const f of files) {
-        if (!f.endsWith('.md') || f === 'MEMORY.md') continue;
-        let body = ''; try { body = fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) { continue; }
+    const out = [], seen = {};
+    for (const src of SOURCES) {
+      const dir = src[0], base = src[1], recurse = !!src[2];
+      const files = collect(dir, recurse, 0);
+      for (const full of files) {
+        if (seen[full]) continue; seen[full] = 1;
+        let body = ''; try { body = fs.readFileSync(full, 'utf8'); } catch (e) { continue; }
         const fm = front(body);
         const h1 = (/^#\s+(.+)$/m.exec(body) || [])[1];
+        const f = path.basename(full);
         out.push({ id: slug(fm.name || f), kind: fm.type || base, title: fm.name || h1 || slug(f), desc: fm.description || '', text: body.toLowerCase(), links: links(body) });
       }
     }
