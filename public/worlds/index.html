@@ -105,7 +105,7 @@
       var sc=(d.scenes||[]).find(function(s){return String(s.id).toLowerCase()===SCENE_ID;})||(d.scenes||[])[0];
       if(!sc){toast('no scenes published yet');return;}
       SCENE_ID=String(sc.id).toLowerCase();SCAPE='world-'+SCENE_ID;
-      open(sc.url,sc.name||sc.id);
+      open(sc.url||sc.glb_url,sc.name||sc.id);   // forge entries may carry glb_url only
     }).catch(function(){toast('scene list unreachable');});
   }
 

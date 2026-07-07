@@ -116,13 +116,26 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
-  if (req.path.startsWith("/api/forge")) return next();   // forge drop lane — bounded (size/magic/rate caps in forge-ingest.js), like /api/deploy
+  if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
+    if (req.method === "POST" && req.path === "/api/forge/upload") {
+      const fIp = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
+      const now = Date.now();
+      global.__forgeRate = global.__forgeRate || {};
+      const bucket = (global.__forgeRate[fIp] = (global.__forgeRate[fIp] || []).filter(t => now - t < 3600e3));
+      if (bucket.length >= 20) return res.status(429).json({ error: "forge rate limit: 20 uploads/hour" });
+      const len = parseInt(req.headers["content-length"] || "0", 10);
+      if (len > 100 * 1024 * 1024) return res.status(413).json({ error: "too large (100MB cap)" });
+      bucket.push(now);
+    }
+    return next();
+  }
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
   if (req.path === "/api/worldstate") return next();
   if (req.path.startsWith("/api/scenestate")) return next();  // plan 61: read-only unified scene state + hash       // TB1: read-only situational awareness (PII/path/secret-free)
   if (req.path === "/api/ingest/log") return next();            // plan 60: public read of the ingest provenance ledger
+  if (req.path.startsWith("/api/transcribe")) return next();    // sovereign ears — bounded (10MB, 12/hr/IP in transcribe.js); your own mic audio, transcribed on OUR box, deleted after
   if (req.path === "/api/deploy/incoming" || req.path === "/api/deploy/dropzone" || req.path === "/api/deploy/sandbox" || req.path === "/api/deploy/propose" || req.path === "/api/deploy/proposals" || req.path === "/api/deploy/task" || req.path === "/api/deploy/tasks") return next(); // TB2/TB3/TB4/TB5: bounded drop + parse-check + code-proposal + daemon task-queue (auto-promote scoped to /dropzone); /api/deploy/promote stays owner-auth
   if (req.path.startsWith("/api/percy")) return next();
   if (req.path.startsWith("/api/public")) return next();
@@ -264,7 +277,8 @@ const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, bro
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
-require("./services/forge-ingest")(app);         // /api/forge contract — thin wrapper over scenes.json + ledger (Merlin forge-workshop F1.3, reconciled)
+require("./services/forge-ingest")(app);         // /api/forge — MERLIN OWNS this file (rails live in the auth-gate above)
+require("./services/transcribe")(app);           // sovereign ears — offline Vosk STT (plan 63 E14); replaces Google-cloud webkitSpeechRecognition
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
