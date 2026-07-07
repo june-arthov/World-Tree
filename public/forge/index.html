@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚒️ Forge — xibudojo Workshop</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#05060a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
+  #c{position:fixed;inset:0}
+
+  /* Top bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;background:rgba(13,17,23,.92);border-bottom:1px solid #21262d;padding:8px 14px;display:flex;align-items:center;gap:12px;backdrop-filter:blur(12px);font-size:12px}
+  #topbar .logo{color:#f5792a;font-weight:700;font-size:15px;text-decoration:none}
+  #topbar .logo span{color:#58a6ff;font-weight:400}
+  #topbar .breadcrumb{color:#484f58;font-size:11px}
+  #topbar .breadcrumb a{color:#58a6ff;text-decoration:none}
+  #topbar .breadcrumb a:hover{color:#79c0ff}
+  #topbar .actions{margin-left:auto;display:flex;gap:6px}
+  #topbar button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px;font-family:inherit;transition:all .15s}
+  #topbar button:hover{background:#30363d}
+  #topbar button.primary{background:#f5792a;border-color:#f5792a;color:#fff}
+  #topbar button.primary:hover{background:#ff8c42}
+
+  /* Scene info overlay */
+  #info{position:fixed;top:50px;left:12px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:10px 14px;font-size:11px;color:#8b949e;max-width:240px;backdrop-filter:blur(8px)}
+  #info h2{font-size:13px;color:#e6edf3;margin-bottom:4px}
+  #info .stat{display:flex;justify-content:space-between;padding:2px 0}
+  #info .stat .val{color:#58a6ff;font-family:'JetBrains Mono',monospace}
+
+  /* Wishlist button */
+  #wish-btn{position:fixed;top:50px;right:12px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
+  #wish-btn:hover{background:#f5792a;border-color:#f5792a;color:#fff}
+
+  /* Bottom toolbar */
+  #toolbar{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;padding:8px 16px;display:flex;gap:6px;backdrop-filter:blur(12px)}
+  #toolbar button{background:transparent;color:#8b949e;border:1px solid transparent;border-radius:6px;width:36px;height:36px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+  #toolbar button:hover{background:#21262d;color:#c9d1d9;border-color:#30363d}
+  #toolbar button.active{background:#f5792a;color:#fff;border-color:#f5792a}
+  #toolbar .sep{width:1px;background:#21262d;margin:0 4px}
+
+  /* Loading */
+  #loading{position:fixed;inset:0;z-index:100;background:#05060a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+  #loading .spinner{width:40px;height:40px;border:3px solid #21262d;border-top-color:#f5792a;border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #loading p{color:#484f58;font-size:12px}
+
+  /* Toast */
+  #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(13,17,23,.92);border:1px solid #f5792a;color:#e6edf3;padding:8px 16px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="loading"><div class="spinner"></div><p>Forging scene...</p></div>
+
+<div id="topbar">
+  <a href="/forge/" class="logo">⚒️ Forge <span>Workshop</span></a>
+  <div class="breadcrumb">
+    <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Loading...</span>
+  </div>
+  <div class="actions">
+    <button onclick="resetView()">🔄 Reset</button>
+    <button onclick="toggleWireframe()">🔲 Wire</button>
+    <button onclick="location.href=location.origin+'/supersplat/'">◈ Splats</button>
+    <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
+  </div>
+</div>
+
+<div id="info">
+  <h2 id="info-name">—</h2>
+  <div class="stat"><span>Meshes</span><span class="val" id="info-meshes">—</span></div>
+  <div class="stat"><span>Materials</span><span class="val" id="info-mats">—</span></div>
+  <div class="stat"><span>Triangles</span><span class="val" id="info-tris">—</span></div>
+  <div class="stat"><span>Size</span><span class="val" id="info-size">—</span></div>
+</div>
+
+<div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
+
+<div id="toolbar">
+  <button id="btn-select" class="active" title="Select (Q)" onclick="setTool('select')">☝</button>
+  <button id="btn-pan" title="Pan (W)" onclick="setTool('pan')">✋</button>
+  <button id="btn-orbit" title="Orbit (E)" onclick="setTool('orbit')">↻</button>
+  <div class="sep"></div>
+  <button title="Top view" onclick="setView('top')">⬆</button>
+  <button title="Front view" onclick="setView('front')">⬛</button>
+  <button title="Right view" onclick="setView('right')">▶</button>
+</div>
+
+<div id="toast"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+// ─── Scene setup ──────────────────────────
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x08090a);
+scene.fog = new THREE.Fog(0x08090a, 20, 80);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 200);
+camera.position.set(5, 4, 8);
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+// ─── Lighting ─────────────────────────────
+scene.add(new THREE.AmbientLight(0x404060, 0.6));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.5);
+sun.position.set(8, 12, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 60;
+sun.shadow.camera.left = -15;
+sun.shadow.camera.right = 15;
+sun.shadow.camera.top = 15;
+sun.shadow.camera.bottom = -15;
+scene.add(sun);
+
+const fill = new THREE.DirectionalLight(0x8899cc, 0.8);
+fill.position.set(-3, 2, -4);
+scene.add(fill);
+
+// ─── Ground grid ──────────────────────────
+const grid = new THREE.GridHelper(20, 20, 0x30363d, 0x161b22);
+scene.add(grid);
+
+// ─── Controls ─────────────────────────────
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.set(0, 1, 0);
+
+// ─── Tools ────────────────────────────────
+let currentTool = 'orbit';
+window.setTool = function(tool) {
+  currentTool = tool;
+  document.querySelectorAll('#toolbar button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn-' + tool)?.classList.add('active');
+  if (tool === 'select') { controls.enableRotate = true; controls.enablePan = true; }
+  if (tool === 'pan') { controls.enableRotate = false; controls.enablePan = true; }
+  if (tool === 'orbit') { controls.enableRotate = true; controls.enablePan = false; }
+};
+
+window.setView = function(v) {
+  const positions = { top: [0,8,0.1], front: [0,2,8], right: [8,2,0] };
+  const p = positions[v] || [5,4,8];
+  camera.position.set(...p);
+  controls.target.set(0, 1, 0);
+  controls.update();
+};
+
+let wireframe = false;
+window.toggleWireframe = function() {
+  wireframe = !wireframe;
+  scene.traverse(c => { if (c.isMesh) c.material.wireframe = wireframe; });
+  toast(wireframe ? 'Wireframe ON' : 'Wireframe OFF');
+};
+
+window.resetView = function() {
+  camera.position.set(5,4,8);
+  controls.target.set(0,1,0);
+  controls.update();
+};
+
+// ─── Toast ────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ─── Wishlist ─────────────────────────────
+window.wish = function() {
+  const sid = new URLSearchParams(location.search).get('scene') || '';
+  const t = prompt('★ a wish for this scene / the forge:', '');
+  if (!t || !t.trim()) return;
+  const btn = document.getElementById('wish-btn');
+  btn.textContent = '⭐'; btn.style.color = '#d29922';
+  fetch('/api/wishlist', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    // the wishlist API requires `text`; context = the origin circuitry so the tree can route it
+    body: JSON.stringify({ agent:'forge', source:'forge', text: t.trim().slice(0,300),
+      context: { origin:'forge', scape: sid || 'forge', ui:'wish-btn' } })
+  }).then(r=>r.json()).then(j=>toast(j && j.success ? '★ wish planted on the tree' : 'wish failed')).catch(()=>toast('wish failed'));
+};
+
+// ─── Load scene ───────────────────────────
+const params = new URLSearchParams(location.search);
+const sceneId = params.get('scene');
+
+if (sceneId) {
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/libs/draco/');
+  const loader = new GLTFLoader();
+  loader.setDRACOLoader(dracoLoader);
+
+  // resolve the real GLB path from the index first — legacy scenes are FLAT (/scenes/<id>.glb),
+  // forge-pipeline scenes may be nested (/scenes/<id>/scene.glb); try index url, then both layouts
+  let sceneMeta = null;
+  const tryLoad = (candidates) => new Promise((resolve, reject) => {
+    const next = () => {
+      const u = candidates.shift();
+      if (!u) return reject(new Error('scene not found in any layout'));
+      loader.load(u, resolve, (p) => {
+        if (p.total) document.getElementById('loading').querySelector('p').textContent = 'Loading... ' + Math.round(p.loaded/p.total*100) + '%';
+      }, next);
+    };
+    next();
+  });
+  fetch('/api/forge/scene/' + sceneId).then(r => r.ok ? r.json() : null).catch(() => null).then(meta => {
+    sceneMeta = meta;
+    const candidates = [];
+    if (meta && (meta.url || meta.glb_url)) candidates.push(meta.url || meta.glb_url);
+    candidates.push('/scenes/' + sceneId + '.glb', '/scenes/' + sceneId + '/scene.glb');
+    return tryLoad([...new Set(candidates)]);
+  }).then((gltf) => {
+    const model = gltf.scene;
+    model.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+    scene.add(model);
+
+    // Auto-center
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    model.position.sub(center);
+    controls.target.set(0, size.y / 2, 0);
+
+    // Update info
+    let meshes = 0, tris = 0;
+    model.traverse(c => { if (c.isMesh) { meshes++; tris += c.geometry.index ? c.geometry.index.count / 3 : c.geometry.attributes.position.count / 3; } });
+    document.getElementById('info-meshes').textContent = meshes;
+    document.getElementById('info-mats').textContent = '—';
+    document.getElementById('info-tris').textContent = Math.round(tris).toLocaleString();
+
+    // metadata from the index (already fetched during resolution)
+    const data = sceneMeta || {};
+    document.getElementById('scene-name').textContent = data.name || sceneId;
+    document.getElementById('info-name').textContent = data.name || sceneId;
+    if (data.stats) {
+      document.getElementById('info-mats').textContent = data.stats.materials || '—';
+      document.getElementById('info-meshes').textContent = data.stats.meshes || meshes;
+    }
+    // size may be numeric bytes (forge pipeline) or a preformatted string (legacy stats.size)
+    document.getElementById('info-size').textContent = (typeof data.size === 'number') ? (data.size/1048576).toFixed(1) + ' MB' : ((data.stats && data.stats.size) || '—');
+
+    document.getElementById('loading').style.display = 'none';
+    toast('Scene forged ⚒️');
+  }).catch((err) => {
+    document.getElementById('loading').innerHTML = '<p style="color:#f85149">❌ Failed to load scene</p><p style="color:#484f58;margin-top:8px">' + err.message + '</p>';
+  });
+} else {
+  document.getElementById('loading').innerHTML = '<div style="font-size:48px;margin-bottom:12px">⚒️</div><h2 style="color:#e6edf3;margin-bottom:8px">Forge Workshop</h2><p style="color:#8b949e;margin-bottom:4px">No scene selected</p><a href="/blenderz/gallery/" style="color:#58a6ff;font-size:13px">Browse Gallery →</a>';
+}
+
+// ─── Render loop ──────────────────────────
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Keyboard shortcuts
+window.addEventListener('keydown', e => {
+  switch(e.key.toLowerCase()) {
+    case 'q': setTool('select'); break;
+    case 'w': setTool('pan'); break;
+    case 'e': setTool('orbit'); break;
+    case 'f': resetView(); break;
+    case 'g': toggleWireframe(); break;
+    case 't': setView('top'); break;
+  }
+});
+</script>
+</body>
+</html>
