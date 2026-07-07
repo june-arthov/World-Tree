@@ -4,13 +4,13 @@
  *   node tools/glbperf.mjs <glb-url>
  */
 import puppeteer from 'puppeteer-core';
-const CHROME = process.env.CHROME || '/usr/bin/chromium';
+import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
+const CHROME = resolveChrome();   // Chrome-for-Testing; Debian chromium 150 SIGTRAPs headless (see tools/browser.mjs)
 const GLB = process.argv[2] || 'https://xibudojo.com/scenes/bleevr_push.glb';
 
 const browser = await puppeteer.launch({
-  executablePath: CHROME, headless: 'new',
-  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
-    '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'],
+  executablePath: CHROME, headless: true,
+  args: HEADLESS_ARGS,
 });
 try {
   const page = await browser.newPage();

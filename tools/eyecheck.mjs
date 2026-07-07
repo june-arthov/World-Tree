@@ -16,12 +16,15 @@
  */
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
-const CHROME = process.env.CHROME || '/usr/bin/chromium';
+const CHROME = resolveChrome();   // Chrome-for-Testing; Debian chromium 150 SIGTRAPs headless (see tools/browser.mjs)
 const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
 // every three.js scape under public/ (loads three.min.js); `all` or no-arg sweeps them all
 const DOM_OK = ['voices', 'myscape', 'command'];   // 2D DOM pages (no 3D canvas) — pass on console-clean
+// vrlab is NOT in the default sweep: its tower builds slower than the 8s sample window on
+// swiftshader (△0 false-FAIL); tools/facecheck.mjs covers it end-to-end (boot+MP+voice+face).
 const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater', 'devfield'];
 const argv = process.argv.slice(2).filter(a => a !== 'all');
 const SCAPES = argv.length ? argv : ALL;
@@ -94,9 +97,8 @@ async function checkScape(browser, scape) {
 
 (async () => {
   const launchOpts = {
-    executablePath: CHROME, headless: 'new',
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
-      '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'],
+    executablePath: CHROME, headless: true,
+    args: HEADLESS_ARGS,
   };
   // launch with one retry — a transient protocol/launch timeout (the flakiness) self-heals on retry.
   let browser = null;
