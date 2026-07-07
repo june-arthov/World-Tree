@@ -12,6 +12,7 @@ import puppeteer from 'puppeteer-core';
 import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
+const SCAPE = process.env.SCAPE || 'vrlab';   // any scape on the shared spine (#start/#roster/[data-t=face]): vrlab, roundtable, …
 const CHROME = resolveChrome();   // Chrome-for-Testing; Debian chromium 150 SIGTRAPs headless (see tools/browser.mjs)
 
 console.log('facecheck: launching', CHROME);
@@ -22,7 +23,8 @@ const browser = await puppeteer.launch({
     '--autoplay-policy=no-user-gesture-required']),
 });
 
-const IGNORE = [/favicon/i, /AudioContext was not allowed/i, /play\(\) request/i, /NotAllowedError/i, /Failed to load resource/i];
+const IGNORE = [/favicon/i, /AudioContext was not allowed/i, /play\(\) request/i, /NotAllowedError/i, /Failed to load resource/i,
+  /blocked by CORS/i, /Access to (image|fetch|XMLHttpRequest|script)/i, /ERR_BLOCKED_BY_ORB/i, /suno\.ai|cdn1\.suno/i];   // user-posted media-wall URLs etc. — same benign classes eyecheck ignores
 
 async function boot(name) {
   const page = await browser.newPage();
@@ -53,7 +55,7 @@ async function boot(name) {
     });
   }, name);
   console.log(name + ': goto…');
-  await page.goto(BASE + '/vrlab/', { waitUntil: 'domcontentloaded', timeout: 20000 });
+  await page.goto(BASE + '/' + SCAPE + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
   console.log(name + ': loaded, clicking start…');
   await page.evaluate(() => document.getElementById('start').click());
   console.log(name + ': entered');
@@ -74,7 +76,7 @@ async function pollLog(page, pred, timeoutMs) {
 let fails = 0;
 const check = (ok, label, extra) => { console.log((ok ? '✅' : '❌') + ' ' + label + (extra ? '  ' + extra : '')); if (!ok) fails++; };
 
-console.log('facecheck: booting 2 clients into /vrlab/ …');
+console.log('facecheck: booting 2 clients into /' + SCAPE + '/ …');
 const A = await boot('FaceCheck-A');
 await sleep(1500);
 const B = await boot('FaceCheck-B');
@@ -107,7 +109,8 @@ check(reLog.slice(bLen).some(e => e.t === 'set'), 'B re-set face on A\'s re-enab
 // 4. LATE JOINER — C enters voice while A's face is already on; an SDP answer can't add an m-line,
 // so this only works via the answer-side follow-up reneg
 const C = await boot('FaceCheck-C');
-const cLog = await pollLog(C.page, l => l.some(e => e.t === 'set' && e.vw > 0), 30000);
+await sleep(8000);   // heavy scapes (roundtable ~1fps on swiftshader) need the scene up before voice negotiates
+const cLog = await pollLog(C.page, l => l.some(e => e.t === 'set' && e.vw > 0), 60000);
 check(cLog.some(e => e.t === 'set' && e.vw > 0), 'late-joiner C sees A\'s already-on face (answer-side reneg)', JSON.stringify(cLog));
 
 // 5. A closes via the PiP ✕ (facecam-internal stop) — onStop must remove the track -> B clears
