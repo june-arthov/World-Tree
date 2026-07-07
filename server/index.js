@@ -59,6 +59,30 @@ try {
   }
 } catch (e) { console.error('Failed to scan rooms:', e); }
 
+// GUEST-ROOM SEED — /worlds and /vrlab join 'world-tree-worlds' as guests; the room is DATA
+// (a dir under game-workspace/rooms), so if it's missing every guest join-room fails with
+// "Room not found" and multiplayer on those scapes silently dies (found 2026-07-07: the room
+// never existed on this box). Guarantee the shared guest rooms at startup.
+['world-tree-worlds', 'world-tree-dojo'].forEach(slug => {
+  if (rooms[slug]) return;
+  const meta = {
+    name: slug === 'world-tree-worlds' ? 'World-Tree Worlds' : 'World-Tree Dojo',
+    slug, description: 'shared guest world (seeded at startup)', environment: 'default',
+    maxPlayers: 32, password: null, ownerId: 'admin', createdAt: new Date().toISOString(), playerCount: 0,
+  };
+  try {
+    const dir = path.join(ROOMS_DIR, slug);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    // exists-but-unparseable meta (the scan above logged and skipped it) may hold recoverable owner
+    // edits — don't clobber it with defaults; leave it for a human and skip seeding this slug
+    if (fs.existsSync(path.join(dir, 'meta.json'))) { console.error('Guest room ' + slug + ': meta.json exists but failed to load — NOT overwriting; fix it by hand'); return; }
+    fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify(meta, null, 2));
+    if (!fs.existsSync(path.join(dir, 'scene.json'))) fs.writeFileSync(path.join(dir, 'scene.json'), JSON.stringify({ entities: [], environment: meta.environment, createdAt: meta.createdAt }, null, 2));
+    rooms[slug] = meta; roomPlayers[slug] = [];
+    console.log('Seeded guest room:', slug);
+  } catch (e) { console.error('Failed to seed guest room', slug, e); }
+});
+
 // ─── Express App ───────────────────────────────────────────────────────────
 const app = express();
 const server = http.createServer(app);
