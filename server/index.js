@@ -277,8 +277,10 @@ const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, bro
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
-require("./services/forge-ingest")(app);         // /api/forge — MERLIN OWNS this file (rails live in the auth-gate above)
+require("./services/forge-ingest")(app);
+require("./services/forge-relay")(wss);         // /api/forge — MERLIN OWNS this file (rails live in the auth-gate above)
 require("./services/transcribe")(app);           // sovereign ears — offline Vosk STT (plan 63 E14); replaces Google-cloud webkitSpeechRecognition
+require("./services/forge-channel")(app);        // 🌈 Blender channel — /api/forge/channel status + /summon (triangle->merlin); separate from Merlin-owned forge-ingest
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
