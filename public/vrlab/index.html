@@ -58,8 +58,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
-<script src="/farmforge/lib/net.js?v=5"></script>
-<script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=6"></script>
+<script src="/farmforge/lib/xrmode.js?v=2"></script>
 <script src="/farmforge/lib/voice.js?v=2"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=3"></script>
@@ -184,14 +184,14 @@
   function connectMP(){try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);}catch(e){return;}
     ws.onopen=function(){ws.send(JSON.stringify(Net.buildAuth(localStorage.getItem('vps_token'))));};
     ws.onmessage=function(ev){var d;try{d=JSON.parse(ev.data);}catch(e){return;}if(window.Net&&Net.handleAuthFailed&&Net.handleAuthFailed(d,connectMP))return;var n=Net.parse(d);
-      if(n.kind==='init'){netReady=true;ws.send(JSON.stringify(Net.buildJoin(ROOM,MYNAME)));}
+      if(n.kind==='init'){netReady=true;if(Net.versionGuard)Net.versionGuard(n.v,{toast:toast});ws.send(JSON.stringify(Net.buildJoin(ROOM,MYNAME)));}
       else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
       else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId});}
       else handleVoice(d);};
-    ws.onclose=function(){netReady=false;};}
+    ws.onclose=function(){netReady=false;if(window.Net&&Net.scheduleReconnect)Net.scheduleReconnect(connectMP);};}   // survive safe-restart: reconnect + (via versionGuard) refresh onto the new build
   function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
     camera.getWorldPosition(_tv);var xr={p:pitch};
     if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]];for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}}xr.h=hs;}
@@ -216,7 +216,7 @@
     var ray=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.5,6),new THREE.MeshBasicMaterial({color:0x7fd8ff,transparent:true,opacity:.5}));ray.rotation.x=-Math.PI/2;ray.position.z=-.25;ctrl.add(ray);
     ctrl.addEventListener('squeezestart',function(){if(menu&&menu.toggle)menu.toggle();});})(i);}}
   function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
-  function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
+  function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);window.__XR_PRESENTING=true;s.addEventListener('end',function(){window.__XR_PRESENTING=false;});}).catch(function(){toast('VR failed');});}
   function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
 
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1;

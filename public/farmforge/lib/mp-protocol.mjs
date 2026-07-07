@@ -11,7 +11,7 @@
 export function parse(d) {
   switch (d && d.type) {
     case 'init':
-    case 'auth-ok':       return { kind: 'init', self: d.userId || d.yourId, guest: !!d.guest };
+    case 'auth-ok':       return { kind: 'init', self: d.userId || d.yourId, guest: !!d.guest, v: d.v };
     case 'room-joined':
     case 'room-rejoined': return { kind: 'joined', self: d.yourId, players: d.players || [] };
     case 'player-join':   return { kind: 'join', id: d.player && d.player.id, name: d.player && d.player.name, player: d.player };

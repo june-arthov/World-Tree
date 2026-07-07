@@ -15,7 +15,7 @@
   function parse(d) {
     switch (d && d.type) {
       case 'init':
-      case 'auth-ok':       return { kind: 'init', self: d.userId || d.yourId, guest: !!d.guest };
+      case 'auth-ok':       return { kind: 'init', self: d.userId || d.yourId, guest: !!d.guest, v: d.v };
       case 'room-joined':
       case 'room-rejoined': return { kind: 'joined', self: d.yourId, players: d.players || [] };
       case 'player-join':   return { kind: 'join', id: d.player && d.player.id, name: d.player && d.player.name, player: d.player };
@@ -62,8 +62,46 @@
     return true;
   }
 
+  // ── deploy-survival (shared, like handleAuthFailed) ──────────────────────────
+  // safe-restart.sh drops every WS client; before this, scapes set netReady=false and STAYED
+  // disconnected forever (a deploy silently stranded everyone in the room). Scapes now call
+  // scheduleReconnect(connectMP) from ws.onclose (single timer, capped backoff + jitter) and
+  // versionGuard(n.v, {toast}) from their 'init' branch: first init remembers the server build;
+  // a DIFFERENT v after a reconnect means the server was upgraded underneath us -> gentle reload
+  // ("the tree grew"). Never yanks a presenting headset — waits for VR exit (window.__XR_PRESENTING,
+  // maintained by xrmode.js / the scapes' enterVR). window.__NET_RELOAD_HOOK overrides the actual
+  // reload for harness testing.
+  var _reconnT = null, _reconnN = 0;
+  function scheduleReconnect(connect) {
+    if (typeof window === 'undefined' || typeof connect !== 'function') return;
+    clearTimeout(_reconnT);
+    var delay = Math.min(20000, 1200 * Math.pow(1.6, Math.min(_reconnN++, 8))) + Math.random() * 800;
+    _reconnT = setTimeout(function () { try { connect(); } catch (e) {} }, delay);
+  }
+  var _serverV = null, _upgrading = false;
+  function versionGuard(v, opts) {
+    _reconnN = 0;                       // a live init doubles as "reconnected — reset the backoff"
+    if (typeof window === 'undefined' || !v) return;
+    if (_serverV === null) { _serverV = v; return; }
+    if (_serverV === v || _upgrading) return;
+    _upgrading = true;
+    try { if (opts && opts.toast) opts.toast('🌱 the tree grew — new magic on the server'); } catch (e) {}
+    var el = document.createElement('div');
+    el.id = 'net-upgrade-toast';
+    el.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99;background:rgba(8,20,12,.92);border:1px solid #6fdc8c;color:#d9ffe6;padding:9px 16px;border-radius:12px;font:700 13px system-ui;pointer-events:none;';
+    document.body.appendChild(el);
+    (function attempt() {
+      if (window.__XR_PRESENTING) { el.textContent = '🌱 the tree grew — will refresh when you exit VR'; setTimeout(attempt, 5000); return; }
+      el.textContent = '🌱 the tree grew — refreshing in 5s…';
+      setTimeout(function () {
+        if (window.__XR_PRESENTING) { attempt(); return; }   // entered VR during the countdown
+        (window.__NET_RELOAD_HOOK || function () { location.reload(); })();
+      }, 5000);
+    })();
+  }
+
   var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove,
               buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup,
-              handleAuthFailed: handleAuthFailed };
+              handleAuthFailed: handleAuthFailed, scheduleReconnect: scheduleReconnect, versionGuard: versionGuard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Net = API;
 })(typeof window !== 'undefined' ? window : globalThis);

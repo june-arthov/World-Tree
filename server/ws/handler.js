@@ -11,6 +11,12 @@ const _liveObjects = Object.create(null);
 const _kinded = require('./kinded-store');   // SF3: durable store for farmforge add/update/remove (od.id+kind)
 const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: authoritative single-owner item transfer
 const _devteam = require('./devteam-store');  // awareness roster (who is in scene, by IP) + dev-team host allowlist
+
+// Server build stamp, read once at boot. Sent in every 'init' so clients (net.js versionGuard)
+// can detect "the server was upgraded while I was inside" after their reconnect and gently reload.
+let SERVER_V = 'dev';
+try { SERVER_V = require('child_process').execSync('git rev-parse --short HEAD', { cwd: path.join(__dirname, '..', '..'), timeout: 3000 }).toString().trim() || 'dev'; }
+catch (e) { SERVER_V = 'boot-' + Date.now().toString(36); }
 // plan 41 — TWO MODES: which object-sync kinds a GUEST may emit. Ephemeral-social only (the Golden
 // Thread feed + egg-found tombstones = look/hear/learn/play); authoring shared structure
 // (portal/seed/node/wire/wallitem/wishball/blendscene/radio/skynode/lightnode…) requires sign-in.
@@ -159,8 +165,8 @@ module.exports = function handleConnection(ws, req, ctx) {
       // === AUTH ===
       if (data.type === 'auth') {
         if (ws._authenticated) {
-          if (ws._guest) { ws.send(JSON.stringify({ type: 'init', userId: ws._userId, guest: true })); return; }
-          ws.send(JSON.stringify({ type: 'init', userId: ws._userId, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
+          if (ws._guest) { ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: ws._userId, guest: true })); return; }
+          ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: ws._userId, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
           return;
         }
         // GUEST PATH — single shared room password, NO Supabase login. Sandboxed:
@@ -175,7 +181,7 @@ module.exports = function handleConnection(ws, req, ctx) {
           ws._authenticated = true; ws._guest = true; ws._userId = 'guest-' + ws._id;
           clearTimeout(authTimer);
           console.log('[WS] guest authed', ws._id);
-          ws.send(JSON.stringify({ type: 'init', userId: ws._userId, guest: true }));  // NO secrets to guests
+          ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: ws._userId, guest: true }));  // NO secrets to guests
           return;
         }
         const user = await verifySupabaseToken(data.token);
@@ -190,7 +196,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._userEmail = user.email;
         clearTimeout(authTimer);
         console.log('[WS] authed', ws._id, 'as', user.email || user.id);
-        ws.send(JSON.stringify({ type: 'init', userId: user.id, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
+        ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: user.id, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
         return;
       }
 

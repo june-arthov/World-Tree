@@ -65,6 +65,8 @@
       if (mode === 'ar' && renderer) { applyMR(); }
       navigator.xr.requestSession(xrMode(mode), sessionOpts(mode)).then(function (s) {
         try { renderer.xr.setSession(s); } catch (e) {}
+        window.__XR_PRESENTING = true;   // net.js versionGuard defers the upgrade-reload while presenting
+        s.addEventListener('end', function () { window.__XR_PRESENTING = false; });
         s.addEventListener('end', restore);
         toast(mode === 'ar' ? '🫧 passthrough on — your room is the stage' : '🥽 VR');
       }).catch(function () { restore(); toast((mode === 'ar' ? 'passthrough' : 'VR') + ' failed'); });
