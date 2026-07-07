@@ -15,7 +15,7 @@
       {
         "hooks": [
           {
-            "command": "[ -x /root/dashboard_v3/poem.sh ] \u0026\u0026 /root/dashboard_v3/poem.sh snapshot || true",
+            "command": "[ -x /root/dashboard_v3/poem.sh ] && /root/dashboard_v3/poem.sh snapshot || true",
             "type": "command"
           }
         ]
@@ -30,5 +30,8 @@
         "matcher": ""
       }
     ]
+  },
+  "worktree": {
+    "bgIsolation": "none"
   }
 }
