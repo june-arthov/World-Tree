@@ -87,7 +87,10 @@
         bs.onclick = function () { var u = prompt('sound URL (mp3/ogg — e.g. a /dropzone/ upload):', ''); if (u && u.trim()) opts.audionode.place(u.trim()); };
         var bz = document.createElement('button'); bz.className = 'ear-mute'; bz.textContent = '🌀 zone';
         bz.onclick = function () { var pr = prompt('reverb preset: dry / hall / cathedral / cave / underwater / shimmer', 'cathedral'); if (!pr) return; var r = prompt('radius (m):', '8'); opts.audionode.placeZone(pr.trim(), +r || 8); };
-        w.appendChild(bs); w.appendChild(bz); panel.appendChild(w);
+        w.appendChild(bs); w.appendChild(bz);
+        if (opts.vizwave) { var bv = document.createElement('button'); bv.className = 'ear-mute'; bv.textContent = '📊 wave wall';
+          bv.onclick = function () { opts.vizwave.place(); }; w.appendChild(bv); }
+        panel.appendChild(w);
       }
       document.body.appendChild(panel);
 

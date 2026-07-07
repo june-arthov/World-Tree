@@ -96,6 +96,7 @@
 <script src="/farmforge/lib/audionode.js?v=1"></script>
 <script src="/farmforge/lib/voicemask.js?v=1"></script>
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
+<script src="/farmforge/lib/vizwave.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=3"></script>
@@ -316,7 +317,7 @@
     addEventListener('pointermove',function(e){hmx=(e.clientX/innerWidth)*2-1;hmy=-(e.clientY/innerHeight)*2+1;if(!drag)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>4)_moved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){var ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable))return;var k=e.key.toLowerCase();keys[k]=true;if(k==='f'&&!e.repeat)flying=!flying;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(20,camera.position.z+e.deltaY*.01));});
-    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='seed'&&dreamseeds)dreamseeds.give();else if(b.dataset.t==='bag'&&dreamseeds)dreamseeds.showBag();else if(b.dataset.t==='wall'&&mediawall){mediawall.postPrompt();}else if(b.dataset.t==='keys'&&keyboard3d)keyboard3d.toggle();else if(b.dataset.t==='blend')pickBlend();else if(b.dataset.t==='wishes'&&wishtree)wishtree.refresh();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='layers')openLayers();else if(b.dataset.t==='face'){if(!facecam&&window.Facecam)facecam=Facecam.mount(THREE,{toast:toast,onStop:function(){if(voice&&voice.removeVideoTrack)voice.removeVideoTrack();}});if(facecam){if(facecam.isOn()){facecam.stop();}else{facecam.start().then(function(ok){if(ok&&voice&&voice.addVideoTrack){var vt=facecam.outStream().getVideoTracks()[0];if(vt)voice.addVideoTrack(vt);}});}}}else if(b.dataset.t==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes,voice:function(){return voice;},echohunt:function(){return echohunt;}});if(ear)ear.toggle();}else if(b.dataset.t==='chat'&&chat)chat.toggle();});
+    $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.t==='voice')voiceToggle(b);else if(b.dataset.t==='emote'&&emotes)emotes.fire('tada');else if(b.dataset.t==='node'&&mindmap){var t=prompt('🧠 node title:','');if(t){var u=prompt('🖼 image URL (blank = text note):','');if(u&&u.trim())mindmap.addMediaNode(t,u.trim());else mindmap.addNode(t);}}else if(b.dataset.t==='palette'&&wristpalette)wristpalette.toggle();else if(b.dataset.t==='radio'&&radio)radio.openUI();else if(b.dataset.t==='library'&&library)library.toggle();else if(b.dataset.t==='seed'&&dreamseeds)dreamseeds.give();else if(b.dataset.t==='bag'&&dreamseeds)dreamseeds.showBag();else if(b.dataset.t==='wall'&&mediawall){mediawall.postPrompt();}else if(b.dataset.t==='keys'&&keyboard3d)keyboard3d.toggle();else if(b.dataset.t==='blend')pickBlend();else if(b.dataset.t==='wishes'&&wishtree)wishtree.refresh();else if(b.dataset.t==='env')openEnv();else if(b.dataset.t==='layers')openLayers();else if(b.dataset.t==='face'){if(!facecam&&window.Facecam)facecam=Facecam.mount(THREE,{toast:toast,onStop:function(){if(voice&&voice.removeVideoTrack)voice.removeVideoTrack();}});if(facecam){if(facecam.isOn()){facecam.stop();}else{facecam.start().then(function(ok){if(ok&&voice&&voice.addVideoTrack){var vt=facecam.outStream().getVideoTracks()[0];if(vt)voice.addVideoTrack(vt);}});}}}else if(b.dataset.t==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast,audionode:anodes,vizwave:{place:function(){var v=ensureVizw();return v&&v.place();}},voice:function(){return voice;},echohunt:function(){return echohunt;}});if(ear)ear.toggle();}else if(b.dataset.t==='chat'&&chat)chat.toggle();});
     // flatscreen: click the 🌐 button in-world (guarded so a look-drag doesn't open it)
     cv.addEventListener('click',function(e){if(_moved)return;var r=cv.getBoundingClientRect();var nx=((e.clientX-r.left)/r.width)*2-1,ny=-((e.clientY-r.top)/r.height)*2+1;_ray.setFromCamera({x:nx,y:ny},camera);if(keyboard3d&&keyboard3d.tapRay(_ray))return;if(wishtree&&wishtree.tapRay(_ray))return;if(mediawall&&mediawall.tapRay(_ray))return;if(dreamseeds&&dreamseeds.tapRay(_ray))return;if(wishdance&&wishdance.tapRay(_ray))return;if(rayHitsEnv()){openEnv();return;}if(radio&&radio.hitObject(_ray))return;if(termconsole&&termconsole.hitObject(_ray))return;if(seating){var si=seating.hitSeat(_ray);if(si>=0){seating.toggleAt(si);return;}}});
     $('vrbtn').addEventListener('click',enterVR);
@@ -435,7 +436,7 @@
     if(dreamseeds)dreamseeds.update();
     if(keyboard3d)keyboard3d.update();
     if(blenderload)blenderload.update(dt);
-    if(facecam)facecam.update();if(anodes)anodes.update();if(echohunt)echohunt.update();
+    if(facecam)facecam.update();if(anodes)anodes.update();if(echohunt)echohunt.update();if(vizw)vizw.update();
     if(envLayers)envLayers.update(dt);
     if(wishtree)wishtree.update(dt);
     if(handbeam)handbeam.update();
@@ -479,7 +480,7 @@
       else if(n.kind==='leave'){var lp=peers[n.id];if(mediapanel&&lp&&lp.name)mediapanel.clearByOwner(lp.name);removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
-      else if(n.kind==='object'){if(feed){feed.onObject(n);feed.observePortal(n);}if(anodes&&anodes.onObject(n)){}else if(n.objectData&&n.objectData.kind==='sharedterm'){if(sharedterm)sharedterm.onObject(n.objectData);}else if(n.objectData&&n.objectData.kind==='env'){if(env&&env.applyRemote)env.applyRemote(n.objectData);}else if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(n.objectData&&n.objectData.kind==='skylayers'){if(envLayers){envLayers.setVisible(true);envLayers.applyRemote(n.objectData.state);}}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
+      else if(n.kind==='object'){if(feed){feed.onObject(n);feed.observePortal(n);}if(anodes&&anodes.onObject(n)){}else if(n.objectData&&n.objectData.kind==='vizwave'&&ensureVizw()){vizw.onObject(n);}else if(n.objectData&&n.objectData.kind==='sharedterm'){if(sharedterm)sharedterm.onObject(n.objectData);}else if(n.objectData&&n.objectData.kind==='env'){if(env&&env.applyRemote)env.applyRemote(n.objectData);}else if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(n.objectData&&n.objectData.kind==='skylayers'){if(envLayers){envLayers.setVisible(true);envLayers.applyRemote(n.objectData.state);}}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
       else if(n.kind==='transfer'){if(dreamseeds)dreamseeds.onTransfer(n);}
       else if(n.kind==='claim'){if(seating)seating.onClaim(n);}
       else if(n.kind==='release'){if(seating)seating.onRelease(n);}
@@ -509,6 +510,12 @@
   if(window.Audionode&&window.Audiobus)anodes=Audionode.mount(THREE,{scape:SCAPE,roomPreset:'hall',toast:toast,
     send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
+  var vizw=null;
+  function ensureVizw(){ // lazy: scene only exists after ENTER builds the world
+    if(!vizw&&window.Vizwave&&window.Audiobus&&scene)vizw=Vizwave.mount(THREE,{scene:scene,scape:SCAPE,toast:toast,
+      send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
+      listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
+    return vizw;}
   var echohunt=null;
   if(window.Echohunt&&window.Audiobus)echohunt=Echohunt.mount({toast:toast,
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
