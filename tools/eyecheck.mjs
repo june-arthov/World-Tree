@@ -25,7 +25,7 @@ const SHOTDIR = process.env.SHOTDIR || './.eyecheck-shots';
 const DOM_OK = ['voices', 'myscape', 'command'];   // 2D DOM pages (no 3D canvas) — pass on console-clean
 // vrlab is NOT in the default sweep: its tower builds slower than the 8s sample window on
 // swiftshader (△0 false-FAIL); tools/facecheck.mjs covers it end-to-end (boot+MP+voice+face).
-const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater', 'devfield'];
+const ALL = ['ballroom', 'ballroomdevterm', 'blenderz', 'voices', 'dojo', 'dreamballforge', 'editor', 'farmforge', 'roundtable', 'splat', 'starseed', 'theater', 'devfield', 'soundgarden'];
 const argv = process.argv.slice(2).filter(a => a !== 'all');
 const SCAPES = argv.length ? argv : ALL;
 try { mkdirSync(SHOTDIR, { recursive: true }); } catch (e) { /* ok */ }
