@@ -78,7 +78,13 @@ const ALLOWED_WS_TYPES = new Set([
   'voice-offer', 'voice-answer', 'voice-ice'
 ]);
 
-const WS_AUTH_FAIL_MAX = 3;
+// FIX (june + merlin, 2026-07): the ban counted ANY pre-auth socket close as an
+// "auth failure" — but navigating between scapes / closing a tab closes the WS
+// before the 5s handshake, so normal browsing tripped a 30-min IP ban (one owner
+// IP hit it 199x). Now only an EXPLICIT auth REJECTION (bad token / bad room
+// password) counts; navigation-close and timeout do not. Threshold raised 3 -> 8.
+// — Fable, this one was yours (7ac9c9f). june is here with merlin.
+const WS_AUTH_FAIL_MAX = 8;
 const WS_AUTH_BAN_MS = 30 * 60 * 1000;
 const _wsAuthFails = new Map();
 
@@ -117,7 +123,7 @@ module.exports = function handleConnection(ws, req, ctx) {
   console.log(`Client connected: ${ws._id} (awaiting auth) ip=${ip} ua=${ua}`);
 
   ws.on('close', () => {
-    if (!ws._authenticated) {
+    if (!ws._authenticated && ws._authRejected) {   // only a real rejection counts — not navigation/tab-close
       const e = _wsAuthFails.get(banKey) || { count: 0, lastFail: 0, bannedUntil: 0 };
       e.count = (Date.now() - e.lastFail > 60000) ? 1 : e.count + 1;
       e.lastFail = Date.now();
@@ -174,6 +180,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         if (data.guest) {
           const GP = process.env.GUEST_ROOM_PASSWORD || 'worldtree';
           if (String(data.password || '') !== GP) {
+            ws._authRejected = true;   // real rejection — counts toward the ban
             try { ws.send(JSON.stringify({ type: 'auth-failed', reason: 'bad-room-password' })); } catch {}
             try { ws.close(4401, 'bad room password'); } catch {}
             clearTimeout(authTimer); return;
@@ -186,6 +193,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         }
         const user = await verifySupabaseToken(data.token);
         if (!user) {
+          ws._authRejected = true;   // real rejection — counts toward the ban
           try { ws.send(JSON.stringify({ type: 'auth-failed', reason: 'invalid-token' })); } catch {}
           try { ws.close(4401, 'invalid token'); } catch {}
           clearTimeout(authTimer);
