@@ -67,7 +67,11 @@
       '#ingest-queue header{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #1c4a30;font-weight:900;color:#6fffbf;}',
       '#ingest-queue header .sp{flex:1;} #ingest-queue header span{cursor:pointer;}',
       '#ingest-queue .rows{overflow-y:auto;padding:4px 6px;}',
-      '#ingest-queue .row{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:6px;}',
+      '#ingest-queue .row{padding:3px 4px;border-radius:6px;}',
+      '#ingest-queue .row .rmain{display:flex;align-items:center;gap:6px;}',
+      '#ingest-queue .row .bar{height:3px;background:#0d2418;border-radius:2px;margin-top:2px;overflow:hidden;transition:opacity .6s;}',
+      '#ingest-queue .row .bar i{display:block;height:100%;width:2%;background:#6fd8ff;border-radius:2px;transition:width .25s;}',
+      '#ingest-queue .row .tm{cursor:pointer;opacity:.75;} #ingest-queue .row .tm:hover{opacity:1;}',
       '#ingest-queue .row:hover{background:#0d2418;}',
       '#ingest-queue .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '#ingest-queue .row .st{color:#8fd8b0;font-size:11px;white-space:nowrap;}',
@@ -81,10 +85,11 @@
     menu.innerHTML = '<div data-a="media">📂 Load media…</div><div data-a="folder">🗂 Load folder…</div><div data-a="percy">🐝 Ask Percy to sort a file</div>';
     document.body.appendChild(menu);
     var queue = document.createElement('div'); queue.id = 'ingest-queue';
-    queue.innerHTML = '<header>📥 UPLOADS <span class="sp"></span><span id="iq-copy" title="copy all landed paths — paste into the terminal">📋 paths</span> <span id="iq-x">✕</span></header><div class="rows"></div>';
+    queue.innerHTML = '<header>📥 UPLOADS <span class="sp"></span><span id="iq-term" title="paste ALL landed paths into the terminal prompt">⏎ terminal</span> <span id="iq-copy" title="copy all landed paths">📋</span> <span id="iq-x">✕</span></header><div class="rows"></div>';
     document.body.appendChild(queue);
     var qRows = queue.querySelector('.rows'), landed = [];
     queue.querySelector('#iq-x').onclick = function () { queue.classList.remove('on'); };
+    queue.querySelector('#iq-term').onclick = function () { if (landed.length) toTerminal(landed.join(' ')); else toast('nothing landed yet'); };
     queue.querySelector('#iq-copy').onclick = function () {
       var txt = landed.join('\n');
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('📋 ' + landed.length + ' path(s) copied — paste into the terminal'); })
@@ -93,15 +98,21 @@
     function qAdd(name, size, sub) {
       queue.classList.add('on');
       var r = document.createElement('div'); r.className = 'row' + (sub ? ' sub' : '');
-      r.innerHTML = '<span class="nm">' + esc(name) + '</span><span class="st">⏳ ' + fmtSize(size) + '</span><span class="cp" title="copy path">📋</span>';
-      r.querySelector('.cp').style.display = 'none';
+      r.innerHTML = '<div class="rmain"><span class="nm">' + esc(name) + '</span><span class="st">⏳ ' + fmtSize(size) + '</span><span class="tm" title="paste path into terminal">⏎</span><span class="cp" title="copy path">📋</span></div><div class="bar"><i></i></div>';
+      r.querySelector('.cp').style.display = 'none'; r.querySelector('.tm').style.display = 'none';
+      var barI = r.querySelector('.bar i');
       qRows.appendChild(r); qRows.scrollTop = qRows.scrollHeight;
-      return { done: function (stTxt, url) { r.querySelector('.st').textContent = stTxt;
-          if (url) { landed.push(url); var cp = r.querySelector('.cp'); cp.style.display = ''; cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).catch(function () { prompt('path:', url); }); toast('📋 ' + esc(url)); }; } },
-        fail: function (msg) { r.querySelector('.st').textContent = '❌ ' + msg; r.querySelector('.st').style.color = '#ff8a8a'; } };
+      return { prog: function (pct) { barI.style.width = Math.max(2, Math.min(100, pct)) + '%'; },
+        done: function (stTxt, url) { r.querySelector('.st').textContent = stTxt; barI.style.width = '100%'; barI.style.background = '#37e06a'; setTimeout(function () { r.querySelector('.bar').style.opacity = '0'; }, 1200);
+          if (url) { landed.push(url);
+            var cp = r.querySelector('.cp'); cp.style.display = ''; cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).catch(function () { prompt('path:', url); }); toast('📋 ' + esc(url)); };
+            var tm = r.querySelector('.tm'); tm.style.display = ''; tm.onclick = function () { toTerminal(url + ' '); }; } },
+        fail: function (msg) { r.querySelector('.st').textContent = '❌ ' + msg; r.querySelector('.st').style.color = '#ff8a8a'; barI.style.background = '#ff5a7e'; barI.style.width = '100%'; } };
     }
 
     function el(t, id, html) { var e = document.createElement(t); if (id) e.id = id; if (html) e.innerHTML = html; return e; }
+    // paste into the ttyd terminal prompt (no auto-submit — you type around it, then hit enter yourself)
+    function toTerminal(text) { var t = window.term; if (!t || typeof t.paste !== 'function') { toast('terminal not reachable — copied instead'); try { navigator.clipboard.writeText(text); } catch (e) {} return false; } try { t.paste(text); toast('⏎ pasted into the terminal prompt'); return true; } catch (e) { return false; } }
     function toast(html, ms) { var t = el('div', '', html); t.className = 't'; toasts.appendChild(t); setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 400); }, ms || 6000); return t; }
 
     // drag-and-drop
@@ -150,7 +161,9 @@
         var row = qAdd(f.name, f.size);
         if (f.size > MAX_DROP) { row.fail('over 4MB — zip it and drop the zip'); askPercy(f.name, kind, f.size, true); return; }
         var r = new FileReader();
+        r.onprogress = function (e) { if (e.lengthComputable) row.prog(e.loaded / e.total * 40); };
         r.onload = function () {
+          row.prog(60);
           var b64 = String(r.result).split(',')[1] || '';
           fetch('/api/deploy/incoming', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, content: b64, encoding: 'base64', by: HANDLE(), kind: kind, where: 'devterm' }) })
             .then(function (x) { return x.json(); })
@@ -163,8 +176,15 @@
     // ZIP: many files at once — server unpacks (bounded), classifies + ledgers each entry
     function ingestZip(f) {
       var row = qAdd('🗜 ' + f.name, f.size);
-      fetch('/api/deploy/zip?name=' + encodeURIComponent(f.name) + '&by=' + encodeURIComponent(HANDLE()), { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: f })
-        .then(function (x) { return x.json(); })
+      new Promise(function (resolve, reject) {
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/deploy/zip?name=' + encodeURIComponent(f.name) + '&by=' + encodeURIComponent(HANDLE()));
+        xhr.setRequestHeader('Content-Type', 'application/zip');
+        xhr.upload.onprogress = function (e) { if (e.lengthComputable) row.prog(e.loaded / e.total * 92); };   // last 8% = server unpack
+        xhr.onload = function () { try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); } };
+        xhr.onerror = function () { reject(new Error('network')); };
+        xhr.send(f);
+      })
         .then(function (j) {
           if (!j.ok) { row.fail(j.error || 'unzip failed'); return; }
           var kept = j.entries.filter(function (x) { return !x.skipped; }), skipped = j.entries.length - kept.length;
