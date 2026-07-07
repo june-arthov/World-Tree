@@ -96,6 +96,7 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
   if (req.path === "/api/worldstate") return next();       // TB1: read-only situational awareness (PII/path/secret-free)
+  if (req.path === "/api/ingest/log") return next();            // plan 60: public read of the ingest provenance ledger
   if (req.path === "/api/deploy/incoming" || req.path === "/api/deploy/dropzone" || req.path === "/api/deploy/sandbox" || req.path === "/api/deploy/propose" || req.path === "/api/deploy/proposals" || req.path === "/api/deploy/task" || req.path === "/api/deploy/tasks") return next(); // TB2/TB3/TB4/TB5: bounded drop + parse-check + code-proposal + daemon task-queue (auto-promote scoped to /dropzone); /api/deploy/promote stays owner-auth
   if (req.path.startsWith("/api/percy")) return next();
   if (req.path.startsWith("/api/public")) return next();

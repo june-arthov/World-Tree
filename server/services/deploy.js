@@ -23,11 +23,17 @@ function safeName(name) {
 }
 function extOf(name) { var m = /\.([A-Za-z0-9]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
 function allowed(name) { return !!OK_EXT[extOf(name)]; }
+// kind-aware promote destination: a GLB/GLTF goes to the scenes dir (walkable in /gallery + /worlds),
+// everything else to the /dropzone sandbox. (plan 60 type-routing)
+function destOf(name) { return /\.(glb|gltf)$/i.test(name || '') ? 'scenes' : 'dropzone'; }
 
 module.exports = function (app, DATA_DIR) {
   const ROOT = path.join(__dirname, '..', '..');   // server/services/ -> server/ -> repo root
   const INBOX = path.join(ROOT, 'game-workspace', 'incoming');
   const DROP = path.join(ROOT, 'public', 'dropzone');
+  const SCENES = '/var/www/scenes';
+  const ILOG = path.join(ROOT, 'game-workspace', 'ingest-log.json');
+  function logIngest(rec) { var a = []; try { a = JSON.parse(fs.readFileSync(ILOG, 'utf8')) || []; } catch (e) {} a.push(rec); if (a.length > 500) a = a.slice(-500); try { fs.writeFileSync(ILOG, JSON.stringify(a, null, 2)); } catch (e) {} }
   try { fs.mkdirSync(INBOX, { recursive: true }); fs.mkdirSync(DROP, { recursive: true }); } catch (e) {}
   function list(dir) { try { return fs.readdirSync(dir).filter(function (f) { return f[0] !== '.'; }).map(function (f) { var st = fs.statSync(path.join(dir, f)); return { name: f, size: st.size, at: st.mtimeMs }; }); } catch (e) { return []; } }
 
@@ -41,10 +47,14 @@ module.exports = function (app, DATA_DIR) {
     try { buf = Buffer.from(String(b.content || ''), b.encoding === 'base64' ? 'base64' : 'utf8'); } catch (e) { return res.status(400).json({ error: 'bad content' }); }
     if (buf.length > MAX_BYTES) return res.status(413).json({ error: 'too big (max 4MB)' });
     try { fs.writeFileSync(path.join(INBOX, name), buf); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
-    console.log('[deploy] staged incoming/' + name + ' (' + buf.length + 'b) from ' + (b.by || 'anon'));
-    res.json({ ok: true, name: name, size: buf.length, staged: true });
+    // provenance (plan 60 six-W's): what(kind)/who(by)/when/where + size -> the ingest ledger
+    var rec = { name: name, kind: String(b.kind || extOf(name) || '?').slice(0, 24), size: buf.length, by: String(b.by || 'anon').slice(0, 40), where: String(b.where || 'devterm').slice(0, 60), at: Date.now(), dest: destOf(name) };
+    logIngest(rec);
+    console.log('[deploy] staged incoming/' + name + ' (' + buf.length + 'b, ' + rec.kind + ') from ' + rec.by + ' @ ' + rec.where + ' -> ' + rec.dest);
+    res.json({ ok: true, name: name, size: buf.length, staged: true, kind: rec.kind, dest: rec.dest });
   });
   app.get('/api/deploy/incoming', function (req, res) { res.json({ incoming: list(INBOX) }); });
+  app.get('/api/ingest/log', function (req, res) { var a = []; try { a = JSON.parse(fs.readFileSync(ILOG, 'utf8')) || []; } catch (e) {} res.json({ log: a.slice(-50) }); });
   app.get('/api/deploy/dropzone', function (req, res) { res.json({ dropzone: list(DROP), base: '/dropzone/' }); });
 
   // promote to LIVE — owner-only (not in the public allow-list -> falls through to requireAuth)
@@ -53,9 +63,23 @@ module.exports = function (app, DATA_DIR) {
     if (!name || !allowed(name)) return res.status(400).json({ error: 'bad/disallowed name' });
     var src = path.join(INBOX, name);
     if (!fs.existsSync(src)) return res.status(404).json({ error: 'not staged' });
+    if (destOf(name) === 'scenes') {
+      // GLB/GLTF -> the scenes dir + merge into scenes.json so it's walkable in /gallery + /worlds
+      try {
+        fs.mkdirSync(SCENES, { recursive: true });
+        fs.copyFileSync(src, path.join(SCENES, name));
+        var mf = path.join(SCENES, 'scenes.json'), j = { scenes: [] };
+        try { var p = JSON.parse(fs.readFileSync(mf, 'utf8')); if (p && Array.isArray(p.scenes)) j = p; } catch (e) {}
+        var id = name.replace(/\.(glb|gltf)$/i, '');
+        if (!j.scenes.some(function (s) { return s.id === id; })) j.scenes.push({ id: id, name: id, url: '/scenes/' + name, author: 'ingest', createdAt: new Date().toISOString(), stats: {} });
+        fs.writeFileSync(mf, JSON.stringify(j, null, 2));
+      } catch (e) { return res.status(500).json({ error: 'promote-to-scenes failed' }); }
+      console.log('[deploy] PROMOTED ' + name + ' -> /scenes/ (gallery)');
+      return res.json({ ok: true, name: name, url: '/blenderz/scape/' + name.replace(/\.(glb|gltf)$/i, ''), dest: 'scenes' });
+    }
     try { fs.copyFileSync(src, path.join(DROP, name)); } catch (e) { return res.status(500).json({ error: 'promote failed' }); }
     console.log('[deploy] PROMOTED ' + name + ' -> /dropzone/' + name);
-    res.json({ ok: true, name: name, url: '/dropzone/' + name });
+    res.json({ ok: true, name: name, url: '/dropzone/' + name, dest: 'dropzone' });
   });
 
   // TB3 — the Dream Ball sandbox (the Feet), SAFE layer: a vertex assembles a multi-file proposal in an
@@ -168,6 +192,7 @@ module.exports = function (app, DATA_DIR) {
 module.exports.safeName = safeName;
 module.exports.allowed = allowed;
 module.exports.extOf = extOf;
+module.exports.destOf = destOf;
 
 if (require.main === module) {
   var assert = require('assert');
@@ -182,5 +207,7 @@ if (require.main === module) {
   assert.strictEqual(allowed('server.py'), false);
   assert.strictEqual(allowed('noext'), false);
   assert.strictEqual(extOf('a.HTML'), 'html');
-  console.log('deploy self-test: 10/10 OK');
+  assert.strictEqual(destOf('world.glb'), 'scenes');
+  assert.strictEqual(destOf('pic.png'), 'dropzone');
+  console.log('deploy self-test: 12/12 OK');
 }

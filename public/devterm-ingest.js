@@ -96,7 +96,7 @@
         var r = new FileReader();
         r.onload = function () {
           var b64 = String(r.result).split(',')[1] || '';
-          fetch('/api/deploy/incoming', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, content: b64, encoding: 'base64', by: HANDLE() }) })
+          fetch('/api/deploy/incoming', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, content: b64, encoding: 'base64', by: HANDLE(), kind: kind, where: 'devterm' }) })
             .then(function (x) { return x.json(); })
             .then(function (j) { toast('📥 <b>' + esc(f.name) + '</b> (' + kind + ', ' + fmtSize(f.size) + ') ' + (j.ok ? 'staged' : ('✗ ' + esc(j.error || 'rejected'))) + ' · route: ' + routeHint(kind)); askPercy(f.name, kind, f.size, !j.ok); })
             .catch(function () { toast('✗ upload failed: ' + esc(f.name)); });

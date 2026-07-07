@@ -60,3 +60,4 @@ public/dropzone/
 game-workspace/sandbox/
 game-workspace/proposals/
 game-workspace/tasks.json
+game-workspace/ingest-log.json
