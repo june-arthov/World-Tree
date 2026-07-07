@@ -8,7 +8,11 @@ const path = require('path');
 module.exports = function (app) {
   const ROOT = '/root/dashboard_v3';
   const MEM = '/root/.claude/projects/-root-dashboard-v3/memory';
-  const SOURCES = [[MEM, 'memory'], [path.join(ROOT, 'rnd'), 'rnd'], [path.join(ROOT, 'plans'), 'plan'], ['/root/percy-soul', 'percy-soul']];
+  const SOURCES = [[MEM, 'memory'], [path.join(ROOT, 'rnd'), 'rnd'], [path.join(ROOT, 'plans'), 'plan'],
+    ['/root/percy-soul', 'percy-soul'],
+    ['/root/percy-condensed/rnd/notes', 'percy-lore'],        // Percy's session notes
+    ['/root/percy-condensed/rnd/experiments', 'percy-lore'],  // his experiments
+    ['/root/percy-condensed/rnd/scaffolds', 'percy-lore']];   // his scaffolds/visions
 
   function front(md) { const o = {}; const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(md || ''); if (m) for (const line of m[1].split('\n')) { const mm = /^\s*([a-zA-Z_]+):\s*(.*)$/.exec(line); if (mm && mm[2]) o[mm[1]] = mm[2].replace(/^["']|["']$/g, '').trim(); } return o; }
   function links(t) { return [...String(t || '').matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1].split('|')[0].trim().toLowerCase()); }
