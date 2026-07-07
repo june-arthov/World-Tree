@@ -10,9 +10,10 @@
   try { muted = (typeof localStorage !== 'undefined') && localStorage.getItem('ff_muted') === '1'; } catch(e){}   // remembered pref
   function ac(){
     if (typeof window === 'undefined') return null;
-    if (!ctx){ try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ ctx = null; } }
+    if (!ctx){ try { ctx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ ctx = null; } }   // plan 63: share THE audio tree
     return ctx;
   }
+  function dest(c){ return (window.Audiobus && window.Audiobus.bus('sfx')) || c.destination; }   // route via the sfx bus when the tree exists
   function unlock(){ var c = ac(); if (c && c.state === 'suspended' && c.resume) c.resume(); }
   function setMuted(m){ muted = !!m; try { localStorage.setItem('ff_muted', muted ? '1' : '0'); } catch(e){} }
   function isMuted(){ return muted; }
@@ -20,7 +21,7 @@
   function tone(freq, startAt, dur, type, gain){
     var c = ac(); if (!c || muted) return;
     var o = c.createOscillator(), g = c.createGain();
-    o.type = type || 'sine'; o.frequency.value = freq; o.connect(g); g.connect(c.destination);
+    o.type = type || 'sine'; o.frequency.value = freq; o.connect(g); g.connect(dest(c));
     var t = c.currentTime + (startAt || 0);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(gain || 0.11, t + 0.02);

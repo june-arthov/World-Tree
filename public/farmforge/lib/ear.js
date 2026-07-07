@@ -1,0 +1,96 @@
+/* ear.js — 👂 THE EAR (plan 63 E2): the ONE user surface for all audio. Opens from a scape tool
+ * button -> mixer panel: master + per-bus sliders/mutes (voice/council/music/sfx/ambient/media,
+ * persisted via Audiobus/wt_mixer) + a live spectrum strip fed by the ONE master analyser tap.
+ * Spectrum draws on a ~12fps interval ONLY while the panel is open (no main-loop spam). Null-guarded:
+ * without Audiobus it mounts nothing. Pure helper busLabel is node-testable: `node ear.js`.
+ */
+(function (root) {
+  'use strict';
+
+  var LABELS = { master: '🌳 master', voice: '🎙 voice', council: '🐝 council', music: '📻 music', sfx: '✨ sfx', ambient: '🌫 ambient', media: '🎬 media' };
+  function busLabel(name) { return LABELS[name] || name; }
+
+  var API = { busLabel: busLabel };
+  if (typeof document === 'undefined') {
+    if (typeof module !== 'undefined' && module.exports) module.exports = API;
+    if (typeof module !== 'undefined' && require.main === module) {
+      var assert = require('assert');
+      assert.strictEqual(busLabel('music'), '📻 music');
+      assert.strictEqual(busLabel('voice'), '🎙 voice');
+      assert.strictEqual(busLabel('weird'), 'weird');
+      assert.strictEqual(Object.keys(LABELS).length, 7);
+      console.log('ear self-test: 4/4 OK');
+    }
+    return;
+  }
+
+  function mount(opts) {
+    opts = opts || {};
+    if (!root.Audiobus) return null;
+    var AB = root.Audiobus;
+    var panel = null, drawT = null;
+
+    function row(name) {
+      var r = document.createElement('div'); r.className = 'ear-row' + (name === 'master' ? ' ear-master' : '');
+      var lab = document.createElement('span'); lab.className = 'ear-lab'; lab.textContent = busLabel(name);
+      var slider = document.createElement('input'); slider.type = 'range'; slider.min = 0; slider.max = 100; slider.value = Math.round(AB.getLevel(name) * 100);
+      slider.setAttribute('aria-label', name + ' volume');
+      slider.oninput = function () { AB.setLevel(name, slider.value / 100); };
+      var mute = document.createElement('button'); mute.className = 'ear-mute' + (AB.isMuted(name) ? ' on' : '');
+      mute.textContent = AB.isMuted(name) ? '🔇' : '🔊';
+      mute.onclick = function () { var m = AB.mute(name); mute.textContent = m ? '🔇' : '🔊'; mute.classList.toggle('on', m); };
+      r.appendChild(lab); r.appendChild(slider); r.appendChild(mute);
+      return r;
+    }
+
+    function build() {
+      var css = document.createElement('style');
+      css.textContent = '#ear-panel{position:fixed;right:12px;bottom:64px;z-index:9;width:min(78vw,280px);background:rgba(8,14,26,.94);border:1px solid #6fd8ff55;border-radius:14px;padding:10px 12px;color:#cfe9ff;font:12.5px system-ui;box-shadow:0 8px 26px rgba(0,0,0,.5);}' +
+        '#ear-panel h3{font-size:12px;letter-spacing:.08em;color:#7fd8ff;margin:0 0 6px;display:flex;justify-content:space-between;}#ear-panel h3 span{cursor:pointer;}' +
+        '#ear-panel canvas{width:100%;height:34px;display:block;border-radius:8px;background:#060b16;margin-bottom:8px;}' +
+        '.ear-row{display:flex;align-items:center;gap:7px;margin:4px 0;}.ear-row.ear-master{border-bottom:1px solid #20304a;padding-bottom:6px;margin-bottom:6px;}' +
+        '.ear-lab{width:86px;font-weight:700;font-size:11.5px;}.ear-row input[type=range]{flex:1;accent-color:#6fd8ff;height:18px;}' +
+        '.ear-mute{cursor:pointer;background:none;border:1px solid #2a3a55;border-radius:8px;padding:2px 6px;font-size:12px;color:#cfe9ff;}.ear-mute.on{border-color:#ff5a7e;}';
+      document.head.appendChild(css);
+      panel = document.createElement('div'); panel.id = 'ear-panel'; panel.className = 'scape-ui';
+      var h = document.createElement('h3'); h.textContent = '👂 THE EAR';
+      var x = document.createElement('span'); x.textContent = '✕'; x.onclick = function () { API_toggle(false); };
+      h.appendChild(x); panel.appendChild(h);
+      var spec = document.createElement('canvas'); spec.width = 256; spec.height = 34; panel.appendChild(spec);
+      panel.appendChild(row('master'));
+      AB.BUSES.forEach(function (b) { panel.appendChild(row(b)); });
+      document.body.appendChild(panel);
+
+      panel._spec = spec;
+    }
+
+    function startDraw() {
+      if (drawT) return;
+      var an = AB.tap(); if (!an || !panel || !panel._spec) return;
+      var spec = panel._spec, sx = spec.getContext('2d'), data = new Uint8Array(an.frequencyBinCount);
+      drawT = setInterval(function () {                      // ~12fps, panel-open only — not the render loop
+        an.getByteFrequencyData(data);
+        sx.clearRect(0, 0, spec.width, spec.height);
+        var n = 48, bw = spec.width / n;
+        for (var i = 0; i < n; i++) {
+          var v = data[Math.floor(i * data.length / n)] / 255;
+          sx.fillStyle = 'rgba(111,216,255,' + (0.35 + v * 0.65) + ')';
+          sx.fillRect(i * bw + 1, spec.height - v * spec.height, bw - 2, v * spec.height || 1);
+        }
+      }, 80);
+    }
+
+    function API_toggle(force) {
+      var show = force != null ? !!force : !(panel && panel.style.display !== 'none');
+      if (show) { AB.resume(); if (!panel) build(); else panel.style.display = 'block'; startDraw(); }
+      else if (panel) { panel.style.display = 'none'; clearInterval(drawT); drawT = null; }
+      return show;
+    }
+
+    return { toggle: API_toggle, isOpen: function () { return !!(panel && panel.style.display !== 'none'); } };
+  }
+
+  API.mount = mount;
+  root.Ear = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);

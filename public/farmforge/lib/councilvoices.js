@@ -50,6 +50,7 @@
 
     function speak(key, text) {
       text = String(text == null ? '' : text).trim(); if (!text) return;
+      if (typeof window !== 'undefined' && window.Audiobus && !window.Audiobus.speakable('council')) return;   // plan 63: council mute gates TTS
       var p = personaProfile(key);
       if (VBOX) {   // swap-seam: cloned voices via a locally-running voicebox
         try { fetch(VBOX.replace(/\/$/, '') + '/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, profile: p.name }) }); return; } catch (e) { /* fall back to browser */ }

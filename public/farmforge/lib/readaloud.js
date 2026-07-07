@@ -33,6 +33,7 @@
 
     function speak(text){
       if (!enabled || !synth || !text) return;
+      if (window.Audiobus && !window.Audiobus.speakable('council')) return;   // plan 63: TTS can't route into WebAudio — the council mute gates speak()
       var t = String(text).replace(/^[^:]{1,24}:\s*/, '').replace(/[\u{1F000}-\u{1FFFF}☀-➿]/gu, '').trim();   // drop "name:" + emoji
       if (!t) return;
       try { var u = new SpeechSynthesisUtterance(t.slice(0,180)); u.rate = rate; u.pitch = 1.0; synth.speak(u); } catch(e){}

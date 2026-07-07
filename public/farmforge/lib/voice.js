@@ -86,10 +86,10 @@
         var st = e.streams[0]; var a = pcs[pid].audio;
         if (!a){ a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; a.muted = true; document.body.appendChild(a); pcs[pid].audio = a; }
         a.srcObject = st;
-        try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        try { if (!audioCtx) audioCtx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)();   // plan 63: share THE audio tree
           var src = audioCtx.createMediaStreamSource(st); var pan = audioCtx.createPanner();
           pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2; pan.maxDistance = 80; pan.rolloffFactor = 1.4;
-          src.connect(pan); pan.connect(audioCtx.destination); pcs[pid].panner = pan;
+          src.connect(pan); pan.connect((window.Audiobus && window.Audiobus.bus('voice')) || audioCtx.destination); pcs[pid].panner = pan;
         } catch(_){}
       };
       if (init) pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ send({ type:'voice-offer', to:pid, sdp:pc.localDescription }); }).catch(function(){});

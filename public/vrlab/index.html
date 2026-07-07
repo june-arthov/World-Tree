@@ -47,6 +47,7 @@
   <button data-t="menu">🧭 Menu</button>
   <button data-t="swim">🐬 Swim</button>
   <button data-t="face">📷 Face</button>
+  <button data-t="ear">👂 Ear</button>
   <button data-t="chat">💬 Chat</button>
   <button data-t="recenter">⌖ Recenter</button>
 </div>
@@ -60,8 +61,10 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=6"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
-<script src="/farmforge/lib/voice.js?v=2"></script>
-<script src="/farmforge/lib/chime.js?v=2"></script>
+<script src="/farmforge/lib/audiobus.js?v=1"></script>
+<script src="/farmforge/lib/ear.js?v=1"></script>
+<script src="/farmforge/lib/voice.js?v=3"></script>
+<script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=3"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
@@ -84,7 +87,7 @@
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0.2,pitch=-0.05,vel,_tv,spawn=new THREE.Vector3(0,1.6,8);
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[];
-  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null,facecam=null;
+  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null,facecam=null,ear=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -125,6 +128,7 @@
   function onMenu(id){ if(id==='voice')voiceToggle($('tools').querySelector('[data-t=voice]'));
     else if(id==='swim'&&handThrust&&handThrust.toggleUI)handThrust.toggleUI();
     else if(id==='recenter'){dolly.position.copy(spawn);vel.set(0,0,0);}
+    else if(id==='ear'){if(!ear&&window.Ear)ear=Ear.mount({toast:toast});if(ear)ear.toggle();}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='sparkle')sparkle();
     else if(id==='face'){

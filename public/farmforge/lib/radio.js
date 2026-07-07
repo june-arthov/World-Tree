@@ -60,7 +60,7 @@
     var actx = null, analyser = null, gain = null, freqData = null, tdata = null, analysable = false;
     var eqLow = null, eqMid = null, eqHigh = null;   // RX3 audio dials
     function ensureCtx(){ if (actx) return; try {
-      actx = new (window.AudioContext||window.webkitAudioContext)();
+      actx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext||window.webkitAudioContext)();   // plan 63: share THE audio tree
       gain = actx.createGain(); gain.gain.value = (opts.volume==null?0.7:opts.volume);
       eqLow  = actx.createBiquadFilter(); eqLow.type='lowshelf';  eqLow.frequency.value=200;
       eqMid  = actx.createBiquadFilter(); eqMid.type='peaking';   eqMid.frequency.value=1000; eqMid.Q.value=1;
@@ -68,7 +68,7 @@
       analyser = actx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.8;
       freqData = new Uint8Array(analyser.frequencyBinCount); tdata = new Uint8Array(analyser.fftSize);
       // source -> gain -> EQ(bass/mid/treble) -> analyser -> out  (EQ only shapes CORS-clean sources)
-      gain.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(analyser); analyser.connect(actx.destination);
+      gain.connect(eqLow); eqLow.connect(eqMid); eqMid.connect(eqHigh); eqHigh.connect(analyser); analyser.connect((window.Audiobus && window.Audiobus.bus('music')) || actx.destination);   // plan 63: music bus
     } catch(e){ actx=null; } }
     function setEQ(band, db){ ensureCtx(); var n = band==='bass'?eqLow : band==='mid'?eqMid : band==='treble'?eqHigh : null; if (n) n.gain.value = +db; }
     var shuffle=false, loopAll=true;
