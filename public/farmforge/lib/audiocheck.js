@@ -32,7 +32,34 @@
   }
   function color(state) { return ({ live: '#37e06a', listen: '#6fd8ff', silent: '#ffb84d', none: '#5a6472' })[state] || '#8a8f98'; }
 
-  var API = { score: score, label: label, color: color };
+  // hardware truth (plan 63 E20 seed): WHY is there no audio? Count the actual devices + permission
+  // states. deviceIssues is pure (node-testable); probeDevices needs a browser.
+  function deviceIssues(mics, outs, cams, micPerm, camPerm){
+    var iss = [];
+    if (!(mics > 0)) iss.push('no-microphone-found');
+    if (!(outs > 0)) iss.push('no-audio-output-found');   // headphones/speakers absent = SILENT no matter what
+    if (!(cams > 0)) iss.push('no-camera-found');
+    if (micPerm === 'denied') iss.push('mic-permission-denied');
+    if (camPerm === 'denied') iss.push('camera-permission-denied');
+    return iss;
+  }
+  function summarizeDevices(d){ if (!d) return 'devices unknown';
+    return '🎙' + d.mics + ' 🎧' + d.outs + ' 📷' + d.cams + (d.issues && d.issues.length ? ' · ⚠ ' + d.issues.join(', ') : ' · ok'); }
+  function probeDevices(){
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return Promise.resolve(null);
+    var q = (navigator.permissions && navigator.permissions.query)
+      ? function(n){ return navigator.permissions.query({ name: n }).then(function(r){ return r.state; }).catch(function(){ return 'unknown'; }); }
+      : function(){ return Promise.resolve('unknown'); };
+    return Promise.all([navigator.mediaDevices.enumerateDevices().catch(function(){ return []; }), q('microphone'), q('camera')]).then(function(a){
+      var mics = 0, cams = 0, outs = 0, labeled = 0;
+      (a[0] || []).forEach(function(d){ if (d.kind === 'audioinput') mics++; else if (d.kind === 'videoinput') cams++; else if (d.kind === 'audiooutput') outs++; if (d.label) labeled++; });
+      var d = { mics: mics, cams: cams, outs: outs, labeled: labeled, micPermission: a[1], camPermission: a[2] };
+      d.issues = deviceIssues(mics, outs, cams, a[1], a[2]);
+      return d;
+    });
+  }
+
+  var API = { score: score, label: label, color: color, deviceIssues: deviceIssues, summarizeDevices: summarizeDevices, probeDevices: probeDevices };
 
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = API;
@@ -48,7 +75,11 @@
       assert.ok(score({ voiceOn: true, micGranted: true, peers: 2, links: 0 }).issues[0].indexOf('0 audio links') !== -1);
       assert.strictEqual(score({ micGranted: true, voiceOn: true }).ok, true);
       assert.strictEqual(label('listen'), '🎧 listen-only');
-      console.log('audiocheck self-test: 10/10 OK');
+      assert.deepStrictEqual(deviceIssues(1,2,1,'granted','granted'), []);
+    assert.deepStrictEqual(deviceIssues(0,0,1,'denied','granted'), ['no-microphone-found','no-audio-output-found','mic-permission-denied']);
+    assert.ok(summarizeDevices({mics:1,outs:2,cams:1,issues:[]}).indexOf('ok') > -1);
+    assert.ok(summarizeDevices({mics:0,outs:0,cams:0,issues:['no-microphone-found']}).indexOf('⚠') > -1);
+    console.log('audiocheck self-test: 14/14 OK');
     }
     return;
   }

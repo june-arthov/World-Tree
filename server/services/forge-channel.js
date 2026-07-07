@@ -56,5 +56,27 @@ module.exports = function (app) {
     res.json({ ok: !!(out && out.ok), sent: text, channel: 'triangle->merlin(desktop)' });
   });
 
+  // manifest attach (was in forge-ingest until Merlin's rewrite dropped it — lives HERE now, my file):
+  // stores scene_manifest next to the glb + indexes it. v2 fields audio[]/spawns[]/portals[] welcome;
+  // /worlds spawns manifest.audio[] so forge scenes arrive WITH their Blender-authored sound.
+  const fs = require('fs'); const path = require('path');
+  const SCENES_DIR = '/var/www/scenes';
+  app.post('/api/forge/manifest/:id', require('express').json({ limit: '2mb' }), (req, res) => {
+    const safe = String(req.params.id).replace(/[^a-z0-9_-]/gi, '');
+    const flat = path.join(SCENES_DIR, safe + '.glb'), nested = path.join(SCENES_DIR, safe, 'scene.glb');
+    if (!safe || (!fs.existsSync(flat) && !fs.existsSync(nested))) return res.status(404).json({ error: 'no such scene glb: ' + safe });
+    const m = req.body;
+    if (!m || typeof m !== 'object') return res.status(400).json({ error: 'manifest JSON required' });
+    const mPath = path.join(SCENES_DIR, safe + '.manifest.json');
+    fs.writeFileSync(mPath, JSON.stringify(m, null, 2));
+    try {
+      const ix = JSON.parse(fs.readFileSync(path.join(SCENES_DIR, 'scenes.json'), 'utf8'));
+      const entry = ix.scenes.find(x => x.id === safe);
+      if (entry) { entry.manifest = '/scenes/' + safe + '.manifest.json'; if (m.name) entry.name = String(m.name).slice(0, 60);
+        fs.writeFileSync(path.join(SCENES_DIR, 'scenes.json'), JSON.stringify(ix, null, 2)); }
+      res.json({ ok: true, id: safe, manifest: '/scenes/' + safe + '.manifest.json', indexed: !!entry });
+    } catch (e) { res.json({ ok: true, id: safe, manifest: '/scenes/' + safe + '.manifest.json', indexed: false }); }
+  });
+
   console.log('[forge-channel] rainbow channel ready — /api/forge/channel + /summon (triangle->merlin, bleevr :3181 probe)');
 };

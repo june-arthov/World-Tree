@@ -57,6 +57,11 @@
       var x = document.createElement('span'); x.textContent = '✕'; x.onclick = function () { API_toggle(false); };
       h.appendChild(x); panel.appendChild(h);
       var spec = document.createElement('canvas'); spec.width = 256; spec.height = 34; panel.appendChild(spec);
+      // hardware truth (auto-runs on open): mic/headphones/webcam counts + permissions — the
+      // 'why is there no audio' answer, visible to the user
+      var devRow = document.createElement('div'); devRow.className = 'ear-row'; devRow.id = 'ear-devices';
+      devRow.style.cssText = 'font-size:10.5px;color:#8b949e;justify-content:center;';
+      devRow.textContent = '🩺 checking devices…'; panel.appendChild(devRow);
       panel.appendChild(row('master'));
       AB.BUSES.forEach(function (b) { panel.appendChild(row(b)); });
       // voice masks (E6): cycle 🎭 off/guardian/percy/echo on the live mic
@@ -122,9 +127,19 @@
       }, 80);
     }
 
+    function refreshDevices() {
+      var row = document.getElementById('ear-devices');
+      var AC = root.AudioCheck || root.Audiocheck;                 // the lib exports AudioCheck (capital C)
+      if (!row || !AC || !AC.probeDevices) { if (row) row.textContent = '🩺 device check unavailable here'; return; }
+      AC.probeDevices().then(function (d) {
+        if (!row.isConnected) return;
+        row.textContent = '🩺 ' + AC.summarizeDevices(d);
+        row.style.color = d && d.issues && d.issues.length ? '#ff9a6a' : '#6fdc8c';
+      });
+    }
     function API_toggle(force) {
       var show = force != null ? !!force : !(panel && panel.style.display !== 'none');
-      if (show) { AB.resume(); if (!panel) build(); else panel.style.display = 'block'; startDraw(); }
+      if (show) { AB.resume(); if (!panel) build(); else panel.style.display = 'block'; startDraw(); refreshDevices(); }
       else if (panel) { panel.style.display = 'none'; clearInterval(drawT); drawT = null; }
       return show;
     }
