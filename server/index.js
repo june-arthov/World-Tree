@@ -116,6 +116,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
+  if (req.path.startsWith("/api/forge")) return next();   // forge drop lane — bounded (size/magic/rate caps in forge-ingest.js), like /api/deploy
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
@@ -263,6 +264,7 @@ const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, bro
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
+require("./services/forge-ingest")(app);         // /api/forge contract — thin wrapper over scenes.json + ledger (Merlin forge-workshop F1.3, reconciled)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
