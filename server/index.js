@@ -95,7 +95,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
-  if (req.path === "/api/worldstate") return next();       // TB1: read-only situational awareness (PII/path/secret-free)
+  if (req.path === "/api/worldstate") return next();
+  if (req.path.startsWith("/api/scenestate")) return next();  // plan 61: read-only unified scene state + hash       // TB1: read-only situational awareness (PII/path/secret-free)
   if (req.path === "/api/ingest/log") return next();            // plan 60: public read of the ingest provenance ledger
   if (req.path === "/api/deploy/incoming" || req.path === "/api/deploy/dropzone" || req.path === "/api/deploy/sandbox" || req.path === "/api/deploy/propose" || req.path === "/api/deploy/proposals" || req.path === "/api/deploy/task" || req.path === "/api/deploy/tasks") return next(); // TB2/TB3/TB4/TB5: bounded drop + parse-check + code-proposal + daemon task-queue (auto-promote scoped to /dropzone); /api/deploy/promote stays owner-auth
   if (req.path.startsWith("/api/percy")) return next();
@@ -241,7 +242,8 @@ require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
-require("./services/council-agents")(app, DATA_DIR); // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
+require("./services/council-agents")(app, DATA_DIR);
+require("./services/scenestate")(app, ROOMS_DIR); // SceneState read model + consistency hash (plan 61) // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
 require("./services/worldstate")(app, DATA_DIR);  // TB1 Trinity Bridge — read-only situational awareness (plan 58)
 require("./services/deploy")(app, DATA_DIR);      // TB5 Trinity Bridge — bounded drop + owner-gated promote-to-live (plan 58)
 // dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)
