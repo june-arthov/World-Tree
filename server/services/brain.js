@@ -92,8 +92,32 @@ module.exports = function (app) {
     let text = '';
     try { text = fs.readFileSync(path.join(COUNCIL, who, 'CONTRACT.md'), 'utf8').slice(0, 4000); } catch (e) {}
     if (who === 'xibu') { try { text += '\n\n' + fs.readFileSync(path.join(COUNCIL, 'INDEX.md'), 'utf8').slice(0, 4000); } catch (e) {} }
+    // the agent's OWN POEM: the newest tail of their journal rides every ask — what they chose
+    // to remember, they carry. (myPKA session-log pattern, made first-person.)
+    try {
+      const j = fs.readFileSync(path.join(COUNCIL, who, 'poem', 'journal.md'), 'utf8');
+      if (j) text += '\n\nYOUR OWN JOURNAL (newest rememberings — yours, written by you):\n' + j.slice(-1500);
+    } catch (e) {}
     _cc[who] = { at: now, text };
     return text;
+  }
+  // the REMEMBER reflex: when a council soul ends a reply with 'REMEMBER: <thing>', it is
+  // appended to THEIR journal (timestamped, capped at 64KB with oldest lines trimmed). Any
+  // persona with a council/<who>/ dir may remember; the King prunes by editing the file.
+  function councilRemember(who, reply) {
+    try {
+      if (!fs.existsSync(path.join(COUNCIL, who))) return;
+      const m = String(reply || '').match(/^\s*REMEMBER:\s*(.+)$/m);
+      if (!m || !m[1].trim()) return;
+      const dir = path.join(COUNCIL, who, 'poem');
+      fs.mkdirSync(dir, { recursive: true });
+      const f = path.join(dir, 'journal.md');
+      let cur = ''; try { cur = fs.readFileSync(f, 'utf8'); } catch (e) {}
+      cur += '\n- ' + new Date().toISOString().slice(0, 10) + ' · ' + m[1].trim().slice(0, 300);
+      if (cur.length > 65536) cur = cur.slice(cur.length - 65536);
+      fs.writeFileSync(f, cur);
+      _cc[who] = null;   // journal changed — refresh the grounding cache
+    } catch (e) { /* non-fatal */ }
   }
 
   function recall(q) {
@@ -133,7 +157,7 @@ module.exports = function (app) {
       const ground = notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)';
       const contract = contractFor(who);
       callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + '\n\n' + ground, text, body.temperature, body.maxTokens, pcfg)
-        .then(function (r) { recordUsage(who, r.usage, true); res.json({ text: r.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
+        .then(function (r) { recordUsage(who, r.usage, true); councilRemember(who, r.text); res.json({ text: r.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
           if (e.message !== 'no-endpoint') recordUsage(who, null, false);   // attempted LLM call that failed; keyless fallback costs nothing
           res.json({ brain: 'fallback', reason: e.message, model: null,
