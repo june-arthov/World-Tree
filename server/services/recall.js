@@ -10,6 +10,7 @@ module.exports = function (app) {
   const MEM = '/root/.claude/projects/-root-dashboard-v3/memory';
   // [dir, base, recurse?] — recurse walks nested .md (bounded), skipping code/asset/log dirs
   const SOURCES = [[MEM, 'memory'], [path.join(ROOT, 'rnd'), 'rnd'], [path.join(ROOT, 'plans'), 'plan'],
+    [path.join(ROOT, 'game-workspace', 'council'), 'council', true],   // the council: contracts/shims/SOPs — agents answer grounded in their own souls
     ['/root/percy-soul', 'percy-soul'],                         // top-level master docs
     ['/root/percy-condensed', 'percy-lore', true],             // digest + rnd notes/experiments/scaffolds
     ['/root/percy-soul/docs', 'percy-doc', true]];             // his mythos / guides / research

@@ -81,6 +81,21 @@ module.exports = function (app) {
     fs.writeFileSync(ENV_PATH, txt);
   }
 
+  // council contracts (myPKA ingest): a persona ALWAYS carries its own CONTRACT.md in the
+  // grounding — self-knowledge is deterministic, not recall-luck. Xibu (the orchestrator) also
+  // carries the INDEX routing table. Cached 60s; missing files = silently none.
+  const COUNCIL = '/root/dashboard_v3/game-workspace/council';
+  const _cc = {};
+  function contractFor(who) {
+    const now = Date.now();
+    if (_cc[who] && now - _cc[who].at < 60000) return _cc[who].text;
+    let text = '';
+    try { text = fs.readFileSync(path.join(COUNCIL, who, 'CONTRACT.md'), 'utf8').slice(0, 4000); } catch (e) {}
+    if (who === 'xibu') { try { text += '\n\n' + fs.readFileSync(path.join(COUNCIL, 'INDEX.md'), 'utf8').slice(0, 4000); } catch (e) {} }
+    _cc[who] = { at: now, text };
+    return text;
+  }
+
   function recall(q) {
     return new Promise(function (resolve) {
       const req = http.request({ host: '127.0.0.1', port: 3000, path: '/api/recall?q=' + encodeURIComponent(q) + '&k=4', timeout: 4000 }, function (r) {
@@ -116,7 +131,8 @@ module.exports = function (app) {
     const pcfg = cfgFor(who);
     recall(text).then(function (notes) {
       const ground = notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)';
-      callLLM(system + '\n\n' + ground, text, body.temperature, body.maxTokens, pcfg)
+      const contract = contractFor(who);
+      callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + '\n\n' + ground, text, body.temperature, body.maxTokens, pcfg)
         .then(function (r) { recordUsage(who, r.usage, true); res.json({ text: r.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
           if (e.message !== 'no-endpoint') recordUsage(who, null, false);   // attempted LLM call that failed; keyless fallback costs nothing
