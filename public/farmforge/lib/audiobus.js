@@ -59,7 +59,7 @@
     return;
   }
 
-  var ctx = null, master = null, buses = {}, analyser = null, state = null;
+  var ctx = null, master = null, buses = {}, analyser = null, state = null, dryG = null, wetG = null, conv = null;
 
   function loadState() {
     if (state) return state;
@@ -77,7 +77,13 @@
     loadState();
     master = ctx.createGain();
     master.gain.value = state.master.muted ? 0 : state.master.level;
-    master.connect(ctx.destination);
+    // master reverb rail (plan 63 E4/E5): master -> dry -> out, master -> convolver -> wet -> out.
+    // Zones/scape acoustics call setReverb(impulseBuffer, wetLevel); wet=0 = the rail is inaudible.
+    dryG = ctx.createGain(); dryG.gain.value = 1;
+    wetG = ctx.createGain(); wetG.gain.value = 0;
+    conv = ctx.createConvolver();
+    master.connect(dryG); dryG.connect(ctx.destination);
+    master.connect(conv); conv.connect(wetG); wetG.connect(ctx.destination);
     BUSES.forEach(function (b) {
       var g = ctx.createGain();
       g.gain.value = state[b].muted ? 0 : state[b].level;
@@ -107,6 +113,14 @@
   API.speakable = function (name) { loadState(); var b = state[name] || { level: 1, muted: false }, m = state.master;
     return !b.muted && b.level > 0 && !m.muted && m.level > 0; };
   API.tap = function () { if (!ensure()) return null; if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 256; master.connect(analyser); } return analyser; };
+  // room acoustics (zones/scapes): pass a generated impulse buffer + wet level; (null, _) fades dry
+  API.setReverb = function (buffer, wet) {
+    if (!ensure()) return;
+    if (buffer) { try { conv.buffer = buffer; } catch (e) { return; } }
+    var target = buffer ? clamp01(wet == null ? 0.25 : wet) : 0;
+    try { wetG.gain.setTargetAtTime(target, ctx.currentTime, 0.4); } catch (e) { wetG.gain.value = target; }
+  };
+  API.reverbWet = function () { return wetG ? wetG.gain.value : 0; };
   API.resume = function () { if (ensure() && ctx.state === 'suspended') ctx.resume(); };
   API.state = function () { loadState(); return JSON.parse(JSON.stringify(state)); };
 

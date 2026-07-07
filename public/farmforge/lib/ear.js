@@ -59,6 +59,15 @@
       var spec = document.createElement('canvas'); spec.width = 256; spec.height = 34; panel.appendChild(spec);
       panel.appendChild(row('master'));
       AB.BUSES.forEach(function (b) { panel.appendChild(row(b)); });
+      // world section (plan 63 E3/E4): place sound + reverb-zone tools when an Audionode engine is mounted
+      if (opts.audionode) {
+        var w = document.createElement('div'); w.className = 'ear-row'; w.style.borderTop = '1px solid #20304a'; w.style.paddingTop = '6px';
+        var bs = document.createElement('button'); bs.className = 'ear-mute'; bs.textContent = '🎵 place sound';
+        bs.onclick = function () { var u = prompt('sound URL (mp3/ogg — e.g. a /dropzone/ upload):', ''); if (u && u.trim()) opts.audionode.place(u.trim()); };
+        var bz = document.createElement('button'); bz.className = 'ear-mute'; bz.textContent = '🌀 zone';
+        bz.onclick = function () { var pr = prompt('reverb preset: dry / hall / cathedral / cave / underwater / shimmer', 'cathedral'); if (!pr) return; var r = prompt('radius (m):', '8'); opts.audionode.placeZone(pr.trim(), +r || 8); };
+        w.appendChild(bs); w.appendChild(bz); panel.appendChild(w);
+      }
       document.body.appendChild(panel);
 
       panel._spec = spec;
