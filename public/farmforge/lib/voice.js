@@ -35,14 +35,54 @@
     var chime = opts.chime || root.Chime || null;
 
     var ICE = { iceServers: [{ urls:'stun:stun.l.google.com:19302' }] };
-    var pcs = {}, localStream = null, voiceOn = false, audioCtx = null;
+    var pcs = {}, localStream = null, voiceOn = false, audioCtx = null, localVideoTrack = null;
+    // Live Face (plan 62 stone 3): a video track rides the existing voice peer connections.
+    // Reneg ONLY from 'stable' — two colliding offers (both peers toggle 📷 at once, or a reneg lands
+    // during join negotiation) throw on setRemoteDescription and would wedge BOTH pcs in
+    // have-local-offer forever with every error swallowed. Defer + retry instead, and log failures.
+    function reneg(pid){
+      var e = pcs[pid]; if (!e) return; var pc = e.pc;
+      if (pc.signalingState !== 'stable'){ clearTimeout(e.renegT); e.renegT = setTimeout(function(){ reneg(pid); }, 800 + Math.random()*400); return; }
+      pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ send({ type:'voice-offer', to:pid, sdp:pc.localDescription }); })
+        .catch(function(err){ try { console.warn('[voice] reneg failed', pid, err && err.name); } catch(_){} });
+    }
+    // Face-off = removeTrack + reneg: the renegotiation flips the remote transceiver inactive, which
+    // is the RELIABLE remote 'mute' (their clear-face signal) — replaceTrack(null) alone does NOT
+    // dependably fire it (measured: facecheck clear-on-off fails without the reneg). Re-add reuses
+    // the freed transceiver (addTrack spec), so m-lines don't stack across toggle cycles; if a sender
+    // is still live (track swap while on) replaceTrack avoids the reneg entirely.
+    function addVideoTrack(track){
+      if (!track) return; localVideoTrack = track;
+      for (var pid in pcs){ var e = pcs[pid];
+        try {
+          if (e.vsender && e.vsender.track) e.vsender.replaceTrack(track);
+          else { e.vsender = e.pc.addTrack(track, localStream || new MediaStream([track])); reneg(pid); }
+        } catch(err){ try { console.warn('[voice] addVideoTrack', pid, err && err.name); } catch(_){} }
+      }
+    }
+    function removeVideoTrack(){
+      localVideoTrack = null;
+      for (var pid in pcs){ var e = pcs[pid]; if (e.vsender){ try { e.pc.removeTrack(e.vsender); } catch(_){} e.vsender = null; reneg(pid); } }
+    }
 
     function pcFor(pid, init){
       if (pcs[pid]) return pcs[pid].pc;
       var pc = new RTCPeerConnection(ICE); pcs[pid] = { pc:pc, panner:null, audio:null };
       if (localStream) localStream.getTracks().forEach(function(t){ pc.addTrack(t, localStream); });
+      if (localVideoTrack){ try { pcs[pid].vsender = pc.addTrack(localVideoTrack, localStream || new MediaStream([localVideoTrack])); } catch(_){} }
       pc.onicecandidate = function(e){ if (e.candidate) send({ type:'voice-ice', to:pid, candidate:e.candidate }); };
       pc.ontrack = function(e){
+        if (e.track && e.track.kind === 'video'){  // Live Face (plan 62 stone 3)
+          if (pcs[pid]) pcs[pid].vreceived = true;
+          var vs = e.streams[0] || new MediaStream([e.track]);
+          var faceOn = function(s){ try { if (opts.onRemoteVideo) opts.onRemoteVideo(pid, s); } catch(_){} };
+          faceOn(vs);
+          // peer's face-off is replaceTrack(null) -> our track fires 'mute' — without this the face
+          // freezes on the last frame; face back on is replaceTrack(track) -> 'unmute', not ontrack.
+          e.track.onmute = function(){ faceOn(null); }; e.track.onended = function(){ faceOn(null); };
+          e.track.onunmute = function(){ faceOn(vs); };
+          return;
+        }
         var st = e.streams[0]; var a = pcs[pid].audio;
         if (!a){ a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; a.muted = true; document.body.appendChild(a); pcs[pid].audio = a; }
         a.srcObject = st;
@@ -55,7 +95,12 @@
       if (init) pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ send({ type:'voice-offer', to:pid, sdp:pc.localDescription }); }).catch(function(){});
       return pc;
     }
-    function closePc(pid){ var e = pcs[pid]; if (!e) return; try { e.pc.close(); } catch(_){} if (e.audio){ e.audio.srcObject = null; e.audio.remove(); } delete pcs[pid]; }
+    function closePc(pid){ var e = pcs[pid]; if (!e) return; clearTimeout(e.renegT); try { e.pc.close(); } catch(_){}
+      if (e.audio){ e.audio.srcObject = null; e.audio.remove(); }
+      // pc.close() ends received tracks WITHOUT firing mute/ended — tell the scape to clear the face
+      // or the leaver's avatar wears a frozen last frame forever.
+      if (e.vreceived && opts.onRemoteVideo){ try { opts.onRemoteVideo(pid, null); } catch(_){} }
+      delete pcs[pid]; }
 
     function toggle(btn){
       if (voiceOn){ voiceOn = false; if (btn) btn.classList.remove('on'); send({ type:'voice-leave' }); for (var id in pcs) closePc(id); if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } toast('🎙 off'); return; }
@@ -67,7 +112,12 @@
       if (!d || !isVoiceMsg(d.type)) return false;
       if (d.type === 'voice-peers'){ (d.peers || []).forEach(function(pid){ pcFor(pid, true); }); }
       else if (d.type === 'voice-peer-left'){ closePc(d.uid); }
-      else if (d.type === 'voice-offer' && d.from){ var pc = pcFor(d.from, false); pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){ return pc.createAnswer(); }).then(function(a){ return pc.setLocalDescription(a); }).then(function(){ send({ type:'voice-answer', to:d.from, sdp:pc.localDescription }); }).catch(function(){}); }
+      else if (d.type === 'voice-offer' && d.from){ var pc = pcFor(d.from, false); pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){ return pc.createAnswer(); }).then(function(a){ return pc.setLocalDescription(a); }).then(function(){ send({ type:'voice-answer', to:d.from, sdp:pc.localDescription });
+        // late-joiner face: an SDP ANSWER cannot introduce a new m-line, so if our face is already on
+        // (video track queued by pcFor/addVideoTrack) the answer above carries no video — follow up
+        // with our own offer once stable. If the offer already covered video this renegs to a no-op.
+        if (localVideoTrack) reneg(d.from);
+      }).catch(function(){}); }
       else if (d.type === 'voice-answer' && d.from && pcs[d.from]){ pcs[d.from].pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).catch(function(){}); }
       else if (d.type === 'voice-ice' && d.from && pcs[d.from]){ pcs[d.from].pc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){}); }
       return true;
@@ -89,7 +139,7 @@
     function links(){ var n = 0; for (var k in pcs) n++; return n; }
     function stop(){ for (var id in pcs) closePc(id); if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } voiceOn = false; }
 
-    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop };
+    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack };
   }
 
   var API = { mount: mount, isVoiceMsg: isVoiceMsg };

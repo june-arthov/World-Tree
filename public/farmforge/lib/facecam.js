@@ -46,7 +46,7 @@
     var video = document.createElement('video'); video.autoplay = true; video.muted = true; video.playsInline = true;
     var canvas = document.createElement('canvas'), cx = canvas.getContext('2d');
     var mask = document.createElement('canvas'), mcx = mask.getContext('2d');   // reusable radial-alpha mask
-    var stream = null, texture = null, on = false, preview = null, effect = 'frame', seg = null, segReady = false;
+    var stream = null, texture = null, on = false, preview = null, effect = 'frame', seg = null, segReady = false, outstr = null;
     canvas.width = 256; canvas.height = 256;
 
     function buildMask(w, h) {
@@ -106,7 +106,7 @@
       cycleEffect: function () { effect = EFFECTS[(EFFECTS.indexOf(effect) + 1) % EFFECTS.length]; if (effect === 'cutout') loadSeg(); toast('face fx: ' + effect); return effect; },
       start: function (quality) {
         if (on) return Promise.resolve(true);
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('📷 no camera API'); return Promise.reject(); }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('📷 no camera API'); return Promise.resolve(false); }  // resolve like the denied path — callers .then(ok) without a .catch
         return navigator.mediaDevices.getUserMedia(pickConstraints(quality)).then(function (s) {
           stream = s; video.srcObject = s; video.play().catch(function () {});
           texture = new THREE.CanvasTexture(canvas); if (THREE.sRGBEncoding) texture.encoding = THREE.sRGBEncoding;
@@ -118,13 +118,18 @@
       stop: function () {
         on = false;
         try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        try { if (outstr) outstr.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}   // the canvas-capture track is live too — or it leaks per toggle
+        outstr = null;
         stream = null; if (texture) { try { texture.dispose(); } catch (e) {} texture = null; }
         if (preview) { preview.remove(); preview = null; }
         if (opts.onStop) try { opts.onStop(); } catch (e) {}
         toast('📷 camera off');
       },
       toggle: function () { return on ? (this.stop(), false) : this.start(); },
-      stream: function () { return stream; },
+      stream: function () { return stream; },                // raw webcam (reference)
+      // EFFECT-processed video for WebRTC/sharing (peers see the framed/cutout face). Cached —
+      // captureStream() mints a NEW live track per call and nothing else could ever stop it.
+      outStream: function (fps) { if (outstr) return outstr; try { outstr = canvas.captureStream ? canvas.captureStream(fps || 20) : stream; } catch (e) { outstr = stream; } return outstr; },
       texture: function () { return texture; },
       aspect: function () { return aspectOf(video.videoWidth, video.videoHeight); },
       update: function () {

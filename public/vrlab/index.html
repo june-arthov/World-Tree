@@ -60,9 +60,9 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=5"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=1"></script>
+<script src="/farmforge/lib/voice.js?v=2"></script>
 <script src="/farmforge/lib/chime.js?v=2"></script>
-<script src="/farmforge/lib/avatar.js?v=2"></script>
+<script src="/farmforge/lib/avatar.js?v=3"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
@@ -73,7 +73,7 @@
 <script src="/farmforge/lib/xrmenu.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/audiocheck.js?v=1"></script>
-<script src="/farmforge/lib/facecam.js?v=2"></script>
+<script src="/farmforge/lib/facecam.js?v=3"></script>
 <script src="/farmforge/lib/chat.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script>
@@ -127,7 +127,14 @@
     else if(id==='recenter'){dolly.position.copy(spawn);vel.set(0,0,0);}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='sparkle')sparkle();
-    else if(id==='face'){if(!facecam&&window.Facecam)facecam=Facecam.mount(THREE,{toast:toast});if(facecam)facecam.toggle();} }
+    else if(id==='face'){
+      // onStop covers EVERY off-path (toolbar toggle AND the PiP ✕) — without it the ✕ leaves the
+      // canvas-capture track live on every pc and peers keep a frozen face
+      if(!facecam&&window.Facecam)facecam=Facecam.mount(THREE,{toast:toast,onStop:function(){if(voice&&voice.removeVideoTrack)voice.removeVideoTrack();}});
+      if(!facecam)return;
+      if(facecam.isOn()){ facecam.stop(); }
+      else { facecam.start().then(function(ok){ if(ok&&voice&&voice.addVideoTrack){ var vt=facecam.outStream().getVideoTracks()[0]; if(vt)voice.addVideoTrack(vt); } }); }
+    } }
   function sparkle(){var col=new THREE.Color('hsl('+Math.floor(Math.random()*360)+',90%,68%)');var s=new THREE.Mesh(new THREE.SphereGeometry(.06,8,8),new THREE.MeshBasicMaterial({color:col}));camera.getWorldPosition(_tv);s.position.copy(_tv);var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));s.userData={v:dir.multiplyScalar(7),life:2};scene.add(s);sparkles.push(s);toast('✨');}
   var sparkles=[];
 
@@ -194,7 +201,12 @@
   var voice=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
   if(window.Voice)voice=Voice.mount({caps:CAPS,toast:toast,send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};},
-    peerPos:function(id){var p=peers[id];return (p&&p.g)?p.g.position:null;}});
+    peerPos:function(id){var p=peers[id];return (p&&p.g)?p.g.position:null;},
+    onRemoteVideo:function(pid,stream){var p=peers[pid];if(!p||!window.Avatar||!Avatar.setFace)return;
+      if(!stream){if(p._facev){try{p._facev.srcObject=null;}catch(e){}p._facev=null;}Avatar.clearFace(p);return;}
+      if(p._facev&&p._facev.srcObject===stream){p._facev.play().catch(function(){});return;}  // ontrack fires + the initial unmute re-fires — don't stack videos/textures
+      if(p._facev){try{p._facev.srcObject=null;}catch(e){}}
+      var v=document.createElement('video');v.srcObject=stream;v.autoplay=true;v.muted=true;v.playsInline=true;v.play().catch(function(){});var vt=new THREE.VideoTexture(v);p._facev=v;Avatar.setFace(THREE,p,vt,1);v.onloadedmetadata=function(){Avatar.setFace(THREE,p,vt,(v.videoWidth/v.videoHeight)||1);};}});
   function voiceToggle(btn){if(voice)voice.toggle(btn);else toast('voice unsupported');}
   function handleVoice(d){if(voice)voice.handle(d);}
   function updateSpatialAudio(){if(voice)voice.update();}

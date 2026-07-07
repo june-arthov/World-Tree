@@ -38,6 +38,28 @@
       for(var j=0;j<pool.length;j++){ var pt=pts&&pts[j]; if(pt){ pool[j].visible=true; pool[j].position.set(pt[0], pt[1]+(p.head?0.1:0), pt[2]); } else pool[j].visible=false; } } }
   }
 
-  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer };
+  // Live Face (plan 62 stone 2): show a peer's webcam face on a Sprite (auto-billboards, alpha-aware so the
+  // soft-frame / bg-cutout shows through). The face replaces the head-orb; label lifts above it. Additive —
+  // existing peers are untouched until setFace is called.
+  function setFace(THREE, p, texture, aspect){
+    if(!p || !texture) return;
+    aspect = aspect || 1; if(!(aspect>0)) aspect = 1;
+    if(!p.face){ p.face = new THREE.Sprite(new THREE.SpriteMaterial({ map:texture, transparent:true, depthTest:true })); p.g.add(p.face); }
+    else if(p.face.material.map !== texture){
+      // material.dispose() does NOT free the texture (r128) — dispose the old map or every re-set
+      // leaks a GPU-resident video texture
+      try{ if(p.face.material.map && p.face.material.map.dispose) p.face.material.map.dispose(); }catch(e){}
+      p.face.material.map = texture; p.face.material.needsUpdate = true;
+    }
+    p.face.scale.set(0.42*aspect, 0.42, 1); p.face.position.set(0, 0.02, 0);
+    if(p.head) p.head.visible = false; if(p.label) p.label.position.set(0, 0.42, 0);
+  }
+  function clearFace(p){
+    if(!p) return;
+    if(p.face){ try{ p.g.remove(p.face); if(p.face.material){ if(p.face.material.map && p.face.material.map.dispose) p.face.material.map.dispose(); p.face.material.dispose(); } }catch(e){} p.face = null; }
+    if(p.head) p.head.visible = true; if(p.label) p.label.position.set(0, .5, 0);
+  }
+
+  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, setFace:setFace, clearFace:clearFace };
   if(typeof module!=='undefined' && module.exports) module.exports = API; else root.Avatar = API;
 })(typeof window!=='undefined' ? window : globalThis);
