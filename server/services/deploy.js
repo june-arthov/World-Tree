@@ -13,7 +13,11 @@ const path = require('path');
 const OK_EXT = { html: 1, htm: 1, js: 1, mjs: 1, css: 1, json: 1, txt: 1, md: 1, csv: 1, svg: 1,
   png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, ico: 1, glb: 1, gltf: 1, bin: 1, hdr: 1, exr: 1, ktx2: 1,
   mp4: 1, webm: 1, mp3: 1, ogg: 1, wav: 1, wasm: 1, woff: 1, woff2: 1,
-  pdf: 1, epub: 1, flac: 1, m4a: 1, mov: 1, ply: 1, splat: 1, ksplat: 1 };   // books (the library!) + audio/video/splat kinds the client already knew
+  pdf: 1, epub: 1, flac: 1, m4a: 1, mov: 1, ply: 1, splat: 1, ksplat: 1,   // books + splats
+  fbx: 1, obj: 1, stl: 1, usd: 1, usdz: 1, usda: 1, dae: 1, blend: 1, mtl: 1,   // 3D interchange — the convert lane (Blender docker -> GLB) makes these walkable
+  tiff: 1, tif: 1, bmp: 1, avif: 1, tga: 1, ai: 1, eps: 1, psd: 1,              // 2D/print/texture formats (stored inert)
+  mkv: 1, avi: 1, m4v: 1, ogv: 1, opus: 1, aiff: 1,                             // more movie/audio containers
+  ttf: 1, otf: 1, xml: 1, yaml: 1, yml: 1, srt: 1, vtt: 1 };                    // fonts + data + subtitles
 const MAX_BYTES = 25 * 1024 * 1024;   // 25MB per file — books/PDFs are heavier than code snippets, still bounded
 const MAX_FILES = 300;
 

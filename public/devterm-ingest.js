@@ -10,17 +10,19 @@
   'use strict';
 
   var KIND = {
-    image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'], hdri: ['hdr', 'exr'],
-    model: ['glb', 'gltf'], splat: ['ply', 'splat', 'ksplat'],
-    audio: ['mp3', 'wav', 'ogg', 'flac', 'm4a'], video: ['mp4', 'webm', 'mov'],
-    text: ['txt', 'md', 'json', 'csv'], code: ['js', 'mjs', 'css', 'html'], archive: ['zip'], doc: ['pdf', 'epub']
+    image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'tiff', 'tif', 'avif', 'tga', 'ai', 'eps', 'psd'], hdri: ['hdr', 'exr'],
+    model: ['glb', 'gltf'], convert3d: ['fbx', 'obj', 'stl', 'usd', 'usdz', 'usda', 'dae', 'blend', 'mtl'],
+    splat: ['ply', 'splat', 'ksplat'],
+    audio: ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'opus', 'aiff'], video: ['mp4', 'webm', 'mov', 'mkv', 'avi', 'm4v', 'ogv'],
+    text: ['txt', 'md', 'json', 'csv', 'xml', 'yaml', 'yml', 'srt', 'vtt'], code: ['js', 'mjs', 'css', 'html'],
+    archive: ['zip'], doc: ['pdf', 'epub'], font: ['ttf', 'otf', 'woff', 'woff2']
   };
   function extOf(name) { var m = /\.([A-Za-z0-9]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
   function kindOf(name) { var e = extOf(name); for (var k in KIND) if (KIND[k].indexOf(e) !== -1) return k; return e ? 'other' : 'unknown'; }
   function routeHint(kind) {
     return ({ image: 'media wall / asset (or a skydome layer)', hdri: 'the skydome / env layer',
       model: '/var/www/scenes → walkable in /gallery', splat: 'the splat pipeline', audio: 'the room jukebox',
-      video: 'a skydome video layer / watch-party', text: 'World-Tree Recall (or raise a wish)', code: 'a proposal (gated review)', archive: 'unpacked into /dropzone/<name>/ (server-side, bounded)', doc: "Xibu's library (a book for the palace)" }[kind]) || 'staged for review';
+      video: 'a skydome video layer / watch-party', text: 'World-Tree Recall (or raise a wish)', code: 'a proposal (gated review)', archive: 'unpacked into /dropzone/<name>/ (server-side, bounded)', doc: "Xibu's library (a book for the palace)", convert3d: 'the CONVERT lane — Blender(docker) -> GLB -> walkable in /worlds + /forge', font: 'the type shelf' }[kind]) || 'staged for review';
   }
   function fmtSize(b) { b = +b || 0; return b < 1024 ? b + 'B' : b < 1048576 ? (b / 1024).toFixed(0) + 'KB' : (b / 1048576).toFixed(1) + 'MB'; }
 
@@ -39,12 +41,15 @@
       assert.strictEqual(kindOf('noext'), 'unknown');
       assert.strictEqual(kindOf('pack.ZIP'), 'archive');
       assert.strictEqual(kindOf('book.pdf'), 'doc');
+      assert.strictEqual(kindOf('rig.FBX'), 'convert3d');
+      assert.strictEqual(kindOf('scan.tiff'), 'image');
+      assert.ok(/CONVERT/.test(routeHint('convert3d')));
       assert.ok(/library/.test(routeHint('doc')));
       assert.ok(/unpacked/.test(routeHint('archive')));
       assert.ok(/gallery/.test(routeHint('model')));
       assert.strictEqual(fmtSize(2097152), '2.0MB');
       assert.strictEqual(fmtSize(500), '500B');
-      console.log('devterm-ingest self-test: 14/14 OK');
+      console.log('devterm-ingest self-test: 17/17 OK');
     }
     return;
   }
