@@ -22,6 +22,7 @@ test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async ()
   assert.deepStrictEqual(Net.buildClaim('u1'), MP.buildClaim('u1'));
   assert.deepStrictEqual(Net.buildEmote('wave'), MP.buildEmote('wave'));
   assert.deepStrictEqual(Net.buildDreamPickup('seed1'), MP.buildDreamPickup('seed1'));
+  assert.deepStrictEqual(Net.buildOwn('offer', 'o1', 'peer2'), MP.buildOwn('offer', 'o1', 'peer2'));   // CA co-action
 
   // inbound parse — every server message type normalizes identically
   const inbound = [
@@ -33,6 +34,9 @@ test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async ()
     { type: 'room-chat', playerId: 'a', playerName: 'A', text: 'hi', timestamp: 5 },
     { type: 'room-object-sync', action: 'move', objectData: {}, seq: 3, playerId: 'a' },
     { type: 'dream-transfer', action: 'pickup', id: 's', owner: 'a' },
+    { type: 'object-own', action: 'grant', id: 'o1', owner: 'a', name: 'A', was: null, to: 'b', from: 'a', handoff: true },
+    { type: 'room-object-claim', uuid: 'u1', playerId: 'a', color: '#fff', name: 'A', mine: true },
+    { type: 'room-object-claim-denied', uuid: 'u1', playerId: 'a' },
     { type: 'totally-unknown', foo: 1 },
   ];
   for (const msg of inbound) assert.deepStrictEqual(Net.parse(msg), MP.parse(msg), 'parse drift on ' + msg.type);

@@ -115,7 +115,7 @@
       pan.refDistance = o.ref; pan.maxDistance = o.max; pan.rolloffFactor = 1.3;
       pan.setPosition(o.position.x, o.position.y, o.position.z);
       var g = ctx.createGain(); g.gain.value = o.vol;
-      try { ctx.createMediaElementSource(el).connect(g); g.connect(pan); pan.connect(AB.bus(busName)); } catch (e) { return; }
+      var srcNode = null; try { srcNode = ctx.createMediaElementSource(el); srcNode.connect(g); g.connect(pan); pan.connect(AB.bus(busName)); } catch (e) { return; }
       // the SOUND-STONE (plan 65 CA): a visible, grabbable orb — pick it up and the sound follows.
       // Only when a scene is present (backward-compatible: no scene = invisible panner as before).
       var mesh = null; var sc = (typeof opts.scene === 'function') ? opts.scene() : opts.scene;
@@ -127,12 +127,15 @@
           new THREE.MeshBasicMaterial({ color: 0x6fdc8c, transparent: true, opacity: 0.15 }));
         mesh.add(halo); sc.add(mesh);
       }
-      nodes[o.id] = { o: o, el: el, pan: pan, g: g, mesh: mesh };
+      nodes[o.id] = { o: o, el: el, pan: pan, g: g, src: srcNode, mesh: mesh };
       if (mesh && opts.onSpawn) try { opts.onSpawn(o.id, mesh); } catch (e) {}
       el.play().catch(function () { pendingPlay.push(el); });   // autoplay law: retry on next gesture
       return nodes[o.id];
     }
-    function remove(id) { var n = nodes[id]; if (!n) return; try { n.el.pause(); n.el.src = ''; } catch (e) {} if (n.mesh) { var sc2 = (typeof opts.scene === 'function') ? opts.scene() : opts.scene; if (sc2) { try { sc2.remove(n.mesh); } catch (e) {} } } delete nodes[id]; }
+    function remove(id) { var n = nodes[id]; if (!n) return; try { n.el.pause(); n.el.src = ''; } catch (e) {}
+      try { if (n.src) n.src.disconnect(); n.g.disconnect(); n.pan.disconnect(); } catch (e) {}   // BUG#5: free the WebAudio graph, not just the element
+      if (n.mesh) { var sc2 = (typeof opts.scene === 'function') ? opts.scene() : opts.scene; if (sc2) { try { sc2.remove(n.mesh); } catch (e) {} } }
+      delete nodes[id]; }
     document.addEventListener('pointerdown', function () { pendingPlay.splice(0).forEach(function (el) { el.play().catch(function () {}); }); }, { passive: true });
 
     // ── network: feed room-object-sync (Net.parse kind 'object'); we tag objects with scape ──

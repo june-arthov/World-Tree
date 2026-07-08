@@ -51,12 +51,12 @@
     var toast = opts.toast || function () {};
     var tracked = {};   // id -> obj3d (grabbables registry)
     var holding = null; // {id, obj} — at most one held object (v1)
-    var pending = {};   // id -> true (requested, awaiting grant/deny)
     var remote = {};    // id -> {target:{pos,rot}, holder}
     var wobbles = [];   // {obj, t0, base}
     var owners = {};    // id -> ownerWsId (world truth mirror)
 
     function track(id, obj) { if (id && obj) tracked[id] = obj; }
+    function untrack(id) { if (hovered && tracked[id] === hovered) hover(null); delete tracked[id]; delete remote[id]; }
     // grab affordance (UX 2026-07-08): glow the object under the cursor so 'you can hold this' is
     // FELT, not documented. Pass the hovered mesh (or null); we scale-pulse it + set a grab cursor.
     var hovered = null;
@@ -71,8 +71,9 @@
       if (holding) release(holding.id);
       obj = obj || tracked[id]; if (!obj) return false;
       tracked[id] = obj;
-      holding = { id: id, obj: obj };          // CA3: optimistic — it follows you NOW
-      pending[id] = true;
+      hover(null);   // BUG#4: taking hold clears the hover glow (else the grabbed mesh rides at 1.12x)
+      var pp = obj.position, pr = obj.rotation;
+      holding = { id: id, obj: obj, home: { x: pp.x, y: pp.y, z: pp.z, ry: pr.y } };   // CA3 optimistic + BUG#2 remember pre-grab pose
       send(root.Net ? Net.buildOwn('request', id) : { type: 'object-own', action: 'request', id: id });
       return true;
     }
@@ -105,24 +106,27 @@
         return true;
       }
       if (n.action === 'decline') { if (offered && offered.id === n.id) offered = null; return true; }
-      if (n.action === 'grant' && n.handoff) {
+      if (n.action === 'grant') {
         owners[n.id] = n.owner;
-        if (n.owner === selfId()) {          // the stone is OURS now — take hold of the tracked mesh
-          offered = null; delete remote[n.id];
-          var obj = tracked[n.id]; if (obj) holding = { id: n.id, obj: obj };
-          if (opts.onTaken) try { opts.onTaken(n.id, n.from); } catch (e) {}
-        } else if (holding && holding.id === n.id) {
-          holding = null;                    // we handed it away — let go
-          if (opts.onGiven) try { opts.onGiven(n.id, n.owner, n.name); } catch (e) {}
+        if (n.owner !== selfId()) delete remote[n.id];   // BUG#6: bystanders drop any stale lerp target on a fresh owner
+        if (n.handoff) {
+          if (n.owner === selfId()) {          // the stone is OURS now — take hold of the tracked mesh
+            offered = null;
+            var obj = tracked[n.id]; if (obj) holding = { id: n.id, obj: obj, home: { x: obj.position.x, y: obj.position.y, z: obj.position.z, ry: obj.rotation.y } };
+            if (opts.onTaken) try { opts.onTaken(n.id, n.from); } catch (e) {}
+          } else if (holding && holding.id === n.id) {
+            holding = null;                    // we handed it away — let go
+            if (opts.onGiven) try { opts.onGiven(n.id, n.owner, n.name); } catch (e) {}
+          }
         }
         return true;
       }
-      if (n.action === 'grant') { owners[n.id] = n.owner; delete pending[n.id]; }
-      else if (n.action === 'release') { delete owners[n.id]; delete remote[n.id]; }
+      if (n.action === 'release') { delete owners[n.id]; delete remote[n.id]; }
       else if (n.action === 'deny') {
         // our optimistic grab was refused — snap back + wobble (feedback, never silence)
         if (holding && holding.id === n.id) {
-          var obj = holding.obj; holding = null; delete pending[n.id];
+          var obj = holding.obj, h = holding.home; holding = null;
+          if (h) { obj.position.set(h.x, h.y, h.z); obj.rotation.y = h.ry; }   // BUG#2: restore ALL axes to the pre-grab pose
           wobbles.push({ obj: obj, t0: performance.now() / 1000, base: obj.position.x });
           toast('✋ held by another dreamer');
         }
@@ -149,7 +153,7 @@
         w.obj.position.x = w.base + wobbleAt(t);
       }
     }
-    return { grab: grab, release: release, held: held, onOwn: onOwn, onMove: onMove, update: update, track: track, hover: hover, offer: offer, accept: accept, hasOffer: function () { return offered ? Object.assign({}, offered) : null; },
+    return { grab: grab, release: release, held: held, onOwn: onOwn, onMove: onMove, update: update, track: track, untrack: untrack, hover: hover, offer: offer, accept: accept, hasOffer: function () { return offered ? Object.assign({}, offered) : null; },
       holderOf: function (id) { return owners[id] || null; }, isHolding: function () { return !!holding; } };
   }
 

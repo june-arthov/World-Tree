@@ -19,10 +19,12 @@ export function parse(d) {
     case 'player-move':   return { kind: 'move', id: d.playerId, position: d.position, rotation: d.rotation, animState: d.animState, xr: d.xr, obj: d.obj || null };
     case 'room-chat':     return { kind: 'chat', id: d.playerId, name: d.playerName, text: d.text, ts: d.timestamp };
     case 'room-object-sync':    return { kind: 'object', action: d.action, objectData: d.objectData, seq: d.seq, id: d.playerId };
-    case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name };
+    case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name, mine: !!d.mine };
+    case 'room-object-claim-denied': return { kind: 'claim-denied', uuid: d.uuid, id: d.playerId };
     case 'room-object-release': return { kind: 'release', uuid: d.uuid, id: d.playerId };
     case 'player-emote':  return { kind: 'emote', id: d.playerId, emote: d.emoteId };
     case 'dream-transfer': return { kind: 'transfer', action: d.action, id: d.id, owner: d.owner };
+    case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was, to: d.to, from: d.from, handoff: !!d.handoff };
     default:              return { kind: (d && d.type) || '?', raw: d };
   }
 }
@@ -36,6 +38,12 @@ export function buildObjectSync(action, objectData) { return { type: 'room-objec
 export function buildClaim(uuid, color, name) { return { type: 'room-object-claim', uuid: String(uuid), color: color || '#6fd8ff', name: name || 'Editor' }; }
 export function buildRelease(uuid) { return { type: 'room-object-release', uuid: String(uuid) }; }
 export function buildEmote(emoteId) { return { type: 'player-emote', emoteId: String(emoteId).slice(0, 24) }; }
+export function buildOwn(action, id, to) {
+  var a = ['request', 'release', 'offer', 'accept', 'decline'].indexOf(action) >= 0 ? action : 'request';
+  var msg = { type: 'object-own', action: a, id: String(id).slice(0, 80) };
+  if (a === 'offer' && to) msg.to = String(to).slice(0, 80);
+  return msg;
+}
 export function buildDreamPickup(id) { return { type: 'dream-transfer', action: 'pickup', id: String(id).slice(0, 80) }; }
 
 // convenience: the same-origin WS URL (works for any host — the cross-app join point)
@@ -56,7 +64,7 @@ export function handleAuthFailed(d, reconnect) {
   return true;
 }
 
-export default { parse, buildAuth, buildJoin, buildMove, buildChat, buildObjectSync, buildClaim, buildRelease, buildEmote, buildDreamPickup, wsUrl, handleAuthFailed };
+export default { parse, buildAuth, buildJoin, buildMove, buildChat, buildObjectSync, buildClaim, buildRelease, buildEmote, buildDreamPickup, buildOwn, wsUrl, handleAuthFailed };
 
 // self-test (node public/farmforge/lib/mp-protocol.mjs)
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {

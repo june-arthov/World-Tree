@@ -75,6 +75,15 @@ A.ws.send(JSON.stringify({ type: 'object-own', action: 'accept', id: 'lantern-1'
 ck(await until(B, m => m.action === 'grant' && m.id === 'lantern-1' && m.owner === A.id && m.handoff && m.from === B.id), 'A accepts — HANDOFF grant (owner flips B->A, from named, never free)');
 D.ws.close();
 
+// 6. SCAPE-SWITCH LEAK (the worst bug the hunt found) — A holds an object, join-rooms AWAY without
+// disconnecting; the pen must free so the next dreamer can grab it (was stuck owned forever).
+own(A, 'request', 'switch-obj');
+await until(A, m => m.action === 'grant' && m.id === 'switch-obj');
+A.ws.send(JSON.stringify({ type: 'join-room', slug: 'world-tree-dojo', playerName: 'OwnA' }));   // switch away
+await sleep(700);
+own(B, 'request', 'switch-obj');   // B is still in world-tree-worlds where A left the object
+ck(await until(B, m => m.action === 'grant' && m.id === 'switch-obj' && m.owner === B.id, 5000), 'A switches scapes holding an object -> the pen frees for B (no cross-room leak)');
+
 A.ws.close(); B.ws.close();
 console.log(fails === 0 ? '\n🟢 objectcheck PASS — the pen-holder law holds' : `\n🔴 objectcheck FAIL (${fails})`);
 process.exit(fails === 0 ? 0 : 1);

@@ -60,8 +60,13 @@ function apply(map, action, od) {
     if (s.length > MAX_OBJ_BYTES) return false;            // don't persist giant payloads
     map[id] = (action === 'update') ? Object.assign({}, cur || {}, od) : od;   // add REPLACES (clears any tombstone)
     if (map[id]._dead) delete map[id]._dead;
+    // cap on LIVING objects only (BUG#3: counting tombstones evicted live objects). If living exceeds
+    // the cap, drop the oldest LIVING; also GC tombstones once they pile up past the cap.
     const ids = Object.keys(map);
-    if (ids.length > MAX_OBJS) { for (let i = 0; i < ids.length - MAX_OBJS; i++) delete map[ids[i]]; }
+    const living = ids.filter(function (k) { return !map[k]._dead; });
+    if (living.length > MAX_OBJS) { for (let i = 0; i < living.length - MAX_OBJS; i++) delete map[living[i]]; }
+    const dead = ids.filter(function (k) { return map[k] && map[k]._dead; });
+    if (dead.length > MAX_OBJS) { for (let j = 0; j < dead.length - MAX_OBJS; j++) delete map[dead[j]]; }
     return true;
   }
   return false;   // unknown action (legacy spawn/move/delete handled elsewhere)

@@ -25,6 +25,8 @@ function _releaseAllOwned(slug, wsId, broadcastToRoom) {
   if (m) for (const id in m) if (m[id] === wsId) { delete m[id]; broadcastToRoom(slug, { type: 'object-own', action: 'release', id, owner: null, was: wsId }); }
   const c = _claims[slug];   // CA10: a leaver's claimed seat/lock frees for everyone
   if (c) for (const uuid in c) if (c[uuid] === wsId) { delete c[uuid]; broadcastToRoom(slug, { type: 'room-object-release', uuid, playerId: wsId }); }
+  const of = _objOffers[slug];   // BUG#2: a leaver's pending offers vanish (else a stale offer steals from a new owner)
+  if (of) for (const id in of) { const o = of[id]; if (o && (o.from === wsId || o.to === wsId)) delete of[id]; }
 }
 
 // Server build stamp, read once at boot. Sent in every 'init' so clients (net.js versionGuard)
@@ -306,6 +308,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         if (room.password && room.password !== password) { ws.send(JSON.stringify({ type: 'room-error', message: 'Invalid room password' })); return; }
         if ((roomPlayers[slug] || []).length >= room.maxPlayers) { ws.send(JSON.stringify({ type: 'room-error', message: 'Room is full' })); return; }
         if (ws._roomSlug && roomPlayers[ws._roomSlug]) {
+          _releaseAllOwned(ws._roomSlug, ws._id, broadcastToRoom);   // BUG#1: free owns/claims/offers in the OLD room (scape-switch), not just on disconnect
           roomPlayers[ws._roomSlug] = roomPlayers[ws._roomSlug].filter(p => p.id !== ws._id);
           broadcastToRoom(ws._roomSlug, { type: 'player-leave', playerId: ws._id });
         }
@@ -332,6 +335,7 @@ module.exports = function handleConnection(ws, req, ctx) {
 
       if (data.type === 'leave-room') {
         if (ws._roomSlug && roomPlayers[ws._roomSlug]) {
+          _releaseAllOwned(ws._roomSlug, ws._id, broadcastToRoom);   // BUG#1
           roomPlayers[ws._roomSlug] = roomPlayers[ws._roomSlug].filter(p => p.id !== ws._id);
           broadcastToRoom(ws._roomSlug, { type: 'player-leave', playerId: ws._id });
           ws._roomSlug = null;
@@ -350,8 +354,10 @@ module.exports = function handleConnection(ws, req, ctx) {
         let heldObj = null;
         if (data.obj && data.obj.id) {
           const oid = String(data.obj.id).slice(0, 80);
-          if (_ownMap(ws._roomSlug)[oid] === ws._id && data.obj.pos) {
-            heldObj = { id: oid, pos: data.obj.pos, rot: data.obj.rot || null };
+          const P = data.obj.pos, R = data.obj.rot;
+          const finV = (v) => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
+          if (_ownMap(ws._roomSlug)[oid] === ws._id && finV(P)) {   // BUG#4: ownership gates WHO, this gates WHAT — no NaN/garbage transforms
+            heldObj = { id: oid, pos: { x: P.x, y: P.y, z: P.z }, rot: (R && Number.isFinite(R.y)) ? { y: R.y } : null };
           }
         }
         broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null, obj: heldObj }, ws);
@@ -423,13 +429,13 @@ module.exports = function handleConnection(ws, req, ctx) {
           // CA4: only the holder may offer; the object NEVER goes free mid-handoff
           if (m[oid] === ws._id) {
             const of = _objOffers[ws._roomSlug] || (_objOffers[ws._roomSlug] = Object.create(null));
-            of[oid] = { to: String(data.to).slice(0, 80), at: Date.now() };
+            of[oid] = { to: String(data.to).slice(0, 80), from: ws._id, at: Date.now() };
             broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'offer', id: oid, owner: ws._id, to: of[oid].to, name: ws._playerData && ws._playerData.name });
           }
         } else if (data.action === 'accept') {
           const of = _objOffers[ws._roomSlug];
           const offer = of && of[oid];
-          if (offer && offer.to === ws._id && Date.now() - offer.at < 10000 && m[oid]) {
+          if (offer && offer.to === ws._id && offer.from === m[oid] && Date.now() - offer.at < 10000 && m[oid]) {   // BUG#2: the offerer must STILL be the owner
             const from = m[oid]; m[oid] = ws._id; delete of[oid];
             broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'grant', id: oid, owner: ws._id, from: from, handoff: true, name: ws._playerData && ws._playerData.name });
           } else {
