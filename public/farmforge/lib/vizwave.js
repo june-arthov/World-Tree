@@ -73,13 +73,19 @@
       }
       scene.add(g);
       walls[o.id] = { o: o, g: g, bars: bars };
+      if (opts.onSpawn) try { opts.onSpawn(o.id, g); } catch (e) {}
     }
     function remove(id) { var w = walls[id]; if (!w) return; try { scene.remove(w.g); } catch (e) {} delete walls[id]; }
 
     function onObject(n) {
       var od = n && n.objectData; if (!od || od.kind !== 'vizwave') return false;
       if (od.scape && od.scape !== SCAPE) return true;
-      if (n.action === 'remove' || n.action === 'delete') remove(od.id); else spawn(od);
+      if (n.action === 'remove' || n.action === 'delete') remove(od.id);
+      else if (n.action === 'update' && walls[od.id] && od.position) {   // CA-slow-lane: final resting pose
+        var w = walls[od.id]; w.g.position.set(+od.position.x || 0, +od.position.y || 0, +od.position.z || 0);
+        if (od.rotY != null) w.g.rotation.y = +od.rotY || 0;
+      }
+      else spawn(od);
       return true;
     }
     function place() {
@@ -109,7 +115,12 @@
       }
     }
 
-    return { onObject: onObject, place: place, update: update, remove: remove, list: function () { return Object.keys(walls); } };
+    function groupOf(id) { return walls[id] ? walls[id].g : null; }
+    function hit(raycaster) {   // returns the wall id under the ray, or null
+      for (var id in walls) { var h = raycaster.intersectObject(walls[id].g, true); if (h && h.length) return id; }
+      return null;
+    }
+    return { onObject: onObject, place: place, update: update, remove: remove, list: function () { return Object.keys(walls); }, groupOf: groupOf, hit: hit };
   }
 
   API.mount = mount;

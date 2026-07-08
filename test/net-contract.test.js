@@ -46,7 +46,7 @@ test('collaboration verbs normalize their actor id to `id`', () => {
 test('build* emit the exact field names handler.js expects to receive', () => {
   const mv = Net.buildMove({ position: { x: 1 }, rotation: { y: 2 }, animState: 'run', xr: null });
   assert.strictEqual(mv.type, 'player-move');
-  assert.deepStrictEqual(Object.keys(mv).sort(), ['animState', 'position', 'rotation', 'type', 'xr']);
+  assert.deepStrictEqual(Object.keys(mv).sort(), ['animState', 'obj', 'position', 'rotation', 'type', 'xr']);   // obj = CA2 grip packet (plan 65)
   const jn = Net.buildJoin('slug', 'Bob', { c: 1 });
   assert.strictEqual(jn.type, 'join-room'); assert.strictEqual(jn.slug, 'slug');
   assert.strictEqual(jn.playerName, 'Bob'); assert.deepStrictEqual(jn.avatarConfig, { c: 1 });

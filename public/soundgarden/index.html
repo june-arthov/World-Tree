@@ -67,7 +67,8 @@
 <script src="/farmforge/lib/audionode.js?v=1"></script>
 <script src="/farmforge/lib/voicemask.js?v=1"></script>
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
-<script src="/farmforge/lib/vizwave.js?v=1"></script>
+<script src="/farmforge/lib/vizwave.js?v=2"></script>
+<script src="/farmforge/lib/coaction.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/radio.js?v=11"></script>
 <script src="/farmforge/lib/readaloud.js?v=2"></script>
@@ -183,9 +184,22 @@
 
   function bind(){
     var cv=$('c');
-    cv.addEventListener('pointerdown',function(e){drag=true;lx=e.clientX;ly=e.clientY;});
-    addEventListener('pointerup',function(){drag=false;});
-    addEventListener('pointermove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('pointerdown',function(e){
+      // CA2/CA3 (plan 65): click a wave wall to GRAB it — optimistic; a deny wobbles it back
+      if(co&&vizw){_ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);_ray.setFromCamera(_ndc,camera);
+        var wid=vizw.hit(_ray);
+        if(wid){co.grab(wid,vizw.groupOf(wid));toast('🤝 holding the wall — drag, release to set');return;}}
+      drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('pointerup',function(){
+      if(co&&co.isHolding()){co.release(null,function(fin){
+        // SLOW lane: the final resting pose persists for late-joiners
+        if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',{kind:'vizwave',scape:SCAPE,id:fin.id,position:fin.pos})));
+        toast('🌱 wall set — the world remembers');});}
+      drag=false;});
+    addEventListener('pointermove',function(e){
+      if(co&&co.isHolding()){_ndc.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);_ray.setFromCamera(_ndc,camera);
+        var h=co.held();if(h&&_ray.ray.intersectPlane(_dragPlane,_dragHit)){var g=vizw&&vizw.groupOf(h.id);if(g){g.position.x=_dragHit.x;g.position.z=_dragHit.z;}}return;}
+      if(!drag)return;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     cv.addEventListener('wheel',function(e){camera.position.z=Math.max(-2,Math.min(22,camera.position.z+e.deltaY*.01));});
     $('tools').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;onMenu(b.dataset.t==='menu'?(menu&&menu.toggle&&menu.toggle()):b.dataset.t);});
@@ -215,7 +229,7 @@
     if(handThrust)handThrust.update(dt);
     sendMove(dt);interp(dt);updateSpatialAudio();
     if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();
-    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(anodes)anodes.update();if(echohunt)echohunt.update();if(vizw)vizw.update();if(radio&&radio.update)radio.update(dt);if(fireflies)fireflies.rotation.y+=dt*.02;
+    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(anodes)anodes.update();if(echohunt)echohunt.update();if(vizw)vizw.update();if(co)co.update(dt);if(radio&&radio.update)radio.update(dt);if(fireflies)fireflies.rotation.y+=dt*.02;
     for(var s=sparkles.length-1;s>=0;s--){var sp=sparkles[s];sp.position.addScaledVector(sp.userData.v,dt);sp.userData.v.y-=dt*4;sp.userData.life-=dt;if(sp.userData.life<=0){scene.remove(sp);sparkles.splice(s,1);}}
     renderer.render(scene,camera);}
 
@@ -231,15 +245,16 @@
       else if(n.kind==='joined'){myId=n.self;n.players.forEach(function(p){ensurePeer(p.id,p.name);});}
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
       else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
-      else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
+      else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);if(co)co.onMove(n);}
       else if(n.kind==='chat'){if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId});}
       else if(n.kind==='object'){if(anodes&&anodes.onObject(n)){}else if(ensureVizw())vizw.onObject(n);}
+      else if(n.kind==='own'){if(co)co.onOwn(n);}
       else handleVoice(d);};
     ws.onclose=function(){netReady=false;if(window.Net&&Net.scheduleReconnect)Net.scheduleReconnect(connectMP);};}   // survive safe-restart: reconnect + (via versionGuard) refresh onto the new build
   function sendMove(dt){if(!netReady||!ws||ws.readyState!==1)return;lastSend+=dt;if(lastSend<.06)return;lastSend=0;
-    camera.getWorldPosition(_tv);var xr={p:pitch};
+    camera.getWorldPosition(_tv);var xr={p:pitch};var _held=co?co.held():null;
     if(renderer.xr.isPresenting&&xrCtrls.length){var hs=[[],[]];for(var i=0;i<2;i++){var c=xrCtrls[i];if(c){var cp=new THREE.Vector3();c.getWorldPosition(cp);hs[i]=[[cp.x-_tv.x,cp.y-_tv.y,cp.z-_tv.z]];}}xr.h=hs;}
-    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr})));}
+    ws.send(JSON.stringify(Net.buildMove({position:{x:_tv.x,y:_tv.y,z:_tv.z},rotation:{x:pitch,y:yaw,z:0},animState:SCAPE,xr:xr,obj:_held})));}
 
   // ── voice ──
   var voice=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
@@ -256,12 +271,15 @@
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
   var vizw=null;
   function ensureVizw(){ // lazy: scene only exists after ENTER builds the world
-    if(!vizw&&window.Vizwave&&window.Audiobus&&scene)vizw=Vizwave.mount(THREE,{scene:scene,scape:SCAPE,toast:toast,
+    if(!vizw&&window.Vizwave&&window.Audiobus&&scene)vizw=Vizwave.mount(THREE,{scene:scene,scape:SCAPE,toast:toast,onSpawn:function(id,g){if(co)co.track(id,g);},
       send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
       listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
     return vizw;}
+  var co=null,_ray=new THREE.Raycaster(),_ndc=new THREE.Vector2(),_dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_dragHit=new THREE.Vector3();
   var recorder=null;
   if(window.Recorder)recorder=Recorder.mount({toast:toast,name:MYNAME,voice:function(){return voice;},
+    send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}});
+  if(window.Coaction)co=Coaction.mount(THREE,{toast:toast,selfId:function(){return myId;},
     send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}});
   var echohunt=null;
   if(window.Echohunt&&window.Audiobus)echohunt=Echohunt.mount({toast:toast,

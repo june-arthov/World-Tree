@@ -16,7 +16,7 @@ export function parse(d) {
     case 'room-rejoined': return { kind: 'joined', self: d.yourId, players: d.players || [] };
     case 'player-join':   return { kind: 'join', id: d.player && d.player.id, name: d.player && d.player.name, player: d.player };
     case 'player-leave':  return { kind: 'leave', id: d.playerId };
-    case 'player-move':   return { kind: 'move', id: d.playerId, position: d.position, rotation: d.rotation, animState: d.animState, xr: d.xr };
+    case 'player-move':   return { kind: 'move', id: d.playerId, position: d.position, rotation: d.rotation, animState: d.animState, xr: d.xr, obj: d.obj || null };
     case 'room-chat':     return { kind: 'chat', id: d.playerId, name: d.playerName, text: d.text, ts: d.timestamp };
     case 'room-object-sync':    return { kind: 'object', action: d.action, objectData: d.objectData, seq: d.seq, id: d.playerId };
     case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name };
@@ -30,7 +30,7 @@ export function parse(d) {
 // Outbound builders (match what handler.js expects).
 export function buildAuth(token, guestPw) { return token ? { type: 'auth', token: token } : { type: 'auth', guest: true, password: guestPw || 'worldtree' }; }
 export function buildJoin(slug, name, avatar) { return { type: 'join-room', slug: slug, playerName: name || 'dreamer', avatarConfig: avatar || {} }; }
-export function buildMove(s) { return { type: 'player-move', position: s.position, rotation: s.rotation, animState: s.animState, xr: s.xr || null }; }
+export function buildMove(s) { return { type: 'player-move', position: s.position, rotation: s.rotation, animState: s.animState, xr: s.xr || null, obj: s.obj || null }; }   // obj = the CA2 grip packet
 export function buildChat(text) { return { type: 'room-chat', text: String(text == null ? '' : text).slice(0, 800) }; }
 export function buildObjectSync(action, objectData) { return { type: 'room-object-sync', action: action, objectData: objectData }; }
 export function buildClaim(uuid, color, name) { return { type: 'room-object-claim', uuid: String(uuid), color: color || '#6fd8ff', name: name || 'Editor' }; }

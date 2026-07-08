@@ -339,7 +339,17 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._playerData.position = data.position;
         ws._playerData.rotation = data.rotation;
         ws._playerData.animState = data.animState || 'idle';
-        broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null }, ws);
+        // CA2 (plan 65) — the grip FAST LANE piggybacks on the move stream: while holding an object
+        // the owner ships {id,pos,rot} here. ENFORCED: the packet rides only if the sender actually
+        // holds the pen (ownership checked server-side) — a spoofed grip is silently stripped.
+        let heldObj = null;
+        if (data.obj && data.obj.id) {
+          const oid = String(data.obj.id).slice(0, 80);
+          if (_ownMap(ws._roomSlug)[oid] === ws._id && data.obj.pos) {
+            heldObj = { id: oid, pos: data.obj.pos, rot: data.obj.rot || null };
+          }
+        }
+        broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null, obj: heldObj }, ws);
       }
 
       // Room chat
