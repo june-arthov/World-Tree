@@ -1,0 +1,1213 @@
+{
+  "wd-player-131-1782892963521-1": {
+    "id": "wd-player-131-1782892963521-1",
+    "kind": "wish",
+    "scape": "starseed",
+    "pos": [
+      0.91,
+      1.39,
+      7.78
+    ],
+    "text": "love urself",
+    "by": "Meep",
+    "answeredBy": ""
+  },
+  "ds-player-134-1782893098260-1": {
+    "id": "ds-player-134-1782893098260-1",
+    "kind": "seed",
+    "scape": "ballroom",
+    "pos": [
+      -1.87,
+      5.1,
+      -2.34
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "Gift of Meep",
+      "data": {
+        "gltfUrl": "",
+        "note": "a shared dream"
+      },
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "Meep"
+  },
+  "portal-emnht-1": {
+    "id": "portal-emnht-1",
+    "kind": "portal",
+    "scape": "roundtable",
+    "dest": {
+      "type": "world",
+      "key": "dongiverse",
+      "url": "/dingdong/dongiverse-scene.html",
+      "label": "🌀 Dongiverse"
+    },
+    "pos": [
+      5.456,
+      0.12,
+      20.623
+    ],
+    "rot": 0,
+    "by": "Meep"
+  },
+  "nd-player-229-1782918604641-1": {
+    "id": "nd-player-229-1782918604641-1",
+    "kind": "node",
+    "scape": "roundtable",
+    "pos": [
+      -2.539,
+      0.12,
+      0.772
+    ],
+    "title": "kkkkk",
+    "body": "",
+    "nodeType": "note",
+    "media": ""
+  },
+  "wall-player-229-1782918604641-1": {
+    "id": "wall-player-229-1782918604641-1",
+    "kind": "wallitem",
+    "wall": "roundtable",
+    "url": "https://xibudojo.com/devterm/",
+    "by": "Meep"
+  },
+  "portal-emnht-2": {
+    "id": "portal-emnht-2",
+    "kind": "portal",
+    "scape": "roundtable",
+    "dest": {
+      "type": "world",
+      "key": "dojo",
+      "url": "/dojo/",
+      "label": "🥋 Dojo"
+    },
+    "pos": [
+      13.401,
+      0.12,
+      25.304
+    ],
+    "rot": 0,
+    "by": "Meep"
+  },
+  "wd-player-654-1782972714854-1": {
+    "id": "wd-player-654-1782972714854-1",
+    "kind": "wish",
+    "scape": "roundtable",
+    "pos": [
+      0.68,
+      1.23,
+      5.68
+    ],
+    "text": "friend work together",
+    "by": "Meep",
+    "answeredBy": "mark lee"
+  },
+  "wall-player-705-1782981878377-1": {
+    "id": "wall-player-705-1782981878377-1",
+    "kind": "wallitem",
+    "wall": "roundtable",
+    "url": "/uploads/1782982033954-somnio8_icon_button.png",
+    "by": "boink pc"
+  },
+  "wall-player-705-1782981878377-2": {
+    "id": "wall-player-705-1782981878377-2",
+    "kind": "wallitem",
+    "wall": "roundtable",
+    "url": "/uploads/1782982109682-percy_face.png",
+    "by": "boink pc"
+  },
+  "feedevt-roundtable-1": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-1",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "Dreamer-495 stepped into the roundtable",
+    "by": "Dreamer-495",
+    "ts": 1783451268702
+  },
+  "feedevt-ballroom-7": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-7",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "FaceCheck-B stepped into the ballroom",
+    "by": "FaceCheck-B",
+    "ts": 1783454753524
+  },
+  "feedevt-starseed-2": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-2",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-387 stepped into the starseed",
+    "by": "Dreamer-387",
+    "ts": 1783002998061
+  },
+  "feedevt-dreamballforge-7": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-7",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-990 stepped into the dreamballforge",
+    "by": "Dreamer-990",
+    "ts": 1783019251105
+  },
+  "feedevt-ballroomdevterm-5": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-5",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-387 stepped into the ballroomdevterm",
+    "by": "Dreamer-387",
+    "ts": 1783003016886
+  },
+  "feedevt-farmforge-4": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-4",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-515 stepped into the farmforge",
+    "by": "Dreamer-515",
+    "ts": 1783007202596
+  },
+  "feedevt-ballroom-1": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-1",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "Dreamer-776 stepped into the ballroom",
+    "by": "Dreamer-776",
+    "ts": 1783027702387
+  },
+  "feedevt-starseed-10": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-10",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-886 stepped into the starseed",
+    "by": "Dreamer-886",
+    "ts": 1783234548695
+  },
+  "feedevt-dreamballforge-9": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-9",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-813 stepped into the dreamballforge",
+    "by": "Dreamer-813",
+    "ts": 1783051540861
+  },
+  "feedevt-roundtable-2": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-2",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "RtA stepped into the roundtable",
+    "by": "RtA",
+    "ts": 1783510432155,
+    "_s": 27
+  },
+  "feedevt-ballroom-4": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-4",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "Dreamer-418 stepped into the ballroom",
+    "by": "Dreamer-418",
+    "ts": 1783005586948
+  },
+  "feedevt-starseed-5": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-5",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-595 stepped into the starseed",
+    "by": "Dreamer-595",
+    "ts": 1783024265606
+  },
+  "feedevt-ballroomdevterm-3": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-3",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-110 stepped into the ballroomdevterm",
+    "by": "Dreamer-110",
+    "ts": 1783004268501
+  },
+  "feedevt-farmforge-8": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-8",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-110 stepped into the farmforge",
+    "by": "Dreamer-110",
+    "ts": 1783004278054
+  },
+  "feedevt-roundtable-5": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-5",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "FaceCheck-B stepped into the roundtable",
+    "by": "FaceCheck-B",
+    "ts": 1783536912669,
+    "_s": 9
+  },
+  "feedevt-starseed-9": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-9",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-418 stepped into the starseed",
+    "by": "Dreamer-418",
+    "ts": 1783005597004
+  },
+  "feedevt-ballroom-6": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-6",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "Dreamer-997 stepped into the ballroom",
+    "by": "Dreamer-997",
+    "ts": 1783005916959
+  },
+  "feedevt-dreamballforge-1": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-1",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-997 stepped into the dreamballforge",
+    "by": "Dreamer-997",
+    "ts": 1783005937689
+  },
+  "feedevt-ballroomdevterm-1": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-1",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-512 stepped into the ballroomdevterm",
+    "by": "Dreamer-512",
+    "ts": 1783182293471
+  },
+  "feedevt-farmforge-0": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-0",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-997 stepped into the farmforge",
+    "by": "Dreamer-997",
+    "ts": 1783181035766
+  },
+  "feedevt-roundtable-4": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-4",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "RtB stepped into the roundtable",
+    "by": "RtB",
+    "ts": 1783510441052,
+    "_s": 30
+  },
+  "feedevt-ballroom-9": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-9",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "Dreamer-951 stepped into the ballroom",
+    "by": "Dreamer-951",
+    "ts": 1783006339850
+  },
+  "egg-ballroom-2026-07-02-0": {
+    "id": "egg-ballroom-2026-07-02-0",
+    "kind": "seed",
+    "scape": "ballroom",
+    "pos": [
+      4.21,
+      0.45,
+      -3.91
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the ballroom"
+      },
+      "seedKind": "vehicle",
+      "mp": 9,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "egg-ballroom-2026-07-02-1": {
+    "id": "egg-ballroom-2026-07-02-1",
+    "kind": "seed",
+    "scape": "ballroom",
+    "pos": [
+      6.52,
+      0.45,
+      -5.98
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the ballroom"
+      },
+      "seedKind": "vehicle",
+      "mp": 9,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "feedevt-starseed-3": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-3",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-951 stepped into the starseed",
+    "by": "Dreamer-951",
+    "ts": 1783006349689
+  },
+  "egg-starseed-2026-07-02-0": {
+    "id": "egg-starseed-2026-07-02-0",
+    "kind": "seed",
+    "scape": "starseed",
+    "pos": [
+      -0.25,
+      0.45,
+      6.64
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the starseed"
+      },
+      "seedKind": "idea",
+      "mp": 3,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "egg-starseed-2026-07-02-1": {
+    "id": "egg-starseed-2026-07-02-1",
+    "kind": "seed",
+    "scape": "starseed",
+    "pos": [
+      -0.25,
+      0.45,
+      5.73
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the starseed"
+      },
+      "seedKind": "idea",
+      "mp": 3,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "feedevt-dreamballforge-2": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-2",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-951 stepped into the dreamballforge",
+    "by": "Dreamer-951",
+    "ts": 1783006359324
+  },
+  "egg-dreamballforge-2026-07-02-0": {
+    "id": "egg-dreamballforge-2026-07-02-0",
+    "kind": "seed",
+    "scape": "dreamballforge",
+    "pos": [
+      -1.62,
+      0.45,
+      -6.3
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the dreamballforge"
+      },
+      "seedKind": "persona",
+      "mp": 7,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "egg-dreamballforge-2026-07-02-1": {
+    "id": "egg-dreamballforge-2026-07-02-1",
+    "kind": "seed",
+    "scape": "dreamballforge",
+    "pos": [
+      -1.39,
+      0.45,
+      -5.56
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the dreamballforge"
+      },
+      "seedKind": "persona",
+      "mp": 7,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "feedevt-roundtable-8": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-8",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "RtB stepped into the roundtable",
+    "by": "RtB",
+    "ts": 1783510939988,
+    "_s": 4
+  },
+  "feedevt-ballroom-2": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-2",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "BrA stepped into the ballroom",
+    "by": "BrA",
+    "ts": 1783514001963,
+    "_s": 1
+  },
+  "feedevt-starseed-8": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-8",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-515 stepped into the starseed",
+    "by": "Dreamer-515",
+    "ts": 1783007173656
+  },
+  "feedevt-dreamballforge-10": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-10",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-515 stepped into the dreamballforge",
+    "by": "Dreamer-515",
+    "ts": 1783007183874
+  },
+  "feedevt-ballroomdevterm-6": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-6",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-515 stepped into the ballroomdevterm",
+    "by": "Dreamer-515",
+    "ts": 1783007193033
+  },
+  "feedevt-roundtable-6": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-6",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "FaceCheck-A stepped into the roundtable",
+    "by": "FaceCheck-A",
+    "ts": 1783536905194,
+    "_s": 6
+  },
+  "feedevt-ballroom-0": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-0",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "FaceCheck-A stepped into the ballroom",
+    "by": "FaceCheck-A",
+    "ts": 1783454748932
+  },
+  "feedevt-dreamballforge-0": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-0",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-595 stepped into the dreamballforge",
+    "by": "Dreamer-595",
+    "ts": 1783024275539
+  },
+  "feedevt-farmforge-7": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-7",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-595 stepped into the farmforge",
+    "by": "Dreamer-595",
+    "ts": 1783024294550
+  },
+  "feedevt-ballroomdevterm-7": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-7",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-277 stepped into the ballroomdevterm",
+    "by": "Dreamer-277",
+    "ts": 1783051662499
+  },
+  "feedevt-dreamballforge-11": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-11",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-776 stepped into the dreamballforge",
+    "by": "Dreamer-776",
+    "ts": 1783027739519
+  },
+  "feedevt-farmforge-3": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-3",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-776 stepped into the farmforge",
+    "by": "Dreamer-776",
+    "ts": 1783027766043
+  },
+  "feedevt-starseed-11": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-11",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-776 stepped into the starseed",
+    "by": "Dreamer-776",
+    "ts": 1783027797570
+  },
+  "feedevt-starseed-6": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-6",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-813 stepped into the starseed",
+    "by": "Dreamer-813",
+    "ts": 1783051540942
+  },
+  "feedevt-farmforge-2": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-2",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-187 stepped into the farmforge",
+    "by": "Dreamer-187",
+    "ts": 1783411610310
+  },
+  "feedevt-ballroomdevterm-10": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-10",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-813 stepped into the ballroomdevterm",
+    "by": "Dreamer-813",
+    "ts": 1783051562183
+  },
+  "feedevt-roundtable-10": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-10",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "CleanB stepped into the roundtable",
+    "by": "CleanB",
+    "ts": 1783536872446,
+    "_s": 3
+  },
+  "feedevt-roundtable-3": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-3",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "Dreamer-393 stepped into the roundtable",
+    "by": "Dreamer-393",
+    "ts": 1783518742025,
+    "_s": 1
+  },
+  "feedevt-ballroom-11": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-11",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "Dreamer-393 stepped into the ballroom",
+    "by": "Dreamer-393",
+    "ts": 1783518755215,
+    "_s": 4
+  },
+  "feedevt-dreamballforge-3": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-3",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-414 stepped into the dreamballforge",
+    "by": "Dreamer-414",
+    "ts": 1783065101030
+  },
+  "feedevt-dreamballforge-6": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-6",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-886 stepped into the dreamballforge",
+    "by": "Dreamer-886",
+    "ts": 1783234558484
+  },
+  "feedevt-roundtable-0": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-0",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "FaceCheck-C stepped into the roundtable",
+    "by": "FaceCheck-C",
+    "ts": 1783536939983,
+    "_s": 12
+  },
+  "feedevt-ballroomdevterm-11": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-11",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Fred stepped into the ballroomdevterm",
+    "by": "Fred",
+    "ts": 1783417438906
+  },
+  "nd-player-3009-1783106440624-1": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-1",
+    "label": "node 1",
+    "type": "flow",
+    "pos": [
+      2,
+      1.3,
+      -3
+    ]
+  },
+  "nd-player-3009-1783106440624-2": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-2",
+    "label": "node 2",
+    "type": "flow",
+    "pos": [
+      -1.9154664978187559,
+      1.7000000000000002,
+      -1.2418793853281993
+    ]
+  },
+  "nd-player-3009-1783106440624-3": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-3",
+    "label": "node 3",
+    "type": "flow",
+    "pos": [
+      0.2736207377666739,
+      2.1,
+      -6.188280365944003
+    ]
+  },
+  "nd-player-3009-1783106440624-4": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-4",
+    "label": "node 4",
+    "type": "flow",
+    "pos": [
+      1.2214591539468722,
+      2.5,
+      -1.4163215177191453
+    ]
+  },
+  "nd-player-3009-1783106440624-5": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-5",
+    "label": "node 5",
+    "type": "flow",
+    "pos": [
+      -2.561980937274698,
+      1.3,
+      -3.4430052787959293
+    ]
+  },
+  "nd-player-3009-1783106440624-6": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-6",
+    "label": "node 6",
+    "type": "flow",
+    "pos": [
+      2.691713782939425,
+      1.7000000000000002,
+      -4.730513481812244
+    ]
+  },
+  "nd-player-3009-1783106440624-7": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-7",
+    "label": "node 7",
+    "type": "flow",
+    "pos": [
+      -0.5080375352393912,
+      2.1,
+      -1.0656014209093607
+    ]
+  },
+  "nd-player-3009-1783106440624-8": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-8",
+    "label": "node 8",
+    "type": "flow",
+    "pos": [
+      -1.2138885702528137,
+      2.5,
+      -5.299233467703874
+    ]
+  },
+  "nd-player-3009-1783106440624-9": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-9",
+    "label": "node 9",
+    "type": "flow",
+    "pos": [
+      3.0141977022096484,
+      1.3,
+      -1.9254711674440392
+    ]
+  },
+  "nd-player-3009-1783106440624-10": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-10",
+    "label": "node 10",
+    "type": "flow",
+    "pos": [
+      -1.842006251913634,
+      1.7000000000000002,
+      -2.2208896304687724
+    ]
+  },
+  "nd-player-3009-1783106440624-11": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-11",
+    "label": "node 11",
+    "type": "flow",
+    "pos": [
+      1.0792656312679247,
+      2.1,
+      -5.365414487391977
+    ]
+  },
+  "nd-player-3009-1783106440624-12": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-12",
+    "label": "node 12",
+    "type": "flow",
+    "pos": [
+      0.990005592230183,
+      2.5,
+      0.043006560517568904
+    ]
+  },
+  "nd-player-3009-1783106440624-13": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-13",
+    "label": "node 13",
+    "type": "flow",
+    "pos": [
+      -1.7418978627878843,
+      1.3,
+      -3.982747086291789
+    ]
+  },
+  "nd-player-3009-1783106440624-14": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-14",
+    "label": "node 14",
+    "type": "flow",
+    "pos": [
+      2.5321674551052635,
+      1.7000000000000002,
+      -3.5900237107996036
+    ]
+  },
+  "nd-player-3009-1783106440624-15": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-15",
+    "label": "node 15",
+    "type": "flow",
+    "pos": [
+      -1.8049463091214955,
+      2.1,
+      -0.3576206136913851
+    ]
+  },
+  "nd-player-3009-1783106440624-16": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-16",
+    "label": "node 16",
+    "type": "flow",
+    "pos": [
+      -0.2856508378291226,
+      2.5,
+      -4.979495794096952
+    ]
+  },
+  "nd-player-3009-1783106440624-17": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-17",
+    "label": "node 17",
+    "type": "flow",
+    "pos": [
+      2.0136734860967582,
+      1.3,
+      -1.3552753752099018
+    ]
+  },
+  "nd-player-3009-1783106440624-18": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-18",
+    "label": "node 18",
+    "type": "flow",
+    "pos": [
+      -3.194673783889258,
+      1.7000000000000002,
+      -2.8154480709104006
+    ]
+  },
+  "nd-player-3009-1783106440624-19": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-19",
+    "label": "node 19",
+    "type": "flow",
+    "pos": [
+      1.3929870320889137,
+      2.1,
+      -4.435126171607263
+    ]
+  },
+  "nd-player-3009-1783106440624-20": {
+    "scape": "ballroomdevterm",
+    "kind": "node",
+    "id": "nd-player-3009-1783106440624-20",
+    "label": "node 20",
+    "type": "flow",
+    "pos": [
+      -0.07254754245227468,
+      2.5,
+      -0.4010123405286943
+    ]
+  },
+  "portal-kj0mp-1": {
+    "id": "portal-kj0mp-1",
+    "kind": "portal",
+    "scape": "ballroomdevterm",
+    "dest": {
+      "type": "world",
+      "key": "dongiverse",
+      "url": "/dingdong/dongiverse-scene.html",
+      "label": "🌀 Dongiverse"
+    },
+    "pos": [
+      -4.7337581652786085,
+      1.100094890057695,
+      7.755494514119603
+    ],
+    "rot": 0,
+    "by": "mark lee"
+  },
+  "feedevt-farmforge-6": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-6",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "Dreamer-558 stepped into the farmforge",
+    "by": "Dreamer-558",
+    "ts": 1783181438491
+  },
+  "feedevt-dreamballforge-8": {
+    "kind": "feedevt",
+    "id": "feedevt-dreamballforge-8",
+    "scape": "dreamballforge",
+    "g": "🌀",
+    "t": "Dreamer-512 stepped into the dreamballforge",
+    "by": "Dreamer-512",
+    "ts": 1783182303587
+  },
+  "feedevt-roundtable-11": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-11",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "CleanA stepped into the roundtable",
+    "by": "CleanA",
+    "ts": 1783536865352,
+    "_s": 1
+  },
+  "feedevt-starseed-1": {
+    "kind": "feedevt",
+    "id": "feedevt-starseed-1",
+    "scape": "starseed",
+    "g": "🌀",
+    "t": "Dreamer-512 stepped into the starseed",
+    "by": "Dreamer-512",
+    "ts": 1783182327930
+  },
+  "feedevt-ballroom-3": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-3",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "FaceCheck-C stepped into the ballroom",
+    "by": "FaceCheck-C",
+    "ts": 1783514062100,
+    "_s": 14
+  },
+  "feedevt-ballroomdevterm-8": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-8",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "Dreamer-886 stepped into the ballroomdevterm",
+    "by": "Dreamer-886",
+    "ts": 1783234568325
+  },
+  "feedevt-roundtable-7": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-7",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "FaceCheck-C stepped into the roundtable",
+    "by": "FaceCheck-C",
+    "ts": 1783510223293,
+    "_s": 7
+  },
+  "feedevt-roundtable-9": {
+    "kind": "feedevt",
+    "id": "feedevt-roundtable-9",
+    "scape": "roundtable",
+    "g": "🌀",
+    "t": "Dreamer-234 stepped into the roundtable",
+    "by": "Dreamer-234",
+    "ts": 1783451460486
+  },
+  "egg-ballroom-2026-07-05-0": {
+    "id": "egg-ballroom-2026-07-05-0",
+    "kind": "seed",
+    "scape": "ballroom",
+    "pos": [
+      7.59,
+      0.45,
+      -1.25
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the ballroom"
+      },
+      "seedKind": "vehicle",
+      "mp": 9,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "egg-ballroom-2026-07-05-1": {
+    "id": "egg-ballroom-2026-07-05-1",
+    "kind": "seed",
+    "scape": "ballroom",
+    "pos": [
+      6.7,
+      0.45,
+      -1.06
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the ballroom"
+      },
+      "seedKind": "vehicle",
+      "mp": 9,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "eggdone-egg-roundtable-2026-07-03-0": {
+    "kind": "eggdone",
+    "id": "eggdone-egg-roundtable-2026-07-03-0",
+    "scape": "roundtable"
+  },
+  "eggdone-egg-roundtable-2026-07-03-1": {
+    "kind": "eggdone",
+    "id": "eggdone-egg-roundtable-2026-07-03-1",
+    "scape": "roundtable"
+  },
+  "wd-player-22-1783283727029-1": {
+    "id": "wd-player-22-1783283727029-1",
+    "kind": "wish",
+    "scape": "roundtable",
+    "pos": [
+      0.05,
+      2.52,
+      7.66
+    ],
+    "text": "boop",
+    "by": "mark lee",
+    "answeredBy": ""
+  },
+  "wall-player-14-1783282485448-2": {
+    "id": "wall-player-14-1783282485448-2",
+    "kind": "wallitem",
+    "wall": "roundtable",
+    "url": "/uploads/1783284250406-humngbird_berry_land.jpg",
+    "by": "mark lee"
+  },
+  "env-roundtable": {
+    "id": "env-roundtable",
+    "kind": "env",
+    "theme": "field",
+    "hdri": "/uploads/1783318463907-com.oculus.browser-20260606-091030.jpg",
+    "rotation": 0,
+    "exposure": 0.95,
+    "intensity": 1,
+    "bg": true
+  },
+  "ds-player-18-1783323975249-1": {
+    "id": "ds-player-18-1783323975249-1",
+    "kind": "seed",
+    "scape": "roundtable",
+    "pos": [
+      6.22,
+      2.21,
+      -4.17
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "Granted: Export USD/STL/OBJ formats via",
+      "data": {
+        "wish": "wish-1783138668771"
+      },
+      "seedKind": "item",
+      "mp": 4,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "mark lee"
+  },
+  "ds-player-18-1783323975249-2": {
+    "id": "ds-player-18-1783323975249-2",
+    "kind": "seed",
+    "scape": "roundtable",
+    "pos": [
+      6.83,
+      2.23,
+      -3.42
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "Granted: [devterm] Liberate humanity fr",
+      "data": {
+        "wish": "wish-1782528322675"
+      },
+      "seedKind": "item",
+      "mp": 4,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "mark lee"
+  },
+  "egg-roundtable-2026-07-07-0": {
+    "id": "egg-roundtable-2026-07-07-0",
+    "kind": "seed",
+    "scape": "roundtable",
+    "pos": [
+      -7.56,
+      0.45,
+      -3.79
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the roundtable"
+      },
+      "seedKind": "dream",
+      "mp": 5,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "egg-roundtable-2026-07-07-1": {
+    "id": "egg-roundtable-2026-07-07-1",
+    "kind": "seed",
+    "scape": "roundtable",
+    "pos": [
+      -6.5,
+      0.45,
+      -3.31
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the roundtable"
+      },
+      "seedKind": "dream",
+      "mp": 5,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree"
+  },
+  "feedevt-ballroom-8": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-8",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "FaceCheck-B stepped into the ballroom",
+    "by": "FaceCheck-B",
+    "ts": 1783514039720,
+    "_s": 9
+  }
+}
