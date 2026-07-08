@@ -18,11 +18,11 @@ test('apply: update merges (patch) onto existing', () => {
   assert.strictEqual(m.w1.by, 'June');
 });
 
-test('apply: remove deletes; remove of missing is a no-op (no change)', () => {
+test('apply: remove tombstones (CA5); remove of missing is a no-op (no change)', () => {
   const m = Object.create(null);
   ks.apply(m, 'add', { id: 'w1', kind: 'wish' });
   assert.strictEqual(ks.apply(m, 'remove', { id: 'w1', kind: 'wish' }), true);
-  assert.strictEqual(m.w1, undefined);
+  assert.strictEqual(m.w1._dead, true);   // tombstone, not a hard delete — removed things stay remembered
   assert.strictEqual(ks.apply(m, 'remove', { id: 'nope', kind: 'wish' }), false);
 });
 
@@ -61,4 +61,35 @@ test('apply: enforces per-room cap, dropping oldest', () => {
   assert.strictEqual(Object.keys(m).length, ks.MAX_OBJS);
   assert.strictEqual(m.n0, undefined);                       // oldest dropped
   assert.ok(m['n' + (ks.MAX_OBJS + 4)]);                     // newest kept
+});
+
+
+// ── CA5 (plan 65/61): tombstones + updates-never-resurrect ──
+test('CA5: remove leaves a tombstone; snapshot-style filter excludes it', () => {
+  const m = {};
+  ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'x' });
+  assert.strictEqual(ks.apply(m, 'remove', { id: 'w9' }), true);
+  assert.ok(m.w9 && m.w9._dead === true, 'tombstone kept');
+  const living = Object.keys(m).map(k => m[k]).filter(o => o && !o._dead);
+  assert.strictEqual(living.length, 0);
+});
+test('CA5: a stale UPDATE echo never resurrects a removed object', () => {
+  const m = {};
+  ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'x' });
+  ks.apply(m, 'remove', { id: 'w9' });
+  assert.strictEqual(ks.apply(m, 'update', { id: 'w9', text: 'stale echo' }), false);
+  assert.strictEqual(m.w9._dead, true, 'still dead');
+});
+test('CA5: an intentional ADD rebirths a tombstoned id', () => {
+  const m = {};
+  ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'x' });
+  ks.apply(m, 'remove', { id: 'w9' });
+  assert.strictEqual(ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'reborn' }), true);
+  assert.ok(!m.w9._dead && m.w9.text === 'reborn');
+});
+test('CA5: double-remove is a no-op', () => {
+  const m = {};
+  ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'x' });
+  ks.apply(m, 'remove', { id: 'w9' });
+  assert.strictEqual(ks.apply(m, 'remove', { id: 'w9' }), false);
 });

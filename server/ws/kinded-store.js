@@ -34,24 +34,32 @@ function load(dir, slug) {
 }
 
 // Pure: mutate `map` for one event. Returns true if the map changed.
+// CA5 (plan 65 / plan 61 lands): the SLOW LANE is conflict-safe in our star topology —
+// the server's arrival order IS the authority, and each accepted event may carry a
+// server-stamped sequence (od._s, set by record()). Two laws make replay/echo races safe:
+//   1. REMOVE leaves a TOMBSTONE ({_dead:true}) instead of deleting — a removed thing is
+//      remembered as removed.
+//   2. UPDATES NEVER RESURRECT — a stale update echo (sent before its author saw the remove)
+//      lands on a tombstone and is dropped. Only an intentional ADD (which must carry kind)
+//      clears a tombstone and rebirths the id.
 function apply(map, action, od) {
   if (!map || !od || !od.id) return false;
   const id = String(od.id);
+  const cur = map[id];
   if (action === 'remove') {
-    if (!map[id]) return false;
-    delete map[id];
+    if (!cur || cur._dead) return false;
+    map[id] = { id: id, kind: cur.kind, _dead: true, _s: od._s || cur._s };   // tombstone
     return true;
   }
   if (action === 'add' || action === 'update') {
-    // An ADD must declare its kind (that's how we know it's a farmforge kinded object, not a legacy
-    // editor object). An UPDATE may be kindless — edit.js broadcasts moves/scales as
-    // {id,pos,rot,scale} with NO kind — so it PATCHES an already-tracked record (we keep the kind
-    // from the add). This is what makes a moved shared object persist for late joiners.
+    // An ADD must declare its kind. An UPDATE may be kindless (edit.js move/scale patches) —
+    // it PATCHES an already-tracked LIVING record.
     if (action === 'add' && !od.kind) return false;
-    if (action === 'update' && !map[id]) return false;     // update of an untracked object -> ignore (legacy)
+    if (action === 'update' && (!cur || cur._dead)) return false;   // untracked or tombstoned -> drop (never resurrect)
     let s; try { s = JSON.stringify(od); } catch (e) { return false; }
     if (s.length > MAX_OBJ_BYTES) return false;            // don't persist giant payloads
-    map[id] = (action === 'update') ? Object.assign({}, map[id] || {}, od) : od;
+    map[id] = (action === 'update') ? Object.assign({}, cur || {}, od) : od;   // add REPLACES (clears any tombstone)
+    if (map[id]._dead) delete map[id]._dead;
     const ids = Object.keys(map);
     if (ids.length > MAX_OBJS) { for (let i = 0; i < ids.length - MAX_OBJS; i++) delete map[ids[i]]; }
     return true;
@@ -60,9 +68,11 @@ function apply(map, action, od) {
 }
 
 // Record one event for a room; debounced atomic save. Returns true if it was a kinded change.
+const _seqs = Object.create(null);   // slug -> monotonic server sequence (CA5: arrival order IS the authority)
 function record(dir, saveJsonAtomic, slug, action, od) {
   if (!slug) return false;
   const m = load(dir, slug);
+  if (od && od.id) od = Object.assign({}, od, { _s: (_seqs[slug] = (_seqs[slug] || 0) + 1) });
   if (!apply(m, action, od)) return false;
   clearTimeout(_timers[slug]);
   _timers[slug] = setTimeout(function () {
@@ -75,7 +85,7 @@ function record(dir, saveJsonAtomic, slug, action, od) {
 // All persisted objectData for a room, to replay as `add` on join.
 function snapshot(dir, slug) {
   const m = load(dir, slug);
-  return Object.keys(m).map(function (k) { return m[k]; }).filter(Boolean);
+  return Object.keys(m).map(function (k) { return m[k]; }).filter(function (o) { return o && !o._dead; });
 }
 
 module.exports = { apply: apply, record: record, snapshot: snapshot, load: load, MAX_OBJS: MAX_OBJS, MAX_OBJ_BYTES: MAX_OBJ_BYTES };
