@@ -116,11 +116,23 @@
       pan.setPosition(o.position.x, o.position.y, o.position.z);
       var g = ctx.createGain(); g.gain.value = o.vol;
       try { ctx.createMediaElementSource(el).connect(g); g.connect(pan); pan.connect(AB.bus(busName)); } catch (e) { return; }
-      nodes[o.id] = { o: o, el: el, pan: pan, g: g };
+      // the SOUND-STONE (plan 65 CA): a visible, grabbable orb — pick it up and the sound follows.
+      // Only when a scene is present (backward-compatible: no scene = invisible panner as before).
+      var mesh = null; var sc = (typeof opts.scene === 'function') ? opts.scene() : opts.scene;
+      if (sc && THREE) {
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0x6fdc8c, transparent: true, opacity: 0.7 }));
+        mesh.position.set(o.position.x, o.position.y, o.position.z);
+        var halo = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0x6fdc8c, transparent: true, opacity: 0.15 }));
+        mesh.add(halo); sc.add(mesh);
+      }
+      nodes[o.id] = { o: o, el: el, pan: pan, g: g, mesh: mesh };
+      if (mesh && opts.onSpawn) try { opts.onSpawn(o.id, mesh); } catch (e) {}
       el.play().catch(function () { pendingPlay.push(el); });   // autoplay law: retry on next gesture
       return nodes[o.id];
     }
-    function remove(id) { var n = nodes[id]; if (!n) return; try { n.el.pause(); n.el.src = ''; } catch (e) {} delete nodes[id]; }
+    function remove(id) { var n = nodes[id]; if (!n) return; try { n.el.pause(); n.el.src = ''; } catch (e) {} if (n.mesh) { var sc2 = (typeof opts.scene === 'function') ? opts.scene() : opts.scene; if (sc2) { try { sc2.remove(n.mesh); } catch (e) {} } } delete nodes[id]; }
     document.addEventListener('pointerdown', function () { pendingPlay.splice(0).forEach(function (el) { el.play().catch(function () {}); }); }, { passive: true });
 
     // ── network: feed room-object-sync (Net.parse kind 'object'); we tag objects with scape ──
@@ -128,7 +140,9 @@
       var od = n && n.objectData; if (!od) return false;
       if (od.kind === 'audionode') {
         if (od.scape && od.scape !== SCAPE) return true;
-        if (n.action === 'remove' || n.action === 'delete') remove(od.id); else spawn(od);
+        if (n.action === 'remove' || n.action === 'delete') remove(od.id);
+        else if (n.action === 'update' && nodes[od.id] && nodes[od.id].mesh && od.position) { nodes[od.id].mesh.position.set(+od.position.x || 0, +od.position.y || 0, +od.position.z || 0); }
+        else spawn(od);
         return true;
       }
       if (od.kind === 'audiozone') {
@@ -166,6 +180,10 @@
       var d = me.dir || { x: 0, y: 0, z: -1 };
       if (_l.positionX) { _l.positionX.value = me.pos.x; _l.positionY.value = me.pos.y; _l.positionZ.value = me.pos.z; _l.forwardX.value = d.x; _l.forwardY.value = d.y; _l.forwardZ.value = d.z; _l.upX.value = 0; _l.upY.value = 1; _l.upZ.value = 0; }
       else if (_l.setPosition) { _l.setPosition(me.pos.x, me.pos.y, me.pos.z); _l.setOrientation(d.x, d.y, d.z, 0, 1, 0); }
+      // the panner follows its sound-stone mesh — carry the stone, the sound travels with it
+      for (var nid in nodes) { var nn = nodes[nid]; if (!nn.mesh) continue; var mp = nn.mesh.position;
+        if (nn.pan.positionX) { nn.pan.positionX.value = mp.x; nn.pan.positionY.value = mp.y; nn.pan.positionZ.value = mp.z; } else nn.pan.setPosition(mp.x, mp.y, mp.z);
+        nn.mesh.rotation.y += 0.01; }
       var now = Date.now(); if (now - lastZoneCheck < 250) return;   // zone test is throttled, not per-frame
       lastZoneCheck = now;
       var zlist = Object.keys(zones).map(function (k) { return zones[k]; });
@@ -177,10 +195,12 @@
     // scape root acoustic (E5): apply on mount
     if (opts.roomPreset && PRESETS[opts.roomPreset]) setPreset(opts.roomPreset);
 
+    function groupOf(id) { return nodes[id] ? nodes[id].mesh : null; }
+    function hit(raycaster) { for (var id in nodes) { if (!nodes[id].mesh) continue; var h = raycaster.intersectObject(nodes[id].mesh, true); if (h && h.length) return id; } return null; }
     return { onObject: onObject, place: place, placeZone: placeZone, update: update, remove: remove,
       list: function () { return Object.keys(nodes); }, zones: function () { return Object.keys(zones); },
-      zone: function () { return curPreset; },
-      info: function (id) { var n = nodes[id]; return n ? { url: n.o.url, playing: !n.el.paused, t: n.el.currentTime, pos: n.o.position } : null; } };
+      zone: function () { return curPreset; }, groupOf: groupOf, hit: hit,
+      info: function (id) { var n = nodes[id]; return n ? { url: n.o.url, playing: !n.el.paused, t: n.el.currentTime, pos: n.mesh ? { x: n.mesh.position.x, y: n.mesh.position.y, z: n.mesh.position.z } : n.o.position } : null; } };
   }
 
   API.mount = mount;

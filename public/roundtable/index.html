@@ -93,7 +93,7 @@
 <script src="/farmforge/lib/wishwell.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
-<script src="/farmforge/lib/audionode.js?v=1"></script>
+<script src="/farmforge/lib/audionode.js?v=3"></script>
 <script src="/farmforge/lib/voicemask.js?v=1"></script>
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/vizwave.js?v=2"></script>
@@ -508,7 +508,7 @@
       if(p._facev&&p._facev.srcObject===stream){p._facev.play().catch(function(){});return;}  // ontrack fires + the initial unmute re-fires — don't stack videos/textures
       if(p._facev){try{p._facev.srcObject=null;}catch(e){}}
       var v=document.createElement('video');v.srcObject=stream;v.autoplay=true;v.muted=true;v.playsInline=true;v.play().catch(function(){});var vt=new THREE.VideoTexture(v);p._facev=v;Avatar.setFace(THREE,p,vt,1);v.onloadedmetadata=function(){Avatar.setFace(THREE,p,vt,(v.videoWidth/v.videoHeight)||1);};}});
-  if(window.Audionode&&window.Audiobus)anodes=Audionode.mount(THREE,{scape:SCAPE,roomPreset:'hall',toast:toast,
+  if(window.Audionode&&window.Audiobus)anodes=Audionode.mount(THREE,{scene:function(){return scene;},scape:SCAPE,roomPreset:'hall',toast:toast,
     send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};}});
   var vizw=null;
