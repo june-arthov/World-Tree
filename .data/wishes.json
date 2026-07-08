@@ -4,7 +4,7 @@
     "title": "PERCY DIAGNOSTIC SYSTEM",
     "text": "PERCY DIAGNOSTIC: Auto-screen-capture-and-analyze system that discovers scenes/cameras/renderers, samples canvas pixels, checks 30+ modules, and generates fix plans. Priority: 5/5. Council: Percy.",
     "priority": 5,
-    "status": "sapling",
+    "status": "dispatched",
     "created": "2026-06-19",
     "council": "percy",
     "category": "science",
@@ -14,6 +14,7 @@
       "canvas",
       "camera",
       "verification"
-    ]
+    ],
+    "dispatchedAt": "2026-06-24T18:47:36.846Z"
   }
 ]
