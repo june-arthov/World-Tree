@@ -12,6 +12,16 @@ const _kinded = require('./kinded-store');   // SF3: durable store for farmforge
 const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: authoritative single-owner item transfer
 const _devteam = require('./devteam-store');  // awareness roster (who is in scene, by IP) + dev-team host allowlist
 
+// CA1 (plan 65 CO-ACTION): the pen-holder law — ONE writer per object at a time. Ephemeral
+// per-room ownership tokens (grab/hold/release); NOT persisted (a reload releases). The industry
+// convergence (VRChat/Roblox/RecRoom): ownership beats consensus.
+const _objOwn = Object.create(null);   // slug -> Object(id -> ownerWsId)
+function _ownMap(slug) { return _objOwn[slug] || (_objOwn[slug] = Object.create(null)); }
+function _releaseAllOwned(slug, wsId, broadcastToRoom) {
+  const m = _objOwn[slug]; if (!m) return;
+  for (const id in m) if (m[id] === wsId) { delete m[id]; broadcastToRoom(slug, { type: 'object-own', action: 'release', id, owner: null, was: wsId }); }
+}
+
 // Server build stamp, read once at boot. Sent in every 'init' so clients (net.js versionGuard)
 // can detect "the server was upgraded while I was inside" after their reconnect and gently reload.
 let SERVER_V = 'dev';
@@ -70,7 +80,7 @@ const ALLOWED_WS_TYPES = new Set([
   'join-room', 'leave-room',
   'player-move', 'player-emote', 'room-chat',
   'room-object-sync', 'room-object-claim', 'room-object-release',
-  'dream-transfer',
+  'dream-transfer', 'object-own',
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
   'room-hdri-set',
   'avatar-update',
@@ -217,7 +227,7 @@ module.exports = function handleConnection(ws, req, ctx) {
       if (ws._guest) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
           'room-chat':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
-          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1 };
+          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
         // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
         // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
@@ -379,6 +389,23 @@ module.exports = function handleConnection(ws, req, ctx) {
         }
       }
 
+      // CA1 — generalized object ownership (plan 65): request -> grant/deny, release -> broadcast.
+      // First-wins; re-request by the owner re-grants (idempotent). No steal in v1 (CA13 adds rules).
+      if (data.type === 'object-own' && ws._roomSlug && data.id) {
+        const oid = String(data.id).slice(0, 80);
+        const m = _ownMap(ws._roomSlug);
+        if (data.action === 'request') {
+          if (!m[oid] || m[oid] === ws._id) {
+            m[oid] = ws._id;
+            broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'grant', id: oid, owner: ws._id, name: ws._playerData && ws._playerData.name });
+          } else {
+            ws.send(JSON.stringify({ type: 'object-own', action: 'deny', id: oid, owner: m[oid] }));
+          }
+        } else if (data.action === 'release') {
+          if (m[oid] === ws._id) { delete m[oid]; broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'release', id: oid, owner: null, was: ws._id }); }
+        }
+      }
+
       // Object claim/release
       if (data.type === 'room-object-claim' && ws._roomSlug && data.uuid) {
         broadcastToRoom(ws._roomSlug, { type: 'room-object-claim', uuid: String(data.uuid), playerId: ws._id, color: typeof data.color === 'string' ? data.color.slice(0, 24) : '#fbbf24', name: typeof data.name === 'string' ? data.name.slice(0, 40) : 'Editor' }, ws);
@@ -467,6 +494,7 @@ module.exports = function handleConnection(ws, req, ctx) {
     console.log(`Client disconnected: ${ws._id}`);
     if (ws._roomSlug && roomPlayers[ws._roomSlug]) {
       if (ws._voiceActive) broadcastToRoom(ws._roomSlug, { type: 'voice-peer-left', uid: ws._id }, ws);
+      _releaseAllOwned(ws._roomSlug, ws._id, broadcastToRoom);   // CA1: dropped pens roll free
       roomPlayers[ws._roomSlug] = roomPlayers[ws._roomSlug].filter(p => p.id !== ws._id);
       broadcastToRoom(ws._roomSlug, { type: 'player-leave', playerId: ws._id });
     }

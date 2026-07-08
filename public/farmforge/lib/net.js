@@ -29,6 +29,8 @@
       case 'player-emote':  return { kind: 'emote', id: d.playerId, emote: d.emoteId };   // 🎉 fun
       // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential")
       case 'dream-transfer': return { kind: 'transfer', action: d.action, id: d.id, owner: d.owner };
+      // CA1 (plan 65): object ownership — grant/deny/release; owner is a server peer id (compare to self)
+      case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was };
       // NOTE: dream-transfer 'owner' is a server peer id (ws._id), compare to your own self id.
       default:              return { kind: (d && d.type) || '?', raw: d };
     }
@@ -47,6 +49,8 @@
   function buildEmote(emoteId) { return { type: 'player-emote', emoteId: String(emoteId).slice(0, 24) }; }
   // ask the server to award a dropped Dream Seed to me (it arbitrates single-owner)
   function buildDreamPickup(id) { return { type: 'dream-transfer', action: 'pickup', id: String(id).slice(0, 80) }; }
+  // CA1: request/release the pen for any object
+  function buildOwn(action, id) { return { type: 'object-own', action: action === 'release' ? 'release' : 'request', id: String(id).slice(0, 80) }; }
 
   // resilient auth: a stale/expired vps_token is rejected + the socket closed. On 'auth-failed',
   // drop the bad token and reconnect ONCE as a guest (world-tree rooms allow guests). Returns true
@@ -101,7 +105,7 @@
   }
 
   var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove,
-              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup,
+              buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup, buildOwn: buildOwn,
               handleAuthFailed: handleAuthFailed, scheduleReconnect: scheduleReconnect, versionGuard: versionGuard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Net = API;
 })(typeof window !== 'undefined' ? window : globalThis);
