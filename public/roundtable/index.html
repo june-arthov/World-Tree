@@ -98,7 +98,8 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/vizwave.js?v=2"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
-<script src="/farmforge/lib/coaction.js?v=2"></script>
+<script src="/farmforge/lib/coaction.js?v=3"></script>
+<script src="/farmforge/lib/firstrun.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=3"></script>
@@ -325,6 +326,7 @@
       drag=false;});
     addEventListener('pointermove',function(e){hmx=(e.clientX/innerWidth)*2-1;hmy=-(e.clientY/innerHeight)*2+1;
       if(co&&co.isHolding()){var rr=cv.getBoundingClientRect();_ray.setFromCamera({x:((e.clientX-rr.left)/rr.width)*2-1,y:-((e.clientY-rr.top)/rr.height)*2+1},camera);var h=co.held();if(h&&_ray.ray.intersectPlane(_dragPlane,_dragHit)){var g=(_heldKind==='audionode'&&anodes)?anodes.groupOf(h.id):(vizw&&vizw.groupOf(h.id));if(g){g.position.x=_dragHit.x;g.position.z=_dragHit.z;}}return;}
+      if(co&&!drag){var gh=grabbableAt(e.clientX,e.clientY);co.hover(gh?gh.mesh:null);}
       if(!drag)return;if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>4)_moved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
     addEventListener('keydown',function(e){var ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.isContentEditable))return;var k=e.key.toLowerCase();keys[k]=true;if(k==='f'&&!e.repeat)flying=!flying;
       if(k==='g'&&co&&!e.repeat){if(co.hasOffer()){co.accept();}else if(co.isHolding()){var best=null,bd=1e9;camera.getWorldPosition(_tv);for(var pk in peers){var pe=peers[pk];if(!pe.g.visible)continue;var d2=pe.g.position.distanceToSquared(_tv);if(d2<bd){bd=d2;best=pk;}}if(best&&bd<64){co.offer(best);toast('🤲 offering to '+(peers[best].name||'a dreamer')+'…');}else toast('no dreamer near enough (get within 8m)');}}});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
@@ -342,6 +344,7 @@
       if(window.Chime)Chime.unlock();
       checkVR();if(xrmode)xrmode.detect().then(function(s){if(s.ar)$('mrbtn').style.display='block';});connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
+      if(window.Firstrun)Firstrun.mount({toast:toast});
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.AudioCheck)AudioCheck.mount({get:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return {micGranted:CAPS.mic,voiceOn:(voice&&voice.isOn()),links:voiceLinks(),peers:n};}});
       if(window.ScapeShell)ScapeShell.mount({title:'Round Table',home:'/egg/'});

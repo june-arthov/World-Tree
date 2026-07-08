@@ -57,6 +57,16 @@
     var owners = {};    // id -> ownerWsId (world truth mirror)
 
     function track(id, obj) { if (id && obj) tracked[id] = obj; }
+    // grab affordance (UX 2026-07-08): glow the object under the cursor so 'you can hold this' is
+    // FELT, not documented. Pass the hovered mesh (or null); we scale-pulse it + set a grab cursor.
+    var hovered = null;
+    function hover(mesh) {
+      if (mesh === hovered) return;
+      if (hovered && hovered.userData._ca0) { hovered.scale.multiplyScalar(1 / 1.12); delete hovered.userData._ca0; }
+      hovered = mesh || null;
+      if (hovered && !hovered.userData._ca0) { hovered.scale.multiplyScalar(1.12); hovered.userData._ca0 = 1; }
+      try { document.body.style.cursor = hovered ? 'grab' : ''; } catch (e) {}
+    }
     function grab(id, obj) {
       if (holding) release(holding.id);
       obj = obj || tracked[id]; if (!obj) return false;
@@ -139,7 +149,7 @@
         w.obj.position.x = w.base + wobbleAt(t);
       }
     }
-    return { grab: grab, release: release, held: held, onOwn: onOwn, onMove: onMove, update: update, track: track, offer: offer, accept: accept, hasOffer: function () { return offered ? Object.assign({}, offered) : null; },
+    return { grab: grab, release: release, held: held, onOwn: onOwn, onMove: onMove, update: update, track: track, hover: hover, offer: offer, accept: accept, hasOffer: function () { return offered ? Object.assign({}, offered) : null; },
       holderOf: function (id) { return owners[id] || null; }, isHolding: function () { return !!holding; } };
   }
 

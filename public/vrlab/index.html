@@ -60,6 +60,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=6"></script>
+<script src="/farmforge/lib/firstrun.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
@@ -165,6 +166,7 @@
       checkVR();if(window.XRMode){xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});xrmode.detect().then(function(s){if(s.ar)$('mrbtn').style.display='block';});}
       connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t=voice]'));},1400);else toast('🎙 no mic — presence only');
+      if(window.Firstrun)Firstrun.mount({toast:toast});
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'vrlab',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
       if(window.Touch)Touch.mount({keys:keys,caps:CAPS,toast:toast});
