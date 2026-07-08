@@ -12,8 +12,9 @@ const path = require('path');
 
 const OK_EXT = { html: 1, htm: 1, js: 1, mjs: 1, css: 1, json: 1, txt: 1, md: 1, csv: 1, svg: 1,
   png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1, ico: 1, glb: 1, gltf: 1, bin: 1, hdr: 1, exr: 1, ktx2: 1,
-  mp4: 1, webm: 1, mp3: 1, ogg: 1, wav: 1, wasm: 1, woff: 1, woff2: 1 };
-const MAX_BYTES = 4 * 1024 * 1024;   // 4MB per file
+  mp4: 1, webm: 1, mp3: 1, ogg: 1, wav: 1, wasm: 1, woff: 1, woff2: 1,
+  pdf: 1, epub: 1, flac: 1, m4a: 1, mov: 1, ply: 1, splat: 1, ksplat: 1 };   // books (the library!) + audio/video/splat kinds the client already knew
+const MAX_BYTES = 25 * 1024 * 1024;   // 25MB per file — books/PDFs are heavier than code snippets, still bounded
 const MAX_FILES = 300;
 
 // pure: sanitize a drop name to a single safe flat filename (no dirs, no traversal)
@@ -45,7 +46,7 @@ module.exports = function (app, DATA_DIR) {
     if (list(INBOX).length >= MAX_FILES) return res.status(429).json({ error: 'staging full — promote or clear first' });
     var buf;
     try { buf = Buffer.from(String(b.content || ''), b.encoding === 'base64' ? 'base64' : 'utf8'); } catch (e) { return res.status(400).json({ error: 'bad content' }); }
-    if (buf.length > MAX_BYTES) return res.status(413).json({ error: 'too big (max 4MB)' });
+    if (buf.length > MAX_BYTES) return res.status(413).json({ error: 'too big (max 25MB)' });
     try { fs.writeFileSync(path.join(INBOX, name), buf); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
     // provenance (plan 60 six-W's): what(kind)/who(by)/when/where + size -> the ingest ledger
     var rec = { name: name, kind: String(b.kind || extOf(name) || '?').slice(0, 24), size: buf.length, by: String(b.by || 'anon').slice(0, 40), where: String(b.where || 'devterm').slice(0, 60), at: Date.now(), dest: destOf(name) };

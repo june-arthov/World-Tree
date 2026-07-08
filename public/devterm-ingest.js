@@ -13,14 +13,14 @@
     image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'], hdri: ['hdr', 'exr'],
     model: ['glb', 'gltf'], splat: ['ply', 'splat', 'ksplat'],
     audio: ['mp3', 'wav', 'ogg', 'flac', 'm4a'], video: ['mp4', 'webm', 'mov'],
-    text: ['txt', 'md', 'json', 'csv'], code: ['js', 'mjs', 'css', 'html'], archive: ['zip']
+    text: ['txt', 'md', 'json', 'csv'], code: ['js', 'mjs', 'css', 'html'], archive: ['zip'], doc: ['pdf', 'epub']
   };
   function extOf(name) { var m = /\.([A-Za-z0-9]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; }
   function kindOf(name) { var e = extOf(name); for (var k in KIND) if (KIND[k].indexOf(e) !== -1) return k; return e ? 'other' : 'unknown'; }
   function routeHint(kind) {
     return ({ image: 'media wall / asset (or a skydome layer)', hdri: 'the skydome / env layer',
       model: '/var/www/scenes → walkable in /gallery', splat: 'the splat pipeline', audio: 'the room jukebox',
-      video: 'a skydome video layer / watch-party', text: 'World-Tree Recall (or raise a wish)', code: 'a proposal (gated review)', archive: 'unpacked into /dropzone/<name>/ (server-side, bounded)' }[kind]) || 'staged for review';
+      video: 'a skydome video layer / watch-party', text: 'World-Tree Recall (or raise a wish)', code: 'a proposal (gated review)', archive: 'unpacked into /dropzone/<name>/ (server-side, bounded)', doc: "Xibu's library (a book for the palace)" }[kind]) || 'staged for review';
   }
   function fmtSize(b) { b = +b || 0; return b < 1024 ? b + 'B' : b < 1048576 ? (b / 1024).toFixed(0) + 'KB' : (b / 1048576).toFixed(1) + 'MB'; }
 
@@ -38,16 +38,18 @@
       assert.strictEqual(kindOf('weird.xyz'), 'other');
       assert.strictEqual(kindOf('noext'), 'unknown');
       assert.strictEqual(kindOf('pack.ZIP'), 'archive');
+      assert.strictEqual(kindOf('book.pdf'), 'doc');
+      assert.ok(/library/.test(routeHint('doc')));
       assert.ok(/unpacked/.test(routeHint('archive')));
       assert.ok(/gallery/.test(routeHint('model')));
       assert.strictEqual(fmtSize(2097152), '2.0MB');
       assert.strictEqual(fmtSize(500), '500B');
-      console.log('devterm-ingest self-test: 12/12 OK');
+      console.log('devterm-ingest self-test: 14/14 OK');
     }
     return;
   }
 
-  var MAX_DROP = 4 * 1024 * 1024;  // deploy-lane cap
+  var MAX_DROP = 25 * 1024 * 1024;  // deploy-lane cap (books welcome)
   function HANDLE() { try { return localStorage.getItem('ff_name') || 'mark'; } catch (e) { return 'mark'; } }
 
   function mount() {
@@ -154,12 +156,15 @@
 
     function ingestFiles(files) {
       var batch = Array.prototype.slice.call(files);
+      // FRESH BATCH = fresh panel (Juna's cache fix): each new drop clears the previous batch's
+      // rows + landed paths, so ⏎/📋 always carry THIS drop, never last session's haul
+      qRows.innerHTML = ''; landed.length = 0;
       if (batch.length > 1) toast('📥 batch: <b>' + batch.length + '</b> files — watch the UPLOADS panel');
       batch.forEach(function (f) {
         var kind = kindOf(f.name);
         if (kind === 'archive') { ingestZip(f); return; }
         var row = qAdd(f.name, f.size);
-        if (f.size > MAX_DROP) { row.fail('over 4MB — zip it and drop the zip'); askPercy(f.name, kind, f.size, true); return; }
+        if (f.size > MAX_DROP) { row.fail('over 25MB — zip it and drop the zip'); askPercy(f.name, kind, f.size, true); return; }
         var r = new FileReader();
         r.onprogress = function (e) { if (e.lengthComputable) row.prog(e.loaded / e.total * 40); };
         r.onload = function () {
