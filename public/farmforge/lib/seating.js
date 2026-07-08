@@ -107,9 +107,11 @@
     function onClaim(m){ var i = seatIndexOf(m && m.uuid); if (i<0) return; if (m.id===selfId()) return;   // my own echo
       occupied[i] = { id:m.id, color:m.color||'#6fd8ff', name:m.name||'a dreamer' }; if (mine===i) mine=-1; paint(i); }
     function onRelease(m){ var i = seatIndexOf(m && m.uuid); if (i<0) return; if (occupied[i] && occupied[i].id===selfId() && mine===i) return; delete occupied[i]; paint(i); }
+    // CA10: the server denied my claim — someone was already in that seat. Stand back up.
+    function onDenied(m){ var i = seatIndexOf(m && m.uuid); if (i<0) return; if (mine===i){ delete occupied[i]; mine=-1; paint(i); try{ toast('🪑 that seat is taken — try another'); }catch(e){} } }
 
     return {
-      hitSeat: hitSeat, sit: sit, stand: stand, toggleAt: toggleAt, onClaim: onClaim, onRelease: onRelease,
+      hitSeat: hitSeat, sit: sit, stand: stand, toggleAt: toggleAt, onClaim: onClaim, onRelease: onRelease, onDenied: onDenied,
       mySeat: function(){ return mine; }, seats: seats, group: group,
       update: function(){}   // (reserved — labels are sprites, auto-billboard)
     };

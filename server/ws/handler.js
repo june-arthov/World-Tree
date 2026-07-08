@@ -17,10 +17,14 @@ const _devteam = require('./devteam-store');  // awareness roster (who is in sce
 // convergence (VRChat/Roblox/RecRoom): ownership beats consensus.
 const _objOwn = Object.create(null);   // slug -> Object(id -> ownerWsId)
 const _objOffers = Object.create(null); // slug -> Object(id -> {to, at})  (CA4 handoff, 10s TTL)
+const _claims = Object.create(null);    // slug -> Object(uuid -> ownerWsId)  (CA10: exclusive claim — seats, edit-locks)
+function _claimMap(slug) { return _claims[slug] || (_claims[slug] = Object.create(null)); }
 function _ownMap(slug) { return _objOwn[slug] || (_objOwn[slug] = Object.create(null)); }
 function _releaseAllOwned(slug, wsId, broadcastToRoom) {
-  const m = _objOwn[slug]; if (!m) return;
-  for (const id in m) if (m[id] === wsId) { delete m[id]; broadcastToRoom(slug, { type: 'object-own', action: 'release', id, owner: null, was: wsId }); }
+  const m = _objOwn[slug];
+  if (m) for (const id in m) if (m[id] === wsId) { delete m[id]; broadcastToRoom(slug, { type: 'object-own', action: 'release', id, owner: null, was: wsId }); }
+  const c = _claims[slug];   // CA10: a leaver's claimed seat/lock frees for everyone
+  if (c) for (const uuid in c) if (c[uuid] === wsId) { delete c[uuid]; broadcastToRoom(slug, { type: 'room-object-release', uuid, playerId: wsId }); }
 }
 
 // Server build stamp, read once at boot. Sent in every 'init' so clients (net.js versionGuard)
@@ -440,10 +444,20 @@ module.exports = function handleConnection(ws, req, ctx) {
 
       // Object claim/release
       if (data.type === 'room-object-claim' && ws._roomSlug && data.uuid) {
-        broadcastToRoom(ws._roomSlug, { type: 'room-object-claim', uuid: String(data.uuid), playerId: ws._id, color: typeof data.color === 'string' ? data.color.slice(0, 24) : '#fbbf24', name: typeof data.name === 'string' ? data.name.slice(0, 40) : 'Editor' }, ws);
+        // CA10: FIRST-WINS arbitration (was broadcast-only — the 'exclusive' seat was a lie).
+        const uuid = String(data.uuid), cm = _claimMap(ws._roomSlug);
+        if (!cm[uuid] || cm[uuid] === ws._id) {
+          cm[uuid] = ws._id;
+          broadcastToRoom(ws._roomSlug, { type: 'room-object-claim', uuid, playerId: ws._id, color: typeof data.color === 'string' ? data.color.slice(0, 24) : '#fbbf24', name: typeof data.name === 'string' ? data.name.slice(0, 40) : 'Editor' }, ws);
+          ws.send(JSON.stringify({ type: 'room-object-claim', uuid, playerId: ws._id, color: typeof data.color === 'string' ? data.color.slice(0, 24) : '#fbbf24', name: typeof data.name === 'string' ? data.name.slice(0, 40) : 'Editor', mine: true }));
+        } else {
+          ws.send(JSON.stringify({ type: 'room-object-claim-denied', uuid, playerId: cm[uuid] }));
+        }
       }
       if (data.type === 'room-object-release' && ws._roomSlug && data.uuid) {
-        broadcastToRoom(ws._roomSlug, { type: 'room-object-release', uuid: String(data.uuid), playerId: ws._id }, ws);
+        const uuid = String(data.uuid), cm = _claimMap(ws._roomSlug);
+        if (cm[uuid] === ws._id) delete cm[uuid];
+        broadcastToRoom(ws._roomSlug, { type: 'room-object-release', uuid, playerId: ws._id }, ws);
       }
 
       // Whiteboard

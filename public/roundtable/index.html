@@ -120,7 +120,7 @@
 <script src="/farmforge/lib/lens.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=3"></script>
 <script src="/farmforge/lib/mindmap.js?v=2"></script>
-<script src="/farmforge/lib/seating.js?v=1"></script>
+<script src="/farmforge/lib/seating.js?v=2"></script>
 <script src="/farmforge/lib/hoverlift.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/handphysics.js?v=1"></script>
@@ -495,6 +495,7 @@
       else if(n.kind==='object'){if(feed){feed.onObject(n);feed.observePortal(n);}if(anodes&&anodes.onObject(n)){}else if(n.objectData&&n.objectData.kind==='vizwave'&&ensureVizw()){vizw.onObject(n);}else if(n.objectData&&n.objectData.kind==='sharedterm'){if(sharedterm)sharedterm.onObject(n.objectData);}else if(n.objectData&&n.objectData.kind==='env'){if(env&&env.applyRemote)env.applyRemote(n.objectData);}else if(n.objectData&&n.objectData.kind==='blendscene'){loadBlend(n.objectData.url);}else if(n.objectData&&n.objectData.kind==='radio'){if(radio&&radio.onRadioSync)radio.onRadioSync(n.objectData);}else if(n.objectData&&n.objectData.kind==='skylayers'){if(envLayers){envLayers.setVisible(true);envLayers.applyRemote(n.objectData.state);}}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(termconsole&&termconsole.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&!(mindmap&&mindmap.onObject(n))&&portals)portals.onObject(n);}
       else if(n.kind==='transfer'){if(dreamseeds)dreamseeds.onTransfer(n);}
       else if(n.kind==='claim'){if(seating)seating.onClaim(n);}
+      else if(n.kind==='claim-denied'){if(seating)seating.onDenied(n);}
       else if(n.kind==='release'){if(seating)seating.onRelease(n);}
       else if(n.kind==='emote'){if(emotes)emotes.recv(peers[n.id]&&peers[n.id].g.position,n.emote);}
       else handleVoice(d);};

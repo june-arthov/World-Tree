@@ -24,7 +24,8 @@
       // collaboration verbs (server: room-chat / room-object-sync / room-object-claim|release)
       case 'room-chat':     return { kind: 'chat', id: d.playerId, name: d.playerName, text: d.text, ts: d.timestamp };
       case 'room-object-sync':    return { kind: 'object', action: d.action, objectData: d.objectData, seq: d.seq, id: d.playerId };
-      case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name };
+      case 'room-object-claim':   return { kind: 'claim', uuid: d.uuid, id: d.playerId, color: d.color, name: d.name, mine: !!d.mine };
+      case 'room-object-claim-denied': return { kind: 'claim-denied', uuid: d.uuid, id: d.playerId };
       case 'room-object-release': return { kind: 'release', uuid: d.uuid, id: d.playerId };
       case 'player-emote':  return { kind: 'emote', id: d.playerId, emote: d.emoteId };   // 🎉 fun
       // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential")
