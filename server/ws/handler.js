@@ -379,6 +379,10 @@ module.exports = function handleConnection(ws, req, ctx) {
       if (data.type === 'room-object-sync' && ws._roomSlug) {
         const od = data.objectData || {};
         const uuid = od.uuid;
+        // CA10 write-gate (bd 4cj): if this uuid is CLAIMED by someone else, drop the write. Claim
+        // arbitration made the lock exclusive for GRABS; this makes it exclusive for EDITS/MOVES too,
+        // so a client that ignored its claim-denied can't still interleave writes on a held object.
+        if (uuid) { const cm = _claims[ws._roomSlug]; if (cm && cm[uuid] && cm[uuid] !== ws._id) return; }
         const seq = (typeof data.seq === 'number') ? data.seq : Date.now();
         if (data.action === 'move' && uuid) {
           roomObjSeq[ws._roomSlug] = roomObjSeq[ws._roomSlug] || Object.create(null);
