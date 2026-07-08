@@ -50,7 +50,19 @@
     return best;
   }
 
-  var API = { PRESETS: PRESETS, clampNode: clampNode, zoneFor: zoneFor };
+  // CA12 audio-consistency: a deterministic hash of the audio WORLD (nodes+zones), so every client
+  // can prove it hears the same scene. Positions quantized to 0.1m (fast-lane lerp jitter is not a
+  // divergence). Pure — node-testable.
+  function stateHash(nodeList, zoneList) {
+    function q(v) { return Math.round((+v || 0) * 10) / 10; }
+    var ns = (nodeList || []).map(function (n) { return n.id + '@' + q(n.pos && n.pos.x) + ',' + q(n.pos && n.pos.y) + ',' + q(n.pos && n.pos.z) + ':' + (n.url || '').split('/').pop(); }).sort();
+    var zs = (zoneList || []).map(function (z) { return z.id + '@' + q(z.position && z.position.x) + ',' + q(z.position && z.position.z) + ':' + z.preset + ':' + q(z.radius); }).sort();
+    var str = 'N|' + ns.join('|') + '||Z|' + zs.join('|');
+    var h = 0; for (var i = 0; i < str.length; i++) { h = ((h << 5) - h + str.charCodeAt(i)) | 0; }
+    return h.toString(36) + '/' + ns.length + '.' + zs.length;
+  }
+
+  var API = { PRESETS: PRESETS, clampNode: clampNode, zoneFor: zoneFor, stateHash: stateHash };
 
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = API;
@@ -67,7 +79,13 @@
       assert.strictEqual(zoneFor(tie, { x: 0, y: 0, z: 0 }).id, 'b');             // priority breaks ties
       assert.ok(PRESETS.cathedral.dur > PRESETS.hall.dur);
       assert.strictEqual(PRESETS.dry.wet, 0);
-      console.log('audionode self-test: 9/9 OK');
+      // stateHash: order-independent, quantized, structural
+      var h1 = stateHash([{id:'a',pos:{x:1,y:0,z:2},url:'/x/t.wav'},{id:'b',pos:{x:5,y:0,z:0},url:'/y/u.wav'}], [{id:'z1',position:{x:0,z:0},preset:'hall',radius:9}]);
+      var h2 = stateHash([{id:'b',pos:{x:5,y:0,z:0},url:'/z/u.wav'},{id:'a',pos:{x:1.03,y:0,z:2},url:'q/t.wav'}], [{id:'z1',position:{x:0,z:0},preset:'hall',radius:9}]);
+      assert.strictEqual(h1, h2, 'stateHash: order + <0.1m jitter + path-prefix agnostic');
+      assert.notStrictEqual(h1, stateHash([{id:'a',pos:{x:1,y:0,z:2},url:'t.wav'}], []), 'different worlds differ');
+      assert.strictEqual(stateHash([], []), stateHash(null, null), 'empty stable');
+      console.log('audionode self-test: 12/12 OK');
     }
     return;
   }
@@ -198,11 +216,16 @@
     // scape root acoustic (E5): apply on mount
     if (opts.roomPreset && PRESETS[opts.roomPreset]) setPreset(opts.roomPreset);
 
+    function audioHash() {
+      var nl = Object.keys(nodes).map(function (id) { var n = nodes[id]; return { id: id, url: n.o.url, pos: n.mesh ? n.mesh.position : n.o.position }; });
+      var zl = Object.keys(zones).map(function (id) { return zones[id]; });
+      return stateHash(nl, zl);
+    }
     function groupOf(id) { return nodes[id] ? nodes[id].mesh : null; }
     function hit(raycaster) { for (var id in nodes) { if (!nodes[id].mesh) continue; var h = raycaster.intersectObject(nodes[id].mesh, true); if (h && h.length) return id; } return null; }
     return { onObject: onObject, place: place, placeZone: placeZone, update: update, remove: remove,
       list: function () { return Object.keys(nodes); }, zones: function () { return Object.keys(zones); },
-      zone: function () { return curPreset; }, groupOf: groupOf, hit: hit,
+      zone: function () { return curPreset; }, groupOf: groupOf, hit: hit, audioHash: audioHash,
       info: function (id) { var n = nodes[id]; return n ? { url: n.o.url, playing: !n.el.paused, t: n.el.currentTime, pos: n.mesh ? { x: n.mesh.position.x, y: n.mesh.position.y, z: n.mesh.position.z } : n.o.position } : null; } };
   }
 
