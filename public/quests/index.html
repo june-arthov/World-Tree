@@ -65,6 +65,7 @@
   <div id="vine"><div id="fill"></div></div>
   <div id="prog">…</div>
   <div id="belt"></div>
+  <div id="tree"></div>
   <div id="hero"></div>
   <div id="list"></div>
   <div class="foot">the tester quest-line — the eyes-pass, as a journey. mark your steps; everyone sees the grove grow. 🌱→🍑</div>
@@ -142,7 +143,28 @@
       $('belt').innerHTML='<span style="display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:16px;background:'+esc(rk.color)+'22;border:1px solid '+esc(rk.color)+';"><span style="width:22px;height:10px;border-radius:3px;background:'+esc(rk.color)+';box-shadow:0 0 8px '+esc(rk.color)+'88;"></span><b style="color:'+esc(rk.color==='#e6ebf2'?'#e6ebf2':rk.color)+';font-size:.8rem;letter-spacing:1px">'+esc(rk.rank)+'</b><span style="color:#8fa4c4;font-size:.62rem;text-transform:uppercase">'+esc(rk.belt)+' belt</span></span> <span style="margin:0 8px">'+medHtml+'</span> '+nextTxt;
     }
   }
-  load();setInterval(load,7000);
+  // 🌳💧 THE LIVING TREE — level + memory rings on the quest board (quests come FROM wishes;
+  // granted wishes become rings; the tree grows stronger and wiser and never forgets).
+  function loadTree(){
+    fetch('/api/wishlist/well').then(function(r){return r.json();}).then(function(d){
+      if(!d||!d.level)return;var L=d.level,T=$('tree');
+      var rings=(d.rings||[]).slice(0,3).map(function(r0){
+        return '<div style="border-left:3px solid rgba(158,255,160,.4);padding:4px 10px;margin:6px 0;font-size:.72rem;color:#cfe2f5;text-align:left">'+esc(String(r0.text).slice(0,110))+
+          (r0.memory?'<div style="color:#ffe9a8;font-size:.66rem">↳ became: '+esc(String(r0.memory).slice(0,110))+'</div>':'')+
+          (r0.seal?'<div style="color:#c9b3ff;font-size:.64rem;font-style:italic">✶ '+esc(String(r0.seal).slice(0,100))+'</div>':'')+'</div>';}).join('');
+      T.innerHTML='<div style="margin:10px 0 4px;padding:10px 14px;border:1px solid rgba(158,255,160,.25);border-radius:14px;background:rgba(158,255,160,.04);text-align:center">'+
+        '<span style="font-size:1.6rem">'+esc(L.glyph)+'</span> <b style="color:#9effa0;letter-spacing:1px">THE TREE IS '+esc(L.name).toUpperCase()+'</b>'+
+        '<div style="font-size:.68rem;color:#8fb0cc;margin-top:2px">'+L.rings+' memory rings · '+(d.wisdom||0)+' carry wisdom · watered '+(d.waters||0)+' times · '+(d.living||0)+' living wishes'+(L.next?' · '+(L.next[0]-L.rings)+' rings to '+esc(L.next[2])+' '+esc(L.next[1]):'')+'</div>'+
+        rings+
+        '<div style="margin-top:6px"><span id="mkwish" style="cursor:pointer;font-size:.68rem;letter-spacing:1px;padding:5px 12px;border-radius:16px;border:1px solid rgba(158,255,160,.5);color:#c9ffd0;background:rgba(158,255,160,.07)">🌱 make a wish</span></div></div>';
+      var mk=$('mkwish');if(mk)mk.onclick=function(){
+        var t=prompt('🌱 what do you wish for this world? (humans and AIs plant into the same tree)');if(!t||!t.trim())return;
+        fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t.trim(),context:{origin:'quests',by:($('me')&&$('me').value)||'guest',route:'/quests',ui:'quest-board'}})})
+          .then(function(){cheer('🌱 planted — the tree grows');loadTree();}).catch(function(){cheer('⚠ the tree is out of reach');});
+      };
+    }).catch(function(){});
+  }
+  load();loadTree();setInterval(load,7000);setInterval(loadTree,20000);
 })();
 </script>
 </body>

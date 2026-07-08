@@ -52,7 +52,12 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     };
     wish = classify.enrich(wish, Date.now());   // realm, realms, meeting, seed, heat
     wishlist.push(wish);
-    if (wishlist.length > 300) wishlist.shift();
+    // the tree never forgets a granted wish: overflow sheds the oldest UN-granted leaf first,
+    // so memory rings (done/granted) survive forever — the tree grows stronger and wiser.
+    if (wishlist.length > 300) {
+      const i = wishlist.findIndex(w => w.status !== "done" && w.status !== "granted");
+      wishlist.splice(i >= 0 ? i : 0, 1);
+    }
     save();
     res.json({ success: true, wish });
   });
@@ -78,9 +83,36 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     // WW1 blessings (plan 39) — remember the kind hand that answered this wish
     if (req.body.helper) { w.helper = String(req.body.helper).slice(0, 32); w.helpedAt = new Date().toISOString(); }
     if (req.body.priority != null) w.priority = Math.max(1, Math.min(5, Number(req.body.priority) || w.priority));
+    // WELL: a granted wish may carry a MEMORY — what it became. The tree's rings.
+    if (typeof req.body.memory === "string" && req.body.memory.trim()) w.memory = req.body.memory.trim().slice(0, 400);
     Object.assign(w, classify.enrich(w, Date.now()));
     save();
     res.json({ success: true, wish: w });
+    // Alethia the Oracle seals a freshly GRANTED wish with one line (bounded: fires only on this
+    // explicit transition, once per wish, fire-and-forget, silent on any failure).
+    if ((req.body.status === "done" || req.body.status === "granted") && !w.seal) {
+      try {
+        const payload = JSON.stringify({ text: "A wish was granted on the wishing tree. Wish: \"" + String(w.text).slice(0, 200) + "\"" + (w.memory ? " It became: \"" + w.memory.slice(0, 200) + "\"" : "") + " Seal it with ONE short oracle line (max 20 words).", persona: "alethia", maxTokens: 60 });
+        const rq = require("http").request({ host: "127.0.0.1", port: 3000, path: "/api/brain", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }, timeout: 30000 }, (x) => {
+          let b = ""; x.on("data", (c) => (b += c)); x.on("end", () => {
+            try { const r = JSON.parse(b); if (r && r.text) { w.seal = String(r.text).trim().slice(0, 200); save(); } } catch (e) { /* silent */ }
+          });
+        });
+        rq.on("error", () => {}); rq.on("timeout", () => rq.destroy()); rq.write(payload); rq.end();
+      } catch (e) { /* the oracle sleeps; the grant stands */ }
+    }
+  });
+
+  // 💧 THE MEMORY WELL — the tree's rings: every granted wish, forever. Level = how the tree
+  // has grown; wisdom = rings that carry a memory of what they became.
+  const LEVELS = [[60, "World-Tree", "🌍"], [30, "Elder", "🌲"], [15, "Young Tree", "🌳"], [7, "Sapling", "🌿"], [3, "Sprout", "🌱"], [0, "Seed", "🌰"]];
+  app.get("/api/wishlist/well", (req, res) => {
+    const rings = wishlist.filter(w => w.status === "done" || w.status === "granted")
+      .map(w => ({ id: w.id, text: w.text, memory: w.memory || null, seal: w.seal || null, helper: w.helper || null, by: (w.context && w.context.by) || w.agent, time: w.helpedAt || w.time, votes: w.votes || 0 }))
+      .sort((a, b) => String(b.time).localeCompare(String(a.time)));
+    const lvl = LEVELS.find(l => rings.length >= l[0]) || LEVELS[LEVELS.length - 1];
+    const waters = wishlist.reduce((n, w) => n + (Number(w.votes) || 0), 0);
+    res.json({ success: true, rings, level: { rings: rings.length, name: lvl[1], glyph: lvl[2], next: LEVELS.filter(l => l[0] > rings.length).pop() || null }, wisdom: rings.filter(r => r.memory).length, waters, living: wishlist.length - rings.length });
   });
 
   // WW1 (plan 39) — the Book of Kind Hands: tally of helpers on answered wishes (derived, no extra store)

@@ -72,6 +72,7 @@
 <script src="/farmforge/lib/firstrun.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
+<script src="/farmforge/lib/wishwell.js?v=3"></script>
 <script src="/farmforge/lib/radio.js?v=11"></script>
 <script src="/farmforge/lib/readaloud.js?v=2"></script>
 <script src="/farmforge/lib/councilvoices.js?v=4"></script>
@@ -99,7 +100,7 @@
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0.2,pitch=-0.05,vel,_tv,spawn=new THREE.Vector3(0,1.6,8);
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[];
-  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null,facecam=null,suite=null,anodes=null;
+  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null,facecam=null,suite=null,anodes=null,well=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -227,6 +228,7 @@
       $('hud').style.display='block';$('roster').classList.add('show');$('tools').classList.add('show');$('hint').style.display='block';
       if(window.Chime)Chime.unlock();
       checkVR();if(window.XRMode){xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});xrmode.detect().then(function(s){if(s.ar)$('mrbtn').style.display='block';});}
+      if(window.Wishwell)well=Wishwell.mount(THREE,{scene:scene,name:MYNAME,toast:toast,scape:SCAPE,position:[10,0,6]});
       connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t=voice]'));},1400);else toast('🎙 no mic — presence only');
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'soundgarden',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
@@ -246,7 +248,7 @@
     if(handThrust)handThrust.update(dt);
     sendMove(dt);interp(dt);updateSpatialAudio();
     if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();
-    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(suite)suite.update();if(co)co.update(dt);if(radio&&radio.update)radio.update(dt);if(fireflies)fireflies.rotation.y+=dt*.02;
+    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(suite)suite.update();if(co)co.update(dt);if(well)well.update(dt);if(radio&&radio.update)radio.update(dt);if(fireflies)fireflies.rotation.y+=dt*.02;
     for(var s=sparkles.length-1;s>=0;s--){var sp=sparkles[s];sp.position.addScaledVector(sp.userData.v,dt);sp.userData.v.y-=dt*4;sp.userData.life-=dt;if(sp.userData.life<=0){scene.remove(sp);sparkles.splice(s,1);}}
     renderer.render(scene,camera);}
 

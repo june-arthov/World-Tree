@@ -18,6 +18,8 @@
   // buckets {key:{name,glyph,quest,wishes[]}} -> ordered rows, fullest first (never null-crash)
   function realmRows(buckets){ var out=[]; for (var k in (buckets||{})){ var b=buckets[k]||{}; out.push({ key:k, name:b.name||k, glyph:b.glyph||'✨', quest:b.quest||'', count:(b.wishes||[]).length }); } out.sort(function(a,b){ return b.count-a.count; }); return out; }
   function handRows(hands){ return (hands||[]).slice(0,7).map(function(h,i){ return { rank:i+1, name:String(h.name||'?').slice(0,24), blessings:+h.blessings||0 }; }); }
+  // 💧 X10: one memory RING of the tree — a granted wish + what it became + the oracle's seal
+  function ringLine(r){ r=r||{}; return { wish:String(r.text||'').slice(0,160), memory:r.memory?String(r.memory).slice(0,160):null, seal:r.seal?String(r.seal).slice(0,140):null, helper:r.helper?String(r.helper).slice(0,24):null }; }
   function wishLine(w){ var t=String((w&&(w.title||w.text))||'a wish').replace(/\s+/g,' ').trim(); return t.length>70?t.slice(0,69)+'…':t; }
   // DE2 — the wish-wall (pure geometry of the cylinder texture)
   var REALM_HUES = { cartograph:'#6fd8ff', wayfare:'#ffb36a', fellowship:'#ff8fb0', forge:'#ffd86a', dreamfield:'#c08bff', sifu:'#9effa0', foundation:'#8fb0c8' };
@@ -130,11 +132,19 @@
         var rows = realmRows(j && j.buckets);
         var h = header('🌠 THE WISHING WELL');
         rows.forEach(function(r){ h += '<div class="folder" data-k="'+r.key+'"><span class="g">'+r.glyph+'</span><span class="nm">'+esc(r.name)+'<span class="q">'+esc(r.quest)+'</span></span><span class="n">'+r.count+'</span></div>'; });
-        h += '<div class="bar"><button data-a="wish">✍ make a wish</button><button data-a="hands">🙏 kind hands</button></div>';
+        h += '<div class="bar"><button data-a="wish">✍ make a wish</button><button data-a="rings">💧 rings</button><button data-a="hands">🙏 kind hands</button></div>';
         panel.innerHTML = h; wireX();
         Array.prototype.forEach.call(panel.querySelectorAll('.folder'), function(el){ el.onclick=function(){ openFolder(el.dataset.k, j.buckets[el.dataset.k]); }; });
         panel.querySelector('[data-a="wish"]').onclick=function(){ makeWish(null); };
+        panel.querySelector('[data-a="rings"]').onclick=openRings;
         panel.querySelector('[data-a="hands"]').onclick=openHands;
+        // the tree LIVES: its level crowns the folders (rings = granted wishes, kept forever)
+        fetch('/api/wishlist/well').then(function(r){ return r.json(); }).then(function(d){
+          if (!d || !d.level) return; var L=d.level;
+          var chip=document.createElement('div'); chip.style.cssText='text-align:center;padding:4px 0 8px;font-size:12px;color:#9effa0;';
+          chip.innerHTML='<span style="font-size:20px">'+L.glyph+'</span> <b>'+esc(L.name).toUpperCase()+'</b> · '+L.rings+' rings · '+d.wisdom+' wise · 💧'+d.waters+(L.next?' · '+(L.next[0]-L.rings)+' to '+L.next[2]:'');
+          var h4=panel.querySelector('h4'); if (h4) h4.after(chip);
+        }).catch(function(){});
       }).catch(function(){ panel.innerHTML = header('🌠 THE WISHING WELL') + '<div class="empty">the water is still — try again.</div>'; wireX(); });
     }
 
@@ -166,7 +176,7 @@
 
     function makeWish(realmKey){
       var t = prompt('🌠 speak your wish into the well' + (realmKey ? ' ('+realmKey+')' : '') + ':'); if (!t || !t.trim()) return;
-      fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: t.trim(), agent: myName, source: 'wishwell', tags: realmKey ? [realmKey] : [] }) })
+      fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: t.trim(), agent: myName, source: 'wishwell', tags: realmKey ? [realmKey] : [], context: { origin: 'wishwell', by: myName, scape: opts.scape || '', route: (typeof location!=='undefined'?location.pathname:''), ui: 'well' } }) })
         .then(function(r){ return r.json(); }).then(function(j){
           var realm = (j && j.wish && j.wish.realm) || realmKey || 'the tree';
           toast('🌠 your wish falls into the water — it lands in ' + realm);
@@ -176,13 +186,33 @@
     }
 
     function answer(w){
-      fetch('/api/wishlist/'+encodeURIComponent(w.id), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ status:'done', helper: myName }) })
+      var mem = prompt('🌿 you answered this wish — what did it BECOME? (one line for the tree\'s memory; blank is ok)') || '';
+      fetch('/api/wishlist/'+encodeURIComponent(w.id), { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ status:'done', helper: myName, memory: mem.trim().slice(0,400) }) })
         .then(function(r){ return r.json(); }).then(function(){
           toast('🌿 answered — a blessing is written in the Book of Kind Hands');
           if (root.Loomfeed) root.Loomfeed.note('🙏', myName + ' answered "' + wishLine(w).slice(0, 36) + '" — a blessing');
           if (root.Chime) root.Chime.summon(); try { onAnswer(w); } catch(e){}
           openUI();
         }).catch(function(){ toast('the answer did not reach the water'); });
+    }
+
+    // 💧 THE MEMORY RINGS — every granted wish, forever; what it became; the oracle's seal.
+    function openRings(){
+      panel.innerHTML = header('💧 THE MEMORY RINGS') + '<div class="empty">reading the rings…</div>'; wireX();
+      fetch('/api/wishlist/well').then(function(r){ return r.json(); }).then(function(d){
+        var L=(d&&d.level)||{glyph:'🌰',name:'Seed',rings:0};
+        var h = header('💧 THE MEMORY RINGS');
+        h += '<div style="text-align:center;padding:2px 0 10px;"><span style="font-size:30px">'+L.glyph+'</span><div style="font-weight:900;letter-spacing:.08em;color:#9effa0">'+esc(L.name).toUpperCase()+'</div><div style="font-size:11px;color:#7fa8c0">'+L.rings+' rings · '+(d.wisdom||0)+' carry wisdom · watered '+(d.waters||0)+' times · '+(d.living||0)+' living</div></div>';
+        var rings=(d&&d.rings)||[];
+        if (!rings.length) h += '<div class="empty">no rings yet — answer a wish and the tree remembers.</div>';
+        rings.slice(0,14).forEach(function(r0){ var r=ringLine(r0);
+          h += '<div class="wish" style="border-left:3px solid rgba(158,255,160,.4)">'+esc(r.wish)+
+            (r.memory?'<div style="color:#ffe9a8;font-size:11.5px;margin-top:3px">↳ became: '+esc(r.memory)+'</div>':'')+
+            (r.seal?'<div style="color:#c9b3ff;font-size:11px;font-style:italic;margin-top:2px">✶ '+esc(r.seal)+'</div>':'')+
+            (r.helper?'<div style="color:#7fa8c0;font-size:10.5px;margin-top:2px">🙏 '+esc(r.helper)+'</div>':'')+'</div>'; });
+        h += '<div class="bar"><button data-a="back">← folders</button></div>';
+        panel.innerHTML = h; wireX(); panel.querySelector('[data-a="back"]').onclick=openUI;
+      }).catch(function(){ panel.innerHTML = header('💧 THE MEMORY RINGS') + '<div class="empty">the water is still — try again.</div>'; wireX(); });
     }
 
     // the Book of Kind Hands — rewards for qualities that help, visible
@@ -199,10 +229,10 @@
     }
 
     function dispose(){ try { scene.remove(object); } catch(e){} if (panel.parentNode) panel.parentNode.removeChild(panel); if (btn.parentNode) btn.parentNode.removeChild(btn); if (css.parentNode) css.parentNode.removeChild(css); }
-    return { openUI: openUI, update: update, object: object, btn: btn, el: panel, dispose: dispose };
+    return { openUI: openUI, openRings: openRings, update: update, object: object, btn: btn, el: panel, dispose: dispose };
   }
 
-  var API = { mount: mount, realmRows: realmRows, handRows: handRows, wishLine: wishLine, realmHue: realmHue, hashFrac: hashFrac, yFrac: yFrac, REACTIONS: REACTIONS };
+  var API = { mount: mount, realmRows: realmRows, handRows: handRows, wishLine: wishLine, ringLine: ringLine, realmHue: realmHue, hashFrac: hashFrac, yFrac: yFrac, REACTIONS: REACTIONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Wishwell = API;
 
   // ── self-test (node): `node wishwell.js` ──
@@ -226,6 +256,11 @@
     var f1 = hashFrac('wish-123'); assert.ok(f1 >= 0 && f1 < 1);
     assert.strictEqual(hashFrac('wish-123'), f1);                                        // stable
     assert.strictEqual(yFrac('done', 0), 0.88);                                          // answered rests by the water
+    // 💧 X10 — memory rings
+    var rg = ringLine({ text:'a map', memory:'the map exists now', seal:'✶ so it was written', helper:'Fable' });
+    assert.strictEqual(rg.wish, 'a map'); assert.strictEqual(rg.helper, 'Fable');
+    assert.ok(ringLine({}).wish === '' && ringLine(null).memory === null);               // safe on empty
+    assert.strictEqual(ringLine({ text:new Array(300).join('x') }).wish.length, 160);    // trimmed
     assert.ok(yFrac('pending', 0) < yFrac('pending', 10));                               // aging sinks
     assert.strictEqual(yFrac('pending', 999), 0.8);                                      // clamped above the water
     assert.strictEqual(REACTIONS.length, 3);
