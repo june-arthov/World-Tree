@@ -30,7 +30,7 @@
       // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential")
       case 'dream-transfer': return { kind: 'transfer', action: d.action, id: d.id, owner: d.owner };
       // CA1 (plan 65): object ownership — grant/deny/release; owner is a server peer id (compare to self)
-      case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was };
+      case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was, to: d.to, from: d.from, handoff: !!d.handoff };
       // NOTE: dream-transfer 'owner' is a server peer id (ws._id), compare to your own self id.
       default:              return { kind: (d && d.type) || '?', raw: d };
     }
@@ -50,7 +50,12 @@
   // ask the server to award a dropped Dream Seed to me (it arbitrates single-owner)
   function buildDreamPickup(id) { return { type: 'dream-transfer', action: 'pickup', id: String(id).slice(0, 80) }; }
   // CA1: request/release the pen for any object
-  function buildOwn(action, id) { return { type: 'object-own', action: action === 'release' ? 'release' : 'request', id: String(id).slice(0, 80) }; }
+  function buildOwn(action, id, to) {
+    var a = ['request', 'release', 'offer', 'accept', 'decline'].indexOf(action) >= 0 ? action : 'request';
+    var msg = { type: 'object-own', action: a, id: String(id).slice(0, 80) };
+    if (a === 'offer' && to) msg.to = String(to).slice(0, 80);
+    return msg;
+  }
 
   // resilient auth: a stale/expired vps_token is rejected + the socket closed. On 'auth-failed',
   // drop the bad token and reconnect ONCE as a guest (world-tree rooms allow guests). Returns true

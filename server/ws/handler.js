@@ -16,6 +16,7 @@ const _devteam = require('./devteam-store');  // awareness roster (who is in sce
 // per-room ownership tokens (grab/hold/release); NOT persisted (a reload releases). The industry
 // convergence (VRChat/Roblox/RecRoom): ownership beats consensus.
 const _objOwn = Object.create(null);   // slug -> Object(id -> ownerWsId)
+const _objOffers = Object.create(null); // slug -> Object(id -> {to, at})  (CA4 handoff, 10s TTL)
 function _ownMap(slug) { return _objOwn[slug] || (_objOwn[slug] = Object.create(null)); }
 function _releaseAllOwned(slug, wsId, broadcastToRoom) {
   const m = _objOwn[slug]; if (!m) return;
@@ -412,7 +413,28 @@ module.exports = function handleConnection(ws, req, ctx) {
             ws.send(JSON.stringify({ type: 'object-own', action: 'deny', id: oid, owner: m[oid] }));
           }
         } else if (data.action === 'release') {
-          if (m[oid] === ws._id) { delete m[oid]; broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'release', id: oid, owner: null, was: ws._id }); }
+          if (m[oid] === ws._id) { delete m[oid]; const of = _objOffers[ws._roomSlug]; if (of) delete of[oid];
+            broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'release', id: oid, owner: null, was: ws._id }); }
+        } else if (data.action === 'offer' && data.to) {
+          // CA4: only the holder may offer; the object NEVER goes free mid-handoff
+          if (m[oid] === ws._id) {
+            const of = _objOffers[ws._roomSlug] || (_objOffers[ws._roomSlug] = Object.create(null));
+            of[oid] = { to: String(data.to).slice(0, 80), at: Date.now() };
+            broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'offer', id: oid, owner: ws._id, to: of[oid].to, name: ws._playerData && ws._playerData.name });
+          }
+        } else if (data.action === 'accept') {
+          const of = _objOffers[ws._roomSlug];
+          const offer = of && of[oid];
+          if (offer && offer.to === ws._id && Date.now() - offer.at < 10000 && m[oid]) {
+            const from = m[oid]; m[oid] = ws._id; delete of[oid];
+            broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'grant', id: oid, owner: ws._id, from: from, handoff: true, name: ws._playerData && ws._playerData.name });
+          } else {
+            ws.send(JSON.stringify({ type: 'object-own', action: 'deny', id: oid, owner: m[oid] || null }));
+          }
+        } else if (data.action === 'decline') {
+          const of = _objOffers[ws._roomSlug];
+          if (of && of[oid] && of[oid].to === ws._id) { delete of[oid];
+            broadcastToRoom(ws._roomSlug, { type: 'object-own', action: 'decline', id: oid, owner: m[oid] || null }); }
         }
       }
 

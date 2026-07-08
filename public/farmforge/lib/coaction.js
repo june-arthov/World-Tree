@@ -77,9 +77,37 @@
       var o = holding.obj;
       return { id: holding.id, pos: { x: o.position.x, y: o.position.y, z: o.position.z }, rot: { y: o.rotation.y } };
     }
+    var offered = null;   // {id, from, name} — an offer waiting on OUR accept
+    function offer(toPeerId) {
+      if (!holding || !toPeerId) return false;
+      send(root.Net ? Net.buildOwn('offer', holding.id, toPeerId) : { type: 'object-own', action: 'offer', id: holding.id, to: toPeerId });
+      return true;
+    }
+    function accept() {
+      if (!offered) return false;
+      send(root.Net ? Net.buildOwn('accept', offered.id) : { type: 'object-own', action: 'accept', id: offered.id });
+      return true;
+    }
     function onOwn(n) {
       if (!n || n.kind !== 'own') return false;
-      if (n.action === 'grant') { owners[n.id] = n.owner; if (n.owner !== selfId()) delete pending[n.id]; else delete pending[n.id]; }
+      if (n.action === 'offer') {
+        if (n.to === selfId()) { offered = { id: n.id, from: n.owner, name: n.name }; if (opts.onOffer) try { opts.onOffer(offered); } catch (e) {} }
+        return true;
+      }
+      if (n.action === 'decline') { if (offered && offered.id === n.id) offered = null; return true; }
+      if (n.action === 'grant' && n.handoff) {
+        owners[n.id] = n.owner;
+        if (n.owner === selfId()) {          // the stone is OURS now — take hold of the tracked mesh
+          offered = null; delete remote[n.id];
+          var obj = tracked[n.id]; if (obj) holding = { id: n.id, obj: obj };
+          if (opts.onTaken) try { opts.onTaken(n.id, n.from); } catch (e) {}
+        } else if (holding && holding.id === n.id) {
+          holding = null;                    // we handed it away — let go
+          if (opts.onGiven) try { opts.onGiven(n.id, n.owner, n.name); } catch (e) {}
+        }
+        return true;
+      }
+      if (n.action === 'grant') { owners[n.id] = n.owner; delete pending[n.id]; }
       else if (n.action === 'release') { delete owners[n.id]; delete remote[n.id]; }
       else if (n.action === 'deny') {
         // our optimistic grab was refused — snap back + wobble (feedback, never silence)
@@ -111,7 +139,7 @@
         w.obj.position.x = w.base + wobbleAt(t);
       }
     }
-    return { grab: grab, release: release, held: held, onOwn: onOwn, onMove: onMove, update: update, track: track,
+    return { grab: grab, release: release, held: held, onOwn: onOwn, onMove: onMove, update: update, track: track, offer: offer, accept: accept, hasOffer: function () { return offered ? Object.assign({}, offered) : null; },
       holderOf: function (id) { return owners[id] || null; }, isHolding: function () { return !!holding; } };
   }
 

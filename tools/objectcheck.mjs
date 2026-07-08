@@ -63,6 +63,18 @@ await until(A, m => m.action === 'grant' && m.id === 'gate-9');
 C.ws.close();
 ck(await until(A, m => m.action === 'release' && m.id === 'gate-9' && m.was === C.id, 8000), "C disconnects while holding — the pen rolls free (auto-release broadcast)");
 
+// 5. CA4 HANDOFF — B (holding lantern-1) offers to A; C cannot steal the offer; A accepts -> owner flips, never free
+own(B, 'request', 'lantern-1');   // B may still hold from step 3; idempotent re-grant
+await until(B, m => m.action === 'grant' && m.id === 'lantern-1' && m.owner === B.id);
+B.ws.send(JSON.stringify({ type: 'object-own', action: 'offer', id: 'lantern-1', to: A.id }));
+ck(await until(A, m => m.action === 'offer' && m.id === 'lantern-1' && m.to === A.id), 'B offers the lantern to A — OFFER reaches A');
+const D = await client('OwnD');
+D.ws.send(JSON.stringify({ type: 'object-own', action: 'accept', id: 'lantern-1' }));
+ck(await until(D, m => m.action === 'deny' && m.id === 'lantern-1'), "D tries to snatch the offer — DENIED (not the offered-to)");
+A.ws.send(JSON.stringify({ type: 'object-own', action: 'accept', id: 'lantern-1' }));
+ck(await until(B, m => m.action === 'grant' && m.id === 'lantern-1' && m.owner === A.id && m.handoff && m.from === B.id), 'A accepts — HANDOFF grant (owner flips B->A, from named, never free)');
+D.ws.close();
+
 A.ws.close(); B.ws.close();
 console.log(fails === 0 ? '\n🟢 objectcheck PASS — the pen-holder law holds' : `\n🔴 objectcheck FAIL (${fails})`);
 process.exit(fails === 0 ? 0 : 1);
