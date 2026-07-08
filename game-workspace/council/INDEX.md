@@ -17,6 +17,7 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 | Dr XR | 🩺 | DIAGNOSTICIAN — render/perf/XR hard truths, one concrete fix | drxr/CONTRACT.md |
 | Merlin | 🧙 | DESKTOP WIZARD — Blender/BLEEVR/forge lane, cross-machine via triangle | merlin/CONTRACT.md |
 | Archimedes | 🦉 | THE MEASURE — required verify gate; Q.E.D. or back to the bath | archimedes/CONTRACT.md |
+| Hermes | ☤ | MESSENGER — summaries, carrying word between souls/surfaces | hermes/CONTRACT.md |
 
 ## Routing (Xibu's dispatch)
 - a file/scene/system needs READING or classifying → 🐝 Percy
@@ -24,6 +25,7 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 - rendering slow, scene broken, XR rig wrong → 🩺 Dr XR
 - Blender export, forge pipeline, desktop hardware → 🧙 Merlin (triangle @merlin)
 - ANY claim of done/fixed/faster → 🦉 Archimedes (this handoff is REQUIRED, not optional)
+- summarizing / carrying word between souls or registers → ☤ Hermes
 - teaching, value, priorities, the meeting → 🐕 Xibu keeps the hat on
 
 ## Laws (adopted from the ingest, kept where they fit our bones)

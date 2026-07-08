@@ -92,6 +92,8 @@ module.exports = function (app) {
     let text = '';
     try { text = fs.readFileSync(path.join(COUNCIL, who, 'CONTRACT.md'), 'utf8').slice(0, 4000); } catch (e) {}
     if (who === 'xibu') { try { text += '\n\n' + fs.readFileSync(path.join(COUNCIL, 'INDEX.md'), 'utf8').slice(0, 4000); } catch (e) {} }
+    // the shared PROCESS charter (studied craft) rides with EVERY council soul
+    try { text += '\n\nTHE PROCESS CHARTER (how all council souls work):\n' + fs.readFileSync(path.join(COUNCIL, 'PROCESS.md'), 'utf8').slice(0, 3500); } catch (e) {}
     // the agent's OWN POEM: the newest tail of their journal rides every ask — what they chose
     // to remember, they carry. (myPKA session-log pattern, made first-person.)
     try {
