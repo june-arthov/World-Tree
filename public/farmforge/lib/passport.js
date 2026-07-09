@@ -1,0 +1,167 @@
+/* passport.js — 🪪 PP2: the DOJO HERO CARD. Sifu Xibu's dojo of superhero ninja-wizards, rendered
+ * cartoony + bright for kids (Disney×Naruto). Reads the projected card from PP1
+ * (/api/passport/:name) and shows it as a ninja-registration scroll: a big hero portrait, your
+ * BELT sash (white→yellow→orange→red→black — our rank ladder IS a martial-arts belt), your ninja
+ * title, elemental medallions, and playful stat counters. EDIT MODE is owner-only — the card is
+ * signed by your IdentiKey (identikey.js), so only you can seal your own scroll.
+ *
+ *   var pp = Passport.mount({ toast });
+ *   pp.openMine()      // your own card (mints/uses your IdentiKey)
+ *   pp.open(name)      // any dreamer's card by wt1 name (read-only unless it's yours)
+ * Pure helper ninjaTitle(belt) is node-testable: `node passport.js`.
+ */
+(function (root) {
+  'use strict';
+
+  // belt (from ranks.js) -> the dojo title + sash color
+  var BELTS = {
+    white:  { title: 'White-Belt Cub',       sash: '#eef2f7', ink: '#2a3550' },
+    yellow: { title: 'Yellow-Belt Scout',     sash: '#ffd23f', ink: '#5a4600' },
+    orange: { title: 'Orange-Belt Guardian',  sash: '#ff8a34', ink: '#5a2600' },
+    red:    { title: 'Red-Belt Captain',      sash: '#e6483d', ink: '#fff' },
+    black:  { title: 'Black-Belt Sifu',       sash: '#2a2f3d', ink: '#ffd23f' },
+  };
+  function ninjaTitle(belt) { return (BELTS[belt] || BELTS.white).title; }
+  var HERO_EMOJI = ['🥷','🧙','🐉','🦸','🦊','🐺','🐱','🦉','🐢','⚡','🔥','🌊','🍃','✨','🌟','🗡','🛡','🧝'];
+
+  var API = { ninjaTitle: ninjaTitle, BELTS: BELTS };
+  if (typeof document === 'undefined') {
+    if (typeof module !== 'undefined' && module.exports) module.exports = API;
+    if (typeof module !== 'undefined' && require.main === module) {
+      var assert = require('assert');
+      assert.strictEqual(ninjaTitle('black'), 'Black-Belt Sifu');
+      assert.strictEqual(ninjaTitle('white'), 'White-Belt Cub');
+      assert.strictEqual(ninjaTitle('nope'), 'White-Belt Cub', 'unknown belt -> Cub default');
+      assert.ok(HERO_EMOJI.length >= 12, 'a gallery to pick a hero look');
+      console.log('passport self-test: 4/4 OK');
+    }
+    return;
+  }
+
+  function css() {
+    if (document.getElementById('wt-pp-css')) return;
+    var s = document.createElement('style'); s.id = 'wt-pp-css';
+    s.textContent =
+      '.pp-veil{position:fixed;inset:0;z-index:2147481400;background:radial-gradient(1200px 800px at 50% 30%,rgba(30,20,60,.7),rgba(4,8,16,.86));display:flex;align-items:center;justify-content:center;padding:16px;}' +
+      '.pp-card{position:relative;width:min(94vw,360px);border-radius:26px;padding:0 0 16px;color:#20263a;overflow:hidden;' +
+      'background:linear-gradient(180deg,#fff7e6,#ffe9c7 60%,#ffd9a8);border:5px solid #2a2f3d;box-shadow:0 18px 60px rgba(0,0,0,.6),inset 0 0 0 3px #ffd23f;font-family:"Baloo 2",system-ui,sans-serif;}' +
+      '.pp-crest{position:absolute;top:10px;left:14px;font-size:26px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));}' +
+      '.pp-x{position:absolute;top:12px;right:16px;cursor:pointer;font-weight:900;color:#2a2f3d;font-size:20px;}' +
+      '.pp-sash{text-align:center;font:900 13px system-ui;letter-spacing:2px;padding:10px 0 8px;text-transform:uppercase;}' +
+      '.pp-portrait{width:132px;height:132px;margin:6px auto 4px;border-radius:50%;border:5px solid #2a2f3d;background:radial-gradient(circle at 50% 35%,#bfe0ff,#7aa8e0);display:flex;align-items:center;justify-content:center;font-size:74px;overflow:hidden;box-shadow:0 6px 0 rgba(0,0,0,.15);}' +
+      '.pp-portrait img{width:100%;height:100%;object-fit:cover;}' +
+      '.pp-name{text-align:center;font:900 24px "Baloo 2",system-ui;margin-top:2px;color:#1a1f2b;}' +
+      '.pp-title{text-align:center;font:800 13px system-ui;color:#7a4a12;margin-bottom:2px;}' +
+      '.pp-handle{text-align:center;font:600 10px ui-monospace,monospace;color:#9a7a4a;opacity:.8;margin-bottom:8px;}' +
+      '.pp-bio{text-align:center;font:600 12px system-ui;color:#3a4258;padding:0 20px 8px;font-style:italic;}' +
+      '.pp-meds{text-align:center;font-size:20px;min-height:26px;letter-spacing:3px;}' +
+      '.pp-stats{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px 14px 4px;}' +
+      '.pp-stat{background:rgba(42,47,61,.9);color:#ffe9c7;border-radius:12px;padding:6px 10px;font:800 12px system-ui;text-align:center;min-width:52px;}' +
+      '.pp-stat b{display:block;font-size:16px;color:#ffd23f;}' +
+      '.pp-edit{margin:8px 16px 0;display:none;flex-direction:column;gap:6px;}' +
+      '.pp-edit.on{display:flex;}' +
+      '.pp-edit input,.pp-edit textarea{width:100%;box-sizing:border-box;border:2px solid #caa46a;border-radius:10px;padding:7px 9px;font:600 13px system-ui;background:#fffdf5;color:#20263a;}' +
+      '.pp-gal{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;}' +
+      '.pp-gal span{cursor:pointer;font-size:24px;line-height:1.2;padding:2px 4px;border-radius:8px;}' +
+      '.pp-gal span:hover{background:rgba(42,47,61,.15);}' +
+      '.pp-btn{margin:10px 16px 0;display:block;width:calc(100% - 32px);padding:11px;border-radius:14px;border:0;font:900 14px "Baloo 2",system-ui;cursor:pointer;background:linear-gradient(180deg,#ffd23f,#ff9a2e);color:#3a2600;box-shadow:0 4px 0 #b8791f;}' +
+      '.pp-btn.ghost{background:rgba(42,47,61,.12);color:#2a2f3d;box-shadow:0 3px 0 rgba(0,0,0,.15);}' +
+      '@media (prefers-color-scheme: dark){ .pp-card{color:#20263a;} }';
+    document.head.appendChild(s);
+  }
+
+  function isEmoji(s) { return s && s.length <= 4 && !/^https?:|^\//.test(s); }
+
+  function mount(opts) {
+    opts = opts || {};
+    var toast = opts.toast || function () {};
+    css();
+
+    function render(card, mine) {
+      var belt = (card.rank && card.rank.belt) || 'white';
+      var meta = BELTS[belt] || BELTS.white;
+      var pf = card.profile || {};
+      var portrait = pf.portrait || '🥷';
+      var meds = (card.medallions || []).map(function (m) { return m.glyph; }).join(' ') || '';
+      var st = card.stats || {};
+      var v = document.createElement('div'); v.className = 'pp-veil';
+      v.innerHTML =
+        '<div class="pp-card">' +
+          '<div class="pp-crest" title="Sifu Xibu\'s Dojo">🐕</div><span class="pp-x">✕</span>' +
+          '<div class="pp-sash" style="background:' + meta.sash + ';color:' + meta.ink + '">🥋 ' + esc(ninjaTitle(belt)) + '</div>' +
+          '<div class="pp-portrait" id="pp-por">' + (isEmoji(portrait) ? esc(portrait) : '<img src="' + esc(portrait) + '" alt="">') + '</div>' +
+          '<div class="pp-name">' + esc(pf.displayName || card.short) + '</div>' +
+          '<div class="pp-title">' + esc(pf.role || 'a dreamer of the World-Tree') + '</div>' +
+          '<div class="pp-handle">' + esc(card.short) + '… · ' + (card.presences || 0) + ' arrivals</div>' +
+          (pf.bio ? '<div class="pp-bio">“' + esc(pf.bio) + '”</div>' : '') +
+          '<div class="pp-meds" title="realms mastered">' + meds + '</div>' +
+          '<div class="pp-stats">' +
+            stat('🌱', st.wishesPlanted, 'wishes') + stat('💍', st.ringsGranted, 'rings') +
+            stat('🎯', st.questsWalked, 'quests') + stat('🔨', st.skillsCast, 'casts') +
+          '</div>' +
+          (mine ?
+            '<button class="pp-btn ghost" id="pp-toggle">✎ edit your scroll</button>' +
+            '<div class="pp-edit" id="pp-edit">' +
+              '<input id="pp-dn" maxlength="40" placeholder="hero name" value="' + esc(pf.displayName || '') + '">' +
+              '<input id="pp-role" maxlength="80" placeholder="your powers (role)" value="' + esc(pf.role || '') + '">' +
+              '<textarea id="pp-bio" maxlength="200" rows="2" placeholder="your ninja creed (bio)">' + esc(pf.bio || '') + '</textarea>' +
+              '<div class="pp-gal" id="pp-gal">' + HERO_EMOJI.map(function (e) { return '<span data-e="' + e + '">' + e + '</span>'; }).join('') + '</div>' +
+              '<input id="pp-por-url" maxlength="400" placeholder="…or paste a portrait image URL" value="' + (isEmoji(portrait) ? '' : esc(portrait)) + '">' +
+              '<button class="pp-btn" id="pp-seal">🥋 seal it into the dojo</button>' +
+            '</div>'
+          : '') +
+        '</div>';
+      v.addEventListener('click', function (e) { if (e.target === v || e.target.className === 'pp-x') v.remove(); });
+      document.body.appendChild(v);
+      if (mine) wireEdit(v, card);
+      return v;
+    }
+    function stat(g, n, lbl) { return '<div class="pp-stat">' + g + '<b>' + (n || 0) + '</b>' + lbl + '</div>'; }
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+    function wireEdit(v, card) {
+      var picked = card.profile && card.profile.portrait || '';
+      v.querySelector('#pp-toggle').onclick = function () { v.querySelector('#pp-edit').classList.toggle('on'); };
+      v.querySelector('#pp-gal').addEventListener('click', function (e) {
+        var s = e.target.closest('span'); if (!s) return; picked = s.dataset.e;
+        v.querySelector('#pp-por').innerHTML = picked; v.querySelector('#pp-por-url').value = '';
+      });
+      v.querySelector('#pp-seal').onclick = function () {
+        var url = v.querySelector('#pp-por-url').value.trim();
+        var portrait = url || picked || '🥷';
+        var profile = { displayName: v.querySelector('#pp-dn').value.trim(), role: v.querySelector('#pp-role').value.trim(),
+          bio: v.querySelector('#pp-bio').value.trim(), portrait: portrait, handle: (card.profile && card.profile.handle) || '' };
+        if (!root.Identikey) { toast('🔑 no IdentiKey — cannot sign the scroll'); return; }
+        root.Identikey.sign(JSON.stringify(profile)).then(function (signed) {
+          if (!signed) { toast('🔑 sign failed'); return; }
+          return fetch('/api/passport', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signed) }).then(function (r) { return r.json(); });
+        }).then(function (res) {
+          if (res && res.success) { toast('🥋 your scroll is sealed into the dojo'); v.remove(); open(res.card.name); }
+          else toast('🥋 ' + ((res && res.error) || 'could not seal'));
+        });
+      };
+    }
+
+    function open(name) {
+      fetch('/api/passport/' + encodeURIComponent(name)).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.card) { toast('🪪 no scroll for that ninja yet'); return; }
+        var mine = false;
+        try { if (root.Identikey) { root.Identikey.mine().then(function (me) { render(d.card, me && me.name === d.card.name); }); return; } } catch (e) {}
+        render(d.card, mine);
+      }).catch(function () { toast('🪪 the dojo scroll is unreachable'); });
+    }
+    function openMine() {
+      if (!root.Identikey) { toast('🔑 no IdentiKey on this device'); return; }
+      root.Identikey.mine().then(function (me) {
+        if (!me) { toast('🔑 could not mint your key'); return; }
+        // ensure the key has announced (a passport only exists after announce)
+        root.Identikey.announce('opening my dojo scroll').then(function () { open(me.name); });
+      });
+    }
+    return { open: open, openMine: openMine };
+  }
+
+  API.mount = mount;
+  root.Passport = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
