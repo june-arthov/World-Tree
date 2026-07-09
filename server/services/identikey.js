@@ -81,6 +81,7 @@ module.exports = function mount(app, DATA_DIR) {
 };
 
 module.exports.nameFromPub = nameFromPub;
+module.exports.verifySig = verifySig;
 
 // self-test: node server/services/identikey.js
 if (require.main === module) {

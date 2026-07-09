@@ -1,0 +1,116 @@
+'use strict';
+/* passport.js — 🪪 PP1 (rnd/IDENTIKEY-PASSPORT.md): the profile card, keyed to the sovereign
+ * IdentiKey. The card is a PROJECTION of data we already keep — identity (identikey), rank +
+ * medallions (ranks.js), and stats derived from the live ledgers (wishlist, quest presses, skill
+ * library). The ONLY stored-and-editable bits are portrait/bio/role/displayName/handle, and those
+ * can be set ONLY by the key-holder (a signed request, verified the same way as /api/identikey).
+ *
+ *   GET  /api/passport/:name     -> the projected card (public read; 404 if the key never announced)
+ *   POST /api/passport           -> { pub, name, statement, ts, sig } where statement = JSON of the
+ *        editable profile; verified by the key, name must derive from the key. Owner-only edit.
+ *   GET  /api/passport            -> the roll (names + rank + role), for a room roster
+ */
+const fs = require('fs');
+const path = require('path');
+const identikey = require('./identikey');
+const ranks = require('../../public/farmforge/lib/ranks.js');
+
+function readJSON(p, fb) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } }
+
+module.exports = function mount(app, DATA_DIR) {
+  const FILE = path.join(DATA_DIR, 'passports.json');
+  const IDFILE = path.join(DATA_DIR, 'identikeys.json');
+  const WISH = path.join(DATA_DIR, 'wishlist.json');
+  const QUESTS = path.join(DATA_DIR, 'quests.json');
+  const PRESSES = path.join(DATA_DIR, 'quest-presses.jsonl');
+  const SKILLS = path.join(DATA_DIR, '..', 'game-workspace', 'skills-library.json');
+
+  let cards = readJSON(FILE, {});
+  function save() { try { fs.writeFileSync(FILE, JSON.stringify(cards, null, 2)); } catch (e) {} }
+  const CLEAN = (s, n) => String(s == null ? '' : s).slice(0, n || 200);
+
+  // done-count for a quest-board handle → the rank ladder position
+  function questsWalked(handle) {
+    if (!handle) return 0;
+    const st = readJSON(QUESTS, { statuses: {} }).statuses || {};
+    let n = 0;
+    for (const qid in st) { const v = st[qid][handle]; const s = (v && typeof v === 'object') ? v.state : v; if (s === 'done') n++; }
+    return n;
+  }
+  // stats projected from the ledgers, keyed by the person's display handle / `by`
+  function stats(handle) {
+    const wl = readJSON(WISH, []);
+    const byMe = (w) => (w.context && w.context.by === handle) || w.agent === handle;
+    const skills = readJSON(SKILLS, {});
+    let deeds = [];
+    try { deeds = fs.readFileSync(PRESSES, 'utf8').trim().split('\n').map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter((e) => e && e.user === handle).slice(-6).reverse(); } catch (e) {}
+    return {
+      wishesPlanted: wl.filter(byMe).length,
+      ringsGranted: wl.filter((w) => w.helper === handle && (w.status === 'done' || w.status === 'granted')).length,
+      skillsKept: Object.values(skills).filter((s) => s.by === handle).length,
+      skillsCast: Object.values(skills).filter((s) => s.by === handle).reduce((a, s) => a + (s.casts || 0), 0),
+      questsWalked: questsWalked(handle),
+      deeds: deeds.map((d) => ({ what: d.state, quest: d.id, when: d.ts })),
+    };
+  }
+
+  function projectCard(name) {
+    const idk = readJSON(IDFILE, {})[name];
+    if (!idk) return null;
+    const c = cards[name] || {};
+    const handle = c.handle || c.displayName || null;
+    const st = stats(handle);
+    const rank = ranks.rankFor(st.questsWalked);
+    return {
+      name: name, short: 'wt1' + name.replace(/^wt1/, '').slice(0, 9), pub: idk.pub,
+      firstSeen: idk.firstSeen, lastSeen: idk.lastSeen, presences: idk.count || 0,
+      profile: { displayName: c.displayName || null, role: c.role || null, bio: c.bio || null, portrait: c.portrait || null, handle: handle },
+      rank: { name: rank.rank, belt: rank.belt, color: rank.color, toNext: rank.toNext, next: rank.next },
+      stats: st,
+    };
+  }
+
+  app.get('/api/passport/:name', (req, res) => {
+    const card = projectCard(String(req.params.name));
+    if (!card) return res.status(404).json({ error: 'no passport — that key has not announced (see /api/identikey/announce)' });
+    res.json({ success: true, card });
+  });
+
+  app.get('/api/passport', (req, res) => {
+    const names = Object.keys(readJSON(IDFILE, {}));
+    res.json({ success: true, count: names.length, cards: names.slice(-50).map((n) => { const c = projectCard(n); return c && { name: n, short: c.short, rank: c.rank.name, belt: c.rank.belt, role: c.profile.role, displayName: c.profile.displayName, portrait: c.profile.portrait }; }).filter(Boolean) });
+  });
+
+  app.post('/api/passport', async (req, res) => {
+    const b = req.body || {};
+    if (!b.pub || !b.name || !b.sig || !b.statement || typeof b.ts !== 'number') return res.status(400).json({ error: 'pub, name, statement, ts, sig required' });
+    if (Math.abs(Date.now() - b.ts) > 5 * 60000) return res.status(400).json({ error: 'stale (ts skew > 5m)' });
+    const v = await identikey.verifySig(b.pub, b.statement, b.ts, b.sig);
+    if (!v.ok) return res.status(401).json({ error: 'signature did not verify', why: v.why });
+    if (b.name !== v.name) return res.status(400).json({ error: 'name does not derive from key — you can only edit your OWN passport' });
+    // the signed statement IS the profile (so the fields can't be tampered in flight)
+    let prof; try { prof = JSON.parse(b.statement); } catch (e) { return res.status(400).json({ error: 'statement must be JSON profile' }); }
+    cards[b.name] = Object.assign(cards[b.name] || {}, {
+      displayName: CLEAN(prof.displayName, 40) || undefined,
+      role: CLEAN(prof.role, 80) || undefined,
+      bio: CLEAN(prof.bio, 300) || undefined,
+      portrait: CLEAN(prof.portrait, 400) || undefined,
+      handle: CLEAN(prof.handle, 40) || undefined,
+      updated: new Date().toISOString(),
+    });
+    save();
+    res.json({ success: true, card: projectCard(b.name) });
+  });
+
+  console.log('[passport] /api/passport ready — ' + Object.keys(cards).length + ' card(s), keyed to IdentiKey');
+  return { projectCard };
+};
+
+// self-test: node server/services/passport.js
+if (require.main === module) {
+  const assert = require('assert');
+  assert.strictEqual(typeof identikey.verifySig, 'function', 'reuses identikey verify');
+  assert.strictEqual(ranks.rankFor(5).rank, 'Captain', 'rank ladder wired');
+  assert.strictEqual(ranks.rankFor(0).rank, 'Cadet', 'unranked = Cadet');
+  console.log('passport self-test: 3/3 OK');
+}

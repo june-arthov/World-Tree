@@ -117,8 +117,10 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
+  if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center — 3D graph + waiting room
+  if (req.path.startsWith("/api/latch")) return next();       // LATCH portal door — PWA install + hardware detect
   if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
-    if (req.method === "POST" && req.path === "/api/forge/upload") {
+  if (req.method === "POST" && req.path === "/api/forge/upload") {
       const fIp = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "?").split(",")[0].trim();
       const now = Date.now();
       global.__forgeRate = global.__forgeRate || {};
@@ -134,7 +136,8 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/radio/wtfm") return next();       // 📻 public read — the tree speaking its own public rings
   if (req.path === "/api/brainmap") return next();        // 🧠 read-model: names+counts only, never secrets
   if (req.path === "/api/tree") return next();            // 🌳 read-model: the tree reporting its own body
-  if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
+  if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
+  if (req.path.startsWith("/api/passport")) return next();   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
@@ -226,6 +229,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 app.use('/workspace', express.static(WORKSPACE_DIR));
 app.use('/models', express.static(MODELS_DIR));
 app.use('/scenes', express.static('/var/www/scenes'));   // published GLB scenes (worlds/ loads these via /api/scenes)
+app.use("/latch", express.static("/var/www/latch"));
 
 // /egg alias -> the Eggshell scene (so /start cards + world-doors can use the clean URL)
 app.get('/egg', (req, res) => { const q = req.originalUrl.indexOf('?'); res.redirect('/noda/egg/' + (q >= 0 ? req.originalUrl.slice(q) : '')); });
@@ -280,6 +284,7 @@ require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcas
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
 require('./services/tree')(app);       // 🌳 plan 66 — THE WHOLE TREE: anatomy + dims projection (read-model, cached)
 require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1 — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
+require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
 require('./services/skygraph')(app, DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);
@@ -293,6 +298,9 @@ require("./services/forge-ingest")(app);
 require("./services/mesh-proxy")(app);
 require("./services/mesh-sync")(app, "/var/www/scenes");
 require("./services/protocol-server")(app);
+require("./services/station-routes")(app);
+app.get("/station", (req, res) => res.sendFile("/var/www/forge/station.html"));
+app.get("/latch", (req, res) => res.sendFile("/var/www/latch/index.html"));
 require("./services/forge-relay")(wss);         // /api/forge — MERLIN OWNS this file (rails live in the auth-gate above)
 require("./services/transcribe")(app);           // sovereign ears — offline Vosk STT (plan 63 E14); replaces Google-cloud webkitSpeechRecognition
 require("./services/forge-channel")(app);        // 🌈 Blender channel — /api/forge/channel status + /summon (triangle->merlin); separate from Merlin-owned forge-ingest
