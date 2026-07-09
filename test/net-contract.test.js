@@ -48,7 +48,7 @@ test('build* emit the exact field names handler.js expects to receive', async ()
   assert.strictEqual(mv.type, 'player-move');
   assert.deepStrictEqual(Object.keys(mv).sort(), ['animState', 'obj', 'position', 'rotation', 'seq', 'type', 'xr']);   // obj = CA2 grip (plan 65); seq = K2 replication contract (vel appears from the 2nd send)
   assert.ok(mv.seq >= 1, 'K2: monotonic seq stamped');
-  await new Promise(r => setTimeout(r, 5));   // vel derives from elapsed time — same-ms sends can't (dt=0 guard)
+  await new Promise(r => setTimeout(r, 20));   // vel derives from elapsed time — same-ms sends can't (dt=0 guard)
   const mv2 = Net.buildMove({ position: { x: 2 }, rotation: { y: 2 }, animState: 'run', xr: null });
   assert.ok(mv2.seq > mv.seq, 'K2: seq increases');
   assert.ok(mv2.vel && typeof mv2.vel.x === 'number', 'K2: velocity derived from the 2nd send on');

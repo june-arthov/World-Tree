@@ -103,6 +103,7 @@ app.use(async (req, res, next) => {
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
+  if (req.path.startsWith("/api/dreamball")) return next(); // Dreamball — Lock 2 harvest pipeline (wish→manifest→forge)
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/scenes')) return next();     // published-GLB scene list — read-only (worlds/ + hermterm; was a missing endpoint)
   if (req.path.startsWith('/api/quests')) return next();     // tester quest board — data-only, share-first (like wishlist)
@@ -269,6 +270,7 @@ require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
+require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
 require('./services/skygraph')(app, DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);
 require('./services/geo')(app, WORKSPACE_DIR);
@@ -317,11 +319,18 @@ function broadcast(data) {
   wss.clients.forEach(client => { if (client.readyState === WebSocket.OPEN) client.send(jsonStr); });
 }
 
+// K3: the reliable lane's audit — every room broadcast lands in the per-room event log, EXCEPT
+// the hot pose/voice lanes (droppable by design, logged never). One hook, complete coverage.
+const _evlog = require('./ws/eventlog');
+const EVLOG_SKIP = { 'player-move': 1, 'voice-offer': 1, 'voice-answer': 1, 'voice-ice': 1, 'voice-join': 1, 'voice-leave': 1, 'avatar-update': 1 };
 function broadcastToRoom(slug, data, excludeWs = null) {
   const jsonStr = JSON.stringify(data);
   wss.clients.forEach(client => {
     if (client.readyState === WebSocket.OPEN && client._roomSlug === slug && client !== excludeWs) client.send(jsonStr);
   });
+  if (data && !EVLOG_SKIP[data.type]) {
+    try { _evlog.append(ROOMS_DIR, slug, data.type, data.playerId || null, data); } catch (e) { /* audit never gates */ }
+  }
 }
 
 const handleConnection = require('./ws/handler');
