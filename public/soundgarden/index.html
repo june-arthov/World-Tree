@@ -48,6 +48,7 @@
   <button data-t="swim">🐬 Swim</button>
   <button data-t="face">📷 Face</button>
   <button data-t="ear">👂 Ear</button>
+  <button data-t="wire" title="wire a behavior — when this happens, that follows">🧩 Wire</button>
   <button data-t="radio">📻 Radio</button>
   <button data-t="chat">💬 Chat</button>
   <button data-t="recenter">⌖ Recenter</button>
@@ -76,6 +77,7 @@
 <script src="/farmforge/lib/treebells.js?v=1"></script>
 <script src="/farmforge/lib/bubble.js?v=1"></script>
 <script src="/farmforge/lib/comfort.js?v=1"></script>
+<script src="/farmforge/lib/behavior.js?v=1"></script>
 <script src="/farmforge/lib/radio.js?v=11"></script>
 <script src="/farmforge/lib/readaloud.js?v=2"></script>
 <script src="/farmforge/lib/councilvoices.js?v=4"></script>
@@ -103,7 +105,7 @@
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0.2,pitch=-0.05,vel,_tv,spawn=new THREE.Vector3(0,1.6,8);
   var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[];
-  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null,facecam=null,suite=null,anodes=null,well=null,bub=null,comfort=null;
+  var spectralHands=null,handinput=null,flyMode=null,ctrlInd=null,handThrust=null,pointer=null,menu=null,chat=null,xrmode=null,facecam=null,suite=null,anodes=null,well=null,bub=null,comfort=null,bh=null;
   var MYNAME=(function(){try{var u=JSON.parse(localStorage.getItem('vps_user')||'{}');if(u.name||u.email)return(u.name||u.email).split('@')[0];}catch(e){}var n=localStorage.getItem('ff_name');if(!n){n='Dreamer-'+Math.floor(Math.random()*900+100);try{localStorage.setItem('ff_name',n);}catch(e){}}return n;})();
   function $(id){return document.getElementById(id);}
   function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(function(){t.classList.remove('show');},2400);}
@@ -169,11 +171,12 @@
     $('load').style.display='none';toast('🌻 the garden listens — plant a sound');
   }
 
-  var MENU_ITEMS=[{id:'voice',label:'🎙 Voice'},{id:'swim',label:'🐬 Swim'},{id:'recenter',label:'⌖ Recenter'},{id:'chat',label:'💬 Chat'},{id:'sparkle',label:'✨ Sparkle'}];
+  var MENU_ITEMS=[{id:'voice',label:'🎙 Voice'},{id:'wire',label:'🧩 Wire'},{id:'swim',label:'🐬 Swim'},{id:'recenter',label:'⌖ Recenter'},{id:'chat',label:'💬 Chat'},{id:'sparkle',label:'✨ Sparkle'}];
   function onMenu(id){ if(id==='voice')voiceToggle($('tools').querySelector('[data-t=voice]'));
     else if(id==='swim'&&handThrust&&handThrust.toggleUI)handThrust.toggleUI();
     else if(id==='recenter'){dolly.position.copy(spawn);vel.set(0,0,0);}
     else if(id==='ear'){if(suite)suite.toggleEar();}
+    else if(id==='wire'){if(bh)bh.openEditor();}
     else if(id==='chat'&&chat)chat.toggle();
     else if(id==='radio'){if(radio)radio.openUI();else toast('the radio is still growing');}
     else if(id==='sparkle')sparkle();
@@ -240,6 +243,9 @@
       if(window.Firstrun)Firstrun.mount({toast:toast});
       if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_sp);return _sp;},voice:function(){return voice;},toast:toast});
       if(window.Comfort)comfort=Comfort.mount(THREE,{camera:camera,dolly:dolly,toast:toast});
+      if(window.Behavior)bh=Behavior.mount(THREE,{scape:SCAPE,toast:toast,selfPos:function(){camera.getWorldPosition(_sp);return _sp;},
+        send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
+        say:function(t,as){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat('🧩 '+as+': '+t)));}});
       if(ws&&ws.readyState===1&&Net.buildConsent)ws.send(JSON.stringify(Net.buildConsent({voice:true,proximity:true,recording:false})));
       if(window.AudioCheck)AudioCheck.mount({get:function(){return {micGranted:CAPS.mic,voiceOn:voice&&voice.isOn(),links:voiceLinks(),peers:Object.keys(peers).length};}});
       setInterval(status,1200);
@@ -254,7 +260,7 @@
     if(handThrust)handThrust.update(dt);
     sendMove(dt);interp(dt);updateSpatialAudio();
     if(spectralHands)spectralHands.update();if(ctrlInd)ctrlInd.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();
-    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(suite)suite.update();if(co)co.update(dt);if(well)well.update(dt);if(bub)bub.update();if(radio&&radio.update)radio.update(dt);if(fireflies)fireflies.rotation.y+=dt*.02;
+    if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(facecam)facecam.update();if(suite)suite.update();if(co)co.update(dt);if(well)well.update(dt);if(bub)bub.update();if(bh)bh.update(dt);if(radio&&radio.update)radio.update(dt);if(fireflies)fireflies.rotation.y+=dt*.02;
     for(var s=sparkles.length-1;s>=0;s--){var sp=sparkles[s];sp.position.addScaledVector(sp.userData.v,dt);sp.userData.v.y-=dt*4;sp.userData.life-=dt;if(sp.userData.life<=0){scene.remove(sp);sparkles.splice(s,1);}}
     renderer.render(scene,camera);}
 
@@ -272,7 +278,7 @@
       else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);if(window.Chime)Chime.leave();toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);if(co)co.onMove(n);}
       else if(n.kind==='chat'){if(chat)chat.recv({id:n.id,name:n.name,text:n.text,self:n.id===myId});}
-      else if(n.kind==='object'){if(suite)suite.onObject(n);}
+      else if(n.kind==='object'){if(bh&&bh.onObject(n)){}else if(suite)suite.onObject(n);}
       else if(n.kind==='own'){if(co)co.onOwn(n);}
       else handleVoice(d);};
     ws.onclose=function(){netReady=false;if(window.Net&&Net.scheduleReconnect)Net.scheduleReconnect(connectMP);};}   // survive safe-restart: reconnect + (via versionGuard) refresh onto the new build

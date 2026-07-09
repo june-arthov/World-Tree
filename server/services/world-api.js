@@ -22,7 +22,7 @@
  */
 const path = require('path');
 
-const KIND_OK = { wish: 1, node: 1, media: 1, light: 1, audionode: 1, audiozone: 1, vizwave: 1, feedevt: 1, skynode: 1, env: 1 };
+const KIND_OK = { wish: 1, node: 1, media: 1, light: 1, audionode: 1, audiozone: 1, vizwave: 1, feedevt: 1, skynode: 1, env: 1, behavior: 1 };   // behavior = K11 creator graphs (validated client-side by the closed vocabulary)
 
 // pure: validate + shape one act request -> {ok, verb, params} | {ok:false, error}
 function shapeAct(body) {
