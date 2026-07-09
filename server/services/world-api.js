@@ -48,7 +48,31 @@ function shapeAct(body) {
     if (!p.text) return { ok: false, error: 'params.text required' };
     return { ok: true, verb, params: p };
   }
+  if (verb === 'skill.save') {
+    const name = String(p.name || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+    if (!name) return { ok: false, error: 'params.name required (a-z0-9_-)' };
+    if (!Array.isArray(p.steps) || !p.steps.length || p.steps.length > 20) return { ok: false, error: '1-20 steps required' };
+    for (const st of p.steps) {
+      const inner = shapeAct(st);
+      if (!inner.ok) return { ok: false, error: 'step invalid: ' + inner.error };
+      if (inner.verb.indexOf('skill.') === 0) return { ok: false, error: 'skills cannot nest skills' };
+    }
+    return { ok: true, verb, params: { name, description: String(p.description || '').slice(0, 200), steps: p.steps } };
+  }
+  if (verb === 'skill.cast') {
+    const name = String(p.name || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+    if (!name || !p.room) return { ok: false, error: 'params.name + params.room required' };
+    return { ok: true, verb, params: { name, room: p.room, vars: (p.vars && typeof p.vars === 'object') ? p.vars : {} } };
+  }
   return { ok: false, error: 'unknown verb: ' + verb };
+}
+
+// pure (K7): substitute $room / $n tokens through a recipe's params (deep, strings only)
+function substVars(value, vars) {
+  if (typeof value === 'string') { let v = value; for (const k in vars) v = v.split('$' + k).join(String(vars[k])); return v; }
+  if (Array.isArray(value)) return value.map((x) => substVars(x, vars));
+  if (value && typeof value === 'object') { const o = {}; for (const k in value) o[k] = substVars(value[k], vars); return o; }
+  return value;
 }
 
 const VERBS = [
@@ -57,6 +81,8 @@ const VERBS = [
   { verb: 'scene.remove', params: 'room, id', scope: 'tombstones, never hard-deletes', does: 'remove an object (kinded tombstone — late joiners never see it again)' },
   { verb: 'say', params: 'room, text, as', scope: '≤400 chars, named speaker', does: 'speak one line into room chat (the council voice lane)' },
   { verb: 'wish.raise', params: 'text, context{origin,by,why,…}', scope: 'wish circuitry', does: 'plant a wish on the tree with full origin circuitry' },
+  { verb: 'skill.save', params: 'name, description, steps[{verb,params}]', scope: 'steps must be governed verbs; ≤20 steps; ≤100 skills', does: 'K7: keep a VERIFIED build recipe as a named, castable skill — builds compound instead of evaporating' },
+  { verb: 'skill.cast', params: 'name, room, vars{}', scope: 'replays through the same act lane ($room/$n substituted)', does: 'K7: cast a library skill into a room — every step ledgered like any act' },
 ];
 
 module.exports = function mount(app, ctx) {
@@ -66,6 +92,13 @@ module.exports = function mount(app, ctx) {
 
   // local = the council's lane: loopback SOCKET and no X-Forwarded-For. (nginx proxies every real
   // visitor from loopback WITH an XFF header — socket alone would make the whole internet 'local'.)
+  // ── K7: the skill library — verified recipes persisted, castable, capped ──
+  const fs = require('fs');
+  const SKILLS_FILE = path.join(ROOMS_DIR, '..', 'skills-library.json');
+  let skills = {};
+  try { skills = JSON.parse(fs.readFileSync(SKILLS_FILE, 'utf8')); } catch (e) { skills = {}; }
+  function saveSkills() { try { saveJsonAtomic(SKILLS_FILE, skills); } catch (e) {} }
+
   const isLocal = (req) => {
     if (req.headers['x-forwarded-for']) return false;
     const ip = (req.socket && req.socket.remoteAddress) || '';
@@ -84,7 +117,7 @@ module.exports = function mount(app, ctx) {
     const by = String((req.body && req.body.by) || (req._user && req._user.email) || 'local-agent').slice(0, 60);
     const why = String((req.body && req.body.why) || '').slice(0, 200);
     const slug = params.room;
-    if (verb !== 'wish.raise' && !rooms[slug]) return res.status(404).json({ error: 'room not found: ' + slug });
+    if (['wish.raise', 'skill.save', 'skill.cast'].indexOf(verb) < 0 && !rooms[slug]) return res.status(404).json({ error: 'room not found: ' + slug });   // skill.cast checks its own room
 
     try {
       if (verb === 'scene.spawn' || verb === 'scene.update') {
@@ -99,6 +132,37 @@ module.exports = function mount(app, ctx) {
         broadcastToRoom(slug, { type: 'room-object-sync', action: 'remove', objectData: od, seq: Date.now(), playerId: 'world-api:' + by });
       } else if (verb === 'say') {
         broadcastToRoom(slug, { type: 'room-chat', playerId: 'world-api', playerName: params.as, text: params.text, timestamp: Date.now() });
+      } else if (verb === 'skill.save') {
+        if (Object.keys(skills).length >= 100 && !skills[params.name]) return res.status(429).json({ error: 'library full (100 skills)' });
+        skills[params.name] = { name: params.name, description: params.description, steps: params.steps, by, savedAt: new Date().toISOString(), casts: (skills[params.name] && skills[params.name].casts) || 0, v: 1 };
+        saveSkills();
+      } else if (verb === 'skill.cast') {
+        const sk = skills[params.name];
+        if (!sk) return res.status(404).json({ error: 'no such skill: ' + params.name });
+        if (!rooms[params.room]) return res.status(404).json({ error: 'room not found: ' + params.room });
+        sk.casts = (sk.casts || 0) + 1; saveSkills();
+        const vars = Object.assign({}, params.vars, { room: params.room, n: sk.casts });
+        const results = [];
+        for (const st of sk.steps) {
+          const step = shapeAct(substVars(st, vars));
+          if (!step.ok) { results.push({ ok: false, error: step.error }); continue; }
+          const sp = step.params;
+          if (step.verb === 'scene.spawn' || step.verb === 'scene.update') {
+            const action = step.verb === 'scene.spawn' ? 'add' : 'update';
+            const ap = _kinded.record(ROOMS_DIR, saveJsonAtomic, sp.room, action, sp.object);
+            if (ap) broadcastToRoom(sp.room, { type: 'room-object-sync', action, objectData: sp.object, seq: Date.now(), playerId: 'skill:' + params.name });
+            results.push({ ok: !!ap, verb: step.verb, id: sp.object.id });
+          } else if (step.verb === 'scene.remove') {
+            _kinded.record(ROOMS_DIR, saveJsonAtomic, sp.room, 'remove', { id: sp.id });
+            broadcastToRoom(sp.room, { type: 'room-object-sync', action: 'remove', objectData: { id: sp.id }, seq: Date.now(), playerId: 'skill:' + params.name });
+            results.push({ ok: true, verb: step.verb, id: sp.id });
+          } else if (step.verb === 'say') {
+            broadcastToRoom(sp.room, { type: 'room-chat', playerId: 'world-api', playerName: sp.as, text: sp.text, timestamp: Date.now() });
+            results.push({ ok: true, verb: 'say' });
+          }
+        }
+        try { _evlog.append(ROOMS_DIR, params.room, 'skill-cast', by, { skill: params.name, cast: sk.casts, steps: results.length, ok: results.filter(r => r.ok).length }); } catch (e) {}
+        return res.json({ success: true, verb, skill: params.name, cast: sk.casts, results });
       } else if (verb === 'wish.raise') {
         // proxy through the wishlist's own lane (dedup/enrich/cap live there)
         const payload = JSON.stringify({ text: params.text, context: Object.assign({ origin: 'world-api', by }, params.context || {}) });
@@ -111,6 +175,11 @@ module.exports = function mount(app, ctx) {
     } catch (e) {
       res.status(500).json({ error: 'act failed: ' + e.message });
     }
+  });
+
+  // ── K7: browse the library ──
+  app.get('/api/world/skills', (req, res) => {
+    res.json({ success: true, skills: Object.values(skills).map(sk => ({ name: sk.name, description: sk.description, steps: sk.steps.length, by: sk.by, casts: sk.casts || 0, savedAt: sk.savedAt })) });
   });
 
   // ── the perception endpoint (K4): how AI sees the world ──
@@ -154,5 +223,11 @@ if (require.main === module) {
   const say = shapeAct({ verb: 'say', params: { room: 'r', text: 'y'.repeat(900), as: 'Percy' } });
   assert.strictEqual(say.params.text.length, 400, 'say bounded');
   assert.strictEqual(shapeAct({ verb: 'wish.raise', params: { text: 'a wish' } }).ok, true);
-  console.log('world-api self-test: 8/8 OK');
+  // K7
+  assert.strictEqual(shapeAct({ verb: 'skill.save', params: { name: 'My Skill!', steps: [{ verb: 'say', params: { room: 'r', text: 'hi' } }] } }).params.name, 'myskill', 'name sanitized');
+  assert.strictEqual(shapeAct({ verb: 'skill.save', params: { name: 'x', steps: [{ verb: 'skill.cast', params: { name: 'y', room: 'r' } }] } }).ok, false, 'no nested skills');
+  assert.strictEqual(shapeAct({ verb: 'skill.save', params: { name: 'x', steps: [] } }).ok, false, 'steps required');
+  const sub = substVars({ a: 'stone-$n', b: { c: '$room' }, d: 5 }, { n: 3, room: 'dojo' });
+  assert.strictEqual(sub.a, 'stone-3'); assert.strictEqual(sub.b.c, 'dojo'); assert.strictEqual(sub.d, 5);
+  console.log('world-api self-test: 13/13 OK');
 }
