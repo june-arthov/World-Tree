@@ -3,6 +3,7 @@
 // Pure, no deps. Classifies a wish into Xibu's Dojo mythos realms, flags whether it
 // serves the north-star (the meeting), detects placeholder noise, and computes heat.
 
+const treelens = require('./treelens');   // 🌳 plan 66: anatomy + tributary lenses ride every enrich
 const REALMS = [
   { key: 'cartograph', glyph: '🗺', name: 'Cartograph',  quest: 'chart a new map/scape/world',
     rx: /\b(map|scape|world|room|door|portal|level|terrain|world-?tree|navigat|atlas|biome)\b/i },
@@ -78,10 +79,14 @@ function enrich(w, now) {
   const votes = Number(w.votes) || 0;
   const priority = Number(w.priority) || 1;
   const status = w.status || (seed ? 'seed' : 'pending');
-  return Object.assign({}, w, {
+  const enriched = Object.assign({}, w, {
     realm: realms[0], realms, stack: stackFor(blob), meeting, seed, votes, priority, status,
     heat: heat({ priority, meeting, votes, ageHours, status }),
   });
+  // 🌳 plan 66: locate the wish on the tree body + name the value streams that feed it
+  enriched.anatomy = treelens.anatomyOfWish(enriched, now);
+  enriched.tributaries = treelens.tributariesOf(enriched);
+  return enriched;
 }
 
 module.exports = { REALMS, STACKS, realmsFor, stackFor, isMeeting, isNoise, stripTags, heat, enrich };

@@ -121,6 +121,7 @@
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
       <button id="knowBtn" title="the World-Tree knowledge graph — rnd + plans, from poemgraph">🧠 knowledge</button>
       <button id="armsBtn" title="the agentic OS as four layers: Applications · Routines · Memory · Skills (second-brain view)">🦾 ARMS</button>
+      <button id="treeBtn" title="THE WHOLE TREE — roots · trunk · canopy · leaves · seeds · fruits · rings · tributaries (plan 66 anatomy lens)">🌳 anatomy</button>
       <button id="foldersBtn" title="the Folder-VR OS — wishes+folders+knowledge as one tree; dbl-click a realm to enter">🌳 folders</button>
       <button id="fieldBtn" title="field physics — nodes breathe + self-untangle with a slight wobble">⚛ field</button>
       <input id="askIn" placeholder="ask the graph…" autocomplete="off" spellcheck="false" title="spotlight matching nodes + get a grounded answer (DeepSeek + Recall)" />
@@ -569,6 +570,25 @@
       var comp={ nodes:(k.nodes||[]).map(function(n){ return { id:n.id, label:(n.title||n.id).slice(0,44), cat:'system', realm:(n.kind==='plan'?'foundation':'dreamfield'), note:(n.desc||n.kind||''), r:12+Math.min(12,(n.degree||0)) }; }),
         edges:(k.links||[]).map(function(l){ return [l.source,l.target,'',l.co?'mentions':'links']; }) };
       applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
+  // 🌳 ANATOMY (plan 66): the whole tree — every entity located on the body, tributaries flowing.
+  document.getElementById('treeBtn').onclick=function(){ sifu('🌳 reading the tree body…');
+    fetch('/api/tree').then(function(r){return r.json();}).then(function(d){
+      var T=d.tree||{}, A=d.anatomy||{}, nodes=[], edges=[];
+      nodes.push({id:'hub-tree',label:'🌳 THE WORLD-TREE',cat:'lane',realm:'foundation',note:d.law||'',r:30});
+      var stations=[ ['roots','system','foundation'],['trunk','lane','foundation'],['canopy','scape','dreamfield'],
+        ['leaves','scape','garden'],['seeds','frame','garden'],['fruits','frame','forge'],['rings','system','wayfare'],['tributaries','lane','wellspring'] ];
+      stations.forEach(function(st){ var key=st[0], items=T[key]||[], an=A[key]||{};
+        var hid='hub-'+key;
+        nodes.push({id:hid,label:(an.glyph||'')+' '+key.toUpperCase()+' ×'+((d.counts||{})[key]!=null?d.counts[key]:items.length),cat:st[1],realm:st[2],note:an.law||'',r:20});
+        edges.push(['hub-tree',hid,'',key]);
+        items.slice(0,14).forEach(function(it){ var lbl=(it.label||it.text||it.id||'').slice(0,36);
+          nodes.push({id:it.id,label:lbl+(it.count!=null?' ×'+it.count:it.flow!=null?' ~'+it.flow:it.votes?' 💧'+it.votes:''),cat:st[1],realm:st[2],
+            note:(it.by?('by '+it.by+' · '):'')+(it.route||it.note||(it.tributaries&&it.tributaries.length?('fed by: '+it.tributaries.join('+')):'')),r:it.flow!=null?12+Math.min(10,Math.round(Math.log2(1+it.flow))*2):10});
+          edges.push([hid,it.id,'',key]); }); });
+      applyComposition({nodes:nodes,edges:edges});
+      sifu('🌳 the tree: <b>'+d.counts.seeds+'</b> seeds · <b>'+d.counts.leaves+'</b> leaves · <b>'+d.counts.rings+'</b> rings · <b>'+d.counts.fruits+'</b> fruits on <b>'+d.counts.canopy+'</b> canopy scapes over <b>'+d.counts.trunk+'</b> trunk organs and <b>'+d.counts.roots+'</b> roots — '+ (T.tributaries||[]).map(function(t){return t.label.split(' ')[0]+'~'+t.flow;}).join(' · '));
+    }).catch(function(){ sifu('the tree is unreachable'); }); };
+
   // 🦾 ARMS (second-brain ingest 2026-07-09): the whole agentic OS as four layers — the graph as a
   // USEFUL tool (counts, trust/risk on applications, retire-what-you-forgot on routines), not decoration.
   document.getElementById('armsBtn').onclick=function(){ sifu('🦾 mapping the agentic OS…');

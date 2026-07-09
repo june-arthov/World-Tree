@@ -1,0 +1,89 @@
+'use strict';
+/* tree.js — 🌳 GET /api/tree (plan 66): THE WHOLE TREE, one projection — every system entity
+ * located on the anatomy (roots/trunk/canopy/leaves/seeds/fruits/rings/tributaries), with the
+ * DIMS registry so every surface (SkyGraph 2D/3D, wells, boards) offers the same
+ * multi-dimensional lenses. Read-model: assembled from disk + existing stores, cached 60s,
+ * no secrets. The tree reporting its own body.
+ */
+const fs = require('fs');
+const path = require('path');
+const treelens = require('../lib/treelens');
+
+const ROOT = '/root/dashboard_v3';
+
+// the living canopy — scapes dreamers can stand in (route = the way in)
+const CANOPY = [
+  ['soundgarden', '🌻 the demo garden — every tool in one scape'], ['roundtable', '⭕ the gathering'],
+  ['ballroom', '💃 the dance floor'], ['vrlab', '🥽 the lab'], ['worlds', '🌐 Blender worlds'],
+  ['egg', '🥚 the hub'], ['dojo', '🐕 the dojo'], ['farmforge', '🌾 the dream field'],
+  ['quests', '🌳 the quest board'], ['skygraph', '🦾 the mind map'], ['dreamballforge', '🔮 the composer'],
+];
+
+module.exports = function mount(app) {
+  let cache = null, at = 0;
+
+  function j(p, fb) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } }
+  function count(dir, ext) { try { return fs.readdirSync(dir).filter((f) => !ext || f.endsWith(ext)).length; } catch (e) { return 0; } }
+
+  function build() {
+    const now = Date.now();
+    const wishes = j(path.join(ROOT, 'data', 'wishlist.json'), []);
+    const skills = j(path.join(ROOT, 'game-workspace', 'skills-library.json'), {});
+    const presses = (function () { try { return fs.readFileSync(path.join(ROOT, 'data', 'quest-presses.jsonl'), 'utf8').trim().split('\n').length; } catch (e) { return 0; } })();
+    const evlogs = (function () { try { return fs.readdirSync(path.join(ROOT, 'game-workspace', 'rooms')).filter((d) => { try { return fs.existsSync(path.join(ROOT, 'game-workspace', 'rooms', d, 'events.jsonl')); } catch (e) { return false; } }).length; } catch (e) { return 0; } })();
+
+    // sort every wish onto the tree body
+    const byAnatomy = { seeds: [], leaves: [], rings: [], fruits: [] };
+    wishes.forEach((w) => {
+      const a = treelens.anatomyOfWish(w, now);
+      (byAnatomy[a] = byAnatomy[a] || []).push({ id: w.id, text: String(w.text || '').slice(0, 100), by: (w.context && w.context.by) || w.agent, votes: w.votes || 0, tributaries: treelens.tributariesOf(w) });
+    });
+    const fruitSkills = Object.values(skills).map((sk) => ({ id: 'skill-' + sk.name, text: sk.description || sk.name, by: sk.by, casts: sk.casts || 0, tributaries: ['craft'] }));
+
+    const waters = wishes.reduce((n, w) => n + (Number(w.votes) || 0), 0);
+    const hands = {}; wishes.forEach((w) => { if (w.helper) hands[w.helper] = (hands[w.helper] || 0) + 1; });
+    const casts = Object.values(skills).reduce((n, sk) => n + (sk.casts || 0), 0);
+
+    return {
+      success: true, builtAt: new Date().toISOString(),
+      anatomy: treelens.ANATOMY, dims: treelens.DIMS,
+      tree: {
+        roots: [
+          { id: 'root-evlog', label: 'room event logs (K3)', count: evlogs },
+          { id: 'root-kinded', label: 'kinded world stores (CA5)', count: count(path.join(ROOT, 'game-workspace', 'rooms')) },
+          { id: 'root-ledgers', label: 'data ledgers (wishes/quests/presses)', count: 3 },
+          { id: 'root-memory', label: 'POEM memory + rnd + plans', count: count('/root/.claude/projects/-root-dashboard-v3/memory', '.md') + count(path.join(ROOT, 'rnd'), '.md') + count(path.join(ROOT, 'plans'), '.md') },
+        ],
+        trunk: [
+          { id: 'trunk-worldapi', label: 'World API — governed verbs (K1)', note: '/api/world/verbs' },
+          { id: 'trunk-protocol', label: 'net twins — one wire protocol (K2)', note: 'net.js ⟷ mp-protocol.mjs' },
+          { id: 'trunk-council', label: 'council brains — per-persona souls', note: '/api/brain' },
+          { id: 'trunk-audiobus', label: 'THE EAR — one audio tree', note: 'audiobus 7 buses' },
+          { id: 'trunk-recall', label: 'Recall — sections before files', note: '/api/recall' },
+        ],
+        canopy: CANOPY.map(([slug, label]) => ({ id: 'scape-' + slug, label, route: '/' + slug + '/' })),
+        leaves: byAnatomy.leaves, seeds: byAnatomy.seeds, rings: byAnatomy.rings,
+        fruits: (byAnatomy.fruits || []).concat(fruitSkills),
+        tributaries: [
+          { id: 'trib-attention', label: '💧 attention (waters)', flow: waters },
+          { id: 'trib-care', label: '🙏 care (kind hands)', flow: Object.keys(hands).length },
+          { id: 'trib-craft', label: '🔨 craft (skill casts)', flow: casts },
+          { id: 'trib-presence', label: '👣 presence (quest presses)', flow: presses },
+        ],
+      },
+      counts: {
+        roots: 4, trunk: 5, canopy: CANOPY.length,
+        seeds: byAnatomy.seeds.length, leaves: byAnatomy.leaves.length,
+        rings: byAnatomy.rings.length, fruits: (byAnatomy.fruits || []).length + fruitSkills.length,
+        tributaries: 4,
+      },
+      law: 'the tree is the data structure: roots feed the trunk, the trunk carries sap to the canopy, leaves catch attention, seeds wait, fruits carry their memory, rings never shed, tributaries flow and never hoard',
+    };
+  }
+
+  app.get('/api/tree', (req, res) => {
+    if (cache && Date.now() - at < 60000) return res.json(cache);
+    cache = build(); at = Date.now();
+    res.json(cache);
+  });
+};

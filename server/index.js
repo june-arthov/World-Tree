@@ -132,7 +132,8 @@ app.use(async (req, res, next) => {
   }
   if (req.path.startsWith("/api/world")) return next();
   if (req.path === "/api/radio/wtfm") return next();       // 📻 public read — the tree speaking its own public rings
-  if (req.path === "/api/brainmap") return next();        // 🧠 read-model: names+counts only, never secrets   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
+  if (req.path === "/api/brainmap") return next();        // 🧠 read-model: names+counts only, never secrets
+  if (req.path === "/api/tree") return next();            // 🌳 read-model: the tree reporting its own body   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
@@ -276,6 +277,7 @@ require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_D
 require('./services/world-api')(app, { ROOMS_DIR, rooms, roomPlayers, broadcastToRoom, requireAuth, saveJsonAtomic });   // K1+K4: governed verbs + the perception endpoint
 require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcasts its own rings/seals/counsel (bounded, cached)
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
+require('./services/tree')(app);       // 🌳 plan 66 — THE WHOLE TREE: anatomy + dims projection (read-model, cached)
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
 require('./services/skygraph')(app, DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);
