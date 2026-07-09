@@ -90,7 +90,7 @@
         // fetch each full card for its stats? the roll has enough for a small card; project a mini
         var mini={ short:c.short, presences:0, rank:{belt:c.belt}, profile:{displayName:c.displayName,role:c.role,portrait:c.portrait}, stats:{} };
         var n=arr.length, a=i/Math.max(1,n)*Math.PI*2, R=2.3;
-        var m=cardMesh(mini,0.5); m.position.set(Math.cos(a)*R,0.1+Math.sin(i)*0.2,Math.sin(a)*R); m.lookAt(0,m.position.y,0); m.userData.other=true;
+        var m=cardMesh(mini,0.5); m.position.set(Math.cos(a)*R,0.1+Math.sin(i)*0.2,Math.sin(a)*R); m.lookAt(0,m.position.y,0); m.userData.other=true; m.userData.name=c.name;
         scene.add(m); others.push(m);
       });
     }).catch(function(){});
@@ -104,10 +104,19 @@
       if(drag){var dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;yaw-=dx*0.006;pitch=Math.max(-0.8,Math.min(1.0,pitch+dy*0.006));place();}
     });
     cv.addEventListener('pointerup',function(e){drag=false;
-      if(!moved && card){ _ray.setFromCamera(_ndc,camera); var h=_ray.intersectObject(card,false);
-        if(h.length){ var now=Date.now(); if(now-lastClick<400){ editMine(); } else { tip('double-click to edit your scroll ✎'); } lastClick=now; } }
+      if(moved)return; _ray.setFromCamera(_ndc,camera);
+      if(card){ var h=_ray.intersectObject(card,false);
+        if(h.length){ var now=Date.now(); if(now-lastClick<400){ editMine(); } else { tip('double-click to edit your scroll ✎'); } lastClick=now; return; } }
+      // click another dreamer's floating card -> open their passport (read-only)
+      if(others.length){ var ho=_ray.intersectObjects(others,false); if(ho.length){ openOther(ho[0].object.userData.name); } }
     });
     cv.addEventListener('wheel',function(e){rad=Math.max(2,Math.min(9,rad*(1+(e.deltaY>0?0.08:-0.08))));place();e.preventDefault();},{passive:false});
+  }
+
+  function openOther(name){
+    if(!name)return;
+    if(!pp)pp=Passport.mount({toast:tip});
+    tip('🪪 opening a fellow dreamer’s scroll…'); pp.open(name);
   }
 
   function editMine(){
