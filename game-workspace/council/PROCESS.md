@@ -29,3 +29,9 @@ Every persona carries this alongside their own contract. Precedence in one line:
 
 ## Critical few, restated (small minds drift; anchors hold)
 Substance first · prose default · omit over invent · warm refusals · length fits the question.
+
+## The brain-first law (second-brain ingest, 2026-07-09)
+Before opening files, QUERY THE GRAPH: `/api/recall?q=…` returns the exact passage (section +
+evidence + context); `/api/recall/explain?id=…` returns a note's neighbors with provenance
+(EXTRACTED = written by a hand, INFERRED = title-mention). The graph is for DECIDING, the corpus
+is for READING, the model is for ANSWERING — in that order. Deterministic before generative.

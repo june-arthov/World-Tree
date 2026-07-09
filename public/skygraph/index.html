@@ -565,11 +565,15 @@
   // FU1 — the Project lens: SkyGraph shows June's LIVE rooms (the folder/project system) as nodes, read-only
   document.getElementById('projectBtn').onclick=function(){ if(!window.Projectbridge){sifu('bridge unavailable');return;} sifu('🏛 loading the live project…'); Projectbridge.load(function(g){ if(!g){sifu('could not reach the project');return;} applyComposition(g); _projTimer=setInterval(refreshProj,15000); sifu('🏛 the live project — <b>'+((g.nodes.length-1))+' rooms</b>, breathing live. this is June’s frame, as a field.'); }); };
   // 🧠 the World-Tree knowledge graph — poemgraph (rnd + plans) rendered as a field; memory graph powers Recall server-side
-  document.getElementById('knowBtn').onclick=function(){ sifu('🧠 loading the World-Tree knowledge graph…');
-    fetch('/skygraph/knowledge.json').then(function(r){return r.json();}).then(function(k){
-      var comp={ nodes:(k.nodes||[]).map(function(n){ return { id:n.id, label:(n.title||n.id).slice(0,44), cat:'system', realm:(n.kind==='plan'?'foundation':'dreamfield'), note:(n.desc||n.kind||''), r:12+Math.min(12,(n.degree||0)) }; }),
-        edges:(k.links||[]).map(function(l){ return [l.source,l.target,'',l.co?'mentions':'links']; }) };
-      applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
+  document.getElementById('knowBtn').onclick=function(){ sifu('🧠 loading the LIVE knowledge graph (with provenance)…');
+    // second-brain P2/P4: live /api/recall/graph — EXTRACTED (hand-written [[links]]) vs INFERRED
+    // (title-mentions, conf .75) edges; stale notes (>60d) dim; god-nodes sized by degree.
+    fetch('/api/recall/graph').then(function(r){return r.json();}).then(function(k){
+      var comp={ nodes:(k.nodes||[]).map(function(n){ return { id:n.id, label:(n.title||n.id).slice(0,44), cat:n.stale?'frame':'system', realm:(n.kind==='plan'?'foundation':n.kind==='rnd'?'wayfare':'dreamfield'), note:(n.context||n.kind||'')+(n.stale?' · 💤 stale — retire or revisit?':''), r:12+Math.min(14,(n.degree||0)) }; }),
+        edges:(k.edges||[]).map(function(e){ return [e.a,e.b,'',e.how==='EXTRACTED'?'links':'mentions']; }) };
+      applyComposition(comp);
+      var ex=(k.edges||[]).filter(function(e){return e.how==='EXTRACTED';}).length, inf=(k.edges||[]).length-ex, st=(k.nodes||[]).filter(function(n){return n.stale;}).length;
+      sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> notes · <b>'+ex+'</b> written threads + <b>'+inf+'</b> inferred (title-mentions, .75) · <b>'+st+'</b> gone quiet 💤. read-vs-guessed is always visible — this LIVE graph is what Recall serves the council.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
   // 🌳 ANATOMY (plan 66): the whole tree — every entity located on the body, tributaries flowing.
   document.getElementById('treeBtn').onclick=function(){ sifu('🌳 reading the tree body…');
     fetch('/api/tree').then(function(r){return r.json();}).then(function(d){
