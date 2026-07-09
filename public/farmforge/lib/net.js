@@ -19,6 +19,7 @@
       case 'room-joined':
       case 'room-rejoined': return { kind: 'joined', self: d.yourId, players: d.players || [] };
       case 'player-join':   return { kind: 'join', id: d.player && d.player.id, name: d.player && d.player.name, player: d.player };
+      case 'player-consent': return { kind: 'consent', id: d.playerId, flags: d.flags || {} };
       case 'player-leave':  return { kind: 'leave', id: d.playerId };
       case 'player-move':   return { kind: 'move', id: d.playerId, position: d.position, rotation: d.rotation, animState: d.animState, xr: d.xr, obj: d.obj || null, seq: (typeof d.seq === 'number' ? d.seq : null), vel: d.vel || null };
       // collaboration verbs (server: room-chat / room-object-sync / room-object-claim|release)
@@ -123,7 +124,8 @@
     })();
   }
 
-  var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove,
+    function buildConsent(flags) { return { type: 'consent', flags: flags || {} }; }   // K5: voice/proximity/recording opt-ins on the player record
+  var API = { parse: parse, buildAuth: buildAuth, buildJoin: buildJoin, buildMove: buildMove, buildConsent: buildConsent,
               buildChat: buildChat, buildObjectSync: buildObjectSync, buildClaim: buildClaim, buildRelease: buildRelease, buildEmote: buildEmote, buildDreamPickup: buildDreamPickup, buildOwn: buildOwn,
               handleAuthFailed: handleAuthFailed, scheduleReconnect: scheduleReconnect, versionGuard: versionGuard };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Net = API;

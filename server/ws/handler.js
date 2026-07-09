@@ -234,7 +234,7 @@ module.exports = function handleConnection(ws, req, ctx) {
       if (ws._guest) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
           'room-chat':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
-          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1 };
+          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
         // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
         // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
@@ -313,7 +313,7 @@ module.exports = function handleConnection(ws, req, ctx) {
           broadcastToRoom(ws._roomSlug, { type: 'player-leave', playerId: ws._id });
         }
         ws._roomSlug = slug;
-        ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
+        ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle', consent: ws._consent || null };
         try { _devteam.record(ws._ip, ws._playerData.name); } catch (e) {}   // awareness: who is in the scene, by IP
         if (!roomPlayers[slug]) roomPlayers[slug] = [];
         roomPlayers[slug].push(ws._playerData);
@@ -331,6 +331,16 @@ module.exports = function handleConnection(ws, req, ctx) {
             if (_snap[_i]) ws.send(JSON.stringify({ type: 'room-object-sync', action: 'add', objectData: _snap[_i], playerId: 'persist' }));
           }
         } catch (e) { /* non-fatal */ }
+      }
+
+      // K5 (LAW 1): consent flags are a PRIMITIVE on the player record — voice/proximity/recording
+      // opt-ins, sanitized to booleans, carried in player-join/room-joined so peers can honor them.
+      if (data.type === 'consent') {
+        const f = data.flags || {};
+        const flags = { voice: f.voice !== false, proximity: f.proximity !== false, recording: !!f.recording };
+        ws._consent = flags;
+        if (ws._playerData) ws._playerData.consent = flags;
+        if (ws._roomSlug) broadcastToRoom(ws._roomSlug, { type: 'player-consent', playerId: ws._id, flags }, ws);
       }
 
       if (data.type === 'leave-room') {

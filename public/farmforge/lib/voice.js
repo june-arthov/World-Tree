@@ -110,7 +110,8 @@
         try { if (!audioCtx) audioCtx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)();   // plan 63: share THE audio tree
           var src = audioCtx.createMediaStreamSource(st); var pan = audioCtx.createPanner();
           pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2; pan.maxDistance = 80; pan.rolloffFactor = 1.4;
-          src.connect(pan); pan.connect((window.Audiobus && window.Audiobus.bus('voice')) || audioCtx.destination); pcs[pid].panner = pan;
+          var vol = audioCtx.createGain();   // K5: per-peer volume — the consent bubble's audio hand
+          src.connect(pan); pan.connect(vol); vol.connect((window.Audiobus && window.Audiobus.bus('voice')) || audioCtx.destination); pcs[pid].panner = pan; pcs[pid]._vol = vol;
         } catch(_){}
       };
       if (init) pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ send({ type:'voice-offer', to:pid, sdp:pc.localDescription }); }).catch(function(){});
@@ -160,7 +161,7 @@
     function links(){ var n = 0; for (var k in pcs) n++; return n; }
     function stop(){ for (var id in pcs) closePc(id); if (masked){ try { masked.dispose(); } catch(_){} masked = null; } if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } voiceOn = false; }
 
-    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; } };
+    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; }, setPeerGain: function(pid, v){ var pc = pcs[pid]; if (pc && pc._vol) pc._vol.gain.value = Math.max(0, Math.min(1, +v)); } };
   }
 
   var API = { mount: mount, isVoiceMsg: isVoiceMsg };

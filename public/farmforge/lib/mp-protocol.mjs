@@ -15,6 +15,7 @@ export function parse(d) {
     case 'room-joined':
     case 'room-rejoined': return { kind: 'joined', self: d.yourId, players: d.players || [] };
     case 'player-join':   return { kind: 'join', id: d.player && d.player.id, name: d.player && d.player.name, player: d.player };
+    case 'player-consent': return { kind: 'consent', id: d.playerId, flags: d.flags || {} };
     case 'player-leave':  return { kind: 'leave', id: d.playerId };
     case 'player-move':   return { kind: 'move', id: d.playerId, position: d.position, rotation: d.rotation, animState: d.animState, xr: d.xr, obj: d.obj || null, seq: (typeof d.seq === 'number' ? d.seq : null), vel: d.vel || null };
     case 'room-chat':     return { kind: 'chat', id: d.playerId, name: d.playerName, text: d.text, ts: d.timestamp };
@@ -34,6 +35,7 @@ export function buildAuth(token, guestPw) { return token ? { type: 'auth', token
 export function buildJoin(slug, name, avatar) { return { type: 'join-room', slug: slug, playerName: name || 'dreamer', avatarConfig: avatar || {} }; }
 // K2 replication contract (twin of net.js): monotonic seq + auto velocity.
 let _mvSeq = 0, _mvLast = null, _mvLastT = 0;
+export function buildConsent(flags) { return { type: 'consent', flags: flags || {} }; }
 export function buildMove(s) {
   const msg = { type: 'player-move', position: s.position, rotation: s.rotation, animState: s.animState, xr: s.xr || null, obj: s.obj || null, seq: ++_mvSeq };
   const now = Date.now(), p = s.position;

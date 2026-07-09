@@ -62,7 +62,7 @@
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/input.js?v=1"></script>
 <script src="/farmforge/lib/input-legend.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=4"></script>
+<script src="/farmforge/lib/voice.js?v=5"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
 <script src="/farmforge/lib/audionode.js?v=5"></script>
@@ -74,6 +74,7 @@
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/wishwell.js?v=4"></script>
 <script src="/farmforge/lib/treebells.js?v=1"></script>
+<script src="/farmforge/lib/bubble.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -84,7 +85,7 @@
   var MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
   var renderer,scene,camera,dolly,clock,bl=null,xrmode=null,ctrlInd=null,shell=null,IN=null;
   var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,well=null;
-  var voice=null,suite=null,anodes=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
+  var voice=null,suite=null,anodes=null,bub=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
   var spectralHands=null,handinput=null,flyMode=null,handThrust=null,pointer=null,menu=null,xrCtrls=[];
   var keys={},vel=new THREE.Vector3(),yaw=0,pitch=0,drag=false,lx=0,ly=0,dmoved=false;
   var _tv=new THREE.Vector3();
@@ -203,7 +204,7 @@
     var sp=(keys['shift']?12:5)*dt,f=new THREE.Vector3(0,0,-1).applyEuler(e),r=new THREE.Vector3(1,0,0).applyEuler(e);
     if(keys['w'])vel.addScaledVector(f,sp);if(keys['s'])vel.addScaledVector(f,-sp);if(keys['a'])vel.addScaledVector(r,-sp);if(keys['d'])vel.addScaledVector(r,sp);
     if(keys[' '])vel.y+=sp;if(keys['c'])vel.y-=sp;dolly.position.addScaledVector(vel,dt*8);vel.multiplyScalar(.86);dolly.position.y=Math.max(.4,dolly.position.y);}
-  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(flyMode)flyMode.update(dt);if(handThrust)handThrust.update(dt);if(spectralHands)spectralHands.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(bl)bl.update(dt);if(well)well.update(dt);if(ctrlInd)ctrlInd.update();if(IN)IN.poll();if(voice)voice.update();if(suite)suite.update();sendMove(dt);interp(dt);renderer.render(scene,camera);}
+  function loop(){var dt=clock?clock.getDelta():.016;fly(dt);if(flyMode)flyMode.update(dt);if(handThrust)handThrust.update(dt);if(spectralHands)spectralHands.update();if(window.__hi)window.__hi.update();if(handinput)handinput.update();if(pointer)pointer.update(dt);if(menu&&menu.update)menu.update(dt);if(bl)bl.update(dt);if(well)well.update(dt);if(ctrlInd)ctrlInd.update();if(IN)IN.poll();if(voice)voice.update();if(suite)suite.update();if(bub)bub.update();sendMove(dt);interp(dt);renderer.render(scene,camera);}
 
   function bind(){
     var cv=$('c');
@@ -222,6 +223,7 @@
       if(window.Wishwell)well=Wishwell.mount(THREE,{scene:scene,name:MYNAME,toast:toast}); // wishes live IN the world (plan 44-B)
       $('abtns').style.display='flex';
       $('voicebtn').addEventListener('click',function(){if(voice)voice.toggle(this);else toast('voice unsupported');});
+      if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_sp);return _sp;},voice:function(){return voice;},toast:toast});
       if(window.Firstrun)Firstrun.mount({toast:toast,voiceBtn:'#voicebtn',lines:['🎙 tap Voice to speak','🖐 grip in VR to grab','👂 the Ear tunes every sound','🥽 VR & 🫧 Passthrough, bottom-right']});
       $('earbtn').addEventListener('click',function(){if(suite)suite.toggleEar();});
       xrmode.detect().then(function(s){if(s.vr)$('vrbtn').style.display='block';if(s.ar)$('mrbtn').style.display='block';});

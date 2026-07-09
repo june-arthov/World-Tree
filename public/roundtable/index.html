@@ -91,6 +91,7 @@
 <script src="/farmforge/lib/modes.js?v=1"></script>
 <script src="/farmforge/lib/wishwell.js?v=4"></script>
 <script src="/farmforge/lib/treebells.js?v=1"></script>
+<script src="/farmforge/lib/bubble.js?v=1"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
 <script src="/farmforge/lib/audionode.js?v=5"></script>
@@ -101,7 +102,7 @@
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/coaction.js?v=4"></script>
 <script src="/farmforge/lib/firstrun.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=4"></script>
+<script src="/farmforge/lib/voice.js?v=5"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=4"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
@@ -174,7 +175,7 @@
   var CAPS={mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection,xr:!!navigator.xr,touch:('ontouchstart'in window)||navigator.maxTouchPoints>0};
   CAPS.device=CAPS.touch?(CAPS.xr?'headset?':'mobile'):'desktop';
   var renderer,scene,camera,dolly,clock,keys={},drag=false,lx=0,ly=0,yaw=0,pitch=0,vel,_tv,flying=false,EYE=1.5;
-  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,suite=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null,envLayers=null,facecam=null,co=null,_dragPlane=null,_dragHit=null,_heldKind=null;
+  var ws=null,peers={},peersGroup,myId=null,netReady=false,lastSend=0,xrCtrls=[],spectralHands=null,ctrlInd=null,flyMode=null,env=null,lens=null,chat=null,doors=null,emotes=null,portals=null,mindmap=null,edit=null,handinput=null,wristpalette=null,devpanel=null,mediapanel=null,suite=null,termconsole=null,liveterm=null,xterm3d=null,dreamskroll=null,vrkeys=null,seating=null,hoverlift=null,grab=null,library=null,plaque=null,wishdance=null,dreamseeds=null,mediawall=null,xrmode=null,keyboard3d=null,blenderload=null,_blendLoaded={},wishtree=null,handbeam=null,handphysics=null,cvoices=null,guides=null,feed=null,modes=null,well=null,portalBusy=false,doorGroup,tableGlow,envBtn,_ray,_tm,_moved=false,_hray,hmx=0,hmy=0,wristtouch=null,envLayers=null,facecam=null,bub=null,co=null,_dragPlane=null,_dragHit=null,_heldKind=null;
   // V2 (plan 50): left-wrist touch → dev sub-palette actions
   function subSelect(id){if(id==='postfx'){if(env&&env.openUI)env.openUI();toast('👁 emission/exposure — full VR post-FX is V4');}else if(id==='settings'){if(handThrust)handThrust.toggleUI();else if(devpanel)devpanel.toggle();else toast('🎛 settings');}else if(id==='diag'){toast('🩺 diagnostics — coming');}else toast('🔧 to develop');}
   var _wpHover=false,xrpointer=null,menuOrb=null,xrmenu=null,sharedterm=null,handIndic=null;
@@ -345,6 +346,7 @@
       checkVR();if(xrmode)xrmode.detect().then(function(s){if(s.ar)$('mrbtn').style.display='block';});connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.Firstrun)Firstrun.mount({toast:toast});
+      if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_sp);return _sp;},voice:function(){return voice;},toast:toast});
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.AudioCheck)AudioCheck.mount({get:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return {micGranted:CAPS.mic,voiceOn:(voice&&voice.isOn()),links:voiceLinks(),peers:n};}});
       if(window.ScapeShell)ScapeShell.mount({title:'Round Table',home:'/egg/'});
@@ -451,7 +453,7 @@
     if(dreamseeds)dreamseeds.update();
     if(keyboard3d)keyboard3d.update();
     if(blenderload)blenderload.update(dt);
-    if(facecam)facecam.update();if(suite)suite.update();if(co)co.update(dt);
+    if(facecam)facecam.update();if(suite)suite.update();if(co)co.update(dt);if(bub)bub.update();
     if(envLayers)envLayers.update(dt);
     if(wishtree)wishtree.update(dt);
     if(handbeam)handbeam.update();
