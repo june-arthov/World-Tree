@@ -25,7 +25,7 @@ export function parse(d) {
     case 'room-object-release': return { kind: 'release', uuid: d.uuid, id: d.playerId };
     case 'player-emote':  return { kind: 'emote', id: d.playerId, emote: d.emoteId };
     case 'dream-transfer': return { kind: 'transfer', action: d.action, id: d.id, owner: d.owner };
-    case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was, to: d.to, from: d.from, handoff: !!d.handoff };
+    case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was, to: d.to, from: d.from, handoff: !!d.handoff, epoch: (typeof d.epoch === 'number' ? d.epoch : null) };
     default:              return { kind: (d && d.type) || '?', raw: d };
   }
 }

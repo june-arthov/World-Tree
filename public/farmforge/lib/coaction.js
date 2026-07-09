@@ -25,7 +25,16 @@
   // deny-wobble: a damped sine offset at time t (seconds since deny), settles by ~0.6s
   function wobbleAt(t) { if (t < 0 || t > 0.6) return 0; return Math.sin(t * 24) * 0.06 * (1 - t / 0.6); }
 
-  var API = { lerpPose: lerpPose, wobbleAt: wobbleAt };
+  // LM4 (lightning-mesh epoch-gated ownership): accept an ownership message only if its epoch is
+  // NEWER than the last seen for that object. A reordered/duplicate/stale message (a late 'release'
+  // arriving after a fresh 'grant') is dropped — the client can never resurrect old ownership.
+  // Clock-independent: it only compares the server's monotonic per-object counter.
+  function epochOk(seen, id, epoch) {
+    if (typeof epoch !== 'number') return true;           // no epoch (offer/deny/decline) -> not gated
+    if (epoch <= (seen[id] || 0)) return false;           // stale/reordered -> drop
+    seen[id] = epoch; return true;
+  }
+  var API = { lerpPose: lerpPose, wobbleAt: wobbleAt, epochOk: epochOk };
 
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = API;
@@ -39,7 +48,15 @@
       assert.strictEqual(wobbleAt(1), 0);
       assert.ok(Math.abs(wobbleAt(0.05)) > 0.01, 'wobble lives early');
       assert.ok(Math.abs(wobbleAt(0.55)) < Math.abs(wobbleAt(0.08)), 'wobble decays');
-      console.log('coaction self-test: 6/6 OK');
+      // LM4 epoch gate
+      var seen = {};
+      assert.strictEqual(epochOk(seen, 'a', 1), true, 'first epoch accepted');
+      assert.strictEqual(epochOk(seen, 'a', 2), true, 'newer epoch accepted');
+      assert.strictEqual(epochOk(seen, 'a', 2), false, 'same epoch (dup) dropped');
+      assert.strictEqual(epochOk(seen, 'a', 1), false, 'older epoch (reorder) dropped');
+      assert.strictEqual(epochOk(seen, 'b', 1), true, 'per-object, independent');
+      assert.strictEqual(epochOk(seen, 'a', null), true, 'no epoch (offer/deny) not gated');
+      console.log('coaction self-test: 12/12 OK');
     }
     return;
   }
@@ -54,6 +71,7 @@
     var remote = {};    // id -> {target:{pos,rot}, holder}
     var wobbles = [];   // {obj, t0, base}
     var owners = {};    // id -> ownerWsId (world truth mirror)
+    var _epochs = {};   // id -> last-seen ownership epoch (LM4 gate)
 
     function track(id, obj) { if (id && obj) tracked[id] = obj; }
     function untrack(id) { if (hovered && tracked[id] === hovered) hover(null); delete tracked[id]; delete remote[id]; }
@@ -101,6 +119,8 @@
     }
     function onOwn(n) {
       if (!n || n.kind !== 'own') return false;
+      if (n.id && !epochOk(_epochs, n.id, n.epoch)) return true;   // LM4: drop stale/reordered ownership
+
       if (n.action === 'offer') {
         if (n.to === selfId()) { offered = { id: n.id, from: n.owner, name: n.name }; if (opts.onOffer) try { opts.onOffer(offered); } catch (e) {} }
         return true;

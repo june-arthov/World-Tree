@@ -45,7 +45,7 @@ test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async ()
     { type: 'room-chat', playerId: 'a', playerName: 'A', text: 'hi', timestamp: 5 },
     { type: 'room-object-sync', action: 'move', objectData: {}, seq: 3, playerId: 'a' },
     { type: 'dream-transfer', action: 'pickup', id: 's', owner: 'a' },
-    { type: 'object-own', action: 'grant', id: 'o1', owner: 'a', name: 'A', was: null, to: 'b', from: 'a', handoff: true },
+    { type: 'object-own', action: 'grant', id: 'o1', owner: 'a', name: 'A', was: null, to: 'b', from: 'a', handoff: true, epoch: 3 },
     { type: 'room-object-claim', uuid: 'u1', playerId: 'a', color: '#fff', name: 'A', mine: true },
     { type: 'room-object-claim-denied', uuid: 'u1', playerId: 'a' },
     { type: 'totally-unknown', foo: 1 },

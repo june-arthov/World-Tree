@@ -32,7 +32,7 @@
       // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential")
       case 'dream-transfer': return { kind: 'transfer', action: d.action, id: d.id, owner: d.owner };
       // CA1 (plan 65): object ownership — grant/deny/release; owner is a server peer id (compare to self)
-      case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was, to: d.to, from: d.from, handoff: !!d.handoff };
+      case 'object-own':    return { kind: 'own', action: d.action, id: d.id, owner: d.owner, name: d.name, was: d.was, to: d.to, from: d.from, handoff: !!d.handoff, epoch: (typeof d.epoch === 'number' ? d.epoch : null) };
       // NOTE: dream-transfer 'owner' is a server peer id (ws._id), compare to your own self id.
       default:              return { kind: (d && d.type) || '?', raw: d };
     }
