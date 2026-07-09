@@ -83,7 +83,13 @@ module.exports = function (app) {
       return { d, s };
     }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, k)
       .map((x, rank) => {
-        const out = { id: x.d.id, kind: x.d.kind, title: x.d.title, desc: x.d.desc, score: x.s, snippet: snip(x.d.text, terms), links: x.d.links.slice(0, 6) };
+        // gbrain's EVIDENCE CONTRACT: an agent should decide from a REASON, not a raw score.
+        const tl2 = x.d.title.toLowerCase();
+        const evidence = terms.every((t) => tl2.includes(t)) ? 'exact_title'
+          : (x.d.heads || []).some((h) => terms.some((t) => h.includes(t))) ? 'heading_hit'
+          : terms.some((t) => tl2.includes(t)) ? 'title_partial'
+          : x.s >= 4 ? 'keyword_match' : 'weak_match';
+        const out = { id: x.d.id, kind: x.d.kind, title: x.d.title, desc: x.d.desc, score: x.s, evidence, snippet: snip(x.d.text, terms), links: x.d.links.slice(0, 6) };
         const sec = bestSection(x.d, terms);
         if (sec) {
           out.section = sec;

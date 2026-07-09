@@ -23,7 +23,16 @@ test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async ()
   assert.deepStrictEqual(Net.buildEmote('wave'), MP.buildEmote('wave'));
   assert.deepStrictEqual(Net.buildDreamPickup('seed1'), MP.buildDreamPickup('seed1'));
   assert.deepStrictEqual(Net.buildOwn('offer', 'o1', 'peer2'), MP.buildOwn('offer', 'o1', 'peer2'));   // CA co-action
-  assert.deepStrictEqual(Net.buildMove({ position: { x: 1, y: 0, z: 2 }, rotation: { y: 1 }, animState: 's' }), MP.buildMove({ position: { x: 1, y: 0, z: 2 }, rotation: { y: 1 }, animState: 's' }));   // K2: seq stamped identically
+  // K2 drift check, shape-based: seq is per-module monotonic state and vel is TIME-derived
+  // (test files share require-cached modules, so counters/timers differ) — normalize both,
+  // assert the SHAPE matches and both stamp a numeric seq. Vel semantics live in net-contract.
+  {
+    const a = Net.buildMove({ position: { x: 1, y: 0, z: 2 }, rotation: { y: 1 }, animState: 's' });
+    const b = MP.buildMove({ position: { x: 1, y: 0, z: 2 }, rotation: { y: 1 }, animState: 's' });
+    assert.ok(typeof a.seq === 'number' && typeof b.seq === 'number', 'both twins stamp seq');
+    delete a.seq; delete b.seq; delete a.vel; delete b.vel;
+    assert.deepStrictEqual(a, b, 'buildMove shape identical across twins');
+  }
 
   // inbound parse — every server message type normalizes identically
   const inbound = [

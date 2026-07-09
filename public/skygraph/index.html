@@ -120,6 +120,7 @@
       <button id="loadBtn">📂 load</button>
       <button id="projectBtn" title="show June's live project (rooms) as a field">🏛 project</button>
       <button id="knowBtn" title="the World-Tree knowledge graph — rnd + plans, from poemgraph">🧠 knowledge</button>
+      <button id="armsBtn" title="the agentic OS as four layers: Applications · Routines · Memory · Skills (second-brain view)">🦾 ARMS</button>
       <button id="foldersBtn" title="the Folder-VR OS — wishes+folders+knowledge as one tree; dbl-click a realm to enter">🌳 folders</button>
       <button id="fieldBtn" title="field physics — nodes breathe + self-untangle with a slight wobble">⚛ field</button>
       <input id="askIn" placeholder="ask the graph…" autocomplete="off" spellcheck="false" title="spotlight matching nodes + get a grounded answer (DeepSeek + Recall)" />
@@ -568,6 +569,24 @@
       var comp={ nodes:(k.nodes||[]).map(function(n){ return { id:n.id, label:(n.title||n.id).slice(0,44), cat:'system', realm:(n.kind==='plan'?'foundation':'dreamfield'), note:(n.desc||n.kind||''), r:12+Math.min(12,(n.degree||0)) }; }),
         edges:(k.links||[]).map(function(l){ return [l.source,l.target,'',l.co?'mentions':'links']; }) };
       applyComposition(comp); sifu('🧠 the World-Tree knows <b>'+comp.nodes.length+'</b> topics · <b>'+comp.edges.length+'</b> threads (rnd + plans). the memory graph powers Recall, server-side.'); }).catch(function(){ sifu('knowledge graph unreachable'); }); };
+  // 🦾 ARMS (second-brain ingest 2026-07-09): the whole agentic OS as four layers — the graph as a
+  // USEFUL tool (counts, trust/risk on applications, retire-what-you-forgot on routines), not decoration.
+  document.getElementById('armsBtn').onclick=function(){ sifu('🦾 mapping the agentic OS…');
+    fetch('/api/brainmap').then(function(r){return r.json();}).then(function(bm){
+      var L=bm.layers||{}, nodes=[], edges=[];
+      var hubs=[ ['hub-apps','🔌 APPLICATIONS','system','foundation','power AND exposure — every connector is a capability and a risk',L.applications],
+                 ['hub-routines','🔁 ROUTINES','lane','wayfare','what runs by itself — a routine you forgot is a routine to retire',L.routines],
+                 ['hub-memory','📚 MEMORY','scape','dreamfield','what the system remembers — counted live from disk',L.memory],
+                 ['hub-skills','🎯 SKILLS','frame','forge','what compounds — on-demand capability',L.skills] ];
+      hubs.forEach(function(h){ var items=h[5]||[];
+        nodes.push({id:h[0],label:h[1]+' ×'+((bm.counts||{})[h[0].slice(4)==='apps'?'applications':h[0].slice(4)]||items.length),cat:h[2],realm:h[3],note:h[4],r:26});
+        items.forEach(function(it){ nodes.push({id:it.id,label:(it.label||it.id).slice(0,36)+(it.count!=null?' ×'+it.count:''),cat:h[2],realm:h[3],
+          note:(it.status?('status: '+it.status+' · '):'')+(it.when?('when: '+it.when+' · '):'')+(it.path||it.kind||''),r:it.count!=null?10+Math.min(12,Math.round(Math.log2(1+it.count))*3):11});
+          edges.push([h[0],it.id,'',it.kind||'layer']); }); });
+      applyComposition({nodes:nodes,edges:edges});
+      sifu('🦾 the agentic OS: <b>'+(bm.counts.applications)+'</b> applications · <b>'+bm.counts.routines+'</b> routines · <b>'+bm.counts.memory+'</b> memories · <b>'+bm.counts.skills+'</b> skills. '+(bm.law||''));
+    }).catch(function(){ sifu('the brainmap is unreachable'); }); };
+
   document.getElementById('mineBtn').onclick=function(){ mineOnly=!mineOnly; this.classList.toggle('on',mineOnly); var n=0;N.forEach(function(x){if(mineNode(x))n++;}); sifu(mineOnly?('⭐ spotlighting <b>'+n+'</b> node'+(n===1?'':'s')+' you own'+(n?'':' — plant or save something to claim your first!')):'⭐ spotlight off'); };
   document.getElementById('fitBtn').onclick=function(){view={x:0,y:0,s:1};N.forEach(function(n){n._px=n.cx;n._py=n.cy;});layout();};
   document.getElementById('fieldBtn').onclick=function(){_physics=!_physics;this.classList.toggle('on',_physics);sifu(_physics?'⚛ field on — the graph breathes + self-untangles':'⚛ field off — still');};
