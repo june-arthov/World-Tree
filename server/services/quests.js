@@ -19,15 +19,30 @@ const QUESTS = [
 module.exports = function (app, DATA_DIR) {
   const FILE = path.join(DATA_DIR, 'quests.json');
   const EXTRA = path.join(DATA_DIR, 'quests-extra.json');   // dynamically-created verification quests
+  const PRESSES = path.join(DATA_DIR, 'quest-presses.jsonl');   // the DATA LAYER: every press, forever (who/what/when)
   function load() { try { const j = JSON.parse(fs.readFileSync(FILE, 'utf8')); return (j && j.statuses) ? j : { statuses: {} }; } catch (e) { return { statuses: {} }; } }
   function save(s) { try { fs.writeFileSync(FILE, JSON.stringify(s, null, 2)); } catch (e) {} }
   function extra() { try { const j = JSON.parse(fs.readFileSync(EXTRA, 'utf8')); return Array.isArray(j) ? j : []; } catch (e) { return []; } }
   function allQuests() { const seen = {}; return QUESTS.concat(extra()).filter((q) => q && q.id && !seen[q.id] && (seen[q.id] = 1)); }
   const STATES = ['seen', 'doing', 'done'];
 
+  // statuses carry {state, ts} per user (migrate-on-read: legacy plain strings become {state, ts:null})
+  function normStatuses(statuses) {
+    const out = {};
+    for (const qid in statuses) { out[qid] = {}; for (const u in statuses[qid]) { const v = statuses[qid][u]; out[qid][u] = (typeof v === 'string') ? { state: v, ts: null } : v; } }
+    return out;
+  }
+  function recentPresses(n) {
+    try {
+      const lines = fs.readFileSync(PRESSES, 'utf8').trim().split('\n');
+      return lines.slice(-n).map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean).reverse();
+    } catch (e) { return []; }
+  }
+
   app.get('/api/quests', (req, res) => {
     const st = load();
-    res.json({ quests: allQuests(), statuses: st.statuses, users: Object.keys((function () { const u = {}; Object.values(st.statuses).forEach((m) => Object.keys(m).forEach((k) => { u[k] = 1; })); return u; })()) });
+    const statuses = normStatuses(st.statuses);
+    res.json({ quests: allQuests(), statuses, presses: recentPresses(20), users: Object.keys((function () { const u = {}; Object.values(statuses).forEach((m) => Object.keys(m).forEach((k) => { u[k] = 1; })); return u; })()) });
   });
 
   // create a verification/interaction-test quest (data-only, public — like the board). Appends to quests-extra.json.
@@ -51,9 +66,16 @@ module.exports = function (app, DATA_DIR) {
     if (STATES.indexOf(state) < 0 && state !== 'clear') return res.status(400).json({ error: 'state = seen|doing|done|clear' });
     const s = load();
     s.statuses[id] = s.statuses[id] || {};
-    if (state === 'clear') delete s.statuses[id][user]; else s.statuses[id][user] = state;
+    const ts = new Date().toISOString();
+    if (state === 'clear') delete s.statuses[id][user]; else s.statuses[id][user] = { state, ts };
     save(s);
-    res.json({ ok: true, id, statuses: s.statuses[id] });
+    // the press journal — who pressed what, when (append-only, 1MB rotate keeps one generation)
+    try {
+      fs.appendFileSync(PRESSES, JSON.stringify({ ts, id, user, state }) + '\n');
+      const sz = fs.statSync(PRESSES).size;
+      if (sz > 1024 * 1024) fs.renameSync(PRESSES, PRESSES.replace('.jsonl', '.1.jsonl'));
+    } catch (e) { /* the journal never blocks a press */ }
+    res.json({ ok: true, id, statuses: normStatuses({ [id]: s.statuses[id] })[id] });
   });
 
   console.log('[quests] /api/quests ready (' + QUESTS.length + ' quests)');
