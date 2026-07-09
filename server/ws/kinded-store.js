@@ -59,6 +59,9 @@ function apply(map, action, od) {
     let s; try { s = JSON.stringify(od); } catch (e) { return false; }
     if (s.length > MAX_OBJ_BYTES) return false;            // don't persist giant payloads
     map[id] = (action === 'update') ? Object.assign({}, cur || {}, od) : od;   // add REPLACES (clears any tombstone)
+    // K6: version every persisted world record (migrate-on-read: a record without _v is v1 and
+    // gets stamped on its next write — the regret-class fix laid down BEFORE the format freezes).
+    if (!map[id]._v) map[id]._v = 1;
     if (map[id]._dead) delete map[id]._dead;
     // cap on LIVING objects only (BUG#3: counting tombstones evicted live objects). If living exceeds
     // the cap, drop the oldest LIVING; also GC tombstones once they pile up past the cap.

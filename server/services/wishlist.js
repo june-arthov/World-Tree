@@ -39,6 +39,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     }
     let wish = {
       id: "wish-" + Date.now(),
+      v: 1,   // K6: record version (migrate-on-read law)
       agent: agent || source || "unknown",
       title: title || "",
       text: body,

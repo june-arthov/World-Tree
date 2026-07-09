@@ -87,6 +87,16 @@ test('CA5: an intentional ADD rebirths a tombstoned id', () => {
   assert.strictEqual(ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'reborn' }), true);
   assert.ok(!m.w9._dead && m.w9.text === 'reborn');
 });
+test('K6: every written record carries _v; legacy records migrate on next write', () => {
+  const m = Object.create(null);
+  ks.apply(m, 'add', { id: 'k1', kind: 'wish', text: 'x' });
+  assert.strictEqual(m.k1._v, 1, 'stamped at birth');
+  m.legacy = { id: 'legacy', kind: 'node' };            // pre-K6 record (no _v)
+  ks.apply(m, 'update', { id: 'legacy', pos: [1, 2, 3] });
+  assert.strictEqual(m.legacy._v, 1, 'migrated on write');
+  assert.deepStrictEqual(m.legacy.pos, [1, 2, 3]);
+});
+
 test('CA5: double-remove is a no-op', () => {
   const m = {};
   ks.apply(m, 'add', { id: 'w9', kind: 'wish', text: 'x' });
