@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>🌳 Quest Board — Xibudojo</title>
 <style>
+  .q.summons{border-color:rgba(192,57,43,.55);box-shadow:0 0 22px rgba(192,57,43,.15);}
+  .summons-ribbon{font-size:.62rem;letter-spacing:2px;color:#ff9a8a;text-transform:uppercase;font-weight:800;margin-bottom:5px;}
   *{box-sizing:border-box;margin:0;} html,body{min-height:100%;}
   body{background:#05070d;color:#cfe2f5;font-family:"JetBrains Mono",ui-monospace,monospace;padding:16px 14px 60px;
     background-image:radial-gradient(circle at 50% -8%,rgba(90,200,255,.10),transparent 60%),radial-gradient(circle at 88% 108%,rgba(159,224,122,.08),transparent 55%);}
@@ -105,8 +107,10 @@
     var st=DATA.statuses[q.id]||{},ms=stOf(st[me.value]),myTs=tsOf(st[me.value]);
     var peers=Object.keys(st).filter(function(p){return p!==me.value;}).map(function(p){var v=st[p],ps=stOf(v),pt=tsOf(v);
       return '<span title="'+esc(p)+' pressed '+ps+(pt?' · '+esc(ago(pt)):'')+'"><b>'+esc(p)+'</b> '+(ps==='done'?'✓':(ps==='doing'?'…':'👀'))+(pt?' <i style="font-style:normal;color:#5f7f9a;font-size:.58rem">'+esc(ago(pt))+'</i>':'')+'</span>';}).join('');
-    var el=document.createElement('div'); el.className='q'+(ms==='done'?' done':'');
-    el.innerHTML='<div class="qh"><span class="rw">'+esc(q.reward.split(' ')[0])+'</span><span class="t">'+esc(q.title)+'</span><span class="sp"></span><a class="go" href="'+esc(q.where)+'" target="_blank">go ↗</a></div>'+
+    var el=document.createElement('div'); el.className='q'+(ms==='done'?' done':'')+((q.target||q.minRank)?' summons':'');
+    var ribbon='';
+    if(q.target||q.minRank){ ribbon='<div class="summons-ribbon">'+(q.minRank?('🎖 '+esc(q.minRank)+"'s Quest"):'🎖 Summons')+(q.target?(' — the tree calls <b>'+esc(q.target)+'</b>'):'')+'</div>'; }
+    el.innerHTML=ribbon+'<div class="qh"><span class="rw">'+esc(q.reward.split(' ')[0])+'</span><span class="t">'+esc(q.title)+'</span><span class="sp"></span><a class="go" href="'+esc(q.where)+'" target="_blank">go ↗</a></div>'+
       '<div class="do">'+esc(q.do)+'</div>'+
       '<div class="row">'+
         '<span class="st '+(ms==='seen'?'on-seen':'')+'" data-s="seen">👀 seen</span>'+

@@ -53,7 +53,10 @@ module.exports = function (app, DATA_DIR) {
     if (!id || !title) return res.status(400).json({ error: 'id + title required' });
     const list = extra();
     if (list.find((q) => q.id === id) || QUESTS.find((q) => q.id === id)) return res.json({ ok: true, existed: true, id });
-    list.push({ id, realm: String(b.realm || 'foundation').slice(0, 24), title, where: String(b.where || '').slice(0, 120), do: String(b.do || '').slice(0, 300), reward: String(b.reward || '✅ Verified').slice(0, 40), test: true });
+    const q = { id, realm: String(b.realm || 'foundation').slice(0, 24), title, where: String(b.where || '').slice(0, 120), do: String(b.do || '').slice(0, 300), reward: String(b.reward || '✅ Verified').slice(0, 40), test: true };
+    if (b.target) q.target = String(b.target).slice(0, 40);       // who this quest CALLS (e.g. 'duke') — the gamified summons
+    if (b.minRank) q.minRank = String(b.minRank).slice(0, 24);    // rank gate (Cadet/Scout/Guardian/Captain/Sifu) — high-access quests
+    list.push(q);
     try { fs.writeFileSync(EXTRA, JSON.stringify(list, null, 2)); } catch (e) {}
     res.json({ ok: true, id, count: list.length });
   });
