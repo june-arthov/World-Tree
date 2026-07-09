@@ -71,6 +71,7 @@
 <script src="/farmforge/lib/wishwell.js?v=4"></script>
 <script src="/farmforge/lib/treebells.js?v=1"></script>
 <script src="/farmforge/lib/bubble.js?v=1"></script>
+<script src="/farmforge/lib/wtfm.js?v=1"></script>
 <script src="/farmforge/lib/comfort.js?v=1"></script>
 <script src="/farmforge/lib/personas.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=4"></script>
@@ -210,6 +211,7 @@
       checkVR();if(window.XRMode){xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});xrmode.detect().then(function(ss){if(ss.ar)$('mrbtn').style.display='block';});}connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.Firstrun)Firstrun.mount({toast:toast});
+      if(window.Wtfm)Wtfm.mount({toast:toast});
       if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_tv);return _tv;},voice:function(){return voice;},toast:toast});
       if(window.Comfort)comfort=Comfort.mount(THREE,{camera:camera,dolly:dolly,toast:toast});
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'ballroom',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
