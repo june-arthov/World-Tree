@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🪪 My Skroll — Sifu Xibu's Dojo</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#0a0716;color:#ffe9c7;
+    font-family:"Baloo 2",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  #c{position:fixed;inset:0;display:block;touch-action:none;}
+  #hud{position:fixed;left:14px;top:12px;z-index:5;background:rgba(20,14,30,.8);border:2px solid rgba(255,210,63,.4);
+    border-radius:14px;padding:8px 14px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;}
+  #hud .crest{font-size:20px;}
+  #tip{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;background:rgba(20,14,30,.9);
+    border:2px solid rgba(255,210,63,.35);border-radius:14px;padding:9px 16px;font-size:13px;font-weight:700;opacity:0;transition:.4s;max-width:90vw;text-align:center;}
+  #tip.show{opacity:1;}
+  #veil{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px;
+    background:radial-gradient(900px 700px at 50% 35%,#241a44,#0a0716 72%);transition:opacity .8s;}
+  #veil h1{font-size:2rem;font-weight:900;color:#ffd23f;text-shadow:0 3px 0 rgba(0,0,0,.4);}
+  #veil p{max-width:440px;color:#d9c9a8;line-height:1.6;}
+  #veil .big{cursor:pointer;border:0;border-radius:18px;padding:15px 30px;font:900 18px "Baloo 2",system-ui;
+    background:linear-gradient(180deg,#ffd23f,#ff9a2e);color:#3a2600;box-shadow:0 6px 0 #b8791f;}
+  .legend{position:fixed;right:14px;bottom:16px;z-index:5;font-size:.62rem;color:#c9b48a;line-height:1.7;background:rgba(20,14,30,.7);border:1px solid rgba(255,210,63,.2);border-radius:10px;padding:8px 11px;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><span class="crest">🐕</span><span id="who">My Skroll</span></div>
+<div id="tip"></div>
+<div class="legend"><b>drag</b> orbit · <b>wheel</b> zoom · <b>double-click your card</b> to edit · your scroll saves to the dojo</div>
+<div id="veil">
+  <h1>🪪 Your Skroll</h1>
+  <p>This is your room in Sifu Xibu's dojo — and your account. Step in and a sovereign key is minted just for you (it never leaves this device). Your hero card floats here; orbit it, and double-click to name your ninja, choose your look, and seal it. Other dreamers' cards drift in the hall behind yours.</p>
+  <button class="big" id="enter">✨ enter the dojo</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/identikey.js?v=1"></script>
+<script src="/farmforge/lib/passport.js?v=2"></script>
+<script src="/farmforge/lib/chime.js?v=3"></script>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id);};
+  var renderer,scene,camera,clock,raf,card,cardTex,others=[],me=null,pp=null;
+  var yaw=0.2,pitch=0.15,rad=4.2,tgt=new THREE.Vector3(0,0.2,0);
+  var _ray=new THREE.Raycaster(),_ndc=new THREE.Vector2(),hoverCard=false,lastClick=0;
+  function tip(m){var e=$('tip');e.textContent=m;e.classList.add('show');clearTimeout(e._x);e._x=setTimeout(function(){e.classList.remove('show');},3000);}
+
+  function place(){ camera.position.set(tgt.x+rad*Math.cos(pitch)*Math.sin(yaw), tgt.y+rad*Math.sin(pitch), tgt.z+rad*Math.cos(pitch)*Math.cos(yaw)); camera.lookAt(tgt); }
+
+  // build a floating card mesh from a passport card object (canvas -> texture on a rounded plane)
+  function cardMesh(cardData, scale, onReady){
+    var cv=Passport.toCanvas(cardData,{onReady:function(c){ if(tex){tex.needsUpdate=true;} }});
+    var tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
+    var mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide});
+    var geo=new THREE.PlaneGeometry(1.0*(scale||1),1.5*(scale||1));
+    var m=new THREE.Mesh(geo,mat); m.userData={card:cardData,tex:tex,cv:cv};
+    if(onReady)onReady(m);
+    return m;
+  }
+  function refreshMyCard(cardData){
+    if(card){ scene.remove(card); }
+    card=cardMesh(cardData,1); card.position.set(0,0.35,0); scene.add(card);
+    $('who').textContent=(cardData.profile&&cardData.profile.displayName)||cardData.short;
+  }
+
+  function init(){
+    renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+    scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a0716);
+    scene.add(new THREE.HemisphereLight(0xffe0b0,0x201038,1.0));
+    // a soft dojo platform + a ring of lanterns feel (cheap: a disc + points)
+    var floor=new THREE.Mesh(new THREE.CircleGeometry(3.2,48),new THREE.MeshBasicMaterial({color:0x1a1030,transparent:true,opacity:.7}));
+    floor.rotation.x=-Math.PI/2; floor.position.y=-0.9; scene.add(floor);
+    var ringGeo=new THREE.TorusGeometry(1.4,0.02,8,48); var ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:.4}));
+    ring.rotation.x=-Math.PI/2; ring.position.y=-0.88; scene.add(ring);
+    // sparkles
+    var sg=new THREE.BufferGeometry(),N=180,arr=new Float32Array(N*3);
+    for(var i=0;i<N;i++){var a=Math.random()*7,rr2=1+Math.random()*3.5,y=(Math.random()-0.3)*4; arr[i*3]=Math.cos(a)*rr2; arr[i*3+1]=y; arr[i*3+2]=Math.sin(a)*rr2;}
+    sg.setAttribute('position',new THREE.BufferAttribute(arr,3));
+    scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffe9b0,size:0.03,transparent:true,opacity:.5,blending:THREE.AdditiveBlending})));
+    camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.05,200); place();
+    bind(); clock=new THREE.Clock(); loop();
+    addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  }
+
+  function loadOthers(){
+    fetch('/api/passport').then(function(r){return r.json();}).then(function(d){
+      (d.cards||[]).filter(function(c){return !me||c.name!==me.name;}).slice(0,10).forEach(function(c,i,arr){
+        // fetch each full card for its stats? the roll has enough for a small card; project a mini
+        var mini={ short:c.short, presences:0, rank:{belt:c.belt}, profile:{displayName:c.displayName,role:c.role,portrait:c.portrait}, stats:{} };
+        var n=arr.length, a=i/Math.max(1,n)*Math.PI*2, R=2.3;
+        var m=cardMesh(mini,0.5); m.position.set(Math.cos(a)*R,0.1+Math.sin(i)*0.2,Math.sin(a)*R); m.lookAt(0,m.position.y,0); m.userData.other=true;
+        scene.add(m); others.push(m);
+      });
+    }).catch(function(){});
+  }
+
+  function bind(){
+    var cv=$('c'),drag=false,lx=0,ly=0,moved=false;
+    cv.addEventListener('pointerdown',function(e){drag=true;moved=false;lx=e.clientX;ly=e.clientY;});
+    cv.addEventListener('pointermove',function(e){
+      _ndc.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+      if(drag){var dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;yaw-=dx*0.006;pitch=Math.max(-0.8,Math.min(1.0,pitch+dy*0.006));place();}
+    });
+    cv.addEventListener('pointerup',function(e){drag=false;
+      if(!moved && card){ _ray.setFromCamera(_ndc,camera); var h=_ray.intersectObject(card,false);
+        if(h.length){ var now=Date.now(); if(now-lastClick<400){ editMine(); } else { tip('double-click to edit your scroll ✎'); } lastClick=now; } }
+    });
+    cv.addEventListener('wheel',function(e){rad=Math.max(2,Math.min(9,rad*(1+(e.deltaY>0?0.08:-0.08))));place();e.preventDefault();},{passive:false});
+  }
+
+  function editMine(){
+    if(!pp)pp=Passport.mount({toast:tip});
+    // open the DOM editor; after it saves it re-opens open() — re-fetch + refresh the 3D card
+    pp.openMine();
+    var poll=setInterval(function(){ fetch('/api/passport/'+encodeURIComponent(me.name)).then(function(r){return r.json();}).then(function(d){ if(d&&d.card){ refreshMyCard(d.card);} }); },1500);
+    setTimeout(function(){clearInterval(poll);},20000);
+  }
+
+  function loop(){raf=requestAnimationFrame(loop);var t=clock?clock.elapsedTime:0;
+    if(card){card.position.y=0.35+Math.sin(t*0.9)*0.05;card.rotation.y=Math.sin(t*0.3)*0.25;
+      // hover glow (raycast against the card)
+      _ray.setFromCamera(_ndc,camera); var over=_ray.intersectObject(card,false).length>0;
+      card.scale.setScalar(over?1.08:1.0);
+    }
+    others.forEach(function(m,i){m.position.y+=Math.sin(t*0.6+i)*0.0009;});
+    renderer.render(scene,camera);}
+
+  $('enter').onclick=function(){
+    $('veil').style.opacity='0'; $('veil').style.pointerEvents='none';
+    if(window.Chime)Chime.unlock();
+    init();
+    if(!window.Identikey){ tip('🔑 identity unavailable'); return; }
+    Identikey.mine().then(function(m){ me=m;
+      return Identikey.announce('minted my dojo skroll'); }).then(function(){
+      return fetch('/api/passport/'+encodeURIComponent(me.name)).then(function(r){return r.json();}); }).then(function(d){
+      refreshMyCard(d.card); loadOthers();
+      tip('🪪 welcome, '+me.short+'… — this is your skroll. double-click it to make it yours.');
+      if(window.Chime)Chime.ping();
+    }).catch(function(e){ tip('could not open your skroll — try again'); });
+  };
+})();
+</script>
+</body>
+</html>

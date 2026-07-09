@@ -161,7 +161,51 @@
     return { open: open, openMine: openMine };
   }
 
+  // draw the hero card onto a canvas (for the /my-skroll 3D texture). Returns the canvas.
+  // Emoji portraits draw immediately; a URL portrait loads async and calls onReady() to redraw.
+  function toCanvas(card, opts) {
+    opts = opts || {}; var W = 512, H = 768;
+    var cv = (typeof document !== 'undefined') ? document.createElement('canvas') : null; if (!cv) return null;
+    cv.width = W; cv.height = H; var x = cv.getContext('2d');
+    var belt = (card.rank && card.rank.belt) || 'white', meta = BELTS[belt] || BELTS.white, pf = card.profile || {};
+    function rr(a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+    // parchment body + gold inner + dark border
+    x.fillStyle = '#2a2f3d'; rr(0, 0, W, H, 40); x.fill();
+    var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fff7e6'); g.addColorStop(.6, '#ffe9c7'); g.addColorStop(1, '#ffd9a8');
+    x.fillStyle = g; rr(14, 14, W - 28, H - 28, 30); x.fill();
+    x.strokeStyle = '#ffd23f'; x.lineWidth = 4; rr(22, 22, W - 44, H - 44, 24); x.stroke();
+    // crest + belt sash
+    x.font = '34px system-ui'; x.textAlign = 'left'; x.fillText('🐕', 34, 66);
+    x.fillStyle = meta.sash; rr(40, 84, W - 80, 44, 12); x.fill();
+    x.fillStyle = meta.ink; x.font = '900 22px system-ui'; x.textAlign = 'center'; x.fillText('🥋 ' + ninjaTitle(belt).toUpperCase(), W / 2, 114);
+    // portrait circle
+    var cx = W / 2, cy = 250, r = 92;
+    var pg = x.createRadialGradient(cx, cy - 30, 10, cx, cy, r); pg.addColorStop(0, '#bfe0ff'); pg.addColorStop(1, '#7aa8e0');
+    x.fillStyle = pg; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = '#2a2f3d'; x.stroke();
+    var portrait = pf.portrait || '🥷';
+    if (isEmoji(portrait)) { x.font = '120px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(portrait, cx, cy + 6); x.textBaseline = 'alphabetic'; }
+    else { var img = new Image(); img.crossOrigin = 'anonymous'; img.onload = function () { x.save(); x.beginPath(); x.arc(cx, cy, r - 3, 0, 7); x.clip(); x.drawImage(img, cx - r, cy - r, r * 2, r * 2); x.restore(); if (opts.onReady) opts.onReady(cv); }; img.src = portrait; }
+    // name / title / handle / bio
+    x.fillStyle = '#1a1f2b'; x.font = '900 34px system-ui'; x.textAlign = 'center'; x.fillText((pf.displayName || card.short).slice(0, 18), cx, 388);
+    x.fillStyle = '#7a4a12'; x.font = '800 18px system-ui'; x.fillText((pf.role || 'a dreamer of the World-Tree').slice(0, 34), cx, 416);
+    x.fillStyle = '#9a7a4a'; x.font = '14px ui-monospace,monospace'; x.fillText(card.short + '… · ' + (card.presences || 0) + ' arrivals', cx, 440);
+    if (pf.bio) { x.fillStyle = '#3a4258'; x.font = 'italic 16px system-ui'; x.fillText('“' + pf.bio.slice(0, 40) + '”', cx, 470); }
+    // medallions
+    var meds = (card.medallions || []).map(function (m) { return m.glyph; }).join(' ');
+    if (meds) { x.font = '28px system-ui'; x.fillText(meds, cx, 512); }
+    // stats row
+    var st = card.stats || {}; var items = [['🌱', st.wishesPlanted, 'wishes'], ['💍', st.ringsGranted, 'rings'], ['🎯', st.questsWalked, 'quests'], ['🔨', st.skillsCast, 'casts']];
+    var bw = 108, gap = 12, total = items.length * bw + (items.length - 1) * gap, sx = (W - total) / 2, sy = 560;
+    items.forEach(function (it, i) { var bx = sx + i * (bw + gap);
+      x.fillStyle = 'rgba(42,47,61,.92)'; rr(bx, sy, bw, 96, 14); x.fill();
+      x.fillStyle = '#ffe9c7'; x.font = '30px system-ui'; x.textAlign = 'center'; x.fillText(it[0], bx + bw / 2, sy + 38);
+      x.fillStyle = '#ffd23f'; x.font = '900 26px system-ui'; x.fillText(String(it[1] || 0), bx + bw / 2, sy + 70);
+      x.fillStyle = '#ffe9c7'; x.font = '600 13px system-ui'; x.fillText(it[2], bx + bw / 2, sy + 90); });
+    return cv;
+  }
+
   API.mount = mount;
+  API.toCanvas = toCanvas;
   root.Passport = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
