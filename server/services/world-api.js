@@ -182,6 +182,61 @@ module.exports = function mount(app, ctx) {
     res.json({ success: true, skills: Object.values(skills).map(sk => ({ name: sk.name, description: sk.description, steps: sk.steps.length, by: sk.by, casts: sk.casts || 0, savedAt: sk.savedAt })) });
   });
 
+  // ── K9 (LAW 2): EXPORT YOUR STUFF — everything planted can be carried away, as a RIGHT.
+  // Public read: each export exposes only what a visitor already receives (room replay is sent to
+  // every guest; wishes and skills are public reads). Formats are versioned JSON — openly
+  // documented, importable elsewhere, honest about what they are. Nobody is liberated inside a
+  // container they can't leave.
+  app.get('/api/world/export/room/:slug', (req, res) => {
+    const slug = req.params.slug;
+    if (!rooms[slug]) return res.status(404).json({ error: 'room not found' });
+    let objects = [];
+    try { objects = _kinded.snapshot(ROOMS_DIR, slug); } catch (e) {}
+    res.setHeader('Content-Disposition', 'attachment; filename="' + slug + '-world-tree-export.json"');
+    res.json({
+      format: 'world-tree-room/1', exportedAt: new Date().toISOString(), room: slug,
+      meta: { name: (rooms[slug] && rooms[slug].name) || slug },
+      objects,
+      note: 'living kinded objects (the shared world layer every visitor receives); scene GLBs are fetchable at /api/rooms/' + slug + '/scene',
+    });
+  });
+  app.get('/api/world/export/wishes', (req, res) => {
+    const by = String(req.query.by || '').slice(0, 60);
+    try {
+      const all = JSON.parse(require('fs').readFileSync(path.join(ROOMS_DIR, '..', '..', 'data', 'wishlist.json'), 'utf8'));
+      const mine = by ? all.filter(w => (w.context && w.context.by === by) || w.agent === by) : all;
+      res.setHeader('Content-Disposition', 'attachment; filename="wishes-export.json"');
+      res.json({ format: 'world-tree-wishes/1', exportedAt: new Date().toISOString(), by: by || 'all', wishes: mine });
+    } catch (e) { res.status(500).json({ error: 'export failed' }); }
+  });
+  app.get('/api/world/export/skills', (req, res) => {
+    res.setHeader('Content-Disposition', 'attachment; filename="skills-export.json"');
+    res.json({ format: 'world-tree-skills/1', exportedAt: new Date().toISOString(), skills });
+  });
+
+  // ── K12 (LAW 3): THE INTENTION METRIC — what we measure is what we become. Never minutes.
+  app.get('/api/world/intention', (req, res) => {
+    try {
+      const all = JSON.parse(require('fs').readFileSync(path.join(ROOMS_DIR, '..', '..', 'data', 'wishlist.json'), 'utf8'));
+      const week = Date.now() - 7 * 864e5;
+      const rings = all.filter(w => w.status === 'done' || w.status === 'granted');
+      const ringsThisWeek = rings.filter(w => new Date(w.helpedAt || w.time).getTime() > week).length;
+      const hands = {};
+      rings.forEach(w => { if (w.helper) hands[w.helper] = (hands[w.helper] || 0) + 1; });
+      const casts = Object.values(skills).reduce((n, sk) => n + (sk.casts || 0), 0);
+      res.json({
+        success: true, law: 'measure intention served, not attention captured — no minutes, no streaks, ever',
+        intention: {
+          ringsForever: rings.length, ringsThisWeek,
+          wisdom: rings.filter(w => w.memory).length,
+          livingWishes: all.length - rings.length,
+          kindHands: Object.keys(hands).length,
+          skillsKept: Object.keys(skills).length, skillsCast: casts,
+        },
+      });
+    } catch (e) { res.status(500).json({ error: 'the well is silent' }); }
+  });
+
   // ── the perception endpoint (K4): how AI sees the world ──
   app.get('/api/world/scene/:slug', gate, (req, res) => {
     const slug = req.params.slug;

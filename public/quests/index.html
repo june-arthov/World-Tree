@@ -157,8 +157,13 @@
         '<span style="font-size:1.6rem">'+esc(L.glyph)+'</span> <b style="color:#9effa0;letter-spacing:1px">THE TREE IS '+esc(L.name).toUpperCase()+'</b>'+
         '<div style="font-size:.68rem;color:#8fb0cc;margin-top:2px">'+L.rings+' memory rings · '+(d.wisdom||0)+' carry wisdom · watered '+(d.waters||0)+' times · '+(d.living||0)+' living wishes'+(L.next?' · '+(L.next[0]-L.rings)+' rings to '+esc(L.next[2])+' '+esc(L.next[1]):'')+'</div>'+
         rings+
+        '<div id="intent" style="font-size:.62rem;color:#7fa8c0;margin-top:4px"></div>'+
         '<div style="margin-top:6px"><span id="mkwish" style="cursor:pointer;font-size:.68rem;letter-spacing:1px;padding:5px 12px;border-radius:16px;border:1px solid rgba(158,255,160,.5);color:#c9ffd0;background:rgba(158,255,160,.07)">🌱 make a wish</span> <span id="singtree" style="cursor:pointer;font-size:.68rem;letter-spacing:1px;padding:5px 12px;border-radius:16px;border:1px solid rgba(201,179,255,.5);color:#e2d6ff;background:rgba(201,179,255,.07)">🔔 hear the tree sing</span></div></div>';
       var sg=$('singtree');if(sg)sg.onclick=function(){if(window.Treebells){Treebells.sing(d);cheer('🔔 the tree sings — '+L.rings+' rings into eternity');}};
+      fetch('/api/world/intention').then(function(r){return r.json();}).then(function(ii){
+        var it=ii&&ii.intention, el=$('intent'); if(!it||!el)return;
+        el.textContent='intention served this week: '+it.ringsThisWeek+' wishes granted · '+it.kindHands+' kind hands · '+it.skillsKept+' skills kept ('+it.skillsCast+' cast) — we never count minutes';
+      }).catch(function(){});
       var mk=$('mkwish');if(mk)mk.onclick=function(){
         var t=prompt('🌱 what do you wish for this world? (humans and AIs plant into the same tree)');if(!t||!t.trim())return;
         fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t.trim(),context:{origin:'quests',by:($('me')&&$('me').value)||'guest',route:'/quests',ui:'quest-board'}})})
