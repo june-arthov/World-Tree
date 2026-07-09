@@ -51,7 +51,12 @@ async function checkScape(browser, scape) {
     await page.setViewport({ width: 1280, height: 800 });
     page.on('pageerror', e => errors.push('pageerror: ' + (e && e.message || e)));
     page.on('console', m => { if (m.type() === 'error') { const t = m.text(); if (!IGNORE.some(r => r.test(t))) errors.push('console: ' + t.slice(0, 200)); } });
-    page.on('requestfailed', r => { const u = r.url(); if (!isExternal(u) && !IGNORE.some(rx => rx.test(u))) errors.push('reqfail: ' + u.slice(0, 120) + ' (' + (r.failure() && r.failure().errorText) + ')'); });
+    page.on('requestfailed', r => { const u = r.url();
+      const err = (r.failure() && r.failure().errorText) || '';
+      // headless Chrome ABORTS media it can't autoplay-decode (user-recorded webm/mp3 loops) —
+      // that's a headless artifact, not a broken scape; the file itself serves 200.
+      if (err === 'net::ERR_ABORTED' && /\.(webm|mp3|wav|ogg|mp4)(\?|$)/i.test(u)) return;
+      if (!isExternal(u) && !IGNORE.some(rx => rx.test(u))) errors.push('reqfail: ' + u.slice(0, 120) + ' (' + err + ')'); });
     // real 404s/500s on OUR origin (with the URL), ignoring favicon + external CDNs
     page.on('response', r => { const s = r.status(), u = r.url(); if (s >= 400 && !isExternal(u) && !/favicon/i.test(u)) errors.push('http ' + s + ': ' + u.replace(BASE, '').slice(0, 120)); });
 

@@ -71,6 +71,7 @@
 <script src="/farmforge/lib/wishwell.js?v=4"></script>
 <script src="/farmforge/lib/treebells.js?v=1"></script>
 <script src="/farmforge/lib/bubble.js?v=1"></script>
+<script src="/farmforge/lib/comfort.js?v=1"></script>
 <script src="/farmforge/lib/personas.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=4"></script>
 <script src="/farmforge/lib/councilask.js?v=2"></script>
@@ -210,6 +211,7 @@
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.Firstrun)Firstrun.mount({toast:toast});
       if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_tv);return _tv;},voice:function(){return voice;},toast:toast});
+      if(window.Comfort)comfort=Comfort.mount(THREE,{camera:camera,dolly:dolly,toast:toast});
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'ballroom',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
       if(window.ScapeShell)ScapeShell.mount({title:'Ballroom',home:'/egg/'});
       if(window.Chat)chat=Chat.mount({name:MYNAME,toast:toast,send:function(t){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildChat(t)));}});
@@ -280,7 +282,7 @@
 
   // ── spatial voice (shared lib/voice.js — the ONE voice contract; was inline-duplicated) ──
   var voice=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
-  var facecam=null,suite=null,anodes=null,bub=null,co=null,_ray=new THREE.Raycaster(),_ndc=new THREE.Vector2(),_dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_dragHit=new THREE.Vector3(),_heldKind=null;
+  var facecam=null,suite=null,anodes=null,bub=null,comfort=null,co=null,_ray=new THREE.Raycaster(),_ndc=new THREE.Vector2(),_dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_dragHit=new THREE.Vector3(),_heldKind=null;
   if(window.Voice)voice=Voice.mount({caps:CAPS,toast:toast,
     send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};},
@@ -309,7 +311,15 @@
     ctrl.addEventListener('selectstart',function(){if(_wray){_wtm.identity().extractRotation(ctrl.matrixWorld);_wray.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);_wray.ray.direction.set(0,0,-1).applyMatrix4(_wtm);if(mediawall&&mediawall.tapRay(_wray))return;if(dreamseeds&&dreamseeds.tapRay(_wray))return;if(wishdance&&wishdance.tapRay(_wray))return;}sparkle();});})(i);}}
   function checkVR(){if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(function(ok){if(ok)$('vrbtn').style.display='block';}).catch(function(){});}
   function enterVR(){if(!navigator.xr){toast('no WebXR');return;}navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','hand-tracking','dom-overlay'],domOverlay:{root:document.body}}).then(function(s){renderer.xr.setSession(s);}).catch(function(){toast('VR failed');});}
-  function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length>=4){var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);}}}
+  // K10 comfort locomotion: left stick = move; right stick X = SNAP TURN (edge-triggered ±45°,
+  // never continuous artificial rotation) when comfort is on, classic strafe when off; the
+  // vignette tunnel breathes with move speed. Falls back to the old feel entirely if Comfort is absent.
+  function xrFly(dt){if(!renderer.xr.isPresenting)return;var s=renderer.xr.getSession();if(!s)return;var sp=0;
+    for(var i=0;i<s.inputSources.length;i++){var src=s.inputSources[i];if(!src.gamepad)continue;var ax=src.gamepad.axes;if(ax.length<4)continue;
+      var f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion),r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+      if(src.handedness==='right'&&comfort&&comfort.snapOn()){comfort.snapAxis(ax[2]);dolly.position.addScaledVector(f,-ax[3]*dt*4);sp=Math.max(sp,Math.abs(ax[3]));}
+      else{dolly.position.addScaledVector(f,-ax[3]*dt*4);dolly.position.addScaledVector(r,ax[2]*dt*4);sp=Math.max(sp,Math.abs(ax[2]),Math.abs(ax[3]));}}
+    if(comfort)comfort.update(dt,sp);}
 
   function status(){var inS=0,inR=0;for(var k in peers){inR++;if(peers[k].g.visible)inS++;}var wsOK=ws&&ws.readyState===1,vl=voiceLinks();
     $('stat').innerHTML='💃 Ballroom · '+(netReady?(inS+'/'+inR+' dancers'):'seeking…')+' · '+((voice&&voice.isOn())?('🎙'+vl):(CAPS.mic?'🎙off':'🎙n/a'))+' · '+(wsOK?'🔗ok':'🔗down')+' · '+(renderer.xr.isPresenting?'🥽':CAPS.device);
