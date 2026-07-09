@@ -210,8 +210,12 @@
             (r.memory?'<div style="color:#ffe9a8;font-size:11.5px;margin-top:3px">↳ became: '+esc(r.memory)+'</div>':'')+
             (r.seal?'<div style="color:#c9b3ff;font-size:11px;font-style:italic;margin-top:2px">✶ '+esc(r.seal)+'</div>':'')+
             (r.helper?'<div style="color:#7fa8c0;font-size:10.5px;margin-top:2px">🙏 '+esc(r.helper)+'</div>':'')+'</div>'; });
-        h += '<div class="bar"><button data-a="back">← folders</button></div>';
+        h += '<div class="bar"><button data-a="sing">🔔 hear the tree sing</button><button data-a="back">← folders</button></div>';
         panel.innerHTML = h; wireX(); panel.querySelector('[data-a="back"]').onclick=openUI;
+        panel.querySelector('[data-a="sing"]').onclick=function(){
+          if (root.Treebells){ root.Treebells.sing(d); toast('🔔 the tree sings — '+L.rings+' rings into eternity'); if (root.Loomfeed) root.Loomfeed.note('🔔', myName+' rang the world-tree bells'); }
+          else toast('the bells are still growing');
+        };
       }).catch(function(){ panel.innerHTML = header('💧 THE MEMORY RINGS') + '<div class="empty">the water is still — try again.</div>'; wireX(); });
     }
 
