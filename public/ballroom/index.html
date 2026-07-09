@@ -93,7 +93,7 @@
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/audiocheck.js?v=2"></script>
 <script src="/farmforge/lib/facecam.js?v=3"></script>
-<script src="/farmforge/lib/avatar.js?v=4"></script>
+<script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
@@ -286,7 +286,7 @@
   var voice=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
   var facecam=null,suite=null,anodes=null,bub=null,comfort=null,co=null,_ray=new THREE.Raycaster(),_ndc=new THREE.Vector2(),_dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),_dragHit=new THREE.Vector3(),_heldKind=null;
   if(window.Voice)voice=Voice.mount({caps:CAPS,toast:toast,
-    send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
+    send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));if(voice&&voice.onLevel)voice.onLevel(function(pid,lvl){var pe=peers[pid];if(pe&&window.Avatar)Avatar.speak(pe,lvl);});},
     listener:function(){camera.getWorldPosition(_sp);camera.getWorldDirection(_sd);return {pos:{x:_sp.x,y:_sp.y,z:_sp.z},dir:{x:_sd.x,y:_sd.y,z:_sd.z}};},
     peerPos:function(id){var p=peers[id];return (p&&p.g)?p.g.position:null;},
     onRemoteVideo:function(pid,stream){var p=peers[pid];if(!p||!window.Avatar||!Avatar.setFace)return;

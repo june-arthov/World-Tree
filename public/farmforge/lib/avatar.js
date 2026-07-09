@@ -25,8 +25,12 @@
     var lcv=document.createElement('canvas'); lcv.width=256; lcv.height=64; var lc=lcv.getContext('2d');
     lc.fillStyle='rgba(8,14,26,.72)'; lc.fillRect(0,0,256,64); lc.fillStyle='#cfe9ff'; lc.font='bold 26px system-ui'; lc.textAlign='center'; lc.textBaseline='middle'; lc.fillText(String(name||'dreamer').slice(0,18), 128, 32);
     var label=new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(lcv), transparent:true, depthTest:false })); label.scale.set(1.1,.28,1); label.position.set(0,.5,0); g.add(label);
+    // voice-track → avatar: a speak-ring that lives around the head, invisible at rest, brightening
+    // + swelling with the peer's voice RMS (the Dr XR "voice-driven jaw", done as a presence glow)
+    var spk = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color:0x9effa0, transparent:true, opacity:0, blending:THREE.AdditiveBlending }));
+    spk.rotation.x = Math.PI/2; spk.position.y = 0; head.add(spk);
     if(group) group.add(g);
-    return { g:g, head:head, handPools:handPools, label:label, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
+    return { g:g, head:head, handPools:handPools, label:label, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null, spk:spk, _spkTarget:0, _spkCur:0 };
   }
 
   // K2 replication contract, receiver half: SNAPSHOT INTERPOLATION (Gaffer/DIS lineage).
@@ -56,6 +60,13 @@
   // interpolate one peer's pose + hands toward targets (call each frame for visible peers)
   function interpPeer(p, dt){
     var k = Math.min(1, dt*7);
+    if(p.spk){ // voice-driven: ease toward the pushed level, decay if none arrives
+      p._spkCur += ((p._spkTarget||0) - p._spkCur) * Math.min(1, dt*12);
+      var m = p._spkCur;
+      p.spk.material.opacity = 0.85 * m;
+      p.spk.scale.setScalar(1 + m * 0.7);
+      p._spkTarget = (p._spkTarget||0) * 0.86;   // decay — a fresh Avatar.speak() re-arms it each frame
+    }
     // buffer any NEW observed target (change-detected — no scape needs to call anything)
     var tp = p.tp;
     if (!p._pb) { p._pb = []; p._pbx = NaN; }
@@ -100,6 +111,7 @@
     if(p.head) p.head.visible = true; if(p.label) p.label.position.set(0, .5, 0);
   }
 
-  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, samplePose:samplePose, setFace:setFace, clearFace:clearFace };
+  function speak(p, level){ if(p) p._spkTarget = Math.max(0, Math.min(1, +level || 0)); }
+  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, samplePose:samplePose, speak:speak, setFace:setFace, clearFace:clearFace };
   if(typeof module!=='undefined' && module.exports) module.exports = API; else root.Avatar = API;
 })(typeof window!=='undefined' ? window : globalThis);

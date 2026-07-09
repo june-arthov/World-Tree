@@ -25,6 +25,7 @@
   function isVoiceMsg(type){ return !!VOICE_TYPES[type]; }
 
   function mount(opts){
+    var _onLevel = null;
     opts = opts || {};
     if (typeof document === 'undefined' || !window.RTCPeerConnection) return null;
     var send = opts.send || function(){};
@@ -109,6 +110,7 @@
         a.srcObject = st;
         try { if (!audioCtx) audioCtx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)();   // plan 63: share THE audio tree
           var src = audioCtx.createMediaStreamSource(st); var pan = audioCtx.createPanner();
+          var an = audioCtx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.55; src.connect(an); pcs[pid]._an = an; pcs[pid]._buf = new Uint8Array(an.fftSize); pcs[pid]._level = 0;   // voice-track → avatar: RMS drives the speak indicator
           pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2; pan.maxDistance = 80; pan.rolloffFactor = 1.4;
           var vol = audioCtx.createGain();   // K5: per-peer volume — the consent bubble's audio hand
           src.connect(pan); pan.connect(vol); vol.connect((window.Audiobus && window.Audiobus.bus('voice')) || audioCtx.destination); pcs[pid].panner = pan; pcs[pid]._vol = vol;
@@ -154,14 +156,20 @@
         if (L.positionX){ L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z; L.forwardX.value = dir.x; L.forwardY.value = dir.y; L.forwardZ.value = dir.z; L.upX.value = 0; L.upY.value = 1; L.upZ.value = 0; }
         else if (L.setPosition){ L.setPosition(p.x, p.y, p.z); L.setOrientation(dir.x, dir.y, dir.z, 0, 1, 0); }
       }
-      for (var id in pcs){ var e = pcs[id]; if (!e.panner) continue; var pp = peerPos(id); if (!pp) continue;
-        if (e.panner.positionX){ e.panner.positionX.value = pp.x; e.panner.positionY.value = pp.y; e.panner.positionZ.value = pp.z; } else e.panner.setPosition(pp.x, pp.y, pp.z); }
+      for (var id in pcs){ var e = pcs[id]; if (e.panner){ var pp = peerPos(id); if (pp){
+        if (e.panner.positionX){ e.panner.positionX.value = pp.x; e.panner.positionY.value = pp.y; e.panner.positionZ.value = pp.z; } else e.panner.setPosition(pp.x, pp.y, pp.z); } }
+        // voice-track → avatar: normalized RMS (0..1) of the peer's incoming audio; smoothed; pushed to the avatar hook
+        if (e._an){ e._an.getByteTimeDomainData(e._buf); var sum = 0; for (var k = 0; k < e._buf.length; k++){ var d = (e._buf[k] - 128) / 128; sum += d * d; }
+          var rms = Math.sqrt(sum / e._buf.length); var lvl = Math.max(0, Math.min(1, (rms - 0.01) * 6));   // gate hiss + gain to a visible 0..1
+          e._level = e._level * 0.5 + lvl * 0.5;
+          if (_onLevel) try { _onLevel(id, e._level); } catch (ex) {} } }
     }
 
     function links(){ var n = 0; for (var k in pcs) n++; return n; }
     function stop(){ for (var id in pcs) closePc(id); if (masked){ try { masked.dispose(); } catch(_){} masked = null; } if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } voiceOn = false; }
 
-    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; }, setPeerGain: function(pid, v){ var pc = pcs[pid]; if (pc && pc._vol) pc._vol.gain.value = Math.max(0, Math.min(1, +v)); } };
+    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; }, setPeerGain: function(pid, v){ var pc = pcs[pid]; if (pc && pc._vol) pc._vol.gain.value = Math.max(0, Math.min(1, +v)); },
+      level: function(pid){ var pc = pcs[pid]; return pc ? (pc._level || 0) : 0; }, onLevel: function(fn){ _onLevel = fn; } };
   }
 
   var API = { mount: mount, isVoiceMsg: isVoiceMsg };

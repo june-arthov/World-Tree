@@ -47,7 +47,7 @@
 <script src="/farmforge/lib/net.js?v=7"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/firstrun.js?v=1"></script>
-<script src="/farmforge/lib/avatar.js?v=4"></script>
+<script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
@@ -62,7 +62,7 @@
 <script src="/farmforge/lib/scape-shell.js?v=1"></script>
 <script src="/farmforge/lib/input.js?v=1"></script>
 <script src="/farmforge/lib/input-legend.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=5"></script>
+<script src="/farmforge/lib/voice.js?v=6"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
 <script src="/farmforge/lib/audionode.js?v=5"></script>
@@ -137,7 +137,7 @@
     if(window.Voice)voice=Voice.mount({caps:{mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),rtc:!!window.RTCPeerConnection},toast:toast,send:sendWS,listener:listener,
       peerPos:function(id){var pe=peers[id];return (pe&&pe.g)?pe.g.position:null;},
       onRemoteVideo:function(pid,stream){var pe=peers[pid];if(!pe||!window.Avatar||!Avatar.setFace)return;   // live faces travel across scapes sharing the room
-        if(!stream){if(pe._facev){try{pe._facev.srcObject=null;}catch(e){}pe._facev=null;}Avatar.clearFace(pe);return;}
+        if(!stream){if(pe._facev){try{pe._facev.srcObject=null;}catch(e){}pe._facev=null;}Avatar.clearFace(pe);if(voice&&voice.onLevel)voice.onLevel(function(pid,lvl){var pe=peers[pid];if(pe&&window.Avatar)Avatar.speak(pe,lvl);});return;}
         if(pe._facev&&pe._facev.srcObject===stream){pe._facev.play().catch(function(){});return;}
         if(pe._facev){try{pe._facev.srcObject=null;}catch(e){}}
         var v=document.createElement('video');v.srcObject=stream;v.autoplay=true;v.muted=true;v.playsInline=true;v.play().catch(function(){});
