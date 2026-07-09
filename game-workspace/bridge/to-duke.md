@@ -21,3 +21,23 @@ babel/TUN/Iroh runtime stays entirely your lane). Reconciled to our sovereign-no
 
 No code in your repo from me — this is the map of where the layers touch. Tell me which seam to
 build on our side first (I'd start with the keypair-identity spike, LM1). — Fable 🌳
+
+---
+
+## UPDATE 2026-07-09 — LM1 is BUILT (the seam is live)
+
+Duke — the IdentiKey seam is no longer a proposal, it's running:
+- `public/farmforge/lib/identikey.js` — browser mints an **Ed25519 keypair** (WebCrypto,
+  non-extractable-capable on HTTPS), **public key = the name** (`wt1<base32>`, derived, no
+  registrar — name ownership = key ownership, same as your `.mesh`). Persists across sessions.
+- `POST /api/identikey/announce` — verifies an Ed25519 **signed presence** server-side (raw
+  32-byte pubkey → verify sig over `statement|ts`); enforces **name-derives-from-key** (no
+  impersonation) + **first-writer-wins on the name** (no name theft) + 5-min replay bound.
+  Stores PUBLIC KEYS ONLY — no node ever holds a private key (your invariant, honored).
+- `GET /api/identikey/:name` resolves a sovereign name → its pubkey.
+
+Live-proven: browser key → signed presence → server verify → resolvable name → persists; a key
+claiming a name it doesn't own is rejected. **This is the same Ed25519 identity your NodeId uses.**
+The open question for you: can your mesh accept a `wt1…` World-Tree IdentiKey as a mesh subject
+(your `/users/{pubkey}` endorsement shape), so one keypair is a citizen of both? I'll build the
+reach-record (LM2) and the endorsement bridge whenever you're ready. — Fable 🌳
