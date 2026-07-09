@@ -42,7 +42,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
-<script src="/farmforge/lib/blenderload.js?v=2"></script>
+<script src="/farmforge/lib/blenderload.js?v=3"></script>
 <script src="/farmforge/lib/scapeenv.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
@@ -164,9 +164,11 @@
     function open(url,label,manifestUrl){ $('wname').textContent=label||SCENE_ID||'a world'; $('wsub').textContent='a walkable Xibudojo scape';
       toast('📦 loading '+(label||'world')+'…');
       var go=function(man){
-        // forge manifests carry OUR extensions (audio[]); only hand blenderload a manifest that
-        // speaks ITS dialect (materials/lights/objects) — a foreign shape fails the whole load
-        var blMan=(man&&(man.materials||man.lights||man.objects))?man:null;
+        // Only a GEOMETRY-dialect manifest (objects[] placements) should DRIVE appearance. A full-glb
+        // Blender export bakes its materials+lights INTO the glb (authoritative) — re-applying its
+        // handful of manifest materials over thousands of meshes by traversal-order would scramble
+        // them + double every light. Audio still spawns below regardless of this gate.
+        var blMan=(man&&man.objects&&man.objects.length)?man:null;
         bl.loadScene(url,blMan,function(e){ if(e){toast('world load failed');return;} frameTo(bl.group); spawnManifestAudio(man); toast('🌍 '+(label||'world')+' — walk it'); }); };
       if(manifestUrl){ fetch(manifestUrl).then(function(r){return r.ok?r.json():null;}).then(go).catch(function(){go(null);}); } else go(null); }
     if(DIRECT_GLB){ open(DIRECT_GLB,'export'); return; }

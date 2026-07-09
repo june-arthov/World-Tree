@@ -143,14 +143,21 @@
       }, undefined, function (e) { toast('GLB load failed: ' + (e && e.message || e)); if (cb) cb(e); });
     }
 
-    function loadScene(glbUrl, manifestUrl, cb) {
-      if (!manifestUrl) { loadGLB(glbUrl, null, cb); return; }
-      fetch(manifestUrl).then(function (r) { return r.json(); }).then(function (manifest) {
-        var v = validateManifest(manifest);
+    function loadScene(glbUrl, manifest, cb) {
+      if (!manifest) { loadGLB(glbUrl, null, cb); return; }
+      var apply = function (m) {
+        var v = validateManifest(m);
         if (!v.ok) { toast('⚠ manifest issues: ' + v.errors.join(', ')); }
-        addLights(manifest.lights);
-        loadGLB(glbUrl, manifest, cb);
-      }).catch(function (e) { toast('manifest load failed'); if (cb) cb(e); });
+        addLights(m.lights);
+        loadGLB(glbUrl, m, cb);
+      };
+      // 2nd arg may be a manifest URL (string, fetched here) OR an already-parsed manifest object.
+      // The /worlds viewer pre-fetches the manifest (for audio[]) then hands us the OBJECT — the old
+      // code fetch()'d it as a URL ("[object Object]" → 404 → silent black-screen for any
+      // manifest-bearing scene). Accept both.
+      if (typeof manifest === 'string') {
+        fetch(manifest).then(function (r) { return r.json(); }).then(apply).catch(function (e) { toast('manifest load failed'); if (cb) cb(e); });
+      } else { apply(manifest); }
     }
 
     function getObject(n) { return byName[n] || null; }
