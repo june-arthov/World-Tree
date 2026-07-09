@@ -86,7 +86,7 @@ const ALLOWED_WS_TYPES = new Set([
   'chat-message', 'update-tasks', 'server-action',
   'join-room', 'leave-room',
   'player-move', 'player-emote', 'room-chat',
-  'room-object-sync', 'room-object-claim', 'room-object-release',
+  'room-object-sync', 'room-object-claim', 'room-object-release', 'consent',
   'dream-transfer', 'object-own',
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
   'room-hdri-set',
