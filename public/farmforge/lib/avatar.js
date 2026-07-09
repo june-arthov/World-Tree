@@ -29,10 +29,50 @@
     return { g:g, head:head, handPools:handPools, label:label, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null };
   }
 
+  // K2 replication contract, receiver half: SNAPSHOT INTERPOLATION (Gaffer/DIS lineage).
+  // We render remote peers ~150ms in the PAST, lerping between BUFFERED observed poses instead of
+  // exponentially chasing the newest one — this is what kills the jitter/snapping class for good.
+  // Observation-based: interpPeer watches p.tp for changes and buffers them itself, so every scape
+  // gets the upgrade with ZERO scape edits (movePeer keeps writing tp exactly as before).
+  var DELAY = 150;   // ms in the past — 2-3 packets of headroom at our 60ms cadence
+  // pure: sample a pose buffer at time t (lerp between straddling states; clamp at the edges)
+  function samplePose(buf, t){
+    if (!buf || !buf.length) return null;
+    if (t <= buf[0].t) return buf[0];
+    var last = buf[buf.length - 1];
+    if (t >= last.t) return last;
+    for (var i = buf.length - 2; i >= 0; i--){
+      var a = buf[i], b = buf[i + 1];
+      if (t >= a.t && t <= b.t){
+        var f = (t - a.t) / Math.max(1, b.t - a.t);
+        var ry = a.ry + shortAngle(b.ry - a.ry) * f;
+        return { t: t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, ry: ry };
+      }
+    }
+    return last;
+  }
+  function shortAngle(d){ while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+
   // interpolate one peer's pose + hands toward targets (call each frame for visible peers)
   function interpPeer(p, dt){
     var k = Math.min(1, dt*7);
-    p.g.position.lerp(p.tp, k); p.g.rotation.y += (p.tRotY - p.g.rotation.y)*k;
+    // buffer any NEW observed target (change-detected — no scape needs to call anything)
+    var tp = p.tp;
+    if (!p._pb) { p._pb = []; p._pbx = NaN; }
+    if (tp.x !== p._pbx || tp.y !== p._pby || tp.z !== p._pbz || p.tRotY !== p._pbr){
+      p._pbx = tp.x; p._pby = tp.y; p._pbz = tp.z; p._pbr = p.tRotY;
+      p._pb.push({ t: Date.now(), x: tp.x, y: tp.y, z: tp.z, ry: p.tRotY });
+      if (p._pb.length > 6) p._pb.shift();
+    }
+    var sm = (p._pb.length >= 2) ? samplePose(p._pb, Date.now() - DELAY) : null;
+    if (sm){
+      // buffered path: glide through history (still slightly eased to absorb sample steps)
+      var k2 = Math.min(1, dt*14);
+      p.g.position.x += (sm.x - p.g.position.x)*k2; p.g.position.y += (sm.y - p.g.position.y)*k2; p.g.position.z += (sm.z - p.g.position.z)*k2;
+      p.g.rotation.y += shortAngle(sm.ry - p.g.rotation.y)*k2;
+    } else {
+      p.g.position.lerp(p.tp, k); p.g.rotation.y += (p.tRotY - p.g.rotation.y)*k;
+    }
     if(p.head) p.head.rotation.x += ((p.tPitch||0) - p.head.rotation.x)*k;
     if(p.handPools && p.th){ for(var hh=0;hh<2;hh++){ var pts=p.th[hh], pool=p.handPools[hh]; if(!pool) continue;
       for(var j=0;j<pool.length;j++){ var pt=pts&&pts[j]; if(pt){ pool[j].visible=true; pool[j].position.set(pt[0], pt[1]+(p.head?0.1:0), pt[2]); } else pool[j].visible=false; } } }
@@ -60,6 +100,6 @@
     if(p.head) p.head.visible = true; if(p.label) p.label.position.set(0, .5, 0);
   }
 
-  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, setFace:setFace, clearFace:clearFace };
+  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, samplePose:samplePose, setFace:setFace, clearFace:clearFace };
   if(typeof module!=='undefined' && module.exports) module.exports = API; else root.Avatar = API;
 })(typeof window!=='undefined' ? window : globalThis);

@@ -360,7 +360,10 @@ module.exports = function handleConnection(ws, req, ctx) {
             heldObj = { id: oid, pos: { x: P.x, y: P.y, z: P.z }, rot: (R && Number.isFinite(R.y)) ? { y: R.y } : null };
           }
         }
-        broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null, obj: heldObj }, ws);
+        // K2: relay seq (monotonic, receivers drop reorders) + velocity (finite-gated, for extrapolation)
+        const _sq = (typeof data.seq === 'number' && Number.isFinite(data.seq)) ? data.seq : null;
+        const _vl = (data.vel && Number.isFinite(data.vel.x) && Number.isFinite(data.vel.y) && Number.isFinite(data.vel.z)) ? { x: data.vel.x, y: data.vel.y, z: data.vel.z } : null;
+        broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null, obj: heldObj, seq: _sq, vel: _vl }, ws);
       }
 
       // Room chat

@@ -23,6 +23,7 @@ test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async ()
   assert.deepStrictEqual(Net.buildEmote('wave'), MP.buildEmote('wave'));
   assert.deepStrictEqual(Net.buildDreamPickup('seed1'), MP.buildDreamPickup('seed1'));
   assert.deepStrictEqual(Net.buildOwn('offer', 'o1', 'peer2'), MP.buildOwn('offer', 'o1', 'peer2'));   // CA co-action
+  assert.deepStrictEqual(Net.buildMove({ position: { x: 1, y: 0, z: 2 }, rotation: { y: 1 }, animState: 's' }), MP.buildMove({ position: { x: 1, y: 0, z: 2 }, rotation: { y: 1 }, animState: 's' }));   // K2: seq stamped identically
 
   // inbound parse — every server message type normalizes identically
   const inbound = [
@@ -30,6 +31,7 @@ test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async ()
     { type: 'room-joined', yourId: 'me', players: [{ id: 'a', name: 'A' }] },
     { type: 'player-join', player: { id: 'b', name: 'B' } },
     { type: 'player-leave', playerId: 'b' },
+    { type: 'player-move', playerId: 'a', position: { x: 1 }, rotation: { y: 2 }, animState: 's', xr: null, seq: 7, vel: { x: 0.5, y: 0, z: -1 } },
     { type: 'player-move', playerId: 'a', position: { x: 1 }, rotation: { y: 2 }, animState: 's', xr: null },
     { type: 'room-chat', playerId: 'a', playerName: 'A', text: 'hi', timestamp: 5 },
     { type: 'room-object-sync', action: 'move', objectData: {}, seq: 3, playerId: 'a' },
