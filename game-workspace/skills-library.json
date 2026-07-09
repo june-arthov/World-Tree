@@ -1,0 +1,93 @@
+{
+  "audio-garden": {
+    "name": "audio-garden",
+    "description": "the exploration garden: hall+cave reverb zones, a looping grabbable sound-stone, a wave wall — the plan-63/65 demo as one castable skill",
+    "steps": [
+      {
+        "verb": "scene.spawn",
+        "params": {
+          "room": "$room",
+          "object": {
+            "id": "garden-$n-hall",
+            "kind": "audiozone",
+            "scape": "$scape",
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "radius": 7,
+            "preset": "hall",
+            "priority": 0
+          }
+        }
+      },
+      {
+        "verb": "scene.spawn",
+        "params": {
+          "room": "$room",
+          "object": {
+            "id": "garden-$n-cave",
+            "kind": "audiozone",
+            "scape": "$scape",
+            "position": {
+              "x": -10,
+              "y": 0,
+              "z": -8
+            },
+            "radius": 5,
+            "preset": "cave",
+            "priority": 1
+          }
+        }
+      },
+      {
+        "verb": "scene.spawn",
+        "params": {
+          "room": "$room",
+          "object": {
+            "id": "garden-$n-stone",
+            "kind": "audionode",
+            "scape": "$scape",
+            "url": "/dropzone/test-tone.wav",
+            "position": {
+              "x": 8,
+              "y": 0.7,
+              "z": -6
+            },
+            "loop": true,
+            "volume": 0.25
+          }
+        }
+      },
+      {
+        "verb": "scene.spawn",
+        "params": {
+          "room": "$room",
+          "object": {
+            "id": "garden-$n-wall",
+            "kind": "vizwave",
+            "scape": "$scape",
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": -11
+            }
+          }
+        }
+      },
+      {
+        "verb": "say",
+        "params": {
+          "room": "$room",
+          "text": "🎧 an audio garden has been cast here — grab the glowing stone, walk the zones",
+          "as": "Skill: audio-garden"
+        }
+      }
+    ],
+    "by": "Fable",
+    "savedAt": "2026-07-09T08:41:12.888Z",
+    "casts": 1,
+    "v": 1
+  }
+}
