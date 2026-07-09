@@ -22,12 +22,12 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hud"><span class="t">◈ SKYGRAPH 3D</span><span class="v">FOLDER-VR OS</span><span class="sep">·</span><span id="crumb"></span><a class="two" href="/skygraph/">2D ↗</a></div>
+<div id="hud"><span class="t">◈ SKYGRAPH 3D</span><span class="v">FOLDER-VR OS</span><span class="sep">·</span><span id="crumb"></span><span class="cb" id="treeBtn" title="the vertical World-Tree — roots below, trunk rising, canopy above, tributaries flowing in">🌳 tree</span><a class="two" href="/skygraph/">2D ↗</a></div>
 <div id="tip"></div>
 <div id="legend"><b>drag</b> orbit · <b>wheel</b> zoom · <b>click a folder</b> to enter<br><span style="color:#6fd8ff">●</span> wish-seed · <span style="color:#9effa0">●</span> folder/built · <span style="color:#ffd86a">●</span> learned · <span style="color:#c08bff">●</span> realm</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/foldergraph-core.js?v=1"></script>
-<script src="/farmforge/lib/nodegraph.js?v=1"></script>
+<script src="/farmforge/lib/nodegraph.js?v=2"></script>
 <script src="/farmforge/lib/net.js?v=7"></script>
 <script src="/farmforge/lib/avatar.js?v=4"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
@@ -53,12 +53,44 @@
   }
   function place(){ camera.position.set(tgt.x+rad*Math.cos(pitch)*Math.sin(yaw), tgt.y+rad*Math.sin(pitch), tgt.z+rad*Math.cos(pitch)*Math.cos(yaw)); camera.lookAt(tgt); }
   function crumb(){ var c=$('crumb'); var h='<span class="cb" data-i="-1">🌳 realms</span>'; stack.forEach(function(s,i){h+=' <span class="sep">/</span> <span class="cb" data-i="'+i+'">'+String(s.label).replace(/[<>&]/g,'')+'</span>';});
-    c.innerHTML=h; Array.prototype.forEach.call(c.querySelectorAll('.cb'),function(el){el.onclick=function(){var i=+el.getAttribute('data-i');stack=stack.slice(0,i+1);render(i<0?null:stack[i].id);};}); }
+    c.innerHTML=h; Array.prototype.forEach.call(c.querySelectorAll('.cb'),function(el){el.onclick=function(){var i=+el.getAttribute('data-i');stack=stack.slice(0,i+1);if(i<0){tgt.set(0,0,0);place();}render(i<0?null:(stack[i].id==='tree'?null:stack[i].id));};}); }
   function render(folderId){ var mem=FolderGraph.members(FULL.nodes,folderId); ng.setData({nodes:toRender(mem),links:[]}); crumb();
     currentFolder=folderId||'root';                        // presence is per-folder: re-scope who I can see
     var here=0; for(var id in peers){peers[id].g.visible=(peers[id].scene===currentFolder); if(peers[id].g.visible)here++;}
     tip((folderId?(mem.length+' here'):(mem.length+' realms; click one to enter'))+(here?(' · 👥 '+here+' with you'):'')); }
   function enter(node){ if(!node)return; if(/^realm:/.test(node.id)||node.__state==='folder'){ stack.push({id:node.id,label:node.label}); render(node.id); } else tip(node.label); }
+
+  // ── 🌳 plan 66 T4: THE VERTICAL TREE — the mind-map that IS a tree ──
+  function ring(items,h,rr,cat,cap){ var out=[]; items.slice(0,cap||12).forEach(function(it,i){ var a=i/Math.min(items.length,cap||12)*Math.PI*2;
+    out.push({ id:it.id, label:(it.label||it.text||it.id||'').slice(0,18), cat:cat, status:it.flow!=null?'live':'', cx:0.5+Math.cos(a)*rr, cy:0.5+Math.sin(a)*rr, r:12, h:h+(i%3)*0.12 }); }); return out; }
+  function showTree(){ tip('🌳 growing the vertical tree…');
+    fetch('/api/tree').then(function(r){return r.json();}).then(function(d){
+      var T=d.tree, nodes=[], links=[];
+      // roots BELOW the ground plane
+      nodes=nodes.concat(ring(T.roots,-1.1,0.16,'system',6));
+      // the trunk — a rising column of the load-bearing organs
+      T.trunk.forEach(function(t,i){ nodes.push({id:t.id,label:t.label.slice(0,18),cat:'lane',type:'hub',cx:0.5,cy:0.5,r:20,h:0.7+i*0.75}); });
+      // rings circle the trunk (the memory in the wood)
+      nodes=nodes.concat(ring(T.rings,2.1,0.075,'frame',10));
+      // seeds rest on the ground, waiting
+      nodes=nodes.concat(ring(T.seeds,0.28,0.30,'scape',10));
+      // fruits hang low in the canopy; leaves catch light above; canopy crowns it
+      nodes=nodes.concat(ring(T.fruits,3.9,0.20,'frame',8));
+      nodes=nodes.concat(ring(T.leaves,4.5,0.36,'scape',14));
+      nodes=nodes.concat(ring(T.canopy,5.2,0.28,'system',12));
+      // tributaries flow IN from far ground — pulse lights travel toward the roots
+      var firstRoot=(T.roots[0]||{}).id;
+      T.tributaries.forEach(function(tb,i){ var a=i/T.tributaries.length*Math.PI*2;
+        nodes.push({id:tb.id,label:tb.label.slice(0,18),cat:'poem',status:'live',cx:0.5+Math.cos(a)*0.46,cy:0.5+Math.sin(a)*0.46,r:12+Math.min(8,Math.round(Math.log2(1+tb.flow))*2),h:0.15});
+        if(firstRoot)links.push([tb.id,firstRoot,'f','flows']); });
+      // the spine: roots -> trunk base -> ... -> trunk top -> canopy
+      if(firstRoot&&T.trunk[0])links.push([firstRoot,T.trunk[0].id,'','spine']);
+      for(var i=0;i<T.trunk.length-1;i++)links.push([T.trunk[i].id,T.trunk[i+1].id,'f','sap']);
+      var top=T.trunk[T.trunk.length-1]; if(top)T.canopy.slice(0,12).forEach(function(c){links.push([top.id,c.id,'','crown']);});
+      ng.setData({nodes:nodes,links:links});
+      stack=[{id:'tree',label:'🌳 the tree'}]; crumb(); rad=Math.max(rad,17); pitch=Math.min(pitch,0.35); tgt.set(0,2.4,0); place();
+      tip('🌳 '+d.counts.seeds+' seeds resting · '+d.counts.leaves+' leaves in the light · '+d.counts.rings+' rings in the wood · '+d.counts.fruits+' fruits · tributaries flowing in');
+    }).catch(function(){tip('the tree is unreachable');}); }
 
   function init(){
     renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
@@ -73,6 +105,7 @@
     if(window.ScapeCheck)ScapeCheck.mount({label:'skygraph3d',getInfo:function(){return renderer.info;},isPresenting:function(){return renderer.xr&&renderer.xr.isPresenting;},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var k,n=0;for(k in peers)if(peers[k].g.visible)n++;return n;},toast:function(){}});
     if(window.ControllerIndicators)cind=ControllerIndicators.mount(THREE,{renderer:renderer,toast:function(){}});
     bind(); clock=new THREE.Clock();
+    var tb=$('treeBtn'); if(tb)tb.onclick=showTree;
     fetch('/api/foldergraph',{cache:'no-store'}).then(function(r){return r.json();}).then(function(g){ FULL={nodes:g.nodes||[],links:g.links||[]}; render(null); }).catch(function(){tip('folder graph unreachable');});
     loop();
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});

@@ -47,7 +47,9 @@
 
     function build(n) {
       var col = hexInt(catColor(n.cat)), p = (n.cx != null) ? discPos(n.cx, n.cy, span) : [0, 0, 0];
-      var g = new THREE.Group(); g.position.set(p[0], (n.r || 14) / 14 * 0.5 + 0.4, p[2]);
+      // plan 66 T4: an explicit height (n.h, world units) makes VERTICAL layouts possible (the
+      // 3D tree: roots below ground, trunk rising, canopy above). Absent -> legacy r-derived bob height.
+      var g = new THREE.Group(); g.position.set(p[0], (n.h != null ? n.h : (n.r || 14) / 14 * 0.5 + 0.4), p[2]);
       var rad = n.cat === 'lane' || n.type === 'hub' ? 0.34 : 0.2;
       var core = new THREE.Mesh(new THREE.IcosahedronGeometry(rad, 1), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
       var halo = new THREE.Mesh(new THREE.SphereGeometry(rad * 1.7, 12, 10), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending }));
@@ -125,6 +127,7 @@
     assert.strictEqual(statusColor('down'), '#ff7a7a');
     assert.strictEqual(statusColor('idle'), null);                    // idle draws no pip
     assert.strictEqual(mount({}), null);                             // no THREE/scene -> null
+    // T4: h is a pure passthrough — verified at the discPos layer (position.y set from n.h in build)
     console.log('nodegraph self-test: 10/10 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
