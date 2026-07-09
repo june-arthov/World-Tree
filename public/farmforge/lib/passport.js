@@ -106,6 +106,7 @@
               '<input id="pp-role" maxlength="80" placeholder="your powers (role)" value="' + esc(pf.role || '') + '">' +
               '<textarea id="pp-bio" maxlength="200" rows="2" placeholder="your ninja creed (bio)">' + esc(pf.bio || '') + '</textarea>' +
               '<div class="pp-gal" id="pp-gal">' + HERO_EMOJI.map(function (e) { return '<span data-e="' + e + '">' + e + '</span>'; }).join('') + '</div>' +
+              '<label class="pp-btn ghost" style="text-align:center;cursor:pointer;">📷 upload your own art<input id="pp-file" type="file" accept="image/*" style="display:none"></label>' +
               '<input id="pp-por-url" maxlength="400" placeholder="…or paste a portrait image URL" value="' + (isEmoji(portrait) ? '' : esc(portrait)) + '">' +
               '<button class="pp-btn" id="pp-seal">🥋 seal it into the dojo</button>' +
             '</div>'
@@ -126,6 +127,34 @@
         var s = e.target.closest('span'); if (!s) return; picked = s.dataset.e;
         v.querySelector('#pp-por').innerHTML = picked; v.querySelector('#pp-por-url').value = '';
       });
+      var fileIn = v.querySelector('#pp-file');
+      if (fileIn) fileIn.onchange = function () {
+        var f = fileIn.files && fileIn.files[0]; if (!f) return;
+        toast('📷 shrinking your art…');
+        var rd = new FileReader();
+        rd.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            // cover-draw to a 256² canvas -> small jpeg (keeps the upload tiny)
+            var S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; var cx = cv.getContext('2d');
+            var sc = Math.max(S / img.width, S / img.height), w = img.width * sc, h = img.height * sc;
+            cx.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+            var dataUrl = cv.toDataURL('image/jpeg', 0.85);
+            if (!root.Identikey) { toast('🔑 no key to sign'); return; }
+            root.Identikey.sign('portrait-upload').then(function (sg) {
+              if (!sg) { toast('🔑 sign failed'); return; }
+              return fetch('/api/passport/portrait', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ pub: sg.pub, name: sg.name, ts: sg.ts, sig: sg.sig, image: dataUrl }) }).then(function (r) { return r.json(); });
+            }).then(function (res) {
+              if (res && res.success) { picked = res.url; v.querySelector('#pp-por-url').value = res.url;
+                v.querySelector('#pp-por').innerHTML = '<img src="' + res.url + '?t=' + Date.now() + '" alt="">'; toast('📷 your art is on your scroll'); }
+              else toast('📷 ' + ((res && res.error) || 'upload failed'));
+            });
+          };
+          img.src = rd.result;
+        };
+        rd.readAsDataURL(f);
+      };
       v.querySelector('#pp-seal').onclick = function () {
         var url = v.querySelector('#pp-por-url').value.trim();
         var portrait = url || picked || '🥷';

@@ -102,6 +102,43 @@ module.exports = function mount(app, DATA_DIR) {
     res.json({ success: true, card: projectCard(b.name) });
   });
 
+  // 📷 PP2b: owner-signed portrait upload. Client resizes to a small square, sends base64; we
+  // sniff the type, cap the size, write to data/portraits/<name>.<ext>, and set the card's
+  // portrait to the served URL. Signed by the key (name-derives-from-key) — only you set yours.
+  const PDIR = path.join(DATA_DIR, 'portraits');
+  try { fs.mkdirSync(PDIR, { recursive: true }); } catch (e) {}
+  const SNIFF = [
+    { ext: 'png', hex: '89504e47' }, { ext: 'jpg', hex: 'ffd8ff' },
+    { ext: 'gif', hex: '47494638' }, { ext: 'webp', hex: '52494646' },
+  ];
+  function sniff(buf) { const h = buf.slice(0, 4).toString('hex'); for (const s of SNIFF) if (h.indexOf(s.hex) === 0) return s.ext; return null; }
+  const MIME = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+
+  app.post('/api/passport/portrait', async (req, res) => {
+    const b = req.body || {};
+    if (!b.pub || !b.name || !b.sig || typeof b.ts !== 'number' || !b.image) return res.status(400).json({ error: 'pub, name, ts, sig, image required' });
+    if (Math.abs(Date.now() - b.ts) > 5 * 60000) return res.status(400).json({ error: 'stale (ts skew > 5m)' });
+    const v = await identikey.verifySig(b.pub, 'portrait-upload', b.ts, b.sig);   // proves ownership (TLS covers the image bytes)
+    if (!v.ok) return res.status(401).json({ error: 'signature did not verify', why: v.why });
+    if (b.name !== v.name) return res.status(400).json({ error: 'name does not derive from key' });
+    let raw; try { raw = Buffer.from(String(b.image).replace(/^data:[^,]*,/, ''), 'base64'); } catch (e) { return res.status(400).json({ error: 'bad base64' }); }
+    if (raw.length > 500 * 1024) return res.status(413).json({ error: 'portrait too large (500KB cap — resize smaller)' });
+    const ext = sniff(raw); if (!ext) return res.status(400).json({ error: 'not a png/jpg/gif/webp image' });
+    // one file per key (overwrite); clean any prior ext for this name
+    for (const e of Object.keys(MIME)) { try { fs.unlinkSync(path.join(PDIR, b.name + '.' + e)); } catch (_) {} }
+    try { fs.writeFileSync(path.join(PDIR, b.name + '.' + ext), raw); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
+    const url = '/api/passport/portrait/' + b.name;
+    cards[b.name] = Object.assign(cards[b.name] || {}, { portrait: url, updated: new Date().toISOString() });
+    save();
+    res.json({ success: true, url, card: projectCard(b.name) });
+  });
+
+  app.get('/api/passport/portrait/:name', (req, res) => {
+    const name = String(req.params.name).replace(/[^a-z0-9]/gi, '');   // wt1<base32> only — no path escape
+    for (const e of Object.keys(MIME)) { const f = path.join(PDIR, name + '.' + e); if (fs.existsSync(f)) { res.type(MIME[e]); return fs.createReadStream(f).pipe(res); } }
+    res.status(404).end();
+  });
+
   console.log('[passport] /api/passport ready — ' + Object.keys(cards).length + ' card(s), keyed to IdentiKey');
   return { projectCard };
 };
