@@ -18,6 +18,10 @@
  */
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const CONVERT_TMP = path.join(os.tmpdir(), 'forge-convert');
+try { fs.mkdirSync(CONVERT_TMP, { recursive: true }); } catch (e) {}
 
 const SCENES_DIR = '/var/www/scenes';
 const MAX_JOBS = 200;         // ring buffer
@@ -90,6 +94,29 @@ module.exports = function mount(app) {
         return Object.assign({ sceneId: id, path: file.replace(SCENES_DIR, '/scenes') }, info);
       },
     },
+    'convert': {
+      desc: 'Convert an uploaded .blend to a walkable .glb via the Docker Blender (MX1b). Intake: POST /api/forge/convert (multipart "blend"). Result: a glb URL + a /worlds/?glb=… walk link.',
+      params: { blendPath: 'string (server temp path from /api/forge/convert)', name: 'string (optional)' },
+      available: () => true,
+      run: async (p, setProgress) => {
+        // blendPath must live in our temp dir — never trust an arbitrary path (arbitrary-file read as root)
+        const bp = String(p.blendPath || '');
+        if (!bp.startsWith(CONVERT_TMP + path.sep) || bp.indexOf('..') >= 0 || !bp.endsWith('.blend')) throw new Error('bad blendPath');
+        if (!fs.existsSync(bp)) throw new Error('blend not found (expired?)');
+        setProgress(0.15);
+        let convertBlend;
+        try { convertBlend = require('./bleevr-bridge').convertBlend; } catch (e) {}
+        if (typeof convertBlend !== 'function') throw new Error('converter unavailable');
+        const buf = fs.readFileSync(bp);
+        setProgress(0.3);
+        const result = await new Promise((resolve, reject) => {
+          convertBlend(buf, safeSceneId(p.name) || 'model', { format: 'glb' }, (err, r) => err ? reject(err) : resolve(r));
+        });
+        try { fs.unlinkSync(bp); } catch (e) {}
+        setProgress(0.95);
+        return { url: result.url, walk: '/worlds/?glb=' + encodeURIComponent(result.url), size: result.size, stats: result.stats };
+      },
+    },
   };
 
   function makeJob(type, params) {
@@ -127,6 +154,25 @@ module.exports = function mount(app) {
       }
     }
   }
+
+  // ── convert intake (MX1b): multipart .blend -> temp file -> enqueue a convert job ──
+  let _upload = null;
+  try { const multer = require('multer'); _upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 120 * 1024 * 1024 } }); } catch (e) {}
+  if (_upload) app.post('/api/forge/convert', _upload.single('blend'), (req, res) => {
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').split(',')[0].trim();
+    const now = Date.now();
+    const bucket = (rate[ip] = (rate[ip] || []).filter((t) => now - t < 3600e3));
+    if (bucket.length >= 30) return res.status(429).json({ error: 'convert rate limit: 30/hour' });
+    if (!req.file) return res.status(400).json({ error: 'no .blend uploaded (field "blend")' });
+    const ext = (req.file.originalname || '').split('.').pop().toLowerCase();
+    if (ext !== 'blend') return res.status(400).json({ error: 'only .blend files (got .' + ext + ')' });
+    const bp = path.join(CONVERT_TMP, crypto.randomBytes(8).toString('hex') + '.blend');
+    try { fs.writeFileSync(bp, req.file.buffer); } catch (e) { return res.status(500).json({ error: 'temp write failed' }); }
+    bucket.push(now); prune();
+    const job = makeJob('convert', { blendPath: bp, name: (req.file.originalname || 'model').replace(/\.blend$/i, '') });
+    setImmediate(pump);
+    res.json({ success: true, jobId: job.id, status: job.status, poll: '/api/forge/jobs/' + job.id });
+  });
 
   // ── routes ────────────────────────────────────────────────────────────────
   app.get('/api/forge/jobs-types', (req, res) => {

@@ -94,37 +94,25 @@ function convertBlend(fileBuffer, originalName, opts, callback) {
     '# Open the .blend file',
     'bpy.ops.wm.open_mainfile(filepath="' + inputPath.replace(/\\/g, '\\\\') + '")',
     '',
-    '# Select all objects',
-    'bpy.ops.object.select_all(action="SELECT")',
+    '# Select all objects via the data API (operators need a UI context that -b lacks)',
+    'for _o in bpy.context.scene.objects:',
+    '    try: _o.select_set(True)',
+    '    except Exception: pass',
     '',
-    '# Export as glTF',
+    '# Export as glTF — a version-robust arg set verified on Blender 5.1.2 (the old maximalist',
+    '# list had params removed/renamed in 5.x and threw at the export call).',
     'bpy.ops.export_scene.gltf(',
     '  filepath="' + outputPath.replace(/\\/g, '\\\\') + '",',
     '  export_format="' + format.toUpperCase() + '",',
+    '  use_selection=False,',
     '  export_apply=True,',
-    '  export_image_format="JPEG",',
-    '  export_texcoords=True,',
-    '  export_normals=True,',
-    '  export_tangents=True,',
     '  export_materials="EXPORT",',
-    '  export_colors=True,',
-    '  use_mesh_edges=False,',
-    '  use_mesh_vertices=False,',
     '  export_cameras=True,',
     '  export_lights=True,',
     '  export_animations=True,',
-    '  export_force_sampling=True,',
-    '  export_frame_range=True,',
-    '  export_frame_step=1,',
-    '  export_skins=True,',
-    '  export_morph=True,',
-    '  export_morph_normal=True,',
-    '  export_morph_tangent=True,',
+    '  export_yup=True,',
     '  export_draco_mesh_compression_enable=' + (optimize ? 'True' : 'False') + ',',
     '  export_draco_mesh_compression_level=6,',
-    '  export_draco_position_quantization=14,',
-    '  export_draco_normal_quantization=10,',
-    '  export_draco_texcoord_quantization=12,',
     ')',
     '',
     'print("BLEEVR_EXPORT_OK")',
@@ -138,8 +126,12 @@ function convertBlend(fileBuffer, originalName, opts, callback) {
     return callback(new Error('Failed to write export script: ' + e.message));
   }
 
-  // Copy files to container-accessible location (use docker cp)
+  // Copy files to container-accessible location (use docker cp).
+  // The container needs the temp dir to exist first — docker cp won't create it (this bug made
+  // every convert fail with "Could not find the file <TEMP_DIR> in container"). TEMP_DIR is our
+  // own os.tmpdir()-derived constant (no user input), safe to interpolate.
   try {
+    execSync('docker exec ' + BLENDER_CONTAINER + ' mkdir -p "' + TEMP_DIR + '"', { timeout: 5000 });
     execSync('docker cp "' + inputPath + '" ' + BLENDER_CONTAINER + ':"' + inputPath + '"', { timeout: 5000 });
     execSync('docker cp "' + scriptPath + '" ' + BLENDER_CONTAINER + ':"' + scriptPath + '"', { timeout: 5000 });
   } catch(e) {
@@ -330,3 +322,5 @@ module.exports = function(app, uploadMiddleware) {
 
   console.log('[BLEEVR] Bridge routes registered — /api/bleevr/health, /api/bleevr/bridge-status, /api/bleevr/convert');
 };
+
+module.exports.convertBlend = convertBlend;
