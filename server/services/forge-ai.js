@@ -1,0 +1,95 @@
+'use strict';
+/* forge-ai.js — FC1 (rnd/FORGE-COPILOT-XR-AUDIO.md): the Forge Copilot brain.
+ *
+ * POST /api/forge/ai { prompt, scene } -> { reply, actions[] }. A 3D scene-building assistant:
+ * given the user's request + a summary of the current forge scene, it returns a short spoken reply
+ * AND a list of ACTIONS the forge client applies through its normal op paths (so the AI's build
+ * broadcasts to co-builders, persists, and is undoable — same discipline as a human edit).
+ *
+ * Uses the SOVEREIGN brain (OpenAI-compatible LLM_BASE_URL/LLM_KEY/LLM_MODEL — DeepSeek by default,
+ * the same seam /api/brain rides) so it works past the Anthropic billing wall; Anthropic SDK is a
+ * fallback if that key ever has credits. The AI never executes code and never sees secrets — it only
+ * emits declarative build actions from a fixed schema. Public lane, per-IP rate-limited.
+ */
+const SYSTEM = [
+  'You are the Forge Copilot — a friendly, concise 3D scene-building assistant inside a web',
+  'Blender-style editor. The user builds a 3D scene collaboratively. Given their request and a',
+  'summary of the current scene, help them build it.',
+  '',
+  'You MUST respond with ONLY a single JSON object of the form:',
+  '{ "reply": "<one short friendly sentence>", "actions": [ ...zero or more actions... ] }',
+  '',
+  'Action types (Three.js coords: +Y up, ~1m units; keep objects near origin, y>=0):',
+  '  {"op":"add","prim":"cube|sphere|cylinder|cone|plane|torus|light","p":[x,y,z],"color":"#rrggbb","rough":0..1,"metal":0..1}',
+  '  {"op":"material","target":"all"|<index>,"color":"#rrggbb","rough":0..1,"metal":0..1,"emissive":"#rrggbb","emisI":0..4}',
+  '  {"op":"delete","target":"all"|<index>}',
+  '  {"op":"clear"}',
+  '',
+  'Rules: prefer a handful of concrete actions. For "a row/ring/grid of N", emit N add actions with',
+  'spread-out positions. color/rough/metal on add are optional. If the user only asks a question,',
+  'answer in "reply" with an empty actions array. Never invent action types. reply < 25 words.',
+].join('\n');
+
+const LLM_BASE = process.env.LLM_BASE_URL || '';
+const LLM_KEY = process.env.LLM_KEY || '';
+const LLM_MODEL = process.env.LLM_MODEL || 'deepseek-chat';
+
+async function askSovereign(user) {
+  const r = await fetch(LLM_BASE.replace(/\/$/, '') + '/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LLM_KEY },
+    body: JSON.stringify({ model: LLM_MODEL, temperature: 0.4, max_tokens: 1400,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+  return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+}
+async function askAnthropic(user) {
+  const Anthropic = require('@anthropic-ai/sdk');
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const msg = await client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 1400, system: SYSTEM, messages: [{ role: 'user', content: user }] });
+  return (msg.content || []).map((c) => c.text || '').join('');
+}
+function extractJSON(text) {
+  if (!text) return null;
+  try { return JSON.parse(text); } catch (e) {}
+  const m = text.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch (e) {} }
+  return null;
+}
+
+module.exports = function mount(app) {
+  const rate = {};
+  const online = !!LLM_KEY || !!process.env.ANTHROPIC_API_KEY;
+
+  app.post('/api/forge/ai', async (req, res) => {
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').split(',')[0].trim();
+    const now = Date.now();
+    const bucket = (rate[ip] = (rate[ip] || []).filter((t) => now - t < 3600e3));
+    if (bucket.length >= 40) return res.status(429).json({ error: 'copilot rate limit: 40/hour', reply: 'One moment — too many requests this hour.', actions: [] });
+
+    const b = req.body || {};
+    const prompt = String(b.prompt == null ? '' : b.prompt).slice(0, 1000).trim();
+    const scene = String(b.scene == null ? '' : b.scene).slice(0, 3000);
+    if (!prompt) return res.status(400).json({ error: 'prompt required' });
+    if (!online) return res.json({ reply: 'The Copilot is offline (no LLM configured on this box).', actions: [] });
+
+    bucket.push(now);
+    const user = 'Current scene:\n' + (scene || '(empty)') + '\n\nRequest: ' + prompt;
+    try {
+      let text = '';
+      if (LLM_KEY) { try { text = await askSovereign(user); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(user); else throw e; } }
+      else text = await askAnthropic(user);
+      const parsed = extractJSON(text);
+      if (!parsed) return res.json({ reply: (text || '').slice(0, 400) || '(no reply)', actions: [] });
+      const actions = Array.isArray(parsed.actions) ? parsed.actions.slice(0, 60) : [];
+      res.json({ reply: String(parsed.reply == null ? '' : parsed.reply).slice(0, 600), actions });
+    } catch (e) {
+      console.log('[forge-ai] error:', e.message);
+      res.json({ reply: 'Copilot hit an error: ' + e.message, actions: [] });
+    }
+  });
+
+  console.log('[forge-ai] /api/forge/ai ready — Copilot ' + (LLM_KEY ? ('via ' + LLM_MODEL) : (process.env.ANTHROPIC_API_KEY ? 'via Anthropic' : 'OFFLINE')));
+};

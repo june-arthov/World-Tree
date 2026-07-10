@@ -306,7 +306,8 @@ app.get("/latch", (req, res) => res.sendFile("/var/www/latch/index.html"));
 require("./services/forge-relay")(wss);         // /api/forge — MERLIN OWNS this file (rails live in the auth-gate above)
 require("./services/transcribe")(app);           // sovereign ears — offline Vosk STT (plan 63 E14); replaces Google-cloud webkitSpeechRecognition
 require("./services/forge-channel")(app);        // 🌈 Blender channel — /api/forge/channel status + /summon (triangle->merlin); separate from Merlin-owned forge-ingest
-require("./services/forge-jobs")(app);           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
+require("./services/forge-jobs")(app);
+require("./services/forge-ai")(app);           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)

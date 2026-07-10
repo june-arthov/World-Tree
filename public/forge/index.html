@@ -85,6 +85,21 @@
   #mproster{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:5px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
   #mproster.live{border-color:#2ea043;color:#7ee787}
   #mproster b{color:#79c0ff}
+  /* Forge Copilot dialogue */
+  #copilot{position:fixed;right:12px;bottom:64px;width:300px;max-height:56vh;z-index:30;display:none;flex-direction:column;
+    background:rgba(13,17,23,.96);border:1px solid #f5792a;border-radius:12px;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.6)}
+  #copilot.show{display:flex}
+  #copilot .cop-head{padding:8px 12px;font:800 12px system-ui;color:#f5792a;border-bottom:1px solid #21262d;display:flex;align-items:center;justify-content:space-between}
+  #copilot .cop-x{cursor:pointer;color:#8b949e;font-size:13px}
+  #copilot .cop-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+  #copilot .cop-msg{font-size:12px;line-height:1.45;padding:7px 10px;border-radius:9px;max-width:92%}
+  #copilot .cop-ai{background:#161b22;color:#c9d1d9;align-self:flex-start;border:1px solid #21262d}
+  #copilot .cop-me{background:#1f6feb33;color:#cfe3ff;align-self:flex-end}
+  #copilot .cop-note{font-size:10px;color:#6e7681;align-self:center}
+  #copilot .cop-in{display:flex;gap:6px;padding:8px;border-top:1px solid #21262d}
+  #copilot .cop-in input{flex:1;background:#0d1117;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font:12px system-ui;padding:8px 10px}
+  #copilot .cop-in input:focus{outline:none;border-color:#f5792a}
+  #copilot .cop-in button{background:#f5792a;color:#fff;border:0;border-radius:8px;width:36px;cursor:pointer;font-size:15px}
   /* peer claim name-labels (projected to screen over the object they hold) */
   #mplabels{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden}
   #mplabels .plabel{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:800 11px system-ui;
@@ -135,6 +150,7 @@
     <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
     <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
     <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
+    <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
 </div>
@@ -208,6 +224,12 @@
 
 <div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
 <div id="mplabels"></div>
+
+<div id="copilot">
+  <div class="cop-head">🧞 Forge Copilot <span class="cop-x" onclick="toggleCopilot()">✕</span></div>
+  <div class="cop-log" id="cop-log"><div class="cop-msg cop-ai">Tell me what to build — "a ring of 8 pillars", "make everything glow blue", "clear the scene". I build it into the shared scene.</div></div>
+  <div class="cop-in"><input id="cop-input" placeholder="ask me to build…" autocomplete="off"><button id="cop-send" onclick="copilotSend()">▸</button></div>
+</div>
 
 <div id="toast"></div>
 
@@ -535,6 +557,31 @@ window.inviteLink = function(){
   else toast('🔗 '+url);
 };
 
+// ─── Forge Copilot (FC1) — AI dialogue that builds the scene ──
+window.toggleCopilot = function(){ const c=document.getElementById('copilot'); c.classList.toggle('show'); if(c.classList.contains('show')){const i=document.getElementById('cop-input'); if(i)i.focus();} };
+function copLog(cls,txt){ const log=document.getElementById('cop-log'); const d=document.createElement('div'); d.className='cop-msg '+cls; d.textContent=txt; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
+function sceneSummary(){ const kids=editRoot.children; if(!kids.length)return '(empty)';
+  return kids.slice(0,60).map((o,i)=>{ const m=firstMaterial(o); const c=(m&&m.color)?('#'+m.color.getHexString()):'-';
+    return i+': '+(o.userData.kind||(o.isLight?'light':'obj'))+' at ['+[o.position.x,o.position.y,o.position.z].map(v=>+v.toFixed(1)).join(',')+'] '+c; }).join('\n'); }
+function copilotAdd(a){ const kind=(a.prim&&PRIM[a.prim])?a.prim:'cube'; const o=PRIM[kind](); o.userData.kind=kind;
+  if(Array.isArray(a.p))o.position.set(+a.p[0]||0, a.p[1]!=null?+a.p[1]:(kind==='plane'?0:0.6), +a.p[2]||0); else o.position.set(0,kind==='plane'?0:0.6,0);
+  eachMaterial(o,m=>{ if(a.color&&m.color)m.color.set(a.color); if(a.rough!=null&&'roughness'in m)m.roughness=+a.rough; if(a.metal!=null&&'metalness'in m)m.metalness=+a.metal; if(a.emissive&&m.emissive)m.emissive.set(a.emissive); if(a.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=+a.emisI; });
+  register(o,kind); pushCmd({undo:()=>{MP.remove(o);sceneRemove(o);},redo:()=>{sceneAdd(o);MP.add(o);}}); MP.add(o); return o; }
+function copilotMat(a){ const list=(a.target==='all'||a.target==null)?editRoot.children.slice():[editRoot.children[+a.target]].filter(Boolean);
+  list.forEach(o=>{ eachMaterial(o,m=>{ if(a.color&&m.color)m.color.set(a.color); if(a.rough!=null&&'roughness'in m)m.roughness=+a.rough; if(a.metal!=null&&'metalness'in m)m.metalness=+a.metal; if(a.emissive&&m.emissive)m.emissive.set(a.emissive); if(a.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=+a.emisI; }); MP.update(o); }); }
+function copilotDel(a){ const list=(a.target==='all'||a.target==null)?editRoot.children.slice():[editRoot.children[+a.target]].filter(Boolean);
+  list.forEach(o=>{ MP.remove(o); sceneRemove(o); }); }
+function applyActions(actions){ let added=null; (actions||[]).forEach(a=>{ try{
+    if(a.op==='add')added=copilotAdd(a); else if(a.op==='material')copilotMat(a); else if(a.op==='delete')copilotDel(a);
+    else if(a.op==='clear'){ editRoot.children.slice().forEach(o=>{ MP.remove(o); sceneRemove(o); }); }
+  }catch(e){} }); if(added)select(added); updateInfo(); return (actions||[]).length; }
+window.__copilot = { applyActions, sceneSummary };   // headless hook
+window.copilotSend = function(){ const inp=document.getElementById('cop-input'); const q=(inp.value||'').trim(); if(!q)return; inp.value='';
+  copLog('cop-me',q); const thinking=copLog('cop-note','🧞 thinking…');
+  fetch('/api/forge/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q,scene:sceneSummary()})})
+    .then(r=>r.json()).then(j=>{ thinking.remove(); copLog('cop-ai',j.reply||'(done)'); const n=applyActions(j.actions); if(n)copLog('cop-note','✦ applied '+n+' action'+(n===1?'':'s')); })
+    .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
+
 // ─── Wishlist ─────────────────────────────
 window.wish = function(){
   const sid = new URLSearchParams(location.search).get('scene')||'';
@@ -718,6 +765,7 @@ window.__mp = MP;
 
 // ─── boot ─────────────────────────────────
 bindPanel(); setMode('translate'); updateInfo();
+(function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 function animate(){ requestAnimationFrame(animate); controls.update(); try{MP.tick();}catch(_){} renderer.render(scene,camera); }
 animate();
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
