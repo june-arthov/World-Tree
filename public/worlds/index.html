@@ -149,7 +149,7 @@
       scene:function(){return scene;},voice:function(){return voice;},send:sendWS,listener:listener});
     // 🔮 DB3 — dreamballs open in this walkable room (builder + catalogue spawner)
     if(window.Ballspawn)bs=Ballspawn.mount(THREE,{scene:scene,scape:function(){return SCAPE;},send:sendWS,toast:toast,
-      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;}});
+      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;},player:function(){return dolly.position;}});
     var bbtn=$('ballbtn'); if(bbtn&&bs)bbtn.addEventListener('click',function(){bs.toggleUI();});
     window.__bs=bs;   // debug/verify hook (same pattern as forge __forge/__mp)
     anodes=suite?suite.anodes:null;

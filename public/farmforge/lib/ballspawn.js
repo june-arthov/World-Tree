@@ -28,6 +28,24 @@
     return false;
   }
 
+  // pure: the INTERACT layer — proximity blueprint {k:'near', fx:'glow'|'bounce'|'chime', r}.
+  // An envelope (userData._ix 0..1) ramps up while a player is within r and decays when they
+  // leave; the fx reads the envelope. Returns 'rise' on the engaged edge (for one-shot fx like
+  // chime), true while active, false when idle. Declarative — no code in a ball.
+  function interactApply(o, px, py, pz, dt) {
+    var ix = o.userData && o.userData.ix; if (!ix || ix.k !== 'near') return false;
+    var r = +ix.r || 3;
+    var dx = (o.position.x - px), dy = (o.position.y - py), dz = (o.position.z - pz);
+    var near = (dx * dx + dy * dy + dz * dz) <= r * r;
+    var e0 = o.userData._ix || 0;
+    var e = near ? Math.min(1, e0 + dt * 3) : Math.max(0, e0 - dt * 1.5);
+    o.userData._ix = e;
+    if (e <= 0 && e0 <= 0) return false;
+    if (ix.fx === 'glow' && o.traverse) o.traverse(function (c) { if (c.isMesh && c.material && 'emissiveIntensity' in c.material) c.material.emissiveIntensity = (o.userData._ixBase != null ? o.userData._ixBase : (o.userData._ixBase = c.material.emissiveIntensity || 0.6)) + e * 3; });
+    else if (ix.fx === 'bounce') o.position.y = (o.userData.baseY || 0) + e * 0.45;
+    return (e0 < 0.5 && e >= 0.5) ? 'rise' : true;
+  }
+
   // pure: a dreamball -> the list of wire objectDatas to broadcast (node-testable)
   function serializeSpawn(ball, scape, anchor) {
     var out = [];
@@ -41,7 +59,7 @@
         p: [ax + (a.p ? +a.p[0] || 0 : 0), Math.max(0, (a.p ? +a.p[1] || 0 : 0.6)), az + (a.p ? +a.p[2] || 0 : 0)],
         r: a.r || null, s: a.s || null, color: a.color || null, rough: a.rough != null ? a.rough : null,
         metal: a.metal != null ? a.metal : null, opac: a.opac != null ? a.opac : null,
-        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null, anim: (a.anim && a.anim.k) ? { k: a.anim.k, s: +a.anim.s || 1 } : null });
+        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null, anim: (a.anim && a.anim.k) ? { k: a.anim.k, s: +a.anim.s || 1 } : null, ix: (a.ix && a.ix.k) ? { k: a.ix.k, fx: a.ix.fx || 'glow', r: +a.ix.r || 3 } : null });
     }
     return out;
   }
@@ -72,6 +90,7 @@
       if (od.p) o.position.set(+od.p[0] || 0, +od.p[1] || 0, +od.p[2] || 0);
       // DB4/DB5: the living layer — a declarative motion/pulse blueprint (no code)
       o.userData.anim = (od.anim && od.anim.k) ? { k: String(od.anim.k), s: +od.anim.s || 1 } : null;
+      o.userData.ix = (od.ix && od.ix.k) ? { k: String(od.ix.k), fx: String(od.ix.fx || 'glow'), r: +od.ix.r || 3 } : null;
       o.userData.baseY = o.position.y;
       if (od.r) o.rotation.set(+od.r[0] || 0, +od.r[1] || 0, +od.r[2] || 0);
       if (od.s) o.scale.set(+od.s[0] || 1, +od.s[1] || 1, +od.s[2] || 1);
@@ -145,18 +164,35 @@
     function toggleUI() { var el = ui(); var show = el.style.display === 'none' || !el.style.display; el.style.display = show ? 'flex' : 'none'; if (show) loadList(); }
 
     // self-contained ticker so every scape gets living balls without touching its render loop
-    var _t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+    var playerOf = opts.player || null;   // ()=>{x,y,z} — enables the interact layer
+    function chime() {
+      try {
+        var ctx = (root.Audiobus && root.Audiobus.ctx()) || null; if (!ctx) return;
+        var osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = 660 + Math.random() * 220; g.gain.value = 0.0001;
+        osc.connect(g); g.connect((root.Audiobus && root.Audiobus.bus('sfx')) || ctx.destination);
+        var now = ctx.currentTime; g.gain.exponentialRampToValueAtTime(0.12, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+        osc.start(now); osc.stop(now + 0.75);
+      } catch (e) {}
+    }
+    var _t0 = (typeof performance !== 'undefined' ? performance.now() : 0), _tp = _t0;
     (function tick() {
       if (typeof requestAnimationFrame !== 'function') return;
       requestAnimationFrame(tick);
-      var t = ((typeof performance !== 'undefined' ? performance.now() : 0) - _t0) / 1000;
-      for (var id in byId) animApply(byId[id], t);
+      var now = (typeof performance !== 'undefined' ? performance.now() : 0);
+      var t = (now - _t0) / 1000, dt = Math.min(0.1, (now - _tp) / 1000); _tp = now;
+      var pp = null; try { pp = playerOf ? playerOf() : null; } catch (e) {}
+      for (var id in byId) {
+        var o = byId[id];
+        animApply(o, t);
+        if (pp) { if (interactApply(o, pp.x, pp.y, pp.z, dt) === 'rise' && o.userData.ix && o.userData.ix.fx === 'chime') chime(); }
+      }
     })();
 
     return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; } };
   }
 
-  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply };
+  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply, interactApply: interactApply };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Ballspawn = API;
 
   // self-test: node ballspawn.js
@@ -176,6 +212,13 @@
     var bob = { userData: { anim: { k: 'bob', s: 1 }, baseY: 2 }, rotation: {}, position: { y: 2 } };
     animApply(bob, 0.5); assert.ok(Math.abs(bob.position.y - 2) > 0.05, 'bob hovers off baseY');
     assert.strictEqual(animApply({ userData: {} }, 1), false, 'no anim = no-op');
+    var ixo = { userData: { ix: { k: 'near', fx: 'bounce', r: 3 }, baseY: 1 }, position: { x: 0, y: 1, z: 0 } };
+    var first = interactApply(ixo, 1, 1, 0, 0.2);            // player 1m away, inside r=3
+    assert.strictEqual(first, 'rise', 'engaged edge fires rise');
+    assert.ok(ixo.position.y > 1.2, 'bounce lifts while engaged');
+    for (var q = 0; q < 20; q++) interactApply(ixo, 99, 1, 99, 0.2);  // player far — decay
+    assert.ok(Math.abs(ixo.position.y - 1) < 0.02, 'decays back to rest');
+    assert.strictEqual(interactApply({ userData: {}, position: { x: 0, y: 0, z: 0 } }, 0, 0, 0, 0.1), false, 'no ix = no-op');
     console.log('ballspawn self-test: 7/7 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

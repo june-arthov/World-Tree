@@ -542,7 +542,7 @@
   (function mountBS(){ if(!window.Ballspawn)return; if(!scene){ setTimeout(mountBS,150); return; }
     bs=Ballspawn.mount(THREE,{scene:scene,scape:function(){return SCAPE;},toast:toast,
       send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
-      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;}});
+      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;},player:function(){return dolly.position;}});
     window.__bs=bs;
     var bb=document.getElementById('ballbtn'); if(bb)bb.addEventListener('click',function(){bs.toggleUI();});
   })();
