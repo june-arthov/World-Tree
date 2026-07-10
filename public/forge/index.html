@@ -403,6 +403,14 @@
       <div class="sld"><label>Sun</label><input id="wd-sun" type="range" min="0" max="6" step="0.1"><span id="wd-sun-v" class="sv">—</span></div>
       <div class="sld"><label>Ambient</label><input id="wd-amb" type="range" min="0" max="3" step="0.05"><span id="wd-amb-v" class="sv">—</span></div>
       <div class="sld"><label>Exposure</label><input id="wd-exp" type="range" min="0.2" max="2.5" step="0.05"><span id="wd-exp-v" class="sv">—</span></div>
+      <div class="grp" style="margin-top:8px"><div class="lbl">Tone map (Blender view-transform)</div>
+        <select id="wd-tone" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
+          <option value="ACESFilmic">ACES Filmic — Blender legacy 'Filmic'</option>
+          <option value="AgX">AgX — Blender 4.x default</option>
+          <option value="Neutral">Neutral — Khronos PBR</option>
+          <option value="Reinhard">Reinhard</option><option value="Cineon">Cineon</option>
+          <option value="Linear">Standard / Linear</option><option value="None">Raw (no view transform)</option>
+        </select></div>
       <div class="mrow" style="margin-top:8px"><label class="chk"><input id="wd-grid" type="checkbox" checked> grid</label>
         <label class="chk"><input id="wd-shadows" type="checkbox" checked> shadows</label></div>
       <div class="grp" style="margin-top:10px"><div class="lbl">Environment (IBL)</div>
@@ -584,7 +592,17 @@ sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 60;
 sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
 sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
+// shadow-bias calibration (Percy's EEVEE-vs-Three.js wish): normalBias is the modern parity
+// lever (offsets the shadow lookup along the surface normal, world units) — kills acne without
+// the peter-panning a large constant bias causes; a tiny negative bias trims residual acne;
+// radius softens the PCF penumbra toward EEVEE's soft-shadow look. Tuned for ~1m primitives.
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
 scene.add(sun);
+// tone-map picker (Percy's ACES-vs-Blender wish): Blender 4.x defaults to AgX; ACESFilmic ≈
+// Blender's legacy Filmic; Neutral ≈ Khronos PBR-Neutral. Switching recompiles materials.
+const TONEMAP = { ACESFilmic:THREE.ACESFilmicToneMapping, AgX:THREE.AgXToneMapping, Neutral:THREE.NeutralToneMapping, Reinhard:THREE.ReinhardToneMapping, Cineon:THREE.CineonToneMapping, Linear:THREE.LinearToneMapping, None:THREE.NoToneMapping };
+function setTone(name){ const t=TONEMAP[name]; if(t==null)return; renderer.toneMapping=t; scene.traverse(o=>{ if(o.isMesh&&o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.needsUpdate=true;}); } }); }
+window.__setTone = setTone;
 const fill = new THREE.DirectionalLight(0x8899cc, 0.8);
 fill.position.set(-3, 2, -4); scene.add(fill);
 
@@ -998,7 +1016,7 @@ function ballObjects(){
 function worldSnapshot(){ const g=id=>document.getElementById(id); return {
   bg:(scene.background&&scene.background.getHexString)?('#'+scene.background.getHexString()):'#08090a',
   sun:+sun.intensity.toFixed(2), amb:+ambient.intensity.toFixed(2), exposure:+renderer.toneMappingExposure.toFixed(2),
-  env:g('wd-env')?g('wd-env').value:'none', sky:!!(g('wd-sky')&&g('wd-sky').checked), elev:g('wd-elev')?+g('wd-elev').value:18,
+  env:g('wd-env')?g('wd-env').value:'none', sky:!!(g('wd-sky')&&g('wd-sky').checked), elev:g('wd-elev')?+g('wd-elev').value:18, tone:g('wd-tone')?g('wd-tone').value:'ACESFilmic',
   bloom:+bloomPass.strength.toFixed(2) }; }
 window.saveBall = function(){
   const objs=ballObjects();
@@ -1062,6 +1080,7 @@ function spawnBall(ball){
 function applyWorld(w){ const g=id=>document.getElementById(id); try{
   if(w.bg){ if(scene.background&&scene.background.set)scene.background.set(w.bg); else scene.background=new THREE.Color(w.bg); if(g('wd-bg'))g('wd-bg').value=w.bg; }
   if(w.sun!=null)sun.intensity=w.sun; if(w.amb!=null)ambient.intensity=w.amb; if(w.exposure!=null)renderer.toneMappingExposure=w.exposure;
+  if(w.tone){ if(g('wd-tone'))g('wd-tone').value=w.tone; setTone(w.tone); }
   if(w.bloom!=null){ bloomPass.strength=w.bloom; if(g('wd-bloom')){g('wd-bloom').value=w.bloom;g('wd-bloom-v').textContent=(+w.bloom).toFixed(2);} }
   if(w.env&&w.env!=='none')setEnvironment(w.env); if(w.sky)setSky(true,w.elev!=null?w.elev:18);
 }catch(e){} }
@@ -1409,6 +1428,7 @@ window.__mp = MP;
   g('wd-sun').addEventListener('input',e=>{ sun.intensity=+e.target.value; g('wd-sun-v').textContent=(+e.target.value).toFixed(2); });
   g('wd-amb').addEventListener('input',e=>{ ambient.intensity=+e.target.value; g('wd-amb-v').textContent=(+e.target.value).toFixed(2); });
   g('wd-exp').addEventListener('input',e=>{ renderer.toneMappingExposure=+e.target.value; g('wd-exp-v').textContent=(+e.target.value).toFixed(2); });
+  if(g('wd-tone')){ g('wd-tone').value='ACESFilmic'; g('wd-tone').addEventListener('change',e=>setTone(e.target.value)); }
   g('wd-grid').addEventListener('change',e=>{ grid.visible=e.target.checked; });
   g('wd-env').addEventListener('change',e=>setEnvironment(e.target.value));
   g('wd-sky').addEventListener('change',e=>{ setSky(e.target.checked, +g('wd-elev').value); if(!e.target.checked&&scene.background&&scene.background.isTexture){} });
@@ -1474,7 +1494,8 @@ window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; ca
 window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode,
   lookdev:{ composer, bloomPass, setEnvironment, setSky, get env(){return scene.environment;}, get sky(){return sky;} },
   undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
-  get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;} };
+  get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;},
+  get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;} };
 </script>
 </body>
 </html>
