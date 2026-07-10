@@ -153,21 +153,57 @@
 <canvas id="c"></canvas>
 <div id="loading"><div class="spinner"></div><p>Forging scene...</p></div>
 <script>
-  // WATCHDOG (classic, not a module): the editor's 3D engine (three@0.168) loads as an ES module
-  // from a CDN. If that CDN is blocked/slow on this network the module never boots and the spinner
-  // would loop forever. If __forge hasn't appeared in 7s, replace the spinner with a clear message
-  // instead of an endless spin.
-  setTimeout(function(){
-    if (!window.__forge){
-      var l=document.getElementById('loading'); if(!l) return;
-      l.innerHTML='<div style="max-width:360px;text-align:center;color:#e6edf3;padding:20px">'
-        +'<div style="font-size:44px">⚒️</div><h2 style="margin:10px 0 6px">Forge didn’t start</h2>'
-        +'<p style="color:#8b949e;font-size:13px;line-height:1.6">The 3D engine loads from a CDN (jsdelivr) that may be blocked or slow on your network. '
-        +'The rest of the site uses a different CDN, so scapes can work while this doesn’t.</p>'
-        +'<button onclick="location.reload()" style="margin-top:14px;background:#f5792a;color:#fff;border:0;border-radius:9px;padding:10px 20px;cursor:pointer;font:700 13px system-ui">↻ Reload</button>'
-        +'<p style="color:#484f58;font-size:11px;margin-top:10px">If it keeps failing, ask us to self-host the engine (no CDN).</p></div>';
+  // BROWSER AUTO-CHECK + WATCHDOG (classic script — runs even if the ES module dies).
+  // The editor needs ES modules + WebGL + our self-hosted engine files. Brave Shields
+  // (fingerprint protection) or disabled hardware acceleration commonly BLOCKS WebGL — the module
+  // then throws while creating the renderer and, without this, you'd stare at a spinner forever.
+  // If the editor hasn't booted in 6s — or the module reports a boot failure — run diagnostics and
+  // show a checklist + exact guidance for THIS browser.
+  window.__forgeFail = function(msg){ window.__forgeFailMsg = String(msg||''); showDiag(); };
+  async function forgeDiag(){
+    var d = { modules:('noModule' in HTMLScriptElement.prototype), webgl:false, webgl2:false, brave:false, engine:false };
+    try { var c=document.createElement('canvas'); d.webgl=!!(c.getContext('webgl')||c.getContext('experimental-webgl')); d.webgl2=!!c.getContext('webgl2'); } catch(e){}
+    try { d.brave = !!(navigator.brave && await navigator.brave.isBrave()); } catch(e){}
+    try { var r = await fetch('/vendor/three168/three.module.js?v=1', {method:'HEAD'}); d.engine = r.ok; } catch(e){}
+    return d;
+  }
+  async function showDiag(){
+    if (window.__forge) return;
+    var l=document.getElementById('loading'); if(!l) return;
+    var d = await forgeDiag();
+    if (window.__forge) return;   // booted while we probed
+    var why, fix;
+    if (!d.webgl && !d.webgl2){
+      why = '3D (WebGL) is blocked in this browser' + (d.brave ? ' — in Brave this is usually Shields or hardware acceleration' : '');
+      fix = d.brave
+        ? 'Click the 🦁 Shields icon in the address bar and turn Shields OFF for xibudojo.com (or Shields → Advanced → Block fingerprinting → allow). Then check brave://settings/system → “Use hardware acceleration” is ON, and reload.'
+        : 'Enable WebGL / hardware acceleration in your browser settings, or open the forge in Chrome or Firefox.';
+    } else if (!d.modules){
+      why = 'This browser is too old for ES modules';
+      fix = 'Open the forge in a current Chrome, Brave, Firefox, or Safari.';
+    } else if (!d.engine){
+      why = 'The 3D engine files could not be fetched from our server';
+      fix = 'Check your connection and reload.';
+    } else if (window.__forgeFailMsg){
+      why = 'The engine hit an error while starting: ' + window.__forgeFailMsg.slice(0,140);
+      fix = d.brave ? 'In Brave this is usually Shields fingerprint protection — turn Shields OFF for this site and reload.' : 'Reload; if it persists, tell us this exact message.';
+    } else {
+      why = 'All checks pass — the editor is just slow to boot on this device';
+      fix = 'Give it a few more seconds, or reload.';
     }
-  }, 7000);
+    function row(ok,label){ return '<div style="display:flex;gap:8px;align-items:center;font-size:12px;color:'+(ok?'#7ee787':'#f85149')+'"><span>'+(ok?'✓':'✗')+'</span><span>'+label+'</span></div>'; }
+    l.style.display='flex';
+    l.innerHTML='<div style="max-width:400px;text-align:center;color:#e6edf3;padding:20px">'
+      +'<div style="font-size:44px">🩺</div><h2 style="margin:10px 0 6px">Forge browser check</h2>'
+      +'<div style="display:inline-flex;flex-direction:column;gap:4px;text-align:left;background:#0d1117;border:1px solid #21262d;border-radius:10px;padding:12px 16px;margin:8px 0">'
+      + row(d.modules,'ES modules') + row(d.webgl||d.webgl2,'WebGL (3D)') + row(d.webgl2,'WebGL2') + row(d.engine,'engine files reachable')
+      + (d.brave?'<div style="font-size:11px;color:#d29922;margin-top:4px">🦁 Brave detected</div>':'')
+      +'</div>'
+      +'<p style="color:#e6edf3;font-size:13px;font-weight:700;margin:6px 0">'+why+'</p>'
+      +'<p style="color:#8b949e;font-size:12px;line-height:1.6">'+fix+'</p>'
+      +'<button onclick="location.reload()" style="margin-top:12px;background:#f5792a;color:#fff;border:0;border-radius:9px;padding:10px 20px;cursor:pointer;font:700 13px system-ui">↻ Reload</button></div>';
+  }
+  setTimeout(showDiag, 6000);
 </script>
 
 <div id="topbar">
@@ -357,7 +393,11 @@ scene.background = new THREE.Color(0x08090a);
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 2000);
 camera.position.set(5, 4, 8);
 
-const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+// WebGL context creation is the #1 boot killer (Brave Shields / no hardware accel) — report it
+// through the browser-check panel instantly instead of dying silently into the spinner.
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); }
+catch (e) { if (window.__forgeFail) window.__forgeFail(e && e.message || 'WebGL context failed'); throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
