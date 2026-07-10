@@ -1,0 +1,149 @@
+'use strict';
+/* ballspawn.js — 🔮 DB3 (rnd/DREAMBALL-FORGE-BRIDGE.md): open DREAMBALLS inside the walkable
+ * scapes. Two halves in one small lib:
+ *   1. BUILDER — renders `forgeobj` objects arriving on the room wire (room-object-sync add/
+ *      update/remove + the kinded late-join replay), so scapes can SEE forge compositions.
+ *   2. SPAWNER — 📦 UI listing YOUR dreamball catalogue (IdentiKey, lazy-loaded); spawning
+ *      broadcasts each object through the normal op path, anchored near you — every player in the
+ *      room watches it appear, and it persists.
+ * r128-compatible (THREE passed in; only stable APIs). Declarative prims only — no code in a ball.
+ *
+ *   var bs = Ballspawn.mount(THREE, { scene, scape:()=>SCAPE, send, toast, anchor:()=>Vector3 });
+ *   bs.onObject(n)   // route kind==='forgeobj' messages here (n = Net.parse'd object msg)
+ *   bs.toggleUI()    // the 📦 catalogue panel
+ */
+(function (root) {
+  // pure: a dreamball -> the list of wire objectDatas to broadcast (node-testable)
+  function serializeSpawn(ball, scape, anchor) {
+    var out = [];
+    if (!ball || !ball.layers || !ball.layers.scene) return out;
+    var objs = ball.layers.scene.objects || [];
+    var ax = (anchor && anchor.x) || 0, ay = (anchor && anchor.y) || 0, az = (anchor && anchor.z) || 0;
+    for (var i = 0; i < objs.length && i < 400; i++) {
+      var a = objs[i]; if (!a || !a.prim) continue;
+      out.push({ id: 'db' + Date.now().toString(36) + i + Math.random().toString(36).slice(2, 5), scape: scape, kind: 'forgeobj',
+        prim: a.prim, name: a.name || a.prim,
+        p: [ax + (a.p ? +a.p[0] || 0 : 0), Math.max(0, (a.p ? +a.p[1] || 0 : 0.6)), az + (a.p ? +a.p[2] || 0 : 0)],
+        r: a.r || null, s: a.s || null, color: a.color || null, rough: a.rough != null ? a.rough : null,
+        metal: a.metal != null ? a.metal : null, opac: a.opac != null ? a.opac : null,
+        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null });
+    }
+    return out;
+  }
+
+  function mount(THREE, opts) {
+    opts = opts || {};
+    if (typeof document === 'undefined' || !THREE || !opts.scene) return null;
+    var scene = opts.scene, toast = opts.toast || function () {};
+    var send = opts.send || function () {};
+    var scapeOf = typeof opts.scape === 'function' ? opts.scape : function () { return opts.scape || 'scape'; };
+    var anchorOf = opts.anchor || function () { return { x: 0, y: 0, z: 0 }; };
+    var group = new THREE.Group(); group.name = 'dreamballs'; scene.add(group);
+    var byId = {};
+
+    function makePrim(prim) {
+      var mat = new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.6, metalness: 0.05 });
+      switch (prim) {
+        case 'sphere': return new THREE.Mesh(new THREE.SphereGeometry(0.6, 24, 18), mat);
+        case 'cylinder': return new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.2, 24), mat);
+        case 'cone': return new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.2, 24), mat);
+        case 'plane': { var m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshStandardMaterial({ color: 0xcfcfcf, side: THREE.DoubleSide, roughness: 0.7 })); m.rotation.x = -Math.PI / 2; return m; }
+        case 'torus': return new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.22, 16, 32), mat);
+        case 'light': { var l = new THREE.PointLight(0xffe9c7, 6, 25); l.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9c7 }))); return l; }
+        default: return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat);
+      }
+    }
+    function applyOd(o, od) {
+      if (od.p) o.position.set(+od.p[0] || 0, +od.p[1] || 0, +od.p[2] || 0);
+      if (od.r) o.rotation.set(+od.r[0] || 0, +od.r[1] || 0, +od.r[2] || 0);
+      if (od.s) o.scale.set(+od.s[0] || 1, +od.s[1] || 1, +od.s[2] || 1);
+      o.traverse(function (c) {
+        if (!c.isMesh || !c.material) return;
+        var m = c.material;
+        if (od.color && m.color) m.color.set(od.color);
+        if (od.rough != null && 'roughness' in m) m.roughness = od.rough;
+        if (od.metal != null && 'metalness' in m) m.metalness = od.metal;
+        if (od.opac != null) { m.opacity = od.opac; m.transparent = od.opac < 1; }
+        if (od.emis && m.emissive) m.emissive.set(od.emis);
+        if (od.emisI != null && 'emissiveIntensity' in m) m.emissiveIntensity = od.emisI;
+      });
+    }
+    function add(od) {
+      if (!od || !od.id || byId[od.id]) return;
+      var o = makePrim(od.prim); o.name = od.name || od.prim || 'obj';
+      applyOd(o, od); group.add(o); byId[od.id] = o;
+    }
+    function onObject(n) {
+      var od = n && n.objectData; if (!od || od.kind !== 'forgeobj') return;
+      if (n.action === 'add') add(od);
+      else if (n.action === 'update') { var o = byId[od.id]; if (o) applyOd(o, od); }
+      else if (n.action === 'remove') { var o2 = byId[od.id]; if (o2) { group.remove(o2); delete byId[od.id]; } }
+    }
+    function spawn(ball) {
+      var ods = serializeSpawn(ball, scapeOf(), anchorOf());
+      if (!ods.length) { toast('empty ball'); return 0; }
+      for (var i = 0; i < ods.length; i++) { add(ods[i]); send({ type: 'room-object-sync', action: 'add', objectData: ods[i] }); }
+      toast('🔮 "' + ((ball && ball.name) || 'ball') + '" opened here — ' + ods.length + ' objects, everyone sees it');
+      return ods.length;
+    }
+
+    // ── 📦 catalogue UI (lazy — identikey loads on first open) ──
+    var panel = null;
+    function need(src, glob) { return new Promise(function (res) { if (root[glob]) return res(); var t = document.createElement('script'); t.src = src; t.onload = res; t.onerror = res; document.head.appendChild(t); }); }
+    function ui() {
+      if (panel) return panel;
+      panel = document.createElement('div');
+      panel.className = 'scape-ui';
+      panel.style.cssText = 'position:fixed;right:14px;top:64px;width:250px;max-height:50vh;z-index:22;display:none;flex-direction:column;background:rgba(10,14,22,.95);border:1px solid #bc8cff;border-radius:12px;overflow:hidden;font:12px system-ui;color:#d9c2ff;box-shadow:0 14px 40px rgba(0,0,0,.5)';
+      panel.innerHTML = '<div style="padding:8px 12px;font-weight:800;border-bottom:1px solid #2a2438;display:flex;justify-content:space-between"><span>📦 Dreamballs</span><span style="cursor:pointer;color:#8b949e" data-x>✕</span></div><div data-rows style="overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px"><i style="color:#6e7681">…</i></div>';
+      panel.querySelector('[data-x]').addEventListener('click', function () { panel.style.display = 'none'; });
+      document.body.appendChild(panel);
+      return panel;
+    }
+    function loadList() {
+      var rows = ui().querySelector('[data-rows]');
+      rows.innerHTML = '<i style="color:#6e7681">opening the catalogue…</i>';
+      need('/farmforge/lib/identikey.js?v=1', 'Identikey').then(function () {
+        if (!root.Identikey) { rows.innerHTML = '<i>identity unavailable</i>'; return; }
+        root.Identikey.mine().then(function (me) {
+          if (!me) { rows.innerHTML = '<i>no key</i>'; return; }
+          fetch('/api/inventory/' + encodeURIComponent(me.name)).then(function (r) { return r.json(); }).then(function (j) {
+            var balls = (j && j.balls) || [];
+            if (!balls.length) { rows.innerHTML = '<i style="color:#6e7681">empty — build in /forge/ and 🔮 Save Ball</i>'; return; }
+            rows.innerHTML = '';
+            balls.forEach(function (b) {
+              var row = document.createElement('div');
+              row.style.cssText = 'display:flex;align-items:center;gap:7px;background:#161326;border:1px solid #2a2438;border-radius:8px;padding:6px 8px';
+              row.innerHTML = '<span>🔮</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + String(b.name).replace(/[<>&]/g, '') + '</span><span style="color:#6e7681;font-size:10px">' + b.objects + '</span>';
+              var btn = document.createElement('button');
+              btn.textContent = 'spawn'; btn.style.cssText = 'background:#bc8cff22;border:1px solid #bc8cff55;color:#d9c2ff;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:10px';
+              btn.addEventListener('click', function () { spawn(b.ball); });
+              row.appendChild(btn); rows.appendChild(row);
+            });
+          }).catch(function () { rows.innerHTML = '<i>catalogue unreachable</i>'; });
+        });
+      });
+    }
+    function toggleUI() { var el = ui(); var show = el.style.display === 'none' || !el.style.display; el.style.display = show ? 'flex' : 'none'; if (show) loadList(); }
+
+    return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; } };
+  }
+
+  var API = { mount: mount, serializeSpawn: serializeSpawn };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Ballspawn = API;
+
+  // self-test: node ballspawn.js
+  if (typeof module !== 'undefined' && typeof require !== 'undefined' && require.main === module) {
+    var assert = require('assert');
+    var ball = { name: 't', layers: { scene: { objects: [ { prim: 'torus', p: [1, 2, 3], color: '#ff0000', emis: '#00ffcc', emisI: 3 }, { prim: 'light', p: [0, 3, 0] } ] } } };
+    var ods = serializeSpawn(ball, 'world-x', { x: 10, y: 0, z: -5 });
+    assert.strictEqual(ods.length, 2, 'two objects');
+    assert.strictEqual(ods[0].kind, 'forgeobj', 'wire kind');
+    assert.strictEqual(ods[0].scape, 'world-x', 'scape tag');
+    assert.deepStrictEqual(ods[0].p, [11, 2, -2], 'anchored position');
+    assert.strictEqual(ods[0].emisI, 3, 'material rides');
+    assert.ok(ods[0].id !== ods[1].id, 'fresh unique ids');
+    assert.strictEqual(serializeSpawn(null, 's', null).length, 0, 'null ball safe');
+    console.log('ballspawn self-test: 7/7 OK');
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

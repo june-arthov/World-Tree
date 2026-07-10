@@ -37,6 +37,7 @@
 <div id="abtns" style="position:fixed;right:14px;bottom:64px;z-index:9;display:none;flex-direction:column;gap:8px;">
   <button id="voicebtn" style="cursor:pointer;background:#101a2e;border:2px solid #3a5a80;color:#bfe9ff;border-radius:12px;font:800 13px system-ui;padding:9px 13px;">🎙 Voice</button>
   <button id="earbtn" style="cursor:pointer;background:#101a2e;border:2px solid #3a5a80;color:#bfe9ff;border-radius:12px;font:800 13px system-ui;padding:9px 13px;">👂 Ear</button>
+  <button id="ballbtn" style="cursor:pointer;background:#161326;border:2px solid #bc8cff;color:#d9c2ff;border-radius:12px;font:800 13px system-ui;padding:9px 13px;">📦 Balls</button>
 </div>
 <div id="toast"></div>
 
@@ -46,6 +47,7 @@
 <script src="/farmforge/lib/scapeenv.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
+<script src="/farmforge/lib/ballspawn.js?v=1"></script>
 <script src="/farmforge/lib/firstrun.js?v=1"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
@@ -85,7 +87,7 @@
   var MYNAME=''; try{MYNAME=localStorage.getItem('ff_name')||'';}catch(e){} if(!MYNAME)MYNAME='dreamer'+Math.floor(Math.random()*900+100);
   var renderer,scene,camera,dolly,clock,bl=null,xrmode=null,ctrlInd=null,shell=null,IN=null;
   var ws=null,myId=null,netReady=false,peers={},peersGroup,lastSend=0,well=null;
-  var voice=null,suite=null,anodes=null,bub=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
+  var voice=null,suite=null,bs=null,anodes=null,bub=null,_sp=new THREE.Vector3(),_sd=new THREE.Vector3();
   var spectralHands=null,handinput=null,flyMode=null,handThrust=null,pointer=null,menu=null,xrCtrls=[];
   var keys={},vel=new THREE.Vector3(),yaw=0,pitch=0,drag=false,lx=0,ly=0,dmoved=false;
   var _tv=new THREE.Vector3();
@@ -145,6 +147,11 @@
     // 🎧 ONE audio mount — earsuite (adds the scene getter: sound-stones now VISIBLE in /worlds too)
     if(window.EarSuite)suite=EarSuite.mount(THREE,{scape:SCAPE,name:MYNAME,toast:toast,roomPreset:'dry',
       scene:function(){return scene;},voice:function(){return voice;},send:sendWS,listener:listener});
+    // 🔮 DB3 — dreamballs open in this walkable room (builder + catalogue spawner)
+    if(window.Ballspawn)bs=Ballspawn.mount(THREE,{scene:scene,scape:function(){return SCAPE;},send:sendWS,toast:toast,
+      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;}});
+    var bbtn=$('ballbtn'); if(bbtn&&bs)bbtn.addEventListener('click',function(){bs.toggleUI();});
+    window.__bs=bs;   // debug/verify hook (same pattern as forge __forge/__mp)
     anodes=suite?suite.anodes:null;
     if(suite)suite.vizwave();   // scene exists here — eager wall support (parity with the old mount)
     loadWorld();
@@ -193,7 +200,7 @@
       else if(n.kind==='join'){ensurePeer(n.id,n.name);if(window.Chime)Chime.join&&Chime.join();toast('✦ '+(n.name||'a dreamer')+' arrived');}
       else if(n.kind==='leave'){var lp=peers[n.id];removePeer(n.id);toast('↩ '+((lp&&lp.name)||'a dreamer')+' left');}
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);}
-      else if(n.kind==='object'){if(suite)suite.onObject(n);}
+      else if(n.kind==='object'){if(n.objectData&&n.objectData.kind==='forgeobj'){if(bs)bs.onObject(n);}else if(suite)suite.onObject(n);}
       else if(voice)voice.handle(d);
     };
     ws.onclose=function(){netReady=false;if(window.Net&&Net.scheduleReconnect)Net.scheduleReconnect(connectMP);};}
