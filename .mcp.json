@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "wt-forge": {
+      "command": "node",
+      "args": ["/root/dashboard_v3/mcp/wt-forge-mcp.mjs"],
+      "env": { "WT_BASE": "http://127.0.0.1:3000" }
+    }
+  }
+}
