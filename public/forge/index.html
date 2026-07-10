@@ -130,6 +130,7 @@
     <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
     <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
     <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
+    <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
 </div>
@@ -396,13 +397,14 @@ function bindPanel(){
   const g=id=>document.getElementById(id);
   const showv=(vid,v)=>{ g(vid).textContent=(+v).toFixed(2); };
   g('np-color').addEventListener('input',e=>{ eachMaterial(selected,m=>{ if(m.color)m.color.set(e.target.value); }); try{MP.live(selected);}catch(_){} });
-  g('np-emis').addEventListener('input',e=>eachMaterial(selected,m=>{ if(m.emissive)m.emissive.set(e.target.value); }));
-  g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMaterial(selected,m=>{ if('roughness'in m)m.roughness=v; }); });
-  g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMaterial(selected,m=>{ if('metalness'in m)m.metalness=v; }); });
-  g('np-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-opac-v',v); eachMaterial(selected,m=>{ m.opacity=v; m.transparent=v<1; }); });
-  g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); });
-  g('np-flat').addEventListener('change',e=>eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }));
-  g('np-wire').addEventListener('change',e=>eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }));
+  const mlive=()=>{ try{MP.live(selected);}catch(_){} };
+  g('np-emis').addEventListener('input',e=>{ eachMaterial(selected,m=>{ if(m.emissive)m.emissive.set(e.target.value); }); mlive(); });
+  g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMaterial(selected,m=>{ if('roughness'in m)m.roughness=v; }); mlive(); });
+  g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMaterial(selected,m=>{ if('metalness'in m)m.metalness=v; }); mlive(); });
+  g('np-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-opac-v',v); eachMaterial(selected,m=>{ m.opacity=v; m.transparent=v<1; }); mlive(); });
+  g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
+  g('np-flat').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
+  g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
 }
 
 // ─── Outliner ─────────────────────────────
@@ -521,6 +523,13 @@ window.saveToForge = function(){
   }, ()=>toast('export failed'), { binary:true });
 };
 
+// ─── Invite — copy the current URL; whoever opens it lands in the same co-edit scape ──
+window.inviteLink = function(){
+  const url = location.href;
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(()=>toast('🔗 invite link copied — share it to co-build'), ()=>toast('🔗 '+url));
+  else toast('🔗 '+url);
+};
+
 // ─── Wishlist ─────────────────────────────
 window.wish = function(){
   const sid = new URLSearchParams(location.search).get('scene')||'';
@@ -626,8 +635,17 @@ var MP = (function(){
   const ROOM='world-tree-forge';                        // guest-allowed (world-tree* prefix)
   const SCAPE='forge-'+(sceneId||'lobby');              // same-scene builders see each other
   let ws=null, myId=null, ready=false, applying=false, draggingId=null, lastLive=0;
-  const peers={};
+  const peers={}, claimBoxes={};
   let MYNAME=''; try{ MYNAME=localStorage.getItem('ff_name')||''; }catch(e){} if(!MYNAME) MYNAME='builder'+Math.floor(Math.random()*900+100);
+  const _PAL=['#f5792a','#58a6ff','#3fb950','#d29922','#bc8cff','#f778ba','#39c5cf'];
+  let _h=0; for(let i=0;i<MYNAME.length;i++) _h=(_h*31+MYNAME.charCodeAt(i))>>>0;
+  const MYCOLOR=_PAL[_h%_PAL.length];   // this builder's claim colour, derived from name
+  // a peer grabbed an object → outline it in their colour so you SEE who's editing what
+  function showClaim(uuid,color,name){ const o=findByNet(uuid); if(!o)return; clearClaim(uuid);
+    const box=new THREE.BoxHelper(o, new THREE.Color(color||'#58a6ff')); if(box.material){box.material.depthTest=false;box.material.transparent=true;} scene.add(box);
+    claimBoxes[uuid]={box:box,name:name}; }
+  function clearClaim(uuid){ const c=claimBoxes[uuid]; if(c){ scene.remove(c.box); if(c.box.geometry)c.box.geometry.dispose(); delete claimBoxes[uuid]; } }
+  function refreshClaim(uuid){ const c=claimBoxes[uuid]; if(c)c.box.update(); }
 
   function roster(){ const n=Object.keys(peers).length; const el=document.getElementById('mp-count'), box=document.getElementById('mproster');
     if(!el) return; if(!ready){ el.textContent='offline'; box&&box.classList.remove('live'); return; }
@@ -637,16 +655,22 @@ var MP = (function(){
     p:[+obj.position.x.toFixed(4),+obj.position.y.toFixed(4),+obj.position.z.toFixed(4)],
     r:[+obj.rotation.x.toFixed(4),+obj.rotation.y.toFixed(4),+obj.rotation.z.toFixed(4)],
     s:[+obj.scale.x.toFixed(4),+obj.scale.y.toFixed(4),+obj.scale.z.toFixed(4)],
-    color: (m&&m.color)?('#'+m.color.getHexString()):null }; }
+    color: (m&&m.color)?('#'+m.color.getHexString()):null,
+    rough:(m&&m.roughness!=null)?m.roughness:null, metal:(m&&m.metalness!=null)?m.metalness:null,
+    opac:(m&&m.opacity!=null)?m.opacity:null, emis:(m&&m.emissive)?('#'+m.emissive.getHexString()):null,
+    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe) }; }
   function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
   function xform(o,od){ if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
+  function applyMat(o,od){ eachMaterial(o,m=>{
+    if(od.color&&m.color)m.color.set(od.color); if(od.emis&&m.emissive)m.emissive.set(od.emis);
+    if(od.rough!=null&&'roughness'in m)m.roughness=od.rough; if(od.metal!=null&&'metalness'in m)m.metalness=od.metal;
+    if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
+    if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
   function applyAdd(od){ if(findByNet(od.id))return; const make=PRIM[od.prim]||PRIM.cube; const o=make();
-    o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.name)o.name=od.name; xform(o,od);
-    if(od.color)eachMaterial(o,m=>{ if(m.color)m.color.set(od.color); });
+    o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od);
     applying=true; register(o, od.kind||'obj'); applying=false; }
-  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od);
-    if(od.color)eachMaterial(o,m=>{ if(m.color)m.color.set(od.color); }); if(selected===o)syncPanel(o); }
-  function applyRemove(od){ const o=findByNet(od.id); if(!o)return; applying=true; sceneRemove(o); applying=false; }
+  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); refreshClaim(od.id); if(selected===o)syncPanel(o); }
+  function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
     ws.onopen=function(){ send(Net.buildAuth((function(){try{return localStorage.getItem('vps_token');}catch(e){return null;}})())); };
     ws.onmessage=function(ev){ let d; try{ d=JSON.parse(ev.data); }catch(e){ return; } if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
@@ -656,6 +680,9 @@ var MP = (function(){
       else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
       else if(n.kind==='object' && n.id!==myId && n.objectData && n.objectData.scape===SCAPE){
         if(n.action==='add')applyAdd(n.objectData); else if(n.action==='update')applyUpdate(n.objectData); else if(n.action==='remove')applyRemove(n.objectData); }
+      else if(n.kind==='claim' && n.id!==myId){ showClaim(n.uuid, n.color, n.name); toast('✋ '+(n.name||'a builder')+' is editing'); }
+      else if(n.kind==='release'){ clearClaim(n.uuid); }
+      else if(n.kind==='claim-denied'){ toast('✋ that object is being edited by someone else'); }
     };
     ws.onclose=function(){ ready=false; roster(); if(Net.scheduleReconnect)Net.scheduleReconnect(connect); };
   }
@@ -666,8 +693,10 @@ var MP = (function(){
     update(obj){ if(ready&&!applying&&obj&&obj.userData.netId) send(Net.buildObjectSync('update', ser(obj))); },
     live(obj){ const t=Date.now(); if(t-lastLive<60)return; lastLive=t; this.update(obj); },   // throttled during drag
     remove(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('remove', { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj' })); },
-    dragStart(obj){ draggingId=(obj&&obj.userData.netId)||null; if(draggingId&&ready)send(Net.buildClaim(draggingId,'#f5792a',MYNAME)); },
+    dragStart(obj){ draggingId=(obj&&obj.userData.netId)||null; if(draggingId&&ready)send(Net.buildClaim(draggingId,MYCOLOR,MYNAME)); },
     dragEnd(obj){ if(obj)this.update(obj); if(draggingId&&ready)send(Net.buildRelease(draggingId)); draggingId=null; },
+    claims:()=>Object.keys(claimBoxes),                 // headless verification hook
+    color:()=>MYCOLOR,
   };
 })();
 window.__mp = MP;
