@@ -139,7 +139,15 @@
   #copilot{position:fixed;right:12px;bottom:64px;width:300px;max-height:56vh;z-index:30;display:none;flex-direction:column;
     background:rgba(13,17,23,.96);border:1px solid #f5792a;border-radius:12px;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.6)}
   #copilot.show{display:flex}
-  #copilot .cop-head{padding:8px 12px;font:800 12px system-ui;color:#f5792a;border-bottom:1px solid #21262d;display:flex;align-items:center;justify-content:space-between}
+  #copilot .cop-head{padding:8px 12px;font:800 12px system-ui;color:#f5792a;border-bottom:1px solid #21262d;display:flex;align-items:center;justify-content:space-between;cursor:grab;user-select:none}
+  #copilot .cop-head:active{cursor:grabbing}
+  #copilot .ce-tier{font:800 10px system-ui;letter-spacing:.5px;color:#f5792a;background:#161b22;border-radius:5px;padding:4px 7px;margin:10px 0 4px}
+  #copilot #ce-modelin,#copilot #ce-key,#copilot #ce-base{width:100%;background:#010409;border:1px solid #30363d;border-radius:6px;color:#c9d1d9;font:11px system-ui;padding:6px;margin-top:3px}
+  #copilot .ce-sld{display:flex;align-items:center;gap:7px;margin-top:5px}
+  #copilot .ce-sld label{font-size:10px;color:#8b949e;width:34px}
+  #copilot .ce-sld input[type=range]{flex:1;accent-color:#f5792a}
+  #copilot .ce-sld .sv{font:10px monospace;color:#58a6ff;width:28px;text-align:right}
+  #copilot .ce-mini{width:100%;margin-top:6px;background:#1f6feb22;border:1px solid #1f6feb55;color:#79c0ff;border-radius:7px;padding:7px;cursor:pointer;font:700 11px system-ui}
   #copilot .cop-x,#copilot .cop-editbtn{cursor:pointer;color:#8b949e;font-size:13px}
   #copilot .cop-editbtn:hover,#copilot .cop-x:hover{color:#f5792a}
   #copilot .cop-edit-panel{display:none;border-bottom:1px solid #21262d;padding:10px;background:#0d1117;max-height:44vh;overflow:auto}
@@ -457,16 +465,25 @@
 </div>
 
 <div id="copilot">
-  <div class="cop-head"><span>🧞 <span id="cop-who">Forge Copilot</span></span><span><span class="cop-editbtn" onclick="copilotEdit()" title="edit the copilot's harness">✎</span> <span class="cop-x" onclick="toggleCopilot()">✕</span></span></div>
+  <div class="cop-head" id="cop-grab"><span>🧞 <span id="cop-who">Forge Copilot</span></span><span><span class="cop-editbtn" onclick="copilotWish()" title="raise a wish">✦</span> <span class="cop-editbtn" onclick="copilotEdit()" title="edit the copilot's harness">✎</span> <span class="cop-x" onclick="toggleCopilot()">✕</span></span></div>
   <div class="cop-edit-panel" id="cop-editpanel">
-    <div class="ce-h">🧠 Harness — who's helping</div>
-    <label class="ce-lbl">Persona — talk to a dojo character</label>
+    <div class="ce-tier">① SOUL — persona</div>
+    <label class="ce-lbl">Talk to a dojo character</label>
     <select id="ce-persona"></select>
-    <label class="ce-lbl">Prime directive (its soul — editable)</label>
-    <textarea id="ce-soul" rows="4" placeholder="who it is…"></textarea>
-    <label class="ce-lbl">Brain / harness</label>
+    <label class="ce-lbl">Prime directive (editable)</label>
+    <textarea id="ce-soul" rows="3" placeholder="who it is…"></textarea>
+
+    <div class="ce-tier">② BRAIN — model &amp; key</div>
     <div class="ce-model" id="ce-model">…</div>
-    <label class="ce-lbl">Capabilities (what it may do)</label>
+    <label class="ce-lbl">Model (per-request) — Enter to apply</label>
+    <input id="ce-modelin" placeholder="e.g. deepseek-chat">
+    <div class="ce-sld"><label>Temp</label><input id="ce-temp" type="range" min="0" max="1" step="0.05" value="0.4"><span id="ce-temp-v" class="sv">0.40</span></div>
+    <label class="ce-lbl">API key + endpoint (owner — persists)</label>
+    <input id="ce-key" type="password" placeholder="LLM API key (leave blank to keep)">
+    <input id="ce-base" placeholder="base url (e.g. https://api.deepseek.com/v1)">
+    <button id="ce-savebrain" class="ce-mini" onclick="copilotSaveBrain()">↵ set key/model &amp; save brain</button>
+
+    <div class="ce-tier">③ CAPABILITIES — the leash</div>
     <div class="ce-caps">
       <label><input type="checkbox" id="cap-add" checked> add</label>
       <label><input type="checkbox" id="cap-material" checked> material</label>
@@ -474,8 +491,12 @@
       <label><input type="checkbox" id="cap-clear"> clear</label>
       <label><input type="checkbox" id="cap-ui" checked> touch&nbsp;UI</label>
     </div>
-    <label class="ce-lbl">Tools / skills</label>
-    <div class="ce-tools">🔨 build · 🎨 material · 👁 perceive · 🪟 open panels · <span style="color:#484f58">＋ more via MCP</span></div>
+
+    <div class="ce-tier">④ PERCEPTION — its eyes</div>
+    <label class="ce-lbl"><input type="checkbox" id="ce-percieve" checked style="accent-color:#f5792a"> feed it the live scene before it acts</label>
+
+    <div class="ce-tier">⑤ TOOLS &amp; SKILLS</div>
+    <div class="ce-tools">🔨 build · 🎨 material · 👁 perceive · 🪟 open panels · 📸 (Percy) capture · <span style="color:#484f58">＋ more via MCP</span></div>
     <div class="ce-btns"><button onclick="copilotSaveHarness()" class="ce-save">💾 Save</button><button onclick="copilotEdit()" class="ce-cancel">close</button></div>
   </div>
   <div class="cop-log" id="cop-log"><div class="cop-msg cop-ai">Tell me what to build — "a ring of 8 pillars", "make everything glow blue". Hit ✎ to change who's helping (Dr XR, Percy, Sifu…) or edit my soul.</div></div>
@@ -1063,7 +1084,7 @@ window.__copilot = { applyActions, sceneSummary };   // headless hook
 // ─── Copilot harness (the ✎ Edit panel: persona · prime directive · brain · capabilities) ──
 const COP_GLYPH = { drxr:'🩺', percy:'🐝', xibu:'🐕', merlin:'🧙', alethia:'✶', default:'🧞', '':'🧞' };
 const COP_NAME  = { drxr:'Dr XR', percy:'Percy', xibu:'Sifu Xibu', merlin:'Merlin', alethia:'Alethia', default:'Forge Copilot', '':'Forge Copilot' };
-let copHarness = { persona:'default', soul:'', caps:{add:true,material:true,delete:true,clear:false,ui:true} };
+let copHarness = { persona:'default', soul:'', caps:{add:true,material:true,delete:true,clear:false,ui:true}, model:'', temp:0.4, perceive:true };
 try { const saved=JSON.parse(localStorage.getItem('forge_copilot_harness')||'null'); if(saved)copHarness=Object.assign(copHarness,saved); } catch(e){}
 let _copPersonas = null;
 function copApplyWho(){ const p=copHarness.persona||'default'; const el=document.getElementById('cop-who'); if(el)el.textContent=(COP_GLYPH[p]||'🧞')+' '+(COP_NAME[p]||p); }
@@ -1075,8 +1096,13 @@ function copLoadHarness(){
   if(_copPersonas){ fill(); }
   else fetch('/api/brain/personas').then(r=>r.json()).then(j=>{ _copPersonas=(j.personas||[]).filter(p=>p.name!=='hermes'); fill(); }).catch(()=>{ _copPersonas=[{name:'default',glyph:'🧞',system:''}]; fill(); });
   sel.onchange=()=>{ copHarness.soul=''; const p=(_copPersonas||[]).find(x=>x.name===sel.value); document.getElementById('ce-soul').value=(p&&p.system)||''; };
-  fetch('/api/brain/status').then(r=>r.json()).then(s=>{ document.getElementById('ce-model').textContent = (s.wired?('🧠 '+(s.model||'?')+' · '+(s.endpoint||'sovereign')):'⚠ not wired (add a brain via /api/brain/config)'); }).catch(()=>{});
+  fetch('/api/brain/status').then(r=>r.json()).then(s=>{ document.getElementById('ce-model').textContent = (s.wired?('🧠 '+(s.model||'?')+' · '+(s.endpoint||'sovereign')):'⚠ not wired — set a key below'); if(!copHarness.model&&s.model)document.getElementById('ce-modelin').placeholder=s.model; }).catch(()=>{});
+  document.getElementById('ce-modelin').value = copHarness.model || '';
+  const tv=copHarness.temp!=null?copHarness.temp:0.4; document.getElementById('ce-temp').value=tv; document.getElementById('ce-temp-v').textContent=(+tv).toFixed(2);
+  document.getElementById('ce-percieve').checked = copHarness.perceive!==false;
   const c=copHarness.caps; ['add','material','delete','clear','ui'].forEach(k=>{ const el=document.getElementById('cap-'+k); if(el)el.checked=!!c[k]; });
+  const ts=document.getElementById('ce-temp'); ts.oninput=()=>document.getElementById('ce-temp-v').textContent=(+ts.value).toFixed(2);
+  const mi=document.getElementById('ce-modelin'); mi.onkeydown=(e)=>{ if(e.key==='Enter'){ copHarness.model=mi.value.trim(); try{localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness));}catch(_){} toast('🧠 model → '+(copHarness.model||'default')); } };
 }
 window.copilotSaveHarness = function(){
   const sel=document.getElementById('ce-persona'); copHarness.persona=sel.value||'default';
@@ -1084,17 +1110,49 @@ window.copilotSaveHarness = function(){
   const p=(_copPersonas||[]).find(x=>x.name===sel.value);
   copHarness.soul = (soul && soul!==((p&&p.system)||'')) ? soul : '';   // store only a real override
   copHarness.caps={}; ['add','material','delete','clear','ui'].forEach(k=>{ copHarness.caps[k]=!!document.getElementById('cap-'+k).checked; });
+  copHarness.model=document.getElementById('ce-modelin').value.trim();
+  copHarness.temp=+document.getElementById('ce-temp').value;
+  copHarness.perceive=document.getElementById('ce-percieve').checked;
   try{ localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness)); }catch(e){}
   copApplyWho(); document.getElementById('cop-editpanel').classList.remove('show');
   toast('🧠 '+(COP_NAME[copHarness.persona]||copHarness.persona)+' is now your copilot');
   copLog('cop-note','— now helping: '+(COP_GLYPH[copHarness.persona]||'🧞')+' '+(COP_NAME[copHarness.persona]||copHarness.persona)+' —');
 };
+// ② BRAIN — owner-only: persist key/model/base to the sovereign brain (/api/brain/config)
+window.copilotSaveBrain = function(){
+  const model=document.getElementById('ce-modelin').value.trim();
+  const key=document.getElementById('ce-key').value.trim();
+  const base=document.getElementById('ce-base').value.trim();
+  copHarness.model=model; try{localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness));}catch(_){}
+  const body={}; if(model)body.model=model; if(key)body.key=key; if(base)body.base=base;
+  if(!Object.keys(body).length){ toast('nothing to set'); return; }
+  let tok=null; try{tok=localStorage.getItem('vps_token');}catch(_){}
+  fetch('/api/brain/config',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{}),body:JSON.stringify(body)})
+    .then(r=>r.json().then(j=>({s:r.status,j}))).then(({s,j})=>{
+      if(s===401||s===403){ toast('🔒 owner only — sign in to change the shared brain (model still applies for you)'); return; }
+      if(j&&j.ok){ document.getElementById('ce-model').textContent='🧠 '+(j.model||model)+' · '+(j.endpoint||base||'sovereign'); document.getElementById('ce-key').value=''; toast('🧠 brain updated → '+(j.model||model)); }
+      else toast('brain: '+((j&&j.error)||'failed'));
+    }).catch(()=>toast('brain config unreachable')); };
+// ✦ raise a wish from the copilot
+window.copilotWish = function(){ const t=prompt('✦ a wish for the copilot / forge:',''); if(!t||!t.trim())return;
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'copilot',source:'forge',text:t.trim().slice(0,300),context:{origin:'forge',by:'copilot',ui:'copilot',scape:'forge'}})})
+    .then(r=>r.json()).then(j=>{ toast(j&&j.success?'✦ wish planted on the tree':'wish failed'); if(j&&j.success)copLog('cop-note','✦ wished: '+t.trim().slice(0,60)); }).catch(()=>toast('wish failed')); };
 
 window.copilotSend = function(){ const inp=document.getElementById('cop-input'); const q=(inp.value||'').trim(); if(!q)return; inp.value='';
   copLog('cop-me',q); const thinking=copLog('cop-note','🧞 thinking…');
-  fetch('/api/forge/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q,scene:sceneSummary(),persona:copHarness.persona,systemOverride:copHarness.soul})})
+  const body={prompt:q,scene:(copHarness.perceive!==false)?sceneSummary():'(perception off)',persona:copHarness.persona,systemOverride:copHarness.soul};
+  if(copHarness.model)body.model=copHarness.model; if(copHarness.temp!=null)body.temperature=copHarness.temp;
+  fetch('/api/forge/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>r.json()).then(j=>{ thinking.remove(); copLog('cop-ai',j.reply||'(done)'); const n=applyActions(j.actions); if(n)copLog('cop-note','✦ applied '+n+' action'+(n===1?'':'s')); })
     .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
+
+// draggable copilot — grab the header (the "stroke layer") to move the panel
+(function(){ const el=document.getElementById('copilot'), grab=document.getElementById('cop-grab'); if(!el||!grab)return;
+  let dx=0,dy=0,drag=false;
+  grab.addEventListener('pointerdown',e=>{ if(e.target.closest('.cop-x,.cop-editbtn'))return; drag=true; const r=el.getBoundingClientRect();
+    el.style.right='auto'; el.style.bottom='auto'; el.style.left=r.left+'px'; el.style.top=r.top+'px'; dx=e.clientX-r.left; dy=e.clientY-r.top; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointermove',e=>{ if(!drag)return; el.style.left=Math.max(0,Math.min(innerWidth-60,e.clientX-dx))+'px'; el.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px'; });
+  grab.addEventListener('pointerup',()=>{drag=false;}); })();
 
 // ─── Wishlist ─────────────────────────────
 window.wish = function(){

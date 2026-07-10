@@ -49,10 +49,16 @@ const LLM_BASE = process.env.LLM_BASE_URL || '';
 const LLM_KEY = process.env.LLM_KEY || '';
 const LLM_MODEL = process.env.LLM_MODEL || 'deepseek-chat';
 
-async function askSovereign(system, user) {
-  const r = await fetch(LLM_BASE.replace(/\/$/, '') + '/chat/completions', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LLM_KEY },
-    body: JSON.stringify({ model: LLM_MODEL, temperature: 0.4, max_tokens: 1400,
+async function askSovereign(system, user, opts) {
+  opts = opts || {};
+  // read env at REQUEST time so /api/brain/config changes take effect without a restart
+  const base = (process.env.LLM_BASE_URL || LLM_BASE).replace(/\/$/, '');
+  const key = process.env.LLM_KEY || LLM_KEY;
+  const model = opts.model || process.env.LLM_MODEL || LLM_MODEL;
+  const temperature = (opts.temperature != null) ? Math.max(0, Math.min(1, +opts.temperature)) : 0.4;
+  const r = await fetch(base + '/chat/completions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ model, temperature, max_tokens: 1400,
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
   });
@@ -88,7 +94,7 @@ module.exports = function mount(app) {
     const prompt = String(b.prompt == null ? '' : b.prompt).slice(0, 1000).trim();
     const scene = String(b.scene == null ? '' : b.scene).slice(0, 3000);
     if (!prompt) return res.status(400).json({ error: 'prompt required' });
-    if (!online) return res.json({ reply: 'The Copilot is offline (no LLM configured on this box).', actions: [] });
+    if (!(process.env.LLM_KEY || LLM_KEY || process.env.ANTHROPIC_API_KEY)) return res.json({ reply: 'The Copilot is offline (no LLM configured — set a key in ✎ → Brain).', actions: [] });
 
     bucket.push(now);
     // the harness: SOUL (chosen persona or the panel's prime-directive override) + the fixed SCHEMA
@@ -96,7 +102,8 @@ module.exports = function mount(app) {
     const user = 'Current scene:\n' + (scene || '(empty)') + '\n\nRequest: ' + prompt;
     try {
       let text = '';
-      if (LLM_KEY) { try { text = await askSovereign(system, user); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(system, user); else throw e; } }
+      const opts = { model: b.model ? String(b.model).slice(0, 60) : null, temperature: b.temperature };
+      if (process.env.LLM_KEY || LLM_KEY) { try { text = await askSovereign(system, user, opts); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(system, user); else throw e; } }
       else text = await askAnthropic(system, user);
       const parsed = extractJSON(text);
       if (!parsed) return res.json({ reply: (text || '').slice(0, 400) || '(no reply)', actions: [] });
