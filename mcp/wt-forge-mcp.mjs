@@ -13,9 +13,38 @@
  * Register in .mcp.json:  { "mcpServers": { "wt-forge": { "command": "node",
  *   "args": ["/root/dashboard_v3/mcp/wt-forge-mcp.mjs"] } } }
  */
+import WebSocket from 'ws';
 const BASE = process.env.WT_BASE || 'http://127.0.0.1:3000';
+const WS_URL = BASE.replace(/^http/, 'ws');
 const PROTO_DEFAULT = '2024-11-05';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// FC2: build INTO the live shared forge room as a headless WS builder — connect (guest), join
+// world-tree-forge, broadcast each 'add' action as room-object-sync so live browsers see it appear
+// and it persists (kinded store). scape defaults to 'forge-lobby' (a plain /forge/ with no ?scene).
+function buildInForge(adds, scape) {
+  return new Promise((resolve) => {
+    let ws, done = false, sent = 0;
+    const finish = (r) => { if (done) return; done = true; try { ws && ws.close(); } catch (e) {} resolve(r); };
+    const to = setTimeout(() => finish({ built: sent, note: 'timeout' }), 8000);
+    try { ws = new WebSocket(WS_URL); } catch (e) { clearTimeout(to); return finish({ error: 'ws failed: ' + e.message }); }
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'auth', guest: true, password: 'worldtree' })));
+    ws.on('message', (buf) => {
+      let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (d.type === 'init' || d.type === 'auth-ok') { ws.send(JSON.stringify({ type: 'join-room', slug: 'world-tree-forge', playerName: 'Copilot 🧞' })); }
+      else if (d.type === 'room-joined' || d.type === 'room-rejoined') {
+        adds.forEach((a, i) => {
+          const kind = ['cube', 'sphere', 'cylinder', 'cone', 'plane', 'torus', 'light'].indexOf(a.prim) >= 0 ? a.prim : 'cube';
+          const od = { id: 'mcp' + Date.now().toString(36) + i, scape: scape || 'forge-lobby', kind: 'forgeobj', prim: kind,
+            p: Array.isArray(a.p) ? a.p : [0, 0.6, 0], color: a.color || null, rough: a.rough != null ? a.rough : null, metal: a.metal != null ? a.metal : null };
+          ws.send(JSON.stringify({ type: 'room-object-sync', action: 'add', objectData: od })); sent++;
+        });
+        setTimeout(() => finish({ built: sent }), 600);   // let the sends flush + persist
+      } else if (d.type === 'room-error') { finish({ error: d.message }); }
+    });
+    ws.on('error', (e) => { clearTimeout(to); finish({ error: 'ws error: ' + e.message }); });
+  });
+}
 
 async function jget(path) {
   const r = await fetch(BASE + path, { headers: { accept: 'application/json' } });
@@ -85,6 +114,17 @@ const TOOLS = [
     description: 'The BLEEVR Blender-bridge status: Docker Blender (server convert), the MCP relay :3181, and whether a desktop Blender is connected.',
     inputSchema: { type: 'object', properties: {} },
     run: async () => jget('/api/bleevr/bridge-status') },
+
+  { name: 'forge_build',
+    description: 'BUILD into the live shared forge scene from a natural-language prompt. Runs the Forge Copilot brain to turn the prompt into 3D objects, then broadcasts them into the world-tree-forge room so anyone with /forge/ open sees them appear (and they persist). Use this to co-build with the team. Returns the Copilot reply + how many objects were placed.',
+    inputSchema: { type: 'object', properties: { prompt: { type: 'string', description: 'what to build, e.g. "a ring of 8 glowing pillars"' }, scape: { type: 'string', description: 'optional scape id (default forge-lobby = a plain /forge/)' } }, required: ['prompt'] },
+    run: async (a) => {
+      const ai = await jpost('/api/forge/ai', { prompt: a.prompt, scene: '(building via MCP)' });
+      const adds = (ai.actions || []).filter((x) => x && x.op === 'add');
+      if (!adds.length) return { reply: ai.reply || '(no build actions)', built: 0, note: 'the prompt produced no add-actions' };
+      const r = await buildInForge(adds, a.scape);
+      return { reply: ai.reply, requested: adds.length, built: r.built || 0, error: r.error, note: r.note };
+    } },
 ];
 
 // ── JSON-RPC 2.0 over stdio (newline-delimited) ──────────────────────────────
