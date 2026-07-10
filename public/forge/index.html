@@ -96,6 +96,23 @@
 
 <canvas id="c"></canvas>
 <div id="loading"><div class="spinner"></div><p>Forging scene...</p></div>
+<script>
+  // WATCHDOG (classic, not a module): the editor's 3D engine (three@0.168) loads as an ES module
+  // from a CDN. If that CDN is blocked/slow on this network the module never boots and the spinner
+  // would loop forever. If __forge hasn't appeared in 7s, replace the spinner with a clear message
+  // instead of an endless spin.
+  setTimeout(function(){
+    if (!window.__forge){
+      var l=document.getElementById('loading'); if(!l) return;
+      l.innerHTML='<div style="max-width:360px;text-align:center;color:#e6edf3;padding:20px">'
+        +'<div style="font-size:44px">⚒️</div><h2 style="margin:10px 0 6px">Forge didn’t start</h2>'
+        +'<p style="color:#8b949e;font-size:13px;line-height:1.6">The 3D engine loads from a CDN (jsdelivr) that may be blocked or slow on your network. '
+        +'The rest of the site uses a different CDN, so scapes can work while this doesn’t.</p>'
+        +'<button onclick="location.reload()" style="margin-top:14px;background:#f5792a;color:#fff;border:0;border-radius:9px;padding:10px 20px;cursor:pointer;font:700 13px system-ui">↻ Reload</button>'
+        +'<p style="color:#484f58;font-size:11px;margin-top:10px">If it keeps failing, ask us to self-host the engine (no CDN).</p></div>';
+    }
+  }, 7000);
+</script>
 
 <div id="topbar">
   <a href="/forge/" class="logo">⚒️ Forge <span>Workshop</span></a>
@@ -546,11 +563,15 @@ renderer.domElement.addEventListener('pointerup', e=>{
 // ─── Load a forge scene (viewer heritage — now editable) ──
 const params = new URLSearchParams(location.search);
 const sceneId = params.get('scene');
+// OPEN BY DEFAULT — the editor is usable the instant the module boots; a scene (if any) streams in
+// behind it. The fullscreen "loading" overlay never blocks the editor and never loops.
+const L = document.getElementById('loading'); if (L) L.style.display = 'none';
 if (sceneId){
+  toast('📦 loading '+sceneId+'…');
   const draco=new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/libs/draco/');
   const loader=new GLTFLoader(); loader.setDRACOLoader(draco);
   let sceneMeta=null;
-  const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)document.querySelector('#loading p').textContent='Loading... '+Math.round(p.loaded/p.total*100)+'%'; },next); }; next(); });
+  const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
   fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
     sceneMeta=meta; const c=[]; if(meta&&(meta.url||meta.glb_url))c.push(meta.url||meta.glb_url);
     c.push('/scenes/'+sceneId+'.glb','/scenes/'+sceneId+'/scene.glb'); return tryLoad([...new Set(c)]);
@@ -562,10 +583,9 @@ if (sceneId){
     document.getElementById('scene-name').textContent=data.name||sceneId;
     document.getElementById('info-name').textContent=data.name||sceneId;
     document.getElementById('info-size').textContent=(typeof data.size==='number')?(data.size/1048576).toFixed(1)+' MB':((data.stats&&data.stats.size)||'—');
-    document.getElementById('loading').style.display='none'; toast('Scene forged ⚒️ — now editable');
-  }).catch(err=>{ document.getElementById('loading').innerHTML='<p style="color:#f85149">❌ '+err.message+'</p><p style="color:#484f58;margin-top:8px">starting an empty editor…</p>'; setTimeout(()=>{document.getElementById('loading').style.display='none';},1400); });
+    toast('Scene forged ⚒️ — now editable');
+  }).catch(err=>{ toast('scene didn’t load ('+(err&&err.message||err)+') — empty editor ready'); });
 } else {
-  document.getElementById('loading').style.display='none';
   toast('⚒️ empty forge — Shift+A to add, G/R/S to transform');
 }
 
