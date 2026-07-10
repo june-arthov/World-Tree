@@ -335,6 +335,10 @@
             <option value="">none</option><option value="glow">✨ glow</option><option value="bounce">🦘 bounce</option><option value="chime">🔔 chime</option>
           </select></div>
         <div class="sld"><label>Radius</label><input id="np-ixr" type="range" min="1" max="10" step="0.5" value="3"><span id="np-ixr-v" class="sv">3.0</span></div>
+        <div class="grp"><div class="lbl">Touch (click reacts)</div>
+          <select id="np-tx" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
+            <option value="">none</option><option value="pop">💥 pop</option><option value="spin">🌀 spin-burst</option><option value="flash">⚡ flash</option>
+          </select></div>
       </div>
     </div>
     <div id="tab-material" class="ptab">
@@ -431,7 +435,7 @@
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
-<script src="/farmforge/lib/ballspawn.js?v=1"></script>
+<script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
 <script src="/farmforge/lib/audionode.js?v=5"></script>
@@ -673,6 +677,7 @@ function syncPanel(obj){
   g('np-sx').value=+obj.scale.x.toFixed(3); g('np-sy').value=+obj.scale.y.toFixed(3); g('np-sz').value=+obj.scale.z.toFixed(3);
   const an=obj.userData.anim; g('np-anim').value=an?an.k:''; g('np-anims').value=an?an.s:1; g('np-anims-v').textContent=(an?an.s:1).toFixed(1);
   const ix=obj.userData.ix; g('np-ix').value=ix?ix.fx:''; g('np-ixr').value=ix?ix.r:3; g('np-ixr-v').textContent=(ix?ix.r:3).toFixed(1);
+  g('np-tx').value=obj.userData.tx?obj.userData.tx.fx:'';
   syncMatPanel(obj);
 }
 // every material under a selection (a mesh, or a group / imported model with many meshes)
@@ -713,6 +718,7 @@ function bindPanel(){
     g('np-ixr-v').textContent=r.toFixed(1); try{MP.update(selected);}catch(_){} };
   g('np-ix').addEventListener('change',setIx);
   g('np-ixr').addEventListener('input',setIx);
+  g('np-tx').addEventListener('change',()=>{ if(!selected)return; const fx=g('np-tx').value; selected.userData.tx=fx?{fx:fx}:null; selected.userData._txBaseS=selected.scale.x||1; try{MP.update(selected);}catch(_){} });
   // ⏺ TIME layer v2 — record the selected object's motion at 10Hz into a looping clip
   let _rec=null;
   g('np-rec').addEventListener('click',()=>{
@@ -893,6 +899,7 @@ function ballObjects(){
     if(o.userData.anim)out.anim=o.userData.anim;
     if(o.userData.ix)out.ix=o.userData.ix;
     if(o.userData.clip)out.clip=o.userData.clip;
+    if(o.userData.tx)out.tx=o.userData.tx;
     return out; });
 }
 function worldSnapshot(){ const g=id=>document.getElementById(id); return {
@@ -947,6 +954,7 @@ function spawnBall(ball){
     if(a.anim&&a.anim.k){ o.userData.anim={k:a.anim.k,s:+a.anim.s||1}; o.userData.baseY=o.position.y; }
     if(a.ix&&a.ix.k){ o.userData.ix={k:a.ix.k,fx:a.ix.fx||'glow',r:+a.ix.r||3}; }
     if(a.clip&&a.clip.frames&&a.clip.frames.length>1){ o.userData.clip={fps:+a.clip.fps||10,frames:a.clip.frames.slice(0,150).map(fr=>[anchor.x+fr[0],Math.max(0,fr[1]),anchor.z+fr[2]].concat(fr.length>3?[fr[3]]:[]))}; }
+    if(a.tx&&a.tx.fx){ o.userData.tx={fx:a.tx.fx}; o.userData._txBaseS=o.scale.x||1; }
     register(o,kind); MP.add(o); spawned.push(o);
   }catch(e){} });
   if(spawned.length){
@@ -1126,7 +1134,7 @@ var MP = (function(){
     color: (m&&m.color)?('#'+m.color.getHexString()):null,
     rough:(m&&m.roughness!=null)?m.roughness:null, metal:(m&&m.metalness!=null)?m.metalness:null,
     opac:(m&&m.opacity!=null)?m.opacity:null, emis:(m&&m.emissive)?('#'+m.emissive.getHexString()):null,
-    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null }; }
+    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null }; }
   function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
   function xform(o,od){ if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
   function applyMat(o,od){ eachMaterial(o,m=>{
@@ -1134,7 +1142,7 @@ var MP = (function(){
     if(od.rough!=null&&'roughness'in m)m.roughness=od.rough; if(od.metal!=null&&'metalness'in m)m.metalness=od.metal;
     if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
     if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
-  function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.baseY=o.position.y; }
+  function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.baseY=o.position.y; }
   function applyAdd(od){ if(findByNet(od.id))return; const make=PRIM[od.prim]||PRIM.cube; const o=make();
     o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od); applyAnim(o,od);
     applying=true; register(o, od.kind||'obj'); applying=false; }
@@ -1233,7 +1241,7 @@ bindPanel(); setMode('translate'); updateInfo(); setPropsSel(false);
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
 renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){}
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
-    for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); } } }
+    for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
 

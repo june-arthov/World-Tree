@@ -28,6 +28,19 @@
     return false;
   }
 
+  // pure: the TOUCH layer — a one-shot reaction envelope (userData._tx 1..0). Set _tx=1 on click;
+  // it decays; the fx reads it. fx: 'pop' = scale punch, 'spin' = yaw burst, 'flash' = emissive flash.
+  function touchApply(o, dt) {
+    var t = o.userData && o.userData._tx; if (!t || t <= 0) return false;
+    var e = Math.max(0, t - dt * 1.6); o.userData._tx = e;
+    var fx = (o.userData.tx && o.userData.tx.fx) || 'pop', b = o.userData._txBaseS || 1;
+    if (fx === 'pop') { var k = b * (1 + e * 0.5); o.scale.set(k, k, k); }
+    else if (fx === 'spin') { o.rotation.y += e * dt * 12; }
+    else if (fx === 'flash' && o.traverse) o.traverse(function (c) { if (c.isMesh && c.material && 'emissiveIntensity' in c.material) c.material.emissiveIntensity = (o.userData._txBaseE != null ? o.userData._txBaseE : 0.6) + e * 4; });
+    if (e <= 0 && fx === 'pop') o.scale.set(b, b, b);
+    return e > 0;
+  }
+
   // pure: the TIME layer v2 — a recorded clip {fps, frames:[[x,y,z,ry],...]} loops forever,
   // lerped between keyframes. Recorded by dragging in the forge; replayed identically everywhere.
   function clipApply(o, t) {
@@ -72,7 +85,7 @@
         r: a.r || null, s: a.s || null, color: a.color || null, rough: a.rough != null ? a.rough : null,
         metal: a.metal != null ? a.metal : null, opac: a.opac != null ? a.opac : null,
         emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null, anim: (a.anim && a.anim.k) ? { k: a.anim.k, s: +a.anim.s || 1 } : null, ix: (a.ix && a.ix.k) ? { k: a.ix.k, fx: a.ix.fx || 'glow', r: +a.ix.r || 3 } : null,
-        clip: (a.clip && a.clip.frames && a.clip.frames.length > 1) ? { fps: +a.clip.fps || 10, frames: a.clip.frames.slice(0, 150).map(function (fr) { return [ax + fr[0], Math.max(0, fr[1]), az + fr[2]].concat(fr.length > 3 ? [fr[3]] : []); }) } : null });
+        clip: (a.clip && a.clip.frames && a.clip.frames.length > 1) ? { fps: +a.clip.fps || 10, frames: a.clip.frames.slice(0, 150).map(function (fr) { return [ax + fr[0], Math.max(0, fr[1]), az + fr[2]].concat(fr.length > 3 ? [fr[3]] : []); }) } : null, tx: (a.tx && a.tx.fx) ? { fx: a.tx.fx } : null });
     }
     return out;
   }
@@ -105,6 +118,8 @@
       o.userData.anim = (od.anim && od.anim.k) ? { k: String(od.anim.k), s: +od.anim.s || 1 } : null;
       o.userData.ix = (od.ix && od.ix.k) ? { k: String(od.ix.k), fx: String(od.ix.fx || 'glow'), r: +od.ix.r || 3 } : null;
       o.userData.clip = (od.clip && od.clip.frames && od.clip.frames.length > 1) ? { fps: +od.clip.fps || 10, frames: od.clip.frames.slice(0, 150) } : null;
+      o.userData.tx = (od.tx && od.tx.fx) ? { fx: String(od.tx.fx) } : null;
+      o.userData._txBaseS = o.scale.x || 1;
       o.userData.baseY = o.position.y;
       if (od.r) o.rotation.set(+od.r[0] || 0, +od.r[1] || 0, +od.r[2] || 0);
       if (od.s) o.scale.set(+od.s[0] || 1, +od.s[1] || 1, +od.s[2] || 1);
@@ -127,7 +142,7 @@
     function onObject(n) {
       var od = n && n.objectData; if (!od || od.kind !== 'forgeobj') return;
       if (n.action === 'add') add(od);
-      else if (n.action === 'update') { var o = byId[od.id]; if (o) applyOd(o, od); }
+      else if (n.action === 'update') { var o = byId[od.id]; if (o) { if (od.touch) fireTouch(o); else applyOd(o, od); } }
       else if (n.action === 'remove') { var o2 = byId[od.id]; if (o2) { group.remove(o2); delete byId[od.id]; } }
     }
     function spawn(ball) {
@@ -179,6 +194,23 @@
 
     // self-contained ticker so every scape gets living balls without touching its render loop
     var playerOf = opts.player || null;   // ()=>{x,y,z} — enables the interact layer
+    // TOUCH: if the scape gives us a camera + dom, click a dreamball object -> its fx fires for all.
+    var cameraOf = opts.camera || null, dom = opts.dom || (typeof document !== 'undefined' ? document.getElementById('c') : null);
+    if (cameraOf && dom && typeof THREE.Raycaster === 'function') {
+      var _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+      dom.addEventListener('pointerdown', function (ev) {
+        var cam = cameraOf(); if (!cam) return;
+        var r = dom.getBoundingClientRect();
+        _ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+        _ray.setFromCamera(_ndc, cam);
+        var hit = _ray.intersectObjects(group.children, true)[0]; if (!hit) return;
+        var o = hit.object; while (o.parent && o.parent !== group) o = o.parent;
+        if (!o.userData.tx) return;                 // only touchable objects react
+        fireTouch(o); send({ type: 'room-object-sync', action: 'update', objectData: { id: idOf(o), scape: scapeOf(), kind: 'forgeobj', touch: 1 } });
+      });
+    }
+    function idOf(o) { for (var id in byId) if (byId[id] === o) return id; return null; }
+    function fireTouch(o) { o.userData._tx = 1; if (o.userData.tx && o.userData.tx.fx === 'flash') { o.traverse(function (c) { if (c.isMesh && c.material && o.userData._txBaseE == null) o.userData._txBaseE = c.material.emissiveIntensity || 0.6; }); } }
     function chime() {
       try {
         var ctx = (root.Audiobus && root.Audiobus.ctx()) || null; if (!ctx) return;
@@ -199,6 +231,7 @@
       for (var id in byId) {
         var o = byId[id];
         if (!clipApply(o, t)) animApply(o, t); else if (o.userData.anim && o.userData.anim.k === 'pulse') animApply(o, t);
+        touchApply(o, dt);
         if (pp) { if (interactApply(o, pp.x, pp.y, pp.z, dt) === 'rise' && o.userData.ix && o.userData.ix.fx === 'chime') chime(); }
       }
     })();
@@ -206,7 +239,7 @@
     return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; } };
   }
 
-  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply, interactApply: interactApply, clipApply: clipApply };
+  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply, interactApply: interactApply, clipApply: clipApply, touchApply: touchApply };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Ballspawn = API;
 
   // self-test: node ballspawn.js
@@ -238,6 +271,10 @@
     assert.ok(Math.abs(co.position.x - 5) < 0.01, 'clip lerps position');
     assert.ok(Math.abs(co.rotation.y - 0.5) < 0.01, 'clip lerps yaw');
     assert.strictEqual(clipApply({ userData: {}, position: {}, rotation: {} }, 1), false, 'no clip = no-op');
+    var to = { userData: { _tx: 1, tx: { fx: 'pop' }, _txBaseS: 1 }, scale: { set: function(x){ this.x=x; } } };
+    var a1 = touchApply(to, 0.1); assert.ok(a1 && to.userData._tx < 1, 'touch envelope decays');
+    for (var w = 0; w < 20; w++) touchApply(to, 0.1); assert.strictEqual(touchApply(to, 0.1), false, 'touch settles to idle');
+    assert.strictEqual(touchApply({ userData: {} }, 0.1), false, 'no _tx = no-op');
     console.log('ballspawn self-test: 7/7 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

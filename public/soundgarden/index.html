@@ -77,7 +77,7 @@
 <script src="/farmforge/lib/passport.js?v=3"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
-<script src="/farmforge/lib/ballspawn.js?v=1"></script>
+<script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/wishwell.js?v=4"></script>
 <script src="/farmforge/lib/treebells.js?v=1"></script>
 <script src="/farmforge/lib/bubble.js?v=1"></script>
@@ -319,7 +319,7 @@
     if(!scene){ setTimeout(mountBS,150); return; }
     bs=Ballspawn.mount(THREE,{scene:scene,scape:function(){return SCAPE;},toast:toast,
       send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
-      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;},player:function(){return dolly.position;}});
+      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;},player:function(){return dolly.position;},camera:function(){return camera;},dom:document.getElementById('c')});
     window.__bs=bs;
   })();
   if(window.Coaction)co=Coaction.mount(THREE,{toast:toast,selfId:function(){return myId;},
