@@ -416,7 +416,9 @@
       <div class="grp" style="margin-top:10px"><div class="lbl">Environment (IBL)</div>
         <select id="wd-env" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
           <option value="none">none</option><option value="room">🏠 studio (procedural)</option><option value="hdri">🌄 HDRI (tree)</option>
-        </select></div>
+        </select>
+        <div class="mrow" style="margin-top:6px"><button id="wd-hdri-up" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;cursor:pointer">📤 upload your .hdr</button></div>
+        <input id="wd-hdri-file" type="file" accept=".hdr,image/vnd.radiance" style="display:none"></div>
       <div class="mrow"><label class="chk"><input id="wd-sky" type="checkbox"> ☀️ sky shader</label></div>
       <div class="sld"><label>Sun alt</label><input id="wd-elev" type="range" min="-2" max="60" step="1" value="18"><span id="wd-elev-v" class="sv">18</span></div>
       <div class="grp" style="margin-top:10px"><div class="lbl">Camera FX</div></div>
@@ -638,6 +640,15 @@ function setEnvironment(mode){
     }, undefined, ()=>toast('HDRI failed to load'));
   }
 }
+// fun HDRI uploader (Percy/devterm wish): drop your own .hdr → it lights the scene. Client-only
+// (RGBELoader from a blob → PMREM → scene.environment); session-local (persisting to a saved
+// scene would need a server upload — a follow-up). Becomes the active "hdri" env.
+function loadCustomHDRI(file){ if(!file)return; const url=URL.createObjectURL(file); toast('🌄 loading '+file.name+'…');
+  new RGBELoader().load(url,(tex)=>{ tex.mapping=THREE.EquirectangularReflectionMapping; if(_hdriEnv)try{_hdriEnv.dispose();}catch(_){}
+    _hdriEnv=pmrem.fromEquirectangular(tex).texture; tex.dispose(); scene.environment=_hdriEnv; scene.background=_hdriEnv;
+    const es=document.getElementById('wd-env'); if(es)es.value='hdri'; URL.revokeObjectURL(url); toast('🌄 '+file.name+' — your world, lit by your image'); },
+    undefined, ()=>{ URL.revokeObjectURL(url); toast('HDRI failed — needs a .hdr (Radiance) file'); }); }
+window.__loadHDRI = loadCustomHDRI;
 function setSky(on, elevDeg){
   if (on){
     if (!sky){ sky = new Sky(); sky.scale.setScalar(2000); scene.add(sky);
@@ -1431,6 +1442,7 @@ window.__mp = MP;
   if(g('wd-tone')){ g('wd-tone').value='ACESFilmic'; g('wd-tone').addEventListener('change',e=>setTone(e.target.value)); }
   g('wd-grid').addEventListener('change',e=>{ grid.visible=e.target.checked; });
   g('wd-env').addEventListener('change',e=>setEnvironment(e.target.value));
+  if(g('wd-hdri-up')&&g('wd-hdri-file')){ g('wd-hdri-up').addEventListener('click',()=>g('wd-hdri-file').click()); g('wd-hdri-file').addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; if(f)loadCustomHDRI(f); e.target.value=''; }); }
   g('wd-sky').addEventListener('change',e=>{ setSky(e.target.checked, +g('wd-elev').value); if(!e.target.checked&&scene.background&&scene.background.isTexture){} });
   g('wd-elev').addEventListener('input',e=>{ g('wd-elev-v').textContent=e.target.value; setSkySun(+e.target.value); });
   g('wd-bloom').addEventListener('input',e=>{ bloomPass.strength=+e.target.value; g('wd-bloom-v').textContent=(+e.target.value).toFixed(2); });
