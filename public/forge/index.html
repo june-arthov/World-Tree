@@ -85,6 +85,12 @@
   #mproster{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:5px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
   #mproster.live{border-color:#2ea043;color:#7ee787}
   #mproster b{color:#79c0ff}
+  /* XR entry (bottom-right, per the scape-wiring checklist) */
+  #xrbtns{position:fixed;right:12px;bottom:16px;z-index:9;display:flex;gap:8px}
+  #xrbtns button{display:none;cursor:pointer;border-radius:12px;font:900 13px system-ui;padding:10px 14px}
+  #vrbtn{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;box-shadow:0 4px 0 #0b5273}
+  #mrbtn{background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;box-shadow:0 4px 0 #40208a}
+
   /* Forge Copilot dialogue */
   #copilot{position:fixed;right:12px;bottom:64px;width:300px;max-height:56vh;z-index:30;display:none;flex-direction:column;
     background:rgba(13,17,23,.96);border:1px solid #f5792a;border-radius:12px;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.6)}
@@ -213,6 +219,8 @@
   <button title="Front (numpad 1)" onclick="setView('front')">⬛</button>
   <button title="Right (numpad 3)" onclick="setView('right')">▶</button>
   <div class="sep"></div>
+  <button id="btn-ear" title="the Ear — audio mixer + sound tools" onclick="window.__suite&&window.__suite.toggleEar()">👂</button>
+  <div class="sep"></div>
   <button title="Undo (Ctrl+Z)" onclick="undo()">↶</button>
   <button title="Redo (Ctrl+Shift+Z)" onclick="redo()">↷</button>
   <div class="sep"></div>
@@ -225,6 +233,11 @@
 <div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
 <div id="mplabels"></div>
 
+<div id="xrbtns">
+  <button id="mrbtn" title="passthrough — the scene in your real room (Quest)">🫧 Passthrough</button>
+  <button id="vrbtn" title="step inside the scene (WebXR)">🥽 Enter VR</button>
+</div>
+
 <div id="copilot">
   <div class="cop-head">🧞 Forge Copilot <span class="cop-x" onclick="toggleCopilot()">✕</span></div>
   <div class="cop-log" id="cop-log"><div class="cop-msg cop-ai">Tell me what to build — "a ring of 8 pillars", "make everything glow blue", "clear the scene". I build it into the shared scene.</div></div>
@@ -235,6 +248,14 @@
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
+<script src="/farmforge/lib/audiobus.js?v=3"></script>
+<script src="/farmforge/lib/ear.js?v=6"></script>
+<script src="/farmforge/lib/audionode.js?v=5"></script>
+<script src="/farmforge/lib/vizwave.js?v=2"></script>
+<script src="/farmforge/lib/echohunt.js?v=1"></script>
+<script src="/farmforge/lib/recorder.js?v=1"></script>
+<script src="/farmforge/lib/chime.js?v=3"></script>
+<script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
                "three/addons/": "/vendor/three168/addons/" } }
@@ -262,6 +283,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
+renderer.xr.enabled = true;   // FC3 — WebXR (VR + passthrough)
 
 // ─── Lighting ─────────────────────────────
 scene.add(new THREE.AmbientLight(0x404060, 0.6));
@@ -739,7 +761,8 @@ var MP = (function(){
       else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
       else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
       else if(n.kind==='object' && n.id!==myId && n.objectData && n.objectData.scape===SCAPE){
-        if(n.action==='add')applyAdd(n.objectData); else if(n.action==='update')applyUpdate(n.objectData); else if(n.action==='remove')applyRemove(n.objectData); }
+        if(n.objectData.kind && n.objectData.kind!=='forgeobj'){ if(window.__suite)window.__suite.onObject(n); }  // audio/viz kinds -> the EAR suite
+        else if(n.action==='add')applyAdd(n.objectData); else if(n.action==='update')applyUpdate(n.objectData); else if(n.action==='remove')applyRemove(n.objectData); }
       else if(n.kind==='claim' && n.id!==myId){ showClaim(n.uuid, n.color, n.name); toast('✋ '+(n.name||'a builder')+' is editing'); }
       else if(n.kind==='release'){ clearClaim(n.uuid); }
       else if(n.kind==='claim-denied'){ toast('✋ that object is being edited by someone else'); }
@@ -759,15 +782,50 @@ var MP = (function(){
     color:()=>MYCOLOR,
     tick:tick,                                          // per-frame: place peer name-labels
     labelXY:(uuid)=>{ const c=claimBoxes[uuid]; return c&&c.label&&c.label.style.display!=='none'?[parseFloat(c.label.style.left),parseFloat(c.label.style.top)]:null; },
+    sendRaw:send, scape:()=>SCAPE, name:()=>MYNAME,     // for the EAR suite (FC4)
   };
 })();
 window.__mp = MP;
 
+// ─── XR entry (FC3) — VR + passthrough, capability-gated bottom-right ──
+// Passthrough = an immersive-ar session with a transparent clear (plan-31 pattern): hide the dark
+// background so the real room shows through; restore on exit. VR keeps the scene's own sky.
+(function(){
+  const vb=document.getElementById('vrbtn'), mb=document.getElementById('mrbtn');
+  if(!('xr' in navigator) || !navigator.xr || !vb) return;   // no WebXR — buttons stay hidden
+  let session=null, savedBg=null;
+  async function enter(mode){
+    if(session){ try{ await session.end(); }catch(e){} return; }
+    try{
+      const opts = mode==='immersive-ar' ? { optionalFeatures:['local-floor'] } : { optionalFeatures:['local-floor','bounded-floor','hand-tracking'] };
+      const s = await navigator.xr.requestSession(mode, opts);
+      session=s;
+      if(mode==='immersive-ar'){ savedBg=scene.background; scene.background=null; renderer.setClearAlpha(0); }
+      s.addEventListener('end', ()=>{ session=null; if(savedBg!==null){ scene.background=savedBg; savedBg=null; renderer.setClearAlpha(1); }
+        vb.textContent='🥽 Enter VR'; mb.textContent='🫧 Passthrough'; toast('back at the bench'); });
+      await renderer.xr.setSession(s);
+      if(mode==='immersive-ar') mb.textContent='🚪 Exit'; else vb.textContent='🚪 Exit';
+      toast(mode==='immersive-ar' ? '🫧 the forge is in your room' : '🥽 inside the scene — look around');
+    }catch(e){ toast('XR failed: '+(e&&e.message||e)); }
+  }
+  navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ if(ok){ vb.style.display='block'; vb.onclick=()=>enter('immersive-vr'); } }).catch(()=>{});
+  navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ if(ok){ mb.style.display='block'; mb.onclick=()=>enter('immersive-ar'); } }).catch(()=>{});
+})();
+
+// ─── EAR suite (FC4) — the one audio mount: mixer, placeable sound-stones, viz, recorder ──
+(function(){
+  if (!window.EarSuite) return;
+  const _lp=new THREE.Vector3(), _ld=new THREE.Vector3();
+  const listener=()=>{ camera.getWorldPosition(_lp); camera.getWorldDirection(_ld); return { pos:{x:_lp.x,y:_lp.y,z:_lp.z}, dir:{x:_ld.x,y:_ld.y,z:_ld.z} }; };
+  window.__suite = EarSuite.mount(THREE, { scape: MP.scape ? MP.scape() : 'forge-lobby', name: MP.name ? MP.name() : 'builder',
+    toast: toast, roomPreset: 'dry', scene: ()=>scene, voice: ()=>null, send: (o)=>{ try{ MP.sendRaw(o); }catch(_){} }, listener: listener });
+})();
+
 // ─── boot ─────────────────────────────────
 bindPanel(); setMode('translate'); updateInfo();
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
-function animate(){ requestAnimationFrame(animate); controls.update(); try{MP.tick();}catch(_){} renderer.render(scene,camera); }
-animate();
+// setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
+renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){} renderer.render(scene,camera); });
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 
 // headless hooks
