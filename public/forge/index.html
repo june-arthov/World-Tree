@@ -664,6 +664,10 @@ scene.add(typeof gizmo.getHelper === 'function' ? gizmo.getHelper() : gizmo);
 
 // ─── Editor state ─────────────────────────
 let selected = null, mode = 'translate', axisLock = null, editCount = 0;
+// 🪪 sign-the-forge — the author's IdentiKey short handle, stamped on every creation
+let myWt1 = '';
+function ensureWt1(){ if(myWt1||!window.Identikey)return; try{ Identikey.mine().then(me=>{ if(me&&(me.short||me.name)){ myWt1=me.short||me.name; try{ editRoot.children.forEach(o=>{ if(o.userData.forgeEditable&&!o.userData.by)o.userData.by=myWt1; }); }catch(_){} if(selected)syncPanel(selected); } }).catch(()=>{}); }catch(_){} }
+ensureWt1(); window.__wt1=()=>myWt1;
 const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2000); }
 
@@ -684,6 +688,7 @@ function register(obj, base){
   editCount++; obj.name = obj.name || (base + '.' + String(editCount).padStart(3,'0'));
   obj.userData.forgeEditable = true;
   if (!obj.userData.netId) obj.userData.netId = 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);  // shared id for MP
+  if (!obj.userData.by && myWt1) obj.userData.by = myWt1;   // 🪪 provenance: who placed it
   obj.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; } });
   editRoot.add(obj); rebuildOutliner(); updateInfo(); return obj;
 }
@@ -700,6 +705,7 @@ const PRIM = {
   light:    () => { const l=new THREE.PointLight(0xffe9c7, 8, 30); const b=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8), new THREE.MeshBasicMaterial({color:0xffe9c7})); l.add(b); return l; },
 };
 function addPrimitive(kind){
+  ensureWt1();
   const make = PRIM[kind]; if (!make) return;
   const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0); o.userData.kind = kind;
   register(o, kind.charAt(0).toUpperCase()+kind.slice(1));
@@ -757,7 +763,7 @@ function setAxis(a){
 
 function syncPanel(obj){
   const g=id=>document.getElementById(id);
-  g('np-name').textContent = obj.name; g('np-ico').textContent = obj.isLight?'💡':'◈';
+  g('np-name').textContent = obj.name + (obj.userData.by?('  🪪 '+obj.userData.by):''); g('np-ico').textContent = obj.isLight?'💡':'◈';
   g('np-px').value=+obj.position.x.toFixed(3); g('np-py').value=+obj.position.y.toFixed(3); g('np-pz').value=+obj.position.z.toFixed(3);
   g('np-rx').value=+(THREE.MathUtils.radToDeg(obj.rotation.x)).toFixed(1); g('np-ry').value=+(THREE.MathUtils.radToDeg(obj.rotation.y)).toFixed(1); g('np-rz').value=+(THREE.MathUtils.radToDeg(obj.rotation.z)).toFixed(1);
   g('np-sx').value=+obj.scale.x.toFixed(3); g('np-sy').value=+obj.scale.y.toFixed(3); g('np-sz').value=+obj.scale.z.toFixed(3);
@@ -946,7 +952,7 @@ window.saveToForge = function(){
     fd.append('glb', blob, (nm||'scene').replace(/[^\w.-]/g,'_')+'.glb');
     toast('💾 publishing to the forge…');
     fetch('/api/forge/upload', { method:'POST',
-      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author':'forge-editor' },
+      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author': (myWt1||'forge-editor') },
       body: fd
     }).then(r=>r.json()).then(j=>{
       const id = j && ((j.scene && j.scene.id) || j.scene_id || j.id);
@@ -986,6 +992,7 @@ function ballObjects(){
     if(o.userData.ix)out.ix=o.userData.ix;
     if(o.userData.clip)out.clip=o.userData.clip;
     if(o.userData.tx)out.tx=o.userData.tx;
+    if(o.userData.by)out.by=o.userData.by;
     return out; });
 }
 function worldSnapshot(){ const g=id=>document.getElementById(id); return {
@@ -1041,6 +1048,7 @@ function spawnBall(ball){
     if(a.ix&&a.ix.k){ o.userData.ix={k:a.ix.k,fx:a.ix.fx||'glow',r:+a.ix.r||3}; }
     if(a.clip&&a.clip.frames&&a.clip.frames.length>1){ o.userData.clip={fps:+a.clip.fps||10,frames:a.clip.frames.slice(0,150).map(fr=>[anchor.x+fr[0],Math.max(0,fr[1]),anchor.z+fr[2]].concat(fr.length>3?[fr[3]]:[]))}; }
     if(a.tx&&a.tx.fx){ o.userData.tx={fx:a.tx.fx}; o.userData._txBaseS=o.scale.x||1; }
+    o.userData.by = a.by || myWt1 || null;   // 🪪 keep original author, else the spawner
     register(o,kind); MP.add(o); spawned.push(o);
   }catch(e){} });
   if(spawned.length){
@@ -1295,7 +1303,7 @@ var MP = (function(){
     color: (m&&m.color)?('#'+m.color.getHexString()):null,
     rough:(m&&m.roughness!=null)?m.roughness:null, metal:(m&&m.metalness!=null)?m.metalness:null,
     opac:(m&&m.opacity!=null)?m.opacity:null, emis:(m&&m.emissive)?('#'+m.emissive.getHexString()):null,
-    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null }; }
+    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null, by:obj.userData.by||null }; }
   function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
   function xform(o,od){ if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
   function applyMat(o,od){ eachMaterial(o,m=>{
@@ -1305,7 +1313,7 @@ var MP = (function(){
     if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
   function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.baseY=o.position.y; }
   function applyAdd(od){ if(findByNet(od.id))return; const make=PRIM[od.prim]||PRIM.cube; const o=make();
-    o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od); applyAnim(o,od);
+    o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od); applyAnim(o,od);
     applying=true; register(o, od.kind||'obj'); applying=false; }
   function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o); }
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
