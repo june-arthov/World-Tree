@@ -28,19 +28,32 @@
   #info .stat{display:flex;justify-content:space-between;padding:2px 0}
   #info .stat .val{color:#58a6ff;font-family:'JetBrains Mono',monospace}
 
-  /* Outliner (left, Blender-style scene tree) */
-  #outliner{position:fixed;left:12px;top:172px;bottom:70px;width:216px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
+  /* Outliner (top-RIGHT, Blender position) — tree + visibility eyes + rename */
+  #outliner{position:fixed;right:12px;top:50px;width:236px;height:30vh;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
   #outliner .oh{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:2px 4px 6px}
   #outliner .rows{overflow:auto;flex:1}
-  #outliner .row{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer;color:#c9d1d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #outliner .row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;cursor:pointer;color:#c9d1d9;white-space:nowrap}
   #outliner .row:hover{background:#161b22}
   #outliner .row.sel{background:#1f6feb33;color:#79c0ff}
-  #outliner .row .ico{opacity:.8}
+  #outliner .row .ico{opacity:.85;flex:none}
+  #outliner .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+  #outliner .row .nm input{width:100%;background:#0d1117;border:1px solid #f5792a;border-radius:4px;color:#e6edf3;font:11px system-ui;padding:1px 4px}
+  #outliner .row .eye{flex:none;opacity:.55;cursor:pointer;padding:0 2px}
+  #outliner .row .eye:hover{opacity:1}
+  #outliner .row .eye.off{opacity:.9;color:#f85149}
   #outliner .empty{color:#484f58;padding:8px 4px;font-style:italic}
 
-  /* N-panel (right, transform of selection) */
-  #npanel{position:fixed;right:12px;top:50px;width:210px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:10px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:none}
-  #npanel.show{display:block}
+  /* Properties editor (right, BELOW the outliner — Blender's tabbed properties) */
+  #npanel{position:fixed;right:12px;top:calc(50px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden}
+  #npanel .ptabs{display:flex;flex-direction:column;gap:2px;background:#0d1117;border-right:1px solid #21262d;padding:6px 3px}
+  #npanel .ptabs button{background:transparent;border:0;border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px;opacity:.55}
+  #npanel .ptabs button:hover{opacity:1;background:#161b22}
+  #npanel .ptabs button.on{opacity:1;background:#1f6feb33}
+  #npanel .pbody{flex:1;overflow:auto;padding:10px}
+  #npanel .ptab{display:none}
+  #npanel .ptab.on{display:block}
+  #npanel .nosel{color:#484f58;font-style:italic;font-size:11px;padding:6px 2px}
+  #npanel{font-size:11px;color:#8b949e}
   #npanel h3{font-size:11px;color:#e6edf3;margin-bottom:8px;display:flex;align-items:center;gap:6px}
   #npanel .grp{margin-bottom:9px}
   #npanel .grp .lbl{font-size:9px;letter-spacing:.5px;color:#6e7681;text-transform:uppercase;margin-bottom:3px}
@@ -66,7 +79,7 @@
   #addmenu .ai .k{margin-left:auto;color:#484f58;font-size:10px;font-family:monospace}
 
   /* Wishlist button */
-  #wish-btn{position:fixed;top:50px;right:230px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
+  #wish-btn{position:fixed;top:50px;right:260px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
   #wish-btn:hover{background:#f5792a;border-color:#f5792a;color:#fff}
 
   /* Bottom toolbar */
@@ -176,23 +189,48 @@
 </div>
 
 <div id="npanel">
-  <h3><span id="np-ico">◈</span> <span id="np-name">—</span></h3>
-  <div class="grp"><div class="lbl">Location</div><div class="xyz">
-    <input id="np-px" type="number" step="0.1"><input id="np-py" type="number" step="0.1"><input id="np-pz" type="number" step="0.1"></div></div>
-  <div class="grp"><div class="lbl">Rotation°</div><div class="xyz">
-    <input id="np-rx" type="number" step="1"><input id="np-ry" type="number" step="1"><input id="np-rz" type="number" step="1"></div></div>
-  <div class="grp"><div class="lbl">Scale</div><div class="xyz">
-    <input id="np-sx" type="number" step="0.1"><input id="np-sy" type="number" step="0.1"><input id="np-sz" type="number" step="0.1"></div></div>
-  <div class="grp" id="np-matgrp"><div class="lbl">Material</div><div class="mat">
-    <input id="np-color" type="color" value="#cccccc"><span style="font-size:10px">base color</span></div>
-    <div class="sld"><label>Rough</label><input id="np-rough" type="range" min="0" max="1" step="0.01"><span id="np-rough-v" class="sv">—</span></div>
-    <div class="sld"><label>Metal</label><input id="np-metal" type="range" min="0" max="1" step="0.01"><span id="np-metal-v" class="sv">—</span></div>
-    <div class="sld"><label>Opacity</label><input id="np-opac" type="range" min="0" max="1" step="0.01"><span id="np-opac-v" class="sv">—</span></div>
-    <div class="mat" style="margin-top:6px"><input id="np-emis" type="color" value="#000000"><span style="font-size:10px">emissive</span></div>
-    <div class="sld"><label>Glow</label><input id="np-emisi" type="range" min="0" max="4" step="0.05"><span id="np-emisi-v" class="sv">—</span></div>
-    <div class="mrow">
-      <label class="chk"><input id="np-flat" type="checkbox"> flat</label>
-      <label class="chk"><input id="np-wire" type="checkbox"> wire</label>
+  <div class="ptabs">
+    <button id="ptab-object" class="on" title="Object properties (transform)" onclick="propsTab('object')">🧊</button>
+    <button id="ptab-material" title="Material properties" onclick="propsTab('material')">🔮</button>
+    <button id="ptab-world" title="World properties (background, grid, light)" onclick="propsTab('world')">🌍</button>
+  </div>
+  <div class="pbody">
+    <div id="tab-object" class="ptab on">
+      <h3><span id="np-ico">◈</span> <span id="np-name">—</span></h3>
+      <div class="nosel" id="np-nosel-obj">no selection — click an object</div>
+      <div id="np-objfields">
+        <div class="grp"><div class="lbl">Location</div><div class="xyz">
+          <input id="np-px" type="number" step="0.1"><input id="np-py" type="number" step="0.1"><input id="np-pz" type="number" step="0.1"></div></div>
+        <div class="grp"><div class="lbl">Rotation°</div><div class="xyz">
+          <input id="np-rx" type="number" step="1"><input id="np-ry" type="number" step="1"><input id="np-rz" type="number" step="1"></div></div>
+        <div class="grp"><div class="lbl">Scale</div><div class="xyz">
+          <input id="np-sx" type="number" step="0.1"><input id="np-sy" type="number" step="0.1"><input id="np-sz" type="number" step="0.1"></div></div>
+      </div>
+    </div>
+    <div id="tab-material" class="ptab">
+      <h3>🔮 Material</h3>
+      <div class="nosel" id="np-nosel-mat">no selection</div>
+      <div class="grp" id="np-matgrp"><div class="mat">
+        <input id="np-color" type="color" value="#cccccc"><span style="font-size:10px">base color</span></div>
+        <div class="sld"><label>Rough</label><input id="np-rough" type="range" min="0" max="1" step="0.01"><span id="np-rough-v" class="sv">—</span></div>
+        <div class="sld"><label>Metal</label><input id="np-metal" type="range" min="0" max="1" step="0.01"><span id="np-metal-v" class="sv">—</span></div>
+        <div class="sld"><label>Opacity</label><input id="np-opac" type="range" min="0" max="1" step="0.01"><span id="np-opac-v" class="sv">—</span></div>
+        <div class="mat" style="margin-top:6px"><input id="np-emis" type="color" value="#000000"><span style="font-size:10px">emissive</span></div>
+        <div class="sld"><label>Glow</label><input id="np-emisi" type="range" min="0" max="4" step="0.05"><span id="np-emisi-v" class="sv">—</span></div>
+        <div class="mrow">
+          <label class="chk"><input id="np-flat" type="checkbox"> flat</label>
+          <label class="chk"><input id="np-wire" type="checkbox"> wire</label>
+        </div>
+      </div>
+    </div>
+    <div id="tab-world" class="ptab">
+      <h3>🌍 World</h3>
+      <div class="grp"><div class="mat"><input id="wd-bg" type="color" value="#08090a"><span style="font-size:10px">background</span></div></div>
+      <div class="sld"><label>Sun</label><input id="wd-sun" type="range" min="0" max="6" step="0.1"><span id="wd-sun-v" class="sv">—</span></div>
+      <div class="sld"><label>Ambient</label><input id="wd-amb" type="range" min="0" max="3" step="0.05"><span id="wd-amb-v" class="sv">—</span></div>
+      <div class="sld"><label>Exposure</label><input id="wd-exp" type="range" min="0.2" max="2.5" step="0.05"><span id="wd-exp-v" class="sv">—</span></div>
+      <div class="mrow" style="margin-top:8px"><label class="chk"><input id="wd-grid" type="checkbox" checked> grid</label>
+        <label class="chk"><input id="wd-shadows" type="checkbox" checked> shadows</label></div>
     </div>
   </div>
 </div>
@@ -286,7 +324,7 @@ renderer.toneMappingExposure = 1.1;
 renderer.xr.enabled = true;   // FC3 — WebXR (VR + passthrough)
 
 // ─── Lighting ─────────────────────────────
-scene.add(new THREE.AmbientLight(0x404060, 0.6));
+const ambient = new THREE.AmbientLight(0x404060, 0.6); scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.5);
 sun.position.set(8, 12, 5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -346,7 +384,7 @@ function applySnap(o,s){ o.position.copy(s.p); o.quaternion.copy(s.q); o.scale.c
 // structural add/remove used by both the ops and their undo commands (never disposes — the object
 // lives on in the undo stack so a deleted object can come back)
 function sceneAdd(o){ editRoot.add(o); rebuildOutliner(); updateInfo(); }
-function sceneRemove(o){ if(selected===o){ gizmo.detach(); selected=null; document.getElementById('npanel').classList.remove('show'); } editRoot.remove(o); rebuildOutliner(); updateInfo(); }
+function sceneRemove(o){ if(selected===o){ gizmo.detach(); selected=null; setPropsSel(false); } editRoot.remove(o); rebuildOutliner(); updateInfo(); }
 
 // tag a fresh object as editable + name it, add to editRoot, refresh UI
 function register(obj, base){
@@ -378,10 +416,23 @@ function addPrimitive(kind){
 }
 
 // ─── Selection ────────────────────────────
+function setPropsSel(has){
+  document.getElementById('np-nosel-obj').style.display = has?'none':'block';
+  document.getElementById('np-objfields').style.display = has?'block':'none';
+  document.getElementById('np-nosel-mat').style.display = has?'none':'block';
+  if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
+}
+window.propsTab = function(name){
+  ['object','material','world'].forEach(t=>{
+    document.getElementById('ptab-'+t).classList.toggle('on', t===name);
+    document.getElementById('tab-'+t).classList.toggle('on', t===name);
+  });
+};
 function select(obj){
   selected = obj || null;
-  if (selected){ gizmo.attach(selected); gizmo.setMode(mode); showPanel(selected); }
-  else { gizmo.detach(); document.getElementById('npanel').classList.remove('show'); }
+  setPropsSel(!!selected);
+  if (selected){ gizmo.attach(selected); gizmo.setMode(mode); syncPanel(selected); }
+  else { gizmo.detach(); }
   markOutliner();
 }
 function pickAt(clientX, clientY){
@@ -410,7 +461,7 @@ function setAxis(a){
 }
 
 // ─── N-panel (transform + material of selection) ──
-function showPanel(obj){ document.getElementById('npanel').classList.add('show'); syncPanel(obj); }
+
 function syncPanel(obj){
   const g=id=>document.getElementById(id);
   g('np-name').textContent = obj.name; g('np-ico').textContent = obj.isLight?'💡':'◈';
@@ -456,7 +507,16 @@ function bindPanel(){
   g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
 }
 
-// ─── Outliner ─────────────────────────────
+// ─── Outliner (Blender-style: type icons · double-click rename · 👁 visibility) ──
+const TYPE_ICO = { cube:'🧊', sphere:'🔵', cylinder:'🥫', cone:'🔺', plane:'▭', torus:'🍩', light:'💡' };
+function icoFor(o){ if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
+function startRename(o,nmSpan){
+  const inp=document.createElement('input'); inp.value=o.name||''; inp.maxLength=48;
+  nmSpan.textContent=''; nmSpan.appendChild(inp); inp.focus(); inp.select();
+  const commit=()=>{ const v=inp.value.trim(); if(v&&v!==o.name){ o.name=v; try{MP.update(o);}catch(_){} } rebuildOutliner(); if(selected===o)syncPanel(o); };
+  inp.addEventListener('keydown',e=>{ if(e.key==='Enter')commit(); if(e.key==='Escape')rebuildOutliner(); e.stopPropagation(); });
+  inp.addEventListener('blur',commit);
+}
 function rebuildOutliner(){
   const box = document.getElementById('outliner-rows');
   const kids = editRoot.children;
@@ -464,8 +524,14 @@ function rebuildOutliner(){
   box.innerHTML='';
   kids.forEach(o=>{
     const row=document.createElement('div'); row.className='row'; row.dataset.uid=o.uuid;
-    row.innerHTML='<span class="ico">'+(o.isLight?'💡':(o.userData.imported?'📦':'◈'))+'</span><span>'+(o.name||'object')+'</span>';
+    const ico=document.createElement('span'); ico.className='ico'; ico.textContent=icoFor(o);
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=o.name||'object'; nm.title='double-click to rename';
+    const eye=document.createElement('span'); eye.className='eye'+(o.visible?'':' off'); eye.textContent=o.visible?'👁':'🚫';
+    eye.title='show/hide (your view only)';
+    eye.addEventListener('click',e=>{ e.stopPropagation(); o.visible=!o.visible; rebuildOutliner(); });
     row.addEventListener('click',()=>select(o));
+    nm.addEventListener('dblclick',e=>{ e.stopPropagation(); startRename(o,nm); });
+    row.appendChild(ico); row.appendChild(nm); row.appendChild(eye);
     box.appendChild(row);
   });
   markOutliner();
@@ -751,7 +817,7 @@ var MP = (function(){
   function applyAdd(od){ if(findByNet(od.id))return; const make=PRIM[od.prim]||PRIM.cube; const o=make();
     o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od);
     applying=true; register(o, od.kind||'obj'); applying=false; }
-  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); refreshClaim(od.id); if(selected===o)syncPanel(o); }
+  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o); }
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
     ws.onopen=function(){ send(Net.buildAuth((function(){try{return localStorage.getItem('vps_token');}catch(e){return null;}})())); };
@@ -821,8 +887,22 @@ window.__mp = MP;
     toast: toast, roomPreset: 'dry', scene: ()=>scene, voice: ()=>null, send: (o)=>{ try{ MP.sendRaw(o); }catch(_){} }, listener: listener });
 })();
 
+// ─── World tab (🌍 properties) ─────────────
+(function(){
+  const g=id=>document.getElementById(id);
+  const num=(id,vid,v)=>{ g(id).value=v; g(vid).textContent=(+v).toFixed(2); };
+  num('wd-sun','wd-sun-v',sun.intensity); num('wd-amb','wd-amb-v',ambient.intensity); num('wd-exp','wd-exp-v',renderer.toneMappingExposure);
+  g('wd-bg').value='#'+scene.background.getHexString();
+  g('wd-bg').addEventListener('input',e=>{ if(scene.background&&scene.background.set)scene.background.set(e.target.value); else scene.background=new THREE.Color(e.target.value); });
+  g('wd-sun').addEventListener('input',e=>{ sun.intensity=+e.target.value; g('wd-sun-v').textContent=(+e.target.value).toFixed(2); });
+  g('wd-amb').addEventListener('input',e=>{ ambient.intensity=+e.target.value; g('wd-amb-v').textContent=(+e.target.value).toFixed(2); });
+  g('wd-exp').addEventListener('input',e=>{ renderer.toneMappingExposure=+e.target.value; g('wd-exp-v').textContent=(+e.target.value).toFixed(2); });
+  g('wd-grid').addEventListener('change',e=>{ grid.visible=e.target.checked; });
+  g('wd-shadows').addEventListener('change',e=>{ renderer.shadowMap.enabled=e.target.checked; sun.castShadow=e.target.checked; editRoot.traverse(c=>{ if(c.isMesh&&c.material)c.material.needsUpdate=true; }); });
+})();
+
 // ─── boot ─────────────────────────────────
-bindPanel(); setMode('translate'); updateInfo();
+bindPanel(); setMode('translate'); updateInfo(); setPropsSel(false);
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
 renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){} renderer.render(scene,camera); });
