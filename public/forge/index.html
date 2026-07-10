@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>⚒️ Forge — xibudojo Workshop</title>
+<link rel="manifest" href="/forge/manifest.json">
+<meta name="theme-color" content="#f5792a">
+<link rel="icon" href="/forge/icon-192.png">
+<link rel="apple-touch-icon" href="/forge/icon-192.png">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#05060a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
@@ -213,6 +217,11 @@
   // passed checks can skip the gate (remembered choice). If a check fails, the gate becomes the
   // guidance page: what's wrong, per-browser fixes, and a 🧪 Try-anyway escape hatch.
   window.__gate = new Promise(function(res){ window.__gateOpen = res; });
+  // LATCH L1 — the forge is a Portal Door: SW (disciplined, no stale code) + install affordance
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('/forge/sw.js', { scope: '/forge/' }); } catch(e){} }
+  window.__installEvt = null;
+  window.addEventListener('beforeinstallprompt', function(ev){ ev.preventDefault(); window.__installEvt = ev;
+    var b=document.getElementById('gate-install'); if(b)b.style.display='inline-block'; });
   (async function gateUI(){
     var l = document.getElementById('loading'); if (!l) return;
     var d = await forgeDiag();
@@ -246,12 +255,15 @@
       + '<div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap">'
       + (ok
         ? '<button id="gate-enter" style="background:#f5792a;color:#fff;border:0;border-radius:10px;padding:12px 26px;cursor:pointer;font:800 15px system-ui">▶ Enter the Forge</button>'
+          + '<button id="gate-install" style="display:'+(window.__installEvt?'inline-block':'none')+';background:#21262d;color:#7ee787;border:1px solid #2ea043;border-radius:10px;padding:11px 18px;cursor:pointer;font:700 13px system-ui" title="puts the Forge on your taskbar — a chromeless window, always in THIS browser engine">📌 Install as app</button>'
         : '<button onclick="location.reload()" style="background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:10px;padding:11px 18px;cursor:pointer;font:700 13px system-ui">↻ Re-check</button>'
           + '<button id="gate-try" style="background:#3a2a00;color:#d29922;border:1px solid #d2992255;border-radius:10px;padding:11px 18px;cursor:pointer;font:700 13px system-ui">🧪 Try anyway</button>'
           + '<button id="gate-copy" style="background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:10px;padding:11px 18px;cursor:pointer;font:700 13px system-ui">🔗 Copy link for another browser</button>')
       + '</div>'
       + (ok?'<label style="display:block;margin-top:12px;font-size:11px;color:#6e7681;cursor:pointer"><input type="checkbox" id="gate-skip" style="accent-color:#f5792a"> next time, enter directly</label>':'')
       + '</div>';
+    var ib=document.getElementById('gate-install');
+    if (ib) ib.addEventListener('click', function(){ if(window.__installEvt){ window.__installEvt.prompt(); } });
     var eb=document.getElementById('gate-enter');
     if (eb) eb.addEventListener('click', function(){ try{ if(document.getElementById('gate-skip')&&document.getElementById('gate-skip').checked)localStorage.setItem('forge_gate_skip','1'); }catch(e){} enter(); });
     var tb=document.getElementById('gate-try');
