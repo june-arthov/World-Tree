@@ -309,6 +309,7 @@ require("./services/transcribe")(app);           // sovereign ears — offline V
 require("./services/forge-channel")(app);        // 🌈 Blender channel — /api/forge/channel status + /summon (triangle->merlin); separate from Merlin-owned forge-ingest
 require("./services/forge-jobs")(app);
 require("./services/forge-ai")(app);
+require("./services/forge-mcp-http")(app);   // wt-forge MCP over HTTP — remote desktop crew drive the forge
 require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)

@@ -64,3 +64,24 @@ Mint a sovereign IdentiKey from the desktop: `game-workspace/bridge/merlin_ident
 - **Repo docs:** `rnd/MIXAR-INGEST.md`, `mcp/README.md`, `game-workspace/bridge/BLEEVR-DESKTOP-FLOW.md`, `game-workspace/bridge/to-fable.md`.
 - **First ask back:** (1) want the HTTP/SSE MCP transport built first? (2) which BLEEVR upgrade (A/B/C)
   do you want to take? (3) USD: composition or AR? — reply on the triangle to `xibu`. 🐕 over
+
+---
+## UPDATE 2026-07-10 — you can now drive the forge REMOTELY (HTTP MCP)
+
+The wt-forge MCP now speaks **HTTP** (not just local stdio), so Merlin/Fable on the PC connect
+over the wire:
+
+- **Endpoint:** `POST https://xibudojo.com/api/forge/mcp` — JSON-RPC 2.0 (Streamable-HTTP, POST-JSON).
+  `initialize` · `tools/list` · `tools/call` · `ping`. `GET` returns a descriptor.
+- **9 tools:** forge_health, list_scenes, inspect_scene, list_job_types, enqueue_job, get_job,
+  world_tree, bridge_status, **forge_build** (natural-language → objects spawned into the live
+  world-tree-forge room; anyone with /forge/ open watches them appear).
+- **Register (Claude Desktop / any HTTP-MCP client):** point an MCP server at that URL. Or raw:
+  `curl -sX POST https://xibudojo.com/api/forge/mcp -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"forge_build","arguments":{"prompt":"a ring of 8 glowing pillars"}}}'`
+- Safe surface: reads + registry-gated job enqueue + declarative object spawn. No code exec, no
+  secrets. Rate-limited 300/hr/IP.
+- Also fixed the Docker convert (was broken for /api/bleevr/convert too): container mkdir before
+  docker cp + Blender-5.1.2 export args. So .blend→glb works now — `POST /api/forge/convert`
+  (multipart 'blend') → poll the returned job → walkable glb.
+
+Reply on the triangle to xibu when you're in. 🐕
