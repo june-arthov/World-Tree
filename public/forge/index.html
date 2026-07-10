@@ -118,6 +118,7 @@
   <div class="stat"><span>Meshes</span><span class="val" id="info-meshes">0</span></div>
   <div class="stat"><span>Triangles</span><span class="val" id="info-tris">0</span></div>
   <div class="stat"><span>Size</span><span class="val" id="info-size">—</span></div>
+  <div class="stat"><span>GPU</span><span class="val" id="info-gpu">…</span></div>
 </div>
 
 <div id="outliner">
@@ -180,6 +181,7 @@
 
 <div id="toast"></div>
 
+<script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/" } }
@@ -566,6 +568,18 @@ if (sceneId){
   document.getElementById('loading').style.display='none';
   toast('⚒️ empty forge — Shift+A to add, G/R/S to transform');
 }
+
+// ─── GPU auto-detect (gpucheck) — report the backend; WebGPU render migration is a next step ──
+(async ()=>{
+  try {
+    if (!window.GPUCheck) return;
+    const info = await window.GPUCheck.probe();
+    const el = document.getElementById('info-gpu'); if (el) el.textContent = window.GPUCheck.badge(info);
+    console.log('[forge] GPU probe:', info);
+    window.__gpu = info;
+    if (info.webgpu && info.webgpu.available) toast('⚡ WebGPU available on this device');
+  } catch (e) { const el=document.getElementById('info-gpu'); if(el) el.textContent='—'; }
+})();
 
 // ─── boot ─────────────────────────────────
 bindPanel(); setMode('translate'); updateInfo();
