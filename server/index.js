@@ -63,10 +63,11 @@ try {
 // (a dir under game-workspace/rooms), so if it's missing every guest join-room fails with
 // "Room not found" and multiplayer on those scapes silently dies (found 2026-07-07: the room
 // never existed on this box). Guarantee the shared guest rooms at startup.
-['world-tree-worlds', 'world-tree-dojo'].forEach(slug => {
+const _guestRoomNames = { 'world-tree-worlds': 'World-Tree Worlds', 'world-tree-dojo': 'World-Tree Dojo', 'world-tree-forge': 'World-Tree Forge' };
+Object.keys(_guestRoomNames).forEach(slug => {
   if (rooms[slug]) return;
   const meta = {
-    name: slug === 'world-tree-worlds' ? 'World-Tree Worlds' : 'World-Tree Dojo',
+    name: _guestRoomNames[slug],
     slug, description: 'shared guest world (seeded at startup)', environment: 'default',
     maxPlayers: 32, password: null, ownerId: 'admin', createdAt: new Date().toISOString(), playerCount: 0,
   };
