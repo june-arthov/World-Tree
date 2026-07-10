@@ -104,6 +104,19 @@
   #vrbtn{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;box-shadow:0 4px 0 #0b5273}
   #mrbtn{background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;box-shadow:0 4px 0 #40208a}
 
+  /* Dreamball inventory panel (left, under the info box) */
+  #invpanel{position:fixed;left:12px;top:196px;width:246px;max-height:52vh;z-index:11;display:none;flex-direction:column;background:rgba(13,17,23,.94);border:1px solid #bc8cff;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55)}
+  #invpanel.show{display:flex}
+  #invpanel .inv-head{padding:8px 12px;font:800 12px system-ui;color:#bc8cff;border-bottom:1px solid #21262d;display:flex;justify-content:space-between}
+  #invpanel .inv-x{cursor:pointer;color:#8b949e}
+  #invpanel .inv-rows{overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+  #invpanel .inv-ball{display:flex;align-items:center;gap:8px;background:#161b22;border:1px solid #21262d;border-radius:9px;padding:7px 9px;font-size:11px;color:#c9d1d9}
+  #invpanel .inv-ball .bn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #invpanel .inv-ball .bo{color:#6e7681;font-size:10px}
+  #invpanel .inv-ball button{background:#bc8cff22;border:1px solid #bc8cff55;color:#d9c2ff;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:10px}
+  #invpanel .inv-ball button:hover{background:#bc8cff44}
+  #invpanel .inv-empty{color:#484f58;font-style:italic;font-size:11px;padding:6px}
+
   /* Forge Copilot dialogue */
   #copilot{position:fixed;right:12px;bottom:64px;width:300px;max-height:56vh;z-index:30;display:none;flex-direction:column;
     background:rgba(13,17,23,.96);border:1px solid #f5792a;border-radius:12px;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.6)}
@@ -169,6 +182,8 @@
     <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
     <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
     <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
+    <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</button>
+    <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
     <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
@@ -280,6 +295,11 @@
 <div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
 <div id="mplabels"></div>
 
+<div id="invpanel">
+  <div class="inv-head">📦 Dreamball Catalogue <span class="inv-x" onclick="toggleInventory()">✕</span></div>
+  <div class="inv-rows" id="inv-rows"><div class="inv-empty">…</div></div>
+</div>
+
 <div id="xrbtns">
   <button id="mrbtn" title="passthrough — the scene in your real room (Quest)">🫧 Passthrough</button>
   <button id="vrbtn" title="step inside the scene (WebXR)">🥽 Enter VR</button>
@@ -295,6 +315,7 @@
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
+<script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
 <script src="/farmforge/lib/audionode.js?v=5"></script>
@@ -700,6 +721,88 @@ window.inviteLink = function(){
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(()=>toast('🔗 invite link copied — share it to co-build'), ()=>toast('🔗 '+url));
   else toast('🔗 '+url);
 };
+
+// ─── Dreamball save + inventory (DB2, rnd/DREAMBALL-FORGE-BRIDGE.md) ──
+// Serialize the composition (scene objects + world look) into a dreamball/v1, sign with the
+// IdentiKey (owner-only catalogue), and spawn saved balls back into the SHARED scene through the
+// normal MP op paths — so a spawned ball appears for every co-builder and persists.
+function ballObjects(){
+  return editRoot.children.filter(o=>o.userData.kind).slice(0,400).map(o=>{
+    const m=firstMaterial(o); const out={ prim:o.userData.kind, name:o.name,
+      p:[+o.position.x.toFixed(3),+o.position.y.toFixed(3),+o.position.z.toFixed(3)],
+      r:[+o.rotation.x.toFixed(3),+o.rotation.y.toFixed(3),+o.rotation.z.toFixed(3)],
+      s:[+o.scale.x.toFixed(3),+o.scale.y.toFixed(3),+o.scale.z.toFixed(3)] };
+    if(m){ if(m.color)out.color='#'+m.color.getHexString(); if(m.roughness!=null)out.rough=+m.roughness.toFixed(3);
+      if(m.metalness!=null)out.metal=+m.metalness.toFixed(3); if(m.opacity!=null&&m.opacity<1)out.opac=+m.opacity.toFixed(3);
+      if(m.emissive&&m.emissive.getHex())out.emis='#'+m.emissive.getHexString(); if(m.emissiveIntensity!=null&&m.emissiveIntensity!==1)out.emisI=+m.emissiveIntensity.toFixed(2); }
+    return out; });
+}
+function worldSnapshot(){ const g=id=>document.getElementById(id); return {
+  bg:(scene.background&&scene.background.getHexString)?('#'+scene.background.getHexString()):'#08090a',
+  sun:+sun.intensity.toFixed(2), amb:+ambient.intensity.toFixed(2), exposure:+renderer.toneMappingExposure.toFixed(2),
+  env:g('wd-env')?g('wd-env').value:'none', sky:!!(g('wd-sky')&&g('wd-sky').checked), elev:g('wd-elev')?+g('wd-elev').value:18,
+  bloom:+bloomPass.strength.toFixed(2) }; }
+window.saveBall = function(){
+  const objs=ballObjects();
+  if(!objs.length){ toast('nothing to save — build something first'); return; }
+  if(!window.Identikey){ toast('🔑 identity unavailable'); return; }
+  const nm=prompt('Name this dreamball:', 'composition'); if(nm===null||!nm.trim())return;
+  const ball={ format:'dreamball/v1', name:nm.trim().slice(0,60),
+    layers:{ scene:{objects:objs}, world:worldSnapshot(), time:{clips:[]}, interact:{blueprints:[]} } };
+  toast('🔮 sealing the ball…');
+  Identikey.mine().then(me=>{ if(!me){toast('🔑 could not mint your key');return;}
+    return Identikey.sign('inventory-save').then(sg=>{ if(!sg){toast('🔑 sign failed');return;}
+      return fetch('/api/inventory',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({pub:sg.pub,name:sg.name,ts:sg.ts,sig:sg.sig,ball:ball})}).then(r=>r.json()); });
+  }).then(j=>{ if(j&&j.success){ toast('🔮 "'+ball.name+'" is in your catalogue ('+j.count+')'); if(document.getElementById('invpanel').classList.contains('show'))loadInventory(); }
+    else if(j) toast('save failed: '+(j.error||'?')); }).catch(()=>toast('save failed (network)'));
+};
+window.toggleInventory = function(){ const el=document.getElementById('invpanel'); el.classList.toggle('show'); if(el.classList.contains('show'))loadInventory(); };
+function loadInventory(){
+  const box=document.getElementById('inv-rows'); box.innerHTML='<div class="inv-empty">opening the catalogue…</div>';
+  if(!window.Identikey){ box.innerHTML='<div class="inv-empty">identity unavailable</div>'; return; }
+  Identikey.mine().then(me=>{ if(!me){box.innerHTML='<div class="inv-empty">no key</div>';return null;}
+    return fetch('/api/inventory/'+encodeURIComponent(me.name)).then(r=>r.json()); })
+  .then(j=>{ if(!j)return; const balls=j.balls||[];
+    if(!balls.length){ box.innerHTML='<div class="inv-empty">empty — build something and 🔮 Save Ball</div>'; return; }
+    box.innerHTML='';
+    balls.forEach(b=>{ const row=document.createElement('div'); row.className='inv-ball';
+      row.innerHTML='<span>🔮</span><span class="bn">'+String(b.name).replace(/[<>&]/g,'')+'</span><span class="bo">'+b.objects+' obj</span>';
+      const btn=document.createElement('button'); btn.textContent='spawn'; btn.title='open this composition into the shared scene (everyone sees it)';
+      btn.addEventListener('click',()=>spawnBall(b.ball));
+      row.appendChild(btn); box.appendChild(row); });
+  }).catch(()=>{ box.innerHTML='<div class="inv-empty">catalogue unreachable</div>'; });
+}
+function spawnBall(ball){
+  if(!ball||!ball.layers||!ball.layers.scene)return;
+  const objs=ball.layers.scene.objects||[]; if(!objs.length){toast('empty ball');return;}
+  // spawn where you're looking (the orbit target), through the normal MP op path
+  const anchor=controls.target.clone(); anchor.y=Math.max(0,anchor.y);
+  const spawned=[];
+  objs.forEach(a=>{ try{
+    const kind=PRIM[a.prim]?a.prim:'cube'; const o=PRIM[kind](); o.userData.kind=kind; if(a.name)o.name=a.name;
+    o.position.set(anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0));
+    if(a.r)o.rotation.set(a.r[0],a.r[1],a.r[2]); if(a.s)o.scale.set(a.s[0],a.s[1],a.s[2]);
+    eachMaterial(o,m=>{ if(a.color&&m.color)m.color.set(a.color); if(a.rough!=null&&'roughness'in m)m.roughness=a.rough;
+      if(a.metal!=null&&'metalness'in m)m.metalness=a.metal; if(a.opac!=null){m.opacity=a.opac;m.transparent=a.opac<1;}
+      if(a.emis&&m.emissive)m.emissive.set(a.emis); if(a.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=a.emisI; });
+    register(o,kind); MP.add(o); spawned.push(o);
+  }catch(e){} });
+  if(spawned.length){
+    pushCmd({ undo:()=>spawned.forEach(o=>{MP.remove(o);sceneRemove(o);}), redo:()=>spawned.forEach(o=>{sceneAdd(o);MP.add(o);}) });
+    // offer the ball's world look (local only — never force a co-builder's viewport)
+    if(ball.layers.world&&confirm('Adopt this ball\'s world look (background, light, bloom)?'))applyWorld(ball.layers.world);
+    toast('🔮 "'+(ball.name||'ball')+'" opened — '+spawned.length+' objects, everyone sees it');
+  }
+  updateInfo();
+}
+function applyWorld(w){ const g=id=>document.getElementById(id); try{
+  if(w.bg){ if(scene.background&&scene.background.set)scene.background.set(w.bg); else scene.background=new THREE.Color(w.bg); if(g('wd-bg'))g('wd-bg').value=w.bg; }
+  if(w.sun!=null)sun.intensity=w.sun; if(w.amb!=null)ambient.intensity=w.amb; if(w.exposure!=null)renderer.toneMappingExposure=w.exposure;
+  if(w.bloom!=null){ bloomPass.strength=w.bloom; if(g('wd-bloom')){g('wd-bloom').value=w.bloom;g('wd-bloom-v').textContent=(+w.bloom).toFixed(2);} }
+  if(w.env&&w.env!=='none')setEnvironment(w.env); if(w.sky)setSky(true,w.elev!=null?w.elev:18);
+}catch(e){} }
+window.__ball = { ballObjects, worldSnapshot, spawnBall, loadInventory };   // headless hooks
 
 // ─── Forge Copilot (FC1) — AI dialogue that builds the scene ──
 window.toggleCopilot = function(){ const c=document.getElementById('copilot'); c.classList.toggle('show'); if(c.classList.contains('show')){const i=document.getElementById('cop-input'); if(i)i.focus();} };

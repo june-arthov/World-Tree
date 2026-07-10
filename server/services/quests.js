@@ -14,6 +14,11 @@ const QUESTS = [
   { id: 'no-clobber', realm: 'foundation', title: 'No Clobber (2 players)', where: '/skygraph/', do: 'Both drag the SAME node — it should converge, not fight (the CRDT).', reward: '⚡ Weaver' },
   { id: 'new-scape', realm: 'cartograph', title: 'Enter a New-Born Scape', where: '/atrium/', do: 'Open the scape born from the generator — it is MP+VR from birth.', reward: '⭐ Pioneer' },
   { id: 'wish-context', realm: 'wayfare', title: 'Wish with Context', where: '/ballroomdevterm/', do: 'Use 🌱 Wish — it now carries where it was made (run npm run wishscan to see).', reward: '🌿 Threadweaver' },
+  // ⚒️ FORGE TEST QUESTS (2026-07-10) — the team proves the new engine: Copilot, dreamballs, look-dev, co-edit
+  { id: 'forge-copilot', realm: 'forge', title: 'Command the Copilot', where: '/forge/', do: 'Open 🧞 Copilot and ask it to build something ("a ring of 8 glowing pillars"). Watch it appear. Undo it with Ctrl+Z.', reward: '🧞 Wordsmith' },
+  { id: 'forge-dreamball', realm: 'forge', title: 'Seal + Open a Dreamball', where: '/forge/', do: 'Build a small composition, 🔮 Save Ball to your catalogue, clear the scene, then 📦 Inventory → spawn it back. It should return intact (materials too).', reward: '🔮 Keeper' },
+  { id: 'forge-lookdev', realm: 'forge', title: 'Light the World', where: '/forge/', do: 'In 🌍 World: switch environment to HDRI, turn on the ☀️ sky, slide the sun low, add Bloom ~1.2 on an emissive object. Screenshot the mood.', reward: '🌄 Lightbender' },
+  { id: 'forge-together', realm: 'fellowship', title: 'Forge Together (2 players)', where: '/forge/', do: 'Use 🔗 Invite to bring a second builder. Both add + move objects — you should see each other\'s grabs (coloured outline + ✋ name) and edits live.', reward: '⚒️ Forgemates' },
 ];
 
 module.exports = function (app, DATA_DIR) {

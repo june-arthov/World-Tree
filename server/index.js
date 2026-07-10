@@ -138,7 +138,8 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/brainmap") return next();        // 🧠 read-model: names+counts only, never secrets
   if (req.path === "/api/tree") return next();            // 🌳 read-model: the tree reporting its own body
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
-  if (req.path.startsWith("/api/passport")) return next();   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
+  if (req.path.startsWith("/api/passport")) return next();
+  if (req.path.startsWith("/api/inventory")) return next(); // 🔮 DB1: reads public; writes verify their OWN IdentiKey signature (owner-only catalogue)   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
@@ -307,7 +308,8 @@ require("./services/forge-relay")(wss);         // /api/forge — MERLIN OWNS th
 require("./services/transcribe")(app);           // sovereign ears — offline Vosk STT (plan 63 E14); replaces Google-cloud webkitSpeechRecognition
 require("./services/forge-channel")(app);        // 🌈 Blender channel — /api/forge/channel status + /summon (triangle->merlin); separate from Merlin-owned forge-ingest
 require("./services/forge-jobs")(app);
-require("./services/forge-ai")(app);           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
+require("./services/forge-ai")(app);
+require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
