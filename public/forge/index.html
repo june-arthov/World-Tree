@@ -200,8 +200,8 @@
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.168/build/three.module.js",
-               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/" } }
+{ "imports": { "three": "/vendor/three168/three.module.js",
+               "three/addons/": "/vendor/three168/addons/" } }
 </script>
 
 <script type="module">
@@ -568,7 +568,7 @@ const sceneId = params.get('scene');
 const L = document.getElementById('loading'); if (L) L.style.display = 'none';
 if (sceneId){
   toast('📦 loading '+sceneId+'…');
-  const draco=new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/libs/draco/');
+  const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/');
   const loader=new GLTFLoader(); loader.setDRACOLoader(draco);
   let sceneMeta=null;
   const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
