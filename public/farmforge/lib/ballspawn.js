@@ -28,6 +28,18 @@
     return false;
   }
 
+  // pure: the TIME layer v2 — a recorded clip {fps, frames:[[x,y,z,ry],...]} loops forever,
+  // lerped between keyframes. Recorded by dragging in the forge; replayed identically everywhere.
+  function clipApply(o, t) {
+    var c = o.userData && o.userData.clip; if (!c || !c.frames || c.frames.length < 2) return false;
+    var fps = c.fps || 10, n = c.frames.length;
+    var ft = (t * fps) % n, i = Math.floor(ft), f = ft - i;
+    var a = c.frames[i], b = c.frames[(i + 1) % n];
+    o.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
+    if (a.length > 3) o.rotation.y = a[3] + (b[3] - a[3]) * f;
+    return true;
+  }
+
   // pure: the INTERACT layer — proximity blueprint {k:'near', fx:'glow'|'bounce'|'chime', r}.
   // An envelope (userData._ix 0..1) ramps up while a player is within r and decays when they
   // leave; the fx reads the envelope. Returns 'rise' on the engaged edge (for one-shot fx like
@@ -59,7 +71,8 @@
         p: [ax + (a.p ? +a.p[0] || 0 : 0), Math.max(0, (a.p ? +a.p[1] || 0 : 0.6)), az + (a.p ? +a.p[2] || 0 : 0)],
         r: a.r || null, s: a.s || null, color: a.color || null, rough: a.rough != null ? a.rough : null,
         metal: a.metal != null ? a.metal : null, opac: a.opac != null ? a.opac : null,
-        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null, anim: (a.anim && a.anim.k) ? { k: a.anim.k, s: +a.anim.s || 1 } : null, ix: (a.ix && a.ix.k) ? { k: a.ix.k, fx: a.ix.fx || 'glow', r: +a.ix.r || 3 } : null });
+        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null, anim: (a.anim && a.anim.k) ? { k: a.anim.k, s: +a.anim.s || 1 } : null, ix: (a.ix && a.ix.k) ? { k: a.ix.k, fx: a.ix.fx || 'glow', r: +a.ix.r || 3 } : null,
+        clip: (a.clip && a.clip.frames && a.clip.frames.length > 1) ? { fps: +a.clip.fps || 10, frames: a.clip.frames.slice(0, 150).map(function (fr) { return [ax + fr[0], Math.max(0, fr[1]), az + fr[2]].concat(fr.length > 3 ? [fr[3]] : []); }) } : null });
     }
     return out;
   }
@@ -91,6 +104,7 @@
       // DB4/DB5: the living layer — a declarative motion/pulse blueprint (no code)
       o.userData.anim = (od.anim && od.anim.k) ? { k: String(od.anim.k), s: +od.anim.s || 1 } : null;
       o.userData.ix = (od.ix && od.ix.k) ? { k: String(od.ix.k), fx: String(od.ix.fx || 'glow'), r: +od.ix.r || 3 } : null;
+      o.userData.clip = (od.clip && od.clip.frames && od.clip.frames.length > 1) ? { fps: +od.clip.fps || 10, frames: od.clip.frames.slice(0, 150) } : null;
       o.userData.baseY = o.position.y;
       if (od.r) o.rotation.set(+od.r[0] || 0, +od.r[1] || 0, +od.r[2] || 0);
       if (od.s) o.scale.set(+od.s[0] || 1, +od.s[1] || 1, +od.s[2] || 1);
@@ -184,7 +198,7 @@
       var pp = null; try { pp = playerOf ? playerOf() : null; } catch (e) {}
       for (var id in byId) {
         var o = byId[id];
-        animApply(o, t);
+        if (!clipApply(o, t)) animApply(o, t); else if (o.userData.anim && o.userData.anim.k === 'pulse') animApply(o, t);
         if (pp) { if (interactApply(o, pp.x, pp.y, pp.z, dt) === 'rise' && o.userData.ix && o.userData.ix.fx === 'chime') chime(); }
       }
     })();
@@ -192,7 +206,7 @@
     return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; } };
   }
 
-  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply, interactApply: interactApply };
+  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply, interactApply: interactApply, clipApply: clipApply };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Ballspawn = API;
 
   // self-test: node ballspawn.js
@@ -219,6 +233,11 @@
     for (var q = 0; q < 20; q++) interactApply(ixo, 99, 1, 99, 0.2);  // player far — decay
     assert.ok(Math.abs(ixo.position.y - 1) < 0.02, 'decays back to rest');
     assert.strictEqual(interactApply({ userData: {}, position: { x: 0, y: 0, z: 0 } }, 0, 0, 0, 0.1), false, 'no ix = no-op');
+    var co = { userData: { clip: { fps: 10, frames: [[0,0,0,0],[10,0,0,1]] } }, position: { set: function(x,y,z){ this.x=x; this.y=y; this.z=z; } }, rotation: {} };
+    clipApply(co, 0.05);   // ft=0.5 -> halfway between frames
+    assert.ok(Math.abs(co.position.x - 5) < 0.01, 'clip lerps position');
+    assert.ok(Math.abs(co.rotation.y - 0.5) < 0.01, 'clip lerps yaw');
+    assert.strictEqual(clipApply({ userData: {}, position: {}, rotation: {} }, 1), false, 'no clip = no-op');
     console.log('ballspawn self-test: 7/7 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
