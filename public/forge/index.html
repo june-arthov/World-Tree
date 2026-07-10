@@ -28,8 +28,38 @@
   #info .stat{display:flex;justify-content:space-between;padding:2px 0}
   #info .stat .val{color:#58a6ff;font-family:'JetBrains Mono',monospace}
 
+  /* Outliner (left, Blender-style scene tree) */
+  #outliner{position:fixed;left:12px;top:172px;bottom:70px;width:216px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
+  #outliner .oh{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:2px 4px 6px}
+  #outliner .rows{overflow:auto;flex:1}
+  #outliner .row{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer;color:#c9d1d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #outliner .row:hover{background:#161b22}
+  #outliner .row.sel{background:#1f6feb33;color:#79c0ff}
+  #outliner .row .ico{opacity:.8}
+  #outliner .empty{color:#484f58;padding:8px 4px;font-style:italic}
+
+  /* N-panel (right, transform of selection) */
+  #npanel{position:fixed;right:12px;top:50px;width:210px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:10px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:none}
+  #npanel.show{display:block}
+  #npanel h3{font-size:11px;color:#e6edf3;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+  #npanel .grp{margin-bottom:9px}
+  #npanel .grp .lbl{font-size:9px;letter-spacing:.5px;color:#6e7681;text-transform:uppercase;margin-bottom:3px}
+  #npanel .xyz{display:flex;gap:4px}
+  #npanel .xyz input{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-family:'JetBrains Mono',monospace;font-size:10px;padding:4px 5px;text-align:right}
+  #npanel .xyz input:focus{outline:none;border-color:#f5792a}
+  #npanel .mat{display:flex;align-items:center;gap:8px;margin-top:6px}
+  #npanel .mat input[type=color]{width:34px;height:24px;border:1px solid #30363d;border-radius:5px;background:#0d1117;cursor:pointer}
+
+  /* Add menu (Shift+A) */
+  #addmenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:rgba(13,17,23,.97);border:1px solid #f5792a;border-radius:12px;padding:8px;min-width:180px;box-shadow:0 20px 60px rgba(0,0,0,.7);display:none}
+  #addmenu.show{display:block}
+  #addmenu .ah{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:4px 8px 7px}
+  #addmenu .ai{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;cursor:pointer;color:#c9d1d9;font-size:12px}
+  #addmenu .ai:hover{background:#1f6feb33;color:#79c0ff}
+  #addmenu .ai .k{margin-left:auto;color:#484f58;font-size:10px;font-family:monospace}
+
   /* Wishlist button */
-  #wish-btn{position:fixed;top:50px;right:12px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
+  #wish-btn{position:fixed;top:50px;right:230px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
   #wish-btn:hover{background:#f5792a;border-color:#f5792a;color:#fff}
 
   /* Bottom toolbar */
@@ -38,6 +68,11 @@
   #toolbar button:hover{background:#21262d;color:#c9d1d9;border-color:#30363d}
   #toolbar button.active{background:#f5792a;color:#fff;border-color:#f5792a}
   #toolbar .sep{width:1px;background:#21262d;margin:0 4px}
+
+  /* Mode HUD (bottom-left, shows current op — Blender-style) */
+  #modehud{position:fixed;left:12px;bottom:16px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:6px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
+  #modehud b{color:#f5792a}
+  #modehud .axis{color:#79c0ff}
 
   /* Loading */
   #loading{position:fixed;inset:0;z-index:100;background:#05060a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
@@ -58,35 +93,69 @@
 <div id="topbar">
   <a href="/forge/" class="logo">⚒️ Forge <span>Workshop</span></a>
   <div class="breadcrumb">
-    <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Loading...</span>
+    <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Editor</span>
   </div>
   <div class="actions">
-    <button onclick="resetView()">🔄 Reset</button>
-    <button onclick="toggleWireframe()">🔲 Wire</button>
-    <button onclick="location.href=location.origin+'/supersplat/'">◈ Splats</button>
+    <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
+    <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
+    <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
+    <button onclick="exportGLB()" title="Export .glb">⬇ Export</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
 </div>
 
 <div id="info">
-  <h2 id="info-name">—</h2>
-  <div class="stat"><span>Meshes</span><span class="val" id="info-meshes">—</span></div>
-  <div class="stat"><span>Materials</span><span class="val" id="info-mats">—</span></div>
-  <div class="stat"><span>Triangles</span><span class="val" id="info-tris">—</span></div>
+  <h2 id="info-name">Forge Editor</h2>
+  <div class="stat"><span>Objects</span><span class="val" id="info-objs">0</span></div>
+  <div class="stat"><span>Meshes</span><span class="val" id="info-meshes">0</span></div>
+  <div class="stat"><span>Triangles</span><span class="val" id="info-tris">0</span></div>
   <div class="stat"><span>Size</span><span class="val" id="info-size">—</span></div>
+</div>
+
+<div id="outliner">
+  <div class="oh">⛁ Outliner</div>
+  <div class="rows" id="outliner-rows"><div class="empty">empty scene — Shift+A to add</div></div>
+</div>
+
+<div id="npanel">
+  <h3><span id="np-ico">◈</span> <span id="np-name">—</span></h3>
+  <div class="grp"><div class="lbl">Location</div><div class="xyz">
+    <input id="np-px" type="number" step="0.1"><input id="np-py" type="number" step="0.1"><input id="np-pz" type="number" step="0.1"></div></div>
+  <div class="grp"><div class="lbl">Rotation°</div><div class="xyz">
+    <input id="np-rx" type="number" step="1"><input id="np-ry" type="number" step="1"><input id="np-rz" type="number" step="1"></div></div>
+  <div class="grp"><div class="lbl">Scale</div><div class="xyz">
+    <input id="np-sx" type="number" step="0.1"><input id="np-sy" type="number" step="0.1"><input id="np-sz" type="number" step="0.1"></div></div>
+  <div class="grp" id="np-matgrp"><div class="lbl">Material</div><div class="mat">
+    <input id="np-color" type="color" value="#cccccc"><span style="font-size:10px">base color</span></div></div>
+</div>
+
+<div id="addmenu">
+  <div class="ah">➕ Add</div>
+  <div class="ai" data-add="cube">🧊 Cube<span class="k">1</span></div>
+  <div class="ai" data-add="sphere">🔵 UV Sphere<span class="k">2</span></div>
+  <div class="ai" data-add="cylinder">🥫 Cylinder<span class="k">3</span></div>
+  <div class="ai" data-add="cone">🔺 Cone<span class="k">4</span></div>
+  <div class="ai" data-add="plane">▭ Plane<span class="k">5</span></div>
+  <div class="ai" data-add="torus">🍩 Torus<span class="k">6</span></div>
+  <div class="ai" data-add="light">💡 Point Light<span class="k">7</span></div>
 </div>
 
 <div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
 
 <div id="toolbar">
-  <button id="btn-select" class="active" title="Select (Q)" onclick="setTool('select')">☝</button>
-  <button id="btn-pan" title="Pan (W)" onclick="setTool('pan')">✋</button>
-  <button id="btn-orbit" title="Orbit (E)" onclick="setTool('orbit')">↻</button>
+  <button id="btn-translate" class="active" title="Grab / Move (G)" onclick="setMode('translate')">↔</button>
+  <button id="btn-rotate" title="Rotate (R)" onclick="setMode('rotate')">↻</button>
+  <button id="btn-scale" title="Scale (S)" onclick="setMode('scale')">⤡</button>
   <div class="sep"></div>
-  <button title="Top view" onclick="setView('top')">⬆</button>
-  <button title="Front view" onclick="setView('front')">⬛</button>
-  <button title="Right view" onclick="setView('right')">▶</button>
+  <button title="Top (numpad 7)" onclick="setView('top')">⬆</button>
+  <button title="Front (numpad 1)" onclick="setView('front')">⬛</button>
+  <button title="Right (numpad 3)" onclick="setView('right')">▶</button>
+  <div class="sep"></div>
+  <button title="Duplicate (Shift+D)" onclick="duplicateSel()">⧉</button>
+  <button title="Delete (X)" onclick="deleteSel()">🗑</button>
 </div>
+
+<div id="modehud"><span id="mh-mode">Object Mode</span> · <b id="mh-tool">Grab</b><span class="axis" id="mh-axis"></span></div>
 
 <div id="toast"></div>
 
@@ -98,15 +167,16 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 
 // ─── Scene setup ──────────────────────────
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x08090a);
-scene.fog = new THREE.Fog(0x08090a, 20, 80);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 2000);
 camera.position.set(5, 4, 8);
 
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
@@ -120,181 +190,285 @@ renderer.toneMappingExposure = 1.1;
 // ─── Lighting ─────────────────────────────
 scene.add(new THREE.AmbientLight(0x404060, 0.6));
 const sun = new THREE.DirectionalLight(0xfff4e0, 2.5);
-sun.position.set(8, 12, 5);
-sun.castShadow = true;
+sun.position.set(8, 12, 5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.near = 0.5;
-sun.shadow.camera.far = 60;
-sun.shadow.camera.left = -15;
-sun.shadow.camera.right = 15;
-sun.shadow.camera.top = 15;
-sun.shadow.camera.bottom = -15;
+sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 60;
+sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
+sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
 scene.add(sun);
-
 const fill = new THREE.DirectionalLight(0x8899cc, 0.8);
-fill.position.set(-3, 2, -4);
-scene.add(fill);
+fill.position.set(-3, 2, -4); scene.add(fill);
 
 // ─── Ground grid ──────────────────────────
 const grid = new THREE.GridHelper(20, 20, 0x30363d, 0x161b22);
 scene.add(grid);
 
-// ─── Controls ─────────────────────────────
+// everything the artist owns lives here (so export + outliner exclude grid/lights/gizmo)
+const editRoot = new THREE.Group(); editRoot.name = 'Scene'; scene.add(editRoot);
+
+// ─── Camera controls — BLENDER navigation (MMB orbit, RMB pan, wheel zoom) ──
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.08;
+controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.target.set(0, 1, 0);
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
-// ─── Tools ────────────────────────────────
-let currentTool = 'orbit';
-window.setTool = function(tool) {
-  currentTool = tool;
-  document.querySelectorAll('#toolbar button').forEach(b => b.classList.remove('active'));
-  document.getElementById('btn-' + tool)?.classList.add('active');
-  if (tool === 'select') { controls.enableRotate = true; controls.enablePan = true; }
-  if (tool === 'pan') { controls.enableRotate = false; controls.enablePan = true; }
-  if (tool === 'orbit') { controls.enableRotate = true; controls.enablePan = false; }
-};
+// ─── Transform gizmo (the G/R/S handles) ──
+const gizmo = new TransformControls(camera, renderer.domElement);
+gizmo.setSize(0.9);
+gizmo.addEventListener('dragging-changed', e => { controls.enabled = !e.value; });
+gizmo.addEventListener('objectChange', () => { if (selected) syncPanel(selected); });
+// three ≤0.168 adds the gizmo itself; ≥0.169 exposes getHelper() — support both.
+scene.add(typeof gizmo.getHelper === 'function' ? gizmo.getHelper() : gizmo);
 
-window.setView = function(v) {
-  const positions = { top: [0,8,0.1], front: [0,2,8], right: [8,2,0] };
-  const p = positions[v] || [5,4,8];
-  camera.position.set(...p);
-  controls.target.set(0, 1, 0);
-  controls.update();
-};
+// ─── Editor state ─────────────────────────
+let selected = null, mode = 'translate', axisLock = null, editCount = 0;
+const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2000); }
 
-let wireframe = false;
-window.toggleWireframe = function() {
-  wireframe = !wireframe;
-  scene.traverse(c => { if (c.isMesh) c.material.wireframe = wireframe; });
-  toast(wireframe ? 'Wireframe ON' : 'Wireframe OFF');
-};
-
-window.resetView = function() {
-  camera.position.set(5,4,8);
-  controls.target.set(0,1,0);
-  controls.update();
-};
-
-// ─── Toast ────────────────────────────────
-function toast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(t._t);
-  t._t = setTimeout(() => t.classList.remove('show'), 2000);
+// tag a fresh object as editable + name it, add to editRoot, refresh UI
+function register(obj, base){
+  editCount++; obj.name = obj.name || (base + '.' + String(editCount).padStart(3,'0'));
+  obj.userData.forgeEditable = true;
+  obj.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; } });
+  editRoot.add(obj); rebuildOutliner(); updateInfo(); return obj;
 }
+
+// ─── Add primitives (Shift+A) ─────────────
+const MAT = () => new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.6, metalness: 0.05 });
+const PRIM = {
+  cube:     () => new THREE.Mesh(new THREE.BoxGeometry(1,1,1), MAT()),
+  sphere:   () => new THREE.Mesh(new THREE.SphereGeometry(0.6,32,24), MAT()),
+  cylinder: () => new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,1.2,32), MAT()),
+  cone:     () => new THREE.Mesh(new THREE.ConeGeometry(0.6,1.2,32), MAT()),
+  plane:    () => { const m=new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.MeshStandardMaterial({color:0xcfcfcf,side:THREE.DoubleSide,roughness:0.7})); m.rotation.x=-Math.PI/2; return m; },
+  torus:    () => new THREE.Mesh(new THREE.TorusGeometry(0.6,0.22,20,40), MAT()),
+  light:    () => { const l=new THREE.PointLight(0xffe9c7, 8, 30); const b=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8), new THREE.MeshBasicMaterial({color:0xffe9c7})); l.add(b); return l; },
+};
+function addPrimitive(kind){
+  const make = PRIM[kind]; if (!make) return;
+  const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0);
+  register(o, kind.charAt(0).toUpperCase()+kind.slice(1));
+  select(o); addMenu(false); toast('added '+kind);
+}
+
+// ─── Selection ────────────────────────────
+function select(obj){
+  selected = obj || null;
+  if (selected){ gizmo.attach(selected); gizmo.setMode(mode); showPanel(selected); }
+  else { gizmo.detach(); document.getElementById('npanel').classList.remove('show'); }
+  markOutliner();
+}
+function pickAt(clientX, clientY){
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.x = ((clientX-r.left)/r.width)*2-1; ptr.y = -((clientY-r.top)/r.height)*2+1;
+  raycaster.setFromCamera(ptr, camera);
+  const hits = raycaster.intersectObjects(editRoot.children, true);
+  if (!hits.length) return null;
+  // climb to the top-level editRoot child (select whole objects, not sub-meshes)
+  let o = hits[0].object; while (o.parent && o.parent !== editRoot) o = o.parent;
+  return o;
+}
+
+// ─── Transform mode + axis (G/R/S, X/Y/Z) ─
+window.setMode = function(m){
+  mode = m; if (selected) gizmo.setMode(m);
+  document.querySelectorAll('#toolbar button').forEach(b=>{ if(b.id&&b.id.startsWith('btn-'))b.classList.remove('active'); });
+  document.getElementById('btn-'+m)?.classList.add('active');
+  document.getElementById('mh-tool').textContent = m==='translate'?'Grab':m==='rotate'?'Rotate':'Scale';
+  setAxis(null);
+};
+function setAxis(a){
+  axisLock = a;
+  gizmo.showX = !a || a==='X'; gizmo.showY = !a || a==='Y'; gizmo.showZ = !a || a==='Z';
+  document.getElementById('mh-axis').textContent = a ? (' · '+a) : '';
+}
+
+// ─── N-panel (transform + material of selection) ──
+function showPanel(obj){ document.getElementById('npanel').classList.add('show'); syncPanel(obj); }
+function syncPanel(obj){
+  const g=id=>document.getElementById(id);
+  g('np-name').textContent = obj.name; g('np-ico').textContent = obj.isLight?'💡':'◈';
+  g('np-px').value=+obj.position.x.toFixed(3); g('np-py').value=+obj.position.y.toFixed(3); g('np-pz').value=+obj.position.z.toFixed(3);
+  g('np-rx').value=+(THREE.MathUtils.radToDeg(obj.rotation.x)).toFixed(1); g('np-ry').value=+(THREE.MathUtils.radToDeg(obj.rotation.y)).toFixed(1); g('np-rz').value=+(THREE.MathUtils.radToDeg(obj.rotation.z)).toFixed(1);
+  g('np-sx').value=+obj.scale.x.toFixed(3); g('np-sy').value=+obj.scale.y.toFixed(3); g('np-sz').value=+obj.scale.z.toFixed(3);
+  const mat = obj.material || (obj.children[0]&&obj.children[0].material);
+  const has = mat && mat.color; g('np-matgrp').style.display = has?'block':'none';
+  if (has) g('np-color').value = '#'+mat.color.getHexString();
+}
+function bindPanel(){
+  const on=(id,fn)=>document.getElementById(id).addEventListener('input',e=>{ if(!selected)return; fn(parseFloat(e.target.value)||0); });
+  on('np-px',v=>selected.position.x=v); on('np-py',v=>selected.position.y=v); on('np-pz',v=>selected.position.z=v);
+  on('np-rx',v=>selected.rotation.x=THREE.MathUtils.degToRad(v)); on('np-ry',v=>selected.rotation.y=THREE.MathUtils.degToRad(v)); on('np-rz',v=>selected.rotation.z=THREE.MathUtils.degToRad(v));
+  on('np-sx',v=>selected.scale.x=v); on('np-sy',v=>selected.scale.y=v); on('np-sz',v=>selected.scale.z=v);
+  document.getElementById('np-color').addEventListener('input',e=>{ if(!selected)return; const mat=selected.material||(selected.children[0]&&selected.children[0].material); if(mat&&mat.color)mat.color.set(e.target.value); });
+}
+
+// ─── Outliner ─────────────────────────────
+function rebuildOutliner(){
+  const box = document.getElementById('outliner-rows');
+  const kids = editRoot.children;
+  if (!kids.length){ box.innerHTML='<div class="empty">empty scene — Shift+A to add</div>'; return; }
+  box.innerHTML='';
+  kids.forEach(o=>{
+    const row=document.createElement('div'); row.className='row'; row.dataset.uid=o.uuid;
+    row.innerHTML='<span class="ico">'+(o.isLight?'💡':(o.userData.imported?'📦':'◈'))+'</span><span>'+(o.name||'object')+'</span>';
+    row.addEventListener('click',()=>select(o));
+    box.appendChild(row);
+  });
+  markOutliner();
+}
+function markOutliner(){
+  document.querySelectorAll('#outliner .row').forEach(r=>{
+    r.classList.toggle('sel', !!selected && r.dataset.uid===selected.uuid);
+  });
+}
+
+// ─── Delete / Duplicate ───────────────────
+window.deleteSel = function(){
+  if (!selected) return;
+  gizmo.detach(); editRoot.remove(selected);
+  selected.traverse&&selected.traverse(c=>{ if(c.geometry)c.geometry.dispose(); if(c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose&&m.dispose()); } });
+  selected=null; document.getElementById('npanel').classList.remove('show');
+  rebuildOutliner(); updateInfo(); toast('deleted');
+};
+window.duplicateSel = function(){
+  if (!selected) return;
+  const clone = selected.clone(true);
+  clone.traverse&&clone.traverse(c=>{ if(c.isMesh&&c.material)c.material=c.material.clone(); });
+  clone.position.x += 1;
+  register(clone, (selected.name||'object').replace(/\.\d+$/,''));
+  select(clone); toast('duplicated');
+};
+
+// ─── Add menu open/close ──────────────────
+const ADD_KEYS = { '1':'cube','2':'sphere','3':'cylinder','4':'cone','5':'plane','6':'torus','7':'light' };
+window.addMenu = function(open){ document.getElementById('addmenu').classList.toggle('show', !!open); };
+document.querySelectorAll('#addmenu .ai').forEach(el=>el.addEventListener('click',()=>addPrimitive(el.dataset.add)));
+
+// ─── Views ────────────────────────────────
+window.setView = function(v){
+  const t = controls.target, d = camera.position.distanceTo(t) || 10;
+  const pos = { top:[t.x,t.y+d,t.z+0.001], front:[t.x,t.y,t.z+d], right:[t.x+d,t.y,t.z] }[v] || [5,4,8];
+  camera.position.set(...pos); controls.update();
+};
+let wireframe=false;
+window.toggleWireframe=function(){ wireframe=!wireframe; editRoot.traverse(c=>{ if(c.isMesh&&c.material) (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.wireframe=wireframe); }); toast(wireframe?'Wireframe ON':'Wireframe OFF'); };
+window.resetView=function(){ frameAll(); };
+function frameAll(){
+  const box=new THREE.Box3().setFromObject(editRoot);
+  if (box.isEmpty()){ camera.position.set(5,4,8); controls.target.set(0,1,0); controls.update(); return; }
+  const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()), r=Math.max(s.x,s.y,s.z)||2;
+  controls.target.copy(c); camera.position.set(c.x+r*1.1, c.y+r*0.8, c.z+r*1.4); controls.update();
+}
+
+// ─── Info readout ─────────────────────────
+function updateInfo(){
+  let objs=editRoot.children.length, meshes=0, tris=0;
+  editRoot.traverse(c=>{ if(c.isMesh){ meshes++; const g=c.geometry; tris += g.index?g.index.count/3:(g.attributes.position?g.attributes.position.count/3:0); } });
+  document.getElementById('info-objs').textContent=objs;
+  document.getElementById('info-meshes').textContent=meshes;
+  document.getElementById('info-tris').textContent=Math.round(tris).toLocaleString();
+}
+
+// ─── Export .glb (GLTFExporter) ───────────
+window.exportGLB = function(){
+  if (!editRoot.children.length){ toast('nothing to export'); return; }
+  const exp = new GLTFExporter();
+  exp.parse(editRoot, (result)=>{
+    const blob = new Blob([result], { type:'model/gltf-binary' });
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=(document.getElementById('scene-name').textContent||'forge-scene').replace(/[^\w.-]/g,'_')+'.glb';
+    a.click(); URL.revokeObjectURL(a.href); toast('⬇ exported .glb');
+    window.__lastExportBytes = blob.size;   // headless verification hook
+  }, (err)=>toast('export failed'), { binary:true });
+};
 
 // ─── Wishlist ─────────────────────────────
-window.wish = function() {
-  const sid = new URLSearchParams(location.search).get('scene') || '';
-  const t = prompt('★ a wish for this scene / the forge:', '');
-  if (!t || !t.trim()) return;
-  const btn = document.getElementById('wish-btn');
-  btn.textContent = '⭐'; btn.style.color = '#d29922';
-  fetch('/api/wishlist', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    // the wishlist API requires `text`; context = the origin circuitry so the tree can route it
-    body: JSON.stringify({ agent:'forge', source:'forge', text: t.trim().slice(0,300),
-      context: { origin:'forge', scape: sid || 'forge', ui:'wish-btn' } })
-  }).then(r=>r.json()).then(j=>toast(j && j.success ? '★ wish planted on the tree' : 'wish failed')).catch(()=>toast('wish failed'));
+window.wish = function(){
+  const sid = new URLSearchParams(location.search).get('scene')||'';
+  const t = prompt('★ a wish for the forge editor:',''); if(!t||!t.trim())return;
+  const btn=document.getElementById('wish-btn'); btn.textContent='⭐'; btn.style.color='#d29922';
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:{origin:'forge',scape:sid||'forge',ui:'wish-btn'}})})
+    .then(r=>r.json()).then(j=>toast(j&&j.success?'★ wish planted':'wish failed')).catch(()=>toast('wish failed'));
 };
 
-// ─── Load scene ───────────────────────────
-const params = new URLSearchParams(location.search);
-const sceneId = params.get('scene');
-
-if (sceneId) {
-  const dracoLoader = new DRACOLoader();
-  dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/libs/draco/');
-  const loader = new GLTFLoader();
-  loader.setDRACOLoader(dracoLoader);
-
-  // resolve the real GLB path from the index first — legacy scenes are FLAT (/scenes/<id>.glb),
-  // forge-pipeline scenes may be nested (/scenes/<id>/scene.glb); try index url, then both layouts
-  let sceneMeta = null;
-  const tryLoad = (candidates) => new Promise((resolve, reject) => {
-    const next = () => {
-      const u = candidates.shift();
-      if (!u) return reject(new Error('scene not found in any layout'));
-      loader.load(u, resolve, (p) => {
-        if (p.total) document.getElementById('loading').querySelector('p').textContent = 'Loading... ' + Math.round(p.loaded/p.total*100) + '%';
-      }, next);
-    };
-    next();
-  });
-  fetch('/api/forge/scene/' + sceneId).then(r => r.ok ? r.json() : null).catch(() => null).then(meta => {
-    sceneMeta = meta;
-    const candidates = [];
-    if (meta && (meta.url || meta.glb_url)) candidates.push(meta.url || meta.glb_url);
-    candidates.push('/scenes/' + sceneId + '.glb', '/scenes/' + sceneId + '/scene.glb');
-    return tryLoad([...new Set(candidates)]);
-  }).then((gltf) => {
-    const model = gltf.scene;
-    model.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-    scene.add(model);
-
-    // Auto-center
-    const box = new THREE.Box3().setFromObject(model);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    model.position.sub(center);
-    controls.target.set(0, size.y / 2, 0);
-
-    // Update info
-    let meshes = 0, tris = 0;
-    model.traverse(c => { if (c.isMesh) { meshes++; tris += c.geometry.index ? c.geometry.index.count / 3 : c.geometry.attributes.position.count / 3; } });
-    document.getElementById('info-meshes').textContent = meshes;
-    document.getElementById('info-mats').textContent = '—';
-    document.getElementById('info-tris').textContent = Math.round(tris).toLocaleString();
-
-    // metadata from the index (already fetched during resolution)
-    const data = sceneMeta || {};
-    document.getElementById('scene-name').textContent = data.name || sceneId;
-    document.getElementById('info-name').textContent = data.name || sceneId;
-    if (data.stats) {
-      document.getElementById('info-mats').textContent = data.stats.materials || '—';
-      document.getElementById('info-meshes').textContent = data.stats.meshes || meshes;
-    }
-    // size may be numeric bytes (forge pipeline) or a preformatted string (legacy stats.size)
-    document.getElementById('info-size').textContent = (typeof data.size === 'number') ? (data.size/1048576).toFixed(1) + ' MB' : ((data.stats && data.stats.size) || '—');
-
-    document.getElementById('loading').style.display = 'none';
-    toast('Scene forged ⚒️');
-  }).catch((err) => {
-    document.getElementById('loading').innerHTML = '<p style="color:#f85149">❌ Failed to load scene</p><p style="color:#484f58;margin-top:8px">' + err.message + '</p>';
-  });
-} else {
-  document.getElementById('loading').innerHTML = '<div style="font-size:48px;margin-bottom:12px">⚒️</div><h2 style="color:#e6edf3;margin-bottom:8px">Forge Workshop</h2><p style="color:#8b949e;margin-bottom:4px">No scene selected</p><a href="/blenderz/gallery/" style="color:#58a6ff;font-size:13px">Browse Gallery →</a>';
-}
-
-// ─── Render loop ──────────────────────────
-function animate() {
-  requestAnimationFrame(animate);
-  controls.update();
-  renderer.render(scene, camera);
-}
-animate();
-
-window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
-// Keyboard shortcuts
-window.addEventListener('keydown', e => {
-  switch(e.key.toLowerCase()) {
-    case 'q': setTool('select'); break;
-    case 'w': setTool('pan'); break;
-    case 'e': setTool('orbit'); break;
-    case 'f': resetView(); break;
-    case 'g': toggleWireframe(); break;
-    case 't': setView('top'); break;
+// ─── Keyboard — Blender keymap ────────────
+function typingInField(e){ const t=e.target; return t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'); }
+window.addEventListener('keydown', e=>{
+  if (typingInField(e)) return;
+  // add-menu shortcuts while open
+  if (document.getElementById('addmenu').classList.contains('show')){
+    if (e.key==='Escape'){ addMenu(false); return; }
+    if (ADD_KEYS[e.key]){ addPrimitive(ADD_KEYS[e.key]); return; }
+  }
+  if (e.shiftKey && (e.key==='a'||e.key==='A')){ e.preventDefault(); addMenu(true); return; }
+  if (e.shiftKey && (e.key==='d'||e.key==='D')){ e.preventDefault(); duplicateSel(); return; }
+  const k=e.key.toLowerCase();
+  // axis-lock only while an object is selected (mirrors Blender's modal axis keys)
+  if (selected && (k==='x'||k==='y'||k==='z') && !e.shiftKey){
+    const A=k.toUpperCase(); setAxis(axisLock===A?null:A); return;
+  }
+  switch(k){
+    case 'g': setMode('translate'); break;
+    case 'r': setMode('rotate'); break;
+    case 's': setMode('scale'); break;
+    case 'z': toggleWireframe(); break;
+    case 'delete': deleteSel(); break;
+    case 'home': case 'f': frameAll(); break;
+    case '1': setView('front'); break;
+    case '3': setView('right'); break;
+    case '7': setView('top'); break;
+    case 'escape': if (selected) select(null); break;
   }
 });
+
+// LMB click = select (MMB/RMB drive the camera). Skip if it was a drag or the gizmo consumed it.
+let downXY=null;
+renderer.domElement.addEventListener('pointerdown', e=>{ if(e.button===0) downXY=[e.clientX,e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if (e.button!==0 || !downXY){ downXY=null; return; }
+  const moved = Math.abs(e.clientX-downXY[0])+Math.abs(e.clientY-downXY[1]) > 4;
+  downXY=null;
+  if (moved || gizmo.dragging) return;          // a drag = camera/gizmo, not a select
+  select(pickAt(e.clientX, e.clientY));
+});
+
+// ─── Load a forge scene (viewer heritage — now editable) ──
+const params = new URLSearchParams(location.search);
+const sceneId = params.get('scene');
+if (sceneId){
+  const draco=new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.168/examples/jsm/libs/draco/');
+  const loader=new GLTFLoader(); loader.setDRACOLoader(draco);
+  let sceneMeta=null;
+  const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)document.querySelector('#loading p').textContent='Loading... '+Math.round(p.loaded/p.total*100)+'%'; },next); }; next(); });
+  fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
+    sceneMeta=meta; const c=[]; if(meta&&(meta.url||meta.glb_url))c.push(meta.url||meta.glb_url);
+    c.push('/scenes/'+sceneId+'.glb','/scenes/'+sceneId+'/scene.glb'); return tryLoad([...new Set(c)]);
+  }).then(gltf=>{
+    const model=gltf.scene; model.userData.imported=true;
+    const box=new THREE.Box3().setFromObject(model); const ctr=box.getCenter(new THREE.Vector3()); model.position.sub(ctr);
+    register(model, (sceneMeta&&sceneMeta.name)||'Imported'); select(null); frameAll();
+    const data=sceneMeta||{};
+    document.getElementById('scene-name').textContent=data.name||sceneId;
+    document.getElementById('info-name').textContent=data.name||sceneId;
+    document.getElementById('info-size').textContent=(typeof data.size==='number')?(data.size/1048576).toFixed(1)+' MB':((data.stats&&data.stats.size)||'—');
+    document.getElementById('loading').style.display='none'; toast('Scene forged ⚒️ — now editable');
+  }).catch(err=>{ document.getElementById('loading').innerHTML='<p style="color:#f85149">❌ '+err.message+'</p><p style="color:#484f58;margin-top:8px">starting an empty editor…</p>'; setTimeout(()=>{document.getElementById('loading').style.display='none';},1400); });
+} else {
+  document.getElementById('loading').style.display='none';
+  toast('⚒️ empty forge — Shift+A to add, G/R/S to transform');
+}
+
+// ─── boot ─────────────────────────────────
+bindPanel(); setMode('translate'); updateInfo();
+function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
+animate();
+window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+// headless hooks
+window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode };
 </script>
 </body>
 </html>
