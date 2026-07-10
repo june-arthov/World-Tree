@@ -59,6 +59,7 @@
 <div id="vrbtn">🥽 Enter VR</div>
 <div id="mrbtn" title="enter in passthrough — this scene in your real room (Quest)">🫧 Passthrough</div>
 <div id="hint">drag look · WASD dance · scroll zoom · walk into a 🚪 door to travel</div>
+<button id="ballbtn" style="position:fixed;right:14px;bottom:120px;z-index:9;cursor:pointer;background:#161326;border:2px solid #bc8cff;color:#d9c2ff;border-radius:12px;font:800 13px system-ui;padding:9px 13px;">📦 Balls</button>
 <div id="toast"></div>
 <div id="fade"></div>
 
@@ -88,6 +89,7 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/vizwave.js?v=2"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
+<script src="/farmforge/lib/ballspawn.js?v=1"></script>
 <script src="/farmforge/lib/coaction.js?v=5"></script>
 <script src="/farmforge/lib/firstrun.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
@@ -271,7 +273,7 @@
       else if(n.kind==='move'&&n.id!==myId){movePeer(n.id,n.position,n.rotation,n.animState,n.xr);if(co)co.onMove(n);}
       else if(n.kind==='chat'){var cm={id:n.id,name:n.name,text:n.text,self:n.id===myId};if(!(doors&&doors.onChat(cm))&&chat)chat.recv(cm);}
       else if(n.kind==='own'){if(co)co.onOwn(n);}
-      else if(n.kind==='object'){if(suite&&suite.onObject(n)){}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&loom)loom.live.route(n);}
+      else if(n.kind==='object'){if(n.objectData&&n.objectData.kind==='forgeobj'){if(window.__bs)window.__bs.onObject(n);}else if(suite&&suite.onObject(n)){}else if(!(mediawall&&mediawall.onObject(n))&&!(dreamseeds&&dreamseeds.onObject(n))&&!(wishdance&&wishdance.onObject(n))&&!(mediapanel&&mediapanel.onObject(n))&&loom)loom.live.route(n);}
       else if(n.kind==='transfer'){if(dreamseeds)dreamseeds.onTransfer(n);}
       else if(n.kind==='emote'){if(emotes)emotes.recv(peers[n.id]&&peers[n.id].g.position,n.emote);}
       else handleVoice(d);};
@@ -303,6 +305,15 @@
   if(window.EarSuite)suite=EarSuite.mount(THREE,{scape:SCAPE,name:MYNAME,toast:toast,roomPreset:'hall',
     scene:function(){return scene;},onSpawn:function(id,g){if(co)co.track(id,g);},voice:function(){return voice;},send:_as,listener:_al});
   anodes=suite?suite.anodes:null;
+  // 🔮 DB3 — dreamballs open here too (deferred: scene is made in init())
+  var bs=null;
+  (function mountBS(){ if(!window.Ballspawn)return; if(!scene){ setTimeout(mountBS,150); return; }
+    bs=Ballspawn.mount(THREE,{scene:scene,scape:function(){return SCAPE;},toast:toast,
+      send:function(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));},
+      anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;}});
+    window.__bs=bs;
+    var bb=document.getElementById('ballbtn'); if(bb)bb.addEventListener('click',function(){bs.toggleUI();});
+  })();
   function voiceToggle(btn){if(voice)voice.toggle(btn);else toast('voice unsupported');}
   function handleVoice(d){if(voice)voice.handle(d);}
   function updateSpatialAudio(){if(voice)voice.update();}
