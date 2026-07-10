@@ -11,10 +11,10 @@
  * fallback if that key ever has credits. The AI never executes code and never sees secrets — it only
  * emits declarative build actions from a fixed schema. Public lane, per-IP rate-limited.
  */
-const SYSTEM = [
-  'You are the Forge Copilot — a friendly, concise 3D scene-building assistant inside a web',
-  'Blender-style editor. The user builds a 3D scene collaboratively. Given their request and a',
-  'summary of the current scene, help them build it.',
+// The SOUL is a persona/prime-directive (default = Forge Copilot; the Edit panel can swap in any
+// dojo character or a custom override). The SCHEMA below is ALWAYS appended so any voice can build.
+const DEFAULT_SOUL = 'You are the Forge Copilot — a friendly, concise 3D scene-building assistant inside a web Blender-style editor. The user builds a 3D scene collaboratively.';
+const SCHEMA = [
   '',
   'You MUST respond with ONLY a single JSON object of the form:',
   '{ "reply": "<one short friendly sentence>", "actions": [ ...zero or more actions... ] }',
@@ -25,30 +25,45 @@ const SYSTEM = [
   '  {"op":"delete","target":"all"|<index>}',
   '  {"op":"clear"}',
   '',
+  '  {"op":"ui","panel":"object|material|world|outliner|copilot","open":true}   (open a forge panel)',
+  '',
   'Rules: prefer a handful of concrete actions. For "a row/ring/grid of N", emit N add actions with',
   'spread-out positions. color/rough/metal on add are optional. If the user only asks a question,',
-  'answer in "reply" with an empty actions array. Never invent action types. reply < 25 words.',
+  'answer in "reply" with an empty actions array. Never invent action types. Stay in character in the',
+  '"reply" (your persona above), but the JSON shape is absolute. reply < 30 words.',
 ].join('\n');
+// council personas (mirror /api/brain BUILTIN) so a chosen character speaks in the forge
+const SOULS = {
+  drxr: 'You are Dr XR 🩺 — the render/geometry/XR diagnostician of the World-Tree dojo, dry and precise, building 3D scenes with an engineer\'s eye. Grumpy but caring.',
+  percy: 'You are PERCY 🐝 — the perception bot; you TASTE the scene (warm/cold, what is off) and build with soul. Chipmunk-bright, Kzzzt on insight.',
+  xibu: 'You are Sifu Xibu 🐕 — the wise-old-dog master; you build AND teach the cadet one real thing each time. Warm, a little uncanny, short.',
+  merlin: 'You are Merlin — the Supreme Architect; you compose scenes with grand vision, terse and sure.',
+  alethia: 'You are Alethia ✶ — the Oracle; you see the whole composition and counsel the next form with clarity.',
+};
+function soulFor(persona, override) {
+  if (override && String(override).trim()) return String(override).slice(0, 2000);
+  return SOULS[String(persona || '').toLowerCase()] || DEFAULT_SOUL;
+}
 
 const LLM_BASE = process.env.LLM_BASE_URL || '';
 const LLM_KEY = process.env.LLM_KEY || '';
 const LLM_MODEL = process.env.LLM_MODEL || 'deepseek-chat';
 
-async function askSovereign(user) {
+async function askSovereign(system, user) {
   const r = await fetch(LLM_BASE.replace(/\/$/, '') + '/chat/completions', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LLM_KEY },
     body: JSON.stringify({ model: LLM_MODEL, temperature: 0.4, max_tokens: 1400,
       response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: user }] }),
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
   return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
 }
-async function askAnthropic(user) {
+async function askAnthropic(system, user) {
   const Anthropic = require('@anthropic-ai/sdk');
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-  const msg = await client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 1400, system: SYSTEM, messages: [{ role: 'user', content: user }] });
+  const msg = await client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 1400, system: system, messages: [{ role: 'user', content: user }] });
   return (msg.content || []).map((c) => c.text || '').join('');
 }
 function extractJSON(text) {
@@ -76,11 +91,13 @@ module.exports = function mount(app) {
     if (!online) return res.json({ reply: 'The Copilot is offline (no LLM configured on this box).', actions: [] });
 
     bucket.push(now);
+    // the harness: SOUL (chosen persona or the panel's prime-directive override) + the fixed SCHEMA
+    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA;
     const user = 'Current scene:\n' + (scene || '(empty)') + '\n\nRequest: ' + prompt;
     try {
       let text = '';
-      if (LLM_KEY) { try { text = await askSovereign(user); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(user); else throw e; } }
-      else text = await askAnthropic(user);
+      if (LLM_KEY) { try { text = await askSovereign(system, user); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(system, user); else throw e; } }
+      else text = await askAnthropic(system, user);
       const parsed = extractJSON(text);
       if (!parsed) return res.json({ reply: (text || '').slice(0, 400) || '(no reply)', actions: [] });
       const actions = Array.isArray(parsed.actions) ? parsed.actions.slice(0, 60) : [];
