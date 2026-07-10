@@ -169,6 +169,9 @@
   <button title="Front (numpad 1)" onclick="setView('front')">⬛</button>
   <button title="Right (numpad 3)" onclick="setView('right')">▶</button>
   <div class="sep"></div>
+  <button title="Undo (Ctrl+Z)" onclick="undo()">↶</button>
+  <button title="Redo (Ctrl+Shift+Z)" onclick="redo()">↷</button>
+  <div class="sep"></div>
   <button title="Duplicate (Shift+D)" onclick="duplicateSel()">⧉</button>
   <button title="Delete (X)" onclick="deleteSel()">🗑</button>
 </div>
@@ -234,7 +237,16 @@ controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 // ─── Transform gizmo (the G/R/S handles) ──
 const gizmo = new TransformControls(camera, renderer.domElement);
 gizmo.setSize(0.9);
-gizmo.addEventListener('dragging-changed', e => { controls.enabled = !e.value; });
+let _txBefore = null;   // transform snapshot captured at drag-start (for undo)
+gizmo.addEventListener('dragging-changed', e => {
+  controls.enabled = !e.value;
+  if (e.value && selected){ _txBefore = snapObj(selected); }
+  else if (!e.value && selected && _txBefore){
+    const before = _txBefore, after = snapObj(selected), o = selected; _txBefore = null;
+    if (!before.p.equals(after.p) || !before.q.equals(after.q) || !before.s.equals(after.s))
+      pushCmd({ undo:()=>applySnap(o,before), redo:()=>applySnap(o,after) });
+  }
+});
 gizmo.addEventListener('objectChange', () => { if (selected) syncPanel(selected); });
 // three ≤0.168 adds the gizmo itself; ≥0.169 exposes getHelper() — support both.
 scene.add(typeof gizmo.getHelper === 'function' ? gizmo.getHelper() : gizmo);
@@ -243,6 +255,18 @@ scene.add(typeof gizmo.getHelper === 'function' ? gizmo.getHelper() : gizmo);
 let selected = null, mode = 'translate', axisLock = null, editCount = 0;
 const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),2000); }
+
+// ─── Undo / redo (command stack) ──────────
+const undoStack = [], redoStack = [];
+function pushCmd(cmd){ undoStack.push(cmd); if (undoStack.length>120) undoStack.shift(); redoStack.length=0; }
+window.undo = function(){ const c=undoStack.pop(); if(!c){ toast('nothing to undo'); return; } c.undo(); redoStack.push(c); toast('↶ undo'); };
+window.redo = function(){ const c=redoStack.pop(); if(!c){ toast('nothing to redo'); return; } c.redo(); undoStack.push(c); toast('↷ redo'); };
+function snapObj(o){ return { p:o.position.clone(), q:o.quaternion.clone(), s:o.scale.clone() }; }
+function applySnap(o,s){ o.position.copy(s.p); o.quaternion.copy(s.q); o.scale.copy(s.s); if(selected===o) syncPanel(o); }
+// structural add/remove used by both the ops and their undo commands (never disposes — the object
+// lives on in the undo stack so a deleted object can come back)
+function sceneAdd(o){ editRoot.add(o); rebuildOutliner(); updateInfo(); }
+function sceneRemove(o){ if(selected===o){ gizmo.detach(); selected=null; document.getElementById('npanel').classList.remove('show'); } editRoot.remove(o); rebuildOutliner(); updateInfo(); }
 
 // tag a fresh object as editable + name it, add to editRoot, refresh UI
 function register(obj, base){
@@ -268,6 +292,7 @@ function addPrimitive(kind){
   const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0);
   register(o, kind.charAt(0).toUpperCase()+kind.slice(1));
   select(o); addMenu(false); toast('added '+kind);
+  pushCmd({ undo:()=>sceneRemove(o), redo:()=>{ sceneAdd(o); select(o); } });
 }
 
 // ─── Selection ────────────────────────────
@@ -369,12 +394,12 @@ function markOutliner(){
 }
 
 // ─── Delete / Duplicate ───────────────────
+// no dispose on delete — the object lives on in the undo stack so it can come back
 window.deleteSel = function(){
   if (!selected) return;
-  gizmo.detach(); editRoot.remove(selected);
-  selected.traverse&&selected.traverse(c=>{ if(c.geometry)c.geometry.dispose(); if(c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>m.dispose&&m.dispose()); } });
-  selected=null; document.getElementById('npanel').classList.remove('show');
-  rebuildOutliner(); updateInfo(); toast('deleted');
+  const o = selected;
+  sceneRemove(o); toast('deleted');
+  pushCmd({ undo:()=>{ sceneAdd(o); select(o); }, redo:()=>sceneRemove(o) });
 };
 window.duplicateSel = function(){
   if (!selected) return;
@@ -383,6 +408,7 @@ window.duplicateSel = function(){
   clone.position.x += 1;
   register(clone, (selected.name||'object').replace(/\.\d+$/,''));
   select(clone); toast('duplicated');
+  pushCmd({ undo:()=>sceneRemove(clone), redo:()=>{ sceneAdd(clone); select(clone); } });
 };
 
 // ─── Add menu open/close ──────────────────
@@ -474,6 +500,10 @@ window.wish = function(){
 function typingInField(e){ const t=e.target; return t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'); }
 window.addEventListener('keydown', e=>{
   if (typingInField(e)) return;
+  // undo / redo FIRST (before axis-lock claims 'z') — Ctrl/Cmd+Z, Ctrl+Shift+Z or Ctrl+Y
+  if ((e.ctrlKey||e.metaKey) && (e.key==='z'||e.key==='Z')){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
+  if ((e.ctrlKey||e.metaKey) && (e.key==='y'||e.key==='Y')){ e.preventDefault(); redo(); return; }
+  if (e.ctrlKey||e.metaKey) return;   // leave other Ctrl combos to the browser; no single-key shortcut fires with a modifier
   // add-menu shortcuts while open
   if (document.getElementById('addmenu').classList.contains('show')){
     if (e.key==='Escape'){ addMenu(false); return; }
@@ -544,7 +574,9 @@ animate();
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 
 // headless hooks
-window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode };
+window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode,
+  undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
+  get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;} };
 </script>
 </body>
 </html>
