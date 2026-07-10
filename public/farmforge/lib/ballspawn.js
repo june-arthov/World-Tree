@@ -13,6 +13,21 @@
  *   bs.toggleUI()    // the 📦 catalogue panel
  */
 (function (root) {
+  // pure: advance one object's blueprint by time t (seconds). Exported + node-testable.
+  // spin: yaw rotation · bob: sine hover around baseY · pulse: emissiveIntensity breathing.
+  function animApply(o, t) {
+    var a = o.userData && o.userData.anim; if (!a) return false;
+    var s = a.s || 1;
+    if (a.k === 'spin') { o.rotation.y = t * s; return true; }
+    if (a.k === 'bob') { o.position.y = (o.userData.baseY || 0) + Math.sin(t * 1.7 * s) * 0.25; return true; }
+    if (a.k === 'pulse') {
+      var v = 1.2 + Math.sin(t * 2.2 * s) * 1.0;
+      if (o.traverse) o.traverse(function (c) { if (c.isMesh && c.material && 'emissiveIntensity' in c.material) c.material.emissiveIntensity = Math.max(0.1, v); });
+      return true;
+    }
+    return false;
+  }
+
   // pure: a dreamball -> the list of wire objectDatas to broadcast (node-testable)
   function serializeSpawn(ball, scape, anchor) {
     var out = [];
@@ -26,7 +41,7 @@
         p: [ax + (a.p ? +a.p[0] || 0 : 0), Math.max(0, (a.p ? +a.p[1] || 0 : 0.6)), az + (a.p ? +a.p[2] || 0 : 0)],
         r: a.r || null, s: a.s || null, color: a.color || null, rough: a.rough != null ? a.rough : null,
         metal: a.metal != null ? a.metal : null, opac: a.opac != null ? a.opac : null,
-        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null });
+        emis: a.emis || null, emisI: a.emisI != null ? a.emisI : null, anim: (a.anim && a.anim.k) ? { k: a.anim.k, s: +a.anim.s || 1 } : null });
     }
     return out;
   }
@@ -55,6 +70,9 @@
     }
     function applyOd(o, od) {
       if (od.p) o.position.set(+od.p[0] || 0, +od.p[1] || 0, +od.p[2] || 0);
+      // DB4/DB5: the living layer — a declarative motion/pulse blueprint (no code)
+      o.userData.anim = (od.anim && od.anim.k) ? { k: String(od.anim.k), s: +od.anim.s || 1 } : null;
+      o.userData.baseY = o.position.y;
       if (od.r) o.rotation.set(+od.r[0] || 0, +od.r[1] || 0, +od.r[2] || 0);
       if (od.s) o.scale.set(+od.s[0] || 1, +od.s[1] || 1, +od.s[2] || 1);
       o.traverse(function (c) {
@@ -126,10 +144,19 @@
     }
     function toggleUI() { var el = ui(); var show = el.style.display === 'none' || !el.style.display; el.style.display = show ? 'flex' : 'none'; if (show) loadList(); }
 
+    // self-contained ticker so every scape gets living balls without touching its render loop
+    var _t0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+    (function tick() {
+      if (typeof requestAnimationFrame !== 'function') return;
+      requestAnimationFrame(tick);
+      var t = ((typeof performance !== 'undefined' ? performance.now() : 0) - _t0) / 1000;
+      for (var id in byId) animApply(byId[id], t);
+    })();
+
     return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; } };
   }
 
-  var API = { mount: mount, serializeSpawn: serializeSpawn };
+  var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Ballspawn = API;
 
   // self-test: node ballspawn.js
@@ -144,6 +171,11 @@
     assert.strictEqual(ods[0].emisI, 3, 'material rides');
     assert.ok(ods[0].id !== ods[1].id, 'fresh unique ids');
     assert.strictEqual(serializeSpawn(null, 's', null).length, 0, 'null ball safe');
+    var spin = { userData: { anim: { k: 'spin', s: 2 } }, rotation: { y: 0 }, position: { y: 0 } };
+    animApply(spin, 1.5); assert.strictEqual(spin.rotation.y, 3, 'spin advances yaw');
+    var bob = { userData: { anim: { k: 'bob', s: 1 }, baseY: 2 }, rotation: {}, position: { y: 2 } };
+    animApply(bob, 0.5); assert.ok(Math.abs(bob.position.y - 2) > 0.05, 'bob hovers off baseY');
+    assert.strictEqual(animApply({ userData: {} }, 1), false, 'no anim = no-op');
     console.log('ballspawn self-test: 7/7 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
