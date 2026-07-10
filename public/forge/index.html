@@ -231,6 +231,15 @@
       <div class="sld"><label>Exposure</label><input id="wd-exp" type="range" min="0.2" max="2.5" step="0.05"><span id="wd-exp-v" class="sv">—</span></div>
       <div class="mrow" style="margin-top:8px"><label class="chk"><input id="wd-grid" type="checkbox" checked> grid</label>
         <label class="chk"><input id="wd-shadows" type="checkbox" checked> shadows</label></div>
+      <div class="grp" style="margin-top:10px"><div class="lbl">Environment (IBL)</div>
+        <select id="wd-env" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
+          <option value="none">none</option><option value="room">🏠 studio (procedural)</option><option value="hdri">🌄 HDRI (tree)</option>
+        </select></div>
+      <div class="mrow"><label class="chk"><input id="wd-sky" type="checkbox"> ☀️ sky shader</label></div>
+      <div class="sld"><label>Sun alt</label><input id="wd-elev" type="range" min="-2" max="60" step="1" value="18"><span id="wd-elev-v" class="sv">18</span></div>
+      <div class="grp" style="margin-top:10px"><div class="lbl">Camera FX</div></div>
+      <div class="sld"><label>Bloom</label><input id="wd-bloom" type="range" min="0" max="2" step="0.05" value="0"><span id="wd-bloom-v" class="sv">0.00</span></div>
+      <div class="sld"><label>FOV</label><input id="wd-fov" type="range" min="25" max="100" step="1" value="55"><span id="wd-fov-v" class="sv">55</span></div>
     </div>
   </div>
 </div>
@@ -306,6 +315,13 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { Sky } from 'three/addons/objects/Sky.js';
 
 // ─── Scene setup ──────────────────────────
 const scene = new THREE.Scene();
@@ -341,6 +357,46 @@ scene.add(grid);
 
 // everything the artist owns lives here (so export + outliner exclude grid/lights/gizmo)
 const editRoot = new THREE.Group(); editRoot.name = 'Scene'; scene.add(editRoot);
+
+// ─── Look-dev engine: post-FX (bloom), IBL environment, sky world-shader ──
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.4, 0.85);  // strength 0 = off by default
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+const pmrem = new THREE.PMREMGenerator(renderer);
+let _roomEnv = null, _hdriEnv = null, sky = null;
+const HDRI_URL = '/dingdong/percy-art/test%20tree%203.hdr';   // a real HDRI already on the box
+function setEnvironment(mode){
+  if (mode === 'none'){ scene.environment = null; toast('environment off'); return; }
+  if (mode === 'room'){
+    if (!_roomEnv) _roomEnv = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = _roomEnv; toast('🏠 studio environment — metals come alive'); return;
+  }
+  if (mode === 'hdri'){
+    if (_hdriEnv){ scene.environment = _hdriEnv; scene.background = _hdriEnv; toast('🌄 HDRI world'); return; }
+    toast('🌄 loading HDRI…');
+    new RGBELoader().load(HDRI_URL, (tex)=>{
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      _hdriEnv = pmrem.fromEquirectangular(tex).texture; tex.dispose();
+      scene.environment = _hdriEnv; scene.background = _hdriEnv; toast('🌄 HDRI world — lit by the image');
+    }, undefined, ()=>toast('HDRI failed to load'));
+  }
+}
+function setSky(on, elevDeg){
+  if (on){
+    if (!sky){ sky = new Sky(); sky.scale.setScalar(2000); scene.add(sky);
+      const u = sky.material.uniforms; u.turbidity.value = 8; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.005; u.mieDirectionalG.value = 0.8; }
+    sky.visible = true; setSkySun(elevDeg != null ? elevDeg : 18);
+  } else if (sky) sky.visible = false;
+}
+function setSkySun(elevDeg){
+  if (!sky) return;
+  const phi = THREE.MathUtils.degToRad(90 - elevDeg), theta = THREE.MathUtils.degToRad(140);
+  const s = new THREE.Vector3().setFromSphericalCoords(1, phi, theta);
+  sky.material.uniforms.sunPosition.value.copy(s);
+  sun.position.copy(s.clone().multiplyScalar(20));   // the shadow sun follows the sky sun
+}
 
 // ─── Camera controls — BLENDER navigation (MMB orbit, RMB pan, wheel zoom) ──
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -898,6 +954,11 @@ window.__mp = MP;
   g('wd-amb').addEventListener('input',e=>{ ambient.intensity=+e.target.value; g('wd-amb-v').textContent=(+e.target.value).toFixed(2); });
   g('wd-exp').addEventListener('input',e=>{ renderer.toneMappingExposure=+e.target.value; g('wd-exp-v').textContent=(+e.target.value).toFixed(2); });
   g('wd-grid').addEventListener('change',e=>{ grid.visible=e.target.checked; });
+  g('wd-env').addEventListener('change',e=>setEnvironment(e.target.value));
+  g('wd-sky').addEventListener('change',e=>{ setSky(e.target.checked, +g('wd-elev').value); if(!e.target.checked&&scene.background&&scene.background.isTexture){} });
+  g('wd-elev').addEventListener('input',e=>{ g('wd-elev-v').textContent=e.target.value; setSkySun(+e.target.value); });
+  g('wd-bloom').addEventListener('input',e=>{ bloomPass.strength=+e.target.value; g('wd-bloom-v').textContent=(+e.target.value).toFixed(2); });
+  g('wd-fov').addEventListener('input',e=>{ camera.fov=+e.target.value; camera.updateProjectionMatrix(); g('wd-fov-v').textContent=e.target.value; });
   g('wd-shadows').addEventListener('change',e=>{ renderer.shadowMap.enabled=e.target.checked; sun.castShadow=e.target.checked; editRoot.traverse(c=>{ if(c.isMesh&&c.material)c.material.needsUpdate=true; }); });
 })();
 
@@ -905,11 +966,12 @@ window.__mp = MP;
 bindPanel(); setMode('translate'); updateInfo(); setPropsSel(false);
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
-renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){} renderer.render(scene,camera); });
-window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){} if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
+window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
 
 // headless hooks
 window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode,
+  lookdev:{ composer, bloomPass, setEnvironment, setSky, get env(){return scene.environment;}, get sky(){return sky;} },
   undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
   get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;} };
 </script>
