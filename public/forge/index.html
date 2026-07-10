@@ -121,6 +121,20 @@
   #invpanel .inv-ball button:hover{background:#bc8cff44}
   #invpanel .inv-empty{color:#484f58;font-style:italic;font-size:11px;padding:6px}
 
+  /* Percy NPC panel */
+  #percypanel{position:fixed;left:12px;bottom:64px;width:250px;z-index:31;display:none;flex-direction:column;background:rgba(20,17,10,.96);border:1px solid #f5b301;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55);font-size:12px;color:#ffe9c7}
+  #percypanel.show{display:flex}
+  #percypanel .pcy-head{padding:8px 12px;font:800 12px system-ui;color:#f5b301;border-bottom:1px solid #3a2f14;display:flex;justify-content:space-between;align-items:center}
+  #percypanel .pcy-x{cursor:pointer;color:#8b7d55}
+  #percypanel .pcy-body{padding:10px;display:flex;flex-direction:column;gap:7px}
+  #percypanel .pcy-btn{background:#f5b301;color:#2a2000;border:0;border-radius:8px;padding:9px;cursor:pointer;font:800 12px system-ui}
+  #percypanel .pcy-btn.ghost{background:#2a2210;color:#f5b301;border:1px solid #6a5a20}
+  #percypanel #pcy-shot{display:none;width:100%;border-radius:8px;border:1px solid #6a5a20;margin-top:2px}
+  #percypanel .pcy-lbl{font-size:9px;letter-spacing:.4px;color:#8b7d55;text-transform:uppercase;margin-top:4px}
+  #percypanel .pcy-row{display:flex;gap:6px}
+  #percypanel .pcy-row input{flex:1;background:#0d0a04;border:1px solid #6a5a20;border-radius:6px;color:#ffe9c7;font:11px system-ui;padding:6px}
+  #percypanel .pcy-mini{background:#f5b30133;border:1px solid #f5b30177;color:#ffd98a;border-radius:6px;padding:0 10px;cursor:pointer}
+
   /* Forge Copilot dialogue */
   #copilot{position:fixed;right:12px;bottom:64px;width:300px;max-height:56vh;z-index:30;display:none;flex-direction:column;
     background:rgba(13,17,23,.96);border:1px solid #f5792a;border-radius:12px;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.6)}
@@ -466,6 +480,19 @@
   <div class="cop-in"><input id="cop-input" placeholder="ask me to build…" autocomplete="off"><button id="cop-send" onclick="copilotSend()">▸</button></div>
 </div>
 
+<div id="percypanel">
+  <div class="pcy-head"><span>🐝 Percy — your eye in the scene</span><span class="pcy-x" onclick="percyPanel(false)">✕</span></div>
+  <div class="pcy-body">
+    <button class="pcy-btn" onclick="percyCapture()">📸 Capture the view (to review)</button>
+    <img id="pcy-shot" alt="">
+    <label class="pcy-lbl">✦ raise a wish about the scene</label>
+    <div class="pcy-row"><input id="pcy-wish" placeholder="what should get better…"><button class="pcy-mini" onclick="percyWish()">✦</button></div>
+    <label class="pcy-lbl">🖼 Percy's head (image URL — editable)</label>
+    <div class="pcy-row"><input id="pcy-headurl" placeholder="paste an image url…"><button class="pcy-mini" onclick="percySetHead()">set</button></div>
+    <button class="pcy-btn ghost" onclick="percyToCopilot()">🐝 make Percy my copilot ✎</button>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
@@ -513,9 +540,9 @@ camera.position.set(5, 4, 8);
 // WebGL context creation is the #1 boot killer (Brave Shields / no hardware accel) — report it
 // through the browser-check panel instantly instead of dying silently into the spinner.
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); }
+try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); }
 catch (e1) {
-  try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, failIfMajorPerformanceCaveat: false }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true }); }
   catch (e2) { if (window.__forgeFail) window.__forgeFail(e2 && e2.message || 'WebGL context failed'); throw e2; }
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1119,6 +1146,11 @@ renderer.domElement.addEventListener('pointerup', e=>{
   const moved = Math.abs(e.clientX-downXY[0])+Math.abs(e.clientY-downXY[1]) > 4;
   downXY=null;
   if (moved || gizmo.dragging) return;          // a drag = camera/gizmo, not a select
+  // click Percy's belly first → his UI (he's a presence, not an editable object)
+  if (window.__percy){ const r=renderer.domElement.getBoundingClientRect();
+    ptr.x=((e.clientX-r.left)/r.width)*2-1; ptr.y=-((e.clientY-r.top)/r.height)*2+1;
+    raycaster.setFromCamera(ptr,camera);
+    if (raycaster.intersectObject(percy,true).length){ percyPanel(true); return; } }
   select(pickAt(e.clientX, e.clientY));
 });
 
@@ -1256,9 +1288,15 @@ window.__mp = MP;
 // background so the real room shows through; restore on exit. VR keeps the scene's own sky.
 (function(){
   const vb=document.getElementById('vrbtn'), mb=document.getElementById('mrbtn');
-  if(!('xr' in navigator) || !navigator.xr || !vb) return;   // no WebXR — buttons stay hidden
-  let session=null, savedBg=null;
+  if(!vb) return;
+  // ALWAYS show the buttons (the affordance is bottom-right on every device); if this browser/device
+  // can't do the mode, say so on click instead of hiding — so you always know VR lives here.
+  vb.style.display='block'; mb.style.display='block';
+  let session=null, savedBg=null, vrOK=false, arOK=false;
   async function enter(mode){
+    if(!('xr' in navigator) || !navigator.xr){ toast('This browser has no WebXR — open the forge on a Quest (or a WebXR browser) to step in.'); return; }
+    if(mode==='immersive-vr' && !vrOK){ toast('🥽 No VR headset detected — open this same link on a Quest to enter.'); return; }
+    if(mode==='immersive-ar' && !arOK){ toast('🫧 Passthrough needs a headset (Quest) — open this link there.'); return; }
     if(session){ try{ await session.end(); }catch(e){} return; }
     try{
       const opts = mode==='immersive-ar' ? { optionalFeatures:['local-floor'] } : { optionalFeatures:['local-floor','bounded-floor','hand-tracking'] };
@@ -1272,8 +1310,11 @@ window.__mp = MP;
       toast(mode==='immersive-ar' ? '🫧 the forge is in your room' : '🥽 inside the scene — look around');
     }catch(e){ toast('XR failed: '+(e&&e.message||e)); }
   }
-  navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ if(ok){ vb.style.display='block'; vb.onclick=()=>enter('immersive-vr'); } }).catch(()=>{});
-  navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ if(ok){ mb.style.display='block'; mb.onclick=()=>enter('immersive-ar'); } }).catch(()=>{});
+  vb.onclick=()=>enter('immersive-vr'); mb.onclick=()=>enter('immersive-ar');
+  if('xr' in navigator && navigator.xr){
+    navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ vrOK=ok; if(!ok)vb.style.opacity='.6'; }).catch(()=>{});
+    navigator.xr.isSessionSupported('immersive-ar').then(ok=>{ arOK=ok; if(!ok)mb.style.opacity='.6'; }).catch(()=>{});
+  } else { vb.style.opacity='.6'; mb.style.opacity='.6'; }
 })();
 
 // ─── EAR suite (FC4) — the one audio mount: mixer, placeable sound-stones, viz, recorder ──
@@ -1304,12 +1345,52 @@ window.__mp = MP;
   g('wd-shadows').addEventListener('change',e=>{ renderer.shadowMap.enabled=e.target.checked; sun.castShadow=e.target.checked; editRoot.traverse(c=>{ if(c.isMesh&&c.material)c.material.needsUpdate=true; }); });
 })();
 
+// ─── Percy — the perception NPC (billboard head + body; click his belly for his UI) ──
+function makePercyHead(){
+  const cv=document.createElement('canvas'); cv.width=cv.height=256; const x=cv.getContext('2d');
+  x.clearRect(0,0,256,256);
+  const g=x.createRadialGradient(110,100,20,128,128,128); g.addColorStop(0,'#ffe08a'); g.addColorStop(1,'#f5b301');
+  x.fillStyle=g; x.beginPath(); x.arc(128,128,120,0,7); x.fill();
+  x.strokeStyle='#2a2000'; x.lineWidth=8; x.beginPath(); x.arc(128,128,120,0,7); x.stroke();
+  x.font='120px "Noto Color Emoji",sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('🐝',128,138);
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=4; return t;
+}
+const percy = new THREE.Group(); percy.name='Percy'; percy.userData.isPercy=true;
+const _pcyBody = new THREE.Mesh(new THREE.SphereGeometry(0.34,20,16), new THREE.MeshStandardMaterial({ color:0xf5b301, roughness:0.5, metalness:0.1, emissive:0x3a2a00, emissiveIntensity:0.5 }));
+percy.add(_pcyBody);
+const _pcyHeadMat = new THREE.MeshBasicMaterial({ map: makePercyHead(), transparent:true, depthWrite:false });
+const _pcyHead = new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.8), _pcyHeadMat); _pcyHead.position.y=0.62; percy.add(_pcyHead);
+const _pcyRing = new THREE.Mesh(new THREE.TorusGeometry(0.44,0.02,8,32), new THREE.MeshBasicMaterial({ color:0xffd98a, transparent:true, opacity:0.5 }));
+_pcyRing.rotation.x=Math.PI/2; percy.add(_pcyRing);
+percy.position.set(3.2,1.5,2.4); scene.add(percy);   // a presence — NOT in editRoot (not editable/exportable)
+window.__percy = percy;
+
+window.percyPanel = function(show){ const el=document.getElementById('percypanel'); el.classList.toggle('show', show!==false && !el.classList.contains('show') || show===true); if(show===false)el.classList.remove('show'); };
+window.percyToCopilot = function(){ copHarness.persona='percy'; try{localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness));}catch(e){} copApplyWho(); percyPanel(false); toggleCopilot(); copilotEdit(); toast('🐝 Percy is now your copilot'); };
+window.percySetHead = function(){ const u=document.getElementById('pcy-headurl').value.trim(); if(!u)return;
+  const img=new Image(); img.crossOrigin='anonymous'; img.onload=()=>{ _pcyHeadMat.map=new THREE.Texture(img); _pcyHeadMat.map.needsUpdate=true; _pcyHeadMat.needsUpdate=true; toast('🐝 Percy has a new face'); };
+  img.onerror=()=>toast('couldn’t load that image'); img.src=u; };
+window.percyWish = function(){ const t=document.getElementById('pcy-wish').value.trim(); if(!t)return; document.getElementById('pcy-wish').value='';
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'percy',source:'forge',text:t.slice(0,300),context:{origin:'forge',by:'percy',ui:'percy-npc',scape:'forge'}})})
+    .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ Percy planted your wish on the tree':'wish failed')).catch(()=>toast('wish failed')); };
+window.percyCapture = function(){
+  try {
+    if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render();   // fresh frame in the buffer
+    const url = renderer.domElement.toDataURL('image/png');
+    const img=document.getElementById('pcy-shot'); img.src=url; img.style.display='block';
+    toast('📸 Percy caught the view…');
+    fetch('/api/forge/percy-shot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dataUrl:url,note:'forge composition'})})
+      .then(r=>r.json()).then(j=>{ if(j&&j.success){ img.dataset.saved=j.url; toast('📸 saved — '+j.url+' (Percy can review it)'); } });
+  } catch(e){ toast('capture failed: '+(e&&e.message||e)); }
+};
+
 // ─── boot ─────────────────────────────────
 bindPanel(); setMode('translate'); updateInfo(); setPropsSel(false);
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in the header) at boot
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
 renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){}
+  if(window.__percy){ const pt=performance.now()/1000; percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6; }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });

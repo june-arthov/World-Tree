@@ -108,5 +108,30 @@ module.exports = function mount(app) {
     }
   });
 
+  // 📸 Percy's eye — save a screenshot (base64) so it's reviewable from the terminal/gallery
+  const fsp = require('fs'), pathp = require('path');
+  const SHOTDIR = pathp.join(__dirname, '..', '..', 'public', 'assets', 'percy-shots');
+  try { fsp.mkdirSync(SHOTDIR, { recursive: true }); } catch (e) {}
+  const shotRate = {};
+  app.post('/api/forge/percy-shot', (req, res) => {
+    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '?').split(',')[0].trim();
+    const now = Date.now(); const bk = (shotRate[ip] = (shotRate[ip] || []).filter((t) => now - t < 3600e3));
+    if (bk.length >= 60) return res.status(429).json({ error: 'shot rate limit: 60/hour' });
+    const dataUrl = String((req.body && req.body.dataUrl) || '');
+    const m = dataUrl.match(/^data:image\/png;base64,(.+)$/); if (!m) return res.status(400).json({ error: 'png dataUrl required' });
+    let buf; try { buf = Buffer.from(m[1], 'base64'); } catch (e) { return res.status(400).json({ error: 'bad base64' }); }
+    if (buf.length > 8 * 1024 * 1024) return res.status(413).json({ error: 'shot too large' });
+    bk.push(now);
+    const name = 'pcy-' + now.toString(36) + '.png';
+    try { fsp.writeFileSync(pathp.join(SHOTDIR, name), buf); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
+    // keep only the last ~40 shots
+    try { const files = fsp.readdirSync(SHOTDIR).filter((f) => f.endsWith('.png')).sort(); while (files.length > 40) { try { fsp.unlinkSync(pathp.join(SHOTDIR, files.shift())); } catch (e) {} } } catch (e) {}
+    res.json({ success: true, url: '/assets/percy-shots/' + name, note: (req.body && String(req.body.note || '').slice(0, 140)) || '' });
+  });
+  app.get('/api/forge/percy-shots', (req, res) => {
+    try { const files = fsp.readdirSync(SHOTDIR).filter((f) => f.endsWith('.png')).sort().slice(-20).reverse(); res.json({ shots: files.map((f) => '/assets/percy-shots/' + f) }); }
+    catch (e) { res.json({ shots: [] }); }
+  });
+
   console.log('[forge-ai] /api/forge/ai ready — Copilot ' + (LLM_KEY ? ('via ' + LLM_MODEL) : (process.env.ANTHROPIC_API_KEY ? 'via Anthropic' : 'OFFLINE')));
 };
