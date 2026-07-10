@@ -329,7 +329,7 @@ function addPrimitive(kind){
   const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0); o.userData.kind = kind;
   register(o, kind.charAt(0).toUpperCase()+kind.slice(1));
   select(o); addMenu(false); toast('added '+kind);
-  pushCmd({ undo:()=>sceneRemove(o), redo:()=>{ sceneAdd(o); select(o); } });
+  pushCmd({ undo:()=>{ MP.remove(o); sceneRemove(o); }, redo:()=>{ sceneAdd(o); select(o); MP.add(o); } });
   MP.add(o);
 }
 
@@ -449,7 +449,7 @@ window.duplicateSel = function(){
   clone.userData.netId = null;  // a duplicate is a NEW object — fresh shared id
   register(clone, (selected.name||'object').replace(/\.\d+$/,''));
   select(clone); toast('duplicated');
-  pushCmd({ undo:()=>sceneRemove(clone), redo:()=>{ sceneAdd(clone); select(clone); } });
+  pushCmd({ undo:()=>{ MP.remove(clone); sceneRemove(clone); }, redo:()=>{ sceneAdd(clone); select(clone); MP.add(clone); } });
   MP.add(clone);
 };
 
