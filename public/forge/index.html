@@ -111,7 +111,7 @@
   /* Dreamball inventory panel (left, under the info box) */
   #invpanel{position:fixed;left:12px;top:196px;width:246px;max-height:52vh;z-index:11;display:none;flex-direction:column;background:rgba(13,17,23,.94);border:1px solid #bc8cff;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55)}
   #invpanel.show{display:flex}
-  #invpanel .inv-head{padding:8px 12px;font:800 12px system-ui;color:#bc8cff;border-bottom:1px solid #21262d;display:flex;justify-content:space-between}
+  #invpanel .inv-head{padding:8px 12px;font:800 12px system-ui;color:#bc8cff;border-bottom:1px solid #21262d;display:flex;justify-content:space-between;cursor:grab;user-select:none}
   #invpanel .inv-x{cursor:pointer;color:#8b949e}
   #invpanel .inv-rows{overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
   #invpanel .inv-ball{display:flex;align-items:center;gap:8px;background:#161b22;border:1px solid #21262d;border-radius:9px;padding:7px 9px;font-size:11px;color:#c9d1d9}
@@ -124,7 +124,7 @@
   /* Percy NPC panel */
   #percypanel{position:fixed;left:12px;bottom:64px;width:250px;z-index:31;display:none;flex-direction:column;background:rgba(20,17,10,.96);border:1px solid #f5b301;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55);font-size:12px;color:#ffe9c7}
   #percypanel.show{display:flex}
-  #percypanel .pcy-head{padding:8px 12px;font:800 12px system-ui;color:#f5b301;border-bottom:1px solid #3a2f14;display:flex;justify-content:space-between;align-items:center}
+  #percypanel .pcy-head{padding:8px 12px;font:800 12px system-ui;color:#f5b301;border-bottom:1px solid #3a2f14;display:flex;justify-content:space-between;align-items:center;cursor:grab;user-select:none}
   #percypanel .pcy-x{cursor:pointer;color:#8b7d55}
   #percypanel .pcy-body{padding:10px;display:flex;flex-direction:column;gap:7px}
   #percypanel .pcy-btn{background:#f5b301;color:#2a2000;border:0;border-radius:8px;padding:9px;cursor:pointer;font:800 12px system-ui}
@@ -455,7 +455,7 @@
 <div id="mplabels"></div>
 
 <div id="invpanel">
-  <div class="inv-head">📦 Dreamball Catalogue <span class="inv-x" onclick="toggleInventory()">✕</span></div>
+  <div class="inv-head" id="inv-grab">📦 Dreamball Catalogue <span><span class="inv-x" onclick="panelWish('inventory')" title="raise a wish">✦</span> <span class="inv-x" onclick="toggleInventory()">✕</span></span></div>
   <div class="inv-rows" id="inv-rows"><div class="inv-empty">…</div></div>
 </div>
 
@@ -504,7 +504,7 @@
 </div>
 
 <div id="percypanel">
-  <div class="pcy-head"><span>🐝 Percy — your eye in the scene</span><span class="pcy-x" onclick="percyPanel(false)">✕</span></div>
+  <div class="pcy-head" id="pcy-grab"><span>🐝 Percy — your eye in the scene</span><span class="pcy-x" onclick="percyPanel(false)">✕</span></div>
   <div class="pcy-body">
     <button class="pcy-btn" onclick="percyCapture()">📸 Capture the view (to review)</button>
     <img id="pcy-shot" alt="">
@@ -1154,13 +1154,18 @@ window.copilotSend = function(){ const inp=document.getElementById('cop-input');
     .then(r=>r.json()).then(j=>{ thinking.remove(); copLog('cop-ai',j.reply||'(done)'); const n=applyActions(j.actions); if(n)copLog('cop-note','✦ applied '+n+' action'+(n===1?'':'s')); })
     .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
 
-// draggable copilot — grab the header (the "stroke layer") to move the panel
-(function(){ const el=document.getElementById('copilot'), grab=document.getElementById('cop-grab'); if(!el||!grab)return;
+// ── reusable: any panel becomes grabbable by a header handle (the "stroke layer") ──
+function makeDraggable(elId, handleId){ const el=document.getElementById(elId), grab=document.getElementById(handleId); if(!el||!grab)return;
   let dx=0,dy=0,drag=false;
-  grab.addEventListener('pointerdown',e=>{ if(e.target.closest('.cop-x,.cop-editbtn'))return; drag=true; const r=el.getBoundingClientRect();
-    el.style.right='auto'; el.style.bottom='auto'; el.style.left=r.left+'px'; el.style.top=r.top+'px'; dx=e.clientX-r.left; dy=e.clientY-r.top; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointerdown',e=>{ if(e.target.closest('button,.cop-x,.cop-editbtn,.inv-x,.pcy-x'))return; drag=true; const r=el.getBoundingClientRect();
+    el.style.right='auto'; el.style.bottom='auto'; el.style.left=r.left+'px'; el.style.top=r.top+'px'; dx=e.clientX-r.left; dy=e.clientY-r.top; try{grab.setPointerCapture(e.pointerId);}catch(_){} });
   grab.addEventListener('pointermove',e=>{ if(!drag)return; el.style.left=Math.max(0,Math.min(innerWidth-60,e.clientX-dx))+'px'; el.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px'; });
-  grab.addEventListener('pointerup',()=>{drag=false;}); })();
+  grab.addEventListener('pointerup',()=>{drag=false;}); }
+makeDraggable('copilot','cop-grab'); makeDraggable('invpanel','inv-grab'); makeDraggable('percypanel','pcy-grab');
+// ✦ a generic wish from any panel
+window.panelWish = function(where){ const t=prompt('✦ a wish ('+where+'):',''); if(!t||!t.trim())return;
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:{origin:'forge',by:(window.__wt1&&window.__wt1())||'forge',ui:where,scape:'forge'}})})
+    .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ wish planted':'wish failed')).catch(()=>toast('wish failed')); };
 
 // ─── Wishlist ─────────────────────────────
 window.wish = function(){
