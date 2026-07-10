@@ -1,0 +1,14 @@
+{
+  "name": "Worlds — Xibudojo",
+  "short_name": "Worlds",
+  "description": "Walkable multiplayer 3D worlds — Blender scenes, dreamballs, friends",
+  "start_url": "/worlds/",
+  "scope": "/worlds/",
+  "display": "standalone",
+  "background_color": "#05060a",
+  "theme_color": "#5ac8ff",
+  "icons": [
+    { "src": "/worlds/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/worlds/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

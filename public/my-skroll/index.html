@@ -4,6 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>🪪 My Skroll — Sifu Xibu's Dojo</title>
+<link rel="manifest" href="/my-skroll/manifest.json">
+<meta name="theme-color" content="#ffd23f">
+<link rel="icon" href="/my-skroll/icon-192.png">
+<link rel="apple-touch-icon" href="/my-skroll/icon-192.png">
 <style>
   *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#0a0716;color:#ffe9c7;
     font-family:"Baloo 2",system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
@@ -23,6 +27,12 @@
   .legend{position:fixed;right:14px;bottom:16px;z-index:5;font-size:.62rem;color:#c9b48a;line-height:1.7;background:rgba(20,14,30,.7);border:1px solid rgba(255,210,63,.2);border-radius:10px;padding:8px 11px;}
 </style>
 </head>
+<script>
+  // LATCH L2 — this page is a Portal Door (installable). Disciplined SW + install affordance.
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register(location.pathname.replace(/[^/]*$/,'')+'sw.js'); } catch(e){} }
+  window.addEventListener('beforeinstallprompt', function(ev){ ev.preventDefault(); window.__installEvt=ev;
+    var b=document.getElementById('installbtn'); if(b){ b.style.display='inline-block'; b.onclick=function(){ ev.prompt(); }; } });
+</script>
 <body>
 <canvas id="c"></canvas>
 <div id="hud"><span class="crest">🐕</span><span id="who">My Skroll</span></div>
@@ -32,6 +42,7 @@
   <h1>🪪 Your Skroll</h1>
   <p>This is your room in Sifu Xibu's dojo — and your account. Step in and a sovereign key is minted just for you (it never leaves this device). Your hero card floats here; orbit it, and double-click to name your ninja, choose your look, and seal it. Other dreamers' cards drift in the hall behind yours.</p>
   <button class="big" id="enter">✨ enter the dojo</button>
+  <button id="installbtn" style="display:none;background:#141020;border:2px solid #ffd23f66;color:#ffe9c7;border-radius:12px;padding:9px 16px;cursor:pointer;font:700 13px system-ui" title="put your Skroll on your taskbar/home screen">📌 Install</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>

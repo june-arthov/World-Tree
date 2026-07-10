@@ -4,6 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>🌍 World — Xibudojo</title>
+<link rel="manifest" href="/worlds/manifest.json">
+<meta name="theme-color" content="#5ac8ff">
+<link rel="icon" href="/worlds/icon-192.png">
+<link rel="apple-touch-icon" href="/worlds/icon-192.png">
 <style>
   *{box-sizing:border-box;margin:0;} html,body{height:100%;overflow:hidden;background:#05060a;color:#dfe8f5;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
   #c{position:fixed;inset:0;}
@@ -20,6 +24,12 @@
   #toast.show{opacity:1;}
 </style>
 </head>
+<script>
+  // LATCH L2 — this page is a Portal Door (installable). Disciplined SW + install affordance.
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register(location.pathname.replace(/[^/]*$/,'')+'sw.js'); } catch(e){} }
+  window.addEventListener('beforeinstallprompt', function(ev){ ev.preventDefault(); window.__installEvt=ev;
+    var b=document.getElementById('installbtn'); if(b){ b.style.display='inline-block'; b.onclick=function(){ ev.prompt(); }; } });
+</script>
 <body>
 <canvas id="c"></canvas>
 <div id="open">
@@ -27,6 +37,7 @@
   <div class="sub" id="wsub">a walkable Xibudojo scape</div>
   <input id="namein" placeholder="your name" maxlength="24" autocomplete="off" />
   <button id="start">ENTER ▸</button>
+  <button id="installbtn" style="display:none;background:#0a1120;border:1px solid #5ac8ff;color:#bfe9ff;border-radius:10px;padding:9px 16px;cursor:pointer;font:700 13px system-ui" title="put Worlds on your taskbar/home screen">📌 Install</button>
 </div>
 <div id="hud"><span id="stat">…</span></div>
 <div id="roster"></div>
