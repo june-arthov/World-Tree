@@ -85,6 +85,10 @@
   #mproster{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:5px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
   #mproster.live{border-color:#2ea043;color:#7ee787}
   #mproster b{color:#79c0ff}
+  /* peer claim name-labels (projected to screen over the object they hold) */
+  #mplabels{position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden}
+  #mplabels .plabel{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:800 11px system-ui;
+    padding:2px 8px;border-radius:9px;background:rgba(13,17,23,.9);border:1.5px solid;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 
   /* Loading */
   #loading{position:fixed;inset:0;z-index:100;background:#05060a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
@@ -203,6 +207,7 @@
 <div id="modehud"><span id="mh-mode">Object Mode</span> · <b id="mh-tool">Grab</b><span class="axis" id="mh-axis"></span></div>
 
 <div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
+<div id="mplabels"></div>
 
 <div id="toast"></div>
 
@@ -642,10 +647,18 @@ var MP = (function(){
   const MYCOLOR=_PAL[_h%_PAL.length];   // this builder's claim colour, derived from name
   // a peer grabbed an object → outline it in their colour so you SEE who's editing what
   function showClaim(uuid,color,name){ const o=findByNet(uuid); if(!o)return; clearClaim(uuid);
-    const box=new THREE.BoxHelper(o, new THREE.Color(color||'#58a6ff')); if(box.material){box.material.depthTest=false;box.material.transparent=true;} scene.add(box);
-    claimBoxes[uuid]={box:box,name:name}; }
-  function clearClaim(uuid){ const c=claimBoxes[uuid]; if(c){ scene.remove(c.box); if(c.box.geometry)c.box.geometry.dispose(); delete claimBoxes[uuid]; } }
+    const col=color||'#58a6ff';
+    const box=new THREE.BoxHelper(o, new THREE.Color(col)); if(box.material){box.material.depthTest=false;box.material.transparent=true;} scene.add(box);
+    let label=null; const host=document.getElementById('mplabels');
+    if(host){ label=document.createElement('div'); label.className='plabel'; label.textContent='✋ '+(name||'builder'); label.style.color=col; label.style.borderColor=col; host.appendChild(label); }
+    claimBoxes[uuid]={box:box,name:name,obj:o,label:label}; }
+  function clearClaim(uuid){ const c=claimBoxes[uuid]; if(c){ scene.remove(c.box); if(c.box.geometry)c.box.geometry.dispose(); if(c.label&&c.label.parentNode)c.label.parentNode.removeChild(c.label); delete claimBoxes[uuid]; } }
   function refreshClaim(uuid){ const c=claimBoxes[uuid]; if(c)c.box.update(); }
+  // project each claim's object to screen and place its name-label there (called each frame)
+  function tick(){ const w=innerWidth,h=innerHeight; for(const id in claimBoxes){ const c=claimBoxes[id]; if(!c.label||!c.obj)continue;
+    const v=c.obj.position.clone(); v.project(camera);
+    if(v.z>1||v.x<-1.2||v.x>1.2||v.y<-1.2||v.y>1.2){ c.label.style.display='none'; continue; }
+    c.label.style.display=''; c.label.style.left=((v.x*0.5+0.5)*w)+'px'; c.label.style.top=((-v.y*0.5+0.5)*h)+'px'; } }
 
   function roster(){ const n=Object.keys(peers).length; const el=document.getElementById('mp-count'), box=document.getElementById('mproster');
     if(!el) return; if(!ready){ el.textContent='offline'; box&&box.classList.remove('live'); return; }
@@ -697,13 +710,15 @@ var MP = (function(){
     dragEnd(obj){ if(obj)this.update(obj); if(draggingId&&ready)send(Net.buildRelease(draggingId)); draggingId=null; },
     claims:()=>Object.keys(claimBoxes),                 // headless verification hook
     color:()=>MYCOLOR,
+    tick:tick,                                          // per-frame: place peer name-labels
+    labelXY:(uuid)=>{ const c=claimBoxes[uuid]; return c&&c.label&&c.label.style.display!=='none'?[parseFloat(c.label.style.left),parseFloat(c.label.style.top)]:null; },
   };
 })();
 window.__mp = MP;
 
 // ─── boot ─────────────────────────────────
 bindPanel(); setMode('translate'); updateInfo();
-function animate(){ requestAnimationFrame(animate); controls.update(); renderer.render(scene,camera); }
+function animate(){ requestAnimationFrame(animate); controls.update(); try{MP.tick();}catch(_){} renderer.render(scene,camera); }
 animate();
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 
