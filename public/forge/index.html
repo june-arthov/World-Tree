@@ -330,6 +330,8 @@
   <div class="stat"><span>Triangles</span><span class="val" id="info-tris">0</span></div>
   <div class="stat"><span>Size</span><span class="val" id="info-size">—</span></div>
   <div class="stat"><span>GPU</span><span class="val" id="info-gpu">…</span></div>
+  <div class="stat"><span>FPS</span><span class="val" id="info-fps">—</span></div>
+  <div class="stat"><span>Draws</span><span class="val" id="info-draws">—</span></div>
 </div>
 
 <div id="outliner">
@@ -1389,7 +1391,8 @@ bindPanel(); setMode('translate'); updateInfo(); setPropsSel(false);
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in the header) at boot
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
-renderer.setAnimationLoop(function(){ controls.update(); try{MP.tick();}catch(_){}
+let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performance.now(); if(n-_fpsT>=333){ const fps=Math.round(_fpsN*1000/(n-_fpsT)); _fpsN=0; _fpsT=n; const f=document.getElementById('info-fps'),dr=document.getElementById('info-draws'); if(f)f.textContent=fps; if(dr)dr.textContent=(renderer.info&&renderer.info.render)?renderer.info.render.calls:'—'; } }
+renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){}
   if(window.__percy){ const pt=performance.now()/1000; percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6; }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
