@@ -81,6 +81,11 @@
   #modehud b{color:#f5792a}
   #modehud .axis{color:#79c0ff}
 
+  /* MP presence roster (top-center, under the topbar) */
+  #mproster{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:5px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
+  #mproster.live{border-color:#2ea043;color:#7ee787}
+  #mproster b{color:#79c0ff}
+
   /* Loading */
   #loading{position:fixed;inset:0;z-index:100;background:#05060a;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px}
   #loading .spinner{width:40px;height:40px;border:3px solid #21262d;border-top-color:#f5792a;border-radius:50%;animation:spin .8s linear infinite}
@@ -196,9 +201,12 @@
 
 <div id="modehud"><span id="mh-mode">Object Mode</span> · <b id="mh-tool">Grab</b><span class="axis" id="mh-axis"></span></div>
 
+<div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
+
 <div id="toast"></div>
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
+<script src="/farmforge/lib/net.js?v=8"></script>
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
                "three/addons/": "/vendor/three168/addons/" } }
@@ -259,14 +267,17 @@ gizmo.setSize(0.9);
 let _txBefore = null;   // transform snapshot captured at drag-start (for undo)
 gizmo.addEventListener('dragging-changed', e => {
   controls.enabled = !e.value;
-  if (e.value && selected){ _txBefore = snapObj(selected); }
-  else if (!e.value && selected && _txBefore){
-    const before = _txBefore, after = snapObj(selected), o = selected; _txBefore = null;
-    if (!before.p.equals(after.p) || !before.q.equals(after.q) || !before.s.equals(after.s))
-      pushCmd({ undo:()=>applySnap(o,before), redo:()=>applySnap(o,after) });
+  if (e.value && selected){ _txBefore = snapObj(selected); try{ MP.dragStart(selected); }catch(_){} }
+  else if (!e.value && selected){
+    try{ MP.dragEnd(selected); }catch(_){}
+    if (_txBefore){
+      const before = _txBefore, after = snapObj(selected), o = selected; _txBefore = null;
+      if (!before.p.equals(after.p) || !before.q.equals(after.q) || !before.s.equals(after.s))
+        pushCmd({ undo:()=>{applySnap(o,before);try{MP.update(o);}catch(_){}}, redo:()=>{applySnap(o,after);try{MP.update(o);}catch(_){}} });
+    }
   }
 });
-gizmo.addEventListener('objectChange', () => { if (selected) syncPanel(selected); });
+gizmo.addEventListener('objectChange', () => { if (selected){ syncPanel(selected); try{ MP.live(selected); }catch(_){} } });
 // three ≤0.168 adds the gizmo itself; ≥0.169 exposes getHelper() — support both.
 scene.add(typeof gizmo.getHelper === 'function' ? gizmo.getHelper() : gizmo);
 
@@ -291,6 +302,7 @@ function sceneRemove(o){ if(selected===o){ gizmo.detach(); selected=null; docume
 function register(obj, base){
   editCount++; obj.name = obj.name || (base + '.' + String(editCount).padStart(3,'0'));
   obj.userData.forgeEditable = true;
+  if (!obj.userData.netId) obj.userData.netId = 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);  // shared id for MP
   obj.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; } });
   editRoot.add(obj); rebuildOutliner(); updateInfo(); return obj;
 }
@@ -308,10 +320,11 @@ const PRIM = {
 };
 function addPrimitive(kind){
   const make = PRIM[kind]; if (!make) return;
-  const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0);
+  const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0); o.userData.kind = kind;
   register(o, kind.charAt(0).toUpperCase()+kind.slice(1));
   select(o); addMenu(false); toast('added '+kind);
   pushCmd({ undo:()=>sceneRemove(o), redo:()=>{ sceneAdd(o); select(o); } });
+  MP.add(o);
 }
 
 // ─── Selection ────────────────────────────
@@ -375,14 +388,14 @@ function syncMatPanel(obj){
   g('np-wire').checked = !!mat.wireframe;
 }
 function bindPanel(){
-  const on=(id,fn)=>document.getElementById(id).addEventListener('input',e=>{ if(!selected)return; fn(parseFloat(e.target.value)||0); });
+  const on=(id,fn)=>document.getElementById(id).addEventListener('input',e=>{ if(!selected)return; fn(parseFloat(e.target.value)||0); try{MP.live(selected);}catch(_){} });
   on('np-px',v=>selected.position.x=v); on('np-py',v=>selected.position.y=v); on('np-pz',v=>selected.position.z=v);
   on('np-rx',v=>selected.rotation.x=THREE.MathUtils.degToRad(v)); on('np-ry',v=>selected.rotation.y=THREE.MathUtils.degToRad(v)); on('np-rz',v=>selected.rotation.z=THREE.MathUtils.degToRad(v));
   on('np-sx',v=>selected.scale.x=v); on('np-sy',v=>selected.scale.y=v); on('np-sz',v=>selected.scale.z=v);
   // material — apply across ALL meshes under the selection
   const g=id=>document.getElementById(id);
   const showv=(vid,v)=>{ g(vid).textContent=(+v).toFixed(2); };
-  g('np-color').addEventListener('input',e=>eachMaterial(selected,m=>{ if(m.color)m.color.set(e.target.value); }));
+  g('np-color').addEventListener('input',e=>{ eachMaterial(selected,m=>{ if(m.color)m.color.set(e.target.value); }); try{MP.live(selected);}catch(_){} });
   g('np-emis').addEventListener('input',e=>eachMaterial(selected,m=>{ if(m.emissive)m.emissive.set(e.target.value); }));
   g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMaterial(selected,m=>{ if('roughness'in m)m.roughness=v; }); });
   g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMaterial(selected,m=>{ if('metalness'in m)m.metalness=v; }); });
@@ -417,17 +430,20 @@ function markOutliner(){
 window.deleteSel = function(){
   if (!selected) return;
   const o = selected;
+  MP.remove(o);
   sceneRemove(o); toast('deleted');
-  pushCmd({ undo:()=>{ sceneAdd(o); select(o); }, redo:()=>sceneRemove(o) });
+  pushCmd({ undo:()=>{ sceneAdd(o); select(o); MP.add(o); }, redo:()=>{ MP.remove(o); sceneRemove(o); } });
 };
 window.duplicateSel = function(){
   if (!selected) return;
   const clone = selected.clone(true);
   clone.traverse&&clone.traverse(c=>{ if(c.isMesh&&c.material)c.material=c.material.clone(); });
   clone.position.x += 1;
+  clone.userData.netId = null;  // a duplicate is a NEW object — fresh shared id
   register(clone, (selected.name||'object').replace(/\.\d+$/,''));
   select(clone); toast('duplicated');
   pushCmd({ undo:()=>sceneRemove(clone), redo:()=>{ sceneAdd(clone); select(clone); } });
+  MP.add(clone);
 };
 
 // ─── Add menu open/close ──────────────────
@@ -600,6 +616,61 @@ if (sceneId){
     if (info.webgpu && info.webgpu.available) toast('⚡ WebGPU available on this device');
   } catch (e) { const el=document.getElementById('info-gpu'); if(el) el.textContent='—'; }
 })();
+
+// ─── Multiplayer co-edit (FM1) — reshape the scene together, consistently ──
+// Reuses net.js + the WS co-action protocol (room-object-sync + claim/release). Objects carry a
+// shared netId; add/update/remove broadcast; ownership-on-drag stops two people fighting one object.
+// LWW: incoming updates apply unless I'm currently dragging that same object.
+var MP = (function(){
+  if (!window.Net) return { ready:()=>false, add(){}, update(){}, remove(){}, dragStart(){}, dragEnd(){} };
+  const ROOM='world-tree-forge';                        // guest-allowed (world-tree* prefix)
+  const SCAPE='forge-'+(sceneId||'lobby');              // same-scene builders see each other
+  let ws=null, myId=null, ready=false, applying=false, draggingId=null, lastLive=0;
+  const peers={};
+  let MYNAME=''; try{ MYNAME=localStorage.getItem('ff_name')||''; }catch(e){} if(!MYNAME) MYNAME='builder'+Math.floor(Math.random()*900+100);
+
+  function roster(){ const n=Object.keys(peers).length; const el=document.getElementById('mp-count'), box=document.getElementById('mproster');
+    if(!el) return; if(!ready){ el.textContent='offline'; box&&box.classList.remove('live'); return; }
+    el.innerHTML = n ? ('<b>'+(n+1)+'</b> building') : 'solo · share the link'; box&&box.classList.toggle('live', n>0); }
+  function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
+  function ser(obj){ const m=firstMaterial(obj); return { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj', prim:obj.userData.kind||'cube', name:obj.name,
+    p:[+obj.position.x.toFixed(4),+obj.position.y.toFixed(4),+obj.position.z.toFixed(4)],
+    r:[+obj.rotation.x.toFixed(4),+obj.rotation.y.toFixed(4),+obj.rotation.z.toFixed(4)],
+    s:[+obj.scale.x.toFixed(4),+obj.scale.y.toFixed(4),+obj.scale.z.toFixed(4)],
+    color: (m&&m.color)?('#'+m.color.getHexString()):null }; }
+  function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
+  function xform(o,od){ if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
+  function applyAdd(od){ if(findByNet(od.id))return; const make=PRIM[od.prim]||PRIM.cube; const o=make();
+    o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.name)o.name=od.name; xform(o,od);
+    if(od.color)eachMaterial(o,m=>{ if(m.color)m.color.set(od.color); });
+    applying=true; register(o, od.kind||'obj'); applying=false; }
+  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od);
+    if(od.color)eachMaterial(o,m=>{ if(m.color)m.color.set(od.color); }); if(selected===o)syncPanel(o); }
+  function applyRemove(od){ const o=findByNet(od.id); if(!o)return; applying=true; sceneRemove(o); applying=false; }
+  function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
+    ws.onopen=function(){ send(Net.buildAuth((function(){try{return localStorage.getItem('vps_token');}catch(e){return null;}})())); };
+    ws.onmessage=function(ev){ let d; try{ d=JSON.parse(ev.data); }catch(e){ return; } if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
+      if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
+      else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
+      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
+      else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
+      else if(n.kind==='object' && n.id!==myId && n.objectData && n.objectData.scape===SCAPE){
+        if(n.action==='add')applyAdd(n.objectData); else if(n.action==='update')applyUpdate(n.objectData); else if(n.action==='remove')applyRemove(n.objectData); }
+    };
+    ws.onclose=function(){ ready=false; roster(); if(Net.scheduleReconnect)Net.scheduleReconnect(connect); };
+  }
+  connect();
+  return {
+    ready:()=>ready,
+    add(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('add', ser(obj))); },
+    update(obj){ if(ready&&!applying&&obj&&obj.userData.netId) send(Net.buildObjectSync('update', ser(obj))); },
+    live(obj){ const t=Date.now(); if(t-lastLive<60)return; lastLive=t; this.update(obj); },   // throttled during drag
+    remove(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('remove', { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj' })); },
+    dragStart(obj){ draggingId=(obj&&obj.userData.netId)||null; if(draggingId&&ready)send(Net.buildClaim(draggingId,'#f5792a',MYNAME)); },
+    dragEnd(obj){ if(obj)this.update(obj); if(draggingId&&ready)send(Net.buildRelease(draggingId)); draggingId=null; },
+  };
+})();
+window.__mp = MP;
 
 // ─── boot ─────────────────────────────────
 bindPanel(); setMode('translate'); updateInfo();
