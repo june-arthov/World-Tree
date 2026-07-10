@@ -99,7 +99,8 @@
     <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
     <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
     <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
-    <button onclick="exportGLB()" title="Export .glb">⬇ Export</button>
+    <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
+    <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
 </div>
@@ -382,6 +383,38 @@ window.exportGLB = function(){
     a.click(); URL.revokeObjectURL(a.href); toast('⬇ exported .glb');
     window.__lastExportBytes = blob.size;   // headless verification hook
   }, (err)=>toast('export failed'), { binary:true });
+};
+
+// ─── Save to Forge — the round-trip: edit → publish → walkable + in the gallery ──
+// Exports the edit tree to glb, POSTs to the forge upload lane (public, 20/hr rate-limited,
+// field 'glb' + x-forge-* metadata headers). On success the scene is live at /worlds/?scene=<id>.
+window.saveToForge = function(){
+  if (!editRoot.children.length){ toast('nothing to save'); return; }
+  const cur = document.getElementById('scene-name').textContent;
+  const nm = prompt('Name this forge scene:', (cur && cur!=='Editor') ? cur : 'forge scene');
+  if (nm===null) return;
+  toast('💾 exporting…');
+  const exp = new GLTFExporter();
+  exp.parse(editRoot, (result)=>{
+    const blob = new Blob([result], { type:'model/gltf-binary' });
+    const fd = new FormData();
+    fd.append('glb', blob, (nm||'scene').replace(/[^\w.-]/g,'_')+'.glb');
+    toast('💾 publishing to the forge…');
+    fetch('/api/forge/upload', { method:'POST',
+      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author':'forge-editor' },
+      body: fd
+    }).then(r=>r.json()).then(j=>{
+      const id = j && ((j.scene && j.scene.id) || j.scene_id || j.id);
+      if (j && j.success && id){
+        document.getElementById('scene-name').textContent = nm || id;
+        window.__savedId = id;
+        toast('✅ saved to the forge — ' + id);
+        if (confirm('Saved as "'+(nm||id)+'".\nWalk it now in /worlds?')) location.href='/worlds/?scene='+id;
+      } else {
+        toast('save failed: ' + ((j && j.error) || 'unknown'));
+      }
+    }).catch(()=>toast('save failed (network)'));
+  }, ()=>toast('export failed'), { binary:true });
 };
 
 // ─── Wishlist ─────────────────────────────
