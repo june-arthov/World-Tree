@@ -12,11 +12,12 @@ const ROOT = path.resolve(__dirname, '..');
 // Entrypoints + standalone daemons: these call server.listen()/setInterval() at top level, so
 // require()-ing them binds ports / starts timers and keeps the test process alive forever (hang).
 // They're run as `node <file>` (pm2), not imported — exclude like the main entrypoints.
+// These use setInterval/fs.watch at top level (no port to auto-detect) so they stay listed by hand.
 const ENTRYPOINTS = new Set([
   'server/index.js', 'server.js',
   'server/services/scene-watcher.js', 'server/services/percy-bridge.js', 'server/services/ambient-agent.js',
   'server/services/thumbnail-gen.js',
-  'server/services/webrtc-signaling.js',   // standalone daemon: httpServer.listen(3190) + setInterval at top level
+  'server/services/harvest-close-loop.js',   // standalone daemon: top-level fs.watch(/var/www/scenes) keeps the loop alive
 ]);
 
 function walk(dir) {
@@ -26,9 +27,18 @@ function walk(dir) {
   });
 }
 
+// AUTO-DETECT standalone daemons so a newly-added one can't silently hang this suite (and thus the
+// whole commit gate) again — the recurring webrtc-signaling / consistency-monitor class. A mount
+// module receives `app`/`wss` and NEVER calls .listen() itself; only a `node <file>` daemon binds a
+// port at TOP LEVEL (≤3-space indent). Requiring such a file keeps the event loop alive forever.
+function bindsPortAtTopLevel(rel) {
+  try { return /^\s{0,3}[\w.$]*\.listen\s*\(/m.test(fs.readFileSync(path.join(ROOT, rel), 'utf8')); }
+  catch (e) { return false; }
+}
+
 const modules = walk(path.join(ROOT, 'server'))
   .map((p) => path.relative(ROOT, p))
-  .filter((rel) => !ENTRYPOINTS.has(rel));
+  .filter((rel) => !ENTRYPOINTS.has(rel) && !bindsPortAtTopLevel(rel));
 
 for (const rel of modules) {
   test(`loads ${rel}`, () => {
