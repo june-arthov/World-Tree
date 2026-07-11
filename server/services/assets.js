@@ -53,6 +53,37 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     } catch (e) { res.json({ files: [] }); }
   });
 
+  // ═══ Sky Library (EN1, rnd/ENVIRONMENT-SYSTEM-X10.md) ═══
+  // Uploaded HDRIs/skies were write-only — /api/public/uploads lists AUDIO only, and nothing
+  // surfaced the on-box .hdr/.exr/BG* files. This makes every environment BROWSABLE: the tribe's
+  // uploads + a curated set of skies already on the box, one list every surface (forge World tab
+  // first) can render as a picker. Sovereign — on-box files only, no external fetch.
+  // Curated on-box environments (existence-checked; served by their own static mounts / nginx).
+  const ENV_CURATED = [
+    { name: 'Tree (default)', url: '/dingdong/percy-art/test tree 3.hdr', kind: 'hdr', file: '/root/dashboard_v3/public/dingdong/percy-art/test tree 3.hdr' },
+    { name: 'Blue Nebulae',   url: '/workspace/assets/hdr_blue_nebulae-1.hdr', kind: 'hdr', file: path.join(ASSETS_DIR, 'hdr_blue_nebulae-1.hdr') },
+    { name: 'Nebula 2k',      url: '/instalme/assets/nebula_2k.hdr', kind: 'hdr', file: '/var/www/instalme/assets/nebula_2k.hdr' },
+    { name: 'Ruby',    url: '/dingdong/percy-art/BG001ruby.jpg',      kind: 'image', file: '/root/dashboard_v3/public/dingdong/percy-art/BG001ruby.jpg' },
+    { name: 'Crystal', url: '/dingdong/percy-art/BG003crystal.jpg',   kind: 'image', file: '/root/dashboard_v3/public/dingdong/percy-art/BG003crystal.jpg' },
+    { name: 'Blocks',  url: '/dingdong/percy-art/BG006blocks.jpg',    kind: 'image', file: '/root/dashboard_v3/public/dingdong/percy-art/BG006blocks.jpg' },
+    { name: 'Fruitloops', url: '/dingdong/percy-art/BG008Fruitloops.jpg', kind: 'image', file: '/root/dashboard_v3/public/dingdong/percy-art/BG008Fruitloops.jpg' },
+  ];
+  const ENV_RE = /\.(hdr|exr|jpg|jpeg|png|webp)$/i;
+  const kindOf = f => /\.hdr$/i.test(f) ? 'hdr' : /\.exr$/i.test(f) ? 'exr' : 'image';
+  app.get('/api/public/env-library', (req, res) => {
+    const uploads = [];
+    try {
+      fs.readdirSync(UPLOADS_DIR).filter(f => ENV_RE.test(f)).forEach(f => {
+        const st = fs.statSync(path.join(UPLOADS_DIR, f));
+        uploads.push({ name: f.replace(/^\d+-/, ''), url: '/uploads/' + f, kind: kindOf(f), size: st.size, at: st.mtimeMs, source: 'upload' });
+      });
+    } catch (e) { /* uploads dir missing → just presets */ }
+    uploads.sort((a, b) => b.at - a.at);
+    const curated = ENV_CURATED.filter(c => { try { return fs.existsSync(c.file); } catch (e) { return false; } })
+      .map(c => ({ name: c.name, url: c.url, kind: c.kind, source: 'library' }));
+    res.json({ items: curated.concat(uploads), curated: curated.length, uploads: uploads.length });
+  });
+
   // Upload asset
   app.post('/api/assets', maxBodySize(100 * 1024 * 1024), uploadLimiter, (req, res) => {
     const { name, mime, dataBase64, category } = req.body || {};

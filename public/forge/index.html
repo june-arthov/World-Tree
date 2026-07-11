@@ -441,8 +441,9 @@
         <select id="wd-env" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
           <option value="none">none</option><option value="room">🏠 studio (procedural)</option><option value="hdri">🌄 HDRI (tree)</option>
         </select>
-        <div class="mrow" style="margin-top:6px"><button id="wd-hdri-up" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;cursor:pointer">📤 upload your .hdr</button></div>
-        <input id="wd-hdri-file" type="file" accept=".hdr,image/vnd.radiance" style="display:none"></div>
+        <div class="mrow" style="margin-top:6px"><button id="wd-sky-lib" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;cursor:pointer">🖼 sky library</button><button id="wd-hdri-up" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;cursor:pointer">📤 upload</button></div>
+        <div id="wd-sky-grid" style="display:none;margin-top:6px;max-height:132px;overflow:auto;grid-template-columns:repeat(3,1fr);gap:4px"></div>
+        <input id="wd-hdri-file" type="file" accept=".hdr,.exr,.jpg,.jpeg,.png,.webp,image/vnd.radiance" style="display:none"></div>
       <div class="mrow"><label class="chk"><input id="wd-sky" type="checkbox"> ☀️ sky shader</label></div>
       <div class="sld"><label>Sun alt</label><input id="wd-elev" type="range" min="-2" max="60" step="1" value="18"><span id="wd-elev-v" class="sv">18</span></div>
       <div class="grp" style="margin-top:10px"><div class="lbl">Camera FX</div></div>
@@ -676,11 +677,21 @@ function setEnvironment(mode){
 }
 // load a HDRI equirect from a URL (a blob: url for a fresh local file, or a persisted /uploads/ url
 // replayed from the shared scene). Builds the PMREM env + sets it as environment AND background.
-function applyHDRIFromUrl(url, announce){ if(!url)return; if(announce)toast('🌄 loading HDRI…');
-  new RGBELoader().load(url,(tex)=>{ tex.mapping=THREE.EquirectangularReflectionMapping; if(_hdriEnv)try{_hdriEnv.dispose();}catch(_){}
+// load an equirect environment from a URL — HDR (.hdr, RGBELoader) OR a plain image (.jpg/.png/.webp,
+// TextureLoader). Both → PMREM → scene.environment + background. EXR is honestly deferred (EN3):
+// forge's vendored addons have no EXRLoader, so an .exr says so instead of silently failing.
+// (Kept the name applyHDRIFromUrl — every caller + the forgeworld replay path use it.)
+function applyHDRIFromUrl(url, announce){ if(!url)return;
+  if(/\.exr(\?|$)/i.test(url)){ if(announce)toast('EXR not yet supported here — re-export as .hdr (EN3)'); return; }
+  const isImg=/\.(jpg|jpeg|png|webp)(\?|$)/i.test(url);
+  if(announce)toast(isImg?'🌄 loading sky…':'🌄 loading HDRI…');
+  const onTex=(tex)=>{ tex.mapping=THREE.EquirectangularReflectionMapping; if(isImg&&'colorSpace'in tex)tex.colorSpace=THREE.SRGBColorSpace;
+    if(_hdriEnv)try{_hdriEnv.dispose();}catch(_){}
     _hdriEnv=pmrem.fromEquirectangular(tex).texture; tex.dispose(); scene.environment=_hdriEnv; scene.background=_hdriEnv;
-    const es=document.getElementById('wd-env'); if(es)es.value='hdri'; if(announce)toast('🌄 HDRI world — lit by the image'); },
-    undefined, ()=>{ if(announce)toast('HDRI failed to load'); }); }
+    const es=document.getElementById('wd-env'); if(es)es.value='hdri'; if(announce)toast('🌄 lit by the image'); };
+  const onErr=()=>{ if(announce)toast('failed to load — bad file or url'); };
+  if(isImg) new THREE.TextureLoader().load(url,onTex,undefined,onErr);
+  else new RGBELoader().load(url,onTex,undefined,onErr); }
 // HDRI uploader (Percy/devterm wish): drop your own .hdr → it lights the scene FOR EVERYONE. Applies
 // locally at once (blob → PMREM), then uploads the file to /api/public/upload for a persistent URL
 // and broadcasts the world look (with that url) so co-builders + fresh joiners get it too.
@@ -1831,6 +1842,23 @@ window.__mp = MP;
   g('wd-grid').addEventListener('change',e=>{ grid.visible=e.target.checked; });
   g('wd-env').addEventListener('change',e=>setEnvironment(e.target.value));
   if(g('wd-hdri-up')&&g('wd-hdri-file')){ g('wd-hdri-up').addEventListener('click',()=>g('wd-hdri-file').click()); g('wd-hdri-file').addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; if(f)loadCustomHDRI(f); e.target.value=''; }); }
+  // 🖼 Sky Library (EN2) — browse every sky on the box (curated + the tribe's uploads) and click to
+  // apply. Applying rides the SAME _customHdriUrl + broadcastWorld path the uploader uses, so a picked
+  // sky is shared to everyone in the scene + persists, exactly like an upload (verified this session).
+  if(g('wd-sky-lib')&&g('wd-sky-grid')){ let _skyLoaded=false;
+    const applySky=(url,kind)=>{ if(kind==='exr'){ toast('EXR not yet supported — re-export as .hdr (EN3)'); return; }
+      _customHdriUrl=url; applyHDRIFromUrl(url,true); broadcastWorld(); };
+    const paint=(items)=>{ const grid=g('wd-sky-grid'); grid.innerHTML='';
+      if(!items.length){ grid.innerHTML='<div style="grid-column:1/-1;color:#484f58;font-size:10px;padding:4px">no skies yet — upload one</div>'; return; }
+      items.forEach(it=>{ const cell=document.createElement('button');
+        cell.title=it.name+(it.source==='upload'?' (yours)':''); cell.textContent=(it.kind==='hdr'?'🌄':it.kind==='exr'?'📦':'🖼')+' '+it.name.slice(0,10);
+        cell.style.cssText='background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:5px 3px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        cell.onmouseenter=()=>cell.style.borderColor='#f5792a'; cell.onmouseleave=()=>cell.style.borderColor='#30363d';
+        cell.onclick=()=>applySky(it.url,it.kind); grid.appendChild(cell); }); };
+    g('wd-sky-lib').addEventListener('click',()=>{ const grid=g('wd-sky-grid');
+      const show=grid.style.display==='none'||!grid.style.display; grid.style.display=show?'grid':'none';
+      if(show&&!_skyLoaded){ _skyLoaded=true; grid.innerHTML='<div style="grid-column:1/-1;color:#6e7681;font-size:10px;padding:4px">loading…</div>';
+        fetch('/api/public/env-library').then(r=>r.json()).then(j=>paint(j.items||[])).catch(()=>{ _skyLoaded=false; paint([]); }); } }); }
   g('wd-sky').addEventListener('change',e=>{ setSky(e.target.checked, +g('wd-elev').value); if(!e.target.checked&&scene.background&&scene.background.isTexture){} });
   g('wd-elev').addEventListener('input',e=>{ g('wd-elev-v').textContent=e.target.value; setSkySun(+e.target.value); });
   g('wd-bloom').addEventListener('input',e=>{ bloomPass.strength=+e.target.value; g('wd-bloom-v').textContent=(+e.target.value).toFixed(2); });
