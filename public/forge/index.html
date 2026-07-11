@@ -35,6 +35,20 @@
   /* Universal panel resize — edge-hover reveals a stroke, cursor signals the grab direction */
   .rz-hover{box-shadow:0 0 0 2px #f5792a,0 8px 30px rgba(0,0,0,.6) !important;transition:box-shadow .1s}
 
+  /* Panel Composer (mimics /devterm Layout+Layers) — compose the HUD: show/hide+opacity+save/restore */
+  #forge-composer{position:fixed;right:12px;top:96px;width:210px;z-index:32;background:rgba(13,17,23,.94);border:1px solid #30363d;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55);font-size:12px;color:#c9d1d9}
+  #forge-composer .fc-head{padding:8px 11px;font:800 12px system-ui;color:#f5792a;border-bottom:1px solid #21262d;display:flex;justify-content:space-between;align-items:center;cursor:grab;user-select:none;gap:6px}
+  #forge-composer .fc-head:active{cursor:grabbing}
+  #forge-composer .fc-btn{cursor:pointer;opacity:.7;font-size:12px}
+  #forge-composer .fc-btn:hover{opacity:1;color:#fff}
+  #composer-rows{padding:6px 8px;max-height:50vh;overflow:auto}
+  #forge-composer .fc-row{display:flex;align-items:center;gap:7px;padding:4px 2px}
+  #forge-composer .fc-eye{cursor:pointer;opacity:.85;flex:none;width:16px}
+  #forge-composer .fc-eye.off{opacity:.5}
+  #forge-composer .fc-nm{flex:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #forge-composer .fc-nm:hover{color:#79c0ff}
+  #forge-composer .fc-op{width:56px;accent-color:#f5792a;height:12px;flex:none;cursor:pointer}
+
   /* Outliner (top-RIGHT, Blender position) — tree + visibility eyes + rename */
   #outliner{position:fixed;right:12px;top:50px;width:236px;height:30vh;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
   #outliner .oh{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:2px 4px 6px;display:flex;justify-content:space-between;align-items:center;cursor:grab;user-select:none}
@@ -460,7 +474,7 @@
   <button title="Front (numpad 1)" onclick="setView('front')">⬛</button>
   <button title="Right (numpad 3)" onclick="setView('right')">▶</button>
   <div class="sep"></div>
-  <button id="btn-ear" title="the Ear — audio mixer + sound tools" onclick="window.__suite&&window.__suite.toggleEar()">👂</button>
+  <button id="btn-ear" title="the Ear — audio mixer + sound tools" onclick="forgeToggleEar()">👂</button>
   <div class="sep"></div>
   <button title="Undo (Ctrl+Z)" onclick="undo()">↶</button>
   <button title="Redo (Ctrl+Shift+Z)" onclick="redo()">↷</button>
@@ -468,6 +482,7 @@
   <button title="Duplicate (Shift+D)" onclick="duplicateSel()">⧉</button>
   <button title="Delete (X)" onclick="deleteSel()">🗑</button>
   <div class="sep"></div>
+  <button title="🪟 Panels — compose the HUD (show/hide · opacity · save/restore layout)" onclick="toggleComposer()">🪟</button>
   <button title="🌀 Auto-arrange the UI — settles overlapping panels apart" onclick="forgeAutoArrange()">🌀</button>
 </div>
 
@@ -1339,7 +1354,15 @@ makeDraggable('outliner','out-grab'); makeDraggable('npanel','npanel-grab');
 
 // ── resize any panel from its edge — hover near a border shows the .rz-hover stroke + a resize
 // cursor, drag from there to resize (repositioning left/top too when dragging the near edge) ──
-const FORGE_PANEL_IDS = ['outliner','npanel','copilot','invpanel','percypanel'];
+// Registry (id → label) so the Panel Composer + save/restore/arrange all read ONE source of truth;
+// panels created lazily (the 👂 Ear mixer) register themselves via registerForgePanel().
+const FORGE_PANELS = [
+  { id:'outliner', label:'⛁ Outliner' }, { id:'npanel', label:'🧊 Properties' },
+  { id:'copilot', label:'🧞 Copilot' }, { id:'invpanel', label:'📦 Catalogue' },
+  { id:'percypanel', label:'🐝 Percy' },
+];
+const FORGE_PANEL_IDS = FORGE_PANELS.map(p=>p.id);   // legacy alias (check/arrange still read this live via forgePanelIds())
+function forgePanelIds(){ return FORGE_PANELS.map(p=>p.id); }
 function makeResizable(elId, opts){ const el=document.getElementById(elId); if(!el) return;
   opts = opts||{}; const minW=opts.minW||160, minH=opts.minH||90, EDGE=8;
   const CURSOR={n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',nw:'nwse-resize',se:'nwse-resize',ne:'nesw-resize',sw:'nesw-resize'};
@@ -1367,7 +1390,7 @@ FORGE_PANEL_IDS.forEach(id=>makeResizable(id));
 
 // ── overlap check — dev/UX audit: which visible panels currently collide? ──
 window.__forgeUICheck = function(){
-  const rects = FORGE_PANEL_IDS.map(id=>{ const el=document.getElementById(id); if(!el||getComputedStyle(el).display==='none')return null;
+  const rects = forgePanelIds().map(id=>{ const el=document.getElementById(id); if(!el||getComputedStyle(el).display==='none')return null;
     const r=el.getBoundingClientRect(); return { id, r }; }).filter(Boolean);
   const overlaps=[];
   for(let i=0;i<rects.length;i++) for(let j=i+1;j<rects.length;j++){ const a=rects[i].r,b=rects[j].r;
@@ -1379,7 +1402,7 @@ window.__forgeUICheck = function(){
 // apart (F ∝ overlap depth) until the field settles or the iteration cap is hit; animates via a
 // short CSS transition so it reads as a "field", not a snap ──
 window.forgeAutoArrange = function(){
-  const items = FORGE_PANEL_IDS.map(id=>{ const el=document.getElementById(id); if(!el||getComputedStyle(el).display==='none')return null;
+  const items = forgePanelIds().map(id=>{ const el=document.getElementById(id); if(!el||getComputedStyle(el).display==='none')return null;
     const r=el.getBoundingClientRect(); el.style.right='auto'; el.style.bottom='auto'; el.style.left=r.left+'px'; el.style.top=r.top+'px';
     return { el, x:r.left, y:r.top, w:r.width, h:r.height }; }).filter(Boolean);
   let moved=0;
@@ -1402,6 +1425,91 @@ window.forgeAutoArrange = function(){
   toast(check.overlaps.length ? ('🌀 field settled — '+check.overlaps.length+' overlap(s) remain') : '🌀 field settled — no overlaps');
   return { moved, overlaps: check.overlaps };
 };
+
+// ═══ PANEL COMPOSER (mimics /devterm's Layout + Layers compose-UI, plan 43/44) ═══
+// One control to compose the whole HUD: per-panel show/hide + opacity, and Save / Restore / Reset of
+// the entire arrangement (position+size+visibility+opacity) to localStorage — so your bench survives
+// a reload. clampPos mirrors devterm-layout: a restored panel can't land off-screen and vanish.
+const FORGE_LAYOUT_KEY = 'forge_panel_layout_v1';
+function clampPos(left, top, keep){ keep=keep||48; return { left:Math.max(0,Math.min(left,innerWidth-keep)), top:Math.max(0,Math.min(top,innerHeight-keep)) }; }
+// register a panel created AFTER boot (the Ear mixer) into every compose system at once
+function registerForgePanel(id, label, grabId){
+  if(FORGE_PANELS.some(p=>p.id===id)) return;   // idempotent
+  FORGE_PANELS.push({ id, label });
+  if(grabId) makeDraggable(id, grabId);
+  makeResizable(id);
+  if(document.getElementById('composer-rows')) renderComposer();
+}
+window.registerForgePanel = registerForgePanel;
+
+function saveForgeLayout(){
+  const st={};
+  FORGE_PANELS.forEach(p=>{ const el=document.getElementById(p.id); if(!el)return; const r=el.getBoundingClientRect();
+    st[p.id]={ left:r.left, top:r.top, w:r.width, h:r.height, hidden:getComputedStyle(el).display==='none', op:+(el.style.opacity||1) }; });
+  try{ localStorage.setItem(FORGE_LAYOUT_KEY, JSON.stringify(st)); toast('💾 layout saved'); }catch(e){ toast('layout save failed'); }
+}
+function restoreForgeLayout(announce){
+  let st; try{ st=JSON.parse(localStorage.getItem(FORGE_LAYOUT_KEY)||'null'); }catch(e){ st=null; }
+  if(!st){ if(announce)toast('no saved layout yet'); return false; }
+  FORGE_PANELS.forEach(p=>{ const s=st[p.id], el=document.getElementById(p.id); if(!s||!el)return;
+    const c=clampPos(s.left,s.top); el.style.right='auto'; el.style.bottom='auto'; el.style.left=c.left+'px'; el.style.top=c.top+'px';
+    if(s.w)el.style.width=s.w+'px'; if(s.h)el.style.height=s.h+'px'; if(s.op!=null)el.style.opacity=s.op;
+    setPanelVisible(p.id, !s.hidden, true); });
+  if(announce)toast('⟲ layout restored'); if(document.getElementById('composer-rows'))renderComposer(); return true;
+}
+function resetForgeLayout(){ try{ localStorage.removeItem(FORGE_LAYOUT_KEY); }catch(e){}
+  FORGE_PANELS.forEach(p=>{ const el=document.getElementById(p.id); if(!el)return;
+    el.style.left=''; el.style.top=''; el.style.right=''; el.style.bottom=''; el.style.width=''; el.style.height=''; el.style.opacity=''; });
+  toast('↺ layout reset to defaults'); if(document.getElementById('composer-rows'))renderComposer();
+}
+// show/hide honouring each panel's OWN toggle path (so its own ✕ + our composer stay in sync)
+const PANEL_SHOW={ copilot:v=>document.getElementById('copilot').classList.toggle('show',v),
+  invpanel:v=>document.getElementById('invpanel').classList.toggle('show',v),
+  percypanel:v=>{ if(window.percyPanel)percyPanel(v); else document.getElementById('percypanel').classList.toggle('show',v); } };
+function setPanelVisible(id, vis, silent){ const el=document.getElementById(id); if(!el)return;
+  if(PANEL_SHOW[id]){ PANEL_SHOW[id](vis); } else { el.style.display = vis ? '' : 'none'; }
+  if(!silent && document.getElementById('composer-rows'))renderComposer(); }
+function isPanelVisible(id){ const el=document.getElementById(id); return !!el && getComputedStyle(el).display!=='none'; }
+
+function renderComposer(){ const rows=document.getElementById('composer-rows'); if(!rows)return; rows.innerHTML='';
+  FORGE_PANELS.forEach(p=>{ const el=document.getElementById(p.id); if(!el)return; const vis=isPanelVisible(p.id);
+    const row=document.createElement('div'); row.className='fc-row';
+    const eye=document.createElement('span'); eye.className='fc-eye'+(vis?'':' off'); eye.textContent=vis?'👁':'🚫'; eye.title='show / hide';
+    eye.onclick=()=>{ setPanelVisible(p.id, !isPanelVisible(p.id)); };
+    const nm=document.createElement('span'); nm.className='fc-nm'; nm.textContent=p.label; nm.title='bring to front';
+    nm.onclick=()=>{ el.style.zIndex=200; };
+    const op=document.createElement('input'); op.type='range'; op.min=20; op.max=100; op.value=Math.round((+(el.style.opacity||1))*100);
+    op.className='fc-op'; op.title='opacity'; op.oninput=()=>{ el.style.opacity=(op.value/100); };
+    row.appendChild(eye); row.appendChild(nm); row.appendChild(op); rows.appendChild(row); });
+}
+window.toggleComposer = function(){ let c=document.getElementById('forge-composer');
+  if(!c){ c=document.createElement('div'); c.id='forge-composer';
+    c.innerHTML='<div class="fc-head" id="composer-grab">🪟 Panels'
+      +'<span><span class="fc-btn" title="save layout" onclick="saveForgeLayout()">💾</span>'
+      +'<span class="fc-btn" title="restore saved layout" onclick="restoreForgeLayout(true)">⟲</span>'
+      +'<span class="fc-btn" title="reset to defaults" onclick="resetForgeLayout()">↺</span>'
+      +'<span class="fc-btn" title="auto-arrange (settle overlaps)" onclick="forgeAutoArrange()">🌀</span>'
+      +'<span class="fc-btn" title="close" onclick="toggleComposer()">✕</span></span></div>'
+      +'<div id="composer-rows"></div>';
+    document.body.appendChild(c); makeDraggable('forge-composer','composer-grab'); makeResizable('forge-composer',{minW:190,minH:120});
+    renderComposer(); return; }
+  c.remove();
+};
+
+// AUDIO UI upgrade: the Ear mixer (#ear-panel, from the shared ear.js) is created lazily and is a
+// FIXED, unmovable panel. When it first appears, fold it into the forge panel system — draggable by
+// its 👂 title bar, edge-resizable, and a first-class row in the Panel Composer — like every other panel.
+window.forgeToggleEar = function(){
+  if(window.__suite) window.__suite.toggleEar();
+  const el=document.getElementById('ear-panel');
+  if(el && !el._forgeAdopted){ el._forgeAdopted=true;
+    const h=el.querySelector('h3'); if(h && !h.id) h.id='ear-grab';
+    registerForgePanel('ear-panel','👂 The Ear', h?'ear-grab':null);
+  }
+};
+
+// restore a saved bench on load (after the module finishes defining everything)
+setTimeout(()=>{ try{ restoreForgeLayout(false); }catch(e){} }, 0);
 
 // ✦ a generic wish from any panel
 window.panelWish = function(where){ const t=prompt('✦ a wish ('+where+'):',''); if(!t||!t.trim())return;
