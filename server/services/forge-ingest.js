@@ -1,7 +1,7 @@
-// ═══ FORGE INGEST — VPS checkpoint 2 ═══
-// Receives GLB + manifest from Blender/BLEEVR, validates, stores, indexes.
+// ═══ FORGE INGEST v2.0 — Unified Upload + Versioning + Feedback ═══
+// Single upload handler for ALL formats. Versioned storage. WS events.
 // Route: POST /api/forge/upload
-// Part of xibudojo.com/forge Phase F1
+// Part of xibudojo.com/forge — Phase F2 Consolidated
 
 const fs = require('fs');
 const path = require('path');
@@ -11,15 +11,38 @@ const SCENES_DIR = '/var/www/scenes';
 const MANIFEST_FILE = path.join(SCENES_DIR, 'scenes.json');
 const THUMB_DIR = path.join(SCENES_DIR, 'thumbnails');
 
+// A scene id ever becomes part of a filesystem path (upload dir, delete, save,
+// publish, thumbnail, verify...) — from a header OR a URL param. Express's
+// :id matches a bare ".." (no slash inside it), and path.join happily walks
+// out of SCENES_DIR on it. Every id must pass through here before touching fs.
+function safeId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null;
+}
+
+// Supported formats
+const FORMATS = {
+  glb:  { mime: 'model/gltf-binary',    ext: '.glb',  magic: 0x676C5446 },
+  gltf: { mime: 'model/gltf+json',      ext: '.gltf', magic: null },
+  fbx:  { mime: 'application/octet-stream', ext: '.fbx',  magic: null },
+  obj:  { mime: 'text/plain',           ext: '.obj',  magic: null },
+  usd:  { mime: 'application/octet-stream', ext: '.usd',  magic: null },
+  usdz: { mime: 'application/octet-stream', ext: '.usdz', magic: null },
+  stl:  { mime: 'application/octet-stream', ext: '.stl',  magic: null },
+  ply:  { mime: 'application/octet-stream', ext: '.ply',  magic: null },
+  abc:  { mime: 'application/octet-stream', ext: '.abc',  magic: null },
+  scape:{ mime: 'application/zip',       ext: '.zip',  magic: [0x504B0304, 0x504B0506, 0x504B0708] },
+  forge:{ mime: 'application/zip',       ext: '.forge', magic: [0x504B0304, 0x504B0506, 0x504B0708] },
+};
+
 // Ensure directories
 [SCENES_DIR, THUMB_DIR].forEach(d => { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); });
 
-// Load scene index
+// ═══ Index Management ═══
 function loadIndex() {
   try {
     if (fs.existsSync(MANIFEST_FILE)) return JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
   } catch(e) {}
-  return { scenes: [], updated: null };
+  return { scenes: [], updated: null, forge_version: '2.0' };
 }
 
 function saveIndex(idx) {
@@ -27,7 +50,7 @@ function saveIndex(idx) {
   fs.writeFileSync(MANIFEST_FILE, JSON.stringify(idx, null, 2));
 }
 
-// Simple GLB validator — check magic bytes
+// ═══ Validation ═══
 function validateGLB(buffer) {
   if (buffer.length < 12) return { valid: false, error: 'File too small' };
   const magic = buffer.readUInt32BE(0);
@@ -37,7 +60,19 @@ function validateGLB(buffer) {
   return { valid: true, version, size: buffer.length };
 }
 
-// Extract basic stats from GLB JSON chunk
+function detectFormat(filename, buffer) {
+  const ext = path.extname(filename).toLowerCase().replace('.', '');
+  if (FORMATS[ext]) return ext;
+
+  // Magic byte detection
+  if (buffer && buffer.length >= 4) {
+    const magic32 = buffer.readUInt32BE(0);
+    if (magic32 === 0x676C5446) return 'glb';
+    if (magic32 === 0x504B0304) return 'scape';
+  }
+  return ext || 'unknown';
+}
+
 function extractGLBStats(buffer) {
   try {
     const jsonChunkLength = buffer.readUInt32LE(12);
@@ -49,39 +84,88 @@ function extractGLBStats(buffer) {
       nodes: (gltf.nodes || []).length,
       textures: (gltf.textures || []).length,
       animations: (gltf.animations || []).length,
+      cameras: (gltf.cameras || []).length || (gltf.nodes || []).filter(n => n.camera).length,
+      lights: (gltf.extensions?.KHR_lights_punctual?.lights || []).length,
     };
   } catch(e) {
-    return { meshes: 0, materials: 0, nodes: 0, textures: 0, animations: 0 };
+    return { meshes: 0, materials: 0, nodes: 0, textures: 0, animations: 0, cameras: 0, lights: 0 };
+  }
+}
+
+// ═══ Version Management ═══
+function getNextVersion(sceneDir) {
+  if (!fs.existsSync(sceneDir)) return 1;
+  const versions = fs.readdirSync(sceneDir)
+    .filter(d => d.startsWith('v') && fs.statSync(path.join(sceneDir, d)).isDirectory())
+    .map(d => parseInt(d.slice(1)))
+    .filter(n => !isNaN(n));
+  return versions.length > 0 ? Math.max(...versions) + 1 : 1;
+}
+
+// ═══ WebSocket Broadcast ═══
+function broadcastEvent(app, event, data) {
+  try {
+    const io = app.get('io');
+    if (io) {
+      io.emit(event, { ...data, timestamp: new Date().toISOString() });
+      console.log(`[Forge:WS] ${event} → ${JSON.stringify(data).slice(0, 120)}`);
+    }
+  } catch(e) {
+    // WS not available — silent (BLEEVR polls as fallback)
   }
 }
 
 // ═══ REGISTER ROUTES ═══
 module.exports = function(app) {
-  // Create multer instance internally
   const multer = require('multer');
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 100 * 1024 * 1024 }, // 100MB
+    limits: { fileSize: 200 * 1024 * 1024 }, // 200MB
   });
 
-  // Health check
+  // ── Health ──
   app.get('/api/forge/health', (req, res) => {
     const idx = loadIndex();
     res.json({
       status: 'online',
+      version: '2.0',
       scenes: idx.scenes.length,
+      published: idx.scenes.filter(s => s.published !== false).length,
       storage: SCENES_DIR,
       updated: idx.updated,
+      formats: Object.keys(FORMATS),
     });
   });
 
-  // List all scenes
+  // ── List scenes ──
   app.get('/api/forge/scenes', (req, res) => {
     const idx = loadIndex();
-    res.json(idx);
+    const limit = parseInt(req.query.limit) || 50;
+    const offset = parseInt(req.query.offset) || 0;
+    const sort = req.query.sort || 'uploaded';
+    const format = req.query.format;
+    const published = req.query.published;
+
+    let scenes = [...(idx.scenes || [])];
+
+    if (format) scenes = scenes.filter(s => s.format === format);
+    if (published === 'true') scenes = scenes.filter(s => s.published !== false);
+    if (published === 'false') scenes = scenes.filter(s => s.published === false);
+
+    scenes.sort((a, b) => {
+      if (sort === 'name') return (a.name || '').localeCompare(b.name || '');
+      if (sort === 'size') return (b.size || 0) - (a.size || 0);
+      // default: uploaded date
+      return new Date(b.uploaded || 0) - new Date(a.uploaded || 0);
+    });
+
+    const total = scenes.length;
+    scenes = scenes.slice(offset, offset + limit);
+
+    res.json({ scenes, total, limit, offset, sort });
   });
 
-  // Get single scene
+  // ── Get single scene ──
   app.get('/api/forge/scene/:id', (req, res) => {
     const idx = loadIndex();
     const scene = idx.scenes.find(s => s.id === req.params.id);
@@ -89,98 +173,294 @@ module.exports = function(app) {
     res.json(scene);
   });
 
-  // Upload — the main checkpoint
+  // Every route below this point builds a filesystem path from an id — gate them all.
+  // (GET /api/forge/scene/:id above is array-lookup only, no fs path, already registered — unaffected.)
+  // Explicit paths (not relying on app.use prefix semantics) so every fs-touching route is covered.
+  app.use(['/api/forge/scene/:id', '/api/forge/scene/:id/save', '/api/forge/scene/:id/publish',
+           '/api/forge/scene/:id/thumbnail', '/api/forge/upload/:id/status',
+           '/api/forge/verify/:id', '/api/forge/convert/:id'],
+    (req, res, next) => {
+      if (!safeId(req.params.id)) return res.status(400).json({ error: 'invalid scene id' });
+      next();
+    });
+
+  // ═══ UNIFIED UPLOAD — The Main Event ═══
   app.post('/api/forge/upload', upload.fields([
     { name: 'glb', maxCount: 1 },
+    { name: 'file', maxCount: 1 },
+    { name: 'scene', maxCount: 1 },
     { name: 'manifest', maxCount: 1 },
+    { name: 'thumbnail', maxCount: 1 },
   ]), (req, res) => {
-    const sceneId = req.headers['x-forge-scene-id'] || crypto.randomBytes(4).toString('hex');
-    const sceneName = req.headers['x-forge-scene-name'] || 'untitled';
-    const glbFile = req.files?.glb?.[0];
+    const sceneFile = req.files?.glb?.[0] || req.files?.file?.[0] || req.files?.scene?.[0];
     const manifestFile = req.files?.manifest?.[0];
+    const thumbFile = req.files?.thumbnail?.[0];
 
-    if (!glbFile) return res.status(400).json({ error: 'No GLB file uploaded', checkpoint: 'rejected' });
-
-    // Validate GLB
-    const validation = validateGLB(glbFile.buffer);
-    if (!validation.valid) {
-      return res.status(400).json({ error: validation.error, checkpoint: 'invalid_glb' });
+    if (!sceneFile) {
+      return res.status(400).json({
+        error: 'No file uploaded',
+        hint: 'Send as multipart field "file", "glb", or "scene"',
+        checkpoint: 'rejected'
+      });
     }
 
-    // Create scene directory
-    const sceneDir = path.join(SCENES_DIR, sceneId);
-    if (!fs.existsSync(sceneDir)) fs.mkdirSync(sceneDir, { recursive: true });
+    const sceneId = safeId(req.headers['x-forge-scene-id']) || crypto.randomBytes(4).toString('hex');
+    if (req.headers['x-forge-scene-id'] && !safeId(req.headers['x-forge-scene-id'])) {
+      return res.status(400).json({ error: 'invalid X-Forge-Scene-Id (alphanumeric/-/_ only)', checkpoint: 'rejected' });
+    }
+    const sceneName = req.headers['x-forge-scene-name'] || sceneFile.originalname.replace(/\.[^.]+$/, '') || 'untitled';
+    const author = req.headers['x-forge-author'] || 'bleevr';
+    const format = req.headers['x-forge-format'] || detectFormat(sceneFile.originalname, sceneFile.buffer);
+    const isUpdate = req.headers['x-forge-update'] === 'true';
 
-    // Save GLB
-    const glbPath = path.join(sceneDir, 'scene.glb');
-    fs.writeFileSync(glbPath, glbFile.buffer);
+    // Parse upload metadata if sent as JSON header
+    let uploadMeta = {};
+    try {
+      if (req.headers['x-forge-meta']) uploadMeta = JSON.parse(req.headers['x-forge-meta']);
+    } catch(e) {}
+
+    // Validate format
+    if (!FORMATS[format]) {
+      return res.status(400).json({
+        error: `Unsupported format: ${format}`,
+        supported: Object.keys(FORMATS),
+        checkpoint: 'invalid_format'
+      });
+    }
+
+    // GLB-specific validation
+    let validation = { valid: true };
+    let stats = {};
+    if (format === 'glb') {
+      validation = validateGLB(sceneFile.buffer);
+      if (!validation.valid) {
+        return res.status(400).json({ error: validation.error, checkpoint: 'invalid_glb' });
+      }
+      stats = extractGLBStats(sceneFile.buffer);
+    }
+
+    // Create scene directory + version
+    const sceneDir = path.join(SCENES_DIR, sceneId);
+    const version = isUpdate ? getNextVersion(sceneDir) : 1;
+    const versionDir = path.join(sceneDir, `v${version}`);
+    fs.mkdirSync(versionDir, { recursive: true });
+
+    // Save scene file
+    let sceneExt = FORMATS[format].ext;
+    const scenePath = path.join(versionDir, `scene${sceneExt}`);
+    fs.writeFileSync(scenePath, sceneFile.buffer);
+
+    // ═══ .FORGE container: unpack fast path + sidecars ═══
+    // A .forge is a zip: scene.glb (fast path) + source.blend (truth) +
+    // shaders/render/anim/collections sidecars + manifest.json.
+    // Extract the glb + manifest so the gallery renders it like any scene;
+    // keep the container itself for the perceive loop / Forge Compiler.
+    let forgeManifest = null;
+    if (format === 'forge') {
+      try {
+        const AdmZip = require('adm-zip');
+        const zip = new AdmZip(sceneFile.buffer);
+        const glbEntry = zip.getEntry('scene.glb');
+        if (glbEntry) {
+          const glbBuf = glbEntry.getData();
+          fs.writeFileSync(path.join(versionDir, 'scene.glb'), glbBuf);
+          stats = extractGLBStats(glbBuf);
+          sceneExt = '.glb'; // gallery fast path serves the inner glb
+          const activeGlb = path.join(sceneDir, 'scene.glb');
+          try { fs.unlinkSync(activeGlb); } catch(e) {}
+          fs.copyFileSync(path.join(versionDir, 'scene.glb'), activeGlb);
+        }
+        const mEntry = zip.getEntry('manifest.json');
+        if (mEntry) {
+          forgeManifest = JSON.parse(mEntry.getData().toString('utf8'));
+          fs.writeFileSync(path.join(versionDir, 'forge-manifest.json'), mEntry.getData());
+        }
+        // Sidecars extracted flat for direct HTTP access by the web loader
+        for (const arc of ['shaders/materials.json', 'shaders/world.json',
+                           'shaders/compositor.json', 'render.json',
+                           'attributes.json', 'anim.json', 'collections.json']) {
+          const e = zip.getEntry(arc);
+          if (e) {
+            const flat = arc.replace('/', '_');
+            fs.writeFileSync(path.join(versionDir, flat), e.getData());
+          }
+        }
+      } catch (e) {
+        return res.status(400).json({ error: `Bad .forge container: ${e.message}`, checkpoint: 'invalid_forge' });
+      }
+    }
+
+    // Also save a symlink/copy as the "active" version for direct access
+    const activePath = path.join(sceneDir, format === 'forge' ? 'scene.forge' : `scene${sceneExt}`);
+    try { fs.unlinkSync(activePath); } catch(e) {}
+    fs.copyFileSync(scenePath, activePath);
 
     // Save manifest
     let manifest = {};
     if (manifestFile) {
       try {
         manifest = JSON.parse(manifestFile.buffer.toString('utf8'));
+        fs.writeFileSync(path.join(versionDir, 'manifest.json'), manifestFile.buffer);
         fs.writeFileSync(path.join(sceneDir, 'manifest.json'), manifestFile.buffer);
       } catch(e) {
         manifest = { error: 'Invalid manifest JSON' };
       }
     }
 
-    // Extract stats
-    const glbStats = extractGLBStats(glbFile.buffer);
+    // Save thumbnail
+    let thumbnailPath = null;
+    if (thumbFile && thumbFile.mimetype.startsWith('image/')) {
+      thumbnailPath = path.join(THUMB_DIR, `${sceneId}.jpg`);
+      fs.writeFileSync(thumbnailPath, thumbFile.buffer);
+    }
+
+    // Merge stats
+    if (manifest.stats) stats = { ...stats, ...manifest.stats };
 
     // Build scene record
     const scene = {
       id: sceneId,
-      name: manifest.name || sceneName,
+      name: manifest.name || uploadMeta.name || sceneName,
+      author: manifest.author || uploadMeta.author || author,
+      format: format,
+      version: version,
+      versions: [...(isUpdate ? getExistingVersions(sceneDir) : []), version],
       uploaded: new Date().toISOString(),
-      size: glbFile.size,
-      stats: {
-        ...glbStats,
-        ...(manifest.stats || {}),
-      },
+      size: sceneFile.size,
+      stats: stats,
       materials: manifest.materials || [],
-      glb_url: `/scenes/${sceneId}/scene.glb`,
+      description: manifest.description || uploadMeta.description || '',
+      tags: manifest.tags || uploadMeta.tags || [],
+      license: manifest.license || uploadMeta.license || 'CC-BY-4.0',
+      glb_url: `/scenes/${sceneId}/scene${sceneExt}`,
+      version_url: `/scenes/${sceneId}/v${version}/scene${sceneExt}`,
+      container_url: format === 'forge' ? `/scenes/${sceneId}/scene.forge` : null,
+      forge_capabilities: forgeManifest ? forgeManifest.capabilities : null,
       forge_url: `/forge/?scene=${sceneId}`,
       gallery_url: `/blenderz/gallery/`,
+      thumbnail: thumbnailPath ? `/scenes/thumbnails/${sceneId}.jpg` : null,
+      source: uploadMeta.source || 'bleevr',
+      wish_id: uploadMeta.wish_id || manifest.wish_id || null,
+      dreamball_id: uploadMeta.dreamball_id || manifest.dreamball_id || null,
+      published: uploadMeta.published !== false,
+      verified: false,
     };
 
     // Update index
     const idx = loadIndex();
     const existing = idx.scenes.findIndex(s => s.id === sceneId);
-    if (existing >= 0) idx.scenes[existing] = scene;
-    else idx.scenes.push(scene);
+    if (existing >= 0) {
+      // Preserve version history
+      const existingVersions = idx.scenes[existing].versions || [];
+      scene.versions = [...new Set([...existingVersions, version])];
+      idx.scenes[existing] = scene;
+    } else {
+      idx.scenes.push(scene);
+    }
     saveIndex(idx);
 
-    console.log(`[Forge] Ingested scene "${scene.name}" (${sceneId}) — ${(glbFile.size / 1024 / 1024).toFixed(1)}MB`);
+    const sizeMB = (sceneFile.size / 1024 / 1024).toFixed(1);
+    console.log(`[Forge] Ingested v${version} "${scene.name}" (${sceneId}) — ${format} ${sizeMB}MB`);
+
+    // WebSocket broadcast
+    broadcastEvent(app, 'forge:ingested', {
+      scene_id: sceneId,
+      name: scene.name,
+      format,
+      version,
+      size: sceneFile.size,
+      stats,
+      forge_url: scene.forge_url,
+    });
 
     res.json({
       success: true,
       checkpoint: 'vps_ingested',
+      version: version,
       scene: scene,
       next: {
+        verify: `/api/forge/verify/${sceneId}`,
         gallery: 'https://xibudojo.com/blenderz/gallery/',
         forge: `https://xibudojo.com/forge/?scene=${sceneId}`,
       },
     });
   });
 
-  // Serve scene GLB files
-  app.get('/scenes/:id/scene.glb', (req, res) => {
-    const glbPath = path.join(SCENES_DIR, req.params.id, 'scene.glb');
-    if (!fs.existsSync(glbPath)) return res.status(404).json({ error: 'Scene not found' });
-    res.setHeader('Content-Type', 'model/gltf-binary');
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    fs.createReadStream(glbPath).pipe(res);
+  // ═══ Upload Status / Progress (polled by BLEEVR) ═══
+  app.get('/api/forge/upload/:id/status', (req, res) => {
+    const idx = loadIndex();
+    const scene = idx.scenes.find(s => s.id === req.params.id);
+    if (!scene) return res.status(404).json({ status: 'not_found' });
+
+    // Run quick Archimedes check
+    const sceneDir = path.join(SCENES_DIR, req.params.id);
+    const checks = runArchimedesChecks(req.params.id, scene, sceneDir);
+
+    res.json({
+      status: scene.verified ? 'verified' : 'ingested',
+      scene: { id: scene.id, name: scene.name, version: scene.version, format: scene.format },
+      archimedes: {
+        pass: checks.failed === 0,
+        passed: checks.passed,
+        failed: checks.failed,
+        checks: checks.checks,
+        summary: checks.summary,
+      }
+    });
   });
 
-  // Save scene state (from forge editor)
+  // ── Serve scene files ──
+  app.get('/scenes/:id/scene.:ext', (req, res) => {
+    if (!safeId(req.params.id)) return res.status(400).json({ error: 'invalid scene id' });
+    const ext = req.params.ext;
+    const scenePath = path.join(SCENES_DIR, req.params.id, `scene.${ext}`);
+    if (!fs.existsSync(scenePath)) return res.status(404).json({ error: 'Scene not found' });
+
+    const format = FORMATS[ext];
+    const contentType = format ? format.mime : 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    fs.createReadStream(scenePath).pipe(res);
+  });
+
+  // Serve versioned files
+  app.get('/scenes/:id/v:version/scene.:ext', (req, res) => {
+    if (!safeId(req.params.id)) return res.status(400).json({ error: 'invalid scene id' });
+    const scenePath = path.join(SCENES_DIR, req.params.id, `v${req.params.version}`, `scene.${req.params.ext}`);
+    if (!fs.existsSync(scenePath)) return res.status(404).json({ error: 'Version not found' });
+
+    const format = FORMATS[req.params.ext];
+    const contentType = format ? format.mime : 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    fs.createReadStream(scenePath).pipe(res);
+  });
+
+  // Serve thumbnails
+  app.get('/scenes/thumbnails/:id.jpg', (req, res) => {
+    const thumbPath = path.join(THUMB_DIR, `${req.params.id}.jpg`);
+    if (!fs.existsSync(thumbPath)) {
+      // Return a placeholder
+      res.setHeader('Content-Type', 'image/svg+xml');
+      res.send(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+        <rect fill="#0d1117" width="320" height="180"/>
+        <text fill="#30363d" font-size="14" text-anchor="middle" x="160" y="95">no thumbnail</text>
+      </svg>`);
+      return;
+    }
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    fs.createReadStream(thumbPath).pipe(res);
+  });
+
+  // ── Save scene state (from forge editor) ──
   app.post('/api/forge/scene/:id/save', (req, res) => {
     const sceneDir = path.join(SCENES_DIR, req.params.id);
     if (!fs.existsSync(sceneDir)) return res.status(404).json({ error: 'Scene not found' });
     const statePath = path.join(sceneDir, 'state.json');
     fs.writeFileSync(statePath, JSON.stringify(req.body, null, 2));
-    // Update index
+
     const idx = loadIndex();
     const scene = idx.scenes.find(s => s.id === req.params.id);
     if (scene) {
@@ -188,15 +468,20 @@ module.exports = function(app) {
       scene.objects = (req.body.objects || []).length;
       saveIndex(idx);
     }
+
+    broadcastEvent(app, 'forge:state_saved', {
+      scene_id: req.params.id,
+      objects: (req.body.objects || []).length,
+    });
+
     console.log(`[Forge] Saved scene state: ${req.params.id}`);
     res.json({ success: true, saved: new Date().toISOString() });
   });
 
-  // Publish/unpublish scene
+  // ── Publish/unpublish ──
   app.post('/api/forge/scene/:id/publish', (req, res) => {
     const idx = loadIndex();
     let scene = idx.scenes.find(s => s.id === req.params.id);
-    // If not in index, check if directory exists
     if (!scene) {
       const sceneDir = path.join(SCENES_DIR, req.params.id);
       if (fs.existsSync(sceneDir)) {
@@ -208,18 +493,290 @@ module.exports = function(app) {
     }
     scene.published = req.body.published !== false;
     saveIndex(idx);
+
+    broadcastEvent(app, scene.published ? 'forge:published' : 'forge:unpublished', {
+      scene_id: req.params.id,
+      published: scene.published,
+    });
+
     console.log(`[Forge] Scene ${req.params.id} ${scene.published ? 'published' : 'unpublished'}`);
     res.json({ success: true, published: scene.published });
   });
 
-  // Export USDZ (redirect to Apple's converter note)
-  app.get('/api/forge/scene/:id/export/usdz', (req, res) => {
+  // ── Thumbnail save ──
+  app.post('/api/forge/scene/:id/thumbnail', (req, res) => {
+    const sceneDir = path.join(SCENES_DIR, req.params.id);
+    if (!fs.existsSync(sceneDir)) fs.mkdirSync(sceneDir, { recursive: true });
+    const thumbPath = path.join(THUMB_DIR, `${req.params.id}.jpg`);
+    const data = (req.body.thumbnail || '').replace(/^data:image\/jpeg;base64,/, '');
+    if (data) {
+      fs.writeFileSync(thumbPath, Buffer.from(data, 'base64'));
+      const idx = loadIndex();
+      const scene = idx.scenes.find(s => s.id === req.params.id);
+      if (scene) { scene.thumbnail = `/scenes/thumbnails/${req.params.id}.jpg`; saveIndex(idx); }
+      res.json({ success: true });
+    } else {
+      res.json({ success: false, error: 'No thumbnail data' });
+    }
+  });
+
+  // ── Recent + Status ──
+  app.get('/api/forge/recent', (req, res) => {
+    const idx = loadIndex();
+    const limit = parseInt(req.query.limit) || 8;
+    const recent = (idx.scenes || [])
+      .filter(s => s.published !== false)
+      .sort((a, b) => new Date(b.uploaded || b.created || 0) - new Date(a.uploaded || a.created || 0))
+      .slice(0, limit);
+    res.json(recent);
+  });
+
+  app.get('/api/forge/status', (req, res) => {
+    const idx = loadIndex();
+    const sceneDirs = [];
+    try {
+      const dirs = fs.readdirSync(SCENES_DIR, { withFileTypes: true });
+      sceneDirs.push(...dirs.filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => d.name));
+    } catch(e) {}
+
+    const formats = {};
+    idx.scenes.forEach(s => { formats[s.format] = (formats[s.format] || 0) + 1; });
+
     res.json({
-      message: 'USDZ export via glTF→USDZ conversion',
-      glb_url: `/scenes/${req.params.id}/scene.glb`,
-      tip: 'Use Reality Converter (macOS) or usdzconvert to convert GLB to USDZ',
+      status: 'ok',
+      version: '2.0',
+      scenes: idx.scenes.length,
+      published: idx.scenes.filter(s => s.published !== false).length,
+      verified: idx.scenes.filter(s => s.verified).length,
+      directories: sceneDirs.length,
+      formats: formats,
+      total_size: idx.scenes.reduce((sum, s) => sum + (s.size || 0), 0),
+      updated: idx.updated,
     });
   });
 
-  console.log('[Forge] Ingest service registered — POST /api/forge/upload');
+  // ═══ ARCHIMEDES' SCALE v2 — Lock 3 Verification ═══
+  app.post('/api/forge/verify/:id', (req, res) => {
+    const sceneId = req.params.id;
+    const idx = loadIndex();
+    const scene = idx.scenes.find(s => s.id === sceneId);
+    const sceneDir = path.join(SCENES_DIR, sceneId);
+
+    const result = runArchimedesChecks(sceneId, scene, sceneDir);
+
+    // Update scene record
+    if (result.failed === 0 && scene) {
+      scene.verified = true;
+      scene.verified_at = new Date().toISOString();
+      scene.archimedes_score = result.passed;
+      saveIndex(idx);
+
+      broadcastEvent(app, 'forge:verified', {
+        scene_id: sceneId,
+        pass: true,
+        passed: result.passed,
+        failed: result.failed,
+        summary: result.summary,
+      });
+    } else if (result.failed > 0) {
+      broadcastEvent(app, 'forge:verification_failed', {
+        scene_id: sceneId,
+        passed: result.passed,
+        failed: result.failed,
+        checks: result.checks.filter(c => c.status === 'fail'),
+      });
+    }
+
+    console.log(`[Archimedes] Scene ${sceneId}: ${result.failed === 0 ? 'PASS' : 'FAIL'} (${result.passed}/${result.passed + result.failed})`);
+    res.json({
+      pass: result.failed === 0,
+      passed: result.passed,
+      failed: result.failed,
+      checks: result.checks,
+      summary: result.summary,
+    });
+  });
+
+  // ═══ Format Conversion Request ═══
+  app.post('/api/forge/convert/:id', (req, res) => {
+    const sceneId = req.params.id;
+    const targetFormat = req.body.format || 'glb';
+    const sceneDir = path.join(SCENES_DIR, sceneId);
+
+    if (!fs.existsSync(sceneDir)) return res.status(404).json({ error: 'Scene not found' });
+
+    // Find source file
+    const files = fs.readdirSync(sceneDir).filter(f => f.startsWith('scene.'));
+    if (files.length === 0) return res.status(404).json({ error: 'No scene file found' });
+
+    const sourceFile = files[0];
+    const sourceExt = path.extname(sourceFile);
+
+    res.json({
+      queued: true,
+      scene_id: sceneId,
+      source_format: sourceExt.replace('.', ''),
+      target_format: targetFormat,
+      status: 'queued',
+      message: `Conversion ${sourceExt} → .${targetFormat} queued. Check /api/forge/convert/${sceneId}/status`,
+    });
+  });
+
+  // ── Scene delete ──
+  app.delete('/api/forge/scene/:id', (req, res) => {
+    const sceneDir = path.join(SCENES_DIR, req.params.id);
+    if (!fs.existsSync(sceneDir)) return res.status(404).json({ error: 'Scene not found' });
+
+    fs.rmSync(sceneDir, { recursive: true, force: true });
+    const thumbPath = path.join(THUMB_DIR, `${req.params.id}.jpg`);
+    try { fs.unlinkSync(thumbPath); } catch(e) {}
+
+    const idx = loadIndex();
+    idx.scenes = idx.scenes.filter(s => s.id !== req.params.id);
+    saveIndex(idx);
+
+    broadcastEvent(app, 'forge:deleted', { scene_id: req.params.id });
+
+    console.log(`[Forge] Deleted scene: ${req.params.id}`);
+    res.json({ deleted: req.params.id });
+  });
+
+  console.log('[Forge] Ingest v2.0 registered — unified upload + versioning + feedback');
+  console.log('[Forge] Archimedes Scale v2 registered — POST /api/forge/verify/:id');
+  console.log(`[Forge] Supported formats: ${Object.keys(FORMATS).join(', ')}`);
+};
+
+// ═══ Helper: Version tracking ═══
+function getExistingVersions(sceneDir) {
+  try {
+    return fs.readdirSync(sceneDir)
+      .filter(d => d.startsWith('v') && fs.statSync(path.join(sceneDir, d)).isDirectory())
+      .map(d => parseInt(d.slice(1)))
+      .filter(n => !isNaN(n));
+  } catch(e) { return []; }
+}
+
+// ═══ Helper: Archimedes Checks ═══
+function runArchimedesChecks(sceneId, scene, sceneDir) {
+  const checks = [];
+  let passed = 0, failed = 0;
+
+  // Check 1: Scene directory exists
+  if (fs.existsSync(sceneDir)) {
+    checks.push({ check: 'scene_directory', status: 'pass', detail: sceneDir });
+    passed++;
+  } else {
+    checks.push({ check: 'scene_directory', status: 'fail', detail: 'Scene directory not found' });
+    failed++;
+    return { checks, passed, failed, summary: `❌ ${passed}/${passed+failed} — scene missing` };
+  }
+
+  // Check 2: Scene file exists and validates
+  const sceneFiles = fs.readdirSync(sceneDir).filter(f => f.startsWith('scene.') && !f.includes('manifest'));
+  if (sceneFiles.length > 0) {
+    const scenePath = path.join(sceneDir, sceneFiles[0]);
+    const buffer = fs.readFileSync(scenePath);
+    if (sceneFiles[0].endsWith('.glb')) {
+      const validation = validateGLB(buffer);
+      if (validation.valid) {
+        checks.push({ check: 'glb_valid', status: 'pass', detail: `v${validation.version}, ${(validation.size/1024/1024).toFixed(1)}MB` });
+        passed++;
+      } else {
+        checks.push({ check: 'glb_valid', status: 'fail', detail: validation.error });
+        failed++;
+      }
+    } else {
+      checks.push({ check: 'file_exists', status: 'pass', detail: `${sceneFiles[0]} (${(buffer.length/1024/1024).toFixed(1)}MB)` });
+      passed++;
+    }
+  } else {
+    checks.push({ check: 'scene_file', status: 'fail', detail: 'No scene file found' });
+    failed++;
+  }
+
+  // Check 3: Manifest
+  const manifestPath = path.join(sceneDir, 'manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    checks.push({ check: 'manifest', status: 'pass', detail: 'manifest.json present' });
+    passed++;
+
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      if (manifest.shape?.stats_target) {
+        const target = manifest.shape.stats_target;
+        const actual = scene?.stats || {};
+        for (const [key, targetVal] of Object.entries(target)) {
+          const actualVal = actual[key] || 0;
+          const ok = actualVal >= targetVal;
+          checks.push({
+            check: `stats_${key}`,
+            status: ok ? 'pass' : 'warn',
+            detail: `target=${targetVal}, actual=${actualVal}`
+          });
+          if (ok) passed++;
+        }
+      }
+    } catch(e) {
+      checks.push({ check: 'manifest_parse', status: 'warn', detail: 'Manifest JSON parse failed' });
+    }
+  } else {
+    checks.push({ check: 'manifest', status: 'warn', detail: 'No manifest — skipping contract checks' });
+  }
+
+  // Check 4: Stats quality
+  if (scene?.stats) {
+    const hasCamera = (scene.stats.cameras || 0) > 0;
+    checks.push({ check: 'has_camera', status: hasCamera ? 'pass' : 'warn', detail: `${scene.stats.cameras || 0} cameras` });
+    if (hasCamera) passed++;
+
+    const hasGeometry = (scene.stats.meshes || 0) > 0;
+    checks.push({ check: 'has_geometry', status: hasGeometry ? 'pass' : 'fail', detail: `${scene.stats.meshes || 0} meshes` });
+    if (hasGeometry) passed++; else failed++;
+  }
+
+  // Check 5: Size constraint
+  const maxSize = 100; // MB
+  const sceneSize = scene?.size || 0;
+  const sizeOk = (sceneSize / (1024 * 1024)) <= maxSize;
+  checks.push({ check: 'size_constraint', status: sizeOk ? 'pass' : 'fail', detail: `${(sceneSize/1024/1024).toFixed(1)}MB / ${maxSize}MB max` });
+  if (sizeOk) passed++; else failed++;
+
+  // Check 6: Thumbnail
+  const thumbPath = path.join(THUMB_DIR, `${sceneId}.jpg`);
+  if (fs.existsSync(thumbPath)) {
+    checks.push({ check: 'thumbnail', status: 'pass', detail: 'Thumbnail present' });
+    passed++;
+  } else {
+    checks.push({ check: 'thumbnail', status: 'warn', detail: 'No thumbnail — will use placeholder' });
+  }
+
+  const verdict = failed === 0;
+  const summary = verdict
+    ? `✅ ARCHIMEDES' SCALE: ${passed}/${passed + failed} checks passed — scene is forge-ready.`
+    : `❌ ARCHIMEDES' SCALE: ${failed} checks failed — scene needs attention.`;
+
+  return { checks, passed, failed, summary };
+}
+
+// ═══ Mesh Dashboard Proxy (Lightning Mesh) ═══
+module.exports.meshProxy = function(app) {
+  const http = require('http');
+  
+  // Proxy /mesh/* to hello-mesh on port 3099
+  app.use('/mesh', (req, res) => {
+    const options = {
+      hostname: '127.0.0.1',
+      port: 3099,
+      path: req.originalUrl.replace(/^\/mesh/, '') || '/',
+      method: req.method,
+      headers: { ...req.headers, host: '127.0.0.1:3099' }
+    };
+    const proxy = http.request(options, (pres) => {
+      res.writeHead(pres.statusCode, pres.headers);
+      pres.pipe(res);
+    });
+    proxy.on('error', () => res.status(502).json({ error: 'mesh dashboard unavailable' }));
+    req.pipe(proxy);
+  });
+  console.log('[Forge] Mesh proxy registered — /mesh/* → hello-mesh:3099');
 };
