@@ -34,8 +34,14 @@ Three.js stack.
   THREE; verify no API drift. Full suite (voice/reverb-zones/masks) after.
 
 ## FC5 — collaborative modeling depth
-- Epoch-gating (LM4) on claims; live look-at cursors; FE2 edit-mode (vertex/edge/face) with MP-sync
-  designed in from the start.
+- **Live look-at cursors — shipped.** forge-relay.js's presence lane (forge-join/forge-cursors) was
+  built (commit 8bdb219) but had no client speaking it; wired this pass — MP's existing WS connection
+  now sends forge-join on ready + throttled forge-cursors on pointermove, renders peers' cursors via
+  the same #mplabels host the claim-boxes use. 2-client verified: cursor x/y fractions round-trip
+  exactly. window.__forgeRelayHandlers is a general hook, so FC4 (EAR) or future features can listen
+  to the same relay without a second socket.
+- Still open: epoch-gating (LM4) on claims; FE2 edit-mode (vertex/edge/face) with MP-sync designed in
+  from the start.
 
 ## Law
 Every AI/remote action rides the SAME op path as a human edit (broadcast + persist + undo), so

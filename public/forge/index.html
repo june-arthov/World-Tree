@@ -1454,7 +1454,11 @@ var MP = (function(){
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
     ws.onopen=function(){ send(Net.buildAuth((function(){try{return localStorage.getItem('vps_token');}catch(e){return null;}})())); };
-    ws.onmessage=function(ev){ let d; try{ d=JSON.parse(ev.data); }catch(e){ return; } if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
+    ws.onmessage=function(ev){ let d; try{ d=JSON.parse(ev.data); }catch(e){ return; }
+      // forge-relay presence layer (FC5): its own message shape ({type:'forge-...'}), not the
+      // room-object-sync envelope Net.parse expects — dispatch to registered listeners and stop.
+      if(d&&d.type&&String(d.type).indexOf('forge-')===0){ (window.__forgeRelayHandlers||[]).forEach(fn=>{ try{fn(d);}catch(e){} }); return; }
+      if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
       if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
       else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
@@ -1485,6 +1489,56 @@ var MP = (function(){
   };
 })();
 window.__mp = MP;
+
+// ─── FC5 — live presence: who's here + live look-at cursors (forge-relay.js's WS lane) ──
+// Server-side relay (forge-transform/select/chat/cursors) already runs (server/services/forge-relay.js)
+// but nothing spoke it yet — MP's connection is the SAME wss, so no second socket needed; just send/
+// receive the forge-* message shape over MP.sendRaw + the window.__forgeRelayHandlers hook above.
+(function(){
+  if(!window.__mp) return;
+  window.__forgeRelayHandlers = window.__forgeRelayHandlers || [];
+  const cursors = {};   // userId -> {el, x, y, color}
+  let joined = false, lastSend = 0;
+  const host = document.getElementById('mplabels');
+
+  function ensureCursorEl(id, name, color){
+    if(cursors[id]) return cursors[id];
+    const el = document.createElement('div'); el.className = 'plabel fc-cursor';
+    el.style.color = color||'#58a6ff'; el.style.borderColor = color||'#58a6ff';
+    el.textContent = '◎ '+(name||'builder');
+    if(host) host.appendChild(el);
+    return (cursors[id] = { el, x:0, y:0 });
+  }
+  function dropCursor(id){ const c=cursors[id]; if(c){ if(c.el&&c.el.parentNode)c.el.parentNode.removeChild(c.el); delete cursors[id]; } }
+
+  window.__forgeRelayHandlers.push(function(d){
+    if(d.type==='forge-user-joined'){ toast('◎ '+(d.user||'a builder')+' is looking at the forge'); }
+    else if(d.type==='forge-user-left'){ dropCursor(d.user); }
+    else if(d.type==='forge-cursors'){
+      const mine = MP.name();
+      Object.keys(d.cursors||{}).forEach(uid=>{
+        if(uid===mine) return;   // don't render our own
+        const c = d.cursors[uid]; if(!c) return;
+        const el = ensureCursorEl(uid, uid, c.color);
+        el.el.style.left = (c.x*innerWidth)+'px'; el.el.style.top = (c.y*innerHeight)+'px';
+      });
+    }
+  });
+
+  function tryJoin(){
+    if(joined || !MP.ready()) return;
+    MP.sendRaw({ type:'forge-join', sceneId: MP.scape(), user: MP.name(), color: MP.color() });
+    joined = true;
+  }
+  const joinTimer = setInterval(()=>{ tryJoin(); if(joined) clearInterval(joinTimer); }, 1000);
+
+  const cv = document.getElementById('c');
+  if(cv) cv.addEventListener('pointermove', (e)=>{
+    if(!joined) return;
+    const now = Date.now(); if(now - lastSend < 150) return; lastSend = now;
+    MP.sendRaw({ type:'forge-cursors', sceneId: MP.scape(), x: e.clientX/innerWidth, y: e.clientY/innerHeight, user: MP.name(), color: MP.color() });
+  });
+})();
 
 // ─── XR entry (FC3) — VR + passthrough, capability-gated bottom-right ──
 // Passthrough = an immersive-ar session with a transparent clear (plan-31 pattern): hide the dark
