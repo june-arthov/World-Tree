@@ -444,7 +444,10 @@
         </select>
         <div class="mrow" style="margin-top:6px"><button id="wd-sky-lib" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;cursor:pointer">🖼 sky library</button><button id="wd-hdri-up" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;cursor:pointer">📤 upload</button></div>
         <div id="wd-sky-grid" style="display:none;margin-top:6px;max-height:132px;overflow:auto;grid-template-columns:repeat(3,1fr);gap:4px"></div>
-        <input id="wd-hdri-file" type="file" accept=".hdr,.exr,.jpg,.jpeg,.png,.webp,image/vnd.radiance" style="display:none"></div>
+        <input id="wd-hdri-file" type="file" accept=".hdr,.exr,.jpg,.jpeg,.png,.webp,image/vnd.radiance" style="display:none">
+        <div class="sld"><label>Rotate</label><input id="wd-envrot" type="range" min="0" max="360" step="1" value="0"><span id="wd-envrot-v" class="sv">0</span></div>
+        <div class="sld"><label>IBL pow</label><input id="wd-envint" type="range" min="0" max="3" step="0.05" value="1"><span id="wd-envint-v" class="sv">1.00</span></div>
+        <div class="sld"><label>Blur</label><input id="wd-envblur" type="range" min="0" max="1" step="0.02" value="0"><span id="wd-envblur-v" class="sv">0.00</span></div></div>
       <div class="mrow"><label class="chk"><input id="wd-sky" type="checkbox"> ☀️ sky shader</label></div>
       <div class="sld"><label>Sun alt</label><input id="wd-elev" type="range" min="-2" max="60" step="1" value="18"><span id="wd-elev-v" class="sv">18</span></div>
       <div class="grp" style="margin-top:10px"><div class="lbl">Camera FX</div></div>
@@ -1093,7 +1096,16 @@ function worldSnapshot(){ const g=id=>document.getElementById(id); return {
   bg:(scene.background&&scene.background.getHexString)?('#'+scene.background.getHexString()):'#08090a',
   sun:+sun.intensity.toFixed(2), amb:+ambient.intensity.toFixed(2), exposure:+renderer.toneMappingExposure.toFixed(2),
   env:g('wd-env')?g('wd-env').value:'none', sky:!!(g('wd-sky')&&g('wd-sky').checked), elev:g('wd-elev')?+g('wd-elev').value:18, tone:g('wd-tone')?g('wd-tone').value:'ACESFilmic',
-  bloom:+bloomPass.strength.toFixed(2) }; }
+  bloom:+bloomPass.strength.toFixed(2),
+  envrot:+(scene.environmentRotation?scene.environmentRotation.y*180/Math.PI:0).toFixed(1), envint:+(scene.environmentIntensity!=null?scene.environmentIntensity:1).toFixed(2), envblur:+(scene.backgroundBlurriness||0).toFixed(2) }; }
+// EN4 — env look: rotate the HDRI, dial IBL power, blur the background. Real three@0.168 scene props
+// (environmentRotation/backgroundRotation Euler, environmentIntensity/backgroundIntensity,
+// backgroundBlurriness); background & environment rotate together so reflections match the sky.
+function applyEnvLook(rotDeg, intensity, blur){
+  if(rotDeg!=null){ const r=rotDeg*Math.PI/180; if(scene.environmentRotation)scene.environmentRotation.y=r; if(scene.backgroundRotation)scene.backgroundRotation.y=r; }
+  if(intensity!=null){ scene.environmentIntensity=intensity; if('backgroundIntensity'in scene)scene.backgroundIntensity=intensity; }
+  if(blur!=null&&'backgroundBlurriness'in scene) scene.backgroundBlurriness=blur;
+}
 window.saveBall = function(){
   const objs=ballObjects();
   if(!objs.length){ toast('nothing to save — build something first'); return; }
@@ -1159,6 +1171,10 @@ function applyWorld(w){ const g=id=>document.getElementById(id); try{
   if(w.tone){ if(g('wd-tone'))g('wd-tone').value=w.tone; setTone(w.tone); }
   if(w.bloom!=null){ bloomPass.strength=w.bloom; if(g('wd-bloom')){g('wd-bloom').value=w.bloom;g('wd-bloom-v').textContent=(+w.bloom).toFixed(2);} }
   if(w.env&&w.env!=='none')setEnvironment(w.env); if(w.sky)setSky(true,w.elev!=null?w.elev:18);
+  // EN4 env look (rotate/intensity/blur) — apply + reflect the sliders
+  if(w.envrot!=null||w.envint!=null||w.envblur!=null){ applyEnvLook(w.envrot, w.envint, w.envblur);
+    const set=(id,v,dp)=>{ const e=g(id); if(e)e.value=v; const s=g(id+'-v'); if(s&&dp!=null)s.textContent=(+v).toFixed(dp); };
+    if(w.envrot!=null)set('wd-envrot',w.envrot,0); if(w.envint!=null)set('wd-envint',w.envint,2); if(w.envblur!=null)set('wd-envblur',w.envblur,2); }
 }catch(e){} }
 // a WORLD LOOK arrived from a peer (or the persist-replay on join): apply it, and load the shared
 // HDRI by URL if one is present. Guarded so applying it doesn't echo back out as a new broadcast.
@@ -1858,6 +1874,10 @@ window.__mp = MP;
   g('wd-grid').addEventListener('change',e=>{ grid.visible=e.target.checked; });
   g('wd-env').addEventListener('change',e=>setEnvironment(e.target.value));
   if(g('wd-hdri-up')&&g('wd-hdri-file')){ g('wd-hdri-up').addEventListener('click',()=>g('wd-hdri-file').click()); g('wd-hdri-file').addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; if(f)loadCustomHDRI(f); e.target.value=''; }); }
+  // EN4 — rotate / IBL-power / blur the environment (real three@0.168 scene props); each shares via broadcastWorld
+  if(g('wd-envrot')) g('wd-envrot').addEventListener('input',e=>{ g('wd-envrot-v').textContent=e.target.value; applyEnvLook(+e.target.value,null,null); broadcastWorld(); });
+  if(g('wd-envint')) g('wd-envint').addEventListener('input',e=>{ g('wd-envint-v').textContent=(+e.target.value).toFixed(2); applyEnvLook(null,+e.target.value,null); broadcastWorld(); });
+  if(g('wd-envblur')) g('wd-envblur').addEventListener('input',e=>{ g('wd-envblur-v').textContent=(+e.target.value).toFixed(2); applyEnvLook(null,null,+e.target.value); broadcastWorld(); });
   // 🖼 Sky Library (EN2) — browse every sky on the box (curated + the tribe's uploads) and click to
   // apply. Applying rides the SAME _customHdriUrl + broadcastWorld path the uploader uses, so a picked
   // sky is shared to everyone in the scene + persists, exactly like an upload (verified this session).
