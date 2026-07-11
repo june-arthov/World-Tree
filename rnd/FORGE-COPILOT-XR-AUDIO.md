@@ -37,11 +37,19 @@ Three.js stack.
   `renderer.xr.enabled`, `setAnimationLoop`. VR + 🫧 Passthrough bottom-right (scape-wiring checklist).
 - Edit-in-VR later (controller ray → select/grab the gizmo); v1 = enter/orbit the scene in VR.
 
-## FC4 — Audio tools (the EAR suite) in the forge
+## FC4 — Audio tools (the EAR suite) in the forge — mounted; the per-frame tick was the missing glue
 - The audio libs (earsuite/audiobus/ear/audionode/voice) are r128 farmforge globals; the forge is
   0.168 ESM. Web-Audio parts are engine-agnostic; the THREE.AudioListener/PositionalAudio API is the
-  same in 0.168. Wire a SUBSET first (audiobus + ear mixer + placeable audionodes) passing the forge's
-  THREE; verify no API drift. Full suite (voice/reverb-zones/masks) after.
+  same in 0.168. EarSuite.mount() runs at boot, the 👂 button toggles the mixer, and placement rides
+  the existing kinded object-sync (audionode/audiozone/vizwave are guest-allowed + persisted +
+  replayed like any object).
+- BUG fixed (commit 7c5acbc): `window.__suite.update()` was never called in setAnimationLoop, so the
+  positional-audio pan/vol, reverb-zone response, and audio-reactive viz never ticked — mounted but
+  dead. Now hooked into the loop (try-guarded, beside MP.tick()). Behavioral proof (a stone getting
+  louder as you approach) needs real WebGL + speakers — deferred to a real-browser pass since this
+  sandbox can't boot /forge/ headless.
+- Still open: full voice/reverb-zone/mask suite depth; a forge-native placement affordance beyond the
+  ear mixer panel.
 
 ## FC5 — collaborative modeling depth
 - **Live look-at cursors — shipped.** forge-relay.js's presence lane (forge-join/forge-cursors) was
