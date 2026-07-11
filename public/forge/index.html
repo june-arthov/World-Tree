@@ -61,6 +61,9 @@
   #outliner .row:hover{background:#161b22}
   #outliner .row.sel{background:#1f6feb33;color:#79c0ff}
   #outliner .row .ico{opacity:.85;flex:none}
+  #outliner .row .caret{width:12px;flex:none;text-align:center;color:#6e7681;font-size:9px;cursor:pointer}
+  #outliner .row .caret:hover{color:#f5792a}
+  #outliner .row.child{color:#9aa4af;font-size:10.5px}
   #outliner .row .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
   #outliner .row .nm input{width:100%;background:#0d1117;border:1px solid #f5792a;border-radius:4px;color:#e6edf3;font:11px system-ui;padding:1px 4px}
   #outliner .row .eye{flex:none;opacity:.55;cursor:pointer;padding:0 2px}
@@ -69,9 +72,17 @@
   #outliner .empty{color:#484f58;padding:8px 4px;font-style:italic}
 
   /* Properties editor (right, BELOW the outliner — Blender's tabbed properties) */
-  #npanel{position:fixed;right:12px;top:calc(50px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden}
-  #npanel .ptabs{display:flex;flex-direction:column;gap:2px;background:#0d1117;border-right:1px solid #21262d;padding:6px 3px;cursor:grab;user-select:none}
-  #npanel .ptabs:active{cursor:grabbing}
+  #npanel{position:fixed;right:12px;top:calc(50px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden;padding-top:24px}
+  #npanel .np-bar{position:absolute;top:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#0d1117;border-bottom:1px solid #21262d;border-radius:10px 10px 0 0;cursor:grab;user-select:none;font-size:9.5px;color:#6e7681;z-index:3}
+  #npanel .np-bar:active{cursor:grabbing}
+  #npanel .np-bar .np-title{letter-spacing:.6px;text-transform:uppercase}
+  #npanel .np-bar .np-tools{display:flex;gap:1px;align-items:center}
+  #npanel .np-bar .np-btn{cursor:pointer;opacity:.65;padding:0 5px;font-size:13px;line-height:1;color:#8b949e}
+  #npanel .np-bar .np-btn:hover{opacity:1;color:#f5792a}
+  #npanel.min{bottom:auto;height:24px;min-height:0}
+  #npanel.min .ptabs,#npanel.min .pbody{display:none}
+  #npanel.max{top:56px;width:312px}
+  #npanel .ptabs{display:flex;flex-direction:column;gap:2px;background:#0d1117;border-right:1px solid #21262d;padding:6px 3px;cursor:default;user-select:none}
   #npanel .ptabs button{background:transparent;border:0;border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px;opacity:.55}
   #npanel .ptabs button:hover{opacity:1;background:#161b22}
   #npanel .ptabs button.on{opacity:1;background:#1f6feb33}
@@ -97,6 +108,23 @@
   #npanel .mrow{display:flex;gap:14px;margin-top:8px}
   #npanel .chk{display:flex;align-items:center;gap:5px;font-size:10px;color:#c9d1d9;cursor:pointer}
   #npanel .chk input{accent-color:#f5792a;cursor:pointer}
+  /* texture-map slot buttons on each material channel (Phase B) */
+  #npanel .mapbtn{flex:none;width:20px;height:18px;border:1px solid #30363d;border-radius:4px;background:#0d1117;color:#6e7681;cursor:pointer;font-size:10px;padding:0;line-height:1}
+  #npanel .mapbtn:hover{border-color:#f5792a;color:#f5792a}
+  #npanel .mapbtn.has{border-color:#3fb950;color:#3fb950;background:#3fb95015}
+  #npanel #tab-material h3 .mhint{font-size:8.5px;color:#6e7681;font-weight:400;text-transform:none;letter-spacing:0}
+  #npanel #tab-material .sec{font-size:8.5px;letter-spacing:.5px;color:#484f58;text-transform:uppercase;margin:9px 0 2px;border-top:1px solid #1c2128;padding-top:6px}
+  #matpick{position:fixed;inset:0;z-index:40;background:rgba(4,5,10,.72);display:none;align-items:center;justify-content:center}
+  #matpick.show{display:flex}
+  #matpick .mp-box{width:min(560px,92vw);max-height:80vh;background:#0d1117;border:1px solid #3fb950;border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+  #matpick .mp-head{padding:9px 13px;font:800 12px system-ui;color:#3fb950;border-bottom:1px solid #21262d;display:flex;justify-content:space-between;align-items:center}
+  #matpick .mp-x{cursor:pointer;color:#8b949e}
+  #matpick .mp-grid{overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+  #matpick .mp-card{background:#161b22;border:1px solid #21262d;border-radius:8px;padding:5px;cursor:pointer;text-align:center}
+  #matpick .mp-card:hover{border-color:#3fb950}
+  #matpick .mp-card img{width:100%;height:56px;object-fit:cover;border-radius:5px;background:#0d1117}
+  #matpick .mp-card span{font-size:9px;color:#c9d1d9;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+  #matpick .mp-foot{padding:8px 13px;border-top:1px solid #21262d;display:flex;gap:8px;align-items:center}
 
   /* Add menu (Shift+A) */
   #addmenu{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:rgba(13,17,23,.97);border:1px solid #f5792a;border-radius:12px;padding:8px;min-width:180px;box-shadow:0 20px 60px rgba(0,0,0,.7);display:none}
@@ -143,6 +171,24 @@
   #invpanel .inv-ball .bo{color:#6e7681;font-size:10px}
   #invpanel .inv-ball button{background:#bc8cff22;border:1px solid #bc8cff55;color:#d9c2ff;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:10px}
   #invpanel .inv-ball button:hover{background:#bc8cff44}
+  /* Content Browser (📁 Assets) — Unreal-style media library */
+  #assetpanel{position:fixed;left:12px;top:196px;width:300px;max-height:66vh;z-index:12;display:none;flex-direction:column;background:rgba(13,17,23,.96);border:1px solid #3fb950;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55)}
+  #assetpanel.show{display:flex}
+  #assetpanel .ab-head{padding:8px 12px;font:800 12px system-ui;color:#3fb950;border-bottom:1px solid #21262d;display:flex;justify-content:space-between;align-items:center;user-select:none}
+  #assetpanel .ab-x{cursor:pointer;color:#8b949e}
+  #assetpanel .ab-tabs{display:flex;gap:4px;padding:6px 8px;border-bottom:1px solid #21262d;flex-wrap:wrap}
+  #assetpanel .ab-tab{background:#161b22;border:1px solid #21262d;color:#8b949e;border-radius:7px;padding:3px 8px;cursor:pointer;font-size:10px}
+  #assetpanel .ab-tab.on{background:#3fb95022;border-color:#3fb95077;color:#7ee29a}
+  #assetpanel .ab-grid{overflow:auto;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:7px;min-height:80px}
+  #assetpanel .ab-card{background:#161b22;border:1px solid #21262d;border-radius:9px;padding:6px;cursor:grab;display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center}
+  #assetpanel .ab-card:hover{border-color:#3fb95088;background:#1a2230}
+  #assetpanel .ab-thumb{width:100%;height:58px;border-radius:6px;background:#0d1117;display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden}
+  #assetpanel .ab-thumb img,#assetpanel .ab-thumb video{width:100%;height:100%;object-fit:cover}
+  #assetpanel .ab-name{font-size:10px;color:#c9d1d9;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #assetpanel .ab-k{font-size:9px;color:#6e7681}
+  #assetpanel .ab-drop{margin:8px;padding:12px;border:1.5px dashed #3fb95055;border-radius:10px;text-align:center;color:#7ee29a;font-size:11px;cursor:pointer}
+  #assetpanel .ab-drop.hot{background:#3fb9501a;border-color:#3fb950}
+  #assetpanel .ab-empty{grid-column:1/-1;color:#6e7681;text-align:center;padding:16px;font-size:11px}
   #invpanel .inv-empty{color:#484f58;font-style:italic;font-size:11px;padding:6px}
 
   /* Percy NPC panel */
@@ -350,6 +396,7 @@
     <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
     <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</button>
     <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
+    <button onclick="toggleAssets()" title="Content Browser — upload media (3D, images, audio, video) and drag it into your scene">📁 Assets</button>
     <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
@@ -372,11 +419,21 @@
 </div>
 
 <div id="npanel">
-  <div class="ptabs" id="npanel-grab">
+  <div class="np-bar" id="npanel-bar">
+    <span class="np-title">⚙ Properties</span>
+    <span class="np-tools">
+      <span class="np-btn" onclick="npanelWish()" title="wishing tree — raise a wish">✦</span>
+      <span class="np-btn" onclick="npanelMin()" id="np-minbtn" title="minimize">–</span>
+      <span class="np-btn" onclick="npanelMax()" id="np-maxbtn" title="maximize / restore">▢</span>
+    </span>
+  </div>
+  <div class="ptabs">
     <button id="ptab-object" class="on" title="Object properties (transform)" onclick="propsTab('object')">🧊</button>
     <button id="ptab-material" title="Material properties" onclick="propsTab('material')">🔮</button>
     <button id="ptab-world" title="World properties (background, grid, light)" onclick="propsTab('world')">🌍</button>
-    <button class="ptab-wish" title="raise a wish about this tab" onclick="npanelWish()">✦</button>
+    <button id="ptab-audio" title="Audio properties (spatial sound)" onclick="propsTab('audio')">🔊</button>
+    <button id="ptab-camfx" title="Camera FX (post-processing)" onclick="propsTab('camfx')">🎥</button>
+    <button id="ptab-video" title="Video properties (blend, chroma-key)" onclick="propsTab('video')">🎬</button>
   </div>
   <div class="pbody">
     <div id="tab-object" class="ptab on">
@@ -407,19 +464,42 @@
       </div>
     </div>
     <div id="tab-material" class="ptab">
-      <h3>🔮 Material</h3>
+      <h3>🔮 Material <span class="mhint">Principled BSDF</span></h3>
       <div class="nosel" id="np-nosel-mat">no selection</div>
-      <div class="grp" id="np-matgrp"><div class="mat">
-        <input id="np-color" type="color" value="#cccccc"><span style="font-size:10px">base color</span></div>
-        <div class="sld"><label>Rough</label><input id="np-rough" type="range" min="0" max="1" step="0.01"><span id="np-rough-v" class="sv">—</span></div>
-        <div class="sld"><label>Metal</label><input id="np-metal" type="range" min="0" max="1" step="0.01"><span id="np-metal-v" class="sv">—</span></div>
-        <div class="sld"><label>Opacity</label><input id="np-opac" type="range" min="0" max="1" step="0.01"><span id="np-opac-v" class="sv">—</span></div>
-        <div class="mat" style="margin-top:6px"><input id="np-emis" type="color" value="#000000"><span style="font-size:10px">emissive</span></div>
-        <div class="sld"><label>Glow</label><input id="np-emisi" type="range" min="0" max="4" step="0.05"><span id="np-emisi-v" class="sv">—</span></div>
+      <div class="grp" id="np-matgrp">
+        <div class="sec">Base</div>
+        <div class="mat"><input id="np-color" type="color" value="#cccccc"><span style="font-size:10px;flex:1">base color</span><button class="mapbtn" data-map="map" title="base color texture">🖼</button></div>
+        <div class="sld"><label>Metal</label><input id="np-metal" type="range" min="0" max="1" step="0.01"><span id="np-metal-v" class="sv">—</span><button class="mapbtn" data-map="metalnessMap" title="metallic map">🖼</button></div>
+        <div class="sld"><label>Rough</label><input id="np-rough" type="range" min="0" max="1" step="0.01"><span id="np-rough-v" class="sv">—</span><button class="mapbtn" data-map="roughnessMap" title="roughness map">🖼</button></div>
+        <div class="sld"><label>IOR</label><input id="np-ior" type="range" min="1" max="2.5" step="0.01"><span id="np-ior-v" class="sv">—</span></div>
+        <div class="sec">Normal · AO</div>
+        <div class="sld"><label>Normal</label><input id="np-norm" type="range" min="0" max="3" step="0.05"><span id="np-norm-v" class="sv">—</span><button class="mapbtn" data-map="normalMap" title="normal map">🖼</button></div>
+        <div class="sld"><label>AO</label><input id="np-aoi" type="range" min="0" max="2" step="0.05"><span id="np-aoi-v" class="sv">—</span><button class="mapbtn" data-map="aoMap" title="ambient-occlusion map">🖼</button></div>
+        <div class="sld"><label>Disp</label><input id="np-disp" type="range" min="0" max="1" step="0.01"><span id="np-disp-v" class="sv">—</span><button class="mapbtn" data-map="displacementMap" title="displacement/height map">🖼</button></div>
+        <div class="sec">Emission</div>
+        <div class="mat"><input id="np-emis" type="color" value="#000000"><span style="font-size:10px;flex:1">emission</span><button class="mapbtn" data-map="emissiveMap" title="emission map">🖼</button></div>
+        <div class="sld"><label>Strength</label><input id="np-emisi" type="range" min="0" max="10" step="0.05"><span id="np-emisi-v" class="sv">—</span></div>
+        <div class="sec">Alpha</div>
+        <div class="sld"><label>Alpha</label><input id="np-opac" type="range" min="0" max="1" step="0.01"><span id="np-opac-v" class="sv">—</span><button class="mapbtn" data-map="alphaMap" title="alpha map">🖼</button></div>
+        <div class="sld"><label>Alpha</label>
+          <select id="np-alphamode" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:2px"><option value="opaque">opaque</option><option value="blend">blend</option><option value="mask">alpha clip</option></select></div>
+        <div class="sld"><label>Mix</label>
+          <select id="np-blend" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:2px"><option value="normal">normal</option><option value="additive">additive / screen (glow)</option><option value="multiply">multiply (darken)</option></select></div>
+        <div class="sec">Coat · Transmission · Sheen</div>
+        <div class="sld"><label>Transm</label><input id="np-transm" type="range" min="0" max="1" step="0.01"><span id="np-transm-v" class="sv">—</span></div>
+        <div class="sld"><label>Coat</label><input id="np-coat" type="range" min="0" max="1" step="0.01"><span id="np-coat-v" class="sv">—</span></div>
+        <div class="sld"><label>Coat R</label><input id="np-coatr" type="range" min="0" max="1" step="0.01"><span id="np-coatr-v" class="sv">—</span></div>
+        <div class="sld"><label>Sheen</label><input id="np-sheen" type="range" min="0" max="1" step="0.01"><span id="np-sheen-v" class="sv">—</span></div>
         <div class="mrow">
+          <label class="chk"><input id="np-double" type="checkbox"> 2-sided</label>
           <label class="chk"><input id="np-flat" type="checkbox"> flat</label>
           <label class="chk"><input id="np-wire" type="checkbox"> wire</label>
         </div>
+        <div class="sec">🖌 Vertex paint</div>
+        <div class="mrow"><label class="chk"><input id="vp-on" type="checkbox"> paint mode</label>
+          <input id="vp-color" type="color" value="#ff3355" title="brush colour" style="width:34px;height:22px;border:1px solid #30363d;border-radius:5px;background:#0d1117;cursor:pointer"></div>
+        <div class="sld"><label>Size</label><input id="vp-radius" type="range" min="0.1" max="3" step="0.05" value="0.6"><span id="vp-radius-v" class="sv">0.60</span></div>
+        <div class="sld"><label>Flow</label><input id="vp-strength" type="range" min="0.05" max="1" step="0.05" value="0.5"><span id="vp-strength-v" class="sv">0.50</span></div>
       </div>
     </div>
     <div id="tab-world" class="ptab">
@@ -454,6 +534,81 @@
       <div class="sld"><label>Bloom</label><input id="wd-bloom" type="range" min="0" max="2" step="0.05" value="0"><span id="wd-bloom-v" class="sv">0.00</span></div>
       <div class="sld"><label>FOV</label><input id="wd-fov" type="range" min="25" max="100" step="1" value="55"><span id="wd-fov-v" class="sv">55</span></div>
     </div>
+    <div id="tab-audio" class="ptab">
+      <h3>🔊 Audio <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">spatial · VR</span></h3>
+      <div class="sld"><label>👂 Master</label><input id="au-master" type="range" min="0" max="1.5" step="0.01" value="1"><span id="au-master-v" class="sv">1.00</span></div>
+      <div class="lbl" style="margin-top:6px">🎚 Scene mixer <span id="au-mixcount" style="color:#6e7681;font-weight:400"></span></div>
+      <div id="au-mixer" style="max-height:118px;overflow:auto;border-bottom:1px solid #1c2128;padding-bottom:6px;margin-bottom:6px"></div>
+      <div class="nosel" id="np-nosel-audio">select an audio 🔊 or video 🎬 object for detail</div>
+      <div class="grp" id="np-audiogrp" style="display:none">
+        <button id="au-play" style="width:100%;background:#3fb95022;border:1px solid #3fb95055;color:#7ee29a;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-bottom:4px">▶ play / ⏸ pause</button>
+        <div class="sld"><label>Volume</label><input id="au-vol" type="range" min="0" max="2" step="0.01"><span id="au-vol-v" class="sv">—</span></div>
+        <div class="mrow"><label class="chk"><input id="au-loop" type="checkbox"> loop</label>
+          <label class="chk"><input id="au-autoplay" type="checkbox"> autoplay</label>
+          <label class="chk"><input id="au-spatial" type="checkbox"> 3D</label></div>
+        <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Spatial falloff (how it fades with distance)</div>
+        <div class="sld"><label>Distance</label><input id="au-dist" type="range" min="0.5" max="30" step="0.5"><span id="au-dist-v" class="sv">—</span></div>
+        <div class="sld"><label>Rolloff</label><input id="au-rolloff" type="range" min="0" max="4" step="0.1"><span id="au-rolloff-v" class="sv">—</span></div>
+        <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Effects</div>
+        <div class="sld"><label>Muffle</label><input id="au-filter" type="range" min="200" max="20000" step="100"><span id="au-filter-v" class="sv">—</span></div>
+        <div class="sld"><label>Speed</label><input id="au-rate" type="range" min="0.25" max="3" step="0.05"><span id="au-rate-v" class="sv">—</span></div>
+        <div class="sld"><label>Reverb</label><input id="au-reverb" type="range" min="0" max="1" step="0.02" value="0"><span id="au-reverb-v" class="sv">0.00</span></div>
+        <div class="sld"><label>Echo</label><input id="au-echo" type="range" min="0" max="0.9" step="0.02" value="0"><span id="au-echo-v" class="sv">0.00</span></div>
+        <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Trim loop <span id="au-trimlen" style="color:#6e7681;font-weight:400"></span></div>
+        <div class="sld"><label>Start</label><input id="au-tstart" type="range" min="0" max="1" step="0.005" value="0"><span id="au-tstart-v" class="sv">0%</span></div>
+        <div class="sld"><label>End</label><input id="au-tend" type="range" min="0" max="1" step="0.005" value="1"><span id="au-tend-v" class="sv">100%</span></div>
+      </div>
+    </div>
+    <div id="tab-camfx" class="ptab">
+      <h3>🎥 Camera FX <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">post-processing · 0 = off</span></h3>
+      <div class="lbl" style="margin-top:6px">Lens</div>
+      <div class="sld"><label>Fisheye</label><input id="fx-uFish" type="range" min="-1" max="1" step="0.02" value="0"><span id="fx-uFish-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Chroma</label><input id="fx-uCA" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uCA-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Vignette</label><input id="fx-uVig" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uVig-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Hex lens</label><input id="fx-uHex" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uHex-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Flare</label><input id="fx-uFlare" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uFlare-v" class="sv">0.00</span></div>
+      <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Clipping</div>
+      <div class="sld"><label>Near</label><input id="fx-near" type="range" min="0.01" max="5" step="0.01" value="0.05"><span id="fx-near-v" class="sv">0.05</span></div>
+      <div class="sld"><label>Far</label><input id="fx-far" type="range" min="20" max="3000" step="10" value="2000"><span id="fx-far-v" class="sv">2000</span></div>
+      <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Stylize</div>
+      <div class="sld"><label>8-bit</label><input id="fx-uPixel" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uPixel-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Oil</label><input id="fx-uOil" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uOil-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Glitch</label><input id="fx-uGlitch" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uGlitch-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Grain</label><input id="fx-uGrain" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uGrain-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Scanline</label><input id="fx-uScan" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uScan-v" class="sv">0.00</span></div>
+      <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Color grade</div>
+      <div class="sld"><label>Sat</label><input id="fx-uSat" type="range" min="0" max="2" step="0.02" value="1"><span id="fx-uSat-v" class="sv">1.00</span></div>
+      <div class="sld"><label>Hue</label><input id="fx-uHue" type="range" min="-3.14" max="3.14" step="0.02" value="0"><span id="fx-uHue-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Contrast</label><input id="fx-uContrast" type="range" min="0" max="2" step="0.02" value="1"><span id="fx-uContrast-v" class="sv">1.00</span></div>
+      <div class="sld"><label>Cartoon</label><input id="fx-uToon" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uToon-v" class="sv">0.00</span></div>
+      <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Bloom (glow)</div>
+      <div class="sld"><label>Strength</label><input id="fx-bloom" type="range" min="0" max="3" step="0.05" value="0"><span id="fx-bloom-v" class="sv">0.00</span></div>
+      <div class="sld"><label>Radius</label><input id="fx-bloomr" type="range" min="0" max="1" step="0.02" value="0.4"><span id="fx-bloomr-v" class="sv">0.40</span></div>
+      <div class="sld"><label>Thresh</label><input id="fx-bloomt" type="range" min="0" max="1" step="0.02" value="0.85"><span id="fx-bloomt-v" class="sv">0.85</span></div>
+      <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Ambient Occlusion (contact shadow)</div>
+      <div class="mrow"><label class="chk"><input id="fx-ssao" type="checkbox"> AO on</label></div>
+      <div class="sld"><label>Radius</label><input id="fx-ssaor" type="range" min="1" max="24" step="1" value="8"><span id="fx-ssaor-v" class="sv">8</span></div>
+      <div style="display:flex;gap:6px;margin-top:12px">
+        <button id="fx-reset" style="flex:1;background:#161b22;border:1px solid #30363d;color:#8b949e;border-radius:6px;padding:7px;cursor:pointer;font-size:11px">↺ reset</button>
+        <button id="fx-save" style="flex:2;background:#f5792a;border:0;color:#fff;border-radius:6px;padding:7px;cursor:pointer;font-size:11px;font-weight:600">💾 Save FX to scene</button>
+      </div>
+    </div>
+    <div id="tab-video" class="ptab">
+      <h3>🎬 Video <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">blend · chroma</span></h3>
+      <div class="nosel" id="np-nosel-video">select a video 🎬 object</div>
+      <div class="grp" id="np-videogrp" style="display:none">
+        <button id="vd-play" style="width:100%;background:#3fb95022;border:1px solid #3fb95055;color:#7ee29a;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-bottom:4px">▶ play / ⏸ pause</button>
+        <div class="lbl">Blend mode</div>
+        <div class="sld"><label>Blend</label>
+          <select id="vd-blend" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px"><option value="normal">normal</option><option value="screen">screen (glow)</option><option value="additive">additive</option><option value="multiply">multiply</option></select></div>
+        <div class="sld"><label>Opacity</label><input id="vd-opac" type="range" min="0" max="1" step="0.02" value="1"><span id="vd-opac-v" class="sv">1.00</span></div>
+        <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Chroma key (green-screen → alpha)</div>
+        <div class="mrow"><label class="chk"><input id="vd-chroma" type="checkbox"> key out</label>
+          <input id="vd-chromacolor" type="color" value="#00ff00" title="key color" style="width:34px;height:22px;border:1px solid #30363d;border-radius:5px;background:#0d1117;cursor:pointer"></div>
+        <div class="sld"><label>Tol</label><input id="vd-chromathresh" type="range" min="0.05" max="0.9" step="0.02" value="0.42"><span id="vd-chromathresh-v" class="sv">0.42</span></div>
+        <div class="lbl" style="margin-top:8px;color:#6e7681">🔊 volume · loop · trim · spatial audio are in the Audio tab</div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -480,6 +635,7 @@
   <button title="Right (numpad 3)" onclick="setView('right')">▶</button>
   <div class="sep"></div>
   <button id="btn-ear" title="the Ear — audio mixer + sound tools" onclick="forgeToggleEar()">👂</button>
+  <button id="btn-voice" title="🎙 multiplayer voice" onclick="forgeVoiceToggle(this)">🎙</button>
   <div class="sep"></div>
   <button title="Undo (Ctrl+Z)" onclick="undo()">↶</button>
   <button title="Redo (Ctrl+Shift+Z)" onclick="redo()">↷</button>
@@ -499,6 +655,26 @@
 <div id="invpanel">
   <div class="inv-head" id="inv-grab">📦 Dreamball Catalogue <span><span class="inv-x" onclick="panelWish('inventory')" title="raise a wish">✦</span> <span class="inv-x" onclick="toggleInventory()">✕</span></span></div>
   <div class="inv-rows" id="inv-rows"><div class="inv-empty">…</div></div>
+</div>
+
+<div id="assetpanel">
+  <div class="ab-head">📁 Content Browser <span class="ab-x" onclick="toggleAssets()">✕</span></div>
+  <div class="ab-tabs" id="ab-tabs"></div>
+  <div class="ab-grid" id="ab-grid"><div class="ab-empty">loading…</div></div>
+  <div class="ab-drop" id="ab-drop">⬆ drop media here or click to upload<br><span style="color:#6e7681;font-size:9px">3D · images · audio · video</span></div>
+  <input type="file" id="ab-file" multiple accept=".glb,.gltf,.fbx,.obj,.usdz,image/*,audio/*,video/*" style="display:none">
+</div>
+
+<!-- Texture-map picker (Phase B): choose an image from the library or upload one for a material channel -->
+<div id="matpick">
+  <div class="mp-box">
+    <div class="mp-head"><span id="mp-title">Pick a texture</span><span class="mp-x" onclick="closeMatPick()">✕</span></div>
+    <div class="mp-grid" id="mp-grid"><div style="color:#6e7681;font-size:11px;padding:16px">loading images…</div></div>
+    <div class="mp-foot"><button onclick="document.getElementById('mp-file').click()" style="background:#3fb95022;border:1px solid #3fb95055;color:#7ee29a;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px">⬆ Upload new</button>
+      <button onclick="clearMatMap()" style="background:#161b22;border:1px solid #30363d;color:#8b949e;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px">✕ Clear this channel</button>
+      <span id="mp-chan" style="color:#6e7681;font-size:10px;margin-left:auto"></span>
+      <input type="file" id="mp-file" accept="image/*" style="display:none"></div>
+  </div>
 </div>
 
 <div id="xrbtns">
@@ -564,6 +740,8 @@
     <label class="pcy-lbl">🖼 Percy's head (image URL — editable)</label>
     <div class="pcy-row"><input id="pcy-headurl" placeholder="paste an image url…"><button class="pcy-mini" onclick="percySetHead()">set</button></div>
     <button class="pcy-btn ghost" onclick="percyToCopilot()">🐝 make Percy my copilot ✎</button>
+    <button class="pcy-btn ghost" onclick="toggleAssets()">📁 Open asset folders (Percy's library)</button>
+    <button class="pcy-btn ghost" onclick="percyToggleHide()">👁 Hide / show Percy's sphere</button>
   </div>
 </div>
 
@@ -580,6 +758,7 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
+<script src="/farmforge/lib/voice.js?v=3"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
@@ -596,6 +775,8 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
@@ -610,6 +791,177 @@ scene.background = new THREE.Color(0x08090a);
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 2000);
 camera.position.set(5, 4, 8);
+
+// ─── Spatial audio listener (Phase E) — the "ears". Rides the camera, so audio
+// is 3D on flatscreen AND correct in VR (the XR camera moves the listener). Shares
+// the forge's Audiobus AudioContext when present so voice + media live in one graph.
+// Fully guarded so a bad AudioContext can NEVER crash the module at boot
+// (that would show UI with a black canvas). If it fails, audio is simply skipped.
+let audioListener = null;
+try{
+  if(window.Audiobus && Audiobus.ctx) THREE.AudioContext.setContext(Audiobus.ctx());
+  audioListener = new THREE.AudioListener();
+  camera.add(audioListener);
+}catch(e){ try{ console.warn('[forge] spatial audio init skipped:', e); }catch(_){} }
+// Attach a media element's audio to an object as spatial PositionalAudio.
+// opts: {volume,loop,autoplay,spatial,refDistance,rolloff,filter(Hz),rate}
+// ─── Audio FX chain (reverb + echo) — a wet/dry graph inserted after the muffle
+// filter, before the panner. dry + delay(feedback) + convolver(reverb) sum to output.
+function __makeImpulse(ctx,dur,decay){ const rate=ctx.sampleRate,len=Math.max(1,Math.floor(rate*dur)),buf=ctx.createBuffer(2,len,rate);
+  for(let ch=0;ch<2;ch++){ const d=buf.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay); } return buf; }
+function buildAudioFX(ctx){
+  const input=ctx.createGain(), output=ctx.createGain(), dry=ctx.createGain(); dry.gain.value=1;
+  input.connect(dry); dry.connect(output);
+  const delay=ctx.createDelay(2.0); delay.delayTime.value=0.3; const fb=ctx.createGain(); fb.gain.value=0.35; const wetE=ctx.createGain(); wetE.gain.value=0;
+  input.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wetE); wetE.connect(output);
+  const conv=ctx.createConvolver(); try{ conv.buffer=__makeImpulse(ctx,2.2,2.4); }catch(_){} const wetR=ctx.createGain(); wetR.gain.value=0;
+  input.connect(conv); conv.connect(wetR); wetR.connect(output);
+  return { input, output, setEcho:v=>{try{wetE.gain.value=v;}catch(_){}}, setReverb:v=>{try{wetR.gain.value=v;}catch(_){}} };
+}
+function attachSpatialAudio(o, el, opts){
+  opts = opts || {};
+  const A = { volume:opts.volume!=null?opts.volume:1, loop:opts.loop!==false, autoplay:opts.autoplay!==false,
+    spatial:opts.spatial!==false, refDistance:opts.refDistance!=null?opts.refDistance:3,
+    rolloff:opts.rolloff!=null?opts.rolloff:1, filter:opts.filter!=null?opts.filter:20000, rate:opts.rate!=null?opts.rate:1,
+    trim:opts.trim||{start:0,end:1}, reverb:opts.reverb!=null?opts.reverb:0, echo:opts.echo!=null?opts.echo:0 };
+  if(!audioListener){ o.userData._media=el; o.userData.audio=A; try{ el.playbackRate=A.rate; }catch(_){} bindTrim(o); return null; }  // no listener → plain (non-spatial) element
+  try{
+    const pa = new THREE.PositionalAudio(audioListener);
+    pa.setMediaElementSource(el);
+    pa.setLoop(A.loop); pa.setVolume(A.volume);
+    pa.setRefDistance(A.spatial?A.refDistance:10000); pa.setRolloffFactor(A.spatial?A.rolloff:0);
+    pa.setDistanceModel('inverse');
+    try{ pa.panner.panningModel='HRTF'; }catch(_){}   // binaural — in VR, turning your head locates the source
+    // lowpass "muffle" (Phase E4) + reverb/echo FX chain inserted after it, before the panner
+    try{ const ctx=audioListener.context; const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=A.filter; pa.setFilter(f);
+      const fx=buildAudioFX(ctx); f.disconnect(); f.connect(fx.input); fx.output.connect(pa.panner); pa._fx=fx; fx.setEcho(A.echo||0); fx.setReverb(A.reverb||0); }catch(_){}
+    o.add(pa);
+    o.userData._posAudio = pa; o.userData._media = el; o.userData.audio = A;
+    try{ el.playbackRate = A.rate; }catch(_){}
+    bindTrim(o);
+    return pa;
+  }catch(e){ o.userData._media = el; o.userData.audio = A; bindTrim(o); return null; }
+}
+// Trim loop (B2) — play/loop only the [start,end] slice of the clip. One
+// timeupdate handler per element reads the live trim off userData.audio.
+function bindTrim(o){
+  const el=o.userData._media; if(!el||el._trimBound) return; el._trimBound=true; el._obj=o; el.loop=false;
+  el.addEventListener('timeupdate',()=>{ const A=el._obj&&el._obj.userData.audio; if(!A)return; const d=el.duration||0; if(!d)return;
+    const tr=A.trim||{start:0,end:1}; const s=(tr.start||0)*d, e=(tr.end==null?1:tr.end)*d;
+    if(el.currentTime>=e-0.03){ if(A.loop!==false){ try{el.currentTime=s;}catch(_){} } else { el.pause(); } }
+    else if(el.currentTime<s-0.06){ try{el.currentTime=s;}catch(_){} } });
+}
+// re-apply stored settings to an object's PositionalAudio (after edits / rehydrate)
+function applyAudioSettings(o){
+  const pa=o&&o.userData._posAudio, A=o&&o.userData.audio, el=o&&o.userData._media; if(!A) return;
+  try{ if(pa){ pa.setVolume(A.volume); pa.setLoop(A.loop); pa.setRefDistance(A.spatial?A.refDistance:10000); pa.setRolloffFactor(A.spatial?A.rolloff:0);
+    const f=pa.getFilter&&pa.getFilter(); if(f&&f.frequency)f.frequency.value=A.filter;
+    if(pa._fx){ pa._fx.setEcho(A.echo||0); pa._fx.setReverb(A.reverb||0); } }
+    if(el){ el.loop=A.loop; el.playbackRate=A.rate; } }catch(_){}
+}
+// ─── Video FX (Track C1) — blend modes, opacity, chroma-key (green→alpha) ──
+function makeChromaMat(tex, V){
+  const m=new THREE.ShaderMaterial({ transparent:true, side:THREE.DoubleSide,
+    uniforms:{ map:{value:tex}, keyColor:{value:new THREE.Color(V.chromaColor||'#00ff00')}, thresh:{value:V.chromaThresh!=null?V.chromaThresh:0.42}, smoothing:{value:0.12}, opacity:{value:V.opacity!=null?V.opacity:1} },
+    vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'uniform sampler2D map; uniform vec3 keyColor; uniform float thresh,smoothing,opacity; varying vec2 vUv; void main(){ vec4 c=texture2D(map,vUv); float d=distance(c.rgb,keyColor); float a=smoothstep(thresh,thresh+smoothing,d); if(a<0.02)discard; gl_FragColor=vec4(c.rgb, a*opacity); }' });
+  m.isChromaMat=true; return m;
+}
+const _VBLEND={normal:THREE.NormalBlending, additive:THREE.AdditiveBlending, screen:THREE.AdditiveBlending, multiply:THREE.MultiplyBlending};
+function applyVideoSettings(o){
+  const V=o&&o.userData.video, tex=o&&o.userData._videoTex; if(!V||!tex) return;
+  if(V.chroma){
+    if(!o.material.isChromaMat){ const old=o.material; o.material=makeChromaMat(tex,V); if(old&&old.dispose)old.dispose(); }
+    o.material.uniforms.keyColor.value.set(V.chromaColor||'#00ff00'); o.material.uniforms.thresh.value=V.chromaThresh; o.material.uniforms.opacity.value=V.opacity;
+  } else {
+    if(o.material.isChromaMat){ const old=o.material; o.material=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,transparent:true}); if(old&&old.dispose)old.dispose(); }
+    o.material.opacity=V.opacity!=null?V.opacity:1; o.material.transparent=(o.material.opacity<1)||(V.blend!=='normal');
+  }
+  o.material.blending=_VBLEND[V.blend]||THREE.NormalBlending; o.material.needsUpdate=true;
+}
+window.syncVideoPanel = function(obj){
+  const g=id=>document.getElementById(id); if(!g('np-videogrp')) return;
+  const isVid = !!(obj && obj.userData && obj.userData.mediaKind==='video' && obj.userData.video);
+  g('np-nosel-video').style.display = isVid?'none':'block';
+  g('np-videogrp').style.display = isVid?'block':'none';
+  if(!isVid) return; const V=obj.userData.video;
+  g('vd-blend').value=V.blend||'normal';
+  g('vd-opac').value=V.opacity!=null?V.opacity:1; g('vd-opac-v').textContent=(V.opacity!=null?V.opacity:1).toFixed(2);
+  g('vd-chroma').checked=!!V.chroma; g('vd-chromacolor').value=V.chromaColor||'#00ff00';
+  g('vd-chromathresh').value=V.chromaThresh!=null?V.chromaThresh:0.42; g('vd-chromathresh-v').textContent=(V.chromaThresh!=null?V.chromaThresh:0.42).toFixed(2);
+};
+function bindVideoPanel(){
+  const g=id=>document.getElementById(id); if(!g('vd-blend')) return;
+  const setV=(k,v)=>{ const o=selected; if(!o||!o.userData.video)return; o.userData.video[k]=v; applyVideoSettings(o); try{MP.update(o);}catch(_){} if(window.__autoSaveScene)__autoSaveScene(); };
+  g('vd-play').addEventListener('click',()=>{ const o=selected,el=o&&o.userData._media; if(!el)return; try{if(audioListener&&audioListener.context.state==='suspended')audioListener.context.resume();}catch(_){} if(el.paused){el.play().catch(()=>{});toast('▶ playing');}else{el.pause();toast('⏸ paused');} });
+  g('vd-blend').addEventListener('change',e=>setV('blend',e.target.value));
+  g('vd-opac').addEventListener('input',e=>{ g('vd-opac-v').textContent=(+e.target.value).toFixed(2); setV('opacity',+e.target.value); });
+  g('vd-chroma').addEventListener('change',e=>setV('chroma',e.target.checked));
+  g('vd-chromacolor').addEventListener('input',e=>setV('chromaColor',e.target.value));
+  g('vd-chromathresh').addEventListener('input',e=>{ g('vd-chromathresh-v').textContent=(+e.target.value).toFixed(2); setV('chromaThresh',+e.target.value); });
+}
+// ─── Scene audio mixer (B3) — every sound in one list: select · volume · mute ──
+function refreshAudioMixer(){
+  const box=document.getElementById('au-mixer'); if(!box) return;
+  const list=[]; try{ editRoot.traverse(o=>{ if(o.userData&&o.userData._media&&o.userData.audio) list.push(o); }); }catch(_){}
+  const c=document.getElementById('au-mixcount'); if(c)c.textContent='· '+list.length;
+  if(!list.length){ box.innerHTML='<div style="color:#6e7681;font-size:10px;padding:5px">no sounds placed — drop an mp3 🔊 or mp4 🎬</div>'; return; }
+  box.innerHTML='';
+  list.forEach(o=>{ const A=o.userData.audio; const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:5px;padding:2px 0';
+    const ic=document.createElement('span'); ic.textContent=o.userData.mediaKind==='video'?'🎬':'🔊'; ic.style.cssText='font-size:11px;cursor:pointer'; ic.title='select'; ic.onclick=()=>select(o);
+    const nm=document.createElement('span'); nm.textContent=o.name||'sound'; nm.title=o.name||''; nm.style.cssText='flex:1;font-size:10px;color:'+((selected===o)?'#79c0ff':'#c9d1d9')+';overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'; nm.onclick=()=>select(o);
+    const vol=document.createElement('input'); vol.type='range'; vol.min=0;vol.max=2;vol.step=0.02; vol.value=A.volume; vol.style.cssText='width:58px;accent-color:#3fb950'; vol.oninput=()=>{ A.volume=+vol.value; mute.textContent=A.volume>0?'🔊':'🔇'; applyAudioSettings(o); try{MP.update(o);}catch(_){} };
+    const mute=document.createElement('span'); mute.textContent=A.volume>0?'🔊':'🔇'; mute.style.cssText='cursor:pointer;font-size:11px'; mute.title='mute'; mute.onclick=()=>{ if(A.volume>0){ A._preVol=A.volume; A.volume=0; }else{ A.volume=A._preVol||1; } vol.value=A.volume; mute.textContent=A.volume>0?'🔊':'🔇'; applyAudioSettings(o); try{MP.update(o);}catch(_){} };
+    row.appendChild(ic); row.appendChild(nm); row.appendChild(vol); row.appendChild(mute); box.appendChild(row); });
+}
+window.__refreshAudioMixer=refreshAudioMixer;
+// Audio properties panel (Phase E3/E4) — reflects + edits the selected media's sound.
+window.syncAudioPanel = function(obj){
+  const g=id=>document.getElementById(id);
+  if(!g('np-audiogrp')) return;
+  const A = obj && obj.userData && obj.userData.audio;
+  const has = !!(obj && obj.userData && obj.userData._media);
+  g('np-nosel-audio').style.display = has?'none':'block';
+  g('np-audiogrp').style.display = (has&&A)?'block':'none';
+  if(!has||!A) return;
+  const num=(id,vid,v,dp)=>{ const e=g(id); if(e)e.value=v; const s=g(vid); if(s)s.textContent=(+v).toFixed(dp==null?2:dp); };
+  num('au-vol','au-vol-v', A.volume); num('au-dist','au-dist-v', A.refDistance,1);
+  num('au-rolloff','au-rolloff-v', A.rolloff,1); num('au-filter','au-filter-v', A.filter,0); num('au-rate','au-rate-v', A.rate);
+  num('au-reverb','au-reverb-v', A.reverb||0); num('au-echo','au-echo-v', A.echo||0);
+  g('au-loop').checked=!!A.loop; g('au-autoplay').checked=!!A.autoplay; g('au-spatial').checked=!!A.spatial;
+  const tr=A.trim||{start:0,end:1};
+  if(g('au-tstart')){ g('au-tstart').value=tr.start||0; g('au-tstart-v').textContent=Math.round((tr.start||0)*100)+'%'; }
+  if(g('au-tend')){ const en=(tr.end==null?1:tr.end); g('au-tend').value=en; g('au-tend-v').textContent=Math.round(en*100)+'%'; }
+  const _el=obj.userData._media; if(g('au-trimlen')&&_el&&_el.duration){ const d=_el.duration; g('au-trimlen').textContent='· '+(((tr.end==null?1:tr.end)-(tr.start||0))*d).toFixed(1)+'s of '+d.toFixed(1)+'s'; }
+};
+function bindAudioPanel(){
+  const g=id=>document.getElementById(id); if(!g('au-vol'))return;
+  const setA=(k,v)=>{ const o=selected; if(!o||!o.userData.audio)return; o.userData.audio[k]=v; applyAudioSettings(o); try{MP.update(o);}catch(_){} if(window.__autoSaveScene)__autoSaveScene(); };
+  // 👂 Master volume — the overall audio control (all spatial audio at once)
+  if(g('au-master')) g('au-master').addEventListener('input',e=>{ const v=+e.target.value; g('au-master-v').textContent=v.toFixed(2); try{ if(audioListener) audioListener.setMasterVolume(v); localStorage.setItem('forge_master_vol',v); }catch(_){} });
+  try{ const mv=localStorage.getItem('forge_master_vol'); if(mv!=null&&audioListener){ audioListener.setMasterVolume(+mv); if(g('au-master')){g('au-master').value=mv;g('au-master-v').textContent=(+mv).toFixed(2);} } }catch(_){}
+  g('au-play').addEventListener('click',()=>{ const o=selected, el=o&&o.userData._media; if(!el)return;
+    try{ if(audioListener.context.state==='suspended')audioListener.context.resume(); }catch(_){}
+    if(el.paused){ el.play().catch(()=>{}); toast('▶ playing'); } else { el.pause(); toast('⏸ paused'); } });
+  g('au-vol').addEventListener('input',e=>{ g('au-vol-v').textContent=(+e.target.value).toFixed(2); setA('volume',+e.target.value); });
+  g('au-dist').addEventListener('input',e=>{ g('au-dist-v').textContent=(+e.target.value).toFixed(1); setA('refDistance',+e.target.value); });
+  g('au-rolloff').addEventListener('input',e=>{ g('au-rolloff-v').textContent=(+e.target.value).toFixed(1); setA('rolloff',+e.target.value); });
+  g('au-filter').addEventListener('input',e=>{ g('au-filter-v').textContent=(+e.target.value).toFixed(0); setA('filter',+e.target.value); });
+  g('au-rate').addEventListener('input',e=>{ g('au-rate-v').textContent=(+e.target.value).toFixed(2); setA('rate',+e.target.value); });
+  if(g('au-reverb')) g('au-reverb').addEventListener('input',e=>{ g('au-reverb-v').textContent=(+e.target.value).toFixed(2); setA('reverb',+e.target.value); });
+  if(g('au-echo')) g('au-echo').addEventListener('input',e=>{ g('au-echo-v').textContent=(+e.target.value).toFixed(2); setA('echo',+e.target.value); });
+  g('au-loop').addEventListener('change',e=>setA('loop',e.target.checked));
+  if(g('au-tstart')) g('au-tstart').addEventListener('input',e=>{ const o=selected; if(!o||!o.userData.audio)return; const A=o.userData.audio; A.trim=A.trim||{start:0,end:1};
+    let v=+e.target.value; if(v>=(A.trim.end==null?1:A.trim.end)-0.02) v=(A.trim.end==null?1:A.trim.end)-0.02; A.trim.start=Math.max(0,v);
+    e.target.value=A.trim.start; g('au-tstart-v').textContent=Math.round(A.trim.start*100)+'%';
+    const el=o.userData._media; if(el&&el.duration){ try{el.currentTime=A.trim.start*el.duration;}catch(_){} } if(g('au-trimlen')&&el&&el.duration)g('au-trimlen').textContent='· '+(((A.trim.end==null?1:A.trim.end)-A.trim.start)*el.duration).toFixed(1)+'s of '+el.duration.toFixed(1)+'s'; try{MP.update(o);}catch(_){} });
+  if(g('au-tend')) g('au-tend').addEventListener('input',e=>{ const o=selected; if(!o||!o.userData.audio)return; const A=o.userData.audio; A.trim=A.trim||{start:0,end:1};
+    let v=+e.target.value; if(v<=(A.trim.start||0)+0.02) v=(A.trim.start||0)+0.02; A.trim.end=Math.min(1,v);
+    e.target.value=A.trim.end; g('au-tend-v').textContent=Math.round(A.trim.end*100)+'%';
+    const el=o.userData._media; if(g('au-trimlen')&&el&&el.duration)g('au-trimlen').textContent='· '+((A.trim.end-(A.trim.start||0))*el.duration).toFixed(1)+'s of '+el.duration.toFixed(1)+'s'; try{MP.update(o);}catch(_){} });
+  g('au-autoplay').addEventListener('change',e=>setA('autoplay',e.target.checked));
+  g('au-spatial').addEventListener('change',e=>setA('spatial',e.target.checked));
+}
 
 // WebGL context creation is the #1 boot killer (Brave Shields / no hardware accel) — report it
 // through the browser-check panel instantly instead of dying silently into the spinner.
@@ -661,6 +1013,67 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.4, 0.85);  // strength 0 = off by default
 composer.addPass(bloomPass);
+
+// ─── Ambient Occlusion (A3) — SSAOPass after RenderPass, OFF by default (skipped
+// when disabled → no cost / no risk). Fully guarded so a failure can't black the view.
+let ssaoPass=null;
+try{
+  ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
+  ssaoPass.kernelRadius = 8; ssaoPass.minDistance = 0.003; ssaoPass.maxDistance = 0.12; ssaoPass.enabled = false;
+  composer.insertPass(ssaoPass, 1);   // slot 1: RenderPass(0) → SSAO → bloom → camfx → output
+  window.__ssao = ssaoPass;
+}catch(e){ try{ console.warn('[forge] SSAO init skipped:', e); }catch(_){} }
+
+// ─── Camera FX (F1) — one megashader: lens distortion + stylize, each 0=off ──
+const CameraFXShader = {
+  uniforms: {
+    tDiffuse:{value:null}, resolution:{value:new THREE.Vector2(innerWidth,innerHeight)}, uTime:{value:0},
+    uFish:{value:0}, uCA:{value:0}, uVig:{value:0}, uPixel:{value:0}, uOil:{value:0},
+    uGlitch:{value:0}, uGrain:{value:0}, uScan:{value:0},
+    uSat:{value:1}, uHue:{value:0}, uContrast:{value:1}, uToon:{value:0},
+    uHex:{value:0}, uFlare:{value:0}
+  },
+  vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:[
+    'uniform sampler2D tDiffuse; uniform vec2 resolution; uniform float uTime;',
+    'uniform float uFish,uCA,uVig,uPixel,uOil,uGlitch,uGrain,uScan,uSat,uHue,uContrast,uToon,uHex,uFlare; varying vec2 vUv;',
+    'float rnd(vec2 c){ return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453); }',
+    'vec3 hueShift(vec3 c, float a){ const vec3 k=vec3(0.57735); float ca=cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.0-ca); }',
+    'vec2 hexSnap(vec2 uv, float cells){ float ar=resolution.x/resolution.y; vec2 p=uv*vec2(cells*ar,cells);',
+    '  vec2 r=vec2(1.0,1.7320508), h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 c=dot(a,a)<dot(b,b)?p-a:p-b;',
+    '  return c/vec2(cells*ar,cells); }',
+    'void main(){ vec2 uv=vUv;',
+    '  if(uFish!=0.0){ vec2 c=uv-0.5; uv=0.5+c*(1.0+uFish*dot(c,c)); }',                       // fisheye/barrel
+    '  if(uGlitch>0.001){ float b=step(0.985-uGlitch*0.2, rnd(vec2(floor(uv.y*36.0),floor(uTime*11.0))));',
+    '    uv.x += b*(rnd(vec2(floor(uTime*19.0),floor(uv.y*36.0)))-0.5)*uGlitch*0.18; }',       // glitch bands
+    '  if(uPixel>0.001){ float bl=mix(420.0,20.0,uPixel); vec2 g=vec2(bl*resolution.x/resolution.y,bl); uv=(floor(uv*g)+0.5)/g; }', // mosaic 8-bit
+    '  if(uHex>0.001){ uv=hexSnap(uv, mix(220.0,12.0,uHex)); }',                                  // hexagonal lens pixels
+    '  vec2 dir=uv-0.5; vec4 col;',
+    '  if(uCA>0.001){ float a=uCA*0.02; col.r=texture2D(tDiffuse,uv-dir*a).r; col.g=texture2D(tDiffuse,uv).g; col.b=texture2D(tDiffuse,uv+dir*a).b; col.a=1.0; }',
+    '  else col=texture2D(tDiffuse,uv);',                                                       // chromatic aberration
+    '  if(uOil>0.001){ vec2 t=1.0/resolution; float r=uOil*3.0; vec3 acc=vec3(0.0);',
+    '    for(int i=-2;i<=2;i++){ for(int j=-2;j<=2;j++){ acc+=texture2D(tDiffuse,uv+vec2(float(i),float(j))*t*r).rgb; } }',
+    '    vec3 avg=acc/25.0; col.rgb=mix(col.rgb, floor(avg*6.0)/6.0, uOil); }',                 // oil paint (smooth+posterize)
+    '  if(uFlare>0.001){ vec3 fl=vec3(0.0); vec2 fuv=vec2(1.0)-uv;',                             // lens flare — ghost bright spots toward center
+    '    for(int i=1;i<=5;i++){ vec2 gg=(fuv-0.5)*(1.0-0.3*float(i))+0.5; fl+=max(texture2D(tDiffuse,gg).rgb-0.5,0.0)*(1.0-float(i)/6.0); }',
+    '    col.rgb+=fl*uFlare*1.6; }',
+    '  if(uVig>0.001){ float d=distance(uv,vec2(0.5)); col.rgb*=mix(1.0, 1.0-smoothstep(0.35,0.9,d), uVig); }',  // vignette
+    '  col.rgb=(col.rgb-0.5)*uContrast+0.5;',                                                     // contrast (1=neutral)
+    '  { float l=dot(col.rgb,vec3(0.299,0.587,0.114)); col.rgb=mix(vec3(l),col.rgb,uSat); }',    // saturation (1=neutral)
+    '  if(uHue!=0.0) col.rgb=hueShift(col.rgb, uHue);',                                          // hue rotate (radians)
+    '  if(uToon>0.001){ float lv=mix(10.0,3.0,uToon); vec3 q=floor(col.rgb*lv+0.5)/lv;',         // cartoon: posterize +
+    '    vec2 t=1.0/resolution; float lc=dot(texture2D(tDiffuse,uv).rgb,vec3(0.333));',
+    '    float lx=dot(texture2D(tDiffuse,uv+vec2(t.x,0.0)).rgb,vec3(0.333)); float ly=dot(texture2D(tDiffuse,uv+vec2(0.0,t.y)).rgb,vec3(0.333));',
+    '    float edge=smoothstep(0.05,0.25,abs(lc-lx)+abs(lc-ly)); col.rgb=mix(q, col.rgb, 1.0-uToon); col.rgb*=1.0-edge*uToon; }',  // + ink edges
+    '  if(uScan>0.001){ float s=sin(uv.y*resolution.y*3.14159)*0.5+0.5; col.rgb*=1.0-uScan*0.4*(1.0-s); }',  // scanlines
+    '  if(uGrain>0.001){ col.rgb+=(rnd(uv+fract(uTime))*2.0-1.0)*uGrain*0.12; }',               // film grain
+    '  gl_FragColor=col; }'
+  ].join('\n')
+};
+const camfxPass = new ShaderPass(CameraFXShader);
+composer.addPass(camfxPass);
+window.__camfx = camfxPass;
+
 composer.addPass(new OutputPass());
 const pmrem = new THREE.PMREMGenerator(renderer);
 let _roomEnv = null, _hdriEnv = null, sky = null;
@@ -785,6 +1198,49 @@ function register(obj, base){
   editRoot.add(obj); rebuildOutliner(); updateInfo(); return obj;
 }
 
+// ─── Imported animation playback (P3) ─────────────
+// GLTF/FBX/USDZ clips ride on AnimationMixers, ticked each frame in the render
+// loop. A model with clips auto-plays its first; __forgeAnimToggle pauses/resumes.
+const __mixers = [];
+const __mixClock = new THREE.Clock();
+window.__forgePlayClips = function(root, clips){
+  if(!clips || !clips.length) return null;
+  try{
+    const mx = new THREE.AnimationMixer(root);
+    clips.forEach(c=>{ try{ mx.clipAction(c).play(); }catch(_){} });
+    root.userData._mixer = mx; root.userData._clips = clips; __mixers.push(mx);
+    return mx;
+  }catch(e){ return null; }
+};
+window.__forgeAnimToggle = function(obj){ const mx=obj&&obj.userData._mixer; if(!mx)return null;
+  const wasPaused = mx.timeScale===0; mx.timeScale = wasPaused?1:0; return !wasPaused; };
+
+// ─── Multi-format model loading (P2) ─────────────
+// GLB/GLTF load eagerly (loader already imported). FBX/OBJ/USDZ loaders are
+// DYNAMICALLY imported only when needed — so a load error can never break the
+// whole editor (a static import that fails to resolve blanks the module). Each
+// path normalizes to onDone(rootObject3D, animationClips[]). USD note: three
+// only reads .usdz (zipped USD); raw .usd/.usda/.usdc have no browser loader.
+function loadModelByUrl(url, name, onDone, onErr){
+  const ext=(String(url).split(/[?#]/)[0].split('.').pop()||'').toLowerCase();
+  try{
+    if(ext==='glb'||ext==='gltf'){
+      const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/');
+      const l=new GLTFLoader(); l.setDRACOLoader(draco);
+      l.load(url, g=>onDone(g.scene, g.animations||[]), undefined, onErr);
+    } else if(ext==='fbx'){
+      import('three/addons/loaders/FBXLoader.js').then(({FBXLoader})=>{
+        new FBXLoader().load(url, o=>onDone(o, o.animations||[]), undefined, onErr); }).catch(onErr);
+    } else if(ext==='obj'){
+      import('three/addons/loaders/OBJLoader.js').then(({OBJLoader})=>{
+        new OBJLoader().load(url, o=>onDone(o, []), undefined, onErr); }).catch(onErr);
+    } else if(ext==='usdz'){
+      import('three/addons/loaders/USDZLoader.js').then(({USDZLoader})=>{
+        new USDZLoader().load(url, o=>onDone(o, o.animations||[]), undefined, onErr); }).catch(onErr);
+    } else { onErr(new Error('unsupported model format .'+ext+(ext==='usd'||ext==='usda'||ext==='usdc'?' — export as .usdz for the browser':''))); }
+  }catch(e){ onErr(e); }
+}
+
 // ─── Add primitives (Shift+A) ─────────────
 const MAT = () => new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.6, metalness: 0.05 });
 const PRIM = {
@@ -814,10 +1270,12 @@ function setPropsSel(has){
   if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
 }
 window.propsTab = function(name){
-  ['object','material','world'].forEach(t=>{
-    document.getElementById('ptab-'+t).classList.toggle('on', t===name);
-    document.getElementById('tab-'+t).classList.toggle('on', t===name);
+  ['object','material','world','audio','camfx','video'].forEach(t=>{
+    const b=document.getElementById('ptab-'+t), p=document.getElementById('tab-'+t);
+    if(b)b.classList.toggle('on', t===name); if(p)p.classList.toggle('on', t===name);
   });
+  if(name==='audio'&&window.syncAudioPanel){ syncAudioPanel(selected); if(window.__refreshAudioMixer)__refreshAudioMixer(); }
+  if(name==='video'&&window.syncVideoPanel)syncVideoPanel(selected);
 };
 // context-relative wish: tags the wish with whichever properties tab is active right now
 window.npanelWish = function(){
@@ -868,6 +1326,8 @@ function syncPanel(obj){
   const ix=obj.userData.ix; g('np-ix').value=ix?ix.fx:''; g('np-ixr').value=ix?ix.r:3; g('np-ixr-v').textContent=(ix?ix.r:3).toFixed(1);
   g('np-tx').value=obj.userData.tx?obj.userData.tx.fx:'';
   syncMatPanel(obj);
+  if(window.syncAudioPanel) syncAudioPanel(obj);
+  if(window.syncVideoPanel) syncVideoPanel(obj);
 }
 // every material under a selection (a mesh, or a group / imported model with many meshes)
 function eachMaterial(obj, fn){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(fn); } }); }
@@ -878,15 +1338,38 @@ function syncMatPanel(obj){
   g('np-matgrp').style.display = (mat&&mat.color) ? 'block' : 'none';
   if (!mat||!mat.color) return;
   g('np-color').value = '#'+mat.color.getHexString();
-  const num=(id,vid,v)=>{ g(id).value=v; g(vid).textContent=(+v).toFixed(2); };
+  const num=(id,vid,v,dp)=>{ const e=g(id); if(e)e.value=v; const s=g(vid); if(s)s.textContent=(+v).toFixed(dp==null?2:dp); };
   num('np-rough','np-rough-v', mat.roughness!=null?mat.roughness:1);
   num('np-metal','np-metal-v', mat.metalness!=null?mat.metalness:0);
+  num('np-ior','np-ior-v', mat.ior!=null?mat.ior:1.5);
+  num('np-norm','np-norm-v', (mat.normalScale&&mat.normalScale.x!=null)?mat.normalScale.x:1);
+  num('np-aoi','np-aoi-v', mat.aoMapIntensity!=null?mat.aoMapIntensity:1);
+  num('np-disp','np-disp-v', mat.displacementScale!=null?mat.displacementScale:0);
   num('np-opac','np-opac-v', mat.opacity!=null?mat.opacity:1);
   num('np-emisi','np-emisi-v', mat.emissiveIntensity!=null?mat.emissiveIntensity:1);
+  num('np-transm','np-transm-v', mat.transmission!=null?mat.transmission:0);
+  num('np-coat','np-coat-v', mat.clearcoat!=null?mat.clearcoat:0);
+  num('np-coatr','np-coatr-v', mat.clearcoatRoughness!=null?mat.clearcoatRoughness:0);
+  num('np-sheen','np-sheen-v', mat.sheen!=null?mat.sheen:0);
   g('np-emis').value = mat.emissive ? '#'+mat.emissive.getHexString() : '#000000';
+  if(g('np-double')) g('np-double').checked = mat.side===THREE.DoubleSide;
   g('np-flat').checked = !!mat.flatShading;
   g('np-wire').checked = !!mat.wireframe;
+  if(g('np-alphamode')) g('np-alphamode').value = mat.transparent ? 'blend' : (mat.alphaTest>0 ? 'mask' : 'opaque');
+  if(g('np-blend')) g('np-blend').value = (mat.blending===THREE.AdditiveBlending)?'additive':(mat.blending===THREE.MultiplyBlending)?'multiply':'normal';
+  // green-tint the channels that already carry a texture (from a GLB/FBX import or a pick)
+  document.querySelectorAll('#tab-material .mapbtn').forEach(b=>{ const ch=b.dataset.map; b.classList.toggle('has', !!mat[ch]); });
 }
+// Advanced Principled params (transmission/clearcoat/sheen/ior) only exist on
+// MeshPhysicalMaterial. Upgrade a mesh's material in place (copying everything)
+// so a shape created as MeshStandardMaterial gains the full param set on demand.
+function ensurePhysical(obj){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.material){
+  // Physical.copy() assumes a Physical SOURCE (reads clearcoatNormalScale etc.),
+  // so copying from a Standard material throws. Copy only the Standard props into
+  // a fresh Physical material; physical extras keep their defaults.
+  const up=m=>{ if(m.isMeshPhysicalMaterial)return m; const p=new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.needsUpdate=true; return p; };
+  c.material = Array.isArray(c.material)?c.material.map(up):up(c.material); } }); }
+function eachPhysical(obj, fn){ ensurePhysical(obj); eachMaterial(obj, m=>{ if(m.isMeshPhysicalMaterial) fn(m); }); }
 function bindPanel(){
   const on=(id,fn)=>document.getElementById(id).addEventListener('input',e=>{ if(!selected)return; fn(parseFloat(e.target.value)||0); try{MP.live(selected);}catch(_){} });
   on('np-px',v=>selected.position.x=v); on('np-py',v=>selected.position.y=v); on('np-pz',v=>selected.position.z=v);
@@ -932,6 +1415,27 @@ function bindPanel(){
   g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
   g('np-flat').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
   g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
+  // ── Full Principled BSDF params (Phase A) ──
+  g('np-ior').addEventListener('input',e=>{ const v=+e.target.value; showv('np-ior-v',v); eachMaterial(selected,m=>{ if('ior'in m)m.ior=v; }); mlive(); });
+  g('np-norm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-norm-v',v); eachMaterial(selected,m=>{ if(m.normalScale)m.normalScale.set(v,v); }); mlive(); });
+  g('np-aoi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-aoi-v',v); eachMaterial(selected,m=>{ if('aoMapIntensity'in m)m.aoMapIntensity=v; }); mlive(); });
+  g('np-disp').addEventListener('input',e=>{ const v=+e.target.value; showv('np-disp-v',v); eachMaterial(selected,m=>{ if('displacementScale'in m)m.displacementScale=v; }); mlive(); });
+  g('np-double').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.side=e.target.checked?THREE.DoubleSide:THREE.FrontSide; m.needsUpdate=true; }); mlive(); });
+  g('np-alphamode').addEventListener('change',e=>{ const mode=e.target.value; eachMaterial(selected,m=>{
+    if(mode==='opaque'){ m.transparent=false; m.alphaTest=0; } else if(mode==='blend'){ m.transparent=true; m.alphaTest=0; } else { m.transparent=false; m.alphaTest=0.5; } m.needsUpdate=true; }); mlive(); });
+  // Mix / blend mode (C2) — works on any material incl. video-textured objects (screen glow, multiply)
+  const _MMB={normal:THREE.NormalBlending, additive:THREE.AdditiveBlending, multiply:THREE.MultiplyBlending};
+  g('np-blend').addEventListener('change',e=>{ const b=_MMB[e.target.value]||THREE.NormalBlending; eachMaterial(selected,m=>{ m.blending=b; if(e.target.value!=='normal')m.transparent=true; m.needsUpdate=true; }); mlive(); if(window.__autoSaveScene)__autoSaveScene(); });
+  // advanced (Physical-only) — upgrade the material on demand so they take effect
+  g('np-transm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-transm-v',v); eachPhysical(selected,m=>{ m.transmission=v; }); mlive(); });
+  g('np-coat').addEventListener('input',e=>{ const v=+e.target.value; showv('np-coat-v',v); eachPhysical(selected,m=>{ m.clearcoat=v; }); mlive(); });
+  g('np-coatr').addEventListener('input',e=>{ const v=+e.target.value; showv('np-coatr-v',v); eachPhysical(selected,m=>{ m.clearcoatRoughness=v; }); mlive(); });
+  g('np-sheen').addEventListener('input',e=>{ const v=+e.target.value; showv('np-sheen-v',v); eachPhysical(selected,m=>{ m.sheen=v; if(m.sheenColor)m.sheenColor.set('#ffffff'); }); mlive(); });
+  // ── Texture-map slots (Phase B): each 🖼 button opens the picker for its channel ──
+  document.querySelectorAll('#tab-material .mapbtn').forEach(b=>{
+    b.addEventListener('click',()=>{ if(!selected){toast('select an object first');return;} openMatPick(b.dataset.map); });
+    b.addEventListener('contextmenu',e=>{ e.preventDefault(); if(!selected){toast('select an object first');return;} showMapMenu(e, b.dataset.map); });   // 🖱 copy/paste/link/clear
+  });
 }
 
 // ─── Outliner (Blender-style: type icons · double-click rename · 👁 visibility) ──
@@ -944,23 +1448,50 @@ function startRename(o,nmSpan){
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter')commit(); if(e.key==='Escape')rebuildOutliner(); e.stopPropagation(); });
   inp.addEventListener('blur',commit);
 }
+// Which sub-nodes of an object are worth showing in the tree (meshes, groups,
+// bones, lights, cameras — the meaningful pieces of an imported model).
+const __outExp = new Set();   // uuids of expanded nodes (collapsed by default)
+function outlinerChildren(o){
+  return (o.children||[]).filter(c=> c && c.isObject3D &&
+    (c.isMesh||c.isGroup||c.isBone||c.isLight||c.isCamera||(c.children&&c.children.length)) );
+}
+function nodeIco(o){ if(o.isMesh)return'△'; if(o.isBone)return'🦴'; if(o.isLight)return'💡'; if(o.isCamera)return'🎥'; if(o.isGroup||(o.children&&o.children.length))return'📁'; return'◈'; }
 function rebuildOutliner(){
   const box = document.getElementById('outliner-rows');
-  const kids = editRoot.children;
-  if (!kids.length){ box.innerHTML='<div class="empty">empty scene — Shift+A to add</div>'; return; }
   box.innerHTML='';
-  kids.forEach(o=>{
-    const row=document.createElement('div'); row.className='row'; row.dataset.uid=o.uuid;
-    const ico=document.createElement('span'); ico.className='ico'; ico.textContent=icoFor(o);
-    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=o.name||'object'; nm.title='double-click to rename';
+  // pinned Percy row — a presence (not editable/exportable); select to move, eye to hide
+  if(window.__percy){ const p=window.__percy;
+    const row=document.createElement('div'); row.className='row'; row.dataset.uid=p.uuid; row.style.paddingLeft='6px';
+    const car=document.createElement('span'); car.className='caret';
+    const ico=document.createElement('span'); ico.className='ico'; ico.textContent='🐝';
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent='Percy'; nm.title='select to move · eye to hide';
+    const eye=document.createElement('span'); eye.className='eye'+(p.visible?'':' off'); eye.textContent=p.visible?'👁':'🚫';
+    eye.addEventListener('click',e=>{ e.stopPropagation(); p.visible=!p.visible; rebuildOutliner(); });
+    row.addEventListener('click',()=>select(p));
+    row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(eye); box.appendChild(row);
+  }
+  const kids = editRoot.children;
+  if (!kids.length){ if(!window.__percy) box.innerHTML='<div class="empty">empty scene — Shift+A to add</div>'; markOutliner(); return; }
+  let rowBudget = 3000;   // guard against a pathological deep model exploding the DOM
+  const addRow=(o, depth)=>{
+    if(rowBudget-- <= 0) return;
+    const subs = outlinerChildren(o);
+    const row=document.createElement('div'); row.className='row'+(depth?' child':''); row.dataset.uid=o.uuid; row.style.paddingLeft=(6+depth*13)+'px';
+    const car=document.createElement('span'); car.className='caret';
+    if(subs.length){ const open=__outExp.has(o.uuid); car.textContent=open?'▾':'▸'; car.title=open?'collapse':'expand children';
+      car.addEventListener('click',e=>{ e.stopPropagation(); if(__outExp.has(o.uuid))__outExp.delete(o.uuid); else __outExp.add(o.uuid); rebuildOutliner(); }); }
+    const ico=document.createElement('span'); ico.className='ico'; ico.textContent= depth===0 ? icoFor(o) : nodeIco(o);
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=o.name||nodeIco(o)+' node'; nm.title='click to select · double-click to rename';
     const eye=document.createElement('span'); eye.className='eye'+(o.visible?'':' off'); eye.textContent=o.visible?'👁':'🚫';
     eye.title='show/hide (your view only)';
     eye.addEventListener('click',e=>{ e.stopPropagation(); o.visible=!o.visible; rebuildOutliner(); });
     row.addEventListener('click',()=>select(o));
     nm.addEventListener('dblclick',e=>{ e.stopPropagation(); startRename(o,nm); });
-    row.appendChild(ico); row.appendChild(nm); row.appendChild(eye);
+    row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(eye);
     box.appendChild(row);
-  });
+    if(subs.length && __outExp.has(o.uuid)) subs.forEach(c=>addRow(c, depth+1));
+  };
+  kids.forEach(o=>addRow(o,0));
   markOutliner();
 }
 function markOutliner(){
@@ -1078,10 +1609,16 @@ window.inviteLink = function(){
 // normal MP op paths — so a spawned ball appears for every co-builder and persists.
 function ballObjects(){
   return editRoot.children.filter(o=>o.userData.kind).slice(0,400).map(o=>{
-    const m=firstMaterial(o); const out={ prim:o.userData.kind, name:o.name,
+    const out={ prim:o.userData.kind, name:o.name,
       p:[+o.position.x.toFixed(3),+o.position.y.toFixed(3),+o.position.z.toFixed(3)],
       r:[+o.rotation.x.toFixed(3),+o.rotation.y.toFixed(3),+o.rotation.z.toFixed(3)],
       s:[+o.scale.x.toFixed(3),+o.scale.y.toFixed(3),+o.scale.z.toFixed(3)] };
+    if(o.userData.mediaKind){   // 🖼 media object — seal its source (+ audio settings), not primitive fields
+      out.media={ k:o.userData.mediaKind, url:o.userData.mediaUrl, name:o.userData.mediaName };
+      if(o.userData.audio)out.audio=o.userData.audio;
+      if(o.userData.video)out.video=o.userData.video;
+      if(o.userData.by)out.by=o.userData.by; return out; }
+    const m=firstMaterial(o);
     if(m){ if(m.color)out.color='#'+m.color.getHexString(); if(m.roughness!=null)out.rough=+m.roughness.toFixed(3);
       if(m.metalness!=null)out.metal=+m.metalness.toFixed(3); if(m.opacity!=null&&m.opacity<1)out.opac=+m.opacity.toFixed(3);
       if(m.emissive&&m.emissive.getHex())out.emis='#'+m.emissive.getHexString(); if(m.emissiveIntensity!=null&&m.emissiveIntensity!==1)out.emisI=+m.emissiveIntensity.toFixed(2); }
@@ -1090,6 +1627,8 @@ function ballObjects(){
     if(o.userData.clip)out.clip=o.userData.clip;
     if(o.userData.tx)out.tx=o.userData.tx;
     if(o.userData.by)out.by=o.userData.by;
+    if(o.userData._hasMaps){ const mp=collectMaps(o); if(mp)out.maps=mp; }   // 🖼 sealed textures
+    const vc=collectVColors(o); if(vc)out.vcol=vc;                            // 🖌 sealed vertex paint
     return out; });
 }
 function worldSnapshot(){ const g=id=>document.getElementById(id); return {
@@ -1118,8 +1657,50 @@ window.saveBall = function(){
     return Identikey.sign('inventory-save').then(sg=>{ if(!sg){toast('🔑 sign failed');return;}
       return fetch('/api/inventory',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({pub:sg.pub,name:sg.name,ts:sg.ts,sig:sg.sig,ball:ball})}).then(r=>r.json()); });
-  }).then(j=>{ if(j&&j.success){ toast('🔮 "'+ball.name+'" is in your catalogue ('+j.count+')'); if(document.getElementById('invpanel').classList.contains('show'))loadInventory(); }
+  }).then(j=>{ if(j&&j.success){ toast('🔮 "'+ball.name+'" is in your catalogue ('+j.count+')'); if(document.getElementById('invpanel').classList.contains('show'))loadInventory(); sealRealDreamBall(ball); }
     else if(j) toast('save failed: '+(j.error||'?')); }).catch(()=>toast('save failed (network)'));
+};
+// ─── DreamBall Forge (2026-07-12) ──────────────────────────────────────────
+// Seal a composition as a REAL protocol DreamBall — a signed .jelly minted by
+// jelly-server, carrying the WHOLE composition (objects + world + time +
+// interact layers) as its content. This is additive to the browser catalogue
+// above: the catalogue is your personal shelf; this is the sovereign,
+// verifiable object a scape can walk into. If jelly-server is offline the
+// catalogue save still succeeded, so this is best-effort and never blocks.
+function sealRealDreamBall(ball){
+  try{
+    var scn=(typeof sceneId!=='undefined')?sceneId:null;
+    fetch('/api/forge/dreamball',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ scene_id:scn, name:ball.name, type:'relic', composition:ball })})
+      .then(r=>r.json()).then(j=>{
+        if(j&&j.success&&j.fingerprint){
+          window.__lastDreamBall=j.fingerprint;
+          toast('🔮 sealed as DreamBall '+j.fingerprint.slice(0,10)+'… — signed ✓ ('+(j.objects||0)+' obj)');
+        }
+      }).catch(()=>{ /* jelly-server offline — personal catalogue already saved */ });
+  }catch(e){}
+}
+// A loaded scene that is ALREADY a DreamBall: surface its signed identity and
+// verify the Ed25519 signature live, so the Forge shows scenes as the sovereign
+// objects they are.
+function announceDreamBall(fp){
+  try{
+    window.__lastDreamBall=fp;
+    var badge=document.getElementById('scene-name');
+    fetch('/api/forge/dreamball/'+fp+'/verify').then(r=>r.json()).then(v=>{
+      var ok=v&&v.ok;
+      toast('🔮 this scene is DreamBall '+fp.slice(0,10)+'… '+(ok?'— signature verified ✓':'— unverified'));
+      if(badge) badge.title='DreamBall '+fp+(ok?' (verified ✓)':'');
+    }).catch(()=>toast('🔮 this scene is DreamBall '+fp.slice(0,10)+'…'));
+  }catch(e){}
+}
+// Spawn a saved DreamBall's composition straight from its fingerprint (rehydrate
+// from the signed object, not the browser shelf) — the seam scapes use to walk
+// a DreamBall into a world.
+window.spawnDreamBall = function(fp){
+  fetch('/api/forge/dreamball/'+encodeURIComponent(fp)+'/composition').then(r=>r.json()).then(j=>{
+    if(j&&j.composition) spawnBall(j.composition); else toast('DreamBall has no composition');
+  }).catch(()=>toast('could not fetch DreamBall'));
 };
 window.toggleInventory = function(){ const el=document.getElementById('invpanel'); el.classList.toggle('show'); if(el.classList.contains('show'))loadInventory(); };
 function loadInventory(){
@@ -1144,6 +1725,11 @@ function spawnBall(ball){
   const anchor=controls.target.clone(); anchor.y=Math.max(0,anchor.y);
   const spawned=[];
   objs.forEach(a=>{ try{
+    if(a.media && window.__forgeMedia){   // 🖼 sealed media — rebuild from its source + broadcast
+      const mp=[anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0)];
+      window.__forgeMedia.build({ k:a.media.k, url:a.media.url, name:a.media.name, p:mp, r:a.r, s:a.s, audio:a.audio, video:a.video }, function(o){
+        o.userData.by=a.by||myWt1||null; register(o, a.media.name||'media'); if(window.__mp&&window.__mp.add)window.__mp.add(o); spawned.push(o); });
+      return; }
     const kind=PRIM[a.prim]?a.prim:'cube'; const o=PRIM[kind](); o.userData.kind=kind; if(a.name)o.name=a.name;
     o.position.set(anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0));
     if(a.r)o.rotation.set(a.r[0],a.r[1],a.r[2]); if(a.s)o.scale.set(a.s[0],a.s[1],a.s[2]);
@@ -1156,11 +1742,14 @@ function spawnBall(ball){
     if(a.tx&&a.tx.fx){ o.userData.tx={fx:a.tx.fx}; o.userData._txBaseS=o.scale.x||1; }
     o.userData.by = a.by || myWt1 || null;   // 🪪 keep original author, else the spawner
     register(o,kind); MP.add(o); spawned.push(o);
+    if(a.maps)applyMapsToObj(o,a.maps); if(a.vcol)applyVColorsToObj(o,a.vcol);   // 🖼🖌 restore sealed textures + vertex paint
   }catch(e){} });
   if(spawned.length){
     pushCmd({ undo:()=>spawned.forEach(o=>{MP.remove(o);sceneRemove(o);}), redo:()=>spawned.forEach(o=>{sceneAdd(o);MP.add(o);}) });
-    // offer the ball's world look (local only — never force a co-builder's viewport)
-    if(ball.layers.world&&confirm('Adopt this ball\'s world look (background, light, bloom)?'))applyWorld(ball.layers.world);
+    // adopt the ball's world look (local only — never force a co-builder's viewport).
+    // Non-blocking: a confirm() modal freezes the whole app, so we apply it and
+    // just announce it (it's part of the sealed scene, and it's local anyway).
+    if(ball.layers.world && Object.keys(ball.layers.world).length){ applyWorld(ball.layers.world); toast('🌍 adopted the world look'); }
     toast('🔮 "'+(ball.name||'ball')+'" opened — '+spawned.length+' objects, everyone sees it');
   }
   updateInfo();
@@ -1246,6 +1835,14 @@ function copilotCompose(a){ const kind=(a.kind==='stairs'||a.kind==='arch')?a.ki
     o.position.set(x,y,z); if(a.color)eachMaterial(o,m=>{ if(m.color)m.color.set(a.color); });
     register(o,kind); pushCmd({undo:()=>{MP.remove(o);sceneRemove(o);},redo:()=>{sceneAdd(o);MP.add(o);}}); MP.add(o); made++; }
   return made; }
+// anim — make an object move (spin/bob/pulse/none). Reuses the EXACT path the Properties panel's
+// Motion dropdown uses (userData.anim {k,s} + baseY, ballspawn.animApply runs it every frame), so a
+// copilot-set animation plays + MP-syncs + persists identically to a hand-set one.
+function copilotAnim(a){ const list=(a.target==='all')?editRoot.children.slice():[editRoot.children[+a.target]].filter(Boolean); if(!list.length)return 0;
+  const k=(['spin','bob','pulse'].indexOf(a.kind)>=0)?a.kind:null; const sp=Math.max(0.2,Math.min(4,+a.speed||1));
+  list.forEach(o=>{ if(k){ o.userData.anim={k:k,s:sp}; o.userData.baseY=o.position.y; } else { o.userData.anim=null; }
+    try{MP.update(o);}catch(_){} if(selected===o&&window.syncPanel)syncPanel(o); });
+  return list.length; }
 function applyActions(actions){ let added=null, n=0; const cap=(copHarness&&copHarness.caps)||{}; (actions||[]).forEach(a=>{ try{
     if(a.op==='add'){ if(cap.add===false)return; added=copilotAdd(a); n++; }
     else if(a.op==='material'){ if(cap.material===false)return; copilotMat(a); n++; }
@@ -1255,6 +1852,7 @@ function applyActions(actions){ let added=null, n=0; const cap=(copHarness&&copH
     else if(a.op==='look'){ if(cap.look===false)return; copilotLook(a); n++; }
     else if(a.op==='wish'){ if(cap.wish===false){ toast('🔒 self-upgrade off — enable in ✎'); return; } copilotWishAction(a); n++; }
     else if(a.op==='compose'){ if(cap.compose===false)return; const made=copilotCompose(a); if(made)n+=made; }
+    else if(a.op==='anim'){ if(cap.transform===false)return; if(copilotAnim(a))n++; }
     else if(a.op==='delete'){ if(cap.delete===false)return; copilotDel(a); n++; }
     else if(a.op==='clear'){ if(cap.clear===false){ toast('🔒 clear is off — enable it in ✎'); return; } editRoot.children.slice().forEach(o=>{ MP.remove(o); sceneRemove(o); }); n++; }
     else if(a.op==='ui'){ if(cap.ui===false)return; if(a.panel==='copilot'){} else if(a.panel==='outliner'){} else if(['object','material','world'].indexOf(a.panel)>=0){ document.getElementById('npanel').style.display='flex'; window.propsTab&&propsTab(a.panel); } n++; }
@@ -1370,7 +1968,7 @@ window.copilotSend = function(){ const inp=document.getElementById('cop-input');
     .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
 
 // ── reusable: any panel becomes grabbable by a header handle (the "stroke layer") ──
-const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish';
+const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish,.np-btn';
 function makeDraggable(elId, handleId){ const el=document.getElementById(elId), grab=document.getElementById(handleId); if(!el||!grab)return;
   let dx=0,dy=0,drag=false;
   grab.addEventListener('pointerdown',e=>{ if(e.target.closest(RESERVED_HANDLE_CLICKS))return; drag=true; const r=el.getBoundingClientRect();
@@ -1378,7 +1976,13 @@ function makeDraggable(elId, handleId){ const el=document.getElementById(elId), 
   grab.addEventListener('pointermove',e=>{ if(!drag)return; el.style.left=Math.max(0,Math.min(innerWidth-60,e.clientX-dx))+'px'; el.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px'; });
   grab.addEventListener('pointerup',()=>{drag=false;}); }
 makeDraggable('copilot','cop-grab'); makeDraggable('invpanel','inv-grab'); makeDraggable('percypanel','pcy-grab');
-makeDraggable('outliner','out-grab'); makeDraggable('npanel','npanel-grab');
+makeDraggable('outliner','out-grab'); makeDraggable('npanel','npanel-bar');
+// properties panel: minimize (collapse to header) / maximize (taller+wider)
+window.npanelMin = function(){ const el=document.getElementById('npanel'); el.classList.remove('max'); el.classList.toggle('min');
+  const b=document.getElementById('np-minbtn'); if(b)b.textContent=el.classList.contains('min')?'▣':'–'; };
+window.npanelMax = function(){ const el=document.getElementById('npanel'); el.classList.remove('min');
+  const mb=document.getElementById('np-minbtn'); if(mb)mb.textContent='–'; el.classList.toggle('max');
+  const b=document.getElementById('np-maxbtn'); if(b)b.textContent=el.classList.contains('max')?'❐':'▢'; };
 
 // ── resize any panel from its edge — hover near a border shows the .rz-hover stroke + a resize
 // cursor, drag from there to resize (repositioning left/top too when dragging the near edge) ──
@@ -1640,17 +2244,21 @@ if (sceneId){
   let sceneMeta=null;
   const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
   fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
-    sceneMeta=meta; const c=[]; if(meta&&(meta.url||meta.glb_url))c.push(meta.url||meta.glb_url);
+    sceneMeta=meta; if(meta&&meta.loading_words)toast('✨ '+meta.loading_words);   // the scene's custom transition words
+    if(meta&&meta.fx&&window.__applyFX){ window.__applyFX(meta.fx); toast('🎥 scene look restored'); }   // saved camera-FX
+    const c=[]; if(meta&&(meta.url||meta.glb_url))c.push(meta.url||meta.glb_url);
     c.push('/scenes/'+sceneId+'.glb','/scenes/'+sceneId+'/scene.glb'); return tryLoad([...new Set(c)]);
   }).then(gltf=>{
     const model=gltf.scene; model.userData.imported=true;
     const box=new THREE.Box3().setFromObject(model); const ctr=box.getCenter(new THREE.Vector3()); model.position.sub(ctr);
+    if(gltf.animations&&gltf.animations.length&&window.__forgePlayClips){ window.__forgePlayClips(model,gltf.animations); toast('🎞 '+gltf.animations.length+' animation'+(gltf.animations.length>1?'s':'')+' playing'); }
     register(model, (sceneMeta&&sceneMeta.name)||'Imported'); select(null); frameAll();
     const data=sceneMeta||{};
     document.getElementById('scene-name').textContent=data.name||sceneId;
     document.getElementById('info-name').textContent=data.name||sceneId;
     document.getElementById('info-size').textContent=(typeof data.size==='number')?(data.size/1048576).toFixed(1)+' MB':((data.stats&&data.stats.size)||'—');
     toast('Scene forged ⚒️ — now editable');
+    if(data.dreamball_id) announceDreamBall(data.dreamball_id);   // 🔮 this scene is a signed DreamBall
   }).catch(err=>{ toast('scene didn’t load ('+(err&&err.message||err)+') — empty editor ready'); });
 } else {
   toast('⚒️ empty forge — Shift+A to add, G/R/S to transform');
@@ -1701,7 +2309,11 @@ var MP = (function(){
     if(!el) return; if(!ready){ el.textContent='offline'; box&&box.classList.remove('live'); return; }
     el.innerHTML = n ? ('<b>'+(n+1)+'</b> building') : 'solo · share the link'; box&&box.classList.toggle('live', n>0); }
   function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
-  function ser(obj){ const m=firstMaterial(obj); return { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj', prim:obj.userData.kind||'cube', name:obj.name,
+  function ser(obj){ const isMedia=!!obj.userData.mediaKind; const m=isMedia?null:firstMaterial(obj); return { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj', prim:obj.userData.kind||'cube', name:obj.name,
+    media: isMedia ? { k:obj.userData.mediaKind, url:obj.userData.mediaUrl, name:obj.userData.mediaName } : null,
+    audio: obj.userData.audio || null,
+    video: obj.userData.video || null,
+    maps: obj.userData._hasMaps ? collectMaps(obj) : null,
     p:[+obj.position.x.toFixed(4),+obj.position.y.toFixed(4),+obj.position.z.toFixed(4)],
     r:[+obj.rotation.x.toFixed(4),+obj.rotation.y.toFixed(4),+obj.rotation.z.toFixed(4)],
     s:[+obj.scale.x.toFixed(4),+obj.scale.y.toFixed(4),+obj.scale.z.toFixed(4)],
@@ -1717,10 +2329,18 @@ var MP = (function(){
     if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
     if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
   function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.baseY=o.position.y; }
-  function applyAdd(od){ if(findByNet(od.id))return; const make=PRIM[od.prim]||PRIM.cube; const o=make();
+  function applyAdd(od){ if(findByNet(od.id))return;
+    if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
+      window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
+        o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
+        applying=true; register(o, 'media'); applying=false; });
+      return; }
+    const make=PRIM[od.prim]||PRIM.cube; const o=make();
     o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od); applyAnim(o,od);
-    applying=true; register(o, od.kind||'obj'); applying=false; }
-  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o); }
+    applying=true; register(o, od.kind||'obj'); applying=false;
+    if(od.maps) applyMapsToObj(o, od.maps); }   // 📡 teammate's textures
+  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o);
+    if(od.maps){ const sig=JSON.stringify(od.maps); if(o.userData._mapsSig!==sig) applyMapsToObj(o, od.maps); } }   // 📡 texture changed
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
     ws.onopen=function(){ send(Net.buildAuth((function(){try{return localStorage.getItem('vps_token');}catch(e){return null;}})())); };
@@ -1743,6 +2363,7 @@ var MP = (function(){
       else if(n.kind==='claim' && n.id!==myId){ showClaim(n.uuid, n.color, n.name); toast('✋ '+(n.name||'a builder')+' is editing'); }
       else if(n.kind==='release'){ clearClaim(n.uuid); }
       else if(n.kind==='claim-denied'){ toast('✋ that object is being edited by someone else'); }
+      else if(window.__voice){ window.__voice.handle(d); }   // 🎙 voice signaling (SDP/ICE) -> WebRTC voice mesh
     };
     ws.onclose=function(){ ready=false; roster(); if(Net.scheduleReconnect)Net.scheduleReconnect(connect); };
   }
@@ -1851,13 +2472,310 @@ window.__mp = MP;
   } else { vb.style.opacity='.6'; mb.style.opacity='.6'; }
 })();
 
-// ─── EAR suite (FC4) — the one audio mount: mixer, placeable sound-stones, viz, recorder ──
+// ─── EAR suite (FC4) + multiplayer streaming voice (2026-07-12) ──────────────
+// The one audio mount (mixer, sound-stones, viz, recorder) PLUS live voice.
+// Voice is the SAME lib/voice.js contract every scape uses — a WebRTC mesh over
+// the shared room WS. The forge is a co-edit space (builders, not placed
+// avatars), so voice is non-spatial (flat stereo): listener/peerPos return null.
+// Signaling rides MP.sendRaw; inbound is routed in ws.onmessage below.
 (function(){
   if (!window.EarSuite) return;
   const _lp=new THREE.Vector3(), _ld=new THREE.Vector3();
   const listener=()=>{ camera.getWorldPosition(_lp); camera.getWorldDirection(_ld); return { pos:{x:_lp.x,y:_lp.y,z:_lp.z}, dir:{x:_ld.x,y:_ld.y,z:_ld.z} }; };
+
+  // capability probe + voice mount
+  var CAPS = { mic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc: !!window.RTCPeerConnection };
+  var voice = window.Voice ? Voice.mount({ caps:CAPS, toast:toast,
+    send:(o)=>{ try{ MP.sendRaw(o); }catch(_){} },
+    listener:()=>null, peerPos:()=>null }) : null;
+  window.__voice = voice;
+  window.forgeVoiceToggle = function(btn){ if(voice) voice.toggle(btn||document.getElementById('btn-voice')); else toast('🎙 voice unsupported on this browser'); };
+
   window.__suite = EarSuite.mount(THREE, { scape: MP.scape ? MP.scape() : 'forge-lobby', name: MP.name ? MP.name() : 'builder',
-    toast: toast, roomPreset: 'dry', scene: ()=>scene, voice: ()=>null, send: (o)=>{ try{ MP.sendRaw(o); }catch(_){} }, listener: listener });
+    toast: toast, roomPreset: 'dry', scene: ()=>scene, voice: ()=>voice, send: (o)=>{ try{ MP.sendRaw(o); }catch(_){} }, listener: listener });
+
+  // 🎙 ON BY DEFAULT for multiplayer streaming audio. Browsers require a user
+  // gesture to open the mic, so we auto-enable on the builder's FIRST gesture in
+  // the forge (their first click) — one-shot; the 🎙 button then mutes/unmutes.
+  var voiceStarted = false;
+  function autoVoice(){
+    if (voiceStarted || !voice || !CAPS.mic || !CAPS.rtc) return;
+    voiceStarted = true;
+    setTimeout(function(){ try{ voice.toggle(document.getElementById('btn-voice')); }catch(_){} }, 250);
+  }
+  if (CAPS.mic && CAPS.rtc){
+    window.addEventListener('pointerdown', autoVoice, { once:true, capture:true });
+    toast('🎙 multiplayer voice ready — mic turns on when you start building');
+  } else {
+    toast('🎙 no mic / WebRTC on this browser — building in silence (presence only)');
+  }
+
+  // reflect voice state on the 🎙 button (no CSS dependency — inline style)
+  setInterval(function(){ var b=document.getElementById('btn-voice'); if(!b) return;
+    var on = !!(voice && voice.isOn && voice.isOn());
+    b.style.color = on ? '#37e06a' : ''; b.style.background = on ? 'rgba(55,224,106,.16)' : '';
+    b.title = on ? ('🎙 voice ON — '+((voice.links && voice.links())||0)+' linked · click to mute')
+                 : (CAPS.mic ? '🎙 click to talk (auto-on when you build)' : '🎙 no mic'); }, 1000);
+})();
+
+// ─── Texture-map picker (Phase B) — assign an image to a material channel ──
+// Each 🖼 button in the Material tab opens this: pick an image from the Content
+// Browser library (or upload one) and it's loaded + assigned to that channel with
+// the right colour-space (sRGB for base-colour/emission, linear for data maps)
+// and flags (alpha→transparent, AO→uv2). Works on any MeshStandard/Physical.
+let __matPickChannel = null;
+const __MAT_LABEL = { map:'Base Color', metalnessMap:'Metallic', roughnessMap:'Roughness', normalMap:'Normal', aoMap:'Ambient Occlusion', displacementMap:'Displacement', emissiveMap:'Emission', alphaMap:'Alpha' };
+window.openMatPick = function(channel){
+  __matPickChannel = channel;
+  document.getElementById('matpick').classList.add('show');
+  document.getElementById('mp-title').textContent = 'Texture → '+(__MAT_LABEL[channel]||channel);
+  document.getElementById('mp-chan').textContent = channel;
+  const grid=document.getElementById('mp-grid'); grid.innerHTML='<div style="color:#6e7681;font-size:11px;padding:16px">loading media…</div>';
+  fetch('/api/forge/media').then(r=>r.json()).then(j=>{
+    const items=((j&&j.items)||[]).filter(a=>a.kind==='image'||a.kind==='env'||a.kind==='video');   // 🎬 videos = animated textures
+    if(!items.length){ grid.innerHTML='<div style="color:#6e7681;font-size:11px;padding:16px">no media yet — ⬆ Upload one</div>'; return; }
+    grid.innerHTML='';
+    items.forEach(a=>{ const card=document.createElement('div'); card.className='mp-card'; card.title=a.name+' ('+a.kind+')';
+      let thumb;
+      if(a.kind==='video'){ thumb=document.createElement('video'); thumb.src=a.url; thumb.muted=true; thumb.preload='metadata'; thumb.playsInline=true; thumb.crossOrigin='anonymous'; thumb.addEventListener('loadeddata',()=>{ try{ thumb.currentTime=Math.min(1,(thumb.duration||2)*0.2); }catch(_){} }); }
+      else { thumb=document.createElement('img'); thumb.src=a.url; thumb.loading='lazy'; }
+      const nm=document.createElement('span'); nm.textContent=(a.kind==='video'?'🎬 ':'')+a.name;
+      card.appendChild(thumb); card.appendChild(nm);
+      card.onclick=()=>{ applyMatTexture(channel, a.url, a.kind==='video'); closeMatPick(); };
+      grid.appendChild(card); });
+  }).catch(()=>{ grid.innerHTML='<div style="color:#6e7681;font-size:11px;padding:16px">library unreachable</div>'; });
+};
+window.closeMatPick = function(){ document.getElementById('matpick').classList.remove('show'); };
+window.clearMatMap = function(){ if(!selected||!__matPickChannel) return; const ch=__matPickChannel;
+  eachMaterial(selected,m=>{ if(m[ch]!==undefined){ m[ch]=null; if(ch==='alphaMap')m.transparent=(m.opacity<1); m.needsUpdate=true; } });
+  toast('cleared '+ch); syncPanel(selected); try{MP.live(selected);}catch(_){} closeMatPick(); };
+// apply a texture (image OR video) to a channel on a GIVEN object (Phase D: reusable
+// so MP-apply + DreamBall-rehydrate can restore textures, not just the selected obj).
+function applyMatTextureToObj(o, channel, url, isVideo, quiet){
+  if(!o) return;
+  const onTex=(tex)=>{
+    tex.colorSpace = (channel==='map'||channel==='emissiveMap') ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    o.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>{
+      m[channel]=tex;
+      if(channel==='alphaMap') m.transparent=true;
+      if(channel==='aoMap'&&c.geometry&&c.geometry.attributes.uv&&!c.geometry.attributes.uv2) c.geometry.setAttribute('uv2', c.geometry.attributes.uv);
+      m.needsUpdate=true;
+    });
+      c.userData.maps=c.userData.maps||{}; c.userData.maps[channel]={url:url, video:!!isVideo};
+    } });
+    o.userData._hasMaps=true;
+    if(!quiet){ toast((isVideo?'🎬 animated ':'🖼 ')+(__MAT_LABEL[channel]||channel)+' map applied'); if(selected===o)syncPanel(o); try{MP.live(o);}catch(_){} autoSaveScene(); }
+  };
+  if(isVideo || /\.(mp4|webm|mov)$/i.test(url)){
+    const vid=document.createElement('video'); vid.src=url; vid.crossOrigin='anonymous'; vid.loop=true; vid.muted=true; vid.playsInline=true; vid.play().catch(()=>{});
+    const t=new THREE.VideoTexture(vid); t.colorSpace=THREE.SRGBColorSpace; onTex(t);
+  } else {
+    new THREE.TextureLoader().load(url, onTex, undefined, ()=>{ if(!quiet)toast('✗ texture failed to load'); });
+  }
+}
+function applyMatTexture(channel, url, isVideo){ if(!selected) return; applyMatTextureToObj(selected, channel, url, isVideo, false); }
+// collect an object's texture maps (from it or its first mesh) for serialization
+function collectMaps(o){ let m=null; if(o) o.traverse(c=>{ if(!m&&c.isMesh&&c.userData.maps&&Object.keys(c.userData.maps).length) m=c.userData.maps; }); return m; }
+// re-apply a saved maps object to a rebuilt object (quiet — no toast/broadcast)
+function applyMapsToObj(o, maps){ if(!o||!maps) return; try{ Object.keys(maps).forEach(ch=>{ const mm=maps[ch]; if(mm&&mm.url) applyMatTextureToObj(o, ch, mm.url, !!mm.video, true); }); o.userData._mapsSig=JSON.stringify(maps); }catch(_){} }
+// vertex colours (Phase D) — captured only when painted + bounded (≤3000 verts) so the DreamBall stays small
+function collectVColors(o){ let r=null; if(o) o.traverse(c=>{ if(!r&&c.isMesh&&c.geometry&&c.geometry.attributes.color){ const a=c.geometry.attributes.color; if(a.count<=3000){ const arr=[]; for(let i=0;i<a.count*3;i++)arr.push(+a.array[i].toFixed(3)); r={n:a.count,c:arr}; } } }); return r; }
+function applyVColorsToObj(o, vc){ if(!o||!vc||!vc.c) return; o.traverse(c=>{ if(c.isMesh&&c.geometry&&c.geometry.attributes.position&&c.geometry.attributes.position.count===vc.n){ c.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(vc.c),3)); (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>{ m.vertexColors=true; if(m.color)m.color.setRGB(1,1,1); m.needsUpdate=true; }); } }); }
+// ─── Auto-save (debounced) — texture/visual/audio changes persist the scene look ──
+let __autoSaveT=null;
+function autoSaveScene(){
+  if(__autoSaveT) clearTimeout(__autoSaveT);
+  __autoSaveT=setTimeout(()=>{
+    try{ if(typeof collectFX==='function'){ const fx=collectFX(); localStorage.setItem('forge_fx',JSON.stringify(fx));
+      const sid=(typeof sceneId!=='undefined')?sceneId:null;
+      if(sid) fetch('/api/forge/scene/'+sid+'/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fx:fx})}).catch(()=>{}); } }catch(_){}
+    toast('✓ auto-saved');
+  }, 1200);
+}
+window.__autoSaveScene = autoSaveScene;
+
+// ─── Texture channel context menu (right-click a 🖼 slot) — copy/paste/link/clear ──
+let __copiedTex=null;
+function firstMeshMap(channel){ let r=null; if(selected)selected.traverse(c=>{ if(!r&&c.isMesh&&c.userData.maps&&c.userData.maps[channel])r=c.userData.maps[channel]; }); return r; }
+function clearChannel(channel){ if(!selected)return;
+  selected.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>{ if(m[channel]){ m[channel]=null; if(channel==='alphaMap')m.transparent=(m.opacity<1); m.needsUpdate=true; } }); if(c.userData.maps)delete c.userData.maps[channel]; } });
+  toast('cleared '+channel); syncPanel(selected); try{MP.live(selected);}catch(_){} autoSaveScene(); }
+function showMapMenu(e, channel){
+  document.querySelectorAll('.mapmenu').forEach(m=>m.remove());
+  const cur=firstMeshMap(channel);
+  const menu=document.createElement('div'); menu.className='mapmenu';
+  menu.style.cssText='position:fixed;z-index:500;background:#0d1117;border:1px solid #30363d;border-radius:9px;padding:5px;min-width:172px;box-shadow:0 12px 40px rgba(0,0,0,.6);font-size:12px;color:#c9d1d9';
+  const mi=(label,fn,dim)=>{ const d=document.createElement('div'); d.textContent=label; d.style.cssText='padding:7px 11px;border-radius:6px;opacity:'+(dim?'.35':'1')+';cursor:'+(dim?'default':'pointer');
+    if(!dim){ d.onmouseenter=()=>d.style.background='#161b22'; d.onmouseleave=()=>d.style.background=''; d.onclick=()=>{ try{fn();}catch(_){} menu.remove(); }; } menu.appendChild(d); };
+  const sep=()=>{ const s=document.createElement('div'); s.style.cssText='height:1px;background:#21262d;margin:4px 6px'; menu.appendChild(s); };
+  mi('📋 Copy '+(__MAT_LABEL[channel]||channel), ()=>{ __copiedTex=cur; toast('📋 copied '+channel); }, !cur);
+  mi('📥 Paste texture here', ()=>{ if(__copiedTex)applyMatTexture(channel,__copiedTex.url,__copiedTex.video); }, !__copiedTex);
+  mi('🔗 Link copied → this channel', ()=>{ if(__copiedTex)applyMatTexture(channel,__copiedTex.url,__copiedTex.video); }, !__copiedTex);
+  sep();
+  mi('🖼 Pick / replace…', ()=>openMatPick(channel));
+  mi('📁 Show in library', ()=>{ if(window.toggleAssets)toggleAssets(); });
+  mi('🗑 Clear channel', ()=>clearChannel(channel), !cur);
+  menu.style.left=Math.min(e.clientX, innerWidth-180)+'px'; menu.style.top=Math.min(e.clientY, innerHeight-240)+'px';
+  document.body.appendChild(menu);
+  setTimeout(()=>document.addEventListener('click',()=>menu.remove(),{once:true}),0);
+}
+window.showMapMenu = showMapMenu;
+
+(function(){ const f=document.getElementById('mp-file'); if(!f)return;
+  f.addEventListener('change',()=>{ const file=f.files&&f.files[0]; if(!file||!__matPickChannel)return; const ch=__matPickChannel;
+    const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+      toast('⬆ uploading '+file.name+'…');
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,mime:file.type||'',dataBase64:b64})})
+        .then(r=>r.json()).then(j=>{ if(j&&j.success){ applyMatTexture(ch, j.url); closeMatPick(); } else toast('upload failed'); }).catch(()=>toast('upload failed')); };
+    rd.readAsDataURL(file); f.value=''; });
+})();
+
+// ─── Content Browser (📁 Assets, 2026-07-12) — upload media, categorize, drag into scene ──
+// An Unreal-style asset library for the forge. Uploads via the existing
+// /api/public/upload, lists everything via /api/forge/media, sorts into folders
+// (3D / Images / Audio / Video / Skies), and spawns any asset into the LIVE scene
+// — which auto-registers it in the outliner. Models load via GLTFLoader, images
+// become textured planes, video becomes a VideoTexture plane, audio a play-marker.
+(function(){
+  const panel=document.getElementById('assetpanel'), grid=document.getElementById('ab-grid'),
+        tabsEl=document.getElementById('ab-tabs'), drop=document.getElementById('ab-drop'),
+        fileInput=document.getElementById('ab-file');
+  if(!panel) return;
+  const CATS=[['all','📦 All'],['model','🧊 3D'],['image','🖼 Images'],['audio','🔊 Audio'],['video','🎬 Video'],['env','🌄 Skies']];
+  const ICON={model:'🧊',image:'🖼',audio:'🔊',video:'🎬',env:'🌄'};
+  let filter='all', MEDIA=[];
+
+  window.toggleAssets=function(){ panel.classList.toggle('show'); if(panel.classList.contains('show')) loadMedia(); };
+
+  function renderTabs(){
+    const counts=MEDIA.reduce((m,a)=>{m[a.kind]=(m[a.kind]||0)+1;return m;},{});
+    tabsEl.innerHTML='';
+    CATS.forEach(([k,label])=>{ const n=k==='all'?MEDIA.length:(counts[k]||0);
+      const b=document.createElement('div'); b.className='ab-tab'+(filter===k?' on':''); b.textContent=label+(n?' '+n:'');
+      b.onclick=()=>{ filter=k; render(); }; tabsEl.appendChild(b); });
+  }
+  function render(){
+    renderTabs();
+    const list=MEDIA.filter(a=>filter==='all'||a.kind===filter);
+    if(!list.length){ grid.innerHTML='<div class="ab-empty">no '+(filter==='all'?'media':filter)+' yet — drop files below ⬇</div>'; return; }
+    grid.innerHTML='';
+    list.forEach(a=>{
+      const card=document.createElement('div'); card.className='ab-card'; card.draggable=true; card.title=a.name+' ('+a.kind+') — click or drag into the scene';
+      const th=document.createElement('div'); th.className='ab-thumb';
+      if(a.kind==='image'||a.kind==='env'){ const im=document.createElement('img'); im.src=a.url; im.loading='lazy'; th.appendChild(im); }
+      else if(a.kind==='video'){ const v=document.createElement('video'); v.src=a.url; v.muted=true; v.preload='metadata'; v.playsInline=true; v.crossOrigin='anonymous';
+        v.addEventListener('loadeddata',()=>{ try{ v.currentTime=Math.min(1.2,(v.duration||2)*0.2); }catch(_){} });   // seek in a bit → a real frame renders as the thumbnail
+        th.appendChild(v); }
+      else th.textContent=ICON[a.kind]||'📄';
+      const nm=document.createElement('div'); nm.className='ab-name'; nm.textContent=a.name;
+      const kk=document.createElement('div'); kk.className='ab-k'; kk.textContent=a.kind+' · '+(a.size>1e6?(a.size/1048576).toFixed(1)+'MB':Math.round(a.size/1024)+'KB');
+      card.appendChild(th); card.appendChild(nm); card.appendChild(kk);
+      card.onclick=()=>spawnAsset(a,null);
+      card.addEventListener('dragstart',e=>{ e.dataTransfer.setData('application/x-forge-asset', JSON.stringify(a)); e.dataTransfer.effectAllowed='copy'; });
+      grid.appendChild(card);
+    });
+  }
+  function loadMedia(){
+    grid.innerHTML='<div class="ab-empty">loading…</div>';
+    fetch('/api/forge/media').then(r=>r.json()).then(j=>{ MEDIA=(j&&j.items)||[]; render(); })
+      .catch(()=>{ grid.innerHTML='<div class="ab-empty">library unreachable</div>'; });
+  }
+
+  // ── upload (reuse the existing /api/public/upload; base64 JSON body) ──
+  function uploadFiles(files){
+    const arr=[...files]; if(!arr.length) return;
+    toast('⬆ uploading '+arr.length+' file'+(arr.length>1?'s':'')+'…');
+    let done=0;
+    arr.forEach(f=>{ const rd=new FileReader();
+      rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+        fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({name:f.name,mime:f.type||'',dataBase64:b64})})
+          .then(r=>r.json()).then(j=>{ done++; if(!j||!j.success) toast('✗ '+f.name+' — '+((j&&j.error)||'failed'));
+            if(done===arr.length){ toast('✓ media uploaded'); loadMedia(); } })
+          .catch(()=>{ done++; if(done===arr.length) loadMedia(); }); };
+      rd.readAsDataURL(f); });
+  }
+  drop.onclick=()=>fileInput.click();
+  fileInput.onchange=()=>{ uploadFiles(fileInput.files); fileInput.value=''; };
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('hot'); }));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('hot'); }));
+  drop.addEventListener('drop',e=>{ if(e.dataTransfer.files&&e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files); });
+
+  // ── shared media builder — ONE place that turns a media descriptor into a
+  //    scene object. Used by the Content Browser (below), the multiplayer apply
+  //    path (applyAdd), AND DreamBall rehydrate (spawnBall) — so a placed asset
+  //    is the same thing whether you drop it, a teammate sends it, or it's
+  //    unsealed from a DreamBall. Tags userData.{kind:'media',mediaKind,mediaUrl,
+  //    mediaName} so it syncs (ser) and seals (ballObjects). onReady(obj) fires
+  //    once the mesh exists (loaders are async). Transform (p/r/s) applied here.
+  function anchorPoint(){ const t=controls.target.clone(); t.y=Math.max(0,t.y); return t; }
+  window.__forgeMedia = {
+    build:function(m, onReady){
+      const tag=(o)=>{ o.userData.kind='media'; o.userData.mediaKind=m.k; o.userData.mediaUrl=m.url; o.userData.mediaName=m.name;
+        if(m.p)o.position.set(m.p[0],Math.max(0,m.p[1]),m.p[2]);
+        if(m.r)o.rotation.set(m.r[0],m.r[1],m.r[2]); if(m.s)o.scale.set(m.s[0],m.s[1],m.s[2]);
+        try{ onReady(o); }catch(e){} };
+      try{
+        if(m.k==='model'){
+          loadModelByUrl(m.url, m.name, function(o, anims){
+            const box=new THREE.Box3().setFromObject(o); const c=box.getCenter(new THREE.Vector3()); o.position.sub(c);
+            // auto-fit: FBX (cm) / OBJ often import 100x or tiny — scale to ~2 units unless a saved scale is coming
+            if(!m.s){ const sz=box.getSize(new THREE.Vector3()); const maxd=Math.max(sz.x,sz.y,sz.z)||1; if(maxd>6||maxd<0.15){ o.scale.setScalar(2/maxd); } }
+            if(anims&&anims.length&&window.__forgePlayClips){ window.__forgePlayClips(o,anims); toast('🎞 '+m.name+' — '+anims.length+' animation'+(anims.length>1?'s':'')+' playing'); }
+            tag(o);
+          }, function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'failed to load')); });
+        } else if(m.k==='image'||m.k==='env'){
+          new THREE.TextureLoader().load(m.url,tex=>{ tex.colorSpace=THREE.SRGBColorSpace; const iw=(tex.image&&tex.image.width)||1, ih=(tex.image&&tex.image.height)||1; const asp=iw/ih||1; const h=1.4,w=h*asp;
+            const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,transparent:true})); tag(o); },undefined,()=>toast('✗ image failed to load'));
+        } else if(m.k==='video'){
+          const vid=document.createElement('video'); vid.crossOrigin='anonymous'; vid.src=m.url; vid.loop=true; vid.muted=false; vid.playsInline=true;
+          const tex=new THREE.VideoTexture(vid); tex.colorSpace=THREE.SRGBColorSpace; const h=1.6,w=h*(16/9);
+          const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,transparent:true}));
+          o.userData._videoTex=tex; o.userData.video = m.video || {blend:'normal',opacity:1,chroma:false,chromaColor:'#00ff00',chromaThresh:0.42};
+          attachSpatialAudio(o, vid, m.audio||{volume:1,loop:true,autoplay:true,spatial:true,refDistance:4,rolloff:1});
+          tag(o); applyVideoSettings(o);
+        } else if(m.k==='audio'){
+          const o=new THREE.Mesh(new THREE.SphereGeometry(0.22,20,16), new THREE.MeshStandardMaterial({color:0x3fb950,emissive:0x1a5c2a,emissiveIntensity:.6}));
+          const au=document.createElement('audio'); au.crossOrigin='anonymous'; au.src=m.url; au.loop=true; au.preload='auto';
+          attachSpatialAudio(o, au, m.audio||{volume:1,loop:true,autoplay:true,spatial:true,refDistance:3,rolloff:1});
+          tag(o);
+        } else { toast('can’t build '+m.k); }
+      }catch(e){ toast('media build failed'); }
+    }
+  };
+  // click / drag a Content Browser asset -> build it, register it (outliner),
+  // and BROADCAST it so co-builders see it too (📡 MP.add).
+  window.spawnAsset=function(a,at){
+    const p=at||anchorPoint(); const k=(a.kind==='env')?'image':a.kind;
+    if(['model','image','video','audio'].indexOf(k)<0){ toast('can’t place '+a.kind+' yet'); return; }
+    if(k==='model') toast('🧊 loading '+a.name+'…');
+    window.__forgeMedia.build({ k:k, url:a.url, name:a.name, p:[p.x,Math.max(0,p.y),p.z] }, function(o){
+      register(o,a.name); if(typeof select==='function') select(o);
+      if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
+      // autoplay media within this click gesture (resumes the audio context)
+      if(o.userData._media){ try{ if(audioListener.context.state==='suspended') audioListener.context.resume(); }catch(_){}
+        if(!o.userData.audio || o.userData.audio.autoplay!==false){ const el=o.userData._media; if(el&&el.play) el.play().catch(()=>{}); } }
+      toast('placed '+a.name+' — everyone sees it'+(o.userData._posAudio?' · 🔊 spatial audio':''));
+    });
+  };
+
+  const cv=document.getElementById('c');
+  if(cv){
+    // drop an asset card onto the canvas -> spawn where dropped (raycast to ground)
+    cv.addEventListener('dragover',e=>{ if(e.dataTransfer.types.includes('application/x-forge-asset')){ e.preventDefault(); e.dataTransfer.dropEffect='copy'; } });
+    cv.addEventListener('drop',e=>{ const raw=e.dataTransfer.getData('application/x-forge-asset'); if(!raw) return; e.preventDefault();
+      let a; try{ a=JSON.parse(raw); }catch(_){ return; }
+      const r=cv.getBoundingClientRect(); const ndc=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+      const ray=new THREE.Raycaster(); ray.setFromCamera(ndc,camera);
+      const gp=new THREE.Vector3(); const hit=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0), gp);
+      spawnAsset(a, hit?gp:null); });
+    // double-click a placed video/audio object -> toggle play/pause
+    cv.addEventListener('dblclick',e=>{ const r=cv.getBoundingClientRect(); const ndc=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1);
+      const ray=new THREE.Raycaster(); ray.setFromCamera(ndc,camera); const hits=ray.intersectObjects(scene.children,true);
+      for(const h of hits){ let o=h.object; while(o&&!o.userData._media&&o.parent) o=o.parent;
+        const md=o&&o.userData._media; if(md){ if(md.paused){ md.play().catch(()=>{}); toast('▶ playing'); } else { md.pause(); toast('⏸ paused'); } e.preventDefault(); return; } } });
+  }
 })();
 
 // ─── World tab (🌍 properties) ─────────────
@@ -1925,9 +2843,11 @@ const _pcyRing = new THREE.Mesh(new THREE.TorusGeometry(0.44,0.02,8,32), new THR
 _pcyRing.rotation.x=Math.PI/2; percy.add(_pcyRing);
 percy.position.set(3.2,1.5,2.4); scene.add(percy);   // a presence — NOT in editRoot (not editable/exportable)
 window.__percy = percy;
+try{ rebuildOutliner(); }catch(_){}   // surface the pinned Percy row in the outliner
 
 window.percyPanel = function(show){ const el=document.getElementById('percypanel'); el.classList.toggle('show', show!==false && !el.classList.contains('show') || show===true); if(show===false)el.classList.remove('show'); };
 window.percyToCopilot = function(){ copHarness.persona='percy'; try{localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness));}catch(e){} copApplyWho(); percyPanel(false); toggleCopilot(); copilotEdit(); toast('🐝 Percy is now your copilot'); };
+window.percyToggleHide = function(){ if(!window.__percy)return; percy.visible=!percy.visible; toast(percy.visible?'🐝 Percy is here':'🐝 Percy hidden (still watching)'); try{rebuildOutliner();}catch(_){} };
 window.percySetHead = function(){ const u=document.getElementById('pcy-headurl').value.trim(); if(!u)return;
   const img=new Image(); img.crossOrigin='anonymous'; img.onload=()=>{ _pcyHeadMat.map=new THREE.Texture(img); _pcyHeadMat.map.needsUpdate=true; _pcyHeadMat.needsUpdate=true; toast('🐝 Percy has a new face'); };
   img.onerror=()=>toast('couldn’t load that image'); img.src=u; };
@@ -1946,18 +2866,107 @@ window.percyCapture = function(){
 };
 
 // ─── boot ─────────────────────────────────
-bindPanel(); setMode('translate'); updateInfo(); setPropsSel(false);
+// ─── Vertex painting (Material Phase C) — brush per-vertex colours onto a mesh ──
+const __paint={on:false, color:'#ff3355', radius:0.6, strength:0.5};
+let __painting=false;
+function enterPaint(v){ __paint.on=v; if(v){ controls.enabled=false; try{gizmo.detach();}catch(_){} toast('🖌 vertex paint — drag on the object'); } else { controls.enabled=true; try{ if(selected)gizmo.attach(selected); }catch(_){} } }
+function vpEnsureColor(mesh){ const g=mesh.geometry; if(!g.attributes.color){ const n=g.attributes.position.count; const arr=new Float32Array(n*3); arr.fill(1); g.setAttribute('color', new THREE.BufferAttribute(arr,3)); }
+  (Array.isArray(mesh.material)?mesh.material:[mesh.material]).forEach(m=>{ if(!m.vertexColors){ m.vertexColors=true; if(m.color)m.color.setRGB(1,1,1); m.needsUpdate=true; } }); }
+const __vpwp=new THREE.Vector3();
+function paintStroke(clientX, clientY){
+  if(!selected) return;
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.x=((clientX-r.left)/r.width)*2-1; ptr.y=-((clientY-r.top)/r.height)*2+1;
+  raycaster.setFromCamera(ptr,camera);
+  const hits=raycaster.intersectObject(selected,true); if(!hits.length) return;
+  const hit=hits[0], mesh=hit.object; if(!mesh.isMesh) return;
+  vpEnsureColor(mesh);
+  const col=new THREE.Color(__paint.color), g=mesh.geometry, pos=g.attributes.position, colr=g.attributes.color;
+  const hp=hit.point, rad=__paint.radius, str=__paint.strength;
+  for(let i=0;i<pos.count;i++){ __vpwp.set(pos.getX(i),pos.getY(i),pos.getZ(i)); mesh.localToWorld(__vpwp); const d=__vpwp.distanceTo(hp);
+    if(d<rad){ const f=(1-d/rad)*str; colr.setXYZ(i, colr.getX(i)+(col.r-colr.getX(i))*f, colr.getY(i)+(col.g-colr.getY(i))*f, colr.getZ(i)+(col.b-colr.getZ(i))*f); } }
+  colr.needsUpdate=true;
+}
+(function(){ const cv=renderer.domElement, g=id=>document.getElementById(id);
+  cv.addEventListener('pointerdown',e=>{ if(!__paint.on)return; __painting=true; paintStroke(e.clientX,e.clientY); e.stopPropagation(); }, true);
+  cv.addEventListener('pointermove',e=>{ if(__paint.on&&__painting) paintStroke(e.clientX,e.clientY); }, true);
+  window.addEventListener('pointerup',()=>{ __painting=false; });
+  if(g('vp-on')) g('vp-on').addEventListener('change',e=>enterPaint(e.target.checked));
+  if(g('vp-color')) g('vp-color').addEventListener('input',e=>__paint.color=e.target.value);
+  if(g('vp-radius')) g('vp-radius').addEventListener('input',e=>{ __paint.radius=+e.target.value; g('vp-radius-v').textContent=(+e.target.value).toFixed(2); });
+  if(g('vp-strength')) g('vp-strength').addEventListener('input',e=>{ __paint.strength=+e.target.value; g('vp-strength-v').textContent=(+e.target.value).toFixed(2); });
+})();
+
+bindPanel(); bindAudioPanel(); bindVideoPanel(); bindCamFX(); setMode('translate'); updateInfo(); setPropsSel(false);
+// ─── Camera FX bindings (F1) — sliders drive the megashader uniforms live ──
+function bindCamFX(){
+  const g=id=>document.getElementById(id);
+  ['uFish','uCA','uVig','uPixel','uOil','uGlitch','uGrain','uScan','uSat','uHue','uContrast','uToon','uHex','uFlare'].forEach(u=>{
+    const el=g('fx-'+u); if(!el) return;
+    el.addEventListener('input',e=>{ const v=+e.target.value; camfxPass.uniforms[u].value=v; const s=g('fx-'+u+'-v'); if(s)s.textContent=v.toFixed(2); });
+  });
+  if(g('fx-near')) g('fx-near').addEventListener('input',e=>{ const v=+e.target.value; camera.near=v; camera.updateProjectionMatrix(); g('fx-near-v').textContent=v.toFixed(2); });
+  if(g('fx-far')) g('fx-far').addEventListener('input',e=>{ const v=+e.target.value; camera.far=v; camera.updateProjectionMatrix(); g('fx-far-v').textContent=v.toFixed(0); });
+  if(g('fx-reset')) g('fx-reset').addEventListener('click',()=>{
+    const DEF={uFish:0,uCA:0,uVig:0,uPixel:0,uOil:0,uGlitch:0,uGrain:0,uScan:0,uSat:1,uHue:0,uContrast:1,uToon:0,uHex:0,uFlare:0};
+    Object.keys(DEF).forEach(u=>{ camfxPass.uniforms[u].value=DEF[u]; const el=g('fx-'+u); if(el)el.value=DEF[u]; const s=g('fx-'+u+'-v'); if(s)s.textContent=DEF[u].toFixed(2); });
+    camera.near=0.05; camera.far=2000; camera.updateProjectionMatrix();
+    g('fx-near').value=0.05; g('fx-near-v').textContent='0.05'; g('fx-far').value=2000; g('fx-far-v').textContent='2000';
+    if(window.__ssao)window.__ssao.enabled=false; if(g('fx-ssao'))g('fx-ssao').checked=false;
+    toast('🎥 camera FX reset');
+  });
+  // Bloom sub-options (A2) — strength/radius/threshold on the UnrealBloomPass
+  if(g('fx-bloom')) g('fx-bloom').addEventListener('input',e=>{ bloomPass.strength=+e.target.value; g('fx-bloom-v').textContent=(+e.target.value).toFixed(2); if(g('wd-bloom')){g('wd-bloom').value=e.target.value;g('wd-bloom-v').textContent=(+e.target.value).toFixed(2);} });
+  if(g('fx-bloomr')) g('fx-bloomr').addEventListener('input',e=>{ bloomPass.radius=+e.target.value; g('fx-bloomr-v').textContent=(+e.target.value).toFixed(2); });
+  if(g('fx-bloomt')) g('fx-bloomt').addEventListener('input',e=>{ bloomPass.threshold=+e.target.value; g('fx-bloomt-v').textContent=(+e.target.value).toFixed(2); });
+  if(g('fx-save')) g('fx-save').addEventListener('click', saveFX);
+  // Ambient Occlusion (A3)
+  if(g('fx-ssao')) g('fx-ssao').addEventListener('change',e=>{ if(window.__ssao){ window.__ssao.enabled=e.target.checked; } toast(e.target.checked?'AO on':'AO off'); if(window.__autoSaveScene)__autoSaveScene(); });
+  if(g('fx-ssaor')) g('fx-ssaor').addEventListener('input',e=>{ if(window.__ssao)window.__ssao.kernelRadius=+e.target.value; g('fx-ssaor-v').textContent=e.target.value; });
+  // restore the last look from localStorage (so FX survive reload)
+  try{ const saved=localStorage.getItem('forge_fx'); if(saved) applyFX(JSON.parse(saved)); }catch(_){}
+}
+// ─── Camera FX persistence (A3): collect / apply / save ──────────────
+function collectFX(){
+  const u=camfxPass.uniforms, fx={};
+  ['uFish','uCA','uVig','uPixel','uOil','uGlitch','uGrain','uScan','uSat','uHue','uContrast','uToon','uHex','uFlare'].forEach(k=>{ fx[k]=u[k].value; });
+  fx.bloom=bloomPass.strength; fx.bloomr=bloomPass.radius; fx.bloomt=bloomPass.threshold; fx.near=camera.near; fx.far=camera.far;
+  if(window.__ssao){ fx.ssao=!!window.__ssao.enabled; fx.ssaor=window.__ssao.kernelRadius; }
+  return fx;
+}
+function applyFX(fx){ if(!fx) return; const u=camfxPass.uniforms, g=id=>document.getElementById(id);
+  ['uFish','uCA','uVig','uPixel','uOil','uGlitch','uGrain','uScan','uSat','uHue','uContrast','uToon','uHex','uFlare'].forEach(k=>{
+    if(fx[k]!=null){ u[k].value=fx[k]; const el=g('fx-'+k); if(el)el.value=fx[k]; const s=g('fx-'+k+'-v'); if(s)s.textContent=(+fx[k]).toFixed(2); } });
+  if(fx.bloom!=null){ bloomPass.strength=fx.bloom; if(g('fx-bloom')){g('fx-bloom').value=fx.bloom;g('fx-bloom-v').textContent=(+fx.bloom).toFixed(2);} if(g('wd-bloom')){g('wd-bloom').value=fx.bloom;g('wd-bloom-v').textContent=(+fx.bloom).toFixed(2);} }
+  if(fx.bloomr!=null){ bloomPass.radius=fx.bloomr; if(g('fx-bloomr')){g('fx-bloomr').value=fx.bloomr;g('fx-bloomr-v').textContent=(+fx.bloomr).toFixed(2);} }
+  if(fx.bloomt!=null){ bloomPass.threshold=fx.bloomt; if(g('fx-bloomt')){g('fx-bloomt').value=fx.bloomt;g('fx-bloomt-v').textContent=(+fx.bloomt).toFixed(2);} }
+  if(fx.near!=null){ camera.near=fx.near; if(g('fx-near')){g('fx-near').value=fx.near;g('fx-near-v').textContent=(+fx.near).toFixed(2);} }
+  if(fx.far!=null){ camera.far=fx.far; if(g('fx-far')){g('fx-far').value=fx.far;g('fx-far-v').textContent=(+fx.far).toFixed(0);} }
+  if(fx.ssao!=null&&window.__ssao){ window.__ssao.enabled=fx.ssao; if(g('fx-ssao'))g('fx-ssao').checked=fx.ssao; }
+  if(fx.ssaor!=null&&window.__ssao){ window.__ssao.kernelRadius=fx.ssaor; if(g('fx-ssaor')){g('fx-ssaor').value=fx.ssaor;g('fx-ssaor-v').textContent=fx.ssaor;} }
+  camera.updateProjectionMatrix();
+}
+window.__applyFX = applyFX;
+function saveFX(){ const fx=collectFX();
+  try{ localStorage.setItem('forge_fx', JSON.stringify(fx)); }catch(_){}
+  const sid=(typeof sceneId!=='undefined')?sceneId:null;
+  if(sid) fetch('/api/forge/scene/'+sid+'/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fx:fx})})
+    .then(r=>r.json()).then(j=>toast(j&&j.success?'🎥 FX saved to this scene ✓':'🎥 FX saved locally')).catch(()=>toast('🎥 FX saved locally'));
+  else toast('🎥 FX saved (local) — open a scene to bind it there');
+}
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in the header) at boot
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
 let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performance.now(); if(n-_fpsT>=333){ const fps=Math.round(_fpsN*1000/(n-_fpsT)); _fpsN=0; _fpsT=n; const f=document.getElementById('info-fps'),dr=document.getElementById('info-draws'); if(f)f.textContent=fps; if(dr)dr.textContent=(renderer.info&&renderer.info.render)?renderer.info.render.calls:'—'; } }
 renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){}
+  if(__mixers.length){ const _md=__mixClock.getDelta(); for(let i=0;i<__mixers.length;i++){ try{__mixers[i].update(_md);}catch(_){} } }   // P3: imported GLTF/FBX/USDZ animation
+  camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
   if(window.__percy){ const pt=performance.now()/1000; percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6; }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
-window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); });
 
 // headless hooks
 window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode,
