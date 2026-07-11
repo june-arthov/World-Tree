@@ -16,6 +16,7 @@ const ENTRYPOINTS = new Set([
   'server/index.js', 'server.js',
   'server/services/scene-watcher.js', 'server/services/percy-bridge.js', 'server/services/ambient-agent.js',
   'server/services/thumbnail-gen.js',
+  'server/services/webrtc-signaling.js',   // standalone daemon: httpServer.listen(3190) + setInterval at top level
 ]);
 
 function walk(dir) {
