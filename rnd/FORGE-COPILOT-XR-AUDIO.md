@@ -16,10 +16,20 @@ Three.js stack.
 - Client: a 🧞 Copilot chat panel. Rate-limited (AI costs). Model = claude-sonnet-4-6 (fast/cheap for
   a high-frequency interactive tool; matches Merlin) — not opus, on purpose.
 
-## FC2 — MCP mutation tools (AI + team drive the forge over MCP)
-- Extend wt-forge MCP (mcp/wt-forge-mcp.mjs) with WRITE tools that call `/api/forge/ai` (or a direct
-  action endpoint): `forge_build {prompt}` and `forge_action {op,...}`. So a desktop AI / Claude Code
-  can build in the shared forge scene, not just read it. Guarded: bounded ops, rate-limited.
+## FC2 — MCP mutation tools (AI + team drive the forge over MCP) — done for the MCP-safe op set
+- `forge_build {prompt}` (via /api/forge/ai) shipped from the start; only handled `add` actions —
+  every op added since (material/transform/duplicate/select/look/wish/compose) was silently dropped.
+  Fixed: now also expands `compose` (wall/stairs/arch, same math as the client) into adds and posts
+  `wish` ops to the wishlist; reports which ops it had to skip and why.
+- `forge_action {op, action, scape}` — the direct single-op tool the roadmap called for, no LLM in the
+  loop, 30/hour guard. Only `add`/`compose`/`wish` are supported: this builder is headless and never
+  fetches current scene state, so anything targeting an EXISTING object by index (material/transform/
+  delete/duplicate/select) can't be resolved from here — it rejects with a clear reason instead of
+  silently no-op'ing. That gap is real work for a later phase (the tool would need to read the live
+  scene first, e.g. via a GET on the room's kinded-objects), not a guardrail.
+- Verified live via the real JSON-RPC stdio protocol: `tools/list` shows `forge_action`; add + compose
+  (stairs ×4) both built into the room and were confirmed+cleaned from kinded-objects.json; an
+  unsupported op (`transform`) returns the exact rejection message instead of erroring.
 - Later: HTTP/SSE MCP transport so remote desktop AIs connect (stdio is local-only today).
 
 ## FC3 — XR (VR button + passthrough) in the forge

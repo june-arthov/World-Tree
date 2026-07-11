@@ -19,8 +19,32 @@ const WS_URL = BASE.replace(/^http/, 'ws');
 const PROTO_DEFAULT = '2024-11-05';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The MCP builder is HEADLESS + STATELESS — it never fetches what's currently in the room, so any
+// op that targets an EXISTING object by index (material/transform/delete/duplicate/select) can't be
+// applied safely from here (there is no index to resolve). Only ops that create something new or act
+// world-wide without needing prior state are MCP-safe.
+const MCP_SAFE_OPS = new Set(['add', 'compose', 'wish']);
+
+// compose (wall/stairs/arch) expands to plain adds — same geometry math as the client's
+// copilotCompose() in public/forge/index.html, kept in sync by hand (small + stable function).
+function composeToAdds(a) {
+  const kind = (a.kind === 'stairs' || a.kind === 'arch') ? a.kind : 'wall';
+  const n = Math.max(2, Math.min(20, +a.n || 6));
+  const base = Array.isArray(a.p) ? a.p : [0, 0, 0];
+  const bx = +base[0] || 0, by = (base[1] != null ? +base[1] : 0), bz = +base[2] || 0;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    let x = bx, y = by + 0.5, z = bz;
+    if (kind === 'wall') { x = bx + (i - (n - 1) / 2) * 1.05; y = by + 0.5; z = bz; }
+    else if (kind === 'stairs') { x = bx + i * 1.0; y = by + 0.3 + i * 0.4; z = bz; }
+    else if (kind === 'arch') { const r = 2.5, ang = Math.PI * (i / (n - 1)); x = bx + Math.cos(ang) * r; y = by + 0.5 + Math.sin(ang) * r; z = bz; }
+    out.push({ op: 'add', prim: 'cube', p: [x, y, z], color: a.color || null });
+  }
+  return out;
+}
+
 // FC2: build INTO the live shared forge room as a headless WS builder — connect (guest), join
-// world-tree-forge, broadcast each 'add' action as room-object-sync so live browsers see it appear
+// world-tree-forge, broadcast each MCP-safe action as room-object-sync so live browsers see it appear
 // and it persists (kinded store). scape defaults to 'forge-lobby' (a plain /forge/ with no ?scene).
 function buildInForge(adds, scape) {
   return new Promise((resolve) => {
@@ -44,6 +68,16 @@ function buildInForge(adds, scape) {
     });
     ws.on('error', (e) => { clearTimeout(to); finish({ error: 'ws error: ' + e.message }); });
   });
+}
+
+// simple in-process rate limiter for forge_action (bypasses /api/forge/ai's own 40/hour cap since it
+// never calls the LLM) — 30/hour, per the roadmap's "Guarded: bounded ops, rate-limited".
+const actionHits = [];
+function overActionLimit() {
+  const now = Date.now();
+  while (actionHits.length && now - actionHits[0] > 3600e3) actionHits.shift();
+  actionHits.push(now);
+  return actionHits.length > 30;
 }
 
 async function jget(path) {
@@ -116,14 +150,36 @@ const TOOLS = [
     run: async () => jget('/api/bleevr/bridge-status') },
 
   { name: 'forge_build',
-    description: 'BUILD into the live shared forge scene from a natural-language prompt. Runs the Forge Copilot brain to turn the prompt into 3D objects, then broadcasts them into the world-tree-forge room so anyone with /forge/ open sees them appear (and they persist). Use this to co-build with the team. Returns the Copilot reply + how many objects were placed.',
-    inputSchema: { type: 'object', properties: { prompt: { type: 'string', description: 'what to build, e.g. "a ring of 8 glowing pillars"' }, scape: { type: 'string', description: 'optional scape id (default forge-lobby = a plain /forge/)' } }, required: ['prompt'] },
+    description: 'BUILD into the live shared forge scene from a natural-language prompt. Runs the Forge Copilot brain to turn the prompt into 3D objects (add + compose: wall/stairs/arch), then broadcasts them into the world-tree-forge room so anyone with /forge/ open sees them appear (and they persist). A wish op the brain proposes is posted to the wishlist. Ops that need to target an EXISTING object (material/transform/delete/duplicate/select) are reported but not applied — this tool is headless and has no view of current scene state; use forge_action once you know exactly what to touch, or ask a human at the keyboard. Returns the Copilot reply + counts.',
+    inputSchema: { type: 'object', properties: { prompt: { type: 'string', description: 'what to build, e.g. "a ring of 8 glowing pillars" or "a stone wall"' }, scape: { type: 'string', description: 'optional scape id (default forge-lobby = a plain /forge/)' } }, required: ['prompt'] },
     run: async (a) => {
       const ai = await jpost('/api/forge/ai', { prompt: a.prompt, scene: '(building via MCP)' });
-      const adds = (ai.actions || []).filter((x) => x && x.op === 'add');
-      if (!adds.length) return { reply: ai.reply || '(no build actions)', built: 0, note: 'the prompt produced no add-actions' };
-      const r = await buildInForge(adds, a.scape);
-      return { reply: ai.reply, requested: adds.length, built: r.built || 0, error: r.error, note: r.note };
+      const actions = ai.actions || [];
+      const adds = actions.filter((x) => x && x.op === 'add');
+      const composes = actions.filter((x) => x && x.op === 'compose');
+      const wishes = actions.filter((x) => x && x.op === 'wish');
+      const skipped = actions.filter((x) => x && !MCP_SAFE_OPS.has(x.op)).map((x) => x.op);
+      const toBuild = adds.concat(...composes.map(composeToAdds));
+      for (const w of wishes) await jpost('/api/wishlist', { agent: 'copilot-mcp', source: 'forge', text: String(w.text || '').slice(0, 300), context: { origin: 'forge', by: 'mcp', ui: 'mcp', scape: 'forge', kind: 'self-upgrade' } });
+      if (!toBuild.length) return { reply: ai.reply || '(no build actions)', built: 0, wished: wishes.length, skipped, note: skipped.length ? 'some actions need an existing-object index; not applicable headlessly' : 'the prompt produced no build actions' };
+      const r = await buildInForge(toBuild, a.scape);
+      return { reply: ai.reply, requested: toBuild.length, built: r.built || 0, wished: wishes.length, skipped, error: r.error, note: r.note };
+    } },
+
+  { name: 'forge_action',
+    description: 'Apply ONE literal forge action (the same {op,...} shape the Forge Copilot schema emits — see rnd/FORGE-COPILOT-HARNESS.md) directly, no LLM in the loop. Only add/compose/wish are supported here (this tool is headless and has no view of current scene state, so anything that targets an existing object by index cannot be resolved). Guarded: 30/hour.',
+    inputSchema: { type: 'object', properties: { op: { type: 'string', description: 'add | compose | wish' }, action: { type: 'object', description: 'the rest of the action object, e.g. {"prim":"cube","p":[0,0.6,0],"color":"#ff0000"} for add' }, scape: { type: 'string' } }, required: ['op'] },
+    run: async (a) => {
+      if (overActionLimit()) return { error: 'rate limit: 30 forge_action calls/hour' };
+      if (!MCP_SAFE_OPS.has(a.op)) return { error: 'op "' + a.op + '" needs an existing-object index this headless tool cannot resolve — supported: add, compose, wish' };
+      const action = Object.assign({ op: a.op }, a.action || {});
+      if (a.op === 'wish') {
+        const r = await jpost('/api/wishlist', { agent: 'copilot-mcp', source: 'forge', text: String(action.text || '').slice(0, 300), context: { origin: 'forge', by: 'mcp', ui: 'mcp', scape: 'forge', kind: 'self-upgrade' } });
+        return { wished: !!(r && r.success), text: action.text };
+      }
+      const toBuild = a.op === 'compose' ? composeToAdds(action) : [action];
+      const r = await buildInForge(toBuild, a.scape);
+      return { requested: toBuild.length, built: r.built || 0, error: r.error, note: r.note };
     } },
 ];
 
