@@ -67,4 +67,38 @@ module.exports = [
     },
     rules: { ...hardErrors },
   },
+
+  // mcp/** — our own Node ESM MCP servers (import/export, not require). Same strictness as
+  // server/**: no-undef ON, real bugs here are real bugs.
+  // no-cond-assign relaxed to default (except-parens): `while ((i = buf.indexOf(x)) >= 0)` is the
+  // established, deliberate stdin/buffer-parsing idiom in this file — 'always' (server/**'s setting)
+  // would flag it as if it were the accidental =/=== mistake the rule exists to catch.
+  {
+    files: ['mcp/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+    rules: {
+      ...hardErrors,
+      'no-cond-assign': 'error',
+      'no-undef': 'error',
+    },
+  },
+
+  // tools/** — Node ESM CLIs/headless-browser drivers. Hard errors only, no-undef OFF: several
+  // (eyecheck/facecheck/objectcheck/...) embed `page.evaluate(() => { ...document... })` callback
+  // bodies that run in the BROWSER, not Node — eslint can't see that context split, so no-undef
+  // would flag legitimate `document`/`window` use as if it were real Node code. Same reasoning as
+  // public/**'s no-undef-off, just for the opposite direction (Node file, browser-context snippets).
+  {
+    files: ['tools/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+    rules: { ...hardErrors, 'no-cond-assign': 'error' },
+  },
 ];

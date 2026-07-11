@@ -8,9 +8,11 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 RED=$'\033[31m'; GRN=$'\033[32m'; YEL=$'\033[33m'; NC=$'\033[0m'
 fail() { echo "${RED}✗ GATE BLOCKED:${NC} $*"; exit 1; }
 
-# Staged .js files (Added/Copied/Modified/Renamed), excluding walled-off zones.
-mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACMR -- '*.js' \
-  | grep -vE '^(web/|node_modules/|_attic/|\.attic/|_backups/|public/vendor/|public/lib/)' || true)
+# Staged .js/.mjs files (Added/Copied/Modified/Renamed), excluding walled-off zones.
+# .mjs was missing here until 2026-07-11 — every mcp/**/*.mjs + tools/**/*.mjs change sailed through
+# the gate uncompiled/unlinted (found while adding forge_action to mcp/wt-forge-mcp.mjs).
+mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACMR -- '*.js' '*.mjs' \
+  | grep -vE '^(web/|node_modules/|_attic/|\.attic/|_backups/|public/vendor/|public/lib/|public/dropzone/)' || true)
 
 echo "==> [1/4] secretscan (staged secrets)"
 bash tools/secretscan.sh || fail "staged content contains a possible secret (see above)"
