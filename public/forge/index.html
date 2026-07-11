@@ -32,9 +32,15 @@
   #info .stat{display:flex;justify-content:space-between;padding:2px 0}
   #info .stat .val{color:#58a6ff;font-family:'JetBrains Mono',monospace}
 
+  /* Universal panel resize — edge-hover reveals a stroke, cursor signals the grab direction */
+  .rz-hover{box-shadow:0 0 0 2px #f5792a,0 8px 30px rgba(0,0,0,.6) !important;transition:box-shadow .1s}
+
   /* Outliner (top-RIGHT, Blender position) — tree + visibility eyes + rename */
   #outliner{position:fixed;right:12px;top:50px;width:236px;height:30vh;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
-  #outliner .oh{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:2px 4px 6px}
+  #outliner .oh{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:2px 4px 6px;display:flex;justify-content:space-between;align-items:center;cursor:grab;user-select:none}
+  #outliner .oh:active{cursor:grabbing}
+  #outliner .oh-btn{cursor:pointer;opacity:.7;font-size:12px;letter-spacing:0;text-transform:none}
+  #outliner .oh-btn:hover{opacity:1;color:#f5792a}
   #outliner .rows{overflow:auto;flex:1}
   #outliner .row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;cursor:pointer;color:#c9d1d9;white-space:nowrap}
   #outliner .row:hover{background:#161b22}
@@ -49,10 +55,13 @@
 
   /* Properties editor (right, BELOW the outliner — Blender's tabbed properties) */
   #npanel{position:fixed;right:12px;top:calc(50px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden}
-  #npanel .ptabs{display:flex;flex-direction:column;gap:2px;background:#0d1117;border-right:1px solid #21262d;padding:6px 3px}
+  #npanel .ptabs{display:flex;flex-direction:column;gap:2px;background:#0d1117;border-right:1px solid #21262d;padding:6px 3px;cursor:grab;user-select:none}
+  #npanel .ptabs:active{cursor:grabbing}
   #npanel .ptabs button{background:transparent;border:0;border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:14px;opacity:.55}
   #npanel .ptabs button:hover{opacity:1;background:#161b22}
   #npanel .ptabs button.on{opacity:1;background:#1f6feb33}
+  #npanel .ptab-wish{margin-top:auto;opacity:.55}
+  #npanel .ptab-wish:hover{opacity:1;color:#f5792a}
   #npanel .pbody{flex:1;overflow:auto;padding:10px}
   #npanel .ptab{display:none}
   #npanel .ptab.on{display:block}
@@ -343,15 +352,16 @@
 </div>
 
 <div id="outliner">
-  <div class="oh">⛁ Outliner</div>
+  <div class="oh" id="out-grab">⛁ Outliner<span class="oh-btn" onclick="panelWish('outliner')" title="raise a wish">✦</span></div>
   <div class="rows" id="outliner-rows"><div class="empty">empty scene — Shift+A to add</div></div>
 </div>
 
 <div id="npanel">
-  <div class="ptabs">
+  <div class="ptabs" id="npanel-grab">
     <button id="ptab-object" class="on" title="Object properties (transform)" onclick="propsTab('object')">🧊</button>
     <button id="ptab-material" title="Material properties" onclick="propsTab('material')">🔮</button>
     <button id="ptab-world" title="World properties (background, grid, light)" onclick="propsTab('world')">🌍</button>
+    <button class="ptab-wish" title="raise a wish about this tab" onclick="npanelWish()">✦</button>
   </div>
   <div class="pbody">
     <div id="tab-object" class="ptab on">
@@ -457,6 +467,8 @@
   <div class="sep"></div>
   <button title="Duplicate (Shift+D)" onclick="duplicateSel()">⧉</button>
   <button title="Delete (X)" onclick="deleteSel()">🗑</button>
+  <div class="sep"></div>
+  <button title="🌀 Auto-arrange the UI — settles overlapping panels apart" onclick="forgeAutoArrange()">🌀</button>
 </div>
 
 <div id="modehud"><span id="mh-mode">Object Mode</span> · <b id="mh-tool">Grab</b><span class="axis" id="mh-axis"></span></div>
@@ -523,7 +535,7 @@
 </div>
 
 <div id="percypanel">
-  <div class="pcy-head" id="pcy-grab"><span>🐝 Percy — your eye in the scene</span><span class="pcy-x" onclick="percyPanel(false)">✕</span></div>
+  <div class="pcy-head" id="pcy-grab"><span>🐝 Percy — your eye in the scene</span><span><span class="pcy-x" onclick="panelWish('percy')" title="raise a wish">✦</span> <span class="pcy-x" onclick="percyPanel(false)">✕</span></span></div>
   <div class="pcy-body">
     <button class="pcy-btn" onclick="percyCapture()">📸 Capture the view (to review)</button>
     <img id="pcy-shot" alt="">
@@ -764,6 +776,11 @@ window.propsTab = function(name){
     document.getElementById('ptab-'+t).classList.toggle('on', t===name);
     document.getElementById('tab-'+t).classList.toggle('on', t===name);
   });
+};
+// context-relative wish: tags the wish with whichever properties tab is active right now
+window.npanelWish = function(){
+  const on = ['object','material','world'].find(t=>document.getElementById('ptab-'+t).classList.contains('on')) || 'object';
+  panelWish('npanel:'+on);
 };
 function select(obj){
   selected = obj || null;
@@ -1285,13 +1302,82 @@ window.copilotSend = function(){ const inp=document.getElementById('cop-input');
     .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
 
 // ── reusable: any panel becomes grabbable by a header handle (the "stroke layer") ──
+const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish';
 function makeDraggable(elId, handleId){ const el=document.getElementById(elId), grab=document.getElementById(handleId); if(!el||!grab)return;
   let dx=0,dy=0,drag=false;
-  grab.addEventListener('pointerdown',e=>{ if(e.target.closest('button,.cop-x,.cop-editbtn,.inv-x,.pcy-x'))return; drag=true; const r=el.getBoundingClientRect();
+  grab.addEventListener('pointerdown',e=>{ if(e.target.closest(RESERVED_HANDLE_CLICKS))return; drag=true; const r=el.getBoundingClientRect();
     el.style.right='auto'; el.style.bottom='auto'; el.style.left=r.left+'px'; el.style.top=r.top+'px'; dx=e.clientX-r.left; dy=e.clientY-r.top; try{grab.setPointerCapture(e.pointerId);}catch(_){} });
   grab.addEventListener('pointermove',e=>{ if(!drag)return; el.style.left=Math.max(0,Math.min(innerWidth-60,e.clientX-dx))+'px'; el.style.top=Math.max(0,Math.min(innerHeight-40,e.clientY-dy))+'px'; });
   grab.addEventListener('pointerup',()=>{drag=false;}); }
 makeDraggable('copilot','cop-grab'); makeDraggable('invpanel','inv-grab'); makeDraggable('percypanel','pcy-grab');
+makeDraggable('outliner','out-grab'); makeDraggable('npanel','npanel-grab');
+
+// ── resize any panel from its edge — hover near a border shows the .rz-hover stroke + a resize
+// cursor, drag from there to resize (repositioning left/top too when dragging the near edge) ──
+const FORGE_PANEL_IDS = ['outliner','npanel','copilot','invpanel','percypanel'];
+function makeResizable(elId, opts){ const el=document.getElementById(elId); if(!el) return;
+  opts = opts||{}; const minW=opts.minW||160, minH=opts.minH||90, EDGE=8;
+  const CURSOR={n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',nw:'nwse-resize',se:'nwse-resize',ne:'nesw-resize',sw:'nesw-resize'};
+  let mode=null, sx=0, sy=0, sw=0, sh=0, sl=0, st=0;
+  function edgeAt(e){ const r=el.getBoundingClientRect();
+    const L=e.clientX-r.left<EDGE, R=r.right-e.clientX<EDGE, T=e.clientY-r.top<EDGE, B=r.bottom-e.clientY<EDGE;
+    if(L&&T)return'nw'; if(R&&T)return'ne'; if(L&&B)return'sw'; if(R&&B)return'se';
+    if(L)return'w'; if(R)return'e'; if(T)return'n'; if(B)return's'; return null; }
+  el.addEventListener('pointermove',e=>{
+    if(mode){ const dx=e.clientX-sx, dy=e.clientY-sy;
+      if(mode.indexOf('e')>=0) el.style.width=Math.max(minW,sw+dx)+'px';
+      if(mode.indexOf('s')>=0) el.style.height=Math.max(minH,sh+dy)+'px';
+      if(mode.indexOf('w')>=0){ const w=Math.max(minW,sw-dx); el.style.width=w+'px'; el.style.left=(sl+(sw-w))+'px'; }
+      if(mode.indexOf('n')>=0){ const h=Math.max(minH,sh-dy); el.style.height=h+'px'; el.style.top=(st+(sh-h))+'px'; }
+      return; }
+    const m=edgeAt(e); el.style.cursor=m?CURSOR[m]:''; el.classList.toggle('rz-hover',!!m); el._rzEdge=m; });
+  el.addEventListener('pointerleave',()=>{ if(!mode){ el.style.cursor=''; el.classList.remove('rz-hover'); } });
+  el.addEventListener('pointerdown',e=>{ const m=el._rzEdge; if(!m)return;
+    mode=m; sx=e.clientX; sy=e.clientY; const r=el.getBoundingClientRect(); sw=r.width; sh=r.height; sl=r.left; st=r.top;
+    el.style.right='auto'; el.style.bottom='auto'; el.style.left=sl+'px'; el.style.top=st+'px';
+    try{el.setPointerCapture(e.pointerId);}catch(_){} e.stopPropagation(); e.preventDefault(); });
+  el.addEventListener('pointerup',()=>{ if(mode){ mode=null; el.classList.remove('rz-hover'); } });
+}
+FORGE_PANEL_IDS.forEach(id=>makeResizable(id));
+
+// ── overlap check — dev/UX audit: which visible panels currently collide? ──
+window.__forgeUICheck = function(){
+  const rects = FORGE_PANEL_IDS.map(id=>{ const el=document.getElementById(id); if(!el||getComputedStyle(el).display==='none')return null;
+    const r=el.getBoundingClientRect(); return { id, r }; }).filter(Boolean);
+  const overlaps=[];
+  for(let i=0;i<rects.length;i++) for(let j=i+1;j<rects.length;j++){ const a=rects[i].r,b=rects[j].r;
+    if(a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom) overlaps.push([rects[i].id,rects[j].id]); }
+  return { visible: rects.map(x=>x.id), overlaps };
+};
+
+// ── field-effect auto-arrange — a cheap repulsion solver: overlapping panels push each other
+// apart (F ∝ overlap depth) until the field settles or the iteration cap is hit; animates via a
+// short CSS transition so it reads as a "field", not a snap ──
+window.forgeAutoArrange = function(){
+  const items = FORGE_PANEL_IDS.map(id=>{ const el=document.getElementById(id); if(!el||getComputedStyle(el).display==='none')return null;
+    const r=el.getBoundingClientRect(); el.style.right='auto'; el.style.bottom='auto'; el.style.left=r.left+'px'; el.style.top=r.top+'px';
+    return { el, x:r.left, y:r.top, w:r.width, h:r.height }; }).filter(Boolean);
+  let moved=0;
+  for(let iter=0; iter<40; iter++){
+    let any=false;
+    for(let i=0;i<items.length;i++) for(let j=i+1;j<items.length;j++){ const a=items[i], b=items[j];
+      const ox = Math.min(a.x+a.w,b.x+b.w) - Math.max(a.x,b.x);
+      const oy = Math.min(a.y+a.h,b.y+b.h) - Math.max(a.y,b.y);
+      if(ox>0 && oy>0){ any=true;
+        const acx=a.x+a.w/2, acy=a.y+a.h/2, bcx=b.x+b.w/2, bcy=b.y+b.h/2;
+        const push = Math.min(ox,oy)/2 + 2;
+        if(ox<oy){ a.x-=push*(acx<=bcx?1:-1); b.x+=push*(acx<=bcx?1:-1); } else { a.y-=push*(acy<=bcy?1:-1); b.y+=push*(acy<=bcy?1:-1); }
+      } }
+    if(!any) break;
+  }
+  items.forEach(it=>{ it.x=Math.max(4,Math.min(innerWidth-it.w-4,it.x)); it.y=Math.max(46,Math.min(innerHeight-it.h-4,it.y));
+    it.el.style.transition='left .35s ease,top .35s ease'; it.el.style.left=it.x+'px'; it.el.style.top=it.y+'px'; moved++;
+    setTimeout(()=>{ it.el.style.transition=''; },400); });
+  const check = window.__forgeUICheck();
+  toast(check.overlaps.length ? ('🌀 field settled — '+check.overlaps.length+' overlap(s) remain') : '🌀 field settled — no overlaps');
+  return { moved, overlaps: check.overlaps };
+};
+
 // ✦ a generic wish from any panel
 window.panelWish = function(where){ const t=prompt('✦ a wish ('+where+'):',''); if(!t||!t.trim())return;
   fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:{origin:'forge',by:(window.__wt1&&window.__wt1())||'forge',ui:where,scape:'forge'}})})
