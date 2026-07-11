@@ -232,6 +232,7 @@ app.use('/workspace', express.static(WORKSPACE_DIR));
 app.use('/models', express.static(MODELS_DIR));
 app.use('/scenes', express.static('/var/www/scenes'));   // published GLB scenes (worlds/ loads these via /api/scenes)
 app.use("/latch", express.static("/var/www/latch"));
+app.use("/instalme", express.static("/var/www/instalme"));
 
 // /egg alias -> the Eggshell scene (so /start cards + world-doors can use the clean URL)
 app.get('/egg', (req, res) => { const q = req.originalUrl.indexOf('?'); res.redirect('/noda/egg/' + (q >= 0 ? req.originalUrl.slice(q) : '')); });
