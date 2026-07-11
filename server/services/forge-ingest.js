@@ -50,6 +50,56 @@ function saveIndex(idx) {
   fs.writeFileSync(MANIFEST_FILE, JSON.stringify(idx, null, 2));
 }
 
+// ═══ DreamBall auto-mint (Dreamball integration, 2026-07-11) ═══
+// Every uploaded scene becomes a signed DreamBall: its scene.glb is the
+// `look` aspect. Runs the local mint helper (tools/mint-scene.mjs) which
+// hashes the glb + POSTs to jelly-server (:9808), then writes the resulting
+// fingerprint back into the scene index as `dreamball_id`.
+//
+// FULLY GUARDED + NON-BLOCKING: this is fire-and-forget after the upload
+// response is already sent. If jelly-server is down, the helper errors, or
+// anything throws, the upload is completely unaffected — a DreamBall just
+// isn't minted for that scene (it can be minted later). Never let minting
+// break ingest.
+const { spawn } = require('child_process');
+const DREAMBALL_DIR = '/root/Dreamball';
+const BUN_BIN = '/root/.bun/bin/bun';
+function mintSceneDreamball(sceneId, name, background) {
+  try {
+    const glbPath = path.join(SCENES_DIR, sceneId, 'scene.glb');
+    if (!fs.existsSync(glbPath)) return;              // only scenes with a glb look
+    if (!fs.existsSync(BUN_BIN)) return;              // no runtime -> skip silently
+    const args = ['run', 'tools/mint-scene.mjs', glbPath,
+                  '--name', String(name || sceneId).slice(0, 80),
+                  '--type', 'relic',
+                  '--url', `https://xibudojo.com/scenes/${sceneId}/scene.glb`];
+    if (background) args.push('--background', String(background).slice(0, 80));
+    const child = spawn(BUN_BIN, args, {
+      cwd: DREAMBALL_DIR,
+      env: { ...process.env, JELLY_EMBED_MOCK: '1', PATH: `/root/.bun/bin:${process.env.PATH || ''}` },
+      timeout: 30000,
+    });
+    let out = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', () => {});
+    child.on('error', () => {});
+    child.on('close', (code) => {
+      if (code !== 0) return;
+      try {
+        const fp = JSON.parse(out).fingerprint;
+        if (!fp) return;
+        const idx = loadIndex();
+        const s = idx.scenes.find(x => x.id === sceneId);
+        if (s && !s.dreamball_id) {
+          s.dreamball_id = fp;
+          saveIndex(idx);
+          console.log(`[Forge] DreamBall minted for ${sceneId}: ${fp}`);
+        }
+      } catch (_) { /* mint hint parse failed — ignore */ }
+    });
+  } catch (_) { /* never break ingest */ }
+}
+
 // ═══ Validation ═══
 function validateGLB(buffer) {
   if (buffer.length < 12) return { valid: false, error: 'File too small' };
@@ -173,6 +223,50 @@ module.exports = function(app) {
     res.json(scene);
   });
 
+  // ═══ DreamBall read surface (Duke's .jelly protocol) ═══
+  // The auto-mint above stamps each scene with a `dreamball_id` (a signed ball's fingerprint on
+  // the local jelly-server :9808). These routes SURFACE those balls from the dashboard so the
+  // sovereign side never has to expose :9808: the catalogue of minted balls, and one ball fetched
+  // back with its signed identity/type/signatures. The fingerprint comes from OUR index (trusted),
+  // never from user input, so nothing user-controlled reaches jelly-server.
+  const JELLY = process.env.JELLY_URL || 'http://localhost:9808';
+  app.get('/api/forge/dreamballs', (req, res) => {
+    const idx = loadIndex();
+    const balls = (idx.scenes || []).filter(s => s.dreamball_id)
+      .map(s => ({ scene_id: s.id, name: s.name, dreamball_id: s.dreamball_id, glb_url: s.glb_url,
+                   thumbnail: s.thumbnail || null, uploaded: s.uploaded, author: s.author || null }));
+    res.json({ balls, count: balls.length });
+  });
+  app.get('/api/forge/dreamball/:id', async (req, res) => {
+    if (!safeId(req.params.id)) return res.status(400).json({ error: 'invalid scene id' });
+    const idx = loadIndex();
+    const scene = idx.scenes.find(s => s.id === req.params.id);
+    if (!scene) return res.status(404).json({ error: 'Scene not found' });
+    if (!scene.dreamball_id) return res.status(404).json({ error: 'no DreamBall minted for this scene yet', scene_id: scene.id });
+    // /^[1-9A-HJ-NP-Za-km-z]+$/ = base58 alphabet — our own fingerprints already match; this is a
+    // belt-and-braces guard so a corrupted index can never inject a path into the jelly-server URL.
+    if (!/^[1-9A-HJ-NP-Za-km-z]{20,64}$/.test(scene.dreamball_id)) return res.status(500).json({ error: 'malformed dreamball_id' });
+    try {
+      const r = await fetch(`${JELLY}/dreamballs/${scene.dreamball_id}`, { signal: AbortSignal.timeout(4000) });
+      if (!r.ok) return res.status(502).json({ error: `jelly-server ${r.status}`, dreamball_id: scene.dreamball_id });
+      const ball = await r.json();
+      res.json({ scene_id: scene.id, dreamball_id: scene.dreamball_id,
+                 ball, signed: Array.isArray(ball.signatures) && ball.signatures.length > 0 });
+    } catch (e) {
+      res.status(502).json({ error: 'jelly-server unreachable', dreamball_id: scene.dreamball_id });
+    }
+  });
+  // manually mint a ball for a scene that doesn't have one yet ("can be minted later").
+  app.post('/api/forge/dreamball/:id/mint', (req, res) => {
+    if (!safeId(req.params.id)) return res.status(400).json({ error: 'invalid scene id' });
+    const idx = loadIndex();
+    const scene = idx.scenes.find(s => s.id === req.params.id);
+    if (!scene) return res.status(404).json({ error: 'Scene not found' });
+    if (scene.dreamball_id) return res.json({ already: true, dreamball_id: scene.dreamball_id });
+    mintSceneDreamball(scene.id, scene.name, null);
+    res.json({ minting: true, scene_id: scene.id, note: 'mint queued — poll GET /api/forge/dreamball/' + scene.id });
+  });
+
   // Every route below this point builds a filesystem path from an id — gate them all.
   // (GET /api/forge/scene/:id above is array-lookup only, no fs path, already registered — unaffected.)
   // Explicit paths (not relying on app.use prefix semantics) so every fs-touching route is covered.
@@ -250,6 +344,33 @@ module.exports = function(app) {
     const scenePath = path.join(versionDir, `scene${sceneExt}`);
     fs.writeFileSync(scenePath, sceneFile.buffer);
 
+    // ═══ Draco Geometry Compression (Phase 1a) — calls gltf-transform directly ═══
+    if ((format === "glb" || format === "gltf") && !sceneFile.buffer.includes("KHR_draco")) {
+      try {
+        const { execSync } = require("child_process");
+        const tmpPath = scenePath + ".tmp-draco";
+        fs.writeFileSync(tmpPath, sceneFile.buffer);
+        const cmd = "gltf-transform draco " + tmpPath + " " + tmpPath + ".out";
+        execSync(cmd, { timeout: 60000 });
+        const optimizedPath = tmpPath + ".out";
+        if (fs.existsSync(optimizedPath)) {
+          const optimizedBuf = fs.readFileSync(optimizedPath);
+          if (optimizedBuf.length < sceneFile.buffer.length) {
+            fs.writeFileSync(scenePath, optimizedBuf);
+            sceneFile.size = optimizedBuf.length;
+            sceneFile.buffer = optimizedBuf;
+            stats = extractGLBStats(optimizedBuf);
+            console.log("[Draco] Compressed:", sceneName, (optimizedBuf.length/1024).toFixed(1), "KB");
+          }
+          fs.unlinkSync(optimizedPath);
+        }
+        fs.unlinkSync(tmpPath);
+      } catch (e) {
+        console.warn("[Draco] Skipped:", sceneName, String(e).substring(0, 100));
+      }
+    }
+
+
     // ═══ .FORGE container: unpack fast path + sidecars ═══
     // A .forge is a zip: scene.glb (fast path) + source.blend (truth) +
     // shaders/render/anim/collections sidecars + manifest.json.
@@ -312,6 +433,15 @@ module.exports = function(app) {
     if (thumbFile && thumbFile.mimetype.startsWith('image/')) {
       thumbnailPath = path.join(THUMB_DIR, `${sceneId}.jpg`);
       fs.writeFileSync(thumbnailPath, thumbFile.buffer);
+    } else if (format === 'glb' || format === 'forge') {
+      // No thumbnail uploaded → kick the procedural thumbnail generator (fire-and-forget).
+      // (Was previously nested INSIDE the `if (thumbFile)` branch, so `!thumbFile` was never true
+      // and this never ran — dead code. Corrected to the else branch where it belongs.)
+      try {
+        const _tn = require('child_process').spawn('node', ['-e', 'require("./services/thumbnail-gen");'],
+          { detached: true, stdio: 'ignore', cwd: '/root/dashboard_v3' });
+        _tn.unref();
+      } catch (e) { /* thumbnailer optional — never break ingest */ }
     }
 
     // Merge stats
@@ -358,6 +488,15 @@ module.exports = function(app) {
       idx.scenes.push(scene);
     }
     saveIndex(idx);
+
+    // Auto-mint a DreamBall (look = this scene) — guarded, non-blocking.
+    // Only for fresh scenes without an id yet; version updates keep the
+    // original DreamBall identity (growing it is future work).
+    if (!scene.dreamball_id) {
+      const bg = (manifest.environment && (manifest.environment.hdri || manifest.environment.name))
+        || manifest.world || null;
+      mintSceneDreamball(sceneId, scene.name, bg);
+    }
 
     const sizeMB = (sceneFile.size / 1024 / 1024).toFixed(1);
     console.log(`[Forge] Ingested v${version} "${scene.name}" (${sceneId}) — ${format} ${sizeMB}MB`);
