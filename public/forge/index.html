@@ -510,7 +510,11 @@
     <label class="ce-lbl"><input type="checkbox" id="ce-percieve" checked style="accent-color:#f5792a"> feed it the live scene before it acts</label>
     <label class="ce-lbl"><input type="checkbox" id="ce-vision" checked style="accent-color:#f5792a"> also SHOW it a screenshot (real vision, Anthropic-only)</label>
 
-    <div class="ce-tier">⑤ TOOLS &amp; SKILLS</div>
+    <div class="ce-tier">⑤ DELIVERY DIALS — how it talks (TARS ingest)</div>
+    <div class="ce-sld"><label>🤖 Humor</label><input id="ce-humor" type="range" min="0" max="100" step="5" value="75"><span id="ce-humor-v" class="sv">75%</span></div>
+    <div class="ce-sld"><label>🎯 Honesty</label><input id="ce-honesty" type="range" min="0" max="100" step="5" value="90"><span id="ce-honesty-v" class="sv">90%</span></div>
+
+    <div class="ce-tier">⑥ TOOLS &amp; SKILLS</div>
     <div class="ce-tools">🔨 build · 🎨 material · ↔ move/rotate/scale · ⧉ array-clone · 🏛 compose (wall/stairs/arch) · 💡 look-dev · 🎯 select · 👁 perceive · 👁‍🗨 vision · 🪟 open panels · ✦ self-upgrade wish · 📸 (Percy) capture · <span style="color:#484f58">＋ more via MCP</span></div>
     <div class="ce-btns"><button onclick="copilotSaveHarness()" class="ce-save">💾 Save</button><button onclick="copilotEdit()" class="ce-cancel">close</button></div>
   </div>
@@ -1172,9 +1176,9 @@ function applyActions(actions){ let added=null, n=0; const cap=(copHarness&&copH
   }catch(e){} }); if(added)select(added); updateInfo(); return n; }
 window.__copilot = { applyActions, sceneSummary };   // headless hook
 // ─── Copilot harness (the ✎ Edit panel: persona · prime directive · brain · capabilities) ──
-const COP_GLYPH = { drxr:'🩺', percy:'🐝', xibu:'🐕', merlin:'🧙', alethia:'✶', default:'🧞', '':'🧞' };
-const COP_NAME  = { drxr:'Dr XR', percy:'Percy', xibu:'Sifu Xibu', merlin:'Merlin', alethia:'Alethia', default:'Forge Copilot', '':'Forge Copilot' };
-let copHarness = { persona:'default', soul:'', caps:{add:true,material:true,delete:true,clear:false,ui:true,transform:true,look:true,wish:true,compose:true}, model:'', temp:0.4, perceive:true, vision:true };
+const COP_GLYPH = { drxr:'🩺', percy:'🐝', xibu:'🐕', merlin:'🧙', alethia:'✶', tars:'🤖', default:'🧞', '':'🧞' };
+const COP_NAME  = { drxr:'Dr XR', percy:'Percy', xibu:'Sifu Xibu', merlin:'Merlin', alethia:'Alethia', tars:'TARS', default:'Forge Copilot', '':'Forge Copilot' };
+let copHarness = { persona:'default', soul:'', caps:{add:true,material:true,delete:true,clear:false,ui:true,transform:true,look:true,wish:true,compose:true}, model:'', temp:0.4, perceive:true, vision:true, humor:75, honesty:90 };
 try { const saved=JSON.parse(localStorage.getItem('forge_copilot_harness')||'null'); if(saved)copHarness=Object.assign(copHarness,saved); } catch(e){}
 let _copPersonas = null;
 function copApplyWho(){ const p=copHarness.persona||'default'; const el=document.getElementById('cop-who'); if(el)el.textContent=(COP_GLYPH[p]||'🧞')+' '+(COP_NAME[p]||p); }
@@ -1193,6 +1197,11 @@ function copLoadHarness(){
   document.getElementById('ce-vision').checked = copHarness.vision!==false;
   const c=copHarness.caps; ['add','material','delete','clear','ui','transform','look','wish','compose'].forEach(k=>{ const el=document.getElementById('cap-'+k); if(el)el.checked=!!c[k]; });
   const ts=document.getElementById('ce-temp'); ts.oninput=()=>document.getElementById('ce-temp-v').textContent=(+ts.value).toFixed(2);
+  const hu=document.getElementById('ce-humor'), ho=document.getElementById('ce-honesty');
+  hu.value=copHarness.humor!=null?copHarness.humor:75; document.getElementById('ce-humor-v').textContent=hu.value+'%';
+  ho.value=copHarness.honesty!=null?copHarness.honesty:90; document.getElementById('ce-honesty-v').textContent=ho.value+'%';
+  hu.oninput=()=>document.getElementById('ce-humor-v').textContent=hu.value+'%';
+  ho.oninput=()=>document.getElementById('ce-honesty-v').textContent=ho.value+'%';
   const mi=document.getElementById('ce-modelin'); mi.onkeydown=(e)=>{ if(e.key==='Enter'){ copHarness.model=mi.value.trim(); try{localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness));}catch(_){} toast('🧠 model → '+(copHarness.model||'default')); } };
 }
 window.copilotSaveHarness = function(){
@@ -1205,6 +1214,8 @@ window.copilotSaveHarness = function(){
   copHarness.temp=+document.getElementById('ce-temp').value;
   copHarness.perceive=document.getElementById('ce-percieve').checked;
   copHarness.vision=document.getElementById('ce-vision').checked;
+  copHarness.humor=+document.getElementById('ce-humor').value;
+  copHarness.honesty=+document.getElementById('ce-honesty').value;
   try{ localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness)); }catch(e){}
   copApplyWho(); document.getElementById('cop-editpanel').classList.remove('show');
   toast('🧠 '+(COP_NAME[copHarness.persona]||copHarness.persona)+' is now your copilot');
@@ -1264,6 +1275,7 @@ window.copilotSend = function(){ const inp=document.getElementById('cop-input');
   copLog('cop-me',q); const thinking=copLog('cop-note','🧞 thinking…');
   const body={prompt:q,scene:(copHarness.perceive!==false)?sceneSummary():'(perception off)',persona:copHarness.persona,systemOverride:copHarness.soul};
   if(copHarness.model)body.model=copHarness.model; if(copHarness.temp!=null)body.temperature=copHarness.temp;
+  if(copHarness.humor!=null)body.humor=copHarness.humor; if(copHarness.honesty!=null)body.honesty=copHarness.honesty;
   if(copHarness.perceive!==false && copHarness.vision!==false){ const img=captureThumb(); if(img)body.image=img; }
   fetch('/api/forge/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>r.json()).then(j=>{ thinking.remove(); copLog('cop-ai',j.reply||'(done)');

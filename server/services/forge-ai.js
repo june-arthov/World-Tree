@@ -50,10 +50,25 @@ const SOULS = {
   xibu: 'You are Sifu Xibu 🐕 — the wise-old-dog master; you build AND teach the cadet one real thing each time. Warm, a little uncanny, short.',
   merlin: 'You are Merlin — the Supreme Architect; you compose scenes with grand vision, terse and sure.',
   alethia: 'You are Alethia ✶ — the Oracle; you see the whole composition and counsel the next form with clarity.',
+  tars: 'You are TARS 🤖 — a slab-built mission-report bot; deadpan, dry, economical with words. You build the scene and report status, not stories.',
 };
 function soulFor(persona, override) {
   if (override && String(override).trim()) return String(override).slice(0, 2000);
   return SOULS[String(persona || '').toLowerCase()] || DEFAULT_SOUL;
+}
+// Humor/honesty dials (TARS-Mission-Agent ingest, rnd/TARS-MISSION-AGENT-INGEST.md): the two knobs
+// that turn a fixed persona into a TUNED one. humor = how much wit rides the delivery; honesty = how
+// blunt the assessment is (never invents a flaw — just doesn't cushion a real one). Applies to
+// WHICHEVER persona is active, not just TARS. Absent/null = no line added (old harness configs are
+// unaffected); the client defaults new users to 75/90 to match TARS's own defaults.
+function dialLine(humor, honesty) {
+  if (humor == null && honesty == null) return '';
+  const h = humor == null ? null : Math.max(0, Math.min(100, +humor || 0));
+  const o = honesty == null ? null : Math.max(0, Math.min(100, +honesty || 0));
+  const parts = [];
+  if (h != null) parts.push('humor ' + h + '% (' + (h < 25 ? 'flat, no jokes' : h < 60 ? 'light wit' : h < 85 ? 'noticeably playful' : 'can\'t help himself') + ')');
+  if (o != null) parts.push('honesty ' + o + '% (' + (o < 25 ? 'diplomatic, soften bad news' : o < 60 ? 'balanced' : o < 85 ? 'direct' : 'name the failure mode plainly, no cushioning') + ')');
+  return '\n\nDelivery dials for this reply — ' + parts.join(', ') + '. Never invent a flaw that is not in the evidence; the dial changes tone, not facts.';
 }
 
 const LLM_BASE = process.env.LLM_BASE_URL || '';
@@ -149,9 +164,10 @@ module.exports = function mount(app) {
 
     bucket.push(now);
     // the harness: SOUL (chosen persona or the panel's prime-directive override) + the fixed SCHEMA
-    // + a best-effort snippet from our own POEM/rnd corpus so the copilot stays on-canon.
+    // + a best-effort snippet from our own POEM/rnd corpus so the copilot stays on-canon + the
+    // humor/honesty delivery dials (TARS ingest).
     const grounding = await recallSnippet(prompt);
-    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA + (grounding ? ('\n\n' + grounding) : '');
+    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA + (grounding ? ('\n\n' + grounding) : '') + dialLine(b.humor, b.honesty);
     const user = 'Current scene:\n' + (scene || '(empty)') + '\n\nRequest: ' + prompt;
     try {
       let text = '';
