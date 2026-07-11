@@ -122,7 +122,12 @@
     }
 
     // ── audionode lifecycle ──
-    function spawn(o) {
+    // isReplay = this add is the kinded-store REPLAY to a fresh joiner (server stamps playerId
+    // 'persist' → n.id === 'persist'), NOT a live placement. A one-shot (loop:false) already fired
+    // for whoever was present; a joiner must NOT hear it re-fire (audit gap #2). The stone still
+    // spawns (object-graph stays consistent + the CA12 hash still converges) — it just doesn't
+    // auto-play. Looping/ambient nodes DO start on join, as they should.
+    function spawn(o, isReplay) {
       o = clampNode(o);
       if (nodes[o.id] || !o.url) return;
       var ctx = AB.ctx(); if (!ctx) return;
@@ -147,7 +152,7 @@
       }
       nodes[o.id] = { o: o, el: el, pan: pan, g: g, src: srcNode, mesh: mesh };
       if (mesh && opts.onSpawn) try { opts.onSpawn(o.id, mesh); } catch (e) {}
-      el.play().catch(function () { pendingPlay.push(el); });   // autoplay law: retry on next gesture
+      if (!(isReplay && o.loop === false)) el.play().catch(function () { pendingPlay.push(el); });   // autoplay law: retry on next gesture (but a replayed one-shot stays silent)
       return nodes[o.id];
     }
     function remove(id) { var n = nodes[id]; if (!n) return; try { n.el.pause(); n.el.src = ''; } catch (e) {}
@@ -163,7 +168,7 @@
         if (od.scape && od.scape !== SCAPE) return true;
         if (n.action === 'remove' || n.action === 'delete') remove(od.id);
         else if (n.action === 'update' && nodes[od.id] && nodes[od.id].mesh && od.position) { nodes[od.id].mesh.position.set(+od.position.x || 0, +od.position.y || 0, +od.position.z || 0); }
-        else spawn(od);
+        else spawn(od, n && n.id === 'persist');   // replayed one-shot spawns silent (audit gap #2)
         return true;
       }
       if (od.kind === 'audiozone') {
