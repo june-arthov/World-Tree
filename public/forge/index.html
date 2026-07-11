@@ -644,6 +644,8 @@ composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 const pmrem = new THREE.PMREMGenerator(renderer);
 let _roomEnv = null, _hdriEnv = null, sky = null;
+let _customHdriUrl = null;      // persisted /uploads/ url of an uploaded HDRI (shared to the scene)
+let _applyingWorld = false;     // guard: don't re-broadcast a world look we just received
 const HDRI_URL = '/dingdong/percy-art/test%20tree%203.hdr';   // a real HDRI already on the box
 function setEnvironment(mode){
   if (mode === 'none'){ scene.environment = null; toast('environment off'); return; }
@@ -653,22 +655,32 @@ function setEnvironment(mode){
   }
   if (mode === 'hdri'){
     if (_hdriEnv){ scene.environment = _hdriEnv; scene.background = _hdriEnv; toast('🌄 HDRI world'); return; }
-    toast('🌄 loading HDRI…');
-    new RGBELoader().load(HDRI_URL, (tex)=>{
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      _hdriEnv = pmrem.fromEquirectangular(tex).texture; tex.dispose();
-      scene.environment = _hdriEnv; scene.background = _hdriEnv; toast('🌄 HDRI world — lit by the image');
-    }, undefined, ()=>toast('HDRI failed to load'));
+    // an uploaded HDRI (persisted at _customHdriUrl) takes precedence over the default tree one
+    applyHDRIFromUrl(_customHdriUrl || HDRI_URL, true);
   }
 }
-// fun HDRI uploader (Percy/devterm wish): drop your own .hdr → it lights the scene. Client-only
-// (RGBELoader from a blob → PMREM → scene.environment); session-local (persisting to a saved
-// scene would need a server upload — a follow-up). Becomes the active "hdri" env.
-function loadCustomHDRI(file){ if(!file)return; const url=URL.createObjectURL(file); toast('🌄 loading '+file.name+'…');
+// load a HDRI equirect from a URL (a blob: url for a fresh local file, or a persisted /uploads/ url
+// replayed from the shared scene). Builds the PMREM env + sets it as environment AND background.
+function applyHDRIFromUrl(url, announce){ if(!url)return; if(announce)toast('🌄 loading HDRI…');
   new RGBELoader().load(url,(tex)=>{ tex.mapping=THREE.EquirectangularReflectionMapping; if(_hdriEnv)try{_hdriEnv.dispose();}catch(_){}
     _hdriEnv=pmrem.fromEquirectangular(tex).texture; tex.dispose(); scene.environment=_hdriEnv; scene.background=_hdriEnv;
-    const es=document.getElementById('wd-env'); if(es)es.value='hdri'; URL.revokeObjectURL(url); toast('🌄 '+file.name+' — your world, lit by your image'); },
-    undefined, ()=>{ URL.revokeObjectURL(url); toast('HDRI failed — needs a .hdr (Radiance) file'); }); }
+    const es=document.getElementById('wd-env'); if(es)es.value='hdri'; if(announce)toast('🌄 HDRI world — lit by the image'); },
+    undefined, ()=>{ if(announce)toast('HDRI failed to load'); }); }
+// HDRI uploader (Percy/devterm wish): drop your own .hdr → it lights the scene FOR EVERYONE. Applies
+// locally at once (blob → PMREM), then uploads the file to /api/public/upload for a persistent URL
+// and broadcasts the world look (with that url) so co-builders + fresh joiners get it too.
+function loadCustomHDRI(file){ if(!file)return; const blob=URL.createObjectURL(file); toast('🌄 loading '+file.name+'…');
+  new RGBELoader().load(blob,(tex)=>{ tex.mapping=THREE.EquirectangularReflectionMapping; if(_hdriEnv)try{_hdriEnv.dispose();}catch(_){}
+    _hdriEnv=pmrem.fromEquirectangular(tex).texture; tex.dispose(); scene.environment=_hdriEnv; scene.background=_hdriEnv;
+    const es=document.getElementById('wd-env'); if(es)es.value='hdri'; URL.revokeObjectURL(blob);
+    toast('🌄 '+file.name+' — uploading so everyone sees it…');
+    // persist + share: base64 the file to /api/public/upload (accepts .hdr/.exr), then broadcast
+    const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,mime:file.type||'image/vnd.radiance',dataBase64:b64})})
+        .then(r=>r.json()).then(j=>{ if(j&&j.url){ _customHdriUrl=j.url; broadcastWorld(); toast('🌄 '+file.name+' — now everyone in the scene is lit by your world'); }
+          else toast('HDRI uploaded locally, but sharing failed: '+((j&&j.error)||'?')); }).catch(()=>toast('HDRI shown locally — network stopped the share')); };
+    rd.readAsDataURL(file); },
+    undefined, ()=>{ URL.revokeObjectURL(blob); toast('HDRI failed — needs a .hdr (Radiance) file'); }); }
 window.__loadHDRI = loadCustomHDRI;
 function setSky(on, elevDeg){
   if (on){
@@ -1121,6 +1133,19 @@ function applyWorld(w){ const g=id=>document.getElementById(id); try{
   if(w.bloom!=null){ bloomPass.strength=w.bloom; if(g('wd-bloom')){g('wd-bloom').value=w.bloom;g('wd-bloom-v').textContent=(+w.bloom).toFixed(2);} }
   if(w.env&&w.env!=='none')setEnvironment(w.env); if(w.sky)setSky(true,w.elev!=null?w.elev:18);
 }catch(e){} }
+// a WORLD LOOK arrived from a peer (or the persist-replay on join): apply it, and load the shared
+// HDRI by URL if one is present. Guarded so applying it doesn't echo back out as a new broadcast.
+function applyWorldRemote(od){ _applyingWorld=true; try{
+  applyWorld(od);
+  if(od.hdri){ _customHdriUrl=od.hdri; if((od.env||'')==='hdri' || !od.env) applyHDRIFromUrl(od.hdri,false); }
+}catch(e){} _applyingWorld=false; }
+// broadcast our world look to the scene (debounced) — carries the persisted HDRI url if we have one.
+let _worldBcTimer=null;
+function broadcastWorld(){ if(_applyingWorld||!window.__mp)return;
+  clearTimeout(_worldBcTimer); _worldBcTimer=setTimeout(()=>{
+    const w=worldSnapshot(); if(_customHdriUrl)w.hdri=_customHdriUrl; MP.world(w);
+  },250); }
+window.__forgeWorld = { applyWorldRemote, broadcastWorld, snapshot:worldSnapshot };
 window.__ball = { ballObjects, worldSnapshot, spawnBall, loadInventory };   // headless hooks
 
 // ─── Forge Copilot (FC1) — AI dialogue that builds the scene ──
@@ -1549,6 +1574,10 @@ var MP = (function(){
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
       else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
       else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
+      else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
+        // shared WORLD LOOK (bg/light/tone/bloom/env + HDRI url). Singleton per scape; applied to
+        // everyone — incl. the persist-replay to a fresh joiner (playerId 'persist', no n.id filter).
+        if(n.id!==myId) applyWorldRemote(n.objectData); }
       else if(n.kind==='object' && n.id!==myId && n.objectData && n.objectData.scape===SCAPE){
         if(n.objectData.kind && n.objectData.kind!=='forgeobj'){ if(window.__suite)window.__suite.onObject(n); }  // audio/viz kinds -> the EAR suite
         else if(n.action==='add')applyAdd(n.objectData); else if(n.action==='update')applyUpdate(n.objectData); else if(n.action==='remove')applyRemove(n.objectData); }
@@ -1567,6 +1596,9 @@ var MP = (function(){
     remove(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('remove', { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj' })); },
     dragStart(obj){ draggingId=(obj&&obj.userData.netId)||null; if(draggingId&&ready)send(Net.buildClaim(draggingId,MYCOLOR,MYNAME)); },
     dragEnd(obj){ if(obj)this.update(obj); if(draggingId&&ready)send(Net.buildRelease(draggingId)); draggingId=null; },
+    // WORLD LOOK sync — a singleton kinded object per scape (fixed id) so a new upload OVERWRITES
+    // the last one in the kinded-store (not append), and a fresh joiner replays exactly one.
+    world(w){ if(ready) send(Net.buildObjectSync('add', Object.assign({ id:'world-'+SCAPE, scape:SCAPE, kind:'forgeworld' }, w))); },
     claims:()=>Object.keys(claimBoxes),                 // headless verification hook
     color:()=>MYCOLOR,
     tick:tick,                                          // per-frame: place peer name-labels
@@ -1688,6 +1720,10 @@ window.__mp = MP;
   g('wd-bloom').addEventListener('input',e=>{ bloomPass.strength=+e.target.value; g('wd-bloom-v').textContent=(+e.target.value).toFixed(2); });
   g('wd-fov').addEventListener('input',e=>{ camera.fov=+e.target.value; camera.updateProjectionMatrix(); g('wd-fov-v').textContent=e.target.value; });
   g('wd-shadows').addEventListener('change',e=>{ renderer.shadowMap.enabled=e.target.checked; sun.castShadow=e.target.checked; editRoot.traverse(c=>{ if(c.isMesh&&c.material)c.material.needsUpdate=true; }); });
+  // share the WORLD LOOK with the scene when any of these change (debounced in broadcastWorld;
+  // guarded so a look we just RECEIVED doesn't echo). Covers everything worldSnapshot() captures.
+  ['wd-bg','wd-sun','wd-amb','wd-exp','wd-bloom','wd-elev'].forEach(id=>{ const el=g(id); if(el)el.addEventListener('input',()=>broadcastWorld()); });
+  ['wd-tone','wd-env','wd-sky'].forEach(id=>{ const el=g(id); if(el)el.addEventListener('change',()=>broadcastWorld()); });
 })();
 
 // ─── Percy — the perception NPC (billboard head + body; click his belly for his UI) ──
