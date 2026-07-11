@@ -1465,7 +1465,9 @@ function resetForgeLayout(){ try{ localStorage.removeItem(FORGE_LAYOUT_KEY); }ca
 // show/hide honouring each panel's OWN toggle path (so its own ✕ + our composer stay in sync)
 const PANEL_SHOW={ copilot:v=>document.getElementById('copilot').classList.toggle('show',v),
   invpanel:v=>document.getElementById('invpanel').classList.toggle('show',v),
-  percypanel:v=>{ if(window.percyPanel)percyPanel(v); else document.getElementById('percypanel').classList.toggle('show',v); } };
+  percypanel:v=>{ if(window.percyPanel)percyPanel(v); else document.getElementById('percypanel').classList.toggle('show',v); },
+  // route the Ear through its OWN toggle so hiding also stops its 12fps spectrum draw interval
+  'ear-panel':v=>{ const e=window.__suite&&window.__suite.ear&&window.__suite.ear(); if(e)e.toggle(v); else document.getElementById('ear-panel').style.display=v?'':'none'; if(window.__syncEarBtn)__syncEarBtn(); } };
 function setPanelVisible(id, vis, silent){ const el=document.getElementById(id); if(!el)return;
   if(PANEL_SHOW[id]){ PANEL_SHOW[id](vis); } else { el.style.display = vis ? '' : 'none'; }
   if(!silent && document.getElementById('composer-rows'))renderComposer(); }
@@ -1497,15 +1499,21 @@ window.toggleComposer = function(){ let c=document.getElementById('forge-compose
 };
 
 // AUDIO UI upgrade: the Ear mixer (#ear-panel, from the shared ear.js) is created lazily and is a
-// FIXED, unmovable panel. When it first appears, fold it into the forge panel system — draggable by
-// its 👂 title bar, edge-resizable, and a first-class row in the Panel Composer — like every other panel.
+// FIXED, unmovable panel whose default spot (right:12px;bottom:64px) sits EXACTLY under the Copilot
+// panel. When it first appears, fold it into the forge panel system — draggable by its 👂 title bar,
+// edge-resizable, a first-class Composer row — and nudge it clear of the Copilot collision.
+window.__syncEarBtn = function(){ const b=document.getElementById('btn-ear'); const e=window.__suite&&window.__suite.ear&&window.__suite.ear();
+  if(b) b.classList.toggle('active', !!(e && e.isOpen && e.isOpen())); };
 window.forgeToggleEar = function(){
   if(window.__suite) window.__suite.toggleEar();
   const el=document.getElementById('ear-panel');
   if(el && !el._forgeAdopted){ el._forgeAdopted=true;
     const h=el.querySelector('h3'); if(h && !h.id) h.id='ear-grab';
+    // move it clear of the Copilot corner it collides with by default (mid-left, above the mode HUD)
+    el.style.right='auto'; el.style.bottom='auto'; el.style.left='12px'; el.style.top='96px';
     registerForgePanel('ear-panel','👂 The Ear', h?'ear-grab':null);
   }
+  __syncEarBtn();
 };
 
 // restore a saved bench on load (after the module finishes defining everything)
