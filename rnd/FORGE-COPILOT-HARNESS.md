@@ -23,15 +23,22 @@ config) — the forge Copilot just needs to RIDE it and expose it.
    rotate/scale an existing object by index — the missing G/R/S) · **`duplicate`** (array-clone N
    with an offset — rows/stacks in one action) · **`select`** (focus an object) · **`look`** (light +
    colour-grade the world: tone-map / env / exposure / bloom / sun / ambient / sky / bg) · **`wish`**
-   (governed self-upgrade — propose a power it lacks; a human grants it, it never self-executes). Each
-   verb is capability-gated in the ✎ panel (the leash). Next: clip/interact (dreamball time layer).
+   (governed self-upgrade — propose a power it lacks; a human grants it, it never self-executes) ·
+   **`compose`** (a PARAMETRIC structure — wall/stairs/arch — in one action instead of many `add`s).
+   Each verb is capability-gated in the ✎ panel (the leash). Next: clip/interact (dreamball time layer).
 5. **TOOLS (reach)** — callable tools beyond building: inspect_scene, world_tree, list_scenes… (the
    MCP tool set). The panel lists them + toggles; "add tool" = register a verb (like the terminal's
    tool-add).
 6. **CAPABILITIES / GUARDRAILS (law)** — what it CAN and CANNOT do. Per-capability toggles
    (can-delete? can-clear? can-touch-UI?) — the user holds the leash. No code exec, no secrets, ever.
+   Big builds (>6 actions in one reply) now preview as a checklist with Run/Cancel instead of landing
+   silently — the user confirms scale before it happens, not after.
 7. **PERCEPTION (eyes)** — Percy's gift: it SEES the scene (object list + world + peers) before it
-   acts. Already passing a scene summary; deepen toward "taste the system" (warm/cold) later.
+   acts — deepened twice this pass: (a) **real vision** — a downscaled screenshot rides the request as
+   an Anthropic multimodal image block, so it looks at the actual render, not just a text list (④
+   toggle, Anthropic-key-gated, off falls back to text-only); (b) **recall grounding** — a best-effort
+   snippet from our own POEM/rnd corpus (`/api/recall`) is appended to its system prompt so it stays
+   on-canon with established style/decisions instead of inventing from nothing.
 
 ## The ✎ Edit panel (this build)
 A sub-panel in the 🧞 Copilot: persona picker (talk to any dojo character) · prime-directive

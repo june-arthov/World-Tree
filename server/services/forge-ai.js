@@ -31,12 +31,15 @@ const SCHEMA = [
   '  {"op":"select","target":<index>}   (focus an object so the user can tweak it)',
   '  {"op":"look","tone":"ACESFilmic|AgX|Neutral|Reinhard|Cineon|Linear|None","env":"none|room|hdri","exposure":0.2-2.5,"bloom":0-2,"sun":0-6,"ambient":0-3,"sky":true|false,"elev":-2-60,"bg":"#rrggbb"}   (light + colour-grade the whole world; every field optional — read the current look: line to decide)',
   '  {"op":"wish","text":"<a skill or power you wish you had>"}   (propose your OWN upgrade — it lands on the tree for a human to grant; you NEVER self-execute code)',
+  '  {"op":"compose","kind":"wall|stairs|arch","p":[x,y,z],"n":3-20,"color":"#rrggbb"}   (a PARAMETRIC structure —',
+  '    wall: a row of blocks; stairs: an ascending stepped row; arch: a semicircular row of blocks — use this',
+  '    instead of many "add"s when asked for a wall/staircase/archway/doorway)',
   '',
   'Rules: prefer a handful of concrete actions. To EDIT what already exists, use transform / material /',
   'duplicate on its INDEX from the scene list — never re-add it. For a row or stack use ONE duplicate;',
-  'for a ring/grid emit the adds with spread-out positions. Use look to set lighting/mood (read the',
-  'current look: line first). If you lack a power to do what is asked, emit a wish for it. color/rough/',
-  'metal on add are optional. If the user only asks a question,',
+  'for a ring/grid emit the adds with spread-out positions; for a wall/staircase/arch use ONE compose.',
+  'Use look to set lighting/mood (read the current look: line first). If you lack a power to do what is',
+  'asked, emit a wish for it. color/rough/metal on add are optional. If the user only asks a question,',
   'answer in "reply" with an empty actions array. Never invent action types. Stay in character in the',
   '"reply" (your persona above), but the JSON shape is absolute. reply < 30 words.',
 ].join('\n');
@@ -80,6 +83,38 @@ async function askAnthropic(system, user) {
   const msg = await client.messages.create({ model: 'claude-sonnet-4-6', max_tokens: 1400, system: system, messages: [{ role: 'user', content: user }] });
   return (msg.content || []).map((c) => c.text || '').join('');
 }
+// Vision: the copilot actually SEES the viewport (screenshot from the client), not just the text
+// scene summary. Same JSON-schema contract — only the message content gains an image block. Needs
+// a real vision model, so this always rides Anthropic (the sovereign/DeepSeek text lane doesn't see
+// images here); if no Anthropic key is configured this silently isn't offered (checked by the caller).
+async function askAnthropicVision(system, user, imageB64, mediaType) {
+  const Anthropic = require('@anthropic-ai/sdk');
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const msg = await client.messages.create({
+    model: 'claude-sonnet-4-6', max_tokens: 1400, system: system,
+    messages: [{ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: mediaType, data: imageB64 } },
+      { type: 'text', text: user },
+    ] }],
+  });
+  return (msg.content || []).map((c) => c.text || '').join('');
+}
+// Recall grounding: pull the top matching note from our own POEM/rnd corpus (server/services/recall.js)
+// so the copilot can stay consistent with established style/canon instead of inventing from nothing.
+// Self-loopback HTTP call (recall.js only exports Express routes, not an internal search fn) — best
+// effort, short timeout, never blocks or fails the build if recall is slow/unreachable.
+async function recallSnippet(prompt) {
+  try {
+    const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/recall?q=' + encodeURIComponent(prompt) + '&k=1',
+      { signal: AbortSignal.timeout(1200) });
+    if (!r.ok) return '';
+    const j = await r.json();
+    const hit = (j && j.results && j.results[0]) || null;
+    if (!hit) return '';
+    const text = String((hit.section && hit.section.text) || hit.snippet || '').slice(0, 240);
+    return text ? ('House context — ' + (hit.title || 'note') + ': ' + text) : '';
+  } catch (e) { return ''; }
+}
 function extractJSON(text) {
   if (!text) return null;
   try { return JSON.parse(text); } catch (e) {}
@@ -104,14 +139,25 @@ module.exports = function mount(app) {
     if (!prompt) return res.status(400).json({ error: 'prompt required' });
     if (!(process.env.LLM_KEY || LLM_KEY || process.env.ANTHROPIC_API_KEY)) return res.json({ reply: 'The Copilot is offline (no LLM configured — set a key in ✎ → Brain).', actions: [] });
 
+    // vision: an optional screenshot from the client (jpeg, no data: prefix). Only Anthropic can see
+    // it, and it's real image bytes over HTTP — cap well below the percy-shot ceiling.
+    let image = null, mediaType = 'image/jpeg';
+    if (b.image && process.env.ANTHROPIC_API_KEY) {
+      const raw = String(b.image);
+      if (raw.length <= 3 * 1024 * 1024) { image = raw; if (b.imageType === 'png') mediaType = 'image/png'; }
+    }
+
     bucket.push(now);
     // the harness: SOUL (chosen persona or the panel's prime-directive override) + the fixed SCHEMA
-    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA;
+    // + a best-effort snippet from our own POEM/rnd corpus so the copilot stays on-canon.
+    const grounding = await recallSnippet(prompt);
+    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA + (grounding ? ('\n\n' + grounding) : '');
     const user = 'Current scene:\n' + (scene || '(empty)') + '\n\nRequest: ' + prompt;
     try {
       let text = '';
       const opts = { model: b.model ? String(b.model).slice(0, 60) : null, temperature: b.temperature };
-      if (process.env.LLM_KEY || LLM_KEY) { try { text = await askSovereign(system, user, opts); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(system, user); else throw e; } }
+      if (image) { text = await askAnthropicVision(system, user, image, mediaType); }
+      else if (process.env.LLM_KEY || LLM_KEY) { try { text = await askSovereign(system, user, opts); } catch (e) { if (process.env.ANTHROPIC_API_KEY) text = await askAnthropic(system, user); else throw e; } }
       else text = await askAnthropic(system, user);
       const parsed = extractJSON(text);
       if (!parsed) return res.json({ reply: (text || '').slice(0, 400) || '(no reply)', actions: [] });
