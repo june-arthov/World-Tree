@@ -68,8 +68,10 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     { name: 'Blocks',  url: '/dingdong/percy-art/BG006blocks.jpg',    kind: 'image', file: '/root/dashboard_v3/public/dingdong/percy-art/BG006blocks.jpg' },
     { name: 'Fruitloops', url: '/dingdong/percy-art/BG008Fruitloops.jpg', kind: 'image', file: '/root/dashboard_v3/public/dingdong/percy-art/BG008Fruitloops.jpg' },
   ];
-  const ENV_RE = /\.(hdr|exr|jpg|jpeg|png|webp)$/i;
-  const kindOf = f => /\.hdr$/i.test(f) ? 'hdr' : /\.exr$/i.test(f) ? 'exr' : 'image';
+  // video too (rnd/SKY-LAYERS-PHOTOSHOP.md P2): env-layers.js loads mp4/webm/mov as an equirect
+  // VideoTexture layer, so a video-sky needs the library to offer them alongside hdr/image.
+  const ENV_RE = /\.(hdr|exr|jpg|jpeg|png|webp|mp4|webm|mov)$/i;
+  const kindOf = f => /\.hdr$/i.test(f) ? 'hdr' : /\.exr$/i.test(f) ? 'exr' : /\.(mp4|webm|mov)$/i.test(f) ? 'video' : 'image';
   app.get('/api/public/env-library', (req, res) => {
     const uploads = [];
     try {
