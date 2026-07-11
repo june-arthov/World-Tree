@@ -47,6 +47,7 @@
   #forge-composer .fc-eye.off{opacity:.5}
   #forge-composer .fc-nm{flex:1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #forge-composer .fc-nm:hover{color:#79c0ff}
+  #forge-composer .fc-sf{flex:none;font-size:9px;opacity:.6;letter-spacing:-1px;cursor:help}
   #forge-composer .fc-op{width:56px;accent-color:#f5792a;height:12px;flex:none;cursor:pointer}
 
   /* Outliner (top-RIGHT, Blender position) — tree + visibility eyes + rename */
@@ -1365,15 +1366,25 @@ makeDraggable('outliner','out-grab'); makeDraggable('npanel','npanel-grab');
 
 // ── resize any panel from its edge — hover near a border shows the .rz-hover stroke + a resize
 // cursor, drag from there to resize (repositioning left/top too when dragging the near edge) ──
-// Registry (id → label) so the Panel Composer + save/restore/arrange all read ONE source of truth;
-// panels created lazily (the 👂 Ear mixer) register themselves via registerForgePanel().
+// Registry so the Panel Composer + save/restore/arrange all read ONE source of truth; panels created
+// lazily (the 👂 Ear mixer) register themselves via registerForgePanel().
+// CU0 (rnd/COMPOSABLE-UI-XHARDWARE.md): each panel declares its HARDWARE SURFACES — the keystone for
+// "one UI model, many surfaces". 'dom' = the desktop/touch <div> (always). 'world' = can become a
+// laser-selectable panel3d/xrmenu mesh in immersive-VR (pure controls, canvas-drawable). 'overlay' =
+// DOM-heavy (text-input / <img> / file-picker) → the flat dom-overlay layer in passthrough only,
+// ABSENT in immersive-vr. This flag is data-only today (surfaced in the Composer); it's what the VR
+// renderer (CU3, headset-gated) will read to know which panels to project into the world.
 const FORGE_PANELS = [
-  { id:'outliner', label:'⛁ Outliner' }, { id:'npanel', label:'🧊 Properties' },
-  { id:'copilot', label:'🧞 Copilot' }, { id:'invpanel', label:'📦 Catalogue' },
-  { id:'percypanel', label:'🐝 Percy' },
+  { id:'outliner',   label:'⛁ Outliner',  surfaces:['dom','world'] },
+  { id:'npanel',     label:'🧊 Properties', surfaces:['dom','world'] },
+  { id:'copilot',    label:'🧞 Copilot',   surfaces:['dom','overlay'] },   // chat text-input → overlay
+  { id:'invpanel',   label:'📦 Catalogue', surfaces:['dom','world'] },
+  { id:'percypanel', label:'🐝 Percy',     surfaces:['dom','overlay'] },   // holds an <img> → overlay
 ];
 const FORGE_PANEL_IDS = FORGE_PANELS.map(p=>p.id);   // legacy alias (check/arrange still read this live via forgePanelIds())
 function forgePanelIds(){ return FORGE_PANELS.map(p=>p.id); }
+function panelSurfaces(id){ const p=FORGE_PANELS.find(x=>x.id===id); return (p&&p.surfaces)||['dom']; }
+window.__forgeSurfaces = ()=>FORGE_PANELS.map(p=>({ id:p.id, surfaces:p.surfaces||['dom'] }));   // introspection/test hook
 function makeResizable(elId, opts){ const el=document.getElementById(elId); if(!el) return;
   opts = opts||{}; const minW=opts.minW||160, minH=opts.minH||90, EDGE=8;
   const CURSOR={n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',nw:'nwse-resize',se:'nwse-resize',ne:'nesw-resize',sw:'nesw-resize'};
@@ -1444,9 +1455,9 @@ window.forgeAutoArrange = function(){
 const FORGE_LAYOUT_KEY = 'forge_panel_layout_v1';
 function clampPos(left, top, keep){ keep=keep||48; return { left:Math.max(0,Math.min(left,innerWidth-keep)), top:Math.max(0,Math.min(top,innerHeight-keep)) }; }
 // register a panel created AFTER boot (the Ear mixer) into every compose system at once
-function registerForgePanel(id, label, grabId){
+function registerForgePanel(id, label, grabId, surfaces){
   if(FORGE_PANELS.some(p=>p.id===id)) return;   // idempotent
-  FORGE_PANELS.push({ id, label });
+  FORGE_PANELS.push({ id, label, surfaces: surfaces||['dom'] });
   if(grabId) makeDraggable(id, grabId);
   makeResizable(id);
   if(document.getElementById('composer-rows')) renderComposer();
@@ -1491,9 +1502,14 @@ function renderComposer(){ const rows=document.getElementById('composer-rows'); 
     eye.onclick=()=>{ setPanelVisible(p.id, !isPanelVisible(p.id)); };
     const nm=document.createElement('span'); nm.className='fc-nm'; nm.textContent=p.label; nm.title='bring to front';
     nm.onclick=()=>{ el.style.zIndex=200; };
+    // CU0: surface badge — which hardware this panel can live on (🖥 desktop/touch always; 🥽 becomes
+    // a 3D panel in VR; 🪟 flat passthrough overlay only). Makes the composable-UI reach legible now.
+    const sf=panelSurfaces(p.id); const badge=document.createElement('span'); badge.className='fc-sf';
+    badge.textContent='🖥'+(sf.indexOf('world')>=0?'🥽':'')+(sf.indexOf('overlay')>=0?'🪟':'');
+    badge.title='surfaces: '+sf.join(' · ')+(sf.indexOf('world')<0?'  (desktop/touch only — not a 3D panel in VR)':'');
     const op=document.createElement('input'); op.type='range'; op.min=20; op.max=100; op.value=Math.round((+(el.style.opacity||1))*100);
     op.className='fc-op'; op.title='opacity'; op.oninput=()=>{ el.style.opacity=(op.value/100); };
-    row.appendChild(eye); row.appendChild(nm); row.appendChild(op); rows.appendChild(row); });
+    row.appendChild(eye); row.appendChild(nm); row.appendChild(badge); row.appendChild(op); rows.appendChild(row); });
 }
 window.toggleComposer = function(){ let c=document.getElementById('forge-composer');
   if(!c){ c=document.createElement('div'); c.id='forge-composer';
@@ -1522,7 +1538,7 @@ window.forgeToggleEar = function(){
     const h=el.querySelector('h3'); if(h && !h.id) h.id='ear-grab';
     // move it clear of the Copilot corner it collides with by default (mid-left, above the mode HUD)
     el.style.right='auto'; el.style.bottom='auto'; el.style.left='12px'; el.style.top='96px';
-    registerForgePanel('ear-panel','👂 The Ear', h?'ear-grab':null);
+    registerForgePanel('ear-panel','👂 The Ear', h?'ear-grab':null, ['dom','world']);   // mixer = canvas+controls → world-capable
   }
   __syncEarBtn();
 };
