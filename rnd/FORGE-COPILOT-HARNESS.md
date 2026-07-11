@@ -17,9 +17,14 @@ config) — the forge Copilot just needs to RIDE it and expose it.
    different endpoint+key. Hermes = a persona; Claude = a base+key. Same seam.
 3. **MEMORY (POEM)** — what it remembers + grounds on. Two halves: the council's rolling memory
    (`councilRemember`) + the World-Tree notes the brain retrieves. Editable = which notes ground it.
-4. **SKILLS / FUNCTIONS (hands)** — the ACTION SCHEMA it may emit: add / material / delete / clear
-   (live) → + `ui` (open panels), `perceive` (report the scene), later transform/clip/interact.
-   Declarative verbs, never code.
+4. **SKILLS / FUNCTIONS (hands)** — the ACTION SCHEMA it may emit. Declarative verbs, never code;
+   each is applied through the SAME path as a human edit, so it is undoable + broadcast to co-builders.
+   Shipped: `add` · `material` · `delete` · `clear` · `ui` (open panels) · **`transform`** (move/
+   rotate/scale an existing object by index — the missing G/R/S) · **`duplicate`** (array-clone N
+   with an offset — rows/stacks in one action) · **`select`** (focus an object) · **`look`** (light +
+   colour-grade the world: tone-map / env / exposure / bloom / sun / ambient / sky / bg) · **`wish`**
+   (governed self-upgrade — propose a power it lacks; a human grants it, it never self-executes). Each
+   verb is capability-gated in the ✎ panel (the leash). Next: clip/interact (dreamball time layer).
 5. **TOOLS (reach)** — callable tools beyond building: inspect_scene, world_tree, list_scenes… (the
    MCP tool set). The panel lists them + toggles; "add tool" = register a verb (like the terminal's
    tool-add).

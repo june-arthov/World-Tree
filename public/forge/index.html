@@ -500,13 +500,16 @@
       <label><input type="checkbox" id="cap-delete" checked> delete</label>
       <label><input type="checkbox" id="cap-clear"> clear</label>
       <label><input type="checkbox" id="cap-ui" checked> touch&nbsp;UI</label>
+      <label><input type="checkbox" id="cap-transform" checked> move/rotate/scale</label>
+      <label><input type="checkbox" id="cap-look" checked> look-dev</label>
+      <label><input type="checkbox" id="cap-wish" checked> self-upgrade&nbsp;(wish)</label>
     </div>
 
     <div class="ce-tier">④ PERCEPTION — its eyes</div>
     <label class="ce-lbl"><input type="checkbox" id="ce-percieve" checked style="accent-color:#f5792a"> feed it the live scene before it acts</label>
 
     <div class="ce-tier">⑤ TOOLS &amp; SKILLS</div>
-    <div class="ce-tools">🔨 build · 🎨 material · 👁 perceive · 🪟 open panels · 📸 (Percy) capture · <span style="color:#484f58">＋ more via MCP</span></div>
+    <div class="ce-tools">🔨 build · 🎨 material · ↔ move/rotate/scale · ⧉ array-clone · 💡 look-dev · 🎯 select · 👁 perceive · 🪟 open panels · ✦ self-upgrade wish · 📸 (Percy) capture · <span style="color:#484f58">＋ more via MCP</span></div>
     <div class="ce-btns"><button onclick="copilotSaveHarness()" class="ce-save">💾 Save</button><button onclick="copilotEdit()" class="ce-cancel">close</button></div>
   </div>
   <div class="cop-log" id="cop-log"><div class="cop-msg cop-ai">Tell me what to build — "a ring of 8 pillars", "make everything glow blue". Hit ✎ to change who's helping (Dr XR, Percy, Sifu…) or edit my soul.</div></div>
@@ -1100,9 +1103,16 @@ window.__ball = { ballObjects, worldSnapshot, spawnBall, loadInventory };   // h
 // ─── Forge Copilot (FC1) — AI dialogue that builds the scene ──
 window.toggleCopilot = function(){ const c=document.getElementById('copilot'); c.classList.toggle('show'); if(c.classList.contains('show')){const i=document.getElementById('cop-input'); if(i)i.focus();} };
 function copLog(cls,txt){ const log=document.getElementById('cop-log'); const d=document.createElement('div'); d.className='cop-msg '+cls; d.textContent=txt; log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
-function sceneSummary(){ const kids=editRoot.children; if(!kids.length)return '(empty)';
-  return kids.slice(0,60).map((o,i)=>{ const m=firstMaterial(o); const c=(m&&m.color)?('#'+m.color.getHexString()):'-';
-    return i+': '+(o.userData.kind||(o.isLight?'light':'obj'))+' at ['+[o.position.x,o.position.y,o.position.z].map(v=>+v.toFixed(1)).join(',')+'] '+c; }).join('\n'); }
+function sceneSummary(){ const kids=editRoot.children;
+  const tn=Object.keys(TONEMAP).find(k=>TONEMAP[k]===renderer.toneMapping)||'?';
+  const look='look: tone='+tn+' env='+(scene.environment?'on':'off')+' exposure='+renderer.toneMappingExposure.toFixed(2)+' bloom='+((typeof bloomPass!=='undefined'&&bloomPass)?bloomPass.strength.toFixed(2):'0')+' sun='+sun.intensity.toFixed(1)+' ambient='+ambient.intensity.toFixed(1);
+  if(!kids.length) return '(empty scene)\n'+look;
+  let head=kids.length+' object'+(kids.length===1?'':'s');
+  try{ const box=new THREE.Box3().setFromObject(editRoot); const sz=box.getSize(new THREE.Vector3()); head+=', bounds ~'+[sz.x,sz.y,sz.z].map(v=>+v.toFixed(1)).join('×'); }catch(_){}
+  const list=kids.slice(0,60).map((o,i)=>{ const m=firstMaterial(o); const c=(m&&m.color)?('#'+m.color.getHexString()):'-';
+    const mat=m?(' rough='+(m.roughness!=null?(+m.roughness).toFixed(2):'-')+' metal='+(m.metalness!=null?(+m.metalness).toFixed(2):'-')+((m.emissiveIntensity>0&&m.emissive&&m.emissive.getHexString&&m.emissive.getHexString()!=='000000')?' emissive':'')):'';
+    return i+': '+(o.name||o.userData.kind||(o.isLight?'light':'obj'))+' ['+[o.position.x,o.position.y,o.position.z].map(v=>+v.toFixed(1)).join(',')+'] '+c+mat; }).join('\n');
+  return head+'\n'+look+'\n'+list; }
 function copilotAdd(a){ const kind=(a.prim&&PRIM[a.prim])?a.prim:'cube'; const o=PRIM[kind](); o.userData.kind=kind;
   if(Array.isArray(a.p))o.position.set(+a.p[0]||0, a.p[1]!=null?+a.p[1]:(kind==='plane'?0:0.6), +a.p[2]||0); else o.position.set(0,kind==='plane'?0:0.6,0);
   eachMaterial(o,m=>{ if(a.color&&m.color)m.color.set(a.color); if(a.rough!=null&&'roughness'in m)m.roughness=+a.rough; if(a.metal!=null&&'metalness'in m)m.metalness=+a.metal; if(a.emissive&&m.emissive)m.emissive.set(a.emissive); if(a.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=+a.emisI; });
@@ -1111,9 +1121,38 @@ function copilotMat(a){ const list=(a.target==='all'||a.target==null)?editRoot.c
   list.forEach(o=>{ eachMaterial(o,m=>{ if(a.color&&m.color)m.color.set(a.color); if(a.rough!=null&&'roughness'in m)m.roughness=+a.rough; if(a.metal!=null&&'metalness'in m)m.metalness=+a.metal; if(a.emissive&&m.emissive)m.emissive.set(a.emissive); if(a.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=+a.emisI; }); MP.update(o); }); }
 function copilotDel(a){ const list=(a.target==='all'||a.target==null)?editRoot.children.slice():[editRoot.children[+a.target]].filter(Boolean);
   list.forEach(o=>{ MP.remove(o); sceneRemove(o); }); }
+// ── Copilot SKILLS (new): transform, array-duplicate, look-dev, select, self-upgrade-wish ──
+// Each rides the SAME safe path as a human edit: declarative verb -> normal op -> undoable + broadcast.
+function copilotXform(a){ const list=(a.target==='all')?editRoot.children.slice():[editRoot.children[+a.target]].filter(Boolean); if(!list.length)return; const D=Math.PI/180;
+  list.forEach(o=>{ const before=snapObj(o);
+    if(Array.isArray(a.p)){ if(a.rel)o.position.set(o.position.x+(+a.p[0]||0),o.position.y+(+a.p[1]||0),o.position.z+(+a.p[2]||0)); else o.position.set(+a.p[0]||0,+a.p[1]||0,+a.p[2]||0); }
+    if(Array.isArray(a.r)){ if(a.rel)o.rotation.set(o.rotation.x+(+a.r[0]||0)*D,o.rotation.y+(+a.r[1]||0)*D,o.rotation.z+(+a.r[2]||0)*D); else o.rotation.set((+a.r[0]||0)*D,(+a.r[1]||0)*D,(+a.r[2]||0)*D); }
+    if(a.s!=null){ const sc=Array.isArray(a.s)?a.s:[a.s,a.s,a.s]; if(a.rel)o.scale.set(o.scale.x*(+sc[0]||1),o.scale.y*(+sc[1]||1),o.scale.z*(+sc[2]||1)); else o.scale.set(+sc[0]||1,+sc[1]||1,+sc[2]||1); }
+    const after=snapObj(o); pushCmd({undo:()=>{o.position.copy(before.p);o.quaternion.copy(before.q);o.scale.copy(before.s);MP.update(o);if(selected===o&&window.syncPanel)syncPanel(o);},redo:()=>{o.position.copy(after.p);o.quaternion.copy(after.q);o.scale.copy(after.s);MP.update(o);}});
+    MP.update(o); if(selected===o&&window.syncPanel)syncPanel(o); }); }
+function copilotDup(a){ const src=editRoot.children[+a.target]; if(!src)return 0; const count=Math.max(1,Math.min(50,+a.count||1)); const off=Array.isArray(a.offset)?a.offset:[1.2,0,0]; let made=0;
+  for(let k=1;k<=count;k++){ const clone=src.clone(true); clone.traverse&&clone.traverse(c=>{ if(c.isMesh&&c.material)c.material=c.material.clone(); });
+    clone.position.set(src.position.x+(+off[0]||0)*k, src.position.y+(+off[1]||0)*k, src.position.z+(+off[2]||0)*k);
+    clone.userData.netId=null; clone.userData.by=myWt1||src.userData.by||null; register(clone,(src.name||'object').replace(/\.\d+$/,''));
+    pushCmd({undo:()=>{MP.remove(clone);sceneRemove(clone);},redo:()=>{sceneAdd(clone);MP.add(clone);}}); MP.add(clone); made++; } return made; }
+function copilotLook(a){ const setV=(id,val,dp)=>{ const e=document.getElementById(id); if(e)e.value=val; const v=document.getElementById(id+'-v'); if(v&&dp!=null)v.textContent=(+val).toFixed(dp); };
+  if(a.tone&&window.__setTone){ window.__setTone(a.tone); setV('wd-tone',a.tone); }
+  if(a.env&&typeof setEnvironment==='function'){ setEnvironment(a.env); setV('wd-env',a.env); }
+  if(a.exposure!=null){ renderer.toneMappingExposure=+a.exposure; setV('wd-exp',a.exposure,2); }
+  if(a.bloom!=null&&typeof bloomPass!=='undefined'&&bloomPass){ bloomPass.strength=+a.bloom; setV('wd-bloom',a.bloom,2); }
+  if(a.sun!=null){ sun.intensity=+a.sun; setV('wd-sun',a.sun,2); }
+  if(a.ambient!=null){ ambient.intensity=+a.ambient; setV('wd-amb',a.ambient,2); }
+  if(a.sky!=null&&typeof setSky==='function'){ setSky(!!a.sky, a.elev!=null?+a.elev:18); const e=document.getElementById('wd-sky'); if(e)e.checked=!!a.sky; }
+  if(a.bg){ if(scene.background&&scene.background.isColor)scene.background.set(a.bg); else scene.background=new THREE.Color(a.bg); setV('wd-bg',a.bg); } }
+function copilotWishAction(a){ const t=String(a.text||'').trim().slice(0,300); if(!t)return; fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'copilot',source:'forge',text:t,context:{origin:'forge',by:(window.__wt1&&window.__wt1())||'copilot',ui:'copilot',scape:'forge',kind:'self-upgrade'}})}).catch(()=>{}); copLog('cop-note','✦ copilot wished to grow: '+t.slice(0,70)); }
 function applyActions(actions){ let added=null, n=0; const cap=(copHarness&&copHarness.caps)||{}; (actions||[]).forEach(a=>{ try{
     if(a.op==='add'){ if(cap.add===false)return; added=copilotAdd(a); n++; }
     else if(a.op==='material'){ if(cap.material===false)return; copilotMat(a); n++; }
+    else if(a.op==='transform'){ if(cap.transform===false)return; copilotXform(a); n++; }
+    else if(a.op==='duplicate'){ if(cap.add===false)return; if(copilotDup(a))n++; }
+    else if(a.op==='select'){ const o=editRoot.children[+a.target]; if(o)select(o); }
+    else if(a.op==='look'){ if(cap.look===false)return; copilotLook(a); n++; }
+    else if(a.op==='wish'){ if(cap.wish===false){ toast('🔒 self-upgrade off — enable in ✎'); return; } copilotWishAction(a); n++; }
     else if(a.op==='delete'){ if(cap.delete===false)return; copilotDel(a); n++; }
     else if(a.op==='clear'){ if(cap.clear===false){ toast('🔒 clear is off — enable it in ✎'); return; } editRoot.children.slice().forEach(o=>{ MP.remove(o); sceneRemove(o); }); n++; }
     else if(a.op==='ui'){ if(cap.ui===false)return; if(a.panel==='copilot'){} else if(a.panel==='outliner'){} else if(['object','material','world'].indexOf(a.panel)>=0){ document.getElementById('npanel').style.display='flex'; window.propsTab&&propsTab(a.panel); } n++; }
@@ -1122,7 +1161,7 @@ window.__copilot = { applyActions, sceneSummary };   // headless hook
 // ─── Copilot harness (the ✎ Edit panel: persona · prime directive · brain · capabilities) ──
 const COP_GLYPH = { drxr:'🩺', percy:'🐝', xibu:'🐕', merlin:'🧙', alethia:'✶', default:'🧞', '':'🧞' };
 const COP_NAME  = { drxr:'Dr XR', percy:'Percy', xibu:'Sifu Xibu', merlin:'Merlin', alethia:'Alethia', default:'Forge Copilot', '':'Forge Copilot' };
-let copHarness = { persona:'default', soul:'', caps:{add:true,material:true,delete:true,clear:false,ui:true}, model:'', temp:0.4, perceive:true };
+let copHarness = { persona:'default', soul:'', caps:{add:true,material:true,delete:true,clear:false,ui:true,transform:true,look:true,wish:true}, model:'', temp:0.4, perceive:true };
 try { const saved=JSON.parse(localStorage.getItem('forge_copilot_harness')||'null'); if(saved)copHarness=Object.assign(copHarness,saved); } catch(e){}
 let _copPersonas = null;
 function copApplyWho(){ const p=copHarness.persona||'default'; const el=document.getElementById('cop-who'); if(el)el.textContent=(COP_GLYPH[p]||'🧞')+' '+(COP_NAME[p]||p); }
@@ -1138,7 +1177,7 @@ function copLoadHarness(){
   document.getElementById('ce-modelin').value = copHarness.model || '';
   const tv=copHarness.temp!=null?copHarness.temp:0.4; document.getElementById('ce-temp').value=tv; document.getElementById('ce-temp-v').textContent=(+tv).toFixed(2);
   document.getElementById('ce-percieve').checked = copHarness.perceive!==false;
-  const c=copHarness.caps; ['add','material','delete','clear','ui'].forEach(k=>{ const el=document.getElementById('cap-'+k); if(el)el.checked=!!c[k]; });
+  const c=copHarness.caps; ['add','material','delete','clear','ui','transform','look','wish'].forEach(k=>{ const el=document.getElementById('cap-'+k); if(el)el.checked=!!c[k]; });
   const ts=document.getElementById('ce-temp'); ts.oninput=()=>document.getElementById('ce-temp-v').textContent=(+ts.value).toFixed(2);
   const mi=document.getElementById('ce-modelin'); mi.onkeydown=(e)=>{ if(e.key==='Enter'){ copHarness.model=mi.value.trim(); try{localStorage.setItem('forge_copilot_harness',JSON.stringify(copHarness));}catch(_){} toast('🧠 model → '+(copHarness.model||'default')); } };
 }
@@ -1147,7 +1186,7 @@ window.copilotSaveHarness = function(){
   const soul=document.getElementById('ce-soul').value.trim();
   const p=(_copPersonas||[]).find(x=>x.name===sel.value);
   copHarness.soul = (soul && soul!==((p&&p.system)||'')) ? soul : '';   // store only a real override
-  copHarness.caps={}; ['add','material','delete','clear','ui'].forEach(k=>{ copHarness.caps[k]=!!document.getElementById('cap-'+k).checked; });
+  copHarness.caps={}; ['add','material','delete','clear','ui','transform','look','wish'].forEach(k=>{ copHarness.caps[k]=!!document.getElementById('cap-'+k).checked; });
   copHarness.model=document.getElementById('ce-modelin').value.trim();
   copHarness.temp=+document.getElementById('ce-temp').value;
   copHarness.perceive=document.getElementById('ce-percieve').checked;
