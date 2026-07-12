@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🕸 System Loom — Xibudojo</title>
+<style>
+  :root{
+    --surface:#1a1a19; --panel:#12151c; --edge:#232a36; --ink:#ffffff; --dim:#c3c2b7; --mut:#8b8b82;
+    /* validated categorical slots (dark) — dataviz skill, CVD-checked; every node also carries a label */
+    --s-identity:#3987e5; --s-mp:#199e70; --s-audio:#c98500; --s-vr:#008300;
+    --s-inv:#9085e9; --s-forge:#e66767; --s-agent:#d55181; --s-wish:#d95926;
+    --wired:#3a4657; --missing:#d95926;
+  }
+  *{box-sizing:border-box;margin:0;}
+  html,body{height:100%;background:var(--surface);color:var(--ink);font:13px/1.5 system-ui,-apple-system,sans-serif;overflow:hidden;}
+  #wrap{display:grid;grid-template-columns:1fr 300px;height:100%;}
+  #stage{position:relative;overflow:hidden;}
+  #hdr{position:absolute;top:0;left:0;right:0;padding:12px 16px;pointer-events:none;z-index:3;background:linear-gradient(180deg,rgba(0,0,0,.5),transparent);}
+  #hdr h1{font-size:16px;letter-spacing:.01em;}
+  #hdr h1 b{background:linear-gradient(90deg,#3987e5,#199e70,#d95926);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  #hdr .sub{color:var(--dim);font-size:11.5px;margin-top:2px;}
+  svg{width:100%;height:100%;display:block;cursor:grab;}
+  svg:active{cursor:grabbing;}
+  .edge{stroke:var(--wired);stroke-width:1.5;fill:none;opacity:.6;}
+  .edge.missing{stroke:var(--missing);stroke-width:2;stroke-dasharray:5 6;opacity:.85;cursor:pointer;animation:flow 1.1s linear infinite;}
+  .edge.missing:hover{opacity:1;stroke-width:3;}
+  @keyframes flow{to{stroke-dashoffset:-11;}}
+  .node{cursor:pointer;}
+  .node circle{stroke:var(--surface);stroke-width:2.5;transition:filter .15s;}
+  .node:hover circle{filter:brightness(1.25);}
+  .node text.lbl{fill:var(--ink);font:700 12px system-ui;text-anchor:middle;pointer-events:none;}
+  .node text.emoji{font-size:18px;text-anchor:middle;dominant-baseline:central;pointer-events:none;}
+  .node text.vol{fill:var(--dim);font:600 10px 'JetBrains Mono',monospace;text-anchor:middle;pointer-events:none;}
+  #side{background:var(--panel);border-left:1px solid var(--edge);display:flex;flex-direction:column;min-width:0;overflow:hidden;}
+  .sp{padding:12px 14px;border-bottom:1px solid var(--edge);}
+  .sp h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7fb4ff;margin-bottom:8px;}
+  .lg{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--dim);margin:4px 0;}
+  .lg .sw{width:22px;height:0;border-top:2px solid;flex:none;}
+  .lg .dot{width:12px;height:12px;border-radius:50%;flex:none;}
+  #detail{flex:1;overflow-y:auto;padding:12px 14px;}
+  #detail .dh{font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;margin-bottom:6px;}
+  #detail .dd{color:var(--dim);font-size:12px;margin-bottom:8px;}
+  #detail .kv{display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;border-bottom:1px solid var(--edge);}
+  #detail .kv .k{color:var(--mut);} #detail .kv .v{font-family:'JetBrains Mono',monospace;color:var(--ink);}
+  #detail .conn{margin-top:8px;font-size:11.5px;}
+  #detail .conn .c{padding:2px 0;color:var(--dim);}
+  .qbtn{display:block;width:100%;margin-top:10px;background:var(--missing);border:none;border-radius:8px;color:#fff;font:700 12px system-ui;padding:9px;cursor:pointer;}
+  .qbtn:hover{filter:brightness(1.1);}
+  .qbtn.done{background:#199e70;}
+  .hint{color:var(--mut);font-size:11px;font-style:italic;margin-top:6px;}
+  #tip{position:absolute;pointer-events:none;background:rgba(8,10,14,.96);border:1px solid var(--edge);border-radius:8px;padding:7px 10px;font-size:11.5px;color:var(--ink);z-index:5;display:none;max-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.5);}
+  @media (max-width:820px){ #wrap{grid-template-columns:1fr;grid-template-rows:1fr 44vh;} #side{border-left:none;border-top:1px solid var(--edge);} }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <div id="hdr">
+      <h1>🕸 <b>System Loom</b></h1>
+      <div class="sub">The dojo as one connectome — subsystems as nodes (sized by data), tributaries of flow between them. Dashed = a missing connection you can quest. Drag to pan · scroll to zoom · click a node.</div>
+    </div>
+    <svg id="svg" viewBox="0 0 1000 720"></svg>
+    <div id="tip"></div>
+  </div>
+  <div id="side">
+    <div class="sp">
+      <h2>Reading the loom</h2>
+      <div class="lg"><span class="dot" style="background:var(--s-mp)"></span>node = a subsystem</div>
+      <div class="lg"><span class="dot" style="width:20px;height:20px;background:#555"></span>size = volume of data / activity</div>
+      <div class="lg"><span class="sw" style="border-color:var(--wired)"></span>solid = a wired tributary (flows today)</div>
+      <div class="lg"><span class="sw" style="border-color:var(--missing);border-top-style:dashed"></span>dashed = a MISSING tributary — quest it</div>
+    </div>
+    <div id="detail">
+      <div class="dh">🕸 Pick a node or a dashed line</div>
+      <div class="dd">Every subsystem is a node. Solid lines are connections that already flow (a shared id, endpoint, or edge). Dashed orange lines are the connections that <i>should</i> exist but don't yet — click one to plant it as a quest on the wishing tree, so the team can help weave the loom.</div>
+      <div class="hint">Built from a full cited connectome map of server/** + the shared engine. The 8 dashed tributaries are the real gaps found in the audit.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── the connectome model (from the cited system map) ──────────────────────────
+const NODES = [
+  { id:'mp',       label:'Multiplayer', emoji:'🌐', color:'var(--s-mp)',       x:500, y:360, r:56, desc:'The backbone. Every scape → net.js → one WS handler → kinded-store + event log. The one truly-unified system.', vol:'mp' },
+  { id:'identity', label:'Identity',    emoji:'🔑', color:'var(--s-identity)', x:500, y:150, r:40, desc:'IdentiKey (wt1) + Passport + Supabase + ws._id. FRACTURED 4 ways — no id maps to another.', vol:'identikey' },
+  { id:'audio',    label:'Audio',       emoji:'🔊', color:'var(--s-audio)',    x:760, y:230, r:38, desc:'audiobus + audionode. Well-wired: a sound is a kinded object that MP-syncs + persists. But carries no owner.', vol:'audio' },
+  { id:'vr',       label:'VR',          emoji:'🥽', color:'var(--s-vr)',       x:830, y:430, r:36, desc:'Spectral hands + avatars + wrist palette. Pose rides one opaque xr field on player-move. Weakly tied to identity.', vol:'vr' },
+  { id:'forge',    label:'Forge',       emoji:'⚒️', color:'var(--s-forge)',    x:690, y:590, r:48, desc:'Composition tools. Co-edit rides the kinded lane (forgeobj/forgeworld). Copilot grounds in Recall.', vol:'forge' },
+  { id:'inv',      label:'DreamBalls',  emoji:'🔮', color:'var(--s-inv)',      x:410, y:600, r:42, desc:'Inventory + 3 dreamball formats (catalogue / harvest / signed .jelly) — one word, three ids, no shared fingerprint.', vol:'dreamballs' },
+  { id:'agent',    label:'Copilot',     emoji:'🧞', color:'var(--s-agent)',    x:210, y:450, r:44, desc:'The council brain (/api/brain). Personas share Recall + journals. Forge copilot, percy-wake, wishlist-seal all call it.', vol:'agents' },
+  { id:'wish',     label:'Wishing Tree',emoji:'🌱', color:'var(--s-wish)',     x:230, y:230, r:46, desc:'Every wish carries origin circuitry + is placed on the tree anatomy. Feeds foldergraph, tree, dreamballs, quests.', vol:'wishes' },
+];
+// WIRED tributaries (flow today)
+const WIRED = [
+  ['mp','audio'],['mp','vr'],['mp','forge'],['mp','inv'],['mp','identity'],
+  ['agent','wish'],['forge','agent'],['forge','inv'],['wish','inv'],['wish','identity'],
+];
+// MISSING tributaries (the 8 audit gaps) — each quest-able
+const MISSING = [
+  { a:'identity', b:'mp',    q:'Canonical identity join-table: map wt1 ↔ supabase ↔ ws._id ↔ handle so every subsystem shares one user identity', why:'Identity is fractured 4 ways; every join is fragile string-matching.' },
+  { a:'wish',     b:'forge', q:'Wish ⇄ origin object/scene: stamp the dreamball_id / kinded-object id a wish was raised from, so you can walk a granted ring back to its source', why:'A wish knows its scape but not the exact thing that inspired it.' },
+  { a:'inv',      b:'wish',  q:'Unify the 3 DreamBall formats (catalogue / harvest / .jelly) onto ONE fingerprint — same object at different lifecycle states', why:'Three formats, three ids, one word.' },
+  { a:'mp',       b:'wish',  q:'Project the live kinded world (objects/rooms/players/audionodes) as first-class loom nodes in the shared node model', why:'The live 3D world is disconnected from every projection graph.' },
+  { a:'agent',    b:'wish',  q:'One shared DIMS taxonomy every projection consumes (kill the 3 copies of REALMS across classify/foldergraph/treelens)', why:'treelens declares the shared lens but nobody else imports it.' },
+  { a:'agent',    b:'mp',    q:'Copilot ⇄ the tree: ground agents in the live tree/foldergraph/world graph, not only Recall markdown — so an agent can SEE the connectome it builds within', why:'Agents read text notes but cannot see the node graph.' },
+  { a:'audio',    b:'identity', q:'Audio ⇄ identity: carry by/owner on audionodes like every other kinded object, so the audio world joins ownership + the loom', why:'Placed sounds are anonymous — they do not know who dropped them.' },
+  { a:'wish',     b:'agent', q:'Wish → quest promotion lane: link the dynamic wishlist to the quest board (BOOP already buckets wishes into quest realms)', why:'The wishlist and the hardcoded quest board are unlinked.' },
+];
+
+const byId=id=>NODES.find(n=>n.id===id);
+const svg=document.getElementById('svg'), NS='http://www.w3.org/2000/svg';
+function el(t,a){ const e=document.createElementNS(NS,t); for(const k in a)e.setAttribute(k,a[k]); return e; }
+const tip=document.getElementById('tip');
+function showTip(x,y,html){ tip.innerHTML=html; tip.style.display='block'; tip.style.left=(x+14)+'px'; tip.style.top=(y+10)+'px'; }
+function hideTip(){ tip.style.display='none'; }
+
+// draw edges first (under nodes)
+const gEdges=el('g',{}); svg.appendChild(gEdges);
+const gNodes=el('g',{}); svg.appendChild(gNodes);
+
+WIRED.forEach(([a,b])=>{ const A=byId(a),B=byId(b); gEdges.appendChild(el('line',{class:'edge',x1:A.x,y1:A.y,x2:B.x,y2:B.y})); });
+MISSING.forEach((m,i)=>{ const A=byId(m.a),B=byId(m.b);
+  const ln=el('line',{class:'edge missing',x1:A.x,y1:A.y,x2:B.x,y2:B.y,'data-i':i});
+  ln.addEventListener('click',()=>selectMissing(i));
+  ln.addEventListener('mousemove',e=>showTip(e.clientX,e.clientY,'⚡ <b>missing tributary</b><br>'+A.label+' ⇄ '+B.label+'<br><span style="color:#c3c2b7">click to quest it</span>'));
+  ln.addEventListener('mouseleave',hideTip);
+  gEdges.appendChild(ln); });
+
+// draw nodes
+NODES.forEach(n=>{ const g=el('g',{class:'node',transform:`translate(${n.x},${n.y})`});
+  g.appendChild(el('circle',{r:n.r,fill:n.color,'data-id':n.id}));
+  g.appendChild(el('text',{class:'emoji',y:-6},)).textContent=n.emoji;
+  const lbl=el('text',{class:'lbl',y:n.r+16}); lbl.textContent=n.label; g.appendChild(lbl);
+  const vol=el('text',{class:'vol',y:n.r+29,id:'vol-'+n.id}); vol.textContent='…'; g.appendChild(vol);
+  g.addEventListener('click',()=>selectNode(n.id));
+  g.addEventListener('mousemove',e=>showTip(e.clientX,e.clientY,n.emoji+' <b>'+n.label+'</b><br>'+n.desc));
+  g.addEventListener('mouseleave',hideTip);
+  gNodes.appendChild(g);
+  // set the emoji text (createElementNS text child)
+  g.querySelector('.emoji').textContent=n.emoji;
+});
+
+// ── live volumetrics: node radius + count from real endpoints ──────────────────
+function setVol(id,label,n){ const el=document.getElementById('vol-'+id); if(el)el.textContent=label;
+  const node=byId(id); if(node&&typeof n==='number'){ const r=Math.max(30,Math.min(64,28+Math.sqrt(n)*2.2)); node.r=r;
+    const c=gNodes.querySelector(`circle[data-id="${id}"]`); if(c)c.setAttribute('r',r);
+    // reflow label/vol y
+    const g=c.parentNode; g.querySelector('.lbl').setAttribute('y',r+16); g.querySelector('#vol-'+id).setAttribute('y',r+29);
+    // redraw edges touching this node
+    document.querySelectorAll('.edge').forEach(()=>{}); redrawEdges();
+  } }
+function redrawEdges(){
+  const lines=gEdges.querySelectorAll('line');
+  let wi=0, mi=0;
+  WIRED.forEach(([a,b])=>{ const A=byId(a),B=byId(b),l=lines[wi++]; if(l){l.setAttribute('x1',A.x);l.setAttribute('y1',A.y);l.setAttribute('x2',B.x);l.setAttribute('y2',B.y);} });
+  MISSING.forEach(m=>{ const A=byId(m.a),B=byId(m.b),l=lines[WIRED.length+mi++]; if(l){l.setAttribute('x1',A.x);l.setAttribute('y1',A.y);l.setAttribute('x2',B.x);l.setAttribute('y2',B.y);} });
+}
+function j(u){ return fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null); }
+j('/api/tree').then(d=>{ if(!d||!d.counts)return; const c=d.counts;
+  setVol('mp', (c.canopy||0)+' scapes', c.canopy);
+  setVol('wish', ((c.seeds||0)+(c.leaves||0)+(c.rings||0))+' wishes', (c.seeds||0)+(c.leaves||0)+(c.rings||0));
+});
+j('/api/wishlist').then(d=>{ const arr=Array.isArray(d)?d:(d&&(d.wishes||d.items))||[]; if(arr.length)setVol('wish',arr.length+' wishes',arr.length); });
+j('/api/recall/graph').then(d=>{ if(d&&d.nodes)setVol('agent',d.nodes.length+' notes',Math.min(d.nodes.length,140)); });
+j('/api/identikey?count=1').then(d=>{ const n=(d&&(d.count!=null?d.count:(Array.isArray(d)?d.length:(d&&d.keys&&d.keys.length))))||0; setVol('identity',n+' keys',Math.max(n,4)); });
+j('/api/forge/dreamballs').then(d=>{ if(d&&d.count!=null){ setVol('inv',d.count+' balls',Math.max(d.count,6)); setVol('forge',d.count+' scenes',Math.max(d.count,8)); } });
+j('/api/scenestate/world-tree-forge').then(d=>{ /* live object count → mp/forge activity (best-effort) */ });
+
+// ── selection / detail panel ──────────────────────────────────────────────────
+const detail=document.getElementById('detail');
+function connsOf(id){ const out=[];
+  WIRED.forEach(([a,b])=>{ if(a===id)out.push('→ '+byId(b).label); else if(b===id)out.push('→ '+byId(a).label); });
+  return out; }
+function selectNode(id){ const n=byId(id); const cs=connsOf(id);
+  const miss=MISSING.filter(m=>m.a===id||m.b===id);
+  detail.innerHTML=`<div class="dh">${n.emoji} ${n.label}</div><div class="dd">${n.desc}</div>`+
+    `<div class="conn"><b>Wired tributaries</b>${cs.length?cs.map(c=>`<div class="c">${c}</div>`).join(''):'<div class="c" style="color:#8b8b82">—</div>'}</div>`+
+    (miss.length?`<div class="conn" style="margin-top:8px"><b style="color:var(--missing)">Missing (quest-able)</b>${miss.map(m=>`<div class="c">✧ ${byId(m.a===id?m.b:m.a).label}</div>`).join('')}</div>`:'');
+}
+let questedKeys={}; try{ questedKeys=JSON.parse(localStorage.getItem('loom_quested')||'{}'); }catch(_){}
+function selectMissing(i){ const m=MISSING[i]; const A=byId(m.a),B=byId(m.b); const key='m'+i;
+  detail.innerHTML=`<div class="dh" style="color:var(--missing)">✧ Missing tributary</div>`+
+    `<div class="dd"><b>${A.label} ⇄ ${B.label}</b></div>`+
+    `<div class="dd">${m.why}</div>`+
+    `<div class="kv"><span class="k">the quest</span></div><div class="dd" style="color:#fff">${m.q}</div>`+
+    `<button class="qbtn${questedKeys[key]?' done':''}" id="qb">${questedKeys[key]?'✓ quested — on the tree':'⚡ Plant this as a quest'}</button>`+
+    `<div class="hint">Posts to the wishing tree so a teammate can claim weaving this connection — building the experience layers together.</div>`;
+  const qb=document.getElementById('qb');
+  if(qb && !questedKeys[key]) qb.addEventListener('click',()=>{
+    qb.textContent='planting…'; qb.disabled=true;
+    fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      agent:'loom', source:'loom', title:'Loom tributary: '+A.label+' ⇄ '+B.label, text:m.q,
+      context:{ origin:'loom', ui:'system-loom', by:'loom', why:m.why, from:m.a, to:m.b, kind:'connective-tissue' }
+    })}).then(r=>r.json()).then(res=>{
+      questedKeys[key]=1; try{ localStorage.setItem('loom_quested',JSON.stringify(questedKeys)); }catch(_){}
+      qb.textContent='✓ quested — on the tree'; qb.classList.add('done'); qb.disabled=false;
+    }).catch(()=>{ qb.textContent='⚡ Plant this as a quest'; qb.disabled=false; });
+  });
+}
+
+// ── pan + zoom ─────────────────────────────────────────────────────────────────
+let vb={x:0,y:0,w:1000,h:720}, drag=null;
+function applyVB(){ svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+svg.addEventListener('wheel',e=>{ e.preventDefault(); const k=e.deltaY>0?1.1:0.9; const nw=Math.max(400,Math.min(2200,vb.w*k)); const s=nw/vb.w;
+  const mx=vb.x+vb.w*(e.offsetX/svg.clientWidth), my=vb.y+vb.h*(e.offsetY/svg.clientHeight);
+  vb.x=mx-(mx-vb.x)*s; vb.y=my-(my-vb.y)*s; vb.w*=s; vb.h*=s; applyVB(); },{passive:false});
+svg.addEventListener('pointerdown',e=>{ if(e.target.closest('.node')||e.target.closest('.missing'))return; drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y}; });
+window.addEventListener('pointermove',e=>{ if(!drag)return; const sx=vb.w/svg.clientWidth, sy=vb.h/svg.clientHeight;
+  vb.x=drag.vx-(e.clientX-drag.x)*sx; vb.y=drag.vy-(e.clientY-drag.y)*sy; applyVB(); });
+window.addEventListener('pointerup',()=>drag=null);
+</script>
+</body>
+</html>
