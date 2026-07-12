@@ -1716,7 +1716,31 @@ function frameAll(){
   const box=new THREE.Box3().setFromObject(editRoot);
   if (box.isEmpty()){ camera.position.set(5,4,8); controls.target.set(0,1,0); controls.update(); return; }
   const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()), r=Math.max(s.x,s.y,s.z)||2;
-  controls.target.copy(c); camera.position.set(c.x+r*1.1, c.y+r*0.8, c.z+r*1.4); controls.update();
+  frameBox(c, r*1.2);
+}
+// FX1 (rnd/FORGE-UX-PLAN.md): F focuses the SELECTED object (Blender's numpad-. / F). Frames its
+// bounding sphere, keeping the camera's current viewing DIRECTION, at a distance that fits it in view.
+function frameSelected(){
+  if(!selected){ frameAll(); return; }
+  const box=new THREE.Box3().setFromObject(selected);
+  if(box.isEmpty()){ frameAll(); return; }
+  const c=box.getCenter(new THREE.Vector3());
+  const r=box.getBoundingSphere(new THREE.Sphere()).radius||0.5;
+  frameBox(c, r);
+}
+// move the camera to look at `center` from its current direction, at a distance that fits radius r.
+// Tween over ~0.28s so it reads as a glide, not a snap; OrbitControls target moves with it.
+function frameBox(center, r){
+  const fov=(camera.fov||45)*Math.PI/180;
+  const dist=Math.max(1.2, (r/Math.tan(fov/2))*1.35);
+  const dir=camera.position.clone().sub(controls.target).normalize();
+  if(dir.lengthSq()<1e-6) dir.set(0.6,0.5,0.8).normalize();
+  const toPos=center.clone().add(dir.multiplyScalar(dist));
+  const fromPos=camera.position.clone(), fromTgt=controls.target.clone();
+  const t0=performance.now(), dur=280;
+  (function step(){ const k=Math.min(1,(performance.now()-t0)/dur); const e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2; // easeInOutQuad
+    camera.position.lerpVectors(fromPos,toPos,e); controls.target.lerpVectors(fromTgt,center,e); controls.update();
+    if(k<1) requestAnimationFrame(step); })();
 }
 
 // ─── Info readout ─────────────────────────
@@ -2388,7 +2412,8 @@ window.addEventListener('keydown', e=>{
     case 's': setMode('scale'); break;
     case 'z': toggleWireframe(); break;
     case 'delete': deleteSel(); break;
-    case 'home': case 'f': frameAll(); break;
+    case 'f': frameSelected(); break;
+    case 'home': frameAll(); break;
     case '1': setView('front'); break;
     case '3': setView('right'); break;
     case '7': setView('top'); break;
