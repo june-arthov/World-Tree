@@ -835,6 +835,7 @@
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
+<script src="/farmforge/lib/avatar.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -2494,6 +2495,19 @@ var MP = (function(){
   const SCAPE='forge-'+(sceneId||'lobby');              // same-scene builders see each other
   let ws=null, myId=null, ready=false, applying=false, draggingId=null, lastLive=0;
   const peers={}, claimBoxes={};
+  // FX4 (rnd/FORGE-UX-PLAN.md) — embodied peer presence: a real avatar/billboard at each teammate's
+  // camera position (name-label + face/voice-ring), reusing avatar.js (the ONE rig, 12 scapes). Was:
+  // only a roster count + a claim box on a dragged object + a 2D cursor. avatars[] holds the rigs;
+  // peersGroup is added to the scene lazily (scene exists after boot).
+  const avatars={}; let peersGroup=null; let _lastMove=0;
+  function ensurePeersGroup(){ if(!peersGroup && window.THREE && typeof scene!=='undefined' && scene){ peersGroup=new THREE.Group(); scene.add(peersGroup); } return peersGroup; }
+  function ensureAvatar(id,name){ if(!window.Avatar||!ensurePeersGroup())return null; if(avatars[id])return avatars[id];
+    avatars[id]=Avatar.makePeer(THREE, peersGroup, id, name||peers[id]||'builder'); return avatars[id]; }
+  function movePeer(id,p,r,an,xr){ const pe=ensureAvatar(id); if(!pe)return;
+    if(p)pe.tp.set(p.x,p.y,p.z); if(r)pe.tRotY=r.y||0; pe.scene=an; pe.g.visible=(an===SCAPE);
+    if(xr){ pe.tPitch=xr.p||0; if(xr.h)pe.th=xr.h; if(xr.r)pe.tr=xr.r; if(xr.g)pe.tg=xr.g; } }
+  function dropAvatar(id){ const pe=avatars[id]; if(pe){ try{ peersGroup&&peersGroup.remove(pe.g); }catch(_){} delete avatars[id]; } }
+  function interpAvatars(dt){ if(!window.Avatar)return; for(const id in avatars){ const pe=avatars[id]; if(pe&&pe.g&&pe.g.visible)try{ Avatar.interpPeer(pe,dt); }catch(_){} } }
   let MYNAME=''; try{ MYNAME=localStorage.getItem('ff_name')||''; }catch(e){} if(!MYNAME) MYNAME='builder'+Math.floor(Math.random()*900+100);
   const _PAL=['#f5792a','#58a6ff','#3fb950','#d29922','#bc8cff','#f778ba','#39c5cf'];
   let _h=0; for(let i=0;i<MYNAME.length;i++) _h=(_h*31+MYNAME.charCodeAt(i))>>>0;
@@ -2564,7 +2578,8 @@ var MP = (function(){
       if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
       else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
-      else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
+      else if(n.kind==='move' && n.id!==myId){ movePeer(n.id, n.position, n.rotation, n.animState, n.xr); }   // FX4: place the peer's avatar
+      else if(n.kind==='leave'){ delete peers[n.id]; dropAvatar(n.id); roster(); }
       else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
         // shared WORLD LOOK (bg/light/tone/bloom/env + HDRI url). Singleton per scape; applied to
         // everyone — incl. the persist-replay to a fresh joiner (playerId 'persist', no n.id filter).
@@ -2602,6 +2617,12 @@ var MP = (function(){
     labelXY:(uuid)=>{ const c=claimBoxes[uuid]; return c&&c.label&&c.label.style.display!=='none'?[parseFloat(c.label.style.left),parseFloat(c.label.style.top)]:null; },
     sendRaw:send, scape:()=>SCAPE, name:()=>MYNAME,     // for the EAR suite (FC4)
     ser:ser,                                            // FX3: expose the object serializer for SaveScape snapshots
+    // FX4 — broadcast our camera pose (throttled ~10/s) so peers can place our avatar; + interp their rigs each frame.
+    move(cam){ if(!ready||!cam||!window.Net)return; const now=Date.now(); if(now-_lastMove<95)return; _lastMove=now;
+      const e=cam.rotation; send(Net.buildMove({ position:{x:cam.position.x,y:cam.position.y,z:cam.position.z}, rotation:{x:e.x,y:e.y,z:0}, animState:SCAPE })); },
+    interpAvatars:interpAvatars, peerAvatars:()=>Object.keys(avatars),
+    speakPeer(id,lvl){ const pe=avatars[id]; if(pe&&window.Avatar)Avatar.speak(pe,lvl); },
+    facePeer(id,tex,aspect){ const pe=avatars[id]; if(pe&&window.Avatar)Avatar.setFace(THREE,pe,tex,aspect); },
   };
 })();
 window.__mp = MP;
@@ -3555,11 +3576,13 @@ function saveFX(){ const fx=collectFX();
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in the header) at boot
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
+const __avatarClock = new THREE.Clock();   // FX4: dedicated delta for peer-avatar interpolation
 let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performance.now(); if(n-_fpsT>=333){ const fps=Math.round(_fpsN*1000/(n-_fpsT)); _fpsN=0; _fpsT=n; const f=document.getElementById('info-fps'),dr=document.getElementById('info-draws'); if(f)f.textContent=fps; if(dr)dr.textContent=(renderer.info&&renderer.info.render)?renderer.info.render.calls:'—'; } }
 renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){}
   if(__mixers.length){ const _md=__mixClock.getDelta(); for(let i=0;i<__mixers.length;i++){ try{__mixers[i].update(_md);}catch(_){} } }   // P3: imported GLTF/FBX/USDZ animation
   camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
+  try{ if(window.__mp){ __mp.move(camera); __mp.interpAvatars(__avatarClock.getDelta()); } }catch(_){}   // FX4: broadcast our pose (throttled) + lerp peer avatars each frame
   if(window.__percy && percy.visible!==false){ const now=performance.now(), pt=now/1000; const _pdt=__pcyClock.getDelta();
     percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6;
     if(percy.userData._npcMixer){ try{ percy.userData._npcMixer.update(_pdt); }catch(_){} }   // rigged body: idle loop / gesture
