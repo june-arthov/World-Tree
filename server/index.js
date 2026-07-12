@@ -138,6 +138,7 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/brainmap") return next();        // 🧠 read-model: names+counts only, never secrets
   if (req.path === "/api/tree") return next();            // 🌳 read-model: the tree reporting its own body
   if (req.path.startsWith("/api/loom")) return next();    // 🕸 SL9: the System Loom connectome (read-only projection, no secrets)
+  if (req.path.startsWith("/api/identity/")) return next(); // 🔑 SL2: identity resolver (read-only; public keys + counts, no secrets, no write path)
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
   if (req.path.startsWith("/api/passport")) return next();
   if (req.path.startsWith("/api/inventory")) return next(); // 🔮 DB1: reads public; writes verify their OWN IdentiKey signature (owner-only catalogue)   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
@@ -294,6 +295,7 @@ require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcas
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
 require('./services/tree')(app);       // 🌳 plan 66 — THE WHOLE TREE: anatomy + dims projection (read-model, cached)
 require('./services/loom')(app);       // 🕸 SL9 — the System Loom: the whole connectome as ONE read-only projection (rnd/SYSTEM-LOOM.md)
+require('./services/identity-map')(app); // 🔑 SL2 — read-only identity resolver: proven (signed wt1) vs asserted (free-text handle)
 require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1 — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
