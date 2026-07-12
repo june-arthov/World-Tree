@@ -20,7 +20,9 @@
   #topbar .breadcrumb{color:#484f58;font-size:11px}
   #topbar .breadcrumb a{color:#58a6ff;text-decoration:none}
   #topbar .breadcrumb a:hover{color:#79c0ff}
-  #topbar .actions{margin-left:auto;display:flex;gap:6px}
+  #topbar .actions{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  #topbar .tb-sep{width:1px;height:20px;background:#30363d;margin:0 3px;flex:none}
+  #topbar .tb-grp{display:flex;gap:4px;align-items:center}
   #topbar button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px;font-family:inherit;transition:all .15s}
   #topbar button:hover{background:#30363d}
   #topbar button.primary{background:#f5792a;border-color:#f5792a;color:#fff}
@@ -418,18 +420,34 @@
     <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Editor</span>
   </div>
   <div class="actions">
-    <button onclick="newScape()" title="Start a fresh empty scape (offers to save this one first)">✨ New Scape</button>
-    <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
-    <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
-    <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
-    <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
-    <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
-    <button id="btn-savescape" onclick="saveScape()" title="Save this scene's working state (objects · world · audio) so it reliably persists + reloads">💾 Save Scape</button>
-    <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
-    <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</button>
-    <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
-    <button onclick="toggleAssets()" title="Content Browser — upload media (3D, images, audio, video) and drag it into your scene">📁 Assets</button>
-    <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
+    <!-- ✦ FILE — new / save / publish / export -->
+    <div class="tb-grp">
+      <button onclick="newScape()" title="Start a fresh empty scape (offers to save this one first)">✨ New</button>
+      <button id="btn-savescape" onclick="saveScape()" title="Save this scene's working state (objects · world · audio) so it reliably persists + reloads">💾 Save Scape</button>
+      <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">🚀 Publish</button>
+      <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
+    </div>
+    <span class="tb-sep"></span>
+    <!-- ✦ BUILD — add / frame / wireframe -->
+    <div class="tb-grp">
+      <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
+      <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
+      <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
+    </div>
+    <span class="tb-sep"></span>
+    <!-- ✦ SHARE — invite / dreamball / inventory -->
+    <div class="tb-grp">
+      <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
+      <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Ball</button>
+      <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
+    </div>
+    <span class="tb-sep"></span>
+    <!-- ✦ TOOLS — assets / copilot -->
+    <div class="tb-grp">
+      <button onclick="toggleAssets()" title="Content Browser — upload media (3D, images, audio, video) and drag it into your scene">📁 Assets</button>
+      <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
+    </div>
+    <span class="tb-sep"></span>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
 </div>
@@ -2390,8 +2408,14 @@ window.forgeToggleEar = function(){
   __syncEarBtn();
 };
 
-// restore a saved bench on load (after the module finishes defining everything)
-setTimeout(()=>{ try{ restoreForgeLayout(false); }catch(e){} }, 0);
+// restore a saved bench on load (after the module finishes defining everything). FIRST RUN (no saved
+// layout): settle the panels apart once so a newcomer never opens onto a pile-up — organised by
+// default, and they can rearrange + Save from the 🪟 Panels composer.
+setTimeout(()=>{ try{
+  let hasSaved=false; try{ hasSaved=!!localStorage.getItem(FORGE_LAYOUT_KEY); }catch(_){}
+  if(hasSaved){ restoreForgeLayout(false); }
+  else { setTimeout(()=>{ try{ if(window.forgeAutoArrange)forgeAutoArrange(); }catch(_){} }, 1400); }   // let panels mount, then settle them
+}catch(e){} }, 0);
 
 // ✦ a generic wish from any panel
 // context-rich wish: whatever module you raise it from carries WHERE you were + WHAT you had (selected
