@@ -133,6 +133,24 @@ async function recallSnippet(prompt) {
     return text ? ('House context — ' + (hit.title || 'note') + ': ' + text) : '';
   } catch (e) { return ''; }
 }
+// SL7 (rnd/SYSTEM-LOOM.md gap 6): let the copilot SEE the connectome. When the prompt is about the
+// system / connections / what to build next, ground it in the live loom (coherence + the missing
+// tributaries) so an agent can reason about the dojo's SHAPE, not only Recall markdown. Best-effort,
+// short timeout, only when relevant (keeps ordinary "build a cube" prompts untouched).
+async function loomSnippet(prompt) {
+  const p = String(prompt || '').toLowerCase();
+  if (!/\b(system|connect|loom|tributar|architect|missing|next|coheren|integrat|link|wire|what should)\b/.test(p)) return '';
+  try {
+    const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/loom', { signal: AbortSignal.timeout(1200) });
+    if (!r.ok) return '';
+    const d = await r.json();
+    if (!d || !d.counts) return '';
+    const miss = (d.missing || []).slice(0, 4).map(m => m.from + '⇄' + m.to).join(', ');
+    return 'System Loom (live) — the dojo is ' + Math.round(d.counts.coherence * 100) + '% woven (' +
+      d.counts.wired + ' wired, ' + d.counts.missing + ' missing tributaries). Biggest missing connections: ' +
+      miss + '. If asked what to connect/build next, name a missing tributary and how to weave it.';
+  } catch (e) { return ''; }
+}
 function extractJSON(text) {
   if (!text) return null;
   try { return JSON.parse(text); } catch (e) {}
@@ -170,7 +188,8 @@ module.exports = function mount(app) {
     // + a best-effort snippet from our own POEM/rnd corpus so the copilot stays on-canon + the
     // humor/honesty delivery dials (TARS ingest).
     const grounding = await recallSnippet(prompt);
-    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA + (grounding ? ('\n\n' + grounding) : '') + dialLine(b.humor, b.honesty);
+    const loomCtx = await loomSnippet(prompt);   // SL7: connectome awareness when the prompt is about the system
+    const system = soulFor(b.persona, b.systemOverride) + '\n' + SCHEMA + (grounding ? ('\n\n' + grounding) : '') + (loomCtx ? ('\n\n' + loomCtx) : '') + dialLine(b.humor, b.honesty);
     const user = 'Current scene:\n' + (scene || '(empty)') + '\n\nRequest: ' + prompt;
     try {
       let text = '';
