@@ -870,6 +870,8 @@
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=1"></script>
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
+<script src="/farmforge/lib/xrmenu.js?v=1"></script>
+<script src="/farmforge/lib/panel3d.js?v=1"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
@@ -2819,6 +2821,7 @@ window.__mp = MP;
         { id:'scale',  e:'⤢',  label:'Scale' },
         { id:'material',e:'🔮', label:'Material' },
         { id:'world',  e:'🌍', label:'World' },
+        { id:'camfx',  e:'🎥', label:'Camera FX' },
         { id:'copilot',e:'🧞', label:'Copilot' },
         { id:'save',   e:'💾', label:'Save' },
       ];
@@ -2830,12 +2833,42 @@ window.__mp = MP;
           else if(id==='scale'){ setMode('scale'); }
           else if(id==='material'){ document.getElementById('npanel').style.display='flex'; propsTab('material'); }
           else if(id==='world'){ document.getElementById('npanel').style.display='flex'; propsTab('world'); }
+          else if(id==='camfx'){ toggleXRCamFX(); }
           else if(id==='copilot'){ toggleCopilot(); }
           else if(id==='save'){ if(window.saveScape)saveScape(); }
         }catch(_){} } });
     }
   }
+  // CU3 (rnd/COMPOSABLE-UI-XHARDWARE.md) — an IN-WORLD menu mirroring the flat Camera-FX UI, summoned
+  // from the wrist palette. A floating XRMenu of FX steps, laser/pinch-selectable, wired to the SAME
+  // __camfx uniforms + bloomPass + setTone the DOM controls use. The camera-FX UI, in VR.
+  let _xrCamFX=null;
+  function toggleXRCamFX(){
+    if(_xrCamFX){ try{ _xrCamFX.dispose&&_xrCamFX.dispose(); }catch(_){} _xrCamFX=null; toast('🎥 camera FX closed'); return; }
+    if(!window.XRMenu || !_xrPtr){ toast('🎥 in-world menu needs the VR pointer'); return; }
+    const fx=window.__camfx, step=(u,d,lo,hi)=>{ if(!fx)return; const v=Math.max(lo,Math.min(hi,(fx.uniforms[u].value||0)+d)); fx.uniforms[u].value=v; };
+    const TONES=['ACESFilmic','AgX','Neutral','Reinhard','Cineon','Linear','None']; let _ti=0;
+    const items=[
+      { id:'bloom+', e:'✨', label:'Bloom +' }, { id:'bloom-', e:'🌑', label:'Bloom −' },
+      { id:'glitch', e:'📺', label:'Glitch' },  { id:'grain', e:'🎞', label:'Grain' },
+      { id:'scan',   e:'📼', label:'Scanline' },{ id:'tone', e:'🎨', label:'Tone' },
+      { id:'clear',  e:'🧼', label:'Clear FX' },{ id:'close', e:'✕', label:'Close' },
+    ];
+    _xrCamFX=XRMenu.mount(THREE,{ scene, pointer:_xrPtr, camera, cols:4, toast, items,
+      onSelect:(id)=>{ try{
+        if(id==='bloom+'){ bloomPass.strength=Math.min(2,bloomPass.strength+0.15); }
+        else if(id==='bloom-'){ bloomPass.strength=Math.max(0,bloomPass.strength-0.15); }
+        else if(id==='glitch'){ step('uGlitch', (fx&&fx.uniforms.uGlitch.value>0.01)?-1:0.4, 0, 1); if(fx&&fx.uniforms.uGlitch.value<0.01)fx.uniforms.uGlitch.value=0.4; else if(fx)fx.uniforms.uGlitch.value=0; }
+        else if(id==='grain'){ if(fx)fx.uniforms.uGrain.value = fx.uniforms.uGrain.value>0.01?0:0.5; }
+        else if(id==='scan'){ if(fx)fx.uniforms.uScan.value = fx.uniforms.uScan.value>0.01?0:0.5; }
+        else if(id==='tone'){ _ti=(_ti+1)%TONES.length; if(window.__setTone)__setTone(TONES[_ti]); toast('🎨 '+TONES[_ti]); }
+        else if(id==='clear'){ bloomPass.strength=0; if(fx){ fx.uniforms.uGlitch.value=0; fx.uniforms.uGrain.value=0; fx.uniforms.uScan.value=0; } toast('🧼 FX cleared'); }
+        else if(id==='close'){ toggleXRCamFX(); }
+      }catch(_){} } });
+    toast('🎥 camera FX — point + pinch a tile');
+  }
   function teardownXRHands(){
+    try{ _xrCamFX&&_xrCamFX.dispose&&_xrCamFX.dispose(); }catch(_){} _xrCamFX=null;   // CU3 in-world FX menu
     try{ _xrPtr&&_xrPtr.dispose&&_xrPtr.dispose(); }catch(_){} _xrPtr=null;
     try{ _xrWrist&&_xrWrist.dispose&&_xrWrist.dispose(); }catch(_){} _xrWrist=null;
     // hands/indicators live on the rig; keep the rig, just null the handles (re-mount on next enter)
