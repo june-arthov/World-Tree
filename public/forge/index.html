@@ -466,6 +466,7 @@
     <button id="ptab-audio" title="Audio properties (spatial sound)" onclick="propsTab('audio')">🔊</button>
     <button id="ptab-camfx" title="Camera FX (post-processing)" onclick="propsTab('camfx')">🎥</button>
     <button id="ptab-video" title="Video properties (blend, chroma-key)" onclick="propsTab('video')">🎬</button>
+    <button id="ptab-avatar" title="Your avatar — how teammates see you" onclick="propsTab('avatar')">👤</button>
   </div>
   <div class="pbody">
     <div id="tab-object" class="ptab on">
@@ -642,6 +643,18 @@
         <div class="sld"><label>Tol</label><input id="vd-chromathresh" type="range" min="0.05" max="0.9" step="0.02" value="0.42"><span id="vd-chromathresh-v" class="sv">0.42</span></div>
         <div class="lbl" style="margin-top:8px;color:#6e7681">🔊 volume · loop · trim · spatial audio are in the Audio tab</div>
       </div>
+    </div>
+    <div id="tab-avatar" class="ptab">
+      <h3>👤 Your avatar</h3>
+      <div class="lbl" style="color:#8b949e;margin-bottom:6px">How teammates see you in the scene. Upload a PNG face or pick from your library.</div>
+      <div id="av-preview" style="width:100%;aspect-ratio:1;background:#0d1117 center/contain no-repeat;border:1px solid #30363d;border-radius:8px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#484f58;font-size:28px">🙂</div>
+      <div class="mrow">
+        <button id="av-up" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:6px;cursor:pointer">📤 upload PNG / 3D</button>
+        <button id="av-lib" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:6px;cursor:pointer">🖼 library</button>
+      </div>
+      <input id="av-file" type="file" accept="image/*,.glb,.gltf" style="display:none">
+      <div id="av-grid" style="display:none;margin-top:6px;max-height:130px;overflow:auto;grid-template-columns:repeat(3,1fr);gap:4px"></div>
+      <button id="av-clear" style="width:100%;margin-top:8px;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#8b949e;font-size:10px;padding:5px;cursor:pointer">↺ back to default orb</button>
     </div>
   </div>
 </div>
@@ -1380,12 +1393,13 @@ function setPropsSel(has){
   if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
 }
 window.propsTab = function(name){
-  ['object','material','world','audio','camfx','video'].forEach(t=>{
+  ['object','material','world','audio','camfx','video','avatar'].forEach(t=>{
     const b=document.getElementById('ptab-'+t), p=document.getElementById('tab-'+t);
     if(b)b.classList.toggle('on', t===name); if(p)p.classList.toggle('on', t===name);
   });
   if(name==='audio'&&window.syncAudioPanel){ syncAudioPanel(selected); if(window.__refreshAudioMixer)__refreshAudioMixer(); }
   if(name==='video'&&window.syncVideoPanel)syncVideoPanel(selected);
+  if(name==='avatar'&&window.__avatarTabOpen)__avatarTabOpen();
 };
 // context-relative wish: tags the wish with whichever properties tab is active right now
 window.npanelWish = function(){
@@ -2577,7 +2591,7 @@ var MP = (function(){
       if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
       if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
-      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
+      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); if(window.__announceAvatarOnJoin)__announceAvatarOnJoin(); } }
       else if(n.kind==='move' && n.id!==myId){ movePeer(n.id, n.position, n.rotation, n.animState, n.xr); }   // FX4: place the peer's avatar
       else if(n.kind==='leave'){ delete peers[n.id]; dropAvatar(n.id); roster(); }
       else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
@@ -2620,12 +2634,65 @@ var MP = (function(){
     // FX4 — broadcast our camera pose (throttled ~10/s) so peers can place our avatar; + interp their rigs each frame.
     move(cam){ if(!ready||!cam||!window.Net)return; const now=Date.now(); if(now-_lastMove<95)return; _lastMove=now;
       const e=cam.rotation; send(Net.buildMove({ position:{x:cam.position.x,y:cam.position.y,z:cam.position.z}, rotation:{x:e.x,y:e.y,z:0}, animState:SCAPE })); },
-    interpAvatars:interpAvatars, peerAvatars:()=>Object.keys(avatars),
+    interpAvatars:interpAvatars, peerAvatars:()=>Object.keys(avatars), peers:()=>peers,
     speakPeer(id,lvl){ const pe=avatars[id]; if(pe&&window.Avatar)Avatar.speak(pe,lvl); },
     facePeer(id,tex,aspect){ const pe=avatars[id]; if(pe&&window.Avatar)Avatar.setFace(THREE,pe,tex,aspect); },
   };
 })();
 window.__mp = MP;
+
+// ─── FX5 (rnd/FORGE-UX-PLAN.md) — Avatar module: choose how teammates SEE you ───
+// Upload a PNG (→ a face billboard on your FX4 avatar for peers) or pick one from your library.
+// Broadcast the chosen url over the forge-relay lane ('forge-avatar', added to FORGE_TYPES server-
+// side) so peers load it and call Avatar.setFace on YOUR rig. Peers are keyed by ws-id in the avatar
+// map; forge-avatar carries the sender's NAME, so we reverse-look-up id-by-name from MP.peers().
+// (3D-file avatars: uploaded + stored now; rendering a custom GLB head is a follow-up — the PNG face
+// billboard is the shipped path, matching the plan's "PNG or 3D — image billboard first".)
+(function(){
+  let myAvatarUrl=''; try{ myAvatarUrl=localStorage.getItem('forge_avatar_url')||''; }catch(_){}
+  function paintPreview(url){ const el=document.getElementById('av-preview'); if(!el)return;
+    if(url){ el.style.backgroundImage="url('"+url+"')"; el.textContent=''; } else { el.style.backgroundImage=''; el.textContent='🙂'; } }
+  function broadcastMyAvatar(){ try{ if(window.MP&&MP.sendRaw&&MP.name) MP.sendRaw({ type:'forge-avatar', sceneId:(MP.scape?MP.scape():'forge'), user:MP.name(), url:myAvatarUrl||'' }); }catch(_){} }
+  function setMyAvatar(url){ myAvatarUrl=url||''; try{ localStorage.setItem('forge_avatar_url', myAvatarUrl); }catch(_){}
+    paintPreview(myAvatarUrl); broadcastMyAvatar(); toast(myAvatarUrl?'👤 avatar set — teammates see it':'👤 back to the default orb'); }
+  window.__forgeMyAvatar=()=>myAvatarUrl;
+  // apply a peer's avatar image to their rig (find their ws-id by name)
+  function applyPeerAvatar(name, url){ if(!window.MP||!MP.peerAvatars||!MP.facePeer)return;
+    let pid=null; try{ const ps=(window.MP&&MP.peers&&MP.peers())||{}; for(const id in ps){ if(ps[id]===name){ pid=id; break; } } }catch(_){}
+    if(!pid)return; if(!url){ return; }   // clear-to-default handled by the rig default; skip
+    new THREE.TextureLoader().load(url, tex=>{ if('colorSpace'in tex)tex.colorSpace=THREE.SRGBColorSpace;
+      const img=tex.image, aspect=(img&&img.width&&img.height)?img.width/img.height:1; try{ MP.facePeer(pid, tex, aspect); }catch(_){} }, undefined, ()=>{}); }
+  // relay handler: a peer announced their avatar
+  window.__forgeRelayHandlers = window.__forgeRelayHandlers || [];
+  window.__forgeRelayHandlers.push(function(d){ if(d && d.type==='forge-avatar' && d.user && d.user!==(MP.name&&MP.name())){ applyPeerAvatar(d.user, d.url); } });
+  // re-announce our avatar whenever a builder joins (so late joiners get it), throttled
+  let _reann=0; window.__announceAvatarOnJoin=function(){ const now=Date.now(); if(now-_reann<1500)return; _reann=now; if(myAvatarUrl)setTimeout(broadcastMyAvatar,400); };
+
+  // ── the Avatar tab UI wiring ──
+  window.__avatarTabOpen=function(){ paintPreview(myAvatarUrl); };
+  function wire(){ const up=document.getElementById('av-up'), file=document.getElementById('av-file'),
+    lib=document.getElementById('av-lib'), grid=document.getElementById('av-grid'), clr=document.getElementById('av-clear');
+    if(!up||!file)return false;
+    up.addEventListener('click',()=>file.click());
+    file.addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f)return;
+      toast('👤 uploading avatar…'); const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+        fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type||'image/png',dataBase64:b64})})
+          .then(r=>r.json()).then(j=>{ if(j&&j.url)setMyAvatar(j.url); else toast('avatar upload failed'); }).catch(()=>toast('avatar upload failed')); };
+      rd.readAsDataURL(f); });
+    if(lib&&grid){ let loaded=false;
+      lib.addEventListener('click',()=>{ const show=grid.style.display==='none'||!grid.style.display; grid.style.display=show?'grid':'none';
+        if(show&&!loaded){ loaded=true; grid.innerHTML='<div style="grid-column:1/-1;color:#6e7681;font-size:10px">loading…</div>';
+          fetch('/api/public/env-library').then(r=>r.json()).then(j=>{ const imgs=(j.items||[]).filter(x=>x.kind==='image'); grid.innerHTML='';
+            if(!imgs.length){ grid.innerHTML='<div style="grid-column:1/-1;color:#484f58;font-size:10px;padding:4px">no images yet — upload one</div>'; return; }
+            imgs.forEach(it=>{ const c=document.createElement('button'); c.title=it.name;
+              c.style.cssText="aspect-ratio:1;background:#0d1117 center/cover no-repeat;background-image:url('"+it.url+"');border:1px solid #30363d;border-radius:5px;cursor:pointer";
+              c.onmouseenter=()=>c.style.borderColor='#f5792a'; c.onmouseleave=()=>c.style.borderColor='#30363d';
+              c.onclick=()=>{ setMyAvatar(it.url); grid.style.display='none'; }; grid.appendChild(c); }); }).catch(()=>{ loaded=false; }); } }); }
+    if(clr)clr.addEventListener('click',()=>setMyAvatar(''));
+    return true;
+  }
+  if(!wire()) setTimeout(wire,1200);   // tab may not be in DOM yet at this point
+})();
 
 // 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
 // the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).

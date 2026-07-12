@@ -3,7 +3,7 @@
 // between clients viewing the same scene.
 // Registered in server/index.js as: require('./services/forge-relay')(wss);
 
-const FORGE_TYPES = ['forge-join', 'forge-transform', 'forge-select', 'forge-chat', 'forge-cursors'];
+const FORGE_TYPES = ['forge-join', 'forge-transform', 'forge-select', 'forge-chat', 'forge-cursors', 'forge-avatar'];
 
 // Track which clients are in which scene
 const sceneClients = {}; // { sceneId: Set<ws> }
@@ -66,7 +66,9 @@ module.exports = function(wss) {
           
         case 'forge-transform':
         case 'forge-select':
-          // Relay to all other clients in the same scene
+        case 'forge-avatar':
+          // Relay to all other clients in the same scene (forge-avatar = FX5: a builder's chosen
+          // avatar image, so peers render it on the sender's rig via Avatar.setFace).
           relayToScene(sceneId, ws, msg);
           break;
           
