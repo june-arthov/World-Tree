@@ -137,6 +137,7 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/radio/wtfm") return next();       // 📻 public read — the tree speaking its own public rings
   if (req.path === "/api/brainmap") return next();        // 🧠 read-model: names+counts only, never secrets
   if (req.path === "/api/tree") return next();            // 🌳 read-model: the tree reporting its own body
+  if (req.path.startsWith("/api/loom")) return next();    // 🕸 SL9: the System Loom connectome (read-only projection, no secrets)
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
   if (req.path.startsWith("/api/passport")) return next();
   if (req.path.startsWith("/api/inventory")) return next(); // 🔮 DB1: reads public; writes verify their OWN IdentiKey signature (owner-only catalogue)   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
@@ -150,6 +151,7 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/deploy/incoming" || req.path === "/api/deploy/zip" || req.path === "/api/deploy/dropzone" || req.path === "/api/deploy/sandbox" || req.path === "/api/deploy/propose" || req.path === "/api/deploy/proposals" || req.path === "/api/deploy/task" || req.path === "/api/deploy/tasks") return next(); // TB2/TB3/TB4/TB5: bounded drop + parse-check + code-proposal + daemon task-queue (auto-promote scoped to /dropzone); /api/deploy/promote stays owner-auth
   if (req.path.startsWith("/api/percy")) return next();
   if (req.path.startsWith("/api/public")) return next();
+  if (req.path.startsWith("/api/agent")) return next();  // AGENT concierge — public POST, rate-limited in service
   // SECURITY: /api/terminal is NOT exempt — /api/terminal/execute runs arbitrary
   // shell as root via child_process.exec. It MUST require auth (was unauth RCE).
   // SECURITY: /api/rooms/:id/tokens lists host access tokens — the broad '/api/rooms'
@@ -231,6 +233,10 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 app.use('/workspace', express.static(WORKSPACE_DIR));
 app.use('/models', express.static(MODELS_DIR));
 app.use('/scenes', express.static('/var/www/scenes'));   // published GLB scenes (worlds/ loads these via /api/scenes)
+app.use("/ecosystem", express.static("/var/www/ecosystem"));
+app.use("/scape", express.static("/var/www/scape"));
+app.use("/freebird", express.static("/var/www/freebird"));
+app.use("/dlgfe", express.static("/var/www/dlgfe"));
 app.use("/latch", express.static("/var/www/latch"));
 app.use("/instalme", express.static("/var/www/instalme"));
 
@@ -277,6 +283,7 @@ require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
 require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
+require('./services/forge-media')(app, WORKSPACE_DIR);  // Content Browser media list (Forge Assets panel)
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
@@ -286,6 +293,7 @@ require('./services/world-api')(app, { ROOMS_DIR, rooms, roomPlayers, broadcastT
 require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcasts its own rings/seals/counsel (bounded, cached)
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
 require('./services/tree')(app);       // 🌳 plan 66 — THE WHOLE TREE: anatomy + dims projection (read-model, cached)
+require('./services/loom')(app);       // 🕸 SL9 — the System Loom: the whole connectome as ONE read-only projection (rnd/SYSTEM-LOOM.md)
 require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1 — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
@@ -301,6 +309,7 @@ require("./services/forge-ingest")(app);
 require("./services/mesh-proxy")(app);
 require("./services/mesh-sync")(app, "/var/www/scenes");
 require("./services/agent-directory")(app);
+require("./services/harvest-close-loop");
 require("./services/station-routes")(app);
 app.use("/station", require("express").static("/var/www/station"));
 app.use("/protocol", require("express").static("/var/www/protocol", {index: false, extensions: ["json","md"]}));
@@ -312,6 +321,8 @@ require("./services/forge-jobs")(app);
 require("./services/forge-ai")(app);
 require("./services/forge-mcp-http")(app);   // wt-forge MCP over HTTP — remote desktop crew drive the forge
 require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
+require("./services/forge-dreamball")(app);  // DreamBall Forge — compositions -> signed .jelly via jelly-server
+require("./services/forge-gallery")(app);  // gallery: scene meta/duplicate + folders
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
@@ -418,6 +429,40 @@ wss.on('close', () => clearInterval(wsHeartbeat));
 // ─── Start ─────────────────────────────────────────────────────────────────
 
 // Root-level shortcuts to DingDong scapes (e.g. /ballroomxr -> /dingdong/ballroomxr) so the bare URLs work
+// Forge WebGPU Gaussian Splat viewer
+app.get("/epinoiaball/manifest.json", (req, res) => { res.type("application/json"); res.sendFile("/var/www/epinoiaball/manifest.json"); });
+app.get("/epinoiaball", (req, res) => res.sendFile("/var/www/epinoiaball.html"));
+app.get("/forge/bleevr-webrtc.js", (req, res) => res.sendFile("/var/www/forge/bleevr-webrtc.js"));
+app.get("/forge/mcp-tools", (req, res) => res.sendFile("/var/www/forge/forge-mcp-tools.html"));
+app.get("/forge/analytics", (req, res) => res.sendFile("/var/www/forge/forge-analytics.html"));
+app.get("/forge/dreamballs", (req, res) => res.sendFile("/var/www/forge/forge-dreamballs.html"));
+app.get("/forge/bridge-status", (req, res) => res.sendFile("/var/www/forge/forge-bridge-status.html"));
+app.get("/forge/soundscape", (req, res) => res.sendFile("/var/www/forge/soundscape.html"));
+app.get("/forge/soundlab", (req, res) => res.sendFile("/var/www/forge/soundlab.html"));
+app.get("/forge/mcp-tools", (req, res) => res.sendFile("/var/www/forge/forge-mcp-tools.html"));
+app.get("/forge/analytics", (req, res) => res.sendFile("/var/www/forge/forge-analytics.html"));
+app.get("/forge/dreamballs", (req, res) => res.sendFile("/var/www/forge/forge-dreamballs.html"));
+app.get("/forge/bridge-status", (req, res) => res.sendFile("/var/www/forge/forge-bridge-status.html"));
+app.get("/forge/components", (req, res) => res.sendFile("/var/www/forge/components.html"));
+app.get("/forge/benchmark", (req, res) => res.sendFile("/var/www/forge/benchmark.html"));
+app.get("/forge/version-diff", (req, res) => res.sendFile("/var/www/forge/version-diff.html"));
+app.get("/forge/auto-heal.js", (req, res) => { res.type("text/javascript"); res.sendFile("/var/www/forge/auto-heal.js"); });
+app.get("/forge/diag-inject.js", (req, res) => { res.type("text/javascript"); res.sendFile("/var/www/forge/diag-inject.js"); });
+app.get("/forge/activity", (req, res) => res.sendFile("/var/www/forge/activity.html"));
+app.get("/forge/crypto.js", (req, res) => { res.type("text/javascript"); res.sendFile("/var/www/forge/crypto.js"); });
+app.get("/forge/plugins", (req, res) => res.sendFile("/var/www/forge/plugins.html"));
+app.get("/forge/settings", (req, res) => res.sendFile("/var/www/forge/settings.html"));
+app.get("/forge/changelog", (req, res) => res.sendFile("/var/www/forge/changelog.html"));
+app.get("/forge/rooms", (req, res) => res.sendFile("/var/www/forge/rooms.html"));
+app.get("/forge/setup", (req, res) => res.sendFile("/var/www/forge/setup.html"));
+app.get("/forge/presets", (req, res) => res.sendFile("/var/www/forge/presets.html"));
+app.get("/forge/ecosystem", (req, res) => res.sendFile("/var/www/forge/ecosystem.html"));
+app.get("/ecosystem", (req, res) => res.redirect(302, "/forge/ecosystem"));
+app.get("/forge/gallery", (req, res) => res.sendFile("/var/www/forge/gallery.html"));
+app.get("/forge/glbperf", (req, res) => res.sendFile("/var/www/forge/glbperf.html"));
+app.get("/forge/compare", (req, res) => res.sendFile("/var/www/forge/compare.html"));
+app.get("/forge/splat", (req, res) => res.sendFile("/var/www/forge/splat.html"));
+
 ["ballroomxr", "ballroom", "arcade", "forge", "atelier", "genesis", "drxr", "bridge"].forEach((p) => {
   app.get("/" + p, (req, res) => res.redirect(302, "/dingdong/" + p));
 });
@@ -447,7 +492,8 @@ server.listen(PORT, () => {
 bleevrBridge(app);
 require("./services/recall")(app);   // World-Tree Recall — /api/recall retrieval over our knowledge corpus
 require("./services/minutes")(app);  // Scape Minutes — /api/minutes session minutes + action-items->wishes
-require("./services/brain")(app);    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
+require("./services/brain")(app);
+require("./services/agent-brain")(app);   // AGENT — /api/agent/ask Claude concierge for the /agent/ landing    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
 require("./services/scenes")(app);   // /api/scenes — published-GLB scene list (read-only; worlds/ + hermterm)
 require("./services/foldergraph")(app, DATA_DIR);  // /api/foldergraph — Folder-VR OS unified graph (plan 45 L1)
 require("./services/quests")(app, DATA_DIR);       // /api/quests — tester quest board (Mark + June eyes-pass, gamified)

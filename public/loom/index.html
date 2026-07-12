@@ -58,7 +58,7 @@
   <div id="stage">
     <div id="hdr">
       <h1>🕸 <b>System Loom</b></h1>
-      <div class="sub">The dojo as one connectome — subsystems as nodes (sized by data), tributaries of flow between them. Dashed = a missing connection you can quest. Drag to pan · scroll to zoom · click a node.</div>
+      <div class="sub">The dojo as one connectome — subsystems as nodes (sized by data), tributaries of flow between them. Dashed = a missing connection you can quest. <b id="coherence" style="color:#199e70">…</b> · drag to pan · scroll to zoom · click a node.</div>
     </div>
     <svg id="svg" viewBox="0 0 1000 720"></svg>
     <div id="tip"></div>
@@ -157,15 +157,14 @@ function redrawEdges(){
   MISSING.forEach(m=>{ const A=byId(m.a),B=byId(m.b),l=lines[WIRED.length+mi++]; if(l){l.setAttribute('x1',A.x);l.setAttribute('y1',A.y);l.setAttribute('x2',B.x);l.setAttribute('y2',B.y);} });
 }
 function j(u){ return fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null); }
-j('/api/tree').then(d=>{ if(!d||!d.counts)return; const c=d.counts;
-  setVol('mp', (c.canopy||0)+' scapes', c.canopy);
-  setVol('wish', ((c.seeds||0)+(c.leaves||0)+(c.rings||0))+' wishes', (c.seeds||0)+(c.leaves||0)+(c.rings||0));
-});
-j('/api/wishlist').then(d=>{ const arr=Array.isArray(d)?d:(d&&(d.wishes||d.items))||[]; if(arr.length)setVol('wish',arr.length+' wishes',arr.length); });
-j('/api/recall/graph').then(d=>{ if(d&&d.nodes)setVol('agent',d.nodes.length+' notes',Math.min(d.nodes.length,140)); });
-j('/api/identikey?count=1').then(d=>{ const n=(d&&(d.count!=null?d.count:(Array.isArray(d)?d.length:(d&&d.keys&&d.keys.length))))||0; setVol('identity',n+' keys',Math.max(n,4)); });
-j('/api/forge/dreamballs').then(d=>{ if(d&&d.count!=null){ setVol('inv',d.count+' balls',Math.max(d.count,6)); setVol('forge',d.count+' scenes',Math.max(d.count,8)); } });
-j('/api/scenestate/world-tree-forge').then(d=>{ /* live object count → mp/forge activity (best-effort) */ });
+// SL9: read the ONE unified connectome (/api/loom) for volumes — server composes it from the same
+// files the projections use, so the map is server-driven from a single source (the projections' net.js).
+j('/api/loom').then(d=>{ if(d&&d.nodes){ d.nodes.forEach(n=>setVol(n.id, n.volumeLabel, Math.min(n.volume,140)));
+    const co=document.getElementById('coherence'); if(co&&d.counts)co.textContent=Math.round(d.counts.coherence*100)+'% woven'; }
+  else { // fallback: the individual endpoints, if /api/loom is unavailable
+    j('/api/wishlist').then(w=>{ const a=Array.isArray(w)?w:(w&&(w.wishes||w.items))||[]; if(a.length)setVol('wish',a.length+' wishes',Math.min(a.length,140)); });
+    j('/api/forge/dreamballs').then(w=>{ if(w&&w.count!=null){ setVol('inv',w.count+' balls',Math.max(w.count,6)); setVol('forge',w.count+' scenes',Math.max(w.count,8)); } });
+  } });
 
 // ── selection / detail panel ──────────────────────────────────────────────────
 const detail=document.getElementById('detail');
