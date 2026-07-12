@@ -849,6 +849,10 @@
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
 <script src="/farmforge/lib/avatar.js?v=1"></script>
+<script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/xrpointer.js?v=1"></script>
+<script src="/farmforge/lib/wristpalette.js?v=1"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -2764,6 +2768,57 @@ window.__mp = MP;
   // can't do the mode, say so on click instead of hiding — so you always know VR lives here.
   vb.style.display='block'; mb.style.display='block';
   let session=null, savedBg=null, vrOK=false, arOK=false;
+
+  // ─── VR hand controls (rnd/COMPOSABLE-UI-XHARDWARE.md CU2/CU3) — blue spectral hands + a laser
+  // pointer that clicks in-world UI + a wrist palette that mirrors the forge's tools/menus. Mounted
+  // on VR/AR enter, torn down on exit. All THREE-injected farmforge libs, proven in 12 scapes. Every
+  // piece is guarded — if a lib is missing or a mount fails, VR still works, you just miss that layer.
+  let _xrHands=null, _xrPtr=null, _xrWrist=null, _xrCtrlInd=null, _xrRig=null;
+  window.__forgeXRUpdate=function(){ try{ _xrHands&&_xrHands.update(); }catch(_){}
+    try{ _xrPtr&&_xrPtr.update(); }catch(_){} try{ _xrWrist&&_xrWrist.update(); }catch(_){}
+    try{ _xrCtrlInd&&_xrCtrlInd.update&&_xrCtrlInd.update(); }catch(_){} };
+  function mountXRHands(){
+    // a rig group holds the hands/controllers so they ride the player, not the world origin
+    if(!_xrRig){ _xrRig=new THREE.Group(); scene.add(_xrRig); }
+    if(window.SpectralHands && !_xrHands) _xrHands=SpectralHands.mount(THREE,{ renderer, parent:_xrRig, toast });
+    if(window.ControllerIndicators && !_xrCtrlInd) try{ _xrCtrlInd=ControllerIndicators.mount(THREE,{ renderer, parent:_xrRig }); }catch(_){}
+    if(window.XRPointer && !_xrPtr){ _xrPtr=XRPointer.mount(THREE,{ renderer, scene, camera, toast });
+      // make every scene object selectable by the laser (trigger OR pinch) — the VR equivalent of a click
+      try{ editRoot.children.forEach(o=>{ if(o&&o.isObject3D) _xrPtr.register(o,{ onSelect:m=>{ try{ select(m); }catch(_){} } }); }); }catch(_){}
+    }
+    if(window.WristPalette && !_xrWrist){
+      // the wrist palette mirrors the forge's core tools — one flick opens the wheel, pick a tool.
+      const items=[
+        { id:'add',    e:'➕', label:'Add' },
+        { id:'grab',   e:'↔',  label:'Move' },
+        { id:'rotate', e:'↻',  label:'Rotate' },
+        { id:'scale',  e:'⤢',  label:'Scale' },
+        { id:'material',e:'🔮', label:'Material' },
+        { id:'world',  e:'🌍', label:'World' },
+        { id:'copilot',e:'🧞', label:'Copilot' },
+        { id:'save',   e:'💾', label:'Save' },
+      ];
+      _xrWrist=WristPalette.mount(THREE,{ host:_xrRig, camera, items, toast, chime:(window.Chime&&Chime.tick),
+        onSelect:(id)=>{ try{
+          if(id==='add'){ addMenu(true); }
+          else if(id==='grab'){ setMode('translate'); }
+          else if(id==='rotate'){ setMode('rotate'); }
+          else if(id==='scale'){ setMode('scale'); }
+          else if(id==='material'){ document.getElementById('npanel').style.display='flex'; propsTab('material'); }
+          else if(id==='world'){ document.getElementById('npanel').style.display='flex'; propsTab('world'); }
+          else if(id==='copilot'){ toggleCopilot(); }
+          else if(id==='save'){ if(window.saveScape)saveScape(); }
+        }catch(_){} } });
+    }
+  }
+  function teardownXRHands(){
+    try{ _xrPtr&&_xrPtr.dispose&&_xrPtr.dispose(); }catch(_){} _xrPtr=null;
+    try{ _xrWrist&&_xrWrist.dispose&&_xrWrist.dispose(); }catch(_){} _xrWrist=null;
+    // hands/indicators live on the rig; keep the rig, just null the handles (re-mount on next enter)
+    _xrHands=null; _xrCtrlInd=null;
+  }
+  window.__forgeMountXR=mountXRHands;   // headless/test hook
+
   async function enter(mode){
     if(!('xr' in navigator) || !navigator.xr){ toast('This browser has no WebXR — open the forge on a Quest (or a WebXR browser) to step in.'); return; }
     if(mode==='immersive-vr' && !vrOK){ toast('🥽 No VR headset detected — open this same link on a Quest to enter.'); return; }
@@ -2775,10 +2830,12 @@ window.__mp = MP;
       session=s;
       if(mode==='immersive-ar'){ savedBg=scene.background; scene.background=null; renderer.setClearAlpha(0); }
       s.addEventListener('end', ()=>{ session=null; if(savedBg!==null){ scene.background=savedBg; savedBg=null; renderer.setClearAlpha(1); }
+        try{ teardownXRHands(); }catch(_){}
         vb.textContent='🥽 Enter VR'; mb.textContent='🫧 Passthrough'; toast('back at the bench'); });
       await renderer.xr.setSession(s);
+      try{ mountXRHands(); }catch(e){ /* hands are a bonus — never block entering VR */ }
       if(mode==='immersive-ar') mb.textContent='🚪 Exit'; else vb.textContent='🚪 Exit';
-      toast(mode==='immersive-ar' ? '🫧 the forge is in your room' : '🥽 inside the scene — look around');
+      toast(mode==='immersive-ar' ? '🫧 the forge is in your room — 👐 hands + wrist palette live' : '🥽 inside the scene — 👐 blue hands + a flick of the wrist for the palette');
     }catch(e){ toast('XR failed: '+(e&&e.message||e)); }
   }
   vb.onclick=()=>enter('immersive-vr'); mb.onclick=()=>enter('immersive-ar');
@@ -3656,6 +3713,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
   camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
   try{ if(window.__mp){ __mp.move(camera); __mp.interpAvatars(__avatarClock.getDelta()); } }catch(_){}   // FX4: broadcast our pose (throttled) + lerp peer avatars each frame
+  if(renderer.xr.isPresenting){ try{ window.__forgeXRUpdate&&__forgeXRUpdate(); }catch(_){} }   // VR: spectral hands + laser pointer + wrist palette
   if(window.__percy && percy.visible!==false){ const now=performance.now(), pt=now/1000; const _pdt=__pcyClock.getDelta();
     percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6;
     if(percy.userData._npcMixer){ try{ percy.userData._npcMixer.update(_pdt); }catch(_){} }   // rigged body: idle loop / gesture
