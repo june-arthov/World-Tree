@@ -418,6 +418,7 @@
     <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Editor</span>
   </div>
   <div class="actions">
+    <button onclick="newScape()" title="Start a fresh empty scape (offers to save this one first)">✨ New Scape</button>
     <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
     <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
     <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
@@ -2848,6 +2849,16 @@ window.saveScape=function(quiet){
       if(btn){ btn.textContent='💾 saved ✓'; btn.disabled=false; setTimeout(()=>{ if(btn)btn.textContent='💾 Save Scape'; },1800); }
       if(!quiet)toast('💾 scape saved ('+((snap.objects||[]).length)+' objects)'); })
     .catch(()=>{ if(btn){ btn.textContent='💾 Save Scape'; btn.disabled=false; } if(!quiet)toast('save failed — try again'); });
+};
+
+// FX6 (rnd/FORGE-UX-PLAN.md) — New Scape: start a fresh empty scape. sceneId/SCAPE are const-bound at
+// load, so the robust way is to NAVIGATE to a fresh scene URL — a new page cleanly re-keys MP, the
+// kinded-store scape, and DreamBall auto-mint. Offers to save the current work first (not lose it).
+window.newScape=function(){
+  const hasWork=(editRoot.children.length>0) || ((window.__earObjects&&__earObjects().length)>0);
+  if(hasWork && !confirm('Start a fresh empty scape?\n\n“OK” opens a new blank canvas. Your current scape stays saved where it is (use 💾 Save Scape / Save to Forge first if you want to keep unsaved local edits).')) return;
+  const fresh='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  location.href='/forge/?scene='+fresh;
 };
 
 // ─── Durable per-scape autosave OVERLAY (textures + vertex paint + audio + video) ───
