@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🔮 DreamBalls — Xibudojo</title>
+<style>
+  :root{--bg:#0b0d12;--card:#12151c;--edge:#232a36;--ink:#e8ecf3;--dim:#8b93a3;--gold:#ffd75e;--ok:#3fb950;--cy:#6fd8ff;--relic:#bc8cff;}
+  *{box-sizing:border-box;margin:0;}
+  body{background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,sans-serif;padding:18px;max-width:1100px;margin:0 auto;}
+  h1{font-size:20px;letter-spacing:.01em;}
+  h1 .g{background:linear-gradient(90deg,#bc8cff,#6fd8ff,#ffd75e);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:var(--dim);font-size:12.5px;margin:3px 0 16px;}
+  .sub a{color:var(--cy);text-decoration:none;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;}
+  .card{background:var(--card);border:1px solid var(--edge);border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .12s,transform .12s;}
+  .card:hover{border-color:var(--relic);transform:translateY(-2px);}
+  .thumb{width:100%;aspect-ratio:16/9;background:#0d1117 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#30363d;font-size:32px;}
+  .meta{padding:10px 12px;}
+  .nm{font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:6px;}
+  .type{font-size:10px;color:var(--relic);text-transform:uppercase;letter-spacing:.06em;margin-top:1px;}
+  .fp{font:11px/1.3 'JetBrains Mono',monospace;color:var(--dim);margin-top:6px;word-break:break-all;}
+  .badge{display:inline-block;font-size:10px;padding:1px 7px;border-radius:20px;background:#0f2a1a;color:var(--ok);margin-top:7px;}
+  .badge.unk{background:#2a2410;color:var(--gold);}
+  .empty{color:#484f58;padding:40px;text-align:center;font-style:italic;grid-column:1/-1;}
+  /* detail drawer */
+  #drawer{position:fixed;inset:0;background:rgba(4,6,10,.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:20;}
+  #drawer.show{display:flex;}
+  .sheet{background:var(--card);border:1px solid var(--relic);border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:18px 20px;box-shadow:0 24px 70px rgba(0,0,0,.6);}
+  .sheet h2{font-size:16px;display:flex;justify-content:space-between;align-items:center;}
+  .sheet .x{cursor:pointer;color:var(--dim);font-size:18px;}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--edge);font-size:12.5px;}
+  .kv .k{color:var(--dim);flex:none;} .kv .v{text-align:right;font-family:'JetBrains Mono',monospace;font-size:11.5px;word-break:break-all;}
+  .sig{margin-top:10px;font:11px/1.4 'JetBrains Mono',monospace;color:var(--ok);background:#0d1117;border:1px solid var(--edge);border-radius:8px;padding:8px 10px;word-break:break-all;}
+  .act{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;}
+  .act a,.act button{font:700 12px system-ui;border:1px solid var(--edge);background:#161b22;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;text-decoration:none;}
+  .act a:hover,.act button:hover{border-color:var(--cy);color:var(--cy);}
+</style>
+</head>
+<body>
+  <h1>🔮 <span class="g">DreamBalls</span></h1>
+  <div class="sub">Every Forge creation is minted as a signed <b>DreamBall</b> — Duke's <code>.jelly</code> aspect protocol (look · feel · act). Each carries an ed25519 identity. · <a href="/forge/">forge</a> · <a href="/vendor/dreamball-demo.html">decode a .ball</a></div>
+  <div class="grid" id="grid"><div class="empty">loading the vault…</div></div>
+
+  <div id="drawer" onclick="if(event.target===this)closeDrawer()">
+    <div class="sheet" id="sheet"></div>
+  </div>
+
+<script>
+const TYPE_ICON = { relic:'🔒', avatar:'🧍', agent:'🤖', tool:'🔧', field:'🌐', guild:'🛡' };
+function typeOf(dbType){ // dbType like "jelly.dreamball.relic"
+  const t = String(dbType||'').split('.').pop(); return TYPE_ICON[t] ? t : 'relic'; }
+function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+
+let BALLS = [];
+fetch('/api/forge/dreamballs').then(r=>r.json()).then(d=>{
+  BALLS = d.balls || [];
+  const grid = document.getElementById('grid');
+  if(!BALLS.length){ grid.innerHTML='<div class="empty">no DreamBalls minted yet — publish a scene in the forge and it becomes one</div>'; return; }
+  grid.innerHTML='';
+  BALLS.forEach((b,i)=>{
+    const card=document.createElement('div'); card.className='card'; card.onclick=()=>openBall(i);
+    const thumb=b.thumbnail ? `style="background-image:url('${esc(b.thumbnail)}')"` : '';
+    card.innerHTML =
+      `<div class="thumb" ${thumb}>${b.thumbnail?'':'🔮'}</div>`+
+      `<div class="meta"><div class="nm">🔮 ${esc(b.name||'untitled')}</div>`+
+      `<div class="fp">${esc((b.dreamball_id||'').slice(0,22))}…</div></div>`;
+    grid.appendChild(card);
+  });
+}).catch(()=>{ document.getElementById('grid').innerHTML='<div class="empty">could not reach the vault</div>'; });
+
+function openBall(i){
+  const b = BALLS[i]; const sheet=document.getElementById('sheet');
+  sheet.innerHTML = `<h2>🔮 ${esc(b.name||'untitled')} <span class="x" onclick="closeDrawer()">✕</span></h2>`+
+    `<div class="kv"><span class="k">scene</span><span class="v">${esc(b.scene_id)}</span></div>`+
+    `<div class="kv"><span class="k">fingerprint</span><span class="v">${esc(b.dreamball_id)}</span></div>`+
+    `<div id="ballmore" class="sub" style="margin:10px 0 0">verifying signature…</div>`+
+    `<div class="act">`+
+      (b.glb_url?`<a href="/worlds/?scene=${esc(b.scene_id)}">🌍 walk the scene</a>`:'')+
+      (b.glb_url?`<a href="${esc(b.glb_url)}" target="_blank">⬇ glb</a>`:'')+
+      `<a href="/forge/?scene=${esc(b.scene_id)}">🔨 open in forge</a>`+
+    `</div>`;
+  document.getElementById('drawer').classList.add('show');
+  // fetch the signed ball back from jelly-server (via our sovereign proxy) and show its identity + sig
+  fetch('/api/forge/dreamball/'+encodeURIComponent(b.scene_id)).then(r=>r.json()).then(d=>{
+    const more=document.getElementById('ballmore'); if(!more)return;
+    if(!d.ball){ more.innerHTML='<span style="color:#8b93a3">signature unavailable (jelly-server offline)</span>'; return; }
+    const ball=d.ball; const t=typeOf(ball.type);
+    const sig=(ball.signatures&&ball.signatures[0])?ball.signatures[0]:null;
+    more.innerHTML =
+      `<div class="type">${TYPE_ICON[t]||'🔮'} ${esc(t)} · ${esc(ball['format-version']!=null?'v'+ball['format-version']:'')} · rev ${esc(ball.revision!=null?ball.revision:'?')}</div>`+
+      `<div class="kv" style="margin-top:6px"><span class="k">identity</span><span class="v">${esc(ball.identity||'—')}</span></div>`+
+      `<div class="kv"><span class="k">genesis</span><span class="v">${esc(ball['genesis-hash']||'—')}</span></div>`+
+      `<div class="kv"><span class="k">created</span><span class="v">${esc(ball.created||'—')}</span></div>`+
+      (d.signed?`<div class="badge">✅ signed — ${esc(sig?sig.alg:'ed25519')}</div>`:`<div class="badge unk">⚠ unsigned</div>`)+
+      (sig?`<div class="sig">${esc(sig.value)}</div>`:'');
+  }).catch(()=>{ const more=document.getElementById('ballmore'); if(more)more.textContent='could not verify'; });
+}
+function closeDrawer(){ document.getElementById('drawer').classList.remove('show'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeDrawer(); });
+</script>
+</body>
+</html>
