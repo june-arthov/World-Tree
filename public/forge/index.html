@@ -204,6 +204,36 @@
   #percypanel .pcy-row{display:flex;gap:6px}
   #percypanel .pcy-row input{flex:1;background:#0d0a04;border:1px solid #6a5a20;border-radius:6px;color:#ffe9c7;font:11px system-ui;padding:6px}
   #percypanel .pcy-mini{background:#f5b30133;border:1px solid #f5b30177;color:#ffd98a;border-radius:6px;padding:0 10px;cursor:pointer}
+  /* 🐝 Percy speech bubble — billboarded above his head */
+  #percybubble{position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-100%);
+    max-width:240px;background:linear-gradient(180deg,#fff8e6,#ffe9b8);color:#3a2a00;border:2px solid #f5b301;
+    border-radius:14px;padding:8px 12px;font:600 12px/1.35 system-ui;box-shadow:0 8px 26px rgba(0,0,0,.45);
+    display:none;white-space:normal}
+  #percybubble::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+    border:8px solid transparent;border-top-color:#f5b301}
+  #percybubble.show{display:block;animation:pcyPop .18s ease-out}
+  @keyframes pcyPop{from{transform:translate(-50%,-90%) scale(.7);opacity:0}to{transform:translate(-50%,-100%) scale(1);opacity:1}}
+  /* 🎭 Character Forge — NPC test lab */
+  #charforge{position:fixed;right:12px;top:56px;width:326px;max-height:84vh;z-index:33;display:none;flex-direction:column;background:rgba(16,14,22,.975);border:1px solid #8a6bff;border-radius:12px;overflow:hidden;box-shadow:0 16px 52px rgba(0,0,0,.62);font-size:12px;color:#e8e2ff}
+  #charforge.show{display:flex}
+  #charforge .cf-head{padding:9px 12px;font:800 12px system-ui;color:#c3b0ff;border-bottom:1px solid #322a48;display:flex;justify-content:space-between;align-items:center;cursor:grab;user-select:none}
+  #charforge .cf-x{cursor:pointer;color:#7c6ea6}
+  #charforge .cf-body{padding:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+  #charforge .cf-btn{background:#7a5cff;color:#fff;border:0;border-radius:8px;padding:9px;cursor:pointer;font:800 11px system-ui}
+  #charforge .cf-btn.ghost{background:#241f38;color:#c3b0ff;border:1px solid #4a3f6e}
+  #charforge .cf-lbl{font-size:9px;letter-spacing:.5px;color:#8378a8;text-transform:uppercase;margin-top:4px}
+  #charforge .cf-info{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;background:#1b1728;border:1px solid #322a48;border-radius:8px;padding:9px;font:11px/1.45 ui-monospace,monospace}
+  #charforge .cf-info b{color:#c3b0ff;font-weight:700}
+  #charforge .cf-search{width:100%;background:#0e0b16;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;padding:6px 8px;font:11px system-ui}
+  #charforge .cf-morphs{max-height:32vh;overflow-y:auto;display:flex;flex-direction:column;gap:2px;border:1px solid #322a48;border-radius:8px;padding:6px;background:#130f1c}
+  #charforge .cf-morph{display:grid;grid-template-columns:1fr 76px 30px;gap:6px;align-items:center}
+  #charforge .cf-morph label{font:10px ui-monospace,monospace;color:#cbc2f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #charforge .cf-morph input[type=range]{width:100%;accent-color:#8a6bff;height:14px}
+  #charforge .cf-morph .val{font:10px ui-monospace,monospace;color:#8378a8;text-align:right}
+  #charforge .cf-row{display:flex;gap:6px;flex-wrap:wrap}
+  #charforge .cf-empty{color:#8378a8;font-size:11px;text-align:center;padding:14px}
+  #charforge .cf-mini{background:#2a2444;border:1px solid #4a3f6e;color:#c9bcff;border-radius:6px;padding:6px 8px;cursor:pointer;font:11px system-ui;flex:1}
+  #charforge .cf-toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:#cbc2f2;cursor:pointer}
 
   /* Forge Copilot dialogue */
   #copilot{position:fixed;right:12px;bottom:64px;width:300px;max-height:56vh;z-index:30;display:none;flex-direction:column;
@@ -537,7 +567,9 @@
     <div id="tab-audio" class="ptab">
       <h3>🔊 Audio <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">spatial · VR</span></h3>
       <div class="sld"><label>👂 Master</label><input id="au-master" type="range" min="0" max="1.5" step="0.01" value="1"><span id="au-master-v" class="sv">1.00</span></div>
-      <div class="lbl" style="margin-top:6px">🎚 Scene mixer <span id="au-mixcount" style="color:#6e7681;font-weight:400"></span></div>
+      <div class="lbl" style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px">🎚 Scene mixer <span id="au-mixcount" style="color:#6e7681;font-weight:400"></span>
+        <span style="margin-left:auto;display:flex;gap:8px"><span onclick="forgeStopAllSounds()" title="stop EVERY sound (yours + the Ear's) — silence a stray noise" style="cursor:pointer;color:#f0883e;font-weight:400;font-size:10px">🔇 stop all</span>
+        <span onclick="forgeToggleEar()" title="the Ear — placeable sound-stones + reverb zones" style="cursor:pointer;color:#6fd8ff;font-weight:400;font-size:10px">👂 Ear ›</span></span></div>
       <div id="au-mixer" style="max-height:118px;overflow:auto;border-bottom:1px solid #1c2128;padding-bottom:6px;margin-bottom:6px"></div>
       <div class="nosel" id="np-nosel-audio">select an audio 🔊 or video 🎬 object for detail</div>
       <div class="grp" id="np-audiogrp" style="display:none">
@@ -651,6 +683,8 @@
 
 <div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
 <div id="mplabels"></div>
+<div id="percybubble"></div>
+<input id="pcy-bodyfile" type="file" accept=".glb,.gltf,.fbx,.obj,.usdz" style="display:none">
 
 <div id="invpanel">
   <div class="inv-head" id="inv-grab">📦 Dreamball Catalogue <span><span class="inv-x" onclick="panelWish('inventory')" title="raise a wish">✦</span> <span class="inv-x" onclick="toggleInventory()">✕</span></span></div>
@@ -741,9 +775,59 @@
     <div class="pcy-row"><input id="pcy-headurl" placeholder="paste an image url…"><button class="pcy-mini" onclick="percySetHead()">set</button></div>
     <button class="pcy-btn ghost" onclick="percyToCopilot()">🐝 make Percy my copilot ✎</button>
     <button class="pcy-btn ghost" onclick="toggleAssets()">📁 Open asset folders (Percy's library)</button>
-    <button class="pcy-btn ghost" onclick="percyToggleHide()">👁 Hide / show Percy's sphere</button>
+    <div class="pcy-row"><input id="pcy-say" placeholder="make Percy say…"><button class="pcy-mini" onclick="percySayInput()">💬</button></div>
+    <label class="pcy-lbl">🧍 Percy's body</label>
+    <button class="pcy-btn ghost" onclick="percyRobotGuide()">🤖 Become the robot guide (rigged demo)</button>
+    <button class="pcy-btn ghost" onclick="document.getElementById('pcy-bodyfile').click()">🔀 Swap body → upload a 3D model (FBX/GLB)</button>
+    <div class="pcy-row" id="pcy-gestures" style="display:none"><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyGesture('Wave')">👋 wave</button><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyGesture('ThumbsUp')">👍</button><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyGesture('Dance')">💃</button><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyGesture('Jump')">⬆</button></div>
+    <div class="pcy-row" id="pcy-moods" style="display:none"><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyMood('Surprised')">😮</button><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyMood('Sad')">😢</button><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyMood('Angry')">😠</button><button class="pcy-mini" style="flex:1;padding:6px" onclick="percyMood('neutral')">😐</button></div>
+    <div class="pcy-row"><button class="pcy-btn ghost" style="flex:1" onclick="percyToggleBody()">🫥 Hide/show body-ball</button><button class="pcy-btn ghost" style="flex:1" onclick="percyRevertBody()">↩ revert</button></div>
+    <button class="pcy-btn ghost" onclick="percyToggleHide()">👁 Hide / show Percy (whole)</button>
+    <button class="pcy-btn" onclick="openCharForge(true)" style="background:#7a5cff;color:#fff">🎭 Open Character Forge (test lab)</button>
   </div>
 </div>
+
+<div id="charforge">
+  <div class="cf-head" id="cf-grab"><span>🎭 Character Forge</span><span class="cf-x" onclick="openCharForge(false)">✕</span></div>
+  <div class="cf-body">
+    <div class="cf-lbl">load a character package</div>
+    <button class="cf-btn" onclick="document.getElementById('cf-modelfile').click()">⬆ Upload model (GLB · FBX · OBJ)</button>
+    <div class="cf-row">
+      <button class="cf-mini" onclick="document.getElementById('cf-jsonfile').click()">+ CC4 manifest (.json)</button>
+      <button class="cf-mini" onclick="cfLoadTextures()">+ textures ▾</button>
+    </div>
+    <div class="cf-row">
+      <button class="cf-mini" onclick="percyRobotGuide()">🤖 robot (demo)</button>
+      <button class="cf-mini" onclick="cfLoadRealPercy()">🐝 real Percy (test)</button>
+    </div>
+    <div class="cf-lbl">rig readout</div>
+    <div class="cf-info" id="cf-info"><span class="cf-empty" style="grid-column:1/3">no character loaded — upload one above</span></div>
+    <div class="cf-lbl">animations</div>
+    <div class="cf-row" id="cf-clips"><span class="cf-empty">—</span></div>
+    <div class="cf-lbl">behaviors</div>
+    <div class="cf-row">
+      <label class="cf-toggle"><input type="checkbox" id="cf-lookat" checked onchange="percy.userData._lookOff=!this.checked"> 👁 look-at</label>
+      <label class="cf-toggle"><input type="checkbox" id="cf-blink" checked onchange="percy.userData._blinkOn=this.checked"> 😌 blink</label>
+    </div>
+    <div class="cf-lbl">face — drive every blendshape <span id="cf-mcount" style="color:#8378a8"></span></div>
+    <input class="cf-search" id="cf-search" placeholder="filter morphs… (blink, jaw, V_, mouth…)" oninput="cfBuildMorphs(this.value)">
+    <div class="cf-morphs" id="cf-morphs"><div class="cf-empty">load a rigged model to test its face</div></div>
+    <div class="cf-row">
+      <button class="cf-mini" onclick="cfTestBlink()">👁 blink test</button>
+      <button class="cf-mini" onclick="cfTestVisemes()">🗣 viseme sweep</button>
+      <button class="cf-mini" onclick="__percyResetMorphs();cfBuildMorphs(document.getElementById('cf-search').value)">↺ reset face</button>
+    </div>
+    <div class="cf-lbl">ARKit face + lip-sync</div>
+    <div class="cf-row">
+      <button class="cf-mini" onclick="cfArkitTest()">🎚 ARKit test</button>
+      <button class="cf-mini" onclick="cfBabble()">🗣 babble</button>
+      <button class="cf-mini" onclick="cfLipsyncAudio()">🎵 lip-sync audio</button>
+    </div>
+  </div>
+</div>
+<input id="cf-modelfile" type="file" accept=".glb,.gltf,.fbx,.obj,.usdz" style="display:none">
+<input id="cf-jsonfile" type="file" accept=".json" style="display:none">
+<input id="cf-audiofile" type="file" accept="audio/*" style="display:none">
 
 <div id="toast"></div>
 
@@ -771,6 +855,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -913,8 +998,30 @@ function refreshAudioMixer(){
     const vol=document.createElement('input'); vol.type='range'; vol.min=0;vol.max=2;vol.step=0.02; vol.value=A.volume; vol.style.cssText='width:58px;accent-color:#3fb950'; vol.oninput=()=>{ A.volume=+vol.value; mute.textContent=A.volume>0?'🔊':'🔇'; applyAudioSettings(o); try{MP.update(o);}catch(_){} };
     const mute=document.createElement('span'); mute.textContent=A.volume>0?'🔊':'🔇'; mute.style.cssText='cursor:pointer;font-size:11px'; mute.title='mute'; mute.onclick=()=>{ if(A.volume>0){ A._preVol=A.volume; A.volume=0; }else{ A.volume=A._preVol||1; } vol.value=A.volume; mute.textContent=A.volume>0?'🔊':'🔇'; applyAudioSettings(o); try{MP.update(o);}catch(_){} };
     row.appendChild(ic); row.appendChild(nm); row.appendChild(vol); row.appendChild(mute); box.appendChild(row); });
+  // 👂 EarSuite objects (place-sound stones + wave-walls) — the OTHER audio system, unified here.
+  // NOTE: earObjects() reads info(id)/groupOf(id) — anodes.list() returns ID STRINGS, not objects.
+  try{ const ears = earObjects();
+    if(ears.length){
+      const hd=document.createElement('div'); hd.style.cssText='font-size:9px;color:#6fd8ff;margin-top:6px;border-top:1px solid #1c2128;padding-top:4px'; hd.textContent='👂 Ear objects ('+ears.length+')'; box.appendChild(hd);
+      ears.forEach(e=>{ const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:5px;padding:2px 0';
+        const ic=document.createElement('span'); ic.textContent=e.kind==='audio'?'🔊':'📊'; ic.style.fontSize='11px';
+        const nm=document.createElement('span'); nm.textContent=(e.kind==='audio'?e.label:'wave wall').slice(0,20); nm.title=e.label; nm.style.cssText='flex:1;font-size:10px;color:#9fd8ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'; nm.onclick=()=>select(e.mesh);
+        const loc=document.createElement('span'); loc.textContent='📍'; loc.title='fly to it'; loc.style.cssText='cursor:pointer;font-size:11px'; loc.onclick=()=>{ try{ const p=e.mesh.getWorldPosition(new THREE.Vector3()); controls.target.copy(p); camera.position.set(p.x+3,p.y+2.5,p.z+3); controls.update(); toast('📍 '+nm.textContent); }catch(_){} };
+        const stop=document.createElement('span'); stop.textContent='🗑'; stop.title='remove'; stop.style.cssText='cursor:pointer;font-size:11px'; stop.onclick=()=>{ try{ if(selected===e.mesh){ gizmo.detach(); selected=null; setPropsSel(false); } removeEarObject(e); toast('🔇 removed'); rebuildOutliner(); setTimeout(refreshAudioMixer,60); }catch(_){} };
+        row.appendChild(ic); row.appendChild(nm); row.appendChild(loc); row.appendChild(stop); box.appendChild(row); });
+    }
+  }catch(_){}
 }
 window.__refreshAudioMixer=refreshAudioMixer;
+// 🔇 panic button — silence EVERYTHING: your placed media + all the Ear's sound-stones/walls
+window.forgeStopAllSounds=function(){
+  var n=0;
+  try{ (earObjects()||[]).forEach(function(e){ try{ e.api.remove(e.id); n++; }catch(_){} }); }catch(_){}
+  try{ editRoot.traverse(function(o){ if(o.userData && o.userData._media){ var el=o.userData._media; try{ el.pause(); }catch(_){} if(o.userData.audio){ try{ o.userData.audio.setVolume(0); }catch(_){} } n++; } }); }catch(_){}
+  toast('🔇 stopped '+n+' sound'+(n===1?'':'s'));
+  try{ rebuildOutliner(); }catch(_){}
+  if(window.__refreshAudioMixer) __refreshAudioMixer();
+};
 // Audio properties panel (Phase E3/E4) — reflects + edits the selected media's sound.
 window.syncAudioPanel = function(obj){
   const g=id=>document.getElementById(id);
@@ -1226,7 +1333,7 @@ function loadModelByUrl(url, name, onDone, onErr){
   try{
     if(ext==='glb'||ext==='gltf'){
       const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/');
-      const l=new GLTFLoader(); l.setDRACOLoader(draco);
+      const l=new GLTFLoader(); l.setDRACOLoader(draco); try{ l.setMeshoptDecoder(MeshoptDecoder); }catch(_){}   // meshopt = compressed rigged+morph GLBs (CC4 avatars)
       l.load(url, g=>onDone(g.scene, g.animations||[]), undefined, onErr);
     } else if(ext==='fbx'){
       import('three/addons/loaders/FBXLoader.js').then(({FBXLoader})=>{
@@ -1293,10 +1400,12 @@ function pickAt(clientX, clientY){
   const r = renderer.domElement.getBoundingClientRect();
   ptr.x = ((clientX-r.left)/r.width)*2-1; ptr.y = -((clientY-r.top)/r.height)*2+1;
   raycaster.setFromCamera(ptr, camera);
-  const hits = raycaster.intersectObjects(editRoot.children, true);
+  const emeshes = earMeshes();                              // Ear stones/walls live in `scene`, not editRoot — include them
+  const hits = raycaster.intersectObjects(editRoot.children.concat(emeshes), true);
   if (!hits.length) return null;
-  // climb to the top-level editRoot child (select whole objects, not sub-meshes)
-  let o = hits[0].object; while (o.parent && o.parent !== editRoot) o = o.parent;
+  // climb to the top-level editRoot child OR a registered Ear-mesh root (select whole objects)
+  const eset = new Set(emeshes);
+  let o = hits[0].object; while (o.parent && o.parent !== editRoot && !eset.has(o)) o = o.parent;
   return o;
 }
 
@@ -1440,7 +1549,7 @@ function bindPanel(){
 
 // ─── Outliner (Blender-style: type icons · double-click rename · 👁 visibility) ──
 const TYPE_ICO = { cube:'🧊', sphere:'🔵', cylinder:'🥫', cone:'🔺', plane:'▭', torus:'🍩', light:'💡' };
-function icoFor(o){ if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
+function icoFor(o){ if(o.userData.mediaKind==='audio')return'🔊'; if(o.userData.mediaKind==='video')return'🎬'; if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
 function startRename(o,nmSpan){
   const inp=document.createElement('input'); inp.value=o.name||''; inp.maxLength=48;
   nmSpan.textContent=''; nmSpan.appendChild(inp); inp.focus(); inp.select();
@@ -1456,22 +1565,83 @@ function outlinerChildren(o){
     (c.isMesh||c.isGroup||c.isBone||c.isLight||c.isCamera||(c.children&&c.children.length)) );
 }
 function nodeIco(o){ if(o.isMesh)return'△'; if(o.isBone)return'🦴'; if(o.isLight)return'💡'; if(o.isCamera)return'🎥'; if(o.isGroup||(o.children&&o.children.length))return'📁'; return'◈'; }
+// ─── Ear audio unification ───────────────────
+// The Ear (👂 EarSuite) owns its own meshes — sound-stones (green blobs) and wave-walls — added
+// straight to the raw `scene`, OUTSIDE editRoot. That's why they never showed in the outliner and
+// couldn't be grabbed. Rather than reparent them (which would break the Ear's own remove path,
+// `scene.remove(mesh)`), we surface them as PINNED outliner rows + viewport-pickable + one mixer.
+// `list()` returns ID STRINGS; the real data comes from info(id)/groupOf(id).
+function earObjects(){
+  const out=[];
+  try{ const A=window.__suite&&__suite.anodes; if(A&&A.list){ A.list().forEach(id=>{ const m=A.groupOf&&A.groupOf(id); if(!m)return; let inf=null; try{ inf=A.info&&A.info(id); }catch(_){}
+    out.push({id, mesh:m, kind:'audio', label:(inf&&inf.url?inf.url.split('/').pop():'sound'), playing:inf?inf.playing:false, api:A}); }); } }catch(_){}
+  try{ const vz=window.__suite&&__suite.vizwave&&__suite.vizwave(); if(vz&&vz.list){ vz.list().forEach(id=>{ const m=vz.groupOf&&vz.groupOf(id); if(!m)return;
+    out.push({id, mesh:m, kind:'viz', label:'wave wall', api:vz}); }); } }catch(_){}
+  return out;
+}
+window.__earObjects=earObjects;
+// FX2 (rnd/FORGE-UX-PLAN.md): remove an audio object EVERYWHERE, not just locally. ear.api.remove()
+// only tears down our own node — it never broadcasts, so the server kinded-store keeps the record and
+// replays it (as add) to the next joiner/rejoin/reconnect, and the sound reappears "when I share".
+// This does the local teardown AND broadcasts a remove so the server tombstones it + peers drop it
+// live. kind: sound-stone=audionode, wave-wall=vizwave. One helper for all three delete sites.
+function removeEarObject(e){ if(!e)return; try{ e.api.remove(e.id); }catch(_){}
+  try{ if(window.MP&&MP.sendRaw&&window.Net) MP.sendRaw(Net.buildObjectSync('remove', { id:e.id, scape:MP.scape(), kind:(e.kind==='audio'?'audionode':'vizwave') })); }catch(_){} }
+window.__removeEarObject=removeEarObject;
+// meshes the viewport raycaster should also hit, so clicking a blob/wall selects it like any object
+function earMeshes(){ return earObjects().map(e=>e.mesh).filter(Boolean); }
+window.__earMeshes=earMeshes;
+
 function rebuildOutliner(){
   const box = document.getElementById('outliner-rows');
   box.innerHTML='';
-  // pinned Percy row — a presence (not editable/exportable); select to move, eye to hide
+  // pinned Percy row — a presence (not editable/exportable); expand ▸ to edit his sub-parts (body/face/ring)
   if(window.__percy){ const p=window.__percy;
     const row=document.createElement('div'); row.className='row'; row.dataset.uid=p.uuid; row.style.paddingLeft='6px';
     const car=document.createElement('span'); car.className='caret';
+    const parts=(window.__percyParts?window.__percyParts():[]);
+    const open=__outExp.has(p.uuid);
+    if(parts.length){ car.textContent=open?'▾':'▸'; car.title=open?'collapse':'edit Percy\'s parts';
+      car.addEventListener('click',e=>{ e.stopPropagation(); if(__outExp.has(p.uuid))__outExp.delete(p.uuid); else __outExp.add(p.uuid); rebuildOutliner(); }); }
     const ico=document.createElement('span'); ico.className='ico'; ico.textContent='🐝';
-    const nm=document.createElement('span'); nm.className='nm'; nm.textContent='Percy'; nm.title='select to move · eye to hide';
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent='Percy'; nm.title='select to move · ▸ to edit his parts · eye to hide';
     const eye=document.createElement('span'); eye.className='eye'+(p.visible?'':' off'); eye.textContent=p.visible?'👁':'🚫';
     eye.addEventListener('click',e=>{ e.stopPropagation(); p.visible=!p.visible; rebuildOutliner(); });
     row.addEventListener('click',()=>select(p));
     row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(eye); box.appendChild(row);
+    if(open){ parts.forEach(pt=>{ const r=document.createElement('div'); r.className='row child'; r.dataset.uid=pt.o.uuid; r.style.paddingLeft='19px';
+      const c2=document.createElement('span'); c2.className='caret';
+      const i2=document.createElement('span'); i2.className='ico'; i2.textContent=pt.ico;
+      const n2=document.createElement('span'); n2.className='nm'; n2.textContent=pt.label; n2.title='select to grab/scale/edit this part';
+      const e2=document.createElement('span'); e2.className='eye'+(pt.o.visible?'':' off'); e2.textContent=pt.o.visible?'👁':'🚫';
+      e2.addEventListener('click',ev=>{ ev.stopPropagation(); pt.o.visible=!pt.o.visible; rebuildOutliner(); });
+      r.addEventListener('click',()=>select(pt.o));
+      r.appendChild(c2); r.appendChild(i2); r.appendChild(n2); r.appendChild(e2); box.appendChild(r); }); }
+  }
+  // pinned 👂 Ear Audio group — the Ear's sound-stones + wave-walls, now findable + grabbable here
+  const ears = earObjects();
+  if(ears.length){
+    const hdr=document.createElement('div'); hdr.className='row'; hdr.style.cssText='padding-left:6px;opacity:.7;font-size:10px;color:#6fd8ff;cursor:default';
+    const hi=document.createElement('span'); hi.className='ico'; hi.textContent='👂';
+    const hn=document.createElement('span'); hn.className='nm'; hn.textContent='Ear Audio ('+ears.length+')'; hn.title='sound-stones + wave-walls from the Ear';
+    hdr.appendChild(document.createElement('span')).className='caret'; hdr.appendChild(hi); hdr.appendChild(hn); box.appendChild(hdr);
+    ears.forEach(e=>{
+      const row=document.createElement('div'); row.className='row child'; row.dataset.uid=e.mesh.uuid; row.style.paddingLeft='19px';
+      const car=document.createElement('span'); car.className='caret';
+      const ico=document.createElement('span'); ico.className='ico'; ico.textContent = e.kind==='audio'?'🔊':'📊';
+      const nm=document.createElement('span'); nm.className='nm'; nm.textContent=(e.kind==='audio'?e.label:'wave wall'); nm.title='click to select + grab · 📍 fly to · 🗑 remove';
+      const loc=document.createElement('span'); loc.textContent='📍'; loc.title='fly camera to it'; loc.style.cssText='cursor:pointer;font-size:11px;margin-right:3px';
+      loc.addEventListener('click',ev=>{ ev.stopPropagation(); try{ const p=e.mesh.getWorldPosition(new THREE.Vector3()); controls.target.copy(p); camera.position.set(p.x+3,p.y+2.5,p.z+3); controls.update(); toast('📍 '+nm.textContent); }catch(_){} });
+      const eye=document.createElement('span'); eye.className='eye'+(e.mesh.visible?'':' off'); eye.textContent=e.mesh.visible?'👁':'🚫'; eye.title='show/hide';
+      eye.addEventListener('click',ev=>{ ev.stopPropagation(); e.mesh.visible=!e.mesh.visible; rebuildOutliner(); });
+      const del=document.createElement('span'); del.textContent='🗑'; del.title='remove this sound'; del.style.cssText='cursor:pointer;font-size:11px;margin-left:3px';
+      del.addEventListener('click',ev=>{ ev.stopPropagation(); try{ if(selected===e.mesh){ gizmo.detach(); selected=null; setPropsSel(false); } removeEarObject(e); toast('🔇 removed'); rebuildOutliner(); if(window.__refreshAudioMixer)__refreshAudioMixer(); }catch(_){} });
+      row.addEventListener('click',()=>select(e.mesh));
+      row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(loc); row.appendChild(eye); row.appendChild(del); box.appendChild(row);
+    });
   }
   const kids = editRoot.children;
-  if (!kids.length){ if(!window.__percy) box.innerHTML='<div class="empty">empty scene — Shift+A to add</div>'; markOutliner(); return; }
+  if (!kids.length){ if(!window.__percy && !ears.length) box.innerHTML='<div class="empty">empty scene — Shift+A to add</div>'; markOutliner(); return; }
   let rowBudget = 3000;   // guard against a pathological deep model exploding the DOM
   const addRow=(o, depth)=>{
     if(rowBudget-- <= 0) return;
@@ -1505,6 +1675,13 @@ function markOutliner(){
 window.deleteSel = function(){
   if (!selected) return;
   const o = selected;
+  // Ear object (sound-stone / wave-wall)? it lives in the Ear's own system, not editRoot — route
+  // to the Ear's removal (sceneRemove/MP would silently no-op and leave a ghost).
+  const ear = ((window.__earObjects && window.__earObjects()) || []).find(e=>e.mesh===o);
+  if(ear){ try{ gizmo.detach(); }catch(_){} selected=null; setPropsSel(false);
+    removeEarObject(ear);   // FX2: local teardown + broadcast a remove so it stays gone for everyone
+    toast('🔇 removed '+(ear.kind==='audio'?'sound':'wave wall')); rebuildOutliner();
+    if(window.__refreshAudioMixer)__refreshAudioMixer(); return; }
   MP.remove(o);
   sceneRemove(o); toast('deleted');
   pushCmd({ undo:()=>{ sceneAdd(o); select(o); MP.add(o); }, redo:()=>{ MP.remove(o); sceneRemove(o); } });
@@ -1613,10 +1790,12 @@ function ballObjects(){
       p:[+o.position.x.toFixed(3),+o.position.y.toFixed(3),+o.position.z.toFixed(3)],
       r:[+o.rotation.x.toFixed(3),+o.rotation.y.toFixed(3),+o.rotation.z.toFixed(3)],
       s:[+o.scale.x.toFixed(3),+o.scale.y.toFixed(3),+o.scale.z.toFixed(3)] };
-    if(o.userData.mediaKind){   // 🖼 media object — seal its source (+ audio settings), not primitive fields
+    if(o.userData.mediaKind){   // 🖼 media object — seal its source (+ audio settings + textures), not primitive fields
       out.media={ k:o.userData.mediaKind, url:o.userData.mediaUrl, name:o.userData.mediaName };
       if(o.userData.audio)out.audio=o.userData.audio;
       if(o.userData.video)out.video=o.userData.video;
+      if(o.userData._hasMaps){ const mp=collectMaps(o); if(mp)out.maps=mp; }   // 🖼 sealed textures on media/models
+      const vcm=collectVColors(o); if(vcm)out.vcol=vcm;
       if(o.userData.by)out.by=o.userData.by; return out; }
     const m=firstMaterial(o);
     if(m){ if(m.color)out.color='#'+m.color.getHexString(); if(m.roughness!=null)out.rough=+m.roughness.toFixed(3);
@@ -1728,7 +1907,9 @@ function spawnBall(ball){
     if(a.media && window.__forgeMedia){   // 🖼 sealed media — rebuild from its source + broadcast
       const mp=[anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0)];
       window.__forgeMedia.build({ k:a.media.k, url:a.media.url, name:a.media.name, p:mp, r:a.r, s:a.s, audio:a.audio, video:a.video }, function(o){
-        o.userData.by=a.by||myWt1||null; register(o, a.media.name||'media'); if(window.__mp&&window.__mp.add)window.__mp.add(o); spawned.push(o); });
+        o.userData.by=a.by||myWt1||null; register(o, a.media.name||'media');
+        if(a.maps) applyMapsToObj(o, a.maps); if(a.vcol) applyVColorsToObj(o, a.vcol);   // 🖼🖌 restore sealed textures/paint on media too
+        if(window.__mp&&window.__mp.add)window.__mp.add(o); spawned.push(o); });
       return; }
     const kind=PRIM[a.prim]?a.prim:'cube'; const o=PRIM[kind](); o.userData.kind=kind; if(a.name)o.name=a.name;
     o.position.set(anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0));
@@ -2240,7 +2421,7 @@ const L = document.getElementById('loading'); if (L) L.style.display = 'none';
 if (sceneId){
   toast('📦 loading '+sceneId+'…');
   const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/');
-  const loader=new GLTFLoader(); loader.setDRACOLoader(draco);
+  const loader=new GLTFLoader(); loader.setDRACOLoader(draco); try{ loader.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
   let sceneMeta=null;
   const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
   fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
@@ -2333,12 +2514,16 @@ var MP = (function(){
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
       window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
         o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
-        applying=true; register(o, 'media'); applying=false; });
+        applying=true; register(o, 'media'); applying=false;
+        if(od.maps) applyMapsToObj(o, od.maps);   // 🖼 FIX: media/models re-apply their textures on replay (was skipped)
+        applyOverlayTo(o);                          // 🖼🔊 durable local overlay (textures/audio survive even if store dropped them)
+        if(window.__userGestured){ const A=o.userData.audio; if(!A||A.autoplay!==false){ const el=o.userData._media; if(el&&el.play&&el.paused)el.play().catch(()=>{}); } } });
       return; }
     const make=PRIM[od.prim]||PRIM.cube; const o=make();
     o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od); applyAnim(o,od);
     applying=true; register(o, od.kind||'obj'); applying=false;
-    if(od.maps) applyMapsToObj(o, od.maps); }   // 📡 teammate's textures
+    if(od.maps) applyMapsToObj(o, od.maps);   // 📡 teammate's textures
+    applyOverlayTo(o); }                        // 🖼🔊 durable local overlay
   function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o);
     if(od.maps){ const sig=JSON.stringify(od.maps); if(o.userData._mapsSig!==sig) applyMapsToObj(o, od.maps); } }   // 📡 texture changed
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
@@ -2363,7 +2548,12 @@ var MP = (function(){
       else if(n.kind==='claim' && n.id!==myId){ showClaim(n.uuid, n.color, n.name); toast('✋ '+(n.name||'a builder')+' is editing'); }
       else if(n.kind==='release'){ clearClaim(n.uuid); }
       else if(n.kind==='claim-denied'){ toast('✋ that object is being edited by someone else'); }
-      else if(window.__voice){ window.__voice.handle(d); }   // 🎙 voice signaling (SDP/ICE) -> WebRTC voice mesh
+      else if(window.__voice){
+        // track teammate mic state so you can SEE who's transmitting (voice-join = mic on)
+        if(d.type==='voice-join'){ window.__voiceOn=(window.__voiceOn||0)+1; toast('🎙 a teammate turned their mic ON — you can hear them now'); }
+        else if(d.type==='voice-leave'){ window.__voiceOn=Math.max(0,(window.__voiceOn||0)-1); toast('🔇 a teammate muted their mic'); }
+        window.__voice.handle(d);   // 🎙 voice signaling (SDP/ICE) -> WebRTC voice mesh
+      }
     };
     ws.onclose=function(){ ready=false; roster(); if(Net.scheduleReconnect)Net.scheduleReconnect(connect); };
   }
@@ -2387,6 +2577,10 @@ var MP = (function(){
   };
 })();
 window.__mp = MP;
+
+// 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
+// the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).
+[1500, 4000, 8000].forEach(ms=>setTimeout(()=>{ try{ restoreOverlaySweep(); }catch(_){} }, ms));
 
 // ─── FC5 — live presence: who's here + live look-at cursors (forge-relay.js's WS lane) ──
 // Server-side relay (forge-transform/select/chat/cursors) already runs (server/services/forge-relay.js)
@@ -2492,7 +2686,9 @@ window.__mp = MP;
   window.forgeVoiceToggle = function(btn){ if(voice) voice.toggle(btn||document.getElementById('btn-voice')); else toast('🎙 voice unsupported on this browser'); };
 
   window.__suite = EarSuite.mount(THREE, { scape: MP.scape ? MP.scape() : 'forge-lobby', name: MP.name ? MP.name() : 'builder',
-    toast: toast, roomPreset: 'dry', scene: ()=>scene, voice: ()=>voice, send: (o)=>{ try{ MP.sendRaw(o); }catch(_){} }, listener: listener });
+    toast: toast, roomPreset: 'dry', scene: ()=>scene, voice: ()=>voice, send: (o)=>{ try{ MP.sendRaw(o); }catch(_){} }, listener: listener,
+    // when the Ear spawns a sound-stone / wave-wall, surface it in the outliner + mixer immediately
+    onSpawn: ()=>{ try{ rebuildOutliner(); if(window.__refreshAudioMixer)__refreshAudioMixer(); }catch(_){} } });
 
   // 🎙 ON BY DEFAULT for multiplayer streaming audio. Browsers require a user
   // gesture to open the mic, so we auto-enable on the builder's FIRST gesture in
@@ -2513,8 +2709,10 @@ window.__mp = MP;
   // reflect voice state on the 🎙 button (no CSS dependency — inline style)
   setInterval(function(){ var b=document.getElementById('btn-voice'); if(!b) return;
     var on = !!(voice && voice.isOn && voice.isOn());
-    b.style.color = on ? '#37e06a' : ''; b.style.background = on ? 'rgba(55,224,106,.16)' : '';
-    b.title = on ? ('🎙 voice ON — '+((voice.links && voice.links())||0)+' linked · click to mute')
+    var peersOn = (voice && voice.links && voice.links())||0;   // active voice peer connections (teammates transmitting)
+    // amber when YOUR mic is on but NObody else is transmitting → they need to enable their mic
+    b.style.color = on ? (peersOn>0?'#37e06a':'#d29922') : ''; b.style.background = on ? (peersOn>0?'rgba(55,224,106,.16)':'rgba(210,153,34,.16)') : '';
+    b.title = on ? ('🎙 your mic ON · '+peersOn+' teammate'+(peersOn===1?'':'s')+' on mic'+(peersOn===0?' — ask them to click 🎙 and allow their mic!':'')+' · click to mute')
                  : (CAPS.mic ? '🎙 click to talk (auto-on when you build)' : '🎙 no mic'); }, 1000);
 })();
 
@@ -2590,10 +2788,55 @@ function autoSaveScene(){
     try{ if(typeof collectFX==='function'){ const fx=collectFX(); localStorage.setItem('forge_fx',JSON.stringify(fx));
       const sid=(typeof sceneId!=='undefined')?sceneId:null;
       if(sid) fetch('/api/forge/scene/'+sid+'/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fx:fx})}).catch(()=>{}); } }catch(_){}
+    try{ saveSceneOverlay(); }catch(_){}   // 🖼🔊 durable per-object texture/audio/video snapshot
     toast('✓ auto-saved');
   }, 1200);
 }
 window.__autoSaveScene = autoSaveScene;
+
+// ─── Durable per-scape autosave OVERLAY (textures + vertex paint + audio + video) ───
+// The shared-room replay restores an object's geometry/position, but live texture & audio edits
+// can vanish on refresh (the store may keep only the object's initial add, before it was textured).
+// This overlay is a local, per-scape snapshot keyed by netId — re-applied whenever an object with
+// that id reappears (on replay + a boot sweep). Belt-and-suspenders: works even if the server store
+// drops the update. Textures/audio/video are URLs + small settings, so it stays tiny.
+function overlayKey(){ try{ return 'forge_overlay_'+((window.__mp&&__mp.scape&&__mp.scape())||'lobby'); }catch(_){ return 'forge_overlay_lobby'; } }
+function saveSceneOverlay(){
+  try{ const objs={};
+    editRoot.children.forEach(o=>{ const id=o.userData&&o.userData.netId; if(!id)return;
+      const e={};
+      if(o.userData._hasMaps){ const mp=collectMaps(o); if(mp)e.maps=mp; }
+      const vc=collectVColors(o); if(vc)e.vcol=vc;
+      if(o.userData.audio) e.audio=o.userData.audio;
+      if(o.userData.video) e.video=o.userData.video;
+      if(Object.keys(e).length) objs[id]=e;
+    });
+    localStorage.setItem(overlayKey(), JSON.stringify({v:1, ts:Date.now(), objs}));
+  }catch(_){}
+}
+window.__saveSceneOverlay=saveSceneOverlay;
+function loadOverlay(){ try{ const s=localStorage.getItem(overlayKey()); if(!s)return null; const j=JSON.parse(s); return (j&&j.objs)?j.objs:null; }catch(_){ return null; } }
+function applyOverlayTo(o){ try{ const id=o&&o.userData&&o.userData.netId; if(!id)return; const ov=loadOverlay(); if(!ov||!ov[id])return; const e=ov[id];
+    if(e.maps){ const sig=JSON.stringify(e.maps); if(o.userData._mapsSig!==sig) applyMapsToObj(o, e.maps); }   // 🖼 re-apply textures
+    if(e.vcol) applyVColorsToObj(o, e.vcol);                                                                   // 🖌 re-apply vertex paint
+    if(e.audio && o.userData.audio){ Object.assign(o.userData.audio, e.audio); try{ applyAudioSettings(o); }catch(_){} }
+    if(e.video && o.userData.video){ Object.assign(o.userData.video, e.video); try{ applyVideoSettings(o); }catch(_){} }
+  }catch(_){} }
+window.__applyOverlayTo=applyOverlayTo;
+function restoreOverlaySweep(){ try{ editRoot.children.forEach(applyOverlayTo); if(window.__userGestured)kickAutoplay(); }catch(_){} }
+window.__restoreOverlaySweep=restoreOverlaySweep;
+
+// ▶ MUSIC AUTO-RUNS unless told not to. Browsers block audio before a user gesture, so we play every
+// media whose audio.autoplay isn't explicitly off on the first (and each) gesture — covers media that
+// replays into the room after that first click too.
+window.__userGestured=false;
+function kickAutoplay(){
+  try{ if(audioListener&&audioListener.context&&audioListener.context.state==='suspended') audioListener.context.resume(); }catch(_){}
+  try{ editRoot.traverse(o=>{ if(o.userData&&o.userData._media){ const A=o.userData.audio; if(!A||A.autoplay!==false){ const el=o.userData._media; if(el&&el.play&&el.paused) el.play().catch(()=>{}); } } }); }catch(_){}
+}
+window.__kickAutoplay=kickAutoplay;
+window.addEventListener('pointerdown', ()=>{ window.__userGestured=true; kickAutoplay(); }, {capture:true});
+window.addEventListener('keydown', ()=>{ window.__userGestured=true; kickAutoplay(); }, {capture:true});
 
 // ─── Texture channel context menu (right-click a 🖼 slot) — copy/paste/link/clear ──
 let __copiedTex=null;
@@ -2865,6 +3108,294 @@ window.percyCapture = function(){
   } catch(e){ toast('capture failed: '+(e&&e.message||e)); }
 };
 
+// ─── Percy NPC upgrades (2026-07-12): speech bubble · gaze at new objects · body swap/hide · editable parts ──
+// This is the first slice of the ongoing Percy→high-end-NPC R&D. Body-swap accepts any rigged model
+// (FBX/GLB via loadModelByUrl, which already plays imported clips) — the seam a full CC4 avatar plugs
+// into later (facial blendshapes / mocap JSON come in a future pass per the NPC research doc).
+let __pcyBubbleT=null, __pcyBubbleUntil=0;
+window.percySay = function(text, ms){
+  const el=document.getElementById('percybubble'); if(!el||!text)return;
+  text=String(text).slice(0,180); el.classList.add('show'); el.textContent='';
+  if(__pcyBubbleT)clearInterval(__pcyBubbleT);
+  let i=0; __pcyBubbleT=setInterval(()=>{ el.textContent=text.slice(0,++i); if(i>=text.length){ clearInterval(__pcyBubbleT); __pcyBubbleT=null; } }, 22);
+  __pcyBubbleUntil = performance.now() + (ms || (1600 + text.length*45));
+  if(window.__percy) percy.visible=true;
+};
+window.percySayInput = function(){ const i=document.getElementById('pcy-say'); if(!i)return; const t=i.value.trim(); if(t){ percySay(t); i.value=''; } };
+// gaze — Percy softly turns toward a world point / object (lerped in the render loop)
+let __percyGaze=null, __percyGazeUntil=0;
+window.percyLookAt = function(target, ms){ try{ __percyGaze = (target&&target.isObject3D) ? target.getWorldPosition(new THREE.Vector3()) : target; __percyGazeUntil = performance.now()+(ms||2600); }catch(_){} };
+// notice new objects — when the scene grows, Percy turns + reacts
+let __pcyLastCount = editRoot.children.length, __pcyReactI=0;
+const __PCY_REACTS = ["ooh, what's that?","nice add!","I see you building 👀","a new piece appears ✨","curious…","let's shape it","I'll watch that one"];
+function percyWatchScene(){
+  const n=editRoot.children.length;
+  if(n>__pcyLastCount && window.__percy && percy.visible!==false){
+    const newest=editRoot.children[editRoot.children.length-1];
+    if(newest){ percyLookAt(newest,2600); percySay(__PCY_REACTS[(__pcyReactI++)%__PCY_REACTS.length],2400); } }
+  __pcyLastCount=n;
+}
+setInterval(percyWatchScene, 700);   // cheap poll — object add/remove isn't event-wired
+setTimeout(()=>{ try{ percySay("hi, I'm Percy 🐝 — I'll watch as you build. click my belly for my panel.",4200); }catch(_){} }, 3500);
+// ─── Percy body: swap / hide / revert + NPC animation controller (Phase 2) ─────────────
+// A dedicated single-clip mixer so a rigged body plays ONE looping idle (not every clip at once),
+// with gestures that cross-fade in and return to idle. The seam a full CC4 avatar plugs into.
+percy.userData._origBody = _pcyBody;
+const __pcyClock = new THREE.Clock();
+const _pcyV=new THREE.Vector3(), _pcyTgt=new THREE.Vector3(), _pcyQ=new THREE.Quaternion(), _pcyE=new THREE.Euler(0,0,0,'YXZ'), _pcyFwd=new THREE.Vector3();
+// Phase 3 — discover a rigged body's head/neck bones, blink morphs, and expression morphs.
+function percySetupRig(root){
+  const u=percy.userData;
+  u._headBone=null; u._neckBone=null; u._blink=[]; u._exprMeshes=[]; u._headAxis=1; u._allMorphs={}; u._boneCount=0; u._blinkOn=true;
+  const moodRow=document.getElementById('pcy-moods'); if(moodRow) moodRow.style.display='none';
+  if(!root){ try{ _pcyHead.visible=true; }catch(_){} if(window.__cfRefresh)__cfRefresh(); return; }
+  const bones={};
+  root.traverse(o=>{ if(o.isBone) bones[o.name]=o;
+    if(o.morphTargetDictionary && o.morphTargetInfluences){
+      const dict=o.morphTargetDictionary;
+      Object.keys(dict).forEach(k=>{ (u._allMorphs[k]=u._allMorphs[k]||[]).push({m:o,i:dict[k]});   // fan-out map: morph name → every mesh channel
+        if(/blink|eyesClosed|eye.?close/i.test(k)) u._blink.push({m:o,i:dict[k]}); });
+      u._exprMeshes.push({m:o, dict}); } });
+  const names=Object.keys(bones); u._boneCount=names.length;
+  const hn=names.find(n=>/^.*head$/i.test(n))||names.find(n=>/head/i.test(n)); const nn=names.find(n=>/neck(twist)?0?1?$/i.test(n))||names.find(n=>/neck/i.test(n));
+  if(hn) u._headBone=bones[hn];
+  if(nn) u._neckBone=bones[nn];
+  if(moodRow){ const hasExpr=u._exprMeshes.some(({dict})=>Object.keys(dict).some(k=>!/blink|eye.?close/i.test(k))); moodRow.style.display=hasExpr?'flex':'none'; }
+  try{ _pcyHead.visible = !u._headBone; }catch(_){}   // hide the bee-face billboard when the body has a real head
+  percyBuildArkit();                                   // resolve the CC4→ARKit-52 map for this character
+  if(window.__cfRefresh)__cfRefresh();
+}
+// ── Character Forge test API — drive/inspect any rigged body's blendshapes ──
+window.__percyMorphNames=function(){ return Object.keys(percy.userData._allMorphs||{}).sort(); };
+window.__percySetMorph=function(name,v){ const es=(percy.userData._allMorphs||{})[name]; if(!es)return false; for(const e of es) e.m.morphTargetInfluences[e.i]=v; return true; };
+window.__percyResetMorphs=function(){ const am=percy.userData._allMorphs||{}; for(const k in am) for(const e of am[k]) e.m.morphTargetInfluences[e.i]=0; };
+window.__percyRigInfo=function(){ const u=percy.userData; const names=Object.keys(u._allMorphs||{});
+  return { hasBody:!!u.bodyModel, bones:u._boneCount||0, head:u._headBone?u._headBone.name:null, neck:u._neckBone?u._neckBone.name:null,
+    morphs:names.length, blink:(u._blink||[]).length, visemes:names.filter(n=>/^V_|viseme|^mouth|^jaw/i.test(n)).length,
+    clips:u._npcClips?Object.keys(u._npcClips):[] }; };
+// ── CC4 → ARKit-52 remap (the standard face vocabulary) — resolved per-character by exact name ──
+// CC4 "Standard" naming (Eye_Blink_L, Brow_Raise_Inner_L, Jaw_Open, V_*) is NOT ARKit camelCase.
+// Candidate lists cover CC4 naming variants; a merge (browInnerUp, cheekPuff) resolves to >1 channel.
+const ARKIT_CC4 = {
+  eyeBlinkLeft:['Eye_Blink_L'], eyeBlinkRight:['Eye_Blink_R'], eyeSquintLeft:['Eye_Squint_L'], eyeSquintRight:['Eye_Squint_R'],
+  eyeWideLeft:['Eye_Wide_L'], eyeWideRight:['Eye_Wide_R'],
+  eyeLookUpLeft:['Eye_L_Look_Up','Eye_Look_Up_L'], eyeLookUpRight:['Eye_R_Look_Up','Eye_Look_Up_R'],
+  eyeLookDownLeft:['Eye_L_Look_Down','Eye_Look_Down_L'], eyeLookDownRight:['Eye_R_Look_Down','Eye_Look_Down_R'],
+  eyeLookInLeft:['Eye_L_Look_R'], eyeLookInRight:['Eye_R_Look_L'], eyeLookOutLeft:['Eye_L_Look_L'], eyeLookOutRight:['Eye_R_Look_R'],
+  browInnerUp:['Brow_Raise_Inner_L','Brow_Raise_Inner_R'], browDownLeft:['Brow_Drop_L','Brow_Compress_L'], browDownRight:['Brow_Drop_R','Brow_Compress_R'],
+  browOuterUpLeft:['Brow_Raise_Outer_L'], browOuterUpRight:['Brow_Raise_Outer_R'],
+  jawOpen:['Jaw_Open'], jawForward:['Jaw_Forward'], jawLeft:['Jaw_L'], jawRight:['Jaw_R'],
+  mouthClose:['Mouth_Close'], mouthLeft:['Mouth_L','Mouth_Left'], mouthRight:['Mouth_R','Mouth_Right'],
+  mouthFunnel:['Mouth_Funnel','Mouth_Funnel_Up_L','Mouth_Funnel_Up_R','Mouth_Funnel_Down_L','Mouth_Funnel_Down_R'],
+  mouthPucker:['Mouth_Pucker','Mouth_Pucker_Up_L','Mouth_Pucker_Up_R','Mouth_Pucker_Down_L','Mouth_Pucker_Down_R'],
+  mouthSmileLeft:['Mouth_Smile_L'], mouthSmileRight:['Mouth_Smile_R'], mouthFrownLeft:['Mouth_Frown_L'], mouthFrownRight:['Mouth_Frown_R'],
+  mouthDimpleLeft:['Mouth_Dimple_L'], mouthDimpleRight:['Mouth_Dimple_R'], mouthStretchLeft:['Mouth_Stretch_L'], mouthStretchRight:['Mouth_Stretch_R'],
+  mouthRollLower:['Mouth_Roll_In_Lower','Mouth_Roll_Lower','Mouth_Roll_In_Lower_L','Mouth_Roll_In_Lower_R'], mouthRollUpper:['Mouth_Roll_In_Upper','Mouth_Roll_Upper','Mouth_Roll_In_Upper_L','Mouth_Roll_In_Upper_R'],
+  mouthShrugLower:['Mouth_Shrug_Lower'], mouthShrugUpper:['Mouth_Shrug_Upper'], mouthPressLeft:['Mouth_Press_L'], mouthPressRight:['Mouth_Press_R'],
+  mouthLowerDownLeft:['Mouth_Down_Lower_L','Mouth_Lower_Down_L'], mouthLowerDownRight:['Mouth_Down_Lower_R','Mouth_Lower_Down_R'],
+  mouthUpperUpLeft:['Mouth_Up_Upper_L','Mouth_Upper_Up_L'], mouthUpperUpRight:['Mouth_Up_Upper_R','Mouth_Upper_Up_R'],
+  cheekPuff:['Cheek_Puff_L','Cheek_Puff_R'], cheekSquintLeft:['Cheek_Raise_L'], cheekSquintRight:['Cheek_Raise_R'],
+  noseSneerLeft:['Nose_Sneer_L'], noseSneerRight:['Nose_Sneer_R'], tongueOut:['V_Tongue_Out','Tongue_Out'] };
+function percyBuildArkit(){ const u=percy.userData; u._arkit={}; const am=u._allMorphs||{}; const byLow={}; Object.keys(am).forEach(n=>byLow[n.toLowerCase()]=n);
+  for(const ak in ARKIT_CC4){ const chans=[]; for(const cand of ARKIT_CC4[ak]){ const real=byLow[cand.toLowerCase()]; if(real) am[real].forEach(e=>chans.push(e)); } if(chans.length) u._arkit[ak]=chans; } }
+window.__percySetArkit=function(ak,v){ const c=(percy.userData._arkit||{})[ak]; if(!c)return false; for(const e of c) e.m.morphTargetInfluences[e.i]=v; return true; };
+window.__percyArkitCount=function(){ return Object.keys(percy.userData._arkit||{}).length; };
+window.__percyArkitMap=function(){ const o={}; const a=percy.userData._arkit||{}; for(const k in a) o[k]=a[k].length; return o; };
+// aim the head bone toward a world-space target, clamped, blended over the animated pose (runs AFTER mixer.update)
+function percyAimHead(worldTarget){
+  const hb=percy.userData._headBone; if(!hb||!hb.parent) return;
+  hb.parent.updateWorldMatrix(true,false);
+  _pcyTgt.copy(worldTarget); hb.parent.worldToLocal(_pcyTgt); _pcyTgt.sub(hb.position);
+  if(_pcyTgt.lengthSq()<1e-6) return; _pcyTgt.normalize();
+  const ax=percy.userData._headAxis;                     // +1 = faces +Z, -1 = faces -Z (auto-tuned)
+  let yaw=Math.atan2(ax*_pcyTgt.x, ax*_pcyTgt.z);
+  let pitch=Math.atan2(_pcyTgt.y, Math.sqrt(_pcyTgt.x*_pcyTgt.x+_pcyTgt.z*_pcyTgt.z));
+  const CY=0.72, CP=0.42;                                 // clamp ~41° yaw, ~24° pitch
+  yaw=Math.max(-CY,Math.min(CY,yaw)); pitch=Math.max(-CP,Math.min(CP,pitch));
+  _pcyE.set(-pitch, yaw, 0); _pcyQ.setFromEuler(_pcyE);
+  hb.quaternion.slerp(_pcyQ, 0.3);                        // blend head over its animated pose
+  const nb=percy.userData._neckBone; if(nb) nb.quaternion.slerp(_pcyQ, 0.1);   // a touch on the neck
+}
+window.__percyAimHead=percyAimHead;
+// blink loop — drives any blink morphs (robot has none; ready for RPM/CC4 avatars) — time-based so it survives throttling
+function percyBlinkTick(now){
+  const bl=percy.userData._blink; if(!bl||!bl.length || percy.userData._blinkOn===false) return;
+  if(!percy.userData._nextBlink) percy.userData._nextBlink=now+1800;
+  let bs=percy.userData._blinkStart||0, bv=0; const BD=130;
+  if(now-bs<BD){ const t=(now-bs)/BD; bv=1-Math.abs(t*2-1); }
+  else if(now>=percy.userData._nextBlink){ percy.userData._blinkStart=now; percy.userData._nextBlink=now+2200+(now%3400); }
+  for(const b of bl) b.m.morphTargetInfluences[b.i]=bv;
+}
+// mood/expression — set a named expression morph across every face mesh (robot: Angry/Surprised/Sad)
+window.percyMood=function(name){ const ms=percy.userData._exprMeshes; if(!ms||!ms.length){ toast('this body has no expressions'); return; }
+  const neutral=/^(neutral|reset|none)$/i.test(name); let hit=false;
+  ms.forEach(({m,dict})=>{ Object.keys(dict).forEach(k=>{ if(!/blink|eye.?close/i.test(k)) m.morphTargetInfluences[dict[k]]=0; });   // reset all non-blink
+    if(!neutral){ const key=Object.keys(dict).find(k=>k.toLowerCase()===String(name).toLowerCase()); if(key){ m.morphTargetInfluences[dict[key]]=1; hit=true; } } });
+  toast(neutral?'🐝 neutral':(hit?'🐝 '+name:'no "'+name+'" face on this body')); };
+function percySetupClips(root, clips){
+  if(percy.userData._npcMixer){ try{ percy.userData._npcMixer.stopAllAction(); }catch(_){} }
+  percy.userData._npcMixer=null; percy.userData._npcClips=null; percy.userData._npcCur=null; percy.userData._npcIdle=null;
+  const gest=document.getElementById('pcy-gestures'); if(gest)gest.style.display='none';
+  percySetupRig(root);   // Phase 3 — discover head/neck bones + blink/expression morphs (works even without clips)
+  if(!clips || !clips.length) return;
+  const mx=new THREE.AnimationMixer(root); const map={}; clips.forEach(c=>{ map[c.name]=c; });
+  percy.userData._npcMixer=mx; percy.userData._npcClips=map;
+  const idleName = Object.keys(map).find(n=>/idle/i.test(n)) || clips[0].name;   // prefer a clip named "idle"
+  percy.userData._npcIdle=idleName; percyPlayClip(idleName, {loop:true, fade:0});
+  if(gest)gest.style.display='flex';
+}
+window.percyPlayClip = function(name, opts){ opts=opts||{};
+  const mx=percy.userData._npcMixer, map=percy.userData._npcClips; if(!mx||!map)return false;
+  const key = map[name] ? name : Object.keys(map).find(n=>n.toLowerCase()===String(name).toLowerCase());
+  const clip = key && map[key]; if(!clip)return false;
+  const act=mx.clipAction(clip); act.reset();
+  act.setLoop(opts.loop?THREE.LoopRepeat:THREE.LoopOnce, opts.loop?Infinity:1); act.clampWhenFinished=!opts.loop;
+  const cur=percy.userData._npcCur;
+  if(cur && cur!==act && opts.fade!==0){ act.crossFadeFrom(cur, opts.fade!=null?opts.fade:0.3, false); }
+  act.enabled=true; act.play(); percy.userData._npcCur=act;
+  if(!opts.loop){ const onFin=(e)=>{ if(e.action===act){ mx.removeEventListener('finished',onFin); const idle=percy.userData._npcIdle; if(idle)percyPlayClip(idle,{loop:true,fade:0.35}); } }; mx.addEventListener('finished', onFin); }
+  return true;
+};
+window.percyGesture = function(name){ if(!percy.userData._npcClips){ toast('give Percy a rigged body first (🤖 robot guide)'); return; }
+  if(percyPlayClip(name,{loop:false})) toast('🐝 '+name); else toast('no "'+name+'" move on this body'); };
+window.percyToggleBody = function(){ const b = percy.userData.bodyModel || _pcyBody; b.visible=!b.visible; toast(b.visible?'🧍 body shown':'🫥 body hidden'); try{rebuildOutliner();}catch(_){} };
+window.percyRevertBody = function(){ if(percy.userData.bodyModel){ percy.remove(percy.userData.bodyModel); percy.userData.bodyModel=null; }
+  percySetupClips(null,null); percy.userData.bodySrc=null; try{ localStorage.removeItem('forge_percy_body'); }catch(_){}
+  _pcyBody.visible=true; toast('↩ Percy back to his orb'); try{rebuildOutliner();}catch(_){} };
+function percySwapBodyURL(url, name, opts){ opts=opts||{};
+  if(!opts.quiet) toast('🐝 dressing Percy…');
+  loadModelByUrl(url, name||'percy-body', (root, clips)=>{
+    if(percy.userData.bodyModel){ percy.remove(percy.userData.bodyModel); }
+    const box=new THREE.Box3().setFromObject(root); const size=box.getSize(new THREE.Vector3()); const maxd=Math.max(size.x,size.y,size.z)||1;
+    const s=1.2/maxd; root.scale.setScalar(s);   // fit to Percy's scale
+    const c=box.getCenter(new THREE.Vector3()); root.position.set(-c.x*s, -box.min.y*s, -c.z*s);   // feet at Percy's origin
+    root.name='Percy body ('+(name||'model')+')'; root.userData.isPercyBody=true;
+    root.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } });
+    _pcyBody.visible=false; percy.add(root); percy.userData.bodyModel=root;
+    percySetupClips(root, clips);                                   // ← single-clip idle controller (not __forgePlayClips)
+    percy.userData.bodySrc={url,name}; try{ localStorage.setItem('forge_percy_body', JSON.stringify({url,name})); }catch(_){}   // persist across refresh
+    if(!opts.quiet){ percySay('new body! how do I look?',2600); toast('🐝 Percy has a new body'+(clips&&clips.length?' (rigged · '+clips.length+' moves)':'')); }
+    if(clips&&clips.length){ setTimeout(()=>{ const w=Object.keys(percy.userData._npcClips||{}).find(n=>/wave/i.test(n)); if(w)percyPlayClip(w,{loop:false}); }, 500); }   // greet with a wave
+    try{rebuildOutliner();}catch(_){}
+  }, ()=>{ if(!opts.quiet)toast("couldn't load that model"); });
+}
+window.percySwapBodyURL=percySwapBodyURL;
+window.percyRobotGuide = function(){ percySwapBodyURL('/forge/npc/robot.glb','robot guide'); };
+// restore Percy's chosen body across refresh (the manifest-persist seed)
+try{ const pb=JSON.parse(localStorage.getItem('forge_percy_body')||'null'); if(pb&&pb.url){ setTimeout(()=>percySwapBodyURL(pb.url, pb.name, {quiet:true}), 1400); } }catch(_){}
+
+// ═══ 🎭 CHARACTER FORGE — the NPC test lab (Phase: character-package R&D) ═══
+// A dedicated workspace to load a character bundle and exercise every aspect: rig, animation
+// clips/gestures, expression moods, look-at, blink, and — the heart — a live driver for EVERY
+// blendshape on the model (the same fan-out map the runtime face system uses). Any rigged GLB
+// (or the real CC4 FBX, untextured) becomes a testbed. This is where a CC4→ARKit map gets built.
+let __cfDragWired=false;
+window.openCharForge=function(show){ const el=document.getElementById('charforge'); if(!el)return;
+  const on = show===true || (show===undefined && !el.classList.contains('show'));
+  el.classList.toggle('show', on);
+  if(on){ if(!__cfDragWired && window.makeDraggable){ try{ makeDraggable('charforge','cf-grab'); }catch(_){} __cfDragWired=true; } __cfRefresh(); } };
+window.__cfRefresh=function(){
+  const info=document.getElementById('cf-info'); if(!info) return;
+  const r=window.__percyRigInfo?__percyRigInfo():null;
+  if(!r || !r.hasBody){ info.innerHTML='<span class="cf-empty" style="grid-column:1/3">no character loaded — upload one above</span>';
+    document.getElementById('cf-clips').innerHTML='<span class="cf-empty">—</span>';
+    document.getElementById('cf-morphs').innerHTML='<div class="cf-empty">load a rigged model to test its face</div>';
+    document.getElementById('cf-mcount').textContent=''; return; }
+  info.innerHTML = '<span>bones</span><span><b>'+r.bones+'</b></span>'+
+    '<span>head bone</span><span><b>'+(r.head||'—')+'</b></span>'+
+    '<span>morphs</span><span><b>'+r.morphs+'</b></span>'+
+    '<span>face/viseme</span><span><b>'+r.visemes+'</b></span>'+
+    '<span>blink shapes</span><span><b>'+r.blink+'</b></span>'+
+    '<span>ARKit mapped</span><span><b>'+(window.__percyArkitCount?__percyArkitCount():0)+' / 52</b></span>'+
+    '<span>clips</span><span><b>'+r.clips.length+'</b></span>';
+  // clip/gesture buttons
+  const cl=document.getElementById('cf-clips');
+  if(r.clips.length){ cl.innerHTML=''; r.clips.slice(0,24).forEach(c=>{ const b=document.createElement('button'); b.className='cf-mini'; b.textContent=c; b.style.flex='0 0 auto'; b.onclick=()=>percyPlayClip(c,{loop:/idle/i.test(c)}); cl.appendChild(b); }); }
+  else cl.innerHTML='<span class="cf-empty">no animation clips on this body</span>';
+  cfBuildMorphs(document.getElementById('cf-search').value||'');
+};
+window.cfBuildMorphs=function(filter){
+  const box=document.getElementById('cf-morphs'); if(!box) return;
+  const names=(window.__percyMorphNames?__percyMorphNames():[]);
+  document.getElementById('cf-mcount').textContent = names.length?('('+names.length+')'):'';
+  if(!names.length){ box.innerHTML='<div class="cf-empty">this body has no blendshapes</div>'; return; }
+  const f=(filter||'').toLowerCase().trim();
+  const show=names.filter(n=>!f||n.toLowerCase().includes(f)).slice(0,300);
+  box.innerHTML='';
+  const am=percy.userData._allMorphs||{};
+  show.forEach(n=>{ const cur=(am[n]&&am[n][0])?am[n][0].m.morphTargetInfluences[am[n][0].i]:0;
+    const row=document.createElement('div'); row.className='cf-morph';
+    const lab=document.createElement('label'); lab.textContent=n; lab.title=n;
+    const rng=document.createElement('input'); rng.type='range'; rng.min=0; rng.max=1; rng.step=0.01; rng.value=cur;
+    const val=document.createElement('span'); val.className='val'; val.textContent=(+cur).toFixed(2);
+    rng.oninput=()=>{ __percySetMorph(n, +rng.value); val.textContent=(+rng.value).toFixed(2); };
+    row.appendChild(lab); row.appendChild(rng); row.appendChild(val); box.appendChild(row); });
+  if(names.filter(n=>!f||n.toLowerCase().includes(f)).length>300){ const m=document.createElement('div'); m.className='cf-empty'; m.textContent='…'+(names.length-300)+' more — filter to narrow'; box.appendChild(m); }
+};
+window.cfLoadRealPercy=function(){ toast('🐝 loading real Percy (textured, meshopt GLB)…'); percySwapBodyURL('/forge/npc/percy.glb','Percy (CC4)'); };
+window.cfLoadTextures=function(){ toast('textures ship inside a GLB, or as a zip next to an FBX — the GLB route (Blender) bakes them in. For now the rig + face load untextured (grey) so you can test every morph.'); };
+window.cfTestBlink=function(){ const bl=percy.userData._blink||[]; if(!bl.length){ toast('no blink shapes on this body'); return; }
+  let t=0; const iv=setInterval(()=>{ t+=0.12; const v=Math.max(0,Math.sin(t*Math.PI)); bl.forEach(b=>b.m.morphTargetInfluences[b.i]=v); if(t>=1){ clearInterval(iv); bl.forEach(b=>b.m.morphTargetInfluences[b.i]=0); } }, 16); toast('👁 blink'); };
+window.cfTestVisemes=function(){ const names=(window.__percyMorphNames?__percyMorphNames():[]).filter(n=>/^V_|viseme|jaw.?open/i.test(n)); if(!names.length){ toast('no visemes/jaw on this body'); return; }
+  let i=0; const step=()=>{ __percyResetMorphs(); if(i>0)__percySetMorph(names[i-1],0); if(i<names.length){ __percySetMorph(names[i],0.9); toast('🗣 '+names[i]); i++; setTimeout(step,260); } else { __percyResetMorphs(); cfBuildMorphs(document.getElementById('cf-search').value||''); } }; step(); };
+// ── ARKit test: drive the model through the STANDARD ARKit vocabulary (proves the CC4→ARKit map) ──
+window.cfArkitTest=function(){ if(!window.__percyArkitCount||!__percyArkitCount()){ toast('no ARKit shapes mapped on this body'); return; }
+  const seq=[['jawOpen',0.7],['jawOpen',0],['eyeBlinkLeft',1],['eyeBlinkRight',1],['eyeBlinkLeft',0],['eyeBlinkRight',0],['browInnerUp',0.9],['browInnerUp',0],['mouthSmileLeft',0.9],['mouthSmileRight',0.9],['cheekPuff',0.8]];
+  let i=0; const step=()=>{ if(i>=seq.length){ __percyResetMorphs(); cfBuildMorphs(document.getElementById('cf-search').value||''); return; } __percySetArkit(seq[i][0],seq[i][1]); toast('🎚 '+seq[i][0]); i++; setTimeout(step,340); }; step(); };
+// ── Lip-sync: babble (no audio) + real audio-amplitude → jawOpen (via the ARKit map) ──
+window.cfBabble=function(){ const hasJaw=(window.__percyArkitCount&&(percy.userData._arkit||{}).jawOpen)||(percy.userData._allMorphs||{}).Jaw_Open; if(!hasJaw){ toast('no jaw on this body'); return; }
+  const V=(window.__percyMorphNames?__percyMorphNames():[]).filter(n=>/^V_/.test(n)); const start=performance.now(); toast('🗣 babble');
+  const iv=setInterval(()=>{ const el=performance.now()-start; if(el>2600){ clearInterval(iv); __percySetArkit('jawOpen',0)||__percySetMorph('Jaw_Open',0); if(V.length)V.forEach(v=>__percySetMorph(v,0)); return; }
+    const j=Math.min(0.7, Math.max(0, (Math.sin(el*0.018)+Math.sin(el*0.043)*0.5)*0.4+0.12)); if(!__percySetArkit('jawOpen',j))__percySetMorph('Jaw_Open',j);
+    if(V.length){ const vi=Math.floor(el/180)%V.length; V.forEach((v,k)=>__percySetMorph(v, k===vi?0.6:0)); } }, 16); };
+window.cfLipsyncAudio=function(){ const el=document.getElementById('cf-audiofile'); if(el)el.click(); };
+(function(){ const af=document.getElementById('cf-audiofile'); if(!af)return;
+  af.addEventListener('change', function(e){ const f=e.target.files&&e.target.files[0]; if(!f)return; e.target.value='';
+    try{ const url=URL.createObjectURL(f); const el=new Audio(url); el.crossOrigin='anonymous';
+      const AC=window.AudioContext||window.webkitAudioContext; const ctx=new AC(); const src=ctx.createMediaElementSource(el);
+      const an=ctx.createAnalyser(); an.fftSize=512; src.connect(an); an.connect(ctx.destination); const data=new Uint8Array(an.frequencyBinCount);
+      el.play().then(()=>toast('🗣 lip-sync from audio…')).catch(()=>toast('tap the page then retry (autoplay)'));
+      const loop=()=>{ if(el.paused||el.ended){ if(!__percySetArkit('jawOpen',0))__percySetMorph('Jaw_Open',0); return; }
+        an.getByteFrequencyData(data); let s=0; for(let i=0;i<data.length;i++)s+=data[i]; const rms=(s/data.length)/255;
+        const j=Math.min(0.85, rms*2.4); if(!__percySetArkit('jawOpen',j))__percySetMorph('Jaw_Open',j); requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+    }catch(err){ toast('lip-sync failed: '+(err&&err.message||err)); } }); })();
+// CC4 manifest (.json) → parse the expression name list (seeds the future CC4→ARKit remap)
+(function(){ const jf=document.getElementById('cf-jsonfile'); if(!jf)return;
+  jf.addEventListener('change', function(e){ const f=e.target.files&&e.target.files[0]; if(!f)return; e.target.value='';
+    const rd=new FileReader(); rd.onload=()=>{ try{ const j=JSON.parse(rd.result); const root=j[Object.keys(j)[0]]; const obj=root&&root.Object&&root.Object[Object.keys(root.Object)[0]];
+      const exp=obj&&obj.Expression?Object.keys(obj.Expression):[]; const gen=obj&&obj.Generation;
+      percy.userData._cc4Expr=exp; percy.userData._cc4Gen=gen;
+      toast('📋 CC4 manifest: '+(gen||'?')+' · '+exp.length+' expression names loaded (for ARKit mapping)'); }catch(err){ toast('couldn\'t parse that .json'); } };
+    rd.readAsText(f); });
+})();
+// model upload → assemble + load onto Percy
+(function(){ const mf=document.getElementById('cf-modelfile'); if(!mf)return;
+  mf.addEventListener('change', function(e){ const f=e.target.files&&e.target.files[0]; if(!f)return; e.target.value='';
+    const sizeMB=(f.size/1048576).toFixed(1); toast('⬆ uploading '+f.name+' ('+sizeMB+' MB)…');
+    const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type||'',dataBase64:b64})})
+        .then(r=>r.json()).then(j=>{ if(j&&j.success&&j.url){ percySwapBodyURL(j.url, f.name.replace(/\.[^.]+$/,'')); openCharForge(true); } else toast('upload failed'); })
+        .catch(()=>toast('upload failed (network)')); };
+    rd.readAsDataURL(f); });
+})();
+(function(){ const bf=document.getElementById('pcy-bodyfile'); if(!bf)return;
+  bf.addEventListener('change', function(e){ const f=e.target.files&&e.target.files[0]; if(!f)return; e.target.value='';
+    toast('⬆ uploading '+f.name+'…');
+    const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type||'',dataBase64:b64})})
+        .then(r=>r.json()).then(j=>{ if(j&&j.success&&j.url){ percySwapBodyURL(j.url, f.name.replace(/\.[^.]+$/,'')); } else toast('upload failed'); })
+        .catch(()=>toast('upload failed (network)')); };
+    rd.readAsDataURL(f); });
+})();
+// selectable/editable Percy parts (body-ball, model, head, ring) — a "sub-parent" you edit in the outliner
+window.__percyParts = function(){ const out=[]; if(!window.__percy)return out;
+  if(percy.userData.bodyModel) out.push({o:percy.userData.bodyModel, ico:'🧍', label:'body (model)'});
+  else out.push({o:_pcyBody, ico:'🟡', label:'body-ball'});
+  out.push({o:_pcyHead, ico:'🐝', label:'face'});
+  out.push({o:_pcyRing, ico:'⭕', label:'halo ring'});
+  return out; };
+
 // ─── boot ─────────────────────────────────
 // ─── Vertex painting (Material Phase C) — brush per-vertex colours onto a mesh ──
 const __paint={on:false, color:'#ff3355', radius:0.6, strength:0.5};
@@ -2962,7 +3493,21 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
   if(__mixers.length){ const _md=__mixClock.getDelta(); for(let i=0;i<__mixers.length;i++){ try{__mixers[i].update(_md);}catch(_){} } }   // P3: imported GLTF/FBX/USDZ animation
   camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
-  if(window.__percy){ const pt=performance.now()/1000; percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6; }
+  if(window.__percy && percy.visible!==false){ const now=performance.now(), pt=now/1000; const _pdt=__pcyClock.getDelta();
+    percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6;
+    if(percy.userData._npcMixer){ try{ percy.userData._npcMixer.update(_pdt); }catch(_){} }   // rigged body: idle loop / gesture
+    const bodyT = percy.userData.bodyModel||_pcyBody;
+    let gazeYaw=null;
+    if(__percyGaze && now<__percyGazeUntil){ const dx=__percyGaze.x-percy.position.x, dz=__percyGaze.z-percy.position.z; gazeYaw=Math.atan2(dx,dz); }
+    if(selected!==bodyT){ if(gazeYaw!=null) bodyT.rotation.y += (gazeYaw - bodyT.rotation.y)*0.08;   // turn to look at the new object
+      else if(!percy.userData._npcMixer) bodyT.rotation.y += 0.004; }                                // orb drifts; a rigged body gets life from its clip
+    // Phase 3 — head look-at (runs AFTER mixer.update so the clip doesn't clobber it) + blink
+    if(percy.userData._headBone && selected!==bodyT && !percy.userData._lookOff){ const gt=(__percyGaze&&now<__percyGazeUntil)?__percyGaze:camera.position; percyAimHead(gt); }
+    percyBlinkTick(now);
+    const bub=document.getElementById('percybubble');
+    if(bub){ if(now<__pcyBubbleUntil){ const v=percy.position.clone(); v.y+=0.95; v.project(camera);
+        if(v.z<1){ bub.style.left=((v.x*0.5+0.5)*innerWidth)+'px'; bub.style.top=((-v.y*0.5+0.5)*innerHeight)+'px'; bub.classList.add('show'); } else bub.classList.remove('show'); }
+      else if(bub.classList.contains('show')) bub.classList.remove('show'); } }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
