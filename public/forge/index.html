@@ -423,6 +423,7 @@
     <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
     <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
     <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
+    <button id="btn-savescape" onclick="saveScape()" title="Save this scene's working state (objects · world · audio) so it reliably persists + reloads">💾 Save Scape</button>
     <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
     <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</button>
     <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
@@ -2599,6 +2600,7 @@ var MP = (function(){
     tick:tick,                                          // per-frame: place peer name-labels
     labelXY:(uuid)=>{ const c=claimBoxes[uuid]; return c&&c.label&&c.label.style.display!=='none'?[parseFloat(c.label.style.left),parseFloat(c.label.style.top)]:null; },
     sendRaw:send, scape:()=>SCAPE, name:()=>MYNAME,     // for the EAR suite (FC4)
+    ser:ser,                                            // FX3: expose the object serializer for SaveScape snapshots
   };
 })();
 window.__mp = MP;
@@ -2814,10 +2816,39 @@ function autoSaveScene(){
       const sid=(typeof sceneId!=='undefined')?sceneId:null;
       if(sid) fetch('/api/forge/scene/'+sid+'/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fx:fx})}).catch(()=>{}); } }catch(_){}
     try{ saveSceneOverlay(); }catch(_){}   // 🖼🔊 durable per-object texture/audio/video snapshot
+    try{ saveScape(true); }catch(_){}       // FX3: also push the whole-scene snapshot (quiet)
     toast('✓ auto-saved');
   }, 1200);
 }
 window.__autoSaveScene = autoSaveScene;
+
+// FX3 (rnd/FORGE-UX-PLAN.md) — SaveScape: one authoritative whole-scene snapshot to the server
+// (the previously-dead POST /api/forge/scene/:id/save → state.json). Captures objects + world look +
+// audio nodes/zones, so a scene reliably RELOADS as-left (a delete sticks by omission, textures/audio
+// go cross-device — complements the FX2 live-delete broadcast, doesn't replace it). Only for a real
+// published scene id; a fresh lobby has no server dir yet (its objects already persist via the room's
+// kinded-store), so we save the local overlay + tell the user to Save-to-Forge for a permanent copy.
+function snapshotScape(){
+  const objs=[]; try{ editRoot.children.forEach(o=>{ if(window.__mp&&__mp.ser) objs.push(__mp.ser(o)); }); }catch(_){}
+  let world=null; try{ world=(window.__forgeWorld&&__forgeWorld.snapshot)?__forgeWorld.snapshot():(typeof worldSnapshot==='function'?worldSnapshot():null); }catch(_){}
+  const audio=[]; try{ (earObjects()||[]).forEach(e=>{ const inf=e.api&&e.api.info?e.api.info(e.id):null; audio.push({ id:e.id, kind:(e.kind==='audio'?'audionode':'vizwave'), url:inf&&inf.url, pos:e.mesh?{x:e.mesh.position.x,y:e.mesh.position.y,z:e.mesh.position.z}:null }); }); }catch(_){}
+  return { version:1, saved:new Date().toISOString(), objects:objs, world:world, audio:audio,
+           fx:(typeof collectFX==='function'?collectFX():null) };
+}
+let __saveScapeT=0;
+window.saveScape=function(quiet){
+  const now=Date.now(); if(quiet && now-__saveScapeT<3000) return; __saveScapeT=now;   // throttle the auto path
+  const sid=(typeof sceneId!=='undefined' && sceneId)?sceneId:null;
+  const btn=document.getElementById('btn-savescape');
+  if(!sid){ try{ saveSceneOverlay(); }catch(_){} if(!quiet)toast('💾 saved locally — use “Save to Forge” for a permanent shared copy'); return; }
+  const snap=snapshotScape();
+  if(btn && !quiet){ btn.textContent='💾 saving…'; btn.disabled=true; }
+  fetch('/api/forge/scene/'+encodeURIComponent(sid)+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snap)})
+    .then(r=>r.json()).then(j=>{ try{ saveSceneOverlay(); }catch(_){}
+      if(btn){ btn.textContent='💾 saved ✓'; btn.disabled=false; setTimeout(()=>{ if(btn)btn.textContent='💾 Save Scape'; },1800); }
+      if(!quiet)toast('💾 scape saved ('+((snap.objects||[]).length)+' objects)'); })
+    .catch(()=>{ if(btn){ btn.textContent='💾 Save Scape'; btn.disabled=false; } if(!quiet)toast('save failed — try again'); });
+};
 
 // ─── Durable per-scape autosave OVERLAY (textures + vertex paint + audio + video) ───
 // The shared-room replay restores an object's geometry/position, but live texture & audio edits
