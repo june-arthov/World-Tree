@@ -159,8 +159,9 @@ function redrawEdges(){
 function j(u){ return fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null); }
 // SL9: read the ONE unified connectome (/api/loom) for volumes — server composes it from the same
 // files the projections use, so the map is server-driven from a single source (the projections' net.js).
-j('/api/loom').then(d=>{ if(d&&d.nodes){ d.nodes.forEach(n=>setVol(n.id, n.volumeLabel, Math.min(n.volume,140)));
-    const co=document.getElementById('coherence'); if(co&&d.counts)co.textContent=Math.round(d.counts.coherence*100)+'% woven'; }
+let LOOM=null;   // SL4: keep the loom data so the detail panel can show each node's live count
+j('/api/loom').then(d=>{ if(d&&d.nodes){ LOOM=d; d.nodes.forEach(n=>{ const nn=byId(n.id); if(nn){nn.volumeLabel=n.volumeLabel;nn.live=n.live;} setVol(n.id, n.volumeLabel, Math.min(n.volume,140)); });
+    const co=document.getElementById('coherence'); if(co&&d.counts)co.textContent=Math.round(d.counts.coherence*100)+'% woven'+(d.counts.liveObjects?' · '+d.counts.liveObjects+' live':''); }
   else { // fallback: the individual endpoints, if /api/loom is unavailable
     j('/api/wishlist').then(w=>{ const a=Array.isArray(w)?w:(w&&(w.wishes||w.items))||[]; if(a.length)setVol('wish',a.length+' wishes',Math.min(a.length,140)); });
     j('/api/forge/dreamballs').then(w=>{ if(w&&w.count!=null){ setVol('inv',w.count+' balls',Math.max(w.count,6)); setVol('forge',w.count+' scenes',Math.max(w.count,8)); } });
@@ -174,8 +175,10 @@ function connsOf(id){ const out=[];
 function selectNode(id){ const n=byId(id); const cs=connsOf(id);
   const miss=MISSING.filter(m=>m.a===id||m.b===id);
   detail.innerHTML=`<div class="dh">${n.emoji} ${n.label}</div><div class="dd">${n.desc}</div>`+
+    `<div class="kv"><span class="k">data / activity</span><span class="v">${n.volumeLabel||'—'}</span></div>`+
+    (n.live?`<div class="kv"><span class="k">live in the world</span><span class="v">${n.live} objects</span></div>`:'')+
     `<div class="conn"><b>Wired tributaries</b>${cs.length?cs.map(c=>`<div class="c">${c}</div>`).join(''):'<div class="c" style="color:#8b8b82">—</div>'}</div>`+
-    (miss.length?`<div class="conn" style="margin-top:8px"><b style="color:var(--missing)">Missing (quest-able)</b>${miss.map(m=>`<div class="c">✧ ${byId(m.a===id?m.b:m.a).label}</div>`).join('')}</div>`:'');
+    (miss.length?`<div class="conn" style="margin-top:8px"><b style="color:var(--missing)">Missing (quest-able) — click a dashed line to quest it</b>${miss.map(m=>`<div class="c">✧ ${byId(m.a===id?m.b:m.a).label}</div>`).join('')}</div>`:'');
 }
 let questedKeys={}; try{ questedKeys=JSON.parse(localStorage.getItem('loom_quested')||'{}'); }catch(_){}
 function selectMissing(i){ const m=MISSING[i]; const A=byId(m.a),B=byId(m.b); const key='m'+i;
