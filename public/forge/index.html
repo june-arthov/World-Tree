@@ -707,7 +707,7 @@
 </div>
 
 <div id="assetpanel">
-  <div class="ab-head">📁 Content Browser <span class="ab-x" onclick="toggleAssets()">✕</span></div>
+  <div class="ab-head">📁 Content Browser <span><span class="ab-x" onclick="panelWish('assets')" title="raise a wish about the content browser">✦</span> <span class="ab-x" onclick="toggleAssets()">✕</span></span></div>
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-grid" id="ab-grid"><div class="ab-empty">loading…</div></div>
   <div class="ab-drop" id="ab-drop">⬆ drop media here or click to upload<br><span style="color:#6e7681;font-size:9px">3D · images · audio · video</span></div>
@@ -1403,7 +1403,7 @@ window.propsTab = function(name){
 };
 // context-relative wish: tags the wish with whichever properties tab is active right now
 window.npanelWish = function(){
-  const on = ['object','material','world'].find(t=>document.getElementById('ptab-'+t).classList.contains('on')) || 'object';
+  const on = ['object','material','world','audio','camfx','video','avatar'].find(t=>{ const b=document.getElementById('ptab-'+t); return b&&b.classList.contains('on'); }) || 'object';
   panelWish('npanel:'+on);
 };
 function select(obj){
@@ -2190,7 +2190,7 @@ window.copilotSend = function(){ const inp=document.getElementById('cop-input');
     .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
 
 // ── reusable: any panel becomes grabbable by a header handle (the "stroke layer") ──
-const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish,.np-btn';
+const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish,.np-btn,.fc-btn,.ab-x';
 function makeDraggable(elId, handleId){ const el=document.getElementById(elId), grab=document.getElementById(handleId); if(!el||!grab)return;
   let dx=0,dy=0,drag=false;
   grab.addEventListener('pointerdown',e=>{ if(e.target.closest(RESERVED_HANDLE_CLICKS))return; drag=true; const r=el.getBoundingClientRect();
@@ -2356,7 +2356,8 @@ function renderComposer(){ const rows=document.getElementById('composer-rows'); 
 window.toggleComposer = function(){ let c=document.getElementById('forge-composer');
   if(!c){ c=document.createElement('div'); c.id='forge-composer';
     c.innerHTML='<div class="fc-head" id="composer-grab">🪟 Panels'
-      +'<span><span class="fc-btn" title="save layout" onclick="saveForgeLayout()">💾</span>'
+      +'<span><span class="fc-btn" title="raise a wish about the panels UI" onclick="panelWish(\'composer\')">✦</span>'
+      +'<span class="fc-btn" title="save layout" onclick="saveForgeLayout()">💾</span>'
       +'<span class="fc-btn" title="restore saved layout" onclick="restoreForgeLayout(true)">⟲</span>'
       +'<span class="fc-btn" title="reset to defaults" onclick="resetForgeLayout()">↺</span>'
       +'<span class="fc-btn" title="auto-arrange (settle overlaps)" onclick="forgeAutoArrange()">🌀</span>'
@@ -2389,9 +2390,14 @@ window.forgeToggleEar = function(){
 setTimeout(()=>{ try{ restoreForgeLayout(false); }catch(e){} }, 0);
 
 // ✦ a generic wish from any panel
+// context-rich wish: whatever module you raise it from carries WHERE you were + WHAT you had (selected
+// object kind, the active tool, the scape) so the wishing tree knows the circuitry it came from.
 window.panelWish = function(where){ const t=prompt('✦ a wish ('+where+'):',''); if(!t||!t.trim())return;
-  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:{origin:'forge',by:(window.__wt1&&window.__wt1())||'forge',ui:where,scape:'forge'}})})
-    .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ wish planted':'wish failed')).catch(()=>toast('wish failed')); };
+  let ctx={ origin:'forge', by:(window.__wt1&&window.__wt1())||'forge', ui:where, scape:(window.__mp&&__mp.scape&&__mp.scape())||'forge' };
+  try{ if(typeof selected!=='undefined'&&selected){ ctx.on=(selected.userData&&selected.userData.kind)||'object'; ctx.onName=selected.name||null; } }catch(_){}
+  try{ if(typeof mode!=='undefined'&&mode) ctx.tool=mode; }catch(_){}
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:ctx})})
+    .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ wish planted — tagged “'+where+'”':'wish failed')).catch(()=>toast('wish failed')); };
 
 // ─── Wishlist ─────────────────────────────
 window.wish = function(){
