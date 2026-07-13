@@ -57,6 +57,56 @@
     R._eeveeFilmic = false;
   }
 
+  // ---- XR carry: keep the camera "look" alive in VR ----------------------------
+  // The composer post-pass (bloom/FXAA/gamma) CANNOT drive the WebXR framebuffer in
+  // r128, so installOverride() bypasses it while presenting. But the FILMIC tone map +
+  // sRGB live on the renderer and DO apply in the XR render path, so on session start we
+  // re-assert them (belt-and-suspenders) — the VR image then matches the flat-screen
+  // colour/contrast. For the bloom we can't run in XR we add an HONEST approximation:
+  // temporarily raise emissiveIntensity on already-emissive materials so glowing things
+  // read as glowing in the headset. Everything is stashed and restored exactly on exit.
+  var XR_BLOOM_MULT = 1.8;   // fallback emissive-glow multiplier while presenting
+  var xrTouched = [];        // [{m, prev}] materials boosted this session, to restore on end
+
+  function applyXRLook() {
+    var R = EEVEE.renderer || gR(); if (!R) return;
+    applyFilmic(R);                              // re-assert ACES + exposure + sRGB (XR-safe)
+    restoreXRLook();                             // clear any stale boost first (idempotent)
+    if (!EEVEE.on) return;
+    var S = EEVEE.scene || gS(); if (!S || !S.traverse) return;
+    var mult = EEVEE.bloom ? Math.max(1.2, 1 + EEVEE.bloom.strength) : XR_BLOOM_MULT;
+    try {
+      S.traverse(function (o) {
+        if (!o.material) return;
+        var mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          if (!m || m._eeveeXr) return;          // dedupe shared materials
+          var e = m.emissive;
+          var glowy = (e && (e.r || e.g || e.b)) || m.emissiveMap; // only already-emissive
+          if (!glowy) return;
+          var prev = (m.emissiveIntensity == null ? 1 : m.emissiveIntensity);
+          m._eeveeXr = true;
+          xrTouched.push({ m: m, prev: prev });
+          m.emissiveIntensity = prev * mult;
+        });
+      });
+    } catch (e) { console.warn('[eevee] XR bloom-approx failed:', e); }
+  }
+  function restoreXRLook() {
+    try { xrTouched.forEach(function (t) { t.m.emissiveIntensity = t.prev; t.m._eeveeXr = false; }); }
+    catch (e) {}
+    xrTouched = [];
+  }
+  // wire the session hooks once per renderer (renderer.xr is stable for the room's life)
+  function hookXR(R) {
+    if (!R || !R.xr || R._eeveeXrHooked) return;
+    try {
+      R.xr.addEventListener('sessionstart', applyXRLook);
+      R.xr.addEventListener('sessionend', restoreXRLook);
+      R._eeveeXrHooked = true;
+    } catch (e) {}
+  }
+
   function sizeOf(R) {
     var v = new THREE.Vector2();
     try { R.getSize(v); } catch (e) { v.set(window.innerWidth, window.innerHeight); }
@@ -151,6 +201,7 @@
     if (!R || !S || !C) return;
 
     installOverride(R);
+    hookXR(R);   // carry the look into VR (sessionstart/end)
 
     if (EEVEE.renderer !== R || EEVEE.scene !== S || EEVEE.camera !== C || !EEVEE.composer) {
       try {
@@ -205,8 +256,10 @@
     on: function () { EEVEE.on = true; localStorage.setItem(LS_KEY, '1'); updateBtn(); },
     off: function () {
       EEVEE.on = false; localStorage.setItem(LS_KEY, '0');
-      restoreFilmic(EEVEE.renderer); updateBtn();
+      restoreXRLook(); restoreFilmic(EEVEE.renderer); updateBtn();
     },
+    // tune the VR emissive-glow multiplier (the XR bloom approximation)
+    xrBloom: function (m) { if (m != null) XR_BLOOM_MULT = m; return XR_BLOOM_MULT; },
     toggle: toggle,
     setBloom: function (strength, radius, threshold) {
       if (!EEVEE.bloom) return;
