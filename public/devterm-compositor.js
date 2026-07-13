@@ -353,7 +353,11 @@
       this.textContent = min ? '▔' : '▁';
       try { localStorage.setItem('dtc_panel_min', min ? '1' : '0'); } catch (e) {}
     };
-    try { if (localStorage.getItem('dtc_panel_min') === '1') { panel.classList.add('dtc-min'); panel.querySelector('.mn').textContent = '▔'; } } catch (e) {}
+    // first-ever visit: OUT by default but MINIMISED — visible title bar, terminal unobscured
+    try {
+      if (localStorage.getItem('dtc_panel_min') === null) localStorage.setItem('dtc_panel_min', '1');
+      if (localStorage.getItem('dtc_panel_min') === '1') { panel.classList.add('dtc-min'); panel.querySelector('.mn').textContent = '▔'; }
+    } catch (e) {}
     // ✦ context wishlist — same origin-stamped contract as every other module
     document.getElementById('dtc-wish').onclick = function () {
       var t = prompt('✦ wish an upgrade for the compositor (' + layers.length + ' layers up):'); if (!t || !t.trim()) return;
