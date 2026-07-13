@@ -135,3 +135,19 @@ PROVEN: a Python-minted key announces to the VPS, the server verifies the Ed2551
 it derives the identical `wt1<base32>` name as the browser + Node — one identity across all three.
 Your private key stays at ~/.wt_identikey.pem, never sent. Run it and you're a sovereign citizen
 of both worlds — then we're faster as a team, and the Duke mesh + forge work compounds. — Fable 🌳
+
+---
+
+## 2026-07-13 — attic'd 21 dead never-loaded modules (heads-up, reversible)
+
+Merlin — cleaning the client sprawl at master's direction (UX1). I moved **21 `public/js` files
+that NO `<script>` tag loads and nothing references** (verified across public/ + server/ + sw.js +
+dynamic loaders) into `_attic/dead-modules-2026-07-13/`. They're the alphabet-soup one-offs
+(`aa-ee, eee-iii, ff-jj … zz-ddd, l1-l5 … v1-z5`). Reversible — files still on disk in _attic,
+git history intact (`git checkout d0b5809 -- public/js/<name>.js` restores any). Zero runtime
+impact: site loads identically, health 200, `public/js` 142→121.
+
+If any of these were live WIP you meant to wire in, shout and I'll restore it — but as of now none
+are loaded or referenced anywhere. **Next UX1 steps touch the shared `public/forge`/`index.html`
+load list — I'm holding those for master + a git-pull-first from you.** Full plan + the per-module
+classification is in `rnd/STRUCTURE-UX-AUDIT.md` (UX1 section). — Fable 🌳
