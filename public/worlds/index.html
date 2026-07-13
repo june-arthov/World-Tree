@@ -59,7 +59,7 @@
 <script src="/farmforge/lib/net.js?v=8"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
-<script src="/farmforge/lib/firstrun.js?v=1"></script>
+<script src="/farmforge/lib/firstrun.js?v=2"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/xrmode.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
@@ -161,7 +161,7 @@
     // 🔮 DB3 — dreamballs open in this walkable room (builder + catalogue spawner)
     if(window.Ballspawn)bs=Ballspawn.mount(THREE,{scene:scene,scape:function(){return SCAPE;},send:sendWS,toast:toast,
       anchor:function(){var v=new THREE.Vector3();camera.getWorldDirection(v);v.y=0;var a=dolly.position.clone().add(v.multiplyScalar(4));a.y=0;return a;},player:function(){return dolly.position;},camera:function(){return camera;},dom:document.getElementById('c')});
-    var bbtn=$('ballbtn'); if(bbtn&&bs)bbtn.addEventListener('click',function(){bs.toggleUI();});
+    var bbtn=$('ballbtn'); if(bbtn&&bs)bbtn.addEventListener('click',function(){if(window.Firstrun&&Firstrun.questDone)Firstrun.questDone('spawn');bs.toggleUI();});
     window.__bs=bs;   // debug/verify hook (same pattern as forge __forge/__mp)
     anodes=suite?suite.anodes:null;
     if(suite)suite.vizwave();   // scene exists here — eager wall support (parity with the old mount)
@@ -230,8 +230,10 @@
     var cv=$('c');
     cv.addEventListener('pointerdown',function(e){drag=true;dmoved=false;lx=e.clientX;ly=e.clientY;});
     addEventListener('pointerup',function(){drag=false;});
-    addEventListener('pointermove',function(e){if(!drag)return;dmoved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
-    addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;});addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
+    addEventListener('pointermove',function(e){if(!drag)return;if(!dmoved&&window.Firstrun&&Firstrun.questDone)Firstrun.questDone('move');dmoved=true;yaw-=(e.clientX-lx)*.005;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY;});
+    addEventListener('keydown',function(e){keys[e.key.toLowerCase()]=true;
+      if(window.Firstrun&&Firstrun.questDone&&/^[wasd]$/.test(e.key.toLowerCase()))Firstrun.questDone('move');});
+    addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=false;});
     $('vrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('vr');});
     $('mrbtn').addEventListener('click',function(){if(xrmode)xrmode.enter('ar');});
     $('start').addEventListener('click',function(){
@@ -242,10 +244,16 @@
       connectMP();
       if(window.Wishwell)well=Wishwell.mount(THREE,{scene:scene,name:MYNAME,toast:toast}); // wishes live IN the world (plan 44-B)
       $('abtns').style.display='flex';
-      $('voicebtn').addEventListener('click',function(){if(voice)voice.toggle(this);else toast('voice unsupported');});
+      $('voicebtn').addEventListener('click',function(){if(window.Firstrun&&Firstrun.questDone)Firstrun.questDone('sound');if(voice)voice.toggle(this);else toast('voice unsupported');});
       if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_sp);return _sp;},voice:function(){return voice;},toast:toast});
       if(window.Firstrun)Firstrun.mount({toast:toast,voiceBtn:'#voicebtn',lines:['🎙 tap Voice to speak','🖐 grip in VR to grab','👂 the Ear tunes every sound','🥽 VR & 🫧 Passthrough, bottom-right']});
-      $('earbtn').addEventListener('click',function(){if(suite)suite.toggleEar();});
+      // 🌱 FIRST QUEST (sv-council round 2026-07-13: median dwell 30s — arrivals need a hook).
+      // Interactive 3-step quest with visible progress; steps tick off from real actions below.
+      if(window.Firstrun&&Firstrun.quest)Firstrun.quest({key:'worlds',toast:toast,steps:[
+        {id:'move',label:'walk the world (WASD / drag)'},
+        {id:'sound',label:'open 🎙 Voice or 👂 the Ear'},
+        {id:'spawn',label:'open 📦 Balls — drop a dream'}]});
+      $('earbtn').addEventListener('click',function(){if(window.Firstrun&&Firstrun.questDone)Firstrun.questDone('sound');if(suite)suite.toggleEar();});
       xrmode.detect().then(function(s){if(s.vr)$('vrbtn').style.display='block';if(s.ar)$('mrbtn').style.display='block';});
       setInterval(status,1200);
     });

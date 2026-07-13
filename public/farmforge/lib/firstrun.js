@@ -18,14 +18,26 @@
   function seen() { try { return localStorage.getItem(LS) === '1'; } catch (e) { return false; } }
   function markSeen() { try { localStorage.setItem(LS, '1'); } catch (e) {} }
 
-  var API = { LS: LS };
+  // pure: quest progress state machine (node-testable). steps=[{id,label}], done=set of ids.
+  function questState(steps, done) {
+    var total = steps.length, n = 0;
+    for (var i = 0; i < total; i++) if (done[steps[i].id]) n++;
+    return { n: n, total: total, complete: total > 0 && n === total };
+  }
+
+  var API = { LS: LS, questState: questState };
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = API;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
       assert.strictEqual(typeof LS, 'string');
       assert.ok(LS.indexOf('whisper') !== -1);
-      console.log('firstrun self-test: 2/2 OK');
+      var st = [{ id: 'a' }, { id: 'b' }];
+      assert.deepStrictEqual(questState(st, {}), { n: 0, total: 2, complete: false });
+      assert.deepStrictEqual(questState(st, { a: 1 }), { n: 1, total: 2, complete: false });
+      assert.deepStrictEqual(questState(st, { a: 1, b: 1 }), { n: 2, total: 2, complete: true });
+      assert.strictEqual(questState([], {}).complete, false);
+      console.log('firstrun self-test: 6/6 OK');
     }
     return;
   }
@@ -78,6 +90,54 @@
     }
     watch();
   }
+
+  /* 3) FIRST QUEST (additive, opt-in — 2026-07-13, the sv-council's convergent wish:
+   * arrivals bounce in 30s-1m; passive whisper toasts don't hold anyone. An INTERACTIVE
+   * 3-step first quest with visible progress gives new dreamers a reason to stay.
+   * Host scape calls Firstrun.quest({key,steps:[{id,label}],toast}) then
+   * Firstrun.questDone('<stepId>') as its own events fire. Once complete: chime line +
+   * localStorage wt_quest_<key>_done — never shown again. Existing mount() untouched. */
+  var _q = null;
+  function quest(opts) {
+    opts = opts || {};
+    var key = 'wt_quest_' + (opts.key || 'scape') + '_done';
+    try { if (localStorage.getItem(key) === '1') return null; } catch (e) {}
+    var steps = opts.steps || [], done = {};
+    var css = document.createElement('style');
+    css.textContent =
+      '#wt-quest{position:fixed;left:14px;bottom:64px;z-index:2147481000;max-width:min(78vw,250px);' +
+      'background:rgba(8,16,28,.9);border:1px solid rgba(126,255,167,.45);border-radius:14px;padding:10px 13px;' +
+      'color:#dff5e8;font:12.5px/1.6 system-ui;box-shadow:0 8px 26px rgba(0,0,0,.5);transition:opacity .5s;}' +
+      '#wt-quest h5{margin:0 0 4px;font-size:11px;letter-spacing:.08em;color:#7effa7;text-transform:uppercase;}' +
+      '#wt-quest .qs{opacity:.85;} #wt-quest .qs.done{opacity:.45;text-decoration:line-through;}' +
+      '#wt-quest .qs .tick{display:inline-block;width:15px;} #wt-quest .qx{position:absolute;top:6px;right:10px;cursor:pointer;color:#5f8a70;font-weight:900;}';
+    document.head.appendChild(css);
+    var el = document.createElement('div'); el.id = 'wt-quest';
+    function paint() {
+      var st = questState(steps, done);
+      el.innerHTML = '<span class="qx">✕</span><h5>🌱 first quest · ' + st.n + '/' + st.total + '</h5>' +
+        steps.map(function (s) { return '<div class="qs' + (done[s.id] ? ' done' : '') + '"><span class="tick">' + (done[s.id] ? '✅' : '▫️') + '</span>' + s.label + '</div>'; }).join('');
+      el.querySelector('.qx').onclick = function () { try { localStorage.setItem(key, '1'); } catch (e) {} el.remove(); _q = null; };
+      return st;
+    }
+    paint();
+    document.body.appendChild(el);
+    _q = { el: el, steps: steps, done: done, key: key, toast: opts.toast, paint: paint };
+    return _q;
+  }
+  function questDone(id) {
+    if (!_q || _q.done[id]) return;
+    _q.done[id] = 1;
+    var st = _q.paint();
+    if (st.complete) {
+      try { localStorage.setItem(_q.key, '1'); } catch (e) {}
+      if (_q.toast) _q.toast('🌱 first quest complete — the tree remembers you');
+      try { if (root.Chime && root.Chime.join) root.Chime.join(); } catch (e) {}
+      var el = _q.el; _q = null;
+      el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 1200);
+    }
+  }
+  API.quest = quest; API.questDone = questDone;
 
   API.mount = mount; API.seen = seen;
   root.Firstrun = API;
