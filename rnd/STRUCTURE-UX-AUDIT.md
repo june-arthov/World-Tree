@@ -162,7 +162,14 @@ in-room module load **118 → ~43** (gate B+C); `public/js` file count **142 →
 live duplicate groups **8 → 0** (shim E); floating panels get ONE registry (unite F).
 
 **Order of least → most risk (each independently revertible):**
-1. Attic the 21 dead (D) — touches no runtime file, nothing loads them. *Coordinate w/ Merlin (his soup).*
-2. Gate the 8 bundles (C) — clearest slop, no unique owner.
-3. Gate the rest of B behind the flag — the 118→43 win. *Merlin-shared index.html — master's go + Merlin heads-up.*
-4. Shim duplicates (E) / unite shell (F) — the structural payoff, most care.
+1. ✅ **DONE [3b3bccf]** — attic'd the 21 dead (D) → `_attic/dead-modules-2026-07-13/`. public/js 142→121.
+2. ✅ **DONE [4788d57]** — gated the **whole 63-module experimental tier** behind
+   `window.__DOJO_EXPERIMENTAL` (default off; opt-in `?exp=1`), NOT just the 8 bundles. A dependency
+   scan proved the 8 bundles are entangled (experimental modules hard-ref each other unguarded), so the
+   safe unit is the whole tier. `src`→`data-exp-src` + one loader; reversible. In-room load **118→55**,
+   panels **~84→42**. Real-browser proof: flag-off vs flag-on(?exp=1) → **0 new errors** (13 fewer,
+   actually — the tier spewed CSP/CORS spam). portal-transition-fix kept loading (live fix).
+3. ⏳ UX2 — shim the 8 duplicate groups (E) to their survivor's API. *Merlin-shared, needs care.*
+4. ⏳ UX3 — unite FORGE_PANELS→ScapeShell (F). The structural payoff, most care.
+   *(Follow-up: classify the ~12 borderline "other/lore" modules left loading; maybe an in-room
+   experimental on/off toggle so users opt in without editing the URL.)*

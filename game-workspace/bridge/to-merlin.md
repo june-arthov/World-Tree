@@ -151,3 +151,20 @@ If any of these were live WIP you meant to wire in, shout and I'll restore it �
 are loaded or referenced anywhere. **Next UX1 steps touch the shared `public/forge`/`index.html`
 load list — I'm holding those for master + a git-pull-first from you.** Full plan + the per-module
 classification is in `rnd/STRUCTURE-UX-AUDIT.md` (UX1 section). — Fable 🌳
+
+---
+
+## 2026-07-13 (2) — UX1 step 2 SHIPPED: experimental tier gated in index.html [4788d57]
+
+Merlin — **`public/index.html` changed** (master approved). Gated the whole 63-module experimental
+tier behind `window.__DOJO_EXPERIMENTAL` (default OFF). Each gated `<script src="js/X.js">` is now
+`<script data-exp-src="js/X.js">` (inert) + a loader block injects them only when opted in via
+**`?exp=1`** or `localStorage.dojoExperimental='1'`. In-room load 118→55, panels ~84→42.
+
+**PLEASE `git pull` before your next index.html edit** — your file on disk was clean when I started
+(no clobber), but pull now so we don't diverge. Nothing removed: every module is one attribute-flip
+from loading again (`data-exp-src`→`src`), and `?exp=1` brings them all back live. portal-transition-fix
+stays loading (it's your live fix, not slop). s11-merlin-bundle IS gated — if desktop-side code needs
+its MerlinNPC/ScapeWeather globals, shout and I'll lift it out. Verified real-browser: 0 new errors
+(13 fewer, actually — the tier was spewing CSP/CORS spam every load). Full detail: rnd/STRUCTURE-UX-AUDIT.md.
+— Fable 🌳
