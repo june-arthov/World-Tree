@@ -41,7 +41,8 @@
       pulse: l.pulse === true,                                           // ☄ breathing scale animation
       pulseSpd: (typeof l.pulseSpd === 'number' && l.pulseSpd >= 0.2 && l.pulseSpd <= 10) ? l.pulseSpd : 2,
       spin: l.spin === true,                                             // ↻ continuous rotation
-      spinSpd: (typeof l.spinSpd === 'number' && l.spinSpd >= 0.5 && l.spinSpd <= 30) ? l.spinSpd : 6
+      spinSpd: (typeof l.spinSpd === 'number' && l.spinSpd >= 0.5 && l.spinSpd <= 30) ? l.spinSpd : 6,
+      boxed: l.boxed === true                                            // ⬚ confine layer to the media's bounding box
     };
   }
   // pure: move array index i by dir (+1 up / -1 down), clamped; returns new index
@@ -77,7 +78,9 @@
       assert.strictEqual(t2.link, 'https://x.io'); assert.strictEqual(t2.pulse, true); assert.strictEqual(t2.pulseSpd, 0.5);
       assert.strictEqual(t2.spin, true); assert.strictEqual(t2.spinSpd, 12);
       assert.strictEqual(normLayer({ url: 'v', pulseSpd: 99 }).pulseSpd, 2);
-      console.log('devterm-compositor self-test: 19/19 OK');
+      assert.strictEqual(normLayer({ url: 'v' }).boxed, false);
+      assert.strictEqual(normLayer({ url: 'v', boxed: true }).boxed, true);
+      console.log('devterm-compositor self-test: 21/21 OK');
     }
     return;
   }
@@ -129,6 +132,12 @@
       // will-change promotes the animated bits to their own GPU layers → no repaint jitter
       '#dtc-stage .dtc-anim{position:absolute;inset:0;transform-origin:center center;will-change:transform;}',
       '#dtc-stage img,#dtc-stage video,#dtc-stage iframe{will-change:transform;}',
+      // ⬚ BOXED: the layer hugs the media\'s bounding box (a sticker) instead of the full
+      // viewport — grab/click/blend applies to the actual media, not an invisible sheet.
+      '#dtc-stage .dtc-layer.boxed{inset:auto;left:50%;top:50%;width:auto;height:auto;margin:-1px;}',
+      '#dtc-stage .dtc-layer.boxed .dtc-wrap,#dtc-stage .dtc-layer.boxed .dtc-anim{position:static;inset:auto;}',
+      '#dtc-stage .dtc-layer.boxed img,#dtc-stage .dtc-layer.boxed video{width:auto;height:auto;max-width:70vw;max-height:70vh;}',
+      '#dtc-stage .dtc-layer.boxed iframe{width:min(70vw,760px);height:min(60vh,560px);}',
       '#dtc-panel .dtc-add{display:flex;gap:6px;}',
       '#dtc-panel button{cursor:pointer;background:#0c1710;border:1px solid #1a7a44;color:#39ff88;border-radius:4px;',
         'padding:5px 8px;font:700 11px ui-monospace,monospace;}',
@@ -201,7 +210,16 @@
     }
     function applyTransform(d, l) {
       var w = d.querySelector('.dtc-wrap'); if (!w) return;
-      w.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.scale + ')';
+      d.classList.toggle('boxed', !!l.boxed);
+      if (l.boxed) {
+        // translate on the LAYER div so the grab/click hit-area moves WITH the pixels;
+        // centered at screen-middle, then placed by x/y. Scale stays on the wrap.
+        d.style.transform = 'translate(-50%,-50%) translate(' + l.x + 'px,' + l.y + 'px)';
+        w.style.transform = 'scale(' + l.scale + ')';
+      } else {
+        d.style.transform = '';
+        w.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.scale + ')';
+      }
       // ☄ pulse on the anim element, ↻ spin on the media itself — separate transform
       // layers, so place/scale/pulse/spin all compose without fighting.
       var a = d.querySelector('.dtc-anim');
@@ -284,7 +302,8 @@
       if (l.type === 'video') html += '<div class="r">' + tick('tk-audio', '🔊 sound', l.audio, 'autoplay WITH audio (your tick = the browser gesture it needs)') + tick('tk-loop', '∞ loop', l.loop, 'loop playback') + tick('tk-pp', '↔ pingpong', l.pingpong, 'bounce forward↔backward') + '</div>';
       // EVERY layer: interact + place + scale (1%–300%)
       html += '<div class="r">' + tick('tk-int', '🖱 interact', l.interact, l.type === 'web' ? 'clicks reach the page (covers the terminal while on)' : 'clickable — pair with a 🔗 link below') +
-        tick('tk-move', '✋ place', l.move, 'grab the layer on the stage and drag it') + '</div>';
+        tick('tk-move', '✋ place', l.move, 'grab the layer on the stage and drag it') +
+        tick('tk-box', '⬚ box', l.boxed, 'confine the layer to the media\'s bounding box (sticker mode)') + '</div>';
       html += '<div class="r">⤢<input type="range" class="sc" min="1" max="300" value="' + Math.round(l.scale * 100) + '" title="scale (1%–300%)" /><span class="scv">' + Math.round(l.scale * 100) + '%</span></div>';
       // 🔗 open-in-separate-window link (media layers; web pages take their own clicks)
       if (l.type !== 'web') html += '<div class="r">🔗<input type="text" class="lk" placeholder="paste a link — click layer opens it in a new window" value="' + String(l.link).replace(/"/g, '&quot;') + '" /></div>';
@@ -304,6 +323,7 @@
       if (q('.tk-pp')) q('.tk-pp').onchange = function () { l.pingpong = this.checked; refreshStyles(); save(); renderStack(); };
       if (q('.tk-int')) q('.tk-int').onchange = function () { l.interact = this.checked; refreshStyles(); save(); renderStack(); toast(l.interact ? '🖱 layer interactive — covers the terminal while on' : '🖱 back to visual-only'); };
       if (q('.tk-move')) q('.tk-move').onchange = function () { l.move = this.checked; refreshStyles(); save(); renderStack(); toast(l.move ? '✋ grab it on the stage' : '✋ placed'); };
+      if (q('.tk-box')) q('.tk-box').onchange = function () { l.boxed = this.checked; refreshStyles(); save(); renderStack(); toast(l.boxed ? '⬚ confined to the media box' : '⬚ full-canvas layer'); };
       if (q('.sc')) { q('.sc').oninput = function () { l.scale = this.value / 100; q('.scv').textContent = this.value + '%'; refreshStyles(); }; q('.sc').onchange = save; }
       if (q('.lk')) q('.lk').onchange = function () { l.link = this.value.trim().slice(0, 300); if (l.link && !/^https?:\/\//i.test(l.link)) l.link = 'https://' + l.link; this.value = l.link; refreshStyles(); save(); if (l.link && !l.interact) toast('🔗 saved — tick 🖱 interact to make it clickable'); };
       if (q('.tk-pulse')) q('.tk-pulse').onchange = function () { l.pulse = this.checked; refreshStyles(); save(); renderStack(); };
