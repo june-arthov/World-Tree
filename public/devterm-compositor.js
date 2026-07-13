@@ -216,8 +216,7 @@
     // video sound / loop / pingpong. Autoplay-with-audio: browsers demand a user gesture —
     // ticking 🔊 IS one, so we unmute + play() right there; on cold reload it may re-mute
     // until any click (honest browser policy, not a bug).
-    var ppTimers = [];   // pingpong reverse intervals — MUST be cleared on re-render or detached videos keep spinning
-    function clearPP() { ppTimers.forEach(clearInterval); ppTimers = []; }
+    var ppTimers = [];   // pingpong reverse intervals — each self-clears when its video disconnects
     function applyVideoProps(v, l) {
       v.muted = !l.audio;
       v.loop = l.loop && !l.pingpong;
@@ -263,42 +262,62 @@
         m.style.cursor = l.move ? 'grab' : (l.interact && l.link ? 'pointer' : '');
       }
     }
-    function hookMove(d, l) {
+    function hookMove(d) {
       if (d._mvHooked) return; d._mvHooked = true;
+      // resolve the LIVE layer by id at event time — a remote adoption replaces the layers
+      // array, and a captured object would be a dead orphan (drags silently lost)
+      function lay() { return layers.filter(function (x) { return x.id === d.dataset.id; })[0]; }
       var drag = null;
       d.addEventListener('pointerdown', function (e) {
-        if (!l.move) return;
+        var l = lay(); if (!l || !l.move) return;
         drag = { sx: e.clientX - l.x, sy: e.clientY - l.y };
-        d.style.cursor = 'grabbing';
         try { d.setPointerCapture(e.pointerId); } catch (x) {}
         e.preventDefault();
       });
       d.addEventListener('pointermove', function (e) {
-        if (!drag || !l.move) return;
+        var l = lay(); if (!drag || !l || !l.move) return;
         l.x = Math.round(e.clientX - drag.sx); l.y = Math.round(e.clientY - drag.sy);
         applyTransform(d, l);
       });
-      d.addEventListener('pointerup', function () { if (!drag) return; drag = null; d.style.cursor = 'grab'; save(); });
+      d.addEventListener('pointerup', function () { if (!drag) return; drag = null; save(); });
       // 🔗 open the layer's link in a SEPARATE window on click (not while placing, not for
       // interactive web pages — those want the click themselves)
       d.addEventListener('click', function () {
-        if (l.move || !l.interact || !l.link || l.type === 'web') return;
+        var l = lay();
+        if (!l || l.move || !l.interact || !l.link || l.type === 'web') return;
         try { window.open(l.link, '_blank', 'noopener'); } catch (e) {}
       });
     }
+    // INCREMENTAL reconcile (2026-07-13): never innerHTML-wipe the stage — that destroyed
+    // and recreated every media element on any add/delete/reorder/remote-update, so a
+    // playing VIDEO restarted from 0 (with teammates editing, long videos never played
+    // through). Existing layers keep their DOM node (playback position survives); only
+    // new/changed layers build, only gone layers remove. Pingpong reverse intervals
+    // self-clear when their video disconnects (isConnected check), so no global wipe.
+    function buildLayer(l) {
+      var d = document.createElement('div'); d.className = 'dtc-layer'; d.dataset.id = l.id; d._url = l.url;
+      var w = document.createElement('div'); w.className = 'dtc-wrap';
+      var a = document.createElement('div'); a.className = 'dtc-anim';
+      var el = contentEl(l); if (l.type === 'video') el._lid = l.id;
+      a.appendChild(el); w.appendChild(a); d.appendChild(w);
+      hookMove(d);
+      return d;
+    }
     function renderStage() {
-      clearPP();
-      stage.innerHTML = '';
+      var empty = stage.querySelector('.dtc-empty'); if (empty) empty.remove();
+      var seen = {};
       layers.forEach(function (l, i) {
-        var d = document.createElement('div'); d.className = 'dtc-layer'; d.dataset.id = l.id;
+        seen[l.id] = 1;
+        var d = stage.querySelector('.dtc-layer[data-id="' + l.id + '"]');
+        if (d && d._url !== l.url) { d.remove(); d = null; }   // media swapped → rebuild this one
+        if (!d) { d = buildLayer(l); stage.appendChild(d); }
         d.style.zIndex = String(i + 1); d.style.opacity = String(l.opacity);
         d.style.mixBlendMode = l.blend; d.style.display = l.visible ? '' : 'none';
-        var w = document.createElement('div'); w.className = 'dtc-wrap';
-        var a = document.createElement('div'); a.className = 'dtc-anim';
-        var el = contentEl(l); if (l.type === 'video') el._lid = l.id;
-        a.appendChild(el); w.appendChild(a); d.appendChild(w);
-        stage.appendChild(d);
-        applyTransform(d, l); hookMove(d, l);
+        applyTransform(d, l);
+        var v = d.querySelector('video'); if (v) applyVideoProps(v, l);
+      });
+      Array.prototype.forEach.call(stage.querySelectorAll('.dtc-layer'), function (d) {
+        if (!seen[d.dataset.id]) d.remove();
       });
     }
     function refreshStyles() {
