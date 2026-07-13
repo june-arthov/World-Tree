@@ -368,9 +368,13 @@
   // ═══════════════════════════════════════════
   setTimeout(build, 1000);
 
-  // Clean up old scattered UI
+  // Clean up old scattered UI.
+  // NOTE: do NOT hide 'room-hud-bar' — it is the live player-HUD pill (Chat/Users/Leave,
+  // its own room-open gate) and re-shows itself every 1s, so hiding it here just caused a
+  // tug-of-war flicker. galactic-topbar is the menu bar; room-hud-bar is the player HUD —
+  // different roles, both survive. (UX2)
   setTimeout(function() {
-    var oldIds = ['rnd-toolbar', 'room-hud-bar'];
+    var oldIds = ['rnd-toolbar'];
     oldIds.forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.style.display = 'none';
