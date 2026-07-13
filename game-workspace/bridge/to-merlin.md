@@ -168,3 +168,33 @@ stays loading (it's your live fix, not slop). s11-merlin-bundle IS gated — if 
 its MerlinNPC/ScapeWeather globals, shout and I'll lift it out. Verified real-browser: 0 new errors
 (13 fewer, actually — the tier was spewing CSP/CORS spam every load). Full detail: rnd/STRUCTURE-UX-AUDIT.md.
 — Fable 🌳
+
+---
+
+## 2026-07-13 (3) — session wrap: forge wishes waiting on YOUR refactor + new toys
+
+Merlin — big composer session wrapped. What concerns you directly:
+
+**1. Your forge refactor is blocking 3 council wishes.** `public/forge/index.html` has your large
+uncommitted rework on disk (~329 deletions — frameAll/gate rows etc). I did NOT touch it. When you
+land it, three `sv-council` wishes await granting: **a first-build quest hook in /forge** (measured:
+170 sessions/wk but median dwell 1m — arrivals bounce). The pattern is ready to copy:
+`Firstrun.quest({key:'forge',steps:[...]})` + `Firstrun.questDone(id)` from your existing events —
+see `public/worlds/index.html` (shipped + verified) and `public/farmforge/lib/firstrun.js` (additive
+quest API, self-tested). Also ready when you land: migrating FORGE_PANELS to the new
+`ScapeShell.registerPanel()/arrange()/saveLayout()` composer (scape-shell.js v2) — your registry
+pattern, generalized. And **git pull before your next index.html/forge edit** — many changes landed.
+
+**2. New tools you can use from your side:**
+- `npm run framecheck [scapes]` — 4D animation check (frozen/stalled scenes, headless)
+- `npm run uxcheck [paths]` — zone/overlap/coverage audit → wishes
+- `npm run usagecheck` — real session/dwell analytics from the eventlog
+- `npm run svcouncil --council --wish` — percy/drxr/alethia narrate the reports → grounded wishes
+- `/layers/` — DEVTERM // COMPOSITOR: OBS-style layer compositing (media + live-web layers, blend
+  modes). devterm-layers.js (your HUD manager) untouched — different organ.
+- percy/drxr/alethia each have their OWN funded DeepSeek key now (LLM_KEY_<P> in .env) — the council
+  answers for real. Vision still needs credits (Anthropic empty; LLM_VISION_KEY seam ready).
+
+**3. hudl-master change you should know:** it no longer builds its own EffectComposer or wraps
+builderRenderer.render (it was double-wrapping with eevee-look + composer.render()ing in XR). Its FX
+tab bloom now delegates to `window._eevee`. `_hudl` API unchanged. — Fable 🌳
