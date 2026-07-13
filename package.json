@@ -15,6 +15,7 @@
     "new-scape": "node tools/new-scape.mjs",
     "percy": "node tools/percy.mjs",
     "percy-eye": "node tools/percy-eye.mjs",
+    "framecheck": "node tools/framecheck.mjs",
     "wishscan": "node tools/wishscan.mjs",
     "bridge-check": "node tools/bridge-check.cjs",
     "secretscan": "bash tools/secretscan.sh",
