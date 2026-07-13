@@ -115,11 +115,14 @@
         'font:12px/1.5 ui-monospace,Menlo,monospace;box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 22px rgba(120,80,255,.15),inset 0 0 30px rgba(120,80,255,.06);}',
       '#dtc-panel.dtc-show{display:flex;}',
       '#dtc-panel h4{margin:0;font-size:11px;letter-spacing:2px;color:#39ff88;display:flex;align-items:center;gap:7px;cursor:grab;}',
-      '#dtc-panel h4 .mn,#dtc-panel h4 .x{cursor:pointer;color:#2f8f57;font-weight:900;padding:0 2px;}',
+      // min/max + close: real buttons, readable on a phone (no hover needed)
+      '#dtc-panel h4 .mn,#dtc-panel h4 .x{cursor:pointer;color:#39ff88;font-weight:900;font-size:12px;',
+        'border:1px solid rgba(57,255,136,.45);border-radius:5px;padding:2px 8px;background:rgba(57,255,136,.08);line-height:1.2;}',
       '#dtc-panel h4 .mn{margin-left:auto;}',
-      '#dtc-panel h4 .mn:hover,#dtc-panel h4 .x:hover{color:#39ff88;}',
+      '#dtc-panel h4 .mn:active,#dtc-panel h4 .x:active{background:rgba(57,255,136,.25);}',
       '#dtc-panel.dtc-min{gap:0;}',
       '#dtc-panel.dtc-min>*:not(h4){display:none!important;}',
+      '#dtc-panel.dtc-min h4 .mn{box-shadow:0 0 8px rgba(57,255,136,.5);}',   // glow = "expand me"
       // ☄ pulse + ↻ spin live on SEPARATE elements so they compose with place/scale
       '@keyframes dtcPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}',
       '@keyframes dtcSpin{from{transform:rotate(0);}to{transform:rotate(360deg);}}',
@@ -153,7 +156,7 @@
     var stage = document.createElement('div'); stage.id = 'dtc-stage'; document.body.appendChild(stage);
     var panel = document.createElement('div'); panel.id = 'dtc-panel';
     panel.innerHTML =
-      '<h4 id="dtc-grip">🎚 LAYER STACK <span style="font-weight:400;color:#2f8f57" id="dtc-n"></span><span class="mn" title="minimise">▁</span><span class="x" title="close">✕</span></h4>' +
+      '<h4 id="dtc-grip">🎚 LAYER STACK <span style="font-weight:400;color:#2f8f57" id="dtc-n"></span><span class="mn" title="minimise / maximise">—</span><span class="x" title="close">✕</span></h4>' +
       '<div class="dtc-add"><button id="dtc-up" title="image / video / gif">⇪ MEDIA</button><button id="dtc-web" title="embed a live site">🜃 WEB</button><button id="dtc-stagetog" title="show/hide the composite over the terminal">👁 STAGE</button><button id="dtc-wish" class="wish" title="wish an upgrade for the compositor">✦</button></div>' +
       '<div id="dtc-rows"></div>' +
       '<div class="dtc-foot"><span>same stack as</span><a href="/layers/" target="_blank">/layers/</a><span>· blends composite over the live terminal</span></div>';
@@ -355,17 +358,27 @@
       panel.classList.remove('dtc-show');
       try { localStorage.setItem('dtc_panel_hidden', '1'); } catch (e) {}   // stays closed until 🎚
     };
-    // ▁ minimise — collapse to just the header bar (remembers across reloads)
-    panel.querySelector('.mn').onclick = function () {
-      var min = panel.classList.toggle('dtc-min');
-      this.textContent = min ? '▔' : '▁';
+    // — minimise / ⛶ maximise: one clear glowing button (remembers across reloads)
+    var mnBtn = panel.querySelector('.mn');
+    function setMin(min) {
+      panel.classList.toggle('dtc-min', min);
+      mnBtn.textContent = min ? '⛶' : '—';
+      mnBtn.title = min ? 'maximise' : 'minimise';
       try { localStorage.setItem('dtc_panel_min', min ? '1' : '0'); } catch (e) {}
-    };
+    }
+    mnBtn.onclick = function (e) { e.stopPropagation(); setMin(!panel.classList.contains('dtc-min')); };
+    // tapping ANYWHERE on the minimised title bar maximises (natural phone gesture) —
+    // unless the tap was actually a drag (track pointer travel on the grip)
+    var _gripDown = null;
+    panel.querySelector('#dtc-grip').addEventListener('pointerdown', function (e) { _gripDown = { x: e.clientX, y: e.clientY }; });
+    panel.querySelector('#dtc-grip').addEventListener('click', function (e) {
+      if (e.target === mnBtn || e.target.classList.contains('x')) return;
+      if (_gripDown && (Math.abs(e.clientX - _gripDown.x) + Math.abs(e.clientY - _gripDown.y)) > 8) return; // was a drag
+      if (panel.classList.contains('dtc-min')) setMin(false);
+    });
     // first-ever visit: OUT by default but MINIMISED — visible title bar, terminal unobscured
-    try {
-      if (localStorage.getItem('dtc_panel_min') === null) localStorage.setItem('dtc_panel_min', '1');
-      if (localStorage.getItem('dtc_panel_min') === '1') { panel.classList.add('dtc-min'); panel.querySelector('.mn').textContent = '▔'; }
-    } catch (e) {}
+    try { if (localStorage.getItem('dtc_panel_min') === null) localStorage.setItem('dtc_panel_min', '1'); } catch (e) {}
+    try { setMin(localStorage.getItem('dtc_panel_min') === '1'); } catch (e) {}
     // ✦ context wishlist — same origin-stamped contract as every other module
     document.getElementById('dtc-wish').onclick = function () {
       var t = prompt('✦ wish an upgrade for the compositor (' + layers.length + ' layers up):'); if (!t || !t.trim()) return;
