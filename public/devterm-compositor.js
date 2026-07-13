@@ -32,11 +32,16 @@
       audio: l.audio === true,           // video: autoplay WITH sound (unmuted)
       loop: l.loop !== false,            // video: loop (default on)
       pingpong: l.pingpong === true,     // video: forward↔backward bounce
-      interact: l.interact === true,     // web: clicks reach the page (blocks what's beneath)
-      move: l.move === true,             // media: grab-and-place mode
+      interact: l.interact === true,     // ANY layer: clicks reach it (web page / 🔗 link)
+      move: l.move === true,             // grab-and-place mode
       x: (typeof l.x === 'number') ? l.x : 0,
       y: (typeof l.y === 'number') ? l.y : 0,
-      scale: (typeof l.scale === 'number' && l.scale > 0.05 && l.scale <= 4) ? l.scale : 1
+      scale: (typeof l.scale === 'number' && l.scale >= 0.01 && l.scale <= 4) ? l.scale : 1,
+      link: (typeof l.link === 'string') ? l.link.slice(0, 300) : '',   // 🔗 open in a separate window on click
+      pulse: l.pulse === true,                                           // ☄ breathing scale animation
+      pulseSpd: (typeof l.pulseSpd === 'number' && l.pulseSpd >= 0.2 && l.pulseSpd <= 10) ? l.pulseSpd : 2,
+      spin: l.spin === true,                                             // ↻ continuous rotation
+      spinSpd: (typeof l.spinSpd === 'number' && l.spinSpd >= 0.5 && l.spinSpd <= 30) ? l.spinSpd : 6
     };
   }
   // pure: move array index i by dir (+1 up / -1 down), clamped; returns new index
@@ -63,7 +68,16 @@
       assert.strictEqual(m2.audio, true); assert.strictEqual(m2.loop, false); assert.strictEqual(m2.pingpong, true);
       assert.strictEqual(m2.x, 40); assert.strictEqual(m2.scale, 1.5); assert.strictEqual(m2.interact, true); assert.strictEqual(m2.move, true);
       assert.strictEqual(normLayer({ url: 'v', scale: 99 }).scale, 1);   // out-of-range scale → default
-      console.log('devterm-compositor self-test: 12/12 OK');
+      // 10x wave: 1% scale accepted, link/pulse/spin defaults + pass-through, speed guards
+      assert.strictEqual(normLayer({ url: 'v', scale: 0.01 }).scale, 0.01);
+      var t = normLayer({ url: 'v' });
+      assert.strictEqual(t.link, ''); assert.strictEqual(t.pulse, false); assert.strictEqual(t.spin, false);
+      assert.strictEqual(t.pulseSpd, 2); assert.strictEqual(t.spinSpd, 6);
+      var t2 = normLayer({ url: 'v', link: 'https://x.io', pulse: true, pulseSpd: 0.5, spin: true, spinSpd: 12 });
+      assert.strictEqual(t2.link, 'https://x.io'); assert.strictEqual(t2.pulse, true); assert.strictEqual(t2.pulseSpd, 0.5);
+      assert.strictEqual(t2.spin, true); assert.strictEqual(t2.spinSpd, 12);
+      assert.strictEqual(normLayer({ url: 'v', pulseSpd: 99 }).pulseSpd, 2);
+      console.log('devterm-compositor self-test: 19/19 OK');
     }
     return;
   }
@@ -87,14 +101,23 @@
       '#dtc-stage .dtc-wrap{position:absolute;inset:0;transform-origin:center center;}',
       '#dtc-stage img,#dtc-stage video{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;}',
       '#dtc-stage iframe{width:100%;height:100%;border:0;background:transparent;}',
-      // panel: neon-green terminal skin, draggable, above the stage
+      // panel: 70%-transparent dark GLASS (blur + a whisper of purple), neon-green ink, draggable
       '#dtc-panel{position:fixed;top:64px;left:14px;z-index:2147483646;display:none;flex-direction:column;gap:7px;',
-        'width:min(92vw,300px);max-height:74vh;overflow-y:auto;background:rgba(5,10,7,.95);',
-        'border:1px solid #39ff88;border-radius:10px;padding:10px;color:#b9ffd6;',
-        'font:12px/1.5 ui-monospace,Menlo,monospace;box-shadow:0 0 22px rgba(57,255,136,.3);}',
+        'width:min(92vw,300px);max-height:74vh;overflow-y:auto;background:rgba(14,8,22,.30);',
+        '-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);',
+        'border:1px solid rgba(57,255,136,.55);border-radius:12px;padding:10px;color:#b9ffd6;',
+        'font:12px/1.5 ui-monospace,Menlo,monospace;box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 22px rgba(120,80,255,.15),inset 0 0 30px rgba(120,80,255,.06);}',
       '#dtc-panel.dtc-show{display:flex;}',
       '#dtc-panel h4{margin:0;font-size:11px;letter-spacing:2px;color:#39ff88;display:flex;align-items:center;gap:7px;cursor:grab;}',
-      '#dtc-panel h4 .x{margin-left:auto;cursor:pointer;color:#2f8f57;font-weight:900;}',
+      '#dtc-panel h4 .mn,#dtc-panel h4 .x{cursor:pointer;color:#2f8f57;font-weight:900;padding:0 2px;}',
+      '#dtc-panel h4 .mn{margin-left:auto;}',
+      '#dtc-panel h4 .mn:hover,#dtc-panel h4 .x:hover{color:#39ff88;}',
+      '#dtc-panel.dtc-min{gap:0;}',
+      '#dtc-panel.dtc-min>*:not(h4){display:none!important;}',
+      // ☄ pulse + ↻ spin live on SEPARATE elements so they compose with place/scale
+      '@keyframes dtcPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}',
+      '@keyframes dtcSpin{from{transform:rotate(0);}to{transform:rotate(360deg);}}',
+      '#dtc-stage .dtc-anim{position:absolute;inset:0;transform-origin:center center;}',
       '#dtc-panel .dtc-add{display:flex;gap:6px;}',
       '#dtc-panel button{cursor:pointer;background:#0c1710;border:1px solid #1a7a44;color:#39ff88;border-radius:4px;',
         'padding:5px 8px;font:700 11px ui-monospace,monospace;}',
@@ -122,7 +145,7 @@
     var stage = document.createElement('div'); stage.id = 'dtc-stage'; document.body.appendChild(stage);
     var panel = document.createElement('div'); panel.id = 'dtc-panel';
     panel.innerHTML =
-      '<h4 id="dtc-grip">🎚 LAYER STACK <span style="font-weight:400;color:#2f8f57" id="dtc-n"></span><span class="x" title="close">✕</span></h4>' +
+      '<h4 id="dtc-grip">🎚 LAYER STACK <span style="font-weight:400;color:#2f8f57" id="dtc-n"></span><span class="mn" title="minimise">▁</span><span class="x" title="close">✕</span></h4>' +
       '<div class="dtc-add"><button id="dtc-up" title="image / video / gif">⇪ MEDIA</button><button id="dtc-web" title="embed a live site">🜃 WEB</button><button id="dtc-stagetog" title="show/hide the composite over the terminal">👁 STAGE</button><button id="dtc-wish" class="wish" title="wish an upgrade for the compositor">✦</button></div>' +
       '<div id="dtc-rows"></div>' +
       '<div class="dtc-foot"><span>same stack as</span><a href="/layers/" target="_blank">/layers/</a><span>· blends composite over the live terminal</span></div>';
@@ -168,11 +191,17 @@
     function applyTransform(d, l) {
       var w = d.querySelector('.dtc-wrap'); if (!w) return;
       w.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.scale + ')';
-      // pointer modes: web-interact lets clicks reach the page; move lets you grab the media.
-      // Both necessarily sit above the terminal while on — that's the trade, shown in the UI.
-      var interactive = (l.type === 'web' && l.interact) || l.move;
+      // ☄ pulse on the anim element, ↻ spin on the media itself — separate transform
+      // layers, so place/scale/pulse/spin all compose without fighting.
+      var a = d.querySelector('.dtc-anim');
+      if (a) a.style.animation = l.pulse ? ('dtcPulse ' + l.pulseSpd + 's ease-in-out infinite') : '';
+      var m = d.querySelector('img,video,iframe');
+      if (m) m.style.animation = l.spin ? ('dtcSpin ' + l.spinSpd + 's linear infinite') : '';
+      // pointer modes: interact = clicks reach the layer (web page, or the 🔗 link);
+      // move = grab it. Either sits above the terminal while on — that's the trade.
+      var interactive = l.interact || l.move;
       d.style.pointerEvents = interactive ? 'auto' : 'none';
-      d.style.cursor = l.move ? 'grab' : '';
+      d.style.cursor = l.move ? 'grab' : (l.interact && l.link ? 'pointer' : '');
     }
     function hookMove(d, l) {
       if (d._mvHooked) return; d._mvHooked = true;
@@ -190,6 +219,12 @@
         applyTransform(d, l);
       });
       d.addEventListener('pointerup', function () { if (!drag) return; drag = null; d.style.cursor = 'grab'; save(); });
+      // 🔗 open the layer's link in a SEPARATE window on click (not while placing, not for
+      // interactive web pages — those want the click themselves)
+      d.addEventListener('click', function () {
+        if (l.move || !l.interact || !l.link || l.type === 'web') return;
+        try { window.open(l.link, '_blank', 'noopener'); } catch (e) {}
+      });
     }
     function renderStage() {
       clearPP();
@@ -199,8 +234,9 @@
         d.style.zIndex = String(i + 1); d.style.opacity = String(l.opacity);
         d.style.mixBlendMode = l.blend; d.style.display = l.visible ? '' : 'none';
         var w = document.createElement('div'); w.className = 'dtc-wrap';
+        var a = document.createElement('div'); a.className = 'dtc-anim';
         var el = contentEl(l); if (l.type === 'video') el._lid = l.id;
-        w.appendChild(el); d.appendChild(w);
+        a.appendChild(el); w.appendChild(a); d.appendChild(w);
         stage.appendChild(d);
         applyTransform(d, l); hookMove(d, l);
       });
@@ -235,8 +271,15 @@
           '<select>' + BLENDS.map(function (b) { return '<option' + (b === l.blend ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select></div>';
       // per-type MEDIA PROPERTIES
       if (l.type === 'video') html += '<div class="r">' + tick('tk-audio', '🔊 sound', l.audio, 'autoplay WITH audio (your tick = the browser gesture it needs)') + tick('tk-loop', '∞ loop', l.loop, 'loop playback') + tick('tk-pp', '↔ pingpong', l.pingpong, 'bounce forward↔backward') + '</div>';
-      if (l.type === 'web') html += '<div class="r">' + tick('tk-int', '🖱 interact', l.interact, 'clicks reach the page (covers the terminal while on)') + '</div>';
-      if (l.type !== 'web') html += '<div class="r">' + tick('tk-move', '✋ place', l.move, 'grab the media on the stage and drag it') + '⤢<input type="range" class="sc" min="10" max="300" value="' + Math.round(l.scale * 100) + '" title="scale" /><span class="scv">' + Math.round(l.scale * 100) + '%</span></div>';
+      // EVERY layer: interact + place + scale (1%–300%)
+      html += '<div class="r">' + tick('tk-int', '🖱 interact', l.interact, l.type === 'web' ? 'clicks reach the page (covers the terminal while on)' : 'clickable — pair with a 🔗 link below') +
+        tick('tk-move', '✋ place', l.move, 'grab the layer on the stage and drag it') + '</div>';
+      html += '<div class="r">⤢<input type="range" class="sc" min="1" max="300" value="' + Math.round(l.scale * 100) + '" title="scale (1%–300%)" /><span class="scv">' + Math.round(l.scale * 100) + '%</span></div>';
+      // 🔗 open-in-separate-window link (media layers; web pages take their own clicks)
+      if (l.type !== 'web') html += '<div class="r">🔗<input type="text" class="lk" placeholder="paste a link — click layer opens it in a new window" value="' + String(l.link).replace(/"/g, '&quot;') + '" /></div>';
+      // ☄ pulse + ↻ spin, each with a speed slider
+      html += '<div class="r">' + tick('tk-pulse', '☄ pulse', l.pulse, 'breathing scale animation') + '<input type="range" class="pspd" min="2" max="100" value="' + Math.round(l.pulseSpd * 10) + '" title="pulse cycle ' + l.pulseSpd + 's" /></div>';
+      html += '<div class="r">' + tick('tk-spin', '↻ rotate', l.spin, 'continuous rotation') + '<input type="range" class="sspd" min="5" max="300" value="' + Math.round(l.spinSpd * 10) + '" title="rotation period ' + l.spinSpd + 's" /></div>';
       html += '<div class="r" style="justify-content:flex-end"><button class="up" title="raise">▲</button><button class="dn" title="lower">▼</button><button class="del" title="delete">✕</button></div>';
       d.innerHTML = html;
       d.querySelector('.eye').onclick = function () { l.visible = !l.visible; renderStack(); refreshStyles(); };
@@ -248,9 +291,14 @@
       if (q('.tk-audio')) q('.tk-audio').onchange = function () { l.audio = this.checked; refreshStyles(); save(); renderStack(); };
       if (q('.tk-loop')) q('.tk-loop').onchange = function () { l.loop = this.checked; refreshStyles(); save(); renderStack(); };
       if (q('.tk-pp')) q('.tk-pp').onchange = function () { l.pingpong = this.checked; refreshStyles(); save(); renderStack(); };
-      if (q('.tk-int')) q('.tk-int').onchange = function () { l.interact = this.checked; refreshStyles(); save(); renderStack(); toast(l.interact ? '🖱 web layer interactive — covers the terminal while on' : '🖱 back to visual-only'); };
+      if (q('.tk-int')) q('.tk-int').onchange = function () { l.interact = this.checked; refreshStyles(); save(); renderStack(); toast(l.interact ? '🖱 layer interactive — covers the terminal while on' : '🖱 back to visual-only'); };
       if (q('.tk-move')) q('.tk-move').onchange = function () { l.move = this.checked; refreshStyles(); save(); renderStack(); toast(l.move ? '✋ grab it on the stage' : '✋ placed'); };
       if (q('.sc')) { q('.sc').oninput = function () { l.scale = this.value / 100; q('.scv').textContent = this.value + '%'; refreshStyles(); }; q('.sc').onchange = save; }
+      if (q('.lk')) q('.lk').onchange = function () { l.link = this.value.trim().slice(0, 300); if (l.link && !/^https?:\/\//i.test(l.link)) l.link = 'https://' + l.link; this.value = l.link; refreshStyles(); save(); if (l.link && !l.interact) toast('🔗 saved — tick 🖱 interact to make it clickable'); };
+      if (q('.tk-pulse')) q('.tk-pulse').onchange = function () { l.pulse = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.pspd')) { q('.pspd').oninput = function () { l.pulseSpd = this.value / 10; this.title = 'pulse cycle ' + l.pulseSpd + 's'; refreshStyles(); }; q('.pspd').onchange = save; }
+      if (q('.tk-spin')) q('.tk-spin').onchange = function () { l.spin = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.sspd')) { q('.sspd').oninput = function () { l.spinSpd = this.value / 10; this.title = 'rotation period ' + l.spinSpd + 's'; refreshStyles(); }; q('.sspd').onchange = save; }
       d.querySelector('.up').onclick = function () { var j = moveIdx(layers.length, idx, 1); if (j !== idx) { layers.splice(idx, 1); layers.splice(j, 0, l); renderStack(); refreshStyles(); } };
       d.querySelector('.dn').onclick = function () { var j = moveIdx(layers.length, idx, -1); if (j !== idx) { layers.splice(idx, 1); layers.splice(j, 0, l); renderStack(); refreshStyles(); } };
       d.querySelector('.del').onclick = function () { layers.splice(idx, 1); renderStack(); renderStage(); };
@@ -299,6 +347,13 @@
       panel.classList.remove('dtc-show');
       try { localStorage.setItem('dtc_panel_hidden', '1'); } catch (e) {}   // stays closed until 🎚
     };
+    // ▁ minimise — collapse to just the header bar (remembers across reloads)
+    panel.querySelector('.mn').onclick = function () {
+      var min = panel.classList.toggle('dtc-min');
+      this.textContent = min ? '▔' : '▁';
+      try { localStorage.setItem('dtc_panel_min', min ? '1' : '0'); } catch (e) {}
+    };
+    try { if (localStorage.getItem('dtc_panel_min') === '1') { panel.classList.add('dtc-min'); panel.querySelector('.mn').textContent = '▔'; } } catch (e) {}
     // ✦ context wishlist — same origin-stamped contract as every other module
     document.getElementById('dtc-wish').onclick = function () {
       var t = prompt('✦ wish an upgrade for the compositor (' + layers.length + ' layers up):'); if (!t || !t.trim()) return;
