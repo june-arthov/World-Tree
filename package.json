@@ -18,6 +18,7 @@
     "framecheck": "node tools/framecheck.mjs",
     "uxcheck": "node tools/uxcheck.mjs",
     "usagecheck": "node tools/usagecheck.mjs",
+    "svcouncil": "node tools/svcouncil.mjs",
     "wishscan": "node tools/wishscan.mjs",
     "bridge-check": "node tools/bridge-check.cjs",
     "secretscan": "bash tools/secretscan.sh",
