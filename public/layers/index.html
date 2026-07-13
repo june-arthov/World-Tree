@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>▓ DEVTERM // COMPOSITOR</title>
+<style>
+  /* cyberpunk terminal — dark, neon green, monospace, alive */
+  :root{ --g:#39ff88; --gd:#1a7a44; --bg:#05070a; --panel:#0a0f14; --ink:#b9ffd6; }
+  *{box-sizing:border-box;margin:0;}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow:hidden;}
+  /* scanlines over everything, non-interactive */
+  body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:.06;
+    background:repeating-linear-gradient(0deg,transparent 0 2px,#0f0 2px 3px);}
+  #top{position:fixed;top:0;left:0;right:0;height:44px;z-index:50;display:flex;align-items:center;gap:10px;padding:0 14px;
+    background:linear-gradient(180deg,rgba(10,15,20,.97),rgba(10,15,20,.88));border-bottom:1px solid var(--gd);}
+  #top h1{font-size:13px;letter-spacing:3px;color:var(--g);text-shadow:0 0 8px rgba(57,255,136,.7);font-weight:700;}
+  #top .sp{flex:1;}
+  button{cursor:pointer;background:#0c1710;border:1px solid var(--gd);color:var(--g);border-radius:4px;
+    padding:6px 12px;font:700 12px ui-monospace,monospace;letter-spacing:1px;transition:box-shadow .15s,background .15s;}
+  button:hover{box-shadow:0 0 12px rgba(57,255,136,.5);background:#102518;}
+  button:active{transform:translateY(1px);}
+  #stage{position:fixed;inset:44px 300px 24px 0;background:#000;overflow:hidden;}
+  #stage .layer{position:absolute;inset:0;}
+  #stage .layer img,#stage .layer video{width:100%;height:100%;object-fit:contain;display:block;}
+  #stage .layer iframe{width:100%;height:100%;border:0;background:#000;}
+  #stage .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#1f5c38;}
+  #stage .empty b{color:var(--g);letter-spacing:2px;}
+  /* layer stack */
+  #stack{position:fixed;top:44px;right:0;bottom:24px;width:300px;z-index:40;overflow-y:auto;
+    background:var(--panel);border-left:1px solid var(--gd);padding:10px;}
+  #stack h2{font-size:10px;letter-spacing:2px;color:#57c98a;margin:2px 0 8px;text-transform:uppercase;}
+  .lrow{border:1px solid #16351f;border-radius:6px;padding:8px;margin-bottom:8px;background:#07110b;}
+  .lrow.off{opacity:.45;}
+  .lrow .r1{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+  .lrow .eye{width:26px;text-align:center;}
+  .lrow input[type=text]{flex:1;min-width:0;background:#050d08;border:1px solid #16351f;border-radius:4px;color:var(--ink);
+    font:12px ui-monospace,monospace;padding:4px 7px;}
+  .lrow .tag{font-size:9px;color:#57c98a;border:1px solid #16351f;border-radius:3px;padding:1px 5px;}
+  .lrow .r2{display:flex;align-items:center;gap:6px;font-size:10px;color:#57c98a;}
+  .lrow input[type=range]{flex:1;accent-color:var(--g);height:14px;}
+  .lrow select{background:#050d08;border:1px solid #16351f;border-radius:4px;color:var(--ink);font:11px ui-monospace,monospace;padding:3px;}
+  .lrow .mini{padding:3px 7px;font-size:11px;min-width:26px;}
+  .lrow .del{border-color:#5c1f2e;color:#ff6d8a;}
+  .lrow .del:hover{box-shadow:0 0 10px rgba(255,109,138,.5);}
+  #bottom{position:fixed;left:0;right:300px;bottom:0;height:24px;z-index:40;display:flex;align-items:center;gap:14px;padding:0 12px;
+    background:var(--panel);border-top:1px solid var(--gd);font-size:10px;color:#2f8f57;letter-spacing:1px;}
+  #toast{position:fixed;bottom:36px;left:36%;transform:translateX(-50%);z-index:60;background:#07110b;border:1px solid var(--g);
+    color:var(--ink);padding:8px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;box-shadow:0 0 18px rgba(57,255,136,.35);}
+  #toast.show{opacity:1;}
+  /* web-url modal */
+  #urlbox{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.7);}
+  #urlbox.show{display:flex;}
+  #urlbox .card{background:var(--panel);border:1px solid var(--g);border-radius:8px;padding:18px;width:min(92vw,460px);box-shadow:0 0 30px rgba(57,255,136,.3);}
+  #urlbox h3{font-size:12px;letter-spacing:2px;color:var(--g);margin-bottom:10px;}
+  #urlbox input{width:100%;background:#050d08;border:1px solid var(--gd);border-radius:5px;color:var(--ink);font:13px ui-monospace,monospace;padding:9px;margin-bottom:6px;}
+  #urlbox .note{font-size:10px;color:#2f8f57;margin-bottom:10px;}
+  #urlbox .row{display:flex;gap:8px;justify-content:flex-end;}
+</style>
+</head>
+<body>
+<div id="top">
+  <h1>▓ DEVTERM // COMPOSITOR</h1>
+  <span style="font-size:10px;color:#2f8f57">everything is a layer</span>
+  <div class="sp"></div>
+  <button id="b-upload" title="image / video / gif → a new media layer">⇪ UPLOAD MEDIA</button>
+  <button id="b-web" title="embed a live website as a layer">🜃 ADD WEB LAYER</button>
+  <button id="b-clear" title="remove every layer">✕ CLEAR</button>
+</div>
+<div id="stage"><div class="empty"><b>[ CANVAS ]</b><span>⇪ upload media or 🜃 add a web layer — blend them like OBS</span></div></div>
+<div id="stack"><h2>LAYER STACK · top = front</h2><div id="rows"></div></div>
+<div id="bottom"><span id="stat">0 layers</span><span>·</span><span>blend: normal / multiply / screen / overlay / difference</span><span>·</span><span>state autosaves</span></div>
+<div id="toast"></div>
+<div id="urlbox"><div class="card">
+  <h3>🜃 ADD WEB LAYER</h3>
+  <input id="urlin" placeholder="https://example.com  (or a stream/embed URL)" autocomplete="off" spellcheck="false" />
+  <div class="note">note: some sites refuse to be framed (X-Frame-Options) — embeds/streams and most tools work.</div>
+  <div class="row"><button id="url-cancel">cancel</button><button id="url-ok">EMBED ▸</button></div>
+</div></div>
+
+<script>
+(function(){
+  'use strict';
+  var BLENDS=['normal','multiply','screen','overlay','difference'];
+  var LS='devterm_compositor_v1';
+  var layers=[];   // bottom→top: {id,name,type:'image'|'video'|'web',url,opacity,blend,visible}
+  var seq=0;
+  function $(id){return document.getElementById(id);}
+  var toastT; function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('show');},2400);}
+
+  function save(){ try{ localStorage.setItem(LS, JSON.stringify(layers)); }catch(e){} }
+  function load(){ try{ var j=JSON.parse(localStorage.getItem(LS)||'[]'); if(Array.isArray(j)) layers=j.filter(function(l){return l&&l.url;}); seq=layers.length; }catch(e){} }
+
+  function contentEl(l){
+    if(l.type==='image'){ var i=document.createElement('img'); i.src=l.url; i.alt=l.name; return i; }
+    if(l.type==='video'){ var v=document.createElement('video'); v.src=l.url; v.autoplay=true; v.loop=true; v.muted=true; v.playsInline=true; return v; }
+    var f=document.createElement('iframe'); f.src=l.url; f.sandbox='allow-scripts allow-same-origin allow-forms allow-presentation'; f.loading='lazy'; return f;
+  }
+
+  function renderStage(){
+    var st=$('stage'); st.innerHTML='';
+    if(!layers.length){ st.innerHTML='<div class="empty"><b>[ CANVAS ]</b><span>⇪ upload media or 🜃 add a web layer — blend them like OBS</span></div>'; return; }
+    layers.forEach(function(l,i){
+      var d=document.createElement('div'); d.className='layer'; d.dataset.id=l.id;
+      d.style.zIndex=String(i+1);
+      d.style.opacity=String(l.opacity);
+      d.style.mixBlendMode=l.blend;
+      d.style.display=l.visible?'':'none';
+      d.appendChild(contentEl(l));
+      st.appendChild(d);
+    });
+  }
+  // light-touch updates (no iframe/video reload) for opacity/blend/visibility changes
+  function refreshStyles(){
+    var st=$('stage');
+    layers.forEach(function(l,i){
+      var d=st.querySelector('.layer[data-id="'+l.id+'"]'); if(!d) return;
+      d.style.zIndex=String(i+1); d.style.opacity=String(l.opacity);
+      d.style.mixBlendMode=l.blend; d.style.display=l.visible?'':'none';
+    });
+  }
+
+  function renderStack(){
+    var rows=$('rows'); rows.innerHTML='';
+    // stack shows TOP layer first (like Photoshop)
+    for(var i=layers.length-1;i>=0;i--) rows.appendChild(row(layers[i], i));
+    $('stat').textContent=layers.length+' layer'+(layers.length===1?'':'s');
+    save();
+  }
+  function row(l, idx){
+    var d=document.createElement('div'); d.className='lrow'+(l.visible?'':' off');
+    var tag={image:'IMG',video:'VID',web:'WEB'}[l.type]||'?';
+    d.innerHTML=
+      '<div class="r1">'+
+        '<button class="mini eye" title="visibility">'+(l.visible?'👁':'—')+'</button>'+
+        '<input type="text" value="'+String(l.name).replace(/"/g,'&quot;')+'" title="layer name" />'+
+        '<span class="tag">'+tag+'</span>'+
+      '</div>'+
+      '<div class="r2">'+
+        'α<input type="range" min="0" max="100" value="'+Math.round(l.opacity*100)+'" title="opacity" />'+
+        '<select title="blend mode">'+BLENDS.map(function(b){return '<option'+(b===l.blend?' selected':'')+'>'+b+'</option>';}).join('')+'</select>'+
+      '</div>'+
+      '<div class="r2" style="margin-top:6px;justify-content:flex-end">'+
+        '<button class="mini up" title="raise">▲</button>'+
+        '<button class="mini dn" title="lower">▼</button>'+
+        '<button class="mini del" title="delete">✕</button>'+
+      '</div>';
+    d.querySelector('.eye').onclick=function(){ l.visible=!l.visible; renderStack(); refreshStyles(); };
+    d.querySelector('input[type=text]').onchange=function(){ l.name=this.value.slice(0,40); save(); };
+    d.querySelector('input[type=range]').oninput=function(){ l.opacity=this.value/100; refreshStyles(); };
+    d.querySelector('input[type=range]').onchange=save;
+    d.querySelector('select').onchange=function(){ l.blend=this.value; refreshStyles(); save(); };
+    d.querySelector('.up').onclick=function(){ if(idx<layers.length-1){ layers.splice(idx,1); layers.splice(idx+1,0,l); renderStack(); refreshStyles(); } };
+    d.querySelector('.dn').onclick=function(){ if(idx>0){ layers.splice(idx,1); layers.splice(idx-1,0,l); renderStack(); refreshStyles(); } };
+    d.querySelector('.del').onclick=function(){ layers.splice(idx,1); renderStack(); renderStage(); };
+    return d;
+  }
+
+  function addLayer(type,url,name){
+    layers.push({ id:'L'+(++seq)+'-'+Date.now()%1e5, name:name||type+' '+seq, type:type, url:url, opacity:1, blend:'normal', visible:true });
+    renderStack(); renderStage();
+    toast('+ layer: '+(name||type));
+  }
+  window.__compositor={ addLayer:addLayer, layers:function(){return layers;}, refresh:refreshStyles };  // verify/debug hook
+
+  // ⇪ upload → /api/public/upload (persistent /uploads URL — survives reloads, shareable)
+  $('b-upload').onclick=function(){
+    var inp=document.createElement('input'); inp.type='file'; inp.accept='image/*,video/*,.gif';
+    inp.onchange=function(){
+      var f=inp.files&&inp.files[0]; if(!f) return;
+      if(f.size>80*1024*1024){ toast('too big (max 80MB)'); return; }
+      toast('uploading '+f.name+'…');
+      var r=new FileReader();
+      r.onload=function(){
+        var b64=String(r.result).split(',')[1];
+        fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type,dataBase64:b64})})
+          .then(function(x){return x.json();})
+          .then(function(j){ if(j&&j.url){ addLayer(/^video\//.test(f.type)?'video':'image', j.url, f.name.slice(0,32)); } else toast('upload failed: '+((j&&j.error)||'?')); })
+          .catch(function(){ toast('upload error'); });
+      };
+      r.readAsDataURL(f);
+    };
+    inp.click();
+  };
+
+  // 🜃 web layer
+  $('b-web').onclick=function(){ $('urlbox').classList.add('show'); $('urlin').focus(); };
+  $('url-cancel').onclick=function(){ $('urlbox').classList.remove('show'); };
+  function addWeb(){
+    var u=($('urlin').value||'').trim(); if(!u) return;
+    if(!/^https?:\/\//i.test(u)) u='https://'+u;
+    try{ new URL(u); }catch(e){ toast('not a valid URL'); return; }
+    $('urlbox').classList.remove('show'); $('urlin').value='';
+    addLayer('web', u, u.replace(/^https?:\/\//,'').slice(0,32));
+  }
+  $('url-ok').onclick=addWeb;
+  $('urlin').addEventListener('keydown',function(e){ if(e.key==='Enter') addWeb(); });
+
+  $('b-clear').onclick=function(){ if(!layers.length) return; if(!confirm('remove all '+layers.length+' layers?')) return; layers=[]; renderStack(); renderStage(); };
+
+  load(); renderStack(); renderStage();
+  if(layers.length) toast('restored '+layers.length+' layer(s)');
+})();
+</script>
+</body>
+</html>
