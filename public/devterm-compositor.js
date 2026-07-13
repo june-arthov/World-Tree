@@ -89,6 +89,10 @@
 
   ready(function () {
     var layers = [];
+    // one-time stack wipe (2026-07-13): earlier-made layers caused hover jitter (full-viewport
+    // pulse/spin over the live terminal). Master asked to delete the loaded layers — every
+    // client starts clean once, then composes fresh. Remove this block after a few days.
+    try { if (localStorage.getItem('dtc_wipe_v1') !== '1') { localStorage.removeItem(LS); localStorage.removeItem('dtc_stage_on'); localStorage.setItem('dtc_wipe_v1', '1'); } } catch (e) {}
     function load() { try { var j = JSON.parse(localStorage.getItem(LS) || '[]'); layers = (Array.isArray(j) ? j : []).map(normLayer).filter(Boolean); } catch (e) { layers = []; } }
     function save() { try { localStorage.setItem(LS, JSON.stringify(layers)); } catch (e) {} }
 
@@ -103,8 +107,10 @@
       '#dtc-stage iframe{width:100%;height:100%;border:0;background:transparent;}',
       // panel: 70%-transparent dark GLASS (blur + a whisper of purple), neon-green ink, draggable
       '#dtc-panel{position:fixed;top:64px;left:14px;z-index:2147483646;display:none;flex-direction:column;gap:7px;',
-        'width:min(92vw,300px);max-height:74vh;overflow-y:auto;background:rgba(14,8,22,.30);',
-        '-webkit-backdrop-filter:blur(14px) saturate(1.25);backdrop-filter:blur(14px) saturate(1.25);',
+        'width:min(92vw,300px);max-height:74vh;overflow-y:auto;background:rgba(14,8,22,.42);',
+        // blur 8px (was 14): backdrop blur over a constantly-redrawing xterm recomputes every
+        // frame — the hover jitter. Lighter blur + slightly deeper tint keeps the glass look cheap.
+        '-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);',
         'border:1px solid rgba(57,255,136,.55);border-radius:12px;padding:10px;color:#b9ffd6;',
         'font:12px/1.5 ui-monospace,Menlo,monospace;box-shadow:0 8px 30px rgba(0,0,0,.45),0 0 22px rgba(120,80,255,.15),inset 0 0 30px rgba(120,80,255,.06);}',
       '#dtc-panel.dtc-show{display:flex;}',
@@ -117,7 +123,9 @@
       // ☄ pulse + ↻ spin live on SEPARATE elements so they compose with place/scale
       '@keyframes dtcPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}',
       '@keyframes dtcSpin{from{transform:rotate(0);}to{transform:rotate(360deg);}}',
-      '#dtc-stage .dtc-anim{position:absolute;inset:0;transform-origin:center center;}',
+      // will-change promotes the animated bits to their own GPU layers → no repaint jitter
+      '#dtc-stage .dtc-anim{position:absolute;inset:0;transform-origin:center center;will-change:transform;}',
+      '#dtc-stage img,#dtc-stage video,#dtc-stage iframe{will-change:transform;}',
       '#dtc-panel .dtc-add{display:flex;gap:6px;}',
       '#dtc-panel button{cursor:pointer;background:#0c1710;border:1px solid #1a7a44;color:#39ff88;border-radius:4px;',
         'padding:5px 8px;font:700 11px ui-monospace,monospace;}',
