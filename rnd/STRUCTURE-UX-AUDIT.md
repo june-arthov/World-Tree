@@ -169,7 +169,15 @@ live duplicate groups **8 → 0** (shim E); floating panels get ONE registry (un
    safe unit is the whole tier. `src`→`data-exp-src` + one loader; reversible. In-room load **118→55**,
    panels **~84→42**. Real-browser proof: flag-off vs flag-on(?exp=1) → **0 new errors** (13 fewer,
    actually — the tier spewed CSP/CORS spam). portal-transition-fix kept loading (live fix).
-3. ⏳ UX2 — shim the 8 duplicate groups (E) to their survivor's API. *Merlin-shared, needs care.*
+3. 🔄 UX2 — consolidate the duplicate groups. **Perf + Floor already resolved by step-2 gating**
+   (1 live each). **Cameras + Menu-bars: safe subset DONE [d8e5884]** — an architecture scan showed
+   most "duplicates" aren't rivals, so: GATED cam-switcher (abandoned debug, hijacks OrbitControls +
+   auto FOV-test, no consumers) + menu-bar-clean (superseded by galactic-topbar, consumer null-guards);
+   FIXED galactic-topbar to stop hiding the live #room-hud-bar (tug-of-war flicker). KEPT
+   camera-transitions/scene-transitions/mode-system (real consumers, not dupes). **Remaining UX2:**
+   hudl-master camera/render shim (has live `_hudl` dependents — delegate its FOV/render hook to the
+   survivor + eevee; needs live-room camera test), and the panel-frameworks group
+   (panel-factory vs jelly-panels vs room-dock).
 4. ⏳ UX3 — unite FORGE_PANELS→ScapeShell (F). The structural payoff, most care.
    *(Follow-up: classify the ~12 borderline "other/lore" modules left loading; maybe an in-room
    experimental on/off toggle so users opt in without editing the URL.)*
