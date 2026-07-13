@@ -24,7 +24,7 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     // images/video/audio + glTF models (Dream Seeds carry a composed .glb by reference — plan 30 A).
     // GLB/glTF is inert data served statically (parsed client-side by GLTFLoader), not executable.
     const kind = /^(image|video|audio)\//.test(mime || '') ? String(mime).split('/')[0]
-      : (/^model\/gltf/.test(mime || '') || /\.(glb|gltf)$/i.test(name || '')) ? 'model'
+      : (/^model\/gltf/.test(mime || '') || /\.(glb|gltf|fbx|obj|usdz)$/i.test(name || '')) ? 'model'
       : (/\.(hdr|exr)$/i.test(name || '')) ? 'image' : null;   // HDRI equirect env maps (mime is often octet-stream)
     if (!kind) return res.status(415).json({ error: 'images, video, audio, glTF models, or HDRI (.hdr/.exr) only' });
     // prefer the real file extension; fall back to the mime subtype
@@ -38,6 +38,39 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
       fs.writeFileSync(path.join(UPLOADS_DIR, safe), buf);
       res.json({ success: true, filename: safe, url: '/uploads/' + safe, size: buf.length, kind });
     } catch (e) { res.status(500).json({ error: 'write failed' }); }
+  });
+
+  // ═══ 🎚 COMPOSITOR auto-save (2026-07-13) — the shared composition, consistent for every user.
+  // Phone localStorage proved flaky (private-mode eviction lost master's layers on refresh), so the
+  // devterm/-layers compositor auto-saves its layer stack HERE. ONE shared comp v1: everyone who opens
+  // the devterm sees the same composition (the OBS-for-the-team). Bounded + validated: layers only,
+  // known fields, 60 layers / 128KB max, atomic write. Auth-excluded via /api/public (same lane as boop).
+  const COMP_FILE = path.join(WORKSPACE_DIR, 'compositor.json');
+  const COMP_FIELDS = ['id', 'name', 'type', 'url', 'opacity', 'blend', 'visible', 'audio', 'loop',
+    'pingpong', 'interact', 'move', 'x', 'y', 'scale', 'link', 'pulse', 'pulseSpd', 'spin', 'spinSpd', 'boxed'];
+  app.get('/api/public/compositor', (req, res) => {
+    try {
+      if (!fs.existsSync(COMP_FILE)) return res.json({ layers: [], rev: 0 });
+      res.json(JSON.parse(fs.readFileSync(COMP_FILE, 'utf8')));
+    } catch (e) { res.json({ layers: [], rev: 0 }); }
+  });
+  app.post('/api/public/compositor', maxBodySize(160 * 1024), uploadLimiter, (req, res) => {
+    const b = req.body || {};
+    if (!Array.isArray(b.layers)) return res.status(400).json({ error: 'layers[] required' });
+    if (b.layers.length > 60) return res.status(413).json({ error: 'max 60 layers' });
+    const clean = b.layers.map(l => {
+      if (!l || typeof l.url !== 'string' || !l.url || l.url.length > 500) return null;
+      const o = {};
+      COMP_FIELDS.forEach(k => { if (l[k] !== undefined) o[k] = (typeof l[k] === 'string') ? String(l[k]).slice(0, 500) : l[k]; });
+      return o;
+    }).filter(Boolean);
+    const doc = { layers: clean, rev: Date.now(), by: String(b.by || 'dreamer').slice(0, 40), time: new Date().toISOString() };
+    try {
+      const json = JSON.stringify(doc);
+      if (json.length > 128 * 1024) return res.status(413).json({ error: 'composition too large (128KB)' });
+      fs.writeFileSync(COMP_FILE + '.tmp', json); fs.renameSync(COMP_FILE + '.tmp', COMP_FILE); // atomic
+      res.json({ success: true, rev: doc.rev, layers: clean.length });
+    } catch (e) { res.status(500).json({ error: 'save failed' }); }
   });
 
   // Our Library (plan 63 E16): list the tribe's own uploaded AUDIO — loop seeds, mixes, tracks.

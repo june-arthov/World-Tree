@@ -91,13 +91,38 @@
   function ready(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
 
   ready(function () {
-    var layers = [];
-    // one-time stack wipe (2026-07-13): earlier-made layers caused hover jitter (full-viewport
-    // pulse/spin over the live terminal). Master asked to delete the loaded layers — every
-    // client starts clean once, then composes fresh. Remove this block after a few days.
-    try { if (localStorage.getItem('dtc_wipe_v1') !== '1') { localStorage.removeItem(LS); localStorage.removeItem('dtc_stage_on'); localStorage.setItem('dtc_wipe_v1', '1'); } } catch (e) {}
+    var layers = [], _rev = 0, _saveT = null;
+    // one-time stack wipe (2026-07-13, jitter cleanup). SAFETY ORDER: set the flag FIRST —
+    // in storage-hostile browsers (private mode) setItem throws, and the old order (remove →
+    // set) then wiped on EVERY refresh. That was master's "layers gone on refresh."
+    try { if (localStorage.getItem('dtc_wipe_v1') !== '1') { localStorage.setItem('dtc_wipe_v1', '1'); localStorage.removeItem(LS); localStorage.removeItem('dtc_stage_on'); } } catch (e) {}
     function load() { try { var j = JSON.parse(localStorage.getItem(LS) || '[]'); layers = (Array.isArray(j) ? j : []).map(normLayer).filter(Boolean); } catch (e) { layers = []; } }
-    function save() { try { localStorage.setItem(LS, JSON.stringify(layers)); } catch (e) {} }
+    var MYNAME = (function () { try { return localStorage.getItem('ff_name') || 'dreamer'; } catch (e) { return 'dreamer'; } })();
+    // AUTO-SAVE (2026-07-13): the composition lives on the SERVER — one shared comp, consistent
+    // for every user, immune to phone-storage eviction. localStorage stays as offline cache.
+    function serverSave() {
+      clearTimeout(_saveT);
+      _saveT = setTimeout(function () {
+        fetch('/api/public/compositor', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ layers: layers, by: MYNAME }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j && j.rev) _rev = j.rev; })
+          .catch(function () {});
+      }, 1500);   // debounced — sliders don't spam the server
+    }
+    function serverLoad(apply) {
+      return fetch('/api/public/compositor', { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !Array.isArray(j.layers)) return false;
+          if (j.rev && j.rev !== _rev) {
+            _rev = j.rev;
+            if (apply) { layers = j.layers.map(normLayer).filter(Boolean); return true; }
+          }
+          return false;
+        }).catch(function () { return false; });
+    }
+    var _adopting = false;   // guard: adopting a remote comp must NOT re-save it (2-client ping-pong storm)
+    function save() { if (_adopting) return; try { localStorage.setItem(LS, JSON.stringify(layers)); } catch (e) {} serverSave(); }
 
     var css = document.createElement('style');
     css.textContent = [
@@ -437,9 +462,19 @@
     // drag the panel by its header (shared helper from devterm-mobile if present)
     if (root.__dtDrag) { try { root.__dtDrag(panel, panel.querySelector('#dtc-grip'), 'dtc_panel_pos'); } catch (e) {} }
 
-    // boot: restore stack + stage state (stage only auto-shows if it was on before).
-    // The module is OUT by default — panel opens on load unless the dreamer ✕'d it before.
+    // boot: local cache first (instant + offline), then the SERVER composition wins (the
+    // shared comp every user sees). Then poll — teammates' edits arrive live.
     load(); renderStage();
+    function adopt(note) {
+      _adopting = true;
+      try { renderStack(); renderStage(); try { localStorage.setItem(LS, JSON.stringify(layers)); } catch (e) {} } finally { _adopting = false; }
+      if (layers.length) stage.classList.add('on');
+      if (note) toast('🎚 composition updated (' + layers.length + ' layers)');
+    }
+    serverLoad(true).then(function (adopted) { if (adopted) adopt(false); });
+    setInterval(function () {
+      serverLoad(true).then(function (adopted) { if (adopted) adopt(true); });
+    }, 9000);
     try { if (localStorage.getItem('dtc_stage_on') === '1' && layers.length) stage.classList.add('on'); } catch (e) {}
     try { if (localStorage.getItem('dtc_panel_hidden') !== '1') { renderStack(); panel.classList.add('dtc-show'); } } catch (e) {}
 
