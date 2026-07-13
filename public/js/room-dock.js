@@ -26,7 +26,7 @@
     { label: 'BUILD',  ids: ['ai-build-btn', 'edit-mode-toggle', 'in-room-edit-btn', 'floor-btn', 'terrain-btn', 'organize-btn', 'layout-btn', 'tree-btn'] },
     { label: 'SCENE',  ids: ['inspector-btn', 'visual-settings-btn', 'sky-btn', 'spring-btn', 'room-export-btn', 'scape-export-btn', 'timeline-toggle-btn', 'history-btn', 'crystal-portal-btn', 'eevee-btn'] },
     { label: 'SOCIAL', ids: ['coms-btn', 'voice-btn', 'room-share-btn', 'bot-props-btn', 'achieve-btn', 'inv-btn', 'social-btn'] },
-    { label: 'AI',     ids: ['deepai-btn', 'ralph-btn', 'dreamfield-btn', 'dreamseed-btn', 'axiohm-btn', 'library-btn', 'grants-btn'] },
+    { label: 'AI',     ids: ['deepai-btn', 'percy-shot-btn', 'ralph-btn', 'dreamfield-btn', 'dreamseed-btn', 'axiohm-btn', 'library-btn', 'grants-btn'] },
     { label: 'SYSTEM', ids: ['perf-btn', 'morton-btn', 'crdt-btn', 'webgpu-btn', 'heven-btn', 'tau-btn', 'cloud-btn', 'df-btn', 'ui-mode-toggle', 'mode-btn', 'hud-term-btn', 'splat-wish-btn', 'myscape-upload-btn', 'gt-dingdong-btn'] }
   ];
 

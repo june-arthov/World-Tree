@@ -453,6 +453,76 @@
     document.body.appendChild(btn);
   }
 
+  // ═══════════════════════════════════════════
+  //  🐝 PERCY'S EYE (P3, 2026-07-13) — "Percy, look at this": capture the live room
+  //  frame → archive to /api/forge/percy-shot → vision-audit via /api/forge/ai
+  //  (persona:percy) → file WISH: lines to /api/wishlist. If the vision lane is down
+  //  (no credits/key), falls back to asking YOU for the observation — the shot is
+  //  archived either way, so context is never lost. In-app half of tools/percy-eye.mjs.
+  // ═══════════════════════════════════════════
+  function notifyPercy(msg) {
+    if (window.showNotification) { try { showNotification('🐝 Percy', msg); return; } catch (e) {} }
+    console.log('[percy-eye] ' + msg);
+  }
+  function addPercyEyeButton() {
+    if (document.getElementById('percy-shot-btn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'percy-shot-btn';
+    btn.textContent = '🐝 Percy👁';
+    btn.title = 'Percy, look at this — snapshot the room, audit it, wish the upgrades';
+    btn.style.cssText =
+      'position:fixed;top:130px;right:190px;background:rgba(245,190,79,0.12);border:1px solid rgba(245,190,79,0.35);color:#F5BE4F;' +
+      'border-radius:6px;padding:5px 12px;cursor:pointer;font-size:9px;font-family:monospace;z-index:99996;';
+    btn.onclick = percyLook;
+    document.body.appendChild(btn);
+  }
+  function percyLook() {
+    var R = window.builderRenderer, S = window.builderScene, C = window.builderCamera;
+    if (!R || !S || !C) { notifyPercy('enter a room first — nothing to see yet'); return; }
+    var dataUrl = null;
+    try { R.render(S, C); dataUrl = R.domElement.toDataURL('image/jpeg', 0.7); } catch (e) {}
+    if (!dataUrl || dataUrl.length < 2000) { notifyPercy('could not read the frame (blank canvas)'); return; }
+    notifyPercy('looking…');
+    // 1) archive the shot (works with no LLM at all)
+    fetch('/api/forge/percy-shot', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dataUrl: dataUrl, note: 'percy-eye P3 · ' + (window.currentRoomSlug || 'room') }) })
+      .then(function (r) { return r.json(); })
+      .then(function (shot) {
+        var where = (shot && shot.url) || '';
+        // 2) vision audit (graceful when the lane is down)
+        return fetch('/api/forge/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ persona: 'percy', imageType: 'jpeg', image: dataUrl.split(',')[1],
+            prompt: 'TASTE this live room frame as a designer. Output ONLY up to 3 lines, each starting exactly "WISH: " — one concise buildable UX/visual upgrade each (<140 chars). No other prose.' }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var reply = String((j && j.reply) || '');
+            var wishes = reply.split('\n').map(function (l) { return l.trim(); })
+              .filter(function (l) { return /^WISH:/i.test(l); })
+              .map(function (l) { return l.replace(/^WISH:\s*/i, '').slice(0, 140); }).slice(0, 3);
+            if (!wishes.length) {
+              // vision down (credits/key) or nothing seen → ask the human eye instead
+              var manual = prompt('🐝 Percy archived the shot' + (where ? ' (' + where + ')' : '') + ' but her vision lane is quiet.\nWhat should improve here? (leave empty to skip)');
+              if (manual && manual.trim()) wishes = [manual.trim().slice(0, 140)];
+            }
+            var filed = 0;
+            var chain = Promise.resolve();
+            wishes.forEach(function (w) {
+              chain = chain.then(function () {
+                return fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ agent: 'percy', text: w, priority: 2, source: 'percy-eye-p3',
+                    tags: ['percy-eye', 'scape:' + (window.currentRoomSlug || 'room')],
+                    context: { origin: 'percy-eye-p3', scape: window.currentRoomSlug || 'room', by: 'percy', why: 'in-room look', where: where, route: 'council' } }) })
+                  .then(function (r) { if (r.ok) filed++; });
+              });
+            });
+            return chain.then(function () {
+              notifyPercy(filed ? ('✦ ' + filed + ' wish(es) on the tree' + (where ? ' · shot archived' : '')) : ('shot archived' + (where ? ' → ' + where : '') + ' — no wishes this look'));
+            });
+          });
+      })
+      .catch(function () { notifyPercy('the hive is unreachable'); });
+  }
+
   function toggleDeepAIPanel() {
     var existing = document.getElementById('deepai-panel');
     if (existing) { existing.remove(); return; }
@@ -509,9 +579,10 @@
   DreamseedEvolution.init();
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function() { setTimeout(addDeepAIButton, 5500); });
+    document.addEventListener('DOMContentLoaded', function() { setTimeout(addDeepAIButton, 5500); setTimeout(addPercyEyeButton, 5600); });
   } else {
     setTimeout(addDeepAIButton, 4500);
+    setTimeout(addPercyEyeButton, 4600);
   }
 
   window.LLMBridge = LLMBridge;
