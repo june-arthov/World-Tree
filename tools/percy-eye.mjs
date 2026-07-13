@@ -18,8 +18,15 @@
  *   node tools/percy-eye.mjs [scape...]           # dry-run: screenshot + analyse, PRINT wishes
  *   node tools/percy-eye.mjs forge loom --wish     # actually file the wishes
  *   node tools/percy-eye.mjs forge --wish --max 2  # cap wishes per scape (default 3)
+ *   node tools/percy-eye.mjs forge loom --round r7 --wish   # tag the sweep as build round "r7"
  *   node tools/percy-eye.mjs --shot                # also archive the frame to the percy-shots gallery
  *   BASE=http://127.0.0.1:3000 node tools/percy-eye.mjs   # override target origin
+ *
+ * VISION PROVIDER: by default vision runs server-side via /api/forge/ai (Anthropic). To run it
+ * SOVEREIGN (freed from the Anthropic account, e.g. when its credits are out), set a funded
+ * OpenAI-compatible vision model:
+ *   LLM_VISION_KEY=sk-...  LLM_VISION_MODEL=google/gemini-2.0-flash-001  \
+ *   [LLM_VISION_BASE_URL=https://openrouter.ai/api/v1]  node tools/percy-eye.mjs forge --wish
  */
 import puppeteer from 'puppeteer-core';
 import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
@@ -30,8 +37,20 @@ const FILE = argv.includes('--wish');            // default = dry-run
 const SHOT = argv.includes('--shot');            // also archive the frame
 const maxI = argv.indexOf('--max');
 const MAX = maxI >= 0 ? Math.max(1, parseInt(argv[maxI + 1], 10) || 3) : 3;
-const scapes = argv.filter((a, i) => !a.startsWith('--') && !(maxI >= 0 && i === maxI + 1));
+const roundI = argv.indexOf('--round');          // P2: tag this sweep so wishes group into a build round
+const ROUND = roundI >= 0 ? String(argv[roundI + 1] || '').slice(0, 40) : new Date().toISOString().slice(0, 10);
+const valArg = i => (maxI >= 0 && i === maxI + 1) || (roundI >= 0 && i === roundI + 1);
+const scapes = argv.filter((a, i) => !a.startsWith('--') && !valArg(i));
 if (!scapes.length) scapes.push('forge');        // a rich public scape by default
+
+// VISION PROVIDER (P-sovereign): prefer any funded OpenAI-compatible vision model if LLM_VISION_KEY is
+// set — this frees Percy's eye from the (currently credit-exhausted) Anthropic account. Point it at
+// OpenRouter, OpenAI, a local vLLM, anything that speaks /chat/completions with image_url content:
+//   LLM_VISION_KEY=...  LLM_VISION_MODEL=google/gemini-2.0-flash-001  [LLM_VISION_BASE_URL=https://openrouter.ai/api/v1]
+// With no vision key set, it falls back to the server's Anthropic lane via /api/forge/ai (unchanged).
+const VKEY = process.env.LLM_VISION_KEY || '';
+const VBASE = (process.env.LLM_VISION_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '');
+const VMODEL = process.env.LLM_VISION_MODEL || 'google/gemini-2.0-flash-001';
 
 function auditPrompt(scape) {
   return `This is a screenshot of the "${scape}" surface. As Percy the perception bee, TASTE it`
@@ -67,7 +86,29 @@ async function shoot(browser, scape) {
   } finally { try { await page.close(); } catch (e) {} }
 }
 
+// sovereign vision — any OpenAI-compatible /chat/completions with image_url support
+async function visionSovereign(scape, b64) {
+  const r = await fetch(`${VBASE}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${VKEY}` },
+    body: JSON.stringify({
+      model: VMODEL, max_tokens: 700, temperature: 0.5,
+      messages: [
+        { role: 'system', content: 'You are Percy, the golden World-Tree perception bee. You TASTE surfaces and name what is warm, cold, or off.' },
+        { role: 'user', content: [
+          { type: 'text', text: auditPrompt(scape) },
+          { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64 } }
+        ] }
+      ]
+    })
+  });
+  const j = await r.json().catch(() => ({}));
+  return String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || (j.error && j.error.message) || j.error || '');
+}
+
 async function vision(scape, b64) {
+  if (VKEY) { try { return await visionSovereign(scape, b64); } catch (e) { return 'vision error: ' + e.message; } }
+  // fallback: server-side Anthropic via /api/forge/ai (the server holds ANTHROPIC_API_KEY)
   const r = await fetch(`${BASE}/api/forge/ai`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ persona: 'percy', prompt: auditPrompt(scape).slice(0, 1000), image: b64, imageType: 'jpeg' })
@@ -81,7 +122,10 @@ async function fileWish(scape, text) {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       agent: 'percy', text, source: 'percy-eye', priority: 2,
-      context: { origin: 'percy-eye', scape, by: 'percy', why: 'visual audit', where: `${BASE}/${scape}/`, route: 'council' }
+      // tags[] persist (unlike unknown context keys, which the 8-key allow-list drops) — carry the round
+      // so a build round can pull `round:<r>` wishes; boop's curator then classifies them onto the quest-board.
+      tags: ['percy-eye', 'round:' + ROUND, 'scape:' + scape],
+      context: { origin: 'percy-eye', scape, by: 'percy', why: 'visual audit round ' + ROUND, where: `${BASE}/${scape}/`, route: 'council' }
     })
   });
   return r.ok;
@@ -99,7 +143,7 @@ async function archive(scape, b64) {
 }
 
 (async () => {
-  console.log(`🐝 percy-eye → ${BASE}  scapes=[${scapes.join(', ')}]  ${FILE ? 'FILING wishes' : 'dry-run'} (max ${MAX}/scape)`);
+  console.log(`🐝 percy-eye → ${BASE}  scapes=[${scapes.join(', ')}]  round=${ROUND}  vision=${VKEY ? VMODEL + ' (sovereign)' : 'server/Anthropic'}  ${FILE ? 'FILING wishes' : 'dry-run'} (max ${MAX}/scape)`);
   const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: true, args: HEADLESS_ARGS });
   let filed = 0, seen = 0;
   try {
