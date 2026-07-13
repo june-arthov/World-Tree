@@ -53,6 +53,7 @@
         '<button data-k="down"  class="dt-k">▼</button>',
         '<button data-k="left"  class="dt-k">◀</button>',
         '<button data-k="right" class="dt-k">▶</button>',
+        '<button id="dt-btw-open" class="dt-k dt-btw-launch" title="{ DEV TEAM DISCUSION FOR PROMTS } — craft a prompt together, then /BTW into the terminal">✦</button>',
         '<button id="dt-collapse" class="dt-k" title="hide">▾</button>',
       '</div>',
       '<div id="dt-row-paste">',
@@ -134,6 +135,7 @@
         setTimeout(applyReserve, 60);
         return;
       }
+      if (b.id === 'dt-btw-open') { if (window.__dtBTW) window.__dtBTW.toggle(); return; }
       var k = KEYS[b.dataset.k]; if (k) send(k);
       window.term.focus && window.term.focus();
     });
@@ -920,5 +922,218 @@
     btn.addEventListener('click', function(){ var s = !pop.classList.contains('show'); pop.classList.toggle('show', s); btn.classList.remove('pulse'); if (s) refresh(true); });
     setTimeout(function(){ refresh(false); }, 4000);    // first beat shortly after load
     setInterval(function(){ refresh(false); }, 180000); // every 3 min (gentle)
+  });
+})();
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * ✦ { DEV TEAM DISCUSION FOR PROMTS } — the collaborative prompt-crafting scroll.
+ * A larger, adjustable (drag + resize) chat where the team crafts a prompt
+ * TOGETHER, then sends it as a /BTW straight into the live terminal (the Claude
+ * session), or files it as a wish. Realtime group conversation on TWO wires at
+ * once: the world-tree-dojo room-chat WS (humans + @merlin, same channel as the
+ * scapes) AND the /agent triangle bus (@percy @drxr @alethia — the DeepSeek
+ * council), merged into one log. Shows every speaker's id. Glassy·opalescent·
+ * slow blue pulse·magical glyph font. Launched by the ✦ key in the paste bar.
+ * Reuses window.term (paste/enter), /api/triangle (agents), /api/wishlist (wish),
+ * and the shared __dtDrag helper — no new server code.
+ * ───────────────────────────────────────────────────────────────────────── */
+(function () {
+  'use strict';
+  if (window.__dtBTW) return;
+  function ready(fn){ if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]; }); }
+  var AGENTS = ['percy','drxr','alethia','merlin'];
+
+  ready(function () {
+    var NAME = (function(){ try { var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); if (u.name||u.email) return (u.name||u.email).split('@')[0]; var n = localStorage.getItem('ff_name'); if (n) return n; } catch(e){}
+      var g = 'dreamer·' + Math.floor(Math.random()*900+100); try { localStorage.setItem('ff_name', g); } catch(e){} return g; })();
+    // a stable soft colour per handle so each speaker's id reads at a glance
+    var MYHUE = (function(){ var h=0,i; for(i=0;i<NAME.length;i++) h=(h*31+NAME.charCodeAt(i))%360; return h; })();
+
+    var css = document.createElement('style');
+    css.textContent = [
+      // the ✦ launcher in the paste bar — a small magical cyan glow that breathes
+      '#dt-mobile-bar .dt-btw-launch{color:#8fe9ff!important;border-color:rgba(143,233,255,.6)!important;',
+        'text-shadow:0 0 8px rgba(111,216,255,.9);animation:dtbtwBreath 5.5s ease-in-out infinite;}',
+      '@keyframes dtbtwBreath{0%,100%{box-shadow:0 0 0 rgba(111,216,255,0);}50%{box-shadow:0 0 12px rgba(111,216,255,.55);}}',
+
+      // ── the panel: glassy, opalescent, slow blue pulse ──
+      '#dt-btw{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483647;display:none;',
+        'flex-direction:column;width:min(94vw,560px);height:min(70vh,620px);min-width:300px;min-height:260px;',
+        'resize:both;overflow:hidden;border-radius:18px;',
+        'background:linear-gradient(158deg,rgba(12,18,34,.80),rgba(7,11,22,.90));',
+        '-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);',
+        'border:1px solid rgba(111,216,255,.34);color:#e9f4ff;font-family:system-ui,sans-serif;',
+        'box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 22px rgba(79,176,255,.18);',
+        'animation:dtbtwPulse 6.5s ease-in-out infinite;transition:box-shadow .4s,transform .2s;}',
+      '#dt-btw.dt-show{display:flex;}',
+      // opalescent sheen — a slow drifting cyan·violet·azure film over the glass
+      '#dt-btw::before{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:0;opacity:.5;',
+        'background:linear-gradient(115deg,rgba(111,216,255,.10),rgba(160,107,255,.10) 30%,rgba(54,230,255,.06) 55%,rgba(120,160,255,.12) 80%,rgba(111,216,255,.10));',
+        'background-size:280% 280%;animation:dtbtwOpal 15s ease-in-out infinite;mix-blend-mode:screen;}',
+      '@keyframes dtbtwOpal{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}',
+      '@keyframes dtbtwPulse{0%,100%{box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 16px rgba(79,176,255,.14);}',
+        '50%{box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 30px rgba(79,176,255,.42);}}',
+      '#dt-btw:hover{box-shadow:0 20px 66px rgba(0,0,0,.62),0 0 40px rgba(79,176,255,.55);transform:translateX(-50%) translateY(-1px);}',
+      '#dt-btw.dt-moved:hover{transform:translateY(-1px);}',   // once dragged, drop the centering transform
+      '#dt-btw > *{position:relative;z-index:1;}',
+
+      // header + magical title
+      '#dt-btw .bw-h{display:flex;align-items:center;gap:8px;padding:11px 14px 8px;cursor:grab;touch-action:none;',
+        'border-bottom:1px solid rgba(111,216,255,.16);}',
+      '#dt-btw .bw-title{flex:1;font-family:"Luminari","Papyrus","Bradley Hand",fantasy;font-size:15px;letter-spacing:1.5px;',
+        'color:#bfeaff;text-shadow:0 0 10px rgba(111,216,255,.65),0 0 2px rgba(160,107,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '#dt-btw .bw-me{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#bcd4e8;background:rgba(111,216,255,.08);',
+        'border:1px solid rgba(111,216,255,.25);border-radius:20px;padding:3px 9px;}',
+      '#dt-btw .bw-me .dot{width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px currentColor;}',
+      '#dt-btw .bw-x{cursor:pointer;color:#7fa6c4;font-size:16px;padding:0 3px;}',
+      '#dt-btw .bw-x:hover{color:#bfeaff;text-shadow:0 0 8px rgba(111,216,255,.8);}',
+
+      // presence + agent dots row
+      '#dt-btw .bw-dots{display:flex;flex-wrap:wrap;gap:5px 9px;padding:6px 14px;font-size:11px;color:#9fc4e0;border-bottom:1px solid rgba(111,216,255,.10);}',
+      '#dt-btw .bw-dots .a{display:inline-flex;align-items:center;gap:4px;}',
+      '#dt-btw .bw-dots .a .dot{width:7px;height:7px;border-radius:50%;box-shadow:0 0 6px currentColor;}',
+
+      // log
+      '#dt-btw .bw-log{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:6px;',
+        'font-size:13px;line-height:1.4;}',
+      '#dt-btw .bw-m{padding:4px 8px;border-radius:9px;background:rgba(255,255,255,.03);}',
+      '#dt-btw .bw-m .n{font-weight:700;}',
+      '#dt-btw .bw-m.me{background:rgba(111,216,255,.10);}',
+      '#dt-btw .bw-m.agent{background:rgba(160,107,255,.12);border-left:2px solid #a06bff;}',
+      '#dt-btw .bw-m.agent .n{color:#c6a6ff;}',
+      '#dt-btw .bw-sys{color:#6f86a0;font-style:italic;font-size:11px;}',
+      '#dt-btw .bw-empty{color:#6f86a0;font-size:12px;text-align:center;margin-top:12px;line-height:1.6;}',
+
+      // compose + actions
+      '#dt-btw .bw-compose{border-top:1px solid rgba(111,216,255,.16);padding:9px 11px;display:flex;flex-direction:column;gap:8px;}',
+      '#dt-btw textarea{resize:vertical;min-height:52px;max-height:34vh;background:rgba(6,10,20,.7);color:#eaf4ff;caret-color:#6fd8ff;',
+        'border:1px solid rgba(111,216,255,.3);border-radius:10px;padding:9px 11px;font:13px/1.4 ui-monospace,Menlo,monospace;',
+        'box-sizing:border-box;transition:border-color .2s,box-shadow .2s;}',
+      '#dt-btw textarea:focus{outline:none;border-color:rgba(111,216,255,.7);box-shadow:0 0 12px rgba(111,216,255,.35);}',
+      '#dt-btw textarea::placeholder{color:rgba(159,196,224,.5);}',
+      '#dt-btw .bw-hint{font-size:10px;color:#6f86a0;margin:-2px 2px;}',
+      '#dt-btw .bw-act{display:flex;gap:7px;flex-wrap:wrap;}',
+      '#dt-btw .bw-act button{flex:1;min-width:92px;cursor:pointer;border-radius:10px;padding:9px 8px;font-size:12.5px;font-weight:600;',
+        'border:1px solid rgba(111,216,255,.3);background:rgba(23,32,52,.7);color:#cfe9ff;',
+        'transition:transform .08s,box-shadow .2s,background .2s;}',
+      '#dt-btw .bw-act button:hover{box-shadow:0 0 14px rgba(111,216,255,.4);transform:translateY(-1px);}',
+      '#dt-btw .bw-act button:active{transform:translateY(1px);}',
+      '#dt-btw .bw-discuss{background:linear-gradient(#3b74d0,#245bb0)!important;color:#eaf4ff!important;border-color:#5f9fff!important;}',
+      '#dt-btw .bw-enter{background:linear-gradient(#48ef7e,#1f9d4d)!important;color:#053316!important;border-color:#b6ffd2!important;font-weight:800!important;}',
+      '#dt-btw .bw-wish{background:radial-gradient(circle at 35% 30%,#ffe9a6,#F5BE4F 60%,#e09f1f)!important;color:#1a1206!important;border-color:#ffd76a!important;}'
+    ].join('');
+    document.head.appendChild(css);
+
+    var panel = document.createElement('div');
+    panel.id = 'dt-btw';
+    panel.innerHTML = [
+      '<div class="bw-h" id="bw-grip">',
+        '<span class="bw-title">✦ { DEV TEAM DISCUSION FOR PROMTS }</span>',
+        '<span class="bw-me" title="your id on the channel"><span class="dot" style="color:hsl(' + MYHUE + ',70%,62%);background:hsl(' + MYHUE + ',70%,62%)"></span>' + esc(NAME) + '</span>',
+        '<span class="bw-x" title="close">✕</span>',
+      '</div>',
+      '<div class="bw-dots" id="bw-dots">summoning the council…</div>',
+      '<div class="bw-log" id="bw-log"></div>',
+      '<div class="bw-compose">',
+        '<textarea id="bw-text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" ',
+          'placeholder="craft a prompt together… @percy @drxr @alethia @merlin to summon the council"></textarea>',
+        '<div class="bw-hint">🗣 posts to the team + tagged agents · ⏎ sends the draft into THIS terminal (a /BTW) · ★ files it as a wish</div>',
+        '<div class="bw-act">',
+          '<button class="bw-discuss" id="bw-discuss" title="post to the team channel + any @tagged agents">🗣 Discuss</button>',
+          '<button class="bw-enter"   id="bw-enter"   title="send the draft into the live terminal + Enter">⏎ Enter Terminal</button>',
+          '<button class="bw-wish"    id="bw-wish"    title="file the draft as a wish on the scroll">★ Wish</button>',
+        '</div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(panel);
+
+    var logEl = panel.querySelector('#bw-log'), ta = panel.querySelector('#bw-text'), dotsEl = panel.querySelector('#bw-dots');
+    var msgs = [];   // {name, text, cls}  cls: '', 'me', 'agent'
+    function render(){
+      logEl.innerHTML = msgs.length ? msgs.map(function(m){
+        if (m.cls === 'sys') return '<div class="bw-sys">' + esc(m.text) + '</div>';
+        return '<div class="bw-m ' + (m.cls||'') + '"><span class="n" style="color:' + (m.hue!=null?('hsl('+m.hue+',70%,66%)'):'#6fd8ff') + '">' + esc(m.name||'dreamer') + '</span> ' + esc(m.text||'') + '</div>';
+      }).join('') : '<div class="bw-empty">the scroll is quiet.<br>craft a prompt with the team,<br>then ⏎ send it into the terminal.</div>';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+    function push(m){ msgs.push(m); while (msgs.length > 80) msgs.shift(); render(); }
+    function sys(t){ push({ cls:'sys', text:t }); }
+    function hueFor(name){ var h=0,i; name=String(name||''); for(i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))%360; return h; }
+    render();
+
+    // ── realtime group chat: WS to world-tree-dojo (humans + @merlin), same channel as the scapes ──
+    var ws = null, ready2 = false, myId = null, wsRetry = 0;
+    function connect(){
+      if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+      try { ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://') + location.host); } catch(e){ sys('channel offline'); return; }
+      ws.onopen = function(){ var t; try { t = localStorage.getItem('vps_token'); } catch(e){}
+        ws.send(JSON.stringify(t ? {type:'auth',token:t} : {type:'auth',guest:true,password:'worldtree'})); };
+      ws.onmessage = function(ev){ var d; try { d = JSON.parse(ev.data); } catch(e){ return; }
+        if (d.type==='init'||d.type==='auth-ok'){ myId = d.userId||d.yourId; ready2 = true; wsRetry = 0;
+          ws.send(JSON.stringify({type:'join-room',slug:'world-tree-dojo',playerName:NAME,avatarConfig:{}})); sys('joined the team channel as ' + NAME); }
+        else if (d.type==='room-chat'){ var mine = d.playerId===myId; var merlin = /merlin/i.test(d.playerName||'');
+          push({ name:d.playerName, text:d.text, cls: mine?'me':(merlin?'agent':''), hue: hueFor(d.playerName) }); } };
+      ws.onclose = function(){ ready2 = false; if (wsRetry < 6){ wsRetry++; setTimeout(connect, 4000); } };
+    }
+    function wsSay(text){ if (ready2 && ws && ws.readyState===1){ ws.send(JSON.stringify({type:'room-chat', text:text})); return true; } connect(); return false; }
+
+    // ── the /agent system: the triangle bus (percy/drxr/alethia/merlin) ──
+    var since = 0, seen = {}, pollT = null;
+    function pollDots(){ fetch('/api/triangle/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(st){
+      var list = ((st&&st.ais)||[]); var known = AGENTS.map(function(a){ var hit = list.find(function(x){return x.ai===a;}); return { ai:a, alive: hit && hit.alive }; });
+      dotsEl.innerHTML = known.map(function(a){ var c = a.alive?'#37e06a':'#5a6472'; return '<span class="a"><span class="dot" style="color:'+c+';background:'+c+'"></span>@'+a.ai+'</span>'; }).join('')
+        + '<span class="a" style="color:#6f86a0">· the council</span>';
+    }).catch(function(){}); }
+    function pollAgents(){ fetch('/api/triangle/poll?ai=all&since='+since,{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+      var arr = (j&&j.msgs)||[]; arr.forEach(function(m){ if(!m||seen[m.id]) return; seen[m.id]=1; if(m.id>since) since=m.id;
+        var isAgent = AGENTS.indexOf(String(m.from).toLowerCase())>=0;
+        // show agent replies + cross-machine chatter; skip echoing our own just-sent line (WS already shows team)
+        if (isAgent || (m.from!==NAME)) push({ name:m.from + (m.to&&m.to!=='all'?('→'+m.to):''), text:m.text, cls: isAgent?'agent':'', hue: hueFor(m.from) });
+      });
+    }).catch(function(){}); }
+    function agentSay(text){
+      var m = text.match(/@(percy|drxr|alethia|merlin)/i);
+      var to = m ? m[1].toLowerCase() : 'all', type = (m && to!=='merlin') ? 'message' : 'topic';
+      fetch('/api/triangle/say',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({ from:NAME, to:to, type:type, text:text })}).then(function(){ pollAgents(); }).catch(function(){});
+    }
+
+    // ── actions ──
+    function insertToTerm(text, enter){ try { if (window.term && window.term.paste){ if(text) window.term.paste(text); if(enter && window.term.input) window.term.input('\r', true); window.term.focus && window.term.focus(); return true; } } catch(e){} return false; }
+
+    panel.querySelector('#bw-discuss').addEventListener('click', function(){
+      var t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      push({ name:NAME, text:t, cls:'me', hue:MYHUE });     // optimistic echo
+      wsSay(t);                                             // team channel (humans + @merlin)
+      if (/@(percy|drxr|alethia|merlin)/i.test(t)) agentSay(t);  // summon the /agent council
+      ta.value=''; ta.style.height='';
+    });
+    panel.querySelector('#bw-enter').addEventListener('click', function(){
+      var t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      if (insertToTerm(t, true)) { sys('⏎ sent into the terminal (a /BTW): ' + (t.length>60?t.slice(0,60)+'…':t)); ta.value=''; ta.style.height=''; }
+      else sys('terminal not ready — open a session first');
+    });
+    panel.querySelector('#bw-wish').addEventListener('click', function(){
+      var t = ta.value.trim(); if (!t) { ta.focus(); return; }
+      var wish = { agent:'devterm-btw', text:'[btw] '+t, priority:2, source:'dev-team-discussion',
+        context:{ origin:'dev-team-discussion', by:NAME, why:'crafted with the team', where:'/devterm', route:'council' } };
+      fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(wish)})
+        .then(function(r){return r.json();}).then(function(){ sys('★ filed as a wish on the scroll'); }).catch(function(){ sys('wish save failed (offline?)'); });
+    });
+    ta.addEventListener('keydown', function(e){ if (e.key==='Enter' && (e.metaKey||e.ctrlKey)){ e.preventDefault(); panel.querySelector('#bw-discuss').click(); } });
+
+    panel.querySelector('.bw-x').addEventListener('click', function(){ hide(); });
+    var grip = panel.querySelector('#bw-grip');
+    if (window.__dtDrag) { try { window.__dtDrag(panel, grip, 'dt_btw_pos'); } catch(e){} }
+    // when dragged, __dtDrag sets left/top and clears right — mark it so :hover doesn't re-center
+    grip.addEventListener('pointerup', function(){ if (panel.style.left) panel.classList.add('dt-moved'); });
+
+    var open = false;
+    function show(){ open = true; panel.classList.add('dt-show'); connect(); pollDots(); pollAgents();
+      clearTimeout(pollT); (function loop(){ if(!open) return; pollAgents(); pollDots(); pollT = setTimeout(loop, 4500); })();
+      setTimeout(function(){ ta.focus(); }, 60); }
+    function hide(){ open = false; panel.classList.remove('dt-show'); clearTimeout(pollT); }
+    window.__dtBTW = { toggle: function(){ open ? hide() : show(); }, show: show, hide: hide };
   });
 })();
