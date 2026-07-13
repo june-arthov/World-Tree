@@ -213,6 +213,13 @@
       checkVR();if(window.XRMode){xrmode=XRMode.mount({renderer:renderer,scene:scene,toast:toast});xrmode.detect().then(function(ss){if(ss.ar)$('mrbtn').style.display='block';});}connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.Firstrun)Firstrun.mount({toast:toast});
+      // 🌱 FIRST QUEST (sv-council round 2026-07-13: dojo-channel arrivals bounce ~1m — needs a hook)
+      if(window.Firstrun&&Firstrun.quest){Firstrun.quest({key:'ballroom',toast:toast,steps:[
+        {id:'move',label:'dance the floor (WASD / drag)'},
+        {id:'social',label:'open 🎙 Voice or 💬 Chat'},
+        {id:'spawn',label:'open 📦 Balls — drop a dream'}]});
+        addEventListener('keydown',function(e){if(/^[wasd]$/.test(e.key.toLowerCase()))Firstrun.questDone('move');});
+        document.addEventListener('click',function(e){if(e.target.closest('[data-t=voice],[data-t=chat]'))Firstrun.questDone('social');if(e.target.closest('#ballbtn'))Firstrun.questDone('spawn');});}
       if(window.Wtfm)Wtfm.mount({toast:toast});
       if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_tv);return _tv;},voice:function(){return voice;},toast:toast});
       if(window.Comfort)comfort=Comfort.mount(THREE,{camera:camera,dolly:dolly,toast:toast});

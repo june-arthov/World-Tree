@@ -349,6 +349,13 @@
       checkVR();if(xrmode)xrmode.detect().then(function(s){if(s.ar)$('mrbtn').style.display='block';});connectMP();
       if(CAPS.mic&&CAPS.rtc)setTimeout(function(){voiceToggle($('tools').querySelector('[data-t="voice"]'));},1400);else toast('🎙 no mic — presence only');
       if(window.Firstrun)Firstrun.mount({toast:toast});
+      // 🌱 FIRST QUEST (sv-council round 2026-07-13: dojo-channel arrivals bounce ~1m — needs a hook)
+      if(window.Firstrun&&Firstrun.quest){Firstrun.quest({key:'roundtable',toast:toast,steps:[
+        {id:'move',label:'circle the table (WASD / drag)'},
+        {id:'social',label:'open 🎙 Voice or 💬 Chat'},
+        {id:'spawn',label:'open 📦 Balls — drop a dream'}]});
+        addEventListener('keydown',function(e){if(/^[wasd]$/.test(e.key.toLowerCase()))Firstrun.questDone('move');});
+        document.addEventListener('click',function(e){if(e.target.closest('[data-t=voice],[data-t=chat]'))Firstrun.questDone('social');if(e.target.closest('#ballbtn'))Firstrun.questDone('spawn');});}
       if(window.Wtfm)Wtfm.mount({toast:toast});
       if(window.Bubble)bub=Bubble.mount({peers:function(){return peers;},selfPos:function(){camera.getWorldPosition(_sp);return _sp;},voice:function(){return voice;},toast:toast});
       if(window.ScapeCheck)ScapeCheck.mount({getInfo:function(){return renderer.info;},label:'roundtable',isPresenting:function(){return renderer.xr.isPresenting;},getSession:function(){return renderer.xr.getSession();},wsOpen:function(){return ws&&ws.readyState===1;},peerCount:function(){var n=0;for(var k in peers)if(peers[k].g.visible)n++;return n;},toast:toast});
