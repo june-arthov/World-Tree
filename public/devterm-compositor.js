@@ -129,9 +129,11 @@
       // stage: composites OVER the terminal, but never eats a keystroke/click
       '#dtc-stage{position:fixed;inset:0;z-index:2147483630;pointer-events:none;display:none;}',
       '#dtc-stage.on{display:block;}',
-      '#dtc-stage .dtc-layer{position:absolute;inset:0;}',
-      '#dtc-stage .dtc-wrap{position:absolute;inset:0;transform-origin:center center;}',
-      '#dtc-stage img,#dtc-stage video{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;}',
+      '#dtc-stage .dtc-layer{position:absolute;inset:0;pointer-events:none;}',
+      // flex-center + max-w/h: the media element\'s box equals its DRAWN pixels (no invisible
+      // letterbox sheet) — so interact/grab applies to the image itself, not the whole screen
+      '#dtc-stage .dtc-wrap{position:absolute;inset:0;transform-origin:center center;display:flex;align-items:center;justify-content:center;}',
+      '#dtc-stage img,#dtc-stage video{max-width:100%;max-height:100%;width:auto;height:auto;display:block;user-select:none;-webkit-user-drag:none;}',
       '#dtc-stage iframe{width:100%;height:100%;border:0;background:transparent;}',
       // panel: 70%-transparent dark GLASS (blur + a whisper of purple), neon-green ink, draggable
       '#dtc-panel{position:fixed;top:64px;left:14px;z-index:2147483646;display:none;flex-direction:column;gap:7px;',
@@ -251,11 +253,15 @@
       if (a) a.style.animation = l.pulse ? ('dtcPulse ' + l.pulseSpd + 's ease-in-out infinite') : '';
       var m = d.querySelector('img,video,iframe');
       if (m) m.style.animation = l.spin ? ('dtcSpin ' + l.spinSpd + 's linear infinite') : '';
-      // pointer modes: interact = clicks reach the layer (web page, or the 🔗 link);
-      // move = grab it. Either sits above the terminal while on — that's the trade.
+      // pointer modes on the MEDIA ELEMENT only — its box = the drawn pixels, so interact/
+      // grab hits the png itself, never the empty space around it. The layer div stays
+      // pointer-transparent; media events bubble up to the layer's drag/click handlers.
       var interactive = l.interact || l.move;
-      d.style.pointerEvents = interactive ? 'auto' : 'none';
-      d.style.cursor = l.move ? 'grab' : (l.interact && l.link ? 'pointer' : '');
+      var m = d.querySelector('img,video,iframe');
+      if (m) {
+        m.style.pointerEvents = interactive ? 'auto' : 'none';
+        m.style.cursor = l.move ? 'grab' : (l.interact && l.link ? 'pointer' : '');
+      }
     }
     function hookMove(d, l) {
       if (d._mvHooked) return; d._mvHooked = true;
@@ -411,6 +417,10 @@
       mnBtn.title = min ? 'maximise' : 'minimise';
       try { localStorage.setItem('dtc_panel_min', min ? '1' : '0'); } catch (e) {}
     }
+    // pointerdown must NOT reach the drag-grip: __dtDrag pointer-captures the header, which
+    // retargets the click to the grip and silently eats mn/x clicks (the broken-minimise bug)
+    mnBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    panel.querySelector('.x').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     mnBtn.onclick = function (e) { e.stopPropagation(); setMin(!panel.classList.contains('dtc-min')); };
     // tapping ANYWHERE on the minimised title bar maximises (natural phone gesture) —
     // unless the tap was actually a drag (track pointer travel on the grip)
