@@ -26,7 +26,17 @@
       url: l.url,
       opacity: (typeof l.opacity === 'number' && l.opacity >= 0 && l.opacity <= 1) ? l.opacity : 1,
       blend: BLENDS.indexOf(l.blend) >= 0 ? l.blend : 'normal',
-      visible: l.visible !== false
+      visible: l.visible !== false,
+      // media properties (2026-07-13 upgrade): video sound/loop/pingpong, web interactivity,
+      // grab-and-place transform for media layers
+      audio: l.audio === true,           // video: autoplay WITH sound (unmuted)
+      loop: l.loop !== false,            // video: loop (default on)
+      pingpong: l.pingpong === true,     // video: forward↔backward bounce
+      interact: l.interact === true,     // web: clicks reach the page (blocks what's beneath)
+      move: l.move === true,             // media: grab-and-place mode
+      x: (typeof l.x === 'number') ? l.x : 0,
+      y: (typeof l.y === 'number') ? l.y : 0,
+      scale: (typeof l.scale === 'number' && l.scale > 0.05 && l.scale <= 4) ? l.scale : 1
     };
   }
   // pure: move array index i by dir (+1 up / -1 down), clamped; returns new index
@@ -45,7 +55,15 @@
       assert.strictEqual(moveIdx(3, 0, -1), 0);
       assert.strictEqual(moveIdx(3, 2, 1), 2);
       assert.strictEqual(moveIdx(3, 1, 1), 2);
-      console.log('devterm-compositor self-test: 7/7 OK');
+      // media-property defaults + pass-through
+      var m = normLayer({ url: 'v.mp4', type: 'video' });
+      assert.strictEqual(m.audio, false); assert.strictEqual(m.loop, true); assert.strictEqual(m.pingpong, false);
+      assert.strictEqual(m.scale, 1); assert.strictEqual(m.x, 0);
+      var m2 = normLayer({ url: 'v.mp4', type: 'video', audio: true, loop: false, pingpong: true, x: 40, y: -20, scale: 1.5, interact: true, move: true });
+      assert.strictEqual(m2.audio, true); assert.strictEqual(m2.loop, false); assert.strictEqual(m2.pingpong, true);
+      assert.strictEqual(m2.x, 40); assert.strictEqual(m2.scale, 1.5); assert.strictEqual(m2.interact, true); assert.strictEqual(m2.move, true);
+      assert.strictEqual(normLayer({ url: 'v', scale: 99 }).scale, 1);   // out-of-range scale → default
+      console.log('devterm-compositor self-test: 12/12 OK');
     }
     return;
   }
@@ -66,7 +84,8 @@
       '#dtc-stage{position:fixed;inset:0;z-index:2147483630;pointer-events:none;display:none;}',
       '#dtc-stage.on{display:block;}',
       '#dtc-stage .dtc-layer{position:absolute;inset:0;}',
-      '#dtc-stage img,#dtc-stage video{width:100%;height:100%;object-fit:contain;display:block;}',
+      '#dtc-stage .dtc-wrap{position:absolute;inset:0;transform-origin:center center;}',
+      '#dtc-stage img,#dtc-stage video{width:100%;height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;}',
       '#dtc-stage iframe{width:100%;height:100%;border:0;background:transparent;}',
       // panel: neon-green terminal skin, draggable, above the stage
       '#dtc-panel{position:fixed;top:64px;left:14px;z-index:2147483646;display:none;flex-direction:column;gap:7px;',
@@ -90,6 +109,10 @@
       '#dtc-panel .lrow select{background:#050d08;border:1px solid #16351f;border-radius:3px;color:#b9ffd6;font:10px ui-monospace,monospace;padding:2px;}',
       '#dtc-panel .lrow .tag{font-size:8px;color:#57c98a;border:1px solid #16351f;border-radius:3px;padding:0 4px;}',
       '#dtc-panel .lrow .del{border-color:#5c1f2e;color:#ff6d8a;}',
+      '#dtc-panel .lrow label.tk{display:inline-flex;align-items:center;gap:3px;cursor:pointer;font-size:10px;color:#57c98a;white-space:nowrap;}',
+      '#dtc-panel .lrow label.tk input{accent-color:#39ff88;margin:0;width:12px;height:12px;}',
+      '#dtc-panel .lrow label.tk.on{color:#39ff88;}',
+      '#dtc-panel .wish{border-color:#F5BE4F!important;color:#F5BE4F!important;}',
       '#dtc-panel .dtc-empty{color:#2f8f57;font-size:11px;text-align:center;padding:8px 0;}',
       '#dtc-panel .dtc-foot{display:flex;gap:6px;font-size:9px;color:#2f8f57;align-items:center;}',
       '#dtc-panel .dtc-foot a{color:#39ff88;text-decoration:none;}'
@@ -100,7 +123,7 @@
     var panel = document.createElement('div'); panel.id = 'dtc-panel';
     panel.innerHTML =
       '<h4 id="dtc-grip">🎚 LAYER STACK <span style="font-weight:400;color:#2f8f57" id="dtc-n"></span><span class="x" title="close">✕</span></h4>' +
-      '<div class="dtc-add"><button id="dtc-up" title="image / video / gif">⇪ MEDIA</button><button id="dtc-web" title="embed a live site">🜃 WEB</button><button id="dtc-stagetog" title="show/hide the composite over the terminal">👁 STAGE</button></div>' +
+      '<div class="dtc-add"><button id="dtc-up" title="image / video / gif">⇪ MEDIA</button><button id="dtc-web" title="embed a live site">🜃 WEB</button><button id="dtc-stagetog" title="show/hide the composite over the terminal">👁 STAGE</button><button id="dtc-wish" class="wish" title="wish an upgrade for the compositor">✦</button></div>' +
       '<div id="dtc-rows"></div>' +
       '<div class="dtc-foot"><span>same stack as</span><a href="/layers/" target="_blank">/layers/</a><span>· blends composite over the live terminal</span></div>';
     document.body.appendChild(panel);
@@ -112,17 +135,74 @@
     }
 
     function contentEl(l) {
-      if (l.type === 'image') { var i = document.createElement('img'); i.src = l.url; i.alt = l.name; return i; }
-      if (l.type === 'video') { var v = document.createElement('video'); v.src = l.url; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true; return v; }
+      if (l.type === 'image') { var i = document.createElement('img'); i.src = l.url; i.alt = l.name; i.draggable = false; return i; }
+      if (l.type === 'video') {
+        var v = document.createElement('video'); v.src = l.url; v.autoplay = true; v.playsInline = true;
+        applyVideoProps(v, l);
+        return v;
+      }
       var f = document.createElement('iframe'); f.src = l.url; f.sandbox = 'allow-scripts allow-same-origin allow-forms allow-presentation'; f.loading = 'lazy'; return f;
     }
+    // video sound / loop / pingpong. Autoplay-with-audio: browsers demand a user gesture —
+    // ticking 🔊 IS one, so we unmute + play() right there; on cold reload it may re-mute
+    // until any click (honest browser policy, not a bug).
+    var ppTimers = [];   // pingpong reverse intervals — MUST be cleared on re-render or detached videos keep spinning
+    function clearPP() { ppTimers.forEach(clearInterval); ppTimers = []; }
+    function applyVideoProps(v, l) {
+      v.muted = !l.audio;
+      v.loop = l.loop && !l.pingpong;
+      if (v._ppHooked) return;
+      v._ppHooked = true;
+      v.addEventListener('ended', function () {
+        var lay = layers.filter(function (x) { return x.id === v._lid; })[0];
+        if (!lay || !lay.pingpong) return;
+        // reverse: HTML5 video can't play backwards natively — step currentTime down
+        var iv = setInterval(function () {
+          if (!v.isConnected) { clearInterval(iv); return; }
+          v.currentTime = Math.max(0, v.currentTime - 0.066);
+          if (v.currentTime <= 0.07) { clearInterval(iv); try { v.play(); } catch (e) {} }
+        }, 33);
+        ppTimers.push(iv);
+      });
+    }
+    function applyTransform(d, l) {
+      var w = d.querySelector('.dtc-wrap'); if (!w) return;
+      w.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.scale + ')';
+      // pointer modes: web-interact lets clicks reach the page; move lets you grab the media.
+      // Both necessarily sit above the terminal while on — that's the trade, shown in the UI.
+      var interactive = (l.type === 'web' && l.interact) || l.move;
+      d.style.pointerEvents = interactive ? 'auto' : 'none';
+      d.style.cursor = l.move ? 'grab' : '';
+    }
+    function hookMove(d, l) {
+      if (d._mvHooked) return; d._mvHooked = true;
+      var drag = null;
+      d.addEventListener('pointerdown', function (e) {
+        if (!l.move) return;
+        drag = { sx: e.clientX - l.x, sy: e.clientY - l.y };
+        d.style.cursor = 'grabbing';
+        try { d.setPointerCapture(e.pointerId); } catch (x) {}
+        e.preventDefault();
+      });
+      d.addEventListener('pointermove', function (e) {
+        if (!drag || !l.move) return;
+        l.x = Math.round(e.clientX - drag.sx); l.y = Math.round(e.clientY - drag.sy);
+        applyTransform(d, l);
+      });
+      d.addEventListener('pointerup', function () { if (!drag) return; drag = null; d.style.cursor = 'grab'; save(); });
+    }
     function renderStage() {
+      clearPP();
       stage.innerHTML = '';
       layers.forEach(function (l, i) {
         var d = document.createElement('div'); d.className = 'dtc-layer'; d.dataset.id = l.id;
         d.style.zIndex = String(i + 1); d.style.opacity = String(l.opacity);
         d.style.mixBlendMode = l.blend; d.style.display = l.visible ? '' : 'none';
-        d.appendChild(contentEl(l)); stage.appendChild(d);
+        var w = document.createElement('div'); w.className = 'dtc-wrap';
+        var el = contentEl(l); if (l.type === 'video') el._lid = l.id;
+        w.appendChild(el); d.appendChild(w);
+        stage.appendChild(d);
+        applyTransform(d, l); hookMove(d, l);
       });
     }
     function refreshStyles() {
@@ -130,6 +210,9 @@
         var d = stage.querySelector('.dtc-layer[data-id="' + l.id + '"]'); if (!d) return;
         d.style.zIndex = String(i + 1); d.style.opacity = String(l.opacity);
         d.style.mixBlendMode = l.blend; d.style.display = l.visible ? '' : 'none';
+        applyTransform(d, l);
+        var v = d.querySelector('video');
+        if (v) { applyVideoProps(v, l); if (l.audio) { try { v.play(); } catch (e) {} } }
       });
     }
     function renderStack() {
@@ -139,20 +222,35 @@
       for (var i = layers.length - 1; i >= 0; i--) rows.appendChild(row(layers[i], i)); // top layer first
       save();
     }
+    function tick(cls, label, on, title) {
+      return '<label class="tk' + (on ? ' on' : '') + '" title="' + title + '"><input type="checkbox" class="' + cls + '"' + (on ? ' checked' : '') + '>' + label + '</label>';
+    }
     function row(l, idx) {
       var d = document.createElement('div'); d.className = 'lrow' + (l.visible ? '' : ' off');
       var tag = { image: 'IMG', video: 'VID', web: 'WEB' }[l.type];
-      d.innerHTML =
+      var html =
         '<div class="r"><button class="eye" title="visibility">' + (l.visible ? '👁' : '—') + '</button>' +
           '<input type="text" value="' + String(l.name).replace(/"/g, '&quot;') + '" /><span class="tag">' + tag + '</span></div>' +
-        '<div class="r">α<input type="range" min="0" max="100" value="' + Math.round(l.opacity * 100) + '" />' +
-          '<select>' + BLENDS.map(function (b) { return '<option' + (b === l.blend ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select></div>' +
-        '<div class="r" style="justify-content:flex-end"><button class="up" title="raise">▲</button><button class="dn" title="lower">▼</button><button class="del" title="delete">✕</button></div>';
+        '<div class="r">α<input type="range" class="op" min="0" max="100" value="' + Math.round(l.opacity * 100) + '" />' +
+          '<select>' + BLENDS.map(function (b) { return '<option' + (b === l.blend ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select></div>';
+      // per-type MEDIA PROPERTIES
+      if (l.type === 'video') html += '<div class="r">' + tick('tk-audio', '🔊 sound', l.audio, 'autoplay WITH audio (your tick = the browser gesture it needs)') + tick('tk-loop', '∞ loop', l.loop, 'loop playback') + tick('tk-pp', '↔ pingpong', l.pingpong, 'bounce forward↔backward') + '</div>';
+      if (l.type === 'web') html += '<div class="r">' + tick('tk-int', '🖱 interact', l.interact, 'clicks reach the page (covers the terminal while on)') + '</div>';
+      if (l.type !== 'web') html += '<div class="r">' + tick('tk-move', '✋ place', l.move, 'grab the media on the stage and drag it') + '⤢<input type="range" class="sc" min="10" max="300" value="' + Math.round(l.scale * 100) + '" title="scale" /><span class="scv">' + Math.round(l.scale * 100) + '%</span></div>';
+      html += '<div class="r" style="justify-content:flex-end"><button class="up" title="raise">▲</button><button class="dn" title="lower">▼</button><button class="del" title="delete">✕</button></div>';
+      d.innerHTML = html;
       d.querySelector('.eye').onclick = function () { l.visible = !l.visible; renderStack(); refreshStyles(); };
       d.querySelector('input[type=text]').onchange = function () { l.name = this.value.slice(0, 40); save(); };
-      d.querySelector('input[type=range]').oninput = function () { l.opacity = this.value / 100; refreshStyles(); };
-      d.querySelector('input[type=range]').onchange = save;
+      d.querySelector('.op').oninput = function () { l.opacity = this.value / 100; refreshStyles(); };
+      d.querySelector('.op').onchange = save;
       d.querySelector('select').onchange = function () { l.blend = this.value; refreshStyles(); save(); };
+      var q = function (c) { return d.querySelector(c); };
+      if (q('.tk-audio')) q('.tk-audio').onchange = function () { l.audio = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.tk-loop')) q('.tk-loop').onchange = function () { l.loop = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.tk-pp')) q('.tk-pp').onchange = function () { l.pingpong = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.tk-int')) q('.tk-int').onchange = function () { l.interact = this.checked; refreshStyles(); save(); renderStack(); toast(l.interact ? '🖱 web layer interactive — covers the terminal while on' : '🖱 back to visual-only'); };
+      if (q('.tk-move')) q('.tk-move').onchange = function () { l.move = this.checked; refreshStyles(); save(); renderStack(); toast(l.move ? '✋ grab it on the stage' : '✋ placed'); };
+      if (q('.sc')) { q('.sc').oninput = function () { l.scale = this.value / 100; q('.scv').textContent = this.value + '%'; refreshStyles(); }; q('.sc').onchange = save; }
       d.querySelector('.up').onclick = function () { var j = moveIdx(layers.length, idx, 1); if (j !== idx) { layers.splice(idx, 1); layers.splice(j, 0, l); renderStack(); refreshStyles(); } };
       d.querySelector('.dn').onclick = function () { var j = moveIdx(layers.length, idx, -1); if (j !== idx) { layers.splice(idx, 1); layers.splice(j, 0, l); renderStack(); refreshStyles(); } };
       d.querySelector('.del').onclick = function () { layers.splice(idx, 1); renderStack(); renderStage(); };
@@ -197,7 +295,21 @@
       try { localStorage.setItem('dtc_stage_on', on ? '1' : '0'); } catch (e) {}
       toast(on ? '🎚 composite ON over the terminal' : '🎚 composite hidden');
     };
-    panel.querySelector('.x').onclick = function () { panel.classList.remove('dtc-show'); };
+    panel.querySelector('.x').onclick = function () {
+      panel.classList.remove('dtc-show');
+      try { localStorage.setItem('dtc_panel_hidden', '1'); } catch (e) {}   // stays closed until 🎚
+    };
+    // ✦ context wishlist — same origin-stamped contract as every other module
+    document.getElementById('dtc-wish').onclick = function () {
+      var t = prompt('✦ wish an upgrade for the compositor (' + layers.length + ' layers up):'); if (!t || !t.trim()) return;
+      fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent: 'devterm', text: t.trim().slice(0, 300), priority: 3, source: 'devterm-compositor',
+          tags: ['compositor'],
+          context: { origin: 'devterm-compositor', module: 'devterm-compositor', ui: 'layer-stack', why: 'wished while compositing (' + layers.length + ' layers)', where: '/devterm', by: 'devterm', route: 'council' } }) })
+        .then(function (r) { return r.json(); })
+        .then(function () { toast('✦ wish on the tree'); })
+        .catch(function () { toast('wish failed (offline?)'); });
+    };
 
     // cross-tab live sync with /layers/ (same key) — edit there, see it here
     window.addEventListener('storage', function (e) {
@@ -218,15 +330,18 @@
     btn.addEventListener('click', function () {
       var show = !panel.classList.contains('dtc-show');
       panel.classList.toggle('dtc-show', show);
+      try { localStorage.setItem('dtc_panel_hidden', show ? '0' : '1'); } catch (e) {}
       if (show) { load(); renderStack(); renderStage(); if (layers.length) stage.classList.add('on'); }
     });
 
     // drag the panel by its header (shared helper from devterm-mobile if present)
     if (root.__dtDrag) { try { root.__dtDrag(panel, panel.querySelector('#dtc-grip'), 'dtc_panel_pos'); } catch (e) {} }
 
-    // boot: restore stack + stage state (stage only auto-shows if it was on before)
+    // boot: restore stack + stage state (stage only auto-shows if it was on before).
+    // The module is OUT by default — panel opens on load unless the dreamer ✕'d it before.
     load(); renderStage();
     try { if (localStorage.getItem('dtc_stage_on') === '1' && layers.length) stage.classList.add('on'); } catch (e) {}
+    try { if (localStorage.getItem('dtc_panel_hidden') !== '1') { renderStack(); panel.classList.add('dtc-show'); } } catch (e) {}
 
     root.DevtermCompositor = { addLayer: addLayer, layers: function () { return layers; }, normLayer: normLayer, moveIdx: moveIdx };
   });
