@@ -108,56 +108,30 @@
   // ═══════════════════════════════════════════
   //  PHASE 2: SINGLE EFFECTS PIPELINE (from camera-god-mode + vfx-upgrade)
   // ═══════════════════════════════════════════
+  // UX2 SHIM (2026-07-13): hudl no longer builds its OWN EffectComposer or wraps
+  // _renderer.render — eevee-look.js already owns the post pipeline (bloom/FXAA/gamma,
+  // with the XR bypass + auto-fallback this hook lacked). Two composers double-wrapped
+  // the renderer (double GPU cost; this one also composer.render()'d while XR was
+  // presenting, which the XR framebuffer can't take). The FX tab stays — its bloom
+  // controls now DELEGATE to window._eevee; fog/shadows/FOV/wireframe are scene-level
+  // and stay here (no conflict). Panel/floor/registry (_hudl consumers: galactic-topbar,
+  // slop-check) untouched.
   function buildPipeline() {
-    if (_composer) return true;
     if (!discover()) return false;
-    if (typeof THREE === 'undefined' || !THREE.EffectComposer) return false;
-
-    try {
-      _composer = new THREE.EffectComposer(_renderer);
-      _composer.addPass(new THREE.RenderPass(_scene, _camera));
-
-      // Bloom
-      _bloomPass = new THREE.UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        S.bloomStr, S.bloomRad, S.bloomThresh
-      );
-      _bloomPass.enabled = S.bloom;
-      _bloomPass.renderToScreen = false;
-      _composer.addPass(_bloomPass);
-
-      // Output
-      var out = new THREE.ShaderPass(THREE.CopyShader);
-      out.renderToScreen = true;
-      _composer.addPass(out);
-
-      // Hook renderer
-      var orig = _renderer.render;
-      var self = this;
-      _renderer.render = function(s, c) {
-        if (_composer && _composer.render) {
-          if (_camera) _composer.passes[0].camera = _camera;
-          _composer.render();
-        } else {
-          orig.call(_renderer, s, c);
-        }
-      };
-
-      applyAllEffects();
-      console.log('[HUDL] Pipeline ready — bloom:'+S.bloom+' vig:'+S.vignette+' ca:'+S.ca+' grain:'+S.grain+' grade:'+S.colorGrade);
-      return true;
-    } catch(e) {
-      console.error('[HUDL] Pipeline build failed:', e.message);
-      return false;
-    }
+    applyAllEffects();
+    console.log('[HUDL] FX delegate ready — bloom→eevee (one composer, XR-safe); fog/shadows/FOV/wireframe local');
+    return true;
   }
 
   function applyAllEffects() {
-    if (!_bloomPass) return;
-    _bloomPass.enabled = S.bloom;
-    _bloomPass.strength = S.bloomStr;
-    _bloomPass.threshold = S.bloomThresh;
-    _bloomPass.radius = S.bloomRad;
+    // bloom → delegate to the ONE composer (eevee-look). Null-guarded: without eevee
+    // the sliders are inert rather than building a rival pipeline.
+    if (window._eevee) {
+      try {
+        if (S.bloom) { window._eevee.on(); window._eevee.setBloom(S.bloomStr, S.bloomRad, S.bloomThresh); }
+        else window._eevee.off();
+      } catch (e) {}
+    }
 
     // Scene-level fog
     if (_scene && _scene.fog !== undefined) {
