@@ -27,6 +27,9 @@
   // Rungs = pixel-ratio multipliers of the baseline; shadows off from shadowsOffAt. Hysteresis +
   // debounce so it never thrashes. setPixelRatio resizes the drawbuffer — the cheap, universal WebGL lever.
   var ADAPT = { rungs: [1, 0.85, 0.72, 0.6, 0.5], shadowsOffAt: 3, downAfter: 3, upAfter: 8, debounceMs: 2500, hardFloor: 0.4 };
+  // P2 distance cull (rnd PLAN): the brief's "reduce draw distance" degrade step. Opt-in (default off —
+  // it hides authored objects). Hysteresis band + big-object protection so skydome/ground never blink.
+  var CULL = { dist: { 1: 160, 2: 100, 3: 64 }, margin: 8 };
   var SAMPLE_MS = 1000;      // dial refresh + fps window
   var ATTRIBUTE_MS = 2000;   // scene traverse (the expensive part) — throttled hard
   var PRODUCE_MS = 15000;    // bus summary cadence (matches :9878 per-source rate window)
@@ -55,6 +58,8 @@
     this.adaptOn = !!opts.adaptive;   // default OFF (main-client auto-scan defers to k1-k5 PerfMode); forge/dreamball pass true
     this.adapt = { rung: 0, base: null, below: 0, above: 0, last: 0, shadowSaved: null };
     this.tier = this.detectTier();
+    var cd = CULL.dist[this.tier.tier] || 140;
+    this.cull = { on: !!opts.cull, base: cd, cur: cd, margin: CULL.margin, hidden: 0, total: 0 };
     this.metrics = { fps: 0, ms: 0, calls: 0, tris: 0, programs: 0, geo: 0, tex: 0, xr: false };
     this.offenders = [];       // [{name, tris, pct, mat}]
     this.warnings = [];        // ['draws>300', ...]
@@ -101,6 +106,7 @@
     if (now - this._lastAttr >= ATTRIBUTE_MS) { this._lastAttr = now; this.attribute(); }
     this.evaluate();
     this.stepAdaptive(now);
+    this.cullPass();
     if (this._open) this.render();
     if (now - this._lastProduce >= PRODUCE_MS) { this._lastProduce = now; this.produce(); }
   };
@@ -193,6 +199,8 @@
     if (this.adapt.base == null) this.adapt.base = (r.getPixelRatio ? r.getPixelRatio() : 1);
     this.adapt.rung = rung; this.adapt.last = now || 0; this.adapt.below = 0; this.adapt.above = 0;
     try { r.setPixelRatio(Math.max(ADAPT.hardFloor, this.adapt.base * ADAPT.rungs[rung])); } catch (e) {}
+    // brief's degrade order includes "reduce draw distance" — tighten the cull ring by rung (only if culling is on)
+    if (this.cull && this.cull.on) { var f = rung >= 4 ? 0.5 : rung >= 3 ? 0.65 : rung >= 2 ? 0.8 : 1; this.cull.cur = this.cull.base * f; }
     var wantShadow = rung < ADAPT.shadowsOffAt;
     if (r.shadowMap) {
       if (this.adapt.shadowSaved == null) this.adapt.shadowSaved = !!r.shadowMap.enabled;
@@ -205,6 +213,43 @@
     this.adaptOn = !!on;
     if (!this.adaptOn && this.adapt.rung > 0) this.applyRung(0, 0);   // turning off restores full quality
     return this.adaptOn;
+  };
+
+  // ── P2 distance cull: hide meshes beyond cur distance from the camera (hysteresis band; only
+  // toggles meshes IT hid, never fights the app's own .visible; skips big environ meshes). ──
+  Scope.prototype.cullPass = function () {
+    if (!this.cull.on) return;
+    var THREE = this.THREE || root.THREE; if (!THREE) return;
+    var cam = this.getCamera && this.getCamera();
+    var scene = this.scene || root.builderScene || root.scene;
+    if (!cam || !cam.position || !scene || !scene.traverse) return;
+    var near = this.cull.cur, far = this.cull.cur + this.cull.margin, cp = cam.position;
+    var _v = this._cv || (this._cv = new THREE.Vector3()), hidden = 0, total = 0, bigCap = this.cull.cur * 0.5;
+    scene.traverse(function (o) {
+      if (!o.isMesh || o.userData.__noCull) return;
+      // protect big/environ meshes (skydome, ground): their bounding sphere dwarfs the cull distance
+      if (o.geometry) {
+        if (!o.geometry.boundingSphere) { try { o.geometry.computeBoundingSphere(); } catch (e) {} }
+        var bs = o.geometry.boundingSphere;
+        if (bs && bs.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > bigCap) return;
+      }
+      total++;
+      o.getWorldPosition(_v);
+      var d = _v.distanceTo(cp);
+      if (d > far && o.visible) { o.visible = false; o.userData.__culledByScope = true; }
+      else if (d <= near && !o.visible && o.userData.__culledByScope) { o.visible = true; o.userData.__culledByScope = false; }
+      if (!o.visible) hidden++;
+    });
+    this.cull.hidden = hidden; this.cull.total = total;
+  };
+  Scope.prototype.setCull = function (on) {
+    this.cull.on = !!on;
+    if (!this.cull.on) {   // restore everything WE hid
+      var scene = this.scene || root.builderScene || root.scene;
+      if (scene && scene.traverse) scene.traverse(function (o) { if (o.userData && o.userData.__culledByScope) { o.visible = true; o.userData.__culledByScope = false; } });
+      this.cull.hidden = 0;
+    }
+    return this.cull.on;
   };
 
   // ── one-line observation string (what scene-watcher does, but LIVE + attributed) ──
@@ -288,6 +333,9 @@
       + '<div style="border-top:1px solid #21262d;margin:6px 0 4px;padding-top:4px;display:flex;justify-content:space-between;align-items:center">'
       + '<span style="color:#8b949e">adaptive <span style="color:#6e7681">· tier' + this.tier.tier + (m.xr ? ' VR' : '') + '</span></span>'
       + '<span id="perfscope-adapt" style="cursor:pointer;color:' + (this.adaptOn ? '#3fb950' : '#6e7681') + '">' + (this.adaptOn ? (this.adapt.rung === 0 ? 'ON · full' : 'ON · rung ' + this.adapt.rung + ' (' + Math.round(ADAPT.rungs[this.adapt.rung] * 100) + '%)') : 'OFF') + '</span></div>'
+      + '<div style="display:flex;justify-content:space-between;align-items:center">'
+      + '<span style="color:#8b949e">cull dist <span style="color:#6e7681">· ' + Math.round(this.cull.cur) + 'm</span></span>'
+      + '<span id="perfscope-cull" style="cursor:pointer;color:' + (this.cull.on ? '#3fb950' : '#6e7681') + '">' + (this.cull.on ? 'ON · hid ' + this.cull.hidden + '/' + this.cull.total : 'OFF') + '</span></div>'
       + '<button id="perfscope-ask" style="margin-top:7px;width:100%;padding:4px;border:1px solid #30363d;border-radius:6px;background:#161b22;color:#e6edf3;cursor:pointer;font:inherit">🩺 ask Dr XR</button>'
       + '<div id="perfscope-fix" style="margin-top:6px;color:#adbac7;white-space:normal;display:none"></div>';
     var self = this, ask = this._el.querySelector('#perfscope-ask'), fix = this._el.querySelector('#perfscope-fix');
@@ -295,6 +343,8 @@
       self.askDrXR(function (t) { ask.textContent = '🩺 ask Dr XR'; fix.textContent = t; }); };
     var adapt = this._el.querySelector('#perfscope-adapt');
     if (adapt) adapt.onclick = function () { self.setAdaptive(!self.adaptOn); self.render(); };
+    var cull = this._el.querySelector('#perfscope-cull');
+    if (cull) cull.onclick = function () { self.setCull(!self.cull.on); self.cullPass(); self.render(); };
   };
 
   // ── public API + auto-boot ──

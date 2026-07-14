@@ -68,5 +68,29 @@ a.setAdaptive(false);
 ck(a.adapt.rung === 0 && Math.abs(pr - 1) < 1e-6 && rr.shadowMap.enabled === true, 'setAdaptive(false) restores full quality + shadows', 'rung' + a.adapt.rung + ' pr=' + pr);
 a.stop();
 
-console.log(fails === 0 ? '\n🟢 perfscope logic + adaptive PASS' : '\n🔴 perfscope FAIL (' + fails + ')');
+// ── P2: distance culling ──
+console.log('— distance cull —');
+const V3 = class { constructor(x, y, z) { this.x = x || 0; this.y = y || 0; this.z = z || 0; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  distanceTo(p) { const dx = this.x - p.x, dy = this.y - p.y, dz = this.z - p.z; return Math.sqrt(dx * dx + dy * dy + dz * dz); } };
+const THREE = { Vector3: V3 };
+const cmesh = (name, x, radius) => ({ isMesh: true, visible: true, name, scale: { x: 1, y: 1, z: 1 }, userData: {},
+  geometry: { boundingSphere: { radius }, computeBoundingSphere() {} }, getWorldPosition(v) { v.set(x, 0, 0); return v; } });
+const near = cmesh('near', 10, 1), far = cmesh('far', 300, 1), sky = cmesh('skydome', 0, 500);
+const cscene = { traverse: (cb) => [near, far, sky].forEach(cb) };
+const cam = { position: { x: 0, y: 0, z: 0 } };
+const cu = PS.attach(THREE, { renderer: rr, scene: cscene, getCamera: () => cam, label: 'cull', cull: true });
+cu.stop();
+ck(cu.cull.base === 160, 'tier1 cull distance = 160m', cu.cull.base + 'm');
+cu.cullPass();
+ck(far.visible === false && near.visible === true, 'far mesh (300m) culled, near mesh (10m) kept');
+ck(sky.visible === true && cu.cull.total === 2, 'big environ mesh (skydome r500) protected from culling', 'total=' + cu.cull.total + ' hidden=' + cu.cull.hidden);
+ck(far.userData.__culledByScope === true, 'culled mesh is tagged as scope-owned (won\'t fight app .visible)');
+cu.setCull(false);
+ck(far.visible === true && !far.userData.__culledByScope, 'setCull(false) restores everything scope hid');
+// adaptive integration: draw distance tightens with the rung (brief\'s degrade order)
+cu.setCull(true); cu.setAdaptive(true); cu.applyRung(4, 0);
+ck(Math.abs(cu.cull.cur - 80) < 1e-6, 'adaptive rung 4 tightens draw distance to 50% (160→80m)', cu.cull.cur + 'm');
+cu.stop();
+
+console.log(fails === 0 ? '\n🟢 perfscope logic + adaptive + cull PASS' : '\n🔴 perfscope FAIL (' + fails + ')');
 process.exit(fails ? 1 : 0);
