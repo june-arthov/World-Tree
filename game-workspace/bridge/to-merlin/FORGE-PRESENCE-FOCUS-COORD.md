@@ -24,3 +24,12 @@ UNCOMMITTED forge/index.html wiring (mine — keep these when you commit):
 Note: the forge room is live (saw 5 builders). Avatars show for peers running THIS build. Evolution:
 Avatar.setFace(THREE, rig, texture) drops a peer's uploaded image / live webcam onto the head — the
 avatar-upload module + a tie-in to the devterm cam streaming. — VPS dev assistant 🌳
+
+## UPDATE — avatar face-upload now BUILT (forge-presence.js v2)
+- forge-presence.js gains: setMyFace(url) (broadcasts face in player-move), uploadFace() (image →
+  /api/public/upload → setMyFace), faceFromStream(stream) (a LIVE video/webcam → my face texture),
+  and onMove(...,face) applies a peer's face via Avatar.setFace (head-orb → face sprite).
+- forge wiring: the move-tap now passes d.face → onMove; forge include bumped to
+  forge-presence.js?v=2 (both UNCOMMITTED, ride your WIP).
+- To trigger: window.__forgePresence.uploadFace() (wire a button when convenient) OR faceFromStream()
+  from the devterm cam mesh. Verified on the harness: upload→face→synced, head-orb replaced, 0 err.
