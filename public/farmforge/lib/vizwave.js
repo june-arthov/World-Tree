@@ -76,6 +76,14 @@
       if (opts.onSpawn) try { opts.onSpawn(o.id, g); } catch (e) {}
     }
     function remove(id) { var w = walls[id]; if (!w) return; try { scene.remove(w.g); } catch (e) {} delete walls[id]; }
+    // bt0: a USER delete must tombstone server-side (kinded-store) — remove() alone is local-only and
+    // the record replays as add on share/rejoin. remote-apply (onObject) keeps calling plain remove().
+    function removeAndBroadcast(id) {
+      if (!walls[id]) return;
+      remove(id);
+      try { send(root.Net ? Net.buildObjectSync('remove', { id: id, scape: SCAPE, kind: 'vizwave' })
+        : { type: 'room-object-sync', action: 'remove', objectData: { id: id, scape: SCAPE, kind: 'vizwave' } }); } catch (e) {}
+    }
 
     function onObject(n) {
       var od = n && n.objectData; if (!od || od.kind !== 'vizwave') return false;
@@ -120,7 +128,7 @@
       for (var id in walls) { var h = raycaster.intersectObject(walls[id].g, true); if (h && h.length) return id; }
       return null;
     }
-    return { onObject: onObject, place: place, update: update, remove: remove, list: function () { return Object.keys(walls); }, groupOf: groupOf, hit: hit };
+    return { onObject: onObject, place: place, update: update, remove: remove, removeAndBroadcast: removeAndBroadcast, list: function () { return Object.keys(walls); }, groupOf: groupOf, hit: hit };
   }
 
   API.mount = mount;

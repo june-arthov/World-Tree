@@ -180,6 +180,14 @@
       return false;
     }
     function broadcast(od) { try { send(root.Net ? Net.buildObjectSync('add', od) : { type: 'room-object-sync', action: 'add', objectData: od }); } catch (e) {} }
+    // bt0: a USER delete must tombstone server-side, else the kinded-store replays it on share/rejoin.
+    // remove() stays local (remote-apply path in onObject + the panic silence) — only this broadcasts.
+    function removeAndBroadcast(id) {
+      if (!nodes[id]) return;
+      remove(id);
+      try { send(root.Net ? Net.buildObjectSync('remove', { id: id, scape: SCAPE, kind: 'audionode' })
+        : { type: 'room-object-sync', action: 'remove', objectData: { id: id, scape: SCAPE, kind: 'audionode' } }); } catch (e) {}
+    }
 
     function place(url, extra) {
       var me = listener(); if (!me || !me.pos) { toast('no position yet'); return null; }
@@ -228,7 +236,7 @@
     }
     function groupOf(id) { return nodes[id] ? nodes[id].mesh : null; }
     function hit(raycaster) { for (var id in nodes) { if (!nodes[id].mesh) continue; var h = raycaster.intersectObject(nodes[id].mesh, true); if (h && h.length) return id; } return null; }
-    return { onObject: onObject, place: place, placeZone: placeZone, update: update, remove: remove,
+    return { onObject: onObject, place: place, placeZone: placeZone, update: update, remove: remove, removeAndBroadcast: removeAndBroadcast,
       list: function () { return Object.keys(nodes); }, zones: function () { return Object.keys(zones); },
       zone: function () { return curPreset; }, groupOf: groupOf, hit: hit, audioHash: audioHash,
       info: function (id) { var n = nodes[id]; return n ? { url: n.o.url, playing: !n.el.paused, t: n.el.currentTime, pos: n.mesh ? { x: n.mesh.position.x, y: n.mesh.position.y, z: n.mesh.position.z } : n.o.position } : null; } };
