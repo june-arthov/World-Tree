@@ -31,6 +31,18 @@ module.exports = function (app, DATA_DIR) {
   function allQuests() { const seen = {}; return QUESTS.concat(extra()).filter((q) => q && q.id && !seen[q.id] && (seen[q.id] = 1)); }
   const STATES = ['seen', 'doing', 'done'];
 
+  // CW3 — rank gate. A Cadet may SEE (and attempt) a Captain's Quest, but only a Captain may mark it
+  // DONE. Rank is earned by completed-quest count, computed SERVER-SIDE (mirror of the client ladder
+  // public/farmforge/lib/ranks.js — kept in sync; small + stable).
+  const LADDER = [['Cadet', 0], ['Scout', 1], ['Guardian', 3], ['Captain', 5], ['Sifu', 8]];
+  const rankIndexOf = (name) => { const i = LADDER.findIndex((r) => r[0] === name); return i < 0 ? 0 : i; };
+  function userRankIndex(s, user) {
+    let done = 0;
+    for (const qid in s.statuses) { const v = s.statuses[qid][user]; const st = (typeof v === 'string') ? v : (v && v.state); if (st === 'done') done++; }
+    let idx = 0; for (let i = 0; i < LADDER.length; i++) if (done >= LADDER[i][1]) idx = i;
+    return idx;
+  }
+
   // statuses carry {state, ts} per user (migrate-on-read: legacy plain strings become {state, ts:null})
   function normStatuses(statuses) {
     const out = {};
@@ -69,11 +81,18 @@ module.exports = function (app, DATA_DIR) {
 
   app.post('/api/quests/:id', (req, res) => {
     const id = String(req.params.id);
-    if (!allQuests().find((q) => q.id === id)) return res.status(404).json({ error: 'no such quest' });
+    const quest = allQuests().find((q) => q.id === id);
+    if (!quest) return res.status(404).json({ error: 'no such quest' });
     const user = String((req.body && req.body.user) || '').trim().slice(0, 24) || 'player';
     const state = String((req.body && req.body.state) || '');
     if (STATES.indexOf(state) < 0 && state !== 'clear') return res.status(400).json({ error: 'state = seen|doing|done|clear' });
     const s = load();
+    // CW3 rank gate: completing (done) a minRank quest requires the earned rank. Seeing/attempting is free.
+    if (state === 'done' && quest.minRank) {
+      const need = rankIndexOf(quest.minRank), have = userRankIndex(s, user);
+      if (have < need) return res.status(403).json({ error: 'rank_gate', need: quest.minRank, have: LADDER[have][0],
+        message: 'This is a ' + quest.minRank + "'s Quest — you are " + LADDER[have][0] + '. Complete ' + (LADDER[need][1] - 0) + '+ quests to rise and claim it.' });
+    }
     s.statuses[id] = s.statuses[id] || {};
     const ts = new Date().toISOString();
     if (state === 'clear') delete s.statuses[id][user]; else s.statuses[id][user] = { state, ts };
