@@ -384,15 +384,24 @@
     get: function () { return root.__perfscope || null; },
     BUDGET: BUDGET
   };
+  // DEV GATE (roadmap D — don't leak a dev tool onto every in-room user): the main-client auto-scan
+  // only mounts for opted-in devs. `?perf` in the URL enables + persists it; localStorage wt_perfscope
+  // /wt_dev also enable. Creator tools (forge/dreamball) use EXPLICIT attach() and are unaffected.
+  function devEnabled() {
+    try {
+      if (/[?&]perf(=|&|$)/.test(location.search)) { try { localStorage.setItem('wt_perfscope', '1'); } catch (e) {} return true; }
+      return localStorage.getItem('wt_perfscope') === '1' || localStorage.getItem('wt_dev') === '1';
+    } catch (e) { return false; }
+  }
   // auto-scan: if a runtime exposes its renderer on window (main client builderRenderer), grab it.
   var tries = 0;
-  var scan = setInterval(function () {
+  var scan = devEnabled() ? setInterval(function () {
     if (root.__perfscope) { clearInterval(scan); return; }
     var r = root.builderRenderer || root.renderer;
     var s = root.builderScene || root.scene;
     if (r && r.info) { clearInterval(scan); API.attach(root.THREE, { renderer: r, scene: s, getCamera: function () { return root.builderCamera || root.camera; }, label: (location.pathname.indexOf('forge') >= 0 ? 'forge' : 'room') }); }
     else if (++tries > 300) clearInterval(scan);   // give up after ~5min of no renderer; explicit attach() still works
-  }, 1000);
+  }, 1000) : null;   // not a dev → no main-client button (PerfScope.attach() / ?perf still work)
 
   root.PerfScope = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
