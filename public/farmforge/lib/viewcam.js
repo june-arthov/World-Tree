@@ -27,12 +27,15 @@
     return 'desktop';
   }
   // ── pure: the per-device camera/control/render profile ──
+  // fovMul = per-device MULTIPLIER on the scape's AUTHORED fov (so forge@55 & dreamball@70 each keep
+  // their feel on desktop, both widen on a phone). foveation (0..1) = fixed foveated rendering in XR
+  // (periphery at lower res) — small mobile-VR GPUs win most; desktop rigs need little. (P3 lever.)
   var PROFILES = {
-    iphone:  { fov: 68, rotate: 0.55, damping: 0.12, prCap: 2,    near: 0.04, glyph: '📱', label: 'iPhone' },
-    ipad:    { fov: 62, rotate: 0.70, damping: 0.10, prCap: 2,    near: 0.05, glyph: '📱', label: 'iPad' },
-    mobile:  { fov: 68, rotate: 0.60, damping: 0.12, prCap: 2,    near: 0.05, glyph: '📱', label: 'mobile' },
-    tablet:  { fov: 62, rotate: 0.70, damping: 0.10, prCap: 2,    near: 0.05, glyph: '📱', label: 'tablet' },
-    desktop: { fov: 55, rotate: 1.00, damping: 0.06, prCap: 2,    near: 0.05, glyph: '🖥', label: 'desktop' }
+    iphone:  { fovMul: 1.18, rotate: 0.55, damping: 0.12, prCap: 2, near: 0.04, foveation: 0.7,  glyph: '📱', label: 'iPhone' },
+    ipad:    { fovMul: 1.08, rotate: 0.70, damping: 0.10, prCap: 2, near: 0.05, foveation: 0.5,  glyph: '📱', label: 'iPad' },
+    mobile:  { fovMul: 1.18, rotate: 0.60, damping: 0.12, prCap: 2, near: 0.05, foveation: 0.7,  glyph: '📱', label: 'mobile' },
+    tablet:  { fovMul: 1.08, rotate: 0.70, damping: 0.10, prCap: 2, near: 0.05, foveation: 0.5,  glyph: '📱', label: 'tablet' },
+    desktop: { fovMul: 1.00, rotate: 1.00, damping: 0.06, prCap: 2, near: 0.05, foveation: 0.25, glyph: '🖥', label: 'desktop' }
   };
   function profileFor(device, opts) {
     opts = opts || {};
@@ -56,17 +59,19 @@
       a.strictEqual(classifyDevice('... Linux; Android 13; Pixel) Mobile'), 'mobile');
       a.strictEqual(classifyDevice('... Android 13; Tablet)'), 'tablet');
       a.strictEqual(classifyDevice('... Windows NT 10.0 ... Chrome'), 'desktop');
-      a.strictEqual(profileFor('iphone').fov, 68);
-      a.strictEqual(profileFor('desktop').fov, 55);
+      a.strictEqual(profileFor('iphone').fovMul, 1.18);   // phone widens the authored fov
+      a.strictEqual(profileFor('desktop').fovMul, 1.00);   // desktop keeps it
       a.strictEqual(profileFor('iphone', { software: true }).prCap, 1.25);   // software tier caps res
       a.strictEqual(profileFor('desktop').prCap, 2);
       a.strictEqual(profileFor('nonsense').label, 'desktop');                 // unknown → desktop
+      a.strictEqual(profileFor('iphone').foveation, 0.7);                      // mobile VR → aggressive foveation
+      a.strictEqual(profileFor('desktop').foveation, 0.25);                    // desktop → light foveation
       console.log('viewcam self-test: OK');
     }
     return;
   }
 
-  var THREE, renderer, camera, controls, label, prof, vrOK = false, tierStr = 'WebGL';
+  var THREE, renderer, camera, controls, label, prof, vrOK = false, tierStr = 'WebGL', baseFov = 0;
 
   function detectAndApply(cb) {
     var device = classifyDevice(navigator.userAgent, ('ontouchstart' in window) || navigator.maxTouchPoints > 0);
@@ -86,7 +91,8 @@
   function apply() {
     if (!prof) return;
     if (camera && camera.isPerspectiveCamera) {
-      camera.fov = prof.fov; camera.near = prof.near;
+      if (!baseFov) baseFov = camera.fov || 55;   // the scape's AUTHORED fov — adapt relative to it
+      camera.fov = Math.round(baseFov * prof.fovMul); camera.near = prof.near;
       try { camera.updateProjectionMatrix(); } catch (e) {}
     }
     if (controls) {
@@ -95,6 +101,9 @@
     }
     // device baseline pixel-ratio (PerfScope P1 adapts DOWN from here under load)
     if (renderer && renderer.setPixelRatio) { try { renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, prof.prCap)); } catch (e) {} }
+    // VR: fixed foveated rendering — periphery at lower res, tuned to the device's GPU (P3 lever).
+    // Harmless when flat; takes effect once an XR session presents.
+    if (renderer && renderer.xr && typeof renderer.xr.setFoveation === 'function') { try { renderer.xr.setFoveation(prof.foveation); } catch (e) {} }
   }
 
   // ── the viewer indicator + properties popover ──
@@ -129,7 +138,7 @@
     var pr = renderer && renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
     pop.innerHTML = '<b style="color:#39ff88">🩺 view · ' + prof.glyph + ' ' + prof.label + '</b>'
       + '<div style="color:#6e9e80;margin:2px 0 4px">' + tierStr + (vrOK ? ' · 🥽 VR ready' : ' · flat only') + '</div>'
-      + slider('vc-fov', 'field of view', 40, 100, Math.round((camera && camera.fov) || prof.fov), '°')
+      + slider('vc-fov', 'field of view', 40, 110, Math.round((camera && camera.fov) || baseFov || 55), '°')
       + slider('vc-sens', 'look sensitivity', 20, 200, Math.round(((controls && controls.rotateSpeed) || prof.rotate) * 100), '%')
       + slider('vc-q', 'quality (pixel-ratio)', 50, 200, Math.round(pr * 100), '%')
       + '<div style="color:#6e9e80;margin-top:7px;font-size:10px">adapted for your device — Dr XR</div>';
