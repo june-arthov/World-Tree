@@ -208,7 +208,7 @@
     try{botRenderer=new THREE.WebGLRenderer({antialias:false,alpha:true,preserveDrawingBuffer:true});botRenderer.setSize(160,120);botRenderer.setPixelRatio(0.5);botRenderer.setClearColor(0x050812,1);}catch(e){}
 
     var hA=Math.random()*Math.PI*2,hS=0.45,hR=1.6,hBaseY=1.1;
-    var wisdom=['Polycount is vanity, draw calls are sanity.','Frustum cull before LOD before draw. Always.','Spatial hashing: O(1) since 1996. Use it.','Your shadow maps are too large. 2048px.','Instanced rendering: 1 call, 10000 trees.','Pre-allocate pools. GC is the real boss.','The GPU is a river. Do not dam it with readbacks.','A well-timed loading screen beats optimization.','Async loading with priority queues. Load what you see first.'];
+    var wisdom=['Polycount is vanity, draw calls are sanity.','Frustum cull before LOD before draw. Always.','Spatial hashing: O(1) since 1996. Use it.','Your shadow maps are too large. 2048px.','Instanced rendering: 1 call, 10000 trees.','Pre-allocate pools. GC is the real boss.','The GPU is a river. Do not dam it with readbacks.','A well-timed loading screen beats optimization.','Async loading with priority queues. Load what you see first.','The eye forgives 25fps. It never forgives stutter.','Degrade in order: resolution, LOD, distance, shadows. THEN drop a frame. Not before.','Frames before beauty. Always frames.','Do not claim WebGPU tricks on a WebGL renderer. We are r128.','Every material.type is a shader program. Count them.','Name the object before you blame the engine.','VR floor is half refresh. Reprojection is the net, not the plan.'];
     var wTimer=0,lastW=-1,perTimer=0,wishTimer=0,renderTimer=0;
 
     return {
