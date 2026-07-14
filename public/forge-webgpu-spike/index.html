@@ -19,10 +19,15 @@
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <!-- the vendored r0.168 WebGPU build: WebGPURenderer auto-selects WebGPU, else falls back to WebGL2 -->
 <script type="importmap">
-{ "imports": { "three": "/vendor/three168/three.webgpu.min.js" } }
+{ "imports": { "three": "/vendor/three168/three.webgpu.min.js",
+               "three/addons/": "/vendor/three168/addons/" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const hud = document.getElementById('c') && document.getElementById('hud');
 const S = window.__spike = { phase: 'start', backend: null, drew: false, calls: 0, err: null, revision: THREE.REVISION };
@@ -71,8 +76,26 @@ function line(html) { hud.innerHTML = html; }
     });
     S.phase = 'running';
 
+    // ── W1 addon-compat proof (si9's question): do forge's addon stack work on the webgpu build? ──
+    S.addons = { orbit: false, transform: false, gltf: { loaded: false, meshes: 0 }, err: null };
+    try {
+      const orbit = new OrbitControls(cam, renderer.domElement); orbit.enableDamping = true; S.addons.orbit = true;
+      const tc = new TransformControls(cam, renderer.domElement); S.addons.transform = true;
+      const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const gltf = await new Promise((res, rej) => loader.load('/forge/npc/percy.glb', res, undefined, rej));
+      let meshes = 0; gltf.scene.traverse((o) => { if (o.isMesh) meshes++; });
+      gltf.scene.position.x = 3.5; scene.add(gltf.scene);
+      try { tc.attach(gltf.scene); const helper = tc.getHelper ? tc.getHelper() : tc; scene.add(helper); } catch (e) { S.addons.transformAttach = String(e.message).slice(0, 80); }
+      S.addons.gltf = { loaded: true, meshes };
+      S.phase = 'addons-ok';
+    } catch (e) { S.addons.err = String((e && e.message) || e).slice(0, 160); }
+
     const cls = S.backend === 'webgpu' ? 'ok' : 'warn';
-    line('⚡ <b>Forge WebGPU spike</b> (si9)<br>three r' + S.revision + ' · <span class="' + cls + '">backend: ' + S.backend + '</span><br>gpucheck: ' + (S.badge || '—') + ' · recommend: ' + (S.recommend || '—') + '<br><span class="ok">✓ WebGPURenderer.init() ok · rendering standard-material scene</span>');
+    const a = S.addons;
+    line('⚡ <b>Forge WebGPU spike</b> (si9)<br>three r' + S.revision + ' · <span class="' + cls + '">backend: ' + S.backend + '</span><br>gpucheck: ' + (S.badge || '—') + ' · recommend: ' + (S.recommend || '—')
+      + '<br><span class="ok">✓ WebGPURenderer.init() · standard-material scene</span>'
+      + '<br>addons: OrbitControls <span class="' + (a.orbit ? 'ok">✓' : 'err">✗') + '</span> · TransformControls <span class="' + (a.transform ? 'ok">✓' : 'err">✗') + '</span> · GLTFLoader <span class="' + (a.gltf.loaded ? 'ok">✓ ' + a.gltf.meshes + ' meshes' : 'err">✗') + '</span>'
+      + (a.err ? '<br><span class="err">addon err: ' + a.err + '</span>' : ''));
   } catch (e) {
     S.err = String((e && e.stack) || e).slice(0, 300); S.phase = 'error';
     line('<span class="err">✗ spike failed: ' + String((e && e.message) || e).slice(0, 200) + '</span>');

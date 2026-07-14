@@ -23,10 +23,15 @@ console.log('   spike:', JSON.stringify(S));
 await sleep(700);
 const c2 = await p.evaluate(() => window.__spike.calls);
 ck(S.revision === '168', 'vendored three.webgpu build is r168', 'r' + S.revision);
-ck(S.phase === 'running' && !S.err, 'WebGPURenderer.init() resolved + loop running (async foundation swap)', S.phase);
+ck((S.phase === 'running' || S.phase === 'addons-ok') && !S.err, 'WebGPURenderer.init() resolved + loop running (async foundation swap)', S.phase);
 ck(S.backend === 'webgl2-fallback' || S.backend === 'webgpu', 'landed on a real backend (fallback expected headless)', S.backend);
 ck(S.calls > 0, 'rendered a standard-material scene through WebGPURenderer', 'draw calls=' + S.calls);
 ck(c2 > 0, 'animation loop keeps drawing', 'calls=' + c2);
+// W1 addon-compat (si9's question): forge's addon stack on the webgpu build
+const a = S.addons || {};
+ck(a.orbit === true, 'OrbitControls constructs on the webgpu build', '' + a.orbit);
+ck(a.transform === true, 'TransformControls constructs on the webgpu build', '' + a.transform + (a.transformAttach ? ' attach-warn:' + a.transformAttach : ''));
+ck(a.gltf && a.gltf.loaded && a.gltf.meshes > 0, 'GLTFLoader (+meshopt) loads a real GLB onto the WebGPU scene', a.gltf && (a.gltf.meshes + ' meshes'), a.err ? 'err=' + a.err : '');
 ck(errs.length === 0, 'zero Uncaught page errors', errs.slice(0, 2).join(' | '));
 await browser.close();
 console.log(fails === 0 ? '\n🟢 WebGPU foundation spike PASS (WebGL2-fallback here; WebGPU-native pends real GPU)' : '\n🔴 spike FAIL (' + fails + ')');
