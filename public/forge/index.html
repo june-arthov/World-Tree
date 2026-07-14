@@ -20,9 +20,7 @@
   #topbar .breadcrumb{color:#484f58;font-size:11px}
   #topbar .breadcrumb a{color:#58a6ff;text-decoration:none}
   #topbar .breadcrumb a:hover{color:#79c0ff}
-  #topbar .actions{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-  #topbar .tb-sep{width:1px;height:20px;background:#30363d;margin:0 3px;flex:none}
-  #topbar .tb-grp{display:flex;gap:4px;align-items:center}
+  #topbar .actions{margin-left:auto;display:flex;gap:6px}
   #topbar button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px;font-family:inherit;transition:all .15s}
   #topbar button:hover{background:#30363d}
   #topbar button.primary{background:#f5792a;border-color:#f5792a;color:#fff}
@@ -420,34 +418,16 @@
     <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Editor</span>
   </div>
   <div class="actions">
-    <!-- ✦ FILE — new / save / publish / export -->
-    <div class="tb-grp">
-      <button onclick="newScape()" title="Start a fresh empty scape (offers to save this one first)">✨ New</button>
-      <button id="btn-savescape" onclick="saveScape()" title="Save this scene's working state (objects · world · audio) so it reliably persists + reloads">💾 Save Scape</button>
-      <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">🚀 Publish</button>
-      <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
-    </div>
-    <span class="tb-sep"></span>
-    <!-- ✦ BUILD — add / frame / wireframe -->
-    <div class="tb-grp">
-      <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
-      <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
-      <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
-    </div>
-    <span class="tb-sep"></span>
-    <!-- ✦ SHARE — invite / dreamball / inventory -->
-    <div class="tb-grp">
-      <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
-      <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Ball</button>
-      <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
-    </div>
-    <span class="tb-sep"></span>
-    <!-- ✦ TOOLS — assets / copilot -->
-    <div class="tb-grp">
-      <button onclick="toggleAssets()" title="Content Browser — upload media (3D, images, audio, video) and drag it into your scene">📁 Assets</button>
-      <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
-    </div>
-    <span class="tb-sep"></span>
+    <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
+    <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
+    <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
+    <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
+    <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
+    <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
+    <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</button>
+    <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
+    <button onclick="toggleAssets()" title="Content Browser — upload media (3D, images, audio, video) and drag it into your scene">📁 Assets</button>
+    <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
     <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
   </div>
 </div>
@@ -484,7 +464,6 @@
     <button id="ptab-audio" title="Audio properties (spatial sound)" onclick="propsTab('audio')">🔊</button>
     <button id="ptab-camfx" title="Camera FX (post-processing)" onclick="propsTab('camfx')">🎥</button>
     <button id="ptab-video" title="Video properties (blend, chroma-key)" onclick="propsTab('video')">🎬</button>
-    <button id="ptab-avatar" title="Your avatar — how teammates see you" onclick="propsTab('avatar')">👤</button>
   </div>
   <div class="pbody">
     <div id="tab-object" class="ptab on">
@@ -662,18 +641,6 @@
         <div class="lbl" style="margin-top:8px;color:#6e7681">🔊 volume · loop · trim · spatial audio are in the Audio tab</div>
       </div>
     </div>
-    <div id="tab-avatar" class="ptab">
-      <h3>👤 Your avatar</h3>
-      <div class="lbl" style="color:#8b949e;margin-bottom:6px">How teammates see you in the scene. Upload a PNG face or pick from your library.</div>
-      <div id="av-preview" style="width:100%;aspect-ratio:1;background:#0d1117 center/contain no-repeat;border:1px solid #30363d;border-radius:8px;margin-bottom:8px;display:flex;align-items:center;justify-content:center;color:#484f58;font-size:28px">🙂</div>
-      <div class="mrow">
-        <button id="av-up" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:6px;cursor:pointer">📤 upload PNG / 3D</button>
-        <button id="av-lib" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:6px;cursor:pointer">🖼 library</button>
-      </div>
-      <input id="av-file" type="file" accept="image/*,.glb,.gltf" style="display:none">
-      <div id="av-grid" style="display:none;margin-top:6px;max-height:130px;overflow:auto;grid-template-columns:repeat(3,1fr);gap:4px"></div>
-      <button id="av-clear" style="width:100%;margin-top:8px;background:#161b22;border:1px solid #30363d;border-radius:5px;color:#8b949e;font-size:10px;padding:5px;cursor:pointer">↺ back to default orb</button>
-    </div>
   </div>
 </div>
 
@@ -725,7 +692,7 @@
 </div>
 
 <div id="assetpanel">
-  <div class="ab-head">📁 Content Browser <span><span class="ab-x" onclick="panelWish('assets')" title="raise a wish about the content browser">✦</span> <span class="ab-x" onclick="toggleAssets()">✕</span></span></div>
+  <div class="ab-head">📁 Content Browser <span class="ab-x" onclick="toggleAssets()">✕</span></div>
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-grid" id="ab-grid"><div class="ab-empty">loading…</div></div>
   <div class="ab-drop" id="ab-drop">⬆ drop media here or click to upload<br><span style="color:#6e7681;font-size:9px">3D · images · audio · video</span></div>
@@ -831,7 +798,12 @@
     </div>
     <div class="cf-row">
       <button class="cf-mini" onclick="percyRobotGuide()">🤖 robot (demo)</button>
-      <button class="cf-mini" onclick="cfLoadRealPercy()">🐝 real Percy (test)</button>
+      <button class="cf-mini" onclick="cfLoadRealPercy()">🐝 real Percy</button>
+      <button class="cf-mini" onclick="percySwapBodyURL('/forge/npc/percy_lod.glb','Percy light')" title="2MB streaming build — for busy scenes / many avatars">⚡ light</button>
+    </div>
+    <div class="cf-row" id="cf-armrow" style="align-items:center;gap:8px">
+      <span style="font-size:10px;color:#8378a8">💪 arm relax</span>
+      <input type="range" min="0" max="1.2" step="0.05" value="0.5" style="flex:1;accent-color:#8a6bff" oninput="percyArmRelax(+this.value)">
     </div>
     <div class="cf-lbl">rig readout</div>
     <div class="cf-info" id="cf-info"><span class="cf-empty" style="grid-column:1/3">no character loaded — upload one above</span></div>
@@ -856,6 +828,15 @@
       <button class="cf-mini" onclick="cfBabble()">🗣 babble</button>
       <button class="cf-mini" onclick="cfLipsyncAudio()">🎵 lip-sync audio</button>
     </div>
+    <div class="cf-lbl">expressions (pose library)</div>
+    <div class="cf-row">
+      <button class="cf-mini" onclick="percyExpress('joy')">😊</button>
+      <button class="cf-mini" onclick="percyExpress('thinking')">🤔</button>
+      <button class="cf-mini" onclick="percyExpress('concern')">😟</button>
+      <button class="cf-mini" onclick="percyExpress('surprised')">😮</button>
+      <button class="cf-mini" onclick="percyExpress('neutral')">😐</button>
+      <button class="cf-mini" onclick="percySavePose()" title="save the current slider mix as a new pose">💾</button>
+    </div>
   </div>
 </div>
 <input id="cf-modelfile" type="file" accept=".glb,.gltf,.fbx,.obj,.usdz" style="display:none">
@@ -866,24 +847,18 @@
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
-<script src="/farmforge/lib/avatar.js?v=1"></script>
-<script src="/farmforge/lib/spectralhands.js?v=1"></script>
-<script src="/farmforge/lib/xrpointer.js?v=1"></script>
-<script src="/farmforge/lib/wristpalette.js?v=1"></script>
-<script src="/farmforge/lib/xrmenu.js?v=1"></script>
-<script src="/farmforge/lib/panel3d.js?v=1"></script>
-<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
-<script src="/farmforge/lib/audionode.js?v=5"></script>
-<script src="/farmforge/lib/vizwave.js?v=2"></script>
+<script src="/farmforge/lib/audionode.js?v=6"></script>
+<script src="/farmforge/lib/vizwave.js?v=3"></script>
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/voice.js?v=3"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
+<script src="/farmforge/lib/perfscope.js?v=5"></script>
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
                "three/addons/": "/vendor/three168/addons/" } }
@@ -1047,7 +1022,7 @@ function refreshAudioMixer(){
         const ic=document.createElement('span'); ic.textContent=e.kind==='audio'?'🔊':'📊'; ic.style.fontSize='11px';
         const nm=document.createElement('span'); nm.textContent=(e.kind==='audio'?e.label:'wave wall').slice(0,20); nm.title=e.label; nm.style.cssText='flex:1;font-size:10px;color:#9fd8ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'; nm.onclick=()=>select(e.mesh);
         const loc=document.createElement('span'); loc.textContent='📍'; loc.title='fly to it'; loc.style.cssText='cursor:pointer;font-size:11px'; loc.onclick=()=>{ try{ const p=e.mesh.getWorldPosition(new THREE.Vector3()); controls.target.copy(p); camera.position.set(p.x+3,p.y+2.5,p.z+3); controls.update(); toast('📍 '+nm.textContent); }catch(_){} };
-        const stop=document.createElement('span'); stop.textContent='🗑'; stop.title='remove'; stop.style.cssText='cursor:pointer;font-size:11px'; stop.onclick=()=>{ try{ if(selected===e.mesh){ gizmo.detach(); selected=null; setPropsSel(false); } removeEarObject(e); toast('🔇 removed'); rebuildOutliner(); setTimeout(refreshAudioMixer,60); }catch(_){} };
+        const stop=document.createElement('span'); stop.textContent='🗑'; stop.title='remove'; stop.style.cssText='cursor:pointer;font-size:11px'; stop.onclick=()=>{ try{ if(selected===e.mesh){ gizmo.detach(); selected=null; setPropsSel(false); } (e.api.removeAndBroadcast||e.api.remove).call(e.api, e.id); toast('🔇 removed'); rebuildOutliner(); setTimeout(refreshAudioMixer,60); }catch(_){} };   // bt0: broadcast remove -> tombstone
         row.appendChild(ic); row.appendChild(nm); row.appendChild(loc); row.appendChild(stop); box.appendChild(row); });
     }
   }catch(_){}
@@ -1417,17 +1392,16 @@ function setPropsSel(has){
   if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
 }
 window.propsTab = function(name){
-  ['object','material','world','audio','camfx','video','avatar'].forEach(t=>{
+  ['object','material','world','audio','camfx','video'].forEach(t=>{
     const b=document.getElementById('ptab-'+t), p=document.getElementById('tab-'+t);
     if(b)b.classList.toggle('on', t===name); if(p)p.classList.toggle('on', t===name);
   });
   if(name==='audio'&&window.syncAudioPanel){ syncAudioPanel(selected); if(window.__refreshAudioMixer)__refreshAudioMixer(); }
   if(name==='video'&&window.syncVideoPanel)syncVideoPanel(selected);
-  if(name==='avatar'&&window.__avatarTabOpen)__avatarTabOpen();
 };
 // context-relative wish: tags the wish with whichever properties tab is active right now
 window.npanelWish = function(){
-  const on = ['object','material','world','audio','camfx','video','avatar'].find(t=>{ const b=document.getElementById('ptab-'+t); return b&&b.classList.contains('on'); }) || 'object';
+  const on = ['object','material','world'].find(t=>document.getElementById('ptab-'+t).classList.contains('on')) || 'object';
   panelWish('npanel:'+on);
 };
 function select(obj){
@@ -1621,14 +1595,6 @@ function earObjects(){
   return out;
 }
 window.__earObjects=earObjects;
-// FX2 (rnd/FORGE-UX-PLAN.md): remove an audio object EVERYWHERE, not just locally. ear.api.remove()
-// only tears down our own node — it never broadcasts, so the server kinded-store keeps the record and
-// replays it (as add) to the next joiner/rejoin/reconnect, and the sound reappears "when I share".
-// This does the local teardown AND broadcasts a remove so the server tombstones it + peers drop it
-// live. kind: sound-stone=audionode, wave-wall=vizwave. One helper for all three delete sites.
-function removeEarObject(e){ if(!e)return; try{ e.api.remove(e.id); }catch(_){}
-  try{ if(window.MP&&MP.sendRaw&&window.Net) MP.sendRaw(Net.buildObjectSync('remove', { id:e.id, scape:MP.scape(), kind:(e.kind==='audio'?'audionode':'vizwave') })); }catch(_){} }
-window.__removeEarObject=removeEarObject;
 // meshes the viewport raycaster should also hit, so clicking a blob/wall selects it like any object
 function earMeshes(){ return earObjects().map(e=>e.mesh).filter(Boolean); }
 window.__earMeshes=earMeshes;
@@ -1676,7 +1642,7 @@ function rebuildOutliner(){
       const eye=document.createElement('span'); eye.className='eye'+(e.mesh.visible?'':' off'); eye.textContent=e.mesh.visible?'👁':'🚫'; eye.title='show/hide';
       eye.addEventListener('click',ev=>{ ev.stopPropagation(); e.mesh.visible=!e.mesh.visible; rebuildOutliner(); });
       const del=document.createElement('span'); del.textContent='🗑'; del.title='remove this sound'; del.style.cssText='cursor:pointer;font-size:11px;margin-left:3px';
-      del.addEventListener('click',ev=>{ ev.stopPropagation(); try{ if(selected===e.mesh){ gizmo.detach(); selected=null; setPropsSel(false); } removeEarObject(e); toast('🔇 removed'); rebuildOutliner(); if(window.__refreshAudioMixer)__refreshAudioMixer(); }catch(_){} });
+      del.addEventListener('click',ev=>{ ev.stopPropagation(); try{ if(selected===e.mesh){ gizmo.detach(); selected=null; setPropsSel(false); } e.api.remove(e.id); toast('🔇 removed'); rebuildOutliner(); if(window.__refreshAudioMixer)__refreshAudioMixer(); }catch(_){} });
       row.addEventListener('click',()=>select(e.mesh));
       row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(loc); row.appendChild(eye); row.appendChild(del); box.appendChild(row);
     });
@@ -1720,7 +1686,7 @@ window.deleteSel = function(){
   // to the Ear's removal (sceneRemove/MP would silently no-op and leave a ghost).
   const ear = ((window.__earObjects && window.__earObjects()) || []).find(e=>e.mesh===o);
   if(ear){ try{ gizmo.detach(); }catch(_){} selected=null; setPropsSel(false);
-    removeEarObject(ear);   // FX2: local teardown + broadcast a remove so it stays gone for everyone
+    try{ (ear.api.removeAndBroadcast||ear.api.remove).call(ear.api, ear.id); }catch(_){}   // bt0: broadcast remove -> server tombstones, no replay on rejoin
     toast('🔇 removed '+(ear.kind==='audio'?'sound':'wave wall')); rebuildOutliner();
     if(window.__refreshAudioMixer)__refreshAudioMixer(); return; }
   MP.remove(o);
@@ -1757,31 +1723,7 @@ function frameAll(){
   const box=new THREE.Box3().setFromObject(editRoot);
   if (box.isEmpty()){ camera.position.set(5,4,8); controls.target.set(0,1,0); controls.update(); return; }
   const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()), r=Math.max(s.x,s.y,s.z)||2;
-  frameBox(c, r*1.2);
-}
-// FX1 (rnd/FORGE-UX-PLAN.md): F focuses the SELECTED object (Blender's numpad-. / F). Frames its
-// bounding sphere, keeping the camera's current viewing DIRECTION, at a distance that fits it in view.
-function frameSelected(){
-  if(!selected){ frameAll(); return; }
-  const box=new THREE.Box3().setFromObject(selected);
-  if(box.isEmpty()){ frameAll(); return; }
-  const c=box.getCenter(new THREE.Vector3());
-  const r=box.getBoundingSphere(new THREE.Sphere()).radius||0.5;
-  frameBox(c, r);
-}
-// move the camera to look at `center` from its current direction, at a distance that fits radius r.
-// Tween over ~0.28s so it reads as a glide, not a snap; OrbitControls target moves with it.
-function frameBox(center, r){
-  const fov=(camera.fov||45)*Math.PI/180;
-  const dist=Math.max(1.2, (r/Math.tan(fov/2))*1.35);
-  const dir=camera.position.clone().sub(controls.target).normalize();
-  if(dir.lengthSq()<1e-6) dir.set(0.6,0.5,0.8).normalize();
-  const toPos=center.clone().add(dir.multiplyScalar(dist));
-  const fromPos=camera.position.clone(), fromTgt=controls.target.clone();
-  const t0=performance.now(), dur=280;
-  (function step(){ const k=Math.min(1,(performance.now()-t0)/dur); const e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2; // easeInOutQuad
-    camera.position.lerpVectors(fromPos,toPos,e); controls.target.lerpVectors(fromTgt,center,e); controls.update();
-    if(k<1) requestAnimationFrame(step); })();
+  controls.target.copy(c); camera.position.set(c.x+r*1.1, c.y+r*0.8, c.z+r*1.4); controls.update();
 }
 
 // ─── Info readout ─────────────────────────
@@ -2081,14 +2023,6 @@ function copilotCompose(a){ const kind=(a.kind==='stairs'||a.kind==='arch')?a.ki
     o.position.set(x,y,z); if(a.color)eachMaterial(o,m=>{ if(m.color)m.color.set(a.color); });
     register(o,kind); pushCmd({undo:()=>{MP.remove(o);sceneRemove(o);},redo:()=>{sceneAdd(o);MP.add(o);}}); MP.add(o); made++; }
   return made; }
-// anim — make an object move (spin/bob/pulse/none). Reuses the EXACT path the Properties panel's
-// Motion dropdown uses (userData.anim {k,s} + baseY, ballspawn.animApply runs it every frame), so a
-// copilot-set animation plays + MP-syncs + persists identically to a hand-set one.
-function copilotAnim(a){ const list=(a.target==='all')?editRoot.children.slice():[editRoot.children[+a.target]].filter(Boolean); if(!list.length)return 0;
-  const k=(['spin','bob','pulse'].indexOf(a.kind)>=0)?a.kind:null; const sp=Math.max(0.2,Math.min(4,+a.speed||1));
-  list.forEach(o=>{ if(k){ o.userData.anim={k:k,s:sp}; o.userData.baseY=o.position.y; } else { o.userData.anim=null; }
-    try{MP.update(o);}catch(_){} if(selected===o&&window.syncPanel)syncPanel(o); });
-  return list.length; }
 function applyActions(actions){ let added=null, n=0; const cap=(copHarness&&copHarness.caps)||{}; (actions||[]).forEach(a=>{ try{
     if(a.op==='add'){ if(cap.add===false)return; added=copilotAdd(a); n++; }
     else if(a.op==='material'){ if(cap.material===false)return; copilotMat(a); n++; }
@@ -2098,7 +2032,6 @@ function applyActions(actions){ let added=null, n=0; const cap=(copHarness&&copH
     else if(a.op==='look'){ if(cap.look===false)return; copilotLook(a); n++; }
     else if(a.op==='wish'){ if(cap.wish===false){ toast('🔒 self-upgrade off — enable in ✎'); return; } copilotWishAction(a); n++; }
     else if(a.op==='compose'){ if(cap.compose===false)return; const made=copilotCompose(a); if(made)n+=made; }
-    else if(a.op==='anim'){ if(cap.transform===false)return; if(copilotAnim(a))n++; }
     else if(a.op==='delete'){ if(cap.delete===false)return; copilotDel(a); n++; }
     else if(a.op==='clear'){ if(cap.clear===false){ toast('🔒 clear is off — enable it in ✎'); return; } editRoot.children.slice().forEach(o=>{ MP.remove(o); sceneRemove(o); }); n++; }
     else if(a.op==='ui'){ if(cap.ui===false)return; if(a.panel==='copilot'){} else if(a.panel==='outliner'){} else if(['object','material','world'].indexOf(a.panel)>=0){ document.getElementById('npanel').style.display='flex'; window.propsTab&&propsTab(a.panel); } n++; }
@@ -2208,13 +2141,15 @@ window.copilotSend = function(){ const inp=document.getElementById('cop-input');
   if(copHarness.perceive!==false && copHarness.vision!==false){ const img=captureThumb(); if(img)body.image=img; }
   fetch('/api/forge/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     .then(r=>r.json()).then(j=>{ thinking.remove(); copLog('cop-ai',j.reply||'(done)');
+      // when Percy is the copilot, his real AI answer comes out of HIS mouth (bubble + emote), not just the panel
+      if(copHarness.persona==='percy' && window.__percy && j.reply){ try{ percySay(j.reply, 2200 + Math.min(4200, j.reply.length*28)); }catch(_){} }
       const actions=j.actions||[];
       if(actions.length>6) renderConfirm(actions);
       else { const n=applyActions(actions); if(n)copLog('cop-note','✦ applied '+n+' action'+(n===1?'':'s')); } })
     .catch(()=>{ thinking.remove(); copLog('cop-ai','couldn’t reach the Copilot'); }); };
 
 // ── reusable: any panel becomes grabbable by a header handle (the "stroke layer") ──
-const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish,.np-btn,.fc-btn,.ab-x';
+const RESERVED_HANDLE_CLICKS = 'button,.cop-x,.cop-editbtn,.inv-x,.pcy-x,.oh-btn,.ptab-wish,.np-btn';
 function makeDraggable(elId, handleId){ const el=document.getElementById(elId), grab=document.getElementById(handleId); if(!el||!grab)return;
   let dx=0,dy=0,drag=false;
   grab.addEventListener('pointerdown',e=>{ if(e.target.closest(RESERVED_HANDLE_CLICKS))return; drag=true; const r=el.getBoundingClientRect();
@@ -2380,8 +2315,7 @@ function renderComposer(){ const rows=document.getElementById('composer-rows'); 
 window.toggleComposer = function(){ let c=document.getElementById('forge-composer');
   if(!c){ c=document.createElement('div'); c.id='forge-composer';
     c.innerHTML='<div class="fc-head" id="composer-grab">🪟 Panels'
-      +'<span><span class="fc-btn" title="raise a wish about the panels UI" onclick="panelWish(\'composer\')">✦</span>'
-      +'<span class="fc-btn" title="save layout" onclick="saveForgeLayout()">💾</span>'
+      +'<span><span class="fc-btn" title="save layout" onclick="saveForgeLayout()">💾</span>'
       +'<span class="fc-btn" title="restore saved layout" onclick="restoreForgeLayout(true)">⟲</span>'
       +'<span class="fc-btn" title="reset to defaults" onclick="resetForgeLayout()">↺</span>'
       +'<span class="fc-btn" title="auto-arrange (settle overlaps)" onclick="forgeAutoArrange()">🌀</span>'
@@ -2410,24 +2344,13 @@ window.forgeToggleEar = function(){
   __syncEarBtn();
 };
 
-// restore a saved bench on load (after the module finishes defining everything). FIRST RUN (no saved
-// layout): settle the panels apart once so a newcomer never opens onto a pile-up — organised by
-// default, and they can rearrange + Save from the 🪟 Panels composer.
-setTimeout(()=>{ try{
-  let hasSaved=false; try{ hasSaved=!!localStorage.getItem(FORGE_LAYOUT_KEY); }catch(_){}
-  if(hasSaved){ restoreForgeLayout(false); }
-  else { setTimeout(()=>{ try{ if(window.forgeAutoArrange)forgeAutoArrange(); }catch(_){} }, 1400); }   // let panels mount, then settle them
-}catch(e){} }, 0);
+// restore a saved bench on load (after the module finishes defining everything)
+setTimeout(()=>{ try{ restoreForgeLayout(false); }catch(e){} }, 0);
 
 // ✦ a generic wish from any panel
-// context-rich wish: whatever module you raise it from carries WHERE you were + WHAT you had (selected
-// object kind, the active tool, the scape) so the wishing tree knows the circuitry it came from.
 window.panelWish = function(where){ const t=prompt('✦ a wish ('+where+'):',''); if(!t||!t.trim())return;
-  let ctx={ origin:'forge', by:(window.__wt1&&window.__wt1())||'forge', ui:where, scape:(window.__mp&&__mp.scape&&__mp.scape())||'forge' };
-  try{ if(typeof selected!=='undefined'&&selected){ ctx.on=(selected.userData&&selected.userData.kind)||'object'; ctx.onName=selected.name||null; } }catch(_){}
-  try{ if(typeof mode!=='undefined'&&mode) ctx.tool=mode; }catch(_){}
-  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:ctx})})
-    .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ wish planted — tagged “'+where+'”':'wish failed')).catch(()=>toast('wish failed')); };
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'forge',source:'forge',text:t.trim().slice(0,300),context:{origin:'forge',by:(window.__wt1&&window.__wt1())||'forge',ui:where,scape:'forge'}})})
+    .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ wish planted':'wish failed')).catch(()=>toast('wish failed')); };
 
 // ─── Wishlist ─────────────────────────────
 window.wish = function(){
@@ -2465,8 +2388,7 @@ window.addEventListener('keydown', e=>{
     case 's': setMode('scale'); break;
     case 'z': toggleWireframe(); break;
     case 'delete': deleteSel(); break;
-    case 'f': frameSelected(); break;
-    case 'home': frameAll(); break;
+    case 'home': case 'f': frameAll(); break;
     case '1': setView('front'); break;
     case '3': setView('right'); break;
     case '7': setView('top'); break;
@@ -2545,19 +2467,6 @@ var MP = (function(){
   const SCAPE='forge-'+(sceneId||'lobby');              // same-scene builders see each other
   let ws=null, myId=null, ready=false, applying=false, draggingId=null, lastLive=0;
   const peers={}, claimBoxes={};
-  // FX4 (rnd/FORGE-UX-PLAN.md) — embodied peer presence: a real avatar/billboard at each teammate's
-  // camera position (name-label + face/voice-ring), reusing avatar.js (the ONE rig, 12 scapes). Was:
-  // only a roster count + a claim box on a dragged object + a 2D cursor. avatars[] holds the rigs;
-  // peersGroup is added to the scene lazily (scene exists after boot).
-  const avatars={}; let peersGroup=null; let _lastMove=0;
-  function ensurePeersGroup(){ if(!peersGroup && window.THREE && typeof scene!=='undefined' && scene){ peersGroup=new THREE.Group(); scene.add(peersGroup); } return peersGroup; }
-  function ensureAvatar(id,name){ if(!window.Avatar||!ensurePeersGroup())return null; if(avatars[id])return avatars[id];
-    avatars[id]=Avatar.makePeer(THREE, peersGroup, id, name||peers[id]||'builder'); return avatars[id]; }
-  function movePeer(id,p,r,an,xr){ const pe=ensureAvatar(id); if(!pe)return;
-    if(p)pe.tp.set(p.x,p.y,p.z); if(r)pe.tRotY=r.y||0; pe.scene=an; pe.g.visible=(an===SCAPE);
-    if(xr){ pe.tPitch=xr.p||0; if(xr.h)pe.th=xr.h; if(xr.r)pe.tr=xr.r; if(xr.g)pe.tg=xr.g; } }
-  function dropAvatar(id){ const pe=avatars[id]; if(pe){ try{ peersGroup&&peersGroup.remove(pe.g); }catch(_){} delete avatars[id]; } }
-  function interpAvatars(dt){ if(!window.Avatar)return; for(const id in avatars){ const pe=avatars[id]; if(pe&&pe.g&&pe.g.visible)try{ Avatar.interpPeer(pe,dt); }catch(_){} } }
   let MYNAME=''; try{ MYNAME=localStorage.getItem('ff_name')||''; }catch(e){} if(!MYNAME) MYNAME='builder'+Math.floor(Math.random()*900+100);
   const _PAL=['#f5792a','#58a6ff','#3fb950','#d29922','#bc8cff','#f778ba','#39c5cf'];
   let _h=0; for(let i=0;i<MYNAME.length;i++) _h=(_h*31+MYNAME.charCodeAt(i))>>>0;
@@ -2627,9 +2536,8 @@ var MP = (function(){
       if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
       if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
-      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); if(window.__announceAvatarOnJoin)__announceAvatarOnJoin(); } }
-      else if(n.kind==='move' && n.id!==myId){ movePeer(n.id, n.position, n.rotation, n.animState, n.xr); }   // FX4: place the peer's avatar
-      else if(n.kind==='leave'){ delete peers[n.id]; dropAvatar(n.id); roster(); }
+      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
+      else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
       else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
         // shared WORLD LOOK (bg/light/tone/bloom/env + HDRI url). Singleton per scape; applied to
         // everyone — incl. the persist-replay to a fresh joiner (playerId 'persist', no n.id filter).
@@ -2666,69 +2574,9 @@ var MP = (function(){
     tick:tick,                                          // per-frame: place peer name-labels
     labelXY:(uuid)=>{ const c=claimBoxes[uuid]; return c&&c.label&&c.label.style.display!=='none'?[parseFloat(c.label.style.left),parseFloat(c.label.style.top)]:null; },
     sendRaw:send, scape:()=>SCAPE, name:()=>MYNAME,     // for the EAR suite (FC4)
-    ser:ser,                                            // FX3: expose the object serializer for SaveScape snapshots
-    // FX4 — broadcast our camera pose (throttled ~10/s) so peers can place our avatar; + interp their rigs each frame.
-    move(cam){ if(!ready||!cam||!window.Net)return; const now=Date.now(); if(now-_lastMove<95)return; _lastMove=now;
-      const e=cam.rotation; send(Net.buildMove({ position:{x:cam.position.x,y:cam.position.y,z:cam.position.z}, rotation:{x:e.x,y:e.y,z:0}, animState:SCAPE })); },
-    interpAvatars:interpAvatars, peerAvatars:()=>Object.keys(avatars), peers:()=>peers,
-    speakPeer(id,lvl){ const pe=avatars[id]; if(pe&&window.Avatar)Avatar.speak(pe,lvl); },
-    facePeer(id,tex,aspect){ const pe=avatars[id]; if(pe&&window.Avatar)Avatar.setFace(THREE,pe,tex,aspect); },
   };
 })();
 window.__mp = MP;
-
-// ─── FX5 (rnd/FORGE-UX-PLAN.md) — Avatar module: choose how teammates SEE you ───
-// Upload a PNG (→ a face billboard on your FX4 avatar for peers) or pick one from your library.
-// Broadcast the chosen url over the forge-relay lane ('forge-avatar', added to FORGE_TYPES server-
-// side) so peers load it and call Avatar.setFace on YOUR rig. Peers are keyed by ws-id in the avatar
-// map; forge-avatar carries the sender's NAME, so we reverse-look-up id-by-name from MP.peers().
-// (3D-file avatars: uploaded + stored now; rendering a custom GLB head is a follow-up — the PNG face
-// billboard is the shipped path, matching the plan's "PNG or 3D — image billboard first".)
-(function(){
-  let myAvatarUrl=''; try{ myAvatarUrl=localStorage.getItem('forge_avatar_url')||''; }catch(_){}
-  function paintPreview(url){ const el=document.getElementById('av-preview'); if(!el)return;
-    if(url){ el.style.backgroundImage="url('"+url+"')"; el.textContent=''; } else { el.style.backgroundImage=''; el.textContent='🙂'; } }
-  function broadcastMyAvatar(){ try{ if(window.MP&&MP.sendRaw&&MP.name) MP.sendRaw({ type:'forge-avatar', sceneId:(MP.scape?MP.scape():'forge'), user:MP.name(), url:myAvatarUrl||'' }); }catch(_){} }
-  function setMyAvatar(url){ myAvatarUrl=url||''; try{ localStorage.setItem('forge_avatar_url', myAvatarUrl); }catch(_){}
-    paintPreview(myAvatarUrl); broadcastMyAvatar(); toast(myAvatarUrl?'👤 avatar set — teammates see it':'👤 back to the default orb'); }
-  window.__forgeMyAvatar=()=>myAvatarUrl;
-  // apply a peer's avatar image to their rig (find their ws-id by name)
-  function applyPeerAvatar(name, url){ if(!window.MP||!MP.peerAvatars||!MP.facePeer)return;
-    let pid=null; try{ const ps=(window.MP&&MP.peers&&MP.peers())||{}; for(const id in ps){ if(ps[id]===name){ pid=id; break; } } }catch(_){}
-    if(!pid)return; if(!url){ return; }   // clear-to-default handled by the rig default; skip
-    new THREE.TextureLoader().load(url, tex=>{ if('colorSpace'in tex)tex.colorSpace=THREE.SRGBColorSpace;
-      const img=tex.image, aspect=(img&&img.width&&img.height)?img.width/img.height:1; try{ MP.facePeer(pid, tex, aspect); }catch(_){} }, undefined, ()=>{}); }
-  // relay handler: a peer announced their avatar
-  window.__forgeRelayHandlers = window.__forgeRelayHandlers || [];
-  window.__forgeRelayHandlers.push(function(d){ if(d && d.type==='forge-avatar' && d.user && d.user!==(MP.name&&MP.name())){ applyPeerAvatar(d.user, d.url); } });
-  // re-announce our avatar whenever a builder joins (so late joiners get it), throttled
-  let _reann=0; window.__announceAvatarOnJoin=function(){ const now=Date.now(); if(now-_reann<1500)return; _reann=now; if(myAvatarUrl)setTimeout(broadcastMyAvatar,400); };
-
-  // ── the Avatar tab UI wiring ──
-  window.__avatarTabOpen=function(){ paintPreview(myAvatarUrl); };
-  function wire(){ const up=document.getElementById('av-up'), file=document.getElementById('av-file'),
-    lib=document.getElementById('av-lib'), grid=document.getElementById('av-grid'), clr=document.getElementById('av-clear');
-    if(!up||!file)return false;
-    up.addEventListener('click',()=>file.click());
-    file.addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f)return;
-      toast('👤 uploading avatar…'); const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
-        fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type||'image/png',dataBase64:b64})})
-          .then(r=>r.json()).then(j=>{ if(j&&j.url)setMyAvatar(j.url); else toast('avatar upload failed'); }).catch(()=>toast('avatar upload failed')); };
-      rd.readAsDataURL(f); });
-    if(lib&&grid){ let loaded=false;
-      lib.addEventListener('click',()=>{ const show=grid.style.display==='none'||!grid.style.display; grid.style.display=show?'grid':'none';
-        if(show&&!loaded){ loaded=true; grid.innerHTML='<div style="grid-column:1/-1;color:#6e7681;font-size:10px">loading…</div>';
-          fetch('/api/public/env-library').then(r=>r.json()).then(j=>{ const imgs=(j.items||[]).filter(x=>x.kind==='image'); grid.innerHTML='';
-            if(!imgs.length){ grid.innerHTML='<div style="grid-column:1/-1;color:#484f58;font-size:10px;padding:4px">no images yet — upload one</div>'; return; }
-            imgs.forEach(it=>{ const c=document.createElement('button'); c.title=it.name;
-              c.style.cssText="aspect-ratio:1;background:#0d1117 center/cover no-repeat;background-image:url('"+it.url+"');border:1px solid #30363d;border-radius:5px;cursor:pointer";
-              c.onmouseenter=()=>c.style.borderColor='#f5792a'; c.onmouseleave=()=>c.style.borderColor='#30363d';
-              c.onclick=()=>{ setMyAvatar(it.url); grid.style.display='none'; }; grid.appendChild(c); }); }).catch(()=>{ loaded=false; }); } }); }
-    if(clr)clr.addEventListener('click',()=>setMyAvatar(''));
-    return true;
-  }
-  if(!wire()) setTimeout(wire,1200);   // tab may not be in DOM yet at this point
-})();
 
 // 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
 // the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).
@@ -2794,88 +2642,6 @@ window.__mp = MP;
   // can't do the mode, say so on click instead of hiding — so you always know VR lives here.
   vb.style.display='block'; mb.style.display='block';
   let session=null, savedBg=null, vrOK=false, arOK=false;
-
-  // ─── VR hand controls (rnd/COMPOSABLE-UI-XHARDWARE.md CU2/CU3) — blue spectral hands + a laser
-  // pointer that clicks in-world UI + a wrist palette that mirrors the forge's tools/menus. Mounted
-  // on VR/AR enter, torn down on exit. All THREE-injected farmforge libs, proven in 12 scapes. Every
-  // piece is guarded — if a lib is missing or a mount fails, VR still works, you just miss that layer.
-  let _xrHands=null, _xrPtr=null, _xrWrist=null, _xrCtrlInd=null, _xrRig=null;
-  window.__forgeXRUpdate=function(){ try{ _xrHands&&_xrHands.update(); }catch(_){}
-    try{ _xrPtr&&_xrPtr.update(); }catch(_){} try{ _xrWrist&&_xrWrist.update(); }catch(_){}
-    try{ _xrCtrlInd&&_xrCtrlInd.update&&_xrCtrlInd.update(); }catch(_){} };
-  function mountXRHands(){
-    // a rig group holds the hands/controllers so they ride the player, not the world origin
-    if(!_xrRig){ _xrRig=new THREE.Group(); scene.add(_xrRig); }
-    if(window.SpectralHands && !_xrHands) _xrHands=SpectralHands.mount(THREE,{ renderer, parent:_xrRig, toast });
-    if(window.ControllerIndicators && !_xrCtrlInd) try{ _xrCtrlInd=ControllerIndicators.mount(THREE,{ renderer, parent:_xrRig }); }catch(_){}
-    if(window.XRPointer && !_xrPtr){ _xrPtr=XRPointer.mount(THREE,{ renderer, scene, camera, toast });
-      // make every scene object selectable by the laser (trigger OR pinch) — the VR equivalent of a click
-      try{ editRoot.children.forEach(o=>{ if(o&&o.isObject3D) _xrPtr.register(o,{ onSelect:m=>{ try{ select(m); }catch(_){} } }); }); }catch(_){}
-    }
-    if(window.WristPalette && !_xrWrist){
-      // the wrist palette mirrors the forge's core tools — one flick opens the wheel, pick a tool.
-      const items=[
-        { id:'add',    e:'➕', label:'Add' },
-        { id:'grab',   e:'↔',  label:'Move' },
-        { id:'rotate', e:'↻',  label:'Rotate' },
-        { id:'scale',  e:'⤢',  label:'Scale' },
-        { id:'material',e:'🔮', label:'Material' },
-        { id:'world',  e:'🌍', label:'World' },
-        { id:'camfx',  e:'🎥', label:'Camera FX' },
-        { id:'copilot',e:'🧞', label:'Copilot' },
-        { id:'save',   e:'💾', label:'Save' },
-      ];
-      _xrWrist=WristPalette.mount(THREE,{ host:_xrRig, camera, items, toast, chime:(window.Chime&&Chime.tick),
-        onSelect:(id)=>{ try{
-          if(id==='add'){ addMenu(true); }
-          else if(id==='grab'){ setMode('translate'); }
-          else if(id==='rotate'){ setMode('rotate'); }
-          else if(id==='scale'){ setMode('scale'); }
-          else if(id==='material'){ document.getElementById('npanel').style.display='flex'; propsTab('material'); }
-          else if(id==='world'){ document.getElementById('npanel').style.display='flex'; propsTab('world'); }
-          else if(id==='camfx'){ toggleXRCamFX(); }
-          else if(id==='copilot'){ toggleCopilot(); }
-          else if(id==='save'){ if(window.saveScape)saveScape(); }
-        }catch(_){} } });
-    }
-  }
-  // CU3 (rnd/COMPOSABLE-UI-XHARDWARE.md) — an IN-WORLD menu mirroring the flat Camera-FX UI, summoned
-  // from the wrist palette. A floating XRMenu of FX steps, laser/pinch-selectable, wired to the SAME
-  // __camfx uniforms + bloomPass + setTone the DOM controls use. The camera-FX UI, in VR.
-  let _xrCamFX=null;
-  function toggleXRCamFX(){
-    if(_xrCamFX){ try{ _xrCamFX.dispose&&_xrCamFX.dispose(); }catch(_){} _xrCamFX=null; toast('🎥 camera FX closed'); return; }
-    if(!window.XRMenu || !_xrPtr){ toast('🎥 in-world menu needs the VR pointer'); return; }
-    const fx=window.__camfx, step=(u,d,lo,hi)=>{ if(!fx)return; const v=Math.max(lo,Math.min(hi,(fx.uniforms[u].value||0)+d)); fx.uniforms[u].value=v; };
-    const TONES=['ACESFilmic','AgX','Neutral','Reinhard','Cineon','Linear','None']; let _ti=0;
-    const items=[
-      { id:'bloom+', e:'✨', label:'Bloom +' }, { id:'bloom-', e:'🌑', label:'Bloom −' },
-      { id:'glitch', e:'📺', label:'Glitch' },  { id:'grain', e:'🎞', label:'Grain' },
-      { id:'scan',   e:'📼', label:'Scanline' },{ id:'tone', e:'🎨', label:'Tone' },
-      { id:'clear',  e:'🧼', label:'Clear FX' },{ id:'close', e:'✕', label:'Close' },
-    ];
-    _xrCamFX=XRMenu.mount(THREE,{ scene, pointer:_xrPtr, camera, cols:4, toast, items,
-      onSelect:(id)=>{ try{
-        if(id==='bloom+'){ bloomPass.strength=Math.min(2,bloomPass.strength+0.15); }
-        else if(id==='bloom-'){ bloomPass.strength=Math.max(0,bloomPass.strength-0.15); }
-        else if(id==='glitch'){ step('uGlitch', (fx&&fx.uniforms.uGlitch.value>0.01)?-1:0.4, 0, 1); if(fx&&fx.uniforms.uGlitch.value<0.01)fx.uniforms.uGlitch.value=0.4; else if(fx)fx.uniforms.uGlitch.value=0; }
-        else if(id==='grain'){ if(fx)fx.uniforms.uGrain.value = fx.uniforms.uGrain.value>0.01?0:0.5; }
-        else if(id==='scan'){ if(fx)fx.uniforms.uScan.value = fx.uniforms.uScan.value>0.01?0:0.5; }
-        else if(id==='tone'){ _ti=(_ti+1)%TONES.length; if(window.__setTone)__setTone(TONES[_ti]); toast('🎨 '+TONES[_ti]); }
-        else if(id==='clear'){ bloomPass.strength=0; if(fx){ fx.uniforms.uGlitch.value=0; fx.uniforms.uGrain.value=0; fx.uniforms.uScan.value=0; } toast('🧼 FX cleared'); }
-        else if(id==='close'){ toggleXRCamFX(); }
-      }catch(_){} } });
-    toast('🎥 camera FX — point + pinch a tile');
-  }
-  function teardownXRHands(){
-    try{ _xrCamFX&&_xrCamFX.dispose&&_xrCamFX.dispose(); }catch(_){} _xrCamFX=null;   // CU3 in-world FX menu
-    try{ _xrPtr&&_xrPtr.dispose&&_xrPtr.dispose(); }catch(_){} _xrPtr=null;
-    try{ _xrWrist&&_xrWrist.dispose&&_xrWrist.dispose(); }catch(_){} _xrWrist=null;
-    // hands/indicators live on the rig; keep the rig, just null the handles (re-mount on next enter)
-    _xrHands=null; _xrCtrlInd=null;
-  }
-  window.__forgeMountXR=mountXRHands;   // headless/test hook
-
   async function enter(mode){
     if(!('xr' in navigator) || !navigator.xr){ toast('This browser has no WebXR — open the forge on a Quest (or a WebXR browser) to step in.'); return; }
     if(mode==='immersive-vr' && !vrOK){ toast('🥽 No VR headset detected — open this same link on a Quest to enter.'); return; }
@@ -2887,12 +2653,10 @@ window.__mp = MP;
       session=s;
       if(mode==='immersive-ar'){ savedBg=scene.background; scene.background=null; renderer.setClearAlpha(0); }
       s.addEventListener('end', ()=>{ session=null; if(savedBg!==null){ scene.background=savedBg; savedBg=null; renderer.setClearAlpha(1); }
-        try{ teardownXRHands(); }catch(_){}
         vb.textContent='🥽 Enter VR'; mb.textContent='🫧 Passthrough'; toast('back at the bench'); });
       await renderer.xr.setSession(s);
-      try{ mountXRHands(); }catch(e){ /* hands are a bonus — never block entering VR */ }
       if(mode==='immersive-ar') mb.textContent='🚪 Exit'; else vb.textContent='🚪 Exit';
-      toast(mode==='immersive-ar' ? '🫧 the forge is in your room — 👐 hands + wrist palette live' : '🥽 inside the scene — 👐 blue hands + a flick of the wrist for the palette');
+      toast(mode==='immersive-ar' ? '🫧 the forge is in your room' : '🥽 inside the scene — look around');
     }catch(e){ toast('XR failed: '+(e&&e.message||e)); }
   }
   vb.onclick=()=>enter('immersive-vr'); mb.onclick=()=>enter('immersive-ar');
@@ -3025,49 +2789,10 @@ function autoSaveScene(){
       const sid=(typeof sceneId!=='undefined')?sceneId:null;
       if(sid) fetch('/api/forge/scene/'+sid+'/meta',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fx:fx})}).catch(()=>{}); } }catch(_){}
     try{ saveSceneOverlay(); }catch(_){}   // 🖼🔊 durable per-object texture/audio/video snapshot
-    try{ saveScape(true); }catch(_){}       // FX3: also push the whole-scene snapshot (quiet)
     toast('✓ auto-saved');
   }, 1200);
 }
 window.__autoSaveScene = autoSaveScene;
-
-// FX3 (rnd/FORGE-UX-PLAN.md) — SaveScape: one authoritative whole-scene snapshot to the server
-// (the previously-dead POST /api/forge/scene/:id/save → state.json). Captures objects + world look +
-// audio nodes/zones, so a scene reliably RELOADS as-left (a delete sticks by omission, textures/audio
-// go cross-device — complements the FX2 live-delete broadcast, doesn't replace it). Only for a real
-// published scene id; a fresh lobby has no server dir yet (its objects already persist via the room's
-// kinded-store), so we save the local overlay + tell the user to Save-to-Forge for a permanent copy.
-function snapshotScape(){
-  const objs=[]; try{ editRoot.children.forEach(o=>{ if(window.__mp&&__mp.ser) objs.push(__mp.ser(o)); }); }catch(_){}
-  let world=null; try{ world=(window.__forgeWorld&&__forgeWorld.snapshot)?__forgeWorld.snapshot():(typeof worldSnapshot==='function'?worldSnapshot():null); }catch(_){}
-  const audio=[]; try{ (earObjects()||[]).forEach(e=>{ const inf=e.api&&e.api.info?e.api.info(e.id):null; audio.push({ id:e.id, kind:(e.kind==='audio'?'audionode':'vizwave'), url:inf&&inf.url, pos:e.mesh?{x:e.mesh.position.x,y:e.mesh.position.y,z:e.mesh.position.z}:null }); }); }catch(_){}
-  return { version:1, saved:new Date().toISOString(), objects:objs, world:world, audio:audio,
-           fx:(typeof collectFX==='function'?collectFX():null) };
-}
-let __saveScapeT=0;
-window.saveScape=function(quiet){
-  const now=Date.now(); if(quiet && now-__saveScapeT<3000) return; __saveScapeT=now;   // throttle the auto path
-  const sid=(typeof sceneId!=='undefined' && sceneId)?sceneId:null;
-  const btn=document.getElementById('btn-savescape');
-  if(!sid){ try{ saveSceneOverlay(); }catch(_){} if(!quiet)toast('💾 saved locally — use “Save to Forge” for a permanent shared copy'); return; }
-  const snap=snapshotScape();
-  if(btn && !quiet){ btn.textContent='💾 saving…'; btn.disabled=true; }
-  fetch('/api/forge/scene/'+encodeURIComponent(sid)+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snap)})
-    .then(r=>r.json()).then(j=>{ try{ saveSceneOverlay(); }catch(_){}
-      if(btn){ btn.textContent='💾 saved ✓'; btn.disabled=false; setTimeout(()=>{ if(btn)btn.textContent='💾 Save Scape'; },1800); }
-      if(!quiet)toast('💾 scape saved ('+((snap.objects||[]).length)+' objects)'); })
-    .catch(()=>{ if(btn){ btn.textContent='💾 Save Scape'; btn.disabled=false; } if(!quiet)toast('save failed — try again'); });
-};
-
-// FX6 (rnd/FORGE-UX-PLAN.md) — New Scape: start a fresh empty scape. sceneId/SCAPE are const-bound at
-// load, so the robust way is to NAVIGATE to a fresh scene URL — a new page cleanly re-keys MP, the
-// kinded-store scape, and DreamBall auto-mint. Offers to save the current work first (not lose it).
-window.newScape=function(){
-  const hasWork=(editRoot.children.length>0) || ((window.__earObjects&&__earObjects().length)>0);
-  if(hasWork && !confirm('Start a fresh empty scape?\n\n“OK” opens a new blank canvas. Your current scape stays saved where it is (use 💾 Save Scape / Save to Forge first if you want to keep unsaved local edits).')) return;
-  const fresh='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-  location.href='/forge/?scene='+fresh;
-};
 
 // ─── Durable per-scape autosave OVERLAY (textures + vertex paint + audio + video) ───
 // The shared-room replay restores an object's geometry/position, but live texture & audio edits
@@ -3388,6 +3113,24 @@ window.percyCapture = function(){
 // (FBX/GLB via loadModelByUrl, which already plays imported clips) — the seam a full CC4 avatar plugs
 // into later (facial blendshapes / mocap JSON come in a future pass per the NPC research doc).
 let __pcyBubbleT=null, __pcyBubbleUntil=0;
+// ── bring Percy to life: his FACE follows his VOICE. Any time he speaks, pick an expression from
+// what he says (composes over blink/saccades/idle via the ARKit pose layer), then ease back to rest.
+// Orb (no rig) → percyExpress no-ops harmlessly. This is what turns a talking head into someone home.
+const __PCY_SENTIMENT=[
+  { pose:'surprised', re:/\b(wow|whoa|amazing|incredible|no way|woah)\b|\?!|!\?/i },
+  { pose:'concern',   re:/\b(sorry|oops|error|problem|careful|warning|uh ?oh|trouble|slow|lag|fail(ed|ing)?|can'?t|won'?t|broke|stuck|drop)\b/i },
+  { pose:'thinking',  re:/\b(hmm+|let me|thinking|think|maybe|perhaps|consider|anal\w+|looking|checking|one sec|measur\w+)\b|\.\.\.\s*$/i },
+  { pose:'joy',       re:/\b(yes|great|love|awesome|nice|good|happy|wonderful|beautiful|glad|thank|perfect|done|shipped|works?)\b|!\s*$/i } ];
+let __pcyEmoteT=null;
+window.percyEmote=function(text, holdMs){
+  if(!window.__percy || typeof percyExpress!=='function') return null;
+  text=String(text||''); let pose='neutral';
+  for(const s of __PCY_SENTIMENT){ if(s.re.test(text)){ pose=s.pose; break; } }
+  try{ percyExpress(pose, pose==='neutral'?0.5:0.9, 320); }catch(_){}
+  if(__pcyEmoteT)clearTimeout(__pcyEmoteT);
+  __pcyEmoteT=setTimeout(()=>{ try{ percyExpress('neutral',1,600); }catch(_){} }, Math.max(1500, holdMs||2200));   // settle back after he finishes
+  return pose;
+};
 window.percySay = function(text, ms){
   const el=document.getElementById('percybubble'); if(!el||!text)return;
   text=String(text).slice(0,180); el.classList.add('show'); el.textContent='';
@@ -3395,6 +3138,7 @@ window.percySay = function(text, ms){
   let i=0; __pcyBubbleT=setInterval(()=>{ el.textContent=text.slice(0,++i); if(i>=text.length){ clearInterval(__pcyBubbleT); __pcyBubbleT=null; } }, 22);
   __pcyBubbleUntil = performance.now() + (ms || (1600 + text.length*45));
   if(window.__percy) percy.visible=true;
+  try{ percyEmote(text, ms || (1600 + text.length*45)); }catch(_){}   // his face follows his voice
 };
 window.percySayInput = function(){ const i=document.getElementById('pcy-say'); if(!i)return; const t=i.value.trim(); if(t){ percySay(t); i.value=''; } };
 // gaze — Percy softly turns toward a world point / object (lerped in the render loop)
@@ -3435,14 +3179,56 @@ function percySetupRig(root){
   const hn=names.find(n=>/^.*head$/i.test(n))||names.find(n=>/head/i.test(n)); const nn=names.find(n=>/neck(twist)?0?1?$/i.test(n))||names.find(n=>/neck/i.test(n));
   if(hn) u._headBone=bones[hn];
   if(nn) u._neckBone=bones[nn];
+  // procedural-idle bone set (breathing/sway/arm-relax for clip-less rigs like a raw CC4 export)
+  const pick=re=>{ const n=names.find(x=>re.test(x)); return n?bones[n]:null; };
+  u._idle={ spine1:pick(/spine.?0?1$/i), spine2:pick(/spine.?0?2$/i)||pick(/chest/i),
+    lArm:pick(/l[_ ]?upperarm$|upperarm[_ ]?l$|leftarm$/i), rArm:pick(/r[_ ]?upperarm$|upperarm[_ ]?r$|rightarm$/i), hip:pick(/hip$|pelvis$/i) };
+  for(const k in u._idle){ const b=u._idle[k]; if(b) b.userData._rest=b.quaternion.clone(); }
+  // auto-calibrate arm-relax direction: probe a small rotation and keep whichever sign LOWERS the hand
+  u._armSign=-1; u._armTuck=0;
+  const lh=pick(/l[_ ]?hand$|hand[_ ]?l$|lefthand$/i);
+  if(u._idle.lArm && lh){ try{
+    root.updateMatrixWorld(true); const y0=lh.getWorldPosition(new THREE.Vector3()).y;
+    _idleRot(u._idle.lArm,0,0,0.3); root.updateMatrixWorld(true);
+    const y1=lh.getWorldPosition(new THREE.Vector3()).y;
+    _idleRot(u._idle.lArm,0,0,0);                       // back to rest
+    u._armSign=(y1<y0)?1:-1;
+  }catch(_){ } }
+  u._armTuck=0.5;   // clip-less rigs start gently relaxed instead of frozen mid-A-pose
   if(moodRow){ const hasExpr=u._exprMeshes.some(({dict})=>Object.keys(dict).some(k=>!/blink|eye.?close/i.test(k))); moodRow.style.display=hasExpr?'flex':'none'; }
   try{ _pcyHead.visible = !u._headBone; }catch(_){}   // hide the bee-face billboard when the body has a real head
   percyBuildArkit();                                   // resolve the CC4→ARKit-52 map for this character
   if(window.__cfRefresh)__cfRefresh();
 }
+// ── CC4 bone-driven expressions (from the export JSON's Expression table) ────────────
+// KEY FINDING: CC4 faces are morphs + BONE poses. Jaw_Open rotates CC_Base_JawRoot (~50°),
+// Eye_*_Look_* rotate the actual eyeball bones, even pupils. The manifest stores each bone's
+// local pose at weight=1; we slerp rest→pose by the weight. Head_* drivers are SKIPPED at
+// apply time — the look-at system owns the head bone.
+window.percyLoadFaceDrivers=function(url){
+  const u=percy.userData; u._faceDrivers=null;
+  return fetch(url).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!u.bodyModel) return 0;
+    const bones={}; u.bodyModel.traverse(o=>{ if(o.isBone) bones[o.name]=o; });
+    const F={}; let n=0;
+    for(const expr in j){ const list=[];
+      for(const bn in j[expr]){ const b=bones[bn]; if(!b) continue;
+        if(!b.userData._rest) b.userData._rest=b.quaternion.clone();
+        const r=j[expr][bn].r; list.push({ bone:b, target:new THREE.Quaternion(r[0],r[1],r[2],r[3]).normalize() }); }
+      if(list.length){ F[expr]=list; n++; } }
+    u._faceDrivers=F; return n;
+  }).catch(()=>0);
+};
+const _fdQ=new THREE.Quaternion(), _fdI=new THREE.Quaternion();
+function percyDriveBones(name,w){ const F=percy.userData._faceDrivers; if(!F||!F[name]||/^Head_/i.test(name)) return;
+  w=Math.max(0,Math.min(1,w));
+  // CC4 stores the pose in ITS bone frame where rest≈identity → the value is a DELTA rotation.
+  // Compose it onto the GLB rest: q = rest ⊗ slerp(I, delta, w)  (absolute-slerp snaps to a wrong frame)
+  for(const d of F[name]){ _fdQ.copy(_fdI).slerp(d.target, w); d.bone.quaternion.copy(d.bone.userData._rest).multiply(_fdQ); } }
+window.__percyDriveBones=percyDriveBones;
 // ── Character Forge test API — drive/inspect any rigged body's blendshapes ──
 window.__percyMorphNames=function(){ return Object.keys(percy.userData._allMorphs||{}).sort(); };
-window.__percySetMorph=function(name,v){ const es=(percy.userData._allMorphs||{})[name]; if(!es)return false; for(const e of es) e.m.morphTargetInfluences[e.i]=v; return true; };
+window.__percySetMorph=function(name,v){ const es=(percy.userData._allMorphs||{})[name]; if(!es)return false; for(const e of es) e.m.morphTargetInfluences[e.i]=v; percyDriveBones(name,v); return true; };
 window.__percyResetMorphs=function(){ const am=percy.userData._allMorphs||{}; for(const k in am) for(const e of am[k]) e.m.morphTargetInfluences[e.i]=0; };
 window.__percyRigInfo=function(){ const u=percy.userData; const names=Object.keys(u._allMorphs||{});
   return { hasBody:!!u.bodyModel, bones:u._boneCount||0, head:u._headBone?u._headBone.name:null, neck:u._neckBone?u._neckBone.name:null,
@@ -3471,10 +3257,36 @@ const ARKIT_CC4 = {
   mouthUpperUpLeft:['Mouth_Up_Upper_L','Mouth_Upper_Up_L'], mouthUpperUpRight:['Mouth_Up_Upper_R','Mouth_Upper_Up_R'],
   cheekPuff:['Cheek_Puff_L','Cheek_Puff_R'], cheekSquintLeft:['Cheek_Raise_L'], cheekSquintRight:['Cheek_Raise_R'],
   noseSneerLeft:['Nose_Sneer_L'], noseSneerRight:['Nose_Sneer_R'], tongueOut:['V_Tongue_Out','Tongue_Out'] };
-function percyBuildArkit(){ const u=percy.userData; u._arkit={}; const am=u._allMorphs||{}; const byLow={}; Object.keys(am).forEach(n=>byLow[n.toLowerCase()]=n);
-  for(const ak in ARKIT_CC4){ const chans=[]; for(const cand of ARKIT_CC4[ak]){ const real=byLow[cand.toLowerCase()]; if(real) am[real].forEach(e=>chans.push(e)); } if(chans.length) u._arkit[ak]=chans; } }
-window.__percySetArkit=function(ak,v){ const c=(percy.userData._arkit||{})[ak]; if(!c)return false; for(const e of c) e.m.morphTargetInfluences[e.i]=v; return true; };
+function percyBuildArkit(){ const u=percy.userData; u._arkit={}; u._arkitNames={}; const am=u._allMorphs||{}; const byLow={}; Object.keys(am).forEach(n=>byLow[n.toLowerCase()]=n);
+  for(const ak in ARKIT_CC4){ const chans=[], names=[]; for(const cand of ARKIT_CC4[ak]){ const real=byLow[cand.toLowerCase()]; if(real){ am[real].forEach(e=>chans.push(e)); names.push(real); } } if(chans.length){ u._arkit[ak]=chans; u._arkitNames[ak]=names; } } }
+window.__percySetArkit=function(ak,v){ const c=(percy.userData._arkit||{})[ak]; if(!c)return false; for(const e of c) e.m.morphTargetInfluences[e.i]=v;
+  const nm=(percy.userData._arkitNames||{})[ak]; if(nm) for(const n of nm) percyDriveBones(n,v);   // bone-driven part (jaw, eyes)
+  return true; };
 window.__percyArkitCount=function(){ return Object.keys(percy.userData._arkit||{}).length; };
+// ── Facial Pose Library (MetaHuman pattern: sparse named presets over the ARKit control layer) ──
+// A pose only touches the channels it names, so "joy" composes with blink/lip-sync/saccades.
+window.PERCY_POSES={
+  joy:{ mouthSmileLeft:.7, mouthSmileRight:.7, cheekSquintLeft:.4, cheekSquintRight:.4, browInnerUp:.2 },
+  concern:{ browInnerUp:.8, browDownLeft:.15, browDownRight:.15, mouthFrownLeft:.3, mouthFrownRight:.3 },
+  thinking:{ eyeLookUpLeft:.5, eyeLookUpRight:.5, browOuterUpLeft:.4, mouthPressLeft:.35, mouthPressRight:.2 },
+  surprised:{ jawOpen:.35, eyeWideLeft:.8, eyeWideRight:.8, browInnerUp:.9, browOuterUpLeft:.6, browOuterUpRight:.6 },
+  neutral:{} };
+try{ Object.assign(PERCY_POSES, JSON.parse(localStorage.getItem('forge_percy_poses')||'{}')); }catch(_){}
+let __poseT=null;
+window.percyExpress=function(name, weight, ms){ const P=PERCY_POSES[name]; if(!P) return false;
+  weight=weight==null?1:weight; ms=ms||400;
+  const from={}, to={};
+  Object.keys(percy.userData._arkit||{}).forEach(ak=>{ const c=percy.userData._arkit[ak][0]; from[ak]=c.m.morphTargetInfluences[c.i]; to[ak]=(P[ak]||0)*weight; });
+  if(__poseT)clearInterval(__poseT); const t0=performance.now();
+  __poseT=setInterval(()=>{ const k=Math.min(1,(performance.now()-t0)/ms); const e=k*k*(3-2*k);
+    for(const ak in to) __percySetArkit(ak, from[ak]+(to[ak]-from[ak])*e);
+    if(k>=1){ clearInterval(__poseT); __poseT=null; } },16);
+  return true; };
+window.percySavePose=function(){ const p={}; Object.keys(percy.userData._arkit||{}).forEach(ak=>{ const c=percy.userData._arkit[ak][0]; const v=c.m.morphTargetInfluences[c.i]; if(v>0.03) p[ak]=+v.toFixed(2); });
+  if(!Object.keys(p).length){ toast('face is neutral — move some sliders first'); return null; }
+  let i=1; while(PERCY_POSES['pose-'+i])i++; const name='pose-'+i; PERCY_POSES[name]=p;
+  try{ const mine=JSON.parse(localStorage.getItem('forge_percy_poses')||'{}'); mine[name]=p; localStorage.setItem('forge_percy_poses',JSON.stringify(mine)); }catch(_){}
+  toast('💾 saved as "'+name+'" ('+Object.keys(p).length+' channels)'); return name; };
 window.__percyArkitMap=function(){ const o={}; const a=percy.userData._arkit||{}; for(const k in a) o[k]=a[k].length; return o; };
 // aim the head bone toward a world-space target, clamped, blended over the animated pose (runs AFTER mixer.update)
 function percyAimHead(worldTarget){
@@ -3492,6 +3304,39 @@ function percyAimHead(worldTarget){
   const nb=percy.userData._neckBone; if(nb) nb.quaternion.slerp(_pcyQ, 0.1);   // a touch on the neck
 }
 window.__percyAimHead=percyAimHead;
+// procedural idle — a clip-less rigged body (raw CC4 export) breathes, sways, and relaxes its arms
+// instead of standing frozen in the export A-pose. Runs INSTEAD of a mixer; rest pose is the anchor.
+const _pcyIdQ=new THREE.Quaternion(), _pcyIdA=new THREE.Vector3();
+function _idleRot(bone, ax,ay,az){ if(!bone||!bone.userData._rest) return;
+  _pcyIdA.set(ax,ay,az); const ang=_pcyIdA.length()||0; if(ang<1e-6){ bone.quaternion.copy(bone.userData._rest); return; }
+  _pcyIdA.normalize(); _pcyIdQ.setFromAxisAngle(_pcyIdA, ang);
+  bone.quaternion.copy(bone.userData._rest).multiply(_pcyIdQ); }
+function percyIdleTick(now){
+  const u=percy.userData; if(u._npcMixer || !u._idle || !u.bodyModel) return;
+  const t=now*0.001;
+  const breath=Math.sin(t*1.7)*0.02;            // chest rise ~0.6Hz
+  const sway=Math.sin(t*0.45)*0.015;            // slow weight shift
+  _idleRot(u._idle.spine2, breath, sway*0.4, sway);
+  _idleRot(u._idle.spine1, breath*0.4, 0, sway*0.6);
+  _idleRot(u._idle.hip, 0, sway*0.5, -sway*0.5);
+  const sign=(u._armSign==null?-1:u._armSign);
+  const tuck=(u._armTuck||0)*sign, drift=Math.sin(t*1.7+1.3)*0.012*sign;
+  _idleRot(u._idle.lArm, 0,0,  (tuck+drift));   // arms settle toward the body + breathe
+  _idleRot(u._idle.rArm, 0,0, -(tuck+drift));
+}
+window.__percyIdleTick=percyIdleTick;
+// eye saccades — quick darts of the REAL eyeball bones (CC4 Eye_*_Look_* drivers), like a living gaze
+const _SACC=[['Eye_L_Look_L','Eye_R_Look_L'],['Eye_L_Look_R','Eye_R_Look_R'],['Eye_L_Look_Up','Eye_R_Look_Up'],['Eye_L_Look_Down','Eye_R_Look_Down']];
+function percySaccadeTick(now){
+  const u=percy.userData; const F=u._faceDrivers; if(!F||!F.Eye_L_Look_L) return;
+  if(!u._sacNext){ u._sacNext=now+2200; u._sacDir=0; u._sacW=0; }
+  if(now>=u._sacNext){ u._sacDir=Math.floor(Math.random()*_SACC.length); u._sacHold=now+320+Math.random()*400; u._sacNext=now+1800+Math.random()*2600; u._sacW=0.12+Math.random()*0.2; }
+  const on = u._sacHold && now<u._sacHold;
+  const w = on ? u._sacW : 0;
+  _SACC.forEach((pair,i)=>{ const v=(i===u._sacDir)?w:0; pair.forEach(n=>{ percyDriveBones(n,v); const es=(u._allMorphs||{})[n]; if(es)for(const e of es)e.m.morphTargetInfluences[e.i]=v; }); });
+}
+window.__percySaccadeTick=percySaccadeTick;
+window.percyArmRelax=function(rad){ percy.userData._armTuck=+rad||0; percyIdleTick(performance.now()); return percy.userData._armTuck; };
 // blink loop — drives any blink morphs (robot has none; ready for RPM/CC4 avatars) — time-based so it survives throttling
 function percyBlinkTick(now){
   const bl=percy.userData._blink; if(!bl||!bl.length || percy.userData._blinkOn===false) return;
@@ -3548,6 +3393,9 @@ function percySwapBodyURL(url, name, opts){ opts=opts||{};
     root.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } });
     _pcyBody.visible=false; percy.add(root); percy.userData.bodyModel=root;
     percySetupClips(root, clips);                                   // ← single-clip idle controller (not __forgePlayClips)
+    // CC4 bone-driver sidecar: <model>.face.json (percy_lod.glb also resolves to percy.face.json)
+    try{ const fj=url.replace(/(_lod)?\.(glb|gltf|fbx|obj|usdz)(\?.*)?$/i,'.face.json');
+      if(fj!==url) percyLoadFaceDrivers(fj).then(n=>{ if(n) toast('🎭 face drivers: '+n+' bone-driven expressions'); }); }catch(_){}
     percy.userData.bodySrc={url,name}; try{ localStorage.setItem('forge_percy_body', JSON.stringify({url,name})); }catch(_){}   // persist across refresh
     if(!opts.quiet){ percySay('new body! how do I look?',2600); toast('🐝 Percy has a new body'+(clips&&clips.length?' (rigged · '+clips.length+' moves)':'')); }
     if(clips&&clips.length){ setTimeout(()=>{ const w=Object.keys(percy.userData._npcClips||{}).find(n=>/wave/i.test(n)); if(w)percyPlayClip(w,{loop:false}); }, 500); }   // greet with a wave
@@ -3763,14 +3611,11 @@ function saveFX(){ const fx=collectFX();
 (function(){ const ci=document.getElementById('cop-input'); if(ci)ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window.copilotSend(); } }); })();
 try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in the header) at boot
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
-const __avatarClock = new THREE.Clock();   // FX4: dedicated delta for peer-avatar interpolation
 let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performance.now(); if(n-_fpsT>=333){ const fps=Math.round(_fpsN*1000/(n-_fpsT)); _fpsN=0; _fpsT=n; const f=document.getElementById('info-fps'),dr=document.getElementById('info-draws'); if(f)f.textContent=fps; if(dr)dr.textContent=(renderer.info&&renderer.info.render)?renderer.info.render.calls:'—'; } }
 renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){}
   if(__mixers.length){ const _md=__mixClock.getDelta(); for(let i=0;i<__mixers.length;i++){ try{__mixers[i].update(_md);}catch(_){} } }   // P3: imported GLTF/FBX/USDZ animation
   camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
-  try{ if(window.__mp){ __mp.move(camera); __mp.interpAvatars(__avatarClock.getDelta()); } }catch(_){}   // FX4: broadcast our pose (throttled) + lerp peer avatars each frame
-  if(renderer.xr.isPresenting){ try{ window.__forgeXRUpdate&&__forgeXRUpdate(); }catch(_){} }   // VR: spectral hands + laser pointer + wrist palette
   if(window.__percy && percy.visible!==false){ const now=performance.now(), pt=now/1000; const _pdt=__pcyClock.getDelta();
     percy.position.y=1.5+Math.sin(pt*0.9)*0.08; _pcyHead.quaternion.copy(camera.quaternion); _pcyRing.rotation.z=pt*0.6;
     if(percy.userData._npcMixer){ try{ percy.userData._npcMixer.update(_pdt); }catch(_){} }   // rigged body: idle loop / gesture
@@ -3780,8 +3625,9 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
     if(selected!==bodyT){ if(gazeYaw!=null) bodyT.rotation.y += (gazeYaw - bodyT.rotation.y)*0.08;   // turn to look at the new object
       else if(!percy.userData._npcMixer) bodyT.rotation.y += 0.004; }                                // orb drifts; a rigged body gets life from its clip
     // Phase 3 — head look-at (runs AFTER mixer.update so the clip doesn't clobber it) + blink
+    percyIdleTick(now);   // BEFORE head aim — the idle sets the base pose, the gaze layers on top
     if(percy.userData._headBone && selected!==bodyT && !percy.userData._lookOff){ const gt=(__percyGaze&&now<__percyGazeUntil)?__percyGaze:camera.position; percyAimHead(gt); }
-    percyBlinkTick(now);
+    percyBlinkTick(now); percySaccadeTick(now);
     const bub=document.getElementById('percybubble');
     if(bub){ if(now<__pcyBubbleUntil){ const v=percy.position.clone(); v.y+=0.95; v.project(camera);
         if(v.z<1){ bub.style.left=((v.x*0.5+0.5)*innerWidth)+'px'; bub.style.top=((-v.y*0.5+0.5)*innerHeight)+'px'; bub.classList.add('show'); } else bub.classList.remove('show'); }
@@ -3789,6 +3635,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
+if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); });
 
 // headless hooks
