@@ -52,6 +52,16 @@
     pointer-events:none; }
   #bubble.show{ opacity:1; transform:none; }
   #bubble b{ color:#c0327f; }
+  /* ── ✶ Alethia's Loom — routing made visible ── */
+  #loom{ background:linear-gradient(180deg,#151027,#0e1119); border:1px solid rgba(217,89,38,.35); border-radius:14px; padding:12px 14px; margin-bottom:16px; display:none; }
+  #loom h3{ font-size:.82rem; color:#ff9d5c; display:flex; align-items:center; gap:7px; margin:0 0 6px; }
+  #loom .counsel{ font-size:.82rem; color:#cdd3e0; white-space:pre-wrap; line-height:1.5; }
+  #loom .counsel b{ color:#ffce9c; }
+  .doer{ font-size:.66rem; padding:1px 6px; border-radius:6px; white-space:nowrap; font-family:var(--mono); margin-left:6px; }
+  .doer.agent{ background:rgba(111,216,255,.14); color:var(--cyan); border:1px solid rgba(111,216,255,.32); }
+  .doer.human{ background:rgba(245,190,79,.16); color:var(--gold); border:1px solid rgba(245,190,79,.38); }
+  .route{ background:#1b1f2b; border:1px solid rgba(217,89,38,.55); color:#ffb38a; border-radius:8px; padding:7px 9px; cursor:pointer; font-size:.82rem; white-space:nowrap; }
+  .route:active{ transform:translateY(1px); }
 </style>
 </head>
 <body>
@@ -79,6 +89,7 @@
     </div>
   </div>
 
+  <div id="loom"><h3>✶ Alethia's Loom</h3><div class="counsel"></div></div>
   <div id="board"><div class="empty">loading the tree…</div></div>
   <div class="foot"><a href="/start">← start</a> · <a href="/boop/">🌀 the pulse</a> · sorted by heat, hottest first</div>
 </div>
@@ -122,10 +133,11 @@
         html += '<div class="realm"><h2>'+m.g+' '+m.n+' <span class="q">— '+m.q+'</span></h2>';
         b.wishes.forEach(function(w){
           if(!hottest || w.heat > hottest.heat) hottest = w;
-          html += '<div class="wish'+(w.meeting?' meeting':'')+'">'
+          html += '<div class="wish'+(w.meeting?' meeting':'')+'" data-id="'+w.id+'">'
             + '<div class="body">'+(w.meeting?'🌟 ':'')+esc(w.text||w.title||'')
-            + '<div class="meta">p'+w.priority+' · '+w.status+(w.votes?' · ▲'+w.votes:'')+'</div></div>'
+            + '<div class="meta">p'+w.priority+' · '+w.status+(w.votes?' · ▲'+w.votes:'')+'<span class="doerslot"></span></div></div>'
             + '<span class="heat">🔥'+w.heat+'</span>'
+            + '<button class="route" data-id="'+w.id+'" title="✶ let Alethia route this wish to its doer">✶</button>'
             + '<button class="vote" data-id="'+w.id+'">▲ vote</button></div>';
         });
         html += '</div>';
@@ -134,6 +146,10 @@
       Array.prototype.forEach.call(el.querySelectorAll('.vote'), function(btn){
         btn.addEventListener('click', function(){ vote(btn.dataset.id); });
       });
+      Array.prototype.forEach.call(el.querySelectorAll('.route'), function(btn){
+        btn.addEventListener('click', function(){ routeWish(btn.dataset.id); });
+      });
+      refreshRouting();   // ✶ Alethia's Loom — show where each wish routes + her counsel
       window._hottest = hottest; window._buckets = j.buckets || {}; window._realms = order; window._seeds = j.seeds || 0;
     }).catch(function(){ $('board').innerHTML = '<div class="empty">tree unreachable.</div>'; });
     fetch('/api/public/boop').then(function(r){return r.json();}).then(function(b){ window._boop = b; }).catch(function(){});
@@ -170,6 +186,32 @@
   }
   window._askPercy = askPercy;
   function esc(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); }
+
+  // ✶ Alethia's Loom — perceive the board (her counsel) + show where each wish routes; route on demand.
+  var DOER = { drxr:{g:'🩺'}, merlin:{g:'🧙'}, percy:{g:'🐝'}, xibu:{g:'🐕'}, claude:{g:'🌳'}, human:{g:'🧑'}, alethia:{g:'✶'} };
+  function refreshRouting(){
+    fetch('/api/alethia/perceive').then(function(r){return r.json();}).then(function(j){
+      var loom = $('loom');
+      if(j && j.counsel){ loom.style.display='block';
+        loom.querySelector('.counsel').innerHTML = esc(j.counsel).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>'); }
+      (j && j.routed || []).forEach(function(rt){
+        var slot = document.querySelector('.wish[data-id="'+rt.id+'"] .doerslot'); if(!slot) return;
+        var d = DOER[rt.doer] || {g:'•'};
+        slot.innerHTML = ' <span class="doer '+(rt.kind==='human'?'human':'agent')+'" title="Alethia routes this to '+rt.doer+' ('+rt.kind+')">'+d.g+' '+rt.doer+'</span>';
+      });
+    }).catch(function(){});
+  }
+  function routeWish(id){
+    percySay('✶ Alethia is weaving…', 3000);
+    fetch('/api/alethia/assign', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id:id }) })
+      .then(function(r){return r.json();}).then(function(j){
+        var a = j && j.assigned;
+        if(a && a.kind==='agent') percySay('✶ Routed to <b>'+a.doer+'</b> — tagged for pickup. 🧵', 6000);
+        else if(a) percySay('✶ Woven into a '+(a.kind==='human'?'rank-gated ':'')+'<b>quest</b> for the '+a.doer+' realm. 🧵', 6000);
+        else percySay('The thread slipped — try again?', 4000);
+        load();
+      }).catch(function(){ percySay('Alethia rests — try again?', 4000); });
+  }
 
   function greet(){
     percySay('Booop! I\'m <b>Percy</b> 🐝 — keeper of the Wishing Tree. Drop a wish and I\'ll grow it into a quest.', 7000);
