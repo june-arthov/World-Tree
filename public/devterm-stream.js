@@ -61,10 +61,18 @@
     }
   }
 
+  function wireDC(pid, dc) {
+    var e = pcs[pid]; if (!e) return; e.dc = dc;
+    dc.onmessage = function (ev) { var o; try { o = JSON.parse(ev.data); } catch (x) { return; } try { API.onData && API.onData(pid, o); } catch (x) {} };
+  }
   function makePeer(pid, initiate) {
     if (pcs[pid]) return pcs[pid];
     var pc = new RTCPeerConnection(ICE);
-    var e = pcs[pid] = { pc: pc, makingOffer: false, ignoreOffer: false, sender: null, polite: (myId < pid) };
+    var e = pcs[pid] = { pc: pc, makingOffer: false, ignoreOffer: false, sender: null, dc: null, polite: (myId < pid) };
+    // a control data channel — the joiner opens it (establishes the pc on join, before any video);
+    // the existing peer receives it. Carries realtime control events (e.g. synced music play/pause).
+    if (initiate) { try { wireDC(pid, pc.createDataChannel('ctrl')); } catch (x) {} }
+    pc.ondatachannel = function (ev) { wireDC(pid, ev.channel); };
     pc.onicecandidate = function (ev) { if (ev.candidate) send({ type: 'ice-candidate', targetPeerId: pid, candidate: ev.candidate }); };
     pc.ontrack = function (ev) { var s = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]); try { API.onStream && API.onStream(pid, s); } catch (x) {} };
     pc.onnegotiationneeded = function () {
@@ -107,8 +115,12 @@
       wantPublish = null;
       Object.keys(pcs).forEach(function (pid) { var e = pcs[pid]; if (e.sender) { try { e.pc.removeTrack(e.sender); } catch (x) {} e.sender = null; } });
     },
+    sendData: function (obj) {   // broadcast a realtime control event to every peer (best-effort)
+      var s; try { s = JSON.stringify(obj); } catch (x) { return; }
+      Object.keys(pcs).forEach(function (pid) { var e = pcs[pid]; if (e.dc && e.dc.readyState === 'open') { try { e.dc.send(s); } catch (x) {} } });
+    },
     peers: peerCount, id: function () { return myId; },
-    onStream: null, onGone: null, onPeers: null
+    onStream: null, onGone: null, onPeers: null, onData: null
   };
   root.DevtermStream = API;
   // auto-connect once the page is up (idempotent; publish is opt-in from the compositor)

@@ -42,6 +42,8 @@
       audio: l.audio === true,           // video: autoplay WITH sound (unmuted)
       vol: (typeof l.vol === 'number' && l.vol >= 0 && l.vol <= 1) ? l.vol : 1,   // video/web: playback volume 0..1
       loop: l.loop !== false,            // video: loop (default on)
+      playing: l.playing !== false,      // 🎵 audio: shared play/pause state (default playing)
+      startedAt: (typeof l.startedAt === 'number' && l.startedAt > 0) ? l.startedAt : 0,   // epoch ms — phase-aligns the loop across users
       pingpong: l.pingpong === true,     // video: forward↔backward bounce
       interact: l.interact === true,     // ANY layer: clicks reach it (web page / 🔗 link)
       move: l.move === true,             // grab-and-place mode
@@ -137,6 +139,7 @@
   function ready(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
 
   ready(function () {
+    if (root.__dtcMounted) return; root.__dtcMounted = true;   // guard: never mount twice (stray double-include → double panels/timers/WS)
     var layers = [], _rev = 0, _saveT = null;
     // one-time stack wipe (2026-07-13, jitter cleanup). SAFETY ORDER: set the flag FIRST —
     // in storage-hostile browsers (private mode) setItem throws, and the old order (remove →
@@ -332,7 +335,13 @@
       au.muted = !!l.mute;
       try { au.volume = (typeof l.vol === 'number') ? l.vol : 1; } catch (e) {}
       au.loop = l.loop !== false;
-      if (!l.mute) { try { au.play().catch(function () {}); } catch (e) {} }
+      if (l.playing === false) { try { au.pause(); } catch (e) {} return; }
+      // phase-align the loop to the shared startedAt clock (only when meaningfully out of phase — no per-frame seek stutter)
+      if (l.startedAt > 0 && au.duration && isFinite(au.duration)) {
+        var want = ((Date.now() - l.startedAt) / 1000) % au.duration;
+        if (Math.abs((au.currentTime || 0) - want) > 1.2) { try { au.currentTime = want; } catch (e) {} }
+      }
+      try { au.play().catch(function () {}); } catch (e) {}
     }
     // 📷/🖥 live streams — grab the camera/screen once, cache on the layer, reuse across re-renders.
     // A MediaStream can't be saved, so on a cold load (no _stream) we re-grab; if that needs a gesture
@@ -467,9 +476,10 @@
     function renderStack() {
       var rows = document.getElementById('dtc-rows'); rows.innerHTML = '';
       document.getElementById('dtc-n').textContent = layers.length ? '· ' + layers.length : '';
-      if (!layers.length) { rows.innerHTML = '<div class="dtc-empty">no layers — ⇪ media or 🜃 web to begin</div>'; save(); return; }
+      if (!layers.length) { rows.innerHTML = '<div class="dtc-empty">no layers — ⇪ media or 🜃 web to begin</div>'; save(); try { renderMusic(); } catch (e) {} return; }
       for (var i = layers.length - 1; i >= 0; i--) rows.appendChild(row(layers[i], i)); // top layer first
       save();
+      try { renderMusic(); } catch (e) {}   // keep the 🎵 player in sync with the stack
     }
     function tick(cls, label, on, title) {
       return '<label class="tk' + (on ? ' on' : '') + '" title="' + title + '"><input type="checkbox" class="' + cls + '"' + (on ? ' checked' : '') + '>' + label + '</label>';
@@ -719,6 +729,79 @@
       try { root.DevtermStream.start(); } catch (e) {}
     }
 
-    root.DevtermCompositor = { addLayer: addLayer, layers: function () { return layers; }, normLayer: normLayer, moveIdx: moveIdx, addRemoteLayer: addRemoteLayer, removeRemoteLayer: removeRemoteLayer };
+    // ── 🎵 MUSIC PLAYER — a movable media-player over the audio layers, multiuser-realtime.
+    // play/pause/volume/seek sync to every peer INSTANTLY over the mesh data channel + persist in
+    // the shared comp (so late-joiners catch up). startedAt phase-aligns the loop across users.
+    var mp = document.getElementById('dtc-music');   // reuse-or-create (idempotent — never a duplicate panel)
+    if (!mp) {
+      mp = document.createElement('div'); mp.id = 'dtc-music'; mp.style.cssText =
+        'position:fixed;left:14px;top:80px;z-index:9160;width:240px;display:none;background:#0b160fee;border:1px solid #2f8f57;'
+        + 'border-radius:11px;padding:0 0 9px;font:11px ui-monospace,monospace;color:#b9ffd6;box-shadow:0 8px 26px #000a;backdrop-filter:blur(6px);';
+      document.body.appendChild(mp);
+    }
+    function musicSync(l, broadcast) {   // persist + (optionally) realtime-broadcast one track's state
+      save();
+      if (broadcast !== false && root.DevtermStream && root.DevtermStream.sendData)
+        root.DevtermStream.sendData({ t: 'music', id: l.id, playing: l.playing, startedAt: l.startedAt, vol: l.vol });
+    }
+    function fmtT(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+    function renderMusic() {
+      var auds = layers.filter(function (l) { return l.type === 'audio'; });
+      if (!auds.length) { mp.style.display = 'none'; return; }
+      mp.style.display = 'block';
+      var allPlaying = auds.every(function (l) { return l.playing !== false; });
+      var h = '<div id="dtc-mgrip" style="cursor:grab;user-select:none;padding:7px 10px;border-bottom:1px solid #1c3a26;display:flex;justify-content:space-between;align-items:center">'
+        + '<b style="color:#39ff88">🎵 music</b><span><button class="mall" style="background:#123;border:1px solid #2f8f57;color:#b9ffd6;border-radius:5px;cursor:pointer;padding:2px 7px">' + (allPlaying ? '⏸ all' : '▶ all') + '</button></span></div>'
+        + '<div style="padding:8px 10px 0;display:flex;flex-direction:column;gap:9px">';
+      auds.forEach(function (l) {
+        h += '<div class="mrow" data-id="' + l.id + '">'
+          + '<div style="display:flex;align-items:center;gap:6px"><button class="mpp" style="background:none;border:0;color:#39ff88;font-size:14px;cursor:pointer">' + (l.playing !== false ? '⏸' : '▶') + '</button>'
+          + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + String(l.name).replace(/"/g, '&quot;') + '">' + String(l.name).slice(0, 22) + '</span></div>'
+          + '<div style="display:flex;align-items:center;gap:5px;margin-top:3px">🔉<input type="range" class="mvol" min="0" max="100" value="' + Math.round((l.vol == null ? 1 : l.vol) * 100) + '" style="flex:1;accent-color:#39ff88;height:11px"></div>'
+          + '<div style="display:flex;align-items:center;gap:5px;margin-top:2px"><input type="range" class="mseek" min="0" max="1000" value="0" style="flex:1;accent-color:#6fd8ff;height:9px"><span class="mtime" style="color:#6e9e80;min-width:66px;text-align:right">0:00</span></div>'
+          + '</div>';
+      });
+      h += '</div>';
+      mp.innerHTML = h;
+      // master play/pause
+      mp.querySelector('.mall').onclick = function () { var np = !allPlaying; var now = Date.now(); auds.forEach(function (l) { l.playing = np; if (np) l.startedAt = now; musicSync(l, false); }); if (root.DevtermStream && root.DevtermStream.sendData) auds.forEach(function (l) { root.DevtermStream.sendData({ t: 'music', id: l.id, playing: l.playing, startedAt: l.startedAt, vol: l.vol }); }); refreshStyles(); renderMusic(); };
+      Array.prototype.forEach.call(mp.querySelectorAll('.mrow'), function (row) {
+        var l = layers.filter(function (x) { return x.id === row.dataset.id; })[0]; if (!l) return;
+        row.querySelector('.mpp').onclick = function () { l.playing = (l.playing === false); if (l.playing) l.startedAt = Date.now(); musicSync(l); refreshStyles(); renderMusic(); };
+        row.querySelector('.mvol').oninput = function () { l.vol = this.value / 100; refreshStyles(); };
+        row.querySelector('.mvol').onchange = function () { musicSync(l); };
+        row.querySelector('.mseek').onchange = function () { var au = audioEl(l); if (au && au.duration) { au.currentTime = (this.value / 1000) * au.duration; l.startedAt = Date.now() - au.currentTime * 1000; musicSync(l); } };
+      });
+      var grip = mp.querySelector('#dtc-mgrip'); if (grip) dragPanel(mp, grip);
+    }
+    function audioEl(l) { var d = stage.querySelector('.dtc-layer[data-id="' + l.id + '"]'); return d ? d.querySelector('audio') : null; }
+    function dragPanel(el, grip) {
+      if (grip._d) return; grip._d = 1; var drag = null;
+      grip.addEventListener('pointerdown', function (e) { if (e.target.closest('button,input')) return; var r = el.getBoundingClientRect(); drag = { x: e.clientX - r.left, y: e.clientY - r.top }; try { grip.setPointerCapture(e.pointerId); } catch (x) {} });
+      grip.addEventListener('pointermove', function (e) { if (!drag) return; el.style.left = Math.max(0, e.clientX - drag.x) + 'px'; el.style.top = Math.max(0, e.clientY - drag.y) + 'px'; });
+      grip.addEventListener('pointerup', function () { drag = null; });
+    }
+    // live progress bars for playing tracks (throttled, 1/s — never per-frame)
+    setInterval(function () {
+      if (mp.style.display === 'none') return;
+      Array.prototype.forEach.call(mp.querySelectorAll('.mrow'), function (row) {
+        var l = layers.filter(function (x) { return x.id === row.dataset.id; })[0]; if (!l) return;
+        var au = audioEl(l); var seek = row.querySelector('.mseek'), tm = row.querySelector('.mtime');
+        if (au && au.duration && isFinite(au.duration)) { if (seek && document.activeElement !== seek) seek.value = Math.round((au.currentTime / au.duration) * 1000); if (tm) tm.textContent = fmtT(au.currentTime) + ' / ' + fmtT(au.duration); }
+      });
+    }, 1000);
+
+    if (root.DevtermStream) {
+      root.DevtermStream.onStream = function (pid, stream) { addRemoteLayer(pid, stream); };
+      root.DevtermStream.onGone = function (pid) { removeRemoteLayer(pid); };
+      root.DevtermStream.onData = function (pid, o) {   // realtime control from a peer
+        if (o && o.t === 'music') { var l = layers.filter(function (x) { return x.id === o.id; })[0];
+          if (l) { if (typeof o.playing === 'boolean') l.playing = o.playing; if (typeof o.startedAt === 'number') l.startedAt = o.startedAt; if (typeof o.vol === 'number') l.vol = o.vol; refreshStyles(); renderMusic(); } }
+      };
+      try { root.DevtermStream.start(); } catch (e) {}
+    }
+    renderMusic();
+
+    root.DevtermCompositor = { addLayer: addLayer, layers: function () { return layers; }, normLayer: normLayer, moveIdx: moveIdx, addRemoteLayer: addRemoteLayer, removeRemoteLayer: removeRemoteLayer, renderMusic: renderMusic };
   });
 })(typeof window !== 'undefined' ? window : globalThis);

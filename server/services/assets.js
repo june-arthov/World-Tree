@@ -48,7 +48,8 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
   const COMP_FILE = path.join(WORKSPACE_DIR, 'compositor.json');
   const COMP_FIELDS = ['id', 'name', 'type', 'url', 'opacity', 'blend', 'visible', 'audio', 'loop',
     'pingpong', 'interact', 'move', 'x', 'y', 'scale', 'link', 'pulse', 'pulseSpd', 'spin', 'spinSpd', 'boxed',
-    'mirror', 'filter', 'mute', 'facing', 'mic'];   // 2026-07-14: audio/webcam/screen layer props
+    'mirror', 'filter', 'mute', 'facing', 'mic',   // 2026-07-14: audio/webcam/screen layer props
+    'vol', 'playing', 'startedAt'];                // 2026-07-14: music-player sync (volume + play-state + loop clock)
   app.get('/api/public/compositor', (req, res) => {
     try {
       if (!fs.existsSync(COMP_FILE)) return res.json({ layers: [], rev: 0 });
