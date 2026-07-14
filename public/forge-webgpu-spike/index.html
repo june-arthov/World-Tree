@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>⚡ Forge WebGPU spike — si9 foundation</title>
+<style>
+  html,body{margin:0;height:100%;background:#04060d;color:#e6edf3;font:13px/1.5 ui-monospace,Menlo,monospace;overflow:hidden}
+  #c{position:fixed;inset:0}
+  #hud{position:fixed;top:10px;left:10px;z-index:2;background:#0d1117d8;border:1px solid #30363d;border-radius:10px;padding:10px 13px;max-width:80vw;backdrop-filter:blur(6px)}
+  b{color:#79c0ff} .ok{color:#3fb950} .warn{color:#d29922} .err{color:#f85149}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">⚡ <b>Forge WebGPU spike</b> (si9) — booting…</div>
+
+<!-- reuse the shipped detection (zero-CDN, self-hosted) -->
+<script src="/farmforge/lib/gpucheck.js?v=1"></script>
+<!-- the vendored r0.168 WebGPU build: WebGPURenderer auto-selects WebGPU, else falls back to WebGL2 -->
+<script type="importmap">
+{ "imports": { "three": "/vendor/three168/three.webgpu.min.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const hud = document.getElementById('c') && document.getElementById('hud');
+const S = window.__spike = { phase: 'start', backend: null, drew: false, calls: 0, err: null, revision: THREE.REVISION };
+
+function line(html) { hud.innerHTML = html; }
+
+(async () => {
+  try {
+    const info = window.GPUCheck ? await GPUCheck.probe() : null;
+    S.recommend = info && info.recommend;
+    S.badge = info && GPUCheck.badge(info);
+
+    // WebGPURenderer: the foundation swap. init() negotiates WebGPU, or falls back to a WebGL2 backend.
+    const renderer = new THREE.WebGPURenderer({ canvas: document.getElementById('c'), antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    window.__spikeRenderer = renderer;
+    S.phase = 'init';
+    await renderer.init();                                  // ASYNC — the key difference from WebGLRenderer
+    S.phase = 'inited';
+
+    // which backend did we actually land on?
+    const be = renderer.backend || {};
+    S.backend = be.isWebGPUBackend ? 'webgpu' : (be.isWebGLBackend ? 'webgl2-fallback' : (renderer.isWebGPURenderer ? 'webgpu?' : 'unknown'));
+
+    // a minimal real scene: standard material + a light + several cubes (to make draw calls)
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06080f);
+    const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+    cam.position.set(0, 1.5, 6);
+    scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x1a1030, 1.2));
+    const dir = new THREE.DirectionalLight(0xffffff, 1.5); dir.position.set(3, 5, 2); scene.add(dir);
+    const group = new THREE.Group(); scene.add(group);
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(i / 8, 0.7, 0.55), roughness: 0.4, metalness: 0.1 }));
+      m.position.set(Math.cos(i / 8 * Math.PI * 2) * 2.4, 0, Math.sin(i / 8 * Math.PI * 2) * 2.4);
+      group.add(m);
+    }
+
+    renderer.setAnimationLoop(() => {
+      group.rotation.y += 0.01;
+      renderer.render(scene, cam);
+      const r = renderer.info && renderer.info.render;
+      if (r) { S.calls = r.calls || 0; if ((r.frame || 0) > 2) S.drew = true; }
+    });
+    S.phase = 'running';
+
+    const cls = S.backend === 'webgpu' ? 'ok' : 'warn';
+    line('⚡ <b>Forge WebGPU spike</b> (si9)<br>three r' + S.revision + ' · <span class="' + cls + '">backend: ' + S.backend + '</span><br>gpucheck: ' + (S.badge || '—') + ' · recommend: ' + (S.recommend || '—') + '<br><span class="ok">✓ WebGPURenderer.init() ok · rendering standard-material scene</span>');
+  } catch (e) {
+    S.err = String((e && e.stack) || e).slice(0, 300); S.phase = 'error';
+    line('<span class="err">✗ spike failed: ' + String((e && e.message) || e).slice(0, 200) + '</span>');
+  }
+})();
+</script>
+</body>
+</html>
