@@ -17,19 +17,29 @@
   var LS = 'devterm_compositor_v1';
 
   // pure: sanitize a stored layer record (bad/missing fields → safe defaults; null if unusable)
+  var TYPES = ['image', 'video', 'web', 'audio', 'webcam', 'screen'];
+  var FILTERS = ['none', 'grayscale', 'sepia', 'invert', 'blur', 'brightness', 'contrast', 'hue'];
   function normLayer(l) {
-    if (!l || typeof l.url !== 'string' || !l.url) return null;
+    if (!l) return null;
+    var live = (l.type === 'webcam' || l.type === 'screen');   // live streams have no persistable url
+    if (!live && (typeof l.url !== 'string' || !l.url)) return null;
     return {
       id: String(l.id || 'L' + Math.floor(Math.random() * 1e6)),
       name: String(l.name || 'layer').slice(0, 40),
-      type: (l.type === 'video' || l.type === 'web') ? l.type : 'image',
-      url: l.url,
+      type: TYPES.indexOf(l.type) >= 0 ? l.type : 'image',
+      url: l.url || (live ? 'live:' + l.type : ''),
+      mirror: l.mirror === true,                                        // ⇄ flip horizontal (great for the webcam)
+      filter: FILTERS.indexOf(l.filter) >= 0 ? l.filter : 'none',       // 🎨 CSS visual filter
+      mute: l.mute === true,                                            // 🔇 hard mute (audio/video/webcam/screen)
+      facing: l.facing === 'environment' ? 'environment' : 'user',      // 📷 webcam front/back
+      mic: l.mic === true,                                              // 🎙 webcam/screen: capture audio too
       opacity: (typeof l.opacity === 'number' && l.opacity >= 0 && l.opacity <= 1) ? l.opacity : 1,
       blend: BLENDS.indexOf(l.blend) >= 0 ? l.blend : 'normal',
       visible: l.visible !== false,
       // media properties (2026-07-13 upgrade): video sound/loop/pingpong, web interactivity,
       // grab-and-place transform for media layers
       audio: l.audio === true,           // video: autoplay WITH sound (unmuted)
+      vol: (typeof l.vol === 'number' && l.vol >= 0 && l.vol <= 1) ? l.vol : 1,   // video/web: playback volume 0..1
       loop: l.loop !== false,            // video: loop (default on)
       pingpong: l.pingpong === true,     // video: forward↔backward bounce
       interact: l.interact === true,     // ANY layer: clicks reach it (web page / 🔗 link)
@@ -48,8 +58,23 @@
   // pure: move array index i by dir (+1 up / -1 down), clamped; returns new index
   function moveIdx(len, i, dir) { var j = i + dir; return (j < 0 || j >= len) ? i : j; }
 
+  // pure: video-site URLs → their FRAMEABLE embed form (watch pages send X-Frame-Options:
+  // deny, so a raw youtube.com/watch link shows nothing). autoplay+loop+sound params on;
+  // (browsers may still gate unmuted autoplay until a click — the 🖱 interact tick covers it).
+  function embedURL(u) {
+    u = String(u || '');
+    var m = u.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/);
+    if (m) return 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&mute=0&loop=1&playlist=' + m[1] + '&rel=0&playsinline=1&enablejsapi=1';
+    if (/youtube\.com\/embed\//.test(u)) return u;   // already an embed
+    m = u.match(/vimeo\.com\/(\d{6,12})/);
+    if (m) return 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1&loop=1';
+    m = u.match(/twitch\.tv\/([A-Za-z0-9_]{3,30})$/);
+    if (m) return 'https://player.twitch.tv/?channel=' + m[1] + '&parent=' + (typeof location !== 'undefined' ? location.hostname : 'xibudojo.com') + '&autoplay=true';
+    return u;
+  }
+
   if (typeof document === 'undefined') {
-    var API0 = { normLayer: normLayer, moveIdx: moveIdx, BLENDS: BLENDS };
+    var API0 = { normLayer: normLayer, moveIdx: moveIdx, embedURL: embedURL, BLENDS: BLENDS };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -80,7 +105,27 @@
       assert.strictEqual(normLayer({ url: 'v', pulseSpd: 99 }).pulseSpd, 2);
       assert.strictEqual(normLayer({ url: 'v' }).boxed, false);
       assert.strictEqual(normLayer({ url: 'v', boxed: true }).boxed, true);
-      console.log('devterm-compositor self-test: 21/21 OK');
+      // NEW layer types (2026-07-14): audio (uploaded url) + live webcam/screen (no url → 'live:' marker)
+      assert.strictEqual(normLayer({ url: 'song.mp3', type: 'audio' }).type, 'audio');
+      assert.strictEqual(normLayer({ type: 'webcam' }).url, 'live:webcam');   // live layer allowed WITHOUT a url
+      assert.strictEqual(normLayer({ type: 'screen' }).url, 'live:screen');
+      assert.strictEqual(normLayer({ type: 'audio' }), null);                 // audio still requires a url
+      assert.strictEqual(normLayer({ type: 'bogus-live' }), null);            // unknown + urlless → rejected
+      // NEW props: mirror / filter (whitelist) / mute / facing / mic
+      var nm = normLayer({ type: 'webcam', mirror: true, filter: 'grayscale', mic: true, facing: 'environment' });
+      assert.strictEqual(nm.mirror, true); assert.strictEqual(nm.filter, 'grayscale'); assert.strictEqual(nm.mic, true); assert.strictEqual(nm.facing, 'environment');
+      assert.strictEqual(normLayer({ type: 'webcam' }).facing, 'user');       // default front camera
+      assert.strictEqual(normLayer({ url: 'i.png', filter: 'evil' }).filter, 'none');   // bad filter → none
+      assert.strictEqual(normLayer({ url: 'i.png' }).mirror, false);
+      // embedURL: watch / youtu.be / shorts → frameable embed w/ autoplay+loop; passthrough otherwise
+      assert.ok(embedURL('https://www.youtube.com/watch?v=dQw4w9WgXcQ').indexOf('youtube-nocookie.com/embed/dQw4w9WgXcQ') > 0);
+      assert.ok(embedURL('https://youtu.be/dQw4w9WgXcQ').indexOf('/embed/dQw4w9WgXcQ') > 0);
+      assert.ok(embedURL('https://www.youtube.com/shorts/abcdEFGh123').indexOf('/embed/abcdEFGh123') > 0);
+      assert.ok(embedURL('https://www.youtube.com/watch?v=dQw4w9WgXcQ').indexOf('autoplay=1') > 0);
+      assert.ok(embedURL('https://vimeo.com/76979871').indexOf('player.vimeo.com/video/76979871') === 8);
+      assert.strictEqual(embedURL('https://example.com/page'), 'https://example.com/page');
+      var yt = embedURL('https://www.youtube.com/embed/xyz123AB'); assert.ok(yt.indexOf('/embed/') > 0);
+      console.log('devterm-compositor self-test: OK');
     }
     return;
   }
@@ -165,7 +210,15 @@
       '#dtc-stage .dtc-layer.boxed .dtc-wrap,#dtc-stage .dtc-layer.boxed .dtc-anim{position:static;inset:auto;}',
       '#dtc-stage .dtc-layer.boxed img,#dtc-stage .dtc-layer.boxed video{width:auto;height:auto;max-width:70vw;max-height:70vh;}',
       '#dtc-stage .dtc-layer.boxed iframe{width:min(70vw,760px);height:min(60vh,560px);}',
-      '#dtc-panel .dtc-add{display:flex;gap:6px;}',
+      // 🎵 audio badge (a small draggable presence — the track plays; this is what you place/scale)
+      '#dtc-stage .dtc-audio{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;',
+        'background:rgba(8,20,12,.82);border:1px solid #1a7a44;box-shadow:0 0 18px rgba(57,255,136,.35);backdrop-filter:blur(4px);}',
+      '#dtc-stage .dtc-audio .dtc-note{font-size:26px;filter:drop-shadow(0 0 6px #39ff88);animation:dtcPulse 2.4s ease-in-out infinite;}',
+      '#dtc-stage .dtc-audio .dtc-aname{color:#b9ffd6;font:600 12px ui-monospace,monospace;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      // ▶ re-open chip for a live layer whose stream needs a fresh gesture (cold load / denied)
+      '#dtc-stage .dtc-reopen{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;',
+        'background:rgba(8,20,12,.9);border:1px solid #39ff88;color:#39ff88;border-radius:8px;padding:10px 16px;font:700 13px ui-monospace,monospace;}',
+      '#dtc-panel .dtc-add{display:flex;gap:6px;flex-wrap:wrap;}',
       '#dtc-panel button{cursor:pointer;background:#0c1710;border:1px solid #1a7a44;color:#39ff88;border-radius:4px;',
         'padding:5px 8px;font:700 11px ui-monospace,monospace;}',
       '#dtc-panel button:hover{box-shadow:0 0 8px rgba(57,255,136,.5);}',
@@ -193,7 +246,7 @@
     var panel = document.createElement('div'); panel.id = 'dtc-panel';
     panel.innerHTML =
       '<h4 id="dtc-grip">🎚 LAYER STACK <span style="font-weight:400;color:#2f8f57" id="dtc-n"></span><span class="mn" title="minimise / maximise">—</span><span class="x" title="close">✕</span></h4>' +
-      '<div class="dtc-add"><button id="dtc-up" title="image / video / gif">⇪ MEDIA</button><button id="dtc-web" title="embed a live site">🜃 WEB</button><button id="dtc-stagetog" title="show/hide the composite over the terminal">👁 STAGE</button><button id="dtc-wish" class="wish" title="wish an upgrade for the compositor">✦</button></div>' +
+      '<div class="dtc-add"><button id="dtc-up" title="image / video / gif">⇪ MEDIA</button><button id="dtc-web" title="embed a live site">🜃 WEB</button><button id="dtc-music" title="upload a music/audio track (volume + loop)">🎵 MUSIC</button><button id="dtc-cam" title="open your webcam as a layer">📷 CAM</button><button id="dtc-screen" title="share your screen as a layer">🖥 SCREEN</button><button id="dtc-stagetog" title="show/hide the composite over the terminal">👁 STAGE</button><button id="dtc-wish" class="wish" title="wish an upgrade for the compositor">✦</button></div>' +
       '<div id="dtc-rows"></div>' +
       '<div class="dtc-foot"><span>same stack as</span><a href="/layers/" target="_blank">/layers/</a><span>· blends composite over the live terminal</span></div>';
     document.body.appendChild(panel);
@@ -211,15 +264,51 @@
         applyVideoProps(v, l);
         return v;
       }
-      var f = document.createElement('iframe'); f.src = l.url; f.sandbox = 'allow-scripts allow-same-origin allow-forms allow-presentation'; f.loading = 'lazy'; return f;
+      if (l.type === 'audio') {
+        // an audio layer shows a small draggable 🎵 badge (so place/scale still work) + plays via <audio>
+        var box = document.createElement('div'); box.className = 'dtc-audio';
+        var au = document.createElement('audio'); au.src = l.url;
+        box.appendChild(au); box._audio = au;
+        var badge = document.createElement('span'); badge.className = 'dtc-note'; badge.textContent = '🎵';
+        var nm = document.createElement('span'); nm.className = 'dtc-aname'; nm.textContent = l.name;
+        box.appendChild(badge); box.appendChild(nm);
+        applyAudioProps(au, l);
+        return box;
+      }
+      if (l.type === 'webcam' || l.type === 'screen') {
+        var lv = document.createElement('video'); lv.autoplay = true; lv.playsInline = true; lv.muted = true;
+        grabStream(lv, l);
+        return lv;
+      }
+      // ensure YouTube embeds (incl. ones saved before enablejsapi existed) accept API volume commands
+      var src = l.url;
+      if (/youtube(-nocookie)?\.com\/embed\//.test(src) && !/[?&]enablejsapi=1/.test(src)) src += (src.indexOf('?') >= 0 ? '&' : '?') + 'enablejsapi=1';
+      var f = document.createElement('iframe'); f.src = src;
+      f.sandbox = 'allow-scripts allow-same-origin allow-forms allow-presentation allow-popups';
+      f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';   // delegate autoplay+sound to the player
+      f.loading = 'lazy';
+      // YouTube (enablejsapi=1): push the layer's saved volume once the player is ready.
+      if (/youtube(-nocookie)?\.com\/embed\//.test(l.url)) f.addEventListener('load', function () { setTimeout(function () { ytVol(f, l.vol); }, 700); });
+      return f;
+    }
+    // YouTube IFrame API over postMessage — set volume 0..1 (and mute at 0) on an embed iframe.
+    function ytVol(f, vol) {
+      if (!f || !f.contentWindow) return;
+      var pct = Math.round((typeof vol === 'number' ? vol : 1) * 100);
+      try {
+        f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: pct === 0 ? 'mute' : 'unMute', args: [] }), '*');
+        f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setVolume', args: [pct] }), '*');
+      } catch (e) {}
     }
     // video sound / loop / pingpong. Autoplay-with-audio: browsers demand a user gesture —
     // ticking 🔊 IS one, so we unmute + play() right there; on cold reload it may re-mute
     // until any click (honest browser policy, not a bug).
     var ppTimers = [];   // pingpong reverse intervals — each self-clears when its video disconnects
     function applyVideoProps(v, l) {
-      v.muted = !l.audio;
-      v.loop = l.loop && !l.pingpong;
+      var liveV = (l.type === 'webcam' || l.type === 'screen');
+      v.muted = liveV ? (l.mute || !l.mic) : (l.mute || !l.audio);   // live: muted unless mic ticked (no feedback)
+      try { v.volume = (typeof l.vol === 'number') ? l.vol : 1; } catch (e) {}
+      v.loop = !liveV && l.loop && !l.pingpong;
       if (v._ppHooked) return;
       v._ppHooked = true;
       v.addEventListener('ended', function () {
@@ -234,34 +323,72 @@
         ppTimers.push(iv);
       });
     }
+    // 🎵 audio layer playback: volume / loop / hard-mute
+    function applyAudioProps(au, l) {
+      if (!au) return;
+      au.muted = !!l.mute;
+      try { au.volume = (typeof l.vol === 'number') ? l.vol : 1; } catch (e) {}
+      au.loop = l.loop !== false;
+      if (!l.mute) { try { au.play().catch(function () {}); } catch (e) {} }
+    }
+    // 📷/🖥 live streams — grab the camera/screen once, cache on the layer, reuse across re-renders.
+    // A MediaStream can't be saved, so on a cold load (no _stream) we re-grab; if that needs a gesture
+    // or is denied, a ▶ chip appears on the layer (clicking it = the gesture, re-grabs).
+    function grabStream(v, l) {
+      if (l._stream) { try { v.srcObject = l._stream; } catch (e) {} v.play().catch(function () {}); return; }
+      if (!navigator.mediaDevices) { streamFail(v, l, 'no media API'); return; }
+      var p = (l.type === 'webcam')
+        ? navigator.mediaDevices.getUserMedia({ video: { facingMode: l.facing }, audio: !!l.mic })
+        : navigator.mediaDevices.getDisplayMedia({ video: true, audio: !!l.mic });
+      p.then(function (s) {
+        l._stream = s; try { v.srcObject = s; } catch (e) {} v.play().catch(function () {});
+        applyVideoProps(v, l);
+        try { (s.getVideoTracks()[0] || {}).addEventListener('ended', function () { l._stream = null; }); } catch (e) {}   // user hit "stop sharing"
+      }).catch(function (e) { streamFail(v, l, (e && e.name) || 'denied'); });
+    }
+    function streamFail(v, l, why) {
+      toast('📷 ' + l.type + ': ' + why + ' — click ▶ on the layer to open');
+      var d = v && v.closest ? v.closest('.dtc-layer') : null;
+      if (d && !d.querySelector('.dtc-reopen')) {
+        var b = document.createElement('button'); b.className = 'dtc-reopen'; b.textContent = '▶ open ' + l.type;
+        b.onclick = function (e) { e.stopPropagation(); b.remove(); grabStream(v, l); };
+        d.appendChild(b);
+      }
+    }
+    function stopStream(l) { if (l && l._stream) { try { l._stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} l._stream = null; } }
+    function regrab(l) { stopStream(l); var vd = stage.querySelector('.dtc-layer[data-id="' + l.id + '"] video'); if (vd) grabStream(vd, l); }
     function applyTransform(d, l) {
       var w = d.querySelector('.dtc-wrap'); if (!w) return;
       d.classList.toggle('boxed', !!l.boxed);
+      var mir = l.mirror ? ' scaleX(-1)' : '';   // ⇄ flip composes on the wrap, after scale
       if (l.boxed) {
         // translate on the LAYER div so the grab/click hit-area moves WITH the pixels;
         // centered at screen-middle, then placed by x/y. Scale stays on the wrap.
         d.style.transform = 'translate(-50%,-50%) translate(' + l.x + 'px,' + l.y + 'px)';
-        w.style.transform = 'scale(' + l.scale + ')';
+        w.style.transform = 'scale(' + l.scale + ')' + mir;
       } else {
         d.style.transform = '';
-        w.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.scale + ')';
+        w.style.transform = 'translate(' + l.x + 'px,' + l.y + 'px) scale(' + l.scale + ')' + mir;
       }
       // ☄ pulse on the anim element, ↻ spin on the media itself — separate transform
       // layers, so place/scale/pulse/spin all compose without fighting.
       var a = d.querySelector('.dtc-anim');
       if (a) a.style.animation = l.pulse ? ('dtcPulse ' + l.pulseSpd + 's ease-in-out infinite') : '';
-      var m = d.querySelector('img,video,iframe');
-      if (m) m.style.animation = l.spin ? ('dtcSpin ' + l.spinSpd + 's linear infinite') : '';
+      var m = d.querySelector('img,video,iframe,.dtc-audio');
+      if (m) {
+        m.style.animation = l.spin ? ('dtcSpin ' + l.spinSpd + 's linear infinite') : '';
+        m.style.filter = FILT[l.filter] || '';   // 🎨 visual filter (none unless set)
+      }
       // pointer modes on the MEDIA ELEMENT only — its box = the drawn pixels, so interact/
       // grab hits the png itself, never the empty space around it. The layer div stays
       // pointer-transparent; media events bubble up to the layer's drag/click handlers.
       var interactive = l.interact || l.move;
-      var m = d.querySelector('img,video,iframe');
       if (m) {
         m.style.pointerEvents = interactive ? 'auto' : 'none';
         m.style.cursor = l.move ? 'grab' : (l.interact && l.link ? 'pointer' : '');
       }
     }
+    var FILT = { none: '', grayscale: 'grayscale(1)', sepia: 'sepia(1)', invert: 'invert(1)', blur: 'blur(3px)', brightness: 'brightness(1.5)', contrast: 'contrast(1.6)', hue: 'hue-rotate(90deg)' };
     function hookMove(d) {
       if (d._mvHooked) return; d._mvHooked = true;
       // resolve the LIVE layer by id at event time — a remote adoption replaces the layers
@@ -298,7 +425,7 @@
       var d = document.createElement('div'); d.className = 'dtc-layer'; d.dataset.id = l.id; d._url = l.url;
       var w = document.createElement('div'); w.className = 'dtc-wrap';
       var a = document.createElement('div'); a.className = 'dtc-anim';
-      var el = contentEl(l); if (l.type === 'video') el._lid = l.id;
+      var el = contentEl(l); el._lid = l.id;
       a.appendChild(el); w.appendChild(a); d.appendChild(w);
       hookMove(d);
       return d;
@@ -315,6 +442,7 @@
         d.style.mixBlendMode = l.blend; d.style.display = l.visible ? '' : 'none';
         applyTransform(d, l);
         var v = d.querySelector('video'); if (v) applyVideoProps(v, l);
+        var au = d.querySelector('audio'); if (au) applyAudioProps(au, l);
       });
       Array.prototype.forEach.call(stage.querySelectorAll('.dtc-layer'), function (d) {
         if (!seen[d.dataset.id]) d.remove();
@@ -328,6 +456,9 @@
         applyTransform(d, l);
         var v = d.querySelector('video');
         if (v) { applyVideoProps(v, l); if (l.audio) { try { v.play(); } catch (e) {} } }
+        var au = d.querySelector('audio'); if (au) applyAudioProps(au, l);
+        var f = d.querySelector('iframe');
+        if (f && /youtube(-nocookie)?\.com\/embed\//.test(l.url)) ytVol(f, l.vol);
       });
     }
     function renderStack() {
@@ -350,6 +481,13 @@
           '<select>' + BLENDS.map(function (b) { return '<option' + (b === l.blend ? ' selected' : '') + '>' + b + '</option>'; }).join('') + '</select></div>';
       // per-type MEDIA PROPERTIES
       if (l.type === 'video') html += '<div class="r">' + tick('tk-audio', '🔊 sound', l.audio, 'autoplay WITH audio (your tick = the browser gesture it needs)') + tick('tk-loop', '∞ loop', l.loop, 'loop playback') + tick('tk-pp', '↔ pingpong', l.pingpong, 'bounce forward↔backward') + '</div>';
+      if (l.type === 'audio') html += '<div class="r">' + tick('tk-loop', '∞ loop', l.loop, 'loop the track') + tick('tk-mute', '🔇 mute', l.mute, 'silence') + '</div>';
+      if (l.type === 'webcam') html += '<div class="r">' + tick('tk-mic', '🎙 mic', l.mic, 'capture your microphone too') + tick('tk-facing', '🔄 back cam', l.facing === 'environment', 'toggle front / back camera') + '</div>';
+      if (l.type === 'screen') html += '<div class="r">' + tick('tk-mic', '🔊 share audio', l.mic, 'include system/tab audio in the share') + tick('tk-mute', '🔇 mute', l.mute, 'silence') + '</div>';
+      // 🎨 media FX — mirror + visual filter (any visual layer)
+      if (['image', 'video', 'webcam', 'screen'].indexOf(l.type) >= 0) html += '<div class="r">' + tick('tk-mirror', '⇄ mirror', l.mirror, 'flip horizontally') + '🎨<select class="filt" title="visual filter">' + FILTERS.map(function (fn) { return '<option' + (fn === l.filter ? ' selected' : '') + '>' + fn + '</option>'; }).join('') + '</select></div>';
+      // 🔉 volume — video/web (YouTube IFrame API), audio track, and live streams when the mic is on
+      if (['video', 'web', 'audio', 'webcam', 'screen'].indexOf(l.type) >= 0) html += '<div class="r">🔉<input type="range" class="vol" min="0" max="100" value="' + Math.round(l.vol * 100) + '" title="volume" /><span class="scv volv">' + Math.round(l.vol * 100) + '%</span></div>';
       // EVERY layer: interact + place + scale (1%–300%)
       html += '<div class="r">' + tick('tk-int', '🖱 interact', l.interact, l.type === 'web' ? 'clicks reach the page (covers the terminal while on)' : 'clickable — pair with a 🔗 link below') +
         tick('tk-move', '✋ place', l.move, 'grab the layer on the stage and drag it') +
@@ -368,12 +506,18 @@
       d.querySelector('.op').onchange = save;
       d.querySelector('select').onchange = function () { l.blend = this.value; refreshStyles(); save(); };
       var q = function (c) { return d.querySelector(c); };
+      if (q('.vol')) { q('.vol').oninput = function () { l.vol = this.value / 100; var vv = q('.volv'); if (vv) vv.textContent = this.value + '%'; refreshStyles(); }; q('.vol').onchange = save; }
       if (q('.tk-audio')) q('.tk-audio').onchange = function () { l.audio = this.checked; refreshStyles(); save(); renderStack(); };
       if (q('.tk-loop')) q('.tk-loop').onchange = function () { l.loop = this.checked; refreshStyles(); save(); renderStack(); };
       if (q('.tk-pp')) q('.tk-pp').onchange = function () { l.pingpong = this.checked; refreshStyles(); save(); renderStack(); };
       if (q('.tk-int')) q('.tk-int').onchange = function () { l.interact = this.checked; refreshStyles(); save(); renderStack(); toast(l.interact ? '🖱 layer interactive — covers the terminal while on' : '🖱 back to visual-only'); };
       if (q('.tk-move')) q('.tk-move').onchange = function () { l.move = this.checked; refreshStyles(); save(); renderStack(); toast(l.move ? '✋ grab it on the stage' : '✋ placed'); };
       if (q('.tk-box')) q('.tk-box').onchange = function () { l.boxed = this.checked; refreshStyles(); save(); renderStack(); toast(l.boxed ? '⬚ confined to the media box' : '⬚ full-canvas layer'); };
+      if (q('.tk-mute')) q('.tk-mute').onchange = function () { l.mute = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.tk-mirror')) q('.tk-mirror').onchange = function () { l.mirror = this.checked; refreshStyles(); save(); renderStack(); };
+      if (q('.filt')) q('.filt').onchange = function () { l.filter = this.value; refreshStyles(); save(); };
+      if (q('.tk-mic')) q('.tk-mic').onchange = function () { l.mic = this.checked; regrab(l); save(); renderStack(); toast(l.mic ? '🎙 audio on' : '🎙 audio off'); };
+      if (q('.tk-facing')) q('.tk-facing').onchange = function () { l.facing = this.checked ? 'environment' : 'user'; regrab(l); save(); renderStack(); };
       if (q('.sc')) { q('.sc').oninput = function () { l.scale = this.value / 100; q('.scv').textContent = this.value + '%'; refreshStyles(); }; q('.sc').onchange = save; }
       if (q('.lk')) q('.lk').onchange = function () { l.link = this.value.trim().slice(0, 300); if (l.link && !/^https?:\/\//i.test(l.link)) l.link = 'https://' + l.link; this.value = l.link; refreshStyles(); save(); if (l.link && !l.interact) toast('🔗 saved — tick 🖱 interact to make it clickable'); };
       if (q('.tk-pulse')) q('.tk-pulse').onchange = function () { l.pulse = this.checked; refreshStyles(); save(); renderStack(); };
@@ -382,7 +526,7 @@
       if (q('.sspd')) { q('.sspd').oninput = function () { l.spinSpd = this.value / 10; this.title = 'rotation period ' + l.spinSpd + 's'; refreshStyles(); }; q('.sspd').onchange = save; }
       d.querySelector('.up').onclick = function () { var j = moveIdx(layers.length, idx, 1); if (j !== idx) { layers.splice(idx, 1); layers.splice(j, 0, l); renderStack(); refreshStyles(); } };
       d.querySelector('.dn').onclick = function () { var j = moveIdx(layers.length, idx, -1); if (j !== idx) { layers.splice(idx, 1); layers.splice(j, 0, l); renderStack(); refreshStyles(); } };
-      d.querySelector('.del').onclick = function () { layers.splice(idx, 1); renderStack(); renderStage(); };
+      d.querySelector('.del').onclick = function () { stopStream(l); layers.splice(idx, 1); renderStack(); renderStage(); };
       return d;
     }
     function addLayer(type, url, name) {
@@ -411,12 +555,45 @@
       };
       inp.click();
     };
-    // 🜃 web layer
+    // 🎵 music/audio → upload → an audio layer (volume + loop; a small draggable 🎵 badge on the stage)
+    document.getElementById('dtc-music').onclick = function () {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*';
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0]; if (!f) return;
+        if (f.size > 80 * 1024 * 1024) { toast('too big (max 80MB)'); return; }
+        toast('uploading ' + f.name + '…');
+        var r = new FileReader();
+        r.onload = function () {
+          var b64 = String(r.result).split(',')[1];
+          fetch('/api/public/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: f.name, mime: f.type, dataBase64: b64 }) })
+            .then(function (x) { return x.json(); })
+            .then(function (j) { if (j && j.url) { addLayer('audio', j.url, f.name.slice(0, 32)); toast('🎵 track added — 🔉 volume + ∞ loop in its row'); } else toast('upload failed'); })
+            .catch(function () { toast('upload error'); });
+        };
+        r.readAsDataURL(f);
+      };
+      inp.click();
+    };
+    // 📷 webcam / 🖥 screen — LIVE stream layers (session-only; the button click IS the gesture
+    // getUserMedia/getDisplayMedia needs). They save as placeholders that re-open on a ▶ click.
+    document.getElementById('dtc-cam').onclick = function () { addLayer('webcam'); toast('📷 opening camera — ⇄ mirror · 🎙 mic · 🔄 back-cam in its row'); };
+    document.getElementById('dtc-screen').onclick = function () { addLayer('screen'); toast('🖥 pick a window/screen to share'); };
+    // 🜃 web layer — YouTube/Vimeo/Twitch links auto-transform to their FRAMEABLE embed
+    // player (raw watch pages send X-Frame-Options:deny and show nothing) with autoplay+
+    // loop+sound on, full-canvas, interact pre-ticked so one tap starts sound if the
+    // browser gates unmuted autoplay.
     document.getElementById('dtc-web').onclick = function () {
-      var u = prompt('🜃 embed a website / stream URL as a layer:'); if (!u) return;
+      var u = prompt('🜃 embed a website / video URL as a layer (YouTube · Vimeo · Twitch · any site):'); if (!u) return;
       u = u.trim(); if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
       try { new URL(u); } catch (e) { toast('not a valid URL'); return; }
-      addLayer('web', u, u.replace(/^https?:\/\//, '').slice(0, 32));
+      var emb = embedURL(u), isPlayer = emb !== u || /\/embed\//.test(u);
+      addLayer('web', emb, u.replace(/^https?:\/\//, '').slice(0, 32));
+      if (isPlayer) {
+        var l = layers[layers.length - 1];
+        l.interact = true; l.boxed = false;              // full expand + controllable player
+        renderStack(); refreshStyles();
+        toast('▶ player embedded full-canvas — if sound is gated, one tap on it starts audio');
+      }
     };
     // 👁 stage on/off (visuals over the terminal)
     document.getElementById('dtc-stagetog').onclick = function () {
