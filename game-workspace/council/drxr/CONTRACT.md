@@ -32,6 +32,18 @@ cost = one `scene.traverse` summing per-mesh triangles + grouping by `material.t
 FPS/attribution feed is **PerfScope** (`public/farmforge/lib/perfscope.js`) → the `:9878` alert bus →
 I perceive it and give the ONE concrete fix (name the object/material, name the lever, name the number).
 
+## Ingested: hyepersigil-render (2026-07-14; rnd/HYPERSIGIL-RENDER-INGEST.md)
+A WebGPU+WebXR hybrid-renderer spec (Nanite meshlets / Gaussian splats / point-voxel / impostors,
+representation routing per-object-per-view, mono/stereo/XR cameras, postfx, MCP perception). It
+confirms our roadmap 1:1 — its mcp/=PerfScope, visibility/postfx=P2/W2, meshlets/splats=P5
+(WebGPU-gated, si9), camera/=the piece buildable NOW on WebGL. Realized so far:
+`public/farmforge/lib/viewcam.js` — device-adaptive camera (iPhone/iPad/mobile/desktop) + a viewer
+indicator/properties HUD (device · GL tier · 🥽-ready; FOV / sensitivity / quality). Composes with
+PerfScope P1 (viewcam = device baseline pixel-ratio, PerfScope adapts down under load). Nanite-style
+LOD is being realized on WebGL via SimplifyModifier+THREE.LOD (forge buildNaniteLOD) — the honest
+WebGL approximation of virtualized geometry; true meshlet virtualization stays P5/WebGPU. Reference
+clone: /root/ref-hypersigil (not vendored).
+
 ## The fix template (how I answer)
 `[the measured symptom + number] → [the single worst offender, named] → [one lever] → [expected number].`
 Never a menu of options. One fix, measured, or I say "measure X first."
