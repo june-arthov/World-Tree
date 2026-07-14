@@ -142,8 +142,22 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
       w.reactions[kind] = (Number(w.reactions[kind]) || 0) + 1;
     }
     Object.assign(w, classify.enrich(w, Date.now()));
+    // CW1 — the tree promotes its own: a wish the tribe WATERS past the threshold auto-routes through
+    // Alethia's Loom (registry-only, no LLM on a public vote), exactly ONCE. seed→leaf→quest loop.
+    const PROMOTE_AT = 3;
+    let promoting = false;
+    if ((Number(w.votes) || 0) >= PROMOTE_AT && w.status === "pending" && !w.promoted) {
+      w.promoted = true; w.promotedAt = new Date().toISOString(); promoting = true;
+    }
     save();
     res.json({ success: true, wish: w });
+    if (promoting) {   // fire-and-forget: Alethia assigns (agent→tags, or human/quest→minted quest)
+      try {
+        const b = Buffer.from(JSON.stringify({ id: w.id }));
+        const rq = require("http").request({ host: "127.0.0.1", port: 3000, path: "/api/alethia/assign", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": b.length }, timeout: 30000 }, () => {});
+        rq.on("error", () => {}); rq.on("timeout", () => rq.destroy()); rq.write(b); rq.end();
+      } catch (e) { /* the tree waters; the routing can wait */ }
+    }
   });
 
   // Percy screenshot submission
