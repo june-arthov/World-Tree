@@ -118,6 +118,7 @@
 <script src="/farmforge/lib/splatbrush.js?v=1"></script>
 <script src="/farmforge/lib/percy.js?v=1"></script>
 <script src="/farmforge/lib/edit.js?v=3"></script>
+<script src="/farmforge/lib/perfscope.js?v=1"></script>
 <script>
 (function(){
   'use strict';
@@ -145,6 +146,7 @@
     setupXR();if(window.SpectralHands)spectralHands=SpectralHands.mount(THREE,{renderer:renderer,parent:dolly});if(window.HandInput)handinput=HandInput.mount(THREE,{renderer:renderer,camera:function(){return camera;},toast:toast});if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,toast:toast});if(window.HandIndicators)window.__handIndic=HandIndicators.mount(THREE,{renderer:renderer,scene:scene,handinput:handinput,camera:function(){return camera;}});
     if(window.FlyMode)flyMode=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:dolly,toast:toast}); bind();
     renderer.setAnimationLoop(loop);
+    if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:function(){return camera;},label:'dreamball'});
     addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   }
   function stars(){var g=new THREE.BufferGeometry(),n=700,p=new Float32Array(n*3);for(var i=0;i<n;i++){p[i*3]=(Math.random()-.5)*300;p[i*3+1]=(Math.random()-.5)*300;p[i*3+2]=(Math.random()-.5)*300;}g.setAttribute('position',new THREE.BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x6a5a9a,size:.7,transparent:true,opacity:.6})));}

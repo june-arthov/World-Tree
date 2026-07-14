@@ -330,6 +330,7 @@ require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — pu
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
 require("./services/council-agents")(app, DATA_DIR);
+  require("./services/council-engineer")(app, DATA_DIR); // DrXR active-engineer loop (bounded -> dev-agent; gate COUNCIL_ENGINEER, default off)
 require("./services/scenestate")(app, ROOMS_DIR); // SceneState read model + consistency hash (plan 61) // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
 require("./services/worldstate")(app, DATA_DIR);  // TB1 Trinity Bridge — read-only situational awareness (plan 58)
 require("./services/deploy")(app, DATA_DIR);      // TB5 Trinity Bridge — bounded drop + owner-gated promote-to-live (plan 58)
@@ -522,4 +523,23 @@ app.get("/api/percy/alerts", (req, res) => {
     preq.on("error", () => res.json([]));
     preq.end();
   } catch(e) { res.json([]); }
+});
+
+// PerfScope producer — browser render-telemetry summaries into the :9878 alert bus (bd 9zw).
+// Bounded + sanitized; the bus itself dedupes by content + caps at 5. from:'perf-hud' so the
+// devterm AI↔AI HUD icons it and Percy/Dr XR can perceive the dials.
+app.post("/api/percy/perf", (req, res) => {
+  try {
+    const b = req.body || {};
+    const text = String(b.text || "").slice(0, 400);
+    if (!text) { res.json({ ok: false, empty: true }); return; }
+    const payload = JSON.stringify({ text, from: "perf-hud", level: String(b.level || "info").slice(0, 12) });
+    const http = require("http");
+    const opts = { hostname: "127.0.0.1", port: 9878, path: "/alert", method: "POST", timeout: 3000,
+      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) } };
+    const preq = http.request(opts, (pres) => { let d = ""; pres.on("data", (c) => d += c); pres.on("end", () => {
+      res.setHeader("Content-Type", "application/json"); res.setHeader("Access-Control-Allow-Origin", "*"); res.end(d || '{"ok":true}'); }); });
+    preq.on("error", () => res.json({ ok: false }));
+    preq.write(payload); preq.end();
+  } catch (e) { res.json({ ok: false }); }
 });

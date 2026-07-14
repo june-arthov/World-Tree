@@ -1,0 +1,253 @@
+/* perfscope.js — render telemetry + per-object/shader COST ATTRIBUTION + Dr XR/Percy bus producer.
+ * (Adaptive-render program P0 — rnd/GPU-DRIVEN-ADAPTIVE-RENDER-PLAN.md, bd dashboard_v3-9zw.)
+ *
+ * WHY THIS EXISTS (and is not a 4th FPS meter): the box already has 3 FPS readouts (heven,
+ * f1-f3, forge _diag) and quality auto-degrade (k1-k5 PerfMode). What NOTHING provides is:
+ *   (a) WHICH object / material is the cost — per-mesh triangle + per-material.type attribution.
+ *   (b) a telemetry feed to Dr XR 🩺 / Percy 🐝 so they perceive the dials and give ONE fix.
+ * This is that missing layer. It reads renderer.info (universal across every WebGLRenderer in
+ * the repo) + the render frame-counter for TRUE loop fps — zero work added to the hot loop.
+ *
+ * MOUNT (one line per runtime):
+ *   PerfScope.attach(THREE, { renderer, scene, getCamera:()=>camera, label:'forge' });
+ * or just include the script and it auto-scans for window.builderRenderer / window.renderer.
+ *
+ * SAFETY (CLAUDE.md): self-throttled (sample 1/s, attribute 1/2s) — never per-frame; null-guards
+ * every engine global; UI class .scape-ui + hidden until a renderer is found (so it can't leak
+ * onto landing/dashboard); bus producer respects the :9878 caps (1 rolling summary / 15s, only
+ * when there is a WARN worth sending).
+ */
+(function (root) {
+  'use strict';
+  if (root.PerfScope) return;
+
+  // structural budget — same gate scene-watcher/glbperf use (calls>300 / tris>750k / tex>60)
+  var BUDGET = { calls: 300, tris: 750000, tex: 60, programs: 120, fpsFlat: 30, fpsVR: 72 };
+  var SAMPLE_MS = 1000;      // dial refresh + fps window
+  var ATTRIBUTE_MS = 2000;   // scene traverse (the expensive part) — throttled hard
+  var PRODUCE_MS = 15000;    // bus summary cadence (matches :9878 per-source rate window)
+  var MAX_TRAVERSE = 40000;  // bail detailed attribution above this many nodes (sample instead)
+
+  function fmt(n) {
+    n = +n || 0;
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'k';
+    return '' + Math.round(n);
+  }
+  function triCount(geo) {
+    if (!geo || !geo.attributes || !geo.attributes.position) return 0;
+    return geo.index ? (geo.index.count / 3) : (geo.attributes.position.count / 3);
+  }
+
+  function Scope(THREE, opts) {
+    opts = opts || {};
+    var self = this;
+    this.THREE = THREE || root.THREE || null;
+    this.renderer = opts.renderer || null;
+    this.scene = opts.scene || null;
+    this.getCamera = opts.getCamera || function () { return opts.camera || null; };
+    this.label = opts.label || 'scape';
+    this.metrics = { fps: 0, ms: 0, calls: 0, tris: 0, programs: 0, geo: 0, tex: 0, xr: false };
+    this.offenders = [];       // [{name, tris, pct, mat}]
+    this.warnings = [];        // ['draws>300', ...]
+    this.maxTex = null;        // {w,h,name}
+    this.uniqueMats = 0;
+    this._lastFrame = -1;
+    this._lastT = 0;
+    this._lastAttr = 0;
+    this._lastProduce = 0;
+    this._el = null;
+    this._open = false;
+    this._timer = null;
+    this.mount();
+    this.start();
+  }
+
+  Scope.prototype.start = function () {
+    var self = this;
+    if (this._timer) return;
+    this._timer = setInterval(function () { try { self.tick(); } catch (e) {} }, SAMPLE_MS);
+  };
+  Scope.prototype.stop = function () { if (this._timer) { clearInterval(this._timer); this._timer = null; } };
+
+  // ── the sample: TRUE loop fps from renderer.info.render.frame (increments per render() call) ──
+  Scope.prototype.tick = function () {
+    var r = this.renderer; if (!r || !r.info) return;
+    var now = (root.performance && performance.now) ? performance.now() : Date.now();
+    var inf = r.info, rend = inf.render || {}, mem = inf.memory || {};
+    var frame = (typeof rend.frame === 'number') ? rend.frame : null;
+    if (frame != null && this._lastFrame >= 0 && this._lastT) {
+      var df = frame - this._lastFrame, dt = (now - this._lastT) / 1000;
+      if (dt > 0 && df >= 0) this.metrics.fps = df / dt;
+    }
+    this._lastFrame = (frame != null) ? frame : this._lastFrame;
+    this._lastT = now;
+    this.metrics.ms = this.metrics.fps > 0 ? (1000 / this.metrics.fps) : 0;
+    this.metrics.calls = rend.calls || 0;
+    this.metrics.tris = rend.triangles || 0;
+    this.metrics.programs = (inf.programs && inf.programs.length) || 0;
+    this.metrics.geo = mem.geometries || 0;
+    this.metrics.tex = mem.textures || 0;
+    this.metrics.xr = !!(r.xr && r.xr.isPresenting);
+
+    if (now - this._lastAttr >= ATTRIBUTE_MS) { this._lastAttr = now; this.attribute(); }
+    this.evaluate();
+    if (this._open) this.render();
+    if (now - this._lastProduce >= PRODUCE_MS) { this._lastProduce = now; this.produce(); }
+  };
+
+  // ── attribution: WHICH object / material is the cost (the novel value) ──
+  Scope.prototype.attribute = function () {
+    var scene = this.scene || root.builderScene || root.scene; if (!scene || !scene.traverse) return;
+    var per = {}, matTypes = {}, texSeen = {}, maxTex = null, total = 0, nodes = 0, bail = false;
+    scene.traverse(function (o) {
+      if (bail) return;
+      if (++nodes > MAX_TRAVERSE) { bail = true; return; }
+      if (!o || !o.isMesh || !o.visible || !o.geometry) return;
+      var t = triCount(o.geometry);
+      if (o.isInstancedMesh && o.count) t *= o.count;
+      if (!t) return;
+      total += t;
+      var name = o.name || (o.geometry && o.geometry.type) || 'unnamed';
+      per[name] = (per[name] || 0) + t;
+      var mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+      for (var i = 0; i < mats.length; i++) {
+        var m = mats[i]; if (!m) continue;
+        matTypes[m.type || 'Material'] = 1;
+        var map = m.map || m.emissiveMap || m.normalMap;
+        if (map && map.uuid && !texSeen[map.uuid]) {
+          texSeen[map.uuid] = 1;
+          var img = map.image;
+          if (img && img.width) {
+            if (!maxTex || (img.width * img.height) > (maxTex.w * maxTex.h)) maxTex = { w: img.width, h: img.height, name: name };
+          }
+        }
+      }
+    });
+    var arr = Object.keys(per).map(function (k) { return { name: k, tris: per[k], pct: total ? (per[k] / total * 100) : 0 }; });
+    arr.sort(function (a, b) { return b.tris - a.tris; });
+    this.offenders = arr.slice(0, 3);
+    this.uniqueMats = Object.keys(matTypes).length;
+    this.maxTex = maxTex;
+    this._sceneTotalTris = total;
+    this._bailed = bail;
+  };
+
+  // ── evaluate vs budget → warnings, colour ──
+  Scope.prototype.evaluate = function () {
+    var m = this.metrics, w = [];
+    if (m.calls > BUDGET.calls) w.push('draws>' + BUDGET.calls + ' (' + m.calls + ')');
+    if (m.tris > BUDGET.tris) w.push('tris>' + fmt(BUDGET.tris) + ' (' + fmt(m.tris) + ')');
+    if (m.tex > BUDGET.tex) w.push('textures>' + BUDGET.tex + ' (' + m.tex + ')');
+    if (m.programs > BUDGET.programs) w.push('shaders>' + BUDGET.programs + ' (' + m.programs + ')');
+    var floor = m.xr ? BUDGET.fpsVR : BUDGET.fpsFlat;
+    if (m.fps > 0 && m.fps < floor) w.push('fps<' + floor + ' (' + Math.round(m.fps) + (m.xr ? ' VR' : ' flat') + ')');
+    if (this.maxTex && (this.maxTex.w * this.maxTex.h) > (2048 * 2048)) w.push('texture ' + this.maxTex.w + '×' + this.maxTex.h + ' on ' + this.maxTex.name);
+    this.warnings = w;
+    this.level = w.length ? (m.fps > 0 && m.fps < (m.xr ? BUDGET.fpsVR : BUDGET.fpsFlat) ? 'red' : 'amber') : 'green';
+  };
+
+  // ── one-line observation string (what scene-watcher does, but LIVE + attributed) ──
+  Scope.prototype.summaryLine = function () {
+    var m = this.metrics, worst = this.offenders[0];
+    var s = 'PERFSCOPE ' + this.label + ': ' + Math.round(m.fps) + 'fps'
+      + (m.xr ? ' (VR)' : '') + ' calls=' + m.calls + ' tris=' + fmt(m.tris)
+      + ' prog=' + m.programs + ' geo=' + m.geo + ' tex=' + m.tex;
+    if (worst) s += ' — worst: ' + worst.name + ' ' + fmt(worst.tris) + ' tris (' + Math.round(worst.pct) + '%)';
+    s += this.warnings.length ? ' — WARN: ' + this.warnings.join(', ') : ' — OK';
+    return s;
+  };
+
+  // ── produce to the :9878 alert bus (only when there IS a warning; respects caps) ──
+  Scope.prototype.produce = function () {
+    if (!this.warnings.length) return;   // green frames don't spam Percy
+    try {
+      fetch('/api/percy/perf', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: this.summaryLine(), from: 'perf-hud', level: this.level })
+      }).catch(function () {});
+    } catch (e) {}
+  };
+
+  // ── ask Dr XR 🩺 for the ONE concrete fix, grounded in the live observation ──
+  Scope.prototype.askDrXR = function (cb) {
+    var obs = this.summaryLine();
+    var offenders = this.offenders.map(function (o) { return o.name + '=' + fmt(o.tris) + 'tris(' + Math.round(o.pct) + '%)'; }).join(', ');
+    var prompt = 'Live render telemetry from PerfScope (WebGL, ' + (this.metrics.xr ? 'VR' : 'flat') + '):\n'
+      + obs + '\nTop cost objects: ' + (offenders || 'n/a') + '. Unique material types: ' + this.uniqueMats + '.'
+      + (this.maxTex ? ' Largest texture: ' + this.maxTex.w + '×' + this.maxTex.h + ' on ' + this.maxTex.name + '.' : '')
+      + '\nGive the ONE concrete fix (name the object/material, the lever, the expected number). No menu.';
+    fetch('/api/brain', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ persona: 'drxr', text: prompt })   // /api/brain reads body.text (brain.js:166) — 400s on anything else
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      cb && cb((j && (j.text || j.reply || j.answer)) || 'Dr XR is silent (no brain wired).');
+    }).catch(function () { cb && cb('Dr XR unreachable.'); });
+  };
+
+  // ── the dev HUD (hidden until toggled; a small 🩺 button self-mounts) ──
+  Scope.prototype.mount = function () {
+    if (this._el || typeof document === 'undefined') return;
+    var btn = document.createElement('button');
+    btn.id = 'perfscope-btn'; btn.className = 'scape-ui perfscope-ui';
+    btn.title = 'PerfScope — render telemetry (Dr XR)'; btn.textContent = '🩺';
+    btn.style.cssText = 'position:fixed;right:10px;bottom:96px;z-index:9200;width:34px;height:34px;'
+      + 'border-radius:8px;border:1px solid #30363d;background:#0d1117cc;color:#e6edf3;font-size:16px;'
+      + 'cursor:pointer;backdrop-filter:blur(4px)';
+    var panel = document.createElement('div');
+    panel.id = 'perfscope-panel'; panel.className = 'scape-ui perfscope-ui';
+    panel.style.cssText = 'position:fixed;right:10px;bottom:136px;z-index:9201;width:236px;display:none;'
+      + 'font:11px/1.4 ui-monospace,Menlo,monospace;color:#c9d1d9;background:#0d1117ee;border:1px solid #30363d;'
+      + 'border-radius:10px;padding:9px 10px;backdrop-filter:blur(6px);box-shadow:0 6px 24px #000a';
+    document.body.appendChild(btn); document.body.appendChild(panel);
+    var self = this;
+    btn.onclick = function () { self._open = !self._open; panel.style.display = self._open ? 'block' : 'none'; if (self._open) self.render(); };
+    this._btn = btn; this._el = panel;
+  };
+
+  Scope.prototype.render = function () {
+    if (!this._el) return;
+    var m = this.metrics, col = { green: '#3fb950', amber: '#d29922', red: '#f85149' }[this.level || 'green'];
+    var dial = function (label, val, warn) { return '<div style="display:flex;justify-content:space-between">'
+      + '<span style="color:#8b949e">' + label + '</span><span style="color:' + (warn ? '#f85149' : '#c9d1d9') + '">' + val + '</span></div>'; };
+    var off = this.offenders.map(function (o) {
+      return '<div style="display:flex;justify-content:space-between;gap:6px"><span style="color:#79c0ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px">'
+        + o.name + '</span><span style="color:#8b949e">' + fmt(o.tris) + ' · ' + Math.round(o.pct) + '%</span></div>';
+    }).join('') || '<div style="color:#6e7681">no meshes</div>';
+    this._el.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">'
+      + '<b style="color:' + col + '">🩺 PerfScope · ' + this.label + (m.xr ? ' · VR' : '') + '</b>'
+      + '<span style="color:' + col + ';font-size:14px">' + Math.round(m.fps) + '<span style="font-size:9px;color:#8b949e">fps</span></span></div>'
+      + dial('frame', m.ms.toFixed(1) + ' ms')
+      + dial('draw calls', m.calls, m.calls > BUDGET.calls)
+      + dial('triangles', fmt(m.tris), m.tris > BUDGET.tris)
+      + dial('shaders', m.programs, m.programs > BUDGET.programs)
+      + dial('geo / tex', m.geo + ' / ' + m.tex, m.tex > BUDGET.tex)
+      + '<div style="border-top:1px solid #21262d;margin:6px 0 4px;padding-top:4px;color:#8b949e">top cost' + (this._bailed ? ' (sampled)' : '') + '</div>' + off
+      + (this.warnings.length ? '<div style="margin-top:6px;color:#f85149;white-space:normal">⚠ ' + this.warnings.join('; ') + '</div>' : '<div style="margin-top:6px;color:#3fb950">✓ within budget</div>')
+      + '<button id="perfscope-ask" style="margin-top:7px;width:100%;padding:4px;border:1px solid #30363d;border-radius:6px;background:#161b22;color:#e6edf3;cursor:pointer;font:inherit">🩺 ask Dr XR</button>'
+      + '<div id="perfscope-fix" style="margin-top:6px;color:#adbac7;white-space:normal;display:none"></div>';
+    var self = this, ask = this._el.querySelector('#perfscope-ask'), fix = this._el.querySelector('#perfscope-fix');
+    if (ask) ask.onclick = function () { ask.textContent = '🩺 …measuring'; fix.style.display = 'block'; fix.textContent = '';
+      self.askDrXR(function (t) { ask.textContent = '🩺 ask Dr XR'; fix.textContent = t; }); };
+  };
+
+  // ── public API + auto-boot ──
+  var API = {
+    attach: function (THREE, opts) { root.__perfscope = new Scope(THREE, opts); return root.__perfscope; },
+    get: function () { return root.__perfscope || null; },
+    BUDGET: BUDGET
+  };
+  // auto-scan: if a runtime exposes its renderer on window (main client builderRenderer), grab it.
+  var tries = 0;
+  var scan = setInterval(function () {
+    if (root.__perfscope) { clearInterval(scan); return; }
+    var r = root.builderRenderer || root.renderer;
+    var s = root.builderScene || root.scene;
+    if (r && r.info) { clearInterval(scan); API.attach(root.THREE, { renderer: r, scene: s, getCamera: function () { return root.builderCamera || root.camera; }, label: (location.pathname.indexOf('forge') >= 0 ? 'forge' : 'room') }); }
+    else if (++tries > 300) clearInterval(scan);   // give up after ~5min of no renderer; explicit attach() still works
+  }, 1000);
+
+  root.PerfScope = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})(typeof window !== 'undefined' ? window : this);
