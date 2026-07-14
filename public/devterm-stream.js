@@ -1,0 +1,116 @@
+/* devterm-stream.js — a tiny multi-user VIDEO mesh for the devterm compositor. Lets everyone in the
+ * devterm see everyone's shared camera / screen in real time. The compositor already shares LAYER
+ * STATE (the shared comp over HTTP); this adds the live PIXELS over WebRTC.
+ *
+ * WHY its own mesh: the devterm has none (devterm-voice = speech-to-text; voice.js lives in the
+ * scapes). So this connects straight to the signaling relay (:3190 / nginx /webrtc/ws), joins one
+ * shared room, and runs a full-mesh perfect-negotiation peer graph. Video-only, STUN-only.
+ *
+ *   DevtermStream.start();                    // connect + join the shared room (idempotent)
+ *   DevtermStream.publish(mediaStream);       // broadcast MY cam/screen to every peer (one at a time)
+ *   DevtermStream.unpublish();                // stop broadcasting
+ *   DevtermStream.onStream = (peerId, stream) => {...}   // a peer's video arrived
+ *   DevtermStream.onGone   = (peerId) => {...}           // a peer left / stopped
+ *   DevtermStream.onPeers  = (n) => {...}                // presence count changed
+ *
+ * KNOWN LIMIT: STUN-only (no TURN yet — bd dashboard_v3-ix5), so symmetric-NAT peers may fail to
+ * connect; one shared video source per peer at a time (publish replaces the previous).
+ */
+(function (root) {
+  'use strict';
+  if (typeof window === 'undefined' || !window.RTCPeerConnection) { root.DevtermStream = { start: function () {}, publish: function () {}, unpublish: function () {}, unsupported: true }; return; }
+
+  var ROOM = 'devterm-comp';
+  var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  var ws = null, myId = null, joined = false, wantPublish = null, retry = 0;
+  var pcs = {};   // peerId → { pc, makingOffer, ignoreOffer, sender }
+
+  function wsURL() {
+    if (root.__DTSTREAM_WS) return root.__DTSTREAM_WS;   // test/override
+    return (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/webrtc/ws';
+  }
+  function send(o) { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} }
+  function peerCount() { return Object.keys(pcs).length; }
+  function firePeers() { try { API.onPeers && API.onPeers(peerCount()); } catch (e) {} }
+
+  function start() {
+    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    try { ws = new WebSocket(wsURL()); } catch (e) { return; }
+    ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } handle(m); };
+    ws.onclose = function () { joined = false; myId = null; teardownAll(); if (retry++ < 20) setTimeout(start, 1500 + retry * 500); };
+    ws.onerror = function () { try { ws.close(); } catch (e) {} };
+  }
+  function handle(m) {
+    switch (m.type) {
+      case 'welcome': myId = m.peerId; retry = 0; send({ type: 'join-room', roomId: ROOM, metadata: { app: 'devterm-comp' } }); break;
+      case 'error':
+        if (m.code === 'ROOM_NOT_FOUND') send({ type: 'create-room', roomId: ROOM, metadata: { app: 'devterm-comp' } });
+        break;
+      case 'room-created': joined = true; break;   // I'm first — wait for others to join + offer to me
+      case 'room-joined':   // I joined an existing room → I offer to each existing peer
+        joined = true;
+        (m.peers || []).forEach(function (p) { if (p.peerId && p.peerId !== myId) makePeer(p.peerId, true); });
+        firePeers(); break;
+      case 'peer-joined':   // a newcomer arrived → they will offer to me; just prepare a pc
+        if (m.peerId && m.peerId !== myId) { makePeer(m.peerId, false); firePeers(); }
+        break;
+      case 'peer-left': dropPeer(m.peerId); firePeers(); break;
+      case 'offer': onOffer(m.fromPeerId, m.sdp); break;
+      case 'answer': { var e = pcs[m.fromPeerId]; if (e) e.pc.setRemoteDescription(m.sdp).catch(function () {}); break; }
+      case 'ice-candidate': { var e2 = pcs[m.fromPeerId]; if (e2 && m.candidate) e2.pc.addIceCandidate(m.candidate).catch(function () {}); break; }
+    }
+  }
+
+  function makePeer(pid, initiate) {
+    if (pcs[pid]) return pcs[pid];
+    var pc = new RTCPeerConnection(ICE);
+    var e = pcs[pid] = { pc: pc, makingOffer: false, ignoreOffer: false, sender: null, polite: (myId < pid) };
+    pc.onicecandidate = function (ev) { if (ev.candidate) send({ type: 'ice-candidate', targetPeerId: pid, candidate: ev.candidate }); };
+    pc.ontrack = function (ev) { var s = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]); try { API.onStream && API.onStream(pid, s); } catch (x) {} };
+    pc.onnegotiationneeded = function () {
+      e.makingOffer = true;
+      pc.createOffer().then(function (o) { return pc.setLocalDescription(o); })
+        .then(function () { send({ type: 'offer', targetPeerId: pid, sdp: pc.localDescription }); })
+        .catch(function () {}).then(function () { e.makingOffer = false; });
+    };
+    pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropPeer(pid); };
+    if (wantPublish) { try { e.sender = pc.addTrack(wantPublish.getVideoTracks()[0], wantPublish); } catch (x) {} }   // fires onnegotiationneeded → offer
+    firePeers();
+    return e;
+  }
+  function onOffer(pid, sdp) {
+    var e = pcs[pid] || makePeer(pid, false); var pc = e.pc;
+    var collision = e.makingOffer || pc.signalingState !== 'stable';
+    e.ignoreOffer = !e.polite && collision;
+    if (e.ignoreOffer) return;
+    var chain = collision ? pc.setLocalDescription({ type: 'rollback' }).catch(function () {}) : Promise.resolve();
+    chain.then(function () { return pc.setRemoteDescription(sdp); })
+      .then(function () { if (wantPublish && !e.sender) { try { e.sender = pc.addTrack(wantPublish.getVideoTracks()[0], wantPublish); } catch (x) {} } return pc.createAnswer(); })
+      .then(function (a) { return pc.setLocalDescription(a); })
+      .then(function () { send({ type: 'answer', targetPeerId: pid, sdp: pc.localDescription }); })
+      .catch(function () {});
+  }
+  function dropPeer(pid) { var e = pcs[pid]; if (!e) return; try { e.pc.close(); } catch (x) {} delete pcs[pid]; try { API.onGone && API.onGone(pid); } catch (x) {} }
+  function teardownAll() { Object.keys(pcs).forEach(dropPeer); }
+
+  var API = {
+    start: start,
+    publish: function (stream) {
+      if (!stream || !stream.getVideoTracks || !stream.getVideoTracks()[0]) return;
+      wantPublish = stream;
+      Object.keys(pcs).forEach(function (pid) {
+        var e = pcs[pid], t = stream.getVideoTracks()[0];
+        try { if (e.sender) e.sender.replaceTrack(t); else e.sender = e.pc.addTrack(t, stream); } catch (x) {}
+      });
+    },
+    unpublish: function () {
+      wantPublish = null;
+      Object.keys(pcs).forEach(function (pid) { var e = pcs[pid]; if (e.sender) { try { e.pc.removeTrack(e.sender); } catch (x) {} e.sender = null; } });
+    },
+    peers: peerCount, id: function () { return myId; },
+    onStream: null, onGone: null, onPeers: null
+  };
+  root.DevtermStream = API;
+  // auto-connect once the page is up (idempotent; publish is opt-in from the compositor)
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})(typeof window !== 'undefined' ? window : this);

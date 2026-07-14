@@ -17,11 +17,11 @@
   var LS = 'devterm_compositor_v1';
 
   // pure: sanitize a stored layer record (bad/missing fields → safe defaults; null if unusable)
-  var TYPES = ['image', 'video', 'web', 'audio', 'webcam', 'screen'];
+  var TYPES = ['image', 'video', 'web', 'audio', 'webcam', 'screen', 'remote'];
   var FILTERS = ['none', 'grayscale', 'sepia', 'invert', 'blur', 'brightness', 'contrast', 'hue'];
   function normLayer(l) {
     if (!l) return null;
-    var live = (l.type === 'webcam' || l.type === 'screen');   // live streams have no persistable url
+    var live = (l.type === 'webcam' || l.type === 'screen' || l.type === 'remote');   // live streams have no persistable url
     if (!live && (typeof l.url !== 'string' || !l.url)) return null;
     return {
       id: String(l.id || 'L' + Math.floor(Math.random() * 1e6)),
@@ -33,6 +33,7 @@
       mute: l.mute === true,                                            // 🔇 hard mute (audio/video/webcam/screen)
       facing: l.facing === 'environment' ? 'environment' : 'user',      // 📷 webcam front/back
       mic: l.mic === true,                                              // 🎙 webcam/screen: capture audio too
+      share: l.share === true,                                          // 📡 stream this cam/screen to every peer (session-only)
       opacity: (typeof l.opacity === 'number' && l.opacity >= 0 && l.opacity <= 1) ? l.opacity : 1,
       blend: BLENDS.indexOf(l.blend) >= 0 ? l.blend : 'normal',
       visible: l.visible !== false,
@@ -149,7 +150,7 @@
       clearTimeout(_saveT);
       _saveT = setTimeout(function () {
         fetch('/api/public/compositor', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ layers: layers, by: MYNAME }) })
+          body: JSON.stringify({ layers: layers.filter(function (l) { return l.type !== 'remote'; }), by: MYNAME }) })
           .then(function (r) { return r.json(); })
           .then(function (j) { if (j && j.rev) _rev = j.rev; })
           .catch(function () {});
@@ -161,7 +162,8 @@
           if (!j || !Array.isArray(j.layers)) return false;
           if (j.rev && j.rev !== _rev) {
             _rev = j.rev;
-            if (apply) { layers = j.layers.map(normLayer).filter(Boolean); return true; }
+            if (apply) { var remotes = layers.filter(function (l) { return l.type === 'remote'; });   // keep live peer streams across comp polls
+              layers = j.layers.map(normLayer).filter(Boolean).concat(remotes); return true; }
           }
           return false;
         }).catch(function () { return false; });
@@ -275,9 +277,10 @@
         applyAudioProps(au, l);
         return box;
       }
-      if (l.type === 'webcam' || l.type === 'screen') {
-        var lv = document.createElement('video'); lv.autoplay = true; lv.playsInline = true; lv.muted = true;
-        grabStream(lv, l);
+      if (l.type === 'webcam' || l.type === 'screen' || l.type === 'remote') {
+        var lv = document.createElement('video'); lv.autoplay = true; lv.playsInline = true; lv.muted = (l.type !== 'remote' ? true : !!l.mute);
+        if (l.type === 'remote') { if (l._stream) { try { lv.srcObject = l._stream; } catch (e) {} lv.play().catch(function () {}); } }   // a peer's live stream — never grabbed locally
+        else grabStream(lv, l);
         return lv;
       }
       // ensure YouTube embeds (incl. ones saved before enablejsapi existed) accept API volume commands
@@ -484,6 +487,8 @@
       if (l.type === 'audio') html += '<div class="r">' + tick('tk-loop', '∞ loop', l.loop, 'loop the track') + tick('tk-mute', '🔇 mute', l.mute, 'silence') + '</div>';
       if (l.type === 'webcam') html += '<div class="r">' + tick('tk-mic', '🎙 mic', l.mic, 'capture your microphone too') + tick('tk-facing', '🔄 back cam', l.facing === 'environment', 'toggle front / back camera') + '</div>';
       if (l.type === 'screen') html += '<div class="r">' + tick('tk-mic', '🔊 share audio', l.mic, 'include system/tab audio in the share') + tick('tk-mute', '🔇 mute', l.mute, 'silence') + '</div>';
+      // 📡 stream this cam/screen to everyone in the devterm (WebRTC mesh)
+      if ((l.type === 'webcam' || l.type === 'screen') && root.DevtermStream && !root.DevtermStream.unsupported) html += '<div class="r">' + tick('tk-share', '📡 share to room', l.share, 'stream this live to every peer in the devterm') + (l.share ? '<span style="color:#39ff88;font-size:10px">● LIVE to room</span>' : '') + '</div>';
       // 🎨 media FX — mirror + visual filter (any visual layer)
       if (['image', 'video', 'webcam', 'screen'].indexOf(l.type) >= 0) html += '<div class="r">' + tick('tk-mirror', '⇄ mirror', l.mirror, 'flip horizontally') + '🎨<select class="filt" title="visual filter">' + FILTERS.map(function (fn) { return '<option' + (fn === l.filter ? ' selected' : '') + '>' + fn + '</option>'; }).join('') + '</select></div>';
       // 🔉 volume — video/web (YouTube IFrame API), audio track, and live streams when the mic is on
@@ -518,6 +523,14 @@
       if (q('.filt')) q('.filt').onchange = function () { l.filter = this.value; refreshStyles(); save(); };
       if (q('.tk-mic')) q('.tk-mic').onchange = function () { l.mic = this.checked; regrab(l); save(); renderStack(); toast(l.mic ? '🎙 audio on' : '🎙 audio off'); };
       if (q('.tk-facing')) q('.tk-facing').onchange = function () { l.facing = this.checked ? 'environment' : 'user'; regrab(l); save(); renderStack(); };
+      if (q('.tk-share')) q('.tk-share').onchange = function () {
+        l.share = this.checked;
+        if (l.share) { layers.forEach(function (x) { if (x !== l) x.share = false; });   // one shared source at a time
+          if (root.DevtermStream && l._stream) { root.DevtermStream.publish(l._stream); toast('📡 sharing to the room — everyone sees it'); }
+          else toast('📡 stream not ready — toggle again in a moment'); }
+        else { if (root.DevtermStream) root.DevtermStream.unpublish(); toast('📡 stopped sharing'); }
+        renderStack();
+      };
       if (q('.sc')) { q('.sc').oninput = function () { l.scale = this.value / 100; q('.scv').textContent = this.value + '%'; refreshStyles(); }; q('.sc').onchange = save; }
       if (q('.lk')) q('.lk').onchange = function () { l.link = this.value.trim().slice(0, 300); if (l.link && !/^https?:\/\//i.test(l.link)) l.link = 'https://' + l.link; this.value = l.link; refreshStyles(); save(); if (l.link && !l.interact) toast('🔗 saved — tick 🖱 interact to make it clickable'); };
       if (q('.tk-pulse')) q('.tk-pulse').onchange = function () { l.pulse = this.checked; refreshStyles(); save(); renderStack(); };
@@ -684,6 +697,28 @@
     try { if (localStorage.getItem('dtc_stage_on') === '1' && layers.length) stage.classList.add('on'); } catch (e) {}
     try { if (localStorage.getItem('dtc_panel_hidden') !== '1') { renderStack(); panel.classList.add('dtc-show'); } } catch (e) {}
 
-    root.DevtermCompositor = { addLayer: addLayer, layers: function () { return layers; }, normLayer: normLayer, moveIdx: moveIdx };
+    // ── multi-user video mesh bridge (devterm-stream.js) — a peer's shared cam/screen becomes a
+    // live layer everyone sees; peers leaving remove theirs. Remote layers never persist (serverSave
+    // filters type 'remote'). Publishing MY cam/screen is a per-layer 📡 toggle (row).
+    function addRemoteLayer(pid, stream) {
+      var id = 'remote-' + pid;
+      var ex = layers.filter(function (x) { return x.id === id; })[0];
+      if (ex) { ex._stream = stream; renderStage(); return; }
+      var l = normLayer({ id: id, name: '📡 ' + String(pid).slice(0, 6), type: 'remote', url: 'live:remote' });
+      if (!l) return; l._stream = stream; l._pid = pid;
+      layers.push(l); renderStack(); renderStage(); stage.classList.add('on');
+      toast('📡 ' + l.name + ' joined the stage');
+    }
+    function removeRemoteLayer(pid) {
+      var i = -1; layers.forEach(function (x, k) { if (x.id === 'remote-' + pid) i = k; });
+      if (i >= 0) { layers.splice(i, 1); renderStack(); renderStage(); }
+    }
+    if (root.DevtermStream) {
+      root.DevtermStream.onStream = function (pid, stream) { addRemoteLayer(pid, stream); };
+      root.DevtermStream.onGone = function (pid) { removeRemoteLayer(pid); };
+      try { root.DevtermStream.start(); } catch (e) {}
+    }
+
+    root.DevtermCompositor = { addLayer: addLayer, layers: function () { return layers; }, normLayer: normLayer, moveIdx: moveIdx, addRemoteLayer: addRemoteLayer, removeRemoteLayer: removeRemoteLayer };
   });
 })(typeof window !== 'undefined' ? window : globalThis);
