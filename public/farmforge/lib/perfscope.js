@@ -60,6 +60,10 @@
     this.tier = this.detectTier();
     var cd = CULL.dist[this.tier.tier] || 140;
     this.cull = { on: !!opts.cull, base: cd, cur: cd, margin: CULL.margin, hidden: 0, total: 0 };
+    // P4 bridge: escalate a CHRONIC severe offender to Dr XR as one grounded wish (the gated
+    // council-engineer loop consumes wishes tagged 'drxr'). Opt-in; strict dedup + session cap.
+    this.escalateOn = !!opts.escalate;
+    this.esc = { streak: 0, lastName: null, done: {}, count: 0, cap: 2, after: 20 };
     this.metrics = { fps: 0, ms: 0, calls: 0, tris: 0, programs: 0, geo: 0, tex: 0, xr: false };
     this.offenders = [];       // [{name, tris, pct, mat}]
     this.warnings = [];        // ['draws>300', ...]
@@ -107,6 +111,7 @@
     this.evaluate();
     this.stepAdaptive(now);
     this.cullPass();
+    this.maybeEscalate();
     if (this._open) this.render();
     if (now - this._lastProduce >= PRODUCE_MS) { this._lastProduce = now; this.produce(); }
   };
@@ -242,6 +247,32 @@
     });
     this.cull.hidden = hidden; this.cull.total = total;
   };
+  // ── P4: notice a CHRONIC severe offender, escalate ONCE to Dr XR (a wish the gated engineer reads) ──
+  Scope.prototype.maybeEscalate = function () {
+    if (!this.escalateOn) return;
+    var top = this.offenders[0];
+    var severe = top && this.metrics.tris > BUDGET.tris && top.pct >= 40;   // over budget AND one object owns ≥40%
+    if (!severe) { this.esc.streak = 0; this.esc.lastName = null; return; }
+    if (top.name === this.esc.lastName) this.esc.streak++; else { this.esc.streak = 1; this.esc.lastName = top.name; }
+    if (this.esc.streak >= this.esc.after && !this.esc.done[top.name] && this.esc.count < this.esc.cap) {
+      this.esc.done[top.name] = 1; this.esc.count++; this.escalate(top);
+    }
+  };
+  Scope.prototype.escalate = function (top) {
+    var m = this.metrics;
+    var text = 'PerfScope (measured, ' + this.label + '): "' + top.name + '" is the chronic render cost — '
+      + fmt(top.tris) + ' triangles, ' + Math.round(top.pct) + '% of the scene, sustained top offender while total tris '
+      + fmt(m.tris) + ' > budget ' + fmt(BUDGET.tris) + ' at ' + Math.round(m.fps) + 'fps'
+      + (this.maxTex && this.maxTex.name === top.name ? ' (also carries a ' + this.maxTex.w + '×' + this.maxTex.h + ' texture)' : '')
+      + '. Suggested lever: THREE.LOD with a decimated proxy (meshoptimizer), or fewer segments. Dr XR: give the one concrete fix + expected number.';
+    try {
+      fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent: 'perfscope', source: 'perfscope', title: 'Render cost: ' + top.name,
+          text: text, tags: ['drxr', 'engineer'], context: { origin: 'perfscope', scape: this.label, object: top.name } }) }).catch(function () {});
+    } catch (e) {}
+    this.toast('🩺 escalated "' + top.name + '" to Dr XR — chronic render cost');
+  };
+
   Scope.prototype.setCull = function (on) {
     this.cull.on = !!on;
     if (!this.cull.on) {   // restore everything WE hid

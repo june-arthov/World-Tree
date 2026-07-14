@@ -92,5 +92,27 @@ cu.setCull(true); cu.setAdaptive(true); cu.applyRung(4, 0);
 ck(Math.abs(cu.cull.cur - 80) < 1e-6, 'adaptive rung 4 tightens draw distance to 50% (160→80m)', cu.cull.cur + 'm');
 cu.stop();
 
-console.log(fails === 0 ? '\n🟢 perfscope logic + adaptive + cull PASS' : '\n🔴 perfscope FAIL (' + fails + ')');
+// ── P4: chronic-offender escalation to Dr XR (a wish the gated engineer loop reads) ──
+console.log('— chronic-offender escalation —');
+const posts = [];
+globalThis.fetch = (url, opts) => { posts.push({ url, body: JSON.parse(opts.body) }); return Promise.resolve({ json: () => Promise.resolve({ ok: true }) }); };
+const e = PS.attach({}, { renderer, scene, label: 'esc', escalate: true });
+e.stop();
+e.metrics.tris = 1200000;                                        // over the 750k budget
+e.offenders = [{ name: 'TreeMesh', tris: 800000, pct: 84 }];     // one object owns 84%
+for (let i = 0; i < 19; i++) e.maybeEscalate();
+ck(posts.length === 0, 'no escalation before the chronic streak (needs 20 samples)', 'streak=' + e.esc.streak);
+e.maybeEscalate();  // 20th → fires
+const wq = posts.filter(p => p.url === '/api/wishlist');
+ck(wq.length === 1, 'chronic offender escalated exactly ONCE at streak 20', 'wishes=' + wq.length);
+ck(wq[0] && wq[0].body.tags.includes('drxr') && wq[0].body.tags.includes('engineer'), 'wish tagged drxr/engineer → engineer loop picks it up', wq[0] && JSON.stringify(wq[0].body.tags));
+ck(wq[0] && /TreeMesh/.test(wq[0].body.text) && /84%/.test(wq[0].body.text), 'wish text grounded (names object + measured %)');
+for (let i = 0; i < 25; i++) e.maybeEscalate();
+ck(posts.filter(p => p.url === '/api/wishlist').length === 1, 'never re-escalates the same object (dedup + cap)');
+posts.length = 0; e.metrics.tris = 100000;                       // now under budget → not severe
+for (let i = 0; i < 25; i++) e.maybeEscalate();
+ck(posts.length === 0, 'no escalation when under budget (not severe)', 'streak=' + e.esc.streak);
+e.stop();
+
+console.log(fails === 0 ? '\n🟢 perfscope logic + adaptive + cull + escalate PASS' : '\n🔴 perfscope FAIL (' + fails + ')');
 process.exit(fails ? 1 : 0);
