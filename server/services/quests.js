@@ -61,6 +61,7 @@ module.exports = function (app, DATA_DIR) {
     const q = { id, realm: String(b.realm || 'foundation').slice(0, 24), title, where: String(b.where || '').slice(0, 120), do: String(b.do || '').slice(0, 300), reward: String(b.reward || '✅ Verified').slice(0, 40), test: true };
     if (b.target) q.target = String(b.target).slice(0, 40);       // who this quest CALLS (e.g. 'duke') — the gamified summons
     if (b.minRank) q.minRank = String(b.minRank).slice(0, 24);    // rank gate (Cadet/Scout/Guardian/Captain/Sifu) — high-access quests
+    if (b.wishId) q.wishId = String(b.wishId).slice(0, 40);       // SL5 provenance — the wish this quest was woven from (Alethia's Loom)
     list.push(q);
     try { fs.writeFileSync(EXTRA, JSON.stringify(list, null, 2)); } catch (e) {}
     res.json({ ok: true, id, count: list.length });

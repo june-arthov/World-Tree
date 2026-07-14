@@ -73,7 +73,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
       enriched.forEach(w => { if (!w.seed && buckets[w.realm]) buckets[w.realm].wishes.push(w); });
       return res.json({ success: true, realms: classify.REALMS.map(r => r.key), buckets, seeds: enriched.filter(w => w.seed).length });
     }
-    res.json({ success: true, wishes: enriched });
+    res.json({ success: true, wishes: enriched.slice(0, 200) });
   });
 
   // Update wish status (lifecycle: seed → pending → dispatched → done)
@@ -81,6 +81,9 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     const w = wishlist.find(w => w.id === req.params.id);
     if (!w) return res.status(404).json({ error: "not found" });
     if (req.body.status) w.status = req.body.status;
+    // Alethia's Loom — routing to an AI agent: update pickup tags + record the assigned doer
+    if (Array.isArray(req.body.tags)) w.tags = req.body.tags.slice(0, 12).map(t => String(t).slice(0, 40));
+    if (req.body.assignedTo) w.assignedTo = String(req.body.assignedTo).slice(0, 24);
     // WW1 blessings (plan 39) — remember the kind hand that answered this wish
     if (req.body.helper) { w.helper = String(req.body.helper).slice(0, 32); w.helpedAt = new Date().toISOString(); }
     if (req.body.priority != null) w.priority = Math.max(1, Math.min(5, Number(req.body.priority) || w.priority));

@@ -1,0 +1,163 @@
+// alethia-triage.js — ALETHIA'S LOOM: perceive wishes → judge → ROUTE each to its doer.
+// Makes her CONTRACT real (game-workspace/council/alethia/CONTRACT.md): until now she only sealed
+// already-granted wishes; classification was algorithmic (classify.js) and routing was manual/absent
+// (only DrXR auto-picked up hand-tagged 'drxr' wishes). This gives her genuine perception + a
+// judgment→assignment brain that connects wishes to AI agents, humans, and the quest board.
+//
+//   GET  /api/alethia/perceive            → she reads the pending board, counsels promote-NOW/wait/merge
+//   POST /api/alethia/triage   {id|text}  → one wish → a structured ASSIGNMENT (doer, kind, reason, quest?)
+//   POST /api/alethia/assign   {id, doer?}→ APPLY it: tag for an agent's pickup, OR mint a quest (human/quest)
+//
+// Design: a deterministic SKILLS REGISTRY is the backbone (works keyless, instant); Alethia's LLM
+// adds nuance + the human-readable reason (and may override). Pure HTTP orchestrator — it reads and
+// writes ONLY through the existing wishlist/quests/brain routes, so there is no shared-state clobber.
+'use strict';
+const http = require('http');
+const classify = require('../lib/classify');
+
+// ── THE SKILLS REGISTRY — who does what. The "how to assign" knowledge, as data. ──
+// Ordered most-specific → general; scoring picks the strongest match, ties break by order.
+const DOERS = [
+  { id: 'drxr', kind: 'agent', glyph: '🩺', skill: 'render / performance / XR / engine / shaders / geometry / LOD',
+    rx: /\b(render|perf(ormance)?|fps|gpu|webgpu|shader|nanite|lod|occlus\w*|cull\w*|\bxr\b|\bvr\b|geometr\w+|optimiz\w+|framerate|draw ?calls?|shadow|post-?process\w*|camera ?fx|foveat\w+)\b/i,
+    tags: ['drxr', 'engineer'] },   // council-engineer.js auto-picks these up
+  { id: 'merlin', kind: 'agent', glyph: '🧙', skill: 'Blender / DCC / 3D asset pipeline / import-export / rigging / desktop',
+    rx: /\b(blender|\bdcc\b|fbx|iclone|cc4|cc5|bleevr|desktop|bake\w*|texture|\buv\b|mesh import|pipeline|glb export|rig(ging)?|armature|live ?link)\b/i, tags: ['merlin'] },
+  { id: 'percy', kind: 'agent', glyph: '🐝', skill: 'perception / QA / taste / UX-feel / vision / diagnosis',
+    rx: /\b(perceiv\w+|percy|taste|\bux\b|\bqa\b|vision|diagnos\w+|\bscan\b|inspect|review|health|feel|watch)\b/i, tags: ['percy'] },
+  { id: 'xibu', kind: 'agent', glyph: '🐕', skill: 'teaching / onboarding / lore / soul / community / quest design',
+    rx: /\b(teach\w*|onboard\w*|guide|tutorial|first-?build|lore|mythos|story|soul|communit\w+|kindness|welcome|quest ?design|academy|cadet)\b/i, tags: ['xibu'] },
+  // HUMAN — genuinely can't/shouldn't be an AI: real-world art calls, decisions, on-device VR testing.
+  { id: 'human', kind: 'human', glyph: '🧑', skill: 'art direction / taste calls / real-world decisions / on-headset VR testing',
+    rx: /\b(art ?direction|aesthetic|which look|design decision|decide|choose between|headset|on ?device|real hardware|hardware test|record (a )?video|take a photo|money|payment|legal|policy)\b/i, tags: [] },
+  { id: 'claude', kind: 'agent', glyph: '🌳', skill: 'general dev / infra / security / server / refactor / bugfix',
+    rx: /\b(server|infra\w*|deploy|auth|secur\w+|\bapi\b|endpoint|refactor|cleanup|\bbug\b|\bfix\b|classif\w+|consolidat\w+|module|script|migrat\w+)\b/i, tags: ['claude', 'engineer'] },
+  { id: 'alethia', kind: 'agent', glyph: '✶', skill: 'judging / merging / prioritizing wishes (meta-curation)',
+    rx: /\b(prioritiz\w+|\bmerge\b|dedup\w*|curat\w+|adjudicat\w+|quest board|triage|which wishes)\b/i, tags: ['alethia'] },
+];
+const DEFAULT_DOER = DOERS.find(d => d.id === 'claude');
+const byId = (id) => DOERS.find(d => d.id === id) || null;
+
+function scoreDoers(blob) {
+  const b = String(blob || '');
+  return DOERS
+    .map(d => ({ d, n: (b.match(new RegExp(d.rx.source, 'gi')) || []).length }))
+    .filter(x => x.n > 0)
+    .sort((a, b2) => b2.n - a.n);
+}
+function bestDoer(blob) { const s = scoreDoers(blob); return s.length ? s[0].d : DEFAULT_DOER; }
+
+// realm → a sensible reward glyph line for a minted quest
+function rewardFor(realm) {
+  const R = { cartograph: '🗺 Cartographer', wayfare: '🚂 Wayfarer', fellowship: '🤝 Fellow', forge: '🎨 Maker',
+    dreamfield: '🔮 Dreamer', sifu: '🐕 Storykeeper', foundation: '🔧 Keeper' };
+  return R[realm] || '✅ Verified';
+}
+
+// ── tiny localhost HTTP helpers (single source of truth stays wishlist.js in-memory) ──
+function call(method, path, body) {
+  return new Promise((resolve) => {
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
+    const req = http.request({ host: '127.0.0.1', port: 3000, path, method,
+      headers: Object.assign({ 'Content-Type': 'application/json' }, data ? { 'Content-Length': data.length } : {}), timeout: 30000 },
+      (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { resolve(null); } }); });
+    req.on('error', () => resolve(null)); req.on('timeout', () => { req.destroy(); resolve(null); });
+    if (data) req.write(data); req.end();
+  });
+}
+const getWishes = async () => ((await call('GET', '/api/wishlist')) || {}).wishes || [];
+async function askAlethia(text, maxTokens) {
+  const r = await call('POST', '/api/brain', { persona: 'alethia', text, maxTokens: maxTokens || 200 });
+  return (r && r.text) || null;
+}
+
+// ── the judgment: registry backbone + Alethia's nuance ──
+function registryAssignment(wish) {
+  const blob = ((wish.title || '') + ' ' + (wish.text || '') + ' ' + (wish.tags || []).join(' ')).trim();
+  const realm = wish.realm || (classify.enrich(Object.assign({}, wish), Date.now()).realm) || 'foundation';
+  const doer = bestDoer(blob);
+  const a = { wishId: wish.id, doer: doer.id, kind: doer.kind, glyph: doer.glyph, skill: doer.skill,
+    tags: doer.tags.slice(), realm, source: 'registry' };
+  if (doer.kind === 'human' || doer.kind === 'quest') {
+    a.quest = { realm, title: (wish.title || wish.text || 'a wish').slice(0, 90),
+      where: (wish.context && wish.context.scape) ? ('/' + wish.context.scape + '/') : '',
+      do: (wish.text || '').slice(0, 280), reward: rewardFor(realm),
+      target: doer.kind === 'human' ? 'tribe' : undefined, minRank: doer.kind === 'human' ? 'Scout' : undefined };
+  }
+  return a;
+}
+
+module.exports = function (app) {
+  // ── GET /api/alethia/perceive — she reads the board and counsels (her real contract duty) ──
+  app.get('/api/alethia/perceive', async (req, res) => {
+    const wishes = (await getWishes()).filter(w => w.status === 'pending' && !w.seed);
+    const top = wishes.sort((a, b) => (b.heat || 0) - (a.heat || 0)).slice(0, 14);
+    // registry routing for every top wish (instant, keyless)
+    const routed = top.map(w => { const a = registryAssignment(w); return { id: w.id, title: (w.title || w.text || '').slice(0, 70), realm: a.realm, heat: w.heat || 0, doer: a.doer, kind: a.kind }; });
+    // Alethia's board-level counsel (LLM; degrades to the registry view if no brain wired)
+    const list = top.map((w, i) => (i + 1) + '. [' + registryAssignment(w).realm + '] ' + (w.title || w.text || '').slice(0, 80)).join('\n');
+    const counsel = await askAlethia(
+      'You are perceiving the wishing tree. Here are the top pending wishes by heat:\n' + list +
+      '\n\nCounsel the field in 4-6 short lines: which 2-3 should become quests NOW, which should WAIT, and any that should MERGE (name the numbers). Advise, do not command.', 280);
+    res.json({ ok: true, counsel: counsel || '(no brain wired — showing registry routing only)', pending: wishes.length, routed });
+  });
+
+  // ── POST /api/alethia/triage {id} | {text} — one wish → a structured assignment ──
+  app.post('/api/alethia/triage', async (req, res) => {
+    let wish;
+    if (req.body && req.body.id) { wish = (await getWishes()).find(w => w.id === req.body.id); if (!wish) return res.status(404).json({ error: 'no such wish' }); }
+    else if (req.body && req.body.text) { wish = classify.enrich({ id: 'adhoc', text: String(req.body.text).slice(0, 400), title: '', tags: [] }, Date.now()); }
+    else return res.status(400).json({ error: 'id or text required' });
+
+    const assignment = registryAssignment(wish);
+    // Alethia may confirm or override the doer + gives the reason (parsed leniently; registry is the floor)
+    const roster = DOERS.map(d => d.id + ' — ' + d.skill).join('\n');
+    const reply = await askAlethia(
+      'Route this wish to exactly ONE doer. The roster:\n' + roster +
+      '\n\nWish: "' + (wish.text || wish.title || '').slice(0, 300) + '"\n(auto-classified realm: ' + assignment.realm + '; registry suggests: ' + assignment.doer + ')\n\n' +
+      'Reply in this shape ONLY: DOER: <one id from the roster>\\nWHY: <one short sentence>.', 120);
+    if (reply) {
+      const m = reply.match(/DOER:\s*([a-z]+)/i); const picked = m && byId(m[1].toLowerCase());
+      if (picked) { assignment.doer = picked.id; assignment.kind = picked.kind; assignment.glyph = picked.glyph; assignment.skill = picked.skill; assignment.tags = picked.tags.slice(); assignment.source = 'alethia';
+        if ((picked.kind === 'human' || picked.kind === 'quest') && !assignment.quest) { const rq = registryAssignment(Object.assign({}, wish, { __force: picked.id })); assignment.quest = rq.quest || { realm: assignment.realm, title: (wish.title || wish.text || '').slice(0, 90), do: (wish.text || '').slice(0, 280), reward: rewardFor(assignment.realm), target: 'tribe', minRank: 'Scout' }; }
+      }
+      const why = reply.match(/WHY:\s*(.+)/i); assignment.reason = (why ? why[1] : reply).trim().slice(0, 200);
+    } else assignment.reason = 'registry match on: ' + assignment.skill;
+    res.json({ ok: true, assignment });
+  });
+
+  // ── POST /api/alethia/assign {id, doer?} — APPLY: tag for an agent, or MINT a quest (human/quest) ──
+  app.post('/api/alethia/assign', async (req, res) => {
+    const id = req.body && req.body.id; if (!id) return res.status(400).json({ error: 'id required' });
+    const wish = (await getWishes()).find(w => w.id === id); if (!wish) return res.status(404).json({ error: 'no such wish' });
+    const doer = byId((req.body && req.body.doer)) || bestDoer(((wish.title || '') + ' ' + (wish.text || '') + ' ' + (wish.tags || []).join(' ')));
+    const realm = wish.realm || 'foundation';
+
+    if (doer.kind === 'agent') {
+      // route to an AI agent: merge its pickup tags so the existing loops (council-engineer for drxr) act
+      const tags = Array.from(new Set([].concat(wish.tags || [], doer.tags))).slice(0, 12);
+      const put = await call('PUT', '/api/wishlist/' + id, { tags, assignedTo: doer.id, status: 'pending' });
+      // announce on the triangle so the agent (and the tribe) sees the hand-off
+      await call('POST', '/api/triangle/say', { from: 'alethia', to: doer.id, type: 'task', text: '✶ Routed a wish to you (' + doer.glyph + ' ' + doer.id + '): "' + (wish.text || wish.title || '').slice(0, 140) + '"' });
+      return res.json({ ok: !!put, assigned: { wishId: id, doer: doer.id, kind: 'agent', tags } });
+    }
+    // human / quest → MINT a quest on the real board + link provenance both ways (the wish→quest lane, CW1/SL5)
+    const qid = ('wq-' + id.replace(/[^a-z0-9]/gi, '').slice(-10) + '-' + realm).toLowerCase().slice(0, 40);
+    const quest = { id: qid, realm, title: (wish.title || wish.text || 'a wish').slice(0, 90),
+      where: (wish.context && wish.context.scape) ? ('/' + wish.context.scape + '/') : '', do: (wish.text || '').slice(0, 280),
+      reward: rewardFor(realm), wishId: id };
+    if (doer.kind === 'human') { quest.target = 'tribe'; quest.minRank = (req.body && req.body.minRank) || 'Scout'; }
+    const added = await call('POST', '/api/quests/add', quest);
+    // link back on the wish + a memory line (provenance)
+    await call('PUT', '/api/wishlist/' + id, { status: 'quest', memory: 'Alethia wove this into a ' + (doer.kind === 'human' ? 'rank-gated ' : '') + 'quest (' + qid + ') for the ' + realm + ' realm.' });
+    res.json({ ok: !!(added && added.ok), assigned: { wishId: id, doer: doer.id, kind: doer.kind, questId: qid, minRank: quest.minRank } });
+  });
+
+  // introspection: the skills registry (so the tribe/UI can see who does what)
+  app.get('/api/alethia/doers', (req, res) => res.json({ ok: true, doers: DOERS.map(d => ({ id: d.id, kind: d.kind, glyph: d.glyph, skill: d.skill })) }));
+
+  console.log('[alethia-triage] Loom ready — /api/alethia/{perceive,triage,assign,doers}');
+};
+module.exports.DOERS = DOERS;
+module.exports.bestDoer = bestDoer;
+module.exports.registryAssignment = registryAssignment;
