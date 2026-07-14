@@ -23,6 +23,10 @@
 
   // structural budget — same gate scene-watcher/glbperf use (calls>300 / tris>750k / tex>60)
   var BUDGET = { calls: 300, tris: 750000, tex: 60, programs: 120, fpsFlat: 30, fpsVR: 72 };
+  // P1 adaptive ladder (rnd PLAN): degrade in ORDER before a frame drops, recover slowly.
+  // Rungs = pixel-ratio multipliers of the baseline; shadows off from shadowsOffAt. Hysteresis +
+  // debounce so it never thrashes. setPixelRatio resizes the drawbuffer — the cheap, universal WebGL lever.
+  var ADAPT = { rungs: [1, 0.85, 0.72, 0.6, 0.5], shadowsOffAt: 3, downAfter: 3, upAfter: 8, debounceMs: 2500, hardFloor: 0.4 };
   var SAMPLE_MS = 1000;      // dial refresh + fps window
   var ATTRIBUTE_MS = 2000;   // scene traverse (the expensive part) — throttled hard
   var PRODUCE_MS = 15000;    // bus summary cadence (matches :9878 per-source rate window)
@@ -47,6 +51,10 @@
     this.scene = opts.scene || null;
     this.getCamera = opts.getCamera || function () { return opts.camera || null; };
     this.label = opts.label || 'scape';
+    this.toast = opts.toast || function () {};
+    this.adaptOn = !!opts.adaptive;   // default OFF (main-client auto-scan defers to k1-k5 PerfMode); forge/dreamball pass true
+    this.adapt = { rung: 0, base: null, below: 0, above: 0, last: 0, shadowSaved: null };
+    this.tier = this.detectTier();
     this.metrics = { fps: 0, ms: 0, calls: 0, tris: 0, programs: 0, geo: 0, tex: 0, xr: false };
     this.offenders = [];       // [{name, tris, pct, mat}]
     this.warnings = [];        // ['draws>300', ...]
@@ -92,6 +100,7 @@
 
     if (now - this._lastAttr >= ATTRIBUTE_MS) { this._lastAttr = now; this.attribute(); }
     this.evaluate();
+    this.stepAdaptive(now);
     if (this._open) this.render();
     if (now - this._lastProduce >= PRODUCE_MS) { this._lastProduce = now; this.produce(); }
   };
@@ -145,6 +154,57 @@
     if (this.maxTex && (this.maxTex.w * this.maxTex.h) > (2048 * 2048)) w.push('texture ' + this.maxTex.w + '×' + this.maxTex.h + ' on ' + this.maxTex.name);
     this.warnings = w;
     this.level = w.length ? (m.fps > 0 && m.fps < (m.xr ? BUDGET.fpsVR : BUDGET.fpsFlat) ? 'red' : 'amber') : 'green';
+  };
+
+  // ── tier detection: initial budget hint from device memory + GL renderer string ──
+  Scope.prototype.detectTier = function () {
+    var mem = (root.navigator && navigator.deviceMemory) || 0, gl = '';
+    try {
+      var c = document.createElement('canvas'), g = c.getContext('webgl') || c.getContext('experimental-webgl');
+      var e = g && g.getExtension('WEBGL_debug_renderer_info');
+      if (e) gl = String(g.getParameter(e.UNMASKED_RENDERER_WEBGL) || '').toLowerCase();
+    } catch (x) {}
+    var mobile = /adreno|mali|apple gpu|powervr/.test(gl) || (root.navigator && /Mobi|Android/.test(navigator.userAgent || ''));
+    var tier = mobile ? (mem && mem >= 6 ? 2 : 3) : (mem && mem <= 4 ? 2 : 1);
+    return { tier: tier, gl: gl.slice(0, 40), mem: mem, mobile: !!mobile };
+  };
+  Scope.prototype.fpsFloor = function () { return this.metrics.xr ? BUDGET.fpsVR : (this.tier.tier >= 3 ? 25 : BUDGET.fpsFlat); };
+
+  // ── the P1 policy: one graduated controller, hysteresis + debounce, degrade-in-order then recover ──
+  Scope.prototype.stepAdaptive = function (now) {
+    if (!this.adaptOn) return;
+    // P1 is FLAT-only: setPixelRatio does NOT resize the XR framebuffer (headset layer has its own
+    // scale via xr.setFramebufferScaleFactor / foveation) — that lever is P3. Skip in VR so we don't
+    // climb rungs uselessly + toast-storm. (fpsFloor still reports the 72 VR warning via evaluate().)
+    if (this.metrics.xr) return;
+    var r = this.renderer; if (!r || !r.setPixelRatio) return;
+    if (this.adapt.base == null) this.adapt.base = (r.getPixelRatio ? r.getPixelRatio() : 1) / (ADAPT.rungs[this.adapt.rung] || 1);
+    var m = this.metrics; if (!(m.fps > 0)) return;
+    var floor = this.fpsFloor();
+    if (m.fps < floor) { this.adapt.below++; this.adapt.above = 0; }
+    else if (m.fps >= floor * 1.15) { this.adapt.above++; this.adapt.below = 0; }
+    else { this.adapt.below = 0; this.adapt.above = 0; }
+    if (now - this.adapt.last < ADAPT.debounceMs) return;
+    if (this.adapt.below >= ADAPT.downAfter && this.adapt.rung < ADAPT.rungs.length - 1) this.applyRung(this.adapt.rung + 1, now);
+    else if (this.adapt.above >= ADAPT.upAfter && this.adapt.rung > 0) this.applyRung(this.adapt.rung - 1, now);
+  };
+  Scope.prototype.applyRung = function (rung, now) {
+    var r = this.renderer; if (!r || !r.setPixelRatio) return;
+    if (this.adapt.base == null) this.adapt.base = (r.getPixelRatio ? r.getPixelRatio() : 1);
+    this.adapt.rung = rung; this.adapt.last = now || 0; this.adapt.below = 0; this.adapt.above = 0;
+    try { r.setPixelRatio(Math.max(ADAPT.hardFloor, this.adapt.base * ADAPT.rungs[rung])); } catch (e) {}
+    var wantShadow = rung < ADAPT.shadowsOffAt;
+    if (r.shadowMap) {
+      if (this.adapt.shadowSaved == null) this.adapt.shadowSaved = !!r.shadowMap.enabled;
+      var target = wantShadow ? this.adapt.shadowSaved : false;
+      if (r.shadowMap.enabled !== target) r.shadowMap.enabled = target;
+    }
+    this.toast('⚡ ' + (rung === 0 ? 'full quality' : 'perf rung ' + rung + ' · ' + Math.round(ADAPT.rungs[rung] * 100) + '% res' + (wantShadow ? '' : ' · shadows off')));
+  };
+  Scope.prototype.setAdaptive = function (on) {
+    this.adaptOn = !!on;
+    if (!this.adaptOn && this.adapt.rung > 0) this.applyRung(0, 0);   // turning off restores full quality
+    return this.adaptOn;
   };
 
   // ── one-line observation string (what scene-watcher does, but LIVE + attributed) ──
@@ -225,11 +285,16 @@
       + dial('geo / tex', m.geo + ' / ' + m.tex, m.tex > BUDGET.tex)
       + '<div style="border-top:1px solid #21262d;margin:6px 0 4px;padding-top:4px;color:#8b949e">top cost' + (this._bailed ? ' (sampled)' : '') + '</div>' + off
       + (this.warnings.length ? '<div style="margin-top:6px;color:#f85149;white-space:normal">⚠ ' + this.warnings.join('; ') + '</div>' : '<div style="margin-top:6px;color:#3fb950">✓ within budget</div>')
+      + '<div style="border-top:1px solid #21262d;margin:6px 0 4px;padding-top:4px;display:flex;justify-content:space-between;align-items:center">'
+      + '<span style="color:#8b949e">adaptive <span style="color:#6e7681">· tier' + this.tier.tier + (m.xr ? ' VR' : '') + '</span></span>'
+      + '<span id="perfscope-adapt" style="cursor:pointer;color:' + (this.adaptOn ? '#3fb950' : '#6e7681') + '">' + (this.adaptOn ? (this.adapt.rung === 0 ? 'ON · full' : 'ON · rung ' + this.adapt.rung + ' (' + Math.round(ADAPT.rungs[this.adapt.rung] * 100) + '%)') : 'OFF') + '</span></div>'
       + '<button id="perfscope-ask" style="margin-top:7px;width:100%;padding:4px;border:1px solid #30363d;border-radius:6px;background:#161b22;color:#e6edf3;cursor:pointer;font:inherit">🩺 ask Dr XR</button>'
       + '<div id="perfscope-fix" style="margin-top:6px;color:#adbac7;white-space:normal;display:none"></div>';
     var self = this, ask = this._el.querySelector('#perfscope-ask'), fix = this._el.querySelector('#perfscope-fix');
     if (ask) ask.onclick = function () { ask.textContent = '🩺 …measuring'; fix.style.display = 'block'; fix.textContent = '';
       self.askDrXR(function (t) { ask.textContent = '🩺 ask Dr XR'; fix.textContent = t; }); };
+    var adapt = this._el.querySelector('#perfscope-adapt');
+    if (adapt) adapt.onclick = function () { self.setAdaptive(!self.adaptOn); self.render(); };
   };
 
   // ── public API + auto-boot ──
