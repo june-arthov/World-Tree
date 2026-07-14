@@ -38,6 +38,16 @@ const DOERS = [
 const DEFAULT_DOER = DOERS.find(d => d.id === 'claude');
 const byId = (id) => DOERS.find(d => d.id === id) || null;
 
+// a8r — bound the public LLM surface: cache perceive (it's a whole-board LLM call) + per-IP throttle
+// the LLM endpoints, so a hammered public route can't drain tokens. (Date.now is available in Node.)
+const PERCEIVE_TTL = 60000;   // 60s — the board doesn't change faster than that meaningfully
+const LLM_MIN_GAP = 8000;     // 8s per IP between LLM-firing calls
+let _perceiveCache = { at: 0, body: null };
+const _lastLLM = new Map();
+function ipOf(req) { return (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'local'; }
+function throttled(req) { const ip = ipOf(req), now = Date.now(), last = _lastLLM.get(ip) || 0; if (now - last < LLM_MIN_GAP) return true; _lastLLM.set(ip, now);
+  if (_lastLLM.size > 500) { for (const [k, t] of _lastLLM) if (now - t > 60000) _lastLLM.delete(k); } return false; }
+
 function scoreDoers(blob) {
   const b = String(blob || '');
   return DOERS
@@ -90,6 +100,8 @@ function registryAssignment(wish) {
 module.exports = function (app) {
   // ── GET /api/alethia/perceive — she reads the board and counsels (her real contract duty) ──
   app.get('/api/alethia/perceive', async (req, res) => {
+    const now = Date.now();
+    if (_perceiveCache.body && now - _perceiveCache.at < PERCEIVE_TTL) return res.json(Object.assign({}, _perceiveCache.body, { cached: true }));
     const wishes = (await getWishes()).filter(w => w.status === 'pending' && !w.seed);
     const top = wishes.sort((a, b) => (b.heat || 0) - (a.heat || 0)).slice(0, 14);
     // registry routing for every top wish (instant, keyless)
@@ -100,6 +112,7 @@ module.exports = function (app) {
       'You are perceiving the wishing tree. Here are the top pending wishes by heat:\n' + list +
       '\n\nCounsel the field in 4-6 short lines: which 2-3 should become quests NOW, which should WAIT, and any that should MERGE (name the numbers). Advise, do not command.', 280);
     res.json({ ok: true, counsel: counsel || '(no brain wired — showing registry routing only)', pending: wishes.length, routed });
+    _perceiveCache = { at: now, body: { ok: true, counsel: counsel || '(no brain wired)', pending: wishes.length, routed } };
   });
 
   // ── POST /api/alethia/triage {id} | {text} — one wish → a structured assignment ──
@@ -112,14 +125,19 @@ module.exports = function (app) {
     const assignment = registryAssignment(wish);
     // Alethia may confirm or override the doer + gives the reason (parsed leniently; registry is the floor)
     const roster = DOERS.map(d => d.id + ' — ' + d.skill).join('\n');
-    const reply = await askAlethia(
+    const reply = throttled(req) ? null : await askAlethia(   // a8r — per-IP LLM throttle; falls back to registry
       'Route this wish to exactly ONE doer. The roster:\n' + roster +
       '\n\nWish: "' + (wish.text || wish.title || '').slice(0, 300) + '"\n(auto-classified realm: ' + assignment.realm + '; registry suggests: ' + assignment.doer + ')\n\n' +
       'Reply in this shape ONLY: DOER: <one id from the roster>\\nWHY: <one short sentence>.', 120);
     if (reply) {
       const m = reply.match(/DOER:\s*([a-z]+)/i); const picked = m && byId(m[1].toLowerCase());
       if (picked) { assignment.doer = picked.id; assignment.kind = picked.kind; assignment.glyph = picked.glyph; assignment.skill = picked.skill; assignment.tags = picked.tags.slice(); assignment.source = 'alethia';
-        if ((picked.kind === 'human' || picked.kind === 'quest') && !assignment.quest) { const rq = registryAssignment(Object.assign({}, wish, { __force: picked.id })); assignment.quest = rq.quest || { realm: assignment.realm, title: (wish.title || wish.text || '').slice(0, 90), do: (wish.text || '').slice(0, 280), reward: rewardFor(assignment.realm), target: 'tribe', minRank: 'Scout' }; }
+        if ((picked.kind === 'human' || picked.kind === 'quest') && !assignment.quest) {
+          assignment.quest = { realm: assignment.realm, title: (wish.title || wish.text || 'a wish').slice(0, 90),
+            where: (wish.context && wish.context.scape) ? ('/' + wish.context.scape + '/') : '',
+            do: (wish.text || '').slice(0, 280), reward: rewardFor(assignment.realm),
+            target: picked.kind === 'human' ? 'tribe' : undefined, minRank: picked.kind === 'human' ? 'Scout' : undefined };
+        }
       }
       const why = reply.match(/WHY:\s*(.+)/i); assignment.reason = (why ? why[1] : reply).trim().slice(0, 200);
     } else assignment.reason = 'registry match on: ' + assignment.skill;
