@@ -25,8 +25,22 @@
   // near/poke: press when the tip is within `cm`; re-arm only after it leaves past 1.6× (hysteresis)
   function pokeState(distM, wasPoked, cm) { var on = (cm || 4) / 100; if (distM <= on) return true; if (wasPoked && distM > on * 1.6) return false; return wasPoked; }
 
+  // which input is driving RIGHT NOW → { icon, label }. The interactor is universal: the same
+  // registered mesh is operable by VR hands, VR controllers, a mouse, or a touch — this just names it.
+  function inputMode(presenting, hasHand, isTouch) {
+    if (presenting) return hasHand ? { icon: '🖐', label: 'Hands' } : { icon: '🎮', label: 'Controllers' };
+    return isTouch ? { icon: '👆', label: 'Touch' } : { icon: '🖱', label: 'Mouse' };
+  }
+  // pixel (clientX,clientY) within a bounding rect → normalized device coords in [-1,1] (y up)
+  function ndcFromEvent(clientX, clientY, rect) {
+    var w = rect.width || 1, h = rect.height || 1;
+    return { x: ((clientX - rect.left) / w) * 2 - 1, y: -(((clientY - rect.top) / h) * 2 - 1) };
+  }
+  // a "clean tap/click" (not a drag/orbit): moved < maxPx and released within maxMs
+  function isTap(dx, dy, dt, maxPx, maxMs) { return (dx * dx + dy * dy) <= (maxPx || 6) * (maxPx || 6) && dt <= (maxMs || 500); }
+
   if (typeof document === 'undefined') {
-    var API0 = { firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState };
+    var API0 = { firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState, inputMode: inputMode, ndcFromEvent: ndcFromEvent, isTap: isTap };
     if (typeof module !== 'undefined' && module.exports) module.exports = API0;
     if (typeof module !== 'undefined' && require.main === module) {
       var assert = require('assert');
@@ -46,7 +60,21 @@
       assert.strictEqual(pokeState(0.05, true, 4), true);    // in the dead-band → holds
       assert.strictEqual(pokeState(0.08, true, 4), false);   // past 1.6× → releases
       assert.strictEqual(pokeState(0.08, false, 4), false);
-      console.log('xrpointer self-test: 9/9 OK');
+      // universal input classifier
+      assert.strictEqual(inputMode(true, true, false).label, 'Hands');
+      assert.strictEqual(inputMode(true, false, false).label, 'Controllers');
+      assert.strictEqual(inputMode(false, false, true).label, 'Touch');
+      assert.strictEqual(inputMode(false, false, false).label, 'Mouse');
+      // NDC: center → (0,0); top-left → (-1, 1); bottom-right → (1, -1)
+      var rect = { left: 0, top: 0, width: 200, height: 100 };
+      var c = ndcFromEvent(100, 50, rect); assert.ok(Math.abs(c.x) < 1e-9 && Math.abs(c.y) < 1e-9, 'ndc center');
+      var tl = ndcFromEvent(0, 0, rect); assert.ok(Math.abs(tl.x + 1) < 1e-9 && Math.abs(tl.y - 1) < 1e-9, 'ndc top-left');
+      var br = ndcFromEvent(200, 100, rect); assert.ok(Math.abs(br.x - 1) < 1e-9 && Math.abs(br.y + 1) < 1e-9, 'ndc bottom-right');
+      // tap vs drag
+      assert.ok(isTap(2, 2, 120, 6, 500), 'small quick = tap');
+      assert.ok(!isTap(40, 0, 120, 6, 500), 'far move = drag');
+      assert.ok(!isTap(1, 1, 900, 6, 500), 'slow = not tap');
+      console.log('xrpointer self-test: 17/17 OK');
     }
     return;
   }
@@ -103,12 +131,71 @@
       // default feedback: gentle scale (works for panels/buttons without a custom handler)
       try { entry.mesh.scale.setScalar(on ? (entry._base * 1.12) : entry._base); } catch (e) {}
     }
+    function labelOf(mesh) { return (mesh && (mesh.name || (mesh.userData && mesh.userData.label))) || ''; }
 
-    function update() {
-      var presenting = renderer.xr && renderer.xr.isPresenting;
+    // ── flatscreen (mouse/touch) — the SAME registered meshes, operable without a headset. This is
+    //    what makes the interactor UNIVERSAL: register(mesh) once → VR controller, VR hand-pinch,
+    //    desktop mouse, and mobile touch all drive it through one code path. ──
+    var domEl = opts.domElement || renderer.domElement || null;
+    var flatOn = opts.flatscreen !== false && !!domEl;
+    var fsNdc = { x: 0, y: 0 }, fsInside = false, isTouch = false, fsHover = null;
+    var downX = 0, downY = 0, downT = 0;
+    function fsRaycast() {
+      var cam = camGet(); if (!cam) return null;
+      raycaster.setFromCamera(fsNdc, cam);
+      return firstRegistered(raycaster.intersectObjects(entries.map(function (e) { return e.mesh; }), true), regOf);
+    }
+    function onMove(ev) {
+      isTouch = (ev.pointerType === 'touch');
+      var n = ndcFromEvent(ev.clientX, ev.clientY, domEl.getBoundingClientRect());
+      fsNdc.x = n.x; fsNdc.y = n.y; fsInside = true;
+    }
+    function onLeave() { fsInside = false; }
+    function onDown(ev) { downX = ev.clientX; downY = ev.clientY; downT = ev.timeStamp || 0; }
+    function onUp(ev) {
+      if (!enabled || !flatOn || (renderer.xr && renderer.xr.isPresenting)) return;
+      if (!isTap(ev.clientX - downX, ev.clientY - downY, (ev.timeStamp || 0) - downT)) return;   // a drag/orbit, not a click
+      var n = ndcFromEvent(ev.clientX, ev.clientY, domEl.getBoundingClientRect());
+      fsNdc.x = n.x; fsNdc.y = n.y;
+      var found = fsRaycast();
+      if (found && found.entry && found.entry.onSelect) {
+        try { found.entry.onSelect(found.entry.mesh); } catch (e) {}
+        ev.preventDefault();   // only swallow the event when it actually hit a registered target (orbit/select unaffected otherwise)
+      }
+    }
+    if (flatOn) {
+      domEl.addEventListener('pointermove', onMove, { passive: true });
+      domEl.addEventListener('pointerleave', onLeave, { passive: true });
+      domEl.addEventListener('pointerdown', onDown, { passive: true });
+      domEl.addEventListener('pointerup', onUp);
+    }
+
+    // ── 2D HUD — a compact pill naming the live input mode + the hovered target. Themed to match
+    //    the dark UI; pointer-events:none so it never eats clicks. Toggle via setHUD(false). ──
+    var hud = null, hudMode = null, hudTarget = null, hudVisible = (opts.hud !== false);
+    if (opts.hud !== false && typeof document !== 'undefined' && document.body) {
+      hud = document.createElement('div'); hud.className = 'xrp-hud';
+      hud.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;' +
+        'display:flex;gap:8px;align-items:center;padding:5px 12px;border-radius:999px;pointer-events:none;' +
+        'background:rgba(13,17,23,.82);border:1px solid #30363d;color:#e6edf3;font:12px/1.2 system-ui,sans-serif;' +
+        'box-shadow:0 2px 12px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .25s';
+      hud.innerHTML = '<span class="xrp-hud-mode"></span><span class="xrp-hud-target" style="opacity:.7"></span>';
+      document.body.appendChild(hud);
+      hudMode = hud.querySelector('.xrp-hud-mode'); hudTarget = hud.querySelector('.xrp-hud-target');
+    }
+    function updateHUD(presenting, hasHand, hoverLabel) {
+      if (!hud) return;
+      var m = inputMode(presenting, hasHand, isTouch);
+      hudMode.textContent = m.icon + ' ' + m.label;
+      hudTarget.textContent = hoverLabel ? ('→ ' + hoverLabel) : '';
+      hud.style.opacity = hudVisible ? '1' : '0';
+    }
+
+    function updateVR() {
+      var vrLabel = null;
       for (var i = 0; i < pointers.length; i++) {
         var p = pointers[i];
-        if (!enabled || !presenting) { p.laser.visible = false; p.reticle.visible = false; if (p.hover) { setHover(p.hover, false); p.hover = null; } continue; }
+        if (!enabled) { p.laser.visible = false; p.reticle.visible = false; if (p.hover) { setHover(p.hover, false); p.hover = null; } continue; }
         p.laser.visible = true;
         tmpM.identity().extractRotation(p.ctrl.matrixWorld);
         raycaster.ray.origin.setFromMatrixPosition(p.ctrl.matrixWorld);
@@ -118,7 +205,7 @@
         var found = firstRegistered(hits, regOf);
         var newHover = found ? found.entry : null;
         if (p.hover && p.hover !== newHover) setHover(p.hover, false);
-        if (newHover) setHover(newHover, true);
+        if (newHover) { setHover(newHover, true); vrLabel = labelOf(newHover.mesh); }
         p.hover = newHover;
         var d = found ? found.hit.distance : maxDist;
         p.laser.scale.z = laserLen(d, maxDist);
@@ -137,6 +224,28 @@
           }
         }
       }
+      return vrLabel;
+    }
+
+    function updateFlat() {
+      for (var i = 0; i < pointers.length; i++) { var p = pointers[i]; p.laser.visible = false; p.reticle.visible = false; if (p.hover) { setHover(p.hover, false); p.hover = null; } }
+      var label = null;
+      if (enabled && flatOn && fsInside) {
+        var found = fsRaycast(), nh = found ? found.entry : null;
+        if (fsHover && fsHover !== nh) setHover(fsHover, false);
+        if (nh) { setHover(nh, true); label = labelOf(nh.mesh); }
+        fsHover = nh;
+        if (domEl) domEl.style.cursor = nh ? 'pointer' : '';
+      } else if (fsHover) { setHover(fsHover, false); fsHover = null; if (domEl) domEl.style.cursor = ''; }
+      return label;
+    }
+
+    function update() {
+      var presenting = !!(renderer.xr && renderer.xr.isPresenting);
+      var hoverLabel = presenting ? updateVR() : updateFlat();
+      var hasHand = false;
+      try { var s = renderer.xr.getSession && renderer.xr.getSession(); if (s) for (var i = 0; i < s.inputSources.length; i++) if (s.inputSources[i].hand) hasHand = true; } catch (e) {}
+      updateHUD(presenting, hasHand, hoverLabel);
     }
 
     function register(mesh, o) {
@@ -146,11 +255,17 @@
     }
     function unregister(mesh) { if (!mesh) return; delete regMap[mesh.uuid]; for (var i = entries.length - 1; i >= 0; i--) if (entries[i].mesh === mesh) entries.splice(i, 1); }
     function setEnabled(b) { enabled = !!b; }
-    function dispose() { for (var i = 0; i < pointers.length; i++) { try { pointers[i].ctrl.remove(pointers[i].laser); scene.remove(pointers[i].reticle); } catch (e) {} } entries = []; regMap = {}; }
+    function setHUD(b) { hudVisible = !!b; }
+    function dispose() {
+      for (var i = 0; i < pointers.length; i++) { try { pointers[i].ctrl.remove(pointers[i].laser); scene.remove(pointers[i].reticle); } catch (e) {} }
+      if (flatOn) { try { domEl.removeEventListener('pointermove', onMove); domEl.removeEventListener('pointerleave', onLeave); domEl.removeEventListener('pointerdown', onDown); domEl.removeEventListener('pointerup', onUp); domEl.style.cursor = ''; } catch (e) {} }
+      if (hud && hud.parentNode) { try { hud.parentNode.removeChild(hud); } catch (e) {} }
+      entries = []; regMap = {};
+    }
 
-    return { register: register, unregister: unregister, update: update, setEnabled: setEnabled, dispose: dispose, firstRegistered: firstRegistered, laserLen: laserLen };
+    return { register: register, unregister: unregister, update: update, setEnabled: setEnabled, setHUD: setHUD, dispose: dispose, firstRegistered: firstRegistered, laserLen: laserLen };
   }
 
-  var API = { mount: mount, firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState };
+  var API = { mount: mount, firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState, inputMode: inputMode, ndcFromEvent: ndcFromEvent, isTap: isTap };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.XRPointer = API;
 })(typeof window !== 'undefined' ? window : globalThis);
