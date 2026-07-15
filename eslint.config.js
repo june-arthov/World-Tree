@@ -68,6 +68,18 @@ module.exports = [
     rules: { ...hardErrors },
   },
 
+  // public/**/*.worker.js + *.module.js — browser ESM (module workers / ES-module scripts use
+  // top-level import/export, which sourceType:'script' rejects). Same hard-errors-only strictness.
+  {
+    files: ['public/**/*.worker.js', 'public/**/*.module.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.browser, ...globals.worker, ...engineGlobals },
+    },
+    rules: { ...hardErrors },
+  },
+
   // mcp/** — our own Node ESM MCP servers (import/export, not require). Same strictness as
   // server/**: no-undef ON, real bugs here are real bugs.
   // no-cond-assign relaxed to default (except-parens): `while ((i = buf.indexOf(x)) >= 0)` is the
