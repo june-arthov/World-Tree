@@ -1,101 +1,27 @@
-# Agent Instructions
+# AGENTS.md — Xibudojo agent rules (owner: master)
 
-This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
+Governance for every AI agent on Xibudojo. Set 2026-07-14.
 
-> **Architecture in one line:** Issues live in a local Dolt database
-> (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
-> git-compatible protocol), stored under `refs/dolt/data` on your git
-> remote — separate from `refs/heads/*` where your code lives.
-> `.beads/issues.jsonl` is a passive export, not the wire protocol.
->
-> See [SYNC_CONCEPTS.md](https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md)
-> for the one-screen overview and anti-patterns (don't treat JSONL as the
-> source of truth; don't `bd import` during normal operation; don't
-> reach for third-party Dolt hosting before trying the default).
+## Roster + model assignment (ENFORCED)
+All agents run on the **monthly claude.ai SUBSCRIPTION** (the `claude` CLI on this box), NOT the
+Anthropic API key (out of credits) and NOT DeepSeek. Per-agent model is fixed:
 
-## Quick Reference
+| Agent | Glyph | Role | Model |
+|-------|-------|------|-------|
+| Percy | 🐝 | perception / "the eyes" (Mark) | **Sonnet** |
+| Alethia | ✶ | oracle of the wishing tree (Mark) | **Sonnet** |
+| Dr XR | 🩺 | graphics/engineering diagnostician (Mark) | **Fable** |
+| Merlin | 🐕 | wise-master (Sifu Xibu) | **Fable** |
+| Agent | ◆ | public/team assistant (front door) | 3-choice — public=Sonnet, team/owner=Sonnet/Opus/Fable |
+| devclaude | — | autonomous devterm loops | 3-choice (same rule) |
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work atomically
-bd close <id>         # Complete work
-bd dolt push          # Push beads data to remote
-```
+Enforcement: `server/services/agent-brain.js` → `POST /api/agent/persona` (internal-only; the council
+loops call it). The model map lives there. Mark's automations (council beat, percy-wake) route through it.
 
-## Commit Standard (READ before committing — esp. automated loops)
-
-Every commit must (1) add something **substantive** — no churn/no-op/wip/reformat commits — and (2) pass the **Archimedes critic pass** (`/archimedes` skill: `archimedes.sh` + `code-review` + `verify` → **Q.E.D.** or **BACK TO THE BATH**) BEFORE `git commit`. Plus the automatic pre-commit gate (compile + lint + tests). Commit only on Q.E.D.; never `--no-verify` around the gate. Full rule + rationale: **CLAUDE.md → "COMMIT STANDARD"**.
-
-
-## Non-Interactive Shell Commands
-
-**ALWAYS use non-interactive flags** with file operations to avoid hanging on confirmation prompts.
-
-Shell commands like `cp`, `mv`, and `rm` may be aliased to include `-i` (interactive) mode on some systems, causing the agent to hang indefinitely waiting for y/n input.
-
-**Use these forms instead:**
-```bash
-# Force overwrite without prompting
-cp -f source dest           # NOT: cp source dest
-mv -f source dest           # NOT: mv source dest
-rm -f file                  # NOT: rm file
-
-# For recursive operations
-rm -rf directory            # NOT: rm -r directory
-cp -rf source dest          # NOT: cp -r source dest
-```
-
-**Other commands that may prompt:**
-- `scp` - use `-o BatchMode=yes` for non-interactive
-- `ssh` - use `-o BatchMode=yes` to fail instead of prompting
-- `apt-get` - use `-y` flag
-- `brew` - use `HOMEBREW_NO_AUTO_UPDATE=1` env var
-
-<!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:7510c1e2 -->
-## Beads Issue Tracker
-
-This project uses **bd (beads)** for issue tracking. Run `bd prime` to see full workflow context and commands.
-
-### Quick Reference
-
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>         # Complete work
-```
-
-### Rules
-
-- Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
-- Run `bd prime` for detailed command reference and session close protocol
-- Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
-
-## Session Completion
-
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
-
-**MANDATORY WORKFLOW:**
-
-1. **File issues for remaining work** - Create issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
-   ```bash
-   git pull --rebase
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
-<!-- END BEADS INTEGRATION -->
+## Rules
+1. **Address the owner only as "master"** — never by real name.
+2. **Subscription only** — no agent burns the API key or a paid per-call key without the owner's say-so.
+3. **Tiers** — public = talk/route/status/wish; team = +build/ship/propose; owner = +promote/dev-agent. Server-enforced.
+4. **Bounded** — agents never edit `server/**` or others' work directly; changes go through staging/proposal, then owner promote (bounded Hand + safe-restart.sh).
+5. **New agents** — only the owner adds or renames agents; keep one roster in this file; avoid name collisions.
+6. **Internal endpoints** (`/api/agent/persona`) reject public traffic (requests carrying X-Forwarded-For).
