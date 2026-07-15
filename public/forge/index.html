@@ -905,6 +905,7 @@
 <script src="/farmforge/lib/voice.js?v=3"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
+<script src="/farmforge/lib/percy-context.js?v=1"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -2749,6 +2750,13 @@ window.__mp = MP;
 // 🧑 peer presence — broadcast my camera + render a head billboard per builder (forge-presence.js)
 var __presence = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene: scene, getCamera: function () { return camera; }, renderer: renderer, send: function (o) { try { MP.send(o); } catch (e) {} } }) : null;
 
+// 🐝 Percy context awareness (perception upgrade #1): fuse the world scene-graph (users/objects/media)
+// + PerfScope telemetry + who's speaking into one live situation readout Percy grounds insights on.
+window.__percyCtx = (window.PercyContext) ? PercyContext.mount({
+  slug: function () { return (window.__mp && __mp.scape) ? __mp.scape() : 'forge-lobby'; },
+  getPerf: function () { return window.PerfScope && PerfScope.get ? PerfScope.get() : null; }
+}) : null;
+
 // 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
 // the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).
 [1500, 4000, 8000].forEach(ms=>setTimeout(()=>{ try{ restoreOverlaySweep(); }catch(_){} }, ms));
@@ -2883,7 +2891,7 @@ var __presence = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene: sc
     onRemoteVideo:_forgeRemoteVideo }) : null;
   window.__voice = voice;
   // a talking peer lights their avatar's speak-ring (voice → presence, the "who's speaking" cue)
-  if(voice && voice.onLevel) voice.onLevel(function(pid,lvl){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[pid]; if(r&&window.Avatar)Avatar.speak(r,lvl); });
+  if(voice && voice.onLevel) voice.onLevel(function(pid,lvl){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[pid]; if(r&&window.Avatar)Avatar.speak(r,lvl); if(window.__percyCtx)window.__percyCtx.noteSpeaker(pid,lvl); });   // Percy hears who's speaking
   window.forgeVoiceToggle = function(btn){ if(voice) voice.toggle(btn||document.getElementById('btn-voice')); else toast('🎙 voice unsupported on this browser'); };
 
   window.__suite = EarSuite.mount(THREE, { scape: MP.scape ? MP.scape() : 'forge-lobby', name: MP.name ? MP.name() : 'builder',
