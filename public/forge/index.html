@@ -13,21 +13,26 @@
   body{background:#05060a;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
   #c{position:fixed;inset:0}
 
-  /* Top bar */
-  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;background:rgba(13,17,23,.92);border-bottom:1px solid #21262d;padding:8px 14px;display:flex;align-items:center;gap:12px;backdrop-filter:blur(12px);font-size:12px}
-  #topbar .logo{color:#f5792a;font-weight:700;font-size:15px;text-decoration:none}
-  #topbar .logo span{color:#58a6ff;font-weight:400}
-  #topbar .breadcrumb{color:#484f58;font-size:11px}
-  #topbar .breadcrumb a{color:#58a6ff;text-decoration:none}
-  #topbar .breadcrumb a:hover{color:#79c0ff}
-  #topbar .actions{margin-left:auto;display:flex;gap:6px}
-  #topbar button{background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px;font-family:inherit;transition:all .15s}
-  #topbar button:hover{background:#30363d}
-  #topbar button.primary{background:#f5792a;border-color:#f5792a;color:#fff}
-  #topbar button.primary:hover{background:#ff8c42}
+  /* DrXR menu bar — single top bar: brand + breadcrumb + menus + gallery button */
+  #drxr-menubar{position:fixed;top:0;left:0;right:0;height:36px;z-index:1000;background:rgba(13,17,23,.96);border-bottom:1px solid #30363d;display:flex;align-items:stretch;gap:2px;padding:0 10px;backdrop-filter:blur(12px)}
+  #drxr-menubar .drxr-brand{display:flex;align-items:center;font-weight:700;color:#f5792a;font-size:13px;margin-right:6px;text-decoration:none;letter-spacing:.02em}
+  #drxr-menubar .drxr-brand span{color:#58a6ff;font-weight:400}
+  #drxr-menubar .drxr-breadcrumb{display:flex;align-items:center;color:#484f58;font-size:11px;margin-right:10px}
+  #drxr-menubar .drxr-breadcrumb a{color:#58a6ff;text-decoration:none}
+  #drxr-menubar .drxr-breadcrumb a:hover{color:#79c0ff}
+  #drxr-menubar .drxr-menu{position:relative;display:flex}
+  #drxr-menubar .drxr-menu-label{display:flex;align-items:center;height:100%;padding:0 12px;cursor:pointer;font-size:11px;color:#c9d1d9;user-select:none}
+  #drxr-menubar .drxr-menu-label:hover,#drxr-menubar .drxr-menu.open .drxr-menu-label{background:#21262d}
+  #drxr-menubar .drxr-menu-dropdown{display:none;position:absolute;top:100%;left:0;min-width:200px;background:#161b22;border:1px solid #30363d;border-top:none;z-index:1001;padding:4px 0;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #drxr-menubar .drxr-menu.open .drxr-menu-dropdown{display:block}
+  #drxr-menubar .drxr-menu-row{padding:6px 12px;font-size:11px;color:#c9d1d9;cursor:pointer;white-space:nowrap}
+  #drxr-menubar .drxr-menu-row:hover{background:#21262d}
+  #drxr-menubar .drxr-menu-divider{height:1px;background:#21262d;margin:4px 0}
+  #drxr-menubar .drxr-gallery-btn{margin-left:auto;align-self:center;background:#f5792a;border:1px solid #f5792a;color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px;font-family:inherit;transition:all .15s}
+  #drxr-menubar .drxr-gallery-btn:hover{background:#ff8c42}
 
   /* Scene info overlay */
-  #info{position:fixed;top:50px;left:12px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:10px 14px;font-size:11px;color:#8b949e;max-width:240px;backdrop-filter:blur(8px)}
+  #info{position:fixed;top:44px;left:12px;z-index:10;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:10px;padding:10px 14px;font-size:11px;color:#8b949e;max-width:240px;backdrop-filter:blur(8px)}
   #info h2{font-size:13px;color:#e6edf3;margin-bottom:4px}
   #info .stat{display:flex;justify-content:space-between;padding:2px 0}
   #info .stat .val{color:#58a6ff;font-family:'JetBrains Mono',monospace}
@@ -51,7 +56,7 @@
   #forge-composer .fc-op{width:56px;accent-color:#f5792a;height:12px;flex:none;cursor:pointer}
 
   /* Outliner (top-RIGHT, Blender position) — tree + visibility eyes + rename */
-  #outliner{position:fixed;right:12px;top:50px;width:236px;height:30vh;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
+  #outliner{position:fixed;right:12px;top:44px;width:236px;height:30vh;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;padding:8px;font-size:11px;color:#8b949e;backdrop-filter:blur(8px);display:flex;flex-direction:column}
   #outliner .oh{font-size:10px;letter-spacing:.6px;color:#6e7681;text-transform:uppercase;padding:2px 4px 6px;display:flex;justify-content:space-between;align-items:center;cursor:grab;user-select:none}
   #outliner .oh:active{cursor:grabbing}
   #outliner .oh-btn{cursor:pointer;opacity:.7;font-size:12px;letter-spacing:0;text-transform:none}
@@ -72,7 +77,7 @@
   #outliner .empty{color:#484f58;padding:8px 4px;font-style:italic}
 
   /* Properties editor (right, BELOW the outliner — Blender's tabbed properties) */
-  #npanel{position:fixed;right:12px;top:calc(50px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden;padding-top:24px}
+  #npanel{position:fixed;right:12px;top:calc(44px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden;padding-top:24px}
   #npanel .np-bar{position:absolute;top:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:#0d1117;border-bottom:1px solid #21262d;border-radius:10px 10px 0 0;cursor:grab;user-select:none;font-size:9.5px;color:#6e7681;z-index:3}
   #npanel .np-bar:active{cursor:grabbing}
   #npanel .np-bar .np-title{letter-spacing:.6px;text-transform:uppercase}
@@ -135,7 +140,7 @@
   #addmenu .ai .k{margin-left:auto;color:#484f58;font-size:10px;font-family:monospace}
 
   /* Wishlist button */
-  #wish-btn{position:fixed;top:50px;right:260px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
+  #wish-btn{position:fixed;top:44px;right:260px;z-index:10;width:32px;height:32px;background:rgba(13,17,23,.85);border:1px solid #21262d;border-radius:50%;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:#8b949e}
   #wish-btn:hover{background:#f5792a;border-color:#f5792a;color:#fff}
 
   /* Bottom toolbar */
@@ -146,19 +151,19 @@
   #toolbar .sep{width:1px;background:#21262d;margin:0 4px}
 
   /* Mode HUD (bottom-left, shows current op — Blender-style) */
-  #modehud{position:fixed;left:12px;bottom:16px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:6px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
+  #modehud{position:fixed;left:66px;bottom:52px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:6px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
   #modehud b{color:#f5792a}
   #modehud .axis{color:#79c0ff}
 
   /* MP presence roster (top-center, under the topbar) */
-  #mproster{position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:5px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
+  #mproster{position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:8px;padding:5px 12px;font-size:11px;color:#8b949e;font-family:'JetBrains Mono',monospace}
   #mproster.live{border-color:#2ea043;color:#7ee787}
   #mproster b{color:#79c0ff}
   /* XR entry (bottom-right, per the scape-wiring checklist) */
-  #xrbtns{position:fixed;right:12px;bottom:16px;z-index:9;display:flex;gap:8px}
-  #xrbtns button{display:none;cursor:pointer;border-radius:12px;font:900 13px system-ui;padding:10px 14px}
-  #vrbtn{background:linear-gradient(#6fd8ff,#2b9fd0);color:#042634;border:3px solid #bfefff;box-shadow:0 4px 0 #0b5273}
-  #mrbtn{background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;border:3px solid #e6d8ff;box-shadow:0 4px 0 #40208a}
+  #xrbtns{position:fixed;right:84px;bottom:16px;z-index:9;display:flex;gap:8px}
+  #xrbtns button{display:none;cursor:pointer;border-radius:6px;font:600 11px system-ui;padding:6px 12px;transition:all .15s}
+  #vrbtn{background:#161b22;color:#79c0ff;border:1px solid #30363d}#vrbtn:hover{background:#21262d;border-color:#58a6ff}
+  #mrbtn{background:#161b22;color:#c8a6ff;border:1px solid #30363d}#mrbtn:hover{background:#21262d;border-color:#a371f7}
 
   /* Dreamball inventory panel (left, under the info box) */
   #invpanel{position:fixed;left:12px;top:196px;width:246px;max-height:52vh;z-index:11;display:none;flex-direction:column;background:rgba(13,17,23,.94);border:1px solid #bc8cff;border-radius:12px;overflow:hidden;box-shadow:0 14px 44px rgba(0,0,0,.55)}
@@ -412,25 +417,62 @@
   })();
 </script>
 
-<div id="topbar">
-  <a href="/forge/" class="logo">⚒️ Forge <span>Workshop</span></a>
-  <div class="breadcrumb">
-    <a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Editor</span>
+<div id="drxr-menubar">
+  <a href="/forge/" class="drxr-brand">⚒️ Forge <span>Workshop</span></a>
+  <div class="drxr-breadcrumb"><a href="/blenderz/gallery/">Gallery</a> &rsaquo; <span id="scene-name">Editor</span></div>
+  <div class="drxr-menu" data-menu="file">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">File ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();drxrNewScene()" title="Clear every object out of this scene">📄 New scene</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📂 Open…</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();exportGLB()" title="Export .glb (download)">⬇ Export .glb</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();if(confirm('Leave the editor and go to the Gallery? Your scene is auto-saved.'))location.href='/blenderz/gallery/'" title="Leave the editor — scene is auto-saved">✕ Close</div>
+    </div>
   </div>
-  <div class="actions">
-    <button onclick="addMenu(true)" title="Add object (Shift+A)">➕ Add</button>
-    <button onclick="resetView()" title="Frame all (Home)">🔄 Reset</button>
-    <button onclick="toggleWireframe()" title="Wireframe (Z)">🔲 Wire</button>
-    <button onclick="exportGLB()" title="Export .glb (download)">⬇ Export</button>
-    <button onclick="saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</button>
-    <button onclick="inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</button>
-    <button onclick="saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</button>
-    <button onclick="toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</button>
-    <button onclick="toggleAssets()" title="Content Browser — upload media (3D, images, audio, video) and drag it into your scene">📁 Assets</button>
-    <button onclick="toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</button>
-    <button class="primary" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
+  <div class="drxr-menu" data-menu="edit">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">Edit ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();addMenu(true)" title="Add object (Shift+A)">➕ Add object</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();resetView()" title="Frame all (Home)">🔄 Reset view</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleWireframe()" title="Wireframe (Z)">🔲 Wireframe</div>
+    </div>
   </div>
+  <div class="drxr-menu" data-menu="view">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">View ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets()" title="Content Browser — upload media and drag it into your scene">📁 Assets</div>
+    </div>
+  </div>
+  <div class="drxr-menu" data-menu="collab">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">Collab ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();inviteLink()" title="Copy a link — whoever opens it co-builds with you in real time">🔗 Invite</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleCopilot()" title="AI Copilot — describe what to build and it builds it">🧞 Copilot</div>
+    </div>
+  </div>
+  <button class="drxr-gallery-btn" onclick="location.href='/blenderz/gallery/'">📂 Gallery</button>
 </div>
+<script>
+(function(){
+  function closeAll(){
+    document.querySelectorAll('#drxr-menubar .drxr-menu.open').forEach(function(m){ m.classList.remove('open'); });
+  }
+  window.drxrMenuToggle = function(labelEl){
+    var menu = labelEl.closest('.drxr-menu');
+    var wasOpen = menu.classList.contains('open');
+    closeAll();
+    if(!wasOpen) menu.classList.add('open');
+  };
+  window.drxrMenuClose = function(){ closeAll(); };
+  document.addEventListener('click', function(e){ if(!e.target.closest('#drxr-menubar')) closeAll(); });
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeAll(); });
+})();
+</script>
 
 <div id="info">
   <h2 id="info-name">Forge Editor</h2>
@@ -627,6 +669,7 @@
     </div>
     <div id="tab-video" class="ptab">
       <h3>🎬 Video <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">blend · chroma</span></h3>
+      <button id="vd-sharescreen" onclick="forgeShareScreen()" style="width:100%;background:#1f6feb22;border:1px solid #1f6feb55;color:#79c0ff;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-bottom:8px">🖥 Share screen</button>
       <div class="nosel" id="np-nosel-video">select a video 🎬 object</div>
       <div class="grp" id="np-videogrp" style="display:none">
         <button id="vd-play" style="width:100%;background:#3fb95022;border:1px solid #3fb95055;color:#7ee29a;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-bottom:4px">▶ play / ⏸ pause</button>
@@ -846,7 +889,10 @@
 <div id="toast"></div>
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
+<script src="/farmforge/lib/viewcam.js?v=1"></script>
 <script src="/farmforge/lib/net.js?v=8"></script>
+<script src="/farmforge/lib/avatar.js?v=5"></script>
+<script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -859,6 +905,28 @@
 <script src="/farmforge/lib/voice.js?v=3"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
+<script src="/forge/lib/lodforge.js?v=1"></script>
+<script src="/farmforge/lib/handtest.js?v=1"></script>
+<script src="/farmforge/lib/xrpointer.js?v=4"></script>
+<script src="/farmforge/lib/vrguide.js?v=1"></script>
+<script src="/farmforge/lib/chime.js?v=3"></script>
+<script src="/farmforge/lib/haptics.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
+<script src="/farmforge/lib/wristpalette.js?v=1"></script>
+<script src="/farmforge/lib/grab.js?v=1"></script>
+<script src="/farmforge/lib/heldby.js?v=1"></script>
+<script src="/farmforge/lib/voice.js?v=3"></script>
+<script src="/farmforge/lib/spectralhands.js?v=2"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/handinput.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-thrust.js?v=3"></script>
+<script src="/farmforge/lib/handphysics.js?v=1"></script>
+<script src="/farmforge/lib/vrpanel.js?v=1"></script>
+<script src="/farmforge/lib/vrscreen.js?v=1"></script>
+<script src="/farmforge/lib/vrportal.js?v=1"></script>
+<script src="/farmforge/lib/vrkeys.js?v=1"></script>
+<script src="/farmforge/lib/xterm3d.js?v=4"></script>
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
                "three/addons/": "/vendor/three168/addons/" } }
@@ -881,9 +949,65 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 
 // wait at the gate — the intro page opens it on ▶ (user gesture) or auto-skips for returning users
 if (window.__gate) await window.__gate;
+
+// ─── Nanite-inspired LOD (Phase 1, see public/forge/vendor/nanite-lod/SKILL.md) ──
+// Wired into loadModelByUrl's GLTFLoader path below. Toggle default ON; set
+// window.NANITE_LOD_ENABLED = false to bypass and get the original meshes back.
+window.NANITE_LOD_ENABLED = true;
+function naniteLodFromMesh(mesh) {
+  const lod = new THREE.LOD();
+  lod.addLevel(mesh, 0);
+
+  const simplifier = new SimplifyModifier();
+  const baseGeometry = mesh.geometry;
+  const triCount = baseGeometry.index ? baseGeometry.index.count / 3 : baseGeometry.attributes.position.count / 3;
+
+  const level1 = mesh.clone();
+  level1.geometry = simplifier.modify(baseGeometry, Math.floor(triCount * 0.5));
+  lod.addLevel(level1, 25);
+
+  const level2 = mesh.clone();
+  level2.geometry = simplifier.modify(baseGeometry, Math.floor(triCount * 0.2));
+  lod.addLevel(level2, 60);
+
+  return lod;
+}
+function buildNaniteLOD(obj) {
+  // LODForge (bd dashboard_v3-ejy): meshopt simplifier in a Web Worker, index-only so UV/skin
+  // survive, IndexedDB-cached, screen-space-error level selection. The reinvented path. Falls
+  // through to the legacy synchronous SimplifyModifier below ONLY if LODForge is absent/disabled.
+  if (window.LODForge && window.LODForge.enabled) {
+    try { LODForge.init(THREE); return LODForge.build(obj); }
+    catch (e) { try { console.warn('[forge] LODForge failed, legacy LOD path:', e); } catch (_) {} }
+  }
+  if (!window.NANITE_LOD_ENABLED) return obj;
+
+  if (obj.isMesh) return naniteLodFromMesh(obj);
+
+  const meshes = [];
+  obj.traverse(child => { if (child.isMesh) meshes.push(child); });
+  meshes.forEach(mesh => {
+    const parent = mesh.parent;
+    if (!parent) return;
+    const origPos = mesh.position.clone();
+    const origQuat = mesh.quaternion.clone();
+    const origScale = mesh.scale.clone();
+    const lod = naniteLodFromMesh(mesh);
+    // in-place swap: LOD takes the mesh's original local transform; every level
+    // (orig + simplified clones, all still carrying that same original transform
+    // from mesh.clone()) resets to identity so they line up under the LOD, not doubled.
+    lod.children.forEach(level => { level.position.set(0, 0, 0); level.quaternion.identity(); level.scale.set(1, 1, 1); });
+    lod.position.copy(origPos);
+    lod.quaternion.copy(origQuat);
+    lod.scale.copy(origScale);
+    parent.add(lod);
+  });
+  return obj;
+}
 
 // ─── Scene setup ──────────────────────────
 const scene = new THREE.Scene();
@@ -1266,6 +1390,8 @@ function setSkySun(elevDeg){
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.target.set(0, 1, 0);
+// device-adaptive camera + viewer indicator (iPhone/desktop/VR) — hyepersigil camera/ module
+if (window.ViewCam) ViewCam.mount(THREE, { renderer: renderer, camera: camera, controls: controls, label: 'forge' });
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
@@ -1310,6 +1436,13 @@ function applySnap(o,s){ o.position.copy(s.p); o.quaternion.copy(s.q); o.scale.c
 function sceneAdd(o){ editRoot.add(o); rebuildOutliner(); updateInfo(); }
 function sceneRemove(o){ if(selected===o){ gizmo.detach(); selected=null; setPropsSel(false); } editRoot.remove(o); rebuildOutliner(); updateInfo(); }
 
+// DrXR menu bar: New scene / Close — clear the scene via the same remove-and-broadcast path as the copilot 'clear' op
+window.drxrNewScene = function(){
+  if (!confirm('Clear the entire scene? This removes every object.')) return;
+  editRoot.children.slice().forEach(o=>{ MP.remove(o); sceneRemove(o); });
+  rebuildOutliner(); updateInfo();
+};
+
 // tag a fresh object as editable + name it, add to editRoot, refresh UI
 function register(obj, base){
   editCount++; obj.name = obj.name || (base + '.' + String(editCount).padStart(3,'0'));
@@ -1349,7 +1482,7 @@ function loadModelByUrl(url, name, onDone, onErr){
     if(ext==='glb'||ext==='gltf'){
       const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/');
       const l=new GLTFLoader(); l.setDRACOLoader(draco); try{ l.setMeshoptDecoder(MeshoptDecoder); }catch(_){}   // meshopt = compressed rigged+morph GLBs (CC4 avatars)
-      l.load(url, g=>onDone(g.scene, g.animations||[]), undefined, onErr);
+      l.load(url, g=>{ buildNaniteLOD(g.scene); onDone(g.scene, g.animations||[]); }, undefined, onErr);
     } else if(ext==='fbx'){
       import('three/addons/loaders/FBXLoader.js').then(({FBXLoader})=>{
         new FBXLoader().load(url, o=>onDone(o, o.animations||[]), undefined, onErr); }).catch(onErr);
@@ -1725,6 +1858,28 @@ function frameAll(){
   const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()), r=Math.max(s.x,s.y,s.z)||2;
   controls.target.copy(c); camera.position.set(c.x+r*1.1, c.y+r*0.8, c.z+r*1.4); controls.update();
 }
+// ─── F to FOCUS the selected object (Maya/Unity 'f') — frame it keeping the current view
+// direction, at the right distance for the fov, with a smooth "navigate-in" tween. Falls back
+// to frame-all when nothing is selected. ───
+let _camTween=null;
+function tweenCam(toPos, toTarget, ms){
+  const fromP=camera.position.clone(), fromT=controls.target.clone(), t0=performance.now(); ms=ms||320;
+  if(_camTween)cancelAnimationFrame(_camTween);
+  (function step(){ const k=Math.min(1,(performance.now()-t0)/ms), e=k*k*(3-2*k);
+    camera.position.lerpVectors(fromP,toPos,e); controls.target.lerpVectors(fromT,toTarget,e); controls.update();
+    if(k<1) _camTween=requestAnimationFrame(step); else _camTween=null; })();
+}
+function frameObject(o){
+  if(!o){ frameAll(); return; }
+  const box=new THREE.Box3().setFromObject(o); if(box.isEmpty()){ frameAll(); return; }
+  const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3());
+  const r=Math.max(s.x,s.y,s.z,0.001)/2;
+  const dist=(r/Math.tan((camera.fov*Math.PI/180)/2))*1.6 + r;   // fit the sphere in view, small margin
+  let dir=new THREE.Vector3().subVectors(camera.position, controls.target); if(dir.lengthSq()<1e-6) dir.set(0.6,0.5,0.9); dir.normalize();
+  tweenCam(c.clone().add(dir.multiplyScalar(dist)), c, 320);
+}
+window.frameSelected=function(){ frameObject(selected || null); };
+window.__forgeCam=function(){ return { p: camera.position.toArray(), t: controls.target.toArray(), sel: !!selected }; };   // introspection (tests/verify)
 
 // ─── Info readout ─────────────────────────
 function updateInfo(){
@@ -2388,7 +2543,8 @@ window.addEventListener('keydown', e=>{
     case 's': setMode('scale'); break;
     case 'z': toggleWireframe(); break;
     case 'delete': deleteSel(); break;
-    case 'home': case 'f': frameAll(); break;
+    case 'home': frameAll(); break;
+    case 'f': frameSelected(); break;   // Maya/Unity — focus the selected object (else frame all)
     case '1': setView('front'); break;
     case '3': setView('right'); break;
     case '7': setView('top'); break;
@@ -2524,7 +2680,9 @@ var MP = (function(){
     applying=true; register(o, od.kind||'obj'); applying=false;
     if(od.maps) applyMapsToObj(o, od.maps);   // 📡 teammate's textures
     applyOverlayTo(o); }                        // 🖼🔊 durable local overlay
-  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return; xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o);
+  function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return;
+    if(od.mv){ xform(o,od); refreshClaim(od.id); if(selected===o)syncPanel(o); return; }   // FC-VR live-drag: move only, never resets material/anim
+    xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o);
     if(od.maps){ const sig=JSON.stringify(od.maps); if(o.userData._mapsSig!==sig) applyMapsToObj(o, od.maps); } }   // 📡 texture changed
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
@@ -2533,11 +2691,13 @@ var MP = (function(){
       // forge-relay presence layer (FC5): its own message shape ({type:'forge-...'}), not the
       // room-object-sync envelope Net.parse expects — dispatch to registered listeners and stop.
       if(d&&d.type&&String(d.type).indexOf('forge-')===0){ (window.__forgeRelayHandlers||[]).forEach(fn=>{ try{fn(d);}catch(e){} }); return; }
+      if(window.__voice && window.__voice.handle(d)) return;   // FC-VR spatial voice signaling (voice-offer/answer/ice/peers)
       if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
       if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
       else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
-      else if(n.kind==='leave'){ delete peers[n.id]; roster(); }
+      else if(n.kind==='leave'){ delete peers[n.id]; roster(); if(window.__forgePresence)__forgePresence.remove(n.id); }
+      else if(n.kind==='move' && n.id!==myId){ if(window.__forgePresence)__forgePresence.onMove(n.id, peers[n.id], n.position, n.rotation, d.face, d.xr); }   // peer camera → head billboard + VR hands/laser (+ uploaded face)
       else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
         // shared WORLD LOOK (bg/light/tone/bloom/env + HDRI url). Singleton per scape; applied to
         // everyone — incl. the persist-replay to a fresh joiner (playerId 'persist', no n.id filter).
@@ -2560,9 +2720,11 @@ var MP = (function(){
   connect();
   return {
     ready:()=>ready,
+    send:(o)=>send(o),   // presence (forge-presence.js) broadcasts player-move through the room ws
     add(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('add', ser(obj))); },
     update(obj){ if(ready&&!applying&&obj&&obj.userData.netId) send(Net.buildObjectSync('update', ser(obj))); },
     live(obj){ const t=Date.now(); if(t-lastLive<60)return; lastLive=t; this.update(obj); },   // throttled during drag
+    move(id,p){ if(ready&&!applying&&id&&p) send(Net.buildObjectSync('update',{ id:id, scape:SCAPE, kind:'forgeobj', mv:1, p:p })); },   // FC-VR: lightweight held-object glide (position only → no material/anim reset on peers)
     remove(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('remove', { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj' })); },
     dragStart(obj){ draggingId=(obj&&obj.userData.netId)||null; if(draggingId&&ready)send(Net.buildClaim(draggingId,MYCOLOR,MYNAME)); },
     dragEnd(obj){ if(obj)this.update(obj); if(draggingId&&ready)send(Net.buildRelease(draggingId)); draggingId=null; },
@@ -2577,6 +2739,8 @@ var MP = (function(){
   };
 })();
 window.__mp = MP;
+// 🧑 peer presence — broadcast my camera + render a head billboard per builder (forge-presence.js)
+var __presence = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene: scene, getCamera: function () { return camera; }, renderer: renderer, send: function (o) { try { MP.send(o); } catch (e) {} } }) : null;
 
 // 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
 // the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).
@@ -2648,7 +2812,9 @@ window.__mp = MP;
     if(mode==='immersive-ar' && !arOK){ toast('🫧 Passthrough needs a headset (Quest) — open this link there.'); return; }
     if(session){ try{ await session.end(); }catch(e){} return; }
     try{
-      const opts = mode==='immersive-ar' ? { optionalFeatures:['local-floor'] } : { optionalFeatures:['local-floor','bounded-floor','hand-tracking'] };
+      const opts = mode==='immersive-ar'
+        ? { optionalFeatures:['local-floor','dom-overlay'], domOverlay:{ root: document.body } }
+        : { optionalFeatures:['local-floor','bounded-floor','hand-tracking','dom-overlay'], domOverlay:{ root: document.body } };   // dom-overlay → the VR control legend shows IN the headset
       const s = await navigator.xr.requestSession(mode, opts);
       session=s;
       if(mode==='immersive-ar'){ savedBg=scene.background; scene.background=null; renderer.setClearAlpha(0); }
@@ -2679,9 +2845,30 @@ window.__mp = MP;
 
   // capability probe + voice mount
   var CAPS = { mic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc: !!window.RTCPeerConnection };
+  // 🖥 Share Screen (peer side): a teammate's shared screen rides the same voice mesh as a video
+  // track (see forgeShareScreen's addVideoTrack call) -> pc.ontrack in lib/voice.js hands it to us
+  // here as onRemoteVideo(pid,stream); stream:null means they stopped sharing. Non-spatial forge has
+  // no peer avatars to texture (unlike ballroom/roundtable's Avatar.setFace), so we plant our own
+  // plane in front of the camera per peer, keyed by pid.
+  var _forgeRemoteScreens = new Map(); // pid -> {mesh,tex,vid}
+  function _forgeRemoteVideo(pid, stream){
+    const prev = _forgeRemoteScreens.get(pid);
+    if (prev){ try{ scene.remove(prev.mesh); prev.tex.dispose(); prev.mesh.geometry.dispose(); prev.mesh.material.dispose(); prev.vid.pause(); prev.vid.srcObject=null; }catch(_){} _forgeRemoteScreens.delete(pid); }
+    if (!stream) return;
+    const vid=document.createElement('video'); vid.muted=true; vid.autoplay=true; vid.playsInline=true; vid.srcObject=stream;
+    vid.play().catch(()=>{});
+    const tex=new THREE.VideoTexture(vid); tex.colorSpace=THREE.SRGBColorSpace; const h=1.6,w=h*(16/9);
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+    const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
+    const right=new THREE.Vector3().crossVectors(fwd,camera.up).normalize();
+    mesh.position.copy(camera.position).addScaledVector(fwd,3).addScaledVector(right,_forgeRemoteScreens.size*2);
+    mesh.lookAt(camera.position);
+    scene.add(mesh);
+    _forgeRemoteScreens.set(pid, { mesh, tex, vid });
+  }
   var voice = window.Voice ? Voice.mount({ caps:CAPS, toast:toast,
     send:(o)=>{ try{ MP.sendRaw(o); }catch(_){} },
-    listener:()=>null, peerPos:()=>null }) : null;
+    listener:()=>null, peerPos:()=>null, onRemoteVideo:_forgeRemoteVideo }) : null;
   window.__voice = voice;
   window.forgeVoiceToggle = function(btn){ if(voice) voice.toggle(btn||document.getElementById('btn-voice')); else toast('🎙 voice unsupported on this browser'); };
 
@@ -2987,6 +3174,30 @@ window.showMapMenu = showMapMenu;
       }catch(e){ toast('media build failed'); }
     }
   };
+  // 🖥 Share screen (Video tab) — live getDisplayMedia() capture, not a fetchable URL,
+  // so it can't go through __forgeMedia.build's m.url path; mirrors that video branch by hand.
+  window.forgeShareScreen=async function(){
+    let stream;
+    try{ stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false}); }
+    catch(e){ toast('✗ screen share cancelled'); return; }
+    const vid=document.createElement('video'); vid.muted=true; vid.autoplay=true; vid.playsInline=true; vid.srcObject=stream;
+    vid.play().catch(()=>{});
+    const tex=new THREE.VideoTexture(vid); tex.colorSpace=THREE.SRGBColorSpace; const h=1.6,w=h*(16/9);
+    const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+    o.userData._videoTex=tex; o.userData.video={blend:'normal',opacity:1,chroma:false,chromaColor:'#00ff00',chromaThresh:0.42};
+    o.userData.kind='media'; o.userData.mediaKind='video'; o.userData.mediaUrl=null; o.userData.mediaName='Screen Share';
+    o.position.copy(anchorPoint());
+    register(o,'ScreenShare'); if(typeof applyVideoSettings==='function') applyVideoSettings(o);
+    if(typeof select==='function') select(o);
+    const cleanup=()=>{ try{ stream.getTracks().forEach(t=>t.stop()); }catch(_){} try{ tex.dispose(); }catch(_){} if(window.__voice) try{ window.__voice.removeVideoTrack(); }catch(_){} };
+    const track=stream.getVideoTracks()[0]; if(track) track.addEventListener('ended', cleanup);
+    o.addEventListener('removed', cleanup);
+    // 📡 also ride the existing WebRTC voice mesh so co-builders see the share live (not just locally)
+    if(window.__voice && track){
+      try{ if(window.__voice.isOn && !window.__voice.isOn()) forgeVoiceToggle(); window.__voice.addVideoTrack(track); }catch(_){}
+    }
+    toast('🖥 sharing screen');
+  };
   // click / drag a Content Browser asset -> build it, register it (outliner),
   // and BROADCAST it so co-builders see it too (📡 MP.add).
   window.spawnAsset=function(a,at){
@@ -3184,6 +3395,8 @@ function percySetupRig(root){
   u._idle={ spine1:pick(/spine.?0?1$/i), spine2:pick(/spine.?0?2$/i)||pick(/chest/i),
     lArm:pick(/l[_ ]?upperarm$|upperarm[_ ]?l$|leftarm$/i), rArm:pick(/r[_ ]?upperarm$|upperarm[_ ]?r$|rightarm$/i), hip:pick(/hip$|pelvis$/i) };
   for(const k in u._idle){ const b=u._idle[k]; if(b) b.userData._rest=b.quaternion.clone(); }
+  // eyeball bones (CC4 CC_Base_L/R_Eye) — driven directly by percyAimChain's gaze chain, not the idle system
+  u._eyeBones={ L:pick(/(^|_)l_eye$/i), R:pick(/(^|_)r_eye$/i) };
   // auto-calibrate arm-relax direction: probe a small rotation and keep whichever sign LOWERS the hand
   u._armSign=-1; u._armTuck=0;
   const lh=pick(/l[_ ]?hand$|hand[_ ]?l$|lefthand$/i);
@@ -3226,6 +3439,25 @@ function percyDriveBones(name,w){ const F=percy.userData._faceDrivers; if(!F||!F
   // Compose it onto the GLB rest: q = rest ⊗ slerp(I, delta, w)  (absolute-slerp snaps to a wrong frame)
   for(const d of F[name]){ _fdQ.copy(_fdI).slerp(d.target, w); d.bone.quaternion.copy(d.bone.userData._rest).multiply(_fdQ); } }
 window.__percyDriveBones=percyDriveBones;
+// Multi-driver blend: several named expressions can target the SAME bone at once (e.g. diagonal gaze
+// = Look_R + Look_Up both on CC_Base_L_Eye). `managedBones` is reset to rest first so a channel
+// dropping to zero doesn't leave the bone stuck — this is the "2D blend space" pattern (UE Blend
+// Spaces are parametric samples combined by weight; here the samples are CC4's own baked poses).
+function percyDriveBonesBlend(weights, managedBones){
+  const F=percy.userData._faceDrivers; if(!F||!managedBones||!managedBones.length) return;
+  const perBone=new Map();
+  for(const name in weights){ const w=weights[name]; if(w<=0.0001||!F[name]) continue;
+    for(const d of F[name]){ if(managedBones.indexOf(d.bone)===-1) continue;
+      if(!perBone.has(d.bone)) perBone.set(d.bone,[]); perBone.get(d.bone).push({target:d.target, w:Math.min(1,w)}); } }
+  for(const bone of managedBones){ if(!bone||!bone.userData._rest) continue;
+    const contribs=perBone.get(bone);
+    if(!contribs||!contribs.length){ bone.quaternion.copy(bone.userData._rest); continue; }
+    const q=new THREE.Quaternion();
+    for(const c of contribs){ q.multiply(_fdI.clone().slerp(c.target, c.w)); }
+    bone.quaternion.copy(bone.userData._rest).multiply(q);
+  }
+}
+window.__percyDriveBonesBlend=percyDriveBonesBlend;
 // ── Character Forge test API — drive/inspect any rigged body's blendshapes ──
 window.__percyMorphNames=function(){ return Object.keys(percy.userData._allMorphs||{}).sort(); };
 window.__percySetMorph=function(name,v){ const es=(percy.userData._allMorphs||{})[name]; if(!es)return false; for(const e of es) e.m.morphTargetInfluences[e.i]=v; percyDriveBones(name,v); return true; };
@@ -3325,17 +3557,56 @@ function percyIdleTick(now){
   _idleRot(u._idle.rArm, 0,0, -(tuck+drift));
 }
 window.__percyIdleTick=percyIdleTick;
-// eye saccades — quick darts of the REAL eyeball bones (CC4 Eye_*_Look_* drivers), like a living gaze
-const _SACC=[['Eye_L_Look_L','Eye_R_Look_L'],['Eye_L_Look_R','Eye_R_Look_R'],['Eye_L_Look_Up','Eye_R_Look_Up'],['Eye_L_Look_Down','Eye_R_Look_Down']];
+// eye saccades — now a pure STATE update (small random yaw/pitch jitter), read by percyAimChain and
+// added to the gaze target. One owner drives the eye bones (the aim chain) instead of two systems
+// fighting over the same bone.
 function percySaccadeTick(now){
-  const u=percy.userData; const F=u._faceDrivers; if(!F||!F.Eye_L_Look_L) return;
-  if(!u._sacNext){ u._sacNext=now+2200; u._sacDir=0; u._sacW=0; }
-  if(now>=u._sacNext){ u._sacDir=Math.floor(Math.random()*_SACC.length); u._sacHold=now+320+Math.random()*400; u._sacNext=now+1800+Math.random()*2600; u._sacW=0.12+Math.random()*0.2; }
-  const on = u._sacHold && now<u._sacHold;
-  const w = on ? u._sacW : 0;
-  _SACC.forEach((pair,i)=>{ const v=(i===u._sacDir)?w:0; pair.forEach(n=>{ percyDriveBones(n,v); const es=(u._allMorphs||{})[n]; if(es)for(const e of es)e.m.morphTargetInfluences[e.i]=v; }); });
+  const u=percy.userData;
+  if(!u._faceDrivers || !u._faceDrivers.Eye_L_Look_L){ u._sacYaw=0; u._sacPitch=0; return; }
+  if(!u._sacNext){ u._sacNext=now+2200; u._sacYaw=0; u._sacPitch=0; u._sacTgtYaw=0; u._sacTgtPitch=0; }
+  if(now>=u._sacNext){ u._sacTgtYaw=(Math.random()*2-1)*0.18; u._sacTgtPitch=(Math.random()*2-1)*0.12;
+    u._sacHold=now+280+Math.random()*380; u._sacNext=now+1600+Math.random()*2600; }
+  const active = u._sacHold && now<u._sacHold;
+  const gy=active?u._sacTgtYaw:0, gp=active?u._sacTgtPitch:0;
+  u._sacYaw=(u._sacYaw||0)+(gy-(u._sacYaw||0))*0.35; u._sacPitch=(u._sacPitch||0)+(gp-(u._sacPitch||0))*0.35;
 }
 window.__percySaccadeTick=percySaccadeTick;
+// ── Eyes-lead, head-follows gaze chain (UE aim-constraint-chain pattern, §6 of the NPC research) ──
+// Eyes snap toward the target INSTANTLY (full clamp, no lag) + carry the saccade jitter; the head
+// chases a LOW-PASS-FILTERED copy of the same yaw/pitch (half-life ~0.3s), so it visibly lags behind
+// the eyes — "attention" reads as intentional instead of a single stiff snap. Runs on CC4's own baked
+// Eye_*_Look_*/Head_Turn_* bone poses (percyDriveBonesBlend), not raw Euler math — sidesteps ever
+// having to guess this rig's bone-forward axis convention (which bit percyAimHead's approach).
+function percyAimChain(worldTarget, now){
+  const u=percy.userData; const F=u._faceDrivers;
+  if(!F || !u._eyeBones || !(u._eyeBones.L||u._eyeBones.R)){ percyAimHead(worldTarget); return; }   // fallback: rigs with no CC4 driver table (e.g. the robot)
+  const hb=u._headBone; if(!hb) return;
+  now = now==null?performance.now():now;
+  const dt = Math.min(0.1, (u._aimLastT!=null)?(now-u._aimLastT)/1000:1/60); u._aimLastT=now;
+  percy.updateMatrixWorld(true);
+  const hp=hb.getWorldPosition(new THREE.Vector3());
+  const lt=percy.worldToLocal(worldTarget.clone()), lh=percy.worldToLocal(hp);
+  const dx=lt.x-lh.x, dz=lt.z-lh.z, dy=lt.y-lh.y, dist=Math.hypot(dx,dz);
+  const rawYaw=Math.atan2(dx,dz), rawPitch=Math.atan2(dy,Math.max(0.001,dist));
+  // eyes: instant, full range, + saccade jitter
+  const eYaw=rawYaw+(u._sacYaw||0), ePitch=rawPitch+(u._sacPitch||0);
+  const MAXY=0.6, MAXP=0.4, eYawT=Math.max(-1,Math.min(1,eYaw/MAXY)), ePitchT=Math.max(-1,Math.min(1,ePitch/MAXP));
+  const eg=0.9;
+  percyDriveBonesBlend({
+    Eye_L_Look_R:Math.max(0,eYawT)*eg, Eye_L_Look_L:Math.max(0,-eYawT)*eg, Eye_L_Look_Up:Math.max(0,ePitchT)*eg, Eye_L_Look_Down:Math.max(0,-ePitchT)*eg,
+    Eye_R_Look_R:Math.max(0,eYawT)*eg, Eye_R_Look_L:Math.max(0,-eYawT)*eg, Eye_R_Look_Up:Math.max(0,ePitchT)*eg, Eye_R_Look_Down:Math.max(0,-ePitchT)*eg,
+  }, [u._eyeBones.L,u._eyeBones.R].filter(Boolean));
+  // head: low-pass-filtered copy of the SAME signal (no jitter — a head doesn't twitch like an eye)
+  const ky=1-Math.exp(-dt/0.28), kp=1-Math.exp(-dt/0.32);
+  u._headYawS=(u._headYawS||0)+(rawYaw-(u._headYawS||0))*ky; u._headPitchS=(u._headPitchS||0)+(rawPitch-(u._headPitchS||0))*kp;
+  const HMY=0.75, HMP=0.42, hYawT=Math.max(-1,Math.min(1,u._headYawS/HMY)), hPitchT=Math.max(-1,Math.min(1,u._headPitchS/HMP));
+  const hg=0.7;
+  percyDriveBonesBlend({
+    Head_Turn_R:Math.max(0,hYawT)*hg, Head_Turn_L:Math.max(0,-hYawT)*hg, Head_Turn_Up:Math.max(0,hPitchT)*hg, Head_Turn_Down:Math.max(0,-hPitchT)*hg,
+  }, [hb]);
+}
+window.__percyAimChain=percyAimChain;
+window.__percyGazeDebug=function(){ const u=percy.userData; return { rawAvailable:!!(u._faceDrivers&&u._eyeBones), headYawS:u._headYawS, headPitchS:u._headPitchS, sacYaw:u._sacYaw, sacPitch:u._sacPitch }; };
 window.percyArmRelax=function(rad){ percy.userData._armTuck=+rad||0; percyIdleTick(performance.now()); return percy.userData._armTuck; };
 // blink loop — drives any blink morphs (robot has none; ready for RPM/CC4 avatars) — time-based so it survives throttling
 function percyBlinkTick(now){
@@ -3613,6 +3884,22 @@ try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in 
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
 let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performance.now(); if(n-_fpsT>=333){ const fps=Math.round(_fpsN*1000/(n-_fpsT)); _fpsN=0; _fpsT=n; const f=document.getElementById('info-fps'),dr=document.getElementById('info-draws'); if(f)f.textContent=fps; if(dr)dr.textContent=(renderer.info&&renderer.info.render)?renderer.info.render.calls:'—'; } }
 renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){}
+  if(__presence){ try{ __presence.tick(0.016); }catch(_){} }   // broadcast my camera + glide peer head billboards
+  if(window.LODForge){ try{ LODForge.update(camera,renderer); }catch(_){} }   // bd ejy: screen-space-error LOD level selection
+  if(window.__xp){ try{ window.__xp.update(); }catch(_){} }   // FC-VR: universal laser/select + reticle each frame (controllers/hands)
+  if(window.__forgeFly && (!window.__vrCfg||window.__vrCfg.stickfly!==false)){ try{ window.__forgeFly.update(0.016); }catch(_){} }   // FC-VR: thumbstick dolphin-glide
+  if(window.__handthrust && (!window.__vrCfg||window.__vrCfg.handfly!==false)){ try{ window.__handthrust.update(0.016); }catch(_){} }   // FC-VR: superman/dolphin HAND-fly
+  if(window.__vrCfg&&window.__vrCfg.mirror&&window.__forgeEditorHome&&renderer.xr.isPresenting){ try{ xrRig.position.copy(window.__forgeEditorHome); }catch(_){} }   // FC-VR: lock to editor view
+  if(window.__handphysics){ try{ window.__handphysics.update(0.016); }catch(_){} }   // FC-VR: thrown-object physics arc
+  if(window.__forgeGrab){ try{ window.__forgeGrab.update(0.016); }catch(_){} }   // FC-VR: live-sync held objects to peers
+  if(window.__forgeHeldTick && (!window.__vrCfg||window.__vrCfg.heldby!==false)){ try{ window.__forgeHeldTick(); }catch(_){} }   // FC-VR: broadcast + render held-by glow
+  if(window.__voice){ try{ window.__voice.update(); }catch(_){} }   // FC-VR: spatial voice — listener + panners track heads
+  if(window.__spectral && (!window.__vrCfg||window.__vrCfg.spectral!==false)){ try{ window.__spectral.update(); }catch(_){} }   // FC-VR: your blue spectral hands (glove / joints)
+  if(window.__ctrlind){ try{ window.__ctrlind.update(); }catch(_){} }   // FC-VR: controller indicators
+  if(window.__handinput){ try{ window.__handinput.update(); }catch(_){} }   // FC-VR: hand gesture brain (pinch)
+  if(window.__handindic){ try{ window.__handindic.update(); }catch(_){} }   // FC-VR: on-hand state indicators
+  if(window.__forgeWrist){ try{ window.__forgeWrist.update(); }catch(_){} }   // FC-VR: wrist palette billboard
+  if(window.__xterm3d){ try{ window.__xterm3d.update(); }catch(_){} }   // FC-VR: 3D-textured live terminal in VR
   if(__mixers.length){ const _md=__mixClock.getDelta(); for(let i=0;i<__mixers.length;i++){ try{__mixers[i].update(_md);}catch(_){} } }   // P3: imported GLTF/FBX/USDZ animation
   camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
@@ -3626,8 +3913,9 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
       else if(!percy.userData._npcMixer) bodyT.rotation.y += 0.004; }                                // orb drifts; a rigged body gets life from its clip
     // Phase 3 — head look-at (runs AFTER mixer.update so the clip doesn't clobber it) + blink
     percyIdleTick(now);   // BEFORE head aim — the idle sets the base pose, the gaze layers on top
-    if(percy.userData._headBone && selected!==bodyT && !percy.userData._lookOff){ const gt=(__percyGaze&&now<__percyGazeUntil)?__percyGaze:camera.position; percyAimHead(gt); }
-    percyBlinkTick(now); percySaccadeTick(now);
+    percySaccadeTick(now);   // updates eye-jitter STATE (read by the aim chain right below)
+    if(percy.userData._headBone && selected!==bodyT && !percy.userData._lookOff){ const gt=(__percyGaze&&now<__percyGazeUntil)?__percyGaze:camera.position; percyAimChain(gt, now); }
+    percyBlinkTick(now);
     const bub=document.getElementById('percybubble');
     if(bub){ if(now<__pcyBubbleUntil){ const v=percy.position.clone(); v.y+=0.95; v.project(camera);
         if(v.z<1){ bub.style.left=((v.x*0.5+0.5)*innerWidth)+'px'; bub.style.top=((-v.y*0.5+0.5)*innerHeight)+'px'; bub.classList.add('show'); } else bub.classList.remove('show'); }
@@ -3636,6 +3924,170 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
 if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
+
+// ── FC-VR: the universal interactor + VR control legend & self-check (bd ejy family). Fixes the
+//    "enter VR → nothing there" gap: a laser you can point, trigger/pinch to SELECT a scene object,
+//    and a legend on entry that tells the user the controls + names any missing tool. ──
+window.__xp = null; window.__vrg = null; window.__forgeFly = null; window.__forgeWrist = null; window.__forgeGrab = null;
+function forgeFindNet(id){ var o=null; editRoot.children.forEach(function(c){ if(c.userData&&c.userData.netId===id)o=c; }); return o; }   // FC-VR: resolve a synced object by its shared netId
+if(window.XRPointer){
+  window.__xp = XRPointer.mount(THREE,{ renderer:renderer, scene:scene, camera:()=>camera, domElement:renderer.domElement, hud:false });
+  // laser-select any scene object (VR only — forge's mouse-select already owns flatscreen) → forge.select()
+  window.__xp.setPick(()=>editRoot.children.concat(typeof earMeshes==='function'?earMeshes():[]),
+    function(hit){ var o=hit; while(o&&o.parent&&o.parent!==editRoot) o=o.parent; if(o) select(o); });
+}
+
+// ── FC-VR locomotion + wrist menu — the sci-fi rig. A dolly the camera + controllers ride so you
+//    can dolphin-glide (FlyMode: thumbstick = thrust along your gaze, trigger = boost), a wrist
+//    palette that blooms off your left controller with a chime (grip toggles it), and a glowing
+//    holo-pad under your feet. Camera is reparented ONLY while presenting, so flatscreen orbit is
+//    untouched. ──
+var xrRig = new THREE.Group(); xrRig.name='xr-rig'; scene.add(xrRig);
+var holoPad = new THREE.PolarGridHelper(2.4, 8, 5, 64, 0x1f6feb, 0x1f6feb);
+try{ holoPad.material.transparent=true; holoPad.material.opacity=0.28; holoPad.material.depthWrite=false; }catch(_){}
+holoPad.position.y=0.02; holoPad.visible=false; xrRig.add(holoPad);
+var FORGE_PALETTE=[{id:'grab',e:'✋',label:'Move'},{id:'rotate',e:'🔄',label:'Rotate'},{id:'scale',e:'⤢',label:'Scale'},{id:'add',e:'➕',label:'Add box'},{id:'frame',e:'🎯',label:'Focus'},{id:'panel',e:'⚙',label:'VR Panel'},{id:'devterm',e:'🖥',label:'Devterm'},{id:'dup',e:'⧉',label:'Duplicate'},{id:'del',e:'🗑',label:'Delete'},{id:'fly',e:'🦸',label:'Fly Set'},{id:'undo',e:'↩',label:'Undo'}];
+function forgePaletteSelect(id){ try{ switch(id){
+  case 'grab': setMode('translate'); break; case 'rotate': setMode('rotate'); break; case 'scale': setMode('scale'); break;
+  case 'add': addPrimitive('box'); break; case 'frame': window.frameSelected&&window.frameSelected(); break;
+  case 'dup': window.duplicateSel&&window.duplicateSel(); break; case 'del': window.deleteSel&&window.deleteSel(); break;
+  case 'fly': window.__handthrust&&window.__handthrust.toggleUI(); break;
+  case 'panel': window.__vrpanel&&window.__vrpanel.toggle(); break;
+  case 'devterm': window.VRScreen&&window.VRScreen.toggle('/devterm/','🖥 Devterm',{w:840,h:540}); break;
+  case 'undo': window.undo&&window.undo(); break; } }catch(e){} }
+var _xrRigging=false;
+function forgeXROn(){
+  if(_xrRigging) return; _xrRigging=true;
+  try{
+    window.__forgeEditorHome = camera.position.clone();   // the editor camera framing → for VR-panel Snap / Lock to editor view
+    xrRig.position.copy(camera.position);
+    xrRig.add(camera); camera.position.set(0,0,0);
+    var c0=renderer.xr.getController(0), c1=renderer.xr.getController(1);
+    xrRig.add(c0); xrRig.add(c1);
+    if(!window.__forgeFly && window.FlyMode) window.__forgeFly=FlyMode.mount(THREE,{renderer:renderer,camera:camera,dolly:xrRig,toast:toast});
+    // grip-grab & place a scene object → synced so peers watch it move (compose dreamballs together).
+    // mv-update while held (glide, no material/anim reset); full update on release. Mounted BEFORE the
+    // menu bind so grab's squeeze listener fires first → held() is set before the menu check.
+    if(!window.__forgeGrab && window.Grab) window.__forgeGrab=Grab.mount(THREE,{renderer:renderer,scene:scene,toast:toast,
+      grabbables:function(){ var g=editRoot.children.concat(typeof earMeshes==='function'?earMeshes():[]); if(window.__devtermPortal)g=g.concat([window.__devtermPortal.group]); return g; },
+      idOf:function(r){ return (r.userData&&r.userData.netId)||null; },
+      onMove:function(id,xyz){ if(id==='portal-devterm'){ if(window.__mp&&window.__mp.sendRaw)window.__mp.sendRaw({type:'forge-portal',sceneId:window.__mp.scape(),id:'devterm',pos:xyz}); return; } if(!window.__mp)return; if(window.__forgeGrab&&window.__forgeGrab.held()){ if(__mp.move)__mp.move(id,xyz); } else { var o=forgeFindNet(id); if(o&&__mp.update)__mp.update(o); } },
+      onRelease:function(rt,vel,id){ if(id==='portal-devterm'){ if(window.__mp&&window.__mp.sendRaw&&rt)window.__mp.sendRaw({type:'forge-portal',sceneId:window.__mp.scape(),id:'devterm',pos:[rt.position.x,rt.position.y,rt.position.z]}); return; } if(window.__vrCfg&&window.__vrCfg.throw===false)return; if(window.__handphysics)window.__handphysics.throwObj(rt,vel,id); }});   // fast fling → physics arc
+    if(!window.__forgeWrist && window.WristPalette) window.__forgeWrist=WristPalette.mount(THREE,{host:c0,renderer:renderer,camera:function(){return camera;},toast:toast,chime:window.Chime,items:FORGE_PALETTE,onSelect:forgePaletteSelect});
+    // grip toggles the wrist menu ONLY when not grabbing (empty-space grip = menu; grip on an object = grab)
+    [c0,c1].forEach(function(c){ if(c&&!c.__gripBound){ c.__gripBound=true; c.addEventListener('squeezestart',function(){ if(window.__forgeGrab&&window.__forgeGrab.held())return; if(window.__forgeWrist)window.__forgeWrist.toggle(); }); } });
+    holoPad.visible=true;
+  }catch(e){ try{console.warn('[forge] VR rig failed:',e);}catch(_){} }
+}
+function forgeXROff(){ try{ camera.position.copy(xrRig.position); scene.add(camera); if(typeof controls!=='undefined'&&controls)controls.update(); holoPad.visible=false; }catch(e){} _xrRigging=false; }
+try{ renderer.xr.addEventListener('sessionstart', forgeXROn); renderer.xr.addEventListener('sessionend', forgeXROff); }catch(_){}
+window.__forgeVREnter = forgeXROn; window.__forgeVRExit = forgeXROff;   // test/verify hooks
+
+// ── FC-VR your own HANDS — the blue spectral hands (a glowing glove on controllers, or ~25 joint
+//    spheres on hand-tracking), + gesture brain + on-hand indicators. Ride xrRig so they move with
+//    you; each detects the live input mode and shows/hides. (You were only seeing the laser.) ──
+window.__spectral = window.SpectralHands ? SpectralHands.mount(THREE, { renderer: renderer, parent: xrRig, toast: toast }) : null;
+window.__ctrlind  = window.ControllerIndicators ? ControllerIndicators.mount(THREE, { renderer: renderer, toast: toast }) : null;
+window.__handinput = window.HandInput ? HandInput.mount(THREE, { renderer: renderer, camera: function () { return camera; }, toast: toast }) : null;
+window.__handindic = window.HandIndicators ? HandIndicators.mount(THREE, { renderer: renderer, scene: scene, handinput: window.__handinput, camera: function () { return camera; } }) : null;
+
+// ── FC-VR superman / dolphin HAND-FLY — both hands open + reach forward → glide the way your arms
+//    point (full 3D); fist + pull back → reverse; pump strokes build speed. Defaults to the 🦸 Superman
+//    preset. Rides xrRig; coexists with thumbstick FlyMode (additive). ──
+window.__handthrust = window.HandThrust ? HandThrust.mount(THREE, { renderer: renderer, dolly: xrRig, handinput: window.__handinput, camera: function () { return camera; }, toast: toast }) : null;
+if(window.__handthrust){ try{ if(!localStorage.getItem('hand-thrust-cfg')) window.__handthrust.applyPreset('superman'); }catch(e){} }
+
+// ── FC-VR throw-to-place — fling a grabbed piece and it arcs under gravity, bounces off the floor,
+//    thuds to rest (whoosh/thud chimes), and the arc streams to peers. grab.onRelease feeds it. ──
+window.__handphysics = window.Handphysics ? Handphysics.mount(THREE, { scene: scene, chime: window.Chime, floorY: 0, toast: toast, onMove: function (id, xyz) { if (window.__mp && window.__mp.move) window.__mp.move(id, xyz); } }) : null;
+
+// ── FC-VR control panel — the "🥽 VR" top-menu pulldown: indicators, feature toggles, flight/physics
+//    sliders, camera FOV + editor-view mirror. Drives the window.__* handles + window.__vrCfg flags. ──
+window.__vrCfg = window.__vrCfg || { spectral:true, laser:true, hud:false, heldby:true, handfly:true, stickfly:true, throw:true, mirror:false };
+window.__vrpanel = window.VRPanel ? VRPanel.mount({ toast:toast, getEditorCam:function(){ return camera; }, onMirror:function(mode,val){
+  if(mode==='snap'){ if(window.__forgeEditorHome && xrRig){ xrRig.position.copy(window.__forgeEditorHome); } else toast('enter VR to match the editor view'); }
+  else if(mode==='follow'){ window.__vrCfg.mirror = !!val; }
+}}) : null;
+if(window.__vrpanel){
+  var __vbar=document.getElementById('drxr-menubar');
+  if(__vbar){ var __vm=document.createElement('div'); __vm.className='drxr-menu'; var __vl=document.createElement('div'); __vl.className='drxr-menu-label'; __vl.textContent='🥽 VR'; __vl.onclick=function(){ window.__vrpanel.toggle(); }; __vm.appendChild(__vl); __vbar.appendChild(__vm); }
+  else { var __vfb=document.createElement('button'); __vfb.textContent='🥽 VR'; __vfb.style.cssText='position:fixed;top:6px;right:12px;z-index:1003;background:#161b22;color:#79c0ff;border:1px solid #30363d;border-radius:8px;padding:5px 10px;cursor:pointer;font:12px system-ui'; __vfb.onclick=function(){ window.__vrpanel.toggle(); }; document.body.appendChild(__vfb); }
+}
+
+// ── FC-VR placeable Devterm PORTAL — a 3D sign in the shared scene; tap it (laser/poke/mouse via the
+//    universal pointer) to open the devterm. Everyone sees it in the same spot; the devterm is one
+//    ttyd/tmux behind basic-auth, so all who open it share the SAME live root shell (auth = the gate). ──
+// the same-origin /devterm source frame (auth once on flatscreen) that xterm3d mirrors into a WebGL
+// texture; created lazily so the basic-auth prompt only appears when you actually open the terminal.
+var __devtermFrame = null;
+function ensureDevtermFrame(){ if(__devtermFrame) return __devtermFrame; __devtermFrame=document.createElement('iframe'); __devtermFrame.src='/devterm/'; __devtermFrame.title='devterm-source'; __devtermFrame.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:520px;border:0'; document.body.appendChild(__devtermFrame); return __devtermFrame; }
+// true 3D-textured, TYPEABLE terminal in VR (mirrors the same-origin authed iframe; keys via term.input)
+window.__xterm3d = window.Xterm3D ? Xterm3D.mount(THREE, { scene: scene, camera: function () { return camera; }, renderer: renderer, iframe: function () { return __devtermFrame; }, position: [2.1, 1.5, -1.6], billboard: true, toast: toast }) : null;
+window.__vrkeys = window.VRKeys ? VRKeys.mount({ toast: toast, onKey: function (s) { if (window.__xterm3d && window.__xterm3d.isOpen()) window.__xterm3d.key(s); else toast('open the VR terminal first (tap the Devterm panel)'); } }) : null;
+
+window.__devtermPortal = (window.VRPortal && window.__xp) ? VRPortal.mount(THREE, { scene: scene, pointer: window.__xp, pos: [2.1, 1.5, -1.6], label: '🖥 Devterm', sub: 'shared root shell', color: 0x1f6feb, onActivate: function () {
+  var presenting = renderer.xr && renderer.xr.isPresenting;
+  if (presenting && window.__xterm3d) {   // in VR → the 3D-textured typing terminal + VR keyboard
+    ensureDevtermFrame(); window.__xterm3d.toggle();
+    if (window.__vrkeys) { if (window.__xterm3d.isOpen()) window.__vrkeys.show(); else window.__vrkeys.hide(); }
+  } else if (window.VRScreen) {   // flatscreen → the movable devterm window
+    window.VRScreen.toggle('/devterm/', '🖥 Devterm', { w: 840, h: 540 });
+  }
+} }) : null;
+if(window.__devtermPortal){
+  window.__devtermPortal.group.userData.netId = 'portal-devterm';   // grabbable id (grip to move; trigger to open)
+  window.__forgeRelayHandlers = window.__forgeRelayHandlers || [];
+  window.__forgeRelayHandlers.push(function(d){ if(d && d.type==='forge-portal' && d.id==='devterm' && window.__devtermPortal && Array.isArray(d.pos)){ window.__devtermPortal.setPos(d.pos[0], d.pos[1], d.pos[2]); } });
+}
+
+if(window.VRGuide){
+  window.__vrg = VRGuide.mount({ renderer:renderer, toast:toast, tools:{ laser:!!window.__xp, select:!!window.__xp, menu:!!window.WristPalette, move:!!window.FlyMode } });
+}
+window.__forgeVR = function(){ return window.__vrg ? window.__vrg.report() : { present:[], missing:['laser','select','menu','move'], ok:false }; };   // slop-check hook (tests/verify)
+
+// ── FC-VR held-by: when someone grip-grabs a piece, everyone sees it wrapped in that builder's
+//    colour with a "✊ name" tag — so a shared build always shows who's moving what. ──
+window.__heldby = window.HeldBy ? HeldBy.mount(THREE, { scene: scene }) : null;
+window.__forgeRelayHandlers = window.__forgeRelayHandlers || [];
+window.__forgeRelayHandlers.push(function(d){
+  if(d && d.type==='forge-held' && window.__heldby){
+    if(d.grabbed){ var o=forgeFindNet(d.id); if(o)window.__heldby.set(d.id, o, d.color, d.name); }
+    else window.__heldby.clear(d.id);
+  }
+});
+var _fgLastHeld = null;
+window.__forgeHeldTick = function(){
+  if(window.__forgeGrab && window.__mp && window.__mp.sendRaw){
+    var h=window.__forgeGrab.held(), hid=(h&&h.userData)?h.userData.netId:null;
+    if(hid!==_fgLastHeld){
+      if(hid) window.__mp.sendRaw({ type:'forge-held', sceneId:window.__mp.scape(), id:hid, name:window.__mp.name(), color:window.__mp.color(), grabbed:true });
+      else if(_fgLastHeld) window.__mp.sendRaw({ type:'forge-held', sceneId:window.__mp.scape(), id:_fgLastHeld, grabbed:false });
+      _fgLastHeld=hid;
+    }
+  }
+  if(window.__heldby) window.__heldby.update();
+};
+
+// ── FC-VR spatial voice — talk while you build; each voice pans from the speaker's avatar (HRTF).
+//    Reuses the ONE voice contract (voice.js). Signaling relays over the same room ws the server
+//    already forwards (voice-offer/answer/ice). A peer's voice drives their avatar's speak-ring. ──
+window.__voice = null;
+(function(){
+  if(!window.Voice) return;
+  var CAPSV = { mic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc: !!window.RTCPeerConnection };
+  var _vp=new THREE.Vector3(), _vd=new THREE.Vector3();
+  window.__voice = Voice.mount({ caps:CAPSV, toast:toast, chime:window.Chime,
+    send:function(o){ try{ MP.send(o); }catch(e){} },
+    listener:function(){ camera.getWorldPosition(_vp); camera.getWorldDirection(_vd); return { pos:{x:_vp.x,y:_vp.y,z:_vp.z}, dir:{x:_vd.x,y:_vd.y,z:_vd.z} }; },
+    peerPos:function(id){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[id]; return (r&&r.g)?r.g.position:null; } });
+  if(window.__voice){ window.__voice.onLevel(function(pid,lvl){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[pid]; if(r&&window.Avatar)Avatar.speak(r,lvl); }); }
+  if(CAPSV.mic && CAPSV.rtc && window.__voice){
+    var mb=document.createElement('button'); mb.id='forge-mic'; mb.textContent='🎙 Voice'; mb.title='spatial voice — talk while you build together';
+    mb.style.cssText='position:fixed;right:12px;bottom:58px;z-index:41;background:#161b22;color:#79c0ff;border:1px solid #30363d;border-radius:8px;padding:7px 12px;cursor:pointer;font:13px system-ui';
+    mb.onclick=function(){ window.__voice.toggle(mb); setTimeout(function(){ mb.textContent = window.__voice.isOn()?'🎙 On':'🎙 Voice'; }, 300); };
+    document.body.appendChild(mb);
+  }
+})();
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); });
 
 // headless hooks
