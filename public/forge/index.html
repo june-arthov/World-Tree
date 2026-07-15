@@ -955,9 +955,12 @@ import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 if (window.__gate) await window.__gate;
 
 // ─── Nanite-inspired LOD (Phase 1, see public/forge/vendor/nanite-lod/SKILL.md) ──
-// Wired into loadModelByUrl's GLTFLoader path below. Toggle default ON; set
-// window.NANITE_LOD_ENABLED = false to bypass and get the original meshes back.
-window.NANITE_LOD_ENABLED = true;
+// Wired into loadModelByUrl's GLTFLoader path below. Disabled by default: SimplifyModifier
+// runs synchronously on the main thread on every model import, blocking the first render
+// (observed live 2026-07-14 as a black/frozen Forge on load — FPS dropped to ~2). Re-enable
+// only after moving the simplification off the main thread (worker) or gating it behind an
+// explicit user action. Set window.NANITE_LOD_ENABLED = true to try it anyway.
+window.NANITE_LOD_ENABLED = false;
 function naniteLodFromMesh(mesh) {
   const lod = new THREE.LOD();
   lod.addLevel(mesh, 0);
