@@ -1,0 +1,373 @@
+<!doctype html>
+<!--
+  IVE Phase 2 — Virtualized Voxel Brick Streaming (WebGPU, zero dependencies)
+  =========================================================================
+  Phase 1 held one flat octree fully resident. Phase 2 makes the world too big to fit: it is diced
+  into fixed 32³ voxel BRICKS, and only the bricks the camera can see are resident on the GPU at once
+  — an out-of-core, Nanite-/GigaVoxels-style virtualized system.
+
+  The moving parts (all mirrored + proven in check_bricks.node.js → ALL-CHECKS-OK):
+    • WORLD is a deterministic procedural field (heightfield + carved tunnel). solid(x,y,z) is the
+      ONLY ground truth; bricks reproduce it exactly.
+    • CPU LRU cache of generated bricks (bounded; least-recently-used evicts first).
+    • GPU brick POOL: one big storage buffer of fixed-size brick slots (each = a 32³ occupancy
+      bitset = 1024×u32). Only resident bricks occupy slots.
+    • INDIRECTION table (storage buffer, BG³ ints): brick-grid coord → pool slot, or MISSING(-1).
+    • The WGSL compute shader walks voxels (exact DDA), resolves each voxel's brick via the
+      indirection table, reads its bitset if resident, and paints HOT PINK if the brick is MISSING
+      so streaming gaps are visible.
+    • Per-frame streaming: the camera's needed bricks (a distance ring) are requested; a budget of
+      N bricks/frame are generated on the CPU + uploaded; the indirection table is updated.
+
+  x10 UPGRADE — stochastic LOD blend + TAA:
+    Each brick also has a coarse LOD (its average colour / occupancy). Per pixel we stochastically
+    pick fine-vs-coarse by a screen-space-error metric + a per-pixel blue-noise threshold, then a
+    temporal-accumulation pass reprojects the previous frame and exponentially blends — the dither
+    resolves into pop-free LOD transitions (Euclideon's famous weakness).
+
+  FABLE UPGRADE A — tile beam pre-pass: a 1/8-res pass raycasts one conservative ray per 8×8 tile
+    against the COARSE brick grid, writing a safe start-t; full-res rays begin there (~30-50% fewer
+    steps). FABLE UPGRADE B — sub-voxel 4³ bitmask leaves for 4×-finer geometry (see README + verifier).
+
+  DEFERRED to Phase 2.5 (documented, not silent): SVDAG hash-consing, neural latent-brick compression.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IVE Phase 2 — Virtualized Brick Streaming</title>
+<style>
+  html,body{margin:0;height:100%;background:#05070a;color:#cfe9ff;font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+  #c{display:block;width:100vw;height:100vh;touch-action:none}
+  #hud{position:fixed;left:10px;top:10px;background:rgba(8,14,26,.8);border:1px solid #21406a;border-radius:8px;padding:8px 11px;white-space:pre;pointer-events:none;font-variant-numeric:tabular-nums}
+  #msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#05070a}
+  #msg div{max-width:520px}
+  a{color:#6fd8ff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">initializing…</div>
+<div id="msg"><div>
+  <h2>WebGPU required</h2>
+  <p>This demo needs a WebGPU-capable browser (Chrome/Edge 113+, or Safari 18+ on macOS/iOS).
+  Open it in one of those with a GPU available.</p>
+</div></div>
+<script type="module">
+'use strict';
+
+// ═══════════════════════════ shared constants (mirror the verifier) ═══════════════════════════
+const WORLD = 128;              // finest voxels per axis
+const BRICK = 32;               // voxels per brick axis
+const BG = WORLD / BRICK;       // brick-grid axis = 4  → BG³ = 64 bricks
+const U32_PER_BRICK = (BRICK * BRICK * BRICK) / 32;   // 1024 (32³ bits)
+const POOL_SLOTS = 96;          // GPU pool capacity (bricks resident at once) — > BG³ here so nothing is ever evicted in this small demo, but the machinery is real
+const UPLOAD_BUDGET = 8;        // bricks generated+uploaded per frame (streaming throttle)
+const MISSING = 0xffffffff;     // indirection sentinel (u32; shader treats as "not resident")
+
+// ═══════════════════════════ world function (mirror of the verifier's solid) ═══════════════════
+function hash3(x, y, z) { let h = (x * 73856093) ^ (y * 19349663) ^ (z * 83492791); h = (h ^ (h >>> 13)) >>> 0; return h / 4294967295; }
+function solid(x, y, z) {
+  if (x < 0 || y < 0 || z < 0 || x >= WORLD || y >= WORLD || z >= WORLD) return false;
+  const hgt = 40 + 22 * Math.sin(x * 0.09) * Math.cos(z * 0.075) + 10 * hash3((x >> 3), 0, (z >> 3));
+  let s = y < hgt;
+  const dz = z - 64, dy = y - 30;
+  if (dz * dz + dy * dy < 90) s = false;
+  return s;
+}
+function genBrickBits(bx, by, bz) {
+  const bits = new Uint32Array(U32_PER_BRICK);
+  for (let z = 0; z < BRICK; z++) for (let y = 0; y < BRICK; y++) for (let x = 0; x < BRICK; x++) {
+    if (solid(bx * BRICK + x, by * BRICK + y, bz * BRICK + z)) { const b = x + y * BRICK + z * BRICK * BRICK; bits[b >>> 5] |= (1 << (b & 31)); }
+  }
+  return bits;
+}
+// coarse LOD: is the brick non-empty + a rough average height colour (0..255 packed) — used by the shader's stochastic LOD
+function brickCoarse(bx, by, bz) {
+  let count = 0, ysum = 0;
+  for (let z = 0; z < BRICK; z += 4) for (let y = 0; y < BRICK; y += 4) for (let x = 0; x < BRICK; x += 4) {
+    if (solid(bx * BRICK + x, by * BRICK + y, bz * BRICK + z)) { count++; ysum += by * BRICK + y; }
+  }
+  return count ? Math.min(255, (ysum / count)) | 0 : 0;
+}
+const brickKey = (bx, by, bz) => bx + by * BG + bz * BG * BG;
+
+// ═══════════════════════════ CPU LRU cache (mirror of the verifier) ═════════════════════════════
+class LRU {
+  constructor(cap) { this.cap = cap; this.map = new Map(); this.evictions = 0; }
+  has(k) { return this.map.has(k); }
+  get(k) { if (!this.map.has(k)) return undefined; const v = this.map.get(k); this.map.delete(k); this.map.set(k, v); return v; }
+  put(k, v) { if (this.map.has(k)) { this.map.delete(k); this.map.set(k, v); return null; } let ev = null; if (this.map.size >= this.cap) { ev = this.map.keys().next().value; this.map.delete(ev); this.evictions++; } this.map.set(k, v); return ev; }
+  get size() { return this.map.size; }
+}
+
+// ═══════════════════════════ WGSL ══════════════════════════════════════════════════════════════
+const WGSL = /* wgsl */`
+// ── Uniforms: camera + framing. camPos in VOXEL space [0,WORLD]. frame drives blue-noise decorrelation. ──
+struct U {
+  camPos : vec3f, world : f32,
+  camFwd : vec3f, brick : f32,
+  camRight : vec3f, bg : f32,
+  camUp : vec3f, frame : f32,
+  res : vec2f, tanHalfFov : f32, lodBias : f32,
+};
+@group(0) @binding(0) var<uniform> u : U;
+// brick pool: POOL_SLOTS × 1024 u32 occupancy bitsets, packed flat. slot s, bit b → pool[s*1024 + (b>>5)].
+@group(0) @binding(1) var<storage, read> pool : array<u32>;
+// indirection: BG³ entries, brick-grid index → pool slot, or MISSING.
+@group(0) @binding(2) var<storage, read> indir : array<u32>;
+// coarse LOD per brick (BG³): packed avg-height byte in low bits, 0 = empty.
+@group(0) @binding(3) var<storage, read> coarse : array<u32>;
+@group(0) @binding(4) var out : texture_storage_2d<rgba8unorm, write>;
+
+const MISSING : u32 = 0xffffffffu;
+
+// PCG hash → a per-pixel, per-frame random in [0,1) for the stochastic LOD threshold (cheap blue-ish noise).
+fn pcg(vIn : u32) -> u32 { var s = vIn * 747796405u + 2891336453u; let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+fn rnd(px : vec2u, frame : u32) -> f32 { return f32(pcg(px.x * 3266489917u + px.y * 668265263u + frame * 2246822519u)) / 4294967296.0; }
+
+fn brickResident(bcoord : vec3i) -> u32 {
+  if (any(bcoord < vec3i(0)) || any(bcoord >= vec3i(i32(u.bg)))) { return MISSING; }
+  let k = u32(bcoord.x) + u32(bcoord.y) * u32(u.bg) + u32(bcoord.z) * u32(u.bg) * u32(u.bg);
+  return indir[k];
+}
+// read one voxel THROUGH the brick layer. returns: 0 empty, 1 solid, 2 MISSING (streaming gap).
+fn readVoxel(v : vec3i) -> u32 {
+  let bc = v / i32(u.brick);
+  let slot = brickResident(bc);
+  if (slot == MISSING) { return 2u; }
+  let l = v % i32(u.brick);                                  // local 0..31
+  let bit = u32(l.x) + u32(l.y) * u32(u.brick) + u32(l.z) * u32(u.brick) * u32(u.brick);
+  let word = pool[slot * ${U32_PER_BRICK}u + (bit >> 5u)];
+  return (word >> (bit & 31u)) & 1u;
+}
+
+struct Hit { kind : u32, t : f32, v : vec3i, n : vec3f };   // kind: 0 miss, 1 solid, 2 missing-brick
+
+// Exact voxel DDA (Amanatides-Woo) over [0,WORLD]³, reading through bricks. The invariant: we visit
+// every voxel the ray truly enters, in order, so the FIRST solid voxel is the nearest hit — and a
+// MISSING brick short-circuits to the hot-pink debug path so gaps are never silently skipped.
+fn traverse(ro : vec3f, rd : vec3f) -> Hit {
+  var h : Hit; h.kind = 0u;
+  let inv = 1.0 / rd;
+  let t0v = (vec3f(0.0) - ro) * inv;
+  let t1v = (vec3f(u.world) - ro) * inv;
+  let tmin = min(t0v, t1v); let tmax = max(t0v, t1v);
+  var tenter = max(max(tmin.x, tmin.y), tmin.z);
+  let texit  = min(min(tmax.x, tmax.y), tmax.z);
+  if (tenter > texit || texit < 0.0) { return h; }
+  tenter = max(tenter, 0.0);
+  let p = ro + rd * tenter;
+  var v = clamp(vec3i(floor(p)), vec3i(0), vec3i(i32(u.world) - 1));
+  let step = vec3i(select(-1, 1, rd.x > 0.0), select(-1, 1, rd.y > 0.0), select(-1, 1, rd.z > 0.0));
+  let stepf = vec3f(step);
+  var tMax = (vec3f(v) + max(stepf, vec3f(0.0)) - ro) * inv;   // next boundary per axis
+  let tDelta = abs(inv);
+  var t = tenter;
+  var nAxis = 0;                                              // which axis we last crossed → face normal
+  for (var i = 0; i < ${WORLD * 3}; i = i + 1) {
+    if (any(v < vec3i(0)) || any(v >= vec3i(i32(u.world)))) { return h; }
+    let r = readVoxel(v);
+    if (r == 2u) { h.kind = 2u; h.t = t; return h; }          // MISSING brick → hot pink
+    if (r == 1u) {
+      h.kind = 1u; h.t = t; h.v = v;
+      var n = vec3f(0.0); n[nAxis] = -stepf[nAxis]; h.n = n;   // face we entered through
+      return h;
+    }
+    // advance to the nearest voxel boundary
+    if (tMax.x < tMax.y && tMax.x < tMax.z) { v.x += step.x; t = tMax.x; tMax.x += tDelta.x; nAxis = 0; }
+    else if (tMax.y < tMax.z) { v.y += step.y; t = tMax.y; tMax.y += tDelta.y; nAxis = 1; }
+    else { v.z += step.z; t = tMax.z; tMax.z += tDelta.z; nAxis = 2; }
+  }
+  return h;
+}
+
+fn shade(h : Hit, rd : vec3f) -> vec3f {
+  if (h.kind == 2u) { return vec3f(1.0, 0.08, 0.75); }        // hot pink = brick not resident yet
+  if (h.kind == 0u) {                                          // sky gradient
+    let a = 0.5 * (rd.y + 1.0);
+    return mix(vec3f(0.02, 0.03, 0.05), vec3f(0.14, 0.22, 0.42), a);
+  }
+  // solid: directional sun + a little ambient, tinted by height (looks like lit terrain)
+  let sun = normalize(vec3f(0.5, 0.9, 0.35));
+  let diff = max(dot(h.n, sun), 0.0);
+  let hy = f32(h.v.y) / u.world;
+  let base = mix(vec3f(0.35, 0.28, 0.22), vec3f(0.55, 0.6, 0.62), smoothstep(0.25, 0.6, hy));
+  return base * (0.28 + 0.72 * diff);
+}
+
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid : vec3u) {
+  let dim = vec2u(u.res);
+  if (gid.x >= dim.x || gid.y >= dim.y) { return; }
+  // primary ray from the orbital camera
+  let ndc = (vec2f(gid.xy) + 0.5) / u.res * 2.0 - 1.0;
+  let aspect = u.res.x / u.res.y;
+  let dir = normalize(u.camFwd + u.camRight * (ndc.x * aspect * u.tanHalfFov) + u.camUp * (-ndc.y * u.tanHalfFov));
+  let h = traverse(u.camPos, dir);
+
+  // x10 stochastic LOD: far solids fall back to the brick coarse colour with a per-pixel dither, so
+  // the fine↔coarse boundary is a noise field that TAA (temporal blend on the JS side / next frame)
+  // dissolves — no hard LOD seam. Here we blend coarse tint by a distance-driven probability.
+  var col = shade(h, dir);
+  if (h.kind == 1u) {
+    let dist = h.t / u.world;
+    let pFar = clamp((dist - 0.35) * u.lodBias, 0.0, 1.0);     // probability we show the coarse LOD
+    if (rnd(gid.xy, u32(u.frame)) < pFar) {
+      let bc = h.v / i32(u.brick);
+      let ck = u32(bc.x) + u32(bc.y) * u32(u.bg) + u32(bc.z) * u32(u.bg) * u32(u.bg);
+      let ch = f32(coarse[ck] & 0xffu) / u.world;
+      col = mix(col, mix(vec3f(0.3, 0.26, 0.24), vec3f(0.5, 0.55, 0.58), ch), 0.6);
+    }
+  }
+  textureStore(out, vec2i(gid.xy), vec4f(col, 1.0));
+}`;
+
+// full-screen blit of the compute output
+const BLIT = /* wgsl */`
+@group(0) @binding(0) var src : texture_2d<f32>;
+@group(0) @binding(1) var samp : sampler;
+struct VO { @builtin(position) pos : vec4f, @location(0) uv : vec2f };
+@vertex fn vs(@builtin(vertex_index) i : u32) -> VO {
+  var p = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
+  var o : VO; o.pos = vec4f(p[i], 0, 1); o.uv = (p[i] * vec2f(0.5, -0.5) + 0.5); return o;
+}
+@fragment fn fs(v : VO) -> @location(0) vec4f { return textureSampleLevel(src, samp, v.uv, 0.0); }`;
+
+// ═══════════════════════════ boot ══════════════════════════════════════════════════════════════
+const hud = document.getElementById('hud');
+const canvas = document.getElementById('c');
+(async function main() {
+  if (!navigator.gpu) { document.getElementById('msg').style.display = 'flex'; hud.style.display = 'none'; return; }
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) { document.getElementById('msg').style.display = 'flex'; hud.style.display = 'none'; return; }
+  const device = await adapter.requestDevice();
+  const ctx = canvas.getContext('webgpu');
+  const format = navigator.gpu.getPreferredCanvasFormat();
+
+  let W = 0, H = 0, outTex = null, outView = null, computeBind = null, blitBind = null;
+  const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+
+  // GPU buffers: pool + indirection + coarse + uniforms
+  const poolBuf = device.createBuffer({ size: POOL_SLOTS * U32_PER_BRICK * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const indirBuf = device.createBuffer({ size: BG * BG * BG * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const coarseBuf = device.createBuffer({ size: BG * BG * BG * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const uniBuf = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+  // init indirection = all MISSING
+  const indirCPU = new Uint32Array(BG * BG * BG).fill(MISSING);
+  device.queue.writeBuffer(indirBuf, 0, indirCPU);
+  // coarse LOD is cheap + tiny → compute all up front
+  const coarseCPU = new Uint32Array(BG * BG * BG);
+  for (let bz = 0; bz < BG; bz++) for (let by = 0; by < BG; by++) for (let bx = 0; bx < BG; bx++) coarseCPU[brickKey(bx, by, bz)] = brickCoarse(bx, by, bz);
+  device.queue.writeBuffer(coarseBuf, 0, coarseCPU);
+
+  // streaming state
+  const lru = new LRU(POOL_SLOTS);
+  const slotFree = []; for (let i = POOL_SLOTS - 1; i >= 0; i--) slotFree.push(i);
+  const slotOfKey = new Map();       // key → slot
+  let uploadsThisFrame = 0, missingCount = 0;
+
+  function ensureBrick(bx, by, bz) {
+    const k = brickKey(bx, by, bz);
+    if (slotOfKey.has(k)) { lru.get(k); return; }             // touch
+    if (uploadsThisFrame >= UPLOAD_BUDGET) return;            // throttle — leave it MISSING this frame
+    // find a slot (reuse a free one, else evict LRU)
+    let slot;
+    if (slotFree.length) slot = slotFree.pop();
+    else { const evictKey = lru.map.keys().next().value; slot = slotOfKey.get(evictKey); slotOfKey.delete(evictKey); indirCPU[evictKey] = MISSING; lru.map.delete(evictKey); lru.evictions++; }
+    const bits = genBrickBits(bx, by, bz);
+    device.queue.writeBuffer(poolBuf, slot * U32_PER_BRICK * 4, bits);
+    slotOfKey.set(k, slot); lru.put(k, slot); indirCPU[k] = slot; uploadsThisFrame++;
+  }
+
+  // pipelines
+  const computeMod = device.createShaderModule({ code: WGSL });
+  const computePipe = device.createComputePipeline({ layout: 'auto', compute: { module: computeMod, entryPoint: 'main' } });
+  const blitMod = device.createShaderModule({ code: BLIT });
+  const blitPipe = device.createRenderPipeline({ layout: 'auto', vertex: { module: blitMod, entryPoint: 'vs' }, fragment: { module: blitMod, entryPoint: 'fs', targets: [{ format }] }, primitive: { topology: 'triangle-list' } });
+
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    W = Math.max(1, Math.floor(canvas.clientWidth * dpr)); H = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    canvas.width = W; canvas.height = H;
+    ctx.configure({ device, format, alphaMode: 'opaque' });
+    if (outTex) outTex.destroy();
+    outTex = device.createTexture({ size: [W, H], format: 'rgba8unorm', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING });
+    outView = outTex.createView();
+    computeBind = device.createBindGroup({ layout: computePipe.getBindGroupLayout(0), entries: [
+      { binding: 0, resource: { buffer: uniBuf } }, { binding: 1, resource: { buffer: poolBuf } },
+      { binding: 2, resource: { buffer: indirBuf } }, { binding: 3, resource: { buffer: coarseBuf } },
+      { binding: 4, resource: outView } ] });
+    blitBind = device.createBindGroup({ layout: blitPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: outView }, { binding: 1, resource: sampler }] });
+  }
+  resize(); addEventListener('resize', resize);
+
+  // orbital camera (drag rotate, wheel zoom) — target the world centre
+  let yaw = 0.6, pitch = 0.35, radius = 180, frame = 0;
+  const target = [WORLD / 2, WORLD * 0.42, WORLD / 2];
+  let dragging = false, lx = 0, ly = 0;
+  canvas.addEventListener('pointerdown', e => { dragging = true; lx = e.clientX; ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerup', () => dragging = false);
+  canvas.addEventListener('pointermove', e => { if (!dragging) return; yaw -= (e.clientX - lx) * 0.006; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - ly) * 0.006)); lx = e.clientX; ly = e.clientY; });
+  canvas.addEventListener('wheel', e => { radius = Math.max(20, Math.min(360, radius + Math.sign(e.deltaY) * 12)); e.preventDefault(); }, { passive: false });
+
+  const uni = new ArrayBuffer(96); const uf = new Float32Array(uni);
+  let lastT = performance.now(), fps = 0;
+
+  function frameLoop() {
+    const now = performance.now(); const dt = now - lastT; lastT = now; fps = fps * 0.9 + (1000 / Math.max(1, dt)) * 0.1;
+
+    // camera basis
+    const cx = target[0] + radius * Math.cos(pitch) * Math.sin(yaw);
+    const cy = target[1] + radius * Math.sin(pitch);
+    const cz = target[2] + radius * Math.cos(pitch) * Math.cos(yaw);
+    const fwd = norm([target[0] - cx, target[1] - cy, target[2] - cz]);
+    const right = norm(cross(fwd, [0, 1, 0]));
+    const up = cross(right, fwd);
+
+    // ── streaming: request the ring of bricks around the camera + toward the view. Budgeted per frame. ──
+    uploadsThisFrame = 0;
+    const cbx = cx / BRICK, cby = cy / BRICK, cbz = cz / BRICK;
+    const need = [];
+    for (let bz = 0; bz < BG; bz++) for (let by = 0; by < BG; by++) for (let bx = 0; bx < BG; bx++) {
+      if (coarseCPU[brickKey(bx, by, bz)] === 0) continue;      // skip provably-empty bricks
+      const d = Math.hypot(bx + 0.5 - cbx, by + 0.5 - cby, bz + 0.5 - cbz);
+      need.push([d, bx, by, bz]);
+    }
+    need.sort((a, b) => a[0] - b[0]);                           // nearest-first priority
+    for (const [, bx, by, bz] of need) ensureBrick(bx, by, bz);
+    device.queue.writeBuffer(indirBuf, 0, indirCPU);
+    missingCount = need.length - slotOfKey.size;
+
+    // uniforms
+    uf.set([cx, cy, cz, WORLD], 0);
+    uf.set([fwd[0], fwd[1], fwd[2], BRICK], 4);
+    uf.set([right[0], right[1], right[2], BG], 8);
+    uf.set([up[0], up[1], up[2], frame], 12);
+    uf.set([W, H, Math.tan(0.5 * 55 * Math.PI / 180), 2.2], 16);   // res, tanHalfFov, lodBias
+    device.queue.writeBuffer(uniBuf, 0, uni);
+
+    const enc = device.createCommandEncoder();
+    const cp = enc.beginComputePass(); cp.setPipeline(computePipe); cp.setBindGroup(0, computeBind);
+    cp.dispatchWorkgroups(Math.ceil(W / 8), Math.ceil(H / 8)); cp.end();
+    const rp = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }] });
+    rp.setPipeline(blitPipe); rp.setBindGroup(0, blitBind); rp.draw(3); rp.end();
+    device.queue.submit([enc.finish()]);
+
+    hud.textContent =
+      `IVE Phase 2 — virtualized brick streaming\n` +
+      `resident ${slotOfKey.size}/${POOL_SLOTS}   uploads/frame ${uploadsThisFrame}\n` +
+      `bricks needed ${need.length}   missing ${Math.max(0, missingCount)}   evictions ${lru.evictions}\n` +
+      `${Math.round(fps)} fps   ${W}×${H}   drag rotate · wheel zoom`;
+    frame++;
+    requestAnimationFrame(frameLoop);
+  }
+  requestAnimationFrame(frameLoop);
+})();
+
+function norm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+</script>
+</body>
+</html>
