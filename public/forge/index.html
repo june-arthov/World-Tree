@@ -4085,7 +4085,7 @@ window.__forgeHeldTick = function(){
 // ── FC-VR spatial voice — talk while you build; each voice pans from the speaker's avatar (HRTF).
 //    Reuses the ONE voice contract (voice.js). Signaling relays over the same room ws the server
 //    already forwards (voice-offer/answer/ice). A peer's voice drives their avatar's speak-ring. ──
-window.__voice = null;
+// window.__voice is set ONCE at the single Voice.mount above — do NOT null it here (a leftover null assignment here silently killed ALL inbound voice signaling: mic lit, nobody heard).
 // (the forge's spatial voice is mounted ONCE above, wired to the 🎙 btn-voice button + presence rigs.
 //  the duplicate Voice.mount that used to live here was removed — it split the WebRTC signaling so
 //  no one could hear; see the consolidation note at the single mount.)
