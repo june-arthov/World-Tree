@@ -2697,8 +2697,12 @@ var MP = (function(){
       if(window.__voice && window.__voice.handle(d)) return;   // FC-VR spatial voice signaling (voice-offer/answer/ice/peers)
       if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
       if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
-      else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId)peers[p.id]=p.name; }); roster(); }
-      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge'); } }
+      else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId){ peers[p.id]=p.name;
+        // spawn each already-present builder's avatar NOW at their known pose — don't wait for them to
+        // move (a stationary peer was previously invisible: rigs only spawned inside onMove).
+        if(window.__forgePresence && p.position) __forgePresence.onMove(p.id, p.name, p.position, p.rotation||{x:0,y:0,z:0}, undefined, p.xr); } }); roster(); }
+      else if(n.kind==='join'){ if(n.id!==myId){ peers[n.id]=n.name; roster(); toast('✦ '+(n.name||'a builder')+' joined the forge');
+        if(window.__forgePresence && n.player && n.player.position) __forgePresence.onMove(n.id, n.name, n.player.position, n.player.rotation||{x:0,y:0,z:0}, undefined, n.player.xr); } }
       else if(n.kind==='leave'){ delete peers[n.id]; roster(); if(window.__forgePresence)__forgePresence.remove(n.id); }
       else if(n.kind==='move' && n.id!==myId){ if(window.__forgePresence)__forgePresence.onMove(n.id, peers[n.id], n.position, n.rotation, d.face, d.xr); }   // peer camera → head billboard + VR hands/laser (+ uploaded face)
       else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
@@ -2869,10 +2873,17 @@ var __presence = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene: sc
     scene.add(mesh);
     _forgeRemoteScreens.set(pid, { mesh, tex, vid });
   }
+  // ONE voice instance for the forge — spatial (HRTF panners follow each peer's presence rig) +
+  // video. (A second Voice.mount used to exist below; it split the signaling brain — one instance
+  // sent offers, the other received answers → nobody could hear. Consolidated here.)
   var voice = window.Voice ? Voice.mount({ caps:CAPS, toast:toast,
     send:(o)=>{ try{ MP.sendRaw(o); }catch(_){} },
-    listener:()=>null, peerPos:()=>null, onRemoteVideo:_forgeRemoteVideo }) : null;
+    listener: listener,                                          // camera world pos+dir → the AudioListener
+    peerPos: (id)=>{ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[id]; return (r&&r.g)?r.g.position:null; },   // pan each voice from that peer's head
+    onRemoteVideo:_forgeRemoteVideo }) : null;
   window.__voice = voice;
+  // a talking peer lights their avatar's speak-ring (voice → presence, the "who's speaking" cue)
+  if(voice && voice.onLevel) voice.onLevel(function(pid,lvl){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[pid]; if(r&&window.Avatar)Avatar.speak(r,lvl); });
   window.forgeVoiceToggle = function(btn){ if(voice) voice.toggle(btn||document.getElementById('btn-voice')); else toast('🎙 voice unsupported on this browser'); };
 
   window.__suite = EarSuite.mount(THREE, { scape: MP.scape ? MP.scape() : 'forge-lobby', name: MP.name ? MP.name() : 'builder',
@@ -4075,22 +4086,9 @@ window.__forgeHeldTick = function(){
 //    Reuses the ONE voice contract (voice.js). Signaling relays over the same room ws the server
 //    already forwards (voice-offer/answer/ice). A peer's voice drives their avatar's speak-ring. ──
 window.__voice = null;
-(function(){
-  if(!window.Voice) return;
-  var CAPSV = { mic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc: !!window.RTCPeerConnection };
-  var _vp=new THREE.Vector3(), _vd=new THREE.Vector3();
-  window.__voice = Voice.mount({ caps:CAPSV, toast:toast, chime:window.Chime,
-    send:function(o){ try{ MP.send(o); }catch(e){} },
-    listener:function(){ camera.getWorldPosition(_vp); camera.getWorldDirection(_vd); return { pos:{x:_vp.x,y:_vp.y,z:_vp.z}, dir:{x:_vd.x,y:_vd.y,z:_vd.z} }; },
-    peerPos:function(id){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[id]; return (r&&r.g)?r.g.position:null; } });
-  if(window.__voice){ window.__voice.onLevel(function(pid,lvl){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[pid]; if(r&&window.Avatar)Avatar.speak(r,lvl); }); }
-  if(CAPSV.mic && CAPSV.rtc && window.__voice){
-    var mb=document.createElement('button'); mb.id='forge-mic'; mb.textContent='🎙 Voice'; mb.title='spatial voice — talk while you build together';
-    mb.style.cssText='position:fixed;right:12px;bottom:58px;z-index:41;background:#161b22;color:#79c0ff;border:1px solid #30363d;border-radius:8px;padding:7px 12px;cursor:pointer;font:13px system-ui';
-    mb.onclick=function(){ window.__voice.toggle(mb); setTimeout(function(){ mb.textContent = window.__voice.isOn()?'🎙 On':'🎙 Voice'; }, 300); };
-    document.body.appendChild(mb);
-  }
-})();
+// (the forge's spatial voice is mounted ONCE above, wired to the 🎙 btn-voice button + presence rigs.
+//  the duplicate Voice.mount that used to live here was removed — it split the WebRTC signaling so
+//  no one could hear; see the consolidation note at the single mount.)
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); });
 
 // headless hooks

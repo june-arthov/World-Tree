@@ -23,7 +23,7 @@
     var scene = opts.scene, getCam = opts.getCamera || function () { return opts.camera || null; }, send = opts.send || function () {};
     var renderer = opts.renderer || null;
     if (!THREE || !scene || !Avatar) return { tick: function () {}, onMove: function () {}, remove: function () {}, count: function () { return 0; } };
-    var rigs = {}, lastSend = 0, _lp = new THREE.Vector3(NaN, NaN, NaN), _lry = NaN, seq = 0, myFace = '', texCache = {};
+    var rigs = {}, lastSend = 0, lastBeat = 0, _lp = new THREE.Vector3(NaN, NaN, NaN), _lry = NaN, seq = 0, myFace = '', texCache = {};
     // scratch — WORLD transforms (robust to the VR dolly reparenting the camera) + hand/ray sampling
     var _wp = new THREE.Vector3(), _wq = new THREE.Quaternion(), _we = new THREE.Euler(0, 0, 0, 'YXZ');
     var _hp = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hd = new THREE.Vector3(), _zN = new THREE.Vector3(0, 0, -1);
@@ -89,9 +89,14 @@
       if (cam && now - lastSend > 80) {
         cam.getWorldPosition(_wp); cam.getWorldQuaternion(_wq); _we.setFromQuaternion(_wq, 'YXZ');
         var presenting = !!(renderer && renderer.xr && renderer.xr.isPresenting);
-        // in VR hands move even when the head doesn't → stream every tick; on flatscreen, moved-only (no idle spam)
+        // in VR hands move even when the head doesn't → stream every tick; on flatscreen, moved-only —
+        // PLUS a ~1s HEARTBEAT even when stationary, so a builder who joins after you (or who just
+        // wasn't looking) still receives your pose and spawns your avatar. Without this, two people
+        // standing still were invisible to each other.
         var moved = !(_wp.distanceTo(_lp) < 0.02) || Math.abs(_we.y - _lry) > 0.01;
-        if (presenting || moved) {
+        var heartbeat = (now - lastBeat > 1000);
+        if (presenting || moved || heartbeat) {
+          if (heartbeat) lastBeat = now;
           lastSend = now; _lp.copy(_wp); _lry = _we.y;
           var xr = null;
           if (presenting && renderer.xr.getController) {
