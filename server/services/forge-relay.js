@@ -7,6 +7,7 @@ const FORGE_TYPES = ['forge-join', 'forge-transform', 'forge-select', 'forge-cha
 
 // Track which clients are in which scene
 const sceneClients = {}; // { sceneId: Set<ws> }
+const scenePortals = {}; // { sceneId: last forge-portal msg } — replayed to late-joiners so shared launcher objects persist
 const clientScenes = new WeakMap(); // ws -> sceneId
 const clientIds = new WeakMap(); // ws -> userId
 
@@ -62,16 +63,23 @@ module.exports = function(wss) {
           
           // Notify others
           relayToScene(sceneId, ws, { type: 'forge-user-joined', sceneId, user: msg.user, color: msg.color });
+          // Replay any shared launcher-object placement so the joiner sees it where it was left
+          if (scenePortals[sceneId]) { try { ws.send(JSON.stringify(scenePortals[sceneId])); } catch (e) {} }
           break;
           
         case 'forge-transform':
         case 'forge-select':
         case 'forge-avatar':
         case 'forge-held':
-        case 'forge-portal':
           // Relay to all other clients in the same scene. forge-avatar = FX5 chosen avatar image;
-          // forge-held = who's grabbing which piece (VR held-by glow); forge-portal = shared
-          // launcher-object placement (e.g. the Devterm portal everyone can move together).
+          // forge-held = who's grabbing which piece (VR held-by glow).
+          relayToScene(sceneId, ws, msg);
+          break;
+
+        case 'forge-portal':
+          // shared launcher-object placement (the Devterm portal everyone can move together) —
+          // remember the latest so a late-joiner gets it replayed on forge-join (session-persistent).
+          scenePortals[sceneId] = { type: 'forge-portal', sceneId: sceneId, id: msg.id, pos: msg.pos };
           relayToScene(sceneId, ws, msg);
           break;
           
