@@ -75,5 +75,12 @@ One SVO, three leaf kinds, one shading path that escalates from direct light →
 - **Archimedes** gates each phase: runs, renders non-black, hits the frame budget, the x10 claim measured — else BACK TO THE BATH.
 - **bd epic** `IVE` with a child per phase + per FABLE upgrade; close only on a measured, running demo.
 
+## Round-2 fable upgrades — adopted per phase (see rnd/IVE-FABLE-UPGRADES.md, ranked)
+Dr XR's 12 cross-technique synergies, curated into the roadmap (moat: each subsystem is infra for the others):
+- **Phase 2 gains:** #1 **SVDAG hash-consing** (memory ×20–500, feas 5) · #4 **tile beam pre-pass** (30–50% traversal cut, ~60 lines, feas 5) · #3 **sub-voxel bitmasks** (64× density / 8 bytes) · #9 **latent bricks** (30–100× streaming compression, decode at cache-fill).
+- **Phase 3 gains:** #5 **subtree→splat far-field collapse** (filtered infinite draw distance — Euclideon's shimmer is unfixable in their rep) · #6 **shade-once voxel cache** (texel-space shading, no UVs) · #12 **emissive Gaussians as analytic area lights** (near-free from the P3 ray-Gaussian math).
+- **Phase 5 gains (de-risks the bleeding edge):** #2 **the tree IS the light cache** (radiance mips in interior SVO nodes → free VXGI, no per-frame voxelization tax; roughness-routed: cone-trace tree for rough, ReSTIR paths for sharp, NRC learns only the residual) · #7 **variance-steered ray budgets** · #8 **world-anchored ReSTIR reservoirs** (survive disocclusion; shareable across players) · #10 **joint upscale+denoise conditioned on material latents** · #11 **splat-patched reprojection** (trace only disocclusions).
+- **Fold-into-Phase-1 now:** spatiotemporal blue noise (one 128³ STBN drives every stochastic decision) · **timestamp-query auto-tiering** (measure each pass live, self-adjust the tier ladder instead of trusting gpucheck heuristics).
+
 ## The honest summit
 Phases 1–3 are a genuinely best-in-class browser voxel engine we can ship. Phases 4–5 are research we *approach* — proving slices (a cone-traced neural SDF patch; an online-adapting NRC on one scene) rather than claiming the finished cathedral. That honesty is the difference between a demo and a lie. Whoo.
