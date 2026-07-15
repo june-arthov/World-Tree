@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>IVE Phase 1 — WebGPU SVO Raycaster (Unlimited Detail)</title>
+<!--
+  ============================================================================
+  INFINITE VOXEL ENGINE — PHASE 1
+  ----------------------------------------------------------------------------
+  A single-file, zero-dependency, "Unlimited Detail"-style renderer:
+
+    * NO polygons, NO rasterized geometry, NO three.js. The entire image is
+      produced by a WebGPU COMPUTE shader that fires one ray per pixel into a
+      Sparse Voxel Octree (SVO) and paints the first solid voxel it hits.
+    * The SVO is built on the CPU (JS) from an implicit solid function
+      (a Menger sponge by default) and uploaded once as a flat u32 node
+      array in a GPU storage buffer.
+    * A trivial fullscreen-triangle render pass blits the compute output.
+    * PHASE 1 x10 UPGRADE: one-bounce global illumination. After the primary
+      hit, we shoot N cosine-weighted hemisphere rays back into the SVO and
+      blend the light they gather into the final color. Details in the WGSL.
+
+  Architecture follows the willusher.io webgpu-svo model:
+    init WebGPU -> build SVO on CPU -> storage buffer -> per-pixel compute
+    traversal -> storage texture -> fullscreen blit.
+
+  Optionally loads a baked octree: place a `scene.vox` (produced by
+  ./vox_bake.py) next to this file, or drag-and-drop a .vox onto the page.
+  ============================================================================
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b10; overflow: hidden; }
+  #gpu-canvas { width: 100vw; height: 100vh; display: block; touch-action: none; }
+  /* Minimal dark HUD, deliberately unobtrusive. This page is standalone —
+     it is NOT one of the dashboard's floating modules, so no room-open gate
+     is needed; it never mounts anything into the main SPA. */
+  #hud {
+    position: fixed; top: 10px; left: 12px; color: #cfd3e0;
+    font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace;
+    background: rgba(12, 13, 20, .72); border: 1px solid #2a2d3d;
+    border-radius: 8px; padding: 8px 12px; user-select: none; z-index: 10;
+  }
+  #hud b { color: #8fd3ff; font-weight: 600; }
+  #hud select {
+    background: #161826; color: #cfd3e0; border: 1px solid #2a2d3d;
+    border-radius: 4px; font: inherit;
+  }
+  #stats { color: #7f86a0; }
+  #fatal {
+    position: fixed; inset: 0; display: none; place-items: center;
+    color: #ffb3b3; background: #14060a; z-index: 20; text-align: center;
+    font: 15px/1.7 ui-monospace, Menlo, Consolas, monospace; padding: 24px;
+  }
+</style>
+</head>
+<body>
+<canvas id="gpu-canvas"></canvas>
+
+<div id="hud">
+  <b>IVE · Phase 1</b> — WebGPU SVO raycaster (no polygons)<br>
+  drag&nbsp;=&nbsp;orbit · wheel/pinch&nbsp;=&nbsp;zoom ·
+  GI&nbsp;bounce&nbsp;rays:
+  <select id="gi-samples">
+    <option value="0">0 (direct only)</option>
+    <option value="4">4</option>
+    <option value="6" selected>6</option>
+    <option value="8">8</option>
+  </select><br>
+  <span id="stats">building octree…</span><br>
+  <span style="color:#5c6280">drop a .vox from vox_bake.py to load it</span>
+</div>
+
+<div id="fatal"></div>
+
+<script type="module">
+'use strict';
+
+/* ===========================================================================
+ * SECTION 1 — CPU-SIDE SPARSE VOXEL OCTREE
+ * ---------------------------------------------------------------------------
+ * Node format (shared with vox_bake.py — keep in sync!):
+ *   Each node is TWO u32 words in a flat array:
+ *     word0: bits 0..7  = validMask  (child i exists — solid or internal)
+ *            bits 8..15 = leafMask   (child i is a SOLID LEAF, no node record)
+ *     word1: firstChild = array index of this node's first INTERNAL child.
+ *   Internal children are stored contiguously in octant order; leaves consume
+ *   no storage at all (that's what makes the octree "sparse"). The shader
+ *   finds internal child i at:
+ *     firstChild + popcount(validMask & ~leafMask & ((1 << i) - 1))
+ *   Octant bit layout: bit0 = +x half, bit1 = +y half, bit2 = +z half.
+ * ======================================================================== */
+
+const MAX_DEPTH    = 7;              // 2^7 = 128^3 virtual voxel resolution
+const RES          = 1 << MAX_DEPTH;
+const MENGER_ITERS = 4;              // 3^4 = 81 cells; finest detail ~1.6 voxels at RES=128
+
+// --- Implicit solids. The octree builder only needs a (x,y,z) -> bool test.
+
+// Menger sponge, evaluated CONTINUOUSLY so it works at any voxel resolution:
+// repeatedly zoom into the current 3x3x3 cell; a cell is carved out when at
+// least two of its three coordinates sit in the middle slot (the classic rule).
+function solidMenger(ix, iy, iz) {
+  let x = (ix + 0.5) / RES;          // voxel center, normalized to [0,1)
+  let y = (iy + 0.5) / RES;
+  let z = (iz + 0.5) / RES;
+  for (let i = 0; i < MENGER_ITERS; i++) {
+    x *= 3; y *= 3; z *= 3;
+    const cx = x | 0, cy = y | 0, cz = z | 0;      // cell index 0..2 on each axis
+    if ((cx === 1) + (cy === 1) + (cz === 1) >= 2) return false; // carved tunnel
+    x -= cx; y -= cy; z -= cz;                     // recurse into the sub-cell
+  }
+  return true;
+}
+
+// Alternative demo solid — swap `SOLID_FN` below to use it.
+function solidSphere(ix, iy, iz) {
+  const x = (ix + 0.5) / RES * 2 - 1;
+  const y = (iy + 0.5) / RES * 2 - 1;
+  const z = (iz + 0.5) / RES * 2 - 1;
+  return Math.hypot(x, y, z) < 0.95;
+}
+
+const SOLID_FN = solidMenger;        // <- change to solidSphere for a ball
+
+// --- Recursive top-down build. Returns:
+//   0                      -> subtree entirely empty
+//   1                      -> subtree entirely solid (collapsed to ONE leaf —
+//                             this is the octree's built-in LOD: a 16^3 solid
+//                             block costs the same as a single voxel)
+//   {valid, leafM, kids[]} -> internal node
+function buildNode(x, y, z, size) {
+  if (size === 1) return SOLID_FN(x, y, z) ? 1 : 0;
+  const h = size >> 1;
+  let valid = 0, leafM = 0;
+  const kids = new Array(8).fill(null);
+  for (let i = 0; i < 8; i++) {
+    const c = buildNode(x + (i & 1) * h, y + ((i >> 1) & 1) * h, z + ((i >> 2) & 1) * h, h);
+    if (c === 0) continue;
+    valid |= 1 << i;
+    if (c === 1) leafM |= 1 << i;
+    else kids[i] = c;
+  }
+  if (valid === 0) return 0;
+  if (valid === 0xFF && leafM === 0xFF) return 1;  // all-solid: collapse upward
+  return { valid, leafM, kids };
+}
+
+// --- Flatten to the GPU format with a breadth-first walk. BFS guarantees a
+// node's internal children land contiguously right where firstChild says.
+function flattenOctree(root) {
+  if (root === 0) throw new Error('octree is empty — nothing to render');
+  if (root === 1) root = { valid: 0xFF, leafM: 0xFF, kids: new Array(8).fill(null) };
+  const queue = [root];
+  for (let qi = 0; qi < queue.length; qi++) {
+    const n = queue[qi];
+    n.firstChild = queue.length;
+    for (let i = 0; i < 8; i++) if (n.kids[i]) queue.push(n.kids[i]);
+  }
+  const out = new Uint32Array(queue.length * 2);
+  for (let i = 0; i < queue.length; i++) {
+    out[i * 2]     = queue[i].valid | (queue[i].leafM << 8);
+    out[i * 2 + 1] = queue[i].firstChild;
+  }
+  return out;
+}
+
+function buildDemoOctree() {
+  const t0 = performance.now();
+  const nodes = flattenOctree(buildNode(0, 0, 0, RES));
+  console.log(`[IVE] built demo SVO: ${nodes.length / 2} nodes, ` +
+              `${(nodes.byteLength / 1024).toFixed(1)} KiB in ` +
+              `${(performance.now() - t0).toFixed(0)} ms`);
+  return nodes;
+}
+
+// --- .vox loader (format written by vox_bake.py):
+//   'IVE1' magic | u32 version | u32 maxDepth | u32 nodeCount | nodeCount*2 u32
+function parseVox(buf) {
+  const dv = new DataView(buf);
+  if (buf.byteLength < 16 || dv.getUint32(0, true) !== 0x31455649) // 'IVE1' LE
+    throw new Error('not an IVE1 .vox file');
+  if (dv.getUint32(4, true) !== 1) throw new Error('unsupported .vox version');
+  const depth = dv.getUint32(8, true);
+  const count = dv.getUint32(12, true);
+  // Traversal stack holds at most 4 children per level (a ray can enter at
+  // most 4 octants of any node) + the root: 4*depth+1 must fit in 64 slots.
+  if (depth > 14) throw new Error(`.vox depth ${depth} exceeds shader stack budget`);
+  if (16 + count * 8 > buf.byteLength) throw new Error('.vox truncated');
+  return new Uint32Array(buf, 16, count * 2);
+}
+
+/* ===========================================================================
+ * SECTION 2 — WGSL SHADERS
+ * ======================================================================== */
+
+const COMPUTE_WGSL = /* wgsl */`
+// ============================================================================
+// PER-PIXEL SVO RAYCASTER + ONE-BOUNCE GI (the whole renderer lives here)
+// ============================================================================
+
+struct Uniforms {
+  camPos   : vec3f,  tanHalfFov : f32,   // camera origin + tan(vertical FOV / 2)
+  camRight : vec3f,  _pad0      : f32,   // orthonormal camera basis…
+  camUp    : vec3f,  frame      : u32,   // …frame index feeds the RNG so GI
+  camFwd   : vec3f,  giSamples  : u32,   //   noise decorrelates over time
+  lightDir : vec3f,  _pad1      : u32,   // direction TOWARD the sun (normalized)
+};
+
+@group(0) @binding(0) var<uniform> U : Uniforms;
+// The whole world: a flat array of (descriptor, firstChild) pairs. See the
+// JS header comment for the exact bit layout.
+@group(0) @binding(1) var<storage, read> nodes : array<vec2u>;
+@group(0) @binding(2) var outTex : texture_storage_2d<rgba8unorm, write>;
+
+const LEAF_BIT  : u32 = 0x80000000u;   // stack entries with this bit are solid voxels
+const MAX_STACK : i32 = 64;            // >= 4*depth+1; supports octrees 14 levels deep
+const EPS       : f32 = 1e-3;          // surface offset for secondary rays (vs root size 2)
+const SUN_COLOR : vec3f = vec3f(1.15, 1.05, 0.90);
+const AMBIENT   : f32 = 0.015;         // tiny floor so unlit faces aren't pure black
+
+// ---------------------------------------------------------------------------
+// Ray/AABB slab test. Returns (tEnter, tExit); the box is hit iff
+// tEnter <= tExit && tExit >= 0. Direction components are pre-nudged away
+// from zero by the caller so invRd never divides by 0.
+// ---------------------------------------------------------------------------
+fn slab(ro : vec3f, invRd : vec3f, lo : vec3f, size : f32) -> vec2f {
+  let t0 = (lo - ro) * invRd;
+  let t1 = (lo + vec3f(size) - ro) * invRd;
+  let tn = min(t0, t1);
+  let tf = max(t0, t1);
+  return vec2f(max(max(tn.x, tn.y), tn.z), min(min(tf.x, tf.y), tf.z));
+}
+
+struct Hit {
+  ok      : bool,
+  t       : f32,
+  pos     : vec3f,
+  n       : vec3f,    // axis-aligned face normal of the voxel face we entered
+  voxLo   : vec3f,    // hit voxel's min corner + size — feeds the albedo hash
+  voxSize : f32,
+};
+
+struct StackEntry {
+  lo   : vec3f,
+  size : f32,
+  node : u32,         // node array index, or LEAF_BIT for a solid voxel
+};
+
+// ---------------------------------------------------------------------------
+// STACK-BASED SVO TRAVERSAL (Laine-Karras style ordered descent)
+//
+// THE INVARIANT that makes this correct: at every internal node we compute
+// which children the ray actually enters (a ray can cross at most 4 of the 8
+// octants), sort them by entry distance, and push them FAR-TO-NEAR. Because
+// sibling AABBs are disjoint along the ray, fully exploring the nearest
+// child's subtree before touching the next sibling guarantees that the FIRST
+// solid leaf we pop is the globally nearest intersection — so we can return
+// immediately, no "closest so far" bookkeeping needed. This is the classic
+// front-to-back octree DFS; empty space is skipped wholesale because empty
+// octants simply have no validMask bit and are never pushed.
+// ---------------------------------------------------------------------------
+fn traverse(roIn : vec3f, rdIn : vec3f) -> Hit {
+  var h : Hit;
+  h.ok = false;
+
+  // Nudge zero direction components so 1/rd stays finite. IEEE inf would
+  // actually work in the slab test, but NaN from 0*inf would not — this is
+  // the cheap, robust fix.
+  let rd = vec3f(
+    select(rdIn.x, 1e-6, abs(rdIn.x) < 1e-6),
+    select(rdIn.y, 1e-6, abs(rdIn.y) < 1e-6),
+    select(rdIn.z, 1e-6, abs(rdIn.z) < 1e-6));
+  let invRd = vec3f(1.0) / rd;
+
+  // The whole octree lives in the fixed cube [-1,1]^3.
+  let rootLo   = vec3f(-1.0);
+  let rootSize = 2.0;
+  let rt = slab(roIn, invRd, rootLo, rootSize);
+  if (rt.x > rt.y || rt.y < 0.0) { return h; }   // ray misses the world entirely
+
+  var stack : array<StackEntry, MAX_STACK>;
+  var sp : i32 = 1;
+  stack[0] = StackEntry(rootLo, rootSize, 0u);   // node 0 is always the root
+
+  while (sp > 0) {
+    sp = sp - 1;
+    let e = stack[sp];
+
+    if ((e.node & LEAF_BIT) != 0u) {
+      // Solid voxel popped — by the invariant above this IS the nearest hit.
+      // Re-run the slab math to recover the entry distance and, crucially,
+      // WHICH face we came through: the axis whose per-axis entry t is the
+      // maximum is the last plane the ray crossed on the way in, so the
+      // normal is that axis, pointing back against the ray.
+      let t0 = (e.lo - roIn) * invRd;
+      let t1 = (e.lo + vec3f(e.size) - roIn) * invRd;
+      let tn = min(t0, t1);
+      let tEnter = max(max(tn.x, tn.y), tn.z);
+      var n = vec3f(0.0);
+      if (tEnter == tn.x)      { n = vec3f(-sign(rd.x), 0.0, 0.0); }
+      else if (tEnter == tn.y) { n = vec3f(0.0, -sign(rd.y), 0.0); }
+      else                     { n = vec3f(0.0, 0.0, -sign(rd.z)); }
+      let t = max(tEnter, 0.0);            // clamp in case the ray starts inside
+      h.ok = true; h.t = t; h.pos = roIn + rd * t; h.n = n;
+      h.voxLo = e.lo; h.voxSize = e.size;
+      return h;
+    }
+
+    // Internal node: unpack masks, test the (at most 4) children the ray
+    // enters, insertion-sort them by entry distance, push far-to-near.
+    let desc       = nodes[e.node].x;
+    let firstChild = nodes[e.node].y;
+    let valid = desc & 0xFFu;
+    let leafM = (desc >> 8u) & 0xFFu;
+    let half  = e.size * 0.5;
+
+    var cnt   : i32 = 0;
+    var cT    : array<f32, 8>;
+    var cLo   : array<vec3f, 8>;
+    var cNode : array<u32, 8>;
+    for (var i = 0u; i < 8u; i++) {
+      if ((valid & (1u << i)) == 0u) { continue; }   // empty octant: skipped free
+      let off = vec3f(f32(i & 1u), f32((i >> 1u) & 1u), f32((i >> 2u) & 1u));
+      let clo = e.lo + off * half;
+      let ts = slab(roIn, invRd, clo, half);
+      if (ts.x > ts.y || ts.y < 0.0) { continue; }   // ray doesn't enter this octant
+      var nd : u32;
+      if ((leafM & (1u << i)) != 0u) {
+        nd = LEAF_BIT;                               // leaves have no node record
+      } else {
+        // Rank of this internal child among the node's internal children
+        // stored before it — the sparse-storage indexing trick.
+        nd = firstChild + countOneBits(valid & ~leafM & ((1u << i) - 1u));
+      }
+      // Insertion sort ascending by entry t (max 4 entries — trivial cost).
+      var j = cnt;
+      while (j > 0 && cT[j - 1] > ts.x) {
+        cT[j] = cT[j - 1]; cLo[j] = cLo[j - 1]; cNode[j] = cNode[j - 1];
+        j = j - 1;
+      }
+      cT[j] = ts.x; cLo[j] = clo; cNode[j] = nd;
+      cnt = cnt + 1;
+    }
+    // Push farthest first so the NEAREST child is on top and popped next —
+    // this ordering is what upholds the first-leaf-is-nearest invariant.
+    for (var k = cnt - 1; k >= 0; k--) {
+      if (sp < MAX_STACK) {
+        stack[sp] = StackEntry(cLo[k], half, cNode[k]);
+        sp = sp + 1;
+      }
+    }
+  }
+  return h;   // stack drained: ray flew through sparse space and out
+}
+
+// ---------------------------------------------------------------------------
+// RNG — PCG hash. One private state per invocation, seeded from pixel + frame
+// so every pixel gets an independent sample sequence and the GI noise pattern
+// changes each frame instead of being a frozen stipple.
+// ---------------------------------------------------------------------------
+var<private> rngState : u32;
+
+fn pcg(v : u32) -> u32 {
+  let s = v * 747796405u + 2891336453u;
+  let w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u;
+  return (w >> 22u) ^ w;
+}
+
+fn seedRng(p : vec2u, frame : u32) {
+  rngState = pcg(p.x * 1973u + p.y * 9277u + frame * 26699u + 1u);
+}
+
+fn rnd() -> f32 {
+  rngState = pcg(rngState);
+  return f32(rngState) * (1.0 / 4294967296.0);
+}
+
+// Branchless orthonormal basis around n (Duff et al. 2017) — gives us a
+// tangent frame to rotate hemisphere samples into world space without the
+// singularity a naive cross(n, up) has when n is parallel to up.
+fn onb(n : vec3f) -> mat3x3<f32> {
+  let s = select(-1.0, 1.0, n.z >= 0.0);
+  let a = -1.0 / (s + n.z);
+  let b = n.x * n.y * a;
+  let t  = vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x);
+  let bt = vec3f(b, s + n.y * n.y * a, -n.y);
+  return mat3x3<f32>(t, bt, n);
+}
+
+// ---------------------------------------------------------------------------
+// COSINE-WEIGHTED HEMISPHERE SAMPLING — why cosine and not uniform?
+// The rendering equation weights incoming light by cos(theta) (Lambert).
+// If we IMPORTANCE-SAMPLE with pdf = cos(theta)/pi, the cosine and the pdf
+// cancel exactly in the Monte-Carlo estimator, leaving
+//     indirect = albedo * average(radiance of each sample)
+// — no per-sample weighting, and far less variance than uniform sampling
+// because we never waste rays on grazing directions that contribute ~0.
+// Construction: uniform disk point (r=sqrt(u1), phi=2*pi*u2) projected up
+// onto the hemisphere (Malley's method) yields exactly the cosine pdf.
+// ---------------------------------------------------------------------------
+fn cosineDir(n : vec3f) -> vec3f {
+  let u1 = rnd();
+  let u2 = rnd();
+  let r = sqrt(u1);
+  let phi = 6.28318530718 * u2;
+  let local = vec3f(r * cos(phi), r * sin(phi), sqrt(max(0.0, 1.0 - u1)));
+  return normalize(onb(n) * local);
+}
+
+// ---------------------------------------------------------------------------
+// Materials & sky. Albedo is procedural, hashed from the voxel's min corner —
+// deterministic per voxel (stable under camera motion), with occasional blue
+// accent voxels so the COLOR BLEEDING from the GI bounce is easy to spot.
+// ---------------------------------------------------------------------------
+fn hash31(p : vec3f) -> vec3f {
+  var q = fract(p * vec3f(0.1031, 0.1030, 0.0973));
+  q = q + vec3f(dot(q, q.yxz + vec3f(33.33)));
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+fn albedoOf(voxLo : vec3f, voxSize : f32) -> vec3f {
+  let c = voxLo + vec3f(voxSize * 0.5);
+  let t = clamp(c.y * 0.5 + 0.5, 0.0, 1.0);
+  var base = mix(vec3f(0.80, 0.52, 0.30), vec3f(0.95, 0.86, 0.66), t); // warm sandstone
+  let hsh = hash31(c * 51.7);
+  base = base * (0.80 + 0.35 * hsh.x);       // per-voxel brightness jitter
+  if (hsh.y > 0.94) { base = vec3f(0.20, 0.45, 1.00); }  // accent voxels
+  return base;
+}
+
+fn sky(d : vec3f) -> vec3f {
+  let t = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+  var c = mix(vec3f(0.16, 0.13, 0.12), vec3f(0.35, 0.55, 0.95), t);
+  c = c + vec3f(1.0, 0.9, 0.7) * pow(max(dot(d, U.lightDir), 0.0), 96.0) * 3.0; // sun glow
+  return c;
+}
+
+// ---------------------------------------------------------------------------
+// MAIN — one thread per pixel.
+// ---------------------------------------------------------------------------
+@compute @workgroup_size(8, 8)
+fn cs(@builtin(global_invocation_id) gid : vec3u) {
+  let dims = textureDimensions(outTex);
+  if (gid.x >= dims.x || gid.y >= dims.y) { return; }
+  seedRng(gid.xy, U.frame);
+
+  // Primary ray straight from the camera basis — no matrix inverse needed.
+  let res = vec2f(dims);
+  let ndcX = (f32(gid.x) + 0.5) / res.x * 2.0 - 1.0;
+  let ndcY = 1.0 - (f32(gid.y) + 0.5) / res.y * 2.0;   // pixel y grows downward
+  let aspect = res.x / res.y;
+  let rd = normalize(U.camFwd +
+                     U.tanHalfFov * (ndcX * aspect * U.camRight + ndcY * U.camUp));
+
+  var color : vec3f;
+  let h = traverse(U.camPos, rd);
+  if (!h.ok) {
+    color = sky(rd);
+  } else {
+    let alb = albedoOf(h.voxLo, h.voxSize);
+    let sro = h.pos + h.n * EPS;   // lift off the surface so secondary rays
+                                   // can't self-intersect their own voxel face
+
+    // DIRECT: Lambert term * hard shadow (one occlusion ray toward the sun).
+    var shadow = 1.0;
+    if (traverse(sro, U.lightDir).ok) { shadow = 0.0; }
+    let direct = SUN_COLOR * max(dot(h.n, U.lightDir), 0.0) * shadow;
+
+    // -----------------------------------------------------------------------
+    // PHASE 1 x10 UPGRADE — ONE-BOUNCE GLOBAL ILLUMINATION.
+    // Each secondary ray asks "how much light arrives at this surface from
+    // that direction?" and answers with a cheap approximation:
+    //   * ray escapes           -> the sky's radiance (soft ambient skylight)
+    //   * ray hits a voxel      -> that voxel's albedo * its OWN sun Lambert
+    //                              term (i.e. sunlight reflected once)
+    // Averaging the samples (valid because of the cosine-pdf cancellation
+    // explained above) and multiplying by our albedo gives the single-bounce
+    // term of the rendering equation: sky occlusion in crevices (ambient
+    // occlusion falls out for free) plus color bleeding between lit walls.
+    // -----------------------------------------------------------------------
+    var indirect = vec3f(0.0);
+    let ns = U.giSamples;
+    for (var s = 0u; s < ns; s++) {
+      let gdir = cosineDir(h.n);
+      let g = traverse(sro, gdir);
+      if (g.ok) {
+        let alb2 = albedoOf(g.voxLo, g.voxSize);
+        // No shadow ray at the second bounce — the error is a slightly bright
+        // bounce, invisible next to the variance we already accept at N<=8.
+        indirect = indirect + alb2 * SUN_COLOR * max(dot(g.n, U.lightDir), 0.0);
+      } else {
+        indirect = indirect + sky(gdir);
+      }
+    }
+    if (ns > 0u) { indirect = indirect / f32(ns); }
+
+    // GI BLEND: direct and indirect are both incident irradiance estimates,
+    // so they simply ADD before being tinted by this surface's albedo.
+    color = alb * (direct + indirect + vec3f(AMBIENT));
+  }
+
+  // Reinhard tone map + gamma (the storage texture is plain rgba8unorm,
+  // so we must encode to sRGB-ish ourselves).
+  color = color / (color + vec3f(1.0));
+  color = pow(color, vec3f(1.0 / 2.2));
+  textureStore(outTex, vec2i(gid.xy), vec4f(color, 1.0));
+}
+`;
+
+// Fullscreen blit: one oversized triangle (covers the screen with zero
+// vertex buffers), fragment shader copies the compute output 1:1.
+const BLIT_WGSL = /* wgsl */`
+@group(0) @binding(0) var srcTex : texture_2d<f32>;
+
+@vertex
+fn vs(@builtin(vertex_index) vi : u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  return vec4f(p[vi], 0.0, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) fragPos : vec4f) -> @location(0) vec4f {
+  return textureLoad(srcTex, vec2i(fragPos.xy), 0);
+}
+`;
+
+/* ===========================================================================
+ * SECTION 3 — WEBGPU SETUP, CAMERA, MAIN LOOP
+ * ======================================================================== */
+
+const canvas   = document.getElementById('gpu-canvas');
+const statsEl  = document.getElementById('stats');
+const fatalEl  = document.getElementById('fatal');
+const giSelect = document.getElementById('gi-samples');
+
+function fatal(msg) {
+  fatalEl.style.display = 'grid';
+  fatalEl.textContent = msg;
+  console.error('[IVE] ' + msg);
+}
+
+async function main() {
+  // --- 1. WebGPU init: navigator.gpu -> adapter -> device -> canvas context.
+  if (!navigator.gpu) {
+    fatal('WebGPU not available. Use a recent Chrome/Edge (or Firefox/Safari ' +
+          'with WebGPU enabled) over HTTPS or localhost.');
+    return;
+  }
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) { fatal('WebGPU adapter request failed (GPU blocklisted or unavailable).'); return; }
+  const device = await adapter.requestDevice();
+  device.lost.then((info) => fatal('WebGPU device lost: ' + info.message));
+
+  const context = canvas.getContext('webgpu');
+  const canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format: canvasFormat, alphaMode: 'opaque' });
+
+  // --- 2. Octree data: try a baked scene.vox first, else build the demo.
+  let nodesU32 = null;
+  try {
+    const r = await fetch('scene.vox');
+    if (r.ok) {
+      nodesU32 = parseVox(await r.arrayBuffer());
+      console.log('[IVE] loaded scene.vox:', nodesU32.length / 2, 'nodes');
+    }
+  } catch (_e) { /* no baked scene — fine, use the demo */ }
+  if (!nodesU32) nodesU32 = buildDemoOctree();
+
+  // --- 3. GPU resources.
+  const uniformBuf = device.createBuffer({
+    size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  const computePipeline = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module: device.createShaderModule({ code: COMPUTE_WGSL }), entryPoint: 'cs' },
+  });
+  const blitModule = device.createShaderModule({ code: BLIT_WGSL });
+  const blitPipeline = device.createRenderPipeline({
+    layout: 'auto',
+    vertex:   { module: blitModule, entryPoint: 'vs' },
+    fragment: { module: blitModule, entryPoint: 'fs', targets: [{ format: canvasFormat }] },
+    primitive: { topology: 'triangle-list' },
+  });
+
+  // Node buffer + compute bind group are rebuilt together whenever a new
+  // octree is loaded (drag-and-drop) or the storage texture is resized.
+  let nodeBuf = null, storageTex = null, computeBind = null, blitBind = null;
+
+  function uploadNodes(u32) {
+    if (u32.byteLength > device.limits.maxStorageBufferBindingSize)
+      throw new Error('octree too large for this GPU\'s storage buffer limit');
+    if (nodeBuf) nodeBuf.destroy();
+    nodeBuf = device.createBuffer({
+      size: u32.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(nodeBuf, 0, u32);
+    nodesU32 = u32;
+    rebuildBindGroups();
+  }
+
+  function rebuildBindGroups() {
+    if (!nodeBuf || !storageTex) return;
+    computeBind = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: uniformBuf } },
+        { binding: 1, resource: { buffer: nodeBuf } },
+        { binding: 2, resource: storageTex.createView() },
+      ],
+    });
+    blitBind = device.createBindGroup({
+      layout: blitPipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: storageTex.createView() }],
+    });
+  }
+
+  // The compute pass writes into this texture; the render pass reads it.
+  // RENDER_SCALE < 1 trades sharpness for speed on weak GPUs (GI is ~N+2
+  // full traversals per pixel).
+  const RENDER_SCALE = 1.0;
+  let texW = 0, texH = 0;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * RENDER_SCALE;
+    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    const hgt = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if (w === texW && hgt === texH) return;
+    texW = w; texH = hgt;
+    canvas.width = w; canvas.height = hgt;
+    if (storageTex) storageTex.destroy();
+    storageTex = device.createTexture({
+      size: { width: w, height: hgt },
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    rebuildBindGroups();
+  }
+  window.addEventListener('resize', resize);
+
+  uploadNodes(nodesU32);
+  resize();
+
+  // --- 4. Orbital camera: drag rotates (yaw/pitch), wheel zooms.
+  let yaw = 0.7, pitch = 0.42, dist = 3.4;
+  let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    yaw   -= (e.clientX - lastX) * 0.005;
+    pitch += (e.clientY - lastY) * 0.005;
+    pitch  = Math.max(-1.5, Math.min(1.5, pitch));   // never flip over the pole
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  canvas.addEventListener('pointerup',     () => { dragging = false; });
+  canvas.addEventListener('pointercancel', () => { dragging = false; });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    dist = Math.max(0.4, Math.min(20, dist * Math.exp(e.deltaY * 0.0012)));
+  }, { passive: false });
+  // Two-finger pinch zoom for phones.
+  canvas.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2) { pinchDist = 0; return; }
+    e.preventDefault();
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
+                         e.touches[0].clientY - e.touches[1].clientY);
+    if (pinchDist > 0) dist = Math.max(0.4, Math.min(20, dist * pinchDist / d));
+    pinchDist = d;
+  }, { passive: false });
+  canvas.addEventListener('touchend', () => { pinchDist = 0; });
+
+  // --- 5. Drag-and-drop a baked .vox from vox_bake.py.
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    try {
+      uploadNodes(parseVox(await f.arrayBuffer()));
+      console.log('[IVE] loaded dropped', f.name);
+    } catch (err) {
+      fatal('failed to load ' + f.name + ': ' + err.message);
+      setTimeout(() => { fatalEl.style.display = 'none'; }, 4000);
+    }
+  });
+
+  // --- 6. Uniforms + main loop.
+  const LIGHT = (() => {
+    const v = [0.55, 0.75, 0.35], l = Math.hypot(v[0], v[1], v[2]);
+    return v.map((c) => c / l);
+  })();
+  const FOV_Y = 60 * Math.PI / 180;
+  const ubData = new ArrayBuffer(80);
+  const ubF32 = new Float32Array(ubData);
+  const ubU32 = new Uint32Array(ubData);
+
+  let frame = 0, fpsFrames = 0, fpsT0 = performance.now();
+
+  function writeUniforms() {
+    // Spherical orbit around the octree center (origin).
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cy = Math.cos(yaw),   sy = Math.sin(yaw);
+    const pos = [dist * cp * sy, dist * sp, dist * cp * cy];
+    // Look-at basis: fwd toward origin, right/up orthonormalized against +Y.
+    let fwd = [-pos[0], -pos[1], -pos[2]];
+    const fl = Math.hypot(fwd[0], fwd[1], fwd[2]);
+    fwd = fwd.map((c) => c / fl);
+    let right = [fwd[2], 0, -fwd[0]];                       // cross(fwd, +Y), unrolled
+    const rl = Math.hypot(right[0], right[1], right[2]) || 1;
+    right = right.map((c) => c / rl);
+    const up = [                                             // cross(right, fwd)
+      right[1] * fwd[2] - right[2] * fwd[1],
+      right[2] * fwd[0] - right[0] * fwd[2],
+      right[0] * fwd[1] - right[1] * fwd[0],
+    ];
+    ubF32.set(pos, 0);   ubF32[3]  = Math.tan(FOV_Y / 2);
+    ubF32.set(right, 4); ubF32[7]  = 0;
+    ubF32.set(up, 8);    ubU32[11] = frame >>> 0;
+    ubF32.set(fwd, 12);  ubU32[15] = parseInt(giSelect.value, 10) >>> 0;
+    ubF32.set(LIGHT, 16);
+    device.queue.writeBuffer(uniformBuf, 0, ubData);
+  }
+
+  function tick() {
+    resize();          // cheap no-op unless the canvas actually changed size
+    writeUniforms();
+
+    const enc = device.createCommandEncoder();
+    const cpass = enc.beginComputePass();
+    cpass.setPipeline(computePipeline);
+    cpass.setBindGroup(0, computeBind);
+    cpass.dispatchWorkgroups(Math.ceil(texW / 8), Math.ceil(texH / 8));
+    cpass.end();
+
+    const rpass = enc.beginRenderPass({
+      colorAttachments: [{
+        view: context.getCurrentTexture().createView(),
+        loadOp: 'clear', clearValue: { r: 0, g: 0, b: 0, a: 1 }, storeOp: 'store',
+      }],
+    });
+    rpass.setPipeline(blitPipeline);
+    rpass.setBindGroup(0, blitBind);
+    rpass.draw(3);
+    rpass.end();
+    device.queue.submit([enc.finish()]);
+
+    frame++; fpsFrames++;
+    const now = performance.now();
+    if (now - fpsT0 > 1000) {
+      statsEl.textContent =
+        `${nodesU32.length / 2} nodes · ${texW}x${texH} · ` +
+        `${Math.round(fpsFrames * 1000 / (now - fpsT0))} fps`;
+      fpsFrames = 0; fpsT0 = now;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+main().catch((err) => fatal('init failed: ' + err.message));
+</script>
+</body>
+</html>
