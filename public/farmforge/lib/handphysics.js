@@ -34,6 +34,9 @@
     if (typeof document === 'undefined' || !THREE || !scene) return null;
 
     var flying = [];   // { obj, vel(Vector3), id, rest, r, rest_ticks, syncAcc }
+    var cfg = { gravity: G, bounce: 0.45 };   // live-tunable (VR panel)
+    function setCfg(o) { if (!o) return; if (o.gravity != null) cfg.gravity = +o.gravity; if (o.bounce != null) cfg.bounce = Math.max(0, Math.min(0.95, +o.bounce)); }
+    function getCfg() { return { gravity: cfg.gravity, bounce: cfg.bounce }; }
     function whoosh() { if (chime && chime.tone) { chime.tone(520, 0, 0.12, 'sawtooth', 0.05); chime.tone(300, 0.06, 0.14, 'sawtooth', 0.04); } }
     function thud() { if (chime && chime.tone) chime.tone(90, 0, 0.11, 'sine', 0.09); }
 
@@ -42,7 +45,7 @@
       var v = new THREE.Vector3(vel[0] || 0, vel[1] || 0, vel[2] || 0);
       // clamp absurd velocities (tracking glitches) so nothing rockets to infinity
       if (speedOf(v) > 12) v.multiplyScalar(12 / speedOf(v));
-      flying.push({ obj: obj, vel: v, id: id || null, rest: 0.45, r: 0.2, rests: 0, syncAcc: 0 });
+      flying.push({ obj: obj, vel: v, id: id || null, rest: cfg.bounce, r: 0.2, rests: 0, syncAcc: 0 });
       whoosh();
     }
 
@@ -50,7 +53,7 @@
       dt = Math.min(dt || 0.016, 0.05);   // clamp big frame gaps (no tunneling)
       for (var i = flying.length - 1; i >= 0; i--) {
         var f = flying[i], p = f.obj.position;
-        integrate(p, f.vel, dt);
+        integrate(p, f.vel, dt, cfg.gravity);
         if (floorBounce(p, f.vel, floorY, f.rest)) { if (Math.abs(f.vel.y) > 0.6) thud(); }
         // cheap pairwise collision between thrown objects (few at a time)
         for (var j = i - 1; j >= 0; j--) { var g2 = flying[j], dp = p.clone().sub(g2.obj.position), d = dp.length(), min = f.r + g2.r;
@@ -63,7 +66,7 @@
       }
     }
 
-    return { throwObj: throwObj, update: update, count: function () { return flying.length; } };
+    return { throwObj: throwObj, update: update, count: function () { return flying.length; }, setCfg: setCfg, getCfg: getCfg };
   }
 
   var API = { mount: mount, integrate: integrate, floorBounce: floorBounce, speedOf: speedOf };
