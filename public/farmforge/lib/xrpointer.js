@@ -91,8 +91,13 @@
 
     var raycaster = new THREE.Raycaster(); raycaster.far = maxDist;
     var tmpM = new THREE.Matrix4(), tipV = new THREE.Vector3(), worldV = new THREE.Vector3();
-    var pointers = [];                      // per-source { ctrl, laser, reticle, hover }
+    var pointers = [];                      // per-source { ctrl, laser, reticle, hover, pickTarget }
     var POKE_CM = opts.pokeCm || 4;
+    // "pick" = laser-select ANY object in a group (not just registered UI). setPick(getObjects, onPick)
+    // → in VR the laser also targets scene objects and fires onPick(hitObject) on select. Flatscreen
+    // pick is opt-in (pickFlat) so it never fights a scape's own mouse-select.
+    var pickGet = null, pickCb = null, pickFlat = false;
+    function setPick(getObjs, cb, flat) { pickGet = getObjs || null; pickCb = cb || null; pickFlat = !!flat; }
     // the tip to poke with: the index fingertip (hands) or the controller position
     function getTip(i) {
       try { var h = renderer.xr.getHand && renderer.xr.getHand(i); if (h && h.joints) { var j = h.joints['index-finger-tip']; if (j && j.getWorldPosition) { j.getWorldPosition(tipV); if (tipV.lengthSq() > 1e-6) return tipV; } } } catch (e) {}
@@ -116,11 +121,12 @@
         var ctrl = renderer.xr.getController(i);   // target-ray space (controller trigger AND hand pinch)
         var laser = makeLaser(); laser.scale.z = maxDist; ctrl.add(laser);
         var reticle = makeReticle();
-        var p = { ctrl: ctrl, laser: laser, reticle: reticle, hover: null };
+        var p = { ctrl: ctrl, laser: laser, reticle: reticle, hover: null, pickTarget: null };
         pointers.push(p);
-        ctrl.addEventListener('select', function () {           // trigger OR pinch → click hovered
-          if (!enabled || !p.hover) return;
-          try { if (p.hover.onSelect) p.hover.onSelect(p.hover.mesh); } catch (e) {}
+        ctrl.addEventListener('select', function () {           // trigger OR pinch → click hovered UI, else pick a scene object
+          if (!enabled) return;
+          if (p.hover) { try { if (p.hover.onSelect) p.hover.onSelect(p.hover.mesh); } catch (e) {} }
+          else if (p.pickTarget && pickCb) { try { pickCb(p.pickTarget); } catch (e) {} pulse(pointers.indexOf(p)); }
         });
       })(i);
     }
@@ -161,6 +167,9 @@
       if (found && found.entry && found.entry.onSelect) {
         try { found.entry.onSelect(found.entry.mesh); } catch (e) {}
         ev.preventDefault();   // only swallow the event when it actually hit a registered target (orbit/select unaffected otherwise)
+      } else if (pickFlat && pickGet && pickCb) {   // opt-in flatscreen object pick (off by default so it can't fight a scape's own mouse-select)
+        var cam = camGet();
+        if (cam) { raycaster.setFromCamera(fsNdc, cam); var ph = raycaster.intersectObjects(pickGet() || [], true); if (ph.length) { try { pickCb(ph[0].object); } catch (e) {} } }
       }
     }
     if (flatOn) {
@@ -206,10 +215,15 @@
         var newHover = found ? found.entry : null;
         if (p.hover && p.hover !== newHover) setHover(p.hover, false);
         if (newHover) { setHover(newHover, true); vrLabel = labelOf(newHover.mesh); }
-        p.hover = newHover;
-        var d = found ? found.hit.distance : maxDist;
+        p.hover = newHover; p.pickTarget = null;
+        var d = maxDist, hitPoint = found ? found.hit.point : null;
+        if (found) { d = found.hit.distance; }
+        else if (pickGet) {                                     // no UI under the laser → target a scene object
+          var ph = raycaster.intersectObjects(pickGet() || [], true);
+          if (ph.length) { p.pickTarget = ph[0].object; d = ph[0].distance; hitPoint = ph[0].point; if (vrLabel == null) vrLabel = labelOf(p.pickTarget); }
+        }
         p.laser.scale.z = laserLen(d, maxDist);
-        if (found) { p.reticle.visible = true; p.reticle.position.copy(found.hit.point); var cam = camGet(); if (cam) p.reticle.lookAt(cam.getWorldPosition(new THREE.Vector3())); }
+        if (hitPoint) { p.reticle.visible = true; p.reticle.position.copy(hitPoint); var cam = camGet(); if (cam) p.reticle.lookAt(cam.getWorldPosition(new THREE.Vector3())); }
         else p.reticle.visible = false;
 
         // near/poke: press a registered mesh when the tip comes within POKE_CM of it
@@ -263,7 +277,7 @@
       entries = []; regMap = {};
     }
 
-    return { register: register, unregister: unregister, update: update, setEnabled: setEnabled, setHUD: setHUD, dispose: dispose, firstRegistered: firstRegistered, laserLen: laserLen };
+    return { register: register, unregister: unregister, setPick: setPick, update: update, setEnabled: setEnabled, setHUD: setHUD, dispose: dispose, firstRegistered: firstRegistered, laserLen: laserLen };
   }
 
   var API = { mount: mount, firstRegistered: firstRegistered, laserLen: laserLen, pokeState: pokeState, inputMode: inputMode, ndcFromEvent: ndcFromEvent, isTap: isTap };
