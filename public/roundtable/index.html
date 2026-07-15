@@ -109,6 +109,7 @@
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
+<script src="/farmforge/lib/vrguide.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
 <script src="/farmforge/lib/audiocheck.js?v=2"></script>
 <script src="/farmforge/lib/facecam.js?v=3"></script>
@@ -434,6 +435,7 @@
         // plan 52 S1: shared real-time terminal — host broadcasts /devterm buffer, all peers render it in 3D
         if(window.SharedTerm)sharedterm=SharedTerm.mount(THREE,{scene:scene,pointer:xrpointer,camera:function(){return camera;},renderer:renderer,name:MYNAME,toast:toast,send:function(od){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildObjectSync('update',od)));},sourceTerm:function(){try{return liveterm&&liveterm.iframe&&liveterm.iframe.contentWindow&&liveterm.iframe.contentWindow.term;}catch(e){return null;}}});
         xrpointer.register(menuOrb,{onSelect:function(){if(xrmenu)xrmenu.toggle();else if(wristpalette)wristpalette.toggle();},onHover:function(on){menuOrb.material.emissiveIntensity=on?1.5:0.7;menuOrb.scale.setScalar(on?1.25:1);}}); }
+      if(window.VRGuide)VRGuide.mount({renderer:renderer,toast:toast,tools:{laser:true,select:true,menu:true,move:true}});   // VR control legend + slop-check (roundtable has the full toolset)
       if(window.Guides)guides=Guides.mount(THREE,{scene:scene,camera:camera,scape:SCAPE,toast:toast});
       if(window.Emotes)emotes=Emotes.mount(THREE,{scene:scene,getCamPos:function(){return camera.getWorldPosition(new THREE.Vector3());},toast:toast,send:function(id){if(ws&&ws.readyState===1)ws.send(JSON.stringify(Net.buildEmote(id)));}});
       if(window.Percy)Percy.mount(THREE,{scene:scene,camera:camera,domElement:$('c'),scape:SCAPE,toast:toast});
