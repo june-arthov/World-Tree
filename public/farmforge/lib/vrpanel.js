@@ -111,6 +111,13 @@
     panel.appendChild(mirRow);
     panel.appendChild(row('🔒 Lock to editor view', toggle(function () { return CFG.mirror === true; }, function (v) { CFG.mirror = v; onMirror('follow', v); })));
 
+    // ── TOOLS — bring web panels into VR (the devterm terminal, etc.) ──
+    panel.appendChild(header('Tools'));
+    var toolsRow = el('div', 'margin:3px 0');
+    toolsRow.appendChild(btn('🖥 Open Devterm', function () { if (root.VRScreen) root.VRScreen.toggle('/devterm/', '🖥 Devterm', { w: 840, h: 540 }); else toast('screen unavailable'); }));
+    panel.appendChild(toolsRow);
+    panel.appendChild(el('div', 'color:' + SUB + ';font-size:10.5px;margin-top:2px', 'a movable window — grab its bar to place it. (your own authed session)'));
+
     // ── CONTROLS (bindings legend) ──
     panel.appendChild(header('Controls'));
     panel.appendChild(el('div', 'color:' + SUB + ';font-size:11.5px;line-height:1.7',
