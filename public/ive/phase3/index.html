@@ -1,0 +1,309 @@
+<!doctype html>
+<!--
+  IVE Phase 3 — Hybrid Geometry + Neural Materials (WebGPU, zero dependencies)
+  ============================================================================
+  One scene, two kinds of matter, ONE traversal — the combination no commercial engine ships:
+
+  • SOLID voxels with NEURAL MATERIALS — every solid voxel carries a tiny latent code; a shared
+    4×16-neuron MLP (weights stored ONCE in a global buffer — the "latent atlas": millions of voxels
+    cost bytes each) maps [latent + viewDir + lightDir] → [albedo, roughness, metallic] PER PIXEL,
+    so the brick wall glints differently as you orbit (view-dependent BRDF, not a flat color).
+
+  • GAUSSIAN-SPLAT leaves — fuzzy matter (the tree's foliage) lives in the same acceleration
+    structure. When a ray crosses a splat cell it doesn't march: it evaluates the CLOSED-FORM
+    integral of the Gaussian along the ray (one exp + one sqrt — the fable upgrade; verified to
+    2e-14 against numeric integration in check_hybrid.node.js) and blends front-to-back, so leaves
+    are soft, light passes through, and the solid trunk shows behind them.
+
+  All math is CPU-mirrored + proven in check_hybrid.node.js (ALL-CHECKS-OK). train_material.py can
+  bake a genuinely trained weight file; without one the demo ships deterministic seeded weights
+  (same layout, byte-identical loader path).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IVE Phase 3 — Hybrid Geometry + Neural Materials</title>
+<style>
+  html,body{margin:0;height:100%;background:#05070a;color:#cfe9ff;font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+  #c{display:block;width:100vw;height:100vh;touch-action:none}
+  #hud{position:fixed;left:10px;top:10px;background:rgba(8,14,26,.8);border:1px solid #21406a;border-radius:8px;padding:8px 11px;white-space:pre;pointer-events:none;font-variant-numeric:tabular-nums}
+  #msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;background:#05070a}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">initializing…</div>
+<div id="msg"><div><h2>WebGPU required</h2><p>Open in Chrome/Edge 113+ or Safari 18+ with a GPU.</p></div></div>
+<script type="module">
+'use strict';
+
+// ═══ world constants (mirror check_hybrid.node.js) ═══
+const WORLD = 64;                    // voxel grid per axis
+const CELL = 8, CG = WORLD / CELL;   // splat acceleration cells (8³ voxels each, 8³ cells)
+const MAX_SPLATS_PER_CELL = 12;
+const MLP_SIZES = [[16,14],[16,16],[16,16],[5,16]];
+const MLP_LEN = 869;
+
+// ═══ scene: a small brick BUILDING (solid + neural material) beside a TREE (solid trunk + gaussian foliage) ═══
+// solid voxels: occupancy bitset + a material-FAMILY nibble per voxel (latent atlas: family → 8-float latent)
+const occ = new Uint32Array((WORLD*WORLD*WORLD)/32);
+const fam = new Uint8Array(WORLD*WORLD*WORLD);       // 0 none · 1 brick · 2 ground · 3 wood · 4 roof
+function setV(x,y,z,f){ if(x<0||y<0||z<0||x>=WORLD||y>=WORLD||z>=WORLD)return; const b=x+y*WORLD+z*WORLD*WORLD; occ[b>>>5]|=(1<<(b&31)); fam[b]=f; }
+// ground slab
+for(let z=0;z<WORLD;z++)for(let x=0;x<WORLD;x++)for(let y=0;y<4;y++) setV(x,y,z,2);
+// building 18×14×12 at (8..26, 4..18, 20..32) with window holes + roof
+for(let z=20;z<32;z++)for(let x=8;x<26;x++)for(let y=4;y<18;y++){
+  const shell = (x===8||x===25||z===20||z===31||y===17);
+  if(!shell) continue;
+  const win = (y>=8&&y<=11) && (((x-10)%5)<2) && (z===20||z===31) && x>9&&x<24;
+  const winZ = (y>=8&&y<=11) && (((z-22)%5)<2) && (x===8||x===25) && z>21&&z<30;
+  if(win||winZ) continue;
+  setV(x,y,z, y===17?4:1);
+}
+// tree trunk at (44, 4..16, 26)
+for(let y=4;y<16;y++)for(let dx=0;dx<2;dx++)for(let dz=0;dz<2;dz++) setV(44+dx,y,26+dz,3);
+
+// gaussian foliage: ~220 anisotropic splats in a canopy blob above the trunk
+// splat = [mu(3), invDiag(3) (axis-aligned inverse variances), color(3), amp] = 10 floats
+let s=1234; const rnd=()=>{ s=(s*1664525+1013904223)>>>0; return s/4294967296; };
+const SPLATS=[];
+for(let i=0;i<220;i++){
+  const th=rnd()*Math.PI*2, ph=Math.acos(rnd()*2-1), r=Math.pow(rnd(),0.4)*7;
+  const mu=[45+Math.sin(ph)*Math.cos(th)*r, 19+Math.cos(ph)*r*0.75, 27+Math.sin(ph)*Math.sin(th)*r];
+  const sx=0.6+rnd()*1.2, sy=0.4+rnd()*0.8, sz=0.6+rnd()*1.2;      // anisotropic leaf clumps
+  const g=0.35+rnd()*0.4;
+  SPLATS.push([mu[0],mu[1],mu[2], 1/(sx*sx),1/(sy*sy),1/(sz*sz), 0.12+rnd()*0.1, 0.45+g*0.3, 0.10+rnd()*0.08, 0.55+rnd()*0.5]);
+}
+// bin splats into cells (a splat registers in every cell within ~2σ of its center)
+const cellLists = new Int32Array(CG*CG*CG*MAX_SPLATS_PER_CELL).fill(-1);
+const cellCount = new Uint8Array(CG*CG*CG);
+for(let i=0;i<SPLATS.length;i++){
+  const sp=SPLATS[i]; const rad=[2/Math.sqrt(sp[3]),2/Math.sqrt(sp[4]),2/Math.sqrt(sp[5])];
+  const lo=[0,1,2].map(a=>Math.max(0,Math.floor((sp[a]-rad[a])/CELL))), hi=[0,1,2].map(a=>Math.min(CG-1,Math.floor((sp[a]+rad[a])/CELL)));
+  for(let cz=lo[2];cz<=hi[2];cz++)for(let cy=lo[1];cy<=hi[1];cy++)for(let cx=lo[0];cx<=hi[0];cx++){
+    const ci=cx+cy*CG+cz*CG*CG; if(cellCount[ci]<MAX_SPLATS_PER_CELL){ cellLists[ci*MAX_SPLATS_PER_CELL+cellCount[ci]]=i; cellCount[ci]++; }
+  }
+}
+
+// material latent atlas: family → 8 floats (hand-tuned "genres"; a trained net shapes their meaning)
+const LATENTS = new Float32Array([
+  0,0,0,0, 0,0,0,0,
+  0.9,-0.3,0.2,0.7, -0.5,0.1,0.8,-0.2,     // 1 brick — warm, roughness varies with view
+  -0.4,0.6,-0.7,0.1, 0.3,-0.8,0.2,0.5,     // 2 ground
+  0.2,0.9,0.4,-0.6, 0.7,0.3,-0.1,0.8,      // 3 wood
+  -0.8,-0.2,0.6,0.3, -0.4,0.7,0.5,-0.9,    // 4 roof — metal-ish glint
+]);
+
+// MLP weights: try the trained file, else deterministic seeded (same layout — check_hybrid.node.js)
+async function loadWeights(){
+  try{ const r=await fetch('material_mlp.bin'); if(r.ok){ const b=await r.arrayBuffer(); if(b.byteLength===MLP_LEN*4) return new Float32Array(b); } }catch(e){}
+  let q=1234>>>0; const rr=()=>{ q=(q*1664525+1013904223)>>>0; return (q/4294967296)*2-1; };
+  const w=new Float32Array(MLP_LEN); for(let i=0;i<MLP_LEN;i++)w[i]=rr()*0.5; return w;
+}
+
+// ═══ WGSL ═══
+const WGSL = /* wgsl */`
+struct U { camPos:vec3f, world:f32, camFwd:vec3f, cell:f32, camRight:vec3f, cg:f32, camUp:vec3f, t:f32, res:vec2f, tanHalfFov:f32, _p:f32 };
+@group(0) @binding(0) var<uniform> u : U;
+@group(0) @binding(1) var<storage,read> occ : array<u32>;          // WORLD³ occupancy bits
+@group(0) @binding(2) var<storage,read> fam : array<u32>;          // packed 4 families/byte→u32 (1/voxel byte packed)
+@group(0) @binding(3) var<storage,read> latents : array<f32>;      // family → 8 f32
+@group(0) @binding(4) var<storage,read> mlp : array<f32>;          // 869 shared weights (the latent atlas net)
+@group(0) @binding(5) var<storage,read> splats : array<f32>;       // 10 f32 per splat
+@group(0) @binding(6) var<storage,read> cells : array<i32>;        // CG³ × K splat indices (-1 empty)
+@group(0) @binding(7) var out : texture_storage_2d<rgba8unorm, write>;
+
+fn vox(v:vec3i)->bool{ if(any(v<vec3i(0))||any(v>=vec3i(i32(u.world)))){return false;} let b=u32(v.x)+u32(v.y)*u32(u.world)+u32(v.z)*u32(u.world)*u32(u.world); return ((occ[b>>5u]>>(b&31u))&1u)==1u; }
+fn famOf(v:vec3i)->u32{ let b=u32(v.x)+u32(v.y)*u32(u.world)+u32(v.z)*u32(u.world)*u32(u.world); return (fam[b>>2u]>>((b&3u)*8u))&0xffu; }
+
+// ── the shared-weight MLP, evaluated inline per solid hit. Layers unrolled as loops over the ONE
+//    flat weight buffer — every voxel shares the network; only its 8-float latent differs. ──
+fn mlpEval(latent0:u32, view:vec3f, light:vec3f)->array<f32,5>{
+  var act:array<f32,16>;
+  var tmp:array<f32,16>;
+  // L1: 14 → 16
+  var off=0u;
+  for(var o=0u;o<16u;o++){ var s2=0.0;
+    for(var i=0u;i<8u;i++){ s2+=mlp[off+o*14u+i]*latents[latent0+i]; }
+    s2+=mlp[off+o*14u+8u]*view.x + mlp[off+o*14u+9u]*view.y + mlp[off+o*14u+10u]*view.z;
+    s2+=mlp[off+o*14u+11u]*light.x + mlp[off+o*14u+12u]*light.y + mlp[off+o*14u+13u]*light.z;
+    s2+=mlp[off+16u*14u+o]; act[o]=max(0.0,s2); }
+  off+=16u*14u+16u;
+  // L2, L3: 16 → 16
+  for(var L=0u;L<2u;L++){
+    for(var o=0u;o<16u;o++){ var s3=0.0; for(var i=0u;i<16u;i++){ s3+=mlp[off+o*16u+i]*act[i]; } s3+=mlp[off+16u*16u+o]; tmp[o]=max(0.0,s3); }
+    for(var i=0u;i<16u;i++){ act[i]=tmp[i]; }
+    off+=16u*16u+16u;
+  }
+  // L4: 16 → 5, sigmoid
+  var outv:array<f32,5>;
+  for(var o=0u;o<5u;o++){ var s4=0.0; for(var i=0u;i<16u;i++){ s4+=mlp[off+o*16u+i]*act[i]; } s4+=mlp[off+5u*16u+o]; outv[o]=1.0/(1.0+exp(-s4)); }
+  return outv;
+}
+
+// ── closed-form ray–Gaussian (axis-aligned inverse variances) — verified vs numeric to 2e-14 ──
+fn rayGauss(o:vec3f, d:vec3f, mu:vec3f, iv:vec3f, amp:f32)->f32{
+  let rel=o-mu;
+  let a=dot(d*d,iv); let b=2.0*dot(d*rel,iv); let c=dot(rel*rel,iv);
+  if(a<1e-9){ return 0.0; }
+  return amp*sqrt(6.2831853/a)*exp(-0.5*(c-(b*b)/(4.0*a)));
+}
+
+struct Hit { t:f32, v:vec3i, n:vec3f, hit:bool };
+
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) gid:vec3u){
+  let dim=vec2u(u.res);
+  if(gid.x>=dim.x||gid.y>=dim.y){ return; }
+  let ndc=(vec2f(gid.xy)+0.5)/u.res*2.0-1.0;
+  let aspect=u.res.x/u.res.y;
+  let rd=normalize(u.camFwd + u.camRight*(ndc.x*aspect*u.tanHalfFov) + u.camUp*(-ndc.y*u.tanHalfFov));
+  let ro=u.camPos;
+  let sun=normalize(vec3f(0.55,0.8,0.3));
+
+  // ── ONE walk: voxel DDA carrying gaussian transmittance. Each new CELL blends its splats
+  //    analytically (front-to-back); the first SOLID voxel shades via the neural MLP and ends. ──
+  var color=vec3f(0.0); var T=1.0;
+  // box entry
+  let inv=1.0/rd; let t0v=(vec3f(0.0)-ro)*inv; let t1v=(vec3f(u.world)-ro)*inv;
+  let tmin=min(t0v,t1v); let tmax=max(t0v,t1v);
+  var tent=max(max(tmin.x,tmin.y),tmin.z); let tex=min(min(tmax.x,tmax.y),tmax.z);
+  let sky=mix(vec3f(0.03,0.04,0.07),vec3f(0.16,0.24,0.45),0.5*(rd.y+1.0));
+  if(tent>tex||tex<0.0){ textureStore(out,vec2i(gid.xy),vec4f(sky,1.0)); return; }
+  tent=max(tent,0.0);
+  var v=clamp(vec3i(floor(ro+rd*tent)),vec3i(0),vec3i(i32(u.world)-1));
+  let stp=vec3i(select(-1,1,rd.x>0.0),select(-1,1,rd.y>0.0),select(-1,1,rd.z>0.0));
+  let stpf=vec3f(stp);
+  var tMax=(vec3f(v)+max(stpf,vec3f(0.0))-ro)*inv;
+  let tD=abs(inv);
+  var nAxis=0;
+  var lastCell=vec3i(-1);
+  var solidHit=false; var hv=vec3i(0); var hn=vec3f(0.0); var ht=tent;
+
+  for(var i=0;i<${WORLD*3};i++){
+    if(any(v<vec3i(0))||any(v>=vec3i(i32(u.world)))){ break; }
+    // new splat cell? blend its gaussians once (closed form — no marching)
+    let cc=v/i32(u.cell);
+    if(any(cc!=lastCell)){
+      lastCell=cc;
+      let ci=(u32(cc.x)+u32(cc.y)*u32(u.cg)+u32(cc.z)*u32(u.cg)*u32(u.cg))*${MAX_SPLATS_PER_CELL}u;
+      for(var k=0u;k<${MAX_SPLATS_PER_CELL}u;k++){
+        let si=cells[ci+k]; if(si<0){ break; }
+        let b0=u32(si)*10u;
+        let mu=vec3f(splats[b0],splats[b0+1u],splats[b0+2u]);
+        let iv=vec3f(splats[b0+3u],splats[b0+4u],splats[b0+5u]);
+        let scol=vec3f(splats[b0+6u],splats[b0+7u],splats[b0+8u]);
+        let a=clamp(rayGauss(ro,rd,mu,iv,splats[b0+9u]),0.0,0.95);
+        if(a>0.003){
+          let lit=scol*(0.45+0.55*max(dot(normalize(ro-mu),sun),0.0));
+          color+=lit*a*T; T*=(1.0-a);
+          if(T<0.02){ break; }
+        }
+      }
+      if(T<0.02){ break; }
+    }
+    if(vox(v)){ solidHit=true; hv=v; ht=max(tent, min(min(tMax.x,tMax.y),tMax.z)-0.0001);
+      var n=vec3f(0.0); if(nAxis==0){n.x=-stpf.x;}else if(nAxis==1){n.y=-stpf.y;}else{n.z=-stpf.z;} hn=n; break; }
+    if(tMax.x<tMax.y&&tMax.x<tMax.z){ v.x+=stp.x; tMax.x+=tD.x; nAxis=0; }
+    else if(tMax.y<tMax.z){ v.y+=stp.y; tMax.y+=tD.y; nAxis=1; }
+    else { v.z+=stp.z; tMax.z+=tD.z; nAxis=2; }
+  }
+
+  if(solidHit && T>0.0){
+    // neural material: shared MLP on this voxel's family latent + THIS view + light direction
+    let f=famOf(hv);
+    let m=mlpEval(f*8u, -rd, sun);
+    let albedo=vec3f(m[0],m[1],m[2]); let rough=m[3]; let metal=m[4];
+    let diff=max(dot(hn,sun),0.0);
+    let h=normalize(sun-rd);
+    let spec=pow(max(dot(hn,h),0.0), mix(64.0,4.0,rough)) * mix(0.4,1.2,metal);
+    let lit=albedo*(0.22+0.78*diff)+vec3f(spec)*(1.0-rough*0.7);
+    color+=lit*T; T=0.0;
+  }
+  color+=sky*T;
+  textureStore(out,vec2i(gid.xy),vec4f(color,1.0));
+}`;
+
+const BLIT = /* wgsl */`
+@group(0) @binding(0) var src : texture_2d<f32>;
+@group(0) @binding(1) var samp : sampler;
+struct VO { @builtin(position) pos:vec4f, @location(0) uv:vec2f };
+@vertex fn vs(@builtin(vertex_index) i:u32)->VO{ var p=array(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3)); var o:VO; o.pos=vec4f(p[i],0,1); o.uv=(p[i]*vec2f(0.5,-0.5)+0.5); return o; }
+@fragment fn fs(v:VO)->@location(0) vec4f{ return textureSampleLevel(src,samp,v.uv,0.0); }`;
+
+// ═══ boot ═══
+const hud=document.getElementById('hud'), canvas=document.getElementById('c');
+(async function(){
+  if(!navigator.gpu){ document.getElementById('msg').style.display='flex'; hud.style.display='none'; return; }
+  const adapter=await navigator.gpu.requestAdapter();
+  if(!adapter){ document.getElementById('msg').style.display='flex'; hud.style.display='none'; return; }
+  const device=await adapter.requestDevice();
+  const ctx=canvas.getContext('webgpu');
+  const format=navigator.gpu.getPreferredCanvasFormat();
+
+  // pack fam bytes → u32
+  const famPacked=new Uint32Array(Math.ceil(fam.length/4));
+  for(let i=0;i<fam.length;i++) famPacked[i>>2]|=(fam[i]&0xff)<<((i&3)*8);
+  const weights=await loadWeights();
+
+  const mk=(arr,usage)=>{ const b=device.createBuffer({size:Math.max(16,arr.byteLength),usage:usage|GPUBufferUsage.COPY_DST}); device.queue.writeBuffer(b,0,arr); return b; };
+  const S=GPUBufferUsage.STORAGE;
+  const occB=mk(occ,S), famB=mk(famPacked,S), latB=mk(LATENTS,S), mlpB=mk(weights,S);
+  const splatB=mk(new Float32Array(SPLATS.flat()),S), cellB=mk(cellLists,S);
+  const uniB=device.createBuffer({size:96,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+
+  const cMod=device.createShaderModule({code:WGSL});
+  const cPipe=device.createComputePipeline({layout:'auto',compute:{module:cMod,entryPoint:'main'}});
+  const bMod=device.createShaderModule({code:BLIT});
+  const bPipe=device.createRenderPipeline({layout:'auto',vertex:{module:bMod,entryPoint:'vs'},fragment:{module:bMod,entryPoint:'fs',targets:[{format}]},primitive:{topology:'triangle-list'}});
+  const sampler=device.createSampler({magFilter:'linear',minFilter:'linear'});
+
+  let W=0,H=0,outTex=null,cBind=null,bBind=null;
+  function resize(){
+    const dpr=Math.min(devicePixelRatio||1,1.5);
+    W=Math.max(1,Math.floor(canvas.clientWidth*dpr)); H=Math.max(1,Math.floor(canvas.clientHeight*dpr));
+    canvas.width=W; canvas.height=H; ctx.configure({device,format,alphaMode:'opaque'});
+    if(outTex)outTex.destroy();
+    outTex=device.createTexture({size:[W,H],format:'rgba8unorm',usage:GPUTextureUsage.STORAGE_BINDING|GPUTextureUsage.TEXTURE_BINDING});
+    const ov=outTex.createView();
+    cBind=device.createBindGroup({layout:cPipe.getBindGroupLayout(0),entries:[
+      {binding:0,resource:{buffer:uniB}},{binding:1,resource:{buffer:occB}},{binding:2,resource:{buffer:famB}},
+      {binding:3,resource:{buffer:latB}},{binding:4,resource:{buffer:mlpB}},{binding:5,resource:{buffer:splatB}},
+      {binding:6,resource:{buffer:cellB}},{binding:7,resource:ov}]});
+    bBind=device.createBindGroup({layout:bPipe.getBindGroupLayout(0),entries:[{binding:0,resource:ov},{binding:1,resource:sampler}]});
+  }
+  resize(); addEventListener('resize',resize);
+
+  let yaw=0.8,pitch=0.3,radius=70,frame=0,last=performance.now(),fps=0;
+  const target=[30,12,27];
+  let drag=false,lx=0,ly=0;
+  canvas.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointerup',()=>drag=false);
+  canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw-=(e.clientX-lx)*0.006;pitch=Math.max(-1.3,Math.min(1.4,pitch+(e.clientY-ly)*0.006));lx=e.clientX;ly=e.clientY;});
+  canvas.addEventListener('wheel',e=>{radius=Math.max(15,Math.min(160,radius+Math.sign(e.deltaY)*6));e.preventDefault();},{passive:false});
+
+  const uni=new ArrayBuffer(96); const uf=new Float32Array(uni);
+  const norm=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l);};
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+
+  function loop(){
+    const now=performance.now(); fps=fps*0.9+(1000/Math.max(1,now-last))*0.1; last=now;
+    const cx=target[0]+radius*Math.cos(pitch)*Math.sin(yaw), cy=target[1]+radius*Math.sin(pitch), cz=target[2]+radius*Math.cos(pitch)*Math.cos(yaw);
+    const fwd=norm([target[0]-cx,target[1]-cy,target[2]-cz]); const right=norm(cross(fwd,[0,1,0])); const up=cross(right,fwd);
+    uf.set([cx,cy,cz,WORLD],0); uf.set([...fwd,CELL],4); uf.set([...right,CG],8); uf.set([...up,now*0.001],12);
+    uf.set([W,H,Math.tan(0.5*55*Math.PI/180),0],16);
+    device.queue.writeBuffer(uniB,0,uni);
+    const enc=device.createCommandEncoder();
+    const cp=enc.beginComputePass(); cp.setPipeline(cPipe); cp.setBindGroup(0,cBind); cp.dispatchWorkgroups(Math.ceil(W/8),Math.ceil(H/8)); cp.end();
+    const rp=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),clearValue:{r:0,g:0,b:0,a:1},loadOp:'clear',storeOp:'store'}]});
+    rp.setPipeline(bPipe); rp.setBindGroup(0,bBind); rp.draw(3); rp.end();
+    device.queue.submit([enc.finish()]);
+    hud.textContent=`IVE Phase 3 — hybrid + neural materials\n${SPLATS.length} gaussian splats · ${MLP_LEN} shared MLP weights\nneural brick building + splat tree, ONE traversal\n${Math.round(fps)} fps  ${W}×${H}   drag rotate · wheel zoom`;
+    frame++; requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
