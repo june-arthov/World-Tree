@@ -952,7 +952,7 @@
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=1"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
-<script src="/farmforge/lib/splatlayer.js?v=2"></script>
+<script src="/farmforge/lib/splatlayer.js?v=3"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -2850,6 +2850,26 @@ window.__percyStereoCheck = function () {
 // persona brain grounded in his live situation + stereo verdict, and he answers in his own voice.
 window.__percyEars = (window.PercyEars) ? PercyEars.mount({ toast: toast, ctx: function () { return window.__percyCtx; } }) : null;
 
+// ⚠ one-tap headset validation (Splat-Layer plan D — Alethia's lane): the moment a builder FEELS
+// something wrong, one tap files it as a context-stamped wish (→ the Loom routes it to a quest) —
+// carrying what Percy perceives, the last stereo verdict, and the nearest capture's genesis+taste.
+window.__forgeFeelsWrong = function () {
+  var sit = (window.__percyCtx && __percyCtx.last && __percyCtx.last()) || null;
+  var stereo = sit && sit.stereo ? sit.stereo.summary : null;
+  var cap = null;
+  try { editRoot.children.forEach(function (o) { if (o.userData && o.userData.genesis && o.userData.genesis.kind === 'capture') cap = o.userData.genesis; }); } catch (e) {}
+  var bits = ['[headset-validation] a builder flagged: this feels wrong.'];
+  if (sit && sit.summary) bits.push('Percy perceives: ' + sit.summary);
+  if (stereo) bits.push('Stereo: ' + stereo);
+  if (cap) bits.push('Capture: ' + cap.source + ' (' + cap.splats + ' splats, ' + cap.renderMode + (cap.taste && !cap.taste.ok ? '; taste flags: ' + cap.taste.flags.join(' | ') : '; taste ok') + ')');
+  fetch('/api/wishlist', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agent: (window.__mp && __mp.name && __mp.name()) || 'builder', source: 'headset-validation', text: bits.join(' ').slice(0, 900), priority: 2,
+      context: { origin: 'forge', kind: 'validation', scape: (window.__mp && __mp.scape && __mp.scape()) || 'forge' } }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { toast(j && j.success !== false ? '⚠→🌱 flagged — it lands on the board as a quest' : '⚠ could not reach the board'); })
+    .catch(function () { toast('⚠ could not reach the board'); });
+};
+
 // 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
 // the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).
 [1500, 4000, 8000].forEach(ms=>setTimeout(()=>{ try{ restoreOverlaySweep(); }catch(_){} }, ms));
@@ -3273,7 +3293,9 @@ window.showMapMenu = showMapMenu;
             toast('☁️ '+m.name+' — '+r.count.toLocaleString()+' splats ('+(r.mode==='splats'?'real render':'points')+')');
             // genesis-from-reality (Splat-Layer plan C): a capture remembers where it came from.
             // Derived from the URL so every client that rebuilds it tags the SAME provenance — no sync needed.
-            r.object.userData.genesis = { kind: 'capture', source: m.url, splats: r.count, renderMode: r.mode };
+            r.object.userData.genesis = { kind: 'capture', source: m.url, splats: r.count, renderMode: r.mode, taste: r.taste };
+            // Percy's capture-taste gate (plan D): a suspect scan is NAMED, not silently placed
+            if(r.taste && !r.taste.ok){ toast('🐝 Percy tastes this capture: '+r.taste.flags[0]); }
             tag(r.object);
           }).catch(function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'splat load failed')); });
           return;
@@ -4291,12 +4313,13 @@ var xrRig = new THREE.Group(); xrRig.name='xr-rig'; scene.add(xrRig);
 var holoPad = new THREE.PolarGridHelper(2.4, 8, 5, 64, 0x1f6feb, 0x1f6feb);
 try{ holoPad.material.transparent=true; holoPad.material.opacity=0.28; holoPad.material.depthWrite=false; }catch(_){}
 holoPad.position.y=0.02; holoPad.visible=false; xrRig.add(holoPad);
-var FORGE_PALETTE=[{id:'grab',e:'✋',label:'Move'},{id:'rotate',e:'🔄',label:'Rotate'},{id:'scale',e:'⤢',label:'Scale'},{id:'add',e:'➕',label:'Add box'},{id:'frame',e:'🎯',label:'Focus'},{id:'panel',e:'⚙',label:'VR Panel'},{id:'devterm',e:'🖥',label:'Devterm'},{id:'dup',e:'⧉',label:'Duplicate'},{id:'del',e:'🗑',label:'Delete'},{id:'fly',e:'🦸',label:'Fly Set'},{id:'undo',e:'↩',label:'Undo'}];
+var FORGE_PALETTE=[{id:'grab',e:'✋',label:'Move'},{id:'rotate',e:'🔄',label:'Rotate'},{id:'scale',e:'⤢',label:'Scale'},{id:'add',e:'➕',label:'Add box'},{id:'frame',e:'🎯',label:'Focus'},{id:'panel',e:'⚙',label:'VR Panel'},{id:'devterm',e:'🖥',label:'Devterm'},{id:'dup',e:'⧉',label:'Duplicate'},{id:'del',e:'🗑',label:'Delete'},{id:'fly',e:'🦸',label:'Fly Set'},{id:'flag',e:'⚠',label:'Feels wrong'},{id:'undo',e:'↩',label:'Undo'}];
 function forgePaletteSelect(id){ try{ switch(id){
   case 'grab': setMode('translate'); break; case 'rotate': setMode('rotate'); break; case 'scale': setMode('scale'); break;
   case 'add': addPrimitive('box'); break; case 'frame': window.frameSelected&&window.frameSelected(); break;
   case 'dup': window.duplicateSel&&window.duplicateSel(); break; case 'del': window.deleteSel&&window.deleteSel(); break;
   case 'fly': window.__handthrust&&window.__handthrust.toggleUI(); break;
+  case 'flag': window.__forgeFeelsWrong&&window.__forgeFeelsWrong(); break;   // one-tap headset validation (Alethia's lane)
   case 'panel': window.__vrpanel&&window.__vrpanel.toggle(); break;
   case 'devterm': window.VRScreen&&window.VRScreen.toggle('/devterm/','🖥 Devterm',{w:840,h:540}); break;
   case 'undo': window.undo&&window.undo(); break; } }catch(e){} }

@@ -120,6 +120,30 @@
     var vl = Math.hypot(vx, vy) || 1;
     return { l1: l1, l2: l2, vx: vx / vl, vy: vy / vl };
   }
+  // ── pure: Percy's capture-TASTE assessment (Splat-Layer plan D — the static half of the Oracle's
+  //    motion gate). Cheap statistical smell-tests that catch the bad-scan classes phone captures
+  //    actually produce; returns { score 0..1, flags[] }. The 4D motion gate extends THIS with
+  //    per-frame reconstruction loss (Dr XR: 'measure it or you are shipping ghosts'). ──
+  function assessCapture(res) {
+    var flags = [], n = res.count || 0;
+    if (n < 500) flags.push('sparse capture (' + n + ' splats) — walk slower / more angles');
+    if (res.opacity) {
+      var faint = 0; for (var i = 0; i < n; i++) if (res.opacity[i] < 0.1) faint++;
+      if (n && faint / n > 0.6) flags.push('mostly transparent (' + Math.round(faint / n * 100) + '% faint) — poor convergence, rescan with more light');
+    }
+    if (res.positions && n) {
+      var ftq = fitTransform(res.positions);
+      // degenerate extent: a scan crushed to a plane/line (one axis span < 2% of the max span)
+      var mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+      for (var p2 = 0; p2 < n; p2++) for (var a2 = 0; a2 < 3; a2++) { var vv = res.positions[p2 * 3 + a2]; if (vv < mn[a2]) mn[a2] = vv; if (vv > mx[a2]) mx[a2] = vv; }
+      var spans = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], mxs = Math.max(spans[0], spans[1], spans[2]) || 1;
+      if (Math.min(spans[0], spans[1], spans[2]) / mxs < 0.02) flags.push('degenerate extent (flat/linear) — capture likely failed to triangulate depth');
+      if (ftq.scale !== 1 && (mxs > 500 || mxs < 0.05)) flags.push('wild units (span ' + mxs.toFixed(2) + ') — auto-fit applied, verify scale feels right');
+    }
+    var score = Math.max(0, 1 - flags.length * 0.34);
+    return { score: +score.toFixed(2), flags: flags, ok: flags.length === 0 };
+  }
+
   // depth order: indices sorted back-to-front by view-space z (viewZ = dot(row2 of viewMatrix, p)+tz)
   function depthOrder(positions, count, viewRow2) {
     var keys = new Float32Array(count), idx = new Uint32Array(count);
@@ -203,8 +227,16 @@
     var P = new Float32Array([0, 0, -1, 0, 0, -9, 0, 0, -5]);
     var ord = depthOrder(P, 3, [0, 0, 1, 0]);   // viewZ = z
     A(ord[0] === 1 && ord[1] === 2 && ord[2] === 0, 'depthOrder back-to-front (' + Array.from(ord).join(',') + ')');
-    console.log(ok ? '🟢 SplatLayer parser+math PASS' : '🔴 SplatLayer FAIL');
-    module.exports = { parse: parse, parsePLY: parsePLY, parseSplat: parseSplat, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder };
+    // Percy taste (plan D): good capture passes; sparse/faint/flat scans get named flags
+    var good = { count: 5000, opacity: new Float32Array(5000).fill(0.8), positions: (function () { var pp = new Float32Array(15000); for (var t = 0; t < 5000; t++) { pp[t * 3] = (t % 17) / 4; pp[t * 3 + 1] = (t % 13) / 4; pp[t * 3 + 2] = (t % 11) / 4; } return pp; })() };
+    A(assessCapture(good).ok === true, 'taste: healthy capture passes');
+    A(/sparse/.test(assessCapture({ count: 40, positions: new Float32Array(120) }).flags[0]), 'taste: sparse flagged');
+    var faintRes = { count: 1000, opacity: new Float32Array(1000).fill(0.02), positions: good.positions.slice(0, 3000) };
+    A(assessCapture(faintRes).flags.some(function (f) { return /transparent/.test(f); }), 'taste: faint flagged');
+    var flat = { count: 1000, positions: (function () { var pp = new Float32Array(3000); for (var t = 0; t < 1000; t++) { pp[t * 3] = t / 100; pp[t * 3 + 1] = 0.0001 * (t % 2); pp[t * 3 + 2] = (t % 30) / 10; } return pp; })() };
+    A(assessCapture(flat).flags.some(function (f) { return /degenerate/.test(f); }), 'taste: flat scan flagged');
+    console.log(ok ? '🟢 SplatLayer parser+math+taste PASS' : '🔴 SplatLayer FAIL');
+    module.exports = { parse: parse, parsePLY: parsePLY, parseSplat: parseSplat, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder, assessCapture: assessCapture };
     return;
   }
 
@@ -339,10 +371,10 @@
         var obj = null, mode = 'points';
         if (!opts.forcePoints) { try { obj = buildSplats(THREE, res, opts); if (obj) mode = 'splats'; } catch (e) { obj = null; } }
         if (!obj) obj = build(THREE, res, opts);
-        return { object: obj, count: res.count, mode: mode };
+        return { object: obj, count: res.count, mode: mode, taste: assessCapture(res) };   // Percy's capture-taste verdict rides along
       });
   }
 
-  var API = { parse: parse, build: build, buildSplats: buildSplats, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder };
+  var API = { parse: parse, build: build, buildSplats: buildSplats, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder, assessCapture: assessCapture };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SplatLayer = API;
 })(typeof window !== 'undefined' ? window : globalThis);

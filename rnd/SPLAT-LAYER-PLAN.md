@@ -37,7 +37,7 @@ forge → a walkable splat backdrop everyone sees, synced + persisted like any m
 - Optional server half: OpenSplat/COLMAP job in the DrXR docker sandbox for raw-video uploads (later;
   cloud apps cover v1).
 
-### D — The gates (Alethia's counsel — REQUIRED before 4D)
+### D — The gates ✅ SHIPPED (static taste-gate + ⚠ feels-wrong quest lane; motion gate extends this for E)
 - **Percy motion-taste gate:** reconstruction-loss threshold (real vs hallucinated) — Percy's stereo
   QA runs on splat scenes; a scan that fails taste gets flagged, not placed.
 - **Headset validation lane** (her planted wish): one-tap in-headset "this feels wrong" → Percy hears
