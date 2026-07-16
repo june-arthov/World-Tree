@@ -105,5 +105,6 @@ an always-on crawler. The heartbeat is the boop/council nightly noticing `WATCHT
 - **Archimedes:** every ingested paper lands as a *verifier first* or it didn't land. The IVE method is law.
 - **Percy:** give me the capture lane — perception without the world's real texture is half-blind.
 - **Alethia:** watchtower findings enter through the Loom like every other wish; no side doors.
+- **Alethia (full counsel, 2026-07-16):** splat-layer is the right thread — a visceral win AND the testbed for the WSE's latent + radiance lobes. Dr XR's ghost-warning is not a later-bug: the motion lobe needs a **Percy perception gate** (taste threshold: real vs hallucinated motion) BEFORE motion ships. 4DGS *waits* — the Watchtower holds it as signal until the base splat loop is fast and honest. And the tree itself needs the **human-on-headset validation lane**: the minute someone walks their scanned living room they will FEEL what is wrong — that feedback must land as a rank-gated quest on the board, not drift in chat. (Wish planted; Percy-gate stone filed.)
 
 *Charter committed; sweep log begins at `rnd/WATCHTOWER-LOG.md`; durable laws in `bd remember`.*
