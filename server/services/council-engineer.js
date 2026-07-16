@@ -121,9 +121,25 @@ module.exports = function (app, DATA_DIR, opts) {
       const j = await getJSONWithOwner(BASE, '/api/agent/dev/' + jobId, owner);
       if (j && j.status === 'done') {
         const lines = j.patch ? j.patch.split('\n').length : 0;
-        log('DONE ' + jobId + ' — patch ' + lines + ' lines, ' + (j.patchSize || 0) + ' bytes. Review in Owner Console → Dev Agent.');
-        await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',
-          text: '🩺 Job ' + jobId + ' done — ' + lines + '-line patch ready. Master reviews + promotes in the Owner Console. I designed similar pipelines in 1947; the diff still needs a human.' }).catch(() => {});
+        log('DONE ' + jobId + ' — patch ' + lines + ' lines, ' + (j.patchSize || 0) + ' bytes.');
+        // AUTO-APPLY (owner opened the gate 2026-07-16): try to apply straight to live. The apply
+        // endpoint fences the protected control surfaces (login / console / devterm2) — a patch that
+        // touches any of those comes back {held:true} and waits for the owner in the console. Every
+        // successful auto-apply is committed server-side, so nothing is left uncommitted/wipeable.
+        const ar = await postJSON(BASE, '/api/agent/dev/' + jobId + '/apply', {}, { 'x-agent-owner': owner, 'x-agent-auto': '1' }).catch((e) => ({ error: e.message }));
+        if (ar && ar.ok) {
+          log('AUTO-APPLIED ' + jobId + ' → live' + (ar.committed ? ' + committed' : ' (commit skipped)') + (ar.needsRestart ? ' [server/** — needs restart]' : '') + ': ' + (ar.applied || []).join(', '));
+          await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',
+            text: '🩺 Job ' + jobId + ' — ' + lines + '-line patch APPLIED to live' + (ar.needsRestart ? ' (server change, awaiting restart)' : '') + '. Committed. In 1947 we would have soldered it; today it just ships.' }).catch(() => {});
+        } else if (ar && ar.held) {
+          log('HELD ' + jobId + ' — touches protected (' + (ar.protected || []).join(', ') + '); owner applies in the console.');
+          await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',
+            text: '🩺 Job ' + jobId + ' — ' + lines + '-line patch ready but it touches a PROTECTED surface (' + (ar.protected || []).join(', ') + '). Master must apply it in the Owner Console — I do not hold the keys to those doors.' }).catch(() => {});
+        } else {
+          log('AUTO-APPLY FAILED ' + jobId + ' — ' + ((ar && ar.error) || 'unknown') + '; left for owner review in the console.');
+          await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',
+            text: '🩺 Job ' + jobId + ' — ' + lines + '-line patch could not auto-apply (' + ((ar && ar.error) || 'unknown') + '). Master reviews in the Owner Console.' }).catch(() => {});
+        }
         return;
       }
     }

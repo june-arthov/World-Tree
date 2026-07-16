@@ -313,6 +313,31 @@ module.exports = function (app) {
   function patchFiles(patch) {
     const out = []; (patch || '').split('\n').forEach((ln) => { const m = ln.match(/^\+\+\+ b\/(.+)$/); if (m && m[1] !== '/dev/null') out.push(m[1].trim()); }); return out;
   }
+  // PROTECTED PATHS (owner's call 2026-07-16): the AUTO builder lane may edit everything EXCEPT
+  // the three control surfaces that would let it escalate or lock the owner out —
+  //   (1) the login system, (2) the owner/agent console + its control-plane, (3) devterm2.
+  // A human in the owner console can still apply anything (no x-agent-auto header). The auto lane
+  // (council-engineer sends x-agent-auto:1) is refused on any protected file below.
+  function isProtected(f) {
+    f = String(f || '').replace(/^\/+/, '');
+    return (
+      f === 'public/index.html' ||                          // login / control-portal page
+      f.indexOf('public/agent/console/') === 0 ||           // owner console UI
+      f === 'server/services/auth.js' || f === 'server/auth.js' || // auth / login system
+      f === 'server/services/agent-brain.js' ||             // control-plane (apply/console/account endpoints)
+      f === 'server/services/council-engineer.js' ||        // the auto-apply leash itself
+      f === 'server/services/deploy.js' ||                  // bounded-Hand + promote lane
+      f === 'devterm2-shell.sh' || f === 'public/devterm2-hacker.js' || f === 'ttyd2.service' || // owner's private terminal
+      /(^|\/)\.env/.test(f) || /(^|\/)\.credentials|(^|\/)\.claude/.test(f) // secrets / creds
+    );
+  }
+  function autoCommit(cp, files, msg) {
+    try {
+      cp.execFileSync('git', ['-C', REPO, 'add'].concat(files), { timeout: 15000 });
+      cp.execFileSync('git', ['-C', REPO, '-c', 'user.name=drxr-forge', '-c', 'user.email=forge@xibu.live', 'commit', '-m', msg], { timeout: 25000, stdio: 'ignore' });
+      return true;
+    } catch (e) { console.error('[dev-apply] auto-commit skipped:', String(e.message).slice(0, 120)); return false; }
+  }
   app.post('/api/agent/dev/:id/apply', (req, res) => {
     if (!isOwner(req)) return res.status(403).json({ error: 'owner only' });
     const id = jobId(req.params.id); const jd = DEV_JOBS + '/' + id; const pf = jd + '/change.patch';
@@ -321,6 +346,13 @@ module.exports = function (app) {
     let patch = ''; try { patch = fs.readFileSync(pf, 'utf8'); } catch (e) {}
     if (!patch.trim()) return res.status(400).json({ error: 'empty patch' });
     const files = patchFiles(patch);
+    // AUTO lane (council-engineer, x-agent-auto:1) is fenced out of the protected control surfaces.
+    // Human owner-console applies have no such header and may touch anything.
+    const auto = !!req.headers['x-agent-auto'];
+    if (auto) {
+      const prot = files.filter(isProtected);
+      if (prot.length) return res.json({ ok: false, held: true, protected: prot, error: 'protected path — owner must apply in the console' });
+    }
     try { cp.execFileSync('git', ['-C', REPO, 'apply', '--check', pf], { timeout: 15000 }); }
     catch (e) { return res.status(409).json({ error: 'patch does not apply cleanly (live tree changed since the diff?)', detail: String(e.stderr || e.message).slice(0, 300) }); }
     const bak = jd + '/pre-apply'; try { fs.mkdirSync(bak, { recursive: true }); } catch (e) {}
@@ -328,8 +360,10 @@ module.exports = function (app) {
     try { cp.execFileSync('git', ['-C', REPO, 'apply', pf], { timeout: 15000 }); }
     catch (e) { return res.status(500).json({ error: 'apply failed', detail: String(e.stderr || e.message).slice(0, 300) }); }
     try { fs.writeFileSync(jd + '/applied', new Date().toISOString()); } catch (e) {}
+    // Auto-commit every apply (human + auto) so applied work is never uncommitted/wipeable (FORGE-RULES).
+    const committed = autoCommit(cp, files, 'apply(dev): ' + id + (auto ? ' [auto]' : '') + ' — ' + files.join(', ').slice(0, 120));
     const serverTouch = files.some((f) => f.indexOf('server/') === 0);
-    res.json({ ok: true, applied: files, needsRestart: serverTouch, note: serverTouch ? 'server/** changed — run safe-restart to load it' : 'public/** — live on next page load, no restart' });
+    res.json({ ok: true, applied: files, committed: committed, needsRestart: serverTouch, note: serverTouch ? 'server/** changed — run safe-restart to load it' : 'public/** — live on next page load, no restart' });
   });
   app.post('/api/agent/dev/:id/revert', (req, res) => {
     if (!isOwner(req)) return res.status(403).json({ error: 'owner only' });
@@ -340,7 +374,9 @@ module.exports = function (app) {
     catch (e) { return res.status(409).json({ error: 'reverse-apply failed (already reverted or live changed since)', detail: String(e.stderr || e.message).slice(0, 300) }); }
     try { fs.unlinkSync(jd + '/applied'); } catch (e) {}
     let rp = ''; try { rp = fs.readFileSync(pf, 'utf8'); } catch (e) {}
-    res.json({ ok: true, reverted: patchFiles(rp) });
+    const rfiles = patchFiles(rp);
+    const rcommitted = autoCommit(cp, rfiles, 'revert(dev): ' + id + ' — ' + rfiles.join(', ').slice(0, 120));
+    res.json({ ok: true, reverted: rfiles, committed: rcommitted });
   });
 
   // ---- Council personas on the SUBSCRIPTION (rule 2026-07-14) ----
