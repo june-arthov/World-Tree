@@ -952,7 +952,7 @@
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=1"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
-<script src="/farmforge/lib/splatlayer.js?v=1"></script>
+<script src="/farmforge/lib/splatlayer.js?v=2"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -3268,7 +3268,7 @@ window.showMapMenu = showMapMenu;
         if(m.k==='splat'){   // ☁️ gaussian-splat capture (phone scan) — v1 renders points (splatlayer.js)
           if(!window.SplatLayer){ toast('✗ splat layer unavailable'); return; }
           SplatLayer.load(THREE, m.url, { name: m.name }).then(function(r){
-            toast('☁️ '+m.name+' — '+r.count.toLocaleString()+' splats (points v1)');
+            toast('☁️ '+m.name+' — '+r.count.toLocaleString()+' splats ('+(r.mode==='splats'?'real render':'points')+')');
             tag(r.object);
           }).catch(function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'splat load failed')); });
           return;
@@ -3334,6 +3334,7 @@ window.showMapMenu = showMapMenu;
     window.__forgeMedia.build({ k:k, url:a.url, name:a.name, p:[p.x,Math.max(0,p.y),p.z] }, function(o){
       register(o,a.name); if(typeof select==='function') select(o);
       if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
+      if(k==='model'){ try{ doorMarkersScan(o); }catch(_){} }         // 🗿 Blender DOOR_* markers → doors rise
       // autoplay media within this click gesture (resumes the audio context)
       if(o.userData._media){ try{ if(audioListener.context.state==='suspended') audioListener.context.resume(); }catch(_){}
         if(!o.userData.audio || o.userData.audio.autoplay!==false){ const el=o.userData._media; if(el&&el.play) el.play().catch(()=>{}); } }
@@ -4016,17 +4017,39 @@ let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performa
 // (ballObjects/spawnBall carry it), and moves with the gizmo like anything else.
 const DOOR_WORLDS={ dojo:'/dojo/', ballroom:'/ballroom', farm:'/farm', dreamballforge:'/dreamballforge',
   starseed:'/starseed', soundgarden:'/soundgarden', roundtable:'/roundtable', worlds:'/worlds/', latch:'/latch/', door:'/door/' };
-window.addDoor=function(){
+// spawn a portal door at a position, optionally pre-aimed — the programmatic heart addDoor and
+// the Blender marker-magic both use
+window.spawnDoorAt=function(p, dest, opts){ opts=opts||{};
   if(!window.__forgeMedia){ toast('media system not ready yet'); return; }
-  toast('🚪 raising a doorway…'); try{ addMenu(false); }catch(_){}
-  const anchor=controls.target.clone();
-  window.__forgeMedia.build({ k:'model', url:'/scape/WT_DOORWAY_v2.glb', name:'portal door', p:[anchor.x, 0, anchor.z], r:[0,0,0], s:[1,1,1] }, function(o){
+  window.__forgeMedia.build({ k:'model', url:'/scape/WT_DOORWAY_v2.glb', name:(dest&&dest.ref?('door to '+dest.ref):'portal door'), p:[p.x, Math.max(0,p.y||0), p.z], r:[0,opts.rotY||0,0], s:[1,1,1] }, function(o){
     try{ const box=new THREE.Box3().setFromObject(o); const h=box.getSize(new THREE.Vector3()).y||1;
-      if(h>6||h<1.2){ const s=2.8/h; o.scale.multiplyScalar(s); } o.position.y=Math.max(0,o.position.y); }catch(_){}
-    o.userData.portal={ kind:'scene', ref:'', mode:'blink', lock:'open', pin:false, blocked:true };
-    register(o,'door'); try{ MP.add(o); }catch(_){} select(o); propsTab('door');
-    toast('🚪 a door stands — aim it in the 🚪 tab, then walk through');
+      if(h>6||h<1.2){ const s=2.8/h; o.scale.multiplyScalar(s); } }catch(_){}
+    o.userData.portal={ kind:dest?dest.kind:'scene', ref:(dest&&dest.ref)||'', mode:opts.mode||'blink', lock:'open', pin:false, blocked:true };
+    register(o,'door'); try{ MP.add(o); }catch(_){} doorReport(o);
+    if(opts.select!==false){ select(o); propsTab('door'); }
+    if(!opts.quiet) toast(dest&&dest.ref ? '🚪 a door rises — aimed at '+dest.ref : '🚪 a door stands — aim it in the 🚪 tab, then walk through');
   });
+};
+window.addDoor=function(){ toast('🚪 raising a doorway…'); try{ addMenu(false); }catch(_){}
+  const a=controls.target.clone(); spawnDoorAt({x:a.x,y:0,z:a.z}, null, {}); };
+// 🗿 BLENDER MARKER MAGIC — empties named DOOR_<KEY> inside an imported model raise real portal
+// doors at their spots, pre-aimed (<KEY> matches a world key, else → /<key> as a url). An empty
+// named SPAWN marks the landing point. Compose in Blender → doors bloom in the Forge.
+window.doorMarkersScan=function(root){
+  if(!root||!root.traverse) return 0;
+  const found=[]; let spawnM=null;
+  root.updateMatrixWorld(true);
+  root.traverse(n=>{ const nm=n.name||''; const m=/^DOOR[_ ]+(.+)$/i.exec(nm); if(m) found.push({node:n,key:m[1]});
+    if(/^SPAWN$/i.test(nm)) spawnM=n; });
+  found.forEach(f=>{ const wp=f.node.getWorldPosition(new THREE.Vector3());
+    const key=f.key.toLowerCase().replace(/[^a-z0-9_-]/g,'');
+    const dest=DOOR_WORLDS[key] ? {kind:'world',ref:key} : {kind:'url',ref:'/'+key};
+    const e=new THREE.Euler().setFromQuaternion(f.node.getWorldQuaternion(new THREE.Quaternion()),'YXZ');
+    spawnDoorAt({x:wp.x,y:wp.y,z:wp.z}, dest, {quiet:true, select:false, rotY:e.y, mode:'ritual'});
+  });
+  if(spawnM){ const sp=spawnM.getWorldPosition(new THREE.Vector3()); window.__gatewaySpawn=[+sp.x.toFixed(2),+sp.y.toFixed(2),+sp.z.toFixed(2)]; }
+  if(found.length) toast('🗿 '+found.length+' door marker'+(found.length>1?'s':'')+' found — doors rise on your paths');
+  return found.length;
 };
 window.syncDoorPanel=function(obj){ const g=id=>document.getElementById(id); if(!g('np-doorgrp'))return;
   const P=obj&&obj.userData&&obj.userData.portal;

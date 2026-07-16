@@ -24,7 +24,7 @@ forge → a walkable splat backdrop everyone sees, synced + persisted like any m
 - **Test loop ask:** capture a room with Scaniverse/Polycam/Luma (free), export `.ply` or `.splat`,
   drag into the forge. Report: load time, walkability, what feels wrong (→ Alethia's quest lane).
 
-### B — Real splat rendering (sorted, blended, anisotropic)
+### B — Real splat rendering (sorted, blended, anisotropic) ✅ SHIPPED (own EWA shader, no vendor)
 - Options (decide by test-loop feel): vendor **GaussianSplats3D** (MIT, three.js, `.ksplat` streaming)
   into `public/vendor/` for r168, OR our own WebGL instanced-quad shader (covariance → screen-space
   ellipse; per-frame depth sort — the IVE-3 math, verifier-first: projection + sort correctness in node).

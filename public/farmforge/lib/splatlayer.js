@@ -49,7 +49,23 @@
       else if (hasDC) { colors[v * 3] = clamp01(0.5 + SH_C0 * rd(off.f_dc_0, b)); colors[v * 3 + 1] = clamp01(0.5 + SH_C0 * rd(off.f_dc_1, b)); colors[v * 3 + 2] = clamp01(0.5 + SH_C0 * rd(off.f_dc_2, b)); }
       else { colors[v * 3] = colors[v * 3 + 1] = colors[v * 3 + 2] = 0.75; }
     }
-    return { positions: positions, colors: colors, count: count };
+    var out = { positions: positions, colors: colors, count: count };
+    // 3DGS training layout: log-scales (exp), quaternion rot_0..3 (w,x,y,z), logit opacity (sigmoid)
+    var hasGS = ('scale_0' in off) && ('rot_0' in off);
+    if (hasGS) {
+      var scales = new Float32Array(count * 3), quats = new Float32Array(count * 4), opacity = new Float32Array(count);
+      var hasOp = ('opacity' in off);
+      for (var g = 0; g < count; g++) {
+        var gb = g * stride;
+        scales[g * 3] = Math.exp(rd(off.scale_0, gb)); scales[g * 3 + 1] = Math.exp(rd(off.scale_1, gb)); scales[g * 3 + 2] = Math.exp(rd(off.scale_2, gb));
+        var qw = rd(off.rot_0, gb), qx = rd(off.rot_1, gb), qy = rd(off.rot_2, gb), qz = rd(off.rot_3, gb);
+        var ql = Math.hypot(qw, qx, qy, qz) || 1;
+        quats[g * 4] = qw / ql; quats[g * 4 + 1] = qx / ql; quats[g * 4 + 2] = qy / ql; quats[g * 4 + 3] = qz / ql;
+        opacity[g] = hasOp ? 1 / (1 + Math.exp(-rd(off.opacity, gb))) : 1;
+      }
+      out.scales = scales; out.quats = quats; out.opacity = opacity;
+    }
+    return out;
   }
 
   // ── pure: .splat (antimatter15 — 32 bytes/record) ──
@@ -58,12 +74,62 @@
     if (!count) throw new Error('.splat empty');
     var dv = new DataView(buffer);
     var positions = new Float32Array(count * 3), colors = new Float32Array(count * 3);
+    var scales = new Float32Array(count * 3), quats = new Float32Array(count * 4), opacity = new Float32Array(count);
     for (var v = 0; v < count; v++) {
       var b = v * 32;
       positions[v * 3] = dv.getFloat32(b, true); positions[v * 3 + 1] = dv.getFloat32(b + 4, true); positions[v * 3 + 2] = dv.getFloat32(b + 8, true);
+      scales[v * 3] = dv.getFloat32(b + 12, true); scales[v * 3 + 1] = dv.getFloat32(b + 16, true); scales[v * 3 + 2] = dv.getFloat32(b + 20, true);
       colors[v * 3] = dv.getUint8(b + 24) / 255; colors[v * 3 + 1] = dv.getUint8(b + 25) / 255; colors[v * 3 + 2] = dv.getUint8(b + 26) / 255;
+      opacity[v] = dv.getUint8(b + 27) / 255;
+      // rot bytes: (q*128+128) encoded, order w,x,y,z (antimatter15)
+      var qw = (dv.getUint8(b + 28) - 128) / 128, qx = (dv.getUint8(b + 29) - 128) / 128, qy = (dv.getUint8(b + 30) - 128) / 128, qz = (dv.getUint8(b + 31) - 128) / 128;
+      var ql = Math.hypot(qw, qx, qy, qz) || 1;
+      quats[v * 4] = qw / ql; quats[v * 4 + 1] = qx / ql; quats[v * 4 + 2] = qy / ql; quats[v * 4 + 3] = qz / ql;
     }
-    return { positions: positions, colors: colors, count: count };
+    return { positions: positions, colors: colors, count: count, scales: scales, quats: quats, opacity: opacity };
+  }
+
+  // ── pure math for the REAL splat renderer (Phase B) — verified in the self-test ──
+  // 3D covariance of a gaussian from its quaternion (w,x,y,z) + per-axis scale: Σ = R·S·Sᵀ·Rᵀ.
+  // Returned as the 6 unique symmetric terms [xx, xy, xz, yy, yz, zz].
+  function cov3D(q, s) {
+    var w = q[0], x = q[1], y = q[2], z = q[3];
+    var R = [
+      1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+      2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+      2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)
+    ];
+    // M = R·diag(s);  Σ = M·Mᵀ
+    var M = [R[0] * s[0], R[1] * s[1], R[2] * s[2], R[3] * s[0], R[4] * s[1], R[5] * s[2], R[6] * s[0], R[7] * s[1], R[8] * s[2]];
+    return [
+      M[0] * M[0] + M[1] * M[1] + M[2] * M[2],   // xx
+      M[0] * M[3] + M[1] * M[4] + M[2] * M[5],   // xy
+      M[0] * M[6] + M[1] * M[7] + M[2] * M[8],   // xz
+      M[3] * M[3] + M[4] * M[4] + M[5] * M[5],   // yy
+      M[3] * M[6] + M[4] * M[7] + M[5] * M[8],   // yz
+      M[6] * M[6] + M[7] * M[7] + M[8] * M[8]    // zz
+    ];
+  }
+  // eigen decomposition of a symmetric 2×2 [[a,b],[b,c]] → {l1,l2,vx,vy} (l1 ≥ l2, v = major axis)
+  function eig2x2(a, b, c) {
+    var tr = a + c, det = a * c - b * b;
+    var disc = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+    var l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+    var vx, vy;
+    if (Math.abs(b) > 1e-12) { vx = l1 - c; vy = b; } else { vx = a >= c ? 1 : 0; vy = a >= c ? 0 : 1; }
+    var vl = Math.hypot(vx, vy) || 1;
+    return { l1: l1, l2: l2, vx: vx / vl, vy: vy / vl };
+  }
+  // depth order: indices sorted back-to-front by view-space z (viewZ = dot(row2 of viewMatrix, p)+tz)
+  function depthOrder(positions, count, viewRow2) {
+    var keys = new Float32Array(count), idx = new Uint32Array(count);
+    for (var i = 0; i < count; i++) {
+      idx[i] = i;
+      keys[i] = viewRow2[0] * positions[i * 3] + viewRow2[1] * positions[i * 3 + 1] + viewRow2[2] * positions[i * 3 + 2] + viewRow2[3];
+    }
+    var arr = Array.from(idx);
+    arr.sort(function (p, q) { return keys[p] - keys[q]; });   // most-negative viewZ = farthest (GL looks down −z) → first
+    return Uint32Array.from(arr);
   }
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -87,8 +153,11 @@
     var ok = true, A = function (c, m) { if (!c) { ok = false; console.error('FAIL', m); } };
     // synth .splat: 2 records
     var sb = new ArrayBuffer(64); var dv = new DataView(sb);
-    dv.setFloat32(0, 1, true); dv.setFloat32(4, 2, true); dv.setFloat32(8, 3, true); dv.setUint8(24, 255); dv.setUint8(25, 128); dv.setUint8(26, 0);
-    dv.setFloat32(32, -1, true); dv.setFloat32(36, 0, true); dv.setFloat32(40, 5, true); dv.setUint8(56, 0); dv.setUint8(57, 255); dv.setUint8(58, 64);
+    dv.setFloat32(0, 1, true); dv.setFloat32(4, 2, true); dv.setFloat32(8, 3, true);
+    dv.setFloat32(12, 0.05, true); dv.setFloat32(16, 0.07, true); dv.setFloat32(20, 0.02, true);   // scale
+    dv.setUint8(24, 255); dv.setUint8(25, 128); dv.setUint8(26, 0); dv.setUint8(27, 255);           // rgba (alpha=1)
+    dv.setUint8(28, 255); dv.setUint8(29, 128); dv.setUint8(30, 128); dv.setUint8(31, 128);         // rot ≈ identity (w=~1)
+    dv.setFloat32(32, -1, true); dv.setFloat32(36, 0, true); dv.setFloat32(40, 5, true); dv.setUint8(56, 0); dv.setUint8(57, 255); dv.setUint8(58, 64); dv.setUint8(59, 200); dv.setUint8(60, 255); dv.setUint8(61, 128); dv.setUint8(62, 128); dv.setUint8(63, 128);
     var s = parse(sb, 'splat');
     A(s.count === 2 && s.positions[0] === 1 && s.positions[5] === 5, '.splat positions');
     A(Math.abs(s.colors[0] - 1) < 1e-6 && Math.abs(s.colors[4] - 1) < 1e-6, '.splat colors');
@@ -117,9 +186,128 @@
     // guards
     var threw = false; try { parse(new ArrayBuffer(4), 'ksplat'); } catch (e) { threw = /Phase-B/.test(e.message); }
     A(threw, 'ksplat routes to Phase B with a clear message');
-    console.log(ok ? '🟢 SplatLayer parser PASS' : '🔴 SplatLayer parser FAIL');
-    module.exports = { parse: parse, parsePLY: parsePLY, parseSplat: parseSplat, fitTransform: fitTransform };
+    // ── Phase-B math ──
+    // .splat full record: scale + rot + alpha round-trip
+    A(Math.abs(s.scales[0] - 0.05) < 1e-7 && Math.abs(s.opacity[0] - 1) < 1e-6, '.splat scale+opacity fields');
+    A(Math.abs(Math.hypot(s.quats[0], s.quats[1], s.quats[2], s.quats[3]) - 1) < 1e-6, '.splat quat normalized');
+    // cov3D: identity quat + scale (a,b,c) → diag(a²,b²,c²)
+    var cI = cov3D([1, 0, 0, 0], [2, 3, 4]);
+    A(Math.abs(cI[0] - 4) < 1e-9 && Math.abs(cI[3] - 9) < 1e-9 && Math.abs(cI[5] - 16) < 1e-9 && Math.abs(cI[1]) < 1e-9, 'cov3D identity-rot = diag(s²)');
+    // cov3D: 90° z-rotation swaps x/y variances
+    var half = Math.SQRT1_2, cR = cov3D([half, 0, 0, half], [2, 3, 1]);
+    A(Math.abs(cR[0] - 9) < 1e-9 && Math.abs(cR[3] - 4) < 1e-9, 'cov3D rotation swaps axes');
+    // eig2x2: diag → eigenvalues are the diagonal; known symmetric case
+    var e1 = eig2x2(5, 0, 2); A(e1.l1 === 5 && e1.l2 === 2 && e1.vx === 1, 'eig2x2 diagonal');
+    var e2 = eig2x2(2, 1, 2); A(Math.abs(e2.l1 - 3) < 1e-9 && Math.abs(e2.l2 - 1) < 1e-9 && Math.abs(e2.vx - e2.vy) < 1e-9, 'eig2x2 symmetric (λ=3,1; v=45°)');
+    // depthOrder: farthest (most-negative viewZ) first
+    var P = new Float32Array([0, 0, -1, 0, 0, -9, 0, 0, -5]);
+    var ord = depthOrder(P, 3, [0, 0, 1, 0]);   // viewZ = z
+    A(ord[0] === 1 && ord[1] === 2 && ord[2] === 0, 'depthOrder back-to-front (' + Array.from(ord).join(',') + ')');
+    console.log(ok ? '🟢 SplatLayer parser+math PASS' : '🔴 SplatLayer FAIL');
+    module.exports = { parse: parse, parsePLY: parsePLY, parseSplat: parseSplat, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder };
     return;
+  }
+
+  // ── browser: the REAL splat renderer (Phase B) — instanced quads, EWA projection, sorted blend ──
+  // Each gaussian renders as a screen-space ellipse: the vertex shader projects its 3D covariance
+  // (Σ' = JW·Σ·(JW)ᵀ — the EWA jacobian trick) and stretches a ±2σ quad along the 2D eigen axes;
+  // the fragment evaluates exp(−½·d²) for the soft falloff. Correct alpha needs back-to-front
+  // order: onBeforeRender re-sorts instances by view depth (throttled, only when the view moved).
+  var SPLAT_VERT = [
+    'attribute vec3 iCenter; attribute vec4 iColor; attribute vec3 iCov0; attribute vec3 iCov1;',
+    'uniform vec2 uViewport;',
+    'varying vec4 vColor; varying vec2 vLocal;',
+    'void main(){',
+    '  vec4 cam = modelViewMatrix * vec4(iCenter, 1.0);',
+    '  if (cam.z > -0.05) { gl_Position = vec4(0.0,0.0,2.0,1.0); vColor = vec4(0.0); vLocal = vec2(0.0); return; }',
+    '  vec4 clip = projectionMatrix * cam;',
+    '  mat3 Vrk = mat3(iCov0.x, iCov0.y, iCov0.z,  iCov0.y, iCov1.x, iCov1.y,  iCov0.z, iCov1.y, iCov1.z);',
+    '  float fx = projectionMatrix[0][0] * uViewport.x * 0.5;',
+    '  float fy = projectionMatrix[1][1] * uViewport.y * 0.5;',
+    '  float iz = 1.0 / cam.z;',
+    '  mat3 J = mat3(fx*iz, 0.0, 0.0,   0.0, fy*iz, 0.0,   -fx*cam.x*iz*iz, -fy*cam.y*iz*iz, 0.0);',
+    '  mat3 W = mat3(modelViewMatrix);',
+    '  mat3 T = J * W;',
+    '  mat3 C = T * Vrk * transpose(T);',                       // 2D covariance in PIXELS
+    '  float a = C[0][0] + 0.3, b = C[0][1], c = C[1][1] + 0.3;', // +0.3px low-pass (EWA anti-alias)
+    '  float tr = a + c, det = a*c - b*b;',
+    '  float disc = sqrt(max(0.0, tr*tr*0.25 - det));',
+    '  float l1 = tr*0.5 + disc, l2 = max(tr*0.5 - disc, 0.01);',
+    '  vec2 v1 = normalize(abs(b) > 1e-6 ? vec2(l1 - c, b) : vec2(1.0, 0.0));',
+    '  vec2 axis1 = v1 * min(sqrt(l1) * 2.0, 512.0);',           // ±2σ, clamped (no infinite quads)
+    '  vec2 axis2 = vec2(-v1.y, v1.x) * min(sqrt(l2) * 2.0, 512.0);',
+    '  vLocal = position.xy * 2.0;',                             // quad corners ±1 → ±2σ units
+    '  vColor = iColor;',
+    '  vec2 ndcOff = (position.x * axis1 + position.y * axis2) * 2.0 / uViewport;',
+    '  gl_Position = clip + vec4(ndcOff * clip.w, 0.0, 0.0);',
+    '}'].join('\n');
+  var SPLAT_FRAG = [
+    'precision highp float;',
+    'varying vec4 vColor; varying vec2 vLocal;',
+    'void main(){',
+    '  float r2 = dot(vLocal, vLocal);',
+    '  if (r2 > 4.0) discard;',                                  // outside 2σ
+    '  float alpha = vColor.a * exp(-0.5 * r2);',
+    '  if (alpha < 0.02) discard;',
+    '  gl_FragColor = vec4(vColor.rgb, alpha);',
+    '}'].join('\n');
+
+  function buildSplats(THREE, res, opts) {
+    opts = opts || {};
+    if (!res.scales || !res.quats) return null;                  // no gaussian data → caller falls back to points
+    var n = res.count;
+    var ft = fitTransform(res.positions);
+    var centers = new Float32Array(n * 3), colors4 = new Float32Array(n * 4), cov0 = new Float32Array(n * 3), cov1 = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) {
+      centers[i * 3] = res.positions[i * 3] - ft.center[0]; centers[i * 3 + 1] = res.positions[i * 3 + 1] - ft.center[1]; centers[i * 3 + 2] = res.positions[i * 3 + 2] - ft.center[2];
+      colors4[i * 4] = res.colors[i * 3]; colors4[i * 4 + 1] = res.colors[i * 3 + 1]; colors4[i * 4 + 2] = res.colors[i * 3 + 2]; colors4[i * 4 + 3] = res.opacity ? res.opacity[i] : 1;
+      var c6 = cov3D([res.quats[i * 4], res.quats[i * 4 + 1], res.quats[i * 4 + 2], res.quats[i * 4 + 3]], [res.scales[i * 3], res.scales[i * 3 + 1], res.scales[i * 3 + 2]]);
+      cov0[i * 3] = c6[0]; cov0[i * 3 + 1] = c6[1]; cov0[i * 3 + 2] = c6[2];
+      cov1[i * 3] = c6[3]; cov1[i * 3 + 1] = c6[4]; cov1[i * 3 + 2] = c6[5];
+    }
+    var geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    var aCenter = new THREE.InstancedBufferAttribute(centers, 3), aColor = new THREE.InstancedBufferAttribute(colors4, 4);
+    var aCov0 = new THREE.InstancedBufferAttribute(cov0, 3), aCov1 = new THREE.InstancedBufferAttribute(cov1, 3);
+    geo.setAttribute('iCenter', aCenter); geo.setAttribute('iColor', aColor); geo.setAttribute('iCov0', aCov0); geo.setAttribute('iCov1', aCov1);
+    geo.instanceCount = n;
+    // generous local bounds (centered + fit) so frustum culling never eats the whole cloud
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1e5);
+    var mat = new THREE.ShaderMaterial({
+      uniforms: { uViewport: { value: new THREE.Vector2(1024, 768) } },
+      vertexShader: SPLAT_VERT, fragmentShader: SPLAT_FRAG,
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide
+    });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.scale.setScalar(ft.scale);
+    mesh.name = opts.name || 'splat-capture';
+    mesh.userData.splatCount = n;
+    mesh.frustumCulled = false;
+    // back-to-front sort — throttled, only when the view direction actually changed
+    var src = { centers: centers.slice(0), colors: colors4.slice(0), cov0: cov0.slice(0), cov1: cov1.slice(0) };
+    var lastRow = [0, 0, 0, 0], lastSort = 0, mv = new THREE.Matrix4();
+    mesh.onBeforeRender = function (renderer, scene, camera) {
+      try {
+        mat.uniforms.uViewport.value.set(renderer.domElement.width, renderer.domElement.height);
+        var now = Date.now(); if (now - lastSort < 200) return;
+        mv.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+        var e = mv.elements, row = [e[2], e[6], e[10], e[14]];   // view-space z row
+        var moved = Math.abs(row[0] - lastRow[0]) + Math.abs(row[1] - lastRow[1]) + Math.abs(row[2] - lastRow[2]) + Math.abs(row[3] - lastRow[3]);
+        if (moved < 1e-3 && lastSort) return;
+        lastSort = now; lastRow = row;
+        var ord = depthOrder(src.centers, n, row);
+        for (var k = 0; k < n; k++) {
+          var j = ord[k];
+          centers[k * 3] = src.centers[j * 3]; centers[k * 3 + 1] = src.centers[j * 3 + 1]; centers[k * 3 + 2] = src.centers[j * 3 + 2];
+          colors4[k * 4] = src.colors[j * 4]; colors4[k * 4 + 1] = src.colors[j * 4 + 1]; colors4[k * 4 + 2] = src.colors[j * 4 + 2]; colors4[k * 4 + 3] = src.colors[j * 4 + 3];
+          cov0[k * 3] = src.cov0[j * 3]; cov0[k * 3 + 1] = src.cov0[j * 3 + 1]; cov0[k * 3 + 2] = src.cov0[j * 3 + 2];
+          cov1[k * 3] = src.cov1[j * 3]; cov1[k * 3 + 1] = src.cov1[j * 3 + 1]; cov1[k * 3 + 2] = src.cov1[j * 3 + 2];
+        }
+        aCenter.needsUpdate = true; aColor.needsUpdate = true; aCov0.needsUpdate = true; aCov1.needsUpdate = true;
+      } catch (e2) {}
+    };
+    return mesh;
   }
 
   // ── browser: build THREE.Points from a parse result ──
@@ -141,11 +329,20 @@
     return pts;
   }
   function load(THREE, url, opts) {
+    opts = opts || {};
     var ext = String(url).split(/[?#]/)[0].split('.').pop().toLowerCase();
     return fetch(url).then(function (r) { if (!r.ok) throw new Error('fetch ' + r.status); return r.arrayBuffer(); })
-      .then(function (buf) { var res = parse(buf, ext); return { object: build(THREE, res, opts), count: res.count }; });
+      .then(function (buf) {
+        var res = parse(buf, ext);
+        // Phase B: REAL sorted gaussian rendering when the capture carries scale+rotation;
+        // points (v1) as the fallback for position-only files or if the shader path fails.
+        var obj = null, mode = 'points';
+        if (!opts.forcePoints) { try { obj = buildSplats(THREE, res, opts); if (obj) mode = 'splats'; } catch (e) { obj = null; } }
+        if (!obj) obj = build(THREE, res, opts);
+        return { object: obj, count: res.count, mode: mode };
+      });
   }
 
-  var API = { parse: parse, build: build, load: load, fitTransform: fitTransform };
+  var API = { parse: parse, build: build, buildSplats: buildSplats, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SplatLayer = API;
 })(typeof window !== 'undefined' ? window : globalThis);
