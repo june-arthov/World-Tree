@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xibudojo — Visitor's Guide</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;--blue:#58a6ff;--gold:#ffd86a}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.65 system-ui,-apple-system,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:32px 20px 80px}
+  h1{font-size:30px;margin:10px 0 4px} h1 span{color:var(--blue)}
+  .sub{color:var(--dim);margin-bottom:28px}
+  h2{font-size:20px;margin:34px 0 10px;color:var(--gold)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  .card h3{margin:0 0 6px;font-size:16px} .card p{margin:6px 0;color:#c9d1d9}
+  .key{display:inline-block;background:#1f6feb22;border:1px solid #1f6feb55;color:#79c0ff;border-radius:7px;padding:1px 9px;font-weight:600;font-size:13.5px;margin:1px 2px}
+  a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+  .go{display:inline-block;background:linear-gradient(#238636,#1d6b2d);color:#eaffea;border-radius:9px;padding:8px 16px;font-weight:700;margin-top:8px}
+  .dim{color:var(--dim);font-size:14px}
+  ul{margin:8px 0;padding-left:22px} li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌳 Welcome to <span>Xibudojo</span></h1>
+  <div class="sub">A 3D world you build together, in the browser — desktop, phone, or VR headset. No installs. This page is the tour.</div>
+
+  <h2>⚒️ The Forge — build a world with your friends, live</h2>
+  <div class="card">
+    <h3>Getting in</h3>
+    <p>Open <a href="/forge/">xibudojo.com/forge</a> and press ▶. That's it — you're standing in a shared workshop. Everyone on the page at the same time is in the <em>same room</em>: you'll see each other as glowing avatars with name tags, floating heads, and (in VR) blue spectral hands.</p>
+    <a class="go" href="/forge/">Enter the Forge →</a>
+  </div>
+  <div class="card">
+    <h3>🖥 On desktop</h3>
+    <ul>
+      <li><span class="key">Middle-drag</span> orbit · <span class="key">Right-drag</span> pan · <span class="key">Wheel</span> zoom (Blender-style)</li>
+      <li><span class="key">Click</span> an object to select it — then <span class="key">G</span> move, <span class="key">R</span> rotate, <span class="key">S</span> scale</li>
+      <li><span class="key">Shift+A</span> add a shape · <span class="key">F</span> focus the camera on what's selected · <span class="key">Ctrl+Z</span> undo</li>
+      <li>The top menu bar has everything: File / Edit / View / Collab</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>🎙 Talking</h3>
+    <p>Click the <span class="key">🎙</span> button (or just start building — the mic asks on your first click). Voice is <em>spatial</em>: friends sound like they're standing where their avatar is. Talkers get a glowing ring around their head so you always know who's speaking.</p>
+  </div>
+  <div class="card">
+    <h3>🥽 In VR (Quest or any WebXR headset)</h3>
+    <p>Open the same link in the headset browser and press <span class="key">🥽 Enter VR</span> (bottom-right). A control legend appears the moment you're in. The short version:</p>
+    <ul>
+      <li><span class="key">Point</span> — a blue laser shows what you're aiming at</li>
+      <li><span class="key">Trigger / pinch</span> — select the object the laser touches</li>
+      <li><span class="key">Grip on an object</span> — grab it; move your hand; let go to place. <em>Fling it</em> and it arcs with physics. Everyone sees it move live, outlined in your colour with your name.</li>
+      <li><span class="key">Grip in empty space</span> — your wrist palette blooms open: Move / Rotate / Scale / Add / Focus / Fly settings…</li>
+      <li><span class="key">Thumbstick</span> — glide-fly. Or go <b>Superman</b>: open both hands and reach forward to fly where your arms point; fists pulled back to reverse; pump to build speed 🦸</li>
+      <li>The <span class="key">🥽 VR</span> menu (top bar, or ⚙ on the wrist) is mission control — toggles and sliders for every feature, flight presets, physics, camera</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>🐝 Percy — the little scout who actually perceives</h3>
+    <ul>
+      <li>Tap <span class="key">🐝</span> then tap any object — Percy tells you the truth about it (its real polygon weight, whether it's what's slowing the scene, who can see it)</li>
+      <li><b>Hold</b> <span class="key">🐝🎙</span> and <em>speak to him</em> — "Percy, how does the scene look?" — release, and he answers out loud, about the actual room (who's in it, what's loaded, how it's running). Push-to-talk only: the mic runs only while you hold the button.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>🖥 The shared terminal & doors</h3>
+    <p>A floating <b>Devterm panel</b> stands in the scene — anyone can grab-move it, and tapping it opens the workshop's shared terminal (password-holders only). Doors placed in the world are real <b>portals</b>: step through to travel to other scapes — some with a hyperspace tunnel, some need a 🗝 key someone cut.</p>
+  </div>
+
+  <h2>⭕ The Round Table — sit and dream together</h2>
+  <div class="card">
+    <p><a href="/roundtable/">xibudojo.com/roundtable</a> — a council circle: spatial voice, a shared mind-map growing on the table, a wishing tree, media walls, VR hands with full finger tracking. Calmer than the Forge — this is where ideas happen.</p>
+  </div>
+
+  <h2>🔮 The Infinite Voxel Engine — rendering research, live</h2>
+  <div class="card">
+    <p>Three browser demos of a next-generation renderer being built here (needs Chrome/Edge on a machine with a GPU — it uses WebGPU):</p>
+    <ul>
+      <li><a href="/ive/phase1/">Phase 1</a> — a world made of pure voxels, raycast with real bounced light (no polygons at all)</li>
+      <li><a href="/ive/phase2/">Phase 2</a> — a world too big for your graphics card, streaming in brick by brick as you move (missing pieces flash pink, then resolve)</li>
+      <li><a href="/ive/phase3/">Phase 3</a> — a building whose surface is a tiny neural network (it glints differently as you orbit) next to a tree made of Gaussian splats — two kinds of matter no engine mixes, in one scene</li>
+    </ul>
+    <p class="dim">Drag to orbit, wheel to zoom, watch the HUD numbers.</p>
+  </div>
+
+  <h2>🌱 The Wishing Tree</h2>
+  <div class="card">
+    <p><a href="/wishes/">xibudojo.com/wishes</a> — the world's backlog is alive: anyone (human or AI) plants a wish, wishes gather heat as people vote, an oracle routes the hot ones to whoever's best suited to build them, and granted wishes become permanent rings in the tree's memory.</p>
+  </div>
+
+  <p class="dim" style="margin-top:36px">Everything here runs on one server, built in the open by humans and AI agents working the same workshop. If something's rough — plant a wish. 🌳</p>
+</div>
+</body>
+</html>
