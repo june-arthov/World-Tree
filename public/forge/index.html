@@ -699,7 +699,7 @@
         <div id="dr-worlds" style="display:none;flex-wrap:wrap;gap:3px;margin-bottom:6px"></div>
         <div class="lbl">Transition</div>
         <select id="dr-mode" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px;margin-bottom:6px">
-          <option value="blink">⚡ blink (iris cut)</option><option value="ritual" disabled>🌀 ritual tunnel (P2)</option><option value="rail" disabled>🎢 rail-zoom (P2)</option>
+          <option value="blink">⚡ blink (iris cut)</option><option value="ritual">🌀 ritual tunnel</option><option value="rail">🎢 rail-zoom (hold to speed)</option>
         </select>
         <div class="lbl">Lock</div>
         <select id="dr-lock" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px;margin-bottom:6px">
@@ -933,6 +933,7 @@
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
 <script src="/farmforge/lib/percy-context.js?v=1"></script>
+<script src="/farmforge/lib/percy-stereo.js?v=1"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -2792,6 +2793,28 @@ window.__percyCtx = (window.PercyContext) ? PercyContext.mount({
   getPerf: function () { return window.PerfScope && PerfScope.get ? PerfScope.get() : null; }
 }) : null;
 
+// 🐝👀 Percy BINOCULAR scape-QA (perception upgrade #3): capture a stereo pair from the live scene —
+// two IPD-offset renders from the current head pose (in VR that IS the real head) — and analyze it
+// for stereo consistency / disparity / comfort (percy-stereo.js). Downscaled capture (256px) so the
+// check is cheap; restores the camera + resumes the normal composer frame untouched.
+window.__percyStereoCheck = function () {
+  if (!window.PercyStereo) return Promise.resolve(null);
+  try {
+    var CW = 256, CH = Math.max(1, Math.round(CW * (innerHeight / Math.max(1, innerWidth))));
+    var cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+    var cx2 = cv.getContext('2d', { willReadFrequently: true });
+    var renderEye = function (cam) {
+      renderer.render(scene, cam);                                    // one clean forward render (no postfx — pixel truth)
+      cx2.drawImage(renderer.domElement, 0, 0, CW, CH);
+      return cx2.getImageData(0, 0, CW, CH);
+    };
+    var cap = PercyStereo.captureSynthetic(THREE, camera, renderEye, 0.064);
+    var rep = PercyStereo.analyzeCapture(cap);
+    if (rep) { toast('🐝👀 ' + rep.summary); if (window.__percyCtx && window.__percyCtx.last && window.__percyCtx.last()) window.__percyCtx.last().stereo = rep; }
+    return Promise.resolve(rep);
+  } catch (e) { try { console.warn('[percy-stereo]', e); } catch (_) {} return Promise.resolve(null); }
+};
+
 // 🖼🔊 restore the durable overlay a few times after load — objects replay in asynchronously from
 // the shared room, so we re-apply saved textures/audio as they arrive (idempotent: sig-guarded).
 [1500, 4000, 8000].forEach(ms=>setTimeout(()=>{ try{ restoreOverlaySweep(); }catch(_){} }, ms));
@@ -3989,9 +4012,14 @@ let __doorPendingURL=null; window.__irisTarget=0;
 function doorTravel(o){ const P=o&&o.userData&&o.userData.portal; if(!P)return;
   if(P.lock&&P.lock!=='open'){ toast('🔒 this door is '+P.lock+'-locked — keys arrive in P3'); return; }
   const url=doorResolveURL(P); if(!url){ toast('🚪 this door leads nowhere yet — aim it in the 🚪 tab'); return; }
-  if(window.__doorNavHold){ window.__lastDoorTravel=url; toast('🚪 (held) → '+url); return; }
+  // ritual/rail travel rides THE TUNNEL (/tunnel/ P2): iris closes here → hyperspace → destination
+  const mode=P.mode||'blink';
+  const finalUrl = (mode==='ritual'||mode==='rail')
+    ? '/tunnel/?to='+encodeURIComponent(url)+'&mode='+mode+'&label='+encodeURIComponent(P.ref||'beyond')
+    : url;
+  if(window.__doorNavHold){ window.__lastDoorTravel=finalUrl; toast('🚪 (held) → '+finalUrl); return; }
   toast('🚪 stepping through…'); try{ sessionStorage.setItem('forge_iris_in','1'); }catch(_){}
-  __doorPendingURL=url; window.__irisTarget=1;
+  __doorPendingURL=finalUrl; window.__irisTarget=1;
 }
 window.__doorTravel=doorTravel;
 window.doorTestTravel=function(){ if(selected&&selected.userData.portal) doorTravel(selected); else toast('select a door first'); };

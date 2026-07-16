@@ -115,6 +115,7 @@
     panel.appendChild(header('Tools'));
     var toolsRow = el('div', 'margin:3px 0');
     toolsRow.appendChild(btn('🖥 Open Devterm', function () { if (root.VRScreen) root.VRScreen.toggle('/devterm/', '🖥 Devterm', { w: 840, h: 540 }); else toast('screen unavailable'); }));
+    toolsRow.appendChild(btn('🐝 Stereo QA', function () { if (root.__percyStereoCheck) root.__percyStereoCheck(); else toast('stereo check unavailable'); }));
     panel.appendChild(toolsRow);
     panel.appendChild(el('div', 'color:' + SUB + ';font-size:10.5px;margin-top:2px', 'a movable window — grab its bar to place it. (your own authed session)'));
 
