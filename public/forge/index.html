@@ -707,8 +707,17 @@
         </select>
         <label class="chk" style="display:flex;gap:5px;align-items:center;font-size:10px;color:#8b949e"><input id="dr-pin" type="checkbox"> 📌 pin to current version (time-door)</label>
         <button onclick="forgeCutKey()" style="width:100%;background:#d2992222;border:1px solid #d2992255;color:#ffd98a;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-top:8px" title="grows a unique key from this door's fingerprint and lays it beside the door">🗝 cut a key for this door</button>
+        <div class="lbl" style="margin-top:8px">🛡 Guardian</div>
+        <div style="display:flex;gap:5px;margin-bottom:5px">
+          <select id="dr-guardian" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px">
+            <option value="none">none</option><option value="herald">📣 herald (announces)</option><option value="keeper">🗝 keeper (guides to the key)</option>
+          </select>
+          <input id="dr-gname" placeholder="name…" style="width:76px;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px">
+        </div>
+        <button onclick="summonGuardianBody()" style="width:100%;background:#1f6feb22;border:1px solid #1f6feb55;color:#79c0ff;border-radius:6px;padding:5px;cursor:pointer;font-size:10px" title="places a guardian body beside the door (everyone sees it)">🤖 summon a guardian body</button>
         <div class="lbl" style="margin-top:8px;color:#6e7681">walk through the doorway to travel — step out, then back in</div>
         <button onclick="doorTestTravel()" style="width:100%;background:#7a5cff22;border:1px solid #7a5cff55;color:#c3b0ff;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-top:6px">🚪 travel now (test)</button>
+        <button onclick="location.href='/doormap/'" style="width:100%;background:#58e6ff18;border:1px solid #58e6ff44;color:#9fe8ff;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-top:6px">🗺 the constellation — every door, every world</button>
       </div>
       <div id="dr-keysec" style="display:none">
         <div class="lbl">🗝 a key lies here</div>
@@ -773,7 +782,7 @@
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-grid" id="ab-grid"><div class="ab-empty">loading…</div></div>
   <div class="ab-drop" id="ab-drop">⬆ drop media here or click to upload<br><span style="color:#6e7681;font-size:9px">3D · images · audio · video</span></div>
-  <input type="file" id="ab-file" multiple accept=".glb,.gltf,.fbx,.obj,.usdz,image/*,audio/*,video/*" style="display:none">
+  <input type="file" id="ab-file" multiple accept=".glb,.gltf,.fbx,.obj,.usdz,.ply,.splat,image/*,audio/*,video/*" style="display:none">
 </div>
 
 <!-- Texture-map picker (Phase B): choose an image from the library or upload one for a material channel -->
@@ -943,6 +952,7 @@
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=1"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
+<script src="/farmforge/lib/splatlayer.js?v=1"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -3180,8 +3190,8 @@ window.showMapMenu = showMapMenu;
         tabsEl=document.getElementById('ab-tabs'), drop=document.getElementById('ab-drop'),
         fileInput=document.getElementById('ab-file');
   if(!panel) return;
-  const CATS=[['all','📦 All'],['model','🧊 3D'],['image','🖼 Images'],['audio','🔊 Audio'],['video','🎬 Video'],['env','🌄 Skies']];
-  const ICON={model:'🧊',image:'🖼',audio:'🔊',video:'🎬',env:'🌄'};
+  const CATS=[['all','📦 All'],['model','🧊 3D'],['splat','☁️ Splats'],['image','🖼 Images'],['audio','🔊 Audio'],['video','🎬 Video'],['env','🌄 Skies']];
+  const ICON={model:'🧊',splat:'☁️',image:'🖼',audio:'🔊',video:'🎬',env:'🌄'};
   let filter='all', MEDIA=[];
 
   window.toggleAssets=function(){ panel.classList.toggle('show'); if(panel.classList.contains('show')) loadMedia(); };
@@ -3255,6 +3265,14 @@ window.showMapMenu = showMapMenu;
         if(m.r)o.rotation.set(m.r[0],m.r[1],m.r[2]); if(m.s)o.scale.set(m.s[0],m.s[1],m.s[2]);
         try{ onReady(o); }catch(e){} };
       try{
+        if(m.k==='splat'){   // ☁️ gaussian-splat capture (phone scan) — v1 renders points (splatlayer.js)
+          if(!window.SplatLayer){ toast('✗ splat layer unavailable'); return; }
+          SplatLayer.load(THREE, m.url, { name: m.name }).then(function(r){
+            toast('☁️ '+m.name+' — '+r.count.toLocaleString()+' splats (points v1)');
+            tag(r.object);
+          }).catch(function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'splat load failed')); });
+          return;
+        }
         if(m.k==='model'){
           loadModelByUrl(m.url, m.name, function(o, anims){
             const box=new THREE.Box3().setFromObject(o); const c=box.getCenter(new THREE.Vector3()); o.position.sub(c);
@@ -3310,8 +3328,9 @@ window.showMapMenu = showMapMenu;
   // and BROADCAST it so co-builders see it too (📡 MP.add).
   window.spawnAsset=function(a,at){
     const p=at||anchorPoint(); const k=(a.kind==='env')?'image':a.kind;
-    if(['model','image','video','audio'].indexOf(k)<0){ toast('can’t place '+a.kind+' yet'); return; }
+    if(['model','image','video','audio','splat'].indexOf(k)<0){ toast('can’t place '+a.kind+' yet'); return; }
     if(k==='model') toast('🧊 loading '+a.name+'…');
+    if(k==='splat') toast('☁️ loading capture '+a.name+'… (points v1)');
     window.__forgeMedia.build({ k:k, url:a.url, name:a.name, p:[p.x,Math.max(0,p.y),p.z] }, function(o){
       register(o,a.name); if(typeof select==='function') select(o);
       if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
@@ -4017,19 +4036,37 @@ window.syncDoorPanel=function(obj){ const g=id=>document.getElementById(id); if(
   if(window.renderKeyring)renderKeyring();
   if(!P)return;
   g('dr-kind').value=P.kind||'scene'; g('dr-ref').value=P.ref||''; g('dr-mode').value=P.mode||'blink'; g('dr-lock').value=P.lock||'open'; g('dr-pin').checked=!!P.pin;
+  g('dr-guardian').value=(P.guardian&&P.guardian.type)||'none'; g('dr-gname').value=(P.guardian&&P.guardian.name)||'';
   const w=g('dr-worlds'); w.style.display=(P.kind==='world')?'flex':'none';
   if(P.kind==='world'&&!w.childElementCount){ Object.keys(DOOR_WORLDS).forEach(k=>{ const b=document.createElement('button'); b.textContent=k;
     b.style.cssText='background:#21262d;border:1px solid #30363d;color:#8b949e;border-radius:4px;font-size:9px;padding:2px 6px;cursor:pointer';
     b.onclick=()=>{ g('dr-ref').value=k; window.setD('ref',k); }; w.appendChild(b); }); }
 };
 (function bindDoorPanel(){ const g=id=>document.getElementById(id); if(!g('dr-kind'))return;
-  window.setD=(k,v)=>{ const o=selected; if(!o||!o.userData.portal)return; o.userData.portal[k]=v; try{MP.update(o);}catch(_){} if(window.__autoSaveScene)__autoSaveScene(); if(k==='kind')syncDoorPanel(o); };
+  window.setD=(k,v)=>{ const o=selected; if(!o||!o.userData.portal)return; o.userData.portal[k]=v; try{MP.update(o);}catch(_){} if(window.__autoSaveScene)__autoSaveScene(); if(k==='kind')syncDoorPanel(o); doorReport(o); };
   g('dr-kind').addEventListener('change',e=>setD('kind',e.target.value));
   g('dr-ref').addEventListener('change',e=>setD('ref',e.target.value.trim()));
   g('dr-mode').addEventListener('change',e=>setD('mode',e.target.value));
   g('dr-lock').addEventListener('change',e=>setD('lock',e.target.value));
   g('dr-pin').addEventListener('change',e=>setD('pin',e.target.checked));
+  const setG=(f,v)=>{ const o=selected; if(!o||!o.userData.portal)return; const P=o.userData.portal;
+    P.guardian=P.guardian||{type:'none',name:''}; P.guardian[f]=v; if(P.guardian.type==='none'&&f==='type')P.guardian=null;
+    try{MP.update(o);}catch(_){} if(window.__autoSaveScene)__autoSaveScene(); doorReport(o); };
+  g('dr-guardian').addEventListener('change',e=>setG('type',e.target.value));
+  g('dr-gname').addEventListener('change',e=>setG('name',e.target.value.trim().slice(0,24)));
 })();
+// summon a visible guardian body beside the selected door (a synced media object — decoration;
+// the BEHAVIOR rides the door's portal.guardian config, which syncs on its own)
+window.summonGuardianBody=function(){
+  const o=selected; if(!o||!o.userData.portal){ toast('select a door first'); return; }
+  const P=o.userData.portal; const gname=(P.guardian&&P.guardian.name)||'guardian';
+  window.__forgeMedia.build({ k:'model', url:'/forge/npc/robot.glb', name:gname, p:[o.position.x-1.6, 0, o.position.z+0.4], r:[0,0.5,0], s:[1,1,1] }, function(b){
+    b.userData.by=myWt1||null; register(b,'guardian'); try{MP.add(b);}catch(_){}
+    // idle only (not every clip at once): a per-guardian mixer pushed to the global-ticked __mixers
+    try{ const clips=b.userData._clips; if(clips&&clips.length){ /* __forgePlayClips already ran via build; leave as-is */ } }catch(_){}
+    toast('🛡 '+gname+' takes post beside the door');
+  });
+};
 // ═══ 🗝 KEYS P3 (sovereign-local v1) — keys GROWN from the door's fingerprint ═══
 // A key's shape is deterministic from its seed: same seed = same key, anywhere, forever — no two
 // doors alike. v1 keyring = localStorage; Duke's IdentiKey signing rails replace the store in P3b
@@ -4061,7 +4098,7 @@ window.forgeCutKey=function(){
   const kg=growKey(P.keyId);
   kg.position.copy(o.position); kg.position.x+=1.4; kg.position.y=Math.max(0.6,o.position.y+0.6);
   kg.userData.keyRelic={ seed:P.keyId, door:P.keyId, name:'key of '+(P.ref||'a door'), by:myWt1||null };
-  register(kg,'key'); try{MP.add(kg);}catch(_){} try{MP.update(o);}catch(_){}
+  register(kg,'key'); try{MP.add(kg);}catch(_){} try{MP.update(o);}catch(_){} doorReport(o);
   syncDoorPanel(o); toast('🗝 a key is cut — it floats beside the door. take it, gift it, or hide it');
 };
 window.takeKey=function(){
@@ -4090,6 +4127,13 @@ window.renderKeyring=function(){
     const dr=document.createElement('span'); dr.textContent='⬇'; dr.title='set it down here (gift / hide)'; dr.style.cssText='cursor:pointer;font-size:10px'; dr.onclick=()=>dropKey(i);
     row.appendChild(nm); row.appendChild(dr); box.appendChild(row); });
 };
+// report a door to the world-graph registry (fire-and-forget; the constellation map reads it)
+function doorReport(o){ try{ const P=o&&o.userData&&o.userData.portal; if(!P||!o.userData.netId) return;
+  fetch('/api/doors',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    id:o.userData.netId, scene:(typeof sceneId!=='undefined'&&sceneId)||'lobby',
+    dest:{kind:P.kind,ref:P.ref||''}, lock:P.lock||'open', guardian:P.guardian||null, owner:myWt1||null })}).catch(()=>{});
+}catch(_){}}
+window.__doorReport=doorReport;
 function doorResolveURL(P){ if(!P||!P.ref) return null; const r=String(P.ref).trim();
   if(P.kind==='scene') return '/forge/?scene='+encodeURIComponent(r);
   if(P.kind==='world') return DOOR_WORLDS[r.toLowerCase()]||null;
@@ -4126,8 +4170,24 @@ function doorStepTick(){ const now=performance.now(); if(now-_doorLastCheck<160)
     if(o.userData._doorR==null){ try{ _doorBox.setFromObject(o); _doorBox.getSize(_doorSz);   // mouth radius from the door's REAL world size (scale is meaningless on auto-fit GLBs)
         o.userData._doorR=Math.min(3,Math.max(0.8, Math.max(_doorSz.x,_doorSz.z)*0.55)); }catch(_){ o.userData._doorR=1.4; } }
     const R=o.userData._doorR;
+    // 🛡 guardian: speaks once per approach (re-arms when you wander off)
+    const G=P.guardian;
+    if(G&&G.type&&G.type!=='none'){
+      if(d<R*3 && !o.userData._gSpoke){ o.userData._gSpoke=true; guardianSpeak(P,G); }
+      else if(d>R*4 && o.userData._gSpoke) o.userData._gSpoke=false;
+    }
     if(P.blocked!==false){ if(d>R*1.5) P.blocked=false; }
     else if(d<R){ P.blocked=true; doorTravel(o); }
+  }
+}
+function guardianSpeak(P,G){
+  const n=G.name||'the guardian'; const dest=P.ref||'the unknown';
+  if(G.type==='herald'){ toast('🛡 '+n+': “beyond this door lies '+dest+'…”'); return; }
+  if(G.type==='keeper'){
+    if(P.lock==='key'){ const held=keyring().some(k=>k.door===(P.keyId||''));
+      toast(held ? '🛡 '+n+': “your key hums — you may pass.”'
+                 : '🛡 '+n+': “this door wants its key. it was cut… and hidden. seek it.”'); }
+    else toast('🛡 '+n+': “the way is open, traveler.”');
   }
 }
 window.__doorStepTick=function(){ _doorLastCheck=0; doorStepTick(); };   // test hook (hidden tabs never tick the loop)
