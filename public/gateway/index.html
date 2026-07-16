@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🏯 xibudojo — a training ground for hidden masters</title>
+<style>
+  *{box-sizing:border-box;margin:0} html,body{height:100%;background:#05060e;overflow:hidden;font:13px 'JetBrains Mono',ui-monospace,monospace;color:#c9d1d9}
+  canvas{position:fixed;inset:0;display:block}
+  #veil{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(1000px 700px at 50% 40%,#0b1020cc,#05060ef2);transition:opacity .9s ease;cursor:pointer}
+  #veil.gone{opacity:0;pointer-events:none}
+  #veil h1{font-size:clamp(22px,4.5vw,42px);letter-spacing:.3em;color:#eaf3ff;text-shadow:0 0 30px #58e6ff88;font-weight:700}
+  #veil p{color:#7d8ca3;font-size:12px;letter-spacing:.14em}
+  #veil .enter{margin-top:10px;border:1px solid #58e6ff66;color:#9fe8ff;border-radius:999px;padding:10px 30px;font-size:13px;letter-spacing:.2em;background:#58e6ff11}
+  #veil .enter:hover{background:#58e6ff22}
+  #hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;color:#4a5b7a;font-size:10px;letter-spacing:.12em;pointer-events:none;text-align:center}
+  #whisper{position:fixed;left:50%;top:9vh;transform:translateX(-50%);z-index:2;color:#eaf3ff;font-size:13px;letter-spacing:.06em;text-shadow:0 0 14px #58e6ff66;opacity:0;transition:opacity 1.2s;pointer-events:none;text-align:center;max-width:80vw}
+  #corner{position:fixed;right:14px;bottom:12px;z-index:3;display:flex;gap:10px}
+  #corner a{color:#4a5b7a;font-size:10px;text-decoration:none;letter-spacing:.1em}
+  #corner a:hover{color:#9fe8ff}
+  #iris{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent var(--r,150%), #000 calc(var(--r,150%) + 12%))}
+</style>
+</head>
+<body>
+<div id="veil">
+  <h1>XIBUDOJO</h1>
+  <p>a training ground for hidden masters</p>
+  <div class="enter">walk in</div>
+</div>
+<div id="whisper"></div>
+<div id="hint">W A S D walk · mouse look · walk through a door to travel</div>
+<div id="corner"><a href="/forge/">⚒ the forge</a><a href="/doormap/">🗺 constellation</a><a href="#" style="opacity:.5" title="soon">🎋 become a cadet</a></div>
+<div id="iris"></div>
+<script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
+<script type="module">
+/* 🏯 THE GATEWAY — walk-mode viewer (Portal Doors G2, staged; root flips only on Mark's word).
+ * Loads the newest Forge scene named "gateway" (or ?scene=<id> / ?glb=<url>), scans it for
+ * Blender DOOR_<KEY> + SPAWN markers, raises ethereal door-rings on the paths, and lets a
+ * wanderer WALK the land. Step through a ring → iris → the hyperspace tunnel → that page.
+ * The homepage is a world, edited with the Forge, versioned as a DreamBall. No panels. Pu. */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+
+const q=new URLSearchParams(location.search);
+const WORLD_URL={dojo:'/dojo/',ballroom:'/ballroom',farm:'/farm',dreamballforge:'/dreamballforge',starseed:'/starseed',soundgarden:'/soundgarden',roundtable:'/roundtable',worlds:'/worlds/',latch:'/latch/',door:'/door/',wishes:'/wishes',quests:'/quests',gallery:'/blenderz/gallery/'};
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a0f1e); scene.fog=new THREE.FogExp2(0x0a0f1e,0.011);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,600);
+scene.add(new THREE.HemisphereLight(0xbfd9ff,0x1a1408,0.9));
+const sun=new THREE.DirectionalLight(0xfff2d8,1.4); sun.position.set(30,50,20); scene.add(sun);
+// 🌅 HDRI sky — real image-based light over the land (?hdri= override; a resident sky by default).
+// The heavens wheel slowly forever — the gateway is never twice the same.
+const HDRI=q.get('hdri')||'/dingdong/percy-art/test%20tree%203.hdr';
+let skyDrift=false;
+new RGBELoader().load(HDRI, tex=>{ try{
+  tex.mapping=THREE.EquirectangularReflectionMapping;
+  const pm=new THREE.PMREMGenerator(renderer); const env=pm.fromEquirectangular(tex).texture;
+  scene.environment=env; scene.background=tex; scene.backgroundBlurriness=0.06;
+  scene.backgroundIntensity=0.85; skyDrift=true; pm.dispose();
+}catch(_){} }, undefined, ()=>{});
+
+// ── load the land: ?glb= override → ?scene= id → newest scene NAMED "gateway" → placeholder ──
+const loader=new GLTFLoader(); try{ loader.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
+let land=null, spawn=new THREE.Vector3(0,0,6), doors=[];
+function whisper(t,ms){ const w=document.getElementById('whisper'); w.textContent=t; w.style.opacity=1; clearTimeout(w._t); w._t=setTimeout(()=>w.style.opacity=0, ms||4200); }
+function placeholder(){ const g=new THREE.Group();
+  const ground=new THREE.Mesh(new THREE.CircleGeometry(60,48), new THREE.MeshStandardMaterial({color:0x14251b,roughness:1})); ground.rotation.x=-Math.PI/2; g.add(ground);
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(2.2,40), new THREE.MeshStandardMaterial({color:0x2a2416,roughness:1})); path.rotation.x=-Math.PI/2; path.position.set(0,0.01,-14); g.add(path);
+  [['dojo',0,-26],['wishes',-16,-14],['farm',16,-14]].forEach(([k,x,z])=>{ const n=new THREE.Object3D(); n.name='DOOR_'+k.toUpperCase(); n.position.set(x,0,z); g.add(n); });
+  whisper('the gateway awaits its true landscape — a placeholder crossroads for now');
+  return g; }
+async function loadLand(){
+  const glbQ=q.get('glb');
+  let url=glbQ||null, meta=null;
+  if(!url){ const sid=q.get('scene');
+    try{ const all=await fetch('/api/forge/scenes').then(r=>r.json()); const list=(all&&all.scenes)||[];
+      meta = sid ? list.find(s=>s.id===sid) : list.filter(s=>/gateway/i.test(s.name||'')).sort((a,b)=>new Date(b.uploaded||0)-new Date(a.uploaded||0))[0];
+      if(meta) url=meta.glb_url||('/scenes/'+meta.id+'/scene.glb'); }catch(_){}
+  }
+  if(url){ try{ const g=await loader.loadAsync(url); land=g.scene; }catch(e){ land=null; } }
+  if(!land) land=placeholder();
+  scene.add(land); land.updateMatrixWorld(true);
+  // markers: SPAWN + DOOR_<key> → ethereal rings
+  land.traverse(n=>{ const nm=n.name||'';
+    if(/^SPAWN$/i.test(nm)){ spawn.copy(n.getWorldPosition(new THREE.Vector3())); }
+    const m=/^DOOR[_ ]+(.+)$/i.exec(nm); if(m){ const key=m[1].toLowerCase().replace(/[^a-z0-9_-]/g,'');
+      doors.push({ pos:n.getWorldPosition(new THREE.Vector3()), key, url:WORLD_URL[key]||('/'+key), blocked:true }); } });
+  for(const d of doors){ const g=new THREE.Group();
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,0.06,10,48), new THREE.MeshBasicMaterial({color:0x58e6ff}));
+    const ring2=new THREE.Mesh(new THREE.TorusGeometry(1.35,0.02,8,48), new THREE.MeshBasicMaterial({color:0xff4fd8,transparent:true,opacity:0.5}));
+    const glow=new THREE.Mesh(new THREE.CircleGeometry(1.05,32), new THREE.MeshBasicMaterial({color:0xbfefff,transparent:true,opacity:0.1,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+    g.add(ring,ring2,glow); g.position.copy(d.pos); g.position.y+=1.35; d.mesh=g; scene.add(g);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.14,7,8,1,true), new THREE.MeshBasicMaterial({color:0x58e6ff,transparent:true,opacity:0.12,blending:THREE.AdditiveBlending,depthWrite:false}));
+    beam.position.copy(d.pos); beam.position.y+=3.5; scene.add(beam);
+    const cvs=document.createElement('canvas'); cvs.width=256; cvs.height=64; const cx=cvs.getContext('2d');
+    cx.font='700 30px monospace'; cx.textAlign='center'; cx.fillStyle='#eaf3ff'; cx.shadowColor='#58e6ff'; cx.shadowBlur=12; cx.fillText(d.key,128,42);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cvs),transparent:true})); sp.scale.set(2.6,0.65,1);
+    sp.position.copy(d.pos); sp.position.y+=2.9; scene.add(sp); }
+  camera.position.set(spawn.x, spawn.y+1.7, spawn.z);
+}
+loadLand();
+
+// ── walking: pointer-lock look + WASD, feet follow the land (down-raycast) ──
+const keys={}; addEventListener('keydown',e=>keys[e.code]=true); addEventListener('keyup',e=>keys[e.code]=false);
+let yaw=0,pitch=0,locked=false;
+const veil=document.getElementById('veil');
+// 🌬 the wind — a soft filtered-noise breath, born on the walk-in gesture
+function startWind(){ try{ if(window.__wind) return;
+  const AC=window.AudioContext||window.webkitAudioContext; const ctx=new AC();
+  const len=ctx.sampleRate*3, buf=ctx.createBuffer(1,len,ctx.sampleRate), ch=buf.getChannelData(0);
+  for(let i=0;i<len;i++) ch[i]=Math.random()*2-1;
+  const src=ctx.createBufferSource(); src.buffer=buf; src.loop=true;
+  const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=380; lp.Q.value=0.4;
+  const g=ctx.createGain(); g.gain.value=0.035;
+  const lfo=ctx.createOscillator(); lfo.frequency.value=0.11; const lg=ctx.createGain(); lg.gain.value=140;
+  lfo.connect(lg); lg.connect(lp.frequency);
+  src.connect(lp); lp.connect(g); g.connect(ctx.destination);
+  src.start(); lfo.start(); window.__wind={ctx,g};
+}catch(_){}}
+veil.addEventListener('click',()=>{ veil.classList.add('gone'); renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock();
+  startWind(); whisper('welcome, wanderer — the dojo lies ahead'); });
+renderer.domElement.addEventListener('click',()=>{ if(!locked) renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock(); });
+document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===renderer.domElement; });
+addEventListener('mousemove',e=>{ if(!locked)return; yaw-=e.movementX*0.0022; pitch-=e.movementY*0.0022; pitch=Math.max(-1.2,Math.min(1.2,pitch)); });
+// touch: drag to look, hold two fingers to walk forward
+let tPrev=null,tWalk=false;
+addEventListener('touchstart',e=>{ veil.classList.add('gone'); if(e.touches.length===2)tWalk=true; tPrev=e.touches[0]; },{passive:true});
+addEventListener('touchmove',e=>{ const t=e.touches[0]; if(tPrev){ yaw-=(t.clientX-tPrev.clientX)*0.005; pitch-=(t.clientY-tPrev.clientY)*0.005; pitch=Math.max(-1.2,Math.min(1.2,pitch)); } tPrev=t; },{passive:true});
+addEventListener('touchend',e=>{ if(e.touches.length<2)tWalk=false; if(!e.touches.length)tPrev=null; },{passive:true});
+const down=new THREE.Raycaster(); const dir=new THREE.Vector3();
+const iris=document.getElementById('iris'); iris.style.setProperty('--r','0%');
+setTimeout(()=>{ iris.style.transition='all 1.1s ease'; iris.style.setProperty('--r','150%'); },100);
+let leaving=false;
+function travel(d){ if(leaving)return; leaving=true;
+  whisper('the way opens — '+d.key+'…');
+  try{ sessionStorage.setItem('forge_iris_in','1'); }catch(_){}
+  iris.style.transition='all .6s ease'; iris.style.setProperty('--r','0%');
+  setTimeout(()=>{ location.href='/tunnel/?to='+encodeURIComponent(d.url)+'&mode=ritual&label='+encodeURIComponent(d.key); },640); }
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{ const dt=Math.min(0.05,clock.getDelta()); const t=performance.now()*0.001;
+  camera.rotation.set(pitch,yaw,0,'YXZ');
+  const f=(keys.KeyW||keys.ArrowUp||tWalk?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+  const s=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  if(f||s){ const sp=(keys.ShiftLeft?7:3.6)*dt;
+    dir.set(Math.sin(yaw)*-f + Math.cos(yaw)*s, 0, Math.cos(yaw)*-f - Math.sin(yaw)*s).normalize();
+    camera.position.addScaledVector(dir, sp*Math.hypot(f,s)); }
+  if(land){ down.set(new THREE.Vector3(camera.position.x,camera.position.y+8,camera.position.z), new THREE.Vector3(0,-1,0));
+    const hit=down.intersectObject(land,true)[0]; if(hit) camera.position.y += ((hit.point.y+1.7)-camera.position.y)*0.25; }
+  if(skyDrift){ if(!scene.environmentRotation) scene.environmentRotation=new THREE.Euler();
+    scene.environmentRotation.y+=0.00028; if(scene.backgroundRotation===undefined) scene.backgroundRotation=new THREE.Euler();
+    scene.backgroundRotation.y=scene.environmentRotation.y; }
+  for(const d of doors){ if(d.mesh){ d.mesh.rotation.y=t*0.4; d.mesh.children[2].material.opacity=0.08+0.05*Math.sin(t*2+d.pos.x); }
+    const dist=Math.hypot(camera.position.x-d.pos.x, camera.position.z-d.pos.z);
+    if(dist<5 && !d.hinted){ d.hinted=true; whisper('the way to '+d.key+' hums, close by…'); }
+    else if(dist>7 && d.hinted) d.hinted=false;
+    if(d.blocked){ if(dist>2.6)d.blocked=false; } else if(dist<1.5) { d.blocked=true; travel(d); } }
+  renderer.render(scene,camera); });
+addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+window.__gatewayState=()=>({doors:doors.map(d=>({key:d.key,url:d.url})), spawn:spawn.toArray(), landLoaded:!!land, cam:camera.position.toArray()});
+</script>
+</body>
+</html>
