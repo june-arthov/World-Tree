@@ -17,6 +17,24 @@
   ];
   // pure: pick a deterministic insight (no per-frame randomness)
   function insightFor(n){ return INSIGHTS[((n % INSIGHTS.length) + INSIGHTS.length) % INSIGHTS.length]; }
+
+  // pure (perception upgrade #5): a GROUNDED insight from real telemetry — retires the canned line
+  // whenever data exists. Inputs: the object's own tri count, PerfScope's top offenders
+  // [{name,tris,pct}], the live fps, and how many users share the space. Returns null when there is
+  // no telemetry at all (caller falls back to the canned voice — honesty, not silence).
+  function groundedInsight(name, tris, offenders, fps, userCount){
+    var parts = [];
+    if (tris > 0) parts.push(tris >= 1000 ? (Math.round(tris/100)/10 + 'k tris') : (tris + ' tris'));
+    var off = null;
+    for (var i = 0; i < (offenders || []).length; i++) if (offenders[i].name === name) { off = { rank: i+1, pct: offenders[i].pct }; break; }
+    if (off) parts.push('#' + off.rank + ' heaviest in frame (' + off.pct.toFixed(0) + '% of the scene)' + (fps && fps < 45 ? ' — and we are at ' + Math.round(fps) + 'fps' : ''));
+    else if (fps && fps < 30) parts.push('frame is struggling (' + Math.round(fps) + 'fps) but this one is not the cause');
+    if (userCount > 1) parts.push(userCount + ' builders can see it');
+    if (!parts.length) return null;
+    var verdict = off ? (off.pct > 40 ? 'this is the object to simplify first.' : 'worth an LOD pass.')
+      : (tris > 0 && tris < 500 ? 'light — decorate freely.' : 'carrying its weight fine.');
+    return parts.join(' · ') + ' — ' + verdict;
+  }
   // pure: describe an object from its userData (what Percy "names")
   function describe(ud, name){
     ud = ud || {};
@@ -76,7 +94,12 @@
       setArm(false);
       if (!obj){ toast('🐝 Percy sees only open space there'); return; }
       var d = describe(obj.userData, obj.name), p = obj.getWorldPosition(new THREE.Vector3());
-      var ins = insightFor(seen++);
+      // GROUNDED insight when telemetry exists (perception #5): the object's real tri count +
+      // PerfScope offender rank + fps + who's here — canned voice only as the no-data fallback.
+      var tris = 0; try { obj.traverse(function(c){ if (c.isMesh && c.geometry){ var g=c.geometry; var t=g.index?g.index.count/3:(g.attributes&&g.attributes.position?g.attributes.position.count/3:0); tris += (c.isInstancedMesh&&c.count)?t*c.count:t; } }); } catch(_){ }
+      var sc = root.__perfscope || null, ctx = root.__percyCtx && root.__percyCtx.last ? root.__percyCtx.last() : null;
+      var ins = groundedInsight(obj.name || (obj.geometry && obj.geometry.type) || 'unnamed', Math.round(tris),
+        (sc && sc.offenders) || [], (sc && sc.fps) || 0, (ctx && ctx.users) ? ctx.users.length + 1 : 1) || insightFor(seen++);
       last = { kind: d.kind, id: d.id, pos: [p.x, p.y, p.z], insight: ins };
       panel.innerHTML = '<div>🐝 <b>Percy perceives</b></div>' +
         '<div style="margin-top:6px">' + d.kind + ' · <span style="opacity:.7">' + d.id + '</span></div>' +
@@ -99,7 +122,7 @@
     return { setArm: setArm, describe: describe };
   }
 
-  var API = { mount: mount, insightFor: insightFor, describe: describe };
+  var API = { mount: mount, insightFor: insightFor, describe: describe, groundedInsight: groundedInsight };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Percy = API;
 
   // self-test (node): `node percy.js`
@@ -111,6 +134,12 @@
     assert.strictEqual(describe({}).kind, 'something');
     assert.strictEqual(typeof insightFor(0), 'string');
     assert.strictEqual(insightFor(0), insightFor(6));   // wraps deterministically
-    console.log('percy self-test: 6/6 OK');
+    // grounded insights (#5): real telemetry beats the canned line; no data → null (canned fallback)
+    var g1 = groundedInsight('tower', 52000, [{name:'tower',tris:52000,pct:61}], 24, 3);
+    assert.ok(/52k tris/.test(g1) && /#1 heaviest/.test(g1) && /61%/.test(g1) && /24fps/.test(g1) && /3 builders/.test(g1) && /simplify first/.test(g1), 'offender insight: ' + g1);
+    var g2 = groundedInsight('pebble', 120, [{name:'tower',tris:52000,pct:61}], 60, 1);
+    assert.ok(/120 tris/.test(g2) && /decorate freely/.test(g2), 'light-object insight: ' + g2);
+    assert.strictEqual(groundedInsight('x', 0, [], 0, 1), null, 'no telemetry → null → canned fallback');
+    console.log('percy self-test: 9/9 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
