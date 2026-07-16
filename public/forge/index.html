@@ -506,6 +506,7 @@
     <button id="ptab-audio" title="Audio properties (spatial sound)" onclick="propsTab('audio')">🔊</button>
     <button id="ptab-camfx" title="Camera FX (post-processing)" onclick="propsTab('camfx')">🎥</button>
     <button id="ptab-video" title="Video properties (blend, chroma-key)" onclick="propsTab('video')">🎬</button>
+    <button id="ptab-door" title="Portal door (destination, lock, transition)" onclick="propsTab('door')">🚪</button>
   </div>
   <div class="pbody">
     <div id="tab-object" class="ptab on">
@@ -684,6 +685,31 @@
         <div class="lbl" style="margin-top:8px;color:#6e7681">🔊 volume · loop · trim · spatial audio are in the Audio tab</div>
       </div>
     </div>
+    <div id="tab-door" class="ptab">
+      <h3>🚪 Portal Door <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">destination · lock</span></h3>
+      <div class="nosel" id="np-nosel-door">select a 🚪 door — or ➕ Add → Portal Door</div>
+      <div class="grp" id="np-doorgrp" style="display:none">
+        <div class="lbl">Destination</div>
+        <div style="display:flex;gap:5px;margin-bottom:5px">
+          <select id="dr-kind" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px">
+            <option value="scene">forge scene (id)</option><option value="world">world / scape</option>
+            <option value="ball">dreamball (fingerprint)</option><option value="url">url</option>
+          </select></div>
+        <input id="dr-ref" placeholder="scene id · world key · fingerprint · url…" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:5px;margin-bottom:6px">
+        <div id="dr-worlds" style="display:none;flex-wrap:wrap;gap:3px;margin-bottom:6px"></div>
+        <div class="lbl">Transition</div>
+        <select id="dr-mode" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px;margin-bottom:6px">
+          <option value="blink">⚡ blink (iris cut)</option><option value="ritual" disabled>🌀 ritual tunnel (P2)</option><option value="rail" disabled>🎢 rail-zoom (P2)</option>
+        </select>
+        <div class="lbl">Lock</div>
+        <select id="dr-lock" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px;margin-bottom:6px">
+          <option value="open">🔓 open (public)</option><option value="knock">✊ knock (P3)</option><option value="key">🗝 key (P3)</option><option value="ceremony">👥 ceremony (P3)</option>
+        </select>
+        <label class="chk" style="display:flex;gap:5px;align-items:center;font-size:10px;color:#8b949e"><input id="dr-pin" type="checkbox"> 📌 pin to current version (time-door)</label>
+        <div class="lbl" style="margin-top:8px;color:#6e7681">walk through the doorway to travel — step out, then back in</div>
+        <button onclick="doorTestTravel()" style="width:100%;background:#7a5cff22;border:1px solid #7a5cff55;color:#c3b0ff;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-top:6px">🚪 travel now (test)</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -696,6 +722,7 @@
   <div class="ai" data-add="plane">▭ Plane<span class="k">5</span></div>
   <div class="ai" data-add="torus">🍩 Torus<span class="k">6</span></div>
   <div class="ai" data-add="light">💡 Point Light<span class="k">7</span></div>
+  <div class="ai" onclick="addDoor()">🚪 Portal Door<span class="k">8</span></div>
 </div>
 
 <div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
@@ -902,7 +929,7 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
-<script src="/farmforge/lib/voice.js?v=3"></script>
+<script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
 <script src="/farmforge/lib/percy-context.js?v=1"></script>
@@ -916,7 +943,7 @@
 <script src="/farmforge/lib/wristpalette.js?v=1"></script>
 <script src="/farmforge/lib/grab.js?v=1"></script>
 <script src="/farmforge/lib/heldby.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=3"></script>
+<script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
@@ -1281,12 +1308,12 @@ const CameraFXShader = {
     uFish:{value:0}, uCA:{value:0}, uVig:{value:0}, uPixel:{value:0}, uOil:{value:0},
     uGlitch:{value:0}, uGrain:{value:0}, uScan:{value:0},
     uSat:{value:1}, uHue:{value:0}, uContrast:{value:1}, uToon:{value:0},
-    uHex:{value:0}, uFlare:{value:0}
+    uHex:{value:0}, uFlare:{value:0}, uIris:{value:0}
   },
   vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
   fragmentShader:[
     'uniform sampler2D tDiffuse; uniform vec2 resolution; uniform float uTime;',
-    'uniform float uFish,uCA,uVig,uPixel,uOil,uGlitch,uGrain,uScan,uSat,uHue,uContrast,uToon,uHex,uFlare; varying vec2 vUv;',
+    'uniform float uFish,uCA,uVig,uPixel,uOil,uGlitch,uGrain,uScan,uSat,uHue,uContrast,uToon,uHex,uFlare,uIris; varying vec2 vUv;',
     'float rnd(vec2 c){ return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453); }',
     'vec3 hueShift(vec3 c, float a){ const vec3 k=vec3(0.57735); float ca=cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.0-ca); }',
     'vec2 hexSnap(vec2 uv, float cells){ float ar=resolution.x/resolution.y; vec2 p=uv*vec2(cells*ar,cells);',
@@ -1308,6 +1335,8 @@ const CameraFXShader = {
     '    for(int i=1;i<=5;i++){ vec2 gg=(fuv-0.5)*(1.0-0.3*float(i))+0.5; fl+=max(texture2D(tDiffuse,gg).rgb-0.5,0.0)*(1.0-float(i)/6.0); }',
     '    col.rgb+=fl*uFlare*1.6; }',
     '  if(uVig>0.001){ float d=distance(uv,vec2(0.5)); col.rgb*=mix(1.0, 1.0-smoothstep(0.35,0.9,d), uVig); }',  // vignette
+    '  if(uIris>0.001){ vec2 iv=(uv-0.5)*vec2(resolution.x/resolution.y,1.0); float irad=1.15*(1.0-uIris);',      // 🚪 iris-wipe (Blink door travel)
+    '    col.rgb*=1.0-smoothstep(max(irad-0.14,0.0), irad, length(iv)); }',
     '  col.rgb=(col.rgb-0.5)*uContrast+0.5;',                                                     // contrast (1=neutral)
     '  { float l=dot(col.rgb,vec3(0.299,0.587,0.114)); col.rgb=mix(vec3(l),col.rgb,uSat); }',    // saturation (1=neutral)
     '  if(uHue!=0.0) col.rgb=hueShift(col.rgb, uHue);',                                          // hue rotate (radians)
@@ -1529,12 +1558,13 @@ function setPropsSel(has){
   if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
 }
 window.propsTab = function(name){
-  ['object','material','world','audio','camfx','video'].forEach(t=>{
+  ['object','material','world','audio','camfx','video','door'].forEach(t=>{
     const b=document.getElementById('ptab-'+t), p=document.getElementById('tab-'+t);
     if(b)b.classList.toggle('on', t===name); if(p)p.classList.toggle('on', t===name);
   });
   if(name==='audio'&&window.syncAudioPanel){ syncAudioPanel(selected); if(window.__refreshAudioMixer)__refreshAudioMixer(); }
   if(name==='video'&&window.syncVideoPanel)syncVideoPanel(selected);
+  if(name==='door'&&window.syncDoorPanel)syncDoorPanel(selected);
 };
 // context-relative wish: tags the wish with whichever properties tab is active right now
 window.npanelWish = function(){
@@ -1589,6 +1619,7 @@ function syncPanel(obj){
   syncMatPanel(obj);
   if(window.syncAudioPanel) syncAudioPanel(obj);
   if(window.syncVideoPanel) syncVideoPanel(obj);
+  if(window.syncDoorPanel) syncDoorPanel(obj);
 }
 // every material under a selection (a mesh, or a group / imported model with many meshes)
 function eachMaterial(obj, fn){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(fn); } }); }
@@ -1701,7 +1732,7 @@ function bindPanel(){
 
 // ─── Outliner (Blender-style: type icons · double-click rename · 👁 visibility) ──
 const TYPE_ICO = { cube:'🧊', sphere:'🔵', cylinder:'🥫', cone:'🔺', plane:'▭', torus:'🍩', light:'💡' };
-function icoFor(o){ if(o.userData.mediaKind==='audio')return'🔊'; if(o.userData.mediaKind==='video')return'🎬'; if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
+function icoFor(o){ if(o.userData.portal)return'🚪'; if(o.userData.mediaKind==='audio')return'🔊'; if(o.userData.mediaKind==='video')return'🎬'; if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
 function startRename(o,nmSpan){
   const inp=document.createElement('input'); inp.value=o.name||''; inp.maxLength=48;
   nmSpan.textContent=''; nmSpan.appendChild(inp); inp.focus(); inp.select();
@@ -1960,6 +1991,7 @@ function ballObjects(){
       out.media={ k:o.userData.mediaKind, url:o.userData.mediaUrl, name:o.userData.mediaName };
       if(o.userData.audio)out.audio=o.userData.audio;
       if(o.userData.video)out.video=o.userData.video;
+      if(o.userData.portal)out.portal=o.userData.portal;   // 🚪 doors seal into DreamBalls
       if(o.userData._hasMaps){ const mp=collectMaps(o); if(mp)out.maps=mp; }   // 🖼 sealed textures on media/models
       const vcm=collectVColors(o); if(vcm)out.vcol=vcm;
       if(o.userData.by)out.by=o.userData.by; return out; }
@@ -2073,7 +2105,7 @@ function spawnBall(ball){
     if(a.media && window.__forgeMedia){   // 🖼 sealed media — rebuild from its source + broadcast
       const mp=[anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0)];
       window.__forgeMedia.build({ k:a.media.k, url:a.media.url, name:a.media.name, p:mp, r:a.r, s:a.s, audio:a.audio, video:a.video }, function(o){
-        o.userData.by=a.by||myWt1||null; register(o, a.media.name||'media');
+        o.userData.by=a.by||myWt1||null; if(a.portal)o.userData.portal=a.portal; register(o, a.media.name||'media');
         if(a.maps) applyMapsToObj(o, a.maps); if(a.vcol) applyVColorsToObj(o, a.vcol);   // 🖼🖌 restore sealed textures/paint on media too
         if(window.__mp&&window.__mp.add)window.__mp.add(o); spawned.push(o); });
       return; }
@@ -2654,6 +2686,7 @@ var MP = (function(){
     media: isMedia ? { k:obj.userData.mediaKind, url:obj.userData.mediaUrl, name:obj.userData.mediaName } : null,
     audio: obj.userData.audio || null,
     video: obj.userData.video || null,
+    portal: obj.userData.portal || null,
     maps: obj.userData._hasMaps ? collectMaps(obj) : null,
     p:[+obj.position.x.toFixed(4),+obj.position.y.toFixed(4),+obj.position.z.toFixed(4)],
     r:[+obj.rotation.x.toFixed(4),+obj.rotation.y.toFixed(4),+obj.rotation.z.toFixed(4)],
@@ -2674,6 +2707,7 @@ var MP = (function(){
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
       window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
         o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
+        if(od.portal)o.userData.portal=od.portal;   // 🚪 a teammate's door works for me too
         applying=true; register(o, 'media'); applying=false;
         if(od.maps) applyMapsToObj(o, od.maps);   // 🖼 FIX: media/models re-apply their textures on replay (was skipped)
         applyOverlayTo(o);                          // 🖼🔊 durable local overlay (textures/audio survive even if store dropped them)
@@ -2687,6 +2721,7 @@ var MP = (function(){
   function applyUpdate(od){ const o=findByNet(od.id); if(!o||o.userData.netId===draggingId)return;
     if(od.mv){ xform(o,od); refreshClaim(od.id); if(selected===o)syncPanel(o); return; }   // FC-VR live-drag: move only, never resets material/anim
     xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o);
+    if(od.portal)o.userData.portal=od.portal;   // 🚪 door retargeted by a teammate
     if(od.maps){ const sig=JSON.stringify(od.maps); if(o.userData._mapsSig!==sig) applyMapsToObj(o, od.maps); } }   // 📡 texture changed
   function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
@@ -2697,7 +2732,7 @@ var MP = (function(){
       if(d&&d.type&&String(d.type).indexOf('forge-')===0){ (window.__forgeRelayHandlers||[]).forEach(fn=>{ try{fn(d);}catch(e){} }); return; }
       if(window.__voice && window.__voice.handle(d)) return;   // FC-VR spatial voice signaling (voice-offer/answer/ice/peers)
       if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
-      if(n.kind==='init'){ ready=true; roster(); send(Net.buildJoin(ROOM,MYNAME)); }
+      if(n.kind==='init'){ ready=true; if(d.ice){ window.__iceServers=d.ice; if(window.__voice&&window.__voice.setIce){ try{ window.__voice.setIce(d.ice); }catch(_){} } } roster(); send(Net.buildJoin(ROOM,MYNAME)); }
       else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId){ peers[p.id]=p.name;
         // spawn each already-present builder's avatar NOW at their known pose — don't wait for them to
         // move (a stationary peer was previously invisible: rigs only spawned inside onMove).
@@ -2890,6 +2925,9 @@ window.__percyCtx = (window.PercyContext) ? PercyContext.mount({
     peerPos: (id)=>{ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[id]; return (r&&r.g)?r.g.position:null; },   // pan each voice from that peer's head
     onRemoteVideo:_forgeRemoteVideo }) : null;
   window.__voice = voice;
+  // TURN creds can land in init BEFORE this mount runs — apply the stashed set now (init handler
+  // covers the other order). Without TURN, symmetric-NAT/CGNAT peers signal fine but stay silent.
+  if(voice && voice.setIce && window.__iceServers){ try{ voice.setIce(window.__iceServers); }catch(_){} }
   // a talking peer lights their avatar's speak-ring (voice → presence, the "who's speaking" cue)
   if(voice && voice.onLevel) voice.onLevel(function(pid,lvl){ var rr=window.__forgePresence&&__forgePresence.rigs&&__forgePresence.rigs(); var r=rr&&rr[pid]; if(r&&window.Avatar)Avatar.speak(r,lvl); if(window.__percyCtx)window.__percyCtx.noteSpeaker(pid,lvl); });   // Percy hears who's speaking
   window.forgeVoiceToggle = function(btn){ if(voice) voice.toggle(btn||document.getElementById('btn-voice')); else toast('🎙 voice unsupported on this browser'); };
@@ -3905,7 +3943,82 @@ function saveFX(){ const fx=collectFX();
 try{ copApplyWho(); }catch(_){}   // reflect the saved harness (persona name in the header) at boot
 // setAnimationLoop (not rAF) — REQUIRED for WebXR; identical behaviour on flatscreen
 let _fpsN=0,_fpsT=performance.now(); function _diag(){ _fpsN++; const n=performance.now(); if(n-_fpsT>=333){ const fps=Math.round(_fpsN*1000/(n-_fpsT)); _fpsN=0; _fpsT=n; const f=document.getElementById('info-fps'),dr=document.getElementById('info-draws'); if(f)f.textContent=fps; if(dr)dr.textContent=(renderer.info&&renderer.info.render)?renderer.info.render.calls:'—'; } }
-renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){}
+// ═══ 🚪 PORTAL DOORS P1 (2026-07-16) — doors as items: place, aim, walk through ═══
+// A door = a media object (WT_DOORWAY_v2.glb) carrying userData.portal={kind,ref,mode,lock,pin}.
+// It syncs to teammates (ser/applyAdd/applyUpdate carry `portal`), seals into DreamBalls
+// (ballObjects/spawnBall carry it), and moves with the gizmo like anything else.
+const DOOR_WORLDS={ dojo:'/dojo/', ballroom:'/ballroom', farm:'/farm', dreamballforge:'/dreamballforge',
+  starseed:'/starseed', soundgarden:'/soundgarden', roundtable:'/roundtable', worlds:'/worlds/', latch:'/latch/', door:'/door/' };
+window.addDoor=function(){
+  if(!window.__forgeMedia){ toast('media system not ready yet'); return; }
+  toast('🚪 raising a doorway…'); try{ addMenu(false); }catch(_){}
+  const anchor=controls.target.clone();
+  window.__forgeMedia.build({ k:'model', url:'/scape/WT_DOORWAY_v2.glb', name:'portal door', p:[anchor.x, 0, anchor.z], r:[0,0,0], s:[1,1,1] }, function(o){
+    try{ const box=new THREE.Box3().setFromObject(o); const h=box.getSize(new THREE.Vector3()).y||1;
+      if(h>6||h<1.2){ const s=2.8/h; o.scale.multiplyScalar(s); } o.position.y=Math.max(0,o.position.y); }catch(_){}
+    o.userData.portal={ kind:'scene', ref:'', mode:'blink', lock:'open', pin:false, blocked:true };
+    register(o,'door'); try{ MP.add(o); }catch(_){} select(o); propsTab('door');
+    toast('🚪 a door stands — aim it in the 🚪 tab, then walk through');
+  });
+};
+window.syncDoorPanel=function(obj){ const g=id=>document.getElementById(id); if(!g('np-doorgrp'))return;
+  const P=obj&&obj.userData&&obj.userData.portal;
+  g('np-nosel-door').style.display=P?'none':'block'; g('np-doorgrp').style.display=P?'block':'none';
+  if(!P)return;
+  g('dr-kind').value=P.kind||'scene'; g('dr-ref').value=P.ref||''; g('dr-mode').value=P.mode||'blink'; g('dr-lock').value=P.lock||'open'; g('dr-pin').checked=!!P.pin;
+  const w=g('dr-worlds'); w.style.display=(P.kind==='world')?'flex':'none';
+  if(P.kind==='world'&&!w.childElementCount){ Object.keys(DOOR_WORLDS).forEach(k=>{ const b=document.createElement('button'); b.textContent=k;
+    b.style.cssText='background:#21262d;border:1px solid #30363d;color:#8b949e;border-radius:4px;font-size:9px;padding:2px 6px;cursor:pointer';
+    b.onclick=()=>{ g('dr-ref').value=k; window.setD('ref',k); }; w.appendChild(b); }); }
+};
+(function bindDoorPanel(){ const g=id=>document.getElementById(id); if(!g('dr-kind'))return;
+  window.setD=(k,v)=>{ const o=selected; if(!o||!o.userData.portal)return; o.userData.portal[k]=v; try{MP.update(o);}catch(_){} if(window.__autoSaveScene)__autoSaveScene(); if(k==='kind')syncDoorPanel(o); };
+  g('dr-kind').addEventListener('change',e=>setD('kind',e.target.value));
+  g('dr-ref').addEventListener('change',e=>setD('ref',e.target.value.trim()));
+  g('dr-mode').addEventListener('change',e=>setD('mode',e.target.value));
+  g('dr-lock').addEventListener('change',e=>setD('lock',e.target.value));
+  g('dr-pin').addEventListener('change',e=>setD('pin',e.target.checked));
+})();
+function doorResolveURL(P){ if(!P||!P.ref) return null; const r=String(P.ref).trim();
+  if(P.kind==='scene') return '/forge/?scene='+encodeURIComponent(r);
+  if(P.kind==='world') return DOOR_WORLDS[r.toLowerCase()]||null;
+  if(P.kind==='ball')  return '/forge/?ball='+encodeURIComponent(r);
+  if(P.kind==='url')   return (/^https?:\/\//i.test(r)||r.startsWith('/')) ? r : null;
+  return null; }
+let __doorPendingURL=null; window.__irisTarget=0;
+function doorTravel(o){ const P=o&&o.userData&&o.userData.portal; if(!P)return;
+  if(P.lock&&P.lock!=='open'){ toast('🔒 this door is '+P.lock+'-locked — keys arrive in P3'); return; }
+  const url=doorResolveURL(P); if(!url){ toast('🚪 this door leads nowhere yet — aim it in the 🚪 tab'); return; }
+  if(window.__doorNavHold){ window.__lastDoorTravel=url; toast('🚪 (held) → '+url); return; }
+  toast('🚪 stepping through…'); try{ sessionStorage.setItem('forge_iris_in','1'); }catch(_){}
+  __doorPendingURL=url; window.__irisTarget=1;
+}
+window.__doorTravel=doorTravel;
+window.doorTestTravel=function(){ if(selected&&selected.userData.portal) doorTravel(selected); else toast('select a door first'); };
+// step-through: born-blocked (leave the mouth once, then re-enter to travel) — portals.js's proven debounce
+const _doorV=new THREE.Vector3(), _doorBox=new THREE.Box3(), _doorSz=new THREE.Vector3(); let _doorLastCheck=0;
+function doorStepTick(){ const now=performance.now(); if(now-_doorLastCheck<160) return; _doorLastCheck=now;
+  for(const o of editRoot.children){ const P=o.userData&&o.userData.portal; if(!P) continue;
+    o.getWorldPosition(_doorV); _doorV.y+=1.2;                       // the mouth sits at chest height
+    const d=camera.position.distanceTo(_doorV);
+    if(o.userData._doorR==null){ try{ _doorBox.setFromObject(o); _doorBox.getSize(_doorSz);   // mouth radius from the door's REAL world size (scale is meaningless on auto-fit GLBs)
+        o.userData._doorR=Math.min(3,Math.max(0.8, Math.max(_doorSz.x,_doorSz.z)*0.55)); }catch(_){ o.userData._doorR=1.4; } }
+    const R=o.userData._doorR;
+    if(P.blocked!==false){ if(d>R*1.5) P.blocked=false; }
+    else if(d<R){ P.blocked=true; doorTravel(o); }
+  }
+}
+window.__doorStepTick=function(){ _doorLastCheck=0; doorStepTick(); };   // test hook (hidden tabs never tick the loop)
+// iris tween — closes toward travel, opens on arrival (flag left by the departing side)
+try{ if(sessionStorage.getItem('forge_iris_in')==='1'){ sessionStorage.removeItem('forge_iris_in'); camfxPass.uniforms.uIris.value=1; window.__irisTarget=0; } }catch(_){}
+function doorIrisTick(){ const u=camfxPass.uniforms.uIris, t=window.__irisTarget||0;
+  if(Math.abs(u.value-t)>0.002) u.value+=(t-u.value)*0.16; else u.value=t;
+  if(__doorPendingURL && u.value>0.96){ const url=__doorPendingURL; __doorPendingURL=null; location.href=url; } }
+window.__forgeCamPos=function(){ return camera.position.toArray(); };
+// ?ball= arrival — a door aimed at a DreamBall rehydrates its composition after boot
+try{ const bf=params.get('ball'); if(bf) setTimeout(()=>{ try{ toast('🔮 opening the DreamBall…'); spawnDreamBall(bf); }catch(_){} }, 3500); }catch(_){}
+
+renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){} doorStepTick(); doorIrisTick();
   if(__presence){ try{ __presence.tick(0.016); }catch(_){} }   // broadcast my camera + glide peer head billboards
   if(window.LODForge){ try{ LODForge.update(camera,renderer); }catch(_){} }   // bd ejy: screen-space-error LOD level selection
   if(window.__xp){ try{ window.__xp.update(); }catch(_){} }   // FC-VR: universal laser/select + reticle each frame (controllers/hands)

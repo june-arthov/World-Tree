@@ -8,7 +8,7 @@ const TURN_TTL_SEC = 3600;
 // Supabase JWT verification
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ldefbwepuneaapazeqxp.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
-const SUPABASE_JWT_SECRET = process.env.SUPABASE_JWT_SECRET || '';
+const SUPABASE_JWT_SECRET = process.env.SUPABASE_JWT_SECRET || '';   // secretscan:allow (env read, no literal)
 const AUTH_CACHE_TTL_MS = 5 * 60 * 1000;
 const _authCache = new Map();
 
@@ -114,6 +114,18 @@ function rateLimit({ windowMs, max, key }) {
   };
 }
 
+// RTCPeerConnection-shaped iceServers (STUN + time-limited TURN creds) for the WS `init`
+// payload — guests need TURN too, and the /api/turn-credentials endpoint requires a Supabase
+// login. Without TURN, peers behind symmetric NAT / carrier CGNAT (common on mobile) complete
+// signaling but never hear audio.
+function turnIceServers() {
+  const stun = { urls: 'stun:stun.l.google.com:19302' };
+  if (!TURN_SECRET) return [stun];
+  const t = generateTurnCredentials();
+  const turnUrls = t.urls.filter(u => u.startsWith('turn:') || u.startsWith('turns:'));
+  return [stun, { urls: turnUrls, username: t.username, credential: t.credential }];
+}
+
 function generateTurnCredentials() {
   const expiry = Math.floor(Date.now() / 1000) + TURN_TTL_SEC;
   const username = expiry + ':worldtree';
@@ -138,5 +150,6 @@ module.exports = {
   requireAuth,
   rateLimit,
   generateTurnCredentials,
+  turnIceServers,
   _authCache
 };

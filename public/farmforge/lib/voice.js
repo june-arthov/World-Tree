@@ -36,6 +36,9 @@
     var chime = opts.chime || root.Chime || null;
 
     var ICE = { iceServers: [{ urls:'stun:stun.l.google.com:19302' }] };
+    // TURN upgrade: the scape calls setIce(list) with server-minted time-limited creds (WS init.ice).
+    // STUN-only stays the fallback; existing peer connections keep their config, new ones use the list.
+    function setIce(list){ if (Object.prototype.toString.call(list) === '[object Array]' && list.length) ICE = { iceServers: list }; }
     var pcs = {}, localStream = null, voiceOn = false, audioCtx = null, localVideoTrack = null;
     // Live Face (plan 62 stone 3): a video track rides the existing voice peer connections.
     // Reneg ONLY from 'stable' — two colliding offers (both peers toggle 📷 at once, or a reneg lands
@@ -168,7 +171,7 @@
     function links(){ var n = 0; for (var k in pcs) n++; return n; }
     function stop(){ for (var id in pcs) closePc(id); if (masked){ try { masked.dispose(); } catch(_){} masked = null; } if (localStream){ localStream.getTracks().forEach(function(t){ t.stop(); }); localStream = null; } voiceOn = false; }
 
-    return { toggle: toggle, handle: handle, update: update, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; }, setPeerGain: function(pid, v){ var pc = pcs[pid]; if (pc && pc._vol) pc._vol.gain.value = Math.max(0, Math.min(1, +v)); },
+    return { toggle: toggle, handle: handle, update: update, setIce: setIce, isOn: function(){ return voiceOn; }, links: links, stop: stop, addVideoTrack: addVideoTrack, removeVideoTrack: removeVideoTrack, setMask: setMask, mask: function(){ return maskName; }, setPeerGain: function(pid, v){ var pc = pcs[pid]; if (pc && pc._vol) pc._vol.gain.value = Math.max(0, Math.min(1, +v)); },
       level: function(pid){ var pc = pcs[pid]; return pc ? (pc._level || 0) : 0; }, onLevel: function(fn){ _onLevel = fn; } };
   }
 

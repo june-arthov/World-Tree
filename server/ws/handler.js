@@ -1,7 +1,7 @@
 const path = require('path');
 const fs = require('fs');
 const WebSocket = require('ws');
-const { verifySupabaseToken } = require('../auth');
+const { verifySupabaseToken, turnIceServers } = require('../auth');
 
 // ── Live object overlay persistence (collaborative VR/room builds) ──────────
 // room-object-sync edits are otherwise broadcast-only and vanish on reload.
@@ -190,8 +190,8 @@ module.exports = function handleConnection(ws, req, ctx) {
       // === AUTH ===
       if (data.type === 'auth') {
         if (ws._authenticated) {
-          if (ws._guest) { ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: ws._userId, guest: true })); return; }
-          ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: ws._userId, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
+          if (ws._guest) { ws.send(JSON.stringify({ type: 'init', v: SERVER_V, ice: turnIceServers(), userId: ws._userId, guest: true })); return; }
+          ws.send(JSON.stringify({ type: 'init', v: SERVER_V, ice: turnIceServers(), userId: ws._userId, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
           return;
         }
         // GUEST PATH — single shared room password, NO Supabase login. Sandboxed:
@@ -207,7 +207,7 @@ module.exports = function handleConnection(ws, req, ctx) {
           ws._authenticated = true; ws._guest = true; ws._userId = 'guest-' + ws._id;
           clearTimeout(authTimer);
           console.log('[WS] guest authed', ws._id);
-          ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: ws._userId, guest: true }));  // NO secrets to guests
+          ws.send(JSON.stringify({ type: 'init', v: SERVER_V, ice: turnIceServers(), userId: ws._userId, guest: true }));  // NO secrets to guests (TURN creds are time-limited, HMAC-derived)
           return;
         }
         const user = await verifySupabaseToken(data.token);
@@ -223,7 +223,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._userEmail = user.email;
         clearTimeout(authTimer);
         console.log('[WS] authed', ws._id, 'as', user.email || user.id);
-        ws.send(JSON.stringify({ type: 'init', v: SERVER_V, userId: user.id, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
+        ws.send(JSON.stringify({ type: 'init', v: SERVER_V, ice: turnIceServers(), userId: user.id, chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config }));
         return;
       }
 
