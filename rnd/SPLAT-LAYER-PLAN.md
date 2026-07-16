@@ -30,7 +30,7 @@ forge → a walkable splat backdrop everyone sees, synced + persisted like any m
   ellipse; per-frame depth sort — the IVE-3 math, verifier-first: projection + sort correctness in node).
 - Adopt `.ksplat` as the streaming format (Phase-2 lesson: stream, don't block).
 
-### C — Capture lane + dreamball genesis-from-reality
+### C — Capture lane + dreamball genesis-from-reality ✅ SHIPPED (guide section · derived genesis tag · ☁️ tab hint)
 - Guide page section: how to capture (phone apps) + export + upload (the user-side is a solved UX —
   our lane is upload + place, not capture apps).
 - Dreamball record gains `genesis:{kind:'capture', source, capturedAt}` — a ball born from reality.

@@ -3206,7 +3206,9 @@ window.showMapMenu = showMapMenu;
   function render(){
     renderTabs();
     const list=MEDIA.filter(a=>filter==='all'||a.kind===filter);
-    if(!list.length){ grid.innerHTML='<div class="ab-empty">no '+(filter==='all'?'media':filter)+' yet — drop files below ⬇</div>'; return; }
+    if(!list.length){ grid.innerHTML='<div class="ab-empty">'+(filter==='splat'
+      ? '☁️ no captures yet — scan a room with Scaniverse / Polycam / Luma (free phone apps), export .ply or .splat, and drop it below ⬇'
+      : 'no '+(filter==='all'?'media':filter)+' yet — drop files below ⬇')+'</div>'; return; }
     grid.innerHTML='';
     list.forEach(a=>{
       const card=document.createElement('div'); card.className='ab-card'; card.draggable=true; card.title=a.name+' ('+a.kind+') — click or drag into the scene';
@@ -3269,6 +3271,9 @@ window.showMapMenu = showMapMenu;
           if(!window.SplatLayer){ toast('✗ splat layer unavailable'); return; }
           SplatLayer.load(THREE, m.url, { name: m.name }).then(function(r){
             toast('☁️ '+m.name+' — '+r.count.toLocaleString()+' splats ('+(r.mode==='splats'?'real render':'points')+')');
+            // genesis-from-reality (Splat-Layer plan C): a capture remembers where it came from.
+            // Derived from the URL so every client that rebuilds it tags the SAME provenance — no sync needed.
+            r.object.userData.genesis = { kind: 'capture', source: m.url, splats: r.count, renderMode: r.mode };
             tag(r.object);
           }).catch(function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'splat load failed')); });
           return;
