@@ -602,6 +602,8 @@
         <div class="sld"><label>IBL pow</label><input id="wd-envint" type="range" min="0" max="3" step="0.05" value="1"><span id="wd-envint-v" class="sv">1.00</span></div>
         <div class="sld"><label>Blur</label><input id="wd-envblur" type="range" min="0" max="1" step="0.02" value="0"><span id="wd-envblur-v" class="sv">0.00</span></div></div>
       <div class="mrow"><label class="chk"><input id="wd-sky" type="checkbox"> ☀️ sky shader</label></div>
+      <div class="mrow"><label class="chk"><input id="wd-skydrift" type="checkbox"> 🌬 sky drift — the heavens wheel slowly</label></div>
+      <div class="mrow"><label class="chk"><input id="wd-skybreathe" type="checkbox"> 🎶 sky breathes with the music</label></div>
       <div class="sld"><label>Sun alt</label><input id="wd-elev" type="range" min="-2" max="60" step="1" value="18"><span id="wd-elev-v" class="sv">18</span></div>
       <div class="grp" style="margin-top:10px"><div class="lbl">Camera FX</div></div>
       <div class="sld"><label>Bloom</label><input id="wd-bloom" type="range" min="0" max="2" step="0.05" value="0"><span id="wd-bloom-v" class="sv">0.00</span></div>
@@ -610,6 +612,7 @@
     <div id="tab-audio" class="ptab">
       <h3>🔊 Audio <span class="mhint" style="font-size:8.5px;color:#6e7681;font-weight:400">spatial · VR</span></h3>
       <div class="sld"><label>👂 Master</label><input id="au-master" type="range" min="0" max="1.5" step="0.01" value="1"><span id="au-master-v" class="sv">1.00</span></div>
+      <button onclick="forgeRecordMessage()" style="width:100%;background:#f7768e22;border:1px solid #f7768e55;color:#ffb3c1;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin:4px 0" title="record ~8s of your voice — it hangs in the air here and plays to whoever comes near">🎙 leave a voice message here</button>
       <div class="lbl" style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px">🎚 Scene mixer <span id="au-mixcount" style="color:#6e7681;font-weight:400"></span>
         <span style="margin-left:auto;display:flex;gap:8px"><span onclick="forgeStopAllSounds()" title="stop EVERY sound (yours + the Ear's) — silence a stray noise" style="cursor:pointer;color:#f0883e;font-weight:400;font-size:10px">🔇 stop all</span>
         <span onclick="forgeToggleEar()" title="the Ear — placeable sound-stones + reverb zones" style="cursor:pointer;color:#6fd8ff;font-weight:400;font-size:10px">👂 Ear ›</span></span></div>
@@ -1077,6 +1080,11 @@ try{
   if(window.Audiobus && Audiobus.ctx) THREE.AudioContext.setContext(Audiobus.ctx());
   audioListener = new THREE.AudioListener();
   camera.add(audioListener);
+  // 🎚 UNIFICATION: route ALL forge object-audio through Audiobus's 'media' bus instead of straight
+  // to the destination — so the ONE mixer tree (wt_mixer: per-bus levels/mutes + master) governs the
+  // forge exactly like voice/council/ambient in every scape. Same context, now same tree.
+  try{ if(window.Audiobus && Audiobus.bus && Audiobus.ctx()===audioListener.context){
+    audioListener.gain.disconnect(); audioListener.gain.connect(Audiobus.bus('media')); } }catch(_){}
 }catch(e){ try{ console.warn('[forge] spatial audio init skipped:', e); }catch(_){} }
 // Attach a media element's audio to an object as spatial PositionalAudio.
 // opts: {volume,loop,autoplay,spatial,refDistance,rolloff,filter(Hz),rate}
@@ -1752,7 +1760,7 @@ function bindPanel(){
 
 // ─── Outliner (Blender-style: type icons · double-click rename · 👁 visibility) ──
 const TYPE_ICO = { cube:'🧊', sphere:'🔵', cylinder:'🥫', cone:'🔺', plane:'▭', torus:'🍩', light:'💡' };
-function icoFor(o){ if(o.userData.portal)return'🚪'; if(o.userData.keyRelic)return'🗝'; if(o.userData.mediaKind==='audio')return'🔊'; if(o.userData.mediaKind==='video')return'🎬'; if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
+function icoFor(o){ if(o.userData.portal)return'🚪'; if(o.userData.keyRelic)return'🗝'; if(o.userData.audio&&o.userData.audio.message)return'🎙'; if(o.userData.mediaKind==='audio')return'🔊'; if(o.userData.mediaKind==='video')return'🎬'; if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
 function startRename(o,nmSpan){
   const inp=document.createElement('input'); inp.value=o.name||''; inp.maxLength=48;
   nmSpan.textContent=''; nmSpan.appendChild(inp); inp.focus(); inp.select();
@@ -2737,7 +2745,11 @@ var MP = (function(){
       applying=true; register(kg,'key'); applying=false; return; }
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
       window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
-        o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
+        o.userData.netId=od.id; if(od.by)o.userData.by=od.by;
+        // apply the saved name UNLESS it's 'Scene' — the GLTF default that old records captured before
+        // media objects were named; keeping it would clobber the mediaName tag() just applied and make
+        // every replayed door/model an unfindable 'Scene' row in the outliner.
+        if(od.name && od.name!=='Scene') o.name=od.name;
         if(od.portal)o.userData.portal=od.portal;   // 🚪 a teammate's door works for me too
         applying=true; register(o, 'media'); applying=false;
         if(od.maps) applyMapsToObj(o, od.maps);   // 🖼 FIX: media/models re-apply their textures on replay (was skipped)
@@ -2888,6 +2900,7 @@ window.__forgeFeelsWrong = function () {
   function ensureCursorEl(id, name, color){
     if(cursors[id]) return cursors[id];
     const el = document.createElement('div'); el.className = 'plabel fc-cursor';
+    el.dataset.vpid = id;                       // 🔊 lets the speak-halo find this builder's label by voice peer id
     el.style.color = color||'#58a6ff'; el.style.borderColor = color||'#58a6ff';
     el.textContent = '◎ '+(name||'builder');
     if(host) host.appendChild(el);
@@ -3283,6 +3296,9 @@ window.showMapMenu = showMapMenu;
   window.__forgeMedia = {
     build:function(m, onReady){
       const tag=(o)=>{ o.userData.kind='media'; o.userData.mediaKind=m.k; o.userData.mediaUrl=m.url; o.userData.mediaName=m.name;
+        // name the OBJECT after its media — a GLB root arrives named 'Scene' (the GLTF default), which
+        // made every imported model/door show as an identical 'Scene' row in the outliner (unfindable).
+        if(m.name) o.name = m.name;
         if(m.p)o.position.set(m.p[0],Math.max(0,m.p[1]),m.p[2]);
         if(m.r)o.rotation.set(m.r[0],m.r[1],m.r[2]); if(m.s)o.scale.set(m.s[0],m.s[1],m.s[2]);
         try{ onReady(o); }catch(e){} };
@@ -4184,6 +4200,203 @@ function doorReport(o){ try{ const P=o&&o.userData&&o.userData.portal; if(!P||!o
     dest:{kind:P.kind,ref:P.ref||''}, lock:P.lock||'open', guardian:P.guardian||null, owner:myWt1||null })}).catch(()=>{});
 }catch(_){}}
 window.__doorReport=doorReport;
+// ═══ 🎙 VOICE MESSAGES IN SPACE (audio unification round, 2026-07-17) ═════════════════
+// Speak once, leave it hanging in the air: record ~8s of mic → upload (sovereign, our disk) →
+// placed as a spatial audio object with {proximity:true, loop:false} — it plays ONCE when a
+// wanderer comes near, re-arming when they leave. Syncs to peers + seals into DreamBalls through
+// the SAME media+audio rails as everything else (the `audio` field already travels).
+let _msgRec=null;
+window.forgeRecordMessage=function(){
+  if(_msgRec){ try{ _msgRec.stop(); }catch(_){} return; }
+  if(!navigator.mediaDevices||!window.MediaRecorder){ toast('🎙 this browser cannot record'); return; }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{
+    const rec=new MediaRecorder(stream,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':''});
+    const chunks=[]; _msgRec=rec;
+    rec.ondataavailable=e=>{ if(e.data&&e.data.size)chunks.push(e.data); };
+    rec.onstop=()=>{ _msgRec=null; stream.getTracks().forEach(t=>t.stop());
+      const blob=new Blob(chunks,{type:'audio/webm'});
+      if(blob.size<800){ toast('🎙 too short — try again'); return; }
+      toast('🎙 sealing your words…');
+      const rd=new FileReader(); rd.onload=()=>{ const b64=String(rd.result).split(',')[1]||'';
+        const nm='message-'+Date.now()+'.webm';
+        fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:nm,mime:'audio/webm',dataBase64:b64})})
+          .then(r=>r.json()).then(j=>{ if(!(j&&j.success&&j.url)){ toast('upload failed'); return; }
+            const a=controls.target.clone();
+            window.__forgeMedia.build({ k:'audio', url:j.url, name:'🎙 message'+(myWt1?' from '+myWt1:''), p:[a.x,Math.max(0.8,a.y+0.8),a.z] }, function(o){
+              o.userData.audio=Object.assign(o.userData.audio||{},{autoplay:false,loop:false,proximity:true,message:true,volume:1,spatial:true,refDistance:2.5});
+              try{ applyAudioSettings(o); }catch(_){}
+              register(o,'message'); try{MP.add(o);}catch(_){} try{ if(window.__autoSaveScene)__autoSaveScene(); }catch(_){}
+              toast('🎙 your message hangs in the air — it will speak to whoever comes near'); });
+          }).catch(()=>toast('upload failed (network)')); };
+      rd.readAsDataURL(blob); };
+    rec.start(); toast('🔴 recording… speak — tap again to finish (auto-stops at 8s)');
+    setTimeout(()=>{ try{ if(rec.state==='recording')rec.stop(); }catch(_){} },8000);
+  }).catch(()=>toast('🎙 mic permission needed'));
+};
+// proximity playback — armed like a door: come near (<3m) → plays once → re-arms when you leave
+function msgProximityTick(){
+  for(const o of editRoot.children){ const A=o.userData&&o.userData.audio; if(!A||!A.proximity||!o.userData._media) continue;
+    const el=o.userData._media;
+    const d=camera.position.distanceTo(o.getWorldPosition(_doorV));
+    if(o.userData._msgArmed===undefined) o.userData._msgArmed=true;
+    if(o.userData._msgArmed){ if(d<3){ o.userData._msgArmed=false;
+      try{ el.currentTime=0; el.play().catch(()=>{}); toast('🎙 a message stirs…'); }catch(_){} } }
+    else if(d>4.5) o.userData._msgArmed=true;
+  }
+}
+// ═══ 🌊 SOUND RIPPLES — the ONE visual indicator for anything audible (UI + VR alike) ═══
+// Every playing sound source (media objects AND Ear stones) breathes soft expanding rings —
+// you can SEE sound in the room, flat or in the headset. Mesh-based (works everywhere), pooled.
+const _ripples=[]; let _rippleLastSpawn=0;
+const _rippleGeo=new THREE.RingGeometry(0.32,0.36,28);
+function spawnRipple(pos){
+  if(_ripples.length>14) return;
+  const m=new THREE.Mesh(_rippleGeo, new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}));
+  m.position.copy(pos); m.rotation.x=-Math.PI/2; m.userData._born=performance.now(); scene.add(m); _ripples.push(m);
+}
+function audioRippleTick(){
+  const now=performance.now();
+  if(now-_rippleLastSpawn>900){ _rippleLastSpawn=now;
+    for(const o of editRoot.children){ const el=o.userData&&o.userData._media;
+      if(el&&!el.paused&&!el.ended&&(el.volume>0.01)) spawnRipple(o.getWorldPosition(new THREE.Vector3())); }
+    try{ (window.__earObjects?__earObjects():[]).forEach(e=>{ if(e.kind==='audio'&&e.playing!==false){ const inf=e.api.info&&e.api.info(e.id); if(inf&&inf.playing) spawnRipple(e.mesh.getWorldPosition(new THREE.Vector3())); } }); }catch(_){}
+  }
+  for(let i=_ripples.length-1;i>=0;i--){ const r=_ripples[i]; const age=(now-r.userData._born)/1300;
+    if(age>=1){ scene.remove(r); r.material.dispose(); _ripples.splice(i,1); continue; }
+    const s=1+age*3.2; r.scale.set(s,s,s); r.material.opacity=0.55*(1-age); r.position.y+=0.004; }
+}
+window.__forgeRipples=()=>_ripples.length;
+// ═══ 🔊 WHO IS SPEAKING — voice RMS (voice.js analysers, already built) → a green halo that
+// blooms on that builder's cursor label while they talk. The sensor existed; this is the display.
+const _speakLv={}; let _speakWired=false, _speakLastT=0;
+function speakTick(){
+  const now=performance.now(); if(now-_speakLastT<140) return; _speakLastT=now;
+  if(!window.__voice) return;
+  if(!_speakWired && __voice.onLevel){ _speakWired=true; __voice.onLevel(function(pid,l){ _speakLv[pid]=l; }); }
+  try{ __voice.update(); }catch(_){}                       // computes the RMS levels (safe to call anywhere)
+  document.querySelectorAll('.fc-cursor').forEach(function(el){
+    const l=(el.dataset.vpid&&_speakLv[el.dataset.vpid])||0;
+    if(l>0.06){
+      el.style.boxShadow='0 0 '+(8+l*46)+'px rgba(63,185,80,'+Math.min(0.9,0.3+l*2).toFixed(2)+')';
+      el.style.borderColor='#3fb950';
+      if(!el.dataset.spk){ el.dataset.spk='1'; el.textContent='🔊 '+el.textContent.replace(/^([🔊◎]\s*)+/,''); } }
+    else if(el.dataset.spk){ delete el.dataset.spk; el.style.boxShadow=''; el.style.borderColor=el.style.color;
+      el.textContent='◎ '+el.textContent.replace(/^([🔊◎]\s*)+/,''); }
+  });
+}
+window.__speakTick=speakTick;
+// ═══ 🧬 THE AVATAR LADDER — rung 1: BILLBOARD SOULS (2026-07-17) ═══════════════════════
+// Every builder gets a floating soul-card in 3D: a face (your PNG, or your initial), your name,
+// and a voice-reactive ring that pulses as you speak. VISITORS walk as GHOSTS — translucent,
+// unnamed, they see and hear but cannot personify. IdentiKey CADETS own their persona in the
+// 🧬 Avatar Forge. The ladder above this rung: 🧊 3D body (Percy's body-swap machinery, per-peer)
+// → 🎭 full mocap face (Character Forge rig + ARKit-52 + visemes). Broadcast rides the relay's
+// long-dormant 'forge-avatar' whitelist entry.
+const AVID=(function(){ try{ let v=sessionStorage.getItem('forge_avid'); if(!v){ v='av'+Math.random().toString(36).slice(2,9); sessionStorage.setItem('forge_avid',v); } return v; }catch(_){ return 'av'+Math.random().toString(36).slice(2,9); } })();
+window.__avatar=Object.assign({face:null,color:null,ghost:true},(function(){ try{ return JSON.parse(localStorage.getItem('forge_avatar')||'{}'); }catch(_){ return {}; } })());
+function avatarSave(){ try{ localStorage.setItem('forge_avatar',JSON.stringify({face:__avatar.face,color:__avatar.color})); }catch(_){} }
+function avatarIsCadet(cb){ if(!window.Identikey||!Identikey.mine){ cb(false); return; }
+  try{ Identikey.mine().then(me=>cb(!!(me&&(me.short||me.name)))).catch(()=>cb(false)); }catch(_){ cb(false); } }
+function avatarCard(av){
+  const cv=document.createElement('canvas'); cv.width=256; cv.height=320;
+  const tex=new THREE.CanvasTexture(cv);
+  function draw(img){ const x=cv.getContext('2d'); x.clearRect(0,0,256,320);
+    x.save(); x.beginPath(); x.arc(128,120,92,0,7); x.clip();
+    if(img){ x.drawImage(img,36,28,184,184); }
+    else{ x.fillStyle=av.ghost?'#3a4150':(av.color||'#58a6ff'); x.fillRect(36,28,184,184);
+      x.fillStyle='#0d1117'; x.font='700 110px system-ui'; x.textAlign='center'; x.textBaseline='middle';
+      x.fillText(av.ghost?'👻':String(av.name||'?').slice(0,1).toUpperCase(),128,126); }
+    x.restore();
+    x.strokeStyle=av.ghost?'#8b949e':(av.color||'#58a6ff'); x.lineWidth=7; x.beginPath(); x.arc(128,120,95,0,7); x.stroke();
+    x.fillStyle='#eaf3ff'; x.font='700 30px system-ui'; x.textAlign='center';
+    x.fillText(String(av.ghost?'a ghost':(av.name||'builder')).slice(0,14),128,268);
+    tex.needsUpdate=true; }
+  const card=new THREE.Mesh(new THREE.PlaneGeometry(0.72,0.9), new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:av.ghost?0.45:1}));
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.36,0.022,8,36), new THREE.MeshBasicMaterial({color:0x3fb950,transparent:true,opacity:0}));
+  ring.position.y=0.07;
+  const g=new THREE.Group(); g.add(card); g.add(ring);
+  g.userData={card,ring,redraw:function(av2){ Object.assign(av,av2);
+    if(av.face){ const im=new Image(); im.crossOrigin='anonymous'; im.onload=function(){draw(im);}; im.onerror=function(){draw(null);}; im.src=av.face; }
+    else draw(null);
+    card.material.opacity=av.ghost?0.45:1; }};
+  g.userData.redraw(av);
+  return g; }
+const __peersAv={};
+(window.__forgeRelayHandlers=window.__forgeRelayHandlers||[]).push(function(d){
+  if(!d||d.type!=='forge-avatar'||!d.aid||d.aid===AVID) return;
+  let P=__peersAv[d.aid];
+  if(!P){ P={av:{name:d.name,face:d.face,color:d.color,ghost:!!d.ghost}, tgt:new THREE.Vector3(), spk:false, last:0};
+    P.board=avatarCard(Object.assign({},P.av)); scene.add(P.board); __peersAv[d.aid]=P;
+    toast((d.ghost?'👻 a ghost drifts in':'🧬 '+(d.name||'a builder')+' takes form')); }
+  if(d.p&&d.p.length===3) P.tgt.set(d.p[0],d.p[1],d.p[2]);
+  P.spk=!!d.spk; P.last=performance.now();
+  if(d.face!==P.av.face||!!d.ghost!==P.av.ghost||d.name!==P.av.name){
+    P.av={name:d.name,face:d.face,color:d.color,ghost:!!d.ghost}; P.board.userData.redraw(P.av); }
+});
+window.__peersAvatars=function(){ return Object.keys(__peersAv).length; };
+const _avV=new THREE.Vector3();
+function avatarTick(){
+  const now=performance.now();
+  for(const id in __peersAv){ const P=__peersAv[id];
+    if(now-P.last>9000){ scene.remove(P.board); delete __peersAv[id]; continue; }
+    P.board.position.lerp(P.tgt,0.12);
+    P.board.quaternion.copy(camera.getWorldQuaternion(_avQtmp));
+    const lvs=Object.values(_speakLv); const lv=P.spk&&lvs.length?Math.max.apply(null,lvs.concat(0)):0;
+    P.board.userData.ring.material.opacity += ((lv>0.05?Math.min(0.9,0.3+lv*2):0)-P.board.userData.ring.material.opacity)*0.2;
+    const s=1+Math.min(0.35,lv*1.4); P.board.userData.ring.scale.set(s,s,s);
+  }
+}
+const _avQtmp=new THREE.Quaternion();
+let _avSendT=0;
+setInterval(function(){ try{
+  if(!window.__mp||!__mp.ready||!__mp.ready()) return;
+  camera.getWorldPosition(_avV);
+  __mp.sendRaw({ type:'forge-avatar', sceneId:__mp.scape(), aid:AVID, p:[+_avV.x.toFixed(2),+_avV.y.toFixed(2),+_avV.z.toFixed(2)],
+    name:__mp.name(), color:__mp.color(), face:__avatar.face, ghost:!!__avatar.ghost,
+    spk: !!(window.__voice&&__voice.isOn&&__voice.isOn()) });
+}catch(_){} },220);
+// ── 🧬 the Avatar Forge (panel + button) — personify, if you are a cadet ──
+(function(){
+  const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Avatar Forge — your presence';
+  btn.style.cssText='position:fixed;left:12px;bottom:104px;z-index:11;width:34px;height:34px;border-radius:50%;background:rgba(13,17,23,.88);border:1px solid #30363d;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px';
+  document.body.appendChild(btn);
+  const p=document.createElement('div'); p.id='avatarforge';
+  p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:250px;display:none;flex-direction:column;gap:8px;background:rgba(14,12,22,.96);border:1px solid #b48cff;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 14px 44px rgba(0,0,0,.55)';
+  p.innerHTML='<div style="font-weight:800;color:#c9b3ff;display:flex;justify-content:space-between"><span>🧬 Avatar Forge</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
+    +'<div style="display:flex;gap:10px;align-items:center"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div></div></div>'
+    +'<button id="av-upface" style="background:#7a5cff22;border:1px solid #7a5cff55;color:#c3b0ff;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">📷 upload a face (PNG)</button>'
+    +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">aura <input id="av-color" type="color" value="#58a6ff" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
+    +'<div style="border-top:1px solid #322a48;padding-top:7px;font-size:10px;color:#8378a8;line-height:1.8">the ladder<br>🖼 billboard soul — <b style="color:#3fd68f">LIVE</b><br>🧊 3D body — <span style="color:#6e6288">soon (body-swap, per builder)</span><br>🎭 mocap face — <span style="color:#6e6288">soon (Character Forge rig + visemes)</span></div>'
+    +'<div id="av-cadetnote" style="font-size:10px;color:#ffd98a;display:none">🎋 sign your IdentiKey name to personify — ghosts cannot be painted</div>'
+    +'<input id="av-file" type="file" accept="image/png,image/jpeg,image/webp" style="display:none">';
+  document.body.appendChild(p);
+  btn.onclick=function(){ p.style.display=(p.style.display==='none'||!p.style.display)?'flex':'none'; };
+  p.querySelector('#av-x').onclick=function(){ p.style.display='none'; };
+  const prev=p.querySelector('#av-prev'), status=p.querySelector('#av-status'), sub=p.querySelector('#av-sub'),
+        up=p.querySelector('#av-upface'), colorI=p.querySelector('#av-color'), note=p.querySelector('#av-cadetnote'), file=p.querySelector('#av-file');
+  function refresh(){
+    if(__avatar.ghost){ status.textContent='👻 visitor — a ghost'; sub.textContent='you see and hear, unseen';
+      up.disabled=true; up.style.opacity=0.4; colorI.disabled=true; note.style.display='block';
+      prev.innerHTML='👻'; prev.style.borderColor='#8b949e'; }
+    else{ const nm=(window.__mp&&__mp.name&&__mp.name())||'builder';
+      status.textContent='🎋 cadet — '+nm; sub.textContent='your persona is yours to shape';
+      up.disabled=false; up.style.opacity=1; colorI.disabled=false; note.style.display='none';
+      prev.style.borderColor=__avatar.color||'#58a6ff';
+      if(__avatar.face){ prev.innerHTML='<img src="'+__avatar.face+'" style="width:100%;height:100%;object-fit:cover">'; }
+      else prev.textContent=nm.slice(0,1).toUpperCase(); }
+    if(__avatar.color) colorI.value=__avatar.color; }
+  up.onclick=function(){ if(!up.disabled) file.click(); };
+  colorI.addEventListener('change',function(e){ if(__avatar.ghost)return; __avatar.color=e.target.value; avatarSave(); refresh(); toast('🧬 your aura shifts'); });
+  file.addEventListener('change',function(e){ const f=e.target.files&&e.target.files[0]; if(!f)return; e.target.value='';
+    toast('📷 raising your face…');
+    const rd=new FileReader(); rd.onload=function(){ const b64=String(rd.result).split(',')[1]||'';
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'avatar-'+Date.now()+'.png',mime:f.type||'image/png',dataBase64:b64})})
+        .then(r=>r.json()).then(j=>{ if(j&&j.success&&j.url){ __avatar.face=j.url; avatarSave(); refresh(); toast('🧬 this is your face now — everyone sees it'); } else toast('upload failed'); })
+        .catch(function(){ toast('upload failed (network)'); }); };
+    rd.readAsDataURL(f); });
+  avatarIsCadet(function(is){ __avatar.ghost=!is; refresh(); });
+  window.__avatarRefresh=refresh;
+})();
 function doorResolveURL(P){ if(!P||!P.ref) return null; const r=String(P.ref).trim();
   if(P.kind==='scene') return '/forge/?scene='+encodeURIComponent(r);
   if(P.kind==='world') return DOOR_WORLDS[r.toLowerCase()]||null;
@@ -4214,6 +4427,7 @@ window.doorTestTravel=function(){ if(selected&&selected.userData.portal) doorTra
 // step-through: born-blocked (leave the mouth once, then re-enter to travel) — portals.js's proven debounce
 const _doorV=new THREE.Vector3(), _doorBox=new THREE.Box3(), _doorSz=new THREE.Vector3(); let _doorLastCheck=0;
 function doorStepTick(){ const now=performance.now(); if(now-_doorLastCheck<160) return; _doorLastCheck=now;
+  let nearest=null;
   for(const o of editRoot.children){ const P=o.userData&&o.userData.portal; if(!P) continue;
     o.getWorldPosition(_doorV); _doorV.y+=1.2;                       // the mouth sits at chest height
     const d=camera.position.distanceTo(_doorV);
@@ -4226,19 +4440,55 @@ function doorStepTick(){ const now=performance.now(); if(now-_doorLastCheck<160)
       if(d<R*3 && !o.userData._gSpoke){ o.userData._gSpoke=true; guardianSpeak(P,G); }
       else if(d>R*4 && o.userData._gSpoke) o.userData._gSpoke=false;
     }
+    if(!nearest||d<nearest.d) nearest={d,R};
     if(P.blocked!==false){ if(d>R*1.5) P.blocked=false; }
     else if(d<R){ P.blocked=true; doorTravel(o); }
   }
+  doorHum(nearest&&nearest.d<nearest.R*4?nearest:null);
+  msgProximityTick();   // 🎙 messages left in space speak to whoever comes near
+}
+// guardians SPEAK ALOUD — councilvoices (lazy-mounted; each persona has a tuned pitch/rate voice).
+// A guardian named after a council member speaks in THAT voice; else heralds sound like Alethia,
+// keepers like Merlin.
+const _CV_KEYS=['percy','xibu','alethia','merlin','archimedes','drxr'];
+function guardianVoice(G){ const n=(G.name||'').toLowerCase().replace(/[^a-z]/g,'');
+  if(_CV_KEYS.indexOf(n)>=0) return n; return G.type==='herald'?'alethia':'merlin'; }
+function guardianSay(G,line,toastLine){
+  toast(toastLine);
+  try{ if(!window.__cv && window.Councilvoices) window.__cv=Councilvoices.mount({toast:()=>{}});
+    if(window.__cv&&window.__cv.speak) __cv.speak(guardianVoice(G), line); }catch(_){}
 }
 function guardianSpeak(P,G){
   const n=G.name||'the guardian'; const dest=P.ref||'the unknown';
-  if(G.type==='herald'){ toast('🛡 '+n+': “beyond this door lies '+dest+'…”'); return; }
+  if(G.type==='herald'){ guardianSay(G,'beyond this door lies '+dest, '🛡 '+n+': “beyond this door lies '+dest+'…”'); return; }
   if(G.type==='keeper'){
     if(P.lock==='key'){ const held=keyring().some(k=>k.door===(P.keyId||''));
-      toast(held ? '🛡 '+n+': “your key hums — you may pass.”'
-                 : '🛡 '+n+': “this door wants its key. it was cut… and hidden. seek it.”'); }
-    else toast('🛡 '+n+': “the way is open, traveler.”');
+      if(held) guardianSay(G,'your key hums. you may pass.', '🛡 '+n+': “your key hums — you may pass.”');
+      else guardianSay(G,'this door wants its key. it was cut, and hidden. seek it.', '🛡 '+n+': “this door wants its key. it was cut… and hidden. seek it.”'); }
+    else guardianSay(G,'the way is open, traveler.', '🛡 '+n+': “the way is open, traveler.”');
   }
+}
+// 🚪🔊 THE DOOR HUM — doors leak a low harmonic presence; nearer = warmer. One quiet synth
+// follows whichever door is nearest (two sines a fifth apart + a slow shimmer LFO).
+let _hum=null;
+function doorHum(nearest){
+  try{
+    if(!_hum){ if(!nearest) return;
+      const ctx=(typeof audioListener!=='undefined'&&audioListener&&audioListener.context)||new (window.AudioContext||window.webkitAudioContext)();
+      if(ctx.state==='suspended') return;                       // wait for a user gesture; try again next tick
+      const o1=ctx.createOscillator(); o1.type='sine'; o1.frequency.value=62;
+      const o2=ctx.createOscillator(); o2.type='sine'; o2.frequency.value=93.5;
+      const g=ctx.createGain(); g.gain.value=0;
+      const lfo=ctx.createOscillator(); lfo.frequency.value=0.22; const lg=ctx.createGain(); lg.gain.value=4;
+      lfo.connect(lg); lg.connect(o2.frequency);
+      o1.connect(g); o2.connect(g);
+      g.connect((window.Audiobus&&Audiobus.bus&&Audiobus.ctx()===ctx)?Audiobus.bus('sfx'):ctx.destination);   // ride the ONE tree
+      o1.start(); o2.start(); lfo.start();
+      _hum={ctx,g};
+    }
+    const t=nearest?Math.max(0,1-(nearest.d/(nearest.R*4))):0;
+    _hum.g.gain.setTargetAtTime(t*t*0.055, _hum.ctx.currentTime, 0.3);   // a presence, never a noise
+  }catch(_){}
 }
 window.__doorStepTick=function(){ _doorLastCheck=0; doorStepTick(); };   // test hook (hidden tabs never tick the loop)
 // iris tween — closes toward travel, opens on arrival (flag left by the departing side)
@@ -4247,10 +4497,26 @@ function doorIrisTick(){ const u=camfxPass.uniforms.uIris, t=window.__irisTarget
   if(Math.abs(u.value-t)>0.002) u.value+=(t-u.value)*0.16; else u.value=t;
   if(__doorPendingURL && u.value>0.96){ const url=__doorPendingURL; __doorPendingURL=null; location.href=url; } }
 window.__forgeCamPos=function(){ return camera.position.toArray(); };
+// 🌬🎶 LIVING SKY (HDRI effects): drift = the environment slowly wheels overhead;
+// breathe = IBL intensity swells gently with the Ear's master mix (the sky hears the music).
+window.__skyFX={drift:false,breathe:false};
+(function(){ const d=document.getElementById('wd-skydrift'), b=document.getElementById('wd-skybreathe');
+  if(d)d.addEventListener('change',e=>{ __skyFX.drift=e.target.checked; toast(e.target.checked?'🌬 the heavens begin to wheel':'🌬 the sky stills'); });
+  if(b)b.addEventListener('change',e=>{ __skyFX.breathe=e.target.checked; toast(e.target.checked?'🎶 the sky listens now':'🎶 the sky rests'); }); })();
+let _skyData=null;
+function skyTick(){
+  if(__skyFX.drift && scene.environmentRotation){ scene.environmentRotation.y+=0.00045;
+    if(scene.backgroundRotation) scene.backgroundRotation.y=scene.environmentRotation.y; }
+  if(__skyFX.breathe){ try{ const an=window.Audiobus&&Audiobus.tap&&Audiobus.tap();
+    if(an){ if(!_skyData)_skyData=new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(_skyData);
+      let s=0; for(let i=0;i<24;i++)s+=_skyData[i]; const v=s/(24*255);
+      const cur=(scene.environmentIntensity!=null?scene.environmentIntensity:1);
+      scene.environmentIntensity=cur+((1+(v-0.22)*0.6)-cur)*0.08; } }catch(_){} }
+}
 // ?ball= arrival — a door aimed at a DreamBall rehydrates its composition after boot
 try{ const bf=params.get('ball'); if(bf) setTimeout(()=>{ try{ toast('🔮 opening the DreamBall…'); spawnDreamBall(bf); }catch(_){} }, 3500); }catch(_){}
 
-renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){} doorStepTick(); doorIrisTick();
+renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){} doorStepTick(); doorIrisTick(); skyTick(); try{xrPadTick();}catch(_){} try{audioRippleTick();}catch(_){} try{speakTick();}catch(_){} try{avatarTick();}catch(_){}
   if(__presence){ try{ __presence.tick(0.016); }catch(_){} }   // broadcast my camera + glide peer head billboards
   if(window.LODForge){ try{ LODForge.update(camera,renderer); }catch(_){} }   // bd ejy: screen-space-error LOD level selection
   if(window.__xp){ try{ window.__xp.update(); }catch(_){} }   // FC-VR: universal laser/select + reticle each frame (controllers/hands)
@@ -4364,6 +4630,118 @@ window.__handindic = window.HandIndicators ? HandIndicators.mount(THREE, { rende
 //    preset. Rides xrRig; coexists with thumbstick FlyMode (additive). ──
 window.__handthrust = window.HandThrust ? HandThrust.mount(THREE, { renderer: renderer, dolly: xrRig, handinput: window.__handinput, camera: function () { return camera; }, toast: toast }) : null;
 if(window.__handthrust){ try{ if(!localStorage.getItem('hand-thrust-cfg')) window.__handthrust.applyPreset('superman'); }catch(e){} }
+
+// ═══ 🎮 THE XR CODEX (2026-07-17, Gravity-Sketch-inspired) ═══════════════════════════
+// Three gifts for the blue-spectral hands: (1) BINDABLE BUTTONS — assign any Forge action to
+// A/B/X/Y/stick-click in-game (palette → 🎮 Bind → pick action → press the button; saved forever,
+// controller labels update themselves); (2) SUB-MENUS in the wrist palette (folders — the palette's
+// DOM rebuilds on open, so mutating the live items array in place = nested menus); (3) THE CODEX —
+// a floating control-card that appears on your first VR entry and via ❓, teaching every gesture
+// including your own custom bindings.
+var XR_ACTIONS={
+  grab:{e:'✋',label:'Move',fn:function(){setMode('translate');}}, rotate:{e:'🔄',label:'Rotate',fn:function(){setMode('rotate');}},
+  scale:{e:'⤢',label:'Scale',fn:function(){setMode('scale');}},
+  addbox:{e:'🧊',label:'Add box',fn:function(){addPrimitive('cube');}}, addsphere:{e:'🔵',label:'Add sphere',fn:function(){addPrimitive('sphere');}},
+  addlight:{e:'💡',label:'Add light',fn:function(){addPrimitive('light');}},
+  adddoor:{e:'🚪',label:'Raise a door',fn:function(){window.addDoor&&addDoor();}},
+  cutkey:{e:'🗝',label:'Cut a key',fn:function(){window.forgeCutKey&&forgeCutKey();}},
+  travel:{e:'🌀',label:'Travel (door)',fn:function(){window.doorTestTravel&&doorTestTravel();}},
+  dup:{e:'⧉',label:'Duplicate',fn:function(){window.duplicateSel&&duplicateSel();}},
+  del:{e:'🗑',label:'Delete',fn:function(){window.deleteSel&&deleteSel();}},
+  undo:{e:'↩',label:'Undo',fn:function(){window.undo&&undo();}},
+  saveball:{e:'🔮',label:'Save Ball',fn:function(){window.saveBall&&saveBall();}},
+  percy:{e:'🐝',label:'Percy',fn:function(){window.percyPanel&&percyPanel(true);}},
+  assets:{e:'📁',label:'Assets',fn:function(){window.toggleAssets&&toggleAssets();}},
+  wire:{e:'🕸',label:'Wireframe',fn:function(){window.toggleWireframe&&toggleWireframe();}},
+  fly:{e:'🦸',label:'Fly set',fn:function(){window.__handthrust&&__handthrust.toggleUI();}},
+  focus:{e:'🎯',label:'Focus',fn:function(){window.frameSelected&&frameSelected();}},
+  message:{e:'🎙',label:'Leave a message',fn:function(){window.forgeRecordMessage&&forgeRecordMessage();}}
+};
+var XR_ROOT=[
+  {id:'grab',e:'✋',label:'Move'},{id:'rotate',e:'🔄',label:'Rotate'},{id:'scale',e:'⤢',label:'Scale'},
+  {id:'folder-add',e:'➕',label:'Add ▸'},{id:'folder-doors',e:'🚪',label:'Doors ▸'},
+  {id:'focus',e:'🎯',label:'Focus'},{id:'dup',e:'⧉',label:'Duplicate'},{id:'del',e:'🗑',label:'Delete'},{id:'undo',e:'↩',label:'Undo'},
+  {id:'panel',e:'⚙',label:'VR Panel'},{id:'devterm',e:'🖥',label:'Devterm'},{id:'fly',e:'🦸',label:'Fly Set'},{id:'flag',e:'⚠',label:'Feels wrong'},
+  {id:'message',e:'🎙',label:'Leave a message'},{id:'bindmode',e:'🎮',label:'Bind a button'},{id:'codex',e:'❓',label:'Controls'}];
+var XR_SUB={
+  add:[{id:'addbox',e:'🧊',label:'Box'},{id:'addsphere',e:'🔵',label:'Sphere'},{id:'addlight',e:'💡',label:'Light'},{id:'back',e:'🔙',label:'Back'}],
+  doors:[{id:'adddoor',e:'🚪',label:'Raise a door'},{id:'cutkey',e:'🗝',label:'Cut a key'},{id:'travel',e:'🌀',label:'Travel'},{id:'back',e:'🔙',label:'Back'}]};
+function xrSetMenu(list){ FORGE_PALETTE.length=0; list.forEach(function(i){FORGE_PALETTE.push(i);});
+  try{ if(window.__forgeWrist){ __forgeWrist.close(); __forgeWrist.open(); } }catch(_){} }
+xrSetMenu(XR_ROOT);   // the mount (at sessionstart) captures this same live array
+forgePaletteSelect=function(id){
+  if(id==='folder-add'){ xrSetMenu(XR_SUB.add); return; }
+  if(id==='folder-doors'){ xrSetMenu(XR_SUB.doors); return; }
+  if(id==='back'){ xrSetMenu(XR_ROOT); return; }
+  if(id==='bindmode'){ window.__xrBindArm='pick'; toast('🎮 BIND — choose an action from the palette…'); return; }
+  if(id==='codex'){ xrCodexShow(); return; }
+  if(window.__xrBindArm==='pick' && XR_ACTIONS[id]){ window.__xrBindArm={action:id};
+    toast('🎮 now PRESS a controller button (A · B · stick-click) to bind “'+XR_ACTIONS[id].label+'”'); return; }
+  if(id==='panel'){ window.__vrpanel&&__vrpanel.toggle(); return; }
+  if(id==='devterm'){ window.VRScreen&&VRScreen.toggle('/devterm/','🖥 Devterm',{w:840,h:540}); return; }
+  if(id==='flag'){ window.__forgeFeelsWrong&&__forgeFeelsWrong(); return; }
+  var a=XR_ACTIONS[id]; if(a){ try{ a.fn(); }catch(e){} }
+};
+// ── bindings: persisted, labeled on the controllers themselves ──
+var XR_BINDS={}; try{ XR_BINDS=JSON.parse(localStorage.getItem('forge_vr_binds')||'{}'); }catch(_){}
+function xrBindsApplyLabels(){ if(!window.__ctrlind||!__ctrlind.setLabels) return;
+  var L={left:{},right:{}};
+  ['left','right'].forEach(function(h){ var m=XR_BINDS[h]||{}; ['a','b','stick'].forEach(function(k){
+    if(m[k]&&XR_ACTIONS[m[k]]) L[h][k]=XR_ACTIONS[m[k]].e+' '+XR_ACTIONS[m[k]].label; }); });
+  try{ __ctrlind.setLabels(L); }catch(_){}
+}
+var _xrPrev={left:{},right:{}}, _xrPollT=0;
+function xrPadTick(){
+  var s=renderer.xr.getSession&&renderer.xr.getSession(); if(!s) return;
+  var now=performance.now(); if(now-_xrPollT<50) return; _xrPollT=now;
+  var MAP={3:'stick',4:'a',5:'b'};
+  for(var si=0;si<s.inputSources.length;si++){ var src=s.inputSources[si];
+    if(!src.gamepad||!src.handedness) continue; var hand=src.handedness; if(hand!=='left'&&hand!=='right') continue;
+    var btns=src.gamepad.buttons;
+    for(var idx in MAP){ var k=MAP[idx], pressed=!!(btns[idx]&&btns[idx].pressed), was=_xrPrev[hand][k];
+      _xrPrev[hand][k]=pressed;
+      if(pressed&&!was){
+        if(window.__xrBindArm&&window.__xrBindArm.action){
+          XR_BINDS[hand]=XR_BINDS[hand]||{}; XR_BINDS[hand][k]=window.__xrBindArm.action;
+          try{localStorage.setItem('forge_vr_binds',JSON.stringify(XR_BINDS));}catch(_){}
+          toast('🎮 '+hand+' '+k.toUpperCase()+' now casts '+XR_ACTIONS[window.__xrBindArm.action].label+' ✓');
+          window.__xrBindArm=null; xrBindsApplyLabels(); return; }
+        var act=XR_BINDS[hand]&&XR_BINDS[hand][k];
+        if(act&&XR_ACTIONS[act]){ try{ XR_ACTIONS[act].fn(); }catch(_){}
+          try{ if(src.gamepad.hapticActuators&&src.gamepad.hapticActuators[0]) src.gamepad.hapticActuators[0].pulse(0.5,40); }catch(_){} }
+      } } }
+}
+window.__xrPadTick=xrPadTick; window.__xrBinds=function(){ return XR_BINDS; };
+// ── the Codex card: teaches every gesture + your own bindings; ❓ or first VR entry ──
+var _codex=null;
+function xrCodexShow(){
+  try{
+    if(_codex){ xrRig.remove(_codex); _codex=null; return; }
+    var cv=document.createElement('canvas'); cv.width=780; cv.height=600; var x=cv.getContext('2d');
+    x.fillStyle='rgba(8,12,22,0.93)'; x.fillRect(0,0,780,600);
+    x.strokeStyle='#58e6ff'; x.lineWidth=3; x.strokeRect(10,10,760,580);
+    x.fillStyle='#eaf3ff'; x.font='700 34px monospace'; x.fillText('🥽 THE BLUE-SPECTRAL CODEX',36,62);
+    x.font='23px monospace'; x.fillStyle='#9fd8ff'; var y=116;
+    ['✊ grip on empty air ...... wrist palette','✊ grip on an object ...... grab it (fling = throw)',
+     '👉 trigger ................ select / laser','🕹 thumbstick ............. fly along your gaze',
+     '🖐 both hands forward ..... superman glide','🎮 palette → Bind ......... put any tool on any button',''
+    ].forEach(function(l){ x.fillText(l,36,y); y+=42; });
+    x.fillStyle='#ffd98a'; x.fillText('— your bound buttons —',36,y); y+=40;
+    var any=false;
+    ['left','right'].forEach(function(h){ var m=XR_BINDS[h]||{}; Object.keys(m).forEach(function(k){
+      var a=XR_ACTIONS[m[k]]; if(a){ x.fillText('  '+h+' '+k.toUpperCase()+' → '+a.e+' '+a.label,36,y); y+=38; any=true; } }); });
+    if(!any){ x.fillStyle='#4a5b7a'; x.fillText('  none yet — palette → 🎮 Bind a button',36,y); }
+    var tex=new THREE.CanvasTexture(cv);
+    _codex=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.08), new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+    _codex.position.set(0,1.55,-1.6); xrRig.add(_codex);
+    setTimeout(function(){ if(_codex){ xrRig.remove(_codex); _codex=null; } },15000);
+  }catch(_){}
+}
+window.__xrCodex=xrCodexShow;
+try{ renderer.xr.addEventListener('sessionstart', function(){ setTimeout(function(){ try{
+  xrBindsApplyLabels();
+  if(!localStorage.getItem('forge_vr_codex_seen')){ localStorage.setItem('forge_vr_codex_seen','1'); xrCodexShow(); toast('❓ the Codex floats before you — it returns anytime from the palette'); }
+}catch(_){} },1600); }); }catch(_){}
 
 // ── FC-VR throw-to-place — fling a grabbed piece and it arcs under gravity, bounces off the floor,
 //    thuds to rest (whoosh/thud chimes), and the arc streams to peers. grab.onRelease feeds it. ──
