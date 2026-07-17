@@ -42,13 +42,12 @@ exports.CHAT_FILE           = path.join(exports.DATA_DIR, 'chat.json');
 
 // TURN
 exports.TURN_SECRET  = process.env.TURN_SECRET || '';
-exports.TURN_HOST    = process.env.TURN_HOST   || 'xibudojo.com';
+exports.TURN_HOST    = process.env.TURN_HOST   || 'dreamballz.com';
 exports.TURN_TTL_SEC = 3600;
 
 // Supabase
-exports.SUPABASE_URL           = process.env.SUPABASE_URL      || 'https://ldefbwepuneaapazeqxp.supabase.co';
-exports.SUPABASE_ANON_KEY      = process.env.SUPABASE_ANON_KEY || '';
-exports.SUPABASE_JWT_SECRET    = process.env.SUPABASE_JWT_SECRET || '';
+// Supabase exports removed — decommissioned 2026-07-17 (owner directive: no longer used).
+// Auth is the guest lane + owner tokens; see server/auth.js.
 exports.AUTH_CACHE_TTL_MS      = 5 * 60 * 1000;
 
 // HDRI

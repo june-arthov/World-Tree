@@ -2,70 +2,17 @@ const crypto = require('crypto');
 
 // TURN (coturn) shared secret
 const TURN_SECRET = process.env.TURN_SECRET || '';
-const TURN_HOST = process.env.TURN_HOST || 'xibudojo.com';
+const TURN_HOST = process.env.TURN_HOST || 'dreamballz.com';
 const TURN_TTL_SEC = 3600;
 
-// Supabase JWT verification
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ldefbwepuneaapazeqxp.supabase.co';
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || '';
-const SUPABASE_JWT_SECRET = process.env.SUPABASE_JWT_SECRET || '';   // secretscan:allow (env read, no literal)
-const AUTH_CACHE_TTL_MS = 5 * 60 * 1000;
-const _authCache = new Map();
+// (Supabase JWT verification lived here — removed. See the decommission note below.)
+const _authCache = new Map();   // kept: exported below; harmlessly empty now
 
-function _b64urlDecode(s) {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=');
-  return Buffer.from(b64, 'base64');
-}
-
-function verifyJwtLocally(token) {
-  if (!SUPABASE_JWT_SECRET) return null;
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-  try {
-    const header = JSON.parse(_b64urlDecode(parts[0]).toString('utf8'));
-    if (header.alg !== 'HS256') return null;
-    const sigInput = parts[0] + '.' + parts[1];
-    const expected = crypto.createHmac('sha256', SUPABASE_JWT_SECRET).update(sigInput).digest();
-    const actual = _b64urlDecode(parts[2]);
-    if (expected.length !== actual.length) return null;
-    if (!crypto.timingSafeEqual(expected, actual)) return null;
-    const payload = JSON.parse(_b64urlDecode(parts[1]).toString('utf8'));
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp && payload.exp < now) return null;
-    if (payload.nbf && payload.nbf > now) return null;
-    if (!payload.sub) return null;
-    return { id: payload.sub, email: payload.email, role: payload.role || 'authenticated', _local: true, _exp: payload.exp };
-  } catch (e) {
-    return null;
-  }
-}
-
-async function verifySupabaseToken(token) {
-  if (!token || typeof token !== 'string' || token.length < 20) return null;
-  const cached = _authCache.get(token);
-  if (cached && cached.expires > Date.now()) return cached.user;
-
-  const local = verifyJwtLocally(token);
-  if (local) {
-    const ttl = Math.min(Date.now() + AUTH_CACHE_TTL_MS, (local._exp || 0) * 1000);
-    _authCache.set(token, { user: local, expires: ttl });
-    return local;
-  }
-
-  try {
-    const resp = await fetch(SUPABASE_URL + '/auth/v1/user', {
-      headers: { Authorization: 'Bearer ' + token, apikey: SUPABASE_ANON_KEY }
-    });
-    if (!resp.ok) return null;
-    const user = await resp.json();
-    if (!user || !user.id) return null;
-    _authCache.set(token, { user, expires: Date.now() + AUTH_CACHE_TTL_MS });
-    return user;
-  } catch (e) {
-    console.warn('[auth] Supabase verify error:', e.message);
-    return null;
-  }
-}
+// SUPABASE DECOMMISSIONED (owner directive 2026-07-17): the box no longer talks to Supabase at all —
+// no JWT verification, no /auth/v1/user calls. Token auth is therefore always rejected and every
+// client lands on the independent GUEST lane (handler.js: {guest:true, password}). The function
+// keeps its name/shape because handler.js imports it; it simply never authenticates anyone.
+async function verifySupabaseToken() { return null; }
 
 setInterval(() => {
   const now = Date.now();
