@@ -42,5 +42,19 @@ WBODY=$(curl -s --max-time 8 http://127.0.0.1:3000/api/wishlist 2>/dev/null | no
   } catch(e){ console.log(""); } });' 2>/dev/null)
 [ -n "$WBODY" ] && curl -s --max-time 8 -X POST http://127.0.0.1:3000/api/merlin/respond -H 'Content-Type: application/json' -d "$WBODY" >/dev/null 2>&1
 
+# 6) 🗼 WATCHTOWER staleness heartbeat (rnd/SPATIAL-FRONTIER-WATCHTOWER.md): if the research log
+#    hasn't been swept in >8 days, file ONE wish asking for a sweep. STABLE text → the wishlist's
+#    repeat-text dedupe just bumps its votes instead of stacking duplicates. Data-only, bounded.
+WT_LOG=rnd/WATCHTOWER-LOG.md
+WT_MAX_AGE_DAYS=${WT_MAX_AGE_DAYS:-8}
+if [ -f "$WT_LOG" ]; then
+  WT_AGE_DAYS=$(( ( $(date +%s) - $(stat -c %Y "$WT_LOG") ) / 86400 ))
+  if [ "$WT_AGE_DAYS" -gt "$WT_MAX_AGE_DAYS" ]; then
+    curl -s --max-time 8 -X POST http://127.0.0.1:3000/api/wishlist -H 'Content-Type: application/json' \
+      -d '{"agent":"watchtower","source":"watchtower-heartbeat","text":"The Watchtower log is stale — run a research sweep (rnd/SPATIAL-FRONTIER-WATCHTOWER.md protocol: 4DGS, WebGPU, SVO, neural materials, NRC, photogrammetry, netcode, WebXR) and append a dated digest to rnd/WATCHTOWER-LOG.md.","priority":2,"context":{"origin":"boop-cycle","kind":"watchtower-sweep"}}' >/dev/null 2>&1
+    "$POEM" log "🗼 watchtower log stale (${WT_AGE_DAYS}d > ${WT_MAX_AGE_DAYS}d) — sweep wish filed" >/dev/null 2>&1
+  fi
+fi
+
 # exit clean only when both gates hold
 [ "$CORN" = "🟢" ] && [ "$SLOP" = "🟢" ]
