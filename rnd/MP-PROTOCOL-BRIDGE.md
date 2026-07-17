@@ -19,7 +19,7 @@ In e.g. `src/lib/multiplayer.svelte.ts` (replace the hardcoded-localhost socket 
 ```ts
 import * as MP from '/farmforge/lib/mp-protocol.mjs';   // served static from the VPS
 
-const ws = new WebSocket(MP.wsUrl());                    // same-origin: wss://xibudojo.com
+const ws = new WebSocket(MP.wsUrl());                    // same-origin: wss://dreamballz.com
 ws.onopen = () => ws.send(JSON.stringify(MP.buildAuth(localStorage.getItem('vps_token'))));
 ws.onmessage = (ev) => {
   const d = JSON.parse(ev.data);

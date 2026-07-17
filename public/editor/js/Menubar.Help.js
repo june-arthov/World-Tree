@@ -23,7 +23,7 @@ function MenubarHelp( editor ) {
 	option.setTextContent( strings.getKey( 'menubar/help/source_code' ) );
 	option.onClick( function () {
 
-		window.open( 'https://xibudojo.com', '_blank' );
+		window.open( 'https://dreamballz.com', '_blank' );
 
 	} );
 	options.add( option );
@@ -49,7 +49,7 @@ function MenubarHelp( editor ) {
 	option.setTextContent( strings.getKey( 'menubar/help/about' ) );
 	option.onClick( function () {
 
-		window.open( 'https://xibudojo.com', '_blank' );
+		window.open( 'https://dreamballz.com', '_blank' );
 
 	} );
 	options.add( option );
@@ -61,7 +61,7 @@ function MenubarHelp( editor ) {
 	option.setTextContent( strings.getKey( 'menubar/help/manual' ) );
 	option.onClick( function () {
 
-		window.open( 'https://xibudojo.com', '_blank' );
+		window.open( 'https://dreamballz.com', '_blank' );
 
 	} );
 	options.add( option );

@@ -13,7 +13,7 @@ const SCENES_DIR = '/var/www/scenes';
 const MANIFEST_PATH = path.join(SCENES_DIR, 'scenes.json');
 const POLL_INTERVAL = 10000; // 10 seconds
 const GLBPERF = '/root/dashboard_v3/tools/glbperf.mjs';
-const SITE = 'https://xibudojo.com';
+const SITE = 'https://dreamballz.com';
 
 let knownFiles = new Set();
 let manifest = { scenes: [] };

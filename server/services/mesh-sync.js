@@ -51,7 +51,7 @@ module.exports = function(app, SCENES_DIR) {
 
     const descriptor = {
       name: 'forge',
-      hostname: 'forge.xibudojo.com',
+      hostname: 'forge.dreamballz.com',
       ip: '72.62.121.139',
       port: 443,
       protocol: 'https',

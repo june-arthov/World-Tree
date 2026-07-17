@@ -164,7 +164,7 @@
       // Preload DingDong
       var img = new Image();
       img.onload = function() { preloadedAssets[trigger.target].loaded = true; };
-      img.src = 'https://xibudojo.com/dingdong/favicon.ico';
+      img.src = 'https://dreamballz.com/dingdong/favicon.ico';
     } else {
       // Preload scape scene
       var xhr = new XMLHttpRequest();
@@ -195,7 +195,7 @@
     // Navigate
     setTimeout(function() {
       if (trigger.target === 'dingdong') {
-        window.open('https://xibudojo.com/dingdong/ballroom', '_blank');
+        window.open('https://dreamballz.com/dingdong/ballroom', '_blank');
         trigger.transitionScreenComplete(trigger);
       } else {
         window.location.hash = 'room/' + trigger.target;

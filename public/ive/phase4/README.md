@@ -10,7 +10,7 @@ The master plan rates full Phase 4 *research-frontier*; per the plan this ships 
 one surface, infinite zoom, the whole machinery real and verified.
 
 ## Run
-WebGPU browser (Chrome/Edge 113+, Safari 18+) → **https://xibudojo.com/ive/phase4/**
+WebGPU browser (Chrome/Edge 113+, Safari 18+) → **https://dreamballz.com/ive/phase4/**
 Drag = orbit · **wheel = deep zoom** (that's the demo — go all the way in).
 
 ## What's inside

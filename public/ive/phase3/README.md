@@ -6,7 +6,7 @@ glints differently as you orbit) beside a **tree whose foliage is 220 Gaussian s
 passes through, the solid trunk shows behind).
 
 ## Run
-WebGPU browser (Chrome/Edge 113+, Safari 18+), served over HTTP → **https://xibudojo.com/ive/phase3/**
+WebGPU browser (Chrome/Edge 113+, Safari 18+), served over HTTP → **https://dreamballz.com/ive/phase3/**
 Drag = orbit · wheel = zoom.
 
 ## The two leaf powers

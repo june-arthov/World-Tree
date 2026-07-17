@@ -16,7 +16,7 @@ module.exports = function (app, WORKSPACE_DIR) {
     terrain: { url: (z,x,y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`, ext: 'png', ct: 'image/png' }, // AWS open elevation
     aerial:  { url: (z,x,y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`, ext: 'jpg', ct: 'image/jpeg' }, // USGS NAIP (PUBLIC DOMAIN) — note {z}/{y}/{x}
   };
-  const UA = 'XibuDojo-FarmForge/0.1 (+https://xibudojo.com; admin@xibu.live)';
+  const UA = 'XibuDojo-FarmForge/0.1 (+https://dreamballz.com; admin@xibu.live)';
 
   function fetchTile(url, cb) {
     https.get(url, { headers: { 'User-Agent': UA } }, res => {

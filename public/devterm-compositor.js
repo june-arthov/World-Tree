@@ -72,7 +72,7 @@
     m = u.match(/vimeo\.com\/(\d{6,12})/);
     if (m) return 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1&loop=1';
     m = u.match(/twitch\.tv\/([A-Za-z0-9_]{3,30})$/);
-    if (m) return 'https://player.twitch.tv/?channel=' + m[1] + '&parent=' + (typeof location !== 'undefined' ? location.hostname : 'xibudojo.com') + '&autoplay=true';
+    if (m) return 'https://player.twitch.tv/?channel=' + m[1] + '&parent=' + (typeof location !== 'undefined' ? location.hostname : 'dreamballz.com') + '&autoplay=true';
     return u;
   }
 

@@ -343,7 +343,7 @@
 
   function copyRoomLink() {
     var slug = window._roomSlug || '';
-    var link = 'https://xibudojo.com/#room/' + slug;
+    var link = 'https://dreamballz.com/#room/' + slug;
     navigator.clipboard.writeText(link).then(function() {
       updateTaskBar('done', 'link copied');
       setTimeout(function() { updateTaskBar('idle'); }, 1500);

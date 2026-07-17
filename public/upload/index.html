@@ -40,7 +40,7 @@
     <button id="copy">copy URL</button>
   </div>
 
-  <div class="note" id="note">Tip: log in at xibudojo.com first (uploads use your session). After it lands, tell Sifu the filename and he'll pin it into the SignalScroll interface.</div>
+  <div class="note" id="note">Tip: log in at dreamballz.com first (uploads use your session). After it lands, tell Sifu the filename and he'll pin it into the SignalScroll interface.</div>
 
 <script>
 (function(){
@@ -48,7 +48,7 @@
   var drop=document.getElementById('drop'), file=document.getElementById('file');
   var status=document.getElementById('status'), card=document.getElementById('card');
   function setStatus(m,cls){ status.textContent=m; status.className=cls||''; }
-  if(!token) setStatus('⚠ not logged in — open xibudojo.com, log in, then return here.','err');
+  if(!token) setStatus('⚠ not logged in — open dreamballz.com, log in, then return here.','err');
 
   ['dragenter','dragover'].forEach(function(e){ drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.add('hot');}); });
   ['dragleave','drop'].forEach(function(e){ drop.addEventListener(e,function(ev){ev.preventDefault();drop.classList.remove('hot');}); });

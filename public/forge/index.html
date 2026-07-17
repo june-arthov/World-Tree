@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>⚒️ Forge — xibudojo Workshop</title>
+<title>⚒️ Forge — dreamballz Workshop</title>
 <link rel="manifest" href="/forge/manifest.json">
 <meta name="theme-color" content="#f5792a">
 <link rel="icon" href="/forge/icon-192.png">
@@ -324,7 +324,7 @@
     if (!d.webgl && !d.webgl2){
       why = '3D (WebGL) is blocked in this browser' + (d.brave ? ' — in Brave this is usually Shields or hardware acceleration' : '');
       fix = d.brave
-        ? 'Click the 🦁 Shields icon in the address bar and turn Shields OFF for xibudojo.com (or Shields → Advanced → Block fingerprinting → allow). Then check brave://settings/system → “Use hardware acceleration” is ON, and reload.'
+        ? 'Click the 🦁 Shields icon in the address bar and turn Shields OFF for dreamballz.com (or Shields → Advanced → Block fingerprinting → allow). Then check brave://settings/system → “Use hardware acceleration” is ON, and reload.'
         : 'Enable WebGL / hardware acceleration in your browser settings, or open the forge in Chrome or Firefox.';
     } else if (!d.modules){
       why = 'This browser is too old for ES modules';
@@ -377,7 +377,7 @@
     if (!d.webgl2 && d.webgl){
       msg = 'This browser gives WebGL1 but not <b>WebGL2</b> — the forge engine needs WebGL2 (the walkable scapes only need WebGL1, which is why they work).';
       extra = d.brave
-        ? '<b>Brave fix:</b> ① click the 🦁 Shields icon → Shields <b>OFF</b> for xibudojo.com · ② <code>brave://settings/system</code> → “Use hardware acceleration” <b>ON</b> · ③ relaunch Brave.'
+        ? '<b>Brave fix:</b> ① click the 🦁 Shields icon → Shields <b>OFF</b> for dreamballz.com · ② <code>brave://settings/system</code> → “Use hardware acceleration” <b>ON</b> · ③ relaunch Brave.'
         : 'Enable hardware acceleration in your browser settings, then reload.';
     } else if (!d.webgl && !d.webgl2){
       msg = '3D (WebGL) is fully blocked in this browser.';
@@ -404,7 +404,7 @@
           + '<button id="gate-copy" style="background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:10px;padding:11px 18px;cursor:pointer;font:700 13px system-ui">🔗 Copy link for another browser</button>')
       + '</div>'
       + (ok?'<label style="display:block;margin-top:12px;font-size:11px;color:#6e7681;cursor:pointer"><input type="checkbox" id="gate-skip" style="accent-color:#f5792a"> next time, enter directly</label>':'')
-      + '<p style="margin-top:10px;font-size:11px"><a href="/latch/" style="color:#3fb950;text-decoration:none">🚪 the door hall — all xibudojo portals</a></p>'
+      + '<p style="margin-top:10px;font-size:11px"><a href="/latch/" style="color:#3fb950;text-decoration:none">🚪 the door hall — all dreamballz portals</a></p>'
       + '</div>';
     var ib=document.getElementById('gate-install');
     if (ib) ib.addEventListener('click', function(){ if(window.__installEvt){ window.__installEvt.prompt(); } });

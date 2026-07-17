@@ -57,7 +57,7 @@
   function systemNodes(health, online) {
     health = health || {}; online = online || {}; var up = health.status === 'ok';
     var nodes = [
-      { id: 'sys-domain', label: 'xibudojo.com', cat: 'frame', type: 'domain', status: 'live', cx: 0.5, cy: 0.14, r: 16, owner: '', note: 'the front door', files: [],
+      { id: 'sys-domain', label: 'dreamballz.com', cat: 'frame', type: 'domain', status: 'live', cx: 0.5, cy: 0.14, r: 16, owner: '', note: 'the front door', files: [],
         detail: [{ label: 'served', value: 'yes' }, { label: 'rooms', value: (health.roomCount != null ? String(health.roomCount) : '—') }] },
       { id: 'sys-server', label: 'node:3000', cat: 'frame', type: 'service', status: up ? 'live' : 'down', cx: 0.33, cy: 0.24, r: 15, owner: '', note: 'the app server', files: ['server/'],
         detail: [{ label: 'status', value: up ? 'ok' : 'down' }, { label: 'uptime', value: fmtUptime(health.uptimeSec) }, { label: 'node', value: health.nodeVersion || '—' }, { label: 'pid', value: (health.pid != null ? String(health.pid) : '—') }] },

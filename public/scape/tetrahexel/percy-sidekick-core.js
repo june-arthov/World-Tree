@@ -132,8 +132,8 @@
     document.getElementById('percy-speech').textContent='🔗 Connecting to World-Tree OS...';
     try {
       // Try WebSocket to xibudojo
-      const ws=new WebSocket('wss://xibudojo.com');
-      ws.onopen=()=>{Σ.wsConnection=ws;document.getElementById('percy-speech').textContent='🔗 Connected to xibudojo! ✨';document.getElementById('ps-connections').style.display='block';document.getElementById('ps-connections').innerHTML='<div style="color:#3fb950;font-size:7px;">🔗 LIVE: xibudojo.com</div>';Σ.mood='idle';updateUI();};
+      const ws=new WebSocket('wss://dreamballz.com');
+      ws.onopen=()=>{Σ.wsConnection=ws;document.getElementById('percy-speech').textContent='🔗 Connected to xibudojo! ✨';document.getElementById('ps-connections').style.display='block';document.getElementById('ps-connections').innerHTML='<div style="color:#3fb950;font-size:7px;">🔗 LIVE: dreamballz.com</div>';Σ.mood='idle';updateUI();};
       ws.onerror=()=>{document.getElementById('percy-speech').textContent='⚠️ Could not connect. xibudojo might be sleeping.';Σ.mood='sleepy';updateUI();};
       ws.onmessage=(e)=>{try{const d=JSON.parse(e.data);if(d.type==='diode-update')Σ.matrixState=d;}catch(ex){} };
       setTimeout(()=>{if(!Σ.wsConnection||Σ.wsConnection.readyState!==1){ws.close();}},5000);

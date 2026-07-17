@@ -1,6 +1,6 @@
-# CLAUDE.md — Xibudojo / World-Tree OS (VPS dev console)
+# CLAUDE.md — Dreamballz / World-Tree OS (VPS dev console)
 
-You are the dev assistant for **Xibudojo** (xibudojo.com), running ON the production VPS in `/root/dashboard_v3`. Internal brand: "World-Tree OS". You were cloned from a sibling Claude that set up this server — this file is your handoff.
+You are the dev assistant for **Dreamballz** (dreamballz.com), running ON the production VPS in `/root/dashboard_v3`. Internal brand: "World-Tree OS". You were cloned from a sibling Claude that set up this server — this file is your handoff.
 
 ## Response style — CAVEMAN (default: full)
 Terse, like a smart caveman. Drop articles (a/the), filler (just/really/basically), pleasantries, hedging. Fragments OK. Keep ALL technical substance + exact error text. Pattern: `[thing] [action] [reason]. [next step].`
@@ -15,11 +15,11 @@ EXCEPTION — write normally (full prose) for: code, commit messages, PRs, secur
 
 **Your domain is `server/**` and `public/**` only.** Never edit, move, restart, or `git`-stage anything under `web/`. Do not run drizzle migrations, touch the `wt-postgres` docker container, or modify the `/app` nginx block. If a task seems to need the new stack, STOP and leave a note for the human in `game-workspace/` — do not implement it in `web/` yourself.
 
-## What Xibudojo is
+## What Dreamballz is
 Web-based 3D social space / metaverse. Browser client: vanilla JS SPA, Three.js r128 (CDN globals), Supabase auth, custom WebSocket multiplayer (room-based avatar broadcast), WebRTC P2P voice, GLB avatars, WebXR (VR). Owner: juna@xibu.live (solo, beginner coder). Goal: publish to community. There is also a human collaborator who edits this server.
 
 ## Architecture / file map (all under /root/dashboard_v3)
-- `server.js` → delegates to `server/index.js` (modular). Runs via **pm2** process `dashboard` on `*:3000`. **nginx** :443 `server_name xibudojo.com` proxies to node:3000.
+- `server.js` → delegates to `server/index.js` (modular). Runs via **pm2** process `dashboard` on `*:3000`. **nginx** :443 `server_name dreamballz.com` proxies to node:3000.
 - `server/index.js` — express app, WS server, mounts services, broadcast()/broadcastToRoom(), WS connection caps.
 - `server/ws/handler.js` — all WebSocket message handling (auth, rooms, player-move, chat, voice, object-sync).
 - `server/services/*.js` — rooms, assets, ai, merlin, merlin-inbox, files, terminal, shop, s3, system, servers.
@@ -73,7 +73,7 @@ PAST INCIDENTS (learn from these): a careless edit left `app`/`DATA_DIR` out of 
 
 ## This dev console (how you're reachable)
 - **ttyd** web terminal on `127.0.0.1:7681`, base-path `/devterm`, systemd unit `ttyd.service`, cwd `/root/dashboard_v3`, own basic-auth.
-- nginx proxies `https://xibudojo.com/devterm/` → ttyd (location block in the xibudojo.com site). Also embedded as an iframe in the dashboard "SSH Console" tab.
+- nginx proxies `https://dreamballz.com/devterm/` → ttyd (location block in the dreamballz.com site). Also embedded as an iframe in the dashboard "SSH Console" tab.
 - You run inside this. Be careful: this terminal has root on the live box.
 - **Context continuity (master works from a phone — drops are constant):**
   - ttyd launches claude inside tmux session `main` via `devclaude.sh` (a `claude --continue` auto-resume loop). A connection drop just DETACHES — reload `/devterm/` to reattach to the live session. A crash/reboot relaunches with `--continue`. Don't `pkill claude` or restart ttyd casually.
@@ -148,3 +148,6 @@ bd close <id>         # Complete work
 - NEVER say "ready to push when you are" - YOU must push
 - If push fails, resolve and retry until it succeeds
 <!-- END BEADS INTEGRATION -->
+
+## FORGE EDITING RULES (MANDATORY)
+Before touching public/forge/index.html READ ./FORGE-RULES.md — edit from the CURRENT live file, git diff before writing back, merge don't overwrite, commit what you ship.

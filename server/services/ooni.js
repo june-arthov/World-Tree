@@ -50,7 +50,7 @@ function fetchJson(url, ms) {
 }
 
 module.exports = function (app, DATA_DIR, opts) {
-  const DOMAIN = (opts && opts.domain) || process.env.PUBLIC_DOMAIN || 'xibudojo.com';
+  const DOMAIN = (opts && opts.domain) || process.env.PUBLIC_DOMAIN || 'dreamballz.com';
   let cache = null, cacheAt = 0, inflight = null;
 
   function refresh() {
@@ -74,10 +74,10 @@ module.exports.summarizeOoni = summarizeOoni;
 
 if (require.main === module) {
   const assert = require('assert');
-  assert.ok(/domain=xibudojo\.com/.test(ooniQuery('xibudojo.com')));
+  assert.ok(/domain=xibudojo\.com/.test(ooniQuery('dreamballz.com')));
   assert.ok(/axis_x=probe_cc/.test(ooniQuery('x')));
   assert.ok(/since=2026-01-01/.test(ooniQuery('x', 'bad-date')));        // bad date → safe default
-  var empty = summarizeOoni({ result: { measurement_count: 0, anomaly_count: 0, confirmed_count: 0 } }, 'xibudojo.com');
+  var empty = summarizeOoni({ result: { measurement_count: 0, anomaly_count: 0, confirmed_count: 0 } }, 'dreamballz.com');
   assert.strictEqual(empty.measurements, 0); assert.strictEqual(empty.blocked, false);
   assert.ok(/test lists/.test(empty.note));                              // honest "not monitored yet"
   var blocked = summarizeOoni({ result: [

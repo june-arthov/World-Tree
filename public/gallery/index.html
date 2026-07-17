@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>🌍 World Gallery — Xibudojo</title>
+<title>🌍 World Gallery — Dreamballz</title>
 <style>
   :root{--bg:#070a12;--card:#111725;--edge:#20304a;--ink:#e8eefc;--dim:#8a99b8;--accent:#6fffbf;--accent2:#6fd8ff;}
   *{box-sizing:border-box;margin:0;} body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,sans-serif;padding:22px;min-height:100vh;}
@@ -28,7 +28,7 @@
   <h1>🌍 World Gallery</h1>
   <div class="sub">Worlds authored in Blender via the <a href="/blenderz/">BLEEVR bridge</a> — walk any of them together (multiplayer + VR), no account needed.</div>
   <div id="root">Loading…</div>
-  <div class="foot"><a href="/egg">🚪 the tree</a> · publish from Blender: BLEEVR panel → “Publish to xibudojo”</div>
+  <div class="foot"><a href="/egg">🚪 the tree</a> · publish from Blender: BLEEVR panel → “Publish to dreamballz”</div>
 
 <script>
 (function () {
@@ -48,7 +48,7 @@
   }
   fetch('/api/scenes', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
     var s = (j && j.scenes) || [];
-    if (!s.length) { root.innerHTML = '<div class="empty">No worlds published yet.<br><br>In Blender, open the <b>BLEEVR</b> panel, set a name/author, and click <b>Publish to xibudojo</b> — it converts + pushes the GLB and it appears here, walkable.</div>'; return; }
+    if (!s.length) { root.innerHTML = '<div class="empty">No worlds published yet.<br><br>In Blender, open the <b>BLEEVR</b> panel, set a name/author, and click <b>Publish to dreamballz</b> — it converts + pushes the GLB and it appears here, walkable.</div>'; return; }
     root.innerHTML = '<div class="grid">' + s.map(card).join('') + '</div>';
   }).catch(function () { root.innerHTML = '<div class="empty">Could not load the scene list.</div>'; });
 })();

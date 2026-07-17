@@ -12,7 +12,7 @@ The master plan rates full Phase 5 (the Neural Radiance Cache + learned denoiser
 per the plan this ships the honest **slice**: the Monte-Carlo spine the NRC would learn from.
 
 ## Run
-WebGPU browser (Chrome/Edge 113+, Safari 18+) → **https://xibudojo.com/ive/phase5/**
+WebGPU browser (Chrome/Edge 113+, Safari 18+) → **https://dreamballz.com/ive/phase5/**
 Drag = orbit · wheel = zoom · **hold still and watch it converge** (the HUD counts accumulated spp).
 
 ## Verify

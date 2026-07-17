@@ -116,7 +116,7 @@ module.exports = function(app) {
         id: 'xibudojo-vps',
         group: 'infrastructure',
         label: 'xibudojo',
-        hostname: 'xibudojo.com',
+        hostname: 'dreamballz.com',
         ip: '72.62.121.139',
         position: { x: 0, y: 0, z: 0 },
         color: '#f5792a',

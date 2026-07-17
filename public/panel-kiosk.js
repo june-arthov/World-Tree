@@ -18,7 +18,7 @@ window.PanelKiosk = (function () {
     root = el('div', 'position:fixed;z-index:14;left:50%;top:16%;transform:translateX(-50%);width:min(88vw,560px);height:min(66vh,440px);min-width:240px;min-height:200px;display:none;flex-direction:column;background:#0c0f17;border:1px solid #2a3550;border-radius:14px;overflow:hidden;resize:both;box-shadow:0 16px 50px rgba(0,0,0,.6);font-family:system-ui,sans-serif;');
     var tb = el('div', 'display:flex;gap:6px;align-items:center;padding:7px 8px;background:#121826;cursor:move;flex:0 0 auto;');
     tb.appendChild(el('span', 'color:#9fe8ff;font-size:13px;font-weight:600;padding:0 4px;', '🖼 Kiosk'));
-    urlIn = el('input'); urlIn.type = 'text'; urlIn.placeholder = 'https://… page / video / doc'; urlIn.value = 'https://xibudojo.com/';
+    urlIn = el('input'); urlIn.type = 'text'; urlIn.placeholder = 'https://… page / video / doc'; urlIn.value = 'https://dreamballz.com/';
     urlIn.style.cssText = 'flex:1;min-width:0;background:#0e1018;color:#cfe9ff;border:1px solid #2f3a4a;border-radius:7px;padding:6px 8px;font-size:12px;';
     var go = el('button', BTN, 'load'), close = el('button', BTN, '✕');
     tb.appendChild(urlIn); tb.appendChild(go); tb.appendChild(close);
@@ -44,7 +44,7 @@ window.PanelKiosk = (function () {
     mount();
     if (inImmersive()){ alert('Kiosk is a flat-screen panel — exit VR to use it (in-VR kiosk is the next phase).'); return; }
     root.style.display = 'flex';
-    if (u) load(u); else if (!frame.src) load('https://xibudojo.com/');
+    if (u) load(u); else if (!frame.src) load('https://dreamballz.com/');
   }
   function wish(persp){
     var t = null; try { t = window.prompt('★ ' + persp + " — what should we add or fix? (their lens)"); } catch(e){}

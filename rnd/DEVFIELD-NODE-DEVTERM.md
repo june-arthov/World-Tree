@@ -74,7 +74,7 @@ haptics, terminal-in-scene) is reuse.
 
 - **Nodes** = web domains, services, or live websockets. Visual: a glowing sphere; **size** ← a
   metric (traffic / bundle / connection count), **color** ← env/state (🟢 prod · 🔵 staging ·
-  🟡 dev · 🔴 down). A **root hub** (e.g. `xibudojo.com`) sits on a central podium; tiers ring it.
+  🟡 dev · 🔴 down). A **root hub** (e.g. `dreamballz.com`) sits on a central podium; tiers ring it.
 - **Links** = dependency / DNS / API / ws-route. Optional **traffic particles** flow source→target
   when active. A **down** node pulses red + buzzes the controller (`haptics`) when pointed at.
 - **Select a node** (handbeam pinch/trigger, or click on flatscreen) → a **spatial panel** shows:
@@ -131,7 +131,7 @@ Safe options, cheapest→richest:
 // devfield-scape.json — a noda map whose nodes are infra
 {
   "nodes": [
-    { "id": "xibudojo.com", "kind": "domain", "env": "production", "tier": 0,
+    { "id": "dreamballz.com", "kind": "domain", "env": "production", "tier": 0,
       "metric": 10, "status": "up", "ws": null, "branch": "main" },
     { "id": "node:3000",    "kind": "service", "env": "production", "tier": 1,
       "metric": 8,  "status": "up", "health": "/api/health" },
@@ -139,7 +139,7 @@ Safe options, cheapest→richest:
       "metric": 6,  "status": "live", "peers": 3 }
   ],
   "links": [
-    { "source": "xibudojo.com", "target": "node:3000", "rel": "proxy" },
+    { "source": "dreamballz.com", "target": "node:3000", "rel": "proxy" },
     { "source": "node:3000",    "target": "ws:world-tree-dojo", "rel": "serves" }
   ]
 }

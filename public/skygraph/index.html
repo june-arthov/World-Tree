@@ -468,7 +468,7 @@
   // 🌱 promote a wish → folder by filling the decision lens (auth via vps_token, like renameRoom)
   function promoteWish(n){
     var tok=null; try{tok=localStorage.getItem('vps_token');}catch(e){}
-    if(!tok){sifu('🔒 sign in on xibudojo.com to promote a wish into a folder');return;}
+    if(!tok){sifu('🔒 sign in on dreamballz.com to promote a wish into a folder');return;}
     var what=prompt('WHAT — the one concrete buildable thing:',''); if(what==null||!what.trim())return;
     var who=prompt('WHO — owner / lane (+ who verifies):', n.creator||''); if(who==null)return;
     var when=prompt('WHEN — the phase / what unblocks it:',''); if(when==null)return;

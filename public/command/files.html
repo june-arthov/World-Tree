@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Files — Xibudojo</title>
+<title>Files — Dreamballz</title>
 <style>
   :root{
     --bg:#05060a; --tp:#f5f5f7; --ts:#c7c7cc; --tm:#98989d;
@@ -92,11 +92,11 @@
   <div class="crumbs" id="crumbs"></div>
   <div class="list" id="list"><div class="state">Loading…</div></div>
   <div class="note">Browse-only view of <b>game-workspace</b> via <b>/api/public/files</b>. File contents are auth-gated — open the dashboard signed in to read them.</div>
-  <div class="foot">xibudojo.com · command center</div>
+  <div class="foot">dreamballz.com · command center</div>
 </div>
 
 <script>
-var API='https://xibudojo.com/api/public/files?path=';
+var API='https://dreamballz.com/api/public/files?path=';
 var cur='';
 function icon(name,isDir){
   if(isDir)return '📁';
@@ -141,7 +141,7 @@ function load(path){
     L.innerHTML=h;
     [].forEach.call(L.querySelectorAll('.row.dir'),function(r){r.addEventListener('click',function(){load(r.dataset.p);});});
   }).catch(function(){
-    L.innerHTML='<div class="state">Could not reach /api/public/files.<br>Open this on xibudojo.com (live), not a local file.</div>';
+    L.innerHTML='<div class="state">Could not reach /api/public/files.<br>Open this on dreamballz.com (live), not a local file.</div>';
   });
 }
 document.getElementById('up').addEventListener('click',function(){

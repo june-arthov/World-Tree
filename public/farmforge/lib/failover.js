@@ -14,7 +14,7 @@
   'use strict';
 
   // Canonical trusted hosts. AUTO failover is limited to these. Add a mirror domain here when it exists.
-  var ALLOWLIST = ['xibudojo.com', 'www.xibudojo.com'];
+  var ALLOWLIST = ['dreamballz.com', 'www.dreamballz.com'];
 
   function hostOf(url) { try { return new URL(url, 'https://x').host.toLowerCase(); } catch (e) { return ''; } }
   function isAllowed(url) { var h = hostOf(url); return ALLOWLIST.indexOf(h) !== -1; }
@@ -57,7 +57,7 @@
 
   // ── browser side ──────────────────────────────────────────────────────────
   if (typeof document !== 'undefined' && typeof window !== 'undefined') {
-    var EMBED = { primary: 'https://xibudojo.com', mirrors: [], raw: '', onion: '', ipfs: '', updated: 0 };
+    var EMBED = { primary: 'https://dreamballz.com', mirrors: [], raw: '', onion: '', ipfs: '', updated: 0 };
     var state = { manifest: EMBED, targets: [], lastProbe: null };
 
     function probe(base, ms) {
@@ -134,18 +134,18 @@
 if (typeof module !== 'undefined' && require.main === module) {
   var assert = require('assert');
   var F = module.exports;
-  assert.strictEqual(F.hostOf('https://xibudojo.com/x'), 'xibudojo.com');
-  assert.strictEqual(F.isAllowed('https://xibudojo.com'), true);
+  assert.strictEqual(F.hostOf('https://dreamballz.com/x'), 'dreamballz.com');
+  assert.strictEqual(F.isAllowed('https://dreamballz.com'), true);
   assert.strictEqual(F.isAllowed('https://evil.example.com'), false);      // allowlist blocks unknown hosts
-  var m = F.mergeManifest({ primary: 'https://xibudojo.com', mirrors: [] },
-                          { mirrors: ['https://www.xibudojo.com', 'https://evil.example.com'], raw: 'https://72.62.121.139', onion: 'http://abc.onion' });
-  var t = F.trustedTargets(m, 'xibudojo.com');
+  var m = F.mergeManifest({ primary: 'https://dreamballz.com', mirrors: [] },
+                          { mirrors: ['https://www.dreamballz.com', 'https://evil.example.com'], raw: 'https://72.62.121.139', onion: 'http://abc.onion' });
+  var t = F.trustedTargets(m, 'dreamballz.com');
   var autoHosts = t.filter(function (x) { return x.auto; }).map(function (x) { return x.host; });
-  assert.deepStrictEqual(autoHosts, ['www.xibudojo.com']);                 // evil.example.com filtered; current host skipped
+  assert.deepStrictEqual(autoHosts, ['www.dreamballz.com']);                 // evil.example.com filtered; current host skipped
   assert.ok(t.some(function (x) { return !x.auto && /72\.62/.test(x.url); }));  // raw IP present as MANUAL only
   assert.ok(t.some(function (x) { return !x.auto && /onion/.test(x.url); }));   // onion manual only
   assert.strictEqual(F.looksDown({ ok: false }), true);
   assert.strictEqual(F.looksDown({ ok: true }), false);
-  assert.strictEqual(F.trustedTargets(F.mergeManifest({}, {}), 'xibudojo.com').length, 0);  // empty → nothing
+  assert.strictEqual(F.trustedTargets(F.mergeManifest({}, {}), 'dreamballz.com').length, 0);  // empty → nothing
   console.log('failover self-test: 9/9 OK');
 }

@@ -1,4 +1,4 @@
-/* termconsole.js — a grabbable 3D terminal console on the table (mirrors xibudojo.com/terminal).
+/* termconsole.js — a grabbable 3D terminal console on the table (mirrors dreamballz.com/terminal).
  * Per Juna: "a mirror of the /terminal tab in the 3D scene on the table that I can grab and interact."
  *
  * HONEST WebGL/security split (plan 25 HW5): a LIVE terminal is an iframe to /devterm (a ROOT shell

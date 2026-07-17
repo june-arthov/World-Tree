@@ -11,7 +11,7 @@ It needs a **WebGPU** browser (Chrome/Edge 113+, Safari 18+) with a GPU, served 
 python3 -m http.server 8080
 # → open http://localhost:8080/public/ive/phase2/
 ```
-Live on the box: **https://xibudojo.com/ive/phase2/**
+Live on the box: **https://dreamballz.com/ive/phase2/**
 
 **Controls:** drag = orbit · wheel = zoom.
 

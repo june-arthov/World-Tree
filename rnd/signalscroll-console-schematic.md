@@ -28,7 +28,7 @@ antenna · IMU (magnetometer/accel/gyro) · optional GPS/UWB · capacitors · he
 5. Field-ready: handheld, rechargeable, dockable, offline-capable, syncs when connected.
 
 ## How drawings flow in
-Upload sketches/renders at **xibudojo.com/upload/** → they land in `game-workspace/assets/`
+Upload sketches/renders at **dreamballz.com/upload/** → they land in `game-workspace/assets/`
 → pinned into the SignalScroll scape (`signalscroll/build-scape.js` IMAGES[]) so they float
 beside the console in VR, and live where Mark can pull them for the physical build.
 

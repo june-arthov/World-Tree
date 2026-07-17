@@ -144,7 +144,7 @@
   // ═══════════════════════════════════════════ G4: ONE-CLICK SHARE ══════════════════════════════════════
   function shareScape() {
     var slug = typeof currentRoomSlug !== 'undefined' ? currentRoomSlug : 'sovrians-box';
-    var url = 'https://xibudojo.com/#room/' + slug;
+    var url = 'https://dreamballz.com/#room/' + slug;
     
     // Copy to clipboard
     if (navigator.clipboard) {

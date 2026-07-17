@@ -48,7 +48,7 @@ a **vision-grounded agent that ACTS on a GUI**. That capability belongs on the d
 Refuse the Electron/installer/monorepo engine on prod (untrusted, a whole separate stack to babysit).
 **The hard line:** never give a computer-use / GUI-control agent control of the production root box.
 A screenshot→click→type loop with root on the live server is a catastrophic blast radius — it belongs on
-MERLIN's sandboxed desktop, never on xibudojo.com. This is stronger than the usual "no installer" rule.
+MERLIN's sandboxed desktop, never on dreamballz.com. This is stronger than the usual "no installer" rule.
 
 ## Next
 - NOW (optional, owner-set): if a UI-TARS/Seed model is served OpenAI-compat somewhere, set `LLM_*` to it

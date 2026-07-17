@@ -35,7 +35,7 @@ All feature sets were 3-way merged and are LIVE right now in /forge/:
 
 ## Reference
 - Live tree: /root/dashboard_v3 (git repo — use it)
-- DrXR patch queue + 1-click Apply/Revert: xibudojo.com/agent/console/ (owner token)
+- DrXR patch queue + 1-click Apply/Revert: dreamballz.com/agent/console/ (owner token)
 - Every DrXR action logged: /root/agent-dev/council-fix.log
 - Restore points: public/forge/index.html.bak-* + git history
 

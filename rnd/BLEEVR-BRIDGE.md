@@ -7,7 +7,7 @@
 ## The picture
 
 ```
-  Blender (your PC)                    VPS (xibudojo.com)                    the web
+  Blender (your PC)                    VPS (dreamballz.com)                    the web
   ┌─────────────────┐   MCP-ws   ┌──────────────────────────┐          ┌──────────────┐
   │ BLEEVR desktop  │◀─────────▶│ blenderz relay :3181      │◀────────▶│ /blenderz/   │
   │ + Blender addon │  JSON-RPC  │ /api/bleevr/mcp-ws        │  JSON-RPC │ nerve center │
@@ -30,7 +30,7 @@
 | 3 | **BLEEVR desktop** | your PC | connects to the relay as `bleevr-desktop`, runs Blender | your machine |
 | 4 | **Merlin inbox** | VPS | `/api/merlin/{chat,poll,respond}` | dashboard `server/services/merlin-inbox.js` |
 
-The public `https://xibudojo.com/blenderz/` is layer-2's SvelteKit frontend (nginx `location
+The public `https://dreamballz.com/blenderz/` is layer-2's SvelteKit frontend (nginx `location
 /blenderz/ → :3181`). It is NOT the dashboard's `public/blenderz/` demo (that's `:3000`, shadowed).
 
 ## MCP relay protocol (`/api/bleevr/mcp-ws`)
@@ -55,14 +55,14 @@ scene as a scape bundle into the site). The desktop rejects unknown methods with
 the relay was listening on `0.0.0.0:3181` — i.e. anyone on the internet could hit `<vps>:3181/api/mcp`
 directly, bypass nginx, and drive Blender. Fixed by binding the relay to **`127.0.0.1`** (env
 `HOST_PUBLIC=1` re-exposes if ever needed). It's now reachable ONLY via nginx
-(`wss://xibudojo.com/api/bleevr/mcp-ws`); the desktop connects through nginx so nothing breaks. This is
+(`wss://dreamballz.com/api/bleevr/mcp-ws`); the desktop connects through nginx so nothing breaks. This is
 the enforceable security win that needs nothing from the desktop. Remaining gap: a curl *through* nginx
 can still spoof Origin, so full lock still wants the token (below).
 
 **Auth (plan 42 / A1, BUILT + VERIFIED, NOT ENFORCED pending desktop adoption — 2026-07-03/04):** the
 gate makes the desktop role require a shared secret — `identify` must carry `token` === `BLEEVR_TOKEN`
 (env, or `/root/blenderz/.bleevr-token`, chmod 600), else `{type:'unauthorized'}` + close — and gates
-web calls to `Origin: https://xibudojo.com` (foreign → `-32001`). All four paths verified. BUT the
+web calls to `Origin: https://dreamballz.com` (foreign → `-32001`). All four paths verified. BUT the
 live BLEEVR desktop (MERLIN_OS on WSL2) connects with a tokenless `identify` and auto-retries, so the
 gate rejected it in a loop and the desktop wouldn't boot → **rolled back to the open relay** to restore
 service. The auth version is saved at `/root/blenderz/server.js.auth-plan42`; RE-APPLY once MERLIN_OS

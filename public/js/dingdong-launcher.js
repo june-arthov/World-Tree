@@ -4,7 +4,7 @@
 (function() {
   'use strict';
 
-  var DINGDONG_URL = 'https://xibudojo.com/dingdong';
+  var DINGDONG_URL = 'https://dreamballz.com/dingdong';
   var _statusEl = null;
 
   function checkStatus(cb) {

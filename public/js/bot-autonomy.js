@@ -98,7 +98,7 @@
       // Simulate transition
       setTimeout(function() {
         if (target === 'dingdong' || target.indexOf('dingdong') >= 0) {
-          window.open('https://xibudojo.com/dingdong/ballroom', '_blank');
+          window.open('https://dreamballz.com/dingdong/ballroom', '_blank');
           console.log('[B2] ' + emoji + ' ' + name + ' arrived in DingDong!');
         } else {
           bot.currentRoom = target;

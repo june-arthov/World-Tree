@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xibudojo — Command Center</title>
+<title>Dreamballz — Command Center</title>
 <style>
   :root{
     --bg:#05060a; --tp:#f5f5f7; --ts:#c7c7cc; --tm:#98989d;
@@ -173,7 +173,7 @@
 
   <div class="hero reveal">
     <div class="kicker">Command Center</div>
-    <h1>Xibudojo.</h1>
+    <h1>Dreamballz.</h1>
     <p>The whole territory — every scape, service, and route. One door.</p>
     <div class="metrics">
       <span class="met"><span class="dot"></span> <span id="livetxt">Live</span></span>
@@ -221,7 +221,7 @@
 
   <section class="reveal">
     <div class="shead"><h2>Wishes</h2><span class="cnt" id="wcnt"></span>
-      <a class="tree-link" href="https://xibudojo.com/wishes/" target="_blank" rel="noopener">Wishing Tree →</a>
+      <a class="tree-link" href="https://dreamballz.com/wishes/" target="_blank" rel="noopener">Wishing Tree →</a>
     </div>
     <div class="wishlist" id="wishlist"><div class="wstate">Loading wishes…</div></div>
   </section>
@@ -242,14 +242,15 @@
   </section>
 
   <footer class="reveal">
-    <b>xibudojo.com</b> · Hostinger VPS 72.62.121.139 · Debian 13 · node v20.20.2<br>
+    <b>dreamballz.com</b> · Hostinger VPS 72.62.121.139 · Debian 13 · node v20.20.2<br>
     built by Juna — the one who steers.
   </footer>
 </div>
 
 <script>
-var HOST='https://xibudojo.com', THUMB='thumbs/';
+var HOST='https://dreamballz.com', THUMB='thumbs/';
 var SCAPES=[
+  {nm:'Agent',url:'/agent/',col:'#5fe0b0',thumb:'agent.png',tag:'mine',ds:'JARVIS-style concierge · finds worlds from your intent'},
   {nm:'Theater',url:'/theater/',col:'#5fe0b0',thumb:'theater.png',tag:'mine',ds:'gallery-lounge · voice · VR · phone'},
   {nm:'SkyGraph',url:'/skygraph/',col:'#8a6fff',thumb:'skygraph.png',tag:'',ds:'spatial node-graph editor'},
   {nm:'Roundtable',url:'/roundtable',col:'#ffcf6b',thumb:'roundtable.png',tag:'',ds:'the council table'},
@@ -277,15 +278,27 @@ var SCAPES=[
   {nm:'World-Tree Editor',url:'/editor/',col:'#ffcf6b',thumb:'editor.png',tag:'tool',ds:'three.js scene editor'},
   {nm:'SculptGL',url:'/sculpt/',col:'#ffcf6b',thumb:null,tag:'tool',ds:'digital sculpting'},
   {nm:'BlockBench',url:'/blocks/',col:'#ffcf6b',thumb:'blocks.png',tag:'tool',ds:'voxel / low-poly modeler'},
-  {nm:'Upload',url:'/upload/',col:'#ffcf6b',thumb:'upload.png',tag:'tool',ds:'asset upload'}
+  {nm:'Upload',url:'/upload/',col:'#ffcf6b',thumb:'upload.png',tag:'tool',ds:'asset upload'},
+  {nm:'Forge Workshop',url:'/forge/',col:'#ffcf6b',thumb:'forge.png',tag:'tool',ds:'live 3D scene editor · blender-mirror'},
+  {nm:'Blenderz Gallery',url:'/blenderz/gallery/',col:'#f5a623',thumb:'blenderz-gallery.png',tag:'',ds:'scene browser'},
+  {nm:'World-Tree OS',url:'/app/',col:'#5fe0b0',thumb:null,tag:'mine',ds:'the "next" stack · SvelteKit + Elysia'},
+  {nm:'SuperSplat',url:'/supersplat/',col:'#a0b8ff',thumb:'supersplat.png',tag:'tool',ds:'gaussian splat editor'},
+  {nm:'Epinoia Ball',url:'/epinoiaball/',col:'#c9a0ff',thumb:'epinoiaball.png',tag:'',ds:'aepinoia ball space'}
 ];
 var SERVICES=[
-  {nm:'dashboard',port:':3000',mem:95,ds:'Express + WebSocket · the main app',ping:'/api/health'},
-  {nm:'theater',port:':3010',mem:64,ds:'standalone presence server (yours)',ping:'/theater/health'},
-  {nm:'dingdong',port:'—',mem:84,ds:'ding-dong game server'},
-  {nm:'colyseus',port:'—',mem:66,ds:'multiplayer core'},
-  {nm:'blenderz',port:'—',mem:74,ds:'blender-style service'},
-  {nm:'web',port:'—',mem:8,ds:'SvelteKit stack (half-migration)'}
+  {nm:'dashboard',port:':3000',mem:114,ds:'Express + WebSocket · the main app',ping:'/api/health'},
+  {nm:'theater',port:':3010',mem:67,ds:'standalone presence server (yours)',ping:'/theater/health'},
+  {nm:'colyseus',port:':2567',mem:82,ds:'multiplayer core'},
+  {nm:'blenderz',port:':3181',mem:87,ds:'blender-style workbench service'},
+  {nm:'webrtc-signal',port:':3190',mem:59,ds:'WebRTC voice signaling'},
+  {nm:'jelly-server',port:'—',mem:79,ds:'signs .jelly dreamballs'},
+  {nm:'dingdong',port:'—',mem:57,ds:'ding-dong game server'},
+  {nm:'thumbnail-gen',port:'—',mem:68,ds:'scene thumbnail generator'},
+  {nm:'scene-watcher',port:'—',mem:63,ds:'watches scene files'},
+  {nm:'percy-bridge',port:'—',mem:63,ds:'Percy diagnostics bridge'},
+  {nm:'consistency-monitor',port:'—',mem:67,ds:'state consistency checker'},
+  {nm:'mesh-dashboard',port:'—',mem:2,ds:'agent-mesh dashboard'},
+  {nm:'web',port:'—',mem:3,ds:'SvelteKit stack (half-migration)'}
 ];
 var ENDPOINTS={
   'Core & Health':[['get','/api/health','open'],['get','/api/system/stats','open'],['post','/api/auth/login','open'],['get','/api/turn-credentials','auth']],
@@ -437,7 +450,7 @@ function renderWishes(){
              '<div class="wby">— '+esc(by)+'</div></div>';
     }).join('');
   }).catch(function(){
-    el.innerHTML='<div class="wstate">Open on xibudojo.com to load wishes (live).</div>';
+    el.innerHTML='<div class="wstate">Open on dreamballz.com to load wishes (live).</div>';
   });
 }
 renderScapes();renderServices();renderEndpoints();renderWishes();
@@ -459,7 +472,7 @@ document.getElementById('resetLayout').addEventListener('click',function(){try{l
       .then(function(r){return r.json();}).then(function(d){
         if(d&&d.success){msg.textContent=d.deduped?'Already wished — noted 🌱':'Wished 🌠 it grows on the tree';txt.value='';setTimeout(function(){pop.classList.remove('open');},1400);}
         else{msg.textContent='Could not send.';}
-      }).catch(function(){msg.textContent='Offline — open on xibudojo.com to wish.';})
+      }).catch(function(){msg.textContent='Offline — open on dreamballz.com to wish.';})
       .then(function(){send.disabled=false;});
   });
   txt.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&e.key==='Enter')send.click();});

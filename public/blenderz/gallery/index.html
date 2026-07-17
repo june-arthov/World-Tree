@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Blenderz Gallery — xibudojo</title>
+<title>Blenderz Gallery — dreamballz</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#08090a;color:#c9d1d9;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
@@ -15,17 +15,33 @@
   header nav a:hover{background:#21262d;color:#c9d1d9}
   header nav a.active{background:#f5792a;color:#fff}
 
-  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;padding:24px;max-width:1400px;margin:0 auto}
+  /* controls: search + sort + author filter */
+  .controls{max-width:1400px;margin:0 auto;padding:18px 24px 4px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .controls input, .controls select{background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:9px 14px;color:#c9d1d9;font-size:13px;font-family:inherit;outline:none;transition:border-color .15s}
+  .controls input:focus, .controls select:focus{border-color:#f5792a}
+  .controls .search{flex:1;min-width:220px}
+  .controls .lbl{font-size:11px;color:#6e7681;text-transform:uppercase;letter-spacing:.5px}
+  .authors{max-width:1400px;margin:0 auto;padding:6px 24px 0;display:flex;flex-wrap:wrap;gap:6px}
+  .authors .chip{background:#161b22;border:1px solid #21262d;color:#8b949e;border-radius:20px;padding:4px 12px;font-size:11px;cursor:pointer;transition:all .15s}
+  .authors .chip:hover{border-color:#58a6ff;color:#c9d1d9}
+  .authors .chip.on{background:#1f6feb33;border-color:#58a6ff;color:#79c0ff}
 
+  .stats{padding:10px 24px 4px;text-align:center;font-size:11px;color:#484f58}
+
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;padding:16px 24px 40px;max-width:1400px;margin:0 auto}
   .scene-card{background:#0d1117;border:1px solid #21262d;border-radius:12px;overflow:hidden;cursor:pointer;transition:all .2s;position:relative}
   .scene-card:hover{border-color:#f5792a;transform:translateY(-2px);box-shadow:0 8px 24px rgba(245,121,42,.08)}
-  .scene-card .thumb{height:180px;background:linear-gradient(135deg,#161b22,#0d1117);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .scene-card .thumb{height:170px;background:linear-gradient(135deg,#161b22,#0d1117);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .scene-card .thumb img{width:100%;height:100%;object-fit:cover}
   .scene-card .thumb .icon{font-size:48px;opacity:.3}
-  .scene-card .thumb .overlay{position:absolute;inset:0;background:linear-gradient(transparent 60%,rgba(0,0,0,.8))}
-  .scene-card .thumb .size{position:absolute;bottom:8px;right:10px;font-size:10px;color:#484f58;font-family:'JetBrains Mono',monospace}
+  .scene-card .thumb .overlay{position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.82))}
+  .scene-card .thumb .size{position:absolute;bottom:8px;right:10px;font-size:10px;color:#c9d1d9;font-family:'JetBrains Mono',monospace}
+  .scene-card .thumb .db{position:absolute;bottom:8px;left:10px;font-size:10px;color:#7ee29a;background:rgba(13,17,23,.75);border:1px solid #3fb95055;border-radius:5px;padding:2px 7px}
   .scene-card .info{padding:14px}
-  .scene-card .info h3{font-size:15px;font-weight:600;color:#e6edf3;margin-bottom:6px}
-  .scene-card .info .meta{font-size:11px;color:#484f58;font-family:'JetBrains Mono',monospace;display:flex;flex-wrap:wrap;gap:8px}
+  .scene-card .info h3{font-size:15px;font-weight:600;color:#e6edf3;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scene-card .info .who{font-size:11px;color:#58a6ff;margin-bottom:6px}
+  .scene-card .info .who b{color:#79c0ff;font-weight:600}
+  .scene-card .info .meta{font-size:11px;color:#484f58;font-family:'JetBrains Mono',monospace;display:flex;flex-wrap:wrap;gap:6px}
   .scene-card .info .meta span{background:#161b22;padding:2px 8px;border-radius:4px}
   .scene-card .wish{position:absolute;top:8px;right:8px;width:28px;height:28px;background:rgba(13,17,23,.8);border:1px solid #21262d;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:all .15s;z-index:2}
   .scene-card .wish:hover{background:#f5792a;border-color:#f5792a;color:#fff}
@@ -34,14 +50,6 @@
   .empty{grid-column:1/-1;text-align:center;padding:80px;color:#484f58}
   .empty .icon{font-size:64px;margin-bottom:16px}
   .empty h2{font-size:20px;margin-bottom:8px;color:#8b949e}
-  .empty p{font-size:14px;color:#484f58}
-  .empty code{background:#161b22;padding:3px 8px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#58a6ff}
-
-  .search{max-width:600px;margin:0 auto 0;padding:0 24px}
-  .search input{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:10px 16px;color:#c9d1d9;font-size:14px;font-family:inherit;outline:none;transition:border-color .15s}
-  .search input:focus{border-color:#f5792a}
-
-  .stats{padding:8px 24px;text-align:center;font-size:11px;color:#484f58}
 </style>
 </head>
 <body>
@@ -49,80 +57,106 @@
 <header>
   <h1>⚒️ Blenderz <span>Gallery</span></h1>
   <nav>
-    <a href="/forge/" class="active">🔧 Forge</a>
+    <a href="/forge/">🔧 Forge</a>
     <a href="/blenderz/">👁️ Viewer</a>
     <a href="/supersplat/">◈ Splats</a>
   </nav>
 </header>
 
-<div class="stats" id="stats">Loading...</div>
-<div class="search"><input type="text" id="search" placeholder="Search scenes..." oninput="filter()"></div>
+<div class="controls">
+  <input type="text" id="search" class="search" placeholder="🔍 search by name, author, or id…" oninput="apply()">
+  <span class="lbl">Sort</span>
+  <select id="sort" onchange="apply()">
+    <option value="new">📅 Newest first</option>
+    <option value="old">📅 Oldest first</option>
+    <option value="name">🔤 Name A→Z</option>
+    <option value="author">🪪 Author</option>
+    <option value="big">📦 Largest</option>
+  </select>
+</div>
+<div class="authors" id="authors"></div>
+<div class="stats" id="stats">Loading…</div>
 <div class="gallery" id="gallery"></div>
 
 <script>
-var scenes = [];
+var scenes = [], authorFilter = null;
 
 async function load() {
   try {
     var r = await fetch('/api/forge/scenes');
     var data = await r.json();
-    scenes = data.scenes || [];
-    document.getElementById('stats').textContent = scenes.length + ' scene' + (scenes.length !== 1 ? 's' : '') + ' in the forge';
-    render(scenes);
+    scenes = (data.scenes || []).filter(function(s){ return s && s.id; });
+    renderAuthors();
+    apply();
   } catch(e) {
-    document.getElementById('gallery').innerHTML = '<div class="empty"><div class="icon">🔌</div><h2>Cannot reach the Forge</h2><p>Is the ingest service running?</p></div>';
+    document.getElementById('gallery').innerHTML = '<div class="empty"><div class="icon">🔌</div><h2>Cannot reach the Forge</h2></div>';
   }
+}
+
+function when(s){ return s.saved || s.uploaded || 0; }
+function whoOf(s){ return (s.author || s.source || 'unknown'); }
+
+function renderAuthors(){
+  var counts = {};
+  scenes.forEach(function(s){ var a = whoOf(s); counts[a] = (counts[a]||0)+1; });
+  var names = Object.keys(counts).sort();
+  var box = document.getElementById('authors');
+  box.innerHTML = '<span class="chip'+(authorFilter===null?' on':'')+'" onclick="setAuthor(null)">everyone ('+scenes.length+')</span>' +
+    names.map(function(a){ return '<span class="chip'+(authorFilter===a?' on':'')+'" onclick="setAuthor(\''+esc(a)+'\')">🪪 '+esc(a)+' ('+counts[a]+')</span>'; }).join('');
+}
+function setAuthor(a){ authorFilter = a; renderAuthors(); apply(); }
+
+function apply() {
+  var q = document.getElementById('search').value.toLowerCase().trim();
+  var sort = document.getElementById('sort').value;
+  var list = scenes.slice();
+  if (authorFilter !== null) list = list.filter(function(s){ return whoOf(s) === authorFilter; });
+  if (q) list = list.filter(function(s){
+    return (s.name||'').toLowerCase().includes(q) || whoOf(s).toLowerCase().includes(q) || (s.id||'').toLowerCase().includes(q);
+  });
+  list.sort(function(a,b){
+    if (sort==='name') return (a.name||'').localeCompare(b.name||'');
+    if (sort==='author') return whoOf(a).localeCompare(whoOf(b)) || (new Date(when(b))-new Date(when(a)));
+    if (sort==='big') return (b.size||0)-(a.size||0);
+    if (sort==='old') return new Date(when(a)) - new Date(when(b));
+    return new Date(when(b)) - new Date(when(a)); // new (default)
+  });
+  document.getElementById('stats').textContent = list.length + ' of ' + scenes.length + ' scene' + (scenes.length!==1?'s':'') +
+    (authorFilter?(' · by '+authorFilter):'') + (q?(' · matching "'+q+'"'):'');
+  render(list);
 }
 
 function render(list) {
   var g = document.getElementById('gallery');
-  if (!list.length) {
-    g.innerHTML = '<div class="empty"><div class="icon">📦</div><h2>No scenes yet</h2><p>Send a scene from Blender using<br><code>forge_upload</code> MCP command</p><p style="margin-top:12px">Or from BLEEVR desktop → 🔧 AutoFix → Send to Forge</p></div>';
-    return;
-  }
+  if (!list.length) { g.innerHTML = '<div class="empty"><div class="icon">🔍</div><h2>No scenes match</h2></div>'; return; }
   g.innerHTML = list.map(function(s) {
-    var size = s.size ? (s.size / 1024 / 1024).toFixed(1) + ' MB' : '?';
-    var date = s.uploaded ? new Date(s.uploaded).toLocaleDateString() : '?';
-    var mats = (s.stats && s.stats.materials) || 0;
-    var meshes = (s.stats && s.stats.meshes) || 0;
-    return '<div class="scene-card" onclick="location.href=\'' + s.forge_url + '\'">' +
-      '<div class="thumb">' +
-        '<div class="icon">📦</div>' +
-        '<div class="overlay"></div>' +
-        '<div class="size">' + size + '</div>' +
-        '<div class="wish" onclick="event.stopPropagation();wish(this,\'' + s.id + '\')" title="Add to wishlist">★</div>' +
-      '</div>' +
-      '<div class="info">' +
-        '<h3>' + esc(s.name) + '</h3>' +
-        '<div class="meta">' +
-          '<span>🔼 ' + meshes + ' meshes</span>' +
-          '<span>🎨 ' + mats + ' mats</span>' +
-          '<span>📅 ' + date + '</span>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
+    var size = s.size ? (s.size/1024/1024).toFixed(1)+' MB' : '';
+    var t = when(s), dt = t ? new Date(t) : null;
+    var date = dt ? dt.toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '?';
+    var mats = (s.stats && s.stats.materials) || 0, meshes = (s.stats && s.stats.meshes) || 0;
+    var thumb = s.thumbnail ? '<img src="'+s.thumbnail+'" loading="lazy" onerror="this.style.display=\'none\'">' : '<div class="icon">📦</div>';
+    var db = s.dreamball_id ? '<div class="db" title="'+s.dreamball_id+'">🔮 DreamBall</div>' : '';
+    var url = s.forge_url || ('/forge/?scene='+s.id);
+    return '<div class="scene-card" onclick="location.href=\''+url+'\'">' +
+      '<div class="thumb">'+thumb+'<div class="overlay"></div>'+db+(size?'<div class="size">'+size+'</div>':'')+
+        '<div class="wish" onclick="event.stopPropagation();wish(this,\''+s.id+'\')" title="Add to wishlist">★</div></div>' +
+      '<div class="info"><h3>'+esc(s.name||s.id)+'</h3>' +
+        '<div class="who">🪪 <b>'+esc(whoOf(s))+'</b></div>' +
+        '<div class="meta"><span>🔼 '+meshes+' meshes</span><span>🎨 '+mats+' mats</span><span>📅 '+date+'</span></div>' +
+      '</div></div>';
   }).join('');
 }
 
-function esc(s) { return (s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
-function filter() {
-  var q = document.getElementById('search').value.toLowerCase();
-  render(q ? scenes.filter(function(s){ return s.name.toLowerCase().includes(q); }) : scenes);
-}
+function esc(s) { return (s||'').replace(/[<>&"']/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]; }); }
 
 function wish(btn, id) {
   btn.classList.toggle('wished');
   btn.textContent = btn.classList.contains('wished') ? '⭐' : '★';
-  fetch('/api/wishlist', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({target:'scene:'+id, context:'gallery', type:'forge_scene'})
-  }).catch(function(){});
+  fetch('/api/wishlist', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ agent:'gallery', source:'gallery', text:'revisit scene '+id, context:{origin:'gallery', target:'scene:'+id, type:'forge_scene'} }) }).catch(function(){});
 }
 
 load();
-// Auto-refresh every 30s
 setInterval(load, 30000);
 </script>
 </body>

@@ -11,7 +11,7 @@
   // ═══════════════════════════════════════════
   //  1. MERGE DINGDONG LAUNCHER INTO TOPBAR
   // ═══════════════════════════════════════════
-  var DINGDONG_URL = 'https://xibudojo.com/dingdong';
+  var DINGDONG_URL = 'https://dreamballz.com/dingdong';
   
   function ensureDingdongButton() {
     var iv = setInterval(function() {

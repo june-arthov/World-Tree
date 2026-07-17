@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>☤ HERMTERM — Xibudojo Control Console</title>
+<title>☤ HERMTERM — Dreamballz Control Console</title>
 <link rel="stylesheet" href="/farmforge/lib/design-tokens.css" />
 <style>
   *{box-sizing:border-box;margin:0;} html,body{height:100%;}
@@ -195,13 +195,13 @@
 
   // ── brain config (edit mode, auth) ──
   var PRESETS={deepseek:{base:'https://api.deepseek.com/v1',model:'deepseek-chat'},openrouter:{base:'https://openrouter.ai/api/v1',model:'deepseek/deepseek-chat'},local:{base:'http://127.0.0.1:11434/v1',model:'llama3'}};
-  $('editCfg').onclick=function(){$('cfgEdit').classList.toggle('hidden');$('cfgLock').textContent=token()?'':'🔒 owner login on xibudojo.com required to save.';};
+  $('editCfg').onclick=function(){$('cfgEdit').classList.toggle('hidden');$('cfgLock').textContent=token()?'':'🔒 owner login on dreamballz.com required to save.';};
   $('cancelCfg').onclick=function(){$('cfgEdit').classList.add('hidden');};
   Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'),function(b){b.onclick=function(){var p=PRESETS[b.getAttribute('data-preset')];if(p){$('cfg-base').value=p.base;$('cfg-model').value=p.model;}};});
-  $('saveCfg').onclick=function(){if(!token()){$('cfgLock').textContent='🔒 log in on xibudojo.com first — then reload here.';return;}
+  $('saveCfg').onclick=function(){if(!token()){$('cfgLock').textContent='🔒 log in on dreamballz.com first — then reload here.';return;}
     var body={};if($('cfg-base').value.trim())body.base=$('cfg-base').value.trim();if($('cfg-model').value.trim())body.model=$('cfg-model').value.trim();if($('cfg-key').value.trim())body.key=$('cfg-key').value.trim();
     $('cfgLock').textContent='saving…';jpost('/api/brain/config',body,true).then(function(j){
-      if(j._status===401){$('cfgLock').textContent='🔒 login expired — re-login on xibudojo.com.';return;}
+      if(j._status===401){$('cfgLock').textContent='🔒 login expired — re-login on dreamballz.com.';return;}
       if(j.ok){$('cfgLock').innerHTML='<span class="ok">saved ✓ '+esc(j.model||'')+' @ '+esc(j.endpoint||'')+'</span>';$('cfg-key').value='';pollStatus();setTimeout(function(){$('cfgEdit').classList.add('hidden');$('cfgLock').textContent='';},1800);}
       else $('cfgLock').textContent='error: '+esc(j.error||'save failed');}).catch(function(){$('cfgLock').textContent='save failed — network';});};
 
@@ -215,7 +215,7 @@
   }).catch(function(){});}
   $('newAgentBtn').onclick=function(){$('agentForm').classList.toggle('hidden');$('agLock').textContent=token()?'':'🔒 owner login required to add an agent.';};
   $('cancelAgent').onclick=function(){$('agentForm').classList.add('hidden');};
-  $('saveAgent').onclick=function(){if(!token()){$('agLock').textContent='🔒 log in on xibudojo.com first.';return;}
+  $('saveAgent').onclick=function(){if(!token()){$('agLock').textContent='🔒 log in on dreamballz.com first.';return;}
     var body={name:$('ag-name').value.trim(),glyph:$('ag-glyph').value.trim()||'◈',system:$('ag-sys').value.trim()};
     if(!body.name||!body.system){$('agLock').textContent='name + system prompt required.';return;}
     $('agLock').textContent='adding…';jpost('/api/brain/persona',body,true).then(function(j){

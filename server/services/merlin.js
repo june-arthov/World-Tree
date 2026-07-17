@@ -53,7 +53,7 @@ function getProjectStructure() {
       rooms,
       deployedPhases: ["S1-S8","S9 Memory","S10 Dialogue","S11 Weather","S13 Federation","A1/A5/A6"],
       upcomingPhases: ["S12 Economy","S14 Recording","S15 AI DM","A2-A4 Import/Templates"],
-      dingdong: { running: true, port: 5173, url: "https://xibudojo.com/dingdong" },
+      dingdong: { running: true, port: 5173, url: "https://dreamballz.com/dingdong" },
       bleevr: { blender: "5.1.2", container: "blender", status: "online" },
     };
   } catch(e) {
@@ -108,7 +108,7 @@ function merlinFallback(query, username) {
   
   // Deploy/DevOps
   if (/deploy|build|restart|pm2|nginx|server/i.test(q)) {
-    return `World-Tree OS on Debian VPS. PM2: dashboard (Express :3000) + dingdong (Bun :5173). Nginx: xibudojo.com → :3000, /dingdong/ → :5173. Docker: blender container (5.1.2). Redis :6379. Coturn :3478/:5349. Deploy via scp + pm2 restart.`;
+    return `World-Tree OS on Debian VPS. PM2: dashboard (Express :3000) + dingdong (Bun :5173). Nginx: dreamballz.com → :3000, /dingdong/ → :5173. Docker: blender container (5.1.2). Redis :6379. Coturn :3478/:5349. Deploy via scp + pm2 restart.`;
   }
   
   // Generic fallback

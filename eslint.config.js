@@ -38,7 +38,7 @@ const serverForbiddenGlobals = [
 ];
 
 module.exports = [
-  { ignores: ['node_modules/**', 'web/**', '_attic/**', '.attic/**', '_backups/**', 'public/vendor/**', 'public/lib/**', 'public/farmforge/lib/vendor/**', '**/*.min.js'] },
+  { ignores: ['node_modules/**', 'web/**', '_attic/**', '.attic/**', '_backups/**', 'public/vendor/**', 'public/lib/**', 'public/editor/**', 'public/farmforge/lib/vendor/**', '**/*.min.js'] },
 
   // server/** + entrypoints — strict: undefined references are real bugs here.
   {

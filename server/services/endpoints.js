@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT = { primary: 'https://xibudojo.com', mirrors: [], raw: '', onion: '', ipfs: '', updated: 0 };
+const DEFAULT = { primary: 'https://dreamballz.com', mirrors: [], raw: '', onion: '', ipfs: '', updated: 0 };
 function clean(m) {
   m = (m && typeof m === 'object') ? m : {};
   var httpsOnly = function (u) { return typeof u === 'string' && /^https:\/\//.test(u); };
@@ -42,9 +42,9 @@ module.exports.DEFAULT = DEFAULT;
 
 if (require.main === module) {
   const assert = require('assert');
-  var c = clean({ primary: 'http://x', mirrors: ['https://www.xibudojo.com', 'ftp://bad'], raw: 'https://72.62.121.139', onion: 'http://abc.onion', ipfs: 'javascript:1' });
+  var c = clean({ primary: 'http://x', mirrors: ['https://www.dreamballz.com', 'ftp://bad'], raw: 'https://72.62.121.139', onion: 'http://abc.onion', ipfs: 'javascript:1' });
   assert.strictEqual(c.primary, DEFAULT.primary);        // non-https primary rejected → default
-  assert.deepStrictEqual(c.mirrors, ['https://www.xibudojo.com']);  // non-https mirror dropped
+  assert.deepStrictEqual(c.mirrors, ['https://www.dreamballz.com']);  // non-https mirror dropped
   assert.strictEqual(c.raw, 'https://72.62.121.139');    // raw IP kept
   assert.strictEqual(c.onion, 'http://abc.onion');       // onion kept
   assert.strictEqual(c.ipfs, '');                        // javascript: rejected

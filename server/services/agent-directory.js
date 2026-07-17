@@ -35,7 +35,7 @@ module.exports = function(app) {
             if (ageMs > 120000) continue;
             
             dir.services.push({
-              name, hostname: name + '.xibudojo.com', ip: '72.62.121.139',
+              name, hostname: name + '.dreamballz.com', ip: '72.62.121.139',
               port: 443, protocol: 'https',
               txt: {
                 type: 'ai-agent',

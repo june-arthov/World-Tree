@@ -1,7 +1,7 @@
 // ═══ FORGE INGEST v2.0 — Unified Upload + Versioning + Feedback ═══
 // Single upload handler for ALL formats. Versioned storage. WS events.
 // Route: POST /api/forge/upload
-// Part of xibudojo.com/forge — Phase F2 Consolidated
+// Part of dreamballz.com/forge — Phase F2 Consolidated
 
 const fs = require('fs');
 const path = require('path');
@@ -72,7 +72,7 @@ function mintSceneDreamball(sceneId, name, background) {
     const args = ['run', 'tools/mint-scene.mjs', glbPath,
                   '--name', String(name || sceneId).slice(0, 80),
                   '--type', 'relic',
-                  '--url', `https://xibudojo.com/scenes/${sceneId}/scene.glb`];
+                  '--url', `https://dreamballz.com/scenes/${sceneId}/scene.glb`];
     if (background) args.push('--background', String(background).slice(0, 80));
     const child = spawn(BUN_BIN, args, {
       cwd: DREAMBALL_DIR,
@@ -519,8 +519,8 @@ module.exports = function(app) {
       scene: scene,
       next: {
         verify: `/api/forge/verify/${sceneId}`,
-        gallery: 'https://xibudojo.com/blenderz/gallery/',
-        forge: `https://xibudojo.com/forge/?scene=${sceneId}`,
+        gallery: 'https://dreamballz.com/blenderz/gallery/',
+        forge: `https://dreamballz.com/forge/?scene=${sceneId}`,
       },
     });
   });

@@ -1,4 +1,4 @@
-// ═══ SOCKET.IO BRIDGE — Connects DingDong ballroom to xibudojo scapes ═══
+// ═══ SOCKET.IO BRIDGE — Connects DingDong ballroom to dreamballz scapes ═══
 // Shares roomPlayers state between WS (scape) and Socket.io (DingDong)
 // DingDong connects via socket.io-client → this server → same players
 
@@ -116,7 +116,7 @@ function setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom }) {
     });
   });
 
-  console.log('[Socket.IO] Bridge active — DingDong ↔ xibudojo scapes share player state');
+  console.log('[Socket.IO] Bridge active — DingDong ↔ dreamballz scapes share player state');
   return io;
 }
 

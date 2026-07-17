@@ -32,7 +32,7 @@
   function transition(targetRoom) {
     if (!targetRoom) return;
     if (targetRoom === 'dingdong' || targetRoom.indexOf('dingdong') >= 0) {
-      window.open('https://xibudojo.com/dingdong/ballroom', '_blank');
+      window.open('https://dreamballz.com/dingdong/ballroom', '_blank');
       return;
     }
     var hash = targetRoom.replace('#','').replace('room/','');

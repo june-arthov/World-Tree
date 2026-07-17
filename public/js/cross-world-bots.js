@@ -10,13 +10,13 @@
   //  P1: WORLD REGISTRY — all 6 reachable worlds
   // ═══════════════════════════════════════════
   var WORLDS = {
-    'sovrians-box-room': { name:'Sovrian Box',    type:'scape',    emoji:'🌌', color:'#7c3aed', url:'https://xibudojo.com/#room/sovrians-box-room' },
-    'devroom':           { name:'Dev Room',        type:'scape',    emoji:'🏗', color:'#3fb950', url:'https://xibudojo.com/#room/devroom' },
-    'my-awsome-room':    { name:'Awesome Room',    type:'scape',    emoji:'✨', color:'#ffaa00', url:'https://xibudojo.com/#room/my-awsome-room' },
-    'dingaverse':        { name:'DingAverse',      type:'dingdong', emoji:'🌐', color:'#60d0ff', url:'https://xibudojo.com/dingdong/dingaverse-scene' },
-    'dongiverse':        { name:'DongIverse',      type:'dingdong', emoji:'🌑', color:'#ff44aa', url:'https://xibudojo.com/dingdong/dongiverse-scene' },
-    'ballroomxr':        { name:'BallroomXR',      type:'dingdong', emoji:'🏛', color:'#7170ff', url:'https://xibudojo.com/dingdong/ballroomxr' },
-    'ballroom':          { name:'Ballroom',        type:'dingdong', emoji:'🏛', color:'#7170ff', url:'https://xibudojo.com/dingdong/ballroom' },
+    'sovrians-box-room': { name:'Sovrian Box',    type:'scape',    emoji:'🌌', color:'#7c3aed', url:'https://dreamballz.com/#room/sovrians-box-room' },
+    'devroom':           { name:'Dev Room',        type:'scape',    emoji:'🏗', color:'#3fb950', url:'https://dreamballz.com/#room/devroom' },
+    'my-awsome-room':    { name:'Awesome Room',    type:'scape',    emoji:'✨', color:'#ffaa00', url:'https://dreamballz.com/#room/my-awsome-room' },
+    'dingaverse':        { name:'DingAverse',      type:'dingdong', emoji:'🌐', color:'#60d0ff', url:'https://dreamballz.com/dingdong/dingaverse-scene' },
+    'dongiverse':        { name:'DongIverse',      type:'dingdong', emoji:'🌑', color:'#ff44aa', url:'https://dreamballz.com/dingdong/dongiverse-scene' },
+    'ballroomxr':        { name:'BallroomXR',      type:'dingdong', emoji:'🏛', color:'#7170ff', url:'https://dreamballz.com/dingdong/ballroomxr' },
+    'ballroom':          { name:'Ballroom',        type:'dingdong', emoji:'🏛', color:'#7170ff', url:'https://dreamballz.com/dingdong/ballroom' },
   };
 
   // ═══════════════════════════════════════════
