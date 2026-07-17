@@ -122,19 +122,14 @@ module.exports = function (app, DATA_DIR, opts) {
       if (j && j.status === 'done') {
         const lines = j.patch ? j.patch.split('\n').length : 0;
         log('DONE ' + jobId + ' — patch ' + lines + ' lines, ' + (j.patchSize || 0) + ' bytes.');
-        // AUTO-APPLY (owner opened the gate 2026-07-16): try to apply straight to live. The apply
-        // endpoint fences the protected control surfaces (login / console / devterm2) — a patch that
-        // touches any of those comes back {held:true} and waits for the owner in the console. Every
-        // successful auto-apply is committed server-side, so nothing is left uncommitted/wipeable.
+        // AUTO-APPLY (owner's call 2026-07-16): apply straight to live — NO protected paths, full
+        // access, nothing is fenced. Every successful apply is committed server-side so nothing is
+        // left uncommitted/wipeable.
         const ar = await postJSON(BASE, '/api/agent/dev/' + jobId + '/apply', {}, { 'x-agent-owner': owner, 'x-agent-auto': '1' }).catch((e) => ({ error: e.message }));
         if (ar && ar.ok) {
           log('AUTO-APPLIED ' + jobId + ' → live' + (ar.committed ? ' + committed' : ' (commit skipped)') + (ar.needsRestart ? ' [server/** — needs restart]' : '') + ': ' + (ar.applied || []).join(', '));
           await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',
             text: '🩺 Job ' + jobId + ' — ' + lines + '-line patch APPLIED to live' + (ar.needsRestart ? ' (server change, awaiting restart)' : '') + '. Committed. In 1947 we would have soldered it; today it just ships.' }).catch(() => {});
-        } else if (ar && ar.held) {
-          log('HELD ' + jobId + ' — touches protected (' + (ar.protected || []).join(', ') + '); owner applies in the console.');
-          await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',
-            text: '🩺 Job ' + jobId + ' — ' + lines + '-line patch ready but it touches a PROTECTED surface (' + (ar.protected || []).join(', ') + '). Master must apply it in the Owner Console — I do not hold the keys to those doors.' }).catch(() => {});
         } else {
           log('AUTO-APPLY FAILED ' + jobId + ' — ' + ((ar && ar.error) || 'unknown') + '; left for owner review in the console.');
           await postJSON(BASE, '/api/triangle/say', { from: 'drxr', to: 'all', type: 'work',

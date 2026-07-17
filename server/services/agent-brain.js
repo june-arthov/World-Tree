@@ -313,24 +313,9 @@ module.exports = function (app) {
   function patchFiles(patch) {
     const out = []; (patch || '').split('\n').forEach((ln) => { const m = ln.match(/^\+\+\+ b\/(.+)$/); if (m && m[1] !== '/dev/null') out.push(m[1].trim()); }); return out;
   }
-  // PROTECTED PATHS (owner's call 2026-07-16): the AUTO builder lane may edit everything EXCEPT
-  // the three control surfaces that would let it escalate or lock the owner out —
-  //   (1) the login system, (2) the owner/agent console + its control-plane, (3) devterm2.
-  // A human in the owner console can still apply anything (no x-agent-auto header). The auto lane
-  // (council-engineer sends x-agent-auto:1) is refused on any protected file below.
-  function isProtected(f) {
-    f = String(f || '').replace(/^\/+/, '');
-    return (
-      f === 'public/index.html' ||                          // login / control-portal page
-      f.indexOf('public/agent/console/') === 0 ||           // owner console UI
-      f === 'server/services/auth.js' || f === 'server/auth.js' || // auth / login system
-      f === 'server/services/agent-brain.js' ||             // control-plane (apply/console/account endpoints)
-      f === 'server/services/council-engineer.js' ||        // the auto-apply leash itself
-      f === 'server/services/deploy.js' ||                  // bounded-Hand + promote lane
-      f === 'devterm2-shell.sh' || f === 'public/devterm2-hacker.js' || f === 'ttyd2.service' || // owner's private terminal
-      /(^|\/)\.env/.test(f) || /(^|\/)\.credentials|(^|\/)\.claude/.test(f) // secrets / creds
-    );
-  }
+  // NO ACCESS FENCE (owner's call 2026-07-16): there is NO protected-path list. Mark/devterm are
+  // superadmin — nothing is locked from anyone. The auto lane applies whatever it builds. Every
+  // apply is still committed so nothing is left uncommitted/wipeable.
   function autoCommit(cp, files, msg) {
     try {
       cp.execFileSync('git', ['-C', REPO, 'add'].concat(files), { timeout: 15000 });
@@ -346,13 +331,7 @@ module.exports = function (app) {
     let patch = ''; try { patch = fs.readFileSync(pf, 'utf8'); } catch (e) {}
     if (!patch.trim()) return res.status(400).json({ error: 'empty patch' });
     const files = patchFiles(patch);
-    // AUTO lane (council-engineer, x-agent-auto:1) is fenced out of the protected control surfaces.
-    // Human owner-console applies have no such header and may touch anything.
-    const auto = !!req.headers['x-agent-auto'];
-    if (auto) {
-      const prot = files.filter(isProtected);
-      if (prot.length) return res.json({ ok: false, held: true, protected: prot, error: 'protected path — owner must apply in the console' });
-    }
+    const auto = !!req.headers['x-agent-auto']; // label only — no path is fenced; full access
     try { cp.execFileSync('git', ['-C', REPO, 'apply', '--check', pf], { timeout: 15000 }); }
     catch (e) { return res.status(409).json({ error: 'patch does not apply cleanly (live tree changed since the diff?)', detail: String(e.stderr || e.message).slice(0, 300) }); }
     const bak = jd + '/pre-apply'; try { fs.mkdirSync(bak, { recursive: true }); } catch (e) {}
