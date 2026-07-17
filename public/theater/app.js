@@ -7,8 +7,8 @@
   'use strict';
 
   // ---- config ----
-  var SUPABASE_URL = 'https://ldefbwepuneaapazeqxp.supabase.co';
-  var SUPABASE_KEY = 'sb_publishable_Cpu4LGdmAZcA6HR9ysDPpw_MzuH4brB';
+  var SUPABASE_URL = '';   // Supabase decommissioned 2026-07-17 — bundle removed; sb stays null (guarded below)
+  var SUPABASE_KEY = '';
   var EYE = 1.6, HALL = 24, half = HALL / 2;
 
   var sb = (window.supabase && window.supabase.createClient)

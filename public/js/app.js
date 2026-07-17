@@ -2,9 +2,12 @@
 // World-Tree OS Client Side Code (SPA Logic, APIs & WebSockets) - English Upgraded
 // ==========================================================================
 
-// ── Supabase client (primary auth + DB). Replaces previous Firebase auth. ──
-const SUPABASE_URL = 'https://ldefbwepuneaapazeqxp.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_Cpu4LGdmAZcA6HR9ysDPpw_MzuH4brB';
+// ── Supabase DECOMMISSIONED 2026-07-17 (owner directive). The server no longer verifies Supabase
+// tokens (server/auth.js), the bundle is no longer loaded by any page, and this legacy dashboard
+// (public/index.html) is nginx-redirected to /gateway/. Constants blanked so the guarded init below
+// stays inert even if the page is reached directly — no calls to the dead host. ──
+const SUPABASE_URL = '';
+const SUPABASE_KEY = '';
 
 let supabase = null;
 let useSupabase = false;
