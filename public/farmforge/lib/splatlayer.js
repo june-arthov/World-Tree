@@ -275,11 +275,12 @@
     '}'].join('\n');
   var SPLAT_FRAG = [
     'precision highp float;',
+    'uniform float uOpacity;',                                   // global tuner (props panel)
     'varying vec4 vColor; varying vec2 vLocal;',
     'void main(){',
     '  float r2 = dot(vLocal, vLocal);',
     '  if (r2 > 4.0) discard;',                                  // outside 2σ
-    '  float alpha = vColor.a * exp(-0.5 * r2);',
+    '  float alpha = vColor.a * uOpacity * exp(-0.5 * r2);',
     '  if (alpha < 0.02) discard;',
     '  gl_FragColor = vec4(vColor.rgb, alpha);',
     '}'].join('\n');
@@ -307,7 +308,7 @@
     // generous local bounds (centered + fit) so frustum culling never eats the whole cloud
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1e5);
     var mat = new THREE.ShaderMaterial({
-      uniforms: { uViewport: { value: new THREE.Vector2(1024, 768) } },
+      uniforms: { uViewport: { value: new THREE.Vector2(1024, 768) }, uOpacity: { value: 1 } },
       vertexShader: SPLAT_VERT, fragmentShader: SPLAT_FRAG,
       transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide
     });
@@ -315,6 +316,7 @@
     mesh.scale.setScalar(ft.scale);
     mesh.name = opts.name || 'splat-capture';
     mesh.userData.splatCount = n;
+    mesh.userData.splatMode = 'splats';
     mesh.frustumCulled = false;
     // back-to-front sort — throttled, only when the view direction actually changed
     var src = { centers: centers.slice(0), colors: colors4.slice(0), cov0: cov0.slice(0), cov1: cov1.slice(0) };
@@ -358,6 +360,7 @@
     pts.scale.setScalar(ft.scale);
     pts.name = opts.name || 'splat-capture';
     pts.userData.splatCount = res.count;
+    pts.userData.splatMode = 'points';
     return pts;
   }
   function load(THREE, url, opts) {
@@ -375,6 +378,19 @@
       });
   }
 
-  var API = { parse: parse, build: build, buildSplats: buildSplats, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder, assessCapture: assessCapture };
+  // ── live tuning helpers for a placed capture (props panel) — mode-agnostic ──
+  function splatMode(obj) { return obj && obj.userData ? (obj.userData.splatMode || (obj.isPoints ? 'points' : (obj.material && obj.material.isShaderMaterial ? 'splats' : null))) : null; }
+  function setOpacity(obj, v) {   // 0..1 global opacity for either render mode
+    if (!obj || !obj.material) return;
+    if (obj.material.isShaderMaterial && obj.material.uniforms && obj.material.uniforms.uOpacity) obj.material.uniforms.uOpacity.value = v;
+    else { obj.material.opacity = v; obj.material.transparent = true; }
+    obj.userData.splatOpacity = v;
+  }
+  function setPointSize(obj, v) {   // points mode only (PointsMaterial.size); no-op for real splats
+    if (obj && obj.material && obj.material.isPointsMaterial) { obj.material.size = v; obj.userData.splatPointSize = v; }
+  }
+  function isSplat(obj) { return !!splatMode(obj); }
+
+  var API = { parse: parse, build: build, buildSplats: buildSplats, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder, assessCapture: assessCapture, splatMode: splatMode, setOpacity: setOpacity, setPointSize: setPointSize, isSplat: isSplat };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SplatLayer = API;
 })(typeof window !== 'undefined' ? window : globalThis);

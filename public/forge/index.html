@@ -574,6 +574,12 @@
         <div class="sld"><label>Size</label><input id="vp-radius" type="range" min="0.1" max="3" step="0.05" value="0.6"><span id="vp-radius-v" class="sv">0.60</span></div>
         <div class="sld"><label>Flow</label><input id="vp-strength" type="range" min="0.05" max="1" step="0.05" value="0.5"><span id="vp-strength-v" class="sv">0.50</span></div>
       </div>
+      <div class="grp" id="np-splatgrp" style="display:none">
+        <div class="sec">☁️ Capture (Gaussian splat)</div>
+        <div class="sld"><label>Opacity</label><input id="np-splat-opac" type="range" min="0" max="1" step="0.01" value="1"><span id="np-splat-opac-v" class="sv">1.00</span></div>
+        <div class="sld" id="np-splat-size-row"><label>Points</label><input id="np-splat-size" type="range" min="0.004" max="0.12" step="0.002" value="0.02"><span id="np-splat-size-v" class="sv">0.020</span></div>
+        <div id="np-splat-info" style="font-size:9.5px;color:#6e7681;margin-top:4px;line-height:1.5"></div>
+      </div>
     </div>
     <div id="tab-world" class="ptab">
       <h3>🌍 World</h3>
@@ -955,7 +961,7 @@
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
 <script src="/farmforge/lib/councilvoices.js?v=4"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
-<script src="/farmforge/lib/splatlayer.js?v=3"></script>
+<script src="/farmforge/lib/splatlayer.js?v=4"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -1646,11 +1652,29 @@ function syncPanel(obj){
   const ix=obj.userData.ix; g('np-ix').value=ix?ix.fx:''; g('np-ixr').value=ix?ix.r:3; g('np-ixr-v').textContent=(ix?ix.r:3).toFixed(1);
   g('np-tx').value=obj.userData.tx?obj.userData.tx.fx:'';
   syncMatPanel(obj);
+  syncSplatPanel(obj);
   if(window.syncAudioPanel) syncAudioPanel(obj);
   if(window.syncVideoPanel) syncVideoPanel(obj);
   if(window.syncDoorPanel) syncDoorPanel(obj);
 }
 // every material under a selection (a mesh, or a group / imported model with many meshes)
+// ☁️ live controls for a placed capture — shown only when the selection is a splat (points OR real).
+function syncSplatPanel(obj){
+  const g=id=>document.getElementById(id); const grp=g('np-splatgrp'); if(!grp) return;
+  const isSplat = !!(window.SplatLayer && SplatLayer.isSplat && SplatLayer.isSplat(obj));
+  grp.style.display = isSplat ? 'block' : 'none';
+  if(!isSplat) return;
+  const mode = SplatLayer.splatMode(obj);
+  const op = obj.userData.splatOpacity!=null ? obj.userData.splatOpacity
+    : (obj.material && obj.material.uniforms && obj.material.uniforms.uOpacity) ? obj.material.uniforms.uOpacity.value
+    : (obj.material ? (obj.material.opacity!=null?obj.material.opacity:1) : 1);
+  g('np-splat-opac').value=op; g('np-splat-opac-v').textContent=(+op).toFixed(2);
+  g('np-splat-size-row').style.display = (mode==='points') ? 'flex' : 'none';
+  if(mode==='points'){ const ps=obj.userData.splatPointSize!=null?obj.userData.splatPointSize:(obj.material?obj.material.size:0.02); g('np-splat-size').value=ps; g('np-splat-size-v').textContent=(+ps).toFixed(3); }
+  const gen=obj.userData.genesis||{}; const taste=gen.taste;
+  g('np-splat-info').innerHTML = (obj.userData.splatCount?('◈ '+obj.userData.splatCount.toLocaleString()+' splats · '+(mode==='splats'?'real render':'points')):'')
+    + (taste ? ('<br>🐝 taste '+(taste.ok?'✅ ok':'⚠ '+(taste.flags[0]||'').slice(0,54))) : '');
+}
 function eachMaterial(obj, fn){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(fn); } }); }
 function firstMaterial(obj){ let m=null; if(obj) obj.traverse(c=>{ if(!m&&c.isMesh&&c.material) m=Array.isArray(c.material)?c.material[0]:c.material; }); return m; }
 function syncMatPanel(obj){
@@ -1733,6 +1757,9 @@ function bindPanel(){
   g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMaterial(selected,m=>{ if('roughness'in m)m.roughness=v; }); mlive(); });
   g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMaterial(selected,m=>{ if('metalness'in m)m.metalness=v; }); mlive(); });
   g('np-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-opac-v',v); eachMaterial(selected,m=>{ m.opacity=v; m.transparent=v<1; }); mlive(); });
+  // ☁️ splat capture controls — route through SplatLayer helpers (handle points AND real-splat modes)
+  g('np-splat-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-splat-opac-v',v); if(window.SplatLayer&&selected) SplatLayer.setOpacity(selected,v); });
+  g('np-splat-size').addEventListener('input',e=>{ const v=+e.target.value; g('np-splat-size-v').textContent=v.toFixed(3); if(window.SplatLayer&&selected) SplatLayer.setPointSize(selected,v); });
   g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
   g('np-flat').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
   g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
@@ -2660,7 +2687,22 @@ if (sceneId){
     const model=gltf.scene; model.userData.imported=true;
     const box=new THREE.Box3().setFromObject(model); const ctr=box.getCenter(new THREE.Vector3()); model.position.sub(ctr);
     if(gltf.animations&&gltf.animations.length&&window.__forgePlayClips){ window.__forgePlayClips(model,gltf.animations); toast('🎞 '+gltf.animations.length+' animation'+(gltf.animations.length>1?'s':'')+' playing'); }
-    register(model, (sceneMeta&&sceneMeta.name)||'Imported'); select(null); frameAll();
+    // 🗂 COLLECTION RESTORE — glTF flattens Blender collections, but the BLEEVR bridge stamps each
+    // object with extras.forge_collection. If present, unpack the ship into per-collection groups —
+    // each one a real outliner citizen you can select & retune — all tagged as ONE vessel for the helm.
+    const colGroups={};
+    [...model.children].forEach(ch=>{ const c=ch.userData&&ch.userData.forge_collection; if(c){ (colGroups[c]=colGroups[c]||[]).push(ch); } });
+    if(Object.keys(colGroups).length){
+      const vid='vessel-'+sceneId; const nm=(sceneMeta&&sceneMeta.name)||sceneId; let ng=0;
+      for(const [cname,kids] of Object.entries(colGroups)){
+        const g=new THREE.Group(); g.name=cname; g.userData._vessel=vid; g.userData.imported=true;
+        kids.forEach(k=>g.attach(k)); register(g, cname); ng++; }
+      if(model.children.length){ model.userData._vessel=vid; register(model, nm+' (hull)'); }
+      toast('🗂 vessel unpacked — '+ng+' collections in the outliner · P flies them as one ship');
+    } else {
+      register(model, (sceneMeta&&sceneMeta.name)||'Imported');
+    }
+    select(null); frameAll();
     const data=sceneMeta||{};
     document.getElementById('scene-name').textContent=data.name||sceneId;
     document.getElementById('info-name').textContent=data.name||sceneId;
@@ -4558,6 +4600,48 @@ window.__optSelfTest = function(){
   editRoot.remove(g);
   return {stats:r, liveVisible, mergedCount, restoredVisible:restored};
 };
+
+// ═══ 🕹 PILOT MODE — the ship control node ═══════════════════════════════════════════════════
+// The vessel doctrine: a ship is an encapsulated space that moves as ONE body with everyone
+// inside. Select the vessel (or its INT_podium) and press P — you are now the captain. WASD flies
+// the whole ship, R/F rise & dive, Q/E yaw. Your camera rides along, and every move broadcasts on
+// the normal object-sync rails so the crew sees the vessel fly. P again to step off the helm.
+window.__pilot={on:false, ship:null, keys:{}, lastNet:0};
+function _pilotShip(){ // selected object → its top-level vessel root (podium click = whole ship)
+  let o=(typeof selected!=='undefined')&&selected; if(!o) return null;
+  while(o.parent && o.parent!==editRoot) o=o.parent;
+  return (o&&o.parent===editRoot)?o:null;
+}
+window.forgePilotToggle=function(){
+  const P=window.__pilot;
+  if(P.on){ P.on=false; P.ship=null; toast('🕹 helm released'); return false; }
+  const ship=_pilotShip(); if(!ship){ toast('select your vessel (or its INT_podium) first, then P'); return false; }
+  P.ship=ship; P.on=true; P.keys={};
+  toast('🕹 YOU HAVE THE HELM — WASD fly · R/F rise/dive · Q/E yaw · P release');
+  return true;
+};
+addEventListener('keydown',e=>{ if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if((e.key==='p'||e.key==='P')&&!e.repeat){ forgePilotToggle(); return; }
+  if(__pilot.on) __pilot.keys[e.key.toLowerCase()]=true; });
+addEventListener('keyup',e=>{ if(__pilot.on) __pilot.keys[e.key.toLowerCase()]=false; });
+setInterval(()=>{ const P=window.__pilot; if(!P.on||!P.ship) return;
+  const k=P.keys, sp=0.55;   // metres per tick at 30hz ≈ 16 m/s cruise
+  const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y=0; fwd.normalize();
+  const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).negate();
+  const d=new THREE.Vector3();
+  if(k['w'])d.add(fwd); if(k['s'])d.sub(fwd); if(k['a'])d.add(right); if(k['d'])d.sub(right);
+  if(k['r'])d.y+=1; if(k['f'])d.y-=1;
+  let yaw=0; if(k['q'])yaw+=0.02; if(k['e'])yaw-=0.02;
+  if(!d.lengthSq()&&!yaw) return;
+  d.normalize().multiplyScalar(sp);
+  // the FLEET: every collection-group sharing this vessel tag moves as one body
+  const vid=P.ship.userData&&P.ship.userData._vessel;
+  const fleet=vid?editRoot.children.filter(c=>c.userData&&c.userData._vessel===vid):[P.ship];
+  fleet.forEach(s=>{ s.position.add(d); if(yaw)s.rotation.y+=yaw; });
+  camera.position.add(d); if(controls&&controls.target)controls.target.add(d);   // ride the vessel
+  const now=Date.now(); if(now-P.lastNet>150){ P.lastNet=now; try{ fleet.forEach(s=>MP.update(s)); }catch(_){} }
+},33);
+window.__pilotState=()=>({on:__pilot.on, ship:__pilot.ship&&__pilot.ship.name, pos:__pilot.ship&&__pilot.ship.position.toArray().map(n=>Math.round(n*100)/100)});
 
 // 🌉 the Blender-live button + tiny panel (injected — bottom-left stack with 🧬)
 (function(){
