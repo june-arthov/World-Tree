@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>🌍 World — Xibudojo</title>
+<title>🌍 World — Dreamballz</title>
 <link rel="manifest" href="/worlds/manifest.json">
 <meta name="theme-color" content="#5ac8ff">
 <link rel="icon" href="/worlds/icon-192.png">
@@ -34,7 +34,7 @@
 <canvas id="c"></canvas>
 <div id="open">
   <h1>🌍 <span id="wname">a world</span></h1>
-  <div class="sub" id="wsub">a walkable Xibudojo scape</div>
+  <div class="sub" id="wsub">a walkable Dreamballz scape</div>
   <input id="namein" placeholder="your name" maxlength="24" autocomplete="off" />
   <button id="start">ENTER ▸</button>
   <button id="installbtn" style="display:none;background:#0a1120;border:1px solid #5ac8ff;color:#bfe9ff;border-radius:10px;padding:9px 16px;cursor:pointer;font:700 13px system-ui" title="put Worlds on your taskbar/home screen">📌 Install</button>
@@ -68,7 +68,7 @@
 <script src="/farmforge/lib/hand-indicators.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/hand-thrust.js?v=3"></script>
-<script src="/farmforge/lib/xrpointer.js?v=1"></script>
+<script src="/farmforge/lib/xrpointer.js?v=4"></script>
 <script src="/farmforge/lib/xrmenu.js?v=1"></script>
 <script src="/farmforge/lib/touch.js?v=1"></script>
 <script src="/farmforge/lib/scapecheck.js?v=5"></script>
@@ -78,10 +78,10 @@
 <script src="/farmforge/lib/voice.js?v=6"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
-<script src="/farmforge/lib/audionode.js?v=5"></script>
+<script src="/farmforge/lib/audionode.js?v=6"></script>
 <script src="/farmforge/lib/voicemask.js?v=1"></script>
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
-<script src="/farmforge/lib/vizwave.js?v=2"></script>
+<script src="/farmforge/lib/vizwave.js?v=3"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/audiocheck.js?v=2"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
@@ -179,7 +179,7 @@
       for(var i=0;i<list.length;i++){var a=list[i]||{};
         if(a.kind==='audionode'||a.kind==='audiozone'){anodes.onObject({action:'add',objectData:Object.assign({scape:SCAPE,id:a.id||('man-'+i)},a)});n++;}}
       if(n)toast('🎶 the world brought its own sound ('+n+')'); }
-    function open(url,label,manifestUrl){ $('wname').textContent=label||SCENE_ID||'a world'; $('wsub').textContent='a walkable Xibudojo scape';
+    function open(url,label,manifestUrl){ $('wname').textContent=label||SCENE_ID||'a world'; $('wsub').textContent='a walkable Dreamballz scape';
       toast('📦 loading '+(label||'world')+'…');
       var go=function(man){
         // Only a GEOMETRY-dialect manifest (objects[] placements) should DRIVE appearance. A full-glb

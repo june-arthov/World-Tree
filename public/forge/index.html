@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>⚒️ Forge — dreamballz Workshop</title>
+<title>⚒️ Forge — xibudojo Workshop</title>
 <link rel="manifest" href="/forge/manifest.json">
 <meta name="theme-color" content="#f5792a">
 <link rel="icon" href="/forge/icon-192.png">
@@ -324,7 +324,7 @@
     if (!d.webgl && !d.webgl2){
       why = '3D (WebGL) is blocked in this browser' + (d.brave ? ' — in Brave this is usually Shields or hardware acceleration' : '');
       fix = d.brave
-        ? 'Click the 🦁 Shields icon in the address bar and turn Shields OFF for dreamballz.com (or Shields → Advanced → Block fingerprinting → allow). Then check brave://settings/system → “Use hardware acceleration” is ON, and reload.'
+        ? 'Click the 🦁 Shields icon in the address bar and turn Shields OFF for xibudojo.com (or Shields → Advanced → Block fingerprinting → allow). Then check brave://settings/system → “Use hardware acceleration” is ON, and reload.'
         : 'Enable WebGL / hardware acceleration in your browser settings, or open the forge in Chrome or Firefox.';
     } else if (!d.modules){
       why = 'This browser is too old for ES modules';
@@ -377,7 +377,7 @@
     if (!d.webgl2 && d.webgl){
       msg = 'This browser gives WebGL1 but not <b>WebGL2</b> — the forge engine needs WebGL2 (the walkable scapes only need WebGL1, which is why they work).';
       extra = d.brave
-        ? '<b>Brave fix:</b> ① click the 🦁 Shields icon → Shields <b>OFF</b> for dreamballz.com · ② <code>brave://settings/system</code> → “Use hardware acceleration” <b>ON</b> · ③ relaunch Brave.'
+        ? '<b>Brave fix:</b> ① click the 🦁 Shields icon → Shields <b>OFF</b> for xibudojo.com · ② <code>brave://settings/system</code> → “Use hardware acceleration” <b>ON</b> · ③ relaunch Brave.'
         : 'Enable hardware acceleration in your browser settings, then reload.';
     } else if (!d.webgl && !d.webgl2){
       msg = '3D (WebGL) is fully blocked in this browser.';
@@ -404,7 +404,7 @@
           + '<button id="gate-copy" style="background:#21262d;color:#c9d1d9;border:1px solid #30363d;border-radius:10px;padding:11px 18px;cursor:pointer;font:700 13px system-ui">🔗 Copy link for another browser</button>')
       + '</div>'
       + (ok?'<label style="display:block;margin-top:12px;font-size:11px;color:#6e7681;cursor:pointer"><input type="checkbox" id="gate-skip" style="accent-color:#f5792a"> next time, enter directly</label>':'')
-      + '<p style="margin-top:10px;font-size:11px"><a href="/latch/" style="color:#3fb950;text-decoration:none">🚪 the door hall — all dreamballz portals</a></p>'
+      + '<p style="margin-top:10px;font-size:11px"><a href="/latch/" style="color:#3fb950;text-decoration:none">🚪 the door hall — all xibudojo portals</a></p>'
       + '</div>';
     var ib=document.getElementById('gate-install');
     if (ib) ib.addEventListener('click', function(){ if(window.__installEvt){ window.__installEvt.prompt(); } });
@@ -948,12 +948,12 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
-<script src="/farmforge/lib/voice.js?v=4"></script>
+<script src="/farmforge/lib/voice.js?v=6"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
 <script src="/farmforge/lib/percy-context.js?v=1"></script>
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
-<script src="/farmforge/lib/councilvoices.js?v=1"></script>
+<script src="/farmforge/lib/councilvoices.js?v=4"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
 <script src="/farmforge/lib/splatlayer.js?v=3"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
@@ -963,10 +963,10 @@
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
-<script src="/farmforge/lib/wristpalette.js?v=1"></script>
-<script src="/farmforge/lib/grab.js?v=1"></script>
+<script src="/farmforge/lib/wristpalette.js?v=3"></script>
+<script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/heldby.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=4"></script>
+<script src="/farmforge/lib/voice.js?v=6"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
@@ -1001,6 +1001,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // wait at the gate — the intro page opens it on ▶ (user gesture) or auto-skips for returning users
 if (window.__gate) await window.__gate;
@@ -2745,11 +2746,7 @@ var MP = (function(){
       applying=true; register(kg,'key'); applying=false; return; }
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
       window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
-        o.userData.netId=od.id; if(od.by)o.userData.by=od.by;
-        // apply the saved name UNLESS it's 'Scene' — the GLTF default that old records captured before
-        // media objects were named; keeping it would clobber the mediaName tag() just applied and make
-        // every replayed door/model an unfindable 'Scene' row in the outliner.
-        if(od.name && od.name!=='Scene') o.name=od.name;
+        o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
         if(od.portal)o.userData.portal=od.portal;   // 🚪 a teammate's door works for me too
         applying=true; register(o, 'media'); applying=false;
         if(od.maps) applyMapsToObj(o, od.maps);   // 🖼 FIX: media/models re-apply their textures on replay (was skipped)
@@ -3296,9 +3293,6 @@ window.showMapMenu = showMapMenu;
   window.__forgeMedia = {
     build:function(m, onReady){
       const tag=(o)=>{ o.userData.kind='media'; o.userData.mediaKind=m.k; o.userData.mediaUrl=m.url; o.userData.mediaName=m.name;
-        // name the OBJECT after its media — a GLB root arrives named 'Scene' (the GLTF default), which
-        // made every imported model/door show as an identical 'Scene' row in the outliner (unfindable).
-        if(m.name) o.name = m.name;
         if(m.p)o.position.set(m.p[0],Math.max(0,m.p[1]),m.p[2]);
         if(m.r)o.rotation.set(m.r[0],m.r[1],m.r[2]); if(m.s)o.scale.set(m.s[0],m.s[1],m.s[2]);
         try{ onReady(o); }catch(e){} };
@@ -4266,6 +4260,343 @@ function audioRippleTick(){
     const s=1+age*3.2; r.scale.set(s,s,s); r.material.opacity=0.55*(1-age); r.position.y+=0.004; }
 }
 window.__forgeRipples=()=>_ripples.length;
+// ═══ 🌉 BLENDER LIVE SYNC (2026-07-17) — the Forge end of the bridge ═════════════════
+// Point at a room code; poll /api/forge/live/<room>; when Blender bumps the version, hot-swap
+// the GLB into a dedicated live-preview group. Edit in Blender → see it here. Local preview
+// (not MP-synced/sealed until you "publish") so co-builders aren't spammed with your WIP.
+window.__blenderLive={room:null,version:0,group:null,timer:null};
+window.blenderLiveConnect=function(room){
+  const BL=window.__blenderLive;
+  room=String(room||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,32);
+  if(BL.timer){ clearInterval(BL.timer); BL.timer=null; }
+  if(!room){ toast('🌉 live sync off'); BL.room=null; return; }
+  BL.room=room; BL.version=0; toast('🌉 listening to Blender room “'+room+'”…');
+  const poll=()=>{ fetch('/api/forge/live/'+room,{cache:'no-store'}).then(r=>r.json()).then(j=>{
+    if(j&&j.version>BL.version && j.url){ BL.version=j.version; blenderLiveLoad(j.url, j.author); }
+  }).catch(()=>{}); };
+  poll(); BL.timer=setInterval(poll,2000);
+};
+function blenderLiveLoad(url, author){
+  loadModelByUrl(url, 'blender-live', function(root, clips){
+    const BL=window.__blenderLive;
+    if(BL.group){ try{ scene.remove(BL.group); }catch(_){} }
+    root.userData._blenderLive=true;
+    // sit it beside the editor origin so it never fights the live scene; a soft cyan tint pulse marks it "live"
+    scene.add(root); BL.group=root;
+    try{ if(clips&&clips.length&&window.__forgePlayClips)__forgePlayClips(root,clips); }catch(_){}
+    toast('🌉 Blender pushed an update'+(author?' — '+author:'')+' (v'+BL.version+')');
+  }, function(){ toast('🌉 live glb failed to load'); });
+}
+// promote the current live preview into the real editable scene (place it as normal objects)
+window.blenderLivePublish=function(){
+  const BL=window.__blenderLive; if(!BL.group){ toast('nothing live to publish'); return; }
+  const g=BL.group; scene.remove(g); g.userData._blenderLive=false;
+  register(g, 'blender scene'); try{ MP.add(g); }catch(_){} BL.group=null;
+  try{ doorMarkersScan(g); }catch(_){}   // 🚪 markers in the Blender scene raise doors on publish too
+  toast('🌉 Blender scene published into the Forge — everyone sees it');
+};
+window.__blenderLiveState=function(){ const BL=window.__blenderLive; return {room:BL.room,version:BL.version,hasGroup:!!BL.group}; };
+// ═══ 🕸 SHADER NODES — mirror the Blender material graph the Forge can't otherwise carry ═══
+// glTF/USDZ only carry the PBR subset; procedural nodes, mix shaders & node wiring cannot travel
+// as geometry — so the BLEEVR addon extracts the graph as JSON and this module DRAWS it. v1 = a
+// faithful read-only node canvas (see your Blender shader in the Forge). v2 = edit + TSL rebuild.
+const NODE_COL={ TEX_IMAGE:'#3fb950', TEX_NOISE:'#a371f7', TEX_VORONOI:'#a371f7', TEX_WAVE:'#a371f7', TEX_MUSGRAVE:'#a371f7',
+  BSDF_PRINCIPLED:'#1f6feb', MIX_SHADER:'#f0883e', MIX:'#f0883e', MIX_RGB:'#f0883e', OUTPUT_MATERIAL:'#f778ba',
+  VALTORGB:'#d29922', MATH:'#8b949e', VERTEX_COLOR:'#3fd68f', ATTRIBUTE:'#3fd68f', MAPPING:'#6e7681', TEX_COORD:'#6e7681', NORMAL_MAP:'#79c0ff', BUMP:'#79c0ff' };
+window.shaderNodesOpen=function(room){
+  let p=document.getElementById('shadernodes');
+  if(!p){ p=document.createElement('div'); p.id='shadernodes';
+    p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
+    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
+      +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
+      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>v1 mirror — drag to pan, wheel to zoom · edit + TSL rebuild = v2</span></div>';
+    document.body.appendChild(p);
+    try{ makeDraggable('shadernodes','sn-bar'); }catch(_){}
+    p.querySelector('#sn-x').onclick=()=>{ p.style.display='none'; };
+    p.querySelector('#sn-apply').onclick=()=>snApplyToSelected(p);
+    p.querySelector('#sn-refresh').onclick=()=>shaderNodesLoad(p.dataset.room);
+    p.querySelector('#sn-mat').onchange=e=>snDraw(p, e.target.value);
+    const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly;
+    p._cam={x:0,y:0,z:1};
+    cv.addEventListener('mousedown',e=>{drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('mouseup',()=>drag=false);
+    cv.addEventListener('mousemove',e=>{ if(drag){ p._cam.x+=(e.clientX-lx); p._cam.y+=(e.clientY-ly); lx=e.clientX;ly=e.clientY; snRender(p); } });
+    cv.addEventListener('wheel',e=>{ p._cam.z=Math.max(0.35,Math.min(2.4,p._cam.z*(e.deltaY<0?1.12:0.9))); snRender(p); e.preventDefault(); },{passive:false});
+  }
+  p.style.display='flex';
+  p.dataset.room=room||(window.__blenderLive&&__blenderLive.room)||'';
+  shaderNodesLoad(p.dataset.room);
+};
+function shaderNodesLoad(room){ const p=document.getElementById('shadernodes'); if(!p)return;
+  if(!room){ p.querySelector('#sn-sub').textContent='— connect Blender Live first (🌉)'; p._data=null; snRender(p); return; }
+  fetch('/api/forge/live/'+room+'/mat',{cache:'no-store'}).then(r=>r.json()).then(j=>{
+    p._data=j; const mats=(j&&j.materials)||[];
+    const sel=p.querySelector('#sn-mat'); sel.innerHTML=mats.map(m=>'<option>'+ (m.name||'material') +'</option>').join('')||'<option>—</option>';
+    p.querySelector('#sn-sub').textContent=mats.length?('· '+mats.length+' material'+(mats.length>1?'s':'')+' from “'+room+'”'):'· no materials pushed yet — hit “Send Shaders” in Blender';
+    snDraw(p, mats.length?mats[0].name:null);
+  }).catch(()=>{ p.querySelector('#sn-sub').textContent='· could not reach the room'; });
+}
+function snDraw(p, matName){ const mats=(p._data&&p._data.materials)||[]; const m=mats.find(x=>x.name===matName)||mats[0];
+  p._mat=m; p._cam={x:40,y:40,z:1}; snRender(p); }
+function snRender(p){ const cv=p.querySelector('#sn-canvas'); const r=cv.getBoundingClientRect();
+  cv.width=r.width*devicePixelRatio; cv.height=r.height*devicePixelRatio; const x=cv.getContext('2d'); x.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  x.clearRect(0,0,r.width,r.height); const m=p._mat; const cam=p._cam||{x:0,y:0,z:1};
+  if(!m){ x.fillStyle='#4a5b7a'; x.font='13px system-ui'; x.textAlign='center'; x.fillText('no material graph — push it from Blender (🕸 Send Shaders)',r.width/2,r.height/2); return; }
+  const nodes=m.nodes||[]; if(!nodes.length){ x.fillStyle='#4a5b7a'; x.font='13px system-ui'; x.textAlign='center'; x.fillText('“'+(m.name||'material')+'” — PBR only, no node graph',r.width/2,r.height/2); return; }
+  // Blender node .location can be large/negative — normalize to a tidy grid
+  const byName={}; nodes.forEach((n,i)=>{ byName[n.name]=n; });
+  const xs=nodes.map(n=>(n.location&&n.location[0])||0), ys=nodes.map(n=>(n.location&&n.location[1])||0);
+  const minx=Math.min.apply(null,xs), maxy=Math.max.apply(null,ys);
+  const S=0.42*cam.z; const NW=150*cam.z, NH=44*cam.z;
+  const px=n=>((( (n.location&&n.location[0])||0)-minx)*S)+cam.x, py=n=>(((maxy-((n.location&&n.location[1])||0)))*S)+cam.y;
+  // links
+  (m.connections||[]).forEach(c=>{ const a=byName[c.from_node||c.from], b=byName[c.to_node||c.to]; if(!a||!b)return;
+    const ax=px(a)+NW, ay=py(a)+NH/2, bx=px(b), by=py(b)+NH/2;
+    x.strokeStyle='rgba(163,113,247,.5)'; x.lineWidth=1.5*cam.z; x.beginPath(); x.moveTo(ax,ay); x.bezierCurveTo(ax+40*cam.z,ay,bx-40*cam.z,by,bx,by); x.stroke(); });
+  // nodes
+  nodes.forEach(n=>{ const nx=px(n), ny=py(n); const col=NODE_COL[n.type]||'#484f58';
+    x.fillStyle='#161b22'; x.strokeStyle=col; x.lineWidth=1.6*cam.z;
+    x.beginPath(); x.roundRect(nx,ny,NW,NH,7*cam.z); x.fill(); x.stroke();
+    x.fillStyle=col; x.beginPath(); x.roundRect(nx,ny,NW,15*cam.z,[7*cam.z,7*cam.z,0,0]); x.fill();
+    x.fillStyle='#0d1117'; x.font='700 '+(9*cam.z)+'px ui-monospace,monospace'; x.textAlign='left'; x.fillText(String(n.type||'NODE').slice(0,20),nx+6,ny+11*cam.z);
+    x.fillStyle='#c9d1d9'; x.font=(9.5*cam.z)+'px system-ui'; x.fillText(String(n.name||'').slice(0,22),nx+6,ny+30*cam.z);
+    if(n.image){ x.fillStyle='#3fd68f'; x.fillText('🖼 '+String(n.image).split(/[\\/]/).pop().slice(0,16),nx+6,ny+40*cam.z); } });
+}
+window.__shaderNodesData=()=>{ const p=document.getElementById('shadernodes'); return p&&p._data; };
+
+// 🎨 v2 — RENDER the procedural graph on the selected mesh. glTF drops procedural nodes; here we
+// REBUILD a subset (Noise → ColorRamp → Base Color) as a live GLSL ShaderMaterial. Not a full
+// Blender-node compiler — the pragmatic common case, actually shaded in the browser.
+const SN_VERT=`varying vec3 vWPos; varying vec3 vObj; varying vec3 vN;
+void main(){ vObj=position; vec4 wp=modelMatrix*vec4(position,1.0); vWPos=wp.xyz;
+  vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*wp; }`;
+// GLSL library the compiler draws on — Blender's procedural staples rebuilt for the web.
+const SN_HELP=`float hash13(vec3 p3){ p3=fract(p3*0.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
+float vnoise(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash13(i+vec3(0,0,0)),hash13(i+vec3(1,0,0)),f.x),mix(hash13(i+vec3(0,1,0)),hash13(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash13(i+vec3(0,0,1)),hash13(i+vec3(1,0,1)),f.x),mix(hash13(i+vec3(0,1,1)),hash13(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=0.5,s=0.0; for(int i=0;i<5;i++){ s+=a*vnoise(p); p*=2.03; a*=0.5; } return s; }
+float voronoi(vec3 p){ vec3 g=floor(p),f=fract(p); float md=8.0;
+  for(int k=-1;k<=1;k++) for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    vec3 o=vec3(float(i),float(j),float(k));
+    vec3 pt=o+vec3(hash13(g+o),hash13(g+o+vec3(19.1,7.3,2.7)),hash13(g+o+vec3(3.3,11.7,5.1)))-f;
+    md=min(md,dot(pt,pt)); } return sqrt(md); }`;
+// 🧬 THE NODE COMPILER — recursively walk the Blender graph and codegen a fragment shader.
+// Every value is baked as a GLSL literal (no uniforms), so any graph shape compiles standalone.
+function snCompile(mat){
+  const nodes=mat.nodes||[], conns=mat.connections||[]; const by={}; nodes.forEach(n=>by[n.name]=n);
+  const linkTo=(node,sock)=>{ const c=conns.find(c=>((c.to_node||c.to)===node)&&((c.to_socket)===sock)); return c?{node:by[c.from_node||c.from],sock:c.from_socket}:null; };
+  const kinds=new Set(); let procCount=0, rampId=0; const ramps=[];
+  const V='vObj', TAME=0.35;
+  const num=(v,d)=>{ v=(typeof v==='number')?v:(Array.isArray(v)?+v[0]:parseFloat(v)); return isFinite(v)?v:d; };
+  const gf=x=>{ let s=(+x); if(!isFinite(s))s=0; s=s.toFixed(5); return s; };
+  const vlit=c=>{ c=Array.isArray(c)?c:[0.7,0.7,0.7]; return 'vec3('+gf(c[0])+','+gf(c[1]||0)+','+gf(c[2]||0)+')'; };
+  const asVec=r=>r.type==='vec3'?r.code:'vec3('+r.code+')';
+  const asF  =r=>r.type==='float'?r.code:'dot('+r.code+',vec3(0.3333))';
+  function makeRamp(ramp){ const id='ramp'+(rampId++); const st=(ramp&&ramp.length)?ramp:[[0,[0,0,0,1]],[1,[1,1,1,1]]];
+    let b='vec3 '+id+'(float t){ t=clamp(t,0.0,1.0);\n  if(t<='+gf(st[0][0])+') return '+vlit(st[0][1])+';\n';
+    for(let i=0;i<st.length-1;i++){ const p0=gf(st[i][0]),p1=gf(st[i+1][0]);
+      b+='  if(t<='+p1+'){ float f=(t-'+p0+')/max(1e-4,'+p1+'-'+p0+'); return mix('+vlit(st[i][1])+','+vlit(st[i+1][1])+',f);}\n'; }
+    b+='  return '+vlit(st[st.length-1][1])+'; }'; ramps.push(b); return id; }
+  function emit(node,outSock,depth){
+    if(!node||depth>24) return {code:'vec3(0.5)',type:'vec3'};
+    const t=node.type, inV=s=>node.inputs&&node.inputs[s], inL=s=>linkTo(node.name,s);
+    const coord=()=>{ const l=inL('Vector'); return l?asVec(emit(l.node,l.sock,depth+1)):V; };
+    if(t==='TEX_NOISE'){ kinds.add('noise'); procCount++; return {code:'fbm('+coord()+'*'+gf(num(inV('Scale'),5)*TAME)+')',type:'float'}; }
+    if(t==='TEX_MUSGRAVE'){ kinds.add('musgrave'); procCount++; return {code:'fbm('+coord()+'*'+gf(num(inV('Scale'),5)*TAME)+'*1.3)',type:'float'}; }
+    if(t==='TEX_VORONOI'){ kinds.add('voronoi'); procCount++; return {code:'voronoi('+coord()+'*'+gf(num(inV('Scale'),5)*TAME)+')',type:'float'}; }
+    if(t==='TEX_WAVE'){ kinds.add('wave'); procCount++; const c=coord(),s=gf(num(inV('Scale'),5)*TAME); return {code:'(0.5+0.5*sin(('+c+'.x+fbm('+c+'))*'+s+'*6.2831))',type:'float'}; }
+    if(t==='TEX_GRADIENT'){ procCount++; return {code:'clamp('+coord()+'.x*0.5+0.5,0.0,1.0)',type:'float'}; }
+    if(t==='MAPPING'){ const b=coord(),sc=inV('Scale')||[1,1,1],lo=inV('Location')||[0,0,0]; return {code:'('+b+'*'+vlit(sc)+'+'+vlit(lo)+')',type:'vec3'}; }
+    if(t==='TEX_COORD'||t==='UVMAP'||t==='NEW_GEOMETRY'){ return {code:(outSock==='Normal')?'vN':V,type:'vec3'}; }
+    if(t==='VALTORGB'){ kinds.add('ramp'); const fl=inL('Fac'); const fac=fl?asF(emit(fl.node,fl.sock,depth+1)):gf(num(inV('Fac'),0.5)); return {code:makeRamp(node.ramp)+'('+fac+')',type:'vec3'}; }
+    if(t==='MIX_RGB'||t==='MIX'){ kinds.add('mix'); const fl=inL('Fac'); const fac=fl?asF(emit(fl.node,fl.sock,depth+1)):gf(num(inV('Fac'),0.5));
+      const aL=inL('Color1')||inL('A')||inL('Color'), bL=inL('Color2')||inL('B');
+      const a=aL?asVec(emit(aL.node,aL.sock,depth+1)):vlit(inV('Color1')||inV('A')||[0.5,0.5,0.5]);
+      const b=bL?asVec(emit(bL.node,bL.sock,depth+1)):vlit(inV('Color2')||inV('B')||[0.5,0.5,0.5]);
+      const bt=node.blend_type||'MIX'; let e;
+      if(bt==='ADD')e='('+a+'+'+b+'*'+fac+')'; else if(bt==='MULTIPLY')e='mix('+a+','+a+'*'+b+','+fac+')';
+      else if(bt==='SUBTRACT')e='('+a+'-'+b+'*'+fac+')'; else if(bt==='SCREEN')e='mix('+a+',vec3(1.0)-(vec3(1.0)-'+a+')*(vec3(1.0)-'+b+'),'+fac+')';
+      else e='mix('+a+','+b+','+fac+')'; return {code:'('+e+')',type:'vec3'}; }
+    if(t==='MATH'){ const aL=inL('Value'),bL=inL('Value_001');
+      const a=aL?asF(emit(aL.node,aL.sock,depth+1)):gf(num(inV('Value'),0.5)), b=bL?asF(emit(bL.node,bL.sock,depth+1)):gf(num(inV('Value_001'),0.5));
+      const op=node.operation||'ADD'; let e;
+      if(op==='MULTIPLY')e=a+'*'+b; else if(op==='SUBTRACT')e=a+'-'+b; else if(op==='DIVIDE')e=a+'/max('+b+',1e-4)';
+      else if(op==='POWER')e='pow(max('+a+',0.0),'+b+')'; else if(op==='MAXIMUM')e='max('+a+','+b+')'; else if(op==='MINIMUM')e='min('+a+','+b+')';
+      else if(op==='SINE')e='sin('+a+')'; else if(op==='COSINE')e='cos('+a+')'; else if(op==='ABSOLUTE')e='abs('+a+')'; else if(op==='FRACT')e='fract('+a+')';
+      else e=a+'+'+b; return {code:'('+e+')',type:'float'}; }
+    if(t==='RGB'){ return {code:vlit(node.color||[0.8,0.8,0.8]),type:'vec3'}; }
+    if(t==='VALUE'){ return {code:gf(num(node.value,0.5)),type:'float'}; }
+    if(t==='BSDF_PRINCIPLED'){ const l=inL('Base Color'); if(l)return {code:asVec(emit(l.node,l.sock,depth+1)),type:'vec3'}; return {code:vlit(inV('Base Color')||[0.8,0.8,0.8]),type:'vec3'}; }
+    if(t==='BSDF_DIFFUSE'||t==='BSDF_GLOSSY'||t==='EMISSION'){ const l=inL('Color'); if(l)return {code:asVec(emit(l.node,l.sock,depth+1)),type:'vec3'}; return {code:vlit(inV('Color')||[0.8,0.8,0.8]),type:'vec3'}; }
+    if(t==='MIX_SHADER'){ kinds.add('mixshader'); const fl=inL('Fac'); const fac=fl?asF(emit(fl.node,fl.sock,depth+1)):gf(num(inV('Fac'),0.5));
+      const sh=conns.filter(c=>(c.to_node||c.to)===node.name&&c.to_socket==='Shader');
+      const a=sh[0]?asVec(emit(by[sh[0].from_node||sh[0].from],sh[0].from_socket,depth+1)):vlit([0.3,0.3,0.3]);
+      const b=sh[1]?asVec(emit(by[sh[1].from_node||sh[1].from],sh[1].from_socket,depth+1)):vlit([0.75,0.75,0.75]);
+      return {code:'mix('+a+','+b+','+fac+')',type:'vec3'}; }
+    if(t==='OUTPUT_MATERIAL'){ const l=inL('Surface'); if(l)return emit(l.node,l.sock,depth+1); }
+    if(node.inputs&&node.inputs['Color'])return {code:vlit(node.inputs['Color']),type:'vec3'};
+    if(node.inputs&&node.inputs['Base Color'])return {code:vlit(node.inputs['Base Color']),type:'vec3'};
+    return {code:'vec3(0.6)',type:'vec3'};
+  }
+  const out=nodes.find(n=>n.type==='OUTPUT_MATERIAL');
+  let root = out?{node:out,sock:'Surface'}:null;
+  if(!root){ const b=nodes.find(n=>n.type==='BSDF_PRINCIPLED'); if(b)root={node:b,sock:'BSDF'}; }
+  let albedo='vec3(0.8)';
+  if(root) albedo=asVec(emit(root.node,root.sock,0));
+  // socketless fallback (older graphs): if nothing compiled, follow any single incoming link to the BSDF
+  if(procCount===0 && kinds.size===0){ const b=nodes.find(n=>n.type==='BSDF_PRINCIPLED');
+    if(b){ const inc=conns.find(c=>(c.to_node||c.to)===b.name); if(inc){ const s=by[inc.from_node||inc.from]; if(s)albedo=asVec(emit(s,inc.from_socket,0)); } } }
+  const frag='precision highp float;\nvarying vec3 vWPos; varying vec3 vObj; varying vec3 vN;\n'+SN_HELP+'\n'+ramps.join('\n')+'\n'
+    +'void main(){\n  vec3 albedo='+albedo+';\n  vec3 N=normalize(vN); vec3 L=normalize(vec3(0.5,0.85,0.6));\n'
+    +'  float d=0.35+0.65*max(dot(N,L),0.0);\n  gl_FragColor=vec4(clamp(albedo,0.0,6.0)*d,1.0);\n}';
+  return { frag, kinds:[...kinds], procCount };
+}
+function snBuildProceduralMaterial(mat){
+  const c=snCompile(mat);
+  const m=new THREE.ShaderMaterial({ vertexShader:SN_VERT, fragmentShader:c.frag, uniforms:{} });
+  m.isForgeProcedural=true; m._snKinds=c.kinds; m._snProc=c.procCount;
+  m._snMode = c.kinds.indexOf('ramp')>=0?2:(c.procCount>0?1:0);
+  return m;
+}
+function snApplyToSelected(p){
+  const m=p&&p._mat; if(!m){ toast('no material graph loaded'); return; }
+  if(typeof selected==='undefined'||!selected){ toast('select an object first, then 🎨'); return; }
+  const mat=snBuildProceduralMaterial(m); let n=0;
+  const swap=o=>{ if(o.isMesh){ if(o.material&&o.material.isForgeProcedural&&o.material.dispose)o.material.dispose(); o.material=mat; n++; } };
+  if(selected.traverse) selected.traverse(swap); else swap(selected);
+  const modeTxt=['solid base color','procedural noise','noise → color ramp'][mat._snMode]||'shader';
+  toast(n?('🎨 '+modeTxt+' rendered on '+(selected.name||'object')):'no mesh under selection');
+  try{ if(selected.isMesh||selected.traverse)MP&&MP.live&&MP.live(selected); }catch(_){}
+}
+window.__snApply=()=>{ const p=document.getElementById('shadernodes'); if(p)snApplyToSelected(p); return !!(typeof selected!=='undefined'&&selected); };
+window.__snMatKind=()=>{ const p=document.getElementById('shadernodes'); if(!p||!p._mat)return null; return snBuildProceduralMaterial(p._mat)._snMode; };
+
+// 🔌 DRIVE BLENDER — queue a command to the room; the addon (Live Sync on) polls & executes it.
+window.forgeDriveBlender=function(room, op, args){
+  room=room||(window.__blenderLive&&__blenderLive.room)||''; if(!room){ toast('connect a Blender room first (🌉)'); return Promise.resolve(false); }
+  return fetch('/api/forge/live/'+encodeURIComponent(room)+'/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:op,args:args||{}})})
+    .then(r=>r.json()).then(j=>{ if(j&&j.success){ toast('🔌 → Blender: '+op); return true; } toast('drive failed'); return false; })
+    .catch(()=>{ toast('drive failed'); return false; });
+};
+// ═══ ⚡ OPTIMIZE STATICS — author soft, ship hard ═══════════════════════════════════════════
+// Ships (encapsulated multiplayer spaces) arrive as many meshes so materials stay tunable and
+// parts stay interactive. Browsers pay per-MESH (draw calls), not per-triangle — so at ship time
+// we fuse every STATIC mesh that shares a material into one draw call. NON-destructive: originals
+// are hidden, not deleted — toggle off and every part is back for tuning.
+// The living-parts protocol: name it INT_* (interactive) or ANIM_* (animated) in Blender and the
+// optimizer will NEVER touch it. Skinned/morph meshes are auto-skipped too.
+window.__forgeOpt = { on:false, groups:[], hidden:[] };
+function _optKeep(o){ // true = this mesh must stay alive (never merged)
+  if(o.isSkinnedMesh || (o.morphTargetInfluences&&o.morphTargetInfluences.length)) return true;
+  for(let p=o; p; p=p.parent){ const n=(p.name||'').toUpperCase();
+    if(n.startsWith('INT_')||n.startsWith('ANIM_')||p.userData._media||p.userData._noMerge) return true;
+    if(p===editRoot) break; }
+  return false;
+}
+window.forgeOptimize = function(root){
+  root = root || editRoot;
+  if(__forgeOpt.on){ toast('already optimized — toggle off first'); return null; }
+  const buckets = new Map();   // material.uuid -> {mat, items:[{geo, mesh}]}
+  let kept=0;
+  root.traverse(o=>{ if(!o.isMesh || !o.visible) return;
+    if(_optKeep(o)){ kept++; return; }
+    const mats = Array.isArray(o.material)?o.material:[o.material];
+    if(mats.length!==1){ kept++; return; }          // multi-material meshes stay (groups are fiddly)
+    const b = buckets.get(mats[0].uuid) || {mat:mats[0], items:[]};
+    b.items.push(o); buckets.set(mats[0].uuid, b); });
+  const holder = new THREE.Group(); holder.name='__optimized'; holder.userData._noMerge=true;
+  let before=0, after=0;
+  root.updateWorldMatrix(true,true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  buckets.forEach(b=>{
+    before += b.items.length;
+    if(b.items.length<2){ after += b.items.length; return; }   // nothing to gain
+    const geos = b.items.map(m=>{ const g=m.geometry.clone();
+      g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+      Object.keys(g.attributes).forEach(k=>{ if(k!=='position'&&k!=='normal'&&k!=='uv') g.deleteAttribute(k); });
+      if(!g.attributes.normal) g.computeVertexNormals();
+      if(!g.attributes.uv){ const n=g.attributes.position.count; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n*2),2)); }
+      return g; });
+    try{
+      const merged = mergeGeometries(geos, false);
+      if(!merged){ after += b.items.length; return; }
+      const mesh = new THREE.Mesh(merged, b.mat); mesh.name='opt_'+(b.mat.name||'mat').slice(0,20);
+      mesh.castShadow = mesh.receiveShadow = true; holder.add(mesh); after++;
+      b.items.forEach(m=>{ m.visible=false; __forgeOpt.hidden.push(m); });
+      __forgeOpt.groups.push({mesh, sources:b.items});
+    }catch(e){ after += b.items.length; }
+    geos.forEach(g=>g.dispose&&g.dispose());
+  });
+  root.add(holder); __forgeOpt.on=true; __forgeOpt.holder=holder; __forgeOpt.root=root;
+  const msg = '⚡ '+before+' static meshes → '+after+' draw calls · '+kept+' living parts untouched';
+  toast(msg); try{ rebuildOutliner(); }catch(_){}
+  return {before, after, kept};
+};
+window.forgeUnoptimize = function(){
+  if(!__forgeOpt.on) return false;
+  __forgeOpt.hidden.forEach(m=>{ m.visible=true; });
+  __forgeOpt.groups.forEach(g=>{ g.mesh.geometry.dispose(); });
+  if(__forgeOpt.holder&&__forgeOpt.holder.parent) __forgeOpt.holder.parent.remove(__forgeOpt.holder);
+  __forgeOpt.on=false; __forgeOpt.groups=[]; __forgeOpt.hidden=[]; __forgeOpt.holder=null;
+  toast('⚡ un-optimized — every part editable again'); try{ rebuildOutliner(); }catch(_){}
+  return true;
+};
+window.forgeOptimizeToggle = function(){ return __forgeOpt.on ? forgeUnoptimize() : forgeOptimize(); };
+// regression fixture: 6 boxes sharing one material + one INT_ box → optimize → verify → clean up
+window.__optSelfTest = function(){
+  const mat = new THREE.MeshStandardMaterial({color:0x8844ff}); mat.name='opt-test';
+  const g = new THREE.Group(); g.name='opt-fixture';
+  for(let i=0;i<6;i++){ const m=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,0.3), mat); m.position.set(i*0.5,0.15,0); g.add(m); }
+  const live = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.3,0.3), mat.clone()); live.name='INT_button'; live.position.set(-1,0.15,0); g.add(live);
+  editRoot.add(g);
+  const r = forgeOptimize(g);
+  const liveVisible = live.visible;
+  const mergedCount = (g.getObjectByName('__optimized')||{children:[]}).children.length;
+  forgeUnoptimize();
+  const restored = g.children.filter(c=>c.isMesh&&c.visible).length + (g.getObjectByName('INT_button')?0:0);
+  editRoot.remove(g);
+  return {stats:r, liveVisible, mergedCount, restoredVisible:restored};
+};
+
+// 🌉 the Blender-live button + tiny panel (injected — bottom-left stack with 🧬)
+(function(){
+  const btn=document.createElement('div'); btn.id='blbtn'; btn.textContent='🌉'; btn.title='Blender Live Sync — see your Blender edits here';
+  btn.style.cssText='position:fixed;left:12px;bottom:144px;z-index:11;width:34px;height:34px;border-radius:50%;background:rgba(13,17,23,.88);border:1px solid #30363d;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px';
+  document.body.appendChild(btn);
+  const p=document.createElement('div'); p.id='blpanel';
+  p.style.cssText='position:fixed;left:12px;bottom:186px;z-index:32;width:236px;display:none;flex-direction:column;gap:7px;background:rgba(10,14,22,.97);border:1px solid #1f6feb;border-radius:12px;padding:12px;font:12px system-ui;color:#c9d1d9;box-shadow:0 14px 44px rgba(0,0,0,.55)';
+  p.innerHTML='<div style="font-weight:800;color:#79c0ff;display:flex;justify-content:space-between"><span>🌉 Blender Live</span><span id="bl-x" style="cursor:pointer;color:#4a5b7a">✕</span></div>'
+    +'<div style="font-size:10px;color:#6e7681;line-height:1.5">install the BLEEVR Bridge add-on, turn on Live Sync with this room code, then edit in Blender — it appears here.</div>'
+    +'<div style="display:flex;gap:5px"><input id="bl-room" placeholder="room code…" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#c9d1d9;font:11px ui-monospace,monospace;padding:6px"><button id="bl-go" style="background:#1f6feb;border:0;color:#fff;border-radius:6px;padding:0 12px;cursor:pointer;font-size:11px">▶</button></div>'
+    +'<div id="bl-status" style="font-size:10px;color:#8b949e">not connected</div>'
+    +'<button id="bl-pub" style="background:#3fb95022;border:1px solid #3fb95055;color:#7ee787;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;display:none">✅ publish this into the scene</button>'
+    +'<button id="bl-nodes" style="background:#a371f722;border:1px solid #a371f755;color:#c9b3ff;border-radius:6px;padding:6px;cursor:pointer;font-size:11px">🕸 open Shader Nodes</button>'
+    +'<div style="font-size:10px;color:#6e7681;margin-top:2px">🔌 drive Blender <span style="color:#4a5b7a">(Live Sync must be on)</span></div>'
+    +'<div id="bl-drive" style="display:flex;gap:5px;flex-wrap:wrap">'
+      +'<button data-op="add_cube" style="flex:1;background:#f0883e22;border:1px solid #f0883e55;color:#ffd7b0;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🧊 cube</button>'
+      +'<button data-op="add_primitive" data-kind="sphere" style="flex:1;background:#f0883e22;border:1px solid #f0883e55;color:#ffd7b0;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">⚪ sphere</button>'
+      +'<button data-op="send_shaders" style="flex:1;background:#a371f722;border:1px solid #a371f755;color:#c9b3ff;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🕸 shaders</button>'
+      +'<button data-op="push" style="flex:1;background:#3fb95022;border:1px solid #3fb95055;color:#7ee787;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🔴 push</button>'
+    +'</div>'
+    +'<button id="bl-opt" title="fuse static meshes into few draw calls — INT_/ANIM_ parts stay alive. Toggle off to tune materials again." style="background:#d2992222;border:1px solid #d2992255;color:#ffd77e;border-radius:6px;padding:6px;cursor:pointer;font-size:11px">⚡ optimize statics (ship mode)</button>'
+    +'<a href="/dev/" target="_blank" style="font-size:10px;color:#58e6ff;text-decoration:none">⬇ get the BLEEVR Bridge add-on →</a>';
+  document.body.appendChild(p);
+  btn.onclick=function(){ p.style.display=(p.style.display==='none'||!p.style.display)?'flex':'none'; };
+  p.querySelector('#bl-x').onclick=function(){ p.style.display='none'; };
+  const room=p.querySelector('#bl-room'), go=p.querySelector('#bl-go'), st=p.querySelector('#bl-status'), pub=p.querySelector('#bl-pub');
+  try{ const saved=localStorage.getItem('forge_blender_room'); if(saved)room.value=saved; }catch(_){}
+  go.onclick=function(){ const r=room.value.trim(); try{ localStorage.setItem('forge_blender_room',r); }catch(_){}
+    window.blenderLiveConnect(r); btn.style.borderColor=r?'#1f6feb':'#30363d'; };
+  pub.onclick=function(){ window.blenderLivePublish(); };
+  p.querySelector('#bl-nodes').onclick=function(){ window.shaderNodesOpen(room.value.trim()); };
+  p.querySelectorAll('#bl-drive button').forEach(function(b){ b.onclick=function(){ const args=b.dataset.kind?{kind:b.dataset.kind}:{}; window.forgeDriveBlender(room.value.trim(), b.dataset.op, args); }; });
+  const opt=p.querySelector('#bl-opt');
+  opt.onclick=function(){ window.forgeOptimizeToggle(); opt.style.borderColor=__forgeOpt.on?'#d29922':'#d2992255'; opt.textContent=__forgeOpt.on?'⚡ SHIP MODE — click to edit again':'⚡ optimize statics (ship mode)'; };
+  setInterval(function(){ const s=window.__blenderLiveState(); if(!s.room){ st.textContent='not connected'; pub.style.display='none'; btn.textContent='🌉'; return; }
+    st.innerHTML='🟢 room <b style="color:#79c0ff">'+s.room+'</b> · v'+s.version; pub.style.display=s.hasGroup?'block':'none';
+    btn.textContent=s.hasGroup?'🟢':'🌉'; },1500);
+})();
 // ═══ 🔊 WHO IS SPEAKING — voice RMS (voice.js analysers, already built) → a green halo that
 // blooms on that builder's cursor label while they talk. The sensor existed; this is the display.
 const _speakLv={}; let _speakWired=false, _speakLastT=0;

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🌉 BLEEVR Bridge — Blender → the Forge</title>
+<style>
+  *{box-sizing:border-box;margin:0} body{background:#05060e;color:#c9d1d9;font:15px/1.6 system-ui,sans-serif;
+    background-image:radial-gradient(60rem 40rem at 80% -10%,#1f6feb22,transparent 70%)}
+  .wrap{max-width:760px;margin:0 auto;padding:48px 22px 80px}
+  .eyebrow{font:600 12px ui-monospace,monospace;letter-spacing:.22em;color:#58e6ff;text-transform:uppercase}
+  h1{font-size:clamp(30px,6vw,52px);letter-spacing:-.02em;margin:12px 0 8px;color:#eaf3ff;text-wrap:balance}
+  .sub{font-size:18px;color:#8b949e;max-width:52ch}
+  .dl{display:inline-flex;align-items:center;gap:10px;margin:26px 0 8px;background:linear-gradient(180deg,#1f6feb,#1858c4);
+    color:#fff;border:0;border-radius:12px;padding:15px 30px;font-size:16px;font-weight:700;text-decoration:none;box-shadow:0 10px 30px #1f6feb55}
+  .dl:hover{filter:brightness(1.1)} .ver{font:12px ui-monospace,monospace;color:#4a5b7a;margin-left:6px}
+  h2{font-size:15px;color:#58e6ff;letter-spacing:.06em;margin:40px 0 14px;text-transform:uppercase;font-family:ui-monospace,monospace}
+  ol{padding-left:22px} ol li{margin:9px 0} code{background:#161b22;border:1px solid #30363d;border-radius:5px;padding:2px 7px;font:13px ui-monospace,monospace;color:#79c0ff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:16px}
+  .card{background:#0d1117cc;border:1px solid #21262d;border-radius:12px;padding:16px}
+  .card .k{font-size:22px} .card h3{font-size:14px;margin:6px 0 4px;color:#eaf3ff} .card p{font-size:12.5px;color:#8b949e;margin:0}
+  .note{margin-top:34px;padding:16px;border-left:3px solid #d29922;background:#d2992215;border-radius:0 10px 10px 0;font-size:13.5px;color:#c9d1d9}
+  a{color:#58e6ff} footer{margin-top:56px;color:#4a5b7a;font:12px ui-monospace,monospace}
+</style></head>
+<body><div class="wrap">
+  <div class="eyebrow">dreamballz · dev tools</div>
+  <h1>🌉 BLEEVR Bridge</h1>
+  <p class="sub">The Blender add-on that connects your 3D worlds straight to the Forge — one click to publish, and doors that bloom from empties you name.</p>
+  <a class="dl" href="/dev/bleevr-bridge-4.3.3.zip" download>⬇ Download the add-on<span class="ver">v4.3.3 · Blender 4.0 – 5.2+</span></a>
+
+  <h2>Install</h2>
+  <ol>
+    <li>Blender → <code>Edit ▸ Preferences ▸ Add-ons ▸ Install…</code> → pick the downloaded <code>.zip</code></li>
+    <li>Tick <b>BLEEVR Bridge</b> to enable it</li>
+    <li>Open its preferences → set <b>Your Name</b> (your dojo / IdentiKey name — it signs every scene you publish)</li>
+    <li>Find the <b>BLEEVR</b> tab in the 3D viewport sidebar (press <code>N</code>)</li>
+  </ol>
+
+  <h2>What it does</h2>
+  <div class="grid">
+    <div class="card"><div class="k">🚀</div><h3>One-click publish</h3><p>Export → Draco/meshopt → upload to dreamballz.com → opens your scene walkable in the Forge.</p></div>
+    <div class="card"><div class="k">🚪</div><h3>Marker magic</h3><p>Plant <code>DOOR_&lt;world&gt;</code> &amp; <code>SPAWN</code> empties — real portal doors rise on your paths in the Forge &amp; Gateway.</p></div>
+    <div class="card"><div class="k">📦</div><h3>Full fidelity</h3><p>Rig, blendshapes, materials, animation — carried as GLB. Meshopt keeps morphs (never Draco on a face).</p></div>
+    <div class="card"><div class="k">🕸</div><h3>Shaders travel</h3><p>Noise, voronoi, wave, color-ramp, math &amp; mix nodes that glTF drops — sent as a graph and <b>compiled to live GLSL</b> on your mesh in the Forge.</p></div>
+    <div class="card"><div class="k">🔌</div><h3>Two-way bridge</h3><p><b>New in v4.3:</b> with Live Sync on, the Forge can drive Blender back — add shapes, resend shaders, push — right from the browser.</p></div>
+    <div class="card"><div class="k">🚦</div><h3>Status light</h3><p>A red / orange / green light in the panel shows exporting → uploading → published, so you always know where a publish is.</p></div>
+    <div class="card"><div class="k">🪪</div><h3>Signed by you</h3><p>Every scene carries your name — the seed of authorship on the World-Tree.</p></div>
+  </div>
+
+  <h2>The door workflow</h2>
+  <ol>
+    <li>Build your world. Move the 3D cursor to a spot on a path.</li>
+    <li>Sidebar → <b>🚪 Doors &amp; Gateway</b> → <b>Plant DOOR Marker</b> → type a destination (<code>dojo</code>, <code>soundgarden</code>, <code>wishes</code>…).</li>
+    <li>Plant a <b>SPAWN</b> where wanderers should land.</li>
+    <li><b>Publish to Forge</b> → your doors rise by themselves, aimed and ready to walk through.</li>
+  </ol>
+
+  <div class="note">🌐 <b>Requires <a href="https://gltf-transform.dev">gltf-transform</a></b> for compression (optional — uploads uncompressed if absent). Full fidelity + tiny files: <code>npm i -g @gltf-transform/cli</code>.</div>
+
+  <footer>BLEEVR Bridge v4.3.3 · Blender ↔ VR ↔ Web ↔ Multiplayer · made for dreamballz.com 🐝</footer>
+</div></body></html>
