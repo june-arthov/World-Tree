@@ -5315,12 +5315,14 @@ setInterval(function(){ try{
   btn.style.cssText='position:fixed;left:12px;bottom:80px;z-index:11;width:58px;height:58px;border-radius:50%;background:rgba(20,17,10,.92);border:2px solid #f5b301;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:28px;box-shadow:0 0 12px 2px rgba(245,179,1,.35),0 6px 22px rgba(0,0,0,.5)';
   document.body.appendChild(btn);
   const p=document.createElement('div'); p.id='avatarforge';
-  p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:250px;display:none;flex-direction:column;gap:8px;background:rgba(14,12,22,.96);border:1px solid #b48cff;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 14px 44px rgba(0,0,0,.55)';
-  p.innerHTML='<div style="font-weight:800;color:#c9b3ff;display:flex;justify-content:space-between"><span>🧬 Avatar Forge</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
+  p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:264px;max-height:70vh;overflow-y:auto;display:none;flex-direction:column;gap:8px;background:rgba(14,12,22,.96);border:1px solid #f5b301;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 14px 44px rgba(0,0,0,.55)';
+  p.innerHTML='<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between"><span>🧬 Avatar Forge</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
     +'<div style="display:flex;gap:10px;align-items:center"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div></div></div>'
+    +'<div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px;color:#8378a8;flex:0 0 34px">name</span><input id="av-name" maxlength="24" style="flex:1;background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:5px 8px;outline:none"><button id="av-name-save" style="background:#f5b30122;border:1px solid #f5b30155;color:#ffd34d;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:10px">save</button></div>'
     +'<button id="av-upface" style="background:#7a5cff22;border:1px solid #7a5cff55;color:#c3b0ff;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">📷 upload a face (PNG)</button>'
+    +'<button id="av-cam" style="background:#3fd68f22;border:1px solid #3fd68f55;color:#7de8b5;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">🎥 live cam — beam your face (zoom-call)</button>'
     +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">aura <input id="av-color" type="color" value="#58a6ff" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
-    +'<div style="border-top:1px solid #322a48;padding-top:7px;font-size:10px;color:#8378a8;line-height:1.8">the ladder<br>🖼 billboard soul — <b style="color:#3fd68f">LIVE</b><br>🧊 3D body — <span style="color:#6e6288">soon (body-swap, per builder)</span><br>🎭 mocap face — <span style="color:#6e6288">soon (Character Forge rig + visemes)</span></div>'
+    +'<div style="border-top:1px solid #4a3c1e;padding-top:7px;font-size:10px;color:#8378a8;line-height:1.8">the ladder<br>🖼 billboard soul — <b style="color:#3fd68f">LIVE</b><br>🎥 live cam (zoom-call beam) — <b id="av-cam-phase" style="color:#3fd68f">LIVE</b><br>🧊 3D body — <span style="color:#6e6288">soon (body-swap, per builder)</span><br>🎭 mocap face — <span style="color:#6e6288">soon (Character Forge rig + visemes)</span></div>'
     +'<div id="av-cadetnote" style="font-size:10px;color:#ffd98a;display:none">🎋 sign your IdentiKey name to personify — ghosts cannot be painted</div>'
     +'<input id="av-file" type="file" accept="image/png,image/jpeg,image/webp" style="display:none">';
   document.body.appendChild(p);
@@ -5350,6 +5352,60 @@ setInterval(function(){ try{
     rd.readAsDataURL(f); });
   avatarIsCadet(function(is){ __avatar.ghost=!is; refresh(); });
   window.__avatarRefresh=refresh;
+
+  // ── 🪪 name property — carried into every join + roster ──
+  const nameI=p.querySelector('#av-name'), nameB=p.querySelector('#av-name-save');
+  try{ nameI.value=localStorage.getItem('ff_name')||''; }catch(_){}
+  nameB.onclick=function(){ const v=(nameI.value||'').trim().slice(0,24); if(!v){ toast('name cannot be empty'); return; }
+    try{ localStorage.setItem('ff_name',v); }catch(_){}
+    toast('🪪 you are '+v+' — carried on your next visit'); };
+
+  // ── 🎥 LIVE CAM — the zoom-call phase. Front camera → tiny JPEG frames beamed over the
+  // forge relay (type forge-avatar, cam field — coexists with the aid-based avatar sync) →
+  // peers paint each frame onto YOUR head billboard. ~0.7fps: presence, not surveillance.
+  const camB=p.querySelector('#av-cam');
+  let camStream=null, camTimer=null, camVideo=null, camCv=null, camCx=null;
+  function camStop(){
+    if(camTimer){ clearInterval(camTimer); camTimer=null; }
+    if(camStream){ try{ camStream.getTracks().forEach(t=>t.stop()); }catch(_){} camStream=null; }
+    camVideo=null;
+    try{ __mp.sendRaw({ type:'forge-avatar', sceneId:__mp.scape(), cam:0, name:(__mp.name&&__mp.name())||'' }); }catch(_){}
+    camB.textContent='🎥 live cam — beam your face (zoom-call)'; camB.style.borderColor='#3fd68f55'; camB.style.color='#7de8b5';
+    refresh();   // restore the still face/initial in the preview
+  }
+  function camStart(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast('this browser has no camera door'); return; }
+    navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ideal:320}, height:{ideal:240} }, audio:false }).then(function(s){
+      camStream=s; camVideo=document.createElement('video'); camVideo.srcObject=s; camVideo.muted=true; camVideo.playsInline=true; camVideo.play().catch(function(){});
+      camCv=document.createElement('canvas'); camCv.width=96; camCv.height=72; camCx=camCv.getContext('2d');
+      // live preview in the panel circle
+      const prevEl=p.querySelector('#av-prev'); prevEl.innerHTML=''; camVideo.style.cssText='width:100%;height:100%;object-fit:cover'; prevEl.appendChild(camVideo);
+      camB.textContent='🛑 stop the beam'; camB.style.borderColor='#f8514966'; camB.style.color='#ff9a94';
+      toast('🎥 your face is live — everyone in the scene sees you');
+      camTimer=setInterval(function(){
+        if(!camVideo||camVideo.readyState<2) return;
+        try{
+          camCx.drawImage(camVideo,0,0,96,72);
+          const jpg=camCv.toDataURL('image/jpeg',0.5);   // ~2-4KB — well under relay budget
+          __mp.sendRaw({ type:'forge-avatar', sceneId:__mp.scape(), cam:1, name:(__mp.name&&__mp.name())||'', jpg:jpg });
+        }catch(_){}
+      },1500);
+    }).catch(function(){ toast('camera said no — check permissions'); });
+  }
+  camB.onclick=function(){ if(__avatar.ghost){ toast('🎋 sign your IdentiKey name first — ghosts cannot be seen'); return; } if(camStream)camStop(); else camStart(); };
+  window.addEventListener('beforeunload',function(){ if(camStream)camStop(); });
+
+  // peer side: paint incoming cam frames onto that builder's head billboard (rig matched by name)
+  window.__forgeRelayHandlers=window.__forgeRelayHandlers||[];
+  window.__forgeRelayHandlers.push(function(d){
+    if(!d||d.type!=='forge-avatar'||d.cam===undefined||!d.name) return;
+    const P=window.__forgePresence; if(!P||!P.rigs) return;
+    const rigs=P.rigs();
+    for(const id in rigs){ const r=rigs[id]; if(!r||r.name!==d.name) continue;
+      if(d.cam&&d.jpg){ const img=new Image(); img.onload=function(){ try{ const t=new THREE.Texture(img); t.needsUpdate=true; t.colorSpace=THREE.SRGBColorSpace; P.face(id,t,96/72); }catch(_){} }; img.src=d.jpg; }
+      else if(!d.cam&&window.Avatar&&Avatar.clearFace){ try{ Avatar.clearFace(r); r._face=''; }catch(_){} }
+      break; }
+  });
 })();
 function doorResolveURL(P){ if(!P||!P.ref) return null; const r=String(P.ref).trim();
   if(P.kind==='scene') return '/forge/?scene='+encodeURIComponent(r);
