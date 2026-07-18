@@ -7782,7 +7782,7 @@ function onRemotePlayerJoin(player) {
 
   // AV0 (avatar x10): render this peer's real GLB/VRM model if they set one.
   // Live changes arrive as 'remote-avatar-changed' → respawn → this runs again.
-  if (config.modelUrl) loadAvatarModel(avatarGroup, config.modelUrl, config.modelScale || 1);
+  if (config.modelUrl) loadAvatarModel(avatarGroup, config.modelUrl, _avatarOpts(config));
 
   // VR rig: head + two hands, world-space, shown only when this peer is in VR.
   const _rigColor = new THREE.Color(bodyColor);
@@ -8753,8 +8753,15 @@ function _avatarLoader() {
 }
 // Swap the loaded model into an avatar group: strip orb visuals (keep light + name +
 // VR rig), normalize to ~1.7m * scale, center on the group origin (the player point).
-function _applyAvatarModel(group, root, scale) {
+// AV2: transform opts pulled from an avatar config (self or peer) — scale / ground
+// offset / facing. Backward-compatible: a bare number is treated as scale.
+function _avatarOpts(c) {
+  c = c || {};
+  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180 };
+}
+function _applyAvatarModel(group, root, opts) {
   if (!group || !root) return;
+  opts = (typeof opts === 'number') ? { scale: opts } : (opts || {});
   ['coreMesh', 'haloMesh', 'auraMesh'].forEach(k => {
     const m = group.userData[k];
     if (m) { group.remove(m); try { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); } catch (e) {} group.userData[k] = null; }
@@ -8764,25 +8771,27 @@ function _applyAvatarModel(group, root, scale) {
   const size = box.getSize(new THREE.Vector3());
   const ctr = box.getCenter(new THREE.Vector3());
   const h = size.y || 1;
-  const s = (1.7 * (scale || 1)) / h;
+  const s = (1.7 * (opts.scale || 1)) / h;
   root.scale.setScalar(s);
-  root.position.set(-ctr.x * s, -ctr.y * s, -ctr.z * s);   // center on the player point (AV2 adds a feet-on-ground offset edit)
+  // center horizontally on the player point; AV2 ground-offset seats the model vertically
+  root.position.set(-ctr.x * s, -ctr.y * s + (opts.offsetY || 0), -ctr.z * s);
+  root.rotation.y = (opts.rotY || 0);   // AV2 facing
   root.userData.isAvatarModel = true;
   group.add(root);
   group.userData.avatarModel = root;
 }
-function loadAvatarModel(group, url, scale, onDone) {
+function loadAvatarModel(group, url, opts, onDone) {
   const loader = _avatarLoader();
   if (!group || !url || !loader) { if (onDone) onDone(false); return; }
   const isVRM = /\.vrm(\?|$)/i.test(String(url));
   loader.load(url, (gltf) => {
     try {
       if (isVRM && window.THREE_VRM && window.THREE_VRM.VRM && window.THREE_VRM.VRM.from) {
-        window.THREE_VRM.VRM.from(gltf).then(vrm => { group.userData.vrm = vrm; _applyAvatarModel(group, vrm.scene, scale); if (onDone) onDone(true, vrm.scene); })
-          .catch(() => { _applyAvatarModel(group, gltf.scene, scale); if (onDone) onDone(true, gltf.scene); });
+        window.THREE_VRM.VRM.from(gltf).then(vrm => { group.userData.vrm = vrm; _applyAvatarModel(group, vrm.scene, opts); if (onDone) onDone(true, vrm.scene); })
+          .catch(() => { _applyAvatarModel(group, gltf.scene, opts); if (onDone) onDone(true, gltf.scene); });
       } else {
         const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
-        _applyAvatarModel(group, root, scale);
+        _applyAvatarModel(group, root, opts);
         if (onDone) onDone(true, root);
       }
     } catch (e) { console.warn('[avatar] apply failed:', e && e.message); if (onDone) onDone(false); }
@@ -8794,7 +8803,7 @@ function _buildLocalPlayerMesh() {
   group.name = 'LocalPlayer';
   group.userData.isLocalPlayer = true;
   // AV0: render my own custom model if set (else the orb stays)
-  if (avatarConfig.modelUrl) loadAvatarModel(group, avatarConfig.modelUrl, avatarConfig.modelScale || 1);
+  if (avatarConfig.modelUrl) loadAvatarModel(group, avatarConfig.modelUrl, _avatarOpts(avatarConfig));
   return group;
 }
 
@@ -8806,7 +8815,7 @@ function rebuildLocalPlayerModel() {
   // if a model is already mounted, drop it; ensure orb visuals exist to fall back to
   if (g.userData.avatarModel) { g.remove(g.userData.avatarModel); g.userData.avatarModel = null; }
   if (avatarConfig.modelUrl) {
-    loadAvatarModel(g, avatarConfig.modelUrl, avatarConfig.modelScale || 1);
+    loadAvatarModel(g, avatarConfig.modelUrl, _avatarOpts(avatarConfig));
   } else if (!g.userData.coreMesh) {
     // rebuild the orb (model was cleared) — cheapest path is a fresh orb group's meshes
     const fresh = _buildLightOrbAvatar(avatarConfig.bodyColor || '#a78bfa', { intensity: 1.8 });
@@ -12776,6 +12785,14 @@ function _avStudioSectionModel(c) {
         <label class="av-lbl">Model Scale <span id="avatar-scale-val" style="color:#a78bfa; font-family:var(--font-mono); margin-left:6px;">${(c.modelScale||1).toFixed(2)}×</span></label>
         <input id="avatar-scale-input" type="range" min="0.1" max="5" step="0.05" value="${c.modelScale||1}" style="width:100%;" oninput="document.getElementById('avatar-scale-val').textContent = parseFloat(this.value).toFixed(2)+'×'">
       </div>
+      <div>
+        <label class="av-lbl">Ground Offset <span id="avatar-offy-val" style="color:#a78bfa; font-family:var(--font-mono); margin-left:6px;">${(c.modelOffsetY||0).toFixed(2)}m</span> <span style="color:var(--text-muted);">— seat feet on the floor</span></label>
+        <input id="avatar-offy-input" type="range" min="-1.5" max="2" step="0.05" value="${c.modelOffsetY||0}" style="width:100%;" oninput="document.getElementById('avatar-offy-val').textContent = parseFloat(this.value).toFixed(2)+'m'">
+      </div>
+      <div>
+        <label class="av-lbl">Facing <span id="avatar-roty-val" style="color:#a78bfa; font-family:var(--font-mono); margin-left:6px;">${Math.round(c.modelRotY||0)}°</span></label>
+        <input id="avatar-roty-input" type="range" min="0" max="360" step="5" value="${c.modelRotY||0}" style="width:100%;" oninput="document.getElementById('avatar-roty-val').textContent = Math.round(this.value)+'°'">
+      </div>
     </div></div>`;
 }
 function _avStudioSectionHead(c) {
@@ -12884,6 +12901,9 @@ function saveAvatarSettings() {
   avatarConfig.displayName = (g('avatar-name-input')?.value || '').trim() || getAccountPlayerName();
   if (g('avatar-color-input')) avatarConfig.bodyColor = g('avatar-color-input').value;
   if (g('avatar-scale-input')) avatarConfig.modelScale = parseFloat(g('avatar-scale-input').value) || 1;
+  // AV2 edit modes — ground offset + facing (applied by _applyAvatarModel, sent to peers)
+  if (g('avatar-offy-input')) avatarConfig.modelOffsetY = parseFloat(g('avatar-offy-input').value) || 0;
+  if (g('avatar-roty-input')) avatarConfig.modelRotY = parseFloat(g('avatar-roty-input').value) || 0;
   // AV1 profile fields — what peers see when they view deeper (AV7 card); passport sync = AV6
   if (g('avatar-pronouns-input')) avatarConfig.pronouns = g('avatar-pronouns-input').value.trim().slice(0, 32);
   if (g('avatar-bio-input')) avatarConfig.bio = g('avatar-bio-input').value.trim().slice(0, 280);
