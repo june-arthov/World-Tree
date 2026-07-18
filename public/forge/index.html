@@ -1069,7 +1069,7 @@ function buildNaniteLOD(obj) {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x08090a);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 2000);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 500000);   // far→the stars (VR clipping fix)
 camera.position.set(5, 4, 8);
 
 // ─── Spatial audio listener (Phase E) — the "ears". Rides the camera, so audio
@@ -1639,10 +1639,24 @@ function addMirror(){
   g.position.set(0, 0.96, -1.6); g.rotation.y = Math.PI;   // spawn facing the builder
   register(g, '🪞 mirror (local)');
   select(g); addMenu(false); toast('🪞 a mirror — walk in front of it to see yourself');
+  // LOOK dressing runs on its own cadence (not the render callback, which is throttled/conditional):
+  // dress the self-rig with my body + dreamball head so the mirror shows the real me, and keep every
+  // descendant confined to the mirror-only layer (catches async-loaded meshes → no leak into the world).
+  const lookTimer = setInterval(() => {
+    if (!g.parent) return;
+    try {
+      if (window.__applyLookToRig && window.__myLook) {
+        const sig = JSON.stringify(window.__myLook);
+        rig._lookHost = rig._lookHost || { g: rig, head: head };
+        if (rig._lookSig !== sig) { rig._lookSig = sig; window.__applyLookToRig(rig._lookHost, window.__myLook); }
+      }
+      rig.traverse((o) => o.layers.set(MIRROR_LAYER));
+    } catch (e) { /* dressing never breaks the mirror */ }
+  }, 700);
   // deletion hygiene: when the mirror leaves the tree, free the render target + the self-rig
   const janitor = setInterval(() => {
     if (g.parent) return;
-    clearInterval(janitor);
+    clearInterval(janitor); clearInterval(lookTimer);
     try { rt.dispose(); scene.remove(rig); screen.onBeforeRender = null; } catch (e) {}
   }, 2000);
   pushCmd({ undo:()=>{ sceneRemove(g); }, redo:()=>{ sceneAdd(g); select(g); } });   // local — no MP legs
@@ -2770,6 +2784,7 @@ if (sceneId){
       if(!UNPACK_OK) toast('🗂 collection unpack disabled (?unpack=0) — loaded as one model');
     }
     select(null); frameAll();
+    setTimeout(()=>{ try{ window.forgeHome(); }catch(_){} }, 400);   // 🏠 anti-void: refresh never strands you in black
     // 🧭 N1.5 — stations auto-wake on arrival: any object carrying station wiring (Blender custom
     // prop `station` e.g. "telemetry" / "video:https://…", or a saved userData.station) goes live.
     setTimeout(()=>{ try{ let lit=0;
@@ -4693,6 +4708,30 @@ window.__optSelfTest = function(){
 // inside. Select the vessel (or its INT_podium) and press P — you are now the captain. WASD flies
 // the whole ship, R/F rise & dive, Q/E yaw. Your camera rides along, and every move broadcasts on
 // the normal object-sync rails so the crew sees the vessel fly. P again to step off the helm.
+
+// ═══ 🏠 THE HOME ANCHOR — nobody gets lost in the blackness ═══════════════════════════════
+// Doctrine: every world has a hearth. Spawn = a SPAWN-named marker if the builder planted one,
+// else a warm perch just off the zero-point looking at the heart of the world. H = come home.
+// The ship can carry you: "XELA, take me home" → [DO:home].
+window.forgeHome=function(){
+  let anchor=null;
+  try{ editRoot.traverse(o=>{ if(!anchor && /^spawn/i.test(o.name||'')) anchor=o; }); }catch(_){}
+  let pos, look;
+  if(anchor){ const p=new THREE.Vector3(); anchor.getWorldPosition(p);
+    pos=p.clone().add(new THREE.Vector3(0,1.7,4)); look=p.clone().add(new THREE.Vector3(0,1.2,0)); }
+  else {
+    // the hearth: just off the side of the zero point — close enough to see, far enough to breathe
+    pos=new THREE.Vector3(5,2.6,7); look=new THREE.Vector3(0,1,0);
+  }
+  camera.position.copy(pos);
+  if(typeof controls!=='undefined'&&controls&&controls.target){ controls.target.copy(look); controls.update&&controls.update(); }
+  else camera.lookAt(look);
+  toast('🏠 home — the hearth by the zero-point'+(anchor?' (spawn marker)':''));
+  return true;
+};
+addEventListener('keydown',e=>{ if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  if((e.key==='h'||e.key==='H')&&!e.repeat&&!e.ctrlKey&&!e.metaKey) window.forgeHome(); });
+
 window.__pilot={on:false, ship:null, keys:{}, lastNet:0};
 function _pilotShip(){ // selected object → its top-level vessel root (podium click = whole ship)
   let o=(typeof selected!=='undefined')&&selected; if(!o) return null;
@@ -4757,6 +4796,7 @@ function _parseFeed(s){ s=String(s||'').trim(); const i=s.indexOf(':');
   if(i<0) return {kind:(s==='helm'?'helm':(s||'telemetry'))};
   const kind=s.slice(0,i), src=s.slice(i+1);
   if(kind==='button') return {kind:'button', src:src||'flash'};
+  if(kind==='compass') return {kind:'compass'};
   return (kind==='video'||kind==='image')?{kind,src}:{kind:(kind==='helm'?'helm':'telemetry')}; }
 
 function _stationMesh(o){ let m=null; if(o){ if(o.isMesh)m=o; else if(o.traverse)o.traverse(c=>{ if(!m&&c.isMesh)m=c; }); } return m; }
@@ -4800,6 +4840,39 @@ function _telemetryCanvas(obj){
   draw();
   return tex;
 }
+
+function _compassCanvas(obj){ // ⚓ E1 — Operation Anchor-Earth: Polaris fixed, Sol computed live,
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=512;   // Earth as primary anchor
+  const x=cv.getContext('2d'); const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+  const draw=()=>{
+    const now=new Date(); const t=now.getTime()/1000;
+    x.fillStyle='#03080e'; x.fillRect(0,0,512,512);
+    x.strokeStyle='#0e3946'; for(let r=60;r<=230;r+=42){ x.beginPath(); x.arc(256,256,r,0,7); x.stroke(); }
+    // sub-solar longitude — where Sol stands over Earth RIGHT NOW (UTC noon = 0°)
+    const utcH=now.getUTCHours()+now.getUTCMinutes()/60;
+    const solLon=(12-utcH)*15;
+    x.fillStyle='#ffd77e'; x.font='700 15px monospace'; x.textAlign='center';
+    x.fillText('⟨ TRIANGULATION ARRAY ⟩',256,36);
+    x.font='11px monospace'; x.fillStyle='#3a6a7a'; x.fillText('OPERATION ANCHOR-EARTH · conf 0.85',256,54);
+    const ray=(ang,len,col,label)=>{ const a=(ang-90)*Math.PI/180;
+      x.strokeStyle=col; x.lineWidth=2.4; x.beginPath(); x.moveTo(256,256);
+      x.lineTo(256+len*Math.cos(a),256+len*Math.sin(a)); x.stroke();
+      x.fillStyle=col; x.fillText(label,256+(len+26)*Math.cos(a),256+(len+26)*Math.sin(a)); };
+    ray(0,190,'#8fd0ff','✦ POLARIS');
+    ray(((solLon%360)+360)%360,150,'#ffd77e','☀ SOL '+Math.round(((solLon%360)+360)%360)+'°');
+    ray(180,110,'#3fd68f','🌍 ANCHOR');
+    const F=window.__fieldSense||{};
+    x.fillStyle='#58e6ff'; x.fillText('souls on field: '+(F.souls??'…')+' · worlds: '+((F.worlds||[]).length||'…'),256,472);
+    x.fillStyle='#d2a8ff'; x.fillText((F.cities||[]).slice(0,3).join(' · ')||'',256,492);
+    const sweep=(t*40)%360, sa=(sweep-90)*Math.PI/180;
+    x.strokeStyle='rgba(88,230,255,.5)'; x.beginPath(); x.moveTo(256,256);
+    x.lineTo(256+230*Math.cos(sa),256+230*Math.sin(sa)); x.stroke();
+    x.textAlign='left'; tex.needsUpdate=true;
+  };
+  const iv=setInterval(()=>{ if(!obj.parent){ clearInterval(iv); return; } draw(); },300);
+  draw(); return tex;
+}
+
 window.stationApply=function(obj, feed){
   obj = obj || (typeof selected!=='undefined'&&selected);
   const mesh=_stationMesh(obj); if(!mesh){ toast('select a surface first — then wire its feed'); return false; }
@@ -4829,6 +4902,7 @@ window.stationApply=function(obj, feed){
       tex=new THREE.VideoTexture(v); tex.colorSpace=THREE.SRGBColorSpace; mesh.userData._stationVideo=v;
     } else if(feed.kind==='image'){
       tex=new THREE.TextureLoader().load(feed.src); tex.colorSpace=THREE.SRGBColorSpace;
+    } else if(feed.kind==='compass'){ tex=_compassCanvas(mesh);
     } else { tex=_telemetryCanvas(mesh); feed={kind:'telemetry'}; }
   }catch(e){ toast('feed failed: '+e.message); return false; }
   const old=mesh.material;
@@ -4844,7 +4918,8 @@ window.stationAutoWire=function(){ // screens wake as telemetry; podiums/helms c
   let n=0; editRoot.traverse(o=>{ if(!o.isMesh || o.userData.station) return;
     if(/screen/i.test(o.name||'')){ if(stationApply(o,{kind:'telemetry'}))n++; }
     else if(/podium|helm|INT_control/i.test(o.name||'')){ if(stationApply(o,{kind:'helm'}))n++; }
-    else if(/but+on/i.test(o.name||'')){ if(stationApply(o,{kind:'button',src:'flash'}))n++; } });
+    else if(/but+on/i.test(o.name||'')){ if(stationApply(o,{kind:'button',src:'flash'}))n++; }
+    else if(/triangul|compass|array/i.test(o.name||'')){ if(stationApply(o,{kind:'compass'}))n++; } });
   toast(n?('🧭 '+n+' stations woke — screens live, helm consecrated'):'no sleeping stations found (name them *screen*, *podium*, INT_helm…)');
   return n;
 };
@@ -4946,6 +5021,20 @@ window._shipDo=function(cmd){
     if(op==='report') return shipReport();
     if(op==='wires') return wiresOpen();
     if(op==='puzzle') return window.puzzleStart();
+    if(op==='home'){ return window.forgeHome(); }
+    if(op==='poemread'){ // she recites from her vault — voice + glass
+      fetch('/api/forge/ship/poems/read?f='+encodeURIComponent(arg)).then(r=>r.text()).then(t=>{
+        const verse=t.replace(/^#.*$/m,'').replace(/\*/g,'').trim().slice(0,420);
+        shipSay(verse||'That page is blank, captain.'); }).catch(()=>shipSay('I cannot reach that shelf.'));
+      return; }
+    if(op==='poemsave'){ // she vaults the poem she just spoke
+      const parts=String(arg||'').split(':'); const cat=parts[0]||'boundary-logs'; const title=parts.slice(1).join(':')||'untitled';
+      const S=window.__ship; const last=(S.chat||[]).slice().reverse().find(m=>m.role==='assistant');
+      const text=last?last.content.replace(/\[DO:[^\]]+\]/g,'').trim():'';
+      fetch('/api/forge/ship/poems',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({cat,title,text,by:S.name})}).then(r=>r.json()).then(j=>{
+          toast(j.success?('📜 vaulted: '+j.cat+'/'+j.file):'vault failed'); }).catch(()=>{});
+      return; }
     if(op==='task'){ const m=window.__mission; if(!m){ toast('no mission active'); return; }
       beaconOn(m.from, 45); beaconOn(m.to, 45); try{ wiresOpen(); }catch(_){} return; }
     if(op==='beacon') return window.beaconOn(arg, 30);
@@ -4971,11 +5060,20 @@ function _shipSenses(S){ // her real-time senses: actual stations, wires, missio
   const st=(__stations.list||[]).filter(s=>s.obj&&s.obj.parent)
     .map(s=>({name:s.obj.name,role:(s.obj.userData.station||{}).role}));
   return { world:S.world, task:S.task, crew:S.crew, self:S.self,
-    stations:st.slice(0,24), wires:(window.__wires||[]).slice(0,24),
+    stations:st.slice(0,24), wires:(window.__wires||[]).slice(0,24), field:window.__fieldSense||null,
     mission:window.__mission?{from:__mission.from,to:__mission.to,secs:Math.round((Date.now()-__mission.t0)/1000)}:null,
     fp:window.missionFP?missionFP():0 };
 }
 window.__ship.chat=[];
+(function fieldSense(){ // her window onto the sky commons — souls & worlds, refreshed each minute
+  Promise.all([
+    fetch('/api/forge/field/pins').then(r=>r.json()).catch(()=>({pins:[]})),
+    fetch('/api/forge/field/balls').then(r=>r.json()).catch(()=>({balls:[]}))
+  ]).then(([a,b])=>{ window.__fieldSense={
+    souls:(a.pins||[]).length, cities:(a.pins||[]).slice(-6).map(p=>p.city).filter(Boolean),
+    worlds:(b.balls||[]).map(x=>x.name).slice(0,10) }; }).catch(()=>{});
+  setTimeout(fieldSense, 60000);
+})();
 window.shipTalk=async function(text){
   const S=window.__ship; if(!text||!text.trim()) return;
   S.chat.push({role:'user',content:text.trim()}); if(S.chat.length>8)S.chat=S.chat.slice(-8);
@@ -5233,6 +5331,16 @@ function _wcRender(p){
     x.fillStyle=c; x.font='700 10px ui-monospace,monospace';
     x.fillText(({screen:'SCREEN',helm:'HELM',button:'BUTTON'})[n.role]||String(n.role).toUpperCase(), n.x+10, n.y+17);
     x.fillStyle='#bfe9f5'; x.font='11px ui-monospace,monospace'; x.fillText(String(n.name).slice(0,20), n.x+10, n.y+36);
+    // living indicators — glyph tells the feed, green dot means live, ring means JUST FIRED
+    let src=null; try{ editRoot.traverse(o=>{ if(!src&&o.name===n.name&&o.userData.station)src=o; }); }catch(_){}
+    const feed=src&&src.userData.station&&src.userData.station.feed||{};
+    const glyph={telemetry:String.fromCodePoint(0x1F6F0),video:String.fromCodePoint(0x1F3AC),image:String.fromCodePoint(0x1F5BC),helm:String.fromCodePoint(0x1F579),button:String.fromCodePoint(0x1F518)}[feed.kind]||'';
+    if(glyph){ x.font='11px system-ui'; x.fillText(glyph, n.x+138, n.y+18); }
+    x.fillStyle='#3fd68f'; x.beginPath(); x.arc(n.x+150,n.y+42,2.6,0,7); x.fill();
+    const lf=src&&src.userData._lastFire;
+    if(lf&&now-lf<900){ const k=(now-lf)/900;
+      x.strokeStyle='rgba(255,255,255,'+(1-k)+')'; x.lineWidth=2.5;
+      x.beginPath(); x.roundRect(n.x-6-k*10, n.y-6-k*10, 172+k*20, 64+k*20, 12); x.stroke(); }
     x.fillStyle='#fff'; x.beginPath(); x.arc(n.x+160,n.y+26,4,0,7); x.fill();
     x.beginPath(); x.arc(n.x,n.y+26,4,0,7); x.fill();
   });
@@ -5262,6 +5370,7 @@ function _stationFire(obj, _depth){
   const st=obj.userData.station; if(!st) return;
   const act=String((st.feed&&st.feed.src)||'flash');
   try{ _wiresFollow(obj, _depth||0); }catch(_){}
+  obj.userData._lastFire=Date.now();
   // the button answers with light, always
   const m=_stationMesh(obj);
   try{ if(m&&m.material&&m.material.emissive){ const old=m.material.emissiveIntensity||0;
@@ -5299,10 +5408,11 @@ function _stationFire(obj, _depth){
   p.style.cssText='position:fixed;left:52px;bottom:186px;z-index:33;width:250px;display:none;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(4,14,20,.97),rgba(8,10,20,.97));border:1px solid #58e6ff;border-radius:12px;padding:13px;font:12px ui-monospace,monospace;color:#bfe9f5;box-shadow:0 0 24px #58e6ff33, 0 14px 44px rgba(0,0,0,.6)';
   p.innerHTML='<div style="display:flex;justify-content:space-between;font-weight:800;color:#58e6ff;letter-spacing:.08em">⟨ 🧭 STATION ⟩<span id="ns-x" style="cursor:pointer;color:#3a6a7a">✕</span></div>'
     +'<div id="ns-sel" style="font-size:10px;color:#4a7a8a">no surface selected</div>'
-    +'<select id="ns-kind" style="background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace"><option value="telemetry">🛰 ship telemetry</option><option value="video">🎬 video feed (url)</option><option value="image">🖼 image (url)</option><option value="helm">🕹 helm (ship control)</option><option value="button">🔘 button (action)</option></select>'
+    +'<select id="ns-kind" style="background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace"><option value="telemetry">🛰 ship telemetry</option><option value="video">🎬 video feed (url)</option><option value="image">🖼 image (url)</option><option value="helm">🕹 helm (ship control)</option><option value="compass">⚓ triangulation array</option><option value="button">🔘 button (action)</option></select>'
     +'<input id="ns-src" placeholder="feed url…" style="display:none;background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace">'
     +'<button id="ns-go" style="background:#58e6ff22;border:1px solid #58e6ff;border-radius:6px;color:#aef3ff;padding:7px;cursor:pointer;font:700 11px ui-monospace,monospace;letter-spacing:.06em">⚡ WIRE THE FEED</button>'
     +'<div style="display:flex;gap:5px"><input id="ns-say" placeholder="speak to the ship…" style="flex:1;background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace"><button id="ns-sayb" style="background:#d2992222;border:1px solid #d29922;border-radius:6px;color:#ffd77e;padding:0 10px;cursor:pointer">⚓</button></div>'
+    +'<button id="ns-launch" style="background:#d2a8ff11;border:1px solid #d2a8ff55;border-radius:6px;color:#e2ccff;padding:6px;cursor:pointer;font-size:11px">🚀 launch this world into the Dreamfield</button>'
     +'<button id="ns-puzzle" style="background:#3fd68f11;border:1px solid #3fd68f44;border-radius:6px;color:#8fe8c0;padding:6px;cursor:pointer;font-size:11px">🧩 wiring mission (earn FP)</button>'
     +'<button id="ns-wires" style="background:#58e6ff11;border:1px solid #58e6ff44;border-radius:6px;color:#8fd7e8;padding:6px;cursor:pointer;font-size:11px">🕸 wiring canvas</button>'
     +'<button id="ns-auto" style="background:#d2992218;border:1px solid #d2992255;border-radius:6px;color:#ffd77e;padding:6px;cursor:pointer;font-size:11px">🛰 wake ALL screens (telemetry)</button>'
@@ -5317,6 +5427,16 @@ function _stationFire(obj, _depth){
   p.querySelector('#ns-auto').onclick=()=>stationAutoWire();
   p.querySelector('#ns-wires').onclick=()=>window.wiresOpen();
   p.querySelector('#ns-puzzle').onclick=()=>window.puzzleStart();
+  p.querySelector('#ns-launch').onclick=()=>{
+    const sid=(typeof sceneId!=='undefined'&&sceneId)||''; if(!sid){ toast('open a published world first (?scene=…) — then launch it'); return; }
+    const nm=(document.getElementById('scene-name')||{}).textContent||sid;
+    fetch('/api/forge/field/launch',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name:nm, sceneId:sid, by:'dreamer'})}).then(r=>r.json()).then(j=>{
+        toast(j.already?'🌍 already sails the field — opening the sky':'🚀 born at the 108-mile gate!');
+        try{ shipSay('We are in the field now. See you above the pole.'); }catch(_){}
+        setTimeout(()=>window.open('/field/','_blank'), 1200);
+      }).catch(()=>toast('launch failed'));
+  };
   const say=p.querySelector('#ns-say');
   const fire=()=>{ const t=say.value.trim(); if(!t)return; say.value='';
     if(/^percy[,: ]/i.test(t)) window._percyTask(t.replace(/^percy[,: ]+/i,'')); else window.shipTalk(t); };
@@ -5470,20 +5590,86 @@ setInterval(function(){ try{
   const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Avatar Forge — your presence (face · aura · name)';
   btn.style.cssText='position:fixed;left:12px;bottom:80px;z-index:11;width:58px;height:58px;border-radius:50%;background:rgba(20,17,10,.92);border:2px solid #f5b301;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:28px;box-shadow:0 0 12px 2px rgba(245,179,1,.35),0 6px 22px rgba(0,0,0,.5)';
   document.body.appendChild(btn);
+  // ═══ THE AVATAR CONSOLE — sci-fi command deck for your whole presence (AV9) ═══
+  const cst=document.createElement('style'); cst.textContent=
+    '#avatarforge{position:relative}'
+    +'#avatarforge::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:12px;background:repeating-linear-gradient(0deg,rgba(245,179,1,.028) 0 1px,transparent 1px 4px)}'   // scanlines
+    +'@keyframes avScan{0%{top:-8%}100%{top:108%}}'
+    +'#avatarforge .av-sweep{position:absolute;left:0;right:0;height:34px;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(88,230,255,.06),transparent);animation:avScan 7s linear infinite}'
+    +'#avatarforge .av-tabs{display:flex;gap:2px;border-bottom:1px solid #4a3c1e;padding-bottom:6px}'
+    +'#avatarforge .av-tab{flex:1;text-align:center;padding:6px 2px;font-size:14px;cursor:pointer;border-radius:6px 6px 0 0;border:1px solid transparent;border-bottom:none;opacity:.55;transition:all .15s}'
+    +'#avatarforge .av-tab:hover{opacity:.9;background:rgba(245,179,1,.08)}'
+    +'#avatarforge .av-tab.on{opacity:1;background:rgba(245,179,1,.13);border-color:#f5b30144;box-shadow:0 -4px 12px -6px rgba(245,179,1,.5) inset}'
+    +'#avatarforge .av-sec{display:none;flex-direction:column;gap:8px}#avatarforge .av-sec.on{display:flex}'
+    +'#avatarforge .av-gal{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:180px;overflow-y:auto}'
+    +'#avatarforge .av-gi{display:flex;gap:5px;align-items:center;padding:6px 7px;border:1px solid #30363d;border-radius:7px;background:rgba(255,255,255,.02);cursor:pointer;font-size:10px;color:#c9d1d9;transition:all .12s;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}'
+    +'#avatarforge .av-gi:hover{border-color:#58e6ff88;background:rgba(88,230,255,.07);transform:translateY(-1px)}'
+    +'#avatarforge .av-part{display:flex;gap:6px;align-items:center;padding:4px 7px;border-radius:5px;background:rgba(255,255,255,.02);font-size:10px}'
+    +'#avatarforge .av-prev-wrap{position:relative}'
+    +'#avatarforge .av-prev-wrap::before,#avatarforge .av-prev-wrap::after{content:"";position:absolute;width:10px;height:10px;border:2px solid #58e6ff;opacity:.7}'
+    +'#avatarforge .av-prev-wrap::before{left:-4px;top:-4px;border-right:none;border-bottom:none}'
+    +'#avatarforge .av-prev-wrap::after{right:-4px;bottom:-4px;border-left:none;border-top:none}'
+    +'#avatarforge .av-btn{background:#f5b30122;border:1px solid #f5b30155;color:#ffd34d;border-radius:7px;padding:7px;cursor:pointer;font-size:11px;transition:all .12s}'
+    +'#avatarforge .av-btn:hover{background:#f5b30133;box-shadow:0 0 10px rgba(245,179,1,.25)}';
+  document.head.appendChild(cst);
   const p=document.createElement('div'); p.id='avatarforge';
-  p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:264px;max-height:70vh;overflow-y:auto;display:none;flex-direction:column;gap:8px;background:rgba(14,12,22,.96);border:1px solid #f5b301;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 14px 44px rgba(0,0,0,.55)';
-  p.innerHTML='<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between"><span>🧬 Avatar Forge</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
-    +'<div style="display:flex;gap:10px;align-items:center"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div></div></div>'
-    +'<div id="av-ident" style="font-size:10px;color:#8378a8;font-family:monospace">🪪 identity: <span id="av-wt1" style="color:#ffd34d">…</span></div>'
-    +'<div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px;color:#8378a8;flex:0 0 34px">name</span><input id="av-name" maxlength="24" style="flex:1;background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:5px 8px;outline:none"><button id="av-name-save" style="background:#f5b30122;border:1px solid #f5b30155;color:#ffd34d;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:10px">save</button></div>'
-    +'<div style="display:flex;gap:8px;align-items:center"><button id="av-comp-save" style="flex:1;background:#f5b30126;border:1px solid #f5b301aa;color:#ffd34d;border-radius:7px;padding:8px;cursor:pointer;font-size:11px;font-weight:700">💾 save my composition</button><label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#8378a8;cursor:pointer"><input id="av-hidden" type="checkbox" style="accent-color:#f5b301">hide</label></div>'
-    +'<button id="av-upface" style="background:#7a5cff22;border:1px solid #7a5cff55;color:#c3b0ff;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">📷 upload a face (PNG)</button>'
-    +'<button id="av-cam" style="background:#3fd68f22;border:1px solid #3fd68f55;color:#7de8b5;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">🎥 live cam — beam your face (zoom-call)</button>'
-    +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">aura <input id="av-color" type="color" value="#58a6ff" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
-    +'<div style="border-top:1px solid #4a3c1e;padding-top:7px;font-size:10px;color:#8378a8;line-height:1.8">the ladder<br>🖼 billboard soul — <b style="color:#3fd68f">LIVE</b><br>🎥 live cam (zoom-call beam) — <b id="av-cam-phase" style="color:#3fd68f">LIVE</b><br>🧊 3D body — <span style="color:#6e6288">soon (body-swap, per builder)</span><br>🎭 mocap face — <span style="color:#6e6288">soon (Character Forge rig + visemes)</span></div>'
-    +'<div id="av-cadetnote" style="font-size:10px;color:#ffd98a;display:none">🎋 sign your IdentiKey name to personify — ghosts cannot be painted</div>'
+  p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:300px;max-height:76vh;overflow-y:auto;display:none;flex-direction:column;gap:8px;background:rgba(10,10,18,.97);border:1px solid #f5b301;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 0 24px rgba(245,179,1,.18),0 14px 44px rgba(0,0,0,.6)';
+  p.innerHTML='<div class="av-sweep"></div>'
+    +'<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between;letter-spacing:.04em"><span>🧬 AVATAR CONSOLE</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
+    +'<div style="display:flex;gap:10px;align-items:center"><div class="av-prev-wrap"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div></div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div><div id="av-ident" style="font-size:9px;color:#8378a8;font-family:monospace">🪪 <span id="av-wt1" style="color:#ffd34d">…</span></div></div></div>'
+    +'<div class="av-tabs">'
+      +'<div class="av-tab on" data-sec="soul" title="identity · save · hide">🧬</div>'
+      +'<div class="av-tab" data-sec="face" title="face · live cam · aura">🖼</div>'
+      +'<div class="av-tab" data-sec="body" title="3D body — wear a creation">🧊</div>'
+      +'<div class="av-tab" data-sec="parts" title="body parts — show/hide">🗂</div>'
+      +'<div class="av-tab" data-sec="head" title="dreamball head">🔮</div>'
+      +'<div class="av-tab" data-sec="wish" title="wish an upgrade">★</div>'
+    +'</div>'
+    // 🧬 SOUL
+    +'<div class="av-sec on" data-sec="soul">'
+      +'<div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px;color:#8378a8;flex:0 0 34px">name</span><input id="av-name" maxlength="24" style="flex:1;background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:5px 8px;outline:none"><button id="av-name-save" class="av-btn" style="padding:5px 8px;font-size:10px">save</button></div>'
+      +'<div style="display:flex;gap:8px;align-items:center"><button id="av-comp-save" class="av-btn" style="flex:1;font-weight:700">💾 save my composition</button><label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#8378a8;cursor:pointer"><input id="av-hidden" type="checkbox" style="accent-color:#f5b301">hide</label></div>'
+      +'<div style="border-top:1px solid #4a3c1e;padding-top:7px;font-size:10px;color:#8378a8;line-height:1.8">the ladder<br>🖼 billboard soul — <b style="color:#3fd68f">LIVE</b><br>🎥 live cam (zoom-call beam) — <b id="av-cam-phase" style="color:#3fd68f">LIVE</b><br>🧊 3D body — <b style="color:#3fd68f">LIVE</b><br>🔮 dreamball head — <b style="color:#3fd68f">LIVE</b><br>🎭 mocap face — <span style="color:#6e6288">soon</span></div>'
+      +'<div id="av-cadetnote" style="font-size:10px;color:#ffd98a;display:none">🎋 sign your IdentiKey name to personify — ghosts cannot be painted</div>'
+    +'</div>'
+    // 🖼 FACE
+    +'<div class="av-sec" data-sec="face">'
+      +'<button id="av-upface" class="av-btn" style="background:#7a5cff22;border-color:#7a5cff55;color:#c3b0ff">📷 upload a face (PNG)</button>'
+      +'<button id="av-cam" class="av-btn" style="background:#3fd68f22;border-color:#3fd68f55;color:#7de8b5">🎥 live cam — beam your face (zoom-call)</button>'
+      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">aura <input id="av-color" type="color" value="#58a6ff" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
+      +'<button class="av-btn" onclick="addMirror()" style="background:#58e6ff18;border-color:#58e6ff44;color:#9ef">🪞 place a mirror — see yourself</button>'
+    +'</div>'
+    // 🧊 BODY
+    +'<div class="av-sec" data-sec="body">'
+      +'<div id="av-body-status" style="font-size:10px;color:#8378a8">no body — you are a spirit orb</div>'
+      +'<div id="av-body-gal" class="av-gal"><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading creations…</div></div>'
+      +'<button id="av-body-clear" class="av-btn" style="font-size:10px;padding:5px">✕ remove body</button>'
+    +'</div>'
+    // 🗂 PARTS
+    +'<div class="av-sec" data-sec="parts">'
+      +'<div style="font-size:10px;color:#8378a8">show / hide parts of your body — everyone sees it</div>'
+      +'<div id="av-parts" style="display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto"><div style="font-size:10px;color:#8378a8;padding:6px">wear a 🧊 body first</div></div>'
+    +'</div>'
+    // 🔮 HEAD
+    +'<div class="av-sec" data-sec="head">'
+      +'<div id="av-head-status" style="font-size:10px;color:#8378a8">no dreamball head</div>'
+      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">size <input id="av-head-scale" type="range" min="0.4" max="2.5" step="0.05" value="1" style="flex:1"><span id="av-head-scale-v" style="font-family:monospace;color:#ffd34d">1.00×</span></div>'
+      +'<div id="av-head-gal" class="av-gal"><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading dreamballs…</div></div>'
+      +'<button id="av-head-clear" class="av-btn" style="font-size:10px;padding:5px">✕ remove head</button>'
+    +'</div>'
+    // ★ WISH
+    +'<div class="av-sec" data-sec="wish">'
+      +'<div style="font-size:10px;color:#8378a8">wish an avatar upgrade onto the World-Tree</div>'
+      +'<textarea id="av-wish-text" rows="3" maxlength="240" placeholder="I wish my avatar could…" style="background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:6px 8px;outline:none;resize:vertical"></textarea>'
+      +'<button id="av-wish-send" class="av-btn">★ send wish</button>'
+    +'</div>'
     +'<input id="av-file" type="file" accept="image/png,image/jpeg,image/webp" style="display:none">';
   document.body.appendChild(p);
+  // tab strip
+  p.querySelectorAll('.av-tab').forEach(function(t){ t.onclick=function(){
+    p.querySelectorAll('.av-tab').forEach(function(x){ x.classList.toggle('on', x===t); });
+    p.querySelectorAll('.av-sec').forEach(function(s){ s.classList.toggle('on', s.dataset.sec===t.dataset.sec); });
+  }; });
   btn.onclick=function(){ p.style.display=(p.style.display==='none'||!p.style.display)?'flex':'none'; };
   p.querySelector('#av-x').onclick=function(){ p.style.display='none'; };
   const prev=p.querySelector('#av-prev'), status=p.querySelector('#av-status'), sub=p.querySelector('#av-sub'),
@@ -5530,7 +5716,9 @@ setInterval(function(){ try{
     const statement=JSON.stringify({
       displayName:(nameI.value||'').trim().slice(0,24)||undefined,
       hidden:!!hidC.checked,
-      avatar:{ face:__avatar.face||'', color:__avatar.color||'' }   // forge fields; Studio fields merge in server-side
+      avatar:{ face:__avatar.face||'', color:__avatar.color||'',
+        body:(window.__myLook&&__myLook.body)||'', head:(window.__myLook&&__myLook.head)||'',
+        headScale:(window.__myLook&&__myLook.headScale)||1, bodyHidden:(window.__myLook&&__myLook.hidden)||[] }   // forge look; Studio fields merge in server-side
     });
     Identikey.sign(statement).then(function(sig){
       return fetch('/api/passport',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sig)});
@@ -5548,7 +5736,17 @@ setInterval(function(){ try{
       hidC.checked=!!card.hidden;
       if(card.profile&&card.profile.displayName&&!nameI.value){ nameI.value=card.profile.displayName; }
       if(card.avatar){ if(card.avatar.face){ __avatar.face=card.avatar.face; } if(card.avatar.color){ __avatar.color=card.avatar.color; }
-        avatarSave(); refresh(); }
+        avatarSave(); refresh();
+        // the LOOK comes home too (cross-device): body / head / hidden parts
+        const A=card.avatar, L=window.__myLook;
+        if(L){ if(A.body)L.body=A.body; if(A.head)L.head=A.head; if(A.headScale)L.headScale=A.headScale;
+          if(Array.isArray(A.bodyHidden))L.hidden=A.bodyHidden;
+          if(L.body||L.head){ setTimeout(function(){ try{
+            if(L.body){ const bs=p.querySelector('#av-body-status'); if(bs){ bs.textContent='🧊 wearing: (restored)'; bs.style.color='#3fd68f'; } loadMyParts(L.body); }
+            if(L.head){ const hst=p.querySelector('#av-head-status'); if(hst){ hst.textContent='🔮 wearing: (restored)'; hst.style.color='#3fd68f'; } const hsl=p.querySelector('#av-head-scale'); if(hsl){ hsl.value=L.headScale; p.querySelector('#av-head-scale-v').textContent=(+L.headScale).toFixed(2)+'×'; } }
+            lookBeam();
+          }catch(_){} }, 1200); } }
+        }
     }).catch(function(){});
   }).catch(function(){ wt1El.textContent='unsigned'; }); } else { wt1El.textContent='unsigned'; }
 
@@ -5599,6 +5797,129 @@ setInterval(function(){ try{
       else if(!d.cam&&window.Avatar&&Avatar.clearFace){ try{ Avatar.clearFace(r); r._face=''; }catch(_){} }
       break; }
   });
+
+  // ═══ AV9 · THE LOOK — body + dreamball head + hidden parts, one record, beamed to all ═══
+  // __myLook is the wearable state; lookBeam() ships it over the forge relay (+10s heartbeat
+  // for late joiners); __applyLookToRig dresses ANY rig — peers' presence rigs AND the
+  // mirror's self-rig — so what you wear is what everyone (including your mirror) sees.
+  window.__myLook = { body:'', head:'', headScale:1, hidden:[] };
+  const _lookLoader = new GLTFLoader();
+  try { const _ld = new DRACOLoader(); _ld.setDecoderPath('/vendor/three168/addons/libs/draco/'); _lookLoader.setDRACOLoader(_ld); _lookLoader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}   // draco/meshopt: published scenes are compressed
+  function _normalize(root, targetH, isMax){
+    const bx=new THREE.Box3().setFromObject(root); const sz=bx.getSize(new THREE.Vector3()); const c=bx.getCenter(new THREE.Vector3());
+    const d=isMax?(Math.max(sz.x,sz.y,sz.z)||1):(sz.y||1); const s=targetH/d;
+    root.scale.setScalar(s); root.position.set(-c.x*s,-c.y*s,-c.z*s); return s;
+  }
+  window.__applyLookToRig=function(rig, look){
+    if(!rig||!look) return; const g=rig.g||rig;
+    // BODY — hangs below the head point (rig origin = head pose)
+    if((rig._lookBodyUrl||'')!==(look.body||'')){
+      rig._lookBodyUrl=look.body||'';
+      if(rig._bodyObj){ try{ g.remove(rig._bodyObj); }catch(_){} rig._bodyObj=null; }
+      // default cylinder body back on when undressing (peer rigs only)
+      try{ g.children.forEach(function(c){ if(c.isMesh&&c.geometry&&c.geometry.type==='CylinderGeometry') c.visible=!look.body; }); }catch(_){}
+      if(look.body){ _lookLoader.load(look.body, function(gltf){
+        try{ if(rig._lookBodyUrl!==look.body) return;   // superseded while loading
+          const root=gltf.scene||gltf.scenes[0]; if(!root) return;
+          _normalize(root, 1.35, false);
+          const holder=new THREE.Group(); holder.add(root); holder.position.y=-0.85;
+          holder.traverse(function(o){ o.layers.mask=g.layers.mask||o.layers.mask; });
+          g.add(holder); rig._bodyObj=holder; rig._bodyRoot=root;
+          window.__applyHiddenToBody(rig, look.hidden||[]);
+          try{ g.children.forEach(function(c){ if(c.isMesh&&c.geometry&&c.geometry.type==='CylinderGeometry') c.visible=false; }); }catch(_){}
+        }catch(_){}
+      }, undefined, function(){}); }
+    } else if(rig._bodyRoot){ window.__applyHiddenToBody(rig, look.hidden||[]); }
+    // HEAD — a dreamball where the head sphere was
+    const hSig=(look.head||'')+'@'+(look.headScale||1);
+    if((rig._lookHeadSig||'')!==hSig){
+      rig._lookHeadSig=hSig;
+      if(rig._headObj){ try{ g.remove(rig._headObj); }catch(_){} rig._headObj=null; }
+      if(rig.head) rig.head.visible=!look.head;
+      if(look.head){ _lookLoader.load(look.head, function(gltf){
+        try{ if(rig._lookHeadSig!==hSig) return;
+          const root=gltf.scene||gltf.scenes[0]; if(!root) return;
+          _normalize(root, 0.42*(look.headScale||1), true);
+          const holder=new THREE.Group(); holder.add(root);
+          holder.traverse(function(o){ o.layers.mask=g.layers.mask||o.layers.mask; });
+          g.add(holder); rig._headObj=holder;
+        }catch(_){}
+      }, undefined, function(){}); }
+    }
+  };
+  window.__applyHiddenToBody=function(rig, hidden){
+    if(!rig||!rig._bodyRoot) return; const set={}; (hidden||[]).forEach(function(n){ set[n]=1; });
+    rig._bodyRoot.traverse(function(o){ if(o.name) o.visible=!set[o.name]; });
+  };
+  function lookBeam(){
+    try{ __mp.sendRaw({ type:'forge-avatar', sceneId:__mp.scape(), name:(__mp.name&&__mp.name())||'', look:window.__myLook }); }catch(_){}
+  }
+  setInterval(function(){ const L=window.__myLook; if(L.body||L.head) lookBeam(); },10000);   // late-joiner heartbeat
+  // peers: dress their rig when a look arrives
+  window.__forgeRelayHandlers.push(function(d){
+    if(!d||d.type!=='forge-avatar'||!d.look||!d.name) return;
+    const P=window.__forgePresence; if(!P||!P.rigs) return;
+    const rigs=P.rigs();
+    for(const id in rigs){ const r=rigs[id]; if(r&&r.name===d.name){ window.__applyLookToRig(r,d.look); break; } }
+  });
+
+  // ── galleries: wear any published creation as body; dreamballs first as head ──
+  function fillGal(el, scenes, onPick){
+    el.innerHTML=scenes.slice(0,40).map(function(s,i){
+      const url=(s.glb_url||('/scenes/'+s.id+'/scene.glb'));
+      return '<div class="av-gi" data-u="'+url.replace(/"/g,'')+'">'+(s.dreamball_id?'🔮':'📦')+' '+String(s.name||s.id).slice(0,20)+'</div>';
+    }).join('')||'<div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">nothing published yet — forge something first</div>';
+    el.querySelectorAll('.av-gi').forEach(function(gi){ gi.onclick=function(){ onPick(gi.dataset.u, gi.textContent.trim()); }; });
+  }
+  const bodyGal=p.querySelector('#av-body-gal'), headGal=p.querySelector('#av-head-gal');
+  const bodyStat=p.querySelector('#av-body-status'), headStat=p.querySelector('#av-head-status');
+  fetch('/api/forge/scenes').then(function(r){ return r.json(); }).then(function(j){
+    const sc=(j.scenes||j||[]).filter(function(s){ return s&&(s.glb_url||s.id); });
+    const balls=sc.slice().sort(function(a,b){ return (b.dreamball_id?1:0)-(a.dreamball_id?1:0); });
+    fillGal(bodyGal, sc, function(url,label){
+      window.__myLook.body=url; lookBeam(); loadMyParts(url);
+      bodyStat.textContent='🧊 wearing: '+label; bodyStat.style.color='#3fd68f';
+      toast('🧊 your new body — everyone sees it'); });
+    fillGal(headGal, balls, function(url,label){
+      window.__myLook.head=url; lookBeam();
+      headStat.textContent='🔮 wearing: '+label; headStat.style.color='#3fd68f';
+      toast('🔮 a dreamball crowns you'); });
+  }).catch(function(){ bodyGal.innerHTML=headGal.innerHTML='<div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">gallery unreachable</div>'; });
+  p.querySelector('#av-body-clear').onclick=function(){ window.__myLook.body=''; window.__myLook.hidden=[]; lookBeam(); bodyStat.textContent='no body — you are a spirit orb'; bodyStat.style.color='#8378a8'; p.querySelector('#av-parts').innerHTML='<div style="font-size:10px;color:#8378a8;padding:6px">wear a 🧊 body first</div>'; toast('back to spirit form'); };
+  p.querySelector('#av-head-clear').onclick=function(){ window.__myLook.head=''; lookBeam(); headStat.textContent='no dreamball head'; headStat.style.color='#8378a8'; toast('your own head again'); };
+  const hs=p.querySelector('#av-head-scale'), hsv=p.querySelector('#av-head-scale-v');
+  hs.oninput=function(){ hsv.textContent=(+hs.value).toFixed(2)+'×'; };
+  hs.onchange=function(){ window.__myLook.headScale=+hs.value||1; lookBeam(); };
+
+  // ── 🗂 parts: enumerate my body's named nodes → eye toggles (hidden[] beams with the look) ──
+  function loadMyParts(url){
+    const box=p.querySelector('#av-parts'); box.innerHTML='<div style="font-size:10px;color:#8378a8;padding:6px">reading parts…</div>';
+    _lookLoader.load(url, function(gltf){
+      const root=gltf.scene||gltf.scenes[0]; const seen={}; const parts=[];
+      root.traverse(function(o){ if(o.name&&(o.isMesh||o.isGroup)&&!seen[o.name]){ seen[o.name]=1; parts.push(o.name); } });
+      if(!parts.length){ box.innerHTML='<div style="font-size:10px;color:#8378a8;padding:6px">this body has no named parts</div>'; return; }
+      box.innerHTML=parts.slice(0,60).map(function(n){
+        const off=(window.__myLook.hidden||[]).indexOf(n)>=0;
+        return '<div class="av-part" data-n="'+n.replace(/"/g,'')+'"><span class="av-eye" style="cursor:pointer;width:18px">'+(off?'◌':'👁')+'</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;color:'+(off?'#6e6288':'#c9d1d9')+'">'+n+'</span></div>';
+      }).join('');
+      box.querySelectorAll('.av-part').forEach(function(row){
+        row.querySelector('.av-eye').onclick=function(){
+          const n=row.dataset.n; const L=window.__myLook; L.hidden=L.hidden||[];
+          const i=L.hidden.indexOf(n); const nowOff=i<0; if(nowOff)L.hidden.push(n); else L.hidden.splice(i,1);
+          row.querySelector('.av-eye').textContent=nowOff?'◌':'👁';
+          row.children[1].style.color=nowOff?'#6e6288':'#c9d1d9';
+          lookBeam();
+        };
+      });
+    }, undefined, function(){ box.innerHTML='<div style="font-size:10px;color:#8378a8;padding:6px">could not read that body</div>'; });
+  }
+
+  // ── ★ wish ──
+  p.querySelector('#av-wish-send').onclick=function(){
+    const ta=p.querySelector('#av-wish-text'); const text=(ta.value||'').trim(); if(!text){ toast('type your wish first'); return; }
+    fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,agent:'user',source:'avatar-console',context:{module:'avatar-ui',ui:'avatar-console',by:_myWt1||(window.__mp&&__mp.name&&__mp.name())||'builder'}})})
+      .then(function(r){ return r.json(); }).then(function(){ ta.value=''; toast('★ your wish joins the World-Tree'); }).catch(function(){ toast('the tree did not hear — try again'); });
+  };
 })();
 function doorResolveURL(P){ if(!P||!P.ref) return null; const r=String(P.ref).trim();
   if(P.kind==='scene') return '/forge/?scene='+encodeURIComponent(r);
