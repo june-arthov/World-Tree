@@ -8757,7 +8757,13 @@ function _avatarLoader() {
 // offset / facing. Backward-compatible: a bare number is treated as scale.
 function _avatarOpts(c) {
   c = c || {};
-  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180 };
+  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180, hidden: Array.isArray(c.modelHidden) ? c.modelHidden : [] };
+}
+// AV3: hide/show model parts by NODE NAME (stable across peers — GLB names, not uuids).
+function _applyAvatarHidden(root, hidden) {
+  if (!root) return;
+  const set = new Set(hidden || []);
+  root.traverse(o => { if (o.name) o.visible = !set.has(o.name); });
 }
 function _applyAvatarModel(group, root, opts) {
   if (!group || !root) return;
@@ -8779,6 +8785,7 @@ function _applyAvatarModel(group, root, opts) {
   root.userData.isAvatarModel = true;
   group.add(root);
   group.userData.avatarModel = root;
+  _applyAvatarHidden(root, opts.hidden);   // AV3: re-apply hidden parts (self + peers)
 }
 function loadAvatarModel(group, url, opts, onDone) {
   const loader = _avatarLoader();
@@ -12803,13 +12810,48 @@ function _avStudioSectionHead(c) {
       <br><span style="opacity:0.8;">Arriving in the next phase (AV5). The head node is ready.</span>
     </div></div>`;
 }
+// AV3: list the loaded avatar model's named parts (deduped) with their hidden state.
+function _avatarModelParts() {
+  const model = _localPlayer && _localPlayer.userData && _localPlayer.userData.avatarModel;
+  if (!model) return [];
+  const seen = new Set(), parts = [];
+  model.traverse(o => { if (o.name && (o.isMesh || o.isGroup) && !seen.has(o.name)) { seen.add(o.name); parts.push({ name: o.name, isMesh: !!o.isMesh }); } });
+  return parts;
+}
 function _avStudioSectionLayers() {
+  const parts = _avatarModelParts();
+  const hidden = new Set(Array.isArray(avatarConfig.modelHidden) ? avatarConfig.modelHidden : []);
+  let rows;
+  if (!parts.length) {
+    rows = `<div style="padding:14px; font-size:0.72rem; color:var(--text-muted);">Load a 3D model (Model tab) to see its parts here — then show/hide each one.</div>`;
+  } else {
+    rows = parts.map(p => {
+      const off = hidden.has(p.name);
+      return `<div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; background:rgba(255,255,255,0.02);">
+        <button onclick="_avatarTogglePart(this,'${_avEsc(p.name).replace(/'/g, "\\'")}')" title="show/hide" style="border:none; background:transparent; cursor:pointer; font-size:0.95rem; width:22px;">${off ? '◌' : '👁'}</button>
+        <span style="font-size:0.74rem; color:${off ? 'var(--text-muted)' : 'var(--text-primary)'}; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.isMesh ? '▪' : '▸'} ${_avEsc(p.name)}</span>
+      </div>`;
+    }).join('');
+  }
   return `<div id="avatar-sec-layers" class="avatar-sec" style="display:none;">
-    <label class="av-lbl">🗂 Outliner · Layers · Blend</label>
-    <div style="background:rgba(167,139,250,0.06); border:1px dashed rgba(167,139,250,0.3); padding:16px; border-radius:8px; font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
-      Show/hide avatar parts, stack layers (base · clothing · fx), and set blend modes.
-      <br><span style="opacity:0.8;">Arriving next (AV3/AV4), built on the jelly-outliner + env-layers engines.</span>
-    </div></div>`;
+    <label class="av-lbl">🗂 Parts — show / hide</label>
+    <p style="margin:0 0 10px; font-size:0.66rem; color:var(--text-muted);">Toggle parts of your avatar model. Everyone sees the change. (Layer blend modes arrive in AV4.)</p>
+    <div style="display:flex; flex-direction:column; gap:3px; max-height:280px; overflow-y:auto;">${rows}</div>
+  </div>`;
+}
+// AV3: toggle a part live on my avatar, persist to avatarConfig.modelHidden, broadcast to peers.
+function _avatarTogglePart(btn, name) {
+  const model = _localPlayer && _localPlayer.userData && _localPlayer.userData.avatarModel;
+  if (!model) return;
+  let hidden = Array.isArray(avatarConfig.modelHidden) ? avatarConfig.modelHidden.slice() : [];
+  const nowHidden = !hidden.includes(name);
+  if (nowHidden) hidden.push(name); else hidden = hidden.filter(n => n !== name);
+  avatarConfig.modelHidden = hidden;
+  model.traverse(o => { if (o.name === name) o.visible = !nowHidden; });   // live
+  if (btn) btn.textContent = nowHidden ? '◌' : '👁';
+  if (btn && btn.nextElementSibling) btn.nextElementSibling.style.color = nowHidden ? 'var(--text-muted)' : 'var(--text-primary)';
+  saveAvatarConfig();
+  if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
 }
 function _avStudioSectionProfile(c) {
   return `<div id="avatar-sec-profile" class="avatar-sec" style="display:none;">
