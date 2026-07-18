@@ -5587,7 +5587,7 @@ setInterval(function(){ try{
     +'#avbtn:hover{transform:scale(1.12); border-color:#ffd34d !important; box-shadow:0 0 18px 4px rgba(245,179,1,.55),0 6px 22px rgba(0,0,0,.5) !important}'
     +'#avbtn:active{transform:scale(0.96)}';
   document.head.appendChild(st);
-  const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Avatar Forge — your presence (face · aura · name)';
+  const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Open your Avatar Console — make how you look: face, body, head, colors. Tap me!';
   btn.style.cssText='position:fixed;left:12px;bottom:80px;z-index:11;width:58px;height:58px;border-radius:50%;background:rgba(20,17,10,.92);border:2px solid #f5b301;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:28px;box-shadow:0 0 12px 2px rgba(245,179,1,.35),0 6px 22px rgba(0,0,0,.5)';
   document.body.appendChild(btn);
   // ═══ THE AVATAR CONSOLE — sci-fi command deck for your whole presence (AV9) ═══
@@ -5615,53 +5615,56 @@ setInterval(function(){ try{
   const p=document.createElement('div'); p.id='avatarforge';
   p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:300px;max-height:76vh;overflow-y:auto;display:none;flex-direction:column;gap:8px;background:rgba(10,10,18,.97);border:1px solid #f5b301;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 0 24px rgba(245,179,1,.18),0 14px 44px rgba(0,0,0,.6)';
   p.innerHTML='<div class="av-sweep"></div>'
-    +'<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between;letter-spacing:.04em"><span>🧬 AVATAR CONSOLE</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
+    +'<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between;letter-spacing:.04em"><span title="Your avatar — how everyone sees you">🧬 AVATAR CONSOLE</span><span id="av-x" title="Close this panel" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
     +'<div style="display:flex;gap:10px;align-items:center"><div class="av-prev-wrap"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div></div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div><div id="av-ident" style="font-size:9px;color:#8378a8;font-family:monospace">🪪 <span id="av-wt1" style="color:#ffd34d">…</span></div></div></div>'
     +'<div class="av-tabs">'
-      +'<div class="av-tab on" data-sec="soul" title="identity · save · hide">🧬</div>'
-      +'<div class="av-tab" data-sec="face" title="face · live cam · aura">🖼</div>'
-      +'<div class="av-tab" data-sec="body" title="3D body — wear a creation">🧊</div>'
-      +'<div class="av-tab" data-sec="parts" title="body parts — show/hide">🗂</div>'
-      +'<div class="av-tab" data-sec="head" title="dreamball head">🔮</div>'
-      +'<div class="av-tab" data-sec="wish" title="wish an upgrade">★</div>'
+      +'<div class="av-tab on" data-sec="soul" title="YOU — type your name, press Save to keep your look, or tick Hide to stay private">🧬</div>'
+      +'<div class="av-tab" data-sec="face" title="FACE — add a photo, turn your camera on so friends see you live, or pick your glow color">🖼</div>'
+      +'<div class="av-tab" data-sec="body" title="BODY — tap a creation to wear it as your whole body. Everyone sees it!">🧊</div>'
+      +'<div class="av-tab" data-sec="parts" title="PARTS — tap the eye 👁 next to a piece to hide it or show it">🗂</div>'
+      +'<div class="av-tab" data-sec="head" title="HEAD — wear a magic Dreamball as your head, and slide to make it bigger or smaller">🔮</div>'
+      +'<div class="av-tab" data-sec="wish" title="WISH — ask for a new avatar power. The builders read every wish!">★</div>'
     +'</div>'
     // 🧬 SOUL
     +'<div class="av-sec on" data-sec="soul">'
-      +'<div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px;color:#8378a8;flex:0 0 34px">name</span><input id="av-name" maxlength="24" style="flex:1;background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:5px 8px;outline:none"><button id="av-name-save" class="av-btn" style="padding:5px 8px;font-size:10px">save</button></div>'
-      +'<div style="display:flex;gap:8px;align-items:center"><button id="av-comp-save" class="av-btn" style="flex:1;font-weight:700">💾 save my composition</button><label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#8378a8;cursor:pointer"><input id="av-hidden" type="checkbox" style="accent-color:#f5b301">hide</label></div>'
+      +'<div style="display:flex;gap:6px;align-items:center" title="Type the name others see floating above you, then press Save"><span style="font-size:10px;color:#8378a8;flex:0 0 34px">name</span><input id="av-name" maxlength="24" placeholder="what should we call you?" title="Type your name (up to 24 letters)" style="flex:1;background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:5px 8px;outline:none"><button id="av-name-save" class="av-btn" style="padding:5px 8px;font-size:10px" title="Save your name">save</button></div>'
+      +'<div style="display:flex;gap:8px;align-items:center"><button id="av-comp-save" class="av-btn" style="flex:1;font-weight:700" title="Save your whole look (face, body, head, colors) so it comes back next time — even on another device">💾 save my composition</button><label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#8378a8;cursor:pointer" title="Tick to keep your look private — others just see your name, not your details"><input id="av-hidden" type="checkbox" style="accent-color:#f5b301">hide</label></div>'
+      +'<div style="font-size:9px;color:#6e6288;line-height:1.5">💡 New here? Try the tabs above: 🖼 add a face, 🧊 wear a body, 🔮 pick a head — then press 💾 Save.</div>'
       +'<div style="border-top:1px solid #4a3c1e;padding-top:7px;font-size:10px;color:#8378a8;line-height:1.8">the ladder<br>🖼 billboard soul — <b style="color:#3fd68f">LIVE</b><br>🎥 live cam (zoom-call beam) — <b id="av-cam-phase" style="color:#3fd68f">LIVE</b><br>🧊 3D body — <b style="color:#3fd68f">LIVE</b><br>🔮 dreamball head — <b style="color:#3fd68f">LIVE</b><br>🎭 mocap face — <span style="color:#6e6288">soon</span></div>'
       +'<div id="av-cadetnote" style="font-size:10px;color:#ffd98a;display:none">🎋 sign your IdentiKey name to personify — ghosts cannot be painted</div>'
     +'</div>'
     // 🖼 FACE
     +'<div class="av-sec" data-sec="face">'
-      +'<button id="av-upface" class="av-btn" style="background:#7a5cff22;border-color:#7a5cff55;color:#c3b0ff">📷 upload a face (PNG)</button>'
-      +'<button id="av-cam" class="av-btn" style="background:#3fd68f22;border-color:#3fd68f55;color:#7de8b5">🎥 live cam — beam your face (zoom-call)</button>'
-      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">aura <input id="av-color" type="color" value="#58a6ff" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
-      +'<button class="av-btn" onclick="addMirror()" style="background:#58e6ff18;border-color:#58e6ff44;color:#9ef">🪞 place a mirror — see yourself</button>'
+      +'<button id="av-upface" class="av-btn" title="Pick a picture from your device to show as your face. Others will see it above you." style="background:#7a5cff22;border-color:#7a5cff55;color:#c3b0ff">📷 upload a face (PNG)</button>'
+      +'<button id="av-cam" class="av-btn" title="Turn your camera on so friends see your real face live, like a video call. Press again to stop." style="background:#3fd68f22;border-color:#3fd68f55;color:#7de8b5">🎥 live cam — beam your face (zoom-call)</button>'
+      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8" title="Pick the glowing color that surrounds you">aura <input id="av-color" type="color" value="#58a6ff" title="Tap to choose your glow color" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
+      +'<button class="av-btn" onclick="addMirror()" title="Drop a mirror in the room and walk up to it to see yourself, just like a real mirror" style="background:#58e6ff18;border-color:#58e6ff44;color:#9ef">🪞 place a mirror — see yourself</button>'
     +'</div>'
     // 🧊 BODY
     +'<div class="av-sec" data-sec="body">'
+      +'<div style="font-size:9px;color:#6e6288;line-height:1.5" title="These are 3D creations you can wear as your body">Tap one to wear it as your body:</div>'
       +'<div id="av-body-status" style="font-size:10px;color:#8378a8">no body — you are a spirit orb</div>'
-      +'<div id="av-body-gal" class="av-gal"><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading creations…</div></div>'
-      +'<button id="av-body-clear" class="av-btn" style="font-size:10px;padding:5px">✕ remove body</button>'
+      +'<div id="av-body-gal" class="av-gal" title="Tap any creation to wear it. 🔮 = a Dreamball."><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading creations…</div></div>'
+      +'<button id="av-body-clear" class="av-btn" style="font-size:10px;padding:5px" title="Take off your body and go back to a floating spirit orb">✕ remove body</button>'
     +'</div>'
     // 🗂 PARTS
     +'<div class="av-sec" data-sec="parts">'
-      +'<div style="font-size:10px;color:#8378a8">show / hide parts of your body — everyone sees it</div>'
-      +'<div id="av-parts" style="display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto"><div style="font-size:10px;color:#8378a8;padding:6px">wear a 🧊 body first</div></div>'
+      +'<div style="font-size:10px;color:#8378a8" title="Tap the eye to hide a piece; tap again to show it. Everyone sees your change.">Tap 👁 to hide a part · ◌ to show it</div>'
+      +'<div id="av-parts" title="Each row is a piece of your body — tap its eye to hide or show it" style="display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto"><div style="font-size:10px;color:#8378a8;padding:6px">wear a 🧊 body first</div></div>'
     +'</div>'
     // 🔮 HEAD
     +'<div class="av-sec" data-sec="head">'
+      +'<div style="font-size:9px;color:#6e6288;line-height:1.5" title="Wear a magic Dreamball where your head goes">Tap a Dreamball to wear it as your head:</div>'
       +'<div id="av-head-status" style="font-size:10px;color:#8378a8">no dreamball head</div>'
-      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">size <input id="av-head-scale" type="range" min="0.4" max="2.5" step="0.05" value="1" style="flex:1"><span id="av-head-scale-v" style="font-family:monospace;color:#ffd34d">1.00×</span></div>'
-      +'<div id="av-head-gal" class="av-gal"><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading dreamballs…</div></div>'
-      +'<button id="av-head-clear" class="av-btn" style="font-size:10px;padding:5px">✕ remove head</button>'
+      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8" title="Slide to make your head bigger or smaller">size <input id="av-head-scale" type="range" min="0.4" max="2.5" step="0.05" value="1" title="Drag left for a smaller head, right for a bigger one" style="flex:1"><span id="av-head-scale-v" style="font-family:monospace;color:#ffd34d">1.00×</span></div>'
+      +'<div id="av-head-gal" class="av-gal" title="Tap a 🔮 Dreamball to wear it as your head"><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading dreamballs…</div></div>'
+      +'<button id="av-head-clear" class="av-btn" style="font-size:10px;padding:5px" title="Take off the Dreamball and go back to your normal head">✕ remove head</button>'
     +'</div>'
     // ★ WISH
     +'<div class="av-sec" data-sec="wish">'
-      +'<div style="font-size:10px;color:#8378a8">wish an avatar upgrade onto the World-Tree</div>'
-      +'<textarea id="av-wish-text" rows="3" maxlength="240" placeholder="I wish my avatar could…" style="background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:6px 8px;outline:none;resize:vertical"></textarea>'
-      +'<button id="av-wish-send" class="av-btn">★ send wish</button>'
+      +'<div style="font-size:10px;color:#8378a8" title="Type something you wish your avatar could do — the builders really read these!">Wish for a new avatar power ✨</div>'
+      +'<textarea id="av-wish-text" rows="3" maxlength="240" placeholder="I wish my avatar could…" title="Write your wish here, then press Send wish" style="background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:6px 8px;outline:none;resize:vertical"></textarea>'
+      +'<button id="av-wish-send" class="av-btn" title="Send your wish to the World-Tree wishlist">★ send wish</button>'
     +'</div>'
     +'<input id="av-file" type="file" accept="image/png,image/jpeg,image/webp" style="display:none">';
   document.body.appendChild(p);
@@ -5867,7 +5870,7 @@ setInterval(function(){ try{
   function fillGal(el, scenes, onPick){
     el.innerHTML=scenes.slice(0,40).map(function(s,i){
       const url=(s.glb_url||('/scenes/'+s.id+'/scene.glb'));
-      return '<div class="av-gi" data-u="'+url.replace(/"/g,'')+'">'+(s.dreamball_id?'🔮':'📦')+' '+String(s.name||s.id).slice(0,20)+'</div>';
+      return '<div class="av-gi" data-u="'+url.replace(/"/g,'')+'" title="Tap to wear \''+String(s.name||s.id).slice(0,30).replace(/'/g,'')+'\'">'+(s.dreamball_id?'🔮':'📦')+' '+String(s.name||s.id).slice(0,20)+'</div>';
     }).join('')||'<div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">nothing published yet — forge something first</div>';
     el.querySelectorAll('.av-gi').forEach(function(gi){ gi.onclick=function(){ onPick(gi.dataset.u, gi.textContent.trim()); }; });
   }
@@ -5900,7 +5903,7 @@ setInterval(function(){ try{
       if(!parts.length){ box.innerHTML='<div style="font-size:10px;color:#8378a8;padding:6px">this body has no named parts</div>'; return; }
       box.innerHTML=parts.slice(0,60).map(function(n){
         const off=(window.__myLook.hidden||[]).indexOf(n)>=0;
-        return '<div class="av-part" data-n="'+n.replace(/"/g,'')+'"><span class="av-eye" style="cursor:pointer;width:18px">'+(off?'◌':'👁')+'</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;color:'+(off?'#6e6288':'#c9d1d9')+'">'+n+'</span></div>';
+        return '<div class="av-part" data-n="'+n.replace(/"/g,'')+'"><span class="av-eye" title="Tap to hide or show this part" style="cursor:pointer;width:18px">'+(off?'◌':'👁')+'</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;color:'+(off?'#6e6288':'#c9d1d9')+'">'+n+'</span></div>';
       }).join('');
       box.querySelectorAll('.av-part').forEach(function(row){
         row.querySelector('.av-eye').onclick=function(){
