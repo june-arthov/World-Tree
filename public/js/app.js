@@ -8757,13 +8757,41 @@ function _avatarLoader() {
 // offset / facing. Backward-compatible: a bare number is treated as scale.
 function _avatarOpts(c) {
   c = c || {};
-  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180, hidden: Array.isArray(c.modelHidden) ? c.modelHidden : [] };
+  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180, hidden: Array.isArray(c.modelHidden) ? c.modelHidden : [], blend: (c.modelBlend && typeof c.modelBlend === 'object') ? c.modelBlend : {} };
 }
 // AV3: hide/show model parts by NODE NAME (stable across peers — GLB names, not uuids).
 function _applyAvatarHidden(root, hidden) {
   if (!root) return;
   const set = new Set(hidden || []);
   root.traverse(o => { if (o.name) o.visible = !set.has(o.name); });
+}
+// AV4: per-part layer blend mode + opacity, keyed by NODE NAME (same cross-peer law as
+// AV3). blend = { name: { b:'normal'|'add'|'multiply'|'subtract', o:0..1 } }.
+// GLB materials are often SHARED between meshes — clone before modifying so one part's
+// blend never bleeds into another (the classic shared-material trap).
+// THREE r128: NoBlending=0, NormalBlending=1, AdditiveBlending=2, SubtractiveBlending=3, MultiplyBlending=4
+const _AV_BLENDS = { normal: THREE.NormalBlending, add: THREE.AdditiveBlending, subtract: THREE.SubtractiveBlending, multiply: THREE.MultiplyBlending };
+function _applyAvatarBlend(root, blend) {
+  if (!root || !blend) return;
+  root.traverse(o => {
+    if (!o.isMesh || !o.name || !blend[o.name]) return;
+    const cfg = blend[o.name];
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const cloned = mats.map(m => {
+      if (!m) return m;
+      if (!o.userData._avOwnMat) m = m.clone();   // clone once per mesh, then reuse
+      const mode = _AV_BLENDS[cfg.b] != null ? _AV_BLENDS[cfg.b] : THREE.NormalBlending;
+      m.blending = mode;
+      const op = (typeof cfg.o === 'number') ? Math.max(0, Math.min(1, cfg.o)) : 1;
+      m.opacity = op;
+      m.transparent = (op < 1) || mode !== THREE.NormalBlending;   // additive/multiply need the transparent pass
+      m.depthWrite = !(m.transparent);           // avoid halo sorting artifacts on fx layers
+      m.needsUpdate = true;
+      return m;
+    });
+    o.material = Array.isArray(o.material) ? cloned : cloned[0];
+    o.userData._avOwnMat = true;
+  });
 }
 function _applyAvatarModel(group, root, opts) {
   if (!group || !root) return;
@@ -8786,6 +8814,7 @@ function _applyAvatarModel(group, root, opts) {
   group.add(root);
   group.userData.avatarModel = root;
   _applyAvatarHidden(root, opts.hidden);   // AV3: re-apply hidden parts (self + peers)
+  _applyAvatarBlend(root, opts.blend);      // AV4: re-apply per-part blend/opacity (self + peers)
 }
 function loadAvatarModel(group, url, opts, onDone) {
   const loader = _avatarLoader();
@@ -12825,19 +12854,42 @@ function _avStudioSectionLayers() {
   if (!parts.length) {
     rows = `<div style="padding:14px; font-size:0.72rem; color:var(--text-muted);">Load a 3D model (Model tab) to see its parts here — then show/hide each one.</div>`;
   } else {
+    const blend = (avatarConfig.modelBlend && typeof avatarConfig.modelBlend === 'object') ? avatarConfig.modelBlend : {};
     rows = parts.map(p => {
       const off = hidden.has(p.name);
-      return `<div style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; background:rgba(255,255,255,0.02);">
-        <button onclick="_avatarTogglePart(this,'${_avEsc(p.name).replace(/'/g, "\\'")}')" title="show/hide" style="border:none; background:transparent; cursor:pointer; font-size:0.95rem; width:22px;">${off ? '◌' : '👁'}</button>
+      const nq = _avEsc(p.name).replace(/'/g, "\\'");
+      const cfg = blend[p.name] || {};
+      const curB = cfg.b || 'normal';
+      const curO = (typeof cfg.o === 'number') ? cfg.o : 1;
+      const blendSel = p.isMesh ? `<select onchange="_avatarSetBlend('${nq}','b',this.value)" title="blend mode" style="background:rgba(0,0,0,0.35); color:var(--text-primary); border:1px solid var(--border-color); border-radius:4px; font-size:0.62rem; padding:2px 3px;">
+          ${['normal', 'add', 'multiply', 'subtract'].map(b => `<option value="${b}"${b === curB ? ' selected' : ''}>${b}</option>`).join('')}
+        </select>
+        <input type="range" min="0" max="1" step="0.05" value="${curO}" title="opacity" oninput="_avatarSetBlend('${nq}','o',parseFloat(this.value))" style="width:56px;">` : '';
+      return `<div style="display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; background:rgba(255,255,255,0.02);">
+        <button onclick="_avatarTogglePart(this,'${nq}')" title="show/hide" style="border:none; background:transparent; cursor:pointer; font-size:0.95rem; width:22px;">${off ? '◌' : '👁'}</button>
         <span style="font-size:0.74rem; color:${off ? 'var(--text-muted)' : 'var(--text-primary)'}; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${p.isMesh ? '▪' : '▸'} ${_avEsc(p.name)}</span>
+        ${blendSel}
       </div>`;
     }).join('');
   }
   return `<div id="avatar-sec-layers" class="avatar-sec" style="display:none;">
-    <label class="av-lbl">🗂 Parts — show / hide</label>
-    <p style="margin:0 0 10px; font-size:0.66rem; color:var(--text-muted);">Toggle parts of your avatar model. Everyone sees the change. (Layer blend modes arrive in AV4.)</p>
+    <label class="av-lbl">🗂 Layers — show/hide · blend · opacity</label>
+    <p style="margin:0 0 10px; font-size:0.66rem; color:var(--text-muted);">Per-part visibility, blend mode (base · clothing · fx) and opacity. Everyone sees the change.</p>
     <div style="display:flex; flex-direction:column; gap:3px; max-height:280px; overflow-y:auto;">${rows}</div>
   </div>`;
+}
+// AV4: set a part's blend mode or opacity live, persist to avatarConfig.modelBlend, broadcast.
+function _avatarSetBlend(name, key, val) {
+  const model = _localPlayer && _localPlayer.userData && _localPlayer.userData.avatarModel;
+  if (!model) return;
+  const blend = (avatarConfig.modelBlend && typeof avatarConfig.modelBlend === 'object') ? avatarConfig.modelBlend : {};
+  const cfg = blend[name] = blend[name] || {};
+  cfg[key] = val;
+  if ((cfg.b || 'normal') === 'normal' && (typeof cfg.o !== 'number' || cfg.o >= 1)) delete blend[name];   // default = no entry (keep config lean)
+  avatarConfig.modelBlend = blend;
+  _applyAvatarBlend(model, { [name]: cfg });   // live on myself
+  saveAvatarConfig();
+  if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
 }
 // AV3: toggle a part live on my avatar, persist to avatarConfig.modelHidden, broadcast to peers.
 function _avatarTogglePart(btn, name) {
