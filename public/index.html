@@ -909,9 +909,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
               </div>
               <div style="display: flex; gap: 8px;">
                 <input type="text" id="rooms-search-input" placeholder="Search rooms..." style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 12px; color: var(--text-primary); font-size: 0.75rem; width: 200px; outline: none;" oninput="filterRoomBrowser(this.value)">
-                <button onclick="openAvatarSettings()" class="btn btn-secondary btn-sm" style="display: flex; align-items: center; gap: 6px;" title="Customize your multiplayer avatar (name, color, GLB model)">
-                  <i data-lucide="user" style="width: 14px; height: 14px;"></i>
-                  <span>My Avatar</span>
+                <button onclick="openAvatarSettings()" class="btn btn-sm" style="display: flex; align-items: center; gap: 6px; background: rgba(209,111,255,0.12); border: 1px solid rgba(209,111,255,0.4); color: #d16fff; font-weight: 600;" title="Avatar Studio — 3D model, layers & blend, dreamball head, profile, wishes">
+                  <span>🧑‍🎨</span>
+                  <span>Avatar Studio</span>
                 </button>
                 <button onclick="openCreateRoomModal()" class="btn btn-primary btn-sm glow-btn" style="display: flex; align-items: center; gap: 6px;">
                   <i data-lucide="plus" style="width: 14px; height: 14px;"></i>
@@ -1887,6 +1887,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
           <span id="room-hud-players" style="font-size: 0.68rem; padding: 2px 8px; background: rgba(99, 102, 241, 0.2); color: var(--color-primary); border-radius: 10px;">1 player</span>
         </div>
         <!-- Chat/Users/Leave moved to floating room-hud-bar.js (was duplicated here) -->
+        <button onclick="openAvatarSettings()" title="Avatar Studio — model, layers, dreamball head, profile, wishes" style="pointer-events:auto; background:rgba(209,111,255,0.12); border:1px solid rgba(209,111,255,0.35); color:#d16fff; border-radius:4px; padding:4px 10px; font-size:0.72rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:4px;">🧑‍🎨 AVATAR</button>
         <button onclick="toggleRoomToolsPanel()" style="pointer-events:auto; background:rgba(100,150,200,0.08); border:1px solid rgba(100,150,200,0.2); color:#88aacc; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">TOOLS</button>
         <button onclick="toggleEnviroPanel()" style="pointer-events:auto; background:rgba(80,180,120,0.08); border:1px solid rgba(80,180,120,0.2); color:#55bb77; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">ENVIRO</button>
         <button onclick="SplatTools.toggle()" style="pointer-events:auto; background:rgba(68,221,255,0.08); border:1px solid rgba(68,221,255,0.2); color:#44ddff; border-radius:4px; padding:4px 10px; font-size:0.72rem; cursor:pointer; display:flex; align-items:center; gap:4px;">SPLAT</button>
