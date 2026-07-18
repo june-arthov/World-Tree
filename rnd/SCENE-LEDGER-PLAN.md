@@ -160,6 +160,29 @@ stored in room `meta.json` and reconciled with the System-B `scenes.json` record
 - Warn+accept only (no hard reject) per owner decision; revisit only if clobbers prove costly.
 - Every phase: `./safe-restart.sh` for server changes, `/archimedes` before commit, verify live.
 
+## Actor classification — HUMAN users vs AI BUILDERS (master, 2026-07-18)
+
+The clash model has to know **who** is editing, not just when. Two actor classes with different rights:
+
+- **Human user** — a person tuning in. Subject to the full warn-on-stale flow.
+- **AI builder** — an agent (e.g. **Fable** on master's desktop building the ship-systems / NAVIGATORSTATIONS
+  framework) that produces a whole coherent upgrade. **AI builders get FULL PERMISSION** and must be
+  allowed to **finish their build uninterrupted** — their in-progress edits are a single deliberate pass,
+  not a per-object clash. Treating an agent's build as a human "stale-copy clobber" and reverting it is a
+  bug (this happened once: Fable's on-disk forge WIP was mistaken for a clobber and git-checked-out —
+  recovered from `attic/`). Provenance already declares `provenance:['upload','forge','world-api','skill-cast',
+  'agent','human']` in treelens — surface `agent` vs `human` as a first-class **actorType** on every edit.
+
+Design consequences:
+- Every write/record stamps `actorType` (human | agent) alongside the actor id. `_by` extends to `{id,type}`.
+- A scene/scape can enter an **`agent-building` lock state** (lifecycle): while an AI builder holds it,
+  the ledger records the pass as one unit and **suppresses cross-editor warnings against the agent** —
+  others WAIT (or work in a copy) until the build lands and the agent releases. This is the source-file
+  clobber (FORGE-RULES) and the runtime clash unified: *let the builder finish, then reconcile.*
+- On reconciliation after an agent build, the ledger's checkpoints + provenance make it clear what the
+  agent changed vs. what humans had — so fitting later work (e.g. SL-P1 client wiring into forge) happens
+  **on top of** the finished build, never mid-flight.
+
 ## Open questions for master (before P2+)
 - Team assignment source: reuse wt1 ids / handles from the identity join-table (bd `981`), or a simple
   owner+invite list for now?

@@ -289,7 +289,7 @@ module.exports = function handleConnection(ws, req, ctx) {
           roomPlayers[slug].push({ id: ws._id, name: rjName, avatar: rjAvatar });
         }
         const peers = (roomPlayers[slug] || []).filter(p => p.id !== ws._id);
-        ws.send(JSON.stringify({ type: 'room-rejoined', slug, room, players: peers, yourId: ws._id }));
+        ws.send(JSON.stringify({ type: 'room-rejoined', slug, room, players: peers, yourId: ws._id, gen: _kinded.gen(ROOMS_DIR, slug) }));   // SL-P1: refresh baseGen on reconnect
         // Re-announce as a full player-join so peers (who saw player-leave on our
         // disconnect) re-create our avatar. player-rejoin alone is a no-op client-side.
         broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
@@ -322,7 +322,7 @@ module.exports = function handleConnection(ws, req, ctx) {
         // Scene is NOT embedded — clients fetch GET /api/rooms/:slug/scene (streamed).
         // Scenes run 60-150MB (base64 textures); readFileSync+JSON.parse here blocked
         // the whole event loop for seconds on every join and tripled heap usage.
-        ws.send(JSON.stringify({ type: 'room-joined', room: { ...room, password: undefined }, scene: null, players: roomPlayers[slug].filter(p => p.id !== ws._id), yourId: ws._id }));
+        ws.send(JSON.stringify({ type: 'room-joined', room: { ...room, password: undefined }, scene: null, players: roomPlayers[slug].filter(p => p.id !== ws._id), yourId: ws._id, gen: _kinded.gen(ROOMS_DIR, slug) }));   // SL-P1: joiner's initial baseGen
         broadcastToRoom(slug, { type: 'player-join', player: ws._playerData }, ws);
         if (ctx.onRoomJoin) { try { ctx.onRoomJoin(slug, ws._playerData); } catch (e) { /* Percy must never break a join */ } }
         // SF3: replay persisted kinded objects (wishes/nodes/media/lights) to the joiner only,
@@ -410,8 +410,18 @@ module.exports = function handleConnection(ws, req, ctx) {
         try { _persistLiveObject(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, uuid, od); } catch (e) { /* non-fatal */ }
         // SF3: the farmforge scapes use add/update/remove keyed by od.id+kind (no uuid) —
         // record those in the kinded store so wishes/nodes/media/lights survive reload.
-        try { _kinded.record(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, od); } catch (e) { /* non-fatal */ }
-        broadcastToRoom(ws._roomSlug, { type: 'room-object-sync', action: data.action, objectData: od, seq, playerId: ws._id }, ws);
+        // SL-P1: pass the author's baseGen + actor so a stale write (author on an OLD version) is
+        // detected. Policy = WARN + ACCEPT: the write still lands; we flag it and log provenance.
+        let _kres = null;
+        try { _kres = _kinded.record(ROOMS_DIR, saveJsonAtomic, ws._roomSlug, data.action, od, { baseGen: Number(data.baseGen), actor: ws._id }); } catch (e) { /* non-fatal */ }
+        const _gen = (_kres && _kres.gen) || _kinded.gen(ROOMS_DIR, ws._roomSlug);
+        // echo carries the fresh generation so every peer advances its baseGen (convergence).
+        broadcastToRoom(ws._roomSlug, { type: 'room-object-sync', action: data.action, objectData: od, seq, playerId: ws._id, gen: _gen }, ws);
+        // SL-P1 WARN: the stale write LANDED, but someone else had changed this object since the
+        // author's base — tell the room (author + peers) and log it to events.jsonl for provenance.
+        if (_kres && _kres.stale) {
+          broadcastToRoom(ws._roomSlug, { type: 'scene-stale-write', objId: (od && od.id) || uuid || null, actor: ws._id, actorName: (ws._playerData && ws._playerData.name) || null, baseGen: Number(data.baseGen) || 0, gen: _gen, prevBy: _kres.stale.prevBy, prevGen: _kres.stale.prevGen });
+        }
       }
 
       // Dream Balls Keystone-3: authoritative single-owner item transfer (the "High Potential").

@@ -123,7 +123,7 @@ module.exports = function mount(app, ctx) {
       if (verb === 'scene.spawn' || verb === 'scene.update') {
         const action = verb === 'scene.spawn' ? 'add' : 'update';
         const od = params.object;
-        const applied = _kinded.record(ROOMS_DIR, saveJsonAtomic, slug, action, od);
+        const applied = _kinded.record(ROOMS_DIR, saveJsonAtomic, slug, action, od).changed;
         if (!applied && action === 'update') return res.status(409).json({ error: 'update refused (untracked or tombstoned id — the never-resurrect law)' });
         broadcastToRoom(slug, { type: 'room-object-sync', action, objectData: od, seq: Date.now(), playerId: 'world-api:' + by });
       } else if (verb === 'scene.remove') {
@@ -149,7 +149,7 @@ module.exports = function mount(app, ctx) {
           const sp = step.params;
           if (step.verb === 'scene.spawn' || step.verb === 'scene.update') {
             const action = step.verb === 'scene.spawn' ? 'add' : 'update';
-            const ap = _kinded.record(ROOMS_DIR, saveJsonAtomic, sp.room, action, sp.object);
+            const ap = _kinded.record(ROOMS_DIR, saveJsonAtomic, sp.room, action, sp.object).changed;
             if (ap) broadcastToRoom(sp.room, { type: 'room-object-sync', action, objectData: sp.object, seq: Date.now(), playerId: 'skill:' + params.name });
             results.push({ ok: !!ap, verb: step.verb, id: sp.object.id });
           } else if (step.verb === 'scene.remove') {

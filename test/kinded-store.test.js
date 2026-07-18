@@ -103,3 +103,81 @@ test('CA5: double-remove is a no-op', () => {
   ks.apply(m, 'remove', { id: 'w9' });
   assert.strictEqual(ks.apply(m, 'remove', { id: 'w9' }), false);
 });
+
+// ── SL-P1: durable generation + WARN-on-stale (rnd/SCENE-LEDGER-PLAN.md) ──
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+function tmpRoom(slug, seed) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kinded-'));
+  fs.mkdirSync(path.join(dir, slug), { recursive: true });
+  if (seed) fs.writeFileSync(path.join(dir, slug, 'kinded-objects.json'), JSON.stringify(seed));
+  return dir;
+}
+const noSave = () => {};   // debounced save is a 1.5s timer; tests don't wait on it
+
+test('SL-P1: record returns {changed,gen,stale} and bumps generation', () => {
+  const slug = 'sl-gen-' + Math.random().toString(36).slice(2);
+  const dir = tmpRoom(slug);
+  assert.strictEqual(ks.gen(dir, slug), 0, 'fresh room starts at gen 0');
+  const r1 = ks.record(dir, noSave, slug, 'add', { id: 'a', kind: 'forgeobj' }, { actor: 'A', baseGen: 0 });
+  assert.strictEqual(r1.changed, true);
+  assert.strictEqual(r1.gen, 1, 'first write is gen 1');
+  assert.strictEqual(r1.stale, null);
+  const r2 = ks.record(dir, noSave, slug, 'update', { id: 'a', kind: 'forgeobj' }, { actor: 'A', baseGen: 1 });
+  assert.strictEqual(r2.gen, 2, 'generation monotonic');
+  assert.strictEqual(ks.gen(dir, slug), 2);
+});
+
+test('SL-P1: durable generation survives a "restart" (seeded from persisted max _s)', () => {
+  const slug = 'sl-durable';
+  // simulate a room persisted from a PRIOR process run: records already stamped _s up to 7
+  const dir = tmpRoom(slug, { a: { id: 'a', kind: 'forgeobj', _s: 5, _by: 'A' }, b: { id: 'b', kind: 'forgeobj', _s: 7, _by: 'B' } });
+  assert.strictEqual(ks.gen(dir, slug), 7, 'gen continues from persisted max _s — not reset to 0');
+  const r = ks.record(dir, noSave, slug, 'update', { id: 'a', kind: 'forgeobj' }, { actor: 'A', baseGen: 7 });
+  assert.strictEqual(r.gen, 8, 'next write continues the sequence past restart');
+});
+
+test('SL-P1: WARN — a stale write onto another actor\'s newer change is flagged (but still lands)', () => {
+  const slug = 'sl-stale';
+  // b last changed at gen 7 by actor B; actor A writes with a stale baseGen of 3
+  const dir = tmpRoom(slug, { b: { id: 'b', kind: 'forgeobj', _s: 7, _by: 'B' } });
+  const r = ks.record(dir, noSave, slug, 'update', { id: 'b', kind: 'forgeobj', color: '#f00' }, { actor: 'A', baseGen: 3 });
+  assert.strictEqual(r.changed, true, 'WARN+ACCEPT: the write still lands');
+  assert.ok(r.stale, 'stale flagged');
+  assert.strictEqual(r.stale.prevBy, 'B');
+  assert.strictEqual(r.stale.prevGen, 7);
+});
+
+test('SL-P1: NO warn when the author is current (baseGen >= object gen)', () => {
+  const slug = 'sl-fresh';
+  const dir = tmpRoom(slug, { b: { id: 'b', kind: 'forgeobj', _s: 7, _by: 'B' } });
+  const r = ks.record(dir, noSave, slug, 'update', { id: 'b', kind: 'forgeobj' }, { actor: 'A', baseGen: 7 });
+  assert.strictEqual(r.stale, null, 'up-to-date edit is not a clash');
+});
+
+test('SL-P1: NO warn for same-actor churn (author bumped gen with an earlier write)', () => {
+  const slug = 'sl-self';
+  const dir = tmpRoom(slug, { b: { id: 'b', kind: 'forgeobj', _s: 7, _by: 'A' } });
+  const r = ks.record(dir, noSave, slug, 'update', { id: 'b', kind: 'forgeobj' }, { actor: 'A', baseGen: 3 });
+  assert.strictEqual(r.stale, null, 'editing your own recently-changed object is not a clash');
+});
+
+test('SL-P1: no baseGen (non-participating client) never warns — graceful', () => {
+  const slug = 'sl-nobase';
+  const dir = tmpRoom(slug, { b: { id: 'b', kind: 'forgeobj', _s: 7, _by: 'B' } });
+  const r = ks.record(dir, noSave, slug, 'update', { id: 'b', kind: 'forgeobj' }, { actor: 'A' });   // no baseGen
+  assert.strictEqual(r.stale, null);
+  assert.strictEqual(r.changed, true);
+});
+
+test('SL-P1: a rejected write (tombstoned update) does not consume a generation', () => {
+  const slug = 'sl-reject-' + Math.random().toString(36).slice(2);
+  const dir = tmpRoom(slug);
+  ks.record(dir, noSave, slug, 'add', { id: 'x', kind: 'forgeobj' }, { actor: 'A', baseGen: 0 });   // gen 1
+  ks.record(dir, noSave, slug, 'remove', { id: 'x', kind: 'forgeobj' }, { actor: 'A', baseGen: 1 }); // gen 2, tombstone
+  const before = ks.gen(dir, slug);
+  const r = ks.record(dir, noSave, slug, 'update', { id: 'x', kind: 'forgeobj' }, { actor: 'A', baseGen: 2 }); // never-resurrect → dropped
+  assert.strictEqual(r.changed, false);
+  assert.strictEqual(ks.gen(dir, slug), before, 'dropped write did not advance the generation');
+});
