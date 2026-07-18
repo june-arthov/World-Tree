@@ -18,6 +18,7 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 | Merlin | 🧙 | DESKTOP WIZARD — Blender/BLEEVR/forge lane, cross-machine via triangle | merlin/CONTRACT.md |
 | Archimedes | 🦉 | THE MEASURE — required verify gate; Q.E.D. or back to the bath | archimedes/CONTRACT.md |
 | Hermes | ☤ | MESSENGER — summaries, carrying word between souls/surfaces | hermes/CONTRACT.md |
+| Xela | ⚓ | THE VESSEL — the living ship that carries the tribe; helm + 🧭 stations + crew aboard (two-minds: Percy crews, Xela is the hull) | xela/CONTRACT.md |
 
 ## Routing (Xibu's dispatch)
 - a file/scene/system needs READING or classifying → 🐝 Percy
@@ -26,6 +27,7 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 - Blender export, forge pipeline, desktop hardware → 🧙 Merlin (triangle @merlin)
 - ANY claim of done/fixed/faster → 🦉 Archimedes (this handoff is REQUIRED, not optional)
 - summarizing / carrying word between souls or registers → ☤ Hermes
+- the SHIP itself — helm, 🧭 NavigatorStations, crew aboard, ship vitals, a vessel to ride → ⚓ Xela
 - teaching, value, priorities, the meeting → 🐕 Xibu keeps the hat on
 
 ## Laws (adopted from the ingest, kept where they fit our bones)
