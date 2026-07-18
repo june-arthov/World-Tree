@@ -7782,7 +7782,7 @@ function onRemotePlayerJoin(player) {
 
   // AV0 (avatar x10): render this peer's real GLB/VRM model if they set one.
   // Live changes arrive as 'remote-avatar-changed' → respawn → this runs again.
-  if (config.modelUrl) loadAvatarModel(avatarGroup, config.modelUrl, _avatarOpts(config));
+  _applyAvatarLook(avatarGroup, config);   // AV0 model + AV5 head
 
   // VR rig: head + two hands, world-space, shown only when this peer is in VR.
   const _rigColor = new THREE.Color(bodyColor);
@@ -8757,7 +8757,41 @@ function _avatarLoader() {
 // offset / facing. Backward-compatible: a bare number is treated as scale.
 function _avatarOpts(c) {
   c = c || {};
-  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180, hidden: Array.isArray(c.modelHidden) ? c.modelHidden : [], blend: (c.modelBlend && typeof c.modelBlend === 'object') ? c.modelBlend : {} };
+  return { scale: c.modelScale || 1, offsetY: c.modelOffsetY || 0, rotY: (c.modelRotY || 0) * Math.PI / 180, hidden: Array.isArray(c.modelHidden) ? c.modelHidden : [], blend: (c.modelBlend && typeof c.modelBlend === 'object') ? c.modelBlend : {}, headUrl: c.headUrl || null, headScale: c.headScale || 1 };
+}
+// AV5: dreamball-as-head. No skeleton needed — a HEAD SOCKET (plain Group) rides the
+// avatar group at head height; the dreamball/GLB loads into it normalized to head size.
+// Works on the light-orb AND on a custom model; peers get it via the same opts path.
+function _applyAvatarHead(group, opts) {
+  if (!group) return;
+  opts = opts || {};
+  const old = group.userData.headSocket;
+  if (old) { group.remove(old); group.userData.headSocket = null; }
+  if (!opts.headUrl) return;
+  const loader = _avatarLoader();
+  if (!loader) return;
+  const socket = new THREE.Group();
+  socket.name = 'HeadSocket';
+  // Head height: custom model is normalized to 1.7m*scale centered on the group origin
+  // (top ≈ +0.85*scale + ground offset) → head sits just below the top. Orb: above the core.
+  socket.position.y = group.userData.avatarModel ? (0.78 * (opts.scale || 1) + (opts.offsetY || 0)) : 0.45;
+  group.add(socket);
+  group.userData.headSocket = socket;
+  loader.load(opts.headUrl, (gltf) => {
+    try {
+      if (group.userData.headSocket !== socket) return;   // superseded by a newer head while loading
+      const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+      if (!root) return;
+      const box = new THREE.Box3().setFromObject(root);
+      const size = box.getSize(new THREE.Vector3());
+      const ctr = box.getCenter(new THREE.Vector3());
+      const d = Math.max(size.x, size.y, size.z) || 1;
+      const s = (0.38 * (opts.headScale || 1)) / d;   // ~head-sized, whatever the source scale
+      root.scale.setScalar(s);
+      root.position.set(-ctr.x * s, -ctr.y * s, -ctr.z * s);
+      socket.add(root);
+    } catch (e) { console.warn('[avatar] head apply failed:', e && e.message); }
+  }, undefined, (err) => { console.warn('[avatar] head load failed:', opts.headUrl, err && err.message); });
 }
 // AV3: hide/show model parts by NODE NAME (stable across peers — GLB names, not uuids).
 function _applyAvatarHidden(root, hidden) {
@@ -8834,12 +8868,20 @@ function loadAvatarModel(group, url, opts, onDone) {
   }, undefined, (err) => { console.warn('[avatar] model load failed:', url, err && err.message); if (onDone) onDone(false); });
 }
 
+// AV5: apply a full avatar look (model then head — head socket height depends on the
+// mounted model, so it applies in the model's onDone; orb-only heads apply directly).
+function _applyAvatarLook(group, config) {
+  const opts = _avatarOpts(config);
+  if (config && config.modelUrl) loadAvatarModel(group, config.modelUrl, opts, () => _applyAvatarHead(group, opts));
+  else _applyAvatarHead(group, opts);
+}
+
 function _buildLocalPlayerMesh() {
   const group = _buildLightOrbAvatar(avatarConfig.bodyColor || '#a78bfa', { intensity: 1.8, withTrail: true });
   group.name = 'LocalPlayer';
   group.userData.isLocalPlayer = true;
   // AV0: render my own custom model if set (else the orb stays)
-  if (avatarConfig.modelUrl) loadAvatarModel(group, avatarConfig.modelUrl, _avatarOpts(avatarConfig));
+  _applyAvatarLook(group, avatarConfig);   // AV0 model + AV5 head
   return group;
 }
 
@@ -8851,8 +8893,11 @@ function rebuildLocalPlayerModel() {
   // if a model is already mounted, drop it; ensure orb visuals exist to fall back to
   if (g.userData.avatarModel) { g.remove(g.userData.avatarModel); g.userData.avatarModel = null; }
   if (avatarConfig.modelUrl) {
-    loadAvatarModel(g, avatarConfig.modelUrl, _avatarOpts(avatarConfig));
-  } else if (!g.userData.coreMesh) {
+    loadAvatarModel(g, avatarConfig.modelUrl, _avatarOpts(avatarConfig), () => _applyAvatarHead(g, _avatarOpts(avatarConfig)));
+    return;
+  }
+  _applyAvatarHead(g, _avatarOpts(avatarConfig));   // AV5: head on the orb (or clear it)
+  if (!g.userData.coreMesh) {
     // rebuild the orb (model was cleared) — cheapest path is a fresh orb group's meshes
     const fresh = _buildLightOrbAvatar(avatarConfig.bodyColor || '#a78bfa', { intensity: 1.8 });
     ['coreMesh', 'haloMesh', 'auraMesh'].forEach(k => { const m = fresh.userData[k]; if (m) { g.add(m); g.userData[k] = m; } });
@@ -12833,11 +12878,53 @@ function _avStudioSectionModel(c) {
 }
 function _avStudioSectionHead(c) {
   return `<div id="avatar-sec-head" class="avatar-sec" style="display:none;">
-    <label class="av-lbl">🎭 Head</label>
-    <div style="background:rgba(167,139,250,0.06); border:1px dashed rgba(167,139,250,0.3); padding:16px; border-radius:8px; font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
-      Load a <b style="color:var(--text-primary);">Dreamball</b> or GLB as your avatar's head — attached to the head socket.
-      <br><span style="opacity:0.8;">Arriving in the next phase (AV5). The head node is ready.</span>
-    </div></div>`;
+    <label class="av-lbl">🎭 Head — wear a Dreamball</label>
+    <p style="margin:0 0 10px; font-size:0.66rem; color:var(--text-muted);">Pick a published dreamball (or any scene) to wear as your head. Everyone sees it.</p>
+    <div id="avatar-head-status" style="font-size:0.7rem; margin-bottom:8px; color:${c.headUrl ? '#10b981' : 'var(--text-muted)'};">
+      ${c.headUrl ? '✓ Wearing: ' + _avEsc(String(c.headUrl).split('/').filter(Boolean).slice(-2)[0] || c.headUrl) : 'No head attached'}
+      ${c.headUrl ? ' <button onclick="_avatarSetHead(null)" class="btn btn-secondary btn-sm" style="font-size:0.62rem; padding:2px 8px; margin-left:6px;">Clear</button>' : ''}
+    </div>
+    <div>
+      <label class="av-lbl">Head Size <span id="avatar-headscale-val" style="color:#a78bfa; font-family:var(--font-mono); margin-left:6px;">${(c.headScale||1).toFixed(2)}×</span></label>
+      <input id="avatar-headscale-input" type="range" min="0.3" max="3" step="0.05" value="${c.headScale||1}" style="width:100%;" oninput="document.getElementById('avatar-headscale-val').textContent=parseFloat(this.value).toFixed(2)+'×'" onchange="_avatarSetHeadScale(parseFloat(this.value))">
+    </div>
+    <div id="avatar-head-gallery" style="display:flex; flex-direction:column; gap:3px; max-height:220px; overflow-y:auto; margin-top:10px;">
+      <div style="font-size:0.7rem; color:var(--text-muted); padding:8px;">Loading dreamballs…</div>
+    </div>
+  </div>`;
+}
+// AV5: fill the head gallery from the published scenes (dreamballs first).
+function _avatarLoadHeadGallery() {
+  const box = document.getElementById('avatar-head-gallery');
+  if (!box) return;
+  fetch('/api/forge/scenes').then(r => r.json()).then(j => {
+    const scenes = (j.scenes || j || []).filter(s => s && (s.glb_url || s.id));
+    scenes.sort((a, b) => (b.dreamball_id ? 1 : 0) - (a.dreamball_id ? 1 : 0));
+    if (!scenes.length) { box.innerHTML = '<div style="font-size:0.7rem; color:var(--text-muted); padding:8px;">No published scenes yet — forge one first.</div>'; return; }
+    box.innerHTML = scenes.slice(0, 40).map(s => {
+      const url = _avEsc(s.glb_url || ('/scenes/' + s.id + '/scene.glb')).replace(/'/g, '');
+      return `<button onclick="_avatarSetHead('${url}')" style="display:flex; align-items:center; gap:8px; text-align:left; padding:7px 10px; border-radius:6px; border:1px solid var(--border-color); background:rgba(255,255,255,0.02); color:var(--text-primary); font-size:0.72rem; cursor:pointer;">
+        <span>${s.dreamball_id ? '🔮' : '📦'}</span><span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_avEsc(s.name || s.id)}</span>
+        ${s.dreamball_id ? '<span style="font-size:0.58rem; color:#a78bfa;">dreamball</span>' : ''}
+      </button>`;
+    }).join('');
+  }).catch(() => { box.innerHTML = '<div style="font-size:0.7rem; color:var(--text-muted); padding:8px;">Could not load the gallery.</div>'; });
+}
+// AV5: set/clear the head live, persist, broadcast.
+function _avatarSetHead(url) {
+  avatarConfig.headUrl = url || null;
+  saveAvatarConfig();
+  if (_localPlayer) _applyAvatarHead(_localPlayer, _avatarOpts(avatarConfig));
+  const st = document.getElementById('avatar-head-status');
+  if (st) { st.style.color = url ? '#10b981' : 'var(--text-muted)'; st.innerHTML = url ? ('✓ Wearing: ' + _avEsc(String(url).split('/').filter(Boolean).slice(-2)[0] || url) + ' <button onclick="_avatarSetHead(null)" class="btn btn-secondary btn-sm" style="font-size:0.62rem; padding:2px 8px; margin-left:6px;">Clear</button>') : 'No head attached'; }
+  showNotification(url ? 'Head attached 🔮' : 'Head removed', url ? 'Your dreamball head is on — everyone sees it.' : 'Back to your regular head.');
+  if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
+}
+function _avatarSetHeadScale(v) {
+  avatarConfig.headScale = v || 1;
+  saveAvatarConfig();
+  if (_localPlayer) _applyAvatarHead(_localPlayer, _avatarOpts(avatarConfig));
+  if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
 }
 // AV3: list the loaded avatar model's named parts (deduped) with their hidden state.
 function _avatarModelParts() {
@@ -12988,6 +13075,7 @@ function openAvatarSettings() {
   `;
   document.body.appendChild(modal);
   if (typeof lucide !== 'undefined') lucide.createIcons();
+  _avatarLoadHeadGallery();   // AV5: fill the dreamball head picker
 }
 
 function saveAvatarSettings() {
