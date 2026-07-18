@@ -4654,6 +4654,23 @@ window.__pilotState=()=>({on:__pilot.on, ship:__pilot.ship&&__pilot.ship.name, p
 // and 'telemetry' — the ship's own vitals rendered as an animated sci-fi terminal. Godot's law:
 // rich domain behaviors out of the box, not bare plumbing.
 window.__stations={list:[]};
+function _feedStr(f){ return f.kind + (f.src?(':'+f.src):''); }
+function _stationKey(){ try{ if(typeof sceneId!=='undefined'&&sceneId) return sceneId; }catch(_){}
+  try{ if(typeof SCAPE!=='undefined'&&SCAPE) return 'world-'+SCAPE; }catch(_){} return 'world-main'; }
+function _stationPersist(obj, feed){ try{
+  fetch('/api/forge/stations/'+encodeURIComponent(_stationKey()),{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({[obj.name||'unnamed']:_feedStr(feed)})}).catch(()=>{});
+}catch(_){} }
+window._stationRecall=function(){ try{
+  fetch('/api/forge/stations/'+encodeURIComponent(_stationKey()),{cache:'no-store'}).then(r=>r.json()).then(reg=>{
+    let n=0; const names=Object.keys(reg||{}); if(!names.length) return;
+    try{ if(reg['__wires']){ window.__wires=JSON.parse(reg['__wires'])||[]; } }catch(_){}
+    editRoot.traverse(o=>{ if(!o.isMesh||o.userData.station) return;
+      const f=reg[o.name]; if(f){ if(stationApply(o,_parseFeed(f)))n++; } });
+    if(n) toast('🧭 the ship remembered — '+n+' station'+(n>1?'s':'')+' rewired themselves');
+  }).catch(()=>{});
+}catch(_){} };
+setTimeout(()=>_stationRecall(), 8000); setTimeout(()=>_stationRecall(), 22000);
 function _parseFeed(s){ s=String(s||'').trim(); const i=s.indexOf(':');
   if(i<0) return {kind:(s==='helm'?'helm':(s||'telemetry'))};
   const kind=s.slice(0,i), src=s.slice(i+1);
@@ -4688,6 +4705,9 @@ function _telemetryCanvas(obj){
     rows.forEach((r,i)=>{ const y=76+i*30;
       x.fillStyle='#4a7a8a'; x.fillText(r[0], 22, y);
       x.fillStyle=r[2]; x.fillText(String(r[1]).slice(0,26), 220, y); });
+    // ⚓ the ship speaks through her own glass
+    try{ const say=(window.__ship&&__ship.lastSay)||'';
+      if(say){ x.fillStyle='#ffd77e'; x.font='italic 12px monospace'; x.fillText(('⚓ '+say).slice(0,58), 22, 276); } }catch(_){}
     // sweeping radar blip + blinking cursor — alive, not a poster
     x.strokeStyle='rgba(88,230,255,.5)'; x.beginPath(); x.arc(452,240,26,0,Math.PI*2); x.stroke();
     x.beginPath(); x.moveTo(452,240); x.lineTo(452+24*Math.cos(t*1.6),240+24*Math.sin(t*1.6)); x.stroke();
@@ -4707,7 +4727,7 @@ window.stationApply=function(obj, feed){
     try{ if(mesh.material&&mesh.material.emissive){ mesh.material=mesh.material.clone(); mesh.material.emissive.setHex(0x58e6ff); mesh.material.emissiveIntensity=0.5; } }catch(_){}
     (obj.userData=obj.userData||{}).station={role:'button', feed};
     __stations.list.push({obj, mesh, feed});
-    toast('🔘 button armed — action: '+(feed.src||'flash'));
+    toast('🔘 button armed — action: '+(feed.src||'flash')); _stationPersist(obj, feed);
     try{ MP.update(obj); }catch(_){}
     return true;
   }
@@ -4715,7 +4735,7 @@ window.stationApply=function(obj, feed){
     try{ if(mesh.material&&mesh.material.emissive){ mesh.material=mesh.material.clone(); mesh.material.emissive.setHex(0xd29922); mesh.material.emissiveIntensity=0.55; } }catch(_){}
     (obj.userData=obj.userData||{}).station={role:'helm', feed:{kind:'helm'}};
     __stations.list.push({obj, mesh, feed});
-    toast('🕹 helm station consecrated — select it and press P to fly the vessel');
+    toast('🕹 helm station consecrated — select it and press P to fly the vessel'); _stationPersist(obj, feed);
     try{ MP.update(obj); }catch(_){}
     return true;
   }
@@ -4734,7 +4754,7 @@ window.stationApply=function(obj, feed){
   if(old&&old.dispose&&!old.isForgeProcedural)try{old.dispose();}catch(_){}
   (obj.userData=obj.userData||{}).station={role:'screen', feed};
   __stations.list.push({obj, mesh, feed});
-  toast('🧭 station online — '+feed.kind+' feed');
+  toast('🧭 station online — '+feed.kind+' feed'); _stationPersist(obj, feed);
   try{ MP.update(obj); }catch(_){}
   return true;
 };
@@ -4750,18 +4770,349 @@ window.stationAutoWire=function(){ // screens wake as telemetry; podiums/helms c
 setInterval(()=>{ try{ const s=(typeof selected!=='undefined')&&selected; if(!s || s===window.__lastHelmHint) return;
   let helm=null; for(let p=s;p&&p!==editRoot;p=p.parent){ if(p.userData&&p.userData.station&&p.userData.station.role==='helm'){ helm=p; break; } }
   if(helm){ window.__lastHelmHint=s; toast('🕹 the helm — press P · WASD fly · R/F rise · Q/E yaw'); } }catch(_){} }, 700);
+// ═══ ⚓ N3 — THE SHIP WAKES ═══════════════════════════════════════════════════════════════
+// The vessel IS the agent (two-minds doctrine). Research-spec'd mind: FOUR situation models
+// (NAP human-AI teaming) — world, task, crew, self — with confidence-tagged speech. She speaks
+// rarely (alert doctrine: trim before voice), through browser TTS + her own telemetry screens.
+window.__ship={
+  name:(new URLSearchParams(location.search).get('scene')?'':'')||'XELA',
+  world:{pos:null, dreamfield:navigator.onLine},                       // model 1 — where she is
+  task:{missions:[], helm:{engaged:false,by:null}},                    // model 2 — what's underway
+  crew:{count:1, roster:{}},                                           // model 3 — who's aboard
+  self:{confidence:0.9, limits:['no GPS anchor yet','mind is rule-based v1'], woke:Date.now()},  // model 4 — honest self
+  lastSay:'', log:[]
+};
+function shipSay(text, conf){
+  const S=window.__ship; S.lastSay=text; S.log.push([Date.now(),text]); if(S.log.length>40)S.log.shift();
+  toast('⚓ '+S.name+': '+text);
+  try{ const u=new SpeechSynthesisUtterance(text); u.rate=0.95; u.pitch=0.7; u.volume=0.85;
+    const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/female|zira|samantha|serena/i.test(v.name))||vs[0];
+    if(v)u.voice=v; speechSynthesis.speak(u); }catch(_){}
+}
+window.shipReport=function(){
+  const S=window.__ship; let meshes=0; try{ editRoot.traverse(o=>{ if(o.isMesh)meshes++; }); }catch(_){}
+  const st=(window.__stations&&__stations.list.length)||0;
+  const conf=Math.round(S.self.confidence*100);
+  const r=S.name+' reporting. '+S.crew.count+' crew aboard. '+meshes+' structures, '+st+' stations live. Helm '
+    +(S.task.helm.engaged?'engaged':'standing by')+'. Dreamfield link '+(navigator.onLine?'synced':'adrift')
+    +'. Confidence '+conf+' percent.';
+  shipSay(r, S.self.confidence); return r;
+};
+
+// ⚓ N3c — HER HANDS: she may end a reply with [DO:...] tags; the body executes, speech stays clean.
+
+// 🐝 PERCY TASK QUEUE — two-minds doctrine in motion: the SHIP decides, PERCY acts at object
+// scale. She flies to the named thing (gentle glide), inspects it with real sensors (tris,
+// materials, station state), and reports in her own voice. Queue is FIFO; she finishes one
+// errand before the next.
+window.__percyQ=[];
+function _percyFind(){ let p=null; editRoot.parent&&editRoot.parent.traverse?editRoot.parent.traverse(o=>{ if(!p&&/percy/i.test(o.name||''))p=o; }):null;
+  if(!p) try{ scene.traverse(o=>{ if(!p&&/percy/i.test(o.name||''))p=o; }); }catch(_){}
+  return p; }
+function _percySay(text){ toast('🐝 Percy: '+text);
+  try{ const u=new SpeechSynthesisUtterance(text); u.rate=1.12; u.pitch=1.5; u.volume=0.8; speechSynthesis.speak(u); }catch(_){} }
+window._percyTask=function(task){
+  __percyQ.push(String(task||'').slice(0,120));
+  if(__percyQ.length===1) _percyNext();
+  else _percySay('On it — after this one. '+__percyQ.length+' errands queued.');
+};
+function _percyNext(){
+  const task=__percyQ[0]; if(!task) return;
+  const percy=_percyFind();
+  // find the target: best fuzzy word-match among object names
+  const words=task.toLowerCase().split(/[^a-z0-9_]+/).filter(w=>w.length>2);
+  let best=null, bestScore=0;
+  editRoot.traverse(o=>{ if(!o.name) return; const nm=o.name.toLowerCase();
+    let s=0; words.forEach(w=>{ if(nm.includes(w)) s+=w.length; });
+    if(s>bestScore){ bestScore=s; best=o; } });
+  _percySay(best?('Buzzing over to '+best.name+'…'):'Hmm, nothing matches that — doing a general sweep.');
+  const finish=()=>{
+    let report;
+    if(best){
+      let tris=0, mats=new Set();
+      best.traverse?best.traverse(o=>{ if(o.isMesh){ tris+=((o.geometry.index?o.geometry.index.count:o.geometry.attributes.position&&o.geometry.attributes.position.count)||0)/3|0;
+        const mm=Array.isArray(o.material)?o.material:[o.material]; mm.forEach(m=>m&&mats.add(m.name||m.type)); } }):0;
+      const st=best.userData&&best.userData.station;
+      report=best.name+': '+(tris|0)+' triangles, '+mats.size+' material'+(mats.size!==1?'s':'')
+        +(st?(', station '+st.role+' — live'):', no station wired')+'. Looks '+(tris>20000?'heavy but healthy':'ship-shape')+'.';
+    } else {
+      let meshes=0; editRoot.traverse(o=>{ if(o.isMesh)meshes++; });
+      report='sweep done — '+meshes+' meshes standing, no anomalies I can smell.';
+    }
+    _percySay(report);
+    try{ if(window.__ship){ __ship.lastSay='Percy reports: '+report.slice(0,44); } }catch(_){}
+    __percyQ.shift(); if(__percyQ.length) setTimeout(_percyNext, 1200);
+  };
+  // the flight — glide her near the target if both bodies exist
+  if(percy && best){
+    try{
+      const from=percy.position.clone();
+      const box=new THREE.Box3().setFromObject(best); const to=box.getCenter(new THREE.Vector3());
+      to.y=Math.max(to.y, box.max.y+0.4);   // hover above it, bee-style
+      const t0=Date.now(), dur=2200;
+      const iv=setInterval(()=>{ const t=Math.min(1,(Date.now()-t0)/dur); const e=t*t*(3-2*t);
+        percy.position.lerpVectors(from, to, e);
+        if(t>=1){ clearInterval(iv); setTimeout(finish, 500); } }, 33);
+    }catch(_){ setTimeout(finish, 1200); }
+  } else setTimeout(finish, 1400);
+};
+
+window._shipDo=function(cmd){
+  try{
+    const [op, arg]=String(cmd).split(':',2).length>1?[cmd.split(':')[0], cmd.split(':').slice(1).join(':')]:[cmd, ''];
+    if(op==='wake') return stationAutoWire();
+    if(op==='report') return shipReport();
+    if(op==='wires') return wiresOpen();
+    if(op==='puzzle') return window.puzzleStart();
+    if(op==='beacon') return window.beaconOn(arg, 30);
+    if(op==='percy') return window._percyTask(arg);
+    if(op==='helm'){ // find the vessel and take/release the wheel
+      if(window.__pilot&&__pilot.on) return forgePilotToggle();
+      let v=editRoot.children.find(c=>c.userData&&(c.userData._vessel||c.userData.imported))||editRoot.children[0];
+      if(v&&window.__forge){ __forge.select(v); return forgePilotToggle(); } return; }
+    if(op==='flash'||op==='toggle'){
+      const nm=String(arg||'').toLowerCase(); let hit=null;
+      editRoot.traverse(o=>{ if(!hit&&(o.name||'').toLowerCase().includes(nm))hit=o; });
+      if(!hit) return;
+      if(op==='toggle'){ hit.visible=!hit.visible; toast((hit.visible?'shown ':'hidden ')+hit.name); return; }
+      if(hit.userData&&hit.userData.station) return _stationFire(hit);
+      const m=_stationMesh(hit); if(m&&m.material&&m.material.emissive){ const old=m.material.emissiveIntensity||0;
+        m.material.emissiveIntensity=2.0; setTimeout(()=>{ try{ m.material.emissiveIntensity=old; }catch(_){} },350); }
+    }
+  }catch(_){}
+};
+
+window.__ship.chat=[];
+window.shipTalk=async function(text){
+  const S=window.__ship; if(!text||!text.trim()) return;
+  S.chat.push({role:'user',content:text.trim()}); if(S.chat.length>8)S.chat=S.chat.slice(-8);
+  toast('🗣 you: '+text.trim().slice(0,60));
+  try{
+    const r=await fetch('/api/forge/ship/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ship:S.name,state:{world:S.world,task:S.task,crew:S.crew,self:S.self},messages:S.chat})});
+    const j=await r.json();
+    if(j.text){
+      let clean=j.text; const acts=[];
+      clean=clean.replace(/\[DO:([^\]]+)\]/g, (_,a)=>{ acts.push(a.trim()); return ''; }).trim();
+      S.chat.push({role:'assistant',content:j.text});
+      shipSay(clean||'As you wish.');
+      acts.slice(0,2).forEach((a,i)=>setTimeout(()=>window._shipDo(a), 600+i*900));
+    }
+    else shipSay('My mind link wavers… '+(j.error||'').slice(0,60));
+  }catch(e){ shipSay('Mind link lost. I still hold the deck.'); }
+};
+// her senses — a slow heartbeat that keeps the four models true, and speaks ONLY on real change
+setInterval(()=>{ try{
+  const S=window.__ship;
+  // crew model
+  let n=1; try{ n=1+((window.__forgePresence&&Object.keys(__forgePresence.peers||{}).length)||0); }catch(_){}
+  if(n>S.crew.count) shipSay('A crewmate has come aboard. '+n+' souls on deck.');
+  else if(n<S.crew.count) shipSay('A crewmate departed. '+n+' remain.');
+  S.crew.count=n;
+  // task model — helm
+  const P=window.__pilot||{}; const eng=!!P.on;
+  if(eng!==S.task.helm.engaged){ S.task.helm.engaged=eng;
+    shipSay(eng?'Helm engaged. I am in your hands, captain.':'Helm released. Holding position.'); }
+  // world model
+  S.world.dreamfield=navigator.onLine;
+}catch(_){} }, 2000);
+// she wakes gently after boot — greeting doctrine: once, warm, brief
+setTimeout(()=>{ try{ if(!window.__shipGreeted){ window.__shipGreeted=1;
+  shipSay('Systems online. Welcome aboard, dreamer. Say the word — or press a glowing hex.'); } }catch(_){} }, 7000);
+
+
+// ═══ 🕸 N4 — THE WIRING CANVAS (v1: exec wires) ══════════════════════════════════════════════
+// Construction of function: stations become NODES; a wire from A→B means "when A fires, B fires".
+// Blueprint doctrine: white exec wires, flow pulses on fire, click-click to connect, click a wire
+// to cut it. Graphs persist in the station registry (__wires) — the whole crew shares the machine.
+window.__wires=[];
+function _wiresPersist(){ try{ fetch('/api/forge/stations/'+encodeURIComponent(_stationKey()),{method:'POST',
+  headers:{'Content-Type':'application/json'}, body:JSON.stringify({'__wires':JSON.stringify(__wires)})}).catch(()=>{}); }catch(_){} }
+function _wiresFollow(obj, depth){ // exec propagation with loop guard
+  if(depth>6) return;
+  const from=obj.name||'';
+  __wires.filter(w=>w.from===from).forEach(w=>{
+    let tgt=null; editRoot.traverse(o=>{ if(!tgt&&(o.name===w.to)&&o.userData&&o.userData.station)tgt=o; });
+    if(tgt){ w._pulse=Date.now(); setTimeout(()=>{ try{ _stationFire(tgt, (depth||0)+1); }catch(_){} }, 160); }
+  });
+}
+
+// 🧩 WIRING MISSIONS — the game-to-make-games seed. The SHIP assigns a broken circuit in ICS
+// tongue; the crew repairs it on the 🕸 canvas; fruition is WITNESSED (mandala law: qualities,
+// not counts — but the first apple still tastes sweet). FP persists on this vessel's registry.
+
+// ═══ 🔆 SPATIAL CLUES — beacons of light + binaural song ════════════════════════════════════
+// Wayfinding doctrine (SA research: guide attention, never flood it): a sought thing gets a
+// pulsing pillar of light AND a positional ping routed through an HRTF panner — with headphones
+// or in VR the sound is truly *out there*: left, right, behind. Percy escorts to seal the clue.
+window.__beacons=[];
+let _bcCtx=null;
+function _bcAudio(){ if(!_bcCtx){ try{ _bcCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){} } return _bcCtx; }
+function _bcPing(pos){
+  const ctx=_bcAudio(); if(!ctx) return;
+  try{
+    if(ctx.state==='suspended') ctx.resume();
+    const o=ctx.createOscillator(), g=ctx.createGain(), pan=ctx.createPanner();
+    pan.panningModel='HRTF'; pan.distanceModel='inverse'; pan.refDistance=2; pan.maxDistance=90;
+    pan.positionX.value=pos.x; pan.positionY.value=pos.y; pan.positionZ.value=pos.z;
+    // sync the listener to the camera — the world sings around YOUR head
+    const L=ctx.listener, cp=camera.position;
+    const fwd=new THREE.Vector3(); camera.getWorldDirection(fwd);
+    if(L.positionX){ L.positionX.value=cp.x; L.positionY.value=cp.y; L.positionZ.value=cp.z;
+      L.forwardX.value=fwd.x; L.forwardY.value=fwd.y; L.forwardZ.value=fwd.z;
+      L.upX.value=0; L.upY.value=1; L.upZ.value=0; }
+    o.type='sine'; o.frequency.value=880; o.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime+0.09);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+0.5);
+    o.connect(g); g.connect(pan); pan.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime+0.55);
+  }catch(_){}
+}
+window.beaconOn=function(target, secs){
+  let obj=target;
+  if(typeof target==='string'){ const nm=target.toLowerCase(); obj=null;
+    editRoot.traverse(o=>{ if(!obj&&(o.name||'').toLowerCase().includes(nm))obj=o; }); }
+  if(!obj){ toast('nothing to beacon by that name'); return false; }
+  const box=new THREE.Box3().setFromObject(obj); const c=box.getCenter(new THREE.Vector3());
+  const h=Math.max(2.5,(box.max.y-box.min.y)*2+2);
+  const geo=new THREE.CylinderGeometry(0.22,0.55,h,20,1,true);
+  const mat=new THREE.MeshBasicMaterial({ color:0x58e6ff, transparent:true, opacity:0.33,
+    side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending });
+  const pillar=new THREE.Mesh(geo,mat); pillar.position.set(c.x, box.min.y+h/2, c.z);
+  pillar.userData._noMerge=true; pillar.name='__beacon';
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.9,0.05,10,40),
+    new THREE.MeshBasicMaterial({color:0x58e6ff, transparent:true, opacity:0.8, blending:THREE.AdditiveBlending}));
+  ring.rotation.x=Math.PI/2; ring.position.set(c.x, box.min.y+0.12, c.z); ring.name='__beaconring';
+  scene.add(pillar); scene.add(ring);
+  const born=Date.now(), life=(secs||25)*1000;
+  const B={pillar, ring, pos:c, iv:null};
+  B.iv=setInterval(()=>{
+    const t=(Date.now()-born)/1000;
+    ring.scale.setScalar(1+0.45*Math.abs(Math.sin(t*2.6)));
+    pillar.material.opacity=0.22+0.14*Math.abs(Math.sin(t*2.2));
+    if(Math.floor(t*1.25)!==Math.floor((t-0.12)*1.25)) _bcPing(B.pos);   // ~ every 0.8s, spatial
+    if(Date.now()-born>life){ clearInterval(B.iv); try{ scene.remove(pillar); scene.remove(ring);
+      pillar.geometry.dispose(); pillar.material.dispose(); ring.geometry.dispose(); ring.material.dispose(); }catch(_){}
+      window.__beacons=__beacons.filter(x=>x!==B); }
+  }, 120);
+  __beacons.push(B);
+  toast('🔆 beacon lit — follow the light (and the song, if ears are on)');
+  return obj;
+};
+
+window.__mission=null;
+window.missionFP=function(){ try{ return parseInt(localStorage.getItem('forge_fp')||'0'); }catch(_){ return 0; } };
+function _fpAward(){ try{ const n=window.missionFP()+1; localStorage.setItem('forge_fp', String(n));
+  toast('🍎 +1 FP — Fruition witnessed ('+n+' total)'); }catch(_){} }
+window.puzzleStart=function(){
+  const list=(__stations.list||[]).filter(s=>s.obj&&s.obj.parent);
+  const btns=list.filter(s=>(s.obj.userData.station||{}).role==='button');
+  const tgts=list.filter(s=>(s.obj.userData.station||{}).role!=='button');
+  if(!btns.length||!tgts.length){ toast('🧩 the mission needs a 🔘 button and another station — wire some first (🧭)'); return false; }
+  const b=btns[Math.floor(Math.random()*btns.length)].obj, t=tgts[Math.floor(Math.random()*tgts.length)].obj;
+  // break the circuit if it exists
+  window.__wires=__wires.filter(w=>!(w.from===b.name&&w.to===t.name)); _wiresPersist();
+  window.__mission={from:b.name, to:t.name, t0:Date.now()};
+  const brief='Mission for the wire-wrights: the circuit from '+b.name+' to '+t.name+' is severed. Open the wiring canvas and reconnect it.';
+  try{ shipSay(brief); }catch(_){ toast('🧩 '+brief); }
+  try{ wiresOpen(); }catch(_){}
+  try{ beaconOn(b.name, 90); beaconOn(t.name, 90); window._percyTask&&_percyTask('inspect '+b.name); }catch(_){}
+  if(window.__missionWatch) clearInterval(window.__missionWatch);
+  window.__missionWatch=setInterval(()=>{
+    const m=window.__mission; if(!m){ clearInterval(__missionWatch); return; }
+    if(__wires.some(w=>w.from===m.from&&w.to===m.to)){
+      clearInterval(__missionWatch); window.__mission=null;
+      const secs=Math.round((Date.now()-m.t0)/1000);
+      _fpAward();
+      try{ shipSay('Circuit restored in '+secs+' seconds. Well wired, crew — I felt that reconnect in my bones.'); }catch(_){}
+    }
+  }, 1500);
+  return true;
+};
+
+window.wiresOpen=function(){
+  let p=document.getElementById('wirescanvas');
+  if(!p){ p=document.createElement('div'); p.id='wirescanvas';
+    p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(80vw,820px);height:min(70vh,540px);background:rgba(4,10,16,.985);border:1px solid #58e6ff;border-radius:14px;box-shadow:0 0 30px #58e6ff33,0 20px 60px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5';
+    p.innerHTML='<div id="wc-bar" style="padding:10px 14px;border-bottom:1px solid #0e3946;display:flex;justify-content:space-between;cursor:grab"><b style="color:#58e6ff;letter-spacing:.08em">⟨ 🕸 WIRING CANVAS ⟩ <span id="wc-sub" style="color:#3a6a7a;font-weight:400;font-size:10px">click node → click node = wire · click wire = cut</span></b><span id="wc-x" style="cursor:pointer;color:#3a6a7a">✕</span></div>'
+      +'<canvas id="wc-cv" style="flex:1;display:block;cursor:crosshair"></canvas>';
+    document.body.appendChild(p);
+    try{ makeDraggable('wirescanvas','wc-bar'); }catch(_){}
+    p.querySelector('#wc-x').onclick=()=>{ p.style.display='none'; };
+    const cv=p.querySelector('#wc-cv');
+    cv.addEventListener('click',e=>{ const r=cv.getBoundingClientRect(); _wcClick(p, e.clientX-r.left, e.clientY-r.top); });
+    p._sel=null; p._anim=setInterval(()=>{ if(p.style.display!=='none')_wcRender(p); }, 120);
+  }
+  p.style.display='flex'; p._nodes=null; _wcRender(p);
+};
+function _wcNodes(p){ // stations laid on a grid, positions cached
+  const list=(__stations.list||[]).filter(s=>s.obj&&s.obj.parent);
+  p._nodes=list.map((s,i)=>({ name:s.obj.name||('station'+i), role:(s.obj.userData.station||{}).role||'screen',
+    x:40+(i%4)*190, y:52+Math.floor(i/4)*92 }));
+  return p._nodes;
+}
+function _wcRender(p){
+  const cv=p.querySelector('#wc-cv'); const r=cv.getBoundingClientRect();
+  cv.width=r.width*devicePixelRatio; cv.height=r.height*devicePixelRatio;
+  const x=cv.getContext('2d'); x.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  x.clearRect(0,0,r.width,r.height);
+  x.fillStyle='rgba(88,230,255,.03)'; for(let y=0;y<r.height;y+=4)x.fillRect(0,y,r.width,1);
+  const nodes=p._nodes&&p._nodes.length?p._nodes:_wcNodes(p);
+  const by={}; nodes.forEach(n=>by[n.name]=n);
+  const now=Date.now();
+  __wires.forEach(w=>{ const a=by[w.from], b=by[w.to]; if(!a||!b)return;
+    const ax=a.x+160, ay=a.y+26, bx=b.x, byy=b.y+26;
+    const hot=w._pulse&&(now-w._pulse<700);
+    x.strokeStyle=hot?'#fff':'rgba(255,255,255,.55)'; x.lineWidth=hot?3:1.6;
+    x.beginPath(); x.moveTo(ax,ay); x.bezierCurveTo(ax+50,ay,bx-50,byy,bx,byy); x.stroke();
+    if(hot){ const t=((now-w._pulse)%700)/700; const px=ax+(bx-ax)*t, py=ay+(byy-ay)*t;
+      x.fillStyle='#58e6ff'; x.beginPath(); x.arc(px,py,4,0,7); x.fill(); }
+    x.fillStyle='rgba(255,255,255,.7)'; x.beginPath();
+    x.moveTo(bx,byy); x.lineTo(bx-8,byy-4); x.lineTo(bx-8,byy+4); x.fill();
+  });
+  const COL={screen:'#58e6ff',helm:'#d29922',button:'#3fd68f'};
+  nodes.forEach(n=>{ const c=COL[n.role]||'#8b949e';
+    x.fillStyle='#04141c'; x.strokeStyle=(p._sel===n.name)?'#fff':c; x.lineWidth=(p._sel===n.name)?2.5:1.4;
+    x.beginPath(); x.roundRect(n.x,n.y,160,52,8); x.fill(); x.stroke();
+    x.fillStyle=c; x.font='700 10px ui-monospace,monospace';
+    x.fillText(({screen:'SCREEN',helm:'HELM',button:'BUTTON'})[n.role]||n.role.toUpperCase(), n.x+10, n.y+17);
+    x.fillStyle='#bfe9f5'; x.font='11px ui-monospace,monospace'; x.fillText(String(n.name).slice(0,20), n.x+10, n.y+36);
+    x.fillStyle='#fff'; x.beginPath(); x.arc(n.x+160,n.y+26,4,0,7); x.fill();
+    x.beginPath(); x.arc(n.x,n.y+26,4,0,7); x.fill();
+  });
+  if(!nodes.length){ x.fillStyle='#3a6a7a'; x.font='13px ui-monospace,monospace'; x.textAlign='center';
+    x.fillText('no stations yet — wake some with the station console first', r.width/2, r.height/2); x.textAlign='left'; }
+}
+function _wcClick(p,mx,my){
+  const nodes=p._nodes||[]; const by={}; nodes.forEach(n=>by[n.name]=n);
+  const hit=nodes.find(n=>mx>=n.x&&mx<=n.x+160&&my>=n.y&&my<=n.y+52);
+  if(hit){
+    if(p._sel&&p._sel!==hit.name){ __wires.push({from:p._sel,to:hit.name}); _wiresPersist();
+      toast('🕸 wired: '+p._sel+' → '+hit.name); p._sel=null; }
+    else p._sel=(p._sel===hit.name)?null:hit.name;
+    _wcRender(p); return;
+  }
+  for(let i=0;i<__wires.length;i++){ const w=__wires[i]; const a=by[w.from],b=by[w.to]; if(!a||!b)continue;
+    const midx=(a.x+160+b.x)/2, midy=(a.y+26+b.y+26)/2;
+    if(Math.hypot(mx-midx,my-midy)<16){ toast('cut: '+w.from+' → '+w.to); __wires.splice(i,1); _wiresPersist(); _wcRender(p); return; } }
+  p._sel=null; _wcRender(p);
+}
+
 // 🔘 N2b — BUTTON stations: click a consecrated surface IN-WORLD and it fires a function.
 // Actions: fly (engage helm on its vessel) · wake (all stations) · url:<link> (travel) ·
 // toggle:<name> (show/hide a named object) · flash (light ritual — the safe default).
-function _stationFire(obj){
+function _stationFire(obj, _depth){
   const st=obj.userData.station; if(!st) return;
   const act=String((st.feed&&st.feed.src)||'flash');
+  try{ _wiresFollow(obj, _depth||0); }catch(_){}
   // the button answers with light, always
   const m=_stationMesh(obj);
   try{ if(m&&m.material&&m.material.emissive){ const old=m.material.emissiveIntensity||0;
     m.material.emissiveIntensity=2.2; setTimeout(()=>{ try{ m.material.emissiveIntensity=old; }catch(_){} }, 320); } }catch(_){}
   if(act==='fly'){ try{ if(window.__forge)__forge.select(obj); forgePilotToggle(); }catch(_){} return; }
   if(act==='wake'){ stationAutoWire(); return; }
+  if(act==='report'){ try{ shipReport(); }catch(_){} return; }
   if(act.startsWith('url:')){ const u=act.slice(4); toast('🚪 travelling…'); setTimeout(()=>{ location.href=u; }, 600); return; }
   if(act.startsWith('toggle:')){ const nm=act.slice(7).toLowerCase(); let hit=null;
     editRoot.traverse(o=>{ if(!hit&&(o.name||'').toLowerCase().includes(nm))hit=o; });
@@ -4795,6 +5146,9 @@ function _stationFire(obj){
     +'<select id="ns-kind" style="background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace"><option value="telemetry">🛰 ship telemetry</option><option value="video">🎬 video feed (url)</option><option value="image">🖼 image (url)</option><option value="helm">🕹 helm (ship control)</option><option value="button">🔘 button (action)</option></select>'
     +'<input id="ns-src" placeholder="feed url…" style="display:none;background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace">'
     +'<button id="ns-go" style="background:#58e6ff22;border:1px solid #58e6ff;border-radius:6px;color:#aef3ff;padding:7px;cursor:pointer;font:700 11px ui-monospace,monospace;letter-spacing:.06em">⚡ WIRE THE FEED</button>'
+    +'<div style="display:flex;gap:5px"><input id="ns-say" placeholder="speak to the ship…" style="flex:1;background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace"><button id="ns-sayb" style="background:#d2992222;border:1px solid #d29922;border-radius:6px;color:#ffd77e;padding:0 10px;cursor:pointer">⚓</button></div>'
+    +'<button id="ns-puzzle" style="background:#3fd68f11;border:1px solid #3fd68f44;border-radius:6px;color:#8fe8c0;padding:6px;cursor:pointer;font-size:11px">🧩 wiring mission (earn FP)</button>'
+    +'<button id="ns-wires" style="background:#58e6ff11;border:1px solid #58e6ff44;border-radius:6px;color:#8fd7e8;padding:6px;cursor:pointer;font-size:11px">🕸 wiring canvas</button>'
     +'<button id="ns-auto" style="background:#d2992218;border:1px solid #d2992255;border-radius:6px;color:#ffd77e;padding:6px;cursor:pointer;font-size:11px">🛰 wake ALL screens (telemetry)</button>'
     +'<div style="font-size:9.5px;color:#3a6a7a;line-height:1.5">select any surface → wire a feed. name meshes INT_screen_* in Blender and they arrive wireable. N2: helm & buttons · N4: the wiring canvas</div>';
   document.body.appendChild(p);
@@ -4805,6 +5159,13 @@ function _stationFire(obj){
   p.querySelector('#ns-go').onclick=()=>{ const k=p.querySelector('#ns-kind').value, src=p.querySelector('#ns-src').value.trim();
     if((k==='video'||k==='image')&&!src){ toast('this feed needs a url'); return; } stationApply(null,{kind:k,src}); };
   p.querySelector('#ns-auto').onclick=()=>stationAutoWire();
+  p.querySelector('#ns-wires').onclick=()=>window.wiresOpen();
+  p.querySelector('#ns-puzzle').onclick=()=>window.puzzleStart();
+  const say=p.querySelector('#ns-say');
+  const fire=()=>{ const t=say.value.trim(); if(!t)return; say.value='';
+    if(/^percy[,: ]/i.test(t)) window._percyTask(t.replace(/^percy[,: ]+/i,'')); else window.shipTalk(t); };
+  p.querySelector('#ns-sayb').onclick=fire;
+  say.addEventListener('keydown',e=>{ if(e.key==='Enter')fire(); e.stopPropagation(); });
 })();
 window.__stationTest=function(){
   const g=new THREE.Mesh(new THREE.PlaneGeometry(2,1.2), new THREE.MeshStandardMaterial({color:0x333344}));
@@ -4943,8 +5304,15 @@ setInterval(function(){ try{
 }catch(_){} },220);
 // ── 🧬 the Avatar Forge (panel + button) — personify, if you are a cadet ──
 (function(){
-  const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Avatar Forge — your presence';
-  btn.style.cssText='position:fixed;left:12px;bottom:104px;z-index:11;width:34px;height:34px;border-radius:50%;background:rgba(13,17,23,.88);border:1px solid #30363d;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px';
+  // BIG round entry w/ yellow interactive stroke (master 2026-07-18: the old 34px gray dot was invisible)
+  const st=document.createElement('style'); st.textContent=
+    '@keyframes avbtnPulse{0%,100%{box-shadow:0 0 0 0 rgba(245,179,1,.45),0 6px 22px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 9px rgba(245,179,1,0),0 6px 22px rgba(0,0,0,.5)}}'
+    +'#avbtn{transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; animation:avbtnPulse 2.6s ease-in-out infinite}'
+    +'#avbtn:hover{transform:scale(1.12); border-color:#ffd34d !important; box-shadow:0 0 18px 4px rgba(245,179,1,.55),0 6px 22px rgba(0,0,0,.5) !important}'
+    +'#avbtn:active{transform:scale(0.96)}';
+  document.head.appendChild(st);
+  const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Avatar Forge — your presence (face · aura · name)';
+  btn.style.cssText='position:fixed;left:12px;bottom:80px;z-index:11;width:58px;height:58px;border-radius:50%;background:rgba(20,17,10,.92);border:2px solid #f5b301;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:28px;box-shadow:0 0 12px 2px rgba(245,179,1,.35),0 6px 22px rgba(0,0,0,.5)';
   document.body.appendChild(btn);
   const p=document.createElement('div'); p.id='avatarforge';
   p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:250px;display:none;flex-direction:column;gap:8px;background:rgba(14,12,22,.96);border:1px solid #b48cff;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 14px 44px rgba(0,0,0,.55)';
