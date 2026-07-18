@@ -12739,53 +12739,139 @@ async function importAssetToEditor(url, filename) {
 // ==========================================================================
 // AVATAR CUSTOMIZATION — name, color, custom GLB model from asset library
 // ==========================================================================
+// ── AVATAR ×10 · AV1 — the Avatar Studio (rnd/AVATAR-X10-PLAN.md) ──
+// One sectioned panel (Model · Head · Layers · Profile · Wish) that replaces the old
+// single modal. Model controls are re-homed here; Profile + Wish are wired live now;
+// Head + Layers are the plug points for AV3/AV4. On-demand modal (removed on close) —
+// no persistent floating panel, so no body.room-open gate needed.
+function _avEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
+function _avStudioSectionModel(c) {
+  return `<div id="avatar-sec-model" class="avatar-sec">
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div>
+        <label class="av-lbl">Display Name</label>
+        <input id="avatar-name-input" type="text" value="${_avEsc(c.displayName)}" maxlength="24" placeholder="Your name in rooms" class="av-in">
+      </div>
+      <div>
+        <label class="av-lbl">Body Color (light-orb fallback)</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input id="avatar-color-input" type="color" value="${c.bodyColor||'#6366f1'}" style="width:60px; height:36px; padding:0; border:none; border-radius:6px; cursor:pointer;">
+          <span style="font-size:0.65rem; color:var(--text-muted); font-family:var(--font-mono);">${c.bodyColor||'#6366f1'}</span>
+        </div>
+      </div>
+      <div>
+        <label class="av-lbl">Custom 3D Model <span style="color:var(--text-muted);">(.glb / .vrm)</span></label>
+        <div style="background:rgba(167,139,250,0.06); border:1px solid rgba(167,139,250,0.2); padding:10px; border-radius:6px; font-size:0.7rem;">
+          <div id="avatar-model-status" style="color:${c.modelUrl ? '#10b981' : 'var(--text-muted)'};">
+            ${c.modelUrl ? '✓ Using: ' + _avEsc(c.modelUrl.split('/').pop()) : 'No custom model — rendering as a light-orb'}
+          </div>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button onclick="openAvatarModelPicker()" class="btn btn-primary btn-sm" style="flex:1; font-size:0.7rem; padding:6px;"><i data-lucide="package" style="width:11px; height:11px;"></i> Pick from Library</button>
+            ${c.modelUrl ? '<button onclick="clearMyAvatarModel()" class="btn btn-secondary btn-sm" style="font-size:0.7rem; padding:6px;" title="Revert to light-orb">Clear</button>' : ''}
+          </div>
+        </div>
+      </div>
+      <div>
+        <label class="av-lbl">Model Scale <span id="avatar-scale-val" style="color:#a78bfa; font-family:var(--font-mono); margin-left:6px;">${(c.modelScale||1).toFixed(2)}×</span></label>
+        <input id="avatar-scale-input" type="range" min="0.1" max="5" step="0.05" value="${c.modelScale||1}" style="width:100%;" oninput="document.getElementById('avatar-scale-val').textContent = parseFloat(this.value).toFixed(2)+'×'">
+      </div>
+    </div></div>`;
+}
+function _avStudioSectionHead(c) {
+  return `<div id="avatar-sec-head" class="avatar-sec" style="display:none;">
+    <label class="av-lbl">🎭 Head</label>
+    <div style="background:rgba(167,139,250,0.06); border:1px dashed rgba(167,139,250,0.3); padding:16px; border-radius:8px; font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
+      Load a <b style="color:var(--text-primary);">Dreamball</b> or GLB as your avatar's head — attached to the head socket.
+      <br><span style="opacity:0.8;">Arriving in the next phase (AV5). The head node is ready.</span>
+    </div></div>`;
+}
+function _avStudioSectionLayers() {
+  return `<div id="avatar-sec-layers" class="avatar-sec" style="display:none;">
+    <label class="av-lbl">🗂 Outliner · Layers · Blend</label>
+    <div style="background:rgba(167,139,250,0.06); border:1px dashed rgba(167,139,250,0.3); padding:16px; border-radius:8px; font-size:0.72rem; color:var(--text-muted); line-height:1.5;">
+      Show/hide avatar parts, stack layers (base · clothing · fx), and set blend modes.
+      <br><span style="opacity:0.8;">Arriving next (AV3/AV4), built on the jelly-outliner + env-layers engines.</span>
+    </div></div>`;
+}
+function _avStudioSectionProfile(c) {
+  return `<div id="avatar-sec-profile" class="avatar-sec" style="display:none;">
+    <p style="margin:0 0 14px; font-size:0.68rem; color:var(--text-muted);">What others see when they look deeper at you in a scape.</p>
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div><label class="av-lbl">Pronouns</label>
+        <input id="avatar-pronouns-input" type="text" value="${_avEsc(c.pronouns)}" maxlength="32" placeholder="they/them" class="av-in"></div>
+      <div><label class="av-lbl">Bio</label>
+        <textarea id="avatar-bio-input" maxlength="280" rows="3" placeholder="A line about you…" class="av-in" style="resize:vertical;">${_avEsc(c.bio)}</textarea></div>
+      <div><label class="av-lbl">Links</label>
+        <input id="avatar-links-input" type="text" value="${_avEsc(c.links)}" maxlength="200" placeholder="site · handle · anything" class="av-in"></div>
+      <p style="margin:0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Saved with your avatar now; cross-device passport sync lands in AV6.</p>
+    </div></div>`;
+}
+function _avStudioSectionWish() {
+  return `<div id="avatar-sec-wish" class="avatar-sec" style="display:none;">
+    <label class="av-lbl">★ Wish for your avatar</label>
+    <p style="margin:0 0 10px; font-size:0.68rem; color:var(--text-muted);">Want your avatar to do something it can't yet? Wish it — it joins the wishlist the builders grow.</p>
+    <textarea id="avatar-wish-text" rows="3" maxlength="240" placeholder="I wish my avatar could…" class="av-in" style="resize:vertical;"></textarea>
+    <button onclick="sendAvatarWish()" class="btn btn-primary btn-sm glow-btn" style="margin-top:10px;">★ Send wish</button>
+  </div>`;
+}
+function _avatarStudioTab(name) {
+  document.querySelectorAll('#avatar-settings-modal .avatar-studio-tab').forEach(b => {
+    const on = b.dataset.sec === name;
+    b.classList.toggle('active', on);
+    b.style.background = on ? 'rgba(167,139,250,0.16)' : 'transparent';
+  });
+  ['model', 'head', 'layers', 'profile', 'wish'].forEach(k => {
+    const el = document.getElementById('avatar-sec-' + k);
+    if (el) el.style.display = (k === name) ? 'block' : 'none';
+  });
+}
+function sendAvatarWish() {
+  const ta = document.getElementById('avatar-wish-text');
+  const text = (ta && ta.value || '').trim();
+  if (!text) { showNotification('Wish', 'Type your wish first.'); return; }
+  const by = (window.__wt1 && window.__wt1()) || avatarConfig.displayName || (typeof getAccountPlayerName === 'function' ? getAccountPlayerName() : 'guest');
+  fetch('/api/wishlist', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, agent: 'user', source: 'avatar-studio', context: { module: 'avatar-ui', ui: 'avatar-studio', scape: currentRoomSlug || null, by } }),
+  }).then(r => r.json()).then(() => { if (ta) ta.value = ''; showNotification('Wish sent ★', 'Your avatar wish joined the wishlist.'); })
+    .catch(() => showNotification('Wish', 'Could not send — try again.'));
+}
+
 function openAvatarSettings() {
   let modal = document.getElementById('avatar-settings-modal');
   if (modal) modal.remove();
   modal = document.createElement('div');
   modal.id = 'avatar-settings-modal';
   modal.style.cssText = 'position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center;';
+  const c = avatarConfig;
+  const nav = [['model', '🧍', 'Model'], ['head', '🎭', 'Head'], ['layers', '🗂', 'Layers'], ['profile', '🪪', 'Profile'], ['wish', '★', 'Wish']];
   modal.innerHTML = `
-    <div class="glass-panel" style="width: 460px; max-width: 92vw; padding: 22px; border-radius: 12px;">
-      <h3 style="margin: 0 0 4px; font-size: 1rem;">🧍 My Avatar</h3>
-      <p style="margin: 0 0 18px; font-size: 0.7rem; color: var(--text-muted);">Customize how other players see you in multiplayer rooms.</p>
-
-      <div style="display: flex; flex-direction: column; gap: 14px;">
-        <div>
-          <label style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px;">Display Name</label>
-          <input id="avatar-name-input" type="text" value="${(avatarConfig.displayName||'').replace(/"/g,'&quot;')}" maxlength="24" placeholder="Your name in rooms" style="width: 100%; padding: 8px 10px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-primary); font-size: 0.8rem; outline: none; box-sizing: border-box;">
+    <style>
+      #avatar-settings-modal .av-lbl { display:block; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px; }
+      #avatar-settings-modal .av-in { width:100%; padding:8px 10px; background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:0.8rem; outline:none; box-sizing:border-box; font-family:inherit; }
+      #avatar-settings-modal .avatar-studio-tab:hover { background:rgba(167,139,250,0.10) !important; }
+    </style>
+    <div class="glass-panel" style="width:720px; max-width:94vw; height:520px; max-height:90vh; padding:0; border-radius:14px; display:flex; flex-direction:column; overflow:hidden;">
+      <div style="padding:16px 20px 12px; border-bottom:1px solid var(--border-color);">
+        <h3 style="margin:0; font-size:1rem;">🧑‍🎨 Avatar Studio</h3>
+        <p style="margin:2px 0 0; font-size:0.68rem; color:var(--text-muted);">Build how others see you in scapes &amp; forges.</p>
+      </div>
+      <div style="flex:1; display:flex; min-height:0;">
+        <div style="width:150px; border-right:1px solid var(--border-color); padding:10px 8px; display:flex; flex-direction:column; gap:4px; overflow-y:auto;">
+          ${nav.map(([k, ic, lbl], i) => `<button class="avatar-studio-tab${i === 0 ? ' active' : ''}" data-sec="${k}" onclick="_avatarStudioTab('${k}')" style="text-align:left; padding:8px 10px; border-radius:8px; border:none; background:${i === 0 ? 'rgba(167,139,250,0.16)' : 'transparent'}; color:var(--text-primary); font-size:0.76rem; cursor:pointer;">${ic} ${lbl}</button>`).join('')}
         </div>
-
-        <div>
-          <label style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px;">Body Color (procedural fallback)</label>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <input id="avatar-color-input" type="color" value="${avatarConfig.bodyColor||'#6366f1'}" style="width: 60px; height: 36px; padding: 0; border: none; border-radius: 6px; cursor: pointer;">
-            <span style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-mono);">${avatarConfig.bodyColor||'#6366f1'}</span>
-          </div>
-        </div>
-
-        <div>
-          <label style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px;">Custom 3D Model</label>
-          <div style="background: rgba(167,139,250,0.06); border: 1px solid rgba(167,139,250,0.2); padding: 10px; border-radius: 6px; font-size: 0.7rem;">
-            <div id="avatar-model-status" style="color: ${avatarConfig.modelUrl ? '#10b981' : 'var(--text-muted)'};">
-              ${avatarConfig.modelUrl ? '✓ Using: ' + avatarConfig.modelUrl.split('/').pop() : 'No custom model (using procedural humanoid)'}
-            </div>
-            <div style="display: flex; gap: 6px; margin-top: 8px;">
-              <button onclick="openAvatarModelPicker()" class="btn btn-primary btn-sm" style="flex: 1; font-size: 0.7rem; padding: 6px;"><i data-lucide="package" style="width:11px; height:11px;"></i> Pick from Library</button>
-              ${avatarConfig.modelUrl ? '<button onclick="clearMyAvatarModel()" class="btn btn-secondary btn-sm" style="font-size: 0.7rem; padding: 6px;" title="Revert to procedural">Clear</button>' : ''}
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label style="display: block; font-size: 0.7rem; color: var(--text-muted); margin-bottom: 4px;">Model Scale <span id="avatar-scale-val" style="color: #a78bfa; font-family: var(--font-mono); margin-left: 6px;">${(avatarConfig.modelScale||1).toFixed(2)}×</span></label>
-          <input id="avatar-scale-input" type="range" min="0.1" max="5" step="0.05" value="${avatarConfig.modelScale||1}" style="width: 100%;" oninput="document.getElementById('avatar-scale-val').textContent = parseFloat(this.value).toFixed(2)+'×'">
+        <div style="flex:1; padding:18px 20px; overflow-y:auto;">
+          ${_avStudioSectionModel(c)}
+          ${_avStudioSectionHead(c)}
+          ${_avStudioSectionLayers()}
+          ${_avStudioSectionProfile(c)}
+          ${_avStudioSectionWish()}
         </div>
       </div>
-
-      <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px;">
-        <button onclick="document.getElementById('avatar-settings-modal').remove()" class="btn btn-secondary btn-sm">Cancel</button>
-        <button onclick="saveAvatarSettings()" class="btn btn-primary btn-sm glow-btn"><i data-lucide="check"></i> Save Avatar</button>
+      <div style="display:flex; gap:8px; justify-content:flex-end; padding:12px 20px; border-top:1px solid var(--border-color);">
+        <button onclick="document.getElementById('avatar-settings-modal').remove()" class="btn btn-secondary btn-sm">Close</button>
+        <button onclick="saveAvatarSettings()" class="btn btn-primary btn-sm glow-btn"><i data-lucide="check"></i> Save</button>
       </div>
     </div>
   `;
@@ -12794,16 +12880,19 @@ function openAvatarSettings() {
 }
 
 function saveAvatarSettings() {
-  const newName = document.getElementById('avatar-name-input').value.trim() || getAccountPlayerName();
-  const newColor = document.getElementById('avatar-color-input').value;
-  const newScale = parseFloat(document.getElementById('avatar-scale-input').value) || 1;
-  avatarConfig.displayName = newName;
-  avatarConfig.bodyColor = newColor;
-  avatarConfig.modelScale = newScale;
+  const g = (id) => document.getElementById(id);
+  avatarConfig.displayName = (g('avatar-name-input')?.value || '').trim() || getAccountPlayerName();
+  if (g('avatar-color-input')) avatarConfig.bodyColor = g('avatar-color-input').value;
+  if (g('avatar-scale-input')) avatarConfig.modelScale = parseFloat(g('avatar-scale-input').value) || 1;
+  // AV1 profile fields — what peers see when they view deeper (AV7 card); passport sync = AV6
+  if (g('avatar-pronouns-input')) avatarConfig.pronouns = g('avatar-pronouns-input').value.trim().slice(0, 32);
+  if (g('avatar-bio-input')) avatarConfig.bio = g('avatar-bio-input').value.trim().slice(0, 280);
+  if (g('avatar-links-input')) avatarConfig.links = g('avatar-links-input').value.trim().slice(0, 200);
   saveAvatarConfig();
   document.getElementById('avatar-settings-modal')?.remove();
-  showNotification('Avatar Saved', 'Settings updated. Rejoin the room to apply.');
-  // If currently in a room, broadcast updated avatar to peers
+  showNotification('Avatar Saved', 'Your avatar & profile were updated.');
+  rebuildLocalPlayerModel();   // AV0: apply model/scale change to myself live (no rejoin)
+  // Broadcast to peers (they re-render via remote-avatar-changed)
   if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
   }
