@@ -574,12 +574,6 @@
         <div class="sld"><label>Size</label><input id="vp-radius" type="range" min="0.1" max="3" step="0.05" value="0.6"><span id="vp-radius-v" class="sv">0.60</span></div>
         <div class="sld"><label>Flow</label><input id="vp-strength" type="range" min="0.05" max="1" step="0.05" value="0.5"><span id="vp-strength-v" class="sv">0.50</span></div>
       </div>
-      <div class="grp" id="np-splatgrp" style="display:none">
-        <div class="sec">☁️ Capture (Gaussian splat)</div>
-        <div class="sld"><label>Opacity</label><input id="np-splat-opac" type="range" min="0" max="1" step="0.01" value="1"><span id="np-splat-opac-v" class="sv">1.00</span></div>
-        <div class="sld" id="np-splat-size-row"><label>Points</label><input id="np-splat-size" type="range" min="0.004" max="0.12" step="0.002" value="0.02"><span id="np-splat-size-v" class="sv">0.020</span></div>
-        <div id="np-splat-info" style="font-size:9.5px;color:#6e7681;margin-top:4px;line-height:1.5"></div>
-      </div>
     </div>
     <div id="tab-world" class="ptab">
       <h3>🌍 World</h3>
@@ -942,7 +936,7 @@
 
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/viewcam.js?v=1"></script>
-<script src="/farmforge/lib/net.js?v=8"></script>
+<script src="/farmforge/lib/net.js?v=9"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
@@ -954,14 +948,14 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
-<script src="/farmforge/lib/voice.js?v=6"></script>
+<script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
 <script src="/farmforge/lib/percy-context.js?v=1"></script>
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
-<script src="/farmforge/lib/councilvoices.js?v=4"></script>
+<script src="/farmforge/lib/councilvoices.js?v=1"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
-<script src="/farmforge/lib/splatlayer.js?v=4"></script>
+<script src="/farmforge/lib/splatlayer.js?v=2"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -969,10 +963,10 @@
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
-<script src="/farmforge/lib/wristpalette.js?v=3"></script>
-<script src="/farmforge/lib/grab.js?v=4"></script>
+<script src="/farmforge/lib/wristpalette.js?v=1"></script>
+<script src="/farmforge/lib/grab.js?v=1"></script>
 <script src="/farmforge/lib/heldby.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=6"></script>
+<script src="/farmforge/lib/voice.js?v=4"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
@@ -1652,29 +1646,11 @@ function syncPanel(obj){
   const ix=obj.userData.ix; g('np-ix').value=ix?ix.fx:''; g('np-ixr').value=ix?ix.r:3; g('np-ixr-v').textContent=(ix?ix.r:3).toFixed(1);
   g('np-tx').value=obj.userData.tx?obj.userData.tx.fx:'';
   syncMatPanel(obj);
-  syncSplatPanel(obj);
   if(window.syncAudioPanel) syncAudioPanel(obj);
   if(window.syncVideoPanel) syncVideoPanel(obj);
   if(window.syncDoorPanel) syncDoorPanel(obj);
 }
 // every material under a selection (a mesh, or a group / imported model with many meshes)
-// ☁️ live controls for a placed capture — shown only when the selection is a splat (points OR real).
-function syncSplatPanel(obj){
-  const g=id=>document.getElementById(id); const grp=g('np-splatgrp'); if(!grp) return;
-  const isSplat = !!(window.SplatLayer && SplatLayer.isSplat && SplatLayer.isSplat(obj));
-  grp.style.display = isSplat ? 'block' : 'none';
-  if(!isSplat) return;
-  const mode = SplatLayer.splatMode(obj);
-  const op = obj.userData.splatOpacity!=null ? obj.userData.splatOpacity
-    : (obj.material && obj.material.uniforms && obj.material.uniforms.uOpacity) ? obj.material.uniforms.uOpacity.value
-    : (obj.material ? (obj.material.opacity!=null?obj.material.opacity:1) : 1);
-  g('np-splat-opac').value=op; g('np-splat-opac-v').textContent=(+op).toFixed(2);
-  g('np-splat-size-row').style.display = (mode==='points') ? 'flex' : 'none';
-  if(mode==='points'){ const ps=obj.userData.splatPointSize!=null?obj.userData.splatPointSize:(obj.material?obj.material.size:0.02); g('np-splat-size').value=ps; g('np-splat-size-v').textContent=(+ps).toFixed(3); }
-  const gen=obj.userData.genesis||{}; const taste=gen.taste;
-  g('np-splat-info').innerHTML = (obj.userData.splatCount?('◈ '+obj.userData.splatCount.toLocaleString()+' splats · '+(mode==='splats'?'real render':'points')):'')
-    + (taste ? ('<br>🐝 taste '+(taste.ok?'✅ ok':'⚠ '+(taste.flags[0]||'').slice(0,54))) : '');
-}
 function eachMaterial(obj, fn){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(fn); } }); }
 function firstMaterial(obj){ let m=null; if(obj) obj.traverse(c=>{ if(!m&&c.isMesh&&c.material) m=Array.isArray(c.material)?c.material[0]:c.material; }); return m; }
 function syncMatPanel(obj){
@@ -1757,9 +1733,6 @@ function bindPanel(){
   g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMaterial(selected,m=>{ if('roughness'in m)m.roughness=v; }); mlive(); });
   g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMaterial(selected,m=>{ if('metalness'in m)m.metalness=v; }); mlive(); });
   g('np-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-opac-v',v); eachMaterial(selected,m=>{ m.opacity=v; m.transparent=v<1; }); mlive(); });
-  // ☁️ splat capture controls — route through SplatLayer helpers (handle points AND real-splat modes)
-  g('np-splat-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-splat-opac-v',v); if(window.SplatLayer&&selected) SplatLayer.setOpacity(selected,v); });
-  g('np-splat-size').addEventListener('input',e=>{ const v=+e.target.value; g('np-splat-size-v').textContent=v.toFixed(3); if(window.SplatLayer&&selected) SplatLayer.setPointSize(selected,v); });
   g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
   g('np-flat').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
   g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
@@ -2692,17 +2665,38 @@ if (sceneId){
     // each one a real outliner citizen you can select & retune — all tagged as ONE vessel for the helm.
     const colGroups={};
     [...model.children].forEach(ch=>{ const c=ch.userData&&ch.userData.forge_collection; if(c){ (colGroups[c]=colGroups[c]||[]).push(ch); } });
-    if(Object.keys(colGroups).length){
-      const vid='vessel-'+sceneId; const nm=(sceneMeta&&sceneMeta.name)||sceneId; let ng=0;
+    // FABLE⚒️+OPUS FIX (rnd/FABLE-TO-OPUS-URGENT.md): THREE.attach() re-parents by decomposing the
+    // world matrix; a degenerate ZERO-SCALE mesh (e.g. MAIN_SCREEN_MESH) decomposes to a NaN
+    // quaternion → NaN matrices → WebGPU device loss (the /forge/?scene= freeze + GPU blackout).
+    // Kill-switch (?unpack=0) + per-child sanity: degenerate parts are LEFT in the hull (never
+    // attached), so no NaN ever reaches the GPU. Good scenes unpack exactly as before.
+    const UNPACK_OK = new URLSearchParams(location.search).get('unpack')!=='0';
+    const _dScale=new THREE.Vector3();
+    const _degenerate=(o)=>{ o.updateWorldMatrix(true,false); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), _dScale);
+      return !(Number.isFinite(_dScale.x)&&Number.isFinite(_dScale.y)&&Number.isFinite(_dScale.z)) || _dScale.x===0 || _dScale.y===0 || _dScale.z===0; };
+    if(UNPACK_OK && Object.keys(colGroups).length){
+      const vid='vessel-'+sceneId; const nm=(sceneMeta&&sceneMeta.name)||sceneId; let ng=0, kept=0;
       for(const [cname,kids] of Object.entries(colGroups)){
         const g=new THREE.Group(); g.name=cname; g.userData._vessel=vid; g.userData.imported=true;
-        kids.forEach(k=>g.attach(k)); register(g, cname); ng++; }
+        kids.forEach(k=>{ if(_degenerate(k)){ kept++; return; } g.attach(k); });   // leave degenerate parts in the hull — attaching them NaNs the matrix
+        g.updateWorldMatrix(true,true);
+        if(g.children.length){ register(g, cname); ng++; } }
       if(model.children.length){ model.userData._vessel=vid; register(model, nm+' (hull)'); }
-      toast('🗂 vessel unpacked — '+ng+' collections in the outliner · P flies them as one ship');
+      toast('🗂 vessel unpacked — '+ng+' collections in the outliner'+(kept?(' · '+kept+' degenerate part'+(kept>1?'s':'')+' kept in hull'):'')+' · P flies them as one ship');
     } else {
       register(model, (sceneMeta&&sceneMeta.name)||'Imported');
+      if(!UNPACK_OK) toast('🗂 collection unpack disabled (?unpack=0) — loaded as one model');
     }
     select(null); frameAll();
+    // 🧭 N1.5 — stations auto-wake on arrival: any object carrying station wiring (Blender custom
+    // prop `station` e.g. "telemetry" / "video:https://…", or a saved userData.station) goes live.
+    setTimeout(()=>{ try{ let lit=0;
+      editRoot.traverse(o=>{ if(!o.isMesh) return; const ud=o.userData||{};
+        let st=ud.station; if(!st && typeof ud.station_feed==='string') st={feed:_parseFeed(ud.station_feed)};
+        if(!st && typeof ud.station==='string') st={feed:_parseFeed(ud.station)};
+        if(st && st.feed && !ud._stationLive){ ud._stationLive=1; if(window.stationApply(o, st.feed)) lit++; } });
+      if(lit) toast('🧭 '+lit+' station'+(lit>1?'s':'')+' woke with the ship');
+    }catch(_){} }, 1200);
     const data=sceneMeta||{};
     document.getElementById('scene-name').textContent=data.name||sceneId;
     document.getElementById('info-name').textContent=data.name||sceneId;
@@ -2735,6 +2729,7 @@ var MP = (function(){
   const ROOM='world-tree-forge';                        // guest-allowed (world-tree* prefix)
   const SCAPE='forge-'+(sceneId||'lobby');              // same-scene builders see each other
   let ws=null, myId=null, ready=false, applying=false, draggingId=null, lastLive=0;
+  let sceneGen=0;   // SL-P1: the scene generation this client last saw — sent as baseGen on every write; the server WARNs (not blocks) if we edit an object someone else changed since
   const peers={}, claimBoxes={};
   let MYNAME=''; try{ MYNAME=localStorage.getItem('ff_name')||''; }catch(e){} if(!MYNAME) MYNAME='builder'+Math.floor(Math.random()*900+100);
   const _PAL=['#f5792a','#58a6ff','#3fb950','#d29922','#bc8cff','#f778ba','#39c5cf'];
@@ -2815,7 +2810,8 @@ var MP = (function(){
       if(window.__voice && window.__voice.handle(d)) return;   // FC-VR spatial voice signaling (voice-offer/answer/ice/peers)
       if(Net.handleAuthFailed&&Net.handleAuthFailed(d,connect))return; const n=Net.parse(d);
       if(n.kind==='init'){ ready=true; if(d.ice){ window.__iceServers=d.ice; if(window.__voice&&window.__voice.setIce){ try{ window.__voice.setIce(d.ice); }catch(_){} } } roster(); send(Net.buildJoin(ROOM,MYNAME)); }
-      else if(n.kind==='joined'){ myId=n.self; (n.players||[]).forEach(p=>{ if(p.id!==myId){ peers[p.id]=p.name;
+      else if(n.kind==='joined'){ myId=n.self; if(typeof n.gen==='number')sceneGen=n.gen;   // SL-P1: initial baseGen
+        (n.players||[]).forEach(p=>{ if(p.id!==myId){ peers[p.id]=p.name;
         // spawn each already-present builder's avatar NOW at their known pose — don't wait for them to
         // move (a stationary peer was previously invisible: rigs only spawned inside onMove).
         if(window.__forgePresence && p.position) __forgePresence.onMove(p.id, p.name, p.position, p.rotation||{x:0,y:0,z:0}, undefined, p.xr); } }); roster(); }
@@ -2824,12 +2820,21 @@ var MP = (function(){
       else if(n.kind==='leave'){ delete peers[n.id]; roster(); if(window.__forgePresence)__forgePresence.remove(n.id); }
       else if(n.kind==='move' && n.id!==myId){ if(window.__forgePresence)__forgePresence.onMove(n.id, peers[n.id], n.position, n.rotation, d.face, d.xr); }   // peer camera → head billboard + VR hands/laser (+ uploaded face)
       else if(n.kind==='object' && n.objectData && n.objectData.scape===SCAPE && n.objectData.kind==='forgeworld'){
+        if(typeof n.gen==='number' && n.gen>sceneGen)sceneGen=n.gen;   // SL-P1: advance baseGen from echoes
         // shared WORLD LOOK (bg/light/tone/bloom/env + HDRI url). Singleton per scape; applied to
         // everyone — incl. the persist-replay to a fresh joiner (playerId 'persist', no n.id filter).
         if(n.id!==myId) applyWorldRemote(n.objectData); }
       else if(n.kind==='object' && n.id!==myId && n.objectData && n.objectData.scape===SCAPE){
+        if(typeof n.gen==='number' && n.gen>sceneGen)sceneGen=n.gen;   // SL-P1: advance baseGen from peers' edits (convergence)
         if(n.objectData.kind && n.objectData.kind!=='forgeobj'){ if(window.__suite)window.__suite.onObject(n); }  // audio/viz kinds -> the EAR suite
         else if(n.action==='add')applyAdd(n.objectData); else if(n.action==='update')applyUpdate(n.objectData); else if(n.action==='remove')applyRemove(n.objectData); }
+      else if(n.kind==='stale-write'){
+        if(typeof n.gen==='number' && n.gen>sceneGen)sceneGen=n.gen;   // catch up
+        // WARN+ACCEPT: the edit LANDED (last-write-wins), but the object had changed under us. Only the
+        // two involved editors get a toast — the stale writer and the peer whose change was overwritten.
+        const who=(id)=>peers[id]||(id===n.actor?n.actorName:null)||'a builder';
+        if(myId===n.actor){ toast('⚠ your edit landed, but '+who(n.prevBy)+' had changed that object since your version — kept newest (v'+n.gen+'). Roll back if wrong.'); }
+        else if(myId===n.prevBy){ toast('⚠ '+who(n.actor)+' edited that object from an older version — their change is now on top of yours (v'+n.gen+')'); } }
       else if(n.kind==='claim' && n.id!==myId){ showClaim(n.uuid, n.color, n.name); toast('✋ '+(n.name||'a builder')+' is editing'); }
       else if(n.kind==='release'){ clearClaim(n.uuid); }
       else if(n.kind==='claim-denied'){ toast('✋ that object is being edited by someone else'); }
@@ -2846,16 +2851,16 @@ var MP = (function(){
   return {
     ready:()=>ready,
     send:(o)=>send(o),   // presence (forge-presence.js) broadcasts player-move through the room ws
-    add(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('add', ser(obj))); },
-    update(obj){ if(ready&&!applying&&obj&&obj.userData.netId) send(Net.buildObjectSync('update', ser(obj))); },
+    add(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('add', ser(obj), sceneGen)); },
+    update(obj){ if(ready&&!applying&&obj&&obj.userData.netId) send(Net.buildObjectSync('update', ser(obj), sceneGen)); },
     live(obj){ const t=Date.now(); if(t-lastLive<60)return; lastLive=t; this.update(obj); },   // throttled during drag
-    move(id,p){ if(ready&&!applying&&id&&p) send(Net.buildObjectSync('update',{ id:id, scape:SCAPE, kind:'forgeobj', mv:1, p:p })); },   // FC-VR: lightweight held-object glide (position only → no material/anim reset on peers)
-    remove(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('remove', { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj' })); },
+    move(id,p){ if(ready&&!applying&&id&&p) send(Net.buildObjectSync('update',{ id:id, scape:SCAPE, kind:'forgeobj', mv:1, p:p }, sceneGen)); },   // FC-VR: lightweight held-object glide (position only → no material/anim reset on peers)
+    remove(obj){ if(ready&&!applying&&obj.userData.netId) send(Net.buildObjectSync('remove', { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj' }, sceneGen)); },
     dragStart(obj){ draggingId=(obj&&obj.userData.netId)||null; if(draggingId&&ready)send(Net.buildClaim(draggingId,MYCOLOR,MYNAME)); },
     dragEnd(obj){ if(obj)this.update(obj); if(draggingId&&ready)send(Net.buildRelease(draggingId)); draggingId=null; },
     // WORLD LOOK sync — a singleton kinded object per scape (fixed id) so a new upload OVERWRITES
     // the last one in the kinded-store (not append), and a fresh joiner replays exactly one.
-    world(w){ if(ready) send(Net.buildObjectSync('add', Object.assign({ id:'world-'+SCAPE, scape:SCAPE, kind:'forgeworld' }, w))); },
+    world(w){ if(ready) send(Net.buildObjectSync('add', Object.assign({ id:'world-'+SCAPE, scape:SCAPE, kind:'forgeworld' }, w), sceneGen)); },
     claims:()=>Object.keys(claimBoxes),                 // headless verification hook
     color:()=>MYCOLOR,
     tick:tick,                                          // per-frame: place peer name-labels
@@ -4642,6 +4647,172 @@ setInterval(()=>{ const P=window.__pilot; if(!P.on||!P.ship) return;
   const now=Date.now(); if(now-P.lastNet>150){ P.lastNet=now; try{ fleet.forEach(s=>MP.update(s)); }catch(_){} }
 },33);
 window.__pilotState=()=>({on:__pilot.on, ship:__pilot.ship&&__pilot.ship.name, pos:__pilot.ship&&__pilot.ship.position.toArray().map(n=>Math.round(n*100)/100)});
+
+// ═══ 🧭 NAVIGATORSTATIONS · N1 — SCREENS LIVE ═══════════════════════════════════════════════
+// Research-forged (see rnd/NAVIGATORSTATIONS-MAP.md): every surface can become a STATION —
+// userData.station = {role, feed:{kind, src}} — bound to a living feed. N1 feeds: video, image,
+// and 'telemetry' — the ship's own vitals rendered as an animated sci-fi terminal. Godot's law:
+// rich domain behaviors out of the box, not bare plumbing.
+window.__stations={list:[]};
+function _parseFeed(s){ s=String(s||'').trim(); const i=s.indexOf(':');
+  if(i<0) return {kind:(s==='helm'?'helm':(s||'telemetry'))};
+  const kind=s.slice(0,i), src=s.slice(i+1);
+  if(kind==='button') return {kind:'button', src:src||'flash'};
+  return (kind==='video'||kind==='image')?{kind,src}:{kind:(kind==='helm'?'helm':'telemetry')}; }
+
+function _stationMesh(o){ let m=null; if(o){ if(o.isMesh)m=o; else if(o.traverse)o.traverse(c=>{ if(!m&&c.isMesh)m=c; }); } return m; }
+function _telemetryCanvas(obj){
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=288; const x=cv.getContext('2d');
+  const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace;
+  let t0=Date.now(), line=0;
+  const draw=()=>{
+    const t=(Date.now()-t0)/1000;
+    x.fillStyle='#020a10'; x.fillRect(0,0,512,288);
+    // scanlines — the old-monitor soul
+    x.fillStyle='rgba(88,230,255,0.045)'; for(let y=0;y<288;y+=4)x.fillRect(0,y,512,1);
+    x.strokeStyle='#0e3946'; x.lineWidth=2; x.strokeRect(4,4,504,280);
+    x.fillStyle='#58e6ff'; x.font='700 22px monospace'; x.fillText('⟨ SHIP SYSTEMS ⟩', 18, 34);
+    x.fillStyle='#0e3946'; x.fillRect(14,44,484,2);
+    const P=window.__pilot||{}; const F=window.__forge||{};
+    let crew=1; try{ crew=1+((window.__forgePresence&&Object.keys(__forgePresence.peers||{}).length)||0); }catch(_){}
+    let objs=0,meshes=0; try{ editRoot.traverse(o=>{ if(o.isMesh)meshes++; }); objs=editRoot.children.length; }catch(_){}
+    const rows=[
+      ['HULL INTEGRITY','100% ▰▰▰▰▰▰▰▰','#3fd68f'],
+      ['CREW ABOARD', String(crew).padStart(2,'0'), '#d2a8ff'],
+      ['HELM', P.on?('ENGAGED · '+(P.ship&&P.ship.name||'')):'STANDBY', P.on?'#ffd77e':'#8b949e'],
+      ['STRUCTURES', objs+' obj · '+meshes+' mesh', '#79c0ff'],
+      ['DREAMFIELD LINK', (navigator.onLine?'SYNCED ◉':'ADRIFT ○'), navigator.onLine?'#3fd68f':'#f85149'],
+      ['SHIP TIME', new Date().toLocaleTimeString(), '#58e6ff'],
+    ];
+    x.font='15px monospace';
+    rows.forEach((r,i)=>{ const y=76+i*30;
+      x.fillStyle='#4a7a8a'; x.fillText(r[0], 22, y);
+      x.fillStyle=r[2]; x.fillText(String(r[1]).slice(0,26), 220, y); });
+    // sweeping radar blip + blinking cursor — alive, not a poster
+    x.strokeStyle='rgba(88,230,255,.5)'; x.beginPath(); x.arc(452,240,26,0,Math.PI*2); x.stroke();
+    x.beginPath(); x.moveTo(452,240); x.lineTo(452+24*Math.cos(t*1.6),240+24*Math.sin(t*1.6)); x.stroke();
+    if(Math.floor(t*2)%2){ x.fillStyle='#58e6ff'; x.fillRect(22,258,10,3); }
+    tex.needsUpdate=true;
+  };
+  const iv=setInterval(()=>{ if(!obj.parent){ clearInterval(iv); return; } draw(); }, 250);
+  draw();
+  return tex;
+}
+window.stationApply=function(obj, feed){
+  obj = obj || (typeof selected!=='undefined'&&selected);
+  const mesh=_stationMesh(obj); if(!mesh){ toast('select a surface first — then wire its feed'); return false; }
+  // 🕹 N2a — HELM station: no texture swap; the surface becomes the ship's wheel.
+  // Gold emissive pulse marks it; selecting it whispers the ritual; P takes the helm.
+  if(feed.kind==='button'){ // 🔘 cyan-lit control: click it in-world to fire its action
+    try{ if(mesh.material&&mesh.material.emissive){ mesh.material=mesh.material.clone(); mesh.material.emissive.setHex(0x58e6ff); mesh.material.emissiveIntensity=0.5; } }catch(_){}
+    (obj.userData=obj.userData||{}).station={role:'button', feed};
+    __stations.list.push({obj, mesh, feed});
+    toast('🔘 button armed — action: '+(feed.src||'flash'));
+    try{ MP.update(obj); }catch(_){}
+    return true;
+  }
+  if(feed.kind==='helm'){
+    try{ if(mesh.material&&mesh.material.emissive){ mesh.material=mesh.material.clone(); mesh.material.emissive.setHex(0xd29922); mesh.material.emissiveIntensity=0.55; } }catch(_){}
+    (obj.userData=obj.userData||{}).station={role:'helm', feed:{kind:'helm'}};
+    __stations.list.push({obj, mesh, feed});
+    toast('🕹 helm station consecrated — select it and press P to fly the vessel');
+    try{ MP.update(obj); }catch(_){}
+    return true;
+  }
+  let tex=null;
+  try{
+    if(feed.kind==='video'){
+      const v=document.createElement('video'); v.src=feed.src; v.crossOrigin='anonymous';
+      v.loop=true; v.muted=true; v.playsInline=true; v.play().catch(()=>{});
+      tex=new THREE.VideoTexture(v); tex.colorSpace=THREE.SRGBColorSpace; mesh.userData._stationVideo=v;
+    } else if(feed.kind==='image'){
+      tex=new THREE.TextureLoader().load(feed.src); tex.colorSpace=THREE.SRGBColorSpace;
+    } else { tex=_telemetryCanvas(mesh); feed={kind:'telemetry'}; }
+  }catch(e){ toast('feed failed: '+e.message); return false; }
+  const old=mesh.material;
+  mesh.material=new THREE.MeshBasicMaterial({ map:tex, side:THREE.DoubleSide, toneMapped:false });   // unlit = a GLOWING screen
+  if(old&&old.dispose&&!old.isForgeProcedural)try{old.dispose();}catch(_){}
+  (obj.userData=obj.userData||{}).station={role:'screen', feed};
+  __stations.list.push({obj, mesh, feed});
+  toast('🧭 station online — '+feed.kind+' feed');
+  try{ MP.update(obj); }catch(_){}
+  return true;
+};
+window.stationAutoWire=function(){ // screens wake as telemetry; podiums/helms consecrate as the wheel
+  let n=0; editRoot.traverse(o=>{ if(!o.isMesh || o.userData.station) return;
+    if(/screen/i.test(o.name||'')){ if(stationApply(o,{kind:'telemetry'}))n++; }
+    else if(/podium|helm|INT_control/i.test(o.name||'')){ if(stationApply(o,{kind:'helm'}))n++; }
+    else if(/but+on/i.test(o.name||'')){ if(stationApply(o,{kind:'button',src:'flash'}))n++; } });
+  toast(n?('🧭 '+n+' stations woke — screens live, helm consecrated'):'no sleeping stations found (name them *screen*, *podium*, INT_helm…)');
+  return n;
+};
+// the helm whispers when touched — select a helm station and it teaches the ritual
+setInterval(()=>{ try{ const s=(typeof selected!=='undefined')&&selected; if(!s || s===window.__lastHelmHint) return;
+  let helm=null; for(let p=s;p&&p!==editRoot;p=p.parent){ if(p.userData&&p.userData.station&&p.userData.station.role==='helm'){ helm=p; break; } }
+  if(helm){ window.__lastHelmHint=s; toast('🕹 the helm — press P · WASD fly · R/F rise · Q/E yaw'); } }catch(_){} }, 700);
+// 🔘 N2b — BUTTON stations: click a consecrated surface IN-WORLD and it fires a function.
+// Actions: fly (engage helm on its vessel) · wake (all stations) · url:<link> (travel) ·
+// toggle:<name> (show/hide a named object) · flash (light ritual — the safe default).
+function _stationFire(obj){
+  const st=obj.userData.station; if(!st) return;
+  const act=String((st.feed&&st.feed.src)||'flash');
+  // the button answers with light, always
+  const m=_stationMesh(obj);
+  try{ if(m&&m.material&&m.material.emissive){ const old=m.material.emissiveIntensity||0;
+    m.material.emissiveIntensity=2.2; setTimeout(()=>{ try{ m.material.emissiveIntensity=old; }catch(_){} }, 320); } }catch(_){}
+  if(act==='fly'){ try{ if(window.__forge)__forge.select(obj); forgePilotToggle(); }catch(_){} return; }
+  if(act==='wake'){ stationAutoWire(); return; }
+  if(act.startsWith('url:')){ const u=act.slice(4); toast('🚪 travelling…'); setTimeout(()=>{ location.href=u; }, 600); return; }
+  if(act.startsWith('toggle:')){ const nm=act.slice(7).toLowerCase(); let hit=null;
+    editRoot.traverse(o=>{ if(!hit&&(o.name||'').toLowerCase().includes(nm))hit=o; });
+    if(hit){ hit.visible=!hit.visible; toast((hit.visible?'👁 ':'🚫 ')+hit.name); } else toast('no object matches "'+nm+'"'); return; }
+  toast('🔘 '+(obj.name||'button'));
+}
+(function(){ // gentle in-world click: press+release under 6px & 350ms → raycast for button stations
+  const rc=new THREE.Raycaster(), mv=new THREE.Vector2(); let d0=null;
+  addEventListener('pointerdown',e=>{ d0={x:e.clientX,y:e.clientY,t:Date.now()}; },true);
+  addEventListener('pointerup',e=>{ const d=d0; d0=null; if(!d||Date.now()-d.t>350) return;
+    if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>6) return;
+    try{
+      mv.x=(e.clientX/innerWidth)*2-1; mv.y=-(e.clientY/innerHeight)*2+1;
+      rc.setFromCamera(mv, camera);
+      const hits=rc.intersectObjects(editRoot.children, true);
+      for(const h of hits){ for(let p=h.object;p&&p!==editRoot;p=p.parent){
+        if(p.userData&&p.userData.station&&p.userData.station.role==='button'){ _stationFire(p); return; } } break; }
+    }catch(_){}
+  },true);
+})();
+
+// the 🧭 console — a sci-fi station card
+(function(){
+  const b=document.createElement('div'); b.textContent='🧭'; b.title='NavigatorStations — wire feeds into surfaces';
+  b.style.cssText='position:fixed;left:52px;bottom:144px;z-index:11;width:34px;height:34px;border-radius:50%;background:rgba(13,17,23,.88);border:1px solid #58e6ff55;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:17px';
+  document.body.appendChild(b);
+  const p=document.createElement('div');
+  p.style.cssText='position:fixed;left:52px;bottom:186px;z-index:33;width:250px;display:none;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(4,14,20,.97),rgba(8,10,20,.97));border:1px solid #58e6ff;border-radius:12px;padding:13px;font:12px ui-monospace,monospace;color:#bfe9f5;box-shadow:0 0 24px #58e6ff33, 0 14px 44px rgba(0,0,0,.6)';
+  p.innerHTML='<div style="display:flex;justify-content:space-between;font-weight:800;color:#58e6ff;letter-spacing:.08em">⟨ 🧭 STATION ⟩<span id="ns-x" style="cursor:pointer;color:#3a6a7a">✕</span></div>'
+    +'<div id="ns-sel" style="font-size:10px;color:#4a7a8a">no surface selected</div>'
+    +'<select id="ns-kind" style="background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace"><option value="telemetry">🛰 ship telemetry</option><option value="video">🎬 video feed (url)</option><option value="image">🖼 image (url)</option><option value="helm">🕹 helm (ship control)</option><option value="button">🔘 button (action)</option></select>'
+    +'<input id="ns-src" placeholder="feed url…" style="display:none;background:#04141c;border:1px solid #0e3946;border-radius:6px;color:#bfe9f5;padding:6px;font:11px ui-monospace,monospace">'
+    +'<button id="ns-go" style="background:#58e6ff22;border:1px solid #58e6ff;border-radius:6px;color:#aef3ff;padding:7px;cursor:pointer;font:700 11px ui-monospace,monospace;letter-spacing:.06em">⚡ WIRE THE FEED</button>'
+    +'<button id="ns-auto" style="background:#d2992218;border:1px solid #d2992255;border-radius:6px;color:#ffd77e;padding:6px;cursor:pointer;font-size:11px">🛰 wake ALL screens (telemetry)</button>'
+    +'<div style="font-size:9.5px;color:#3a6a7a;line-height:1.5">select any surface → wire a feed. name meshes INT_screen_* in Blender and they arrive wireable. N2: helm & buttons · N4: the wiring canvas</div>';
+  document.body.appendChild(p);
+  b.onclick=()=>{ p.style.display=(p.style.display==='none'||!p.style.display)?'flex':'none';
+    const s=(typeof selected!=='undefined'&&selected); p.querySelector('#ns-sel').textContent=s?('◈ '+(s.name||'surface')):'no surface selected — click one first'; };
+  p.querySelector('#ns-x').onclick=()=>p.style.display='none';
+  p.querySelector('#ns-kind').onchange=e=>{ const v=e.target.value; const s=p.querySelector('#ns-src'); s.style.display=(v==='telemetry'||v==='helm')?'none':'block'; s.placeholder=(v==='button')?'action: fly · wake · url:… · toggle:name · flash':'feed url…'; };
+  p.querySelector('#ns-go').onclick=()=>{ const k=p.querySelector('#ns-kind').value, src=p.querySelector('#ns-src').value.trim();
+    if((k==='video'||k==='image')&&!src){ toast('this feed needs a url'); return; } stationApply(null,{kind:k,src}); };
+  p.querySelector('#ns-auto').onclick=()=>stationAutoWire();
+})();
+window.__stationTest=function(){
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(2,1.2), new THREE.MeshStandardMaterial({color:0x333344}));
+  g.name='INT_screen_test'; editRoot.add(g);
+  const ok=stationApply(g,{kind:'telemetry'});
+  const r={ok, matIsBasic:g.material.type==='MeshBasicMaterial', hasCanvasTex:!!(g.material.map&&g.material.map.isCanvasTexture), stationTag:g.userData.station&&g.userData.station.feed.kind};
+  editRoot.remove(g); return r;
+};
 
 // 🌉 the Blender-live button + tiny panel (injected — bottom-left stack with 🧬)
 (function(){
