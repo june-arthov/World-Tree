@@ -61,10 +61,16 @@ module.exports = function mount(app, DATA_DIR) {
     const handle = c.handle || c.displayName || null;
     const st = stats(handle);
     const rank = ranks.rankFor(st.questsWalked);
+    // AV6: `hidden` = the key-holder chose privacy — the public projection keeps only the
+    // display name + rank; bio/portrait/handle/avatar-composition are withheld.
+    const hid = !!c.hidden;
     return {
       name: name, short: 'wt1' + name.replace(/^wt1/, '').slice(0, 9), pub: idk.pub,
       firstSeen: idk.firstSeen, lastSeen: idk.lastSeen, presences: idk.count || 0,
-      profile: { displayName: c.displayName || null, role: c.role || null, bio: c.bio || null, portrait: c.portrait || null, handle: handle },
+      hidden: hid,
+      profile: hid ? { displayName: c.displayName || null, role: null, bio: null, portrait: null, handle: null }
+                   : { displayName: c.displayName || null, role: c.role || null, bio: c.bio || null, portrait: c.portrait || null, handle: handle },
+      avatar: hid ? null : (c.avatar || null),   // AV6: the saved avatar/property composition (face, aura, model, layers…)
       rank: { name: rank.rank, belt: rank.belt, color: rank.color, toNext: rank.toNext, next: rank.next },
       stats: st,
     };
@@ -90,14 +96,29 @@ module.exports = function mount(app, DATA_DIR) {
     if (b.name !== v.name) return res.status(400).json({ error: 'name does not derive from key — you can only edit your OWN passport' });
     // the signed statement IS the profile (so the fields can't be tampered in flight)
     let prof; try { prof = JSON.parse(b.statement); } catch (e) { return res.status(400).json({ error: 'statement must be JSON profile' }); }
-    cards[b.name] = Object.assign(cards[b.name] || {}, {
-      displayName: CLEAN(prof.displayName, 40) || undefined,
-      role: CLEAN(prof.role, 80) || undefined,
-      bio: CLEAN(prof.bio, 300) || undefined,
-      portrait: CLEAN(prof.portrait, 400) || undefined,
-      handle: CLEAN(prof.handle, 40) || undefined,
-      updated: new Date().toISOString(),
-    });
+    // AV6 fix: PARTIAL saves must PRESERVE — the old Object.assign wrote `undefined` over any
+    // field the statement omitted, so an avatar-only save silently wiped displayName/bio/etc.
+    // Now: only fields present in the signed statement are written.
+    cards[b.name] = cards[b.name] || {};
+    const _put = (k, v) => { if (v) cards[b.name][k] = v; };
+    _put('displayName', CLEAN(prof.displayName, 40));
+    _put('role', CLEAN(prof.role, 80));
+    _put('bio', CLEAN(prof.bio, 300));
+    _put('portrait', CLEAN(prof.portrait, 400));
+    _put('handle', CLEAN(prof.handle, 40));
+    cards[b.name].updated = new Date().toISOString();
+    // AV6: hidden flag — an explicit boolean in the signed statement flips it either way.
+    if (typeof prof.hidden === 'boolean') cards[b.name].hidden = prof.hidden;
+    // AV6: avatar/property composition — MERGED field-by-field (the forge saves face/aura,
+    // the room Studio saves model/layers/head; neither may clobber the other's fields).
+    // Signed by the key like everything else; capped so a composition can't balloon the store.
+    if (prof.avatar && typeof prof.avatar === 'object' && !Array.isArray(prof.avatar)) {
+      let sz = 0; try { sz = JSON.stringify(prof.avatar).length; } catch (e) { sz = Infinity; }
+      if (sz <= 4096) {
+        const cur = (cards[b.name].avatar && typeof cards[b.name].avatar === 'object') ? cards[b.name].avatar : {};
+        cards[b.name].avatar = Object.assign({}, cur, prof.avatar);
+      }
+    }
     save();
     res.json({ success: true, card: projectCard(b.name) });
   });

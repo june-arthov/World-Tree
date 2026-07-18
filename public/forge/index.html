@@ -4864,6 +4864,8 @@ window._shipDo=function(cmd){
     if(op==='report') return shipReport();
     if(op==='wires') return wiresOpen();
     if(op==='puzzle') return window.puzzleStart();
+    if(op==='task'){ const m=window.__mission; if(!m){ toast('no mission active'); return; }
+      beaconOn(m.from, 45); beaconOn(m.to, 45); try{ wiresOpen(); }catch(_){} return; }
     if(op==='beacon') return window.beaconOn(arg, 30);
     if(op==='percy') return window._percyTask(arg);
     if(op==='helm'){ // find the vessel and take/release the wheel
@@ -4882,6 +4884,15 @@ window._shipDo=function(cmd){
   }catch(_){}
 };
 
+
+function _shipSenses(S){ // her real-time senses: actual stations, wires, mission — truth she can cite
+  const st=(__stations.list||[]).filter(s=>s.obj&&s.obj.parent)
+    .map(s=>({name:s.obj.name,role:(s.obj.userData.station||{}).role}));
+  return { world:S.world, task:S.task, crew:S.crew, self:S.self,
+    stations:st.slice(0,24), wires:(window.__wires||[]).slice(0,24),
+    mission:window.__mission?{from:__mission.from,to:__mission.to,secs:Math.round((Date.now()-__mission.t0)/1000)}:null,
+    fp:window.missionFP?missionFP():0 };
+}
 window.__ship.chat=[];
 window.shipTalk=async function(text){
   const S=window.__ship; if(!text||!text.trim()) return;
@@ -4889,7 +4900,7 @@ window.shipTalk=async function(text){
   toast('🗣 you: '+text.trim().slice(0,60));
   try{
     const r=await fetch('/api/forge/ship/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ship:S.name,state:{world:S.world,task:S.task,crew:S.crew,self:S.self},messages:S.chat})});
+      body:JSON.stringify({ship:S.name,state:_shipSenses(S),messages:S.chat})});
     const j=await r.json();
     if(j.text){
       let clean=j.text; const acts=[];
@@ -5025,6 +5036,9 @@ window.puzzleStart=function(){
       clearInterval(__missionWatch); window.__mission=null;
       const secs=Math.round((Date.now()-m.t0)/1000);
       _fpAward();
+      try{ const log=JSON.parse(localStorage.getItem('forge_fp_log')||'[]');
+        log.push({ts:new Date().toISOString(), from:m.from, to:m.to, secs:secs});
+        localStorage.setItem('forge_fp_log', JSON.stringify(log.slice(-100))); }catch(_){}
       try{ shipSay('Circuit restored in '+secs+' seconds. Well wired, crew — I felt that reconnect in my bones.'); }catch(_){}
     }
   }, 1500);
@@ -5034,58 +5048,119 @@ window.puzzleStart=function(){
 window.wiresOpen=function(){
   let p=document.getElementById('wirescanvas');
   if(!p){ p=document.createElement('div'); p.id='wirescanvas';
-    p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(80vw,820px);height:min(70vh,540px);background:rgba(4,10,16,.985);border:1px solid #58e6ff;border-radius:14px;box-shadow:0 0 30px #58e6ff33,0 20px 60px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5';
-    p.innerHTML='<div id="wc-bar" style="padding:10px 14px;border-bottom:1px solid #0e3946;display:flex;justify-content:space-between;cursor:grab"><b style="color:#58e6ff;letter-spacing:.08em">⟨ 🕸 WIRING CANVAS ⟩ <span id="wc-sub" style="color:#3a6a7a;font-weight:400;font-size:10px">click node → click node = wire · click wire = cut</span></b><span id="wc-x" style="cursor:pointer;color:#3a6a7a">✕</span></div>'
-      +'<canvas id="wc-cv" style="flex:1;display:block;cursor:crosshair"></canvas>';
+    p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(86vw,940px);height:min(74vh,600px);background:rgba(4,10,16,.985);border:1px solid #58e6ff;border-radius:14px;box-shadow:0 0 30px #58e6ff33,0 20px 60px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5';
+    p.innerHTML='<div id="wc-bar" style="padding:10px 14px;border-bottom:1px solid #0e3946;display:flex;justify-content:space-between;cursor:grab"><b style="color:#58e6ff;letter-spacing:.08em">⟨ 🕸 WIRING CANVAS v2 ⟩ <span id="wc-sub" style="color:#3a6a7a;font-weight:400;font-size:10px"></span></b><span id="wc-x" style="cursor:pointer;color:#3a6a7a">✕</span></div>'
+      +'<canvas id="wc-cv" style="flex:1;display:block;cursor:crosshair"></canvas>'
+      +'<div style="padding:6px 12px;border-top:1px solid #0e3946;font-size:10px;color:#3a6a7a;display:flex;justify-content:space-between"><span>🟦 screens · 🟨 helm · 🟩 buttons — layered by role</span><span>drag node = arrange · click A→B = wire · click a wire = cut · drag space = pan</span></div>';
     document.body.appendChild(p);
     try{ makeDraggable('wirescanvas','wc-bar'); }catch(_){}
     p.querySelector('#wc-x').onclick=()=>{ p.style.display='none'; };
     const cv=p.querySelector('#wc-cv');
-    cv.addEventListener('click',e=>{ const r=cv.getBoundingClientRect(); _wcClick(p, e.clientX-r.left, e.clientY-r.top); });
-    p._sel=null; p._anim=setInterval(()=>{ if(p.style.display!=='none')_wcRender(p); }, 120);
+    p._cam={x:0,y:0}; p._drag=null; p._hover=null; p._mouse=null;
+    const xy=e=>{ const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left-p._cam.x, y:e.clientY-r.top-p._cam.y, sx:e.clientX-r.left, sy:e.clientY-r.top}; };
+    cv.addEventListener('mousedown',e=>{ const m=xy(e);
+      const n=(p._nodes||[]).find(n=>m.x>=n.x&&m.x<=n.x+160&&m.y>=n.y&&m.y<=n.y+52);
+      p._drag = n ? {kind:'node',n,dx:m.x-n.x,dy:m.y-n.y,moved:false} : {kind:'pan',sx:m.sx,sy:m.sy,cx:p._cam.x,cy:p._cam.y,moved:false};
+    });
+    cv.addEventListener('mousemove',e=>{ const m=xy(e); p._mouse=m;
+      if(p._drag){ p._drag.moved=true;
+        if(p._drag.kind==='node'){ p._drag.n.x=m.x-p._drag.dx; p._drag.n.y=m.y-p._drag.dy; }
+        else { p._cam.x=p._drag.cx+(m.sx-p._drag.sx); p._cam.y=p._drag.cy+(m.sy-p._drag.sy); }
+      } else { p._hover=_wcNearWire(p,m.x,m.y); }
+      _wcRender(p);
+    });
+    addEventListener('mouseup',e=>{ const d=p._drag; p._drag=null; if(!d) return;
+      if(!d.moved){ const m=p._mouse||{x:-9e9,y:-9e9}; _wcClick(p,m.x,m.y); }
+      _wcRender(p);
+    });
+    p._anim=setInterval(()=>{ if(p.style.display!=='none')_wcRender(p); }, 120);
   }
   p.style.display='flex'; p._nodes=null; _wcRender(p);
 };
-function _wcNodes(p){ // stations laid on a grid, positions cached
+function _wcNodes(p){ // LAYERS: one row per role — screens up top, helm center, buttons below, others last
   const list=(__stations.list||[]).filter(s=>s.obj&&s.obj.parent);
-  p._nodes=list.map((s,i)=>({ name:s.obj.name||('station'+i), role:(s.obj.userData.station||{}).role||'screen',
-    x:40+(i%4)*190, y:52+Math.floor(i/4)*92 }));
-  return p._nodes;
+  const rows={screen:[],helm:[],button:[],other:[]};
+  list.forEach(s=>{ const r=(s.obj.userData.station||{}).role||'other'; (rows[r]||rows.other).push(s); });
+  const nodes=[]; let y=56;
+  [['screen','screen'],['helm','helm'],['button','button'],['other','other']].forEach(([k])=>{
+    const arr=rows[k]; if(!arr.length) return;
+    arr.forEach((s,i)=>{ nodes.push({ name:s.obj.name||('station'+i), role:k==='other'?((s.obj.userData.station||{}).role||'screen'):k,
+      x:44+i*186, y }); });
+    y+=104;
+  });
+  p._nodes=nodes; return nodes;
+}
+function _wcBez(a,b){ const ax=a.x+160, ay=a.y+26, bx=b.x, by=b.y+26;
+  return {ax,ay,bx,by,c1x:ax+60,c1y:ay,c2x:bx-60,c2y:by}; }
+function _wcNearWire(p,mx,my){ // distance to sampled bezier — cut ANYWHERE on the wire
+  const by={}; (p._nodes||[]).forEach(n=>by[n.name]=n);
+  for(let i=0;i<__wires.length;i++){ const w=__wires[i]; const a=by[w.from], b=by[w.to]; if(!a||!b)continue;
+    const z=_wcBez(a,b);
+    for(let t=0;t<=1.001;t+=0.05){ const u=1-t;
+      const x=u*u*u*z.ax+3*u*u*t*z.c1x+3*u*t*t*z.c2x+t*t*t*z.bx;
+      const y=u*u*u*z.ay+3*u*u*t*z.c1y+3*u*t*t*z.c2y+t*t*t*z.by;
+      if(Math.hypot(mx-x,my-y)<9) return i;
+    } }
+  return null;
 }
 function _wcRender(p){
   const cv=p.querySelector('#wc-cv'); const r=cv.getBoundingClientRect();
   cv.width=r.width*devicePixelRatio; cv.height=r.height*devicePixelRatio;
   const x=cv.getContext('2d'); x.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
   x.clearRect(0,0,r.width,r.height);
-  x.fillStyle='rgba(88,230,255,.03)'; for(let y=0;y<r.height;y+=4)x.fillRect(0,y,r.width,1);
+  x.fillStyle='rgba(88,230,255,.03)'; for(let yy=0;yy<r.height;yy+=4)x.fillRect(0,yy,r.width,1);
+  x.save(); x.translate(p._cam.x,p._cam.y);
   const nodes=p._nodes&&p._nodes.length?p._nodes:_wcNodes(p);
   const by={}; nodes.forEach(n=>by[n.name]=n);
   const now=Date.now();
-  __wires.forEach(w=>{ const a=by[w.from], b=by[w.to]; if(!a||!b)return;
-    const ax=a.x+160, ay=a.y+26, bx=b.x, byy=b.y+26;
-    const hot=w._pulse&&(now-w._pulse<700);
-    x.strokeStyle=hot?'#fff':'rgba(255,255,255,.55)'; x.lineWidth=hot?3:1.6;
-    x.beginPath(); x.moveTo(ax,ay); x.bezierCurveTo(ax+50,ay,bx-50,byy,bx,byy); x.stroke();
-    if(hot){ const t=((now-w._pulse)%700)/700; const px=ax+(bx-ax)*t, py=ay+(byy-ay)*t;
+  // layer bands — faint role shelves so the eye reads structure
+  const bands={}; nodes.forEach(n=>{ bands[n.y]=bands[n.y]||n.role; });
+  Object.entries(bands).forEach(([yy,role])=>{ const C={screen:'#58e6ff',helm:'#d29922',button:'#3fd68f'}[role]||'#8b949e';
+    x.fillStyle=C+'0d'; x.fillRect(-2000,+yy-14,6000,80);
+    x.fillStyle=C+'55'; x.font='700 9px ui-monospace,monospace'; x.fillText(role.toUpperCase()+' LAYER', 10-p._cam.x, +yy-2); });
+  __wires.forEach((w,i)=>{ const a=by[w.from], b=by[w.to]; if(!a||!b)return;
+    const z=_wcBez(a,b);
+    const hot=w._pulse&&(now-w._pulse<700), hov=(p._hover===i);
+    x.strokeStyle=hov?'#ff5d8f':(hot?'#fff':'rgba(255,255,255,.5)'); x.lineWidth=hov?3:(hot?3:1.6);
+    x.beginPath(); x.moveTo(z.ax,z.ay); x.bezierCurveTo(z.c1x,z.c1y,z.c2x,z.c2y,z.bx,z.by); x.stroke();
+    if(hot){ const t=((now-w._pulse)%700)/700; const u=1-t;
+      const px=u*u*u*z.ax+3*u*u*t*z.c1x+3*u*t*t*z.c2x+t*t*t*z.bx;
+      const py=u*u*u*z.ay+3*u*u*t*z.c1y+3*u*t*t*z.c2y+t*t*t*z.by;
       x.fillStyle='#58e6ff'; x.beginPath(); x.arc(px,py,4,0,7); x.fill(); }
+    if(hov){ x.fillStyle='#ff5d8f'; x.font='10px ui-monospace,monospace';
+      x.fillText('✂ click to cut', (z.ax+z.bx)/2-24, (z.ay+z.by)/2-8); }
     x.fillStyle='rgba(255,255,255,.7)'; x.beginPath();
-    x.moveTo(bx,byy); x.lineTo(bx-8,byy-4); x.lineTo(bx-8,byy+4); x.fill();
+    x.moveTo(z.bx,z.by); x.lineTo(z.bx-8,z.by-4); x.lineTo(z.bx-8,z.by+4); x.fill();
   });
+  // ⚠ active mission — the severed circuit shows as a red dashed ghost begging for repair
+  if(window.__mission){ const a=by[__mission.from], b=by[__mission.to];
+    if(a&&b){ const z=_wcBez(a,b); const blink=0.4+0.6*Math.abs(Math.sin(now/300));
+      x.save(); x.setLineDash([8,7]); x.strokeStyle='rgba(255,80,90,'+blink+')'; x.lineWidth=2.2;
+      x.beginPath(); x.moveTo(z.ax,z.ay); x.bezierCurveTo(z.c1x,z.c1y,z.c2x,z.c2y,z.bx,z.by); x.stroke();
+      x.setLineDash([]);
+      x.fillStyle='rgba(255,80,90,'+blink+')'; x.font='700 10px ui-monospace,monospace';
+      x.fillText('⚠ SEVERED — rewire me', (z.ax+z.bx)/2-52, (z.ay+z.by)/2-10);
+      [a,b].forEach(n=>{ x.strokeStyle='rgba(255,80,90,'+blink+')'; x.lineWidth=2.5;
+        x.beginPath(); x.roundRect(n.x-4,n.y-4,168,60,10); x.stroke(); });
+      x.restore(); } }
   const COL={screen:'#58e6ff',helm:'#d29922',button:'#3fd68f'};
   nodes.forEach(n=>{ const c=COL[n.role]||'#8b949e';
     x.fillStyle='#04141c'; x.strokeStyle=(p._sel===n.name)?'#fff':c; x.lineWidth=(p._sel===n.name)?2.5:1.4;
     x.beginPath(); x.roundRect(n.x,n.y,160,52,8); x.fill(); x.stroke();
+    if(p._sel===n.name){ x.strokeStyle=c+'66'; x.lineWidth=6; x.beginPath(); x.roundRect(n.x-3,n.y-3,166,58,10); x.stroke(); x.lineWidth=1.4; }
     x.fillStyle=c; x.font='700 10px ui-monospace,monospace';
-    x.fillText(({screen:'SCREEN',helm:'HELM',button:'BUTTON'})[n.role]||n.role.toUpperCase(), n.x+10, n.y+17);
+    x.fillText(({screen:'SCREEN',helm:'HELM',button:'BUTTON'})[n.role]||String(n.role).toUpperCase(), n.x+10, n.y+17);
     x.fillStyle='#bfe9f5'; x.font='11px ui-monospace,monospace'; x.fillText(String(n.name).slice(0,20), n.x+10, n.y+36);
     x.fillStyle='#fff'; x.beginPath(); x.arc(n.x+160,n.y+26,4,0,7); x.fill();
     x.beginPath(); x.arc(n.x,n.y+26,4,0,7); x.fill();
   });
+  x.restore();
+  const sub=p.querySelector('#wc-sub'); if(sub) sub.textContent='· '+nodes.length+' nodes · '+__wires.length+' wires'+(p._sel?(' · wiring from '+p._sel+' — click a target'):'');
   if(!nodes.length){ x.fillStyle='#3a6a7a'; x.font='13px ui-monospace,monospace'; x.textAlign='center';
     x.fillText('no stations yet — wake some with the station console first', r.width/2, r.height/2); x.textAlign='left'; }
 }
 function _wcClick(p,mx,my){
-  const nodes=p._nodes||[]; const by={}; nodes.forEach(n=>by[n.name]=n);
+  const nodes=p._nodes||[];
   const hit=nodes.find(n=>mx>=n.x&&mx<=n.x+160&&my>=n.y&&my<=n.y+52);
   if(hit){
     if(p._sel&&p._sel!==hit.name){ __wires.push({from:p._sel,to:hit.name}); _wiresPersist();
@@ -5093,9 +5168,8 @@ function _wcClick(p,mx,my){
     else p._sel=(p._sel===hit.name)?null:hit.name;
     _wcRender(p); return;
   }
-  for(let i=0;i<__wires.length;i++){ const w=__wires[i]; const a=by[w.from],b=by[w.to]; if(!a||!b)continue;
-    const midx=(a.x+160+b.x)/2, midy=(a.y+26+b.y+26)/2;
-    if(Math.hypot(mx-midx,my-midy)<16){ toast('cut: '+w.from+' → '+w.to); __wires.splice(i,1); _wiresPersist(); _wcRender(p); return; } }
+  const wi=_wcNearWire(p,mx,my);
+  if(wi!==null){ const w=__wires[wi]; toast('✂ cut: '+w.from+' → '+w.to); __wires.splice(wi,1); _wiresPersist(); _wcRender(p); return; }
   p._sel=null; _wcRender(p);
 }
 
@@ -5318,7 +5392,9 @@ setInterval(function(){ try{
   p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:264px;max-height:70vh;overflow-y:auto;display:none;flex-direction:column;gap:8px;background:rgba(14,12,22,.96);border:1px solid #f5b301;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 14px 44px rgba(0,0,0,.55)';
   p.innerHTML='<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between"><span>🧬 Avatar Forge</span><span id="av-x" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
     +'<div style="display:flex;gap:10px;align-items:center"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div></div></div>'
+    +'<div id="av-ident" style="font-size:10px;color:#8378a8;font-family:monospace">🪪 identity: <span id="av-wt1" style="color:#ffd34d">…</span></div>'
     +'<div style="display:flex;gap:6px;align-items:center"><span style="font-size:10px;color:#8378a8;flex:0 0 34px">name</span><input id="av-name" maxlength="24" style="flex:1;background:#0d1117;border:1px solid #4a3f6e;border-radius:6px;color:#e8e2ff;font-size:11px;padding:5px 8px;outline:none"><button id="av-name-save" style="background:#f5b30122;border:1px solid #f5b30155;color:#ffd34d;border-radius:6px;padding:5px 8px;cursor:pointer;font-size:10px">save</button></div>'
+    +'<div style="display:flex;gap:8px;align-items:center"><button id="av-comp-save" style="flex:1;background:#f5b30126;border:1px solid #f5b301aa;color:#ffd34d;border-radius:7px;padding:8px;cursor:pointer;font-size:11px;font-weight:700">💾 save my composition</button><label style="display:flex;gap:4px;align-items:center;font-size:10px;color:#8378a8;cursor:pointer"><input id="av-hidden" type="checkbox" style="accent-color:#f5b301">hide</label></div>'
     +'<button id="av-upface" style="background:#7a5cff22;border:1px solid #7a5cff55;color:#c3b0ff;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">📷 upload a face (PNG)</button>'
     +'<button id="av-cam" style="background:#3fd68f22;border:1px solid #3fd68f55;color:#7de8b5;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">🎥 live cam — beam your face (zoom-call)</button>'
     +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8">aura <input id="av-color" type="color" value="#58a6ff" style="flex:0 0 40px;height:24px;border:1px solid #4a3f6e;border-radius:5px;background:#0d1117;cursor:pointer"></div>'
@@ -5359,6 +5435,40 @@ setInterval(function(){ try{
   nameB.onclick=function(){ const v=(nameI.value||'').trim().slice(0,24); if(!v){ toast('name cannot be empty'); return; }
     try{ localStorage.setItem('ff_name',v); }catch(_){}
     toast('🪪 you are '+v+' — carried on your next visit'); };
+
+  // ── 💾 AV6: the PERSONAL COMPOSITION — one signed record per identity (wt1 IdentiKey),
+  // holding your avatar/property composition + display name + hidden flag. Server MERGES the
+  // avatar object, so the forge's fields (face/aura) and the room Studio's fields (model/
+  // layers/head) live in the SAME record — the merge master asked for. Hidden = the public
+  // projection shows only your name+rank; bio/portrait/composition are withheld.
+  const compB=p.querySelector('#av-comp-save'), hidC=p.querySelector('#av-hidden'), wt1El=p.querySelector('#av-wt1');
+  let _myWt1=null;
+  function compSave(){
+    if(!window.Identikey||!Identikey.sign){ toast('identity lib not aboard'); return; }
+    const statement=JSON.stringify({
+      displayName:(nameI.value||'').trim().slice(0,24)||undefined,
+      hidden:!!hidC.checked,
+      avatar:{ face:__avatar.face||'', color:__avatar.color||'' }   // forge fields; Studio fields merge in server-side
+    });
+    Identikey.sign(statement).then(function(sig){
+      return fetch('/api/passport',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sig)});
+    }).then(function(r){ return r.json(); }).then(function(j){
+      if(j&&j.success){ toast(hidC.checked?'💾 sealed — and hidden from public view':'💾 composition sealed to your identity'); }
+      else toast('save refused: '+((j&&j.error)||'?'));
+    }).catch(function(){ toast('save failed (network)'); });
+  }
+  compB.onclick=function(){ if(__avatar.ghost){ toast('🎋 sign your IdentiKey first — ghosts have no scroll'); return; } compSave(); };
+  // boot: show my identifier + restore my saved composition (cross-device)
+  if(window.Identikey&&Identikey.mine){ Identikey.mine().then(function(me){
+    if(!me||!me.name) return; _myWt1=me.name; wt1El.textContent=me.short||me.name;
+    fetch('/api/passport/'+encodeURIComponent(me.name)).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+      const card=j&&j.card; if(!card) return;
+      hidC.checked=!!card.hidden;
+      if(card.profile&&card.profile.displayName&&!nameI.value){ nameI.value=card.profile.displayName; }
+      if(card.avatar){ if(card.avatar.face){ __avatar.face=card.avatar.face; } if(card.avatar.color){ __avatar.color=card.avatar.color; }
+        avatarSave(); refresh(); }
+    }).catch(function(){});
+  }).catch(function(){ wt1El.textContent='unsigned'; }); } else { wt1El.textContent='unsigned'; }
 
   // ── 🎥 LIVE CAM — the zoom-call phase. Front camera → tiny JPEG frames beamed over the
   // forge relay (type forge-avatar, cam field — coexists with the aid-based avatar sync) →
