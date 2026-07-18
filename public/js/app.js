@@ -7780,6 +7780,10 @@ function onRemotePlayerJoin(player) {
 
   builderScene.add(avatarGroup);
 
+  // AV0 (avatar x10): render this peer's real GLB/VRM model if they set one.
+  // Live changes arrive as 'remote-avatar-changed' → respawn → this runs again.
+  if (config.modelUrl) loadAvatarModel(avatarGroup, config.modelUrl, config.modelScale || 1);
+
   // VR rig: head + two hands, world-space, shown only when this peer is in VR.
   const _rigColor = new THREE.Color(bodyColor);
   const _rigMat = () => new THREE.MeshStandardMaterial({ color: _rigColor, emissive: _rigColor, emissiveIntensity: 0.45, roughness: 0.5, metalness: 0.1 });
@@ -8728,11 +8732,86 @@ function _buildLightOrbAvatar(color, opts = {}) {
   return group;
 }
 
+// ── AVATAR ×10 · AV0 — render a real GLB/VRM model in place of the light-orb ──
+// rnd/AVATAR-X10-PLAN.md. avatarConfig.modelUrl was stored + broadcast but never
+// rendered (peers always drew as orbs). This closes that hole for self AND peers.
+// Auto-detects .vrm vs .glb: VRM files are glTF underneath so GLTFLoader renders
+// their MESH now; the full VRM humanoid rig (bones/blendshapes via three-vrm) is a
+// tracked follow-on — the `isVRM && window.THREE_VRM` hook below activates it when
+// the lib is present, without touching this code. Null-guarded per CLAUDE.md.
+let _avatarDraco = null;
+function _avatarLoader() {
+  if (!THREE || !THREE.GLTFLoader) return null;
+  const loader = new THREE.GLTFLoader();
+  try {
+    if (THREE.DRACOLoader) {
+      if (!_avatarDraco) { _avatarDraco = new THREE.DRACOLoader(); _avatarDraco.setDecoderPath('https://www.gstatic.com/draco/v1/decoders/'); }
+      loader.setDRACOLoader(_avatarDraco);
+    }
+  } catch (e) { /* draco optional — most avatars aren't compressed */ }
+  return loader;
+}
+// Swap the loaded model into an avatar group: strip orb visuals (keep light + name +
+// VR rig), normalize to ~1.7m * scale, center on the group origin (the player point).
+function _applyAvatarModel(group, root, scale) {
+  if (!group || !root) return;
+  ['coreMesh', 'haloMesh', 'auraMesh'].forEach(k => {
+    const m = group.userData[k];
+    if (m) { group.remove(m); try { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); } catch (e) {} group.userData[k] = null; }
+  });
+  if (group.userData.avatarModel) { group.remove(group.userData.avatarModel); group.userData.avatarModel = null; }
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  const h = size.y || 1;
+  const s = (1.7 * (scale || 1)) / h;
+  root.scale.setScalar(s);
+  root.position.set(-ctr.x * s, -ctr.y * s, -ctr.z * s);   // center on the player point (AV2 adds a feet-on-ground offset edit)
+  root.userData.isAvatarModel = true;
+  group.add(root);
+  group.userData.avatarModel = root;
+}
+function loadAvatarModel(group, url, scale, onDone) {
+  const loader = _avatarLoader();
+  if (!group || !url || !loader) { if (onDone) onDone(false); return; }
+  const isVRM = /\.vrm(\?|$)/i.test(String(url));
+  loader.load(url, (gltf) => {
+    try {
+      if (isVRM && window.THREE_VRM && window.THREE_VRM.VRM && window.THREE_VRM.VRM.from) {
+        window.THREE_VRM.VRM.from(gltf).then(vrm => { group.userData.vrm = vrm; _applyAvatarModel(group, vrm.scene, scale); if (onDone) onDone(true, vrm.scene); })
+          .catch(() => { _applyAvatarModel(group, gltf.scene, scale); if (onDone) onDone(true, gltf.scene); });
+      } else {
+        const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+        _applyAvatarModel(group, root, scale);
+        if (onDone) onDone(true, root);
+      }
+    } catch (e) { console.warn('[avatar] apply failed:', e && e.message); if (onDone) onDone(false); }
+  }, undefined, (err) => { console.warn('[avatar] model load failed:', url, err && err.message); if (onDone) onDone(false); });
+}
+
 function _buildLocalPlayerMesh() {
   const group = _buildLightOrbAvatar(avatarConfig.bodyColor || '#a78bfa', { intensity: 1.8, withTrail: true });
   group.name = 'LocalPlayer';
   group.userData.isLocalPlayer = true;
+  // AV0: render my own custom model if set (else the orb stays)
+  if (avatarConfig.modelUrl) loadAvatarModel(group, avatarConfig.modelUrl, avatarConfig.modelScale || 1);
   return group;
+}
+
+// AV0: live-swap the local player's model without a room rejoin (called by the
+// avatar model setters). Rebuilds the orb visuals then applies/clears the model.
+function rebuildLocalPlayerModel() {
+  if (!_localPlayer) return;
+  const g = _localPlayer;
+  // if a model is already mounted, drop it; ensure orb visuals exist to fall back to
+  if (g.userData.avatarModel) { g.remove(g.userData.avatarModel); g.userData.avatarModel = null; }
+  if (avatarConfig.modelUrl) {
+    loadAvatarModel(g, avatarConfig.modelUrl, avatarConfig.modelScale || 1);
+  } else if (!g.userData.coreMesh) {
+    // rebuild the orb (model was cleared) — cheapest path is a fresh orb group's meshes
+    const fresh = _buildLightOrbAvatar(avatarConfig.bodyColor || '#a78bfa', { intensity: 1.8 });
+    ['coreMesh', 'haloMesh', 'auraMesh'].forEach(k => { const m = fresh.userData[k]; if (m) { g.add(m); g.userData[k] = m; } });
+  }
 }
 
 function enableRoomPlayerMovement() {
@@ -8934,6 +9013,7 @@ function updateRoomPlayer() {
   const core = _localPlayer.userData.coreMesh;
   const halo = _localPlayer.userData.haloMesh;
   const aura = _localPlayer.userData.auraMesh;
+  const selfModel = _localPlayer.userData.avatarModel;   // AV0: custom GLB/VRM, if loaded
 
   if (_roomCameraMode === 'fps') {
     // FPS: camera at orb, rotated by yaw/pitch
@@ -8947,6 +9027,7 @@ function updateRoomPlayer() {
     if (core) core.visible = false;
     if (halo) halo.visible = false;
     if (aura) aura.visible = false;
+    if (selfModel) selfModel.visible = false;   // AV0: don't render your own model into your own camera (FPS)
     _localPlayer.visible = true;
   } else {
     // TPP: camera positioned behind+above the player.
@@ -8956,6 +9037,7 @@ function updateRoomPlayer() {
     if (core) core.visible = true;
     if (halo) halo.visible = true;
     if (aura) aura.visible = true;
+    if (selfModel) selfModel.visible = true;   // AV0: show your model in third-person
     _localPlayer.visible = true;
 
     // Ease look angles toward the mouse target — kills the instant world-swing
@@ -12736,10 +12818,11 @@ function openAvatarModelPicker() {
 function setMyAvatarModel(url, filename) {
   avatarConfig.modelUrl = url;
   saveAvatarConfig();
-  showNotification('Avatar Model Set', filename + ' will be your avatar. Rejoin room to apply.');
+  showNotification('Avatar Model Set', filename + ' is now your avatar.');
   document.getElementById('asset-library-modal')?.remove();
   // Reopen avatar settings so user sees the change
   setTimeout(openAvatarSettings, 200);
+  rebuildLocalPlayerModel();   // AV0: show it on myself immediately (no rejoin)
   // Live update if in room
   if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
@@ -12749,9 +12832,10 @@ function setMyAvatarModel(url, filename) {
 function clearMyAvatarModel() {
   avatarConfig.modelUrl = null;
   saveAvatarConfig();
-  showNotification('Avatar Reset', 'Reverted to procedural humanoid.');
+  showNotification('Avatar Reset', 'Reverted to the light-orb.');
   document.getElementById('avatar-settings-modal')?.remove();
   setTimeout(openAvatarSettings, 100);
+  rebuildLocalPlayerModel();   // AV0: revert my mesh live
   if (currentRoomSlug && socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: 'avatar-update', avatar: avatarConfig }));
   }
