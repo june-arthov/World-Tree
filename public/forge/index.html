@@ -742,6 +742,7 @@
   <div class="ai" data-add="torus">🍩 Torus<span class="k">6</span></div>
   <div class="ai" data-add="light">💡 Point Light<span class="k">7</span></div>
   <div class="ai" onclick="addDoor()">🚪 Portal Door<span class="k">8</span></div>
+  <div class="ai" onclick="addMirror()">🪞 Mirror<span class="k">9</span></div>
 </div>
 
 <div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
@@ -1569,8 +1570,89 @@ const PRIM = {
   torus:    () => new THREE.Mesh(new THREE.TorusGeometry(0.6,0.22,20,40), MAT()),
   light:    () => { const l=new THREE.PointLight(0xffe9c7, 8, 30); const b=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8), new THREE.MeshBasicMaterial({color:0xffe9c7})); l.add(b); return l; },
 };
+// ── 🪞 MIRROR (master 2026-07-18): a camera-with-a-screen you place in the scene — see
+// YOURSELF as others see you (head billboard + face / live-cam + name). Positionable via
+// the gizmo, an outliner citizen, deletable. LOCAL to you (not broadcast — your mirror is
+// your dressing room). Render-to-texture on the screen's onBeforeRender (the Reflector
+// pattern: save/restore render target, recursion-guarded, throttled to ~15fps).
+const MIRROR_LAYER = 3;   // self-rig lives here; only mirror cameras look at it
+function addMirror(){
+  ensureWt1();
+  const g = new THREE.Group(); g.userData.kind = 'mirror'; g.userData.localOnly = true;
+  // frame + screen (1.2 x 1.8 portrait — a dressing mirror)
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.92, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x2a2f3a, metalness: 0.6, roughness: 0.35 }));
+  frame.position.z = -0.035;
+  const rt = new THREE.WebGLRenderTarget(512, 768);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8),
+    new THREE.MeshBasicMaterial({ map: rt.texture }));
+  g.add(frame); g.add(screen);
+  // the mirror's own camera — looks OUT of the screen face
+  const mcam = new THREE.PerspectiveCamera(55, 1.2 / 1.8, 0.05, 60);
+  mcam.layers.enable(MIRROR_LAYER);
+  // self-rig: how peers see me — aura head + face plane + name tag, mirror-layer only
+  const rig = new THREE.Group();
+  const auraC = new THREE.Color((window.__avatar && __avatar.color) || '#58a6ff');
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 14),
+    new THREE.MeshStandardMaterial({ color: auraC, emissive: auraC, emissiveIntensity: 0.5, roughness: 0.5 }));
+  const facePl = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.30),
+    new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide }));
+  facePl.position.z = 0.165; facePl.visible = false;
+  const nameCv = document.createElement('canvas'); nameCv.width = 256; nameCv.height = 56;
+  const nctx = nameCv.getContext('2d'); nctx.font = '700 30px system-ui'; nctx.textAlign = 'center';
+  nctx.fillStyle = '#ffd34d'; nctx.fillText(((window.__mp && __mp.name && __mp.name()) || 'me').slice(0, 16), 128, 38);
+  const nameSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nameCv), transparent: true, depthTest: false }));
+  nameSp.scale.set(0.72, 0.16, 1); nameSp.position.y = 0.32;
+  rig.add(head); rig.add(facePl); rig.add(nameSp);
+  rig.traverse((o) => o.layers.set(MIRROR_LAYER)); rig.layers.set(MIRROR_LAYER);
+  scene.add(rig);
+  // face source: live cam beats still face; refreshed cheaply per render
+  let faceMode = '';
+  function syncFace(){
+    const vid = window.__avatarCamVideo, still = (window.__avatar && __avatar.face) || '';
+    if (vid && faceMode !== '@cam'){ faceMode = '@cam'; facePl.material.map = new THREE.VideoTexture(vid); facePl.material.needsUpdate = true; facePl.visible = true; }
+    else if (!vid && still && faceMode !== still){ faceMode = still; new THREE.TextureLoader().load(still, (t) => { t.colorSpace = THREE.SRGBColorSpace; facePl.material.map = t; facePl.material.needsUpdate = true; facePl.visible = true; }); }
+    else if (!vid && !still && faceMode){ faceMode = ''; facePl.visible = false; }
+  }
+  const _mv = new THREE.Vector3(), _md = new THREE.Vector3(), _cq = new THREE.Quaternion();
+  let lastRTT = 0, rendering = false;
+  screen.onBeforeRender = function(){
+    const now = performance.now();
+    if (rendering || now - lastRTT < 66) return;   // ~15fps + recursion guard
+    lastRTT = now; rendering = true;
+    try {
+      syncFace();
+      // self-rig rides my head pose (world — VR-dolly safe)
+      camera.getWorldPosition(_mv); camera.getWorldQuaternion(_cq);
+      rig.position.copy(_mv); rig.quaternion.copy(_cq);
+      // mirror camera at the screen, looking out of its face
+      screen.getWorldPosition(_mv); screen.getWorldDirection(_md);
+      mcam.position.copy(_mv).addScaledVector(_md, 0.05); mcam.lookAt(_mv.addScaledVector(_md, 4));
+      const prevRT = renderer.getRenderTarget(); const prevXR = renderer.xr.enabled;
+      renderer.xr.enabled = false; g.visible = false;               // no feedback loop
+      renderer.setRenderTarget(rt); renderer.clear();
+      renderer.render(scene, mcam);
+      renderer.setRenderTarget(prevRT); renderer.xr.enabled = prevXR; g.visible = true;
+    } catch (e) { /* a broken mirror must never break the frame */ }
+    rendering = false;
+  };
+  g.position.set(0, 0.96, -1.6); g.rotation.y = Math.PI;   // spawn facing the builder
+  register(g, '🪞 mirror (local)');
+  select(g); addMenu(false); toast('🪞 a mirror — walk in front of it to see yourself');
+  // deletion hygiene: when the mirror leaves the tree, free the render target + the self-rig
+  const janitor = setInterval(() => {
+    if (g.parent) return;
+    clearInterval(janitor);
+    try { rt.dispose(); scene.remove(rig); screen.onBeforeRender = null; } catch (e) {}
+  }, 2000);
+  pushCmd({ undo:()=>{ sceneRemove(g); }, redo:()=>{ sceneAdd(g); select(g); } });   // local — no MP legs
+  return g;
+}
+window.addMirror = addMirror;
+
 function addPrimitive(kind){
   ensureWt1();
+  if (kind === 'mirror') return addMirror();   // 🪞 rides the add-menu keyboard path (9)
   const make = PRIM[kind]; if (!make) return;
   const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0); o.userData.kind = kind;
   register(o, kind.charAt(0).toUpperCase()+kind.slice(1));
@@ -1903,7 +1985,7 @@ window.duplicateSel = function(){
 };
 
 // ─── Add menu open/close ──────────────────
-const ADD_KEYS = { '1':'cube','2':'sphere','3':'cylinder','4':'cone','5':'plane','6':'torus','7':'light' };
+const ADD_KEYS = { '1':'cube','2':'sphere','3':'cylinder','4':'cone','5':'plane','6':'torus','7':'light','9':'mirror' };
 window.addMenu = function(open){ document.getElementById('addmenu').classList.toggle('show', !!open); };
 document.querySelectorAll('#addmenu .ai').forEach(el=>el.addEventListener('click',()=>addPrimitive(el.dataset.add)));
 
@@ -5478,7 +5560,7 @@ setInterval(function(){ try{
   function camStop(){
     if(camTimer){ clearInterval(camTimer); camTimer=null; }
     if(camStream){ try{ camStream.getTracks().forEach(t=>t.stop()); }catch(_){} camStream=null; }
-    camVideo=null;
+    camVideo=null; window.__avatarCamVideo=null;
     try{ __mp.sendRaw({ type:'forge-avatar', sceneId:__mp.scape(), cam:0, name:(__mp.name&&__mp.name())||'' }); }catch(_){}
     camB.textContent='🎥 live cam — beam your face (zoom-call)'; camB.style.borderColor='#3fd68f55'; camB.style.color='#7de8b5';
     refresh();   // restore the still face/initial in the preview
@@ -5487,6 +5569,7 @@ setInterval(function(){ try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast('this browser has no camera door'); return; }
     navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user', width:{ideal:320}, height:{ideal:240} }, audio:false }).then(function(s){
       camStream=s; camVideo=document.createElement('video'); camVideo.srcObject=s; camVideo.muted=true; camVideo.playsInline=true; camVideo.play().catch(function(){});
+      window.__avatarCamVideo=camVideo;   // 🪞 the mirror paints your live face from this
       camCv=document.createElement('canvas'); camCv.width=96; camCv.height=72; camCx=camCv.getContext('2d');
       // live preview in the panel circle
       const prevEl=p.querySelector('#av-prev'); prevEl.innerHTML=''; camVideo.style.cssText='width:100%;height:100%;object-fit:cover'; prevEl.appendChild(camVideo);
