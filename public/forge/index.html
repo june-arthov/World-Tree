@@ -647,7 +647,7 @@
       <div class="sld"><label>Flare</label><input id="fx-uFlare" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uFlare-v" class="sv">0.00</span></div>
       <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Clipping</div>
       <div class="sld"><label>Near</label><input id="fx-near" type="range" min="0.01" max="5" step="0.01" value="0.05"><span id="fx-near-v" class="sv">0.05</span></div>
-      <div class="sld"><label>Far</label><input id="fx-far" type="range" min="20" max="3000" step="10" value="2000"><span id="fx-far-v" class="sv">2000</span></div>
+      <div class="sld"><label>Far</label><input id="fx-far" type="range" min="1000" max="1000000" step="1000" value="1000000"><span id="fx-far-v" class="sv">∞</span></div>
       <div class="lbl" style="margin-top:9px;border-top:1px solid #1c2128;padding-top:6px">Stylize</div>
       <div class="sld"><label>8-bit</label><input id="fx-uPixel" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uPixel-v" class="sv">0.00</span></div>
       <div class="sld"><label>Oil</label><input id="fx-uOil" type="range" min="0" max="1" step="0.02" value="0"><span id="fx-uOil-v" class="sv">0.00</span></div>
@@ -940,7 +940,7 @@
 <script src="/farmforge/lib/net.js?v=9"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
-<script src="/farmforge/lib/forge-autoux.js?v=2"></script>
+<script src="/farmforge/lib/forge-autoux.js?v=3"></script>
 <script src="/farmforge/lib/gyro-look.js?v=2"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
@@ -951,12 +951,12 @@
 <script src="/farmforge/lib/echohunt.js?v=1"></script>
 <script src="/farmforge/lib/recorder.js?v=1"></script>
 <script src="/farmforge/lib/chime.js?v=3"></script>
-<script src="/farmforge/lib/voice.js?v=4"></script>
+<script src="/farmforge/lib/voice.js?v=6"></script>
 <script src="/farmforge/lib/earsuite.js?v=1"></script>
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
 <script src="/farmforge/lib/percy-context.js?v=1"></script>
 <script src="/farmforge/lib/percy-stereo.js?v=1"></script>
-<script src="/farmforge/lib/councilvoices.js?v=1"></script>
+<script src="/farmforge/lib/councilvoices.js?v=4"></script>
 <script src="/farmforge/lib/percy-ears.js?v=1"></script>
 <script src="/farmforge/lib/splatlayer.js?v=2"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
@@ -966,10 +966,10 @@
 <script src="/farmforge/lib/chime.js?v=3"></script>
 <script src="/farmforge/lib/haptics.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
-<script src="/farmforge/lib/wristpalette.js?v=1"></script>
-<script src="/farmforge/lib/grab.js?v=1"></script>
+<script src="/farmforge/lib/wristpalette.js?v=3"></script>
+<script src="/farmforge/lib/grab.js?v=4"></script>
 <script src="/farmforge/lib/heldby.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=4"></script>
+<script src="/farmforge/lib/voice.js?v=6"></script>
 <script src="/farmforge/lib/spectralhands.js?v=2"></script>
 <script src="/farmforge/lib/controller-indicators.js?v=1"></script>
 <script src="/farmforge/lib/handinput.js?v=1"></script>
@@ -1071,7 +1071,7 @@ function buildNaniteLOD(obj) {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x08090a);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 500000);   // far→the stars (VR clipping fix)
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.05, 1000000);   // near tiny (no near-clip); far→the stars. near is auto-tuned to camera distance each frame (see _autoClip) for precision.
 camera.position.set(5, 4, 8);
 
 // ─── Spatial audio listener (Phase E) — the "ears". Rides the camera, so audio
@@ -1455,6 +1455,12 @@ function setSkySun(elevDeg){
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.target.set(0, 1, 0);
+// AUTO NEAR (master 2026-07-19: "near clipping — I see black"): keep the near plane RELATIVE TO
+// camera position so close geometry never gets clipped away (the black), and the near/far ratio
+// stays sane for depth precision at any zoom. Far stays large (stars). Runs on orbit; cheap.
+function _autoClipNear(){ try{ var d=camera.position.distanceTo(controls.target)||10; var n=Math.min(Math.max(d*0.004,0.02),20); if(Math.abs(n-camera.near)>n*0.05){ camera.near=n; camera.updateProjectionMatrix(); } }catch(_){} }
+controls.addEventListener('change', _autoClipNear); _autoClipNear();
+window.__forgeAutoClipNear=_autoClipNear;
 // device-adaptive camera + viewer indicator (iPhone/desktop/VR) — hyepersigil camera/ module
 if (window.ViewCam) ViewCam.mount(THREE, { renderer: renderer, camera: camera, controls: controls, label: 'forge' });
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
@@ -4146,8 +4152,8 @@ function bindCamFX(){
   if(g('fx-reset')) g('fx-reset').addEventListener('click',()=>{
     const DEF={uFish:0,uCA:0,uVig:0,uPixel:0,uOil:0,uGlitch:0,uGrain:0,uScan:0,uSat:1,uHue:0,uContrast:1,uToon:0,uHex:0,uFlare:0};
     Object.keys(DEF).forEach(u=>{ camfxPass.uniforms[u].value=DEF[u]; const el=g('fx-'+u); if(el)el.value=DEF[u]; const s=g('fx-'+u+'-v'); if(s)s.textContent=DEF[u].toFixed(2); });
-    camera.near=0.05; camera.far=2000; camera.updateProjectionMatrix();
-    g('fx-near').value=0.05; g('fx-near-v').textContent='0.05'; g('fx-far').value=2000; g('fx-far-v').textContent='2000';
+    camera.near=0.05; camera.far=1000000; camera.updateProjectionMatrix();   // far→the stars; near auto-tunes
+    g('fx-near').value=0.05; g('fx-near-v').textContent='0.05'; if(g('fx-far')){ g('fx-far').value=1000000; g('fx-far-v').textContent='∞'; }
     if(window.__ssao)window.__ssao.enabled=false; if(g('fx-ssao'))g('fx-ssao').checked=false;
     toast('🎥 camera FX reset');
   });
@@ -4177,7 +4183,9 @@ function applyFX(fx){ if(!fx) return; const u=camfxPass.uniforms, g=id=>document
   if(fx.bloomr!=null){ bloomPass.radius=fx.bloomr; if(g('fx-bloomr')){g('fx-bloomr').value=fx.bloomr;g('fx-bloomr-v').textContent=(+fx.bloomr).toFixed(2);} }
   if(fx.bloomt!=null){ bloomPass.threshold=fx.bloomt; if(g('fx-bloomt')){g('fx-bloomt').value=fx.bloomt;g('fx-bloomt-v').textContent=(+fx.bloomt).toFixed(2);} }
   if(fx.near!=null){ camera.near=fx.near; if(g('fx-near')){g('fx-near').value=fx.near;g('fx-near-v').textContent=(+fx.near).toFixed(2);} }
-  if(fx.far!=null){ camera.far=fx.far; if(g('fx-far')){g('fx-far').value=fx.far;g('fx-far-v').textContent=(+fx.far).toFixed(0);} }
+  // heal legacy saved fars: the old Far slider capped at 3000, so scenes saved a tiny far that
+  // CLIPS big ships/stars on load. Anything < 5000 is treated as legacy → far→~infinite instead.
+  if(fx.far!=null){ camera.far = fx.far < 5000 ? 1000000 : fx.far; if(g('fx-far')){g('fx-far').value=Math.min(camera.far,1000000);g('fx-far-v').textContent=camera.far>=1000000?'∞':(+camera.far).toFixed(0);} }
   if(fx.ssao!=null&&window.__ssao){ window.__ssao.enabled=fx.ssao; if(g('fx-ssao'))g('fx-ssao').checked=fx.ssao; }
   if(fx.ssaor!=null&&window.__ssao){ window.__ssao.kernelRadius=fx.ssaor; if(g('fx-ssaor')){g('fx-ssaor').value=fx.ssaor;g('fx-ssaor-v').textContent=fx.ssaor;} }
   camera.updateProjectionMatrix();
