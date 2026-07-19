@@ -2762,6 +2762,13 @@ if (sceneId){
     c.push('/scenes/'+sceneId+'.glb','/scenes/'+sceneId+'/scene.glb'); return tryLoad([...new Set(c)]);
   }).then(gltf=>{
     const model=gltf.scene; model.userData.imported=true;
+    // 🛠 WALK-INSIDE FIX (master 2026-07-19: "black when I am in ship, ok zoomed back"): imported
+    // vessels are walked INSIDE — single-sided hull materials backface-cull from within (walls
+    // vanish → you see black space through them), and re-parented draco meshes can carry stale
+    // bounds that frustum-cull parts when the camera is close. Make every imported mesh
+    // double-sided + never frustum-culled (a vessel is ~46 meshes; the cost is trivial).
+    model.traverse(o=>{ if(!o.isMesh) return; o.frustumCulled=false;
+      (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m && m.side!==THREE.DoubleSide){ m.side=THREE.DoubleSide; m.needsUpdate=true; } }); });
     const box=new THREE.Box3().setFromObject(model); const ctr=box.getCenter(new THREE.Vector3()); model.position.sub(ctr);
     if(gltf.animations&&gltf.animations.length&&window.__forgePlayClips){ window.__forgePlayClips(model,gltf.animations); toast('🎞 '+gltf.animations.length+' animation'+(gltf.animations.length>1?'s':'')+' playing'); }
     // 🗂 COLLECTION RESTORE — glTF flattens Blender collections, but the BLEEVR bridge stamps each
