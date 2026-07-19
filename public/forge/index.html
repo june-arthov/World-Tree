@@ -940,6 +940,7 @@
 <script src="/farmforge/lib/net.js?v=9"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
+<script src="/farmforge/lib/forge-autoux.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -6349,6 +6350,19 @@ window.__forgeHeldTick = function(){
 //  the duplicate Voice.mount that used to live here was removed — it split the WebRTC signaling so
 //  no one could hear; see the consolidation note at the single mount.)
 window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); });
+
+// 🪄 AUTO-UX — detect phone/tablet/desktop/vr → dock the scattered FABs, scale controls, idle-hide
+// chrome (forge-autoux.js; arranges existing elements only). Re-apply late to catch FABs that
+// mount after boot; hook VR so the flat DOM steps aside for the wrist palette in-headset.
+try{
+  if(window.ForgeAutoUX){
+    window.ForgeAutoUX.mount({});
+    setTimeout(function(){ try{ window.__forgeAutoUX && window.__forgeAutoUX.apply(); }catch(_){} }, 1800);
+    setTimeout(function(){ try{ window.__forgeAutoUX && window.__forgeAutoUX.apply(); }catch(_){} }, 4500);
+    try{ renderer.xr.addEventListener('sessionstart', function(){ window.__forgeAutoUX && window.__forgeAutoUX.setVR(true); });
+         renderer.xr.addEventListener('sessionend', function(){ window.__forgeAutoUX && window.__forgeAutoUX.setVR(false); }); }catch(_){}
+  }
+}catch(_){}
 
 // headless hooks
 window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode,
