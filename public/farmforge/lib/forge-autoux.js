@@ -18,9 +18,13 @@
   if (typeof document === 'undefined' || typeof window === 'undefined') { root.ForgeAutoUX = { mount: function () { return null; } }; if (typeof module !== 'undefined' && module.exports) module.exports = root.ForgeAutoUX; return; }
 
   function mount(opts) {
+    if (root.__forgeAutoUX) return root.__forgeAutoUX;   // idempotent — safe to call + self-mount both
     opts = opts || {};
     var IDLE_MS = opts.idleMs || 4500;
     var api = { enabled: true };
+    // if a dock.js dock already owns the corner buttons on this page, DON'T also gather them —
+    // just add device-class + scale + idle-hide on top (no double-compose, no fight).
+    var extDock = !!root.Dock;
     var _vr = false;
     var _docked = [];   // {el, parent, next} — origin bookmarks so we can restore to the corner
 
@@ -113,7 +117,7 @@
         discoverFabs().forEach(function (el) { el.classList.add('forge-ux-fadeable'); });   // idle-hide reaches scattered FABs too (desktop), not just the dock
         var small = (p === 'phone' || p === 'tablet');
         discoverPanels().forEach(function (el) { el.classList.toggle('forge-ux-fadeable', small); });   // side-panels idle-fade on small screens only; never on desktop
-        if (small) gather(); else scatter();
+        if (!extDock) { if (small) gather(); else scatter(); }   // dock.js scapes compose their own; we only scale + idle-hide there
         if (p === 'vr') body.classList.add('forge-ux-idle'); else wake();   // in VR the flat DOM stays out of the way (wrist palette owns it)
         cur = p;
       } catch (e) { /* layout must never break the forge */ }
@@ -143,6 +147,13 @@
 
   root.ForgeAutoUX = { mount: mount };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.ForgeAutoUX;
+  // SELF-MOUNT — any page that just includes this <script> gets auto-UX free (no per-page JS).
+  // Idempotent, so an explicit mount() (e.g. the forge's, which also passes a VR hook) still wins.
+  if (typeof document !== 'undefined') {
+    var _selfMount = function () { try { if (!root.__forgeAutoUX) mount({}); } catch (e) {} };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _selfMount);
+    else setTimeout(_selfMount, 0);
+  }
 })(typeof window !== 'undefined' ? window : this);
 
 // self-test: node public/farmforge/lib/forge-autoux.js
