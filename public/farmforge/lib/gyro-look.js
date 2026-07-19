@@ -26,12 +26,18 @@
     var available = !!(THREE && typeof window.DeviceOrientationEvent !== 'undefined');
     if (!available) return stub();
 
-    var on = false, handler = null, asked = false, yawOffset = 0;
+    var on = false, handler = null, asked = false;
     var euler = new THREE.Euler(0, 0, 0, 'YXZ');
     var q0 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));   // -90° around X (device→world)
     var q1 = new THREE.Quaternion();
     var zAxis = new THREE.Vector3(0, 0, 1);
-    var _lastAlpha = 0;
+    var _lastA = 0, _lastB = 0, _lastG = 0;          // last raw radians (for recenter)
+    var a0 = 0, b0 = 0, g0 = 0;                       // recenter baseline (look centers here)
+    // x10 options (persisted per device)
+    var gain = 1, invertY = false;
+    try { var pg = parseFloat(localStorage.getItem(KEY + ':gain')); if (pg > 0) gain = Math.max(0.3, Math.min(4, pg)); } catch (e) {}
+    try { invertY = localStorage.getItem(KEY + ':invY') === '1'; } catch (e) {}
+    function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
     async function requestPermission() {
       if (asked) return true;
@@ -49,8 +55,13 @@
       var beta = ev.beta ? THREE.MathUtils.degToRad(ev.beta) : 0;
       var gamma = ev.gamma ? THREE.MathUtils.degToRad(ev.gamma) : 0;
       var orient = window.orientation ? THREE.MathUtils.degToRad(window.orientation) : 0;
-      _lastAlpha = alpha;
-      euler.set(beta, alpha - yawOffset, -gamma, 'YXZ');
+      _lastA = alpha; _lastB = beta; _lastG = gamma;
+      // look = baseline + gain × (deviation from recenter point); invertY flips pitch. gain 1 +
+      // zero baseline == the original absolute head-tracking behavior.
+      var a = a0 + wrap(alpha - a0) * gain;
+      var b = b0 + (beta - b0) * gain * (invertY ? -1 : 1);
+      var g = g0 + wrap(gamma - g0) * gain;
+      euler.set(b, a, -g, 'YXZ');
       cam.quaternion.setFromEuler(euler);
       cam.quaternion.multiply(q0);
       q1.setFromAxisAngle(zAxis, -orient);
@@ -76,12 +87,16 @@
       try { onDisable(); } catch (e) {}
     }
     function toggle() { return on ? (disable(), Promise.resolve(false)) : enable(); }
-    function recenter() { yawOffset = _lastAlpha; }   // face-forward = wherever you're pointing now
+    function recenter() { a0 = _lastA; b0 = _lastB; g0 = _lastG; }   // face-forward = wherever you point now
+    function setGain(v) { gain = Math.max(0.3, Math.min(4, +v || 1)); try { localStorage.setItem(KEY + ':gain', String(gain)); } catch (e) {} }
+    function setInvertY(b) { invertY = !!b; try { localStorage.setItem(KEY + ':invY', invertY ? '1' : '0'); } catch (e) {} }
 
     var api = {
       available: true,
       isOn: function () { return on; },
       enable: enable, disable: disable, toggle: toggle, recenter: recenter,
+      setGain: setGain, getGain: function () { return gain; },
+      setInvertY: setInvertY, getInvertY: function () { return invertY; },
       wantsOn: function () { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } },
     };
     root.__gyroLook = api;

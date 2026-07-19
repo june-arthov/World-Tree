@@ -941,7 +941,7 @@
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/forge-autoux.js?v=2"></script>
-<script src="/farmforge/lib/gyro-look.js?v=1"></script>
+<script src="/farmforge/lib/gyro-look.js?v=2"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -6367,12 +6367,28 @@ try{
   var _coarse = false; try{ _coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches; }catch(_){}
   if(_gyro && _gyro.available && _coarse){
     var gb=document.createElement('div'); gb.id='gyro-look-btn'; gb.textContent='🧭';
-    gb.title='Look around by tilting your phone — tap to turn gyro look on/off';
+    gb.title='Look around by tilting your phone — tap for gyro-look options';
     gb.style.cssText='position:fixed;right:12px;bottom:150px;z-index:11;width:52px;height:52px;border-radius:50%;background:rgba(13,17,23,.9);border:2px solid #58a6ff;color:#9cd;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.5)';
-    function _paintGyro(){ const onN=_gyro.isOn(); gb.style.borderColor=onN?'#3fd68f':'#58a6ff'; gb.style.color=onN?'#7de8b5':'#9cd'; gb.textContent=onN?'🧭':'🧭'; gb.title=onN?'Gyro look ON — tap to stop, hold-tap recenters':'Look around by tilting your phone — tap to turn on'; }
-    gb.onclick=function(){ _gyro.toggle().then(function(ok){ if(_gyro.isOn())_gyro.recenter(); _paintGyro(); if(_gyro.isOn())toast('🧭 tilt to look — tap again to stop'); else if(ok===false)toast('gyro needs motion permission'); }); };
+    function _paintGyro(){ const onN=_gyro.isOn(); gb.style.borderColor=onN?'#3fd68f':'#58a6ff'; gb.style.color=onN?'#7de8b5':'#9cd'; var t=document.getElementById('gyro-onoff'); if(t){ t.textContent=onN?'🧭 Gyro look: ON':'🧭 Gyro look: OFF'; t.style.color=onN?'#7de8b5':'#9cd'; } }
+    // P5 — the mobile-look x10 OPTIONS PANEL (rnd/MOBILE-GYRO-LOOK.md): on/off · sensitivity · invert-Y · recenter, persisted per device
+    var gp=document.createElement('div'); gp.id='gyro-panel';
+    gp.style.cssText='position:fixed;right:12px;bottom:210px;z-index:32;width:210px;display:none;flex-direction:column;gap:9px;background:rgba(10,14,22,.97);border:1px solid #58a6ff;border-radius:12px;padding:12px;font:12px system-ui;color:#cfe;box-shadow:0 14px 44px rgba(0,0,0,.55)';
+    gp.innerHTML='<div style="font-weight:800;color:#9cd;display:flex;justify-content:space-between">🧭 Look options<span id="gyro-x" style="cursor:pointer;color:#5a7">✕</span></div>'
+      +'<button id="gyro-onoff" title="Turn phone-tilt look on or off" style="background:#58a6ff22;border:1px solid #58a6ff55;color:#9cd;border-radius:7px;padding:8px;cursor:pointer;font-size:12px;font-weight:700">🧭 Gyro look: OFF</button>'
+      +'<label style="font-size:10px;color:#8ba" title="How strongly a small tilt turns your view">sensitivity <span id="gyro-sv" style="color:#7de8b5;font-family:monospace">1.0×</span><input id="gyro-sens" type="range" min="0.3" max="4" step="0.1" style="width:100%"></label>'
+      +'<label style="display:flex;gap:6px;align-items:center;font-size:11px;cursor:pointer" title="Flip up/down — tilt up looks down"><input id="gyro-inv" type="checkbox">invert up/down</label>'
+      +'<button id="gyro-rc" title="Make whichever way you face now the forward direction" style="background:#3fd68f22;border:1px solid #3fd68f55;color:#7de8b5;border-radius:7px;padding:7px;cursor:pointer;font-size:11px">↺ recenter (face forward)</button>'
+      +'<div style="font-size:9px;color:#667;line-height:1.4">Tilt your phone to look around. iPhone/iPad asks for motion permission the first time.</div>';
+    document.body.appendChild(gp); document.body.appendChild(gb); window.__forgeGyroBtn=gb;
+    gb.onclick=function(){ gp.style.display=(gp.style.display==='none'||!gp.style.display)?'flex':'none'; };
+    gp.querySelector('#gyro-x').onclick=function(){ gp.style.display='none'; };
+    var sens=gp.querySelector('#gyro-sens'), sv=gp.querySelector('#gyro-sv'), inv=gp.querySelector('#gyro-inv');
+    sens.value=_gyro.getGain(); sv.textContent=(+sens.value).toFixed(1)+'×'; inv.checked=_gyro.getInvertY();
+    sens.oninput=function(){ sv.textContent=(+sens.value).toFixed(1)+'×'; _gyro.setGain(+sens.value); };
+    inv.onchange=function(){ _gyro.setInvertY(inv.checked); };
+    gp.querySelector('#gyro-onoff').onclick=function(){ _gyro.toggle().then(function(ok){ if(_gyro.isOn())_gyro.recenter(); _paintGyro(); if(_gyro.isOn())toast('🧭 tilt to look'); else if(ok===false)toast('gyro needs motion permission'); }); };
+    gp.querySelector('#gyro-rc').onclick=function(){ _gyro.recenter(); toast('🧭 recentered — this way is forward'); };
     gb.oncontextmenu=function(e){ e.preventDefault(); if(_gyro.isOn()){ _gyro.recenter(); toast('🧭 recentered'); } };
-    document.body.appendChild(gb); window.__forgeGyroBtn=gb;
     // remembered choice: if they had it on before, arm on first tap-anywhere (iOS needs the gesture)
     if(_gyro.wantsOn()){ var arm=function(){ document.removeEventListener('pointerdown',arm); _gyro.enable().then(function(){ if(_gyro.isOn())_gyro.recenter(); _paintGyro(); }); }; document.addEventListener('pointerdown',arm,{once:true}); }
   }
