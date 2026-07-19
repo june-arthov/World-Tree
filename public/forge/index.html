@@ -940,7 +940,8 @@
 <script src="/farmforge/lib/net.js?v=9"></script>
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
-<script src="/farmforge/lib/forge-autoux.js?v=1"></script>
+<script src="/farmforge/lib/forge-autoux.js?v=2"></script>
+<script src="/farmforge/lib/gyro-look.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -6354,6 +6355,28 @@ window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; ca
 // 🪄 AUTO-UX — detect phone/tablet/desktop/vr → dock the scattered FABs, scale controls, idle-hide
 // chrome (forge-autoux.js; arranges existing elements only). Re-apply late to catch FABs that
 // mount after boot; hook VR so the flat DOM steps aside for the wrist palette in-headset.
+// 🧭 MOBILE GYRO LOOK (rnd/MOBILE-GYRO-LOOK.md P1) — tilt the phone to look about. iOS needs a
+// tap (permission), so it's a one-tap 🧭 toggle, shown only on gyro-capable touch devices, default
+// OFF, choice remembered. ON hands look to the gyro (OrbitControls off); OFF restores orbit.
+try{
+  var _gyro = window.GyroLook ? GyroLook.mount(THREE, {
+    getCamera: function(){ return camera; },
+    onEnable: function(){ try{ controls.enabled=false; }catch(_){} },
+    onDisable: function(){ try{ controls.enabled=true; }catch(_){} }
+  }) : null;
+  var _coarse = false; try{ _coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches; }catch(_){}
+  if(_gyro && _gyro.available && _coarse){
+    var gb=document.createElement('div'); gb.id='gyro-look-btn'; gb.textContent='🧭';
+    gb.title='Look around by tilting your phone — tap to turn gyro look on/off';
+    gb.style.cssText='position:fixed;right:12px;bottom:150px;z-index:11;width:52px;height:52px;border-radius:50%;background:rgba(13,17,23,.9);border:2px solid #58a6ff;color:#9cd;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.5)';
+    function _paintGyro(){ const onN=_gyro.isOn(); gb.style.borderColor=onN?'#3fd68f':'#58a6ff'; gb.style.color=onN?'#7de8b5':'#9cd'; gb.textContent=onN?'🧭':'🧭'; gb.title=onN?'Gyro look ON — tap to stop, hold-tap recenters':'Look around by tilting your phone — tap to turn on'; }
+    gb.onclick=function(){ _gyro.toggle().then(function(ok){ if(_gyro.isOn())_gyro.recenter(); _paintGyro(); if(_gyro.isOn())toast('🧭 tilt to look — tap again to stop'); else if(ok===false)toast('gyro needs motion permission'); }); };
+    gb.oncontextmenu=function(e){ e.preventDefault(); if(_gyro.isOn()){ _gyro.recenter(); toast('🧭 recentered'); } };
+    document.body.appendChild(gb); window.__forgeGyroBtn=gb;
+    // remembered choice: if they had it on before, arm on first tap-anywhere (iOS needs the gesture)
+    if(_gyro.wantsOn()){ var arm=function(){ document.removeEventListener('pointerdown',arm); _gyro.enable().then(function(){ if(_gyro.isOn())_gyro.recenter(); _paintGyro(); }); }; document.addEventListener('pointerdown',arm,{once:true}); }
+  }
+}catch(_){}
 try{
   if(window.ForgeAutoUX){
     window.ForgeAutoUX.mount({});
@@ -6369,7 +6392,7 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
   lookdev:{ composer, bloomPass, setEnvironment, setSky, get env(){return scene.environment;}, get sky(){return sky;} },
   undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
   get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;},
-  get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;} };
+  get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;}, get camera(){return camera;}, get controls(){return controls;} };
 </script>
 </body>
 </html>

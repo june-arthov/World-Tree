@@ -54,6 +54,22 @@
       _docked = [];
       if (dock) { dock.style.display = 'none'; dockOpen = false; if (tray) tray.style.display = 'none'; var db = document.getElementById('forge-ux-dockbtn'); if (db) db.textContent = '✦'; }
     }
+    // a PANEL = fixed, sizeable, not full-width (so not the menubar/toolbar). On small screens
+    // these idle-fade too; on desktop they never fade (untagged in apply()).
+    function discoverPanels() {
+      var out = [];
+      try {
+        var els = document.querySelectorAll('body > div[id]'), vw = window.innerWidth || 1280;
+        for (var i = 0; i < els.length; i++) {
+          var el = els[i]; if (el.id === 'forge-ux-dock' || el.id === 'forge-ux-tray') continue;
+          var cs = getComputedStyle(el);
+          if (cs.position !== 'fixed' || cs.display === 'none' || cs.pointerEvents === 'none') continue;
+          var w = el.offsetWidth, h = el.offsetHeight;
+          if (w >= 180 && w < vw * 0.9 && h >= 120) out.push(el);   // a real side panel, not the top bar
+        }
+      } catch (e) {}
+      return out;
+    }
     // a FAB = fixed, round, small, square-ish — and not the dock button itself
     function discoverFabs() {
       var out = [];
@@ -95,7 +111,9 @@
         body.classList.add('forge-ux-' + p);
         root.style.setProperty('--forge-ux-scale', p === 'phone' ? '0.82' : (p === 'tablet' ? '0.92' : '1'));
         discoverFabs().forEach(function (el) { el.classList.add('forge-ux-fadeable'); });   // idle-hide reaches scattered FABs too (desktop), not just the dock
-        if (p === 'phone' || p === 'tablet') gather(); else scatter();
+        var small = (p === 'phone' || p === 'tablet');
+        discoverPanels().forEach(function (el) { el.classList.toggle('forge-ux-fadeable', small); });   // side-panels idle-fade on small screens only; never on desktop
+        if (small) gather(); else scatter();
         if (p === 'vr') body.classList.add('forge-ux-idle'); else wake();   // in VR the flat DOM stays out of the way (wrist palette owns it)
         cur = p;
       } catch (e) { /* layout must never break the forge */ }
