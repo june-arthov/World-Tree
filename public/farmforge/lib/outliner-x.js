@@ -33,6 +33,17 @@
   function isUnder(o, anc) { for (var p = o; p; p = p.parent) if (p === anc) return true; return false; }
   function refresh() { try { var f = F(); if (f && typeof f.refreshOutliner === 'function') f.refreshOutliner(); } catch (e) {} }
 
+  // ── P2 multi-select + drag state (Blender/Unreal: grab many, drag to parent/collections) ──
+  var sel = new Set();     // uids in the multi-selection (on top of the Forge's own single-select)
+  var lastUid = null;      // anchor for shift-range
+  var dragging = null;     // {uids} while a drag is in flight
+  function rowUids() { var box = document.getElementById('outliner-rows'); if (!box) return []; return [].map.call(box.querySelectorAll('.row[data-uid]'), function (r) { return r.dataset.uid; }); }
+  function markSel() { var box = document.getElementById('outliner-rows'); if (!box) return; [].forEach.call(box.querySelectorAll('.row[data-uid]'), function (r) { r.classList.toggle('ox-msel', sel.has(r.dataset.uid)); }); }
+  function targetsFor(uid) {   // ops act on the whole multi-selection if this row is part of it, else just this row
+    if (sel.size && sel.has(uid)) { var out = []; sel.forEach(function (u) { var o = findObj(u); if (o) out.push(o); }); return out; }
+    var o = findObj(uid); return o ? [o] : [];
+  }
+
   // ── what an object CONTAINS → badge icons (title = plain words for kids + adults) ──
   function badgesFor(o) {
     var b = [], u = o.userData || {};
@@ -71,6 +82,8 @@
     var uid = row.dataset && row.dataset.uid; if (!uid) return;
     var o = findObj(uid); if (!o) return;
     row.__oxDone = true;
+    row.draggable = true;                       // P2: rows are drag handles
+    if (sel.has(uid)) row.classList.add('ox-msel');   // restore multi-select highlight after a rebuild
     var nm = row.querySelector('.nm'); if (!nm) return;
     var wrap = document.createElement('span'); wrap.className = 'ox-badges';
     var bs = badgesFor(o);
@@ -102,21 +115,28 @@
     closeMenu();
     var uid = row.dataset.uid, o = findObj(uid);
     if (!o) return;
-    var er = editRoot(), editable = er && isUnder(o, er);   // pinned presences (Percy/Ear) get a limited menu
+    var targets = targetsFor(uid), multi = targets.length > 1;   // act on the whole multi-selection if row is in it
+    var er = editRoot(), f = F();
+    var editable = er && targets.every(function (t) { return isUnder(t, er); });   // pinned presences → limited menu
     var eye = row.querySelector('.eye'), nm = row.querySelector('.nm');
+    function selectEach(fn) { targets.forEach(function (t) { try { f && f.select(t); fn(); } catch (e) {} }); }
     var m = document.createElement('div'); m.className = 'ox-menu';
-    m.appendChild(menuItem('🎯', 'Focus (frame)', function () { var f = F(); f && f.select(o); root.frameSelected && root.frameSelected(); }));
-    m.appendChild(menuItem(o.visible ? '🚫' : '👁', o.visible ? 'Hide' : 'Show', function () { if (eye) eye.click(); else { o.visible = !o.visible; refresh(); } }));
+    if (multi) { var h = document.createElement('div'); h.className = 'ox-head'; h.textContent = targets.length + ' objects selected'; m.appendChild(h); }
+    m.appendChild(menuItem('🎯', 'Focus (frame)', function () { f && f.select(o); root.frameSelected && root.frameSelected(); }));
+    m.appendChild(menuItem('🚫', multi ? 'Hide all' : (o.visible ? 'Hide' : 'Show'), function () {
+      if (multi) { targets.forEach(function (t) { t.visible = false; }); refresh(); }
+      else if (eye) eye.click(); else { o.visible = !o.visible; refresh(); }
+    }));
+    if (multi) m.appendChild(menuItem('👁', 'Show selected', function () { targets.forEach(function (t) { t.visible = true; }); refresh(); }));
     m.appendChild(menuItem('🔦', 'Isolate', function () { isolate(o); }));
     if (isoSaved) m.appendChild(menuItem('🌐', 'Show all (un-isolate)', function () { unIsolate(); }));
     if (editable) {
-      m.appendChild(menuItem('✏️', 'Rename', function () { if (nm) nm.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }, { sep: true }));
-      m.appendChild(menuItem('⧉', 'Duplicate', function () { var f = F(); f && f.select(o); root.duplicateSel && root.duplicateSel(); }));
-      m.appendChild(menuItem('📁', 'Group into collection', function () { groupInto([o]); }));
-      if (o.parent && o.parent !== er) m.appendChild(menuItem('⬆', 'Unparent to root', function () { unparent(o); }));
-      var kidObjs = (o.children || []).filter(function (c) { return c && c.isObject3D; });
-      if (kidObjs.length) m.appendChild(menuItem('🌿', 'Select first child', function () { var f = F(); f && f.select(kidObjs[0]); }));
-      m.appendChild(menuItem('🗑', 'Delete', function () { var f = F(); f && f.select(o); root.deleteSel && root.deleteSel(); }, { danger: true, sep: true }));
+      if (!multi) m.appendChild(menuItem('✏️', 'Rename', function () { if (nm) nm.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }, { sep: true }));
+      m.appendChild(menuItem('⧉', multi ? 'Duplicate all' : 'Duplicate', function () { selectEach(function () { root.duplicateSel && root.duplicateSel(); }); }, multi ? { sep: true } : {}));
+      m.appendChild(menuItem('📁', multi ? 'Group ' + targets.length + ' into collection' : 'Group into collection', function () { groupInto(targets); sel.clear(); markSel(); }));
+      if (targets.some(function (t) { return t.parent && t.parent !== er; })) m.appendChild(menuItem('⬆', 'Unparent to root', function () { targets.forEach(function (t) { unparent(t); }); sel.clear(); markSel(); }));
+      if (!multi) { var kidObjs = (o.children || []).filter(function (c) { return c && c.isObject3D; }); if (kidObjs.length) m.appendChild(menuItem('🌿', 'Select first child', function () { f && f.select(kidObjs[0]); })); }
+      m.appendChild(menuItem('🗑', multi ? 'Delete all' : 'Delete', function () { selectEach(function () { root.deleteSel && root.deleteSel(); }); sel.clear(); markSel(); }, { danger: true, sep: true }));
     }
     document.body.appendChild(m);
     // clamp to viewport
@@ -143,6 +163,16 @@
   function unparent(o) {
     var er = editRoot(); if (!er) return;
     try { if (er.attach) er.attach(o); else er.add(o); refresh(); } catch (e) {}
+  }
+  // P2 drag-reparent: move objects UNDER a target (any object — group, collection or mesh), keeping
+  // world transform via attach(). Cycle-guarded by the caller (target must not be a descendant of a moved obj).
+  function reparentInto(objs, target) {
+    if (!target || !objs || !objs.length) return;
+    try {
+      for (var i = 0; i < objs.length; i++) { if (objs[i] === target) continue; if (target.attach) target.attach(objs[i]); else target.add(objs[i]); }
+      refresh();
+      root.__forgeToast && root.__forgeToast('🔗 parented ' + objs.length + ' → ' + (target.name || 'target'));
+    } catch (e) {}
   }
   function isolate(o) {
     var er = editRoot(); if (!er) return;
@@ -172,7 +202,11 @@
       + '.ox-item:hover{background:#1f6feb33;color:#fff}'
       + '.ox-item.ox-danger:hover{background:#f8514933}'
       + '.ox-item.ox-sep{margin-top:4px;border-top:1px solid #232c39;padding-top:8px}'
-      + '.ox-ico{width:16px;text-align:center;font-size:13px}.ox-lbl{flex:1}';
+      + '.ox-ico{width:16px;text-align:center;font-size:13px}.ox-lbl{flex:1}'
+      + '.ox-head{padding:4px 9px 6px;color:#8b949e;font-size:11px;border-bottom:1px solid #232c39;margin-bottom:3px}'
+      + '#outliner-rows .row.ox-msel{background:#1f6feb2e !important;box-shadow:inset 2px 0 0 #58a6ff}'
+      + '#outliner-rows .row.ox-drop{outline:1px dashed #58e6ff;outline-offset:-1px;background:#58e6ff1f}'
+      + '#outliner-rows .row[draggable=true]{cursor:grab}';
     document.head.appendChild(st);
   }
 
@@ -189,6 +223,48 @@
       e.preventDefault(); e.stopPropagation();
       openMenu(e.clientX, e.clientY, row);
     });
+    // P2 MULTI-SELECT (capture, so it beats the Forge's own single-select row handler on modifiers)
+    box.addEventListener('click', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.row') : null;
+      if (!row || !row.dataset.uid) return;
+      if ((e.target.closest && (e.target.closest('.eye') || e.target.closest('.caret'))) || e.target.tagName === 'INPUT') return;   // let eye/caret/rename pass through
+      var uid = row.dataset.uid;
+      if (e.shiftKey && lastUid) {                        // range
+        e.preventDefault(); e.stopPropagation();
+        var ids = rowUids(), a = ids.indexOf(lastUid), b = ids.indexOf(uid);
+        if (a >= 0 && b >= 0) { sel.clear(); for (var i = Math.min(a, b); i <= Math.max(a, b); i++) sel.add(ids[i]); markSel(); }
+      } else if (e.ctrlKey || e.metaKey) {                // toggle one
+        e.preventDefault(); e.stopPropagation();
+        if (sel.has(uid)) sel.delete(uid); else sel.add(uid);
+        lastUid = uid; markSel();
+      } else { sel.clear(); markSel(); lastUid = uid; }    // plain click → single (let the Forge select)
+    }, true);
+    // P2 DRAG-REPARENT — drag a row (or the whole multi-selection) onto another to parent; onto empty = unparent
+    box.addEventListener('dragstart', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('.row') : null; if (!row || !row.dataset.uid) return;
+      var uid = row.dataset.uid;
+      dragging = { uids: (sel.size && sel.has(uid)) ? Array.from(sel) : [uid] };
+      try { e.dataTransfer.setData('text/plain', uid); e.dataTransfer.effectAllowed = 'move'; } catch (_) {}
+    });
+    var clearDrop = function () { [].forEach.call(box.querySelectorAll('.ox-drop'), function (r) { r.classList.remove('ox-drop'); }); };
+    box.addEventListener('dragover', function (e) {
+      if (!dragging) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (_) {}
+      clearDrop();
+      var row = e.target && e.target.closest ? e.target.closest('.row') : null;
+      if (row && row.dataset.uid && dragging.uids.indexOf(row.dataset.uid) < 0) row.classList.add('ox-drop');
+    });
+    box.addEventListener('drop', function (e) {
+      if (!dragging) return; e.preventDefault(); e.stopPropagation(); clearDrop();
+      var row = e.target && e.target.closest ? e.target.closest('.row') : null;
+      var moved = dragging.uids.map(findObj).filter(Boolean); dragging = null;
+      if (!moved.length) return;
+      if (row && row.dataset.uid) {
+        var tgt = findObj(row.dataset.uid);
+        if (tgt && moved.indexOf(tgt) < 0 && !moved.some(function (m) { return isUnder(tgt, m); })) reparentInto(moved, tgt);   // no cycles
+      } else { moved.forEach(function (m) { unparent(m); }); }   // dropped on empty → to root
+      sel.clear(); markSel();
+    });
+    box.addEventListener('dragend', function () { dragging = null; clearDrop(); });
     // re-badge after every rebuildOutliner (it wipes innerHTML)
     _mo = new MutationObserver(function () { enrichAll(); });
     _mo.observe(box, { childList: true, subtree: true });
@@ -198,6 +274,9 @@
     window.addEventListener('blur', closeMenu);
     enrichAll();
     var api = { rescan: enrichAll, enrich: enrichRow, groupInto: groupInto, isolate: isolate, unIsolate: unIsolate,
+      reparentInto: reparentInto, unparent: unparent,
+      select: function (uids) { sel.clear(); (uids || []).forEach(function (u) { sel.add(u); }); markSel(); },
+      selection: function () { return Array.from(sel); },
       teardown: function () { try { _mo && _mo.disconnect(); } catch (e) {} closeMenu(); root.__outlinerX = null; } };
     root.__outlinerX = api;
     return api;
