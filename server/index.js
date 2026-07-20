@@ -119,6 +119,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
+  if (req.path.startsWith('/api/wake')) return next();          // wake trigger — gated by its OWN X-Wake-Key pre-shared key (wake.js), not the session auth
   if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center — 3D graph + waiting room
   if (req.path.startsWith("/api/latch")) return next();       // LATCH portal door — PWA install + hardware detect
   if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
@@ -281,6 +282,7 @@ app.post('/api/auth/login', (req, res) => {
 
 // ─── Mount service modules ─────────────────────────────────────────────────
 require('./services/system')(app);
+require('./services/wake')(app);   // POST /api/wake — auth-gated fixed-prompt trigger to wake the devterm agent (COLLAB-SYSTEM.md)
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
