@@ -49,6 +49,8 @@ const DIMS = [
   { key: 'provenance', name: 'Provenance', values: ['upload', 'forge', 'world-api', 'skill-cast', 'agent', 'human'], of: 'who/what made it (K6)' },
   { key: 'tributary', name: 'Tributary', values: ['attention', 'care', 'craft', 'presence', 'intention'], of: 'which value stream feeds it (toroidal)' },
   { key: 'element', name: 'Element', values: ['earth', 'water', 'air', 'fire', 'aether', 'tree', 'metal', 'electrical', 'plasma'], of: 'nine-elements nature (declared — wiring is a future stone)' },
+  { key: 'sceneType', name: 'Scene Type', values: ['sandbox', 'scape', 'dreamball'], of: 'Scene Ledger classification (scene-manifest meta.type)' },
+  { key: 'sceneStatus', name: 'Scene Lifecycle', values: ['started', 'doing', 'done', 'published'], of: 'Scene Ledger lifecycle (scene-manifest meta.status)' },
 ];
 
 // pure: where does a WISH live on the tree right now? (the seed→leaf→ring→fruit lifecycle)
