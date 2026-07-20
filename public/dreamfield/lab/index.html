@@ -106,6 +106,7 @@
   <div class="seg"><button id="loadtip" data-tip="Load a PNG as a brush tip / stamp">📥 PNG tip</button><button id="loadply" data-tip="Load a real captured splat (.ply/.spz/.sog) via Spark">🜨 .ply</button></div>
   <div class="seg"><button id="splatify" data-tip="Convert a 3D model (.glb/.gltf/.obj) into gaussian splats — surface-sampled with texture colour">🧊 splatify model</button></div>
   <div class="seg"><button id="sdfvol" data-tip="SDF Volume Builder demo — a sphere MINUS a box, sampled to splats (Cinema4D-style booleans, sovereign, no OpenVDB)">◧ SDF volume</button></div>
+  <div class="seg"><button id="cloud" data-tip="Cloud Alchemist — a puffy volumetric cloud (density noise → soft splats)">☁ cloud</button><button id="fire" data-tip="Fire — density + temperature (blackbody colour) → rising flame splats">🔥 fire</button></div>
   <div class="seg"><button id="mask" class="on">tint</button><button id="image">image</button><button id="gauss" class="on">● round</button></div>
   <div id="thumbs"></div>
   <div class="seg" style="margin-top:5px"><button id="save">🚀 save → DreamBall</button></div>
@@ -118,7 +119,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas, SDF }=await import('/farmforge/lib/splatcanvas.js?v=11');   // bump on engine change to bust cache
+  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=12');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -226,7 +227,10 @@ try{
   S('sdfvol').onclick=()=>{ const f=SDF.subtract(SDF.sphere(2.1), SDF.translate(SDF.box(1.4,1.4,1.4),1.2,1.2,1.2));
     const M=new THREE.Matrix4().makeTranslation(0,2.6,0); const n=paint.sdfToSplats(f,{res:60,bound:3,size:0.06,band:0.16,matrix:M});
     say('◧ SDF volume → '+n.toLocaleString()+' splats (sphere − box)'); };
-  window.__lab={paint,scene,cam,THREE,SDF};   // debug handle
+  // ☁🔥 Cloud Alchemist demos — elemental volumes → splats
+  S('cloud').onclick=()=>{ const M=new THREE.Matrix4().makeTranslation(0,2.9,0); const n=paint.volumeToSplats(Field.cloud(2.3,1.1),{res:48,bound:3,size:0.12,threshold:0.13,alpha:0.5,color:'#dbe8ff',matrix:M}); say('☁ cloud → '+n.toLocaleString()+' splats'); };
+  S('fire').onclick=()=>{ paint.setBlend('light'); const M=new THREE.Matrix4().makeTranslation(0,2.2,0); const n=paint.volumeToSplats(Field.fireDensity(1.5,3),{res:54,bound:3,size:0.09,threshold:0.14,alpha:0.6,temperature:Field.fireTemp(3),matrix:M}); say('🔥 fire → '+n.toLocaleString()+' splats (density+temperature)'); };
+  window.__lab={paint,scene,cam,THREE,SDF,Field};   // debug handle
   addEventListener('dragover',e=>e.preventDefault());
   addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const n=f.name.toLowerCase();if(/\.(ply|spz|splat|ksplat|sog)$/.test(n))loadPly(f);else if(/\.(glb|gltf|obj)$/.test(n))splatifyFile(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
   S('save').onclick=async ()=>{const rows=paint.serialize(150000);if(rows.length<10){say('paint some splats first',1);return;}const name=prompt('name this dream:','my dream')||'dream';say('🚀 '+rows.length.toLocaleString()+' splats → gate…');try{const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',splats:rows})});const j=await r.json();say(j.success?('🚀 "'+name+'" born — '+(j.count||rows.length).toLocaleString()+' splats'):('gate refused: '+(j.error||'')),!j.success);}catch(e){say('gate unreachable',1);}};

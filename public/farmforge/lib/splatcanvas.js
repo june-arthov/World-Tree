@@ -402,6 +402,30 @@ export class SplatCanvas {
     return born;
   }
 
+  // ☁🔥 CLOUD ALCHEMIST — a volumetric DENSITY field → soft splats (clouds, smoke, fire). Optional
+  // temperature(x,y,z)→0..1 gives blackbody colour (fire). density(x,y,z)→0..1. See the grimoire.
+  //   opts: { res, bound, size, threshold, alpha, temperature, color, matrix }
+  volumeToSplats(density, opts = {}) {
+    const res = opts.res || 42, bound = opts.bound || 3, size = opts.size || 0.09, thr = opts.threshold || 0.12;
+    const temp = opts.temperature || null, base = opts.color ? new this.T.Color(opts.color) : null, mat = opts.matrix || null;
+    const alphaK = opts.alpha != null ? opts.alpha : 0.5, step = (bound * 2) / res;
+    const p = new this.T.Vector3(), c = new this.T.Color(); let born = 0;
+    for (let ix = 0; ix < res; ix++) for (let iy = 0; iy < res; iy++) for (let iz = 0; iz < res; iz++) {
+      if (this.n >= this.max) return born;
+      const x = -bound + ix*step, y = -bound + iy*step, z = -bound + iz*step;
+      const d = density(x, y, z); if (d < thr) continue;
+      p.set(x + (Math.random()-0.5)*step, y + (Math.random()-0.5)*step, z + (Math.random()-0.5)*step);
+      if (mat) p.applyMatrix4(mat);
+      if (temp) { const tv = Math.max(0, Math.min(1, temp(x, y, z)));                 // blackbody: dark-red → orange → yellow-white
+        c.setRGB(Math.min(1, tv*1.8), Math.min(1, Math.max(0, tv*1.9 - 0.5)), Math.min(1, Math.max(0, tv*2.4 - 1.4))); }
+      else if (base) c.copy(base); else c.setHSL((0.58 + d*0.1) % 1, 0.15, 0.78);
+      const a = Math.min(1, (d - thr) / (1 - thr)) * alphaK;
+      this.pushSplat(p.x, p.y, p.z, c.r, c.g, c.b, size * (0.6 + d*0.7), a, this.brush.tau, 1, 0, -1);
+      born++;
+    }
+    return born;
+  }
+
   // ── persistence (row carries the tip code as field 11) ──
   serialize(limit) {
     const out = []; const cap = Math.min(this.n, limit || this.n);
@@ -434,6 +458,21 @@ export const SDF = {
   intersect: (a, b) => (x, y, z) => Math.max(a(x, y, z), b(x, y, z)),
   smoothUnion: (a, b, k = 0.5) => (x, y, z) => { const da = a(x,y,z), db = b(x,y,z);
     const h = Math.max(0, Math.min(1, 0.5 + 0.5*(db-da)/k)); return db*(1-h) + da*h - k*h*(1-h); },
+};
+
+// ☁🔥 Field — density fields for the Cloud Alchemist: smooth 3D value noise + cloud/fire builders.
+export const Field = {
+  noise: (x, y, z) => {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x-xi, yf = y-yi, zf = z-zi;
+    const h = (a, b, c) => { const s = Math.sin(a*127.1 + b*311.7 + c*74.7) * 43758.5453; return s - Math.floor(s); };
+    const sm = t => t*t*(3 - 2*t), lp = (a, b, t) => a + (b-a)*t, u = sm(xf), v = sm(yf), w = sm(zf);
+    return lp(lp(lp(h(xi,yi,zi), h(xi+1,yi,zi), u), lp(h(xi,yi+1,zi), h(xi+1,yi+1,zi), u), v),
+              lp(lp(h(xi,yi,zi+1), h(xi+1,yi,zi+1), u), lp(h(xi,yi+1,zi+1), h(xi+1,yi+1,zi+1), u), v), w);
+  },
+  fbm: (x, y, z, oct = 4) => { let val = 0, a = 0.5, f = 1; for (let i = 0; i < oct; i++) { val += a*Field.noise(x*f, y*f, z*f); f *= 2; a *= 0.5; } return val; },
+  cloud: (radius = 2.2, scale = 1.1) => (x, y, z) => { const fall = Math.max(0, 1 - Math.hypot(x, y, z)/radius); return fall*fall * Field.fbm(x*scale + 10, y*scale, z*scale, 4) * 1.7; },
+  fireDensity: (radius = 1.5, height = 3) => (x, y, z) => { const col = Math.max(0, 1 - Math.hypot(x, z)/radius), up = Math.max(0, 1 - (y + 1.4)/height); return col * up * (0.5 + Field.fbm(x*1.6, y*1.6 - 1, z*1.6, 4)) * 1.4; },
+  fireTemp: (height = 3) => (x, y, z) => { const up = Math.max(0, 1 - (y + 1.4)/height); return Math.min(1, up*1.2 * (0.6 + Field.fbm(x*2, y*2, z*2, 3)*0.6)); },
 };
 
 export default SplatCanvas;
