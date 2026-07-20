@@ -380,6 +380,28 @@ export class SplatCanvas {
     this.smat.uniforms.uGrain.value = this.brush.grain; this.smat.uniforms.uRes.value.set(innerWidth, innerHeight); }
   clear() { this.n = 0; this.ig.instanceCount = 0; }
 
+  // 🧊 SDF VOLUME → splats. Sample a signed-distance field (built from SDF.* primitives + booleans —
+  // the Cinema4D "Volume Builder", sovereign, no OpenVDB) into gaussian splats. SDF distance → opacity
+  // is a bell curve == our splat, which is exactly why this maps so cleanly (see rnd/VOLUME-SDF-VDB.md).
+  //   field: (x,y,z) => signed distance   ·   opts: { res, bound, size, band, color, matrix }
+  sdfToSplats(field, opts = {}) {
+    const res = opts.res || 44, bound = opts.bound || 3, size = opts.size || 0.06, band = opts.band || 0.18;
+    const base = opts.color ? new this.T.Color(opts.color) : null, mat = opts.matrix || null;
+    const p = new this.T.Vector3(), c = new this.T.Color(), step = (bound * 2) / res; let born = 0;
+    for (let ix = 0; ix < res; ix++) for (let iy = 0; iy < res; iy++) for (let iz = 0; iz < res; iz++) {
+      if (this.n >= this.max) return born;
+      const x = -bound + ix * step, y = -bound + iy * step, z = -bound + iz * step;
+      const d = field(x, y, z); if (d > band) continue;                       // outside the volume
+      p.set(x + (Math.random()-0.5)*step, y + (Math.random()-0.5)*step, z + (Math.random()-0.5)*step);
+      if (mat) p.applyMatrix4(mat);
+      const shell = Math.max(0, 1 - Math.abs(d) / band);                      // brightest on the surface
+      if (base) c.copy(base); else c.setHSL((0.62 - (y / bound) * 0.22 + 1) % 1, 0.6, 0.55);
+      this.pushSplat(p.x, p.y, p.z, c.r, c.g, c.b, size, 0.25 + 0.65 * shell, this.brush.tau, 1, 0, -1);
+      born++;
+    }
+    return born;
+  }
+
   // ── persistence (row carries the tip code as field 11) ──
   serialize(limit) {
     const out = []; const cap = Math.min(this.n, limit || this.n);
@@ -396,5 +418,22 @@ export class SplatCanvas {
   }
   dispose() { try { this.ig.dispose(); this.smat.dispose(); this.tipTex.dispose(); this.paperTex.dispose(); } catch (e) {} }
 }
+
+// 🧊 SDF — the sovereign "Volume Builder": compose signed-distance fields with C4D-style booleans, then
+// feed the result to SplatCanvas.sdfToSplats(). Union=min, Subtract=max(a,-b), Intersect=max, plus a
+// smooth (SDF-smooth) blend. Pure functions — no OpenVDB dependency.
+export const SDF = {
+  sphere: (r) => (x, y, z) => Math.hypot(x, y, z) - r,
+  box: (bx, by, bz) => (x, y, z) => { const ax = Math.abs(x)-bx, ay = Math.abs(y)-by, az = Math.abs(z)-bz;
+    const ox = Math.max(ax,0), oy = Math.max(ay,0), oz = Math.max(az,0);
+    return Math.hypot(ox,oy,oz) + Math.min(Math.max(ax, Math.max(ay,az)), 0); },
+  torus: (R, r) => (x, y, z) => { const q = Math.hypot(x, z) - R; return Math.hypot(q, y) - r; },
+  translate: (f, tx, ty, tz) => (x, y, z) => f(x-tx, y-ty, z-tz),
+  union: (...fs) => (x, y, z) => Math.min(...fs.map(f => f(x, y, z))),
+  subtract: (a, b) => (x, y, z) => Math.max(a(x, y, z), -b(x, y, z)),
+  intersect: (a, b) => (x, y, z) => Math.max(a(x, y, z), b(x, y, z)),
+  smoothUnion: (a, b, k = 0.5) => (x, y, z) => { const da = a(x,y,z), db = b(x,y,z);
+    const h = Math.max(0, Math.min(1, 0.5 + 0.5*(db-da)/k)); return db*(1-h) + da*h - k*h*(1-h); },
+};
 
 export default SplatCanvas;
