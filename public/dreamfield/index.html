@@ -270,4 +270,6 @@ function loop(){requestAnimationFrame(loop);
 loop();
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
 </script>
+<script src="/farmforge/lib/aicollab.js?v=2"></script>
+<script>window.AICollab&&AICollab.mount({});</script>
 </body></html>

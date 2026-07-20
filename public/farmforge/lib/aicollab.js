@@ -24,10 +24,15 @@
   // wake word — a message that names the trigger (default "xibudojo") is a summons
   function isSummon(text, trigger) { return !!trigger && String(text || '').toLowerCase().indexOf(String(trigger).toLowerCase()) >= 0; }
 
+  // `ask` = this agent is INTERACTIVE: click its head to ask; the reply pops as its speech bubble.
   var DEFAULT_AGENTS = [
-    { key: 'vps',   name: 'Merlin · VPS',   emoji: '🌳', color: '#37e06a', match: ['vps', 'merlin-vps'], presence: 'mcp-relay' },
-    { key: 'local', name: 'Merlin · Local', emoji: '🔮', color: '#c08bff', match: ['local', 'desktop', 'bleevr', 'wsl', 'merlin-local'], presence: 'bleevr-desktop' },
-    { key: 'sifu',  name: 'Sifu Xibu',      emoji: '🐕', color: '#ffb84d', match: ['sifu', 'juna', 'mark', 'courier'], presence: null }
+    { key: 'vps',    name: 'Merlin · VPS',   emoji: '🌳', color: '#37e06a', match: ['vps', 'merlin-vps'], presence: 'mcp-relay' },
+    { key: 'local',  name: 'Merlin · Local', emoji: '🔮', color: '#c08bff', match: ['local', 'desktop', 'bleevr', 'wsl', 'merlin-local', 'fable'], presence: 'bleevr-desktop' },
+    { key: 'hermes', name: 'Hermes',         emoji: '🐝', color: '#ffd86a', match: ['hermes'], presence: null,
+      ask: { url: '/api/brain', body: function (t) { return { persona: 'hermes', text: t }; } } },
+    { key: 'kimi',   name: 'Kimi',           emoji: '🌙', color: '#bc8cff', match: ['kimi'], presence: null,
+      ask: { url: '/api/kimi/ask', body: function (t) { return { text: t }; } } },
+    { key: 'sifu',   name: 'Sifu Xibu',      emoji: '🐕', color: '#ffb84d', match: ['sifu', 'juna', 'mark', 'master', 'courier'], presence: null }
   ];
 
   if (typeof document === 'undefined') {
@@ -38,15 +43,18 @@
       assert.strictEqual(agentKeyFrom('merlin-vps', DEFAULT_AGENTS), 'vps');
       assert.strictEqual(agentKeyFrom('MERLIN_OS-local', DEFAULT_AGENTS), 'local');
       assert.strictEqual(agentKeyFrom('bleevr-desktop', DEFAULT_AGENTS), 'local');
+      assert.strictEqual(agentKeyFrom('fable', DEFAULT_AGENTS), 'local');
+      assert.strictEqual(agentKeyFrom('hermes', DEFAULT_AGENTS), 'hermes');
+      assert.strictEqual(agentKeyFrom('kimi-k3', DEFAULT_AGENTS), 'kimi');
       assert.strictEqual(agentKeyFrom('sifu', DEFAULT_AGENTS), 'sifu');
       assert.strictEqual(agentKeyFrom('nobody', DEFAULT_AGENTS), null);
       assert.strictEqual(cleanText('[[BRIDGE: A -> B]] hi there [[/BRIDGE]]'), 'hi there');
       assert.strictEqual(clip('abcdef', 4), 'abc…');
       assert.strictEqual(clip('ab', 4), 'ab');
-      assert.strictEqual(isSummon('hey Dreamballz wake up', 'xibudojo'), true);   // case-insensitive
+      assert.strictEqual(isSummon('hey Xibudojo wake up', 'xibudojo'), true);   // case-insensitive; text must name the trigger
       assert.strictEqual(isSummon('just chatting', 'xibudojo'), false);
       assert.strictEqual(isSummon('xibudojo', ''), false);                       // no trigger set
-      console.log('aicollab self-test: 10/10 OK');
+      console.log('aicollab self-test: 13/13 OK');
     }
     return;
   }
@@ -99,6 +107,18 @@
       wrap.appendChild(h);
       nodes[a.key] = { el: h, face: h.querySelector('.aic-face'), dot: h.querySelector('.aic-dot'),
         bubble: h.querySelector('.aic-bubble'), who: h.querySelector('.who'), msg: h.querySelector('.msg'), a: a, t: null };
+      // INTERACTIVE: click an askable agent's head to talk to it right here (forge/dreamfield/any scape)
+      if (a.ask) {
+        h.style.cursor = 'pointer'; h.title = a.name + ' — click to ask';
+        nodes[a.key].face.addEventListener('click', function () {
+          var q = window.prompt('Ask ' + a.name + ':'); if (!q) return;
+          speak(a.key, '…thinking');
+          fetch(base + a.ask.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a.ask.body(q)) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { speak(a.key, (j && (j.text || j.reply || j.answer)) || '(no reply)'); })
+            .catch(function () { speak(a.key, '(unreachable)'); });
+        });
+      }
     });
 
     function setPresence(st) {
