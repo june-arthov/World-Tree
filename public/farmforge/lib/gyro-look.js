@@ -64,7 +64,7 @@
       _lastA = alpha; _lastB = beta; _lastG = gamma;
       // look = baseline + gain × (deviation from recenter point); invertY flips pitch. gain 1 +
       // zero baseline == the original absolute head-tracking behavior.
-      var a = a0 + wrap(alpha - a0) * gain;
+      var a = a0 + wrap(alpha - a0) * gain + yawNudge;   // + P3 touch-drag yaw nudge
       var b = b0 + (beta - b0) * gain * (invertY ? -1 : 1);
       var g = g0 + wrap(gamma - g0) * gain;
       euler.set(b, a, -g, 'YXZ');
@@ -77,12 +77,25 @@
       if (smooth >= 1) cam.quaternion.copy(qT); else cam.quaternion.slerp(qT, smooth);
     }
 
+    // P3 touch-blend: a horizontal touch-drag nudges YAW on top of gyro (turn past your shoulder
+    // without turning your body). Guarded — ignores touches that start on UI (buttons/inputs/links)
+    // so the rest of the interface keeps working. Only active while gyro is ON.
+    var yawNudge = 0, touchBlend = true, _touchX = null;
+    try { touchBlend = localStorage.getItem(KEY + ':touch') !== '0'; } catch (e) {}
+    function _isUI(t) { try { return !!(t && t.closest && t.closest('button,input,select,textarea,a,[data-no-gyro]')); } catch (e) { return false; } }
+    function _tStart(e) { if (!on || !touchBlend || !e.touches || e.touches.length !== 1 || _isUI(e.target)) { _touchX = null; return; } _touchX = e.touches[0].clientX; }
+    function _tMove(e) { if (_touchX == null || !e.touches || !e.touches.length) return; var x = e.touches[0].clientX; yawNudge += (x - _touchX) * 0.005; _touchX = x; }   // ~0.005 rad/px
+    function _tEnd() { _touchX = null; }
+    function _touchOn(add) { var m = add ? 'addEventListener' : 'removeEventListener'; window[m]('touchstart', _tStart, { passive: true }); window[m]('touchmove', _tMove, { passive: true }); window[m]('touchend', _tEnd, { passive: true }); window[m]('touchcancel', _tEnd, { passive: true }); }
+    function setTouchBlend(b) { touchBlend = !!b; try { localStorage.setItem(KEY + ':touch', touchBlend ? '1' : '0'); } catch (e) {} }
+
     async function enable() {
       if (on) return true;
       var ok = await requestPermission();
       if (!ok) { try { localStorage.setItem(KEY, '0'); } catch (e) {} return false; }
       handler = apply;
       window.addEventListener('deviceorientation', handler, true);
+      _touchOn(true);
       on = true;
       try { localStorage.setItem(KEY, '1'); } catch (e) {}
       try { onEnable(); } catch (e) {}
@@ -91,12 +104,13 @@
     function disable() {
       if (!on) return;
       if (handler) window.removeEventListener('deviceorientation', handler, true);
+      _touchOn(false); yawNudge = 0;
       handler = null; on = false;
       try { localStorage.setItem(KEY, '0'); } catch (e) {}
       try { onDisable(); } catch (e) {}
     }
     function toggle() { return on ? (disable(), Promise.resolve(false)) : enable(); }
-    function recenter() { a0 = _lastA; b0 = _lastB; g0 = _lastG; }   // face-forward = wherever you point now
+    function recenter() { a0 = _lastA; b0 = _lastB; g0 = _lastG; yawNudge = 0; }   // face-forward = wherever you point now (clears touch nudge)
     function setGain(v) { gain = Math.max(0.3, Math.min(4, +v || 1)); try { localStorage.setItem(KEY + ':gain', String(gain)); } catch (e) {} }
     function setInvertY(b) { invertY = !!b; try { localStorage.setItem(KEY + ':invY', invertY ? '1' : '0'); } catch (e) {} }
     function setSmooth(v) { smooth = Math.max(0.08, Math.min(1, +v || 0.35)); try { localStorage.setItem(KEY + ':smooth', String(smooth)); } catch (e) {} }   // P3: 1=raw, lower=smoother
@@ -108,6 +122,7 @@
       setGain: setGain, getGain: function () { return gain; },
       setInvertY: setInvertY, getInvertY: function () { return invertY; },
       setSmooth: setSmooth, getSmooth: function () { return smooth; },
+      setTouchBlend: setTouchBlend, getTouchBlend: function () { return touchBlend; },
       wantsOn: function () { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } },
     };
     root.__gyroLook = api;
