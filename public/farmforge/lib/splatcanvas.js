@@ -1,34 +1,86 @@
-// 🖊 splatcanvas.js — the Dreamfield paint engine, ENCAPSULATED.
-//
-// A reusable anisotropic gaussian-splat paint surface you can mount on ANY Three.js scene — the
-// Dreamfield Lab (r180) or the Forge (r168) — because THREE is *injected*, not imported, so it is
-// version-agnostic (uses only InstancedBufferGeometry + ShaderMaterial, stable r128→r180). This is
-// the "SplatCanvas palette" the Forge borrows to paint, sketch, and make spatial notes in 3D.
+// 🖊 splatcanvas.js — the Dreamfield paint engine, ENCAPSULATED. A Corel-Painter-class brush studio
+// on gaussian splats, mountable on ANY Three.js scene (r128→r180) because THREE is *injected*.
 //
 //   import { SplatCanvas } from '/farmforge/lib/splatcanvas.js';
-//   const canvas = new SplatCanvas(THREE, { maxSplats: 200000 });
-//   scene.add(canvas.object3d);
-//   // per frame: canvas.update(performance.now()*0.001);
-//   // on a stroke: canvas.paint(worldPoint, { pressure, tiltX, tiltY, angle });
-//   // save: canvas.serialize()  ·  load: canvas.load(arr)
+//   const c = new SplatCanvas(THREE, { maxSplats: 200000 });
+//   scene.add(c.object3d);
+//   c.update(t);                                   // per frame
+//   c.paintFromPointer(e, camera, depth);          // on a stroke (pen/VR pressure + tilt read from e)
+//   await c.loadTip(fileOrUrl);                     // load a PNG as a brush tip → index
 //
-// Carries the full anisotropy: pen/VR PRESSURE + TILT + stroke VELOCITY elongate & orient each splat
-// (hair / butterfly-body), and a 4D tau so each mark lives at a moment in time.
+// FEATURES: pen/VR pressure + tilt + velocity dynamics · anisotropic "hair" splats · 4D tau ·
+// PNG image-tip brushes (mask + image-color) · image hose/nozzle · paper grain (natural media) ·
+// bristle brushes · smudge/blender · directional angular flow (follow + look-ahead) · steady-stroke.
 
 export class SplatCanvas {
   constructor(THREE, opts = {}) {
     this.T = THREE;
     this.max = opts.maxSplats || 200000;
     this.n = 0;
-    this.brush = { tool: 'splat', size: 0.35, op: 0.8, flow: 0.6, scat: 0, stretch: 1, tau: 0.5,
-      color: new THREE.Color(opts.color || '#7fd0ff'), rainbow: opts.rainbow !== false };
+    this.tipGrid = 4;                 // 4×4 = up to 16 brush tips in the atlas
+    this._tipCount = 0;
+    this.brush = {
+      tool: 'splat', size: 0.35, op: 0.8, flow: 0.6, scat: 0, stretch: 1, tau: 0.5,
+      color: new THREE.Color(opts.color || '#7fd0ff'), rainbow: opts.rainbow !== false,
+      tip: -1, stampColor: 'mask',    // -1 = gaussian; stampColor: 'mask' (tint by color) | 'image' (deposit PNG color)
+      bristles: 1, spread: 0.6,       // bristle brush
+      follow: 0.6, lookahead: 0.3, steady: 0,   // directional flow + stabilizer
+      grain: 0, smudgeStrength: 0.5,
+    };
     this.dyn = { prSize: true, prOp: true, prScat: false, tiltStretch: true };
-    this._hue = 0; this._lastAngle = 0; this._lastC = null;
-    this._build();
+    this._hue = 0; this._lastAngle = 0; this._flowAngle = 0; this._lastC = null;
+    this._anchor = null; this._lastAnchor = null;
+    this._buildTip(); this._buildPaper(); this._build();
   }
 
   get object3d() { return this.mesh; }
 
+  // ── brush-tip atlas (loaded PNGs) ──────────────────────────────────────────
+  _buildTip() {
+    const cell = 256, side = cell * this.tipGrid;
+    const cv = document.createElement('canvas'); cv.width = cv.height = side;
+    this.tipCanvas = cv; this.tipCtx = cv.getContext('2d');
+    this.tipTex = new this.T.CanvasTexture(cv); this.tipTex.flipY = false;
+  }
+  _loadImage(src) {
+    return new Promise((res, rej) => {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      const url = (src instanceof Blob) ? URL.createObjectURL(src) : src;
+      img.onload = () => { res(img); if (src instanceof Blob) URL.revokeObjectURL(url); };
+      img.onerror = rej; img.src = url;
+    });
+  }
+  async loadTip(src) {
+    const img = await this._loadImage(src);
+    const g = this.tipGrid, cs = this.tipCanvas.width / g;
+    if (this._tipCount >= g * g) this._tipCount = g * g - 1;       // ring: overwrite last
+    const cell = this._tipCount++;
+    const cx = (cell % g) * cs, cy = Math.floor(cell / g) * cs;
+    this.tipCtx.clearRect(cx, cy, cs, cs);
+    // contain the image in the cell, centered
+    const s = Math.min(cs / img.width, cs / img.height);
+    const w = img.width * s, h = img.height * s;
+    this.tipCtx.drawImage(img, cx + (cs - w) / 2, cy + (cs - h) / 2, w, h);
+    this.tipTex.needsUpdate = true;
+    this.brush.tip = cell;
+    return cell;
+  }
+  get tipCount() { return this._tipCount; }
+
+  // ── paper grain (natural media tooth) ──────────────────────────────────────
+  _buildPaper(src) {
+    const T = this.T, N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const x = cv.getContext('2d'), im = x.createImageData(N, N);
+    for (let i = 0; i < N * N; i++) { const v = 150 + Math.floor(Math.random() * 105); im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v; im.data[i*4+3]=255; }
+    x.putImageData(im, 0, 0);
+    this.paperCanvas = cv;
+    this.paperTex = new T.CanvasTexture(cv);
+    this.paperTex.wrapS = this.paperTex.wrapT = T.RepeatWrapping;
+  }
+  async loadPaper(src) { const img = await this._loadImage(src); const x = this.paperCanvas.getContext('2d');
+    x.drawImage(img, 0, 0, this.paperCanvas.width, this.paperCanvas.height); this.paperTex.needsUpdate = true; }
+
+  // ── the instanced anisotropic splat mesh ───────────────────────────────────
   _build() {
     const T = this.T, MAX = this.max;
     const quad = new T.PlaneGeometry(1, 1);
@@ -39,18 +91,23 @@ export class SplatCanvas {
     this.aSA  = new T.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);   // size, alpha
     this.aTau = new T.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);   // t0, sigma
     this.aStr = new T.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);   // aspect, angle
+    this.aTip = new T.InstancedBufferAttribute(new Float32Array(MAX * 1), 1);   // -1 gaussian · >=0 tip(image) · <=-2 tip(mask)
     ig.setAttribute('iOffset', this.aOff); ig.setAttribute('iColor', this.aCol);
-    ig.setAttribute('iSA', this.aSA); ig.setAttribute('iTau', this.aTau); ig.setAttribute('iStr', this.aStr);
+    ig.setAttribute('iSA', this.aSA); ig.setAttribute('iTau', this.aTau); ig.setAttribute('iStr', this.aStr); ig.setAttribute('iTip', this.aTip);
     this.ig = ig; ig.instanceCount = 0;
     this.smat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.1 }, uOnion: { value: 0 } },
+      uniforms: {
+        uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.1 }, uOnion: { value: 0 },
+        uTipAtlas: { value: this.tipTex }, uTipGrid: { value: this.tipGrid },
+        uPaper: { value: this.paperTex }, uGrain: { value: 0 }, uPaperScale: { value: 3 }, uRes: { value: new T.Vector2(1, 1) },
+      },
       vertexShader: `
-        attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau; attribute vec2 iStr;
-        varying vec3 vC; varying float vA; varying vec2 vUv;
+        attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau; attribute vec2 iStr; attribute float iTip;
+        varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip;
         uniform float uTime; uniform float uTau; uniform float uOnion;
         void main(){
-          vC=iColor; vUv=uv;
+          vC=iColor; vUv=uv; vTip=iTip;
           float dt=abs(uTau-iTau.x); dt=min(dt,1.0-dt);
           float tg=exp(-(dt*dt)/max(iTau.y*iTau.y,1e-6));
           tg=mix(tg,max(tg,0.14),uOnion);
@@ -65,51 +122,90 @@ export class SplatCanvas {
           gl_Position=projectionMatrix*mv;
         }`,
       fragmentShader: `
-        varying vec3 vC; varying float vA; varying vec2 vUv;
+        varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip;
         uniform float uHue; uniform float uGlow;
+        uniform sampler2D uTipAtlas; uniform float uTipGrid;
+        uniform sampler2D uPaper; uniform float uGrain; uniform float uPaperScale; uniform vec2 uRes;
         vec3 hs(vec3 c,float h){ float a=h*6.28318,co=cos(a),si=sin(a);
           mat3 m=mat3(.299,.587,.114,.299,.587,.114,.299,.587,.114)+co*mat3(.701,-.587,-.114,-.299,.413,-.114,-.3,-.588,.886)+si*mat3(.168,.33,-.497,-.328,.035,.292,1.25,-1.05,-.203);
           return clamp(m*c,0.0,2.0); }
+        vec4 tipSample(float idx, vec2 uv){
+          float g=uTipGrid; float col=mod(idx,g); float row=floor(idx/g);
+          vec2 tuv=(vec2(col,row)+clamp(uv,0.0,1.0))/g;
+          return texture2D(uTipAtlas,tuv);
+        }
         void main(){
-          vec2 d=vUv-0.5; float rr=length(d)*2.0; if(rr>=1.0) discard;
-          float g=exp(-6.5*rr*rr); if(g<0.008) discard;
-          vec3 col=uHue>0.001?hs(vC,uHue):vC;
-          float a=g*vA*uGlow;
+          vec2 d=vUv-0.5; float rr=length(d)*2.0;
+          float mask; vec3 col;
+          if(vTip < -1.5){                       // tip as MASK, tinted by paint color
+            vec4 t=tipSample(-vTip-2.0, vUv); mask=t.a; col=vC;
+          } else if(vTip >= 0.0){                // tip as IMAGE color (nozzle/hose)
+            vec4 t=tipSample(vTip, vUv); mask=t.a; col=t.rgb;
+          } else {                               // procedural round gaussian
+            if(rr>=1.0) discard;
+            mask=exp(-6.5*rr*rr); col=vC;
+          }
+          if(mask<0.01) discard;
+          if(uHue>0.001) col=hs(col,uHue);
+          float grain = mix(1.0, texture2D(uPaper, (gl_FragCoord.xy/uRes)*uPaperScale).r, uGrain);   // natural-media tooth
+          float a=mask*vA*uGlow*grain;
           gl_FragColor=vec4(col*clamp(a,0.0,1.5), min(a,1.0));
         }`
     });
     this.mesh = new T.Mesh(ig, this.smat); this.mesh.frustumCulled = false;
   }
 
-  // ---- config ----
+  // ── config ──────────────────────────────────────────────────────────────────
   setTool(t) { this.brush.tool = t; return this; }
   setColor(hex) { this.brush.color.set(hex); this.brush.rainbow = false; return this; }
   setBrush(p) { Object.assign(this.brush, p); return this; }
   setTau(v) { this.brush.tau = v; this.smat.uniforms.uTau.value = v; return this; }
   setGlow(v) { this.smat.uniforms.uGlow.value = v; return this; }
+  setGrain(v) { this.brush.grain = v; this.smat.uniforms.uGrain.value = v; return this; }
   setOnion(on) { this.smat.uniforms.uOnion.value = on ? 1 : 0; return this; }
+  setResolution(w, h) { this.smat.uniforms.uRes.value.set(w, h); return this; }
 
   _color() {
     if (this.brush.rainbow) { this._hue = (this._hue + 0.008) % 1; const c = new this.T.Color(); c.setHSL(this._hue, 0.7, 0.6); return c; }
     return this.brush.color.clone();
   }
-
-  // ---- raw splat write ----
-  pushSplat(x, y, z, r, g, b, size, alpha, tau, aspect, angle) {
-    if (this.n >= this.max) return; const k = this.n++;
-    this.aOff.array[k * 3] = x; this.aOff.array[k * 3 + 1] = y; this.aOff.array[k * 3 + 2] = z;
-    this.aCol.array[k * 3] = r; this.aCol.array[k * 3 + 1] = g; this.aCol.array[k * 3 + 2] = b;
-    this.aSA.array[k * 2] = size; this.aSA.array[k * 2 + 1] = alpha;
-    this.aTau.array[k * 2] = tau; this.aTau.array[k * 2 + 1] = 0.06;
-    this.aStr.array[k * 2] = aspect || 1; this.aStr.array[k * 2 + 1] = angle || 0;
-    this.ig.instanceCount = this.n;
-    this.aOff.needsUpdate = this.aCol.needsUpdate = this.aSA.needsUpdate = this.aTau.needsUpdate = this.aStr.needsUpdate = true;
+  // which tip code to write for the current brush (see aTip encoding)
+  _tipCode() {
+    const b = this.brush;
+    if (b.tool === 'hose' && this._tipCount > 0) return Math.floor(Math.random() * this._tipCount);     // random tip, image color
+    if (b.tip != null && b.tip >= 0 && this._tipCount > 0) return b.stampColor === 'image' ? b.tip : -(b.tip + 2);
+    return -1;
   }
 
-  // ---- paint a dab at a WORLD point, given input dynamics ----
-  // input: { pressure 0..1, tiltX, tiltY (deg), angle (rad, else uses last), dabs }
+  // ── raw splat write ──────────────────────────────────────────────────────────
+  pushSplat(x, y, z, r, g, b, size, alpha, tau, aspect, angle, tip) {
+    if (this.n >= this.max) return; const k = this.n++;
+    this.aOff.array[k*3]=x; this.aOff.array[k*3+1]=y; this.aOff.array[k*3+2]=z;
+    this.aCol.array[k*3]=r; this.aCol.array[k*3+1]=g; this.aCol.array[k*3+2]=b;
+    this.aSA.array[k*2]=size; this.aSA.array[k*2+1]=alpha;
+    this.aTau.array[k*2]=tau; this.aTau.array[k*2+1]=0.06;
+    this.aStr.array[k*2]=aspect||1; this.aStr.array[k*2+1]=angle||0;
+    this.aTip.array[k]=(tip==null?-1:tip);
+    this.ig.instanceCount = this.n;
+    this.aOff.needsUpdate=this.aCol.needsUpdate=this.aSA.needsUpdate=this.aTau.needsUpdate=this.aStr.needsUpdate=this.aTip.needsUpdate=true;
+  }
+
+  // ── smudge / blender: pull nearby splat colours toward their local mean ──────
+  _smudge(point, radius, strength) {
+    const R2 = radius * radius, A = this.aOff.array, C = this.aCol.array, SA = this.aSA.array;
+    const N = this.n, stride = N > 40000 ? Math.ceil(N / 40000) : 1;   // bound the scan
+    let sr = 0, sg = 0, sb = 0, cnt = 0; const near = [];
+    for (let k = 0; k < N; k += stride) { if (SA[k*2+1] <= 0.02) continue;
+      const dx = A[k*3]-point.x, dy = A[k*3+1]-point.y, dz = A[k*3+2]-point.z; const d2 = dx*dx+dy*dy+dz*dz;
+      if (d2 < R2) { sr += C[k*3]; sg += C[k*3+1]; sb += C[k*3+2]; cnt++; near.push(k); } }
+    if (cnt < 2) return; sr/=cnt; sg/=cnt; sb/=cnt;
+    for (const k of near) { C[k*3]+= (sr-C[k*3])*strength; C[k*3+1]+=(sg-C[k*3+1])*strength; C[k*3+2]+=(sb-C[k*3+2])*strength; }
+    this.aCol.needsUpdate = true;
+  }
+
+  // ── paint a dab (or bristle fan / smudge) at a WORLD point ───────────────────
   paint(point, input = {}) {
-    const b = this.brush, d = this.dyn;
+    const b = this.brush, d = this.dyn, T = this.T;
     let pr = (input.pressure != null && input.pressure > 0) ? input.pressure : 0.5;
     const tilt = Math.min(1, Math.hypot(input.tiltX || 0, input.tiltY || 0) / 55);
     const angle = (input.angle != null) ? input.angle : this._lastAngle; this._lastAngle = angle;
@@ -117,53 +213,82 @@ export class SplatCanvas {
     const size = b.size * (d.prSize ? (0.25 + pr) : 1);
     const alpha = b.op * (d.prOp ? (0.3 + pr * 0.7) : 1) * b.flow;
     const scat = b.scat * (d.prScat ? (0.3 + pr) : 1);
-    const col = this._color();
-    const dabs = input.dabs || (b.tool === 'spray' ? 4 : 1);
-    for (let i = 0; i < dabs; i++) {
-      const jx = (Math.random() - 0.5) * scat, jy = (Math.random() - 0.5) * scat, jz = (Math.random() - 0.5) * scat;
-      this.pushSplat(point.x + jx, point.y + jy, point.z + jz, col.r, col.g, col.b,
-        size * (0.7 + Math.random() * 0.3), alpha, b.tau, aspect, angle);
+
+    if (b.tool === 'smudge') { this._smudge(point, size * 2.2, b.smudgeStrength * (0.4 + pr)); return; }
+
+    const dabs = input.dabs || (b.tool === 'spray' || b.tool === 'hose' ? 4 : 1);
+    const bristles = Math.max(1, Math.round(b.bristles));
+    // perpendicular (in world XY) to the flow tangent, for bristle spread
+    const px = Math.cos(angle + Math.PI / 2), py = Math.sin(angle + Math.PI / 2);
+    for (let di = 0; di < dabs; di++) {
+      for (let bi = 0; bi < bristles; bi++) {
+        const bt = bristles > 1 ? (bi / (bristles - 1) - 0.5) : 0;
+        const boff = bt * b.spread * size;
+        const jx = (Math.random()-0.5)*scat, jy = (Math.random()-0.5)*scat, jz = (Math.random()-0.5)*scat;
+        // hose/nozzle & bristle jitter
+        const hose = b.tool === 'hose';
+        const jAng = hose ? (Math.random()-0.5)*6.283 : angle + (bristles>1 ? (Math.random()-0.5)*0.3 : 0);
+        const jSize = hose ? size*(0.6+Math.random()*0.8) : size*(0.7+Math.random()*0.3);
+        const col = this._color(); if (bristles>1) { const hsl={h:0,s:0,l:0}; col.getHSL(hsl); col.setHSL((hsl.h+(Math.random()-0.5)*0.05+1)%1, hsl.s, Math.min(1,hsl.l*(0.85+Math.random()*0.3))); }
+        this.pushSplat(point.x + px*boff + jx, point.y + py*boff + jy, point.z + jz,
+          col.r, col.g, col.b, jSize, alpha, b.tau, aspect, jAng, this._tipCode());
+      }
     }
   }
 
-  // convenience: paint straight from a PointerEvent, raycasting to a depth along the ray.
-  // host passes a THREE.Camera; depth = distance from camera. Pressure/tilt read from the event.
+  // ── paint straight from a PointerEvent — STEADY-STROKE anchor + DIRECTIONAL FLOW angle ──
   paintFromPointer(e, camera, depth) {
     const T = this.T; this._ray = this._ray || new T.Raycaster(); this._ndc = this._ndc || new T.Vector2();
-    this._ndc.x = (e.clientX / innerWidth) * 2 - 1; this._ndc.y = -(e.clientY / innerHeight) * 2 + 1;
+    // steady stroke: a pulled-string anchor that trails the cursor
+    if (!this._anchor) this._anchor = { x: e.clientX, y: e.clientY };
+    const rope = (this.brush.steady || 0) * 90;                 // px of lag
+    let ax = this._anchor.x, ay = this._anchor.y;
+    const dx = e.clientX - ax, dy = e.clientY - ay, dist = Math.hypot(dx, dy);
+    if (dist > rope) { const m = (dist - rope) / Math.max(dist, 1e-3); ax += dx * m; ay += dy * m; }
+    this._anchor = { x: ax, y: ay };
+    // world point from the anchor
+    this._ndc.x = (ax / innerWidth) * 2 - 1; this._ndc.y = -(ay / innerHeight) * 2 + 1;
     this._ray.setFromCamera(this._ndc, camera);
     const pt = this._ray.ray.at(depth != null ? depth : 8, new T.Vector3());
-    let angle = this._lastAngle;
-    if (this._lastC) { const vx = e.clientX - this._lastC.x, vy = -(e.clientY - this._lastC.y); if (Math.hypot(vx, vy) > 1.2) angle = Math.atan2(vy, vx); }
-    this._lastC = { x: e.clientX, y: e.clientY };
-    this.paint(pt, { pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, angle });
+    // directional flow: smoothed tangent (follow) + look-ahead anticipation
+    let ang = this._flowAngle;
+    if (this._lastAnchor) {
+      const vx = ax - this._lastAnchor.x, vy = -(ay - this._lastAnchor.y);
+      if (Math.hypot(vx, vy) > 0.6) {
+        const raw = Math.atan2(vy, vx), fl = this.brush.follow != null ? this.brush.follow : 0.6;
+        const cx = Math.cos(this._flowAngle) * (1 - fl) + Math.cos(raw) * fl;
+        const cy = Math.sin(this._flowAngle) * (1 - fl) + Math.sin(raw) * fl;
+        let sm = Math.atan2(cy, cx);
+        let dA = sm - this._flowAngle; while (dA > Math.PI) dA -= 6.283; while (dA < -Math.PI) dA += 6.283;
+        ang = sm + dA * (this.brush.lookahead || 0);           // look-ahead: extrapolate the turn
+        this._flowAngle = sm;
+      }
+    }
+    this._lastAnchor = { x: ax, y: ay };
+    this.paint(pt, { pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, angle: ang });
     return pt;
   }
+  strokeEnd() { this._anchor = null; this._lastAnchor = null; }   // call on pointerup to reset the rope
 
-  update(timeSeconds) { this.smat.uniforms.uTime.value = timeSeconds; this.smat.uniforms.uTau.value = this.brush.tau; }
+  update(timeSeconds) { this.smat.uniforms.uTime.value = timeSeconds; this.smat.uniforms.uTau.value = this.brush.tau;
+    this.smat.uniforms.uGrain.value = this.brush.grain; this.smat.uniforms.uRes.value.set(innerWidth, innerHeight); }
   clear() { this.n = 0; this.ig.instanceCount = 0; }
 
-  // ---- persistence (forge-gate compatible splat rows) ----
+  // ── persistence (row carries the tip code as field 11) ──
   serialize(limit) {
     const out = []; const cap = Math.min(this.n, limit || this.n);
-    for (let k = 0; k < cap; k++) {
-      if (this.aSA.array[k * 2 + 1] <= 0.02) continue;
-      out.push([+this.aOff.array[k * 3].toFixed(2), +this.aOff.array[k * 3 + 1].toFixed(2), +this.aOff.array[k * 3 + 2].toFixed(2),
-        +this.aCol.array[k * 3].toFixed(2), +this.aCol.array[k * 3 + 1].toFixed(2), +this.aCol.array[k * 3 + 2].toFixed(2),
-        +this.aSA.array[k * 2].toFixed(2), +this.aSA.array[k * 2 + 1].toFixed(2),
-        +this.aTau.array[k * 2].toFixed(3), +this.aStr.array[k * 2].toFixed(2), +this.aStr.array[k * 2 + 1].toFixed(3)]);
-    }
+    for (let k = 0; k < cap; k++) { if (this.aSA.array[k*2+1] <= 0.02) continue;
+      out.push([+this.aOff.array[k*3].toFixed(2), +this.aOff.array[k*3+1].toFixed(2), +this.aOff.array[k*3+2].toFixed(2),
+        +this.aCol.array[k*3].toFixed(2), +this.aCol.array[k*3+1].toFixed(2), +this.aCol.array[k*3+2].toFixed(2),
+        +this.aSA.array[k*2].toFixed(2), +this.aSA.array[k*2+1].toFixed(2),
+        +this.aTau.array[k*2].toFixed(3), +this.aStr.array[k*2].toFixed(2), +this.aStr.array[k*2+1].toFixed(3), +this.aTip.array[k].toFixed(0)]); }
     return out;
   }
-  load(rows) {
-    this.clear();
-    for (const s of (rows || [])) {
-      if (this.n >= this.max) break;
-      this.pushSplat(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8] != null ? s[8] : 0.5, s[9] != null ? s[9] : 1, s[10] != null ? s[10] : 0);
-    }
+  load(rows) { this.clear();
+    for (const s of (rows || [])) { if (this.n >= this.max) break;
+      this.pushSplat(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8] != null ? s[8] : 0.5, s[9] != null ? s[9] : 1, s[10] != null ? s[10] : 0, s[11] != null ? s[11] : -1); }
   }
-
-  dispose() { try { this.ig.dispose(); this.smat.dispose(); } catch (e) {} }
+  dispose() { try { this.ig.dispose(); this.smat.dispose(); this.tipTex.dispose(); this.paperTex.dispose(); } catch (e) {} }
 }
 
 export default SplatCanvas;
