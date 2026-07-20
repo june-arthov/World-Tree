@@ -943,6 +943,7 @@
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/forge-autoux.js?v=3"></script>
 <script src="/farmforge/lib/gyro-look.js?v=2"></script>
+<script src="/farmforge/lib/outliner-x.js?v=1"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
@@ -6459,7 +6460,8 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
   lookdev:{ composer, bloomPass, setEnvironment, setSky, get env(){return scene.environment;}, get sky(){return sky;} },
   undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
   get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;},
-  get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;}, get camera(){return camera;}, get controls(){return controls;} };
+  get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;}, get camera(){return camera;}, get controls(){return controls;},
+  refreshOutliner:()=>{ try{ rebuildOutliner(); }catch(_){} } };   // outliner-x.js drives collections/isolate through this
 </script>
 </body>
 </html>
