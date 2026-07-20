@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🖊 SplatCanvas — palette demo</title>
+<style>
+  *{margin:0;box-sizing:border-box} html,body{height:100%;overflow:hidden;background:#06080f;color:#a8c4ff;font:12px ui-monospace,monospace}
+  canvas{display:block;position:fixed;inset:0}
+  #bar{position:fixed;top:12px;left:12px;z-index:5;display:flex;gap:6px;align-items:center;background:rgba(6,10,20,.8);border:1px solid #2a3b58;border-radius:10px;padding:8px 11px}
+  #bar b{color:#8fb4ff;letter-spacing:.12em;margin-right:6px}
+  button{background:#0a1424;border:1px solid #33557755;border-radius:7px;color:#a8c4ff;padding:6px 10px;cursor:pointer;font:10px ui-monospace,monospace}
+  button.on{border-color:#7ee787;color:#aef3c9}
+  #sw{width:20px;height:20px;border-radius:5px;border:1px solid #fff5;cursor:pointer;background:#7fd0ff}
+  #s{position:fixed;bottom:12px;left:12px;z-index:5;font-size:10px;opacity:.8;background:rgba(6,10,20,.7);padding:6px 11px;border-radius:9px}
+  a{color:#5f7699;text-decoration:none} a:hover{color:#8fb4ff}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<div id="bar"><b>🖊 SplatCanvas</b>
+  <button id="draw" class="on">✏ draw</button><button id="orbit">🔄 orbit</button>
+  <div id="sw"></div><button id="rain" class="on">🌈</button><button id="clr">🌑 clear</button>
+  <a href="/dreamfield/lab/">full lab →</a>
+</div>
+<div id="s">encapsulated engine — drag to paint (pen pressure + tilt work automatically)</div>
+<script type="module">
+const S=id=>document.getElementById(id), say=t=>S('s').textContent=t;
+try{
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  const { SplatCanvas } = await import('/farmforge/lib/splatcanvas.js');   // ← the encapsulated palette
+
+  const ren=new THREE.WebGLRenderer({antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
+  document.body.appendChild(ren.domElement);
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x080c16);
+  const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.01,500); cam.position.set(0,2,10);
+  const ctl=new OrbitControls(cam,ren.domElement); ctl.enableDamping=true; ctl.target.set(0,2,0);
+  scene.add(new THREE.GridHelper(20,20,0x24406a,0x162236));
+
+  const paint=new SplatCanvas(THREE,{maxSplats:120000});   // ← one line to mount the whole paint engine
+  scene.add(paint.object3d);
+
+  let drawMode=true, painting=false;
+  S('draw').onclick=()=>{drawMode=true;S('draw').classList.add('on');S('orbit').classList.remove('on');ctl.enableRotate=false;};
+  S('orbit').onclick=()=>{drawMode=false;S('orbit').classList.add('on');S('draw').classList.remove('on');ctl.enableRotate=true;};
+  ctl.enableRotate=false;
+  S('sw').onclick=()=>{const i=document.createElement('input');i.type='color';i.value='#7fd0ff';i.oninput=e=>{paint.setColor(e.target.value);S('sw').style.background=e.target.value;S('rain').classList.remove('on');};i.click();};
+  S('rain').onclick=()=>{paint.brush.rainbow=!paint.brush.rainbow;S('rain').classList.toggle('on',paint.brush.rainbow);};
+  S('clr').onclick=()=>{paint.clear();say('cleared');};
+  ren.domElement.addEventListener('pointerdown',e=>{if(drawMode&&e.button===0){painting=true;paint.paintFromPointer(e,cam,8);}});
+  addEventListener('pointerup',()=>painting=false);
+  ren.domElement.addEventListener('pointermove',e=>{if(painting&&drawMode)paint.paintFromPointer(e,cam,8);});
+  addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+  ren.setAnimationLoop(()=>{ paint.update(performance.now()*0.001); if(!painting)ctl.update(); ren.render(scene,cam); });
+  say('SplatCanvas mounted in '+ '~1 line' +' — drag to paint. this is what the Forge will borrow.');
+  console.log('🖊 SplatCanvas demo ready');
+}catch(err){ say('failed: '+(err&&err.message||err)); console.error(err); }
+</script>
+</body>
+</html>
