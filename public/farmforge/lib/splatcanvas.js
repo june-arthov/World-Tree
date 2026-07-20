@@ -217,8 +217,8 @@ export class SplatCanvas {
   //   opts: { count, size, matrix (world transform), color (hex; else vertex-colour or height-hue) }
   splatifyGeometry(geo, opts = {}) {
     const T = this.T, pos = geo.attributes && geo.attributes.position; if (!pos) return 0;
-    const colAttr = geo.attributes.color, idx = geo.index;
-    const count = opts.count || 15000, size = opts.size || 0.05;
+    const colAttr = geo.attributes.color, uvAttr = geo.attributes.uv, idx = geo.index;
+    const count = opts.count || 15000, size = opts.size || 0.05, tex = opts.tex || null, em = 1 + (opts.emissive || 0);
     const base = opts.color ? new T.Color(opts.color) : null, mat = opts.matrix || null;
     const triCount = idx ? (idx.count / 3) | 0 : (pos.count / 3) | 0;
     if (triCount < 1) return 0;
@@ -240,10 +240,18 @@ export class SplatCanvas {
       let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v;
       p.set(vA.x*w + vB.x*u + vC.x*v, vA.y*w + vB.y*u + vC.y*v, vA.z*w + vB.z*u + vC.z*v);
       if (mat) p.applyMatrix4(mat);
-      if (base) c.copy(base);
-      else if (colAttr) c.setRGB(colAttr.getX(i0)*w + colAttr.getX(i1)*u + colAttr.getX(i2)*v, colAttr.getY(i0)*w + colAttr.getY(i1)*u + colAttr.getY(i2)*v, colAttr.getZ(i0)*w + colAttr.getZ(i1)*u + colAttr.getZ(i2)*v);
-      else c.setHSL((p.y * 0.12 + 0.55) % 1, 0.45, 0.6);
-      this.pushSplat(p.x, p.y, p.z, c.r, c.g, c.b, size, 0.9, this.brush.tau, 1, 0, -1);
+      let got = false;
+      if (tex && uvAttr) {                                   // sample the TEXTURE MAP at the barycentric UV
+        const bu = uvAttr.getX(i0)*w + uvAttr.getX(i1)*u + uvAttr.getX(i2)*v;
+        const bv = uvAttr.getY(i0)*w + uvAttr.getY(i1)*u + uvAttr.getY(i2)*v;
+        const fu = bu - Math.floor(bu), fv = bv - Math.floor(bv);
+        const tx = Math.min(tex.w-1, Math.max(0, (fu*tex.w)|0)), ty = Math.min(tex.h-1, Math.max(0, ((1-fv)*tex.h)|0));
+        const ti = (ty*tex.w + tx)*4; c.setRGB(tex.data[ti]/255, tex.data[ti+1]/255, tex.data[ti+2]/255); got = true;
+      }
+      if (!got) { if (base) c.copy(base);
+        else if (colAttr) c.setRGB(colAttr.getX(i0)*w + colAttr.getX(i1)*u + colAttr.getX(i2)*v, colAttr.getY(i0)*w + colAttr.getY(i1)*u + colAttr.getY(i2)*v, colAttr.getZ(i0)*w + colAttr.getZ(i1)*u + colAttr.getZ(i2)*v);
+        else c.setHSL((p.y * 0.12 + 0.55) % 1, 0.45, 0.6); }
+      this.pushSplat(p.x, p.y, p.z, Math.min(1.5, c.r*em), Math.min(1.5, c.g*em), Math.min(1.5, c.b*em), size, 0.9, this.brush.tau, 1, 0, -1);
       born++;
     }
     return born;

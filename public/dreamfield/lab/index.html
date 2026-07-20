@@ -117,7 +117,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=9');   // bump on engine change to bust cache
+  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=10');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -209,10 +209,15 @@ try{
       root.updateMatrixWorld(true);
       const box=new THREE.Box3().setFromObject(root), sz=box.getSize(new THREE.Vector3()), ctr=box.getCenter(new THREE.Vector3());
       const scale=6/Math.max(sz.x,sz.y,sz.z||1); let total=0;
+      // rasterize a material's TEXTURE MAP to ImageData so the converter can sample real colours per splat
+      const texData=(mat)=>{ const t=mat&&(mat.map||mat.emissiveMap); const img=t&&t.image; if(!img) return null;
+        const w=Math.min(1024,img.width||img.naturalWidth||img.videoWidth||256), h=Math.min(1024,img.height||img.naturalHeight||img.videoHeight||256);
+        try{ const c=document.createElement('canvas'); c.width=w;c.height=h; const x=c.getContext('2d'); x.drawImage(img,0,0,w,h); return {data:x.getImageData(0,0,w,h).data,w,h}; }catch(e){ return null; } };
       root.traverse(o=>{ if(o.isMesh&&o.geometry&&o.geometry.attributes.position){
         const M=new THREE.Matrix4().makeTranslation(0,2,0).multiply(new THREE.Matrix4().makeScale(scale,scale,scale)).multiply(new THREE.Matrix4().makeTranslation(-ctr.x,-ctr.y,-ctr.z)).multiply(o.matrixWorld);
-        const col=(o.material&&o.material.color)?('#'+o.material.color.getHexString()):null;
-        total+=paint.splatifyGeometry(o.geometry,{count:15000,size:0.05,matrix:M,color:o.geometry.attributes.color?null:col}); } });
+        const m=Array.isArray(o.material)?o.material[0]:o.material, tex=texData(m), vcol=o.geometry.attributes.color;
+        const col=(!tex&&!vcol&&m&&m.color)?('#'+m.color.getHexString()):null, emis=(m&&m.emissiveIntensity)?Math.min(1.5,m.emissiveIntensity):0;
+        total+=paint.splatifyGeometry(o.geometry,{count:15000,size:0.05,matrix:M,tex,color:col,emissive:emis}); } });
       say(total?('🧊 splatified '+total.toLocaleString()+' splats from '+f.name):'no mesh geometry found in that file',!total);
     }catch(e){ say('could not splatify: '+(e.message||''),1); console.error(e); } finally { URL.revokeObjectURL(url); } }
   S('splatify').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.glb,.gltf,.obj';i.onchange=e=>{const f=e.target.files[0];if(f)splatifyFile(f);};i.click();};
