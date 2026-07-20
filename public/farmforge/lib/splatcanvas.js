@@ -376,6 +376,25 @@ export class SplatCanvas {
   }
   strokeEnd() { this._anchor = null; this._lastAnchor = null; this._lastPaintPt = null; this._strokeLen = 0; this._smudgeColor = null; }   // pointerup: reset rope + stroke + smudge
 
+  // ── straightedge: lay dabs along a straight world line from → to ──
+  paintLine(from, to, input = {}) {
+    const dist = from.distanceTo(to), step = Math.max(0.02, this.brush.size * (this.brush.spacing || 0.4));
+    const steps = Math.min(500, Math.max(1, Math.floor(dist / step)));
+    this._strokeLen = 0;
+    for (let i = 0; i <= steps; i++) { this._strokeLen += step; this.paint(from.clone().lerp(to, i / steps), input); }
+    this.strokeEnd();
+  }
+
+  // ── dropper / eyedropper: colour of the nearest splat to a world point (null if none in radius) ──
+  sampleColorAt(point, radius = 0.5) {
+    const R2 = radius * radius, A = this.aOff.array, C = this.aCol.array, SA = this.aSA.array;
+    let best = -1, bd = R2;
+    for (let k = 0; k < this.n; k++) { if (SA[k*2+1] <= 0.02) continue;
+      const dx = A[k*3]-point.x, dy = A[k*3+1]-point.y, dz = A[k*3+2]-point.z; const d2 = dx*dx+dy*dy+dz*dz;
+      if (d2 < bd) { bd = d2; best = k; } }
+    return best >= 0 ? { r: C[best*3], g: C[best*3+1], b: C[best*3+2] } : null;
+  }
+
   update(timeSeconds) { this.smat.uniforms.uTime.value = timeSeconds; this.smat.uniforms.uTau.value = this.brush.tau;
     this.smat.uniforms.uGrain.value = this.brush.grain; this.smat.uniforms.uRes.value.set(innerWidth, innerHeight); }
   clear() { this.n = 0; this.ig.instanceCount = 0; }

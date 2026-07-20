@@ -40,6 +40,7 @@
   <div class="seg"><button data-tool="splat" class="on" data-tip="Splat — soft gaussian dabs, the dreamy core medium">☁</button><button data-tool="hose" data-tip="Image hose — spray your loaded PNG tips with rotation & scale jitter">🌿</button><button data-tool="spray" data-tip="Spray — scattered clouds of dabs">✷</button><button data-tool="smudge" data-tip="Smudge — pick up colour & drag it along the stroke (Photoshop-style)">👆</button></div>
   <div class="seg"><button data-tool="tube" data-tip="Tube — volumetric PBR stroke; pen pressure sets thickness along it">➰ tube</button><button data-tool="ribbon" data-tip="Ribbon — flat PBR stroke; pressure sets width">〜 rib</button></div>
   <div class="seg"><button data-tool="erase" data-tip="Erase — remove the stroke/mesh under the cursor">⌫ erase</button><button id="orbit" data-tip="Orbit — drag to rotate the view instead of painting">🔄</button></div>
+  <div class="seg"><button data-tool="drop" data-tip="Dropper — click a splat to sample its colour into the brush">💧 drop</button><button id="linetog" data-tip="Straightedge — splat strokes snap to a straight line (drag = line)">／ line</button></div>
   <h4 style="margin-top:7px">◈ Symmetry</h4>
   <div class="seg"><button id="sx">X</button><button id="sy">Y</button><button id="sz">Z</button><button id="srad">✺</button></div>
   <h4 style="margin-top:7px">☷ Layers</h4>
@@ -66,6 +67,8 @@
   <label>OPACITY <span id="v-op"></span></label><input id="op" type="range" min="0.02" max="1" step="0.01" value="0.85">
   <label>SCATTER <span id="v-scat"></span></label><input id="scat" type="range" min="0" max="1.5" step="0.01" value="0">
   <label>STRETCH — hair <span id="v-stretch"></span></label><input id="stretch" type="range" min="1" max="6" step="0.05" value="1">
+  <h4 style="margin-top:7px">✎ Caps (footprint presets)</h4>
+  <div class="seg"><button data-cap="skinny" data-tip="Skinny cap — thin tight line">skinny</button><button data-cap="round" class="on" data-tip="Round cap — the default dab">round</button><button data-cap="fat" data-tip="Fat cap — big soft spread">fat</button><button data-cap="soft" data-tip="Soft cap — wide scattered mist">soft</button></div>
   <h4 style="margin-top:7px">〜 Stroke feel</h4>
   <label>FOLLOW <span id="v-follow"></span></label><input id="follow" type="range" min="0" max="1" step="0.01" value="0.6">
   <label>LOOK-AHEAD <span id="v-lookahead"></span></label><input id="lookahead" type="range" min="0" max="1" step="0.01" value="0.3">
@@ -119,7 +122,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=12');   // bump on engine change to bust cache
+  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=13');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -155,6 +158,7 @@ try{
     return imgs; }
 
   let tool='splat', drawMode=true, painting=false, depth=8, curPts=[], curObjs=[], splatStart=0, preview=null;
+  let lineMode=false, lineStart=null, linePrev=null, lineEndE=null;   // straightedge state
   const setMode=()=>S('h-mode').textContent=drawMode?('draw·'+tool):'orbit';
   const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
   function ptAt(e){ ndc.x=(e.clientX/innerWidth)*2-1; ndc.y=-(e.clientY/innerHeight)*2+1; ray.setFromCamera(ndc,cam); return ray.ray.at(depth,new THREE.Vector3()); }
@@ -178,6 +182,9 @@ try{
   document.querySelectorAll('[data-tip]').forEach(el=>{ el.addEventListener('mouseenter',()=>{tt.textContent=el.dataset.tip;tt.style.display='block';}); el.addEventListener('mousemove',ev=>{tt.style.left=Math.min(ev.clientX+14,innerWidth-220)+'px';tt.style.top=(ev.clientY+16)+'px';}); el.addEventListener('mouseleave',()=>{tt.style.display='none';}); });
 
   document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('on'));b.classList.add('on');tool=b.dataset.tool;paint.setTool(tool);drawMode=true;S('orbit').classList.remove('on');ctl.enableRotate=false;setMode();});
+  S('linetog').onclick=()=>{ lineMode=!lineMode; S('linetog').classList.toggle('on',lineMode); say(lineMode?'／ straightedge on — drag a straight line':'freehand'); };
+  const CAPS={skinny:{size:0.15,scat:0,stretch:1},round:{size:0.45,scat:0,stretch:1},fat:{size:1.1,scat:0.3,stretch:1},soft:{size:0.75,scat:0.7,stretch:1}};
+  document.querySelectorAll('[data-cap]').forEach(b=>b.onclick=()=>{ document.querySelectorAll('[data-cap]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); const P=CAPS[b.dataset.cap]; paint.setBrush(P); S('size').value=P.size; S('scat').value=P.scat; S('stretch').value=P.stretch; S('v-size').textContent=P.size.toFixed(2); S('v-scat').textContent=P.scat.toFixed(2); S('v-stretch').textContent=P.stretch.toFixed(2); say('✎ cap: '+b.dataset.cap); });
   S('orbit').onclick=()=>{drawMode=false;S('orbit').classList.add('on');ctl.enableRotate=true;setMode();};
   const symB=(id,k)=>S(id).onclick=()=>{B2[k]=!B2[k];S(id).classList.toggle('on',B2[k]);}; symB('sx','symX');symB('sy','symY');symB('sz','symZ');
   S('srad').onclick=()=>{B2.symRad=B2.symRad?0:6;S('srad').classList.toggle('on',!!B2.symRad);};
@@ -236,15 +243,21 @@ try{
   S('save').onclick=async ()=>{const rows=paint.serialize(150000);if(rows.length<10){say('paint some splats first',1);return;}const name=prompt('name this dream:','my dream')||'dream';say('🚀 '+rows.length.toLocaleString()+' splats → gate…');try{const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',splats:rows})});const j=await r.json();say(j.success?('🚀 "'+name+'" born — '+(j.count||rows.length).toLocaleString()+' splats'):('gate refused: '+(j.error||'')),!j.success);}catch(e){say('gate unreachable',1);}};
 
   // ── pointer paint ──
-  function down(e){ if(!drawMode||e.button!==0)return; painting=true; splatStart=paint.n; curPts=[]; curObjs=[];
+  const isSplatTool=()=>tool==='splat'||tool==='spray'||tool==='hose';
+  function down(e){ if(!drawMode||e.button!==0)return;
+    if(tool==='drop'){ const c=paint.sampleColorAt(ptAt(e),0.7); if(c){ const hex='#'+new THREE.Color(c.r,c.g,c.b).getHexString(); paint.setColor(hex); S('sw').style.background=hex; S('rain').classList.remove('on'); say('💧 sampled '+hex); } else say('no splat there'); return; }
+    painting=true; splatStart=paint.n; curPts=[]; curObjs=[];
     if(tool==='erase'){ eraseAt(e); return; }
     if(tool==='tube'||tool==='ribbon'){ curPts.push({p:ptAt(e),pr:e.pressure>0?e.pressure:0.5}); return; }
+    if(lineMode&&isSplatTool()){ lineStart=ptAt(e); lineEndE=e; return; }
     paint.paintFromPointer(e,cam,depth); }
   function move(e){ if(!painting||!drawMode)return;
     if(tool==='erase'){ eraseAt(e); return; }
     if(tool==='tube'||tool==='ribbon'){ curPts.push({p:ptAt(e),pr:e.pressure>0?e.pressure:0.5}); if(preview){preview.parent&&preview.parent.remove(preview);preview.geometry.dispose();} if(curPts.length>1){preview=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curPts.map(o=>o.p)),new THREE.LineBasicMaterial({color:0x8fd0ff,transparent:true,opacity:.6}));scene.add(preview);} return; }
+    if(lineMode&&lineStart&&isSplatTool()){ lineEndE=e; if(linePrev){linePrev.parent&&linePrev.parent.remove(linePrev);linePrev.geometry.dispose();} linePrev=new THREE.Line(new THREE.BufferGeometry().setFromPoints([lineStart,ptAt(e)]),new THREE.LineBasicMaterial({color:0x8fd0ff,transparent:true,opacity:.7})); scene.add(linePrev); return; }
     paint.paintFromPointer(e,cam,depth); }
   function up(){ if(!painting)return; painting=false; paint.strokeEnd();
+    if(lineMode&&lineStart&&isSplatTool()){ paint.paintLine(lineStart, lineEndE?ptAt(lineEndE):lineStart, {pressure:0.6}); lineStart=null; if(linePrev){linePrev.parent&&linePrev.parent.remove(linePrev);linePrev.geometry.dispose();linePrev=null;} }
     if((tool==='tube'||tool==='ribbon')&&curPts.length>1){ const col=paint._color(); symImgs(curPts).forEach(pl=>{const m=makeTube(pl,col.clone(),tool==='ribbon');if(m){layers[curLayer].add(m);curObjs.push(m);}}); }
     if(preview){preview.parent&&preview.parent.remove(preview);preview.geometry.dispose();preview=null;}
     stack.push({objs:curObjs, splatStart}); }
