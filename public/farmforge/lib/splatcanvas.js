@@ -99,31 +99,40 @@ export class SplatCanvas {
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.3 }, uOnion: { value: 0 },
+        uMedium: { value: 0.25 }, uMetal: { value: 0 }, uIri: { value: 0 }, uStretch: { value: 0 },   // 4D DARKROOM
         uTipAtlas: { value: this.tipTex }, uTipGrid: { value: this.tipGrid },
         uPaper: { value: this.paperTex }, uGrain: { value: 0 }, uPaperScale: { value: 3 }, uRes: { value: new T.Vector2(1, 1) },
       },
       vertexShader: `
         attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau; attribute vec2 iStr; attribute float iTip;
-        varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip;
-        uniform float uTime; uniform float uTau; uniform float uOnion;
+        varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip; varying float vIri;
+        uniform float uTime; uniform float uTau; uniform float uOnion; uniform float uStretch; uniform float uMedium;
         void main(){
           vC=iColor; vUv=uv; vTip=iTip;
-          float dt=abs(uTau-iTau.x); dt=min(dt,1.0-dt);
+          // iridescence: per-splat hashed 'wing' normal; phase = view angle against it
+          vec3 h=fract(sin(vec3(dot(iOffset,vec3(127.1,311.7,74.7)),dot(iOffset,vec3(269.5,183.3,246.1)),dot(iOffset,vec3(113.5,271.9,124.6))))*43758.5)-0.5;
+          float hl=length(h); vec3 wing=hl>0.05?h/hl:vec3(0.577);
+          vec3 dCam=cameraPosition-iOffset; float dl=length(dCam);
+          vIri=dl>0.001?clamp(abs(dot(dCam/dl,wing)),0.0,1.0):0.5;
+          // TIME-STRETCH: tau varies across space
+          float tLocal=fract(uTau+iOffset.x*uStretch*0.08+1.0);
+          float dt=abs(tLocal-iTau.x); dt=min(dt,1.0-dt);
           float tg=exp(-(dt*dt)/max(iTau.y*iTau.y,1e-6));
           tg=mix(tg,max(tg,0.14),uOnion);
           if(tg<0.02){ gl_Position=vec4(2.0,2.0,2.0,1.0); vA=0.0; return; }
           float breathe=1.0+0.10*sin(uTime*1.6+iOffset.x*3.1);
+          float swell=mix(0.85,2.6,uMedium);                     // MEDIUM: particulate -> oilcloud (dabs swell)
           vA=iSA.y*tg;
           vec4 mv=modelViewMatrix*vec4(iOffset,1.0);
           vec2 q=uv-0.5;
           float ca=cos(iStr.y), sa=sin(iStr.y);
           vec2 rq=vec2(q.x*ca-q.y*sa, q.x*sa+q.y*ca); rq.x*=max(iStr.x,0.05);
-          mv.xy += rq*iSA.x*breathe;
+          mv.xy += rq*iSA.x*breathe*swell;
           gl_Position=projectionMatrix*mv;
         }`,
       fragmentShader: `
-        varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip;
-        uniform float uHue; uniform float uGlow;
+        varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip; varying float vIri;
+        uniform float uHue; uniform float uGlow; uniform float uMedium; uniform float uMetal; uniform float uIri;
         uniform sampler2D uTipAtlas; uniform float uTipGrid;
         uniform sampler2D uPaper; uniform float uGrain; uniform float uPaperScale; uniform vec2 uRes;
         vec3 hs(vec3 c,float h){ float a=h*6.28318,co=cos(a),si=sin(a);
@@ -135,20 +144,24 @@ export class SplatCanvas {
           return texture2D(uTipAtlas,tuv);
         }
         void main(){
-          vec2 d=vUv-0.5; float rr=length(d)*2.0;
+          vec2 d=vUv-0.5; float rr=length(d)*2.0; float r2=rr*rr;
           float mask; vec3 col;
-          if(vTip < -1.5){                       // tip as MASK, tinted by paint color
-            vec4 t=tipSample(-vTip-2.0, vUv); mask=t.a; col=vC;
-          } else if(vTip >= 0.0){                // tip as IMAGE color (nozzle/hose)
-            vec4 t=tipSample(vTip, vUv); mask=t.a; col=t.rgb;
-          } else {                               // procedural round gaussian
+          if(vTip < -1.5){ vec4 t=tipSample(-vTip-2.0, vUv); mask=t.a; col=vC; }         // tip as MASK
+          else if(vTip >= 0.0){ vec4 t=tipSample(vTip, vUv); mask=t.a; col=t.rgb; }       // tip as IMAGE
+          else {                                                                          // procedural gaussian
             if(rr>=1.0) discard;
-            mask=exp(-6.5*rr*rr); col=vC;
+            float k=mix(9.0,3.0,uMedium);                                                 // MEDIUM: sharp -> soft oil
+            float win=1.0-smoothstep(0.55,1.0,rr);
+            mask=exp(-k*r2)*win; col=vC;
+            float rim=uMetal*smoothstep(0.18,0.30,r2)*smoothstep(0.62,0.34,r2);           // METALLIC rim
+            col+=rim*vec3(1.1,1.05,0.95);
           }
           if(mask<0.01) discard;
-          if(uHue>0.001) col=hs(col,uHue);
-          float grain = mix(1.0, texture2D(uPaper, (gl_FragCoord.xy/uRes)*uPaperScale).r, uGrain);   // natural-media tooth
-          float a=mask*vA*uGlow*grain;
+          if(uHue>0.001) col=hs(col,uHue);                                                // HUE DRIFT
+          if(uIri>0.001){ vec3 film=0.5+0.5*cos(6.28318*(vIri*2.6+vec3(0.0,0.333,0.667))); col=mix(col,(col*0.4+vec3(0.12))*film*2.2,uIri); } // IRIDESCENCE
+          float grain=mix(1.0, texture2D(uPaper,(gl_FragCoord.xy/uRes)*uPaperScale).r, uGrain);   // paper GRAIN
+          float temper=mix(1.0,0.4,uMedium);
+          float a=mask*vA*uGlow*grain*temper;
           gl_FragColor=vec4(col*clamp(a,0.0,1.5), min(a,1.0));
         }`
     });
@@ -164,6 +177,37 @@ export class SplatCanvas {
   setGrain(v) { this.brush.grain = v; this.smat.uniforms.uGrain.value = v; return this; }
   setOnion(on) { this.smat.uniforms.uOnion.value = on ? 1 : 0; return this; }
   setResolution(w, h) { this.smat.uniforms.uRes.value.set(w, h); return this; }
+  // 🎨 4D DARKROOM
+  setHue(v) { this.smat.uniforms.uHue.value = v; return this; }
+  setMedium(v) { this.smat.uniforms.uMedium.value = v; return this; }       // particulate ⟷ oilcloud
+  setMetal(v) { this.smat.uniforms.uMetal.value = v; return this; }
+  setIri(v) { this.smat.uniforms.uIri.value = v; return this; }
+  setStretch4D(v) { this.smat.uniforms.uStretch.value = v; return this; }   // time-stretch (tau across space)
+  setBlend(mode) {                                                          // LIGHT · SCREEN · VEIL · SMOKE
+    const T = this.T, m = this.smat;
+    if (mode === 'screen') { m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcColorFactor; }
+    else if (mode === 'veil') { m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcAlphaFactor; }
+    else if (mode === 'smoke') { m.blending = T.MultiplyBlending; }
+    else { m.blending = T.AdditiveBlending; }                               // LIGHT (default)
+    m.needsUpdate = true; return this;
+  }
+  // ✨ densify — weave child splats between neighbouring chain-pairs (blend pos/colour/size/tau)
+  densify() {
+    const n = this.n, budget = Math.min(n, this.max - n); let born = 0;
+    const O = this.aOff.array, C = this.aCol.array, SA = this.aSA.array, TA = this.aTau.array, ST = this.aStr.array, TP = this.aTip.array;
+    for (let i = 0; i < budget; i++) {
+      const a = (Math.random() * n) | 0; if (SA[a * 2 + 1] <= 0.02) continue;
+      const j = Math.min(n - 1, a + 1 + ((Math.random() * 6) | 0)); if (SA[j * 2 + 1] <= 0.02) continue;
+      const t = 0.3 + Math.random() * 0.4, u = 1 - t;
+      this.pushSplat(
+        O[a*3]*u + O[j*3]*t + (Math.random()-0.5)*0.05, O[a*3+1]*u + O[j*3+1]*t + (Math.random()-0.5)*0.05, O[a*3+2]*u + O[j*3+2]*t + (Math.random()-0.5)*0.05,
+        C[a*3]*u + C[j*3]*t, C[a*3+1]*u + C[j*3+1]*t, C[a*3+2]*u + C[j*3+2]*t,
+        (SA[a*2] + SA[j*2]) * 0.42, (SA[a*2+1] + SA[j*2+1]) * 0.5,
+        TA[a*2]*u + TA[j*2]*t, ST[a*2], ST[a*2+1], TP[a]);
+      born++; if (this.n >= this.max) break;
+    }
+    return born;
+  }
 
   _color() {
     if (this.brush.rainbow) { this._hue = (this._hue + 0.008) % 1; const c = new this.T.Color(); c.setHSL(this._hue, 0.7, 0.6); return c; }

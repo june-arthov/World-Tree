@@ -80,7 +80,7 @@ const S=id=>document.getElementById(id), say=(t,e)=>{S('s').textContent=t;S('s')
 try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
-  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js');
+  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=7');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   const scene=new THREE.Scene(); scene.background=new THREE.Color(0x080c16);

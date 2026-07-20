@@ -67,9 +67,21 @@
   <label>CLEARCOAT <span id="v-cc"></span></label><input id="cc" type="range" min="0" max="1" step="0.01" value="0.3">
   <label>🦋 IRIDESCENCE <span id="v-iri"></span></label><input id="iri" type="range" min="0" max="1" step="0.01" value="0">
   <label>EMISSIVE <span id="v-emis"></span></label><input id="emis" type="range" min="0" max="3" step="0.01" value="0.15">
-  <label>GLOW (splats) <span id="v-glow"></span></label><input id="glow" type="range" min="0.2" max="3" step="0.01" value="1.3">
-  <label>TAU (4D) <span id="v-tau"></span></label><input id="tau" type="range" min="0" max="1" step="0.001" value="0.5">
-  <div class="seg" style="margin-top:4px"><button id="onion">👻 onion</button><button id="play">▶</button></div>
+  <h4 style="margin-top:7px">🎨 4D Darkroom (splats)</h4>
+  <label>GLOW <span id="v-glow"></span></label><input id="glow" type="range" min="0.2" max="3" step="0.01" value="1.3">
+  <label>HUE DRIFT <span id="v-hue"></span></label><input id="hue" type="range" min="0" max="1" step="0.001" value="0">
+  <label>MEDIUM — particulate⟷oil <span id="v-medium"></span></label><input id="medium" type="range" min="0" max="1" step="0.01" value="0.25">
+  <label>METAL SHEEN <span id="v-dmetal"></span></label><input id="dmetal" type="range" min="0" max="1" step="0.01" value="0">
+  <label>🦋 IRIDESCE <span id="v-diri"></span></label><input id="diri" type="range" min="0" max="1" step="0.01" value="0">
+  <label>⏳ TIME-STRETCH <span id="v-tstretch"></span></label><input id="tstretch" type="range" min="-1" max="1" step="0.001" value="0">
+  <div class="seg" style="margin-top:4px"><button id="blend">◐ LIGHT</button><button id="densify">✨ densify</button></div>
+</div>
+<div id="timeline" class="panel" style="bottom:10px;left:50%;transform:translateX(-50%);width:430px;max-width:66vw">
+  <div class="seg" style="align-items:center;gap:6px;margin-bottom:5px">
+    <button id="tplay">▶ play</button><button id="tloop" class="on">🔁 loop</button><button id="tspeed">1×</button>
+    <button id="tonion">👻 onion</button><span id="ttau" style="opacity:.6;margin-left:auto">τ 0.50</span>
+  </div>
+  <input id="tline" type="range" min="0" max="1" step="0.001" value="0.5">
 </div>
 
 <div id="media" class="panel">
@@ -91,7 +103,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js');
+  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=7');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -127,8 +139,13 @@ try{
   const bindNum=(id,fn)=>{const el=S(id),out=S('v-'+id);const set=()=>{const v=parseFloat(el.value);if(out)out.textContent=v.toFixed(id==='bristles'?0:2);fn(v);};el.addEventListener('input',set);set();};
   bindNum('depth',v=>depth=v); bindNum('size',v=>paint.brush.size=v); bindNum('op',v=>paint.brush.op=v); bindNum('scat',v=>paint.brush.scat=v);
   bindNum('stretch',v=>paint.brush.stretch=v); bindNum('follow',v=>paint.brush.follow=v); bindNum('lookahead',v=>paint.brush.lookahead=v); bindNum('steady',v=>paint.brush.steady=v);
-  bindNum('grain',v=>paint.setGrain(v)); bindNum('bristles',v=>paint.brush.bristles=v); bindNum('spread',v=>paint.brush.spread=v); bindNum('glow',v=>paint.setGlow(v)); bindNum('tau',v=>paint.setTau(v));
+  bindNum('grain',v=>paint.setGrain(v)); bindNum('bristles',v=>paint.brush.bristles=v); bindNum('spread',v=>paint.brush.spread=v); bindNum('glow',v=>paint.setGlow(v));
   bindNum('metal',v=>B2.metal=v); bindNum('rough',v=>B2.rough=v); bindNum('cc',v=>B2.cc=v); bindNum('iri',v=>B2.iri=v); bindNum('emis',v=>B2.emis=v);
+  // 🎨 4D DARKROOM (splat effects)
+  bindNum('hue',v=>paint.setHue(v)); bindNum('medium',v=>paint.setMedium(v)); bindNum('dmetal',v=>paint.setMetal(v)); bindNum('diri',v=>paint.setIri(v)); bindNum('tstretch',v=>paint.setStretch4D(v));
+  const BLENDS=['light','screen','veil','smoke']; let bi=0;
+  S('blend').onclick=()=>{bi=(bi+1)%4;paint.setBlend(BLENDS[bi]);S('blend').textContent='◐ '+BLENDS[bi].toUpperCase();};
+  S('densify').onclick=()=>{const b=paint.densify();say('✨ '+b.toLocaleString()+' child splats woven');};
 
   document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('on'));b.classList.add('on');tool=b.dataset.tool;paint.setTool(tool);drawMode=true;S('orbit').classList.remove('on');ctl.enableRotate=false;setMode();});
   S('orbit').onclick=()=>{drawMode=false;S('orbit').classList.add('on');ctl.enableRotate=true;setMode();};
@@ -140,8 +157,13 @@ try{
   S('clr').onclick=()=>{paint.clear();layers.forEach(g=>[...g.children].forEach(o=>{g.remove(o);o.geometry&&o.geometry.dispose();}));stack.length=0;say('cleared');};
   S('sw').onclick=()=>{const i=document.createElement('input');i.type='color';i.value='#7fd0ff';i.oninput=e=>{paint.setColor(e.target.value);S('sw').style.background=e.target.value;S('rain').classList.remove('on');};i.click();};
   S('rain').onclick=()=>{paint.brush.rainbow=!paint.brush.rainbow;S('rain').classList.toggle('on',paint.brush.rainbow);};
-  S('onion').onclick=()=>{const on=!paint.smat.uniforms.uOnion.value;paint.setOnion(on);S('onion').classList.toggle('on',on);};
-  let tauPlay=false; S('play').onclick=()=>{tauPlay=!tauPlay;S('play').classList.toggle('on',tauPlay);};
+  // ◈ 4D TIMELINE (Blender-style) — play/pause · loop · speed · scrub · onion
+  let tauPlay=false, tloop=true, tspeed=1; const speeds=[0.5,1,2];
+  S('tplay').onclick=()=>{tauPlay=!tauPlay;S('tplay').textContent=tauPlay?'⏸ pause':'▶ play';S('tplay').classList.toggle('on',tauPlay);};
+  S('tloop').onclick=()=>{tloop=!tloop;S('tloop').classList.toggle('on',tloop);};
+  S('tspeed').onclick=()=>{tspeed=speeds[(speeds.indexOf(tspeed)+1)%3];S('tspeed').textContent=(tspeed===0.5?'½':tspeed)+'×';};
+  S('tonion').onclick=()=>{const on=!paint.smat.uniforms.uOnion.value;paint.setOnion(on);S('tonion').classList.toggle('on',on);};
+  S('tline').addEventListener('input',e=>{const v=parseFloat(e.target.value);paint.setTau(v);S('ttau').textContent='τ '+v.toFixed(2);});
   const tipMode=m=>{paint.brush.stampColor=m?'mask':'image';S('mask').classList.toggle('on',m);S('image').classList.toggle('on',!m);};
   S('mask').onclick=()=>tipMode(true); S('image').onclick=()=>tipMode(false);
   S('gauss').onclick=()=>{paint.brush.tip=-1;refreshThumbs();say('round dab');};
@@ -180,7 +202,9 @@ try{
   addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
   let fc=0,lt=performance.now();
   ren.setAnimationLoop(()=>{const now=performance.now();fc++;if(now-lt>500){S('h-fps').textContent=(fc/((now-lt)/1000)).toFixed(0);S('h-n').textContent=paint.n.toLocaleString();fc=0;lt=now;}
-    if(tauPlay){paint.brush.tau=(paint.brush.tau+0.004)%1;S('tau').value=paint.brush.tau.toFixed(3);}
+    if(tauPlay){ let nt=paint.brush.tau+0.004*tspeed;
+      if(nt>=1){ if(tloop){nt%=1;} else {nt=1;tauPlay=false;S('tplay').textContent='▶ play';S('tplay').classList.remove('on');} }
+      paint.setTau(nt); S('tline').value=nt.toFixed(3); S('ttau').textContent='τ '+nt.toFixed(2); }
     paint.update(now*0.001); if(ren.xr.isPresenting)vrPaint(); else ctl.update(); ren.render(scene,cam);});
   setMode(); say('🜨 Lab ready — natural-media brushes on splats + PBR tubes. Load a PNG tip, try hose/grain/bristles.');
   console.log('🜨 Dreamfield Lab v2 (SplatCanvas engine) ready');
