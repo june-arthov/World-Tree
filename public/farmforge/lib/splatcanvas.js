@@ -20,7 +20,7 @@ export class SplatCanvas {
     this.tipGrid = 4;                 // 4×4 = up to 16 brush tips in the atlas
     this._tipCount = 0;
     this.brush = {
-      tool: 'splat', size: 0.35, op: 0.8, flow: 0.6, scat: 0, stretch: 1, tau: 0.5,
+      tool: 'splat', size: 0.45, op: 0.85, flow: 0.7, scat: 0, stretch: 1, tau: 0.5, spacing: 0.4,
       color: new THREE.Color(opts.color || '#7fd0ff'), rainbow: opts.rainbow !== false,
       tip: -1, stampColor: 'mask',    // -1 = gaussian; stampColor: 'mask' (tint by color) | 'image' (deposit PNG color)
       bristles: 1, spread: 0.6,       // bristle brush
@@ -98,7 +98,7 @@ export class SplatCanvas {
     this.smat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: {
-        uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.1 }, uOnion: { value: 0 },
+        uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.3 }, uOnion: { value: 0 },
         uTipAtlas: { value: this.tipTex }, uTipGrid: { value: this.tipGrid },
         uPaper: { value: this.paperTex }, uGrain: { value: 0 }, uPaperScale: { value: 3 }, uRes: { value: new T.Vector2(1, 1) },
       },
@@ -265,10 +265,18 @@ export class SplatCanvas {
       }
     }
     this._lastAnchor = { x: ax, y: ay };
-    this.paint(pt, { pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, angle: ang });
+    const input = { pressure: e.pressure, tiltX: e.tiltX, tiltY: e.tiltY, angle: ang };
+    // interpolate dabs ALONG the segment (Corel spacing) so fast strokes stay continuous
+    if (this._lastPaintPt && this.brush.tool !== 'smudge') {
+      const from = this._lastPaintPt, dist = from.distanceTo(pt);
+      const step = Math.max(0.02, this.brush.size * (this.brush.spacing || 0.4));
+      const steps = Math.min(96, Math.max(1, Math.floor(dist / step)));
+      for (let i = 1; i <= steps; i++) this.paint(from.clone().lerp(pt, i / steps), input);
+    } else { this.paint(pt, input); }
+    this._lastPaintPt = pt.clone();
     return pt;
   }
-  strokeEnd() { this._anchor = null; this._lastAnchor = null; }   // call on pointerup to reset the rope
+  strokeEnd() { this._anchor = null; this._lastAnchor = null; this._lastPaintPt = null; }   // pointerup: reset rope + stroke
 
   update(timeSeconds) { this.smat.uniforms.uTime.value = timeSeconds; this.smat.uniforms.uTau.value = this.brush.tau;
     this.smat.uniforms.uGrain.value = this.brush.grain; this.smat.uniforms.uRes.value.set(innerWidth, innerHeight); }
