@@ -1622,7 +1622,7 @@ function addMirror(){
     else if (!vid && still && faceMode !== still){ faceMode = still; new THREE.TextureLoader().load(still, (t) => { t.colorSpace = THREE.SRGBColorSpace; facePl.material.map = t; facePl.material.needsUpdate = true; facePl.visible = true; }); }
     else if (!vid && !still && faceMode){ faceMode = ''; facePl.visible = false; }
   }
-  const _mv = new THREE.Vector3(), _md = new THREE.Vector3(), _cq = new THREE.Quaternion();
+  const _mv = new THREE.Vector3(), _md = new THREE.Vector3(), _cq = new THREE.Quaternion(), _t2 = new THREE.Vector3();
   let lastRTT = 0, rendering = false;
   screen.onBeforeRender = function(){
     const now = performance.now();
@@ -1630,12 +1630,14 @@ function addMirror(){
     lastRTT = now; rendering = true;
     try {
       syncFace();
-      // self-rig rides my head pose (world — VR-dolly safe)
-      camera.getWorldPosition(_mv); camera.getWorldQuaternion(_cq);
-      rig.position.copy(_mv); rig.quaternion.copy(_cq);
-      // mirror camera at the screen, looking out of its face
-      screen.getWorldPosition(_mv); screen.getWorldDirection(_md);
-      mcam.position.copy(_mv).addScaledVector(_md, 0.05); mcam.lookAt(_mv.addScaledVector(_md, 4));
+      // the reflection STANDS IN FRONT of the mirror, facing it — like a real dressing mirror, so
+      // you always see yourself (was: the rig rode the flying editor camera, so your reflection sat
+      // wherever your eye happened to be — usually outside the mirror's narrow portrait frame → the
+      // mirror looked empty). Mirror-cam sits at the glass looking out at the rig.
+      screen.getWorldPosition(_mv); screen.getWorldDirection(_md);   // _mv = glass pos, _md = outward normal
+      rig.position.copy(_mv).addScaledVector(_md, 1.4);              // 1.4m out in front of the glass
+      rig.lookAt(_t2.copy(rig.position).sub(_md));                   // face (+Z) turns back toward the glass so the mirror-cam sees your front
+      mcam.position.copy(_mv).addScaledVector(_md, 0.05); mcam.lookAt(rig.position);
       const prevRT = renderer.getRenderTarget(); const prevXR = renderer.xr.enabled;
       renderer.xr.enabled = false; g.visible = false;               // no feedback loop
       renderer.setRenderTarget(rt); renderer.clear();
@@ -1646,7 +1648,17 @@ function addMirror(){
   };
   g.position.set(0, 0.96, -1.6); g.rotation.y = Math.PI;   // spawn facing the builder
   register(g, '🪞 mirror (local)');
-  select(g); addMenu(false); toast('🪞 a mirror — walk in front of it to see yourself');
+  select(g); addMenu(false); toast('🪞 a mirror — you should see yourself in it');
+  // face the reflective side so you see the mirror + your reflection right away (uses the real
+  // screen normal, so it's correct however the mirror ends up rotated). One-shot, after a tick
+  // so the screen's world matrix is current.
+  setTimeout(() => { try {
+    if (!g.parent) return;
+    const sp = screen.getWorldPosition(new THREE.Vector3()), nd = screen.getWorldDirection(new THREE.Vector3());
+    camera.position.copy(sp).addScaledVector(nd, 2.6); camera.position.y = sp.y + 0.15;
+    if (controls && controls.target) { controls.target.copy(sp); controls.update && controls.update(); } else camera.lookAt(sp);
+    if (window.__forgeAutoClipNear) window.__forgeAutoClipNear();
+  } catch (e) {} }, 120);
   // LOOK dressing runs on its own cadence (not the render callback, which is throttled/conditional):
   // dress the self-rig with my body + dreamball head so the mirror shows the real me, and keep every
   // descendant confined to the mirror-only layer (catches async-loaded meshes → no leak into the world).
