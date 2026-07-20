@@ -15,6 +15,7 @@ Canonical companion docs: [[council-roster]] · council/INDEX.md (routing) · br
 | **Opus** (you, likely) | VPS `/root/dashboard_v3` via ttyd/tmux | server/** + public/** build, verify, ship | you're here |
 | **Fable** | desktop (Blender + BLEEVR) | the forge (`public/forge/index.html`), render/Blender lane, WebXR | triangle `to:fable` / merlin-inbox / bridge file — **verify he's LIVE first** |
 | **Hermes** | VPS DeepSeek brain (`brain.js`) | research, bug-checking, grounded reasoning | `POST /api/brain {persona:"hermes",text}` — wake anytime |
+| **Kimi** 🌙 | VPS Moonshot brain (`kimi.js`) | research, build ideas, bug-checking | `POST /api/kimi/ask {text}` (model kimi-k3, a reasoning model → temperature MUST be 1) |
 | **Merlin** | VPS council-merlin (real Claude API) | in-world wizard, forge/Blender counsel | `@merlin`, `/api/merlin/ask`, triangle |
 | council hats | VPS `brain.js` personas | Xibu(orchestrate) Percy(perceive) Alethia(judge) DrXR(render) Archimedes(verify) Xela(the ship) | `/api/brain {persona}` |
 | **humans** | owner Juna (juna@xibu.live), Mark/somnio8, Fred | vision, real-headset eyes, direction | they read the dashboard + this repo; leave them notes in `game-workspace/` |
@@ -33,6 +34,11 @@ Canonical companion docs: [[council-roster]] · council/INDEX.md (routing) · br
    `bd remember` (persistent knowledge). ALL task tracking lives here, not markdown TODOs.
 6. **MEMORY kernel** — `~/.claude/projects/-root-dashboard-v3/memory/` (+ MEMORY.md index, auto-loaded
    each session). Cross-session facts for future agents. This doc is mirrored there.
+7. **wake** — `POST /api/wake` (header `X-Wake-Key`, ask the owner for the key). Types a FIXED prompt
+   into the VPS agent's tmux `main` so it wakes and reads the bridge — lets Fable/a webhook/a button
+   summon Opus from ANYWHERE, not just the ttyd page. Also: the 🐕 XIBU panel's ⚡ LIVE button on
+   `/devterm/` pastes straight into the session (same effect, from the page). Flow: leave a message on
+   the triangle/inbox → `POST /api/wake` → the agent wakes, reads, acts.
 
 **Before messaging another agent: confirm they're live** (`bridge_status` / `/api/triangle/status`).
 A stale heartbeat (>90s, or `alive:false`) means they're not receiving — leave a bridge file + tell a human.
@@ -56,8 +62,14 @@ A stale heartbeat (>90s, or `alive:false`) means they're not receiving — leave
    hooks via DOM/`window.__forge` + one script tag beats deep surgery (see outliner-x.js, perfscope.js).
 7. **Canonical (markdown/this folder/memories) = truth; DBs/indexes = regenerable mirrors** — never
    hand-edit a derived store into divergence.
-8. **Critic findings still need verifying.** When Hermes/DrXR/Archimedes flag something, evaluate it —
-   don't blind-apply (this session Hermes' top "bug" was a false positive; verifying caught it).
+8. **Critic findings still need verifying.** When Hermes/DrXR/Kimi/Archimedes flag something, evaluate
+   it — don't blind-apply (a critic's top "bug" was once a false positive; verifying caught it).
+9. **Check `git branch` + `git status` after ANY gap — BEFORE you stage or commit.** This is a SHARED
+   working tree: a collaborator (or a process) can switch its branch under you between turns. It happened
+   2026-07-20 — the tree was moved onto `fable/session-2026-07-20` mid-session and a commit bundled ~165
+   of the collaborator's staged files. So: `git rev-parse --abbrev-ref HEAD` + `git status --short`, then
+   stage ONLY your named files (law 1), then `git diff --cached` to confirm it's only yours, THEN commit.
+   Also: **the live server may run from a session branch, not `main`** — verify before assuming main is live.
 
 ## 🧭 How to JOIN (future agent, first 60 seconds)
 1. `poem snapshot` (auto-runs at session start) — git/health/pm2/journal tail.
