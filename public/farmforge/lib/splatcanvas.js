@@ -99,7 +99,7 @@ export class SplatCanvas {
     this.smat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: {
-        uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.3 }, uOnion: { value: 0 },
+        uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.3 }, uOnion: { value: 0 }, uAudio: { value: 0 },
         uMedium: { value: 0.25 }, uMetal: { value: 0 }, uIri: { value: 0 }, uStretch: { value: 0 }, uMetalView: { value: 0 },   // 4D DARKROOM
         uTipAtlas: { value: this.tipTex }, uTipGrid: { value: this.tipGrid },
         uPaper: { value: this.paperTex }, uGrain: { value: 0 }, uPaperScale: { value: 3 }, uRes: { value: new T.Vector2(1, 1) },
@@ -107,7 +107,7 @@ export class SplatCanvas {
       vertexShader: `
         attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau; attribute vec2 iStr; attribute float iTip;
         varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip; varying float vIri;
-        uniform float uTime; uniform float uTau; uniform float uOnion; uniform float uStretch; uniform float uMedium;
+        uniform float uTime; uniform float uTau; uniform float uOnion; uniform float uStretch; uniform float uMedium; uniform float uAudio;
         void main(){
           vC=iColor; vUv=uv; vTip=iTip;
           // iridescence: per-splat hashed 'wing' normal; phase = view angle against it
@@ -128,12 +128,12 @@ export class SplatCanvas {
           vec2 q=uv-0.5;
           float ca=cos(iStr.y), sa=sin(iStr.y);
           vec2 rq=vec2(q.x*ca-q.y*sa, q.x*sa+q.y*ca); rq.x*=max(iStr.x,0.05);
-          mv.xy += rq*iSA.x*breathe*swell;
+          mv.xy += rq*iSA.x*breathe*swell*(1.0+uAudio*0.35);    // audio-reactive: pulse to sound
           gl_Position=projectionMatrix*mv;
         }`,
       fragmentShader: `
         varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip; varying float vIri;
-        uniform float uHue; uniform float uGlow; uniform float uMedium; uniform float uMetal; uniform float uIri; uniform float uMetalView;
+        uniform float uHue; uniform float uGlow; uniform float uMedium; uniform float uMetal; uniform float uIri; uniform float uMetalView; uniform float uAudio;
         uniform sampler2D uTipAtlas; uniform float uTipGrid;
         uniform sampler2D uPaper; uniform float uGrain; uniform float uPaperScale; uniform vec2 uRes;
         vec3 hs(vec3 c,float h){ float a=h*6.28318,co=cos(a),si=sin(a);
@@ -163,8 +163,8 @@ export class SplatCanvas {
           if(uIri>0.001){ vec3 film=0.5+0.5*cos(6.28318*(vIri*2.6+vec3(0.0,0.333,0.667))); col=mix(col,(col*0.4+vec3(0.12))*film*2.2,uIri); } // IRIDESCENCE
           float grain=mix(1.0, texture2D(uPaper,(gl_FragCoord.xy/uRes)*uPaperScale).r, uGrain);   // paper GRAIN
           float temper=mix(1.0,0.4,uMedium);
-          float a=mask*vA*uGlow*grain*temper;
-          gl_FragColor=vec4(col*clamp(a,0.0,1.5), min(a,1.0));
+          float a=mask*vA*uGlow*grain*temper*(1.0+uAudio*1.1);   // audio-reactive brightness
+          gl_FragColor=vec4(col*clamp(a,0.0,1.8), min(a,1.0));
         }`
     });
     this.mesh = new T.Mesh(ig, this.smat); this.mesh.frustumCulled = false;
@@ -186,6 +186,7 @@ export class SplatCanvas {
   setIri(v) { this.smat.uniforms.uIri.value = v; return this; }
   setStretch4D(v) { this.smat.uniforms.uStretch.value = v; return this; }   // time-stretch (tau across space)
   setMetalView(v) { this.smat.uniforms.uMetalView.value = v; return this; } // camera-perspective metallic
+  setAudio(v) { this.smat.uniforms.uAudio.value = v; return this; }         // audio-reactive pulse (0..1)
   setBlend(mode) {                                                          // LIGHT · SCREEN · VEIL · SMOKE
     const T = this.T, m = this.smat;
     if (mode === 'screen') { m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcColorFactor; }

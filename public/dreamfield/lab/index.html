@@ -95,7 +95,7 @@
 <div id="timeline" class="panel" style="bottom:10px;left:50%;transform:translateX(-50%);width:430px;max-width:66vw">
   <div class="seg" style="align-items:center;gap:6px;margin-bottom:5px">
     <button id="tplay">▶ play</button><button id="tloop" class="on">🔁 loop</button><button id="tspeed">1×</button>
-    <button id="tonion">👻 onion</button><span id="ttau" style="opacity:.6;margin-left:auto">τ 0.50</span>
+    <button id="tonion">👻 onion</button><button id="taudio" data-tip="Audio-reactive — splats pulse to your mic / music">🎵</button><span id="ttau" style="opacity:.6;margin-left:auto">τ 0.50</span>
   </div>
   <input id="tline" type="range" min="0" max="1" step="0.001" value="0.5">
 </div>
@@ -122,7 +122,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=13');   // bump on engine change to bust cache
+  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=14');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -201,6 +201,11 @@ try{
   S('tspeed').onclick=()=>{tspeed=speeds[(speeds.indexOf(tspeed)+1)%3];S('tspeed').textContent=(tspeed===0.5?'½':tspeed)+'×';};
   S('tonion').onclick=()=>{const on=!paint.smat.uniforms.uOnion.value;paint.setOnion(on);S('tonion').classList.toggle('on',on);};
   S('tline').addEventListener('input',e=>{const v=parseFloat(e.target.value);paint.setTau(v);S('ttau').textContent='τ '+v.toFixed(2);});
+  // 🎵 audio-reactive: mic/music → FFT → splat pulse
+  let analyser=null, freqData=null, audioOn=false, audioCtx=null;
+  S('taudio').onclick=async ()=>{ if(audioOn){ audioOn=false; paint.setAudio(0); S('taudio').classList.remove('on'); say('audio off'); return; }
+    try{ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)(); const stream=await navigator.mediaDevices.getUserMedia({audio:true}); const src=audioCtx.createMediaStreamSource(stream); analyser=audioCtx.createAnalyser(); analyser.fftSize=256; freqData=new Uint8Array(analyser.frequencyBinCount); src.connect(analyser); audioOn=true; S('taudio').classList.add('on'); say('🎵 audio-reactive on — play music, the splats pulse'); }
+    catch(e){ say('mic needed for audio-reactive',1); } };
   const tipMode=m=>{paint.brush.stampColor=m?'mask':'image';S('mask').classList.toggle('on',m);S('image').classList.toggle('on',!m);};
   S('mask').onclick=()=>tipMode(true); S('image').onclick=()=>tipMode(false);
   S('gauss').onclick=()=>{paint.brush.tip=-1;refreshThumbs();say('round dab');};
@@ -277,6 +282,7 @@ try{
     if(tauPlay){ let nt=paint.brush.tau+0.004*tspeed;
       if(nt>=1){ if(tloop){nt%=1;} else {nt=1;tauPlay=false;S('tplay').textContent='▶ play';S('tplay').classList.remove('on');} }
       paint.setTau(nt); S('tline').value=nt.toFixed(3); S('ttau').textContent='τ '+nt.toFixed(2); }
+    if(audioOn&&analyser){ analyser.getByteFrequencyData(freqData); let s=0; for(let i=0;i<freqData.length;i++)s+=freqData[i]; paint.setAudio(Math.min(1,(s/freqData.length)/110)); }
     paint.update(now*0.001); if(ren.xr.isPresenting)vrPaint(); else ctl.update(); ren.render(scene,cam);});
   setMode(); say('🜨 Lab ready — natural-media brushes on splats + PBR tubes. Load a PNG tip, try hose/grain/bristles.');
   console.log('🜨 Dreamfield Lab v2 (SplatCanvas engine) ready');
