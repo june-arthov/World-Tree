@@ -148,7 +148,8 @@ function processAll() {
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
       let updated = false;
       for (const scene of manifest.scenes) {
-        const glbFile = scene.url.split('/').pop();
+        const glbFile = scene.url?.split('/').pop();
+        if (!glbFile) continue;
         const thumbFile = glbFile?.replace(/\.(glb|gltf)$/, '.png');
         const thumbUrl = `/scenes/thumbnails/${thumbFile}`;
         if (scene.thumbnail !== thumbUrl && fs.existsSync(path.join(THUMBS_DIR, thumbFile || ''))) {

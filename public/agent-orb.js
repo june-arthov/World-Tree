@@ -123,7 +123,7 @@
 
   // ---- voice (WebAudio BufferSource — iOS-proof, ignores silent switch) ----
   var voiceOn=true, ac=null, primed=false;
-  function ensureAC(){ if(ac) return ac; try{ var A=window.AudioContext||window.webkitAudioContext; if(!A) return null; ac=new A(); }catch(e){ ac=null; } return ac; }
+  function ensureAC(){ if(ac) return ac; try{ var A=window.AudioContext||window.webkitAudioContext; if(!A) return null; ac=(window.Audiobus&&window.Audiobus.ctx())||new A(); }catch(e){ ac=null; } return ac; }
   function prime(){ if(primed) return; primed=true; try{ var c=ensureAC(); if(c&&c.state!=='running') c.resume(); }catch(e){} }
   function speak(text){ if(!voiceOn||!text) return; var c=ensureAC(); if(!c){ return; }
     (c.state!=='running'?c.resume():Promise.resolve()).then(function(){

@@ -429,6 +429,7 @@
       <div class="drxr-menu-divider"></div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();saveToForge()" title="Publish to the forge — walkable + in the gallery">💾 Save to Forge</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();saveBall()" title="Save this composition as a dreamball in YOUR catalogue">🔮 Save Ball</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();forgePlaceInField()" title="give this build a Dreamfield Address — chained to the World-Tree, or planted at your REAL GPS (one point, sent only when you choose)">🜨 Place in Dreamfield</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();exportGLB()" title="Export .glb (download)">⬇ Export .glb</div>
       <div class="drxr-menu-divider"></div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();if(confirm('Leave the editor and go to the Gallery? Your scene is auto-saved.'))location.href='/blenderz/gallery/'" title="Leave the editor — scene is auto-saved">✕ Close</div>
@@ -447,6 +448,31 @@
     <div class="drxr-menu-dropdown">
       <div class="drxr-menu-row" onclick="drxrMenuClose();toggleInventory()" title="your dreamball catalogue — spawn saved compositions into this shared scene">📦 Inventory</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets()" title="Content Browser — upload media and drag it into your scene">📁 Assets</div>
+    </div>
+  </div>
+  <div class="drxr-menu" data-menu="tree">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">🌳 Tree ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/foundry/','_blank')" title="THE FOUNDRY — the dev command center: the whole system, one door. Share this with your team." style="color:#f5792a;font-weight:700">⚒️ The Foundry — share with team</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/atlas/','_blank')" title="the dreamfield globe — every placed world, the World-Tree at true north">🜨 Atlas</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/rings/','_blank')" title="the trunk&#x27;s living story — every deed a leaf">🌳 Rings</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/mandala/','_blank')" title="your bloom — qualities witnessed, not counted; who resonates with you">🪷 My Mandala</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/compass/','_blank')" title="the dreamfield from where you physically stand — plant fires, find drops">🧭 Compass</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/dreamfield/','_blank')" title="the real sky over Bali - fly halfway to the Moon">🜄 The Dreamfield (real sky)</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/','_blank')" title="the sky commons — the blue marble, hearths, launched dreams, the 108-mile gate">🌍 Sky Field</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/lab/','_blank')" title="the Substance Lab — paint gaussian-splat fields, stack dreams, launch them to the Earth">🝔 Substance Lab</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets();setTimeout(function(){try{document.querySelector('[data-cat=splat]')&&document.querySelector('[data-cat=splat]').click();}catch(e){}},300)" title="drop a phone-scan (.ply/.splat) — reality, captured, walkable">☁️ Load a Splat Scan</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/kindness/'" title="the garden that only blooms for others">🌸 Garden</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/palace/'" title="walk back into what happened — rings, leaves, sealed nights">📜 Palace</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/bible/','_blank')" title="the production bible — the phases, the laws, the path">📖 Bible</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/charter/','_blank')" title="the tribute charter — open draft, argue with it">⚖ Charter</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/substance/','_blank')" title="THE SUBSTANCE — what the dreamfield is made of: solid, cloud, plasma">🧬 Substance codex</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/firmament/','_blank')" title="THE FIRMAMENT - the dreamiverse integration plan, share with team" style="color:#ffd86a">🌄 The Firmament (the plan)</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/xela/','_blank')" title="XELA — the ship who wakes; the agent-poem law">🛳 XELA (ship AI)</div>
     </div>
   </div>
   <div class="drxr-menu" data-menu="collab">
@@ -863,7 +889,7 @@
     <label class="pcy-lbl">✦ raise a wish about the scene</label>
     <div class="pcy-row"><input id="pcy-wish" placeholder="what should get better…"><button class="pcy-mini" onclick="percyWish()">✦</button></div>
     <label class="pcy-lbl">🖼 Percy's head (image URL — editable)</label>
-    <div class="pcy-row"><input id="pcy-headurl" placeholder="paste an image url…"><button class="pcy-mini" onclick="percySetHead()">set</button></div>
+    <div class="pcy-row"><input id="pcy-headurl" placeholder="paste an image url…"><button class="pcy-mini" onclick="percySetHead()">set</button><button class="pcy-mini" onclick="percyHeadUpload()" title="upload an image from your device">⬆</button><input type="file" id="pcy-headfile" accept="image/*" style="display:none"></div>
     <button class="pcy-btn ghost" onclick="percyToCopilot()">🐝 make Percy my copilot ✎</button>
     <button class="pcy-btn ghost" onclick="toggleAssets()">📁 Open asset folders (Percy's library)</button>
     <div class="pcy-row"><input id="pcy-say" placeholder="make Percy say…"><button class="pcy-mini" onclick="percySayInput()">💬</button></div>
@@ -945,6 +971,9 @@
 <script src="/farmforge/lib/gyro-look.js?v=2"></script>
 <script src="/farmforge/lib/outliner-x.js?v=2"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
+<script src="/farmforge/lib/audiobus.js?v=2"></script>
+<script src="/farmforge/lib/composer.js?v=1"></script>
+<script src="/farmforge/lib/hands.js?v=1"></script>
 <script src="/farmforge/lib/ballspawn.js?v=2"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
@@ -1687,6 +1716,7 @@ function addMirror(){
 window.addMirror = addMirror;
 
 function addPrimitive(kind){
+  if(window.__hands&&!__hands.is(1)){__hands.nudge('add to the shared build'); return;}
   ensureWt1();
   if (kind === 'mirror') return addMirror();   // 🪞 rides the add-menu keyboard path (9)
   const make = PRIM[kind]; if (!make) return;
@@ -1995,6 +2025,7 @@ function markOutliner(){
 // ─── Delete / Duplicate ───────────────────
 // no dispose on delete — the object lives on in the undo stack so it can come back
 window.deleteSel = function(){
+  if(window.__hands&&!__hands.is(1)){__hands.nudge('reshape the shared build'); return;}
   if (!selected) return;
   const o = selected;
   // Ear object (sound-stone / wave-wall)? it lives in the Ear's own system, not editRoot — route
@@ -2212,19 +2243,74 @@ window.saveBall = function(){
 function sealRealDreamBall(ball){
   try{
     var scn=(typeof sceneId!=='undefined')?sceneId:null;
+    // 🗝 STONE 2 — THE BINDING: best-effort IdentiKey mark on the mint (never blocks sealing)
+    var _mk=(window.Identikey&&Identikey.sign)?Identikey.sign('forge-mint').catch(function(){return null;}):Promise.resolve(null);
+    _mk.then(function(sg){
+    var req={ scene_id:scn, name:ball.name, type:'relic', composition:ball };
+    if(sg&&sg.pub&&sg.sig)req.maker={pub:sg.pub,ts:sg.ts,sig:sg.sig};
     fetch('/api/forge/dreamball',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ scene_id:scn, name:ball.name, type:'relic', composition:ball })})
+      body:JSON.stringify(req)})
       .then(r=>r.json()).then(j=>{
         if(j&&j.success&&j.fingerprint){
           window.__lastDreamBall=j.fingerprint;
-          toast('🔮 sealed as DreamBall '+j.fingerprint.slice(0,10)+'… — signed ✓ ('+(j.objects||0)+' obj)');
+          toast('🔮 sealed as DreamBall '+j.fingerprint.slice(0,10)+'… — signed ✓ ('+(j.objects||0)+' obj)'+(j.maker?' · 🗝 '+j.maker:''));
         }
       }).catch(()=>{ /* jelly-server offline — personal catalogue already saved */ });
+    });
   }catch(e){}
 }
 // A loaded scene that is ALREADY a DreamBall: surface its signed identity and
 // verify the Ed25519 signature live, so the Forge shows scenes as the sovereign
 // objects they are.
+// 🜨 THE PLACING (Forge → Dreamfield bridge, the Homecoming): give THIS build a Dreamfield
+// Address. Default: chained to the World-Tree beside the other worlds. Type EARTH: planted at
+// your real GPS — one point, sent only at this moment, never tracked. Signed with your key
+// when you hold one; every placing is a place-anchored leaf on the trunk.
+// 🜨 the breadcrumb learns its place: does THIS scene stand in the Dreamfield?
+function forgePlacedStatus(){
+  try{
+    var scn=(typeof sceneId!=='undefined'&&sceneId)?sceneId:null;
+    var want=scn?('/forge/?scene='+scn):'/forge/';
+    fetch('/api/dreamfield/places').then(function(r){return r.json();}).then(function(j){
+      if(!j||!j.places)return;
+      var hit=null; Object.keys(j.places).forEach(function(k){var p=j.places[k];if(p.what&&p.what.ref===want)hit=p;});
+      var bc=document.querySelector('.drxr-breadcrumb'); if(!bc)return;
+      var old=document.getElementById('placed-badge'); if(old)old.remove();
+      var sp=document.createElement('span'); sp.id='placed-badge';
+      sp.style.cssText='margin-left:8px;font-size:10px;cursor:pointer;color:'+(hit?'#7ee787':'#4a5b7a');
+      sp.title=hit?('this build stands in the Dreamfield as "'+hit.id+'" ('+hit.address.anchor+') — open the Atlas'):'this build has no Dreamfield Address yet — File → 🜨 Place in Dreamfield';
+      sp.textContent=hit?('🜨 placed · '+hit.address.anchor.replace('scape:','')):'🜨 unplaced';
+      sp.addEventListener('click',function(){ if(hit)window.open('/atlas/','_blank'); else if(window.forgePlaceInField)forgePlaceInField(); });
+      bc.appendChild(sp);
+    }).catch(function(){});
+  }catch(e){}
+}
+setTimeout(forgePlacedStatus, 3500); setInterval(forgePlacedStatus, 120000);
+window.forgePlaceInField=function(){
+  var scn=(typeof sceneId!=='undefined'&&sceneId)?sceneId:null;
+  var nameEl=document.getElementById('scene-name');
+  var defName=(nameEl&&nameEl.textContent&&nameEl.textContent!=='Editor')?nameEl.textContent.trim():'a forged world';
+  var pname=prompt('🜨 place this build in the Dreamfield as:',defName); if(!pname||!pname.trim())return;
+  var id='scape-'+pname.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'-').replace(/-+/g,'-').slice(0,40);
+  var ref=scn?('/forge/?scene='+scn):'/forge/';
+  function chainAddr(){var a=Math.random()*6.28,r=25+Math.random()*20;return {dfa:1,anchor:'scape:world-tree',pose:{position:{x:+(Math.cos(a)*r).toFixed(1),y:0,z:+(Math.sin(a)*r).toFixed(1)}}};}
+  function post(address){
+    var body={id:id,what:{kind:'scape',ref:ref},note:('forged: '+pname.trim()).slice(0,200),address:address};
+    var send=function(sg){ if(sg&&sg.pub&&sg.sig)body.sig={pub:sg.pub,ts:sg.ts,sig:sg.sig};
+      fetch('/api/dreamfield/place',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        .then(function(r){return r.json();}).then(function(j){
+          if(j&&j.success){toast('🜨 "'+id+'" now stands in the Dreamfield'+((j.place&&j.place.witness==='signed')?' · 🗝 signed yours':'')+' — see the Atlas (🌳 Tree menu)'); try{forgePlacedStatus();}catch(e){} }
+          else toast('placing failed: '+((j&&j.error)||'?'));
+        }).catch(function(){toast('the field is out of reach');});};
+    if(window.Identikey&&Identikey.sign)Identikey.sign('place-anchor').then(send).catch(function(){send(null);}); else send(null);
+  }
+  var mode=prompt('anchor: leave EMPTY to chain to the World-Tree beside the other worlds — or type EARTH to plant at your real GPS (one point, sent only now)','');
+  if(mode&&mode.trim().toUpperCase()==='EARTH'&&navigator.geolocation){
+    toast('🧭 asking your device where you stand…');
+    navigator.geolocation.getCurrentPosition(function(pos){post({dfa:1,anchor:'earth',pose:{position:{lat:pos.coords.latitude,lon:pos.coords.longitude,h:0}}});},
+      function(){toast('location declined — chaining to the World-Tree instead');post(chainAddr());},{enableHighAccuracy:true,timeout:12000});
+  } else post(chainAddr());
+};
 function announceDreamBall(fp){
   try{
     window.__lastDreamBall=fp;
@@ -2912,8 +2998,10 @@ var MP = (function(){
     opac:(m&&m.opacity!=null)?m.opacity:null, emis:(m&&m.emissive)?('#'+m.emissive.getHexString()):null,
     emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null, by:obj.userData.by||null }; }
   function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
-  function xform(o,od){ if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
-  function applyMat(o,od){ eachMaterial(o,m=>{
+  function xform(o,od){ if(window.Composer)return Composer.applyTransform(o,od);   // 🧬 the ONE grammar (stone 3: Forge = first customer)
+    if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
+  function applyMat(o,od){ if(window.Composer)return Composer.applyMaterial(o,od);   // 🧬 the ONE grammar
+    eachMaterial(o,m=>{
     if(od.color&&m.color)m.color.set(od.color); if(od.emis&&m.emissive)m.emissive.set(od.emis);
     if(od.rough!=null&&'roughness'in m)m.roughness=od.rough; if(od.metal!=null&&'metalness'in m)m.metalness=od.metal;
     if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
@@ -3660,6 +3748,22 @@ window.percyToggleHide = function(){ if(!window.__percy)return; percy.visible=!p
 window.percySetHead = function(){ const u=document.getElementById('pcy-headurl').value.trim(); if(!u)return;
   const img=new Image(); img.crossOrigin='anonymous'; img.onload=()=>{ _pcyHeadMat.map=new THREE.Texture(img); _pcyHeadMat.map.needsUpdate=true; _pcyHeadMat.needsUpdate=true; toast('🐝 Percy has a new face'); };
   img.onerror=()=>toast('couldn’t load that image'); img.src=u; };
+// ⬆ Percy head from a device file (wish-1783785922993): upload → /uploads URL → same percySetHead path
+window.percyHeadUpload = function(){
+  const f=document.getElementById('pcy-headfile'); if(!f){ toast('upload unavailable'); return; }
+  if(!f._wired){ f._wired=true; f.addEventListener('change', function(){
+    const file=f.files&&f.files[0]; f.value=''; if(!file) return;
+    if(!/^image\//.test(file.type||'')){ toast('🖼 images only'); return; }
+    if(file.size>8*1024*1024){ toast('🖼 too big (max 8MB)'); return; }
+    toast('⬆ uploading Percy\u2019s new face…');
+    const rd=new FileReader();
+    rd.onload=function(){ const b64=String(rd.result).split(',')[1]||'';
+      fetch('/api/public/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,mime:file.type,dataBase64:b64})})
+        .then(r=>r.json()).then(j=>{ if(j&&j.success&&j.url){ document.getElementById('pcy-headurl').value=j.url; percySetHead(); }
+          else toast('upload failed: '+((j&&j.error)||'?')); })
+        .catch(()=>toast('upload failed')); };
+    rd.readAsDataURL(file); }); }
+  f.click(); };
 window.percyWish = function(){ const t=document.getElementById('pcy-wish').value.trim(); if(!t)return; document.getElementById('pcy-wish').value='';
   fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agent:'percy',source:'forge',text:t.slice(0,300),context:{origin:'forge',by:'percy',ui:'percy-npc',scape:'forge'}})})
     .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ Percy planted your wish on the tree':'wish failed')).catch(()=>toast('wish failed')); };
@@ -4101,7 +4205,7 @@ window.cfLipsyncAudio=function(){ const el=document.getElementById('cf-audiofile
 (function(){ const af=document.getElementById('cf-audiofile'); if(!af)return;
   af.addEventListener('change', function(e){ const f=e.target.files&&e.target.files[0]; if(!f)return; e.target.value='';
     try{ const url=URL.createObjectURL(f); const el=new Audio(url); el.crossOrigin='anonymous';
-      const AC=window.AudioContext||window.webkitAudioContext; const ctx=new AC(); const src=ctx.createMediaElementSource(el);
+      const AC=window.AudioContext||window.webkitAudioContext; const ctx=(window.Audiobus&&window.Audiobus.ctx())||new AC(); const src=ctx.createMediaElementSource(el);
       const an=ctx.createAnalyser(); an.fftSize=512; src.connect(an); an.connect(ctx.destination); const data=new Uint8Array(an.frequencyBinCount);
       el.play().then(()=>toast('🗣 lip-sync from audio…')).catch(()=>toast('tap the page then retry (autoplay)'));
       const loop=()=>{ if(el.paused||el.ended){ if(!__percySetArkit('jawOpen',0))__percySetMorph('Jaw_Open',0); return; }
@@ -5076,6 +5180,35 @@ window._shipDo=function(cmd){
     if(op==='wires') return wiresOpen();
     if(op==='puzzle') return window.puzzleStart();
     if(op==='home'){ return window.forgeHome(); }
+    // 🜨 [DO:place] — XELA anchors this build in the Dreamfield (her poem's promise)
+    if(op==='place'){ if(window.forgePlaceInField){ shipSay('Setting our anchor in the field, captain.'); window.forgePlaceInField(); } else shipSay('The field is beyond my reach just now.'); return; }
+    // 🔮 [DO:seal] — she seals the voyage as a signed DreamBall
+    if(op==='seal'){ try{ if(window.saveBall){ shipSay('Sealing this voyage into a Dreamball — signed with your key.'); saveBall(); } else shipSay('I have nothing to seal yet.'); }catch(_){ shipSay('The seal would not hold.'); } return; }
+    // 🧭 [DO:go <place>] — she reads a hearth's Address and turns the ship toward it
+    if(op==='go'){ const want=(arg||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'-');
+      if(!want){ shipSay('Name me a place, captain, and I will find its bearing.'); return; }
+      fetch('/api/dreamfield/places').then(r=>r.json()).then(j=>{
+        const ps=Object.values((j&&j.places)||{});
+        let hit=ps.find(p=>p.id===want)||ps.find(p=>p.id.indexOf(want)>=0);
+        if(!hit){ shipSay('I find no hearth by that name in the field.'); return; }
+        const a=hit.address;
+        if(a.anchor==='earth'){ shipSay('Course set for '+hit.id+' — '+a.pose.position.lat.toFixed(2)+'°, '+a.pose.position.lon.toFixed(2)+'°. Open the Compass and I will point the way.'); }
+        else { shipSay(hit.id+' stands '+(a.anchor.replace('scape:','beside '))+' in the field. '+(hit.note?('\u201c'+String(hit.note).slice(0,80)+'\u201d'):'')); }
+        try{ window.__xelaCourse=hit; }catch(_){}
+      }).catch(()=>shipSay('My link to the field wavers.'));
+      return; }
+    // 🚀 [DO:fly] — take off toward the set course; over an earth-anchored hearth she flies the
+    // captain to the Dreamfield vantage (halfway to the Moon, the real sky above that place).
+    if(op==='fly'){ const co=window.__xelaCourse;
+      if(!co){ shipSay('Set a course first, captain — tell me where to go.'); return; }
+      const a=co.address;
+      if(a && a.anchor==='earth'){
+        shipSay('Taking off, captain. Rising to the vantage above '+co.id+' — halfway to the Moon. Hold fast.');
+        setTimeout(function(){ try{ location.href='/dreamfield/'; }catch(_){}}, 2200);
+      } else {
+        shipSay('That course lies within the field ('+ (a?a.anchor.replace('scape:','beside '):'') +'). I can carry us there through a door.');
+      }
+      return; }
     if(op==='poemread'){ // she recites from her vault — voice + glass
       fetch('/api/forge/ship/poems/read?f='+encodeURIComponent(arg)).then(r=>r.text()).then(t=>{
         const verse=t.replace(/^#.*$/m,'').replace(/\*/g,'').trim().slice(0,420);
@@ -5192,7 +5325,7 @@ function _wiresFollow(obj, depth){ // exec propagation with loop guard
 // or in VR the sound is truly *out there*: left, right, behind. Percy escorts to seal the clue.
 window.__beacons=[];
 let _bcCtx=null;
-function _bcAudio(){ if(!_bcCtx){ try{ _bcCtx=new (window.AudioContext||window.webkitAudioContext)(); }catch(_){} } return _bcCtx; }
+function _bcAudio(){ if(!_bcCtx){ try{ _bcCtx=(window.Audiobus&&window.Audiobus.ctx())||new (window.AudioContext||window.webkitAudioContext)(); }catch(_){} } return _bcCtx; }
 function _bcPing(pos){
   const ctx=_bcAudio(); if(!ctx) return;
   try{
@@ -6462,6 +6595,20 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
   get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;},
   get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;}, get camera(){return camera;}, get controls(){return controls;},
   refreshOutliner:()=>{ try{ rebuildOutliner(); }catch(_){} } };   // outliner-x.js drives collections/isolate through this
+</script>
+<script>
+// ✋ HAND law in the workshop (Phase 5, bible /poems/bible/): observation is free,
+// effect is earned. Wraps the shaping verbs — a ghost's first hammer-swing becomes
+// the claim ceremony (one tap, sovereign key), then the swing lands.
+(function(){
+  function boot(){
+    if(!window.Hands) return;
+    var hands = Hands.mount({ toast: function(m){ try{ if(window.toast) return toast(m); }catch(e){} try{ console.log('[hands]', m); }catch(e){} } });
+    window.__hands = hands;
+    // gating lives INSIDE addPrimitive/deleteSel (module scope) — mount only here
+  }
+  if (document.readyState !== 'loading') setTimeout(boot, 400); else addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 400); });
+})();
 </script>
 </body>
 </html>

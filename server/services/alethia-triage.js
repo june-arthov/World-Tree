@@ -23,6 +23,9 @@ const DOERS = [
     tags: ['drxr', 'engineer'] },   // council-engineer.js auto-picks these up
   { id: 'merlin', kind: 'agent', glyph: '🧙', skill: 'Blender / DCC / 3D asset pipeline / import-export / rigging / desktop',
     rx: /\b(blender|\bdcc\b|fbx|iclone|cc4|cc5|bleevr|desktop|bake\w*|texture|\buv\b|mesh import|pipeline|glb export|rig(ging)?|armature|live ?link)\b/i, tags: ['merlin'] },
+  { id: 'xela-ship', kind: 'agent', glyph: '⚓', skill: 'dreamfield / navigation / GPS / stations / wiring / missions / field commons',
+    rx: /(dreamfield|dreamball|field|gps|triangulat|compass|navigat|station|wiring|canvas|beacon|helm|108|anchor.?earth|orbit)/i,
+    tags: ['xela-ship', 'navigator'] },   // ⚓ the first vessel — ship-wishes route home to her
   { id: 'percy', kind: 'agent', glyph: '🐝', skill: 'perception / QA / taste / UX-feel / vision / diagnosis',
     rx: /\b(perceiv\w+|percy|taste|\bux\b|\bqa\b|vision|diagnos\w+|\bscan\b|inspect|review|health|feel|watch)\b/i, tags: ['percy'] },
   { id: 'xibu', kind: 'agent', glyph: '🐕', skill: 'teaching / onboarding / lore / soul / community / quest design',
@@ -32,6 +35,8 @@ const DOERS = [
     rx: /\b(art ?direction|aesthetic|which look|design decision|decide|choose between|headset|on ?device|real hardware|hardware test|record (a )?video|take a photo|money|payment|legal|policy)\b/i, tags: [] },
   { id: 'claude', kind: 'agent', glyph: '🌳', skill: 'general dev / infra / security / server / refactor / bugfix',
     rx: /\b(server|infra\w*|deploy|auth|secur\w+|\bapi\b|endpoint|refactor|cleanup|\bbug\b|\bfix\b|classif\w+|consolidat\w+|module|script|migrat\w+)\b/i, tags: ['claude', 'engineer'] },
+  { id: 'kimi', kind: 'agent', glyph: '🌙', skill: 'game dev / gameplay systems / mechanics / prototyping / player-feel / juice / level design',
+    rx: /(game(play)?|mechanic\w*|level ?design|player|entity|npc|physics|movement|controls|prototyp\w+|game ?loop|throwable|puzzle|combat|score|reward|quest ?mechanic|juice|feel|progression|spawn\w*|pickup|power-?up)/i, tags: ['kimi', 'gamedev'] },
   { id: 'alethia', kind: 'agent', glyph: '✶', skill: 'judging / merging / prioritizing wishes (meta-curation)',
     rx: /\b(prioritiz\w+|\bmerge\b|dedup\w*|curat\w+|adjudicat\w+|quest board|triage|which wishes)\b/i, tags: ['alethia'] },
 ];

@@ -348,14 +348,18 @@ module.exports = function(app) {
     if ((format === "glb" || format === "gltf") && !sceneFile.buffer.includes("KHR_draco")) {
       try {
         const { execSync } = require("child_process");
-        const tmpPath = scenePath + ".tmp-draco";
+        // temp names MUST end in .glb — gltf-transform infers output format from the
+        // extension; without it, it writes JSON glTF + external .bin/textures which we
+        // then orphan (the 2026-07-18 XELA bug). Binary in, binary out, magic-checked.
+        const tmpPath = scenePath + ".tmp-draco.glb";
         fs.writeFileSync(tmpPath, sceneFile.buffer);
-        const cmd = "gltf-transform draco " + tmpPath + " " + tmpPath + ".out";
+        const optimizedPath = scenePath + ".tmp-draco.out.glb";
+        const cmd = "gltf-transform draco " + JSON.stringify(tmpPath) + " " + JSON.stringify(optimizedPath);
         execSync(cmd, { timeout: 60000 });
-        const optimizedPath = tmpPath + ".out";
         if (fs.existsSync(optimizedPath)) {
           const optimizedBuf = fs.readFileSync(optimizedPath);
-          if (optimizedBuf.length < sceneFile.buffer.length) {
+          const isRealGlb = optimizedBuf.length > 12 && optimizedBuf.slice(0, 4).toString("ascii") === "glTF";
+          if (isRealGlb && optimizedBuf.length < sceneFile.buffer.length) {
             fs.writeFileSync(scenePath, optimizedBuf);
             sceneFile.size = optimizedBuf.length;
             sceneFile.buffer = optimizedBuf;
@@ -499,6 +503,8 @@ module.exports = function(app) {
     }
 
     const sizeMB = (sceneFile.size / 1024 / 1024).toFixed(1);
+    // 🌳 tributary: a published scene is a leaf
+    try { require('./tree-trunk').record({ who: scene.author || null, what: { kind: 'scene-published', ref: sceneId, note: String(scene.name || '').slice(0, 120) } }, 'forge'); } catch (e) {}
     console.log(`[Forge] Ingested v${version} "${scene.name}" (${sceneId}) — ${format} ${sizeMB}MB`);
 
     // WebSocket broadcast

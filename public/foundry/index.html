@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>⚒️ THE FOUNDRY — the dreamballz dev command center</title>
+<style>
+  :root{--bg:#080a10;--card:#0f131d;--line:#1e2636;--txt:#dbe4f0;--dim:#7688a0;
+    --forge:#f5792a;--field:#58a6ff;--user:#bc8cff;--tree:#7ee787;--gold:#ffd86a}
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--txt);font:15px/1.6 system-ui,-apple-system,sans-serif;
+    background-image:radial-gradient(60rem 34rem at 78% -8%,#f5792a12,transparent 70%),radial-gradient(50rem 34rem at 8% 108%,#7ee78710,transparent 70%)}
+  .wrap{max-width:1000px;margin:0 auto;padding:34px 20px 90px}
+  header.top{text-align:center;margin-bottom:8px}
+  h1{font-size:30px;color:#f2f6ff;letter-spacing:.5px}
+  h1 .a{color:var(--forge)}
+  .tag{color:var(--dim);font-size:13.5px;max-width:640px;margin:6px auto 0}
+  .vitals{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:20px 0 8px}
+  .vital{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 16px;text-align:center;min-width:96px}
+  .vital b{display:block;font-size:22px;color:var(--gold);font-variant-numeric:tabular-nums}
+  .vital span{font-size:11px;color:var(--dim);letter-spacing:.4px}
+  .beat{width:7px;height:7px;border-radius:50%;background:var(--tree);display:inline-block;margin-right:5px;box-shadow:0 0 8px var(--tree);animation:pulse 2s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .live{text-align:center;color:var(--dim);font-size:11.5px;margin-bottom:26px}
+  .pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+  .pillar{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;border-top:3px solid}
+  .pillar.forge{border-top-color:var(--forge)} .pillar.field{border-top-color:var(--field)}
+  .pillar.user{border-top-color:var(--user)} .pillar.tree{border-top-color:var(--tree)}
+  .pillar h2{font-size:17px;display:flex;align-items:center;gap:8px}
+  .pillar .what{color:var(--dim);font-size:12px;margin:3px 0 12px}
+  .sys{display:block;text-decoration:none;color:var(--txt);background:#0b0f18;border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;margin:7px 0;transition:.12s}
+  .sys:hover{border-color:#3a4a63;transform:translateX(2px)}
+  .sys b{font-size:13.5px}
+  .sys .st{float:right;font-size:10px;color:var(--tree);letter-spacing:.3px}
+  .sys .st.wip{color:var(--gold)} .sys .st.plan{color:var(--dim)}
+  .sys .d{color:var(--dim);font-size:11.5px;margin-top:1px}
+  .section{margin-top:34px}
+  h3{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:2px;margin-bottom:12px;text-align:center}
+  .canon{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .canon a{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 15px;
+    color:var(--txt);text-decoration:none;font-size:12.5px;transition:.12s}
+  .canon a:hover{border-color:var(--gold);color:var(--gold)}
+  .steps{counter-reset:s;max-width:680px;margin:0 auto}
+  .step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 16px 13px 52px;margin:9px 0;position:relative}
+  .step::before{counter-increment:s;content:counter(s);position:absolute;left:15px;top:13px;width:24px;height:24px;
+    background:var(--forge);color:#1a0d02;border-radius:50%;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .step b{color:#f2f6ff} .step .d{color:var(--dim);font-size:12.5px;margin-top:2px}
+  .step a{color:var(--forge);text-decoration:none}
+  .law{max-width:720px;margin:30px auto 0;color:var(--dim);font-size:12px;line-height:1.7;text-align:center;padding:16px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .law b{color:var(--txt)}
+  .cta{display:block;max-width:340px;margin:26px auto 0;background:linear-gradient(var(--forge),#c85a18);color:#fff;
+    text-align:center;text-decoration:none;font-weight:800;font-size:16px;padding:15px;border-radius:14px;box-shadow:0 5px 0 #7a3a10}
+  .cta:active{transform:translateY(4px);box-shadow:0 1px 0 #7a3a10}
+  footer{text-align:center;color:#3a4a63;font:11px ui-monospace,monospace;margin-top:36px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>⚒️ THE <span class="a">FOUNDRY</span></h1>
+    <div class="tag">the dreamballz dev command center — one door into the whole living system. Build worlds, dreamballs, items, avatars and keys with friends, then place them on the real Earth. This is where a new builder starts.</div>
+  </header>
+
+  <div class="vitals" id="vitals"><div class="vital"><b>…</b><span>reading the tree</span></div></div>
+  <div class="live"><span class="beat"></span><span id="livetxt">the system is alive — these numbers are real, right now</span></div>
+
+  <div class="pillars">
+    <div class="pillar forge">
+      <h2>⚒️ THE FORGE</h2><div class="what">the MAKING · one grammar, one audio bus</div>
+      <a class="sys" href="/forge/" target="_blank"><span class="st">live</span><b>The Forge</b><div class="d">build scapes, dreamballs, items, avatars — together, in real time</div></a>
+      <a class="sys" href="/poems/substance/" target="_blank"><span class="st">live</span><b>🧬 Substance</b><div class="d">solid meshes · ☁️ cloud splats · 🝔 plasma fields — one material, three states</div></a>
+      <a class="sys" href="/field/lab/" target="_blank"><span class="st">live</span><b>🝔 Substance Lab</b><div class="d">paint gaussian-splat fields, launch dreams to the Earth</div></a>
+      <a class="sys" href="/poems/xela/" target="_blank"><span class="st">live</span><b>🛳 XELA</b><div class="d">the ship AI — voice, hands, awareness. The agent-poem law</div></a>
+    </div>
+
+    <div class="pillar field">
+      <h2>🜨 THE DREAMFIELD</h2><div class="what">the WHERE · one address, one atlas</div>
+      <a class="sys" href="/atlas/" target="_blank"><span class="st">live</span><b>The Atlas</b><div class="d">the globe — every placed world, the World-Tree at true north</div></a>
+      <a class="sys" href="/field/" target="_blank"><span class="st">live</span><b>🌍 The Sky Field</b><div class="d">the blue marble — hearths, dreams, the 108-mile gate</div></a>
+      <a class="sys" href="/dreamfield/" target="_blank"><span class="st">live</span><b>🜄 The Dreamfield (real sky)</b><div class="d">real Sun & Moon over Bali - fly halfway to the Moon, where XELA waits</div></a>
+      <a class="sys" href="/compass/" target="_blank"><span class="st">live</span><b>🧭 The Compass</b><div class="d">the dreamfield from where you stand — plant fires, find drops, walk roads</div></a>
+    </div>
+
+    <div class="pillar user">
+      <h2>🗝 USER FRAMEWORK</h2><div class="what">the WHO · one key, one ladder</div>
+      <a class="sys" href="/mandala/" target="_blank"><span class="st">live</span><b>🪷 The Mandala</b><div class="d">your bloom — qualities witnessed, not counted. No leaderboard, only resonance</div></a>
+      <div class="sys"><span class="st">live</span><b>🗝 IdentiKey + the Hand Ladder</b><div class="d">👁 ghost → 🗝 dreamer → ⚒️ builder — sovereign keys, effect earned not given</div></div>
+      <a class="sys" href="/kindness/" target="_blank"><span class="st">live</span><b>🌸 The Kindness Garden</b><div class="d">the law made a world: nothing blooms for its own hand</div></a>
+    </div>
+
+    <div class="pillar tree">
+      <h2>🌳 THE TREE</h2><div class="what">the BECOMING · one stream, the self-upgrading organ</div>
+      <a class="sys" href="/rings/" target="_blank"><span class="st">live</span><b>The Rings</b><div class="d">the trunk's story — every deed a leaf, told newest-first</div></a>
+      <a class="sys" href="/palace/" target="_blank"><span class="st">live</span><b>📜 The Memory Palace</b><div class="d">walk back into any sealed night — memory made a place</div></a>
+      <a class="sys" href="/quests/" target="_blank"><span class="st">live</span><b>🌱 The Wishing Tree</b><div class="d">wishes are how the system dreams its own next phase</div></a>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>the canon — read before you build</h3>
+    <div class="canon">
+      <a href="/poems/seed/" target="_blank">🌱 The Seed (9 elements)</a>
+      <a href="/poems/bible/" target="_blank">📖 The Bible (8 phases)</a>
+      <a href="/poems/substance/" target="_blank">🧬 The Substance</a>
+      <a href="/poems/vessel/" target="_blank">🛳 The Vessel</a>
+      <a href="/poems/charter/" target="_blank">⚖ The Tribute Charter</a>
+      <a href="/poems/xela/" target="_blank">🛳 XELA (agent-poem law)</a>
+      <a href="/poems/firmament/" target="_blank">🌄 The Firmament (integration plan)</a>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>what the team just built</h3>
+    <div class="canon"><a href="/weave/" target="_blank" style="border-color:#bc8cff55">🕸 THE WEAVE — the AI team, live</a> <a href="/changelog/" target="_blank" style="border-color:#7ee78755">📜 The Changelog — the Scribe’s living digest</a> <a href="/poems/triad/" target="_blank">🤝 THE TRIAD — the team</a></div>
+  </div>
+
+  <div class="section">
+    <h3>start here — the builder's path</h3>
+    <div class="steps">
+      <div class="step"><b>Walk in as a ghost.</b><div class="d">Open <a href="/forge/" target="_blank">the Forge</a> and press ▶. You're standing in a shared workshop. Look, hear, talk — no account needed.</div></div>
+      <div class="step"><b>Grow your hands.</b><div class="d">Your first build-action grows you a sovereign IdentiKey — one warm tap, no email, no password. Now you can shape the shared world.</div></div>
+      <div class="step"><b>Build a world with friends.</b><div class="d">Everyone on the page is in the same room. Add objects, import models, drop a phone-scan (☁️ splat), paint the sky. Save it as a 🔮 DreamBall.</div></div>
+      <div class="step"><b>Place it in the Dreamfield.</b><div class="d">File → 🜨 Place in Dreamfield. Chain it to the World-Tree, or anchor it at your real GPS. It now stands on <a href="/atlas/" target="_blank">the Atlas</a>.</div></div>
+      <div class="step"><b>Watch the tree remember.</b><div class="d">Every deed you did just became a leaf on <a href="/rings/" target="_blank">the Rings</a>, a ring in your <a href="/mandala/" target="_blank">Mandala</a>, a step on your path. Nothing is lost.</div></div>
+    </div>
+  </div>
+
+  <div class="law">
+    <b>The one law that holds it all:</b> everything that is made gets a poem, or it is lost to sleep. Every world, every agent, every system has its canon so the next builder — human or AI — inherits it whole. We don't make endless new scenes; we <b>unite</b> into the Forge and the Dreamfield. Big dreams, small stones — each buildable by one person in days.
+  </div>
+
+  <a class="cta" href="/forge/">⚒️ Enter the Forge →</a>
+  <footer>THE FOUNDRY · dreamballz.com/foundry · the Four Pillars: Forge · Dreamfield · User Framework · Tree · <span id="stamp"></span></footer>
+</div>
+<script>
+(function(){
+  function vital(n,label){ return '<div class="vital"><b>'+n+'</b><span>'+label+'</span></div>'; }
+  Promise.all([
+    fetch('/api/tree/rings').then(r=>r.json()).catch(()=>null),
+    fetch('/api/dreamfield/places').then(r=>r.json()).catch(()=>null),
+    fetch('/api/mandala').then(r=>r.json()).catch(()=>null),
+    fetch('/api/wishlist').then(r=>r.json()).catch(()=>null)
+  ]).then(function(res){
+    var rings=res[0]||{}, places=res[1]||{}, man=res[2]||{}, wish=res[3]||{};
+    var leaves=rings.window||0, kinds=rings.byKind?Object.keys(rings.byKind).length:0;
+    var earth=places.places?Object.values(places.places).filter(function(p){return p.address&&p.address.anchor==='earth';}).length:0;
+    var souls=man.souls?man.souls.length:0, res12=man.web?man.web.length:0;
+    var granted=wish.wishes?wish.wishes.filter(function(w){return w.status==='granted'||w.status==='done';}).length:0;
+    document.getElementById('vitals').innerHTML=
+      vital(leaves,'deeds witnessed')+vital(kinds,'kinds of deed')+vital((places.count||0),'places')
+      +vital(earth,'on real Earth')+vital(souls,'souls')+vital(res12,'resonances')+vital(granted,'wishes granted');
+    document.getElementById('livetxt').textContent='the system is alive — '+leaves+' deeds remembered across '+souls+' souls, right now';
+  });
+})();
+</script>
+</body>
+</html>

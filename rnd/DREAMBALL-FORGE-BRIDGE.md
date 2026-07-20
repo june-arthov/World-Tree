@@ -87,3 +87,33 @@ look-dev test, co-edit 2-browser test. Bugs → wishes on the tree (the existing
   blueprint system.
 - **DB6** SkyGraph/foldergraph lens: inventory as nodes; ball → walkable preview.
 - **DB7** share/gift: spawn-from-another's-catalogue (public read already allows it) + credit line.
+
+---
+
+## SHIPPED 2026-07-12 — real protocol bridge
+
+The Forge's client-side `dreamball/v1` compositions now also mint **real signed
+`.jelly` DreamBalls** via jelly-server (:9808, pm2, JELLY_EMBED_MOCK=1).
+
+- **New service** `server/services/forge-dreamball.js` (wired in index.js after
+  inventory require):
+  - `POST /api/forge/dreamball` — composition -> signed `.jelly`. The whole
+    composition (objects + world + time + interact layers) rides as the
+    unsigned `composition` slot; a `look` slot carries the scene GLB (sha256,
+    streamed for 40MB scenes) + world background. Links `dreamball_id` +
+    `dreamball_composition` onto the scene index when scene-bound.
+  - `GET /api/forge/dreamball/:fp` — rehydrate the composition (the seam a
+    scape uses to walk a DreamBall into a world).
+  - `GET /api/forge/dreamball/:fp/verify` — proxy Ed25519 verify.
+- **Forge UI** (`public/forge/index.html`): "🔮 Save Ball" now also calls
+  `sealRealDreamBall()` (best-effort, additive to the personal catalogue);
+  loading a scene that is a DreamBall calls `announceDreamBall()` (live verify
+  badge); `window.spawnDreamBall(fp)` rehydrates + spawns from a fingerprint.
+- Proven: composition round-trips (2 objects, world.env/bloom, per-object anim)
+  mint -> verify ok:ed25519 -> rehydrate identical. Page loads clean (0 console
+  errors). All 12 gallery scenes already carry `dreamball_id` (auto-mint +
+  backfill), so opening any in the Forge shows its signed identity.
+- **Scapes R&D**: the `composition` slot makes a DreamBall the portable truth a
+  scape can rehydrate (not just a static GLB). Next: a scape room that fetches
+  `/api/forge/dreamball/:fp` on entry and rebuilds the live composition;
+  bind DreamBall identity to the uploader's IdentiKey passport.

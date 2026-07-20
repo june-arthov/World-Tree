@@ -24,11 +24,11 @@
     document.body.appendChild(btn);
 
     var url = (typeof location !== 'undefined') ? location.href.split('#')[0] : '';
-    var msg = 'Come into the ' + scape + ' with me on Xibudojo: ' + url;
+    var msg = 'Come into the ' + scape + ' with me on Dreamballz: ' + url;
 
     btn.addEventListener('click', function(){
       if (navigator.share){
-        navigator.share({ title: 'Xibudojo · ' + scape, text: 'Come build with me in the ' + scape, url: url })
+        navigator.share({ title: 'Dreamballz · ' + scape, text: 'Come build with me in the ' + scape, url: url })
           .then(function(){ toast('📨 invite shared'); })
           .catch(function(){ /* user cancelled — fall through to copy */ copy(); });
       } else { copy(); }

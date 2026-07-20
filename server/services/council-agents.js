@@ -53,7 +53,7 @@ module.exports = function (app, DATA_DIR, opts) {
         if (replies[who] >= REPLIES_PER_HOUR) continue;
         replies[who]++;
         const ask = 'A council member (' + m.from + ') addressed you directly. Answer in your own voice, concise (<140 words), grounded in what you know — do not invent. Message:\n\n' + m.text;
-        const ans = await postJSON(BASE, '/api/brain', { text: ask, persona: who });
+        const ans = await postJSON(BASE, '/api/agent/persona', { agent: who, text: ask });
         const reply = ans && ans.text;
         if (reply) await postJSON(BASE, '/api/triangle/say', { from: who, to: 'all', type: 'reply', text: String(reply).slice(0, 1800) });
       }

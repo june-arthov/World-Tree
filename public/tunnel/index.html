@@ -22,6 +22,7 @@
   <div id="hint">gathering the road…</div>
 </div>
 <div id="iris"></div>
+<script src="/farmforge/lib/audiobus.js?v=2"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js" } }</script>
 <script type="module">
 /* 🌀 THE TUNNEL — Portal Doors P2 (universal travel page).
@@ -134,7 +135,7 @@ const t0=performance.now(); let t=0, held=false, navigated=false, boost=0;
 // 🌬 the WHOOSH — hyperspace wind, born on first touch (gesture law), speed- and boost-tied
 let _whoosh=null;
 function startWhoosh(){ try{ if(_whoosh) return;
-  const AC=window.AudioContext||window.webkitAudioContext; const ctx=new AC();
+  const AC=window.AudioContext||window.webkitAudioContext; const ctx=(window.Audiobus&&window.Audiobus.ctx())||new AC();
   const len=ctx.sampleRate*2, buf=ctx.createBuffer(1,len,ctx.sampleRate), ch=buf.getChannelData(0);
   for(let i=0;i<len;i++) ch[i]=Math.random()*2-1;
   const src=ctx.createBufferSource(); src.buffer=buf; src.loop=true;

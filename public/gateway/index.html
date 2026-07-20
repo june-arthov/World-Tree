@@ -30,6 +30,7 @@
 <div id="hint">W A S D walk · mouse look · walk through a door to travel</div>
 <div id="corner"><a href="/forge/">⚒ the forge</a><a href="/doormap/">🗺 constellation</a><a href="#" style="opacity:.5" title="soon">🎋 become a cadet</a></div>
 <div id="iris"></div>
+<script src="/farmforge/lib/audiobus.js?v=2"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 /* 🏯 THE GATEWAY — walk-mode viewer (Portal Doors G2, staged; root flips only on Mark's word).
@@ -108,7 +109,7 @@ let yaw=0,pitch=0,locked=false;
 const veil=document.getElementById('veil');
 // 🌬 the wind — a soft filtered-noise breath, born on the walk-in gesture
 function startWind(){ try{ if(window.__wind) return;
-  const AC=window.AudioContext||window.webkitAudioContext; const ctx=new AC();
+  const AC=window.AudioContext||window.webkitAudioContext; const ctx=(window.Audiobus&&window.Audiobus.ctx())||new AC();
   const len=ctx.sampleRate*3, buf=ctx.createBuffer(1,len,ctx.sampleRate), ch=buf.getChannelData(0);
   for(let i=0;i<len;i++) ch[i]=Math.random()*2-1;
   const src=ctx.createBufferSource(); src.buffer=buf; src.loop=true;

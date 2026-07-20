@@ -21,7 +21,8 @@
   }
   function isTouch(caps){
     if (caps && typeof caps.touch === 'boolean') return caps.touch;
-    return (typeof window !== 'undefined') && (('ontouchstart' in window) || (navigator && navigator.maxTouchPoints > 0));
+    // touch-capable AND coarse primary pointer — a touchscreen laptop (fine pointer) should NOT get the thumb pad
+    return (typeof window !== 'undefined') && (('ontouchstart' in window) || (navigator && navigator.maxTouchPoints > 0)) && (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
 
   function mount(opts){

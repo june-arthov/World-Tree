@@ -1,0 +1,134 @@
+// ═══ field.js — 🌍 THE DREAMFIELD, E0: the Globe Rises (2026-07-19) ═══════════════════════
+// The mother scene's first organs:
+//   GET  /api/forge/field/earth.jpg — NASA GIBS Blue Marble equirect, proxied + disk-cached
+//   POST /api/forge/field/ping      — a soul touches the field: IP → coarse city geo (BLURRED
+//                                     to ~11km, proofs-not-tracks law) → blue pillar pin
+//   GET  /api/forge/field/pins      — recent presence pillars (last 500)
+// Launch gate doctrine: dreamballs enter the field 108 miles above the North Pole.
+const fs = require('fs');
+const path = require('path');
+let express; try { express = require('express'); } catch (_) { express = null; }
+
+const PINS = path.join(__dirname, '..', 'field-pins.json');
+const TEX = path.join(__dirname, '..', 'field-earth.jpg');
+const geoCache = {};   // ip -> {lat,lon,city,country,ts}
+
+function loadPins() { try { return JSON.parse(fs.readFileSync(PINS, 'utf8')); } catch (_) { return []; } }
+function savePins(p) { try { fs.writeFileSync(PINS, JSON.stringify(p.slice(-500))); } catch (_) {} }
+
+module.exports = function (app) {
+  // the Earth's skin — fetched once from NASA GIBS, then served from our own soil
+  app.get('/api/forge/field/earth.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(TEX) || fs.statSync(TEX).size < 50000) {
+        const url = 'https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&LAYERS=BlueMarble_NextGeneration&CRS=EPSG:4326&FORMAT=image/jpeg&WIDTH=2048&HEIGHT=1024&BBOX=-90,-180,90,180';
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('gibs ' + r.status);
+        const buf = Buffer.from(await r.arrayBuffer());
+        fs.writeFileSync(TEX, buf);
+      }
+      res.type('image/jpeg').send(fs.readFileSync(TEX));
+    } catch (e) { res.status(502).json({ error: 'earth skin unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
+  // a soul touches the field
+  app.post('/api/forge/field/ping', express ? express.json({ limit: '4kb' }) : (rq, rs, nx) => nx(), async (req, res) => {
+    const ip = (req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim();
+    if (!ip) return res.status(400).json({ error: 'no address' });
+    try {
+      let g = geoCache[ip];
+      if (!g || Date.now() - g.ts > 6 * 3600e3) {
+        const r = await fetch('http://ip-api.com/json/' + encodeURIComponent(ip) + '?fields=status,lat,lon,city,country');
+        const j = await r.json();
+        if (j.status !== 'success') return res.json({ success: false, reason: 'unlocatable' });
+        // BLUR to ~11 km — presence proof, never a track
+        g = { lat: Math.round(j.lat * 10) / 10, lon: Math.round(j.lon * 10) / 10,
+              city: String(j.city || '').slice(0, 40), country: String(j.country || '').slice(0, 40), ts: Date.now() };
+        geoCache[ip] = g;
+      }
+      const name = String((req.body && req.body.name) || 'wanderer').slice(0, 24);
+      const pins = loadPins().filter((p) => !(p.lat === g.lat && p.lon === g.lon && p.name === name));
+      pins.push({ lat: g.lat, lon: g.lon, city: g.city, country: g.country, name, ts: Date.now() });
+      savePins(pins);
+      res.json({ success: true, lat: g.lat, lon: g.lon, city: g.city });
+    } catch (e) { res.status(502).json({ error: 'geo failed' }); }
+  });
+
+  app.get('/api/forge/field/pins', (req, res) => {
+    const cutoff = Date.now() - 7 * 24 * 3600e3;   // pillars burn for seven days
+    res.json({ pins: loadPins().filter((p) => p.ts > cutoff) });
+  });
+
+  // 🚀 THE LAUNCH RITUAL — a saved dreamball leaves the inventory and is BORN into the field
+  // at the 108-mile gate above the pole; if given a home (lat/lon), it drifts there and settles.
+  const BALLS = path.join(__dirname, '..', 'field-balls.json');
+  const loadBalls = () => { try { return JSON.parse(fs.readFileSync(BALLS, 'utf8')); } catch (_) { return []; } };
+  app.post('/api/forge/field/launch', express ? express.json({ limit: '8kb' }) : (rq, rs, nx) => nx(), (req, res) => {
+    const b = req.body || {};
+    const name = String(b.name || 'dreamball').slice(0, 40);
+    const sceneId = String(b.sceneId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+    const balls = loadBalls();
+    if (sceneId && balls.some((x) => x.sceneId === sceneId)) return res.json({ success: true, already: true });
+    const ball = { id: 'db' + Date.now().toString(36), name, sceneId,
+      lat: (typeof b.lat === 'number') ? Math.max(-90, Math.min(90, b.lat)) : null,
+      lon: (typeof b.lon === 'number') ? Math.max(-180, Math.min(180, b.lon)) : null,
+      altKm: (typeof b.altKm === 'number') ? Math.max(50, Math.min(2000, b.altKm)) : 173.8,
+      by: String(b.by || 'dreamer').slice(0, 24), ts: Date.now() };
+    balls.push(ball);
+    try { fs.writeFileSync(BALLS, JSON.stringify(balls.slice(-300))); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
+    res.json({ success: true, ball });
+  });
+  app.get('/api/forge/field/balls', (req, res) => { res.json({ balls: loadBalls() }); });
+
+  // 🝔 DREAM PERSISTENCE — a painted lab-field saved as a dreamball's SOUL, then launched
+  // through the 108-mile gate. Quantized splats (pos/color/size/alpha/tau) as compact JSON.
+  app.post('/api/forge/field/dream', express ? express.json({ limit: '48mb' }) : (rq, rs, nx) => nx(), (req, res) => {
+    const b = req.body || {};
+    const name = String(b.name || 'dream').slice(0, 40);
+    const by = String(b.by || 'dreamer').slice(0, 24);
+    if (!Array.isArray(b.splats) || !b.splats.length) return res.status(400).json({ error: 'no splats' });
+    const id = 'dream' + Date.now().toString(36);
+    const splats = b.splats.slice(0, 150000);
+    try { fs.writeFileSync(path.join(__dirname, '..', '..', 'public', 'live', id + '.json'),
+      JSON.stringify({ name, by, ts: Date.now(), count: splats.length, splats })); }
+    catch (e) { return res.status(500).json({ error: 'vault write failed' }); }
+    // launch it as a ball at the gate
+    try {
+      const BALLSF = path.join(__dirname, '..', 'field-balls.json');
+      let balls = []; try { balls = JSON.parse(fs.readFileSync(BALLSF, 'utf8')); } catch (_) {}
+      balls.push({ id: 'db' + id, name, dreamId: id, sceneId: '', lat: null, lon: null, altKm: 173.8, by, ts: Date.now() });
+      fs.writeFileSync(BALLSF, JSON.stringify(balls.slice(-300)));
+    } catch (_) {}
+    res.json({ success: true, id, count: splats.length, url: '/field/lab/?dream=' + id });
+  });
+
+  // 🤝 CO-PAINTING — brushstrokes as a shared river. In-memory ring per room; every Dreamer
+  // posts strokes and drinks the others' since their last sip. Ephemeral by design (the field
+  // itself is saved via /dream) — the RIVER is the session, the VAULT is the keepsake.
+  const room = (s) => String(s || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+  const RIVERS = {};   // room -> { seq, strokes: [ [seq,x,y,z,r,g,b,inf,name] ] , souls: {name:ts} }
+  app.post('/api/forge/field/strokes/:room', express ? express.json({ limit: '256kb' }) : (rq, rs, nx) => nx(), (req, res) => {
+    const r = room(req.params.room) || 'commons';
+    const b = req.body || {};
+    const name = String(b.name || 'dreamer').slice(0, 20);
+    const R = (RIVERS[r] = RIVERS[r] || { seq: 0, strokes: [], souls: {} });
+    R.souls[name] = Date.now();
+    if (Array.isArray(b.strokes)) for (const s of b.strokes.slice(0, 60)) {
+      if (!Array.isArray(s) || s.length < 7) continue;
+      R.seq++;
+      R.strokes.push([R.seq, +s[0] || 0, +s[1] || 0, +s[2] || 0, +s[3] || 0, +s[4] || 0, +s[5] || 0, Math.min(1, +s[6] || 0.3), name]);
+    }
+    if (R.strokes.length > 3000) R.strokes = R.strokes.slice(-3000);
+    res.json({ seq: R.seq });
+  });
+  app.get('/api/forge/field/strokes/:room', (req, res) => {
+    const r = room(req.params.room) || 'commons';
+    const R = RIVERS[r]; if (!R) return res.json({ seq: 0, strokes: [], souls: [] });
+    const since = parseInt(req.query.since) || 0;
+    const cutoff = Date.now() - 90e3;
+    const souls = Object.entries(R.souls).filter(([, t]) => t > cutoff).map(([n]) => n);
+    res.json({ seq: R.seq, strokes: R.strokes.filter((s) => s[0] > since).slice(-400), souls });
+  });
+
+  console.log('[field] ready — the Dreamfield E0 (earth skin, presence pillars, 108-mile gate)');
+};

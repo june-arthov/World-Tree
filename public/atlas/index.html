@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🜨 The Atlas — where the dreamfield touches the Earth</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;overflow:hidden;background:#060a12;color:#d8e4f2;font:14px/1.5 system-ui,sans-serif}
+  #c{position:fixed;inset:0}
+  #panel{position:fixed;top:0;left:0;bottom:0;width:min(340px,86vw);z-index:5;padding:22px 18px;overflow-y:auto;
+    background:linear-gradient(90deg,rgba(6,10,18,.92),rgba(6,10,18,.55) 80%,transparent);pointer-events:auto}
+  h1{font-size:20px;color:#eaf3ff;margin-bottom:2px}
+  .sub{color:#7a91ac;font-size:12px;margin-bottom:16px}
+  .place{background:rgba(14,22,38,.8);border:1px solid #1f3350;border-radius:10px;padding:10px 12px;margin:8px 0;cursor:pointer;transition:.12s}
+  .place:hover{border-color:#58a6ff;transform:translateX(2px)}
+  .place b{color:#eaf3ff;font-size:13.5px}
+  .place .anchor{font:11px ui-monospace,monospace;color:#58a6ff;margin-top:2px}
+  .place .anchor.earth{color:#ffd86a}
+  .place .note{color:#8a9cb4;font-size:11.5px;margin-top:4px}
+  .law{margin-top:18px;color:#5a7191;font-size:11px;line-height:1.6}
+  a{color:#7ee787;text-decoration:none}
+  footer{margin-top:14px;font:10.5px ui-monospace,monospace;color:#3a4f6f}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>🜨 The Atlas</h1>
+  <div class="sub">where the dreamfield touches the Earth — every place an Address, every Address a chain that may end at the poles</div>
+  <div id="places"><i style="color:#5a7191">reading the field…</i></div>
+  <div class="law">🌳 The World-Tree stands earth-anchored at the <b style="color:#ffd86a">North Pole</b> — the compass's true north made literal. Worlds chain to it until they earn their own ground. By Address law L4, earth is a root available to all and mandatory for none.</div>
+  <footer>dfa:1 · rnd/DREAMFIELD-ADDRESS.md · <a href="/poems/bible/">the bible</a> · <a href="/rings/">the rings</a></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  'use strict';
+  var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+  var scene=new THREE.Scene();
+  var camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
+  camera.position.set(2.6,2.4,4.2);camera.lookAt(0,.6,0);
+  scene.add(new THREE.AmbientLight(0x334455,.9));
+  var sun=new THREE.DirectionalLight(0xbfd8ff,.7);sun.position.set(5,3,4);scene.add(sun);
+
+  var R=1.7, globe=new THREE.Group();scene.add(globe);
+  globe.add(new THREE.Mesh(new THREE.SphereGeometry(R,48,32),new THREE.MeshStandardMaterial({color:0x0d1a2e,roughness:.85,metalness:.1,transparent:true,opacity:.94})));
+  globe.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.002,36,24),new THREE.MeshBasicMaterial({color:0x2a5a8a,wireframe:true,transparent:true,opacity:.16})));
+  // graticule highlights: equator + a few meridians glow faint
+  var eq=new THREE.Mesh(new THREE.TorusGeometry(R*1.004,.004,6,90),new THREE.MeshBasicMaterial({color:0x58a6ff,transparent:true,opacity:.35}));
+  eq.rotation.x=Math.PI/2;globe.add(eq);
+
+  // 🌳 the World-Tree beacon at true north
+  var pole=new THREE.Group();pole.position.set(0,R,0);globe.add(pole);
+  var beam=new THREE.Mesh(new THREE.CylinderGeometry(.015,.05,1.1,8),new THREE.MeshBasicMaterial({color:0xffd86a,transparent:true,opacity:.85}));
+  beam.position.y=.55;pole.add(beam);
+  var crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.16,1),new THREE.MeshStandardMaterial({color:0xffd86a,emissive:0xd0a04a,emissiveIntensity:1.1,flatShading:true}));
+  crown.position.y=1.15;pole.add(crown);
+  pole.add(new THREE.PointLight(0xffd86a,1.2,6));
+
+  var stars=(function(){var n=700,p=new Float32Array(n*3);for(var i=0;i<n;i++){var r=14+Math.random()*30,a=Math.random()*6.28,b=Math.acos(2*Math.random()-1);
+    p[i*3]=Math.sin(b)*Math.cos(a)*r;p[i*3+1]=Math.cos(b)*r;p[i*3+2]=Math.sin(b)*Math.sin(a)*r;}
+    var g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+    var m=new THREE.Points(g,new THREE.PointsMaterial({color:0x8ab4d8,size:.06,transparent:true,opacity:.7}));scene.add(m);return m;})();
+
+  function latLon(lat,lon){var la=lat*Math.PI/180,lo=lon*Math.PI/180;
+    return new THREE.Vector3(R*Math.cos(la)*Math.cos(lo),R*Math.sin(la),-R*Math.cos(la)*Math.sin(lo));}
+
+  var nodeGroup=new THREE.Group();globe.add(nodeGroup);
+  var chained=[];
+  function build(places){
+    var list=document.getElementById('places');list.innerHTML='';
+    var arr=Object.values(places);
+    arr.sort(function(a,b){return (a.address.anchor==='earth'?0:1)-(b.address.anchor==='earth'?0:1);});
+    var ci=0,cn=arr.filter(function(p){return p.address.anchor!=='earth';}).length;
+    arr.forEach(function(p){
+      var earth=p.address.anchor==='earth';
+      if(earth){var pos=latLon(p.address.pose.position.lat,p.address.pose.position.lon);
+        if(Math.abs(p.address.pose.position.lat)>89){/* the pole beacon already stands */}
+        else{var m=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),new THREE.MeshBasicMaterial({color:0xffd86a}));m.position.copy(pos);nodeGroup.add(m);}}
+      else{
+        var a=(ci++/Math.max(cn,1))*Math.PI*2, rr=.85, y=R+.55+((ci%2)*.18);
+        var node=new THREE.Mesh(new THREE.OctahedronGeometry(.07,0),new THREE.MeshStandardMaterial({color:0x7ee787,emissive:0x2a7a3a,emissiveIntensity:.9,flatShading:true}));
+        node.position.set(Math.cos(a)*rr,y,Math.sin(a)*rr);nodeGroup.add(node);chained.push(node);
+        var geo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,R+1.15,0),node.position.clone()]);
+        nodeGroup.add(new THREE.Line(geo,new THREE.LineBasicMaterial({color:0x3a6a4a,transparent:true,opacity:.5})));
+      }
+      var d=document.createElement('div');d.className='place';
+      d.innerHTML='<b>'+(earth?'🌳 ':'✦ ')+p.id+'</b><div class="anchor'+(earth?' earth':'')+'">'
+        +(earth?('⚓ earth @ '+p.address.pose.position.lat+'°, '+p.address.pose.position.lon+'°'):('⛓ '+p.address.anchor))
+        +'</div>'+(p.note?('<div class="note">'+String(p.note).replace(/[<>&]/g,'')+'</div>'):'');
+      if(p.what&&p.what.ref)d.addEventListener('click',function(){location.href=p.what.ref;});
+      list.appendChild(d);
+    });
+  }
+  fetch('/api/dreamfield/places').then(function(r){return r.json();}).then(function(j){if(j&&j.success)build(j.places);})
+    .catch(function(){document.getElementById('places').innerHTML='<i>the field is out of reach</i>';});
+
+  var drag=false,lx=0,ly=0,ry=0,rx=0;
+  addEventListener('pointerdown',function(e){if(e.clientX>360)drag=true;lx=e.clientX;ly=e.clientY;});
+  addEventListener('pointerup',function(){drag=false;});
+  addEventListener('pointermove',function(e){if(!drag)return;ry+=(e.clientX-lx)*.005;rx=Math.max(-1,Math.min(1,rx+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY;});
+  addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+  var clock=new THREE.Clock();
+  (function loop(){requestAnimationFrame(loop);var t=clock.getElapsedTime();
+    globe.rotation.y=ry+t*.05;globe.rotation.x=rx*.6;
+    crown.rotation.y+=.01;crown.scale.setScalar(1+Math.sin(t*1.6)*.08);
+    for(var i=0;i<chained.length;i++)chained[i].rotation.y+=.02;
+    stars.rotation.y=t*.004;
+    renderer.render(scene,camera);})();
+})();
+</script>
+</body>
+</html>

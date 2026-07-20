@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🝔 Tetrahexel Lab v0.2 — True Splats</title>
+<style>
+*{margin:0;box-sizing:border-box} body{background:#000015;overflow:hidden;font:12px ui-monospace,monospace;color:#aaccff}
+#drop{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:10;padding:13px 30px;border:2px dashed #446688;border-radius:16px;text-align:center;background:rgba(0,0,20,.75);backdrop-filter:blur(8px);cursor:pointer;transition:.3s}
+#drop.over{border-color:#88bbff;box-shadow:0 0 50px rgba(100,180,255,.4)}
+#drop b{color:#88bbff;letter-spacing:.15em;font-size:13px}
+#drop div{opacity:.6;font-size:10px;margin-top:3px}
+#status{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:10;font-size:10px;opacity:.75;background:rgba(0,0,20,.6);padding:6px 18px;border-radius:14px;letter-spacing:.05em;max-width:92vw;text-align:center}
+#bar{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;display:flex;flex-direction:column;align-items:center;gap:5px;background:rgba(0,0,20,.75);padding:9px 22px;border-radius:12px;border:1px solid rgba(100,150,200,.2)}
+#bar label{font-size:9px;opacity:.6;letter-spacing:.18em}
+#tau{width:290px;max-width:66vw;accent-color:#88bbff}
+#hint{position:fixed;top:96px;left:50%;transform:translateX(-50%);font-size:9px;opacity:.35;z-index:5;letter-spacing:.06em}
+#hud{position:fixed;top:14px;left:14px;z-index:10;font-size:10px;line-height:1.8;background:rgba(0,0,20,.6);padding:9px 13px;border-radius:10px;border:1px solid rgba(100,150,200,.15)}
+#hud b{color:#88bbff}
+#tools{position:fixed;top:14px;right:14px;z-index:10;display:flex;flex-direction:column;gap:6px}
+#tools button{background:rgba(0,10,26,.85);border:1px solid #33557755;border-radius:8px;color:#aaccff;padding:7px 12px;cursor:pointer;font:10px ui-monospace,monospace;letter-spacing:.06em;text-align:left}
+#tools button:hover{border-color:#88bbff}
+#tools button.on{border-color:#7ee787;color:#aef3c9}
+</style></head><body>
+<div id="hud"><b>🝔 TETRAHEXEL LAB v0.2</b><br><span id="h-splats">0</span> splats · <span id="h-fps">—</span> fps<br><span id="h-dev">probing device…</span></div>
+<div id="tools">
+  <button id="t-layer">⊕ layer mode: OFF</button>
+  <button id="t-bench">⚡ run splat benchmark</button>
+  <button id="t-vr">🥽 enter the dream (VR)</button>
+  <button id="t-mirror">📷 volumetric mirror</button>
+  <button id="t-play">▶ play tau</button>
+  <button id="t-speed">⏱ speed: 1×</button>
+  <button id="t-launch">🚀 save &amp; launch to the Dreamfield</button>
+  <button id="t-clear">🌑 clear the field</button>
+  <div style="display:flex;gap:4px;margin-top:2px"><input id="fb-text" placeholder="whisper feedback to Fable…" style="width:130px;background:rgba(0,10,26,.85);border:1px solid #33557755;border-radius:8px;color:#aaccff;padding:6px;font:9px ui-monospace,monospace"><button id="fb-send" style="padding:6px 8px">🌳</button></div>
+</div>
+<div id="drop"><b>🝔 DROP MEDIA</b><div>image · audio · video — or click to browse</div></div>
+<div id="palette" style="position:fixed;left:14px;bottom:20px;z-index:10;background:rgba(0,0,20,.78);border:1px solid rgba(140,110,220,.3);border-radius:12px;padding:10px 14px;font-size:9px;letter-spacing:.1em;display:flex;flex-direction:column;gap:3px;width:170px">
+<b style="color:#c9b3ff;font-size:10px">🎨 4D DARKROOM</b>
+<label>HUE DRIFT<input id="p-hue" type="range" min="0" max="1" step="0.001" value="0" style="width:100%;accent-color:#c9b3ff"></label>
+<label>GLOW<input id="p-glow" type="range" min="0.2" max="3" step="0.01" value="1" style="width:100%;accent-color:#ffd77e"></label>
+<label>GRAIN<input id="p-grain" type="range" min="0" max="1" step="0.01" value="0" style="width:100%;accent-color:#8fd7e8"></label>
+<label>METALLIC<input id="p-metal" type="range" min="0" max="1" step="0.01" value="0" style="width:100%;accent-color:#e8e8f0"></label>
+<label>🦋 IRIDESCENCE<input id="p-iri" type="range" min="0" max="1" step="0.01" value="0" style="width:100%;accent-color:#7ee7d0"></label>
+<label>⏳ TIME-STRETCH<input id="p-stretch" type="range" min="-1" max="1" step="0.001" value="0" style="width:100%;accent-color:#f0883e"></label>
+<button id="p-blend" style="margin-top:2px;background:#8fd7e822;border:1px solid #8fd7e855;border-radius:7px;color:#bfeef8;padding:5px;cursor:pointer;font:9px ui-monospace,monospace">◐ BLEND: LIGHT</button>
+<button id="p-densify" style="margin-top:4px;background:#c9b3ff22;border:1px solid #c9b3ff55;border-radius:7px;color:#e2d4ff;padding:6px;cursor:pointer;font:9px ui-monospace,monospace">✨ densify — subdivide &amp; blend chains</button>
+</div>
+<div id="hint">drag = orbit · wheel = zoom · SHIFT+drag = awareness brush · ⊕ layer = stack dreams</div>
+<div id="status">the field is dormant — feed it a dream</div>
+<div id="bar"><label>◈ TAU — THE FOURTH DIMENSION ◈</label><input type="range" id="tau" min="0" max="1" step="0.001" value="0">
+<label style="margin-top:4px">◈ MEDIUM — particulate ⟷ oilcloud ◈</label><input type="range" id="medium" min="0" max="1" step="0.001" value="0.25"></div>
+<script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ═══ scene ═══
+const ren=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(ren.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x000015);
+const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.01,400); cam.position.set(0,4,12);
+const ctl=new OrbitControls(cam,ren.domElement); ctl.enableDamping=true;
+
+// 🝔 gaussian point-sprite — THREE.Points render as SQUARES unless given a soft circular map
+const softDot=(()=>{ const cv=document.createElement('canvas'); cv.width=cv.height=64;
+  const x=cv.getContext('2d'); const g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.4,'rgba(255,255,255,0.5)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g; x.fillRect(0,0,64,64);
+  const t=new THREE.CanvasTexture(cv); return t; })();
+
+// star-dust
+{ const n=600,p=new Float32Array(n*3); for(let i=0;i<n;i++){p[i*3]=(Math.random()-.5)*70;p[i*3+1]=(Math.random()-.5)*70;p[i*3+2]=(Math.random()-.5)*70;}
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x334466,size:.07,transparent:true,opacity:.5,map:softDot,depthWrite:false,blending:THREE.AdditiveBlending}))); }
+
+// ═══ THE DIAMOND LATTICE ═══
+const GRID=10, CELL=0.72, HALF=GRID*CELL/2;
+const FCC=[[0,0,0],[.5,.5,0],[.5,0,.5],[0,.5,.5]];
+const nodes=[];
+for(let ix=0;ix<GRID;ix++)for(let iy=0;iy<GRID;iy++)for(let iz=0;iz<GRID;iz++)
+  for(const off of [0,0.25]) for(const b of FCC)
+    nodes.push({ p:[(ix+b[0]+off)*CELL-HALF,(iy+b[1]+off)*CELL-HALF,(iz+b[2]+off)*CELL-HALF],
+      e:[0,0,0,0], aware:0, phase:Math.random(), lift:0, size:0.14 });
+const N=nodes.length;
+
+// dormant shimmer
+const dg=new THREE.BufferGeometry();
+{ const p=new Float32Array(N*3); nodes.forEach((n,i)=>{p[i*3]=n.p[0];p[i*3+1]=n.p[1];p[i*3+2]=n.p[2];});
+  dg.setAttribute('position',new THREE.BufferAttribute(p,3)); }
+const dormant=new THREE.Points(dg,new THREE.PointsMaterial({color:0x24385c,size:.045,transparent:true,opacity:.3,map:softDot,depthWrite:false,blending:THREE.AdditiveBlending}));
+scene.add(dormant);
+
+// ═══ G0: TRUE GAUSSIAN SPLAT RENDERER ═════════════════════════════════════════════════════
+// Each awake tetrahexel = a billboarded quad carrying a real gaussian kernel exp(-4.5 r²),
+// premultiplied-additive blending (order-independent → NO depth sort needed → fast on web).
+// Verified doctrine applied: 3-param base color per splat, no harmonics (the MEGA cure).
+const MAXS=1000000;
+const quad=new THREE.PlaneGeometry(1,1);
+const igeo=new THREE.InstancedBufferGeometry();
+igeo.index=quad.index; igeo.attributes.position=quad.attributes.position; igeo.attributes.uv=quad.attributes.uv;
+const aOff=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*3),3);
+const aCol=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*3),3);
+const aSA =new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // size, alpha
+const aTau=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // t0, sigma (temporal gaussian)
+igeo.setAttribute('iOffset',aOff); igeo.setAttribute('iColor',aCol); igeo.setAttribute('iSA',aSA); igeo.setAttribute('iTau',aTau);
+const smat=new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  uniforms:{ uTime:{value:0}, uTau:{value:0}, uMedium:{value:0.25}, uHue:{value:0}, uGlow:{value:1}, uGrain:{value:0}, uMetal:{value:0}, uStretch:{value:0}, uIri:{value:0}, uLodCut:{value:0.0} },
+  vertexShader:`attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau;
+    varying vec3 vC; varying float vA; varying vec2 vUv; varying float vIri; uniform float uTime; uniform float uTau; uniform float uMedium; uniform float uStretch; uniform float uGrain; uniform float uLodCut;
+    void main(){ vC=iColor; vUv=uv;
+      // 🦋 each splat has a fixed 'wing normal' (hashed); iridescence phase = view angle against it
+      vec3 h = fract(sin(vec3(dot(iOffset,vec3(127.1,311.7,74.7)), dot(iOffset,vec3(269.5,183.3,246.1)), dot(iOffset,vec3(113.5,271.9,124.6))))*43758.5) - 0.5;
+      float hl = length(h);
+      vec3 wing = hl > 0.05 ? h/hl : vec3(0.577, 0.577, 0.577);       // NaN-proof: degenerate hash -> fixed wing
+      vec3 dCam = cameraPosition - iOffset;
+      float dl = length(dCam);
+      vIri = dl > 0.001 ? clamp(abs(dot(dCam/dl, wing)), 0.0, 1.0) : 0.5;
+      float tLocal = fract(uTau + iOffset.x * uStretch * 0.08 + 1.0);   // time-stretch: tau varies across space
+      float dt = abs(tLocal - iTau.x); dt = min(dt, 1.0 - dt);          // cyclic tau distance
+      float tg = exp(-(dt*dt)/max(iTau.y*iTau.y, 1e-6));               // temporal opacity marginal p(t)
+      if(tg < 0.02){ gl_Position = vec4(2.0,2.0,2.0,1.0); vA = 0.0; return; }
+      float breathe = 1.0 + 0.12*sin(uTime*1.8 + iOffset.x*3.1 + iOffset.z*2.3);
+      // G2 v0 — footprint LOD: tiny far splats yield first; awareness (alpha) earns survival
+      float distC = max(length(cameraPosition - iOffset), 0.001);
+      float foot = iSA.x / distC;
+      if(foot < uLodCut * (1.2 - iSA.y*0.9)){ gl_Position=vec4(2.0,2.0,2.0,1.0); vA=0.0; return; }
+      float gr = 1.0 - uGrain*0.7*fract(sin(dot(iOffset.xy, vec2(12.9898,78.233)) + floor(uTime*12.0))*43758.5);
+      vA = iSA.y * tg * gr * (0.85 + 0.15*sin(uTime*2.2 + iOffset.y*4.0));
+      vec4 mv = modelViewMatrix * vec4(iOffset,1.0);
+      float swell = mix(0.8, 3.2, uMedium);            // particulate -> oil: strokes swell & overlap
+      mv.xy += (uv - 0.5) * iSA.x * breathe * swell;    // billboard in view space
+      gl_Position = projectionMatrix * mv; }`,
+  fragmentShader:`varying vec3 vC; varying float vA; varying vec2 vUv; varying float vIri; uniform float uMedium; uniform float uHue; uniform float uGlow; uniform float uMetal; uniform float uIri;
+    vec3 hueShift(vec3 c, float h){ float a=h*6.28318; float co=cos(a), si=sin(a);
+      mat3 m = mat3(0.299,0.587,0.114,0.299,0.587,0.114,0.299,0.587,0.114)
+             + co*mat3(0.701,-0.587,-0.114,-0.299,0.413,-0.114,-0.300,-0.588,0.886)
+             + si*mat3(0.168,0.330,-0.497,-0.328,0.035,0.292,1.250,-1.050,-0.203);
+      return clamp(m*c, 0.0, 2.0); }
+    void main(){ vec2 d = vUv - 0.5; float rr = length(d)*2.0;   // 0 center -> 1 at inscribed circle
+      if(rr>=1.0) discard;                                          // hard circular mask — no corners ever
+      float r2 = rr*rr;
+      float k = mix(9.0, 1.8, uMedium);
+      float win = 1.0 - smoothstep(0.55, 1.0, rr);                  // compact window: true zero at the rim
+      float g = exp(-k*r2) * win; if(g<0.008) discard;
+      float temper = mix(1.0, 0.30, uMedium);
+      vec3 col = uHue>0.001 ? hueShift(vC, uHue) : vC;
+      if(uIri>0.001){ // oil-on-water: interference rainbow keyed to the view angle
+        vec3 film = 0.5 + 0.5*cos(6.28318*(vIri*2.6 + vec3(0.0, 0.333, 0.667)));
+        col = mix(col, (col*0.4 + vec3(0.12)) * film * 2.2, uIri); }
+      float rim = uMetal * smoothstep(0.18, 0.30, r2) * smoothstep(0.62, 0.34, r2);
+      col += rim * vec3(1.1, 1.05, 0.95);
+      float a = g * vA * temper * uGlow;
+      col = clamp(col, 0.0, 4.0); a = clamp(a, 0.0, 1.5);   // NaN/overflow guard
+      gl_FragColor = vec4(col*a, min(a,1.0)); }`
+});
+const splats=new THREE.Mesh(igeo,smat); splats.frustumCulled=false; scene.add(splats);
+igeo.instanceCount=0;
+
+function redraw(){
+  let k=0;
+  for(const n of nodes){ if(n.aware<=0.002) continue;
+    aOff.array[k*3]=n.p[0]; aOff.array[k*3+1]=n.p[1]+n.lift; aOff.array[k*3+2]=n.p[2];
+    aCol.array[k*3]=n.e[0]; aCol.array[k*3+1]=n.e[1]; aCol.array[k*3+2]=n.e[2];
+    aSA.array[k*2]=n.size; aSA.array[k*2+1]=Math.min(1,n.aware);
+    aTau.array[k*2]=0.5; aTau.array[k*2+1]=9.0;
+    k++; if(k>=MAXS) break; }
+  igeo.instanceCount=k;
+  aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true;
+  hudSplats(k);
+}
+const statusEl=document.getElementById('status');
+const setStatus=m=>statusEl.textContent=m;
+const hudSplats=k=>document.getElementById('h-splats').textContent=k.toLocaleString();
+
+function clearField(){ nodes.forEach(n=>{n.e=[0,0,0,0];n.aware=0;n.lift=0;n.size=0.14;}); redraw(); setStatus('the field is dormant — feed it a dream'); }
+
+// ═══ media → field (LAYER MODE stacks dreams instead of clearing) ═══
+let layerMode=false;
+function maybeClear(){ if(!layerMode) nodes.forEach(n=>{n.e=[0,0,0,0];n.aware=0;n.lift=0;n.size=0.14;}); }
+function hsl(h,s,l){ const a=s*Math.min(l,1-l); const f=x=>{const k=(x+h*12)%12; return l-a*Math.max(-1,Math.min(k-3,Math.min(9-k,1)));}; return [f(0),f(8),f(4)]; }
+
+function projectImage(img){
+  maybeClear();
+  const W=img.width,H=img.height,D=img.data;
+  for(const n of nodes){
+    const x=Math.floor((n.p[0]+HALF)/(GRID*CELL)*W), z=Math.floor((n.p[2]+HALF)/(GRID*CELL)*H);
+    if(x<0||x>=W||z<0||z>=H) continue;
+    const i=(z*W+x)*4, r=D[i]/255,g=D[i+1]/255,b=D[i+2]/255,a=D[i+3]/255;
+    const prox=Math.max(0,1-Math.abs(n.p[1])/0.6);
+    if(prox>0&&a>0.1){
+      n.e=[Math.min(1,n.e[0]+r*prox),Math.min(1,n.e[1]+g*prox),Math.min(1,n.e[2]+b*prox),1];
+      n.aware=Math.max(n.aware,prox*.85); n.lift=Math.max(n.lift,(r+g+b)/3*2.6);
+      n.size=0.12+((r+g+b)/3)*0.1; }
+  }
+  redraw();
+}
+function audioMandala(freq){
+  maybeClear();
+  const bins=Math.min(freq.length,128);
+  for(let i=0;i<bins;i++){
+    const v=Math.max(0,Math.min(1,(freq[i]+90)/90)); if(v<0.06) continue;
+    const ang=(i/bins)*Math.PI*8, rad=1.2+(i/bins)*5.2;
+    const x=Math.cos(ang)*rad, z=Math.sin(ang)*rad, y=v*3.2-HALF*0.4;
+    const col=hsl(i/bins,.85,.4+v*.5);
+    for(const n of nodes){
+      const dx=n.p[0]-x,dy=n.p[1]-y,dz=n.p[2]-z, d2=dx*dx+dy*dy+dz*dz;
+      if(d2>1) continue; const inf=1-Math.sqrt(d2);
+      n.e=[Math.min(1,n.e[0]+col[0]*inf),Math.min(1,n.e[1]+col[1]*inf),Math.min(1,n.e[2]+col[2]*inf),1];
+      n.aware=Math.max(n.aware,inf*.7); n.size=Math.max(n.size,0.12+v*0.16);
+    }
+  }
+  redraw();
+}
+
+// ═══ file handling ═══
+const drop=document.getElementById('drop');
+let videoFile=null, videoDur=0, mediaType='none';
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)handle(f);});
+drop.addEventListener('click',()=>{const i=document.createElement('input');i.type='file';i.accept='image/*,video/*,audio/*';i.onchange=e=>{const f=e.target.files[0];if(f)handle(f);};i.click();});
+
+function sampleImage(file){ return new Promise((res,rej)=>{ const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{ const cv=document.createElement('canvas'); const s=Math.min(180/img.width,180/img.height,1);
+    cv.width=img.width*s|0; cv.height=img.height*s|0; const x=cv.getContext('2d'); x.drawImage(img,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(u); res(x.getImageData(0,0,cv.width,cv.height)); };
+  img.onerror=()=>rej(); img.src=u; }); }
+function sampleVideoFrame(file,t){ return new Promise((res,rej)=>{ const v=document.createElement('video'); v.preload='metadata'; v.muted=true;
+  const u=URL.createObjectURL(file);
+  v.onloadeddata=()=>{ v.currentTime=Math.min(t,(v.duration||1)-0.05); };
+  v.onseeked=()=>{ const cv=document.createElement('canvas'); const s=Math.min(180/v.videoWidth,180/v.videoHeight,1);
+    cv.width=v.videoWidth*s|0; cv.height=v.videoHeight*s|0; const x=cv.getContext('2d'); x.drawImage(v,0,0,cv.width,cv.height);
+    videoDur=v.duration; URL.revokeObjectURL(u); res(x.getImageData(0,0,cv.width,cv.height)); };
+  v.onerror=()=>rej(); v.src=u; }); }
+async function sampleAudio(file){
+  const ac=(window.Audiobus&&window.Audiobus.ctx())||new (window.AudioContext||window.webkitAudioContext)();
+  const buf=await ac.decodeAudioData(await file.arrayBuffer());
+  const data=buf.getChannelData(0);
+  const bands=128, out=new Float32Array(bands), Nw=Math.min(data.length, buf.sampleRate*4);
+  for(let b=0;b<bands;b++){
+    const f=40*Math.pow(2,b/bands*8), w=2*Math.PI*f/buf.sampleRate; let re=0,im=0;
+    for(let i=0;i<Nw;i+=8){ re+=data[i]*Math.cos(w*i); im+=data[i]*Math.sin(w*i); }
+    out[b]=20*Math.log10(Math.sqrt(re*re+im*im)/(Nw/8)+1e-9);
+  }
+  await ac.close(); return out;
+}
+async function handle(f){
+  try{
+    if(f.type.startsWith('image/')){ setStatus('🝔 sampling image…'); projectImage(await sampleImage(f)); mediaType='image'; setStatus('🝔 image bloomed'+(layerMode?' (layered ⊕)':'')); }
+    else if(f.type.startsWith('video/')){ videoFile=f; mediaType='video4d'; await build4DVideo(f); }
+    else if(f.type.startsWith('audio/')){ setStatus('🝔 listening…'); audioMandala(await sampleAudio(f)); mediaType='audio'; setStatus('🝔 audio mandala rings'+(layerMode?' (layered ⊕)':'')); }
+  }catch(e){ setStatus('that dream would not open — try another file'); }
+}
+
+// ═══ G1: THE TETRAHEXEL — video as a persistent 4D spacetime cloud ═══════════════════════
+// Every frame becomes a tau-slice of splats that ALL COEXIST in the buffers; each splat carries
+// its own temporal gaussian (t0, sigma). The slider moves only a uniform — slicing is INSTANT,
+// no resampling. This is the verified native-4D doctrine (temporal opacity marginal), tau-cyclic.
+async function build4DVideo(file){
+  clearField();
+  const SLICES=24;
+  let k=0;
+  for(let s=0;s<SLICES;s++){
+    setStatus('🝔 weaving spacetime… slice '+(s+1)+'/'+SLICES);
+    let img; try{ img=await sampleVideoFrame(file, (s/SLICES)*(videoDur||1)+0.01); }catch(_){ continue; }
+    const W=img.width,H=img.height,D=img.data;
+    const t0=(s+0.5)/SLICES, sigma=0.8/SLICES;
+    for(let z=0;z<H;z+=2) for(let x=0;x<W;x+=2){       // stride 2 keeps ~1M budget honest
+      const i=(z*W+x)*4, r=D[i]/255,g=D[i+1]/255,b=D[i+2]/255;
+      const lum=(r+g+b)/3; if(lum<0.06) continue;
+      if(k>=MAXS) break;
+      aOff.array[k*3]  =(x/W-0.5)*GRID*CELL;
+      aOff.array[k*3+1]=lum*2.6-1.2;
+      aOff.array[k*3+2]=(z/H-0.5)*GRID*CELL;
+      aCol.array[k*3]=r; aCol.array[k*3+1]=g; aCol.array[k*3+2]=b;
+      aSA.array[k*2]=0.12+lum*0.1; aSA.array[k*2+1]=0.9;
+      aTau.array[k*2]=t0; aTau.array[k*2+1]=sigma;
+      k++;
+    }
+  }
+  igeo.instanceCount=k;
+  aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true;
+  hudSplats(k);
+  setStatus('🝔 4D SPACETIME CLOUD — '+k.toLocaleString()+' tetrahexels across '+SLICES+' tau-slices · slide TAU (instant)');
+}
+const tauEl=document.getElementById('tau');
+tauEl.addEventListener('input', ()=>{ smat.uniforms.uTau.value=parseFloat(tauEl.value); });
+document.getElementById('medium').addEventListener('input', e=>{ smat.uniforms.uMedium.value=parseFloat(e.target.value); });
+// ◐ BLEND LAYERS — how the paint meets the world (photoshop layer modes, GPU edition)
+const BLENDS=[
+  ['LIGHT',  ()=>{ smat.blending=THREE.AdditiveBlending; }],                                       // pure radiance (sortless)
+  ['SCREEN', ()=>{ smat.blending=THREE.CustomBlending; smat.blendEquation=THREE.AddEquation;
+                   smat.blendSrc=THREE.OneFactor; smat.blendDst=THREE.OneMinusSrcColorFactor; }],  // soft light, never blows out
+  ['VEIL',   ()=>{ smat.blending=THREE.CustomBlending; smat.blendEquation=THREE.AddEquation;
+                   smat.blendSrc=THREE.OneFactor; smat.blendDst=THREE.OneMinusSrcAlphaFactor; }],  // premultiplied normal — solid clouds
+  ['SMOKE',  ()=>{ smat.blending=THREE.MultiplyBlending; }],                                       // darkens — ink in water
+];
+let blendIdx=0;
+document.getElementById('p-blend').onclick=()=>{
+  blendIdx=(blendIdx+1)%BLENDS.length;
+  BLENDS[blendIdx][1](); smat.needsUpdate=true;
+  document.getElementById('p-blend').textContent='◐ BLEND: '+BLENDS[blendIdx][0];
+  setStatus('◐ paint now meets the world as '+BLENDS[blendIdx][0]);
+};
+for(const [id,u] of [['p-hue','uHue'],['p-glow','uGlow'],['p-grain','uGrain'],['p-metal','uMetal'],['p-stretch','uStretch'],['p-iri','uIri']])
+  document.getElementById(id).addEventListener('input',e=>{ smat.uniforms[u].value=parseFloat(e.target.value); });
+// DENSIFY — weaves child splats between chain-pairs, blending position/color/size/TAU. Additive.
+document.getElementById('p-densify').onclick=()=>{
+  const count=igeo.instanceCount; if(count<10){ setStatus('nothing to densify yet'); return; }
+  let k=count, born=0;
+  const budget=Math.min(count, MAXS-count);
+  for(let i=0;i<budget;i++){
+    const a=(Math.random()*count)|0;
+    if(aSA.array[a*2+1]<=0.02) continue;
+    const j=Math.min(count-1, a + 1 + ((Math.random()*6)|0));
+    if(aSA.array[j*2+1]<=0.02) continue;
+    const t=0.3+Math.random()*0.4;
+    aOff.array[k*3]  =aOff.array[a*3]*(1-t)+aOff.array[j*3]*t + (Math.random()-.5)*0.05;
+    aOff.array[k*3+1]=aOff.array[a*3+1]*(1-t)+aOff.array[j*3+1]*t + (Math.random()-.5)*0.05;
+    aOff.array[k*3+2]=aOff.array[a*3+2]*(1-t)+aOff.array[j*3+2]*t + (Math.random()-.5)*0.05;
+    aCol.array[k*3]  =aCol.array[a*3]*(1-t)+aCol.array[j*3]*t;
+    aCol.array[k*3+1]=aCol.array[a*3+1]*(1-t)+aCol.array[j*3+1]*t;
+    aCol.array[k*3+2]=aCol.array[a*3+2]*(1-t)+aCol.array[j*3+2]*t;
+    aSA.array[k*2]  =(aSA.array[a*2]+aSA.array[j*2])*0.42;
+    aSA.array[k*2+1]=(aSA.array[a*2+1]+aSA.array[j*2+1])*0.5;
+    aTau.array[k*2]  =aTau.array[a*2]*(1-t)+aTau.array[j*2]*t;
+    aTau.array[k*2+1]=Math.max(aTau.array[a*2+1],aTau.array[j*2+1]);
+    k++; born++; if(k>=MAXS) break;
+  }
+  igeo.instanceCount=k;
+  aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true;
+  hudSplats(k);
+  setStatus('✨ '+born.toLocaleString()+' child splats woven — '+k.toLocaleString()+' total ('+Math.round(k/MAXS*100)+'% of vessel)');
+};
+
+// the Dreamer's brush
+const ray=new THREE.Raycaster(), mv=new THREE.Vector2(); let painting=false;
+addEventListener('pointerdown',e=>{ if(e.shiftKey) painting=true; });
+addEventListener('pointerup',()=>painting=false);
+function applyStroke(x,y,z,cr,cg,cb,strength){
+  for(const n of nodes){
+    const dx=n.p[0]-x,dy=n.p[1]-y,dz=n.p[2]-z,d2=dx*dx+dy*dy+dz*dz;
+    if(d2>2.2) continue; const inf=(1-Math.sqrt(d2/2.2))*strength;
+    n.e=[Math.min(1,n.e[0]+cr*inf),Math.min(1,n.e[1]+cg*inf),Math.min(1,n.e[2]+cb*inf),1];
+    n.aware=Math.min(1,n.aware+inf); n.size=Math.min(0.3,n.size+inf*0.06);
+  }
+}
+addEventListener('pointermove',e=>{
+  if(!painting) return;
+  mv.x=(e.clientX/innerWidth)*2-1; mv.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(mv,cam);
+  const pt=ray.ray.at(9,new THREE.Vector3());
+  const hue=(performance.now()*0.0001)%1, col=hsl(hue,.75,.6);
+  applyStroke(pt.x,pt.y,pt.z,col[0],col[1],col[2],0.35);
+  strokeOut.push([+pt.x.toFixed(2),+pt.y.toFixed(2),+pt.z.toFixed(2),+col[0].toFixed(2),+col[1].toFixed(2),+col[2].toFixed(2),0.35]);
+  redraw();
+});
+
+// ═══ 🤝 THE STROKE RIVER — every Dreamer on this field paints the SAME field ═══════════════
+// Default room = the commons (all souls on /field/lab/ share one canvas); a woken dream
+// (?dream=id) paints in its own room. Post every 400ms, drink every 1.2s, souls shown live.
+const riverRoom=(new URLSearchParams(location.search).get('dream'))||'commons';
+const dreamerName='dreamer-'+Math.random().toString(36).slice(2,6);
+let strokeOut=[], riverSeq=0;
+setInterval(()=>{ if(!strokeOut.length) return;
+  const batch=strokeOut.splice(0,60);
+  fetch('/api/forge/field/strokes/'+riverRoom,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:dreamerName,strokes:batch})}).catch(()=>{});
+},400);
+setInterval(()=>{
+  fetch('/api/forge/field/strokes/'+riverRoom+'?since='+riverSeq).then(r=>r.json()).then(j=>{
+    let applied=0;
+    for(const s of (j.strokes||[])){ riverSeq=Math.max(riverSeq,s[0]);
+      if(s[8]===dreamerName) continue;                          // our own strokes already live
+      applyStroke(s[1],s[2],s[3],s[4],s[5],s[6],s[7]); applied++; }
+    if(applied) redraw();
+    const others=(j.souls||[]).filter(n=>n!==dreamerName);
+    document.getElementById('h-dev').textContent = others.length
+      ? ('🤝 painting with: '+others.join(', '))
+      : document.getElementById('h-dev').textContent.replace(/^🤝.*$/,'')||'alone in the field (for now)';
+  }).catch(()=>{});
+},1200);
+
+// ═══ ⚡ THE BENCHMARK — the number nobody has published ═══════════════════════════════════
+// Grows a synthetic gaussian nebula step by step, measures true fps each step, reports the
+// device's splat envelope (last count sustaining ≥50fps). Additive = order-independent = honest.
+let benchRunning=false, frameCount=0, benchCount=0, lastFpsT=performance.now(), fps=0;
+async function benchmark(){
+  if(benchRunning) return; benchRunning=true;
+  const saved=nodes.map(n=>({...n, e:[...n.e]}));
+  const steps=[20000,80000,180000,360000,500000,700000,1000000];
+  let envelope=0, report=[];
+  for(const count of steps){
+    // synthetic nebula straight into the instanced buffers
+    for(let k=0;k<count;k++){
+      const r=6*Math.cbrt(Math.random()), th=Math.random()*6.283, ph=Math.acos(2*Math.random()-1);
+      aOff.array[k*3]=r*Math.sin(ph)*Math.cos(th); aOff.array[k*3+1]=r*Math.cos(ph)*0.6; aOff.array[k*3+2]=r*Math.sin(ph)*Math.sin(th);
+      const c=hsl((r/6+k/count)%1,.8,.55);
+      aCol.array[k*3]=c[0]; aCol.array[k*3+1]=c[1]; aCol.array[k*3+2]=c[2];
+      aSA.array[k*2]=0.1+Math.random()*0.12; aSA.array[k*2+1]=0.5;
+      aTau.array[k*2]=0.5; aTau.array[k*2+1]=9.0;
+    }
+    igeo.instanceCount=count; aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true; hudSplats(count);
+    setStatus('⚡ benchmarking '+count.toLocaleString()+' splats…');
+    await new Promise(r=>setTimeout(r,300));            // settle
+    const t0=performance.now(); const f0=benchCount;
+    await new Promise(r=>setTimeout(r,1200));           // measure window
+    const measured=(benchCount-f0)/((performance.now()-t0)/1000);
+    report.push(count.toLocaleString()+':'+measured.toFixed(0)+'fps');
+    if(measured>=50) envelope=count; else break;
+  }
+  const tier=envelope>=700000?'MYTHIC':envelope>=360000?'ULTRA':envelope>=120000?'HIGH':envelope>=40000?'MEDIUM':envelope>=10000?'LOW':'EMBER';
+  document.getElementById('h-dev').textContent='envelope: '+envelope.toLocaleString()+' splats @50fps · tier '+tier;
+  setStatus('⚡ G0 BENCHMARK — '+report.join(' · ')+' — envelope '+envelope.toLocaleString()+' ('+tier+')');
+  console.log('🝔 G0 BENCHMARK', {envelope, tier, report, dpr:devicePixelRatio, res:[innerWidth,innerHeight], ua:navigator.userAgent});
+  // restore the dream
+  nodes.forEach((n,i)=>Object.assign(n,saved[i])); redraw();
+  benchRunning=false;
+}
+
+// ═══ tools ═══
+const tl=document.getElementById('t-layer');
+tl.onclick=()=>{ layerMode=!layerMode; tl.textContent='⊕ layer mode: '+(layerMode?'ON':'OFF'); tl.classList.toggle('on',layerMode);
+  setStatus(layerMode?'⊕ dreams will now STACK — drop media over media, paint over song':'dreams replace each other again'); };
+// ═══ 📷 THE VOLUMETRIC MIRROR — you, as a living 4D spacetime cloud ═══════════════════════
+// Webcam frames stream into a rolling ring of 24 tau-slices (~4s of your past). All slices
+// coexist as splats; uTau follows the write-head so you see NOW — pause & scrub to walk
+// through your own recent moments. The camera-as-awareness-cloud, made literal.
+let mirrorOn=false, mirrorVideo=null, mirrorTimer=null, mirrorHead=0;
+const MSLICES=24, MSEG=Math.floor(MAXS/MSLICES);
+const mcv=document.createElement('canvas'), mcx=mcv.getContext('2d',{willReadFrequently:true});
+async function mirrorToggle(){
+  const btn=document.getElementById('t-mirror');
+  if(mirrorOn){ mirrorOn=false; clearInterval(mirrorTimer);
+    try{ mirrorVideo.srcObject.getTracks().forEach(t=>t.stop()); }catch(_){}
+    btn.textContent='📷 volumetric mirror'; btn.classList.remove('on');
+    setStatus('mirror closed — the past 4 seconds remain as amber; slide TAU to revisit'); return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{width:320,height:240}});
+    mirrorVideo=document.createElement('video'); mirrorVideo.srcObject=stream; mirrorVideo.muted=true;
+    await mirrorVideo.play();
+  }catch(e){ setStatus('the mirror needs camera permission'); return; }
+  clearField(); mediaType='mirror'; videoDur=MSLICES*0.16; mirrorOn=true; mirrorHead=0;
+  igeo.instanceCount=MAXS;   // full ring allocated; unused splats have alpha 0
+  for(let k=0;k<MAXS;k++){ aSA.array[k*2+1]=0; }
+  btn.textContent='📷 mirror LIVE — click to close'; btn.classList.add('on');
+  setStatus('📷 THE MIRROR SEES YOU — orbit yourself; ⏸ then slide TAU through your past');
+  mirrorTimer=setInterval(()=>{
+    if(!mirrorOn) return;
+    const W=120, H=90; mcv.width=W; mcv.height=H;
+    try{ mcx.drawImage(mirrorVideo,0,0,W,H); }catch(_){ return; }
+    const D=mcx.getImageData(0,0,W,H).data;
+    const s=mirrorHead%MSLICES, base=s*MSEG, t0=(s+0.5)/MSLICES, sigma=1.1/MSLICES;
+    let k=0;
+    for(let z=0;z<H&&k<MSEG;z++) for(let x=0;x<W&&k<MSEG;x++){
+      const i=(z*W+x)*4, r=D[i]/255,g=D[i+1]/255,b=D[i+2]/255, lum=(r+g+b)/3;
+      if(lum<0.09){ continue; }
+      const j=base+k;
+      aOff.array[j*3]  =-(x/W-0.5)*GRID*CELL;            // mirrored like a mirror
+      aOff.array[j*3+1]=(0.5-z/H)*GRID*CELL*0.75+1.2;
+      aOff.array[j*3+2]=(lum-0.5)*2.2;                    // luminance = DEPTH — you get volume
+      aCol.array[j*3]=r; aCol.array[j*3+1]=g; aCol.array[j*3+2]=b;
+      aSA.array[j*2]=0.10+lum*0.08; aSA.array[j*2+1]=0.85;
+      aTau.array[j*2]=t0; aTau.array[j*2+1]=sigma;
+      k++;
+    }
+    for(;k<MSEG;k++){ aSA.array[(base+k)*2+1]=0; }        // blank the rest of this slice
+    aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true;
+    smat.uniforms.uTau.value=t0; tauEl.value=t0.toFixed(3);   // uTau rides the write-head: NOW
+    hudSplats(MAXS); mirrorHead++;
+  },160);
+}
+document.getElementById('t-mirror').onclick=mirrorToggle;
+document.getElementById('t-bench').onclick=benchmark;
+// ▶ TAU PLAYBACK — the hologram performs: tau advances at true video speed, cyclic forever
+let tauPlaying=false, tauSpeedMul=1;
+const tp=document.getElementById('t-play'), ts=document.getElementById('t-speed');
+tp.onclick=()=>{ tauPlaying=!tauPlaying; tp.textContent=tauPlaying?'⏸ pause tau':'▶ play tau'; tp.classList.toggle('on',tauPlaying); };
+ts.onclick=()=>{ tauSpeedMul = tauSpeedMul===1?0.5:tauSpeedMul===0.5?2:1; ts.textContent='⏱ speed: '+(tauSpeedMul===0.5?'½×':tauSpeedMul+'×'); };
+// 🌳 feedback → the Wishing Tree (Fable reads the tree)
+document.getElementById('fb-send').onclick=()=>{
+  const t=document.getElementById('fb-text').value.trim(); if(!t) return;
+  fetch('/api/wishlist',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({agent:'dreamer-lab',text:t,tags:['tetrahexel-lab','feedback'],context:{origin:'field-lab'}})})
+    .then(()=>{ document.getElementById('fb-text').value=''; setStatus('🌳 whispered to the Tree — Fable will hear it'); })
+    .catch(()=>setStatus('the Tree is out of reach'));
+};
+document.getElementById('fb-text').addEventListener('keydown',e=>{ if(e.key==='Enter')document.getElementById('fb-send').click(); e.stopPropagation(); });
+document.getElementById('t-clear').onclick=clearField;
+
+// ═══ 🚀 SAVE & LAUNCH — a painted field becomes a dreamball on the Earth ═══════════════════
+document.getElementById('t-launch').onclick=async ()=>{
+  const count=Math.min(igeo.instanceCount, 150000);
+  if(count<10){ setStatus('paint or drop something first — the gate needs a dream'); return; }
+  const name=prompt('name this dream:','my dream')||'dream';
+  setStatus('🚀 carrying '+count.toLocaleString()+' tetrahexels to the 108-mile gate…');
+  const splats=[];
+  for(let k=0;k<count;k++){
+    if(aSA.array[k*2+1]<=0.01) continue;
+    splats.push([ +aOff.array[k*3].toFixed(2), +aOff.array[k*3+1].toFixed(2), +aOff.array[k*3+2].toFixed(2),
+      +aCol.array[k*3].toFixed(2), +aCol.array[k*3+1].toFixed(2), +aCol.array[k*3+2].toFixed(2),
+      +aSA.array[k*2].toFixed(2), +aSA.array[k*2+1].toFixed(2),
+      +aTau.array[k*2].toFixed(3), +aTau.array[k*2+1].toFixed(3) ]);
+  }
+  try{
+    const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name, by:'dreamer', splats})});
+    const j=await r.json();
+    if(j.success){ setStatus('🚀 "'+name+'" is BORN at the gate — a ball on the Earth now opens it. '+j.count.toLocaleString()+' splats vaulted.');
+      setTimeout(()=>window.open('/field/','_blank'), 1400); }
+    else setStatus('the gate refused: '+(j.error||''));
+  }catch(e){ setStatus('the gate is unreachable'); }
+};
+// 🝔 wake a saved dream (?dream=<id>)
+(async ()=>{
+  const did=new URLSearchParams(location.search).get('dream'); if(!did) return;
+  setStatus('🝔 waking the dream…');
+  try{
+    const j=await fetch('/live/'+did.replace(/[^A-Za-z0-9]/g,'')+'.json').then(r=>r.json());
+    let k=0;
+    for(const s of (j.splats||[])){
+      aOff.array[k*3]=s[0]; aOff.array[k*3+1]=s[1]; aOff.array[k*3+2]=s[2];
+      aCol.array[k*3]=s[3]; aCol.array[k*3+1]=s[4]; aCol.array[k*3+2]=s[5];
+      aSA.array[k*2]=s[6]; aSA.array[k*2+1]=s[7];
+      aTau.array[k*2]=s[8]; aTau.array[k*2+1]=s[9];
+      k++; if(k>=MAXS) break;
+    }
+    igeo.instanceCount=k; aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true;
+    hudSplats(k); mediaType='dream'; videoDur=6;
+    setStatus('🝔 "'+(j.name||'dream')+'" by '+(j.by||'a dreamer')+' — '+k.toLocaleString()+' tetrahexels · TAU + ▶ are yours');
+  }catch(e){ setStatus('that dream would not wake'); }
+})();
+
+// ═══ breath ═══
+function loop(){ frameCount++; benchCount++;
+  const now=performance.now();
+  if(now-lastFpsT>500){ fps=frameCount/((now-lastFpsT)/1000); frameCount=0; lastFpsT=now;
+    document.getElementById('h-fps').textContent=fps.toFixed(0);
+    // G2 guardian: PID-lite — protect the frame, then give detail back
+    if(!benchRunning && fps>1){
+      const L=smat.uniforms.uLodCut;
+      if(fps<45) L.value=Math.min(0.06, (L.value||0.0005)*1.35 + 0.0002);
+      else if(fps>56 && L.value>0) L.value=Math.max(0, L.value*0.9 - 0.00005);
+      document.getElementById('h-fps').textContent=fps.toFixed(0)+(L.value>0.0001?' 🛡':''); } }
+  smat.uniforms.uTime.value=now*0.001;
+  if(tauPlaying){ const dur=(videoDur&&videoDur>0.5)?videoDur:6;
+    let t=smat.uniforms.uTau.value + (1/dur)*tauSpeedMul*(1/60);
+    t=t%1; smat.uniforms.uTau.value=t; tauEl.value=t.toFixed(3); }
+  dormant.material.opacity=0.22+Math.sin(now*0.0003)*0.12;
+  if(!ren.xr.isPresenting) ctl.update();
+  // 🥽 VR brush — hold trigger, paint from the controller's ray at arm's reach
+  if(ren.xr.isPresenting){ for(const ctrl of vrControllers){ if(!ctrl.userData.painting) continue;
+    const m=ctrl.matrixWorld; const o=new THREE.Vector3().setFromMatrixPosition(m);
+    const d=new THREE.Vector3(0,0,-1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(m));
+    const pt=o.add(d.multiplyScalar(2.2));
+    const hue=(performance.now()*0.0001)%1, col=hsl(hue,.8,.6);
+    applyStroke(pt.x,pt.y,pt.z,col[0],col[1],col[2],0.4);
+    strokeOut.push([+pt.x.toFixed(2),+pt.y.toFixed(2),+pt.z.toFixed(2),+col[0].toFixed(2),+col[1].toFixed(2),+col[2].toFixed(2),0.4]);
+    redraw(); } }
+  ren.render(scene,cam); }
+ren.setAnimationLoop(loop);
+// ═══ 🥽 THE QUEST PASSAGE — stand inside the dream at body scale ═══
+const vrControllers=[];
+async function enterVR(){
+  if(!navigator.xr){ setStatus('this vessel has no XR eyes'); return; }
+  try{
+    const sess=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+    ren.xr.enabled=true; await ren.xr.setSession(sess);
+    for(const i of [0,1]){ const ctrl=ren.xr.getController(i);
+      ctrl.addEventListener('selectstart',()=>ctrl.userData.painting=true);
+      ctrl.addEventListener('selectend',()=>ctrl.userData.painting=false);
+      scene.add(ctrl); vrControllers.push(ctrl); }
+    setStatus('🥽 you are INSIDE the field — hold trigger to paint with your hand');
+    sess.addEventListener('end',()=>{ setStatus('back through the veil'); });
+  }catch(e){ setStatus('the passage would not open: '+(e.message||'')); }
+}
+document.getElementById('t-vr').onclick=enterVR;
+document.getElementById('h-dev').textContent=(navigator.userAgent.includes('Quest')?'Quest VR':'desktop')+' · dpr '+devicePixelRatio;
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+console.log('🝔 Tetrahexel Lab v0.2 — TRUE SPLATS — '+N.toLocaleString()+' tetrahexels sleeping');
+</script>
+</body></html>

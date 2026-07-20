@@ -3,12 +3,13 @@
  * Offline = a graceful message, never an old editor (the SW-staleness trap is the nginx
  * split-brain class of bug — we refuse it by design). */
 const IMMUTABLE = /^\/(vendor\/three168\/|forge\/icon-)/;
-const CACHE = 'forge-v1';
+const CACHE = 'forge-v3';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;                    // never touch cross-origin
+  if (e.request.method !== 'GET') return;                              // Cache API only supports GET (HEAD/POST would throw on put)
   if (IMMUTABLE.test(url.pathname)) {
     e.respondWith(caches.open(CACHE).then(async (c) => {
       const hit = await c.match(e.request); if (hit) return hit;

@@ -20,7 +20,7 @@
   }
 
   // ── audio/visual pulses ──
-  function beep(hz){ try { var a = new (window.AudioContext||window.webkitAudioContext)(); var o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz||660; o.type='sine'; o.connect(g); g.connect(a.destination); g.gain.value = 0.06; o.start(); setTimeout(function(){ try { o.stop(); a.close&&a.close(); } catch(e){} }, 120); } catch(e){} }
+  function beep(hz){ try { var a = (window.Audiobus&&window.Audiobus.ctx())||new (window.AudioContext||window.webkitAudioContext)(); var o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz||660; o.type='sine'; o.connect(g); g.connect(a.destination); g.gain.value = 0.06; o.start(); setTimeout(function(){ try { o.stop(); a.close&&a.close(); } catch(e){} }, 120); } catch(e){} }
   function flashTab(strong){
     var t = document.querySelector('#wt-tabs .tab[data-id="bridge"]');
     if (t){ t.style.transition = 'box-shadow .12s, transform .12s'; t.style.boxShadow = strong ? '0 0 18px 4px #ffd86a' : '0 0 11px 2px #6fd8ff'; t.style.transform = 'scale(1.08)';

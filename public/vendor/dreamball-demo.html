@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DreamBall · load + decode</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+         background: #0b0e14; color: #cdd6f4; padding: 2rem; }
+  h1 { font-size: 1.1rem; font-weight: 600; color: #f5c2e7; margin: 0 0 .25rem; }
+  .sub { color: #6c7086; margin: 0 0 1.5rem; }
+  .card { background: #11151f; border: 1px solid #1e2330; border-radius: 10px;
+          padding: 1rem 1.25rem; margin: 0 0 1rem; max-width: 880px; }
+  .row { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .kv { margin: .15rem 0; } .kv b { color: #89b4fa; }
+  .pill { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; }
+  .ok { background: #1e3a2a; color: #a6e3a1; } .bad { background: #3a1e22; color: #f38ba8; }
+  .muted { color: #6c7086; }
+  pre { background: #0b0e14; border: 1px solid #1e2330; border-radius: 8px;
+        padding: 1rem; overflow: auto; max-height: 46vh; max-width: 880px; }
+  input[type=file] { color: #cdd6f4; }
+  a { color: #89b4fa; }
+</style>
+</head>
+<body>
+  <h1>DreamBall — load &amp; decode</h1>
+  <p class="sub">vanilla <code>dreamball.wasm</code> (ball/1, 0.1.0) in the browser · one host import: <code>crypto.getRandomValues</code></p>
+
+  <div class="card">
+    <div class="row" style="justify-content: space-between; align-items: center;">
+      <div id="summary" class="muted">loading <code>/vendor/sample.ball</code>…</div>
+      <label>load another: <input id="file" type="file" accept=".ball" /></label>
+    </div>
+  </div>
+
+  <pre id="out" class="muted">decoding…</pre>
+
+  <script src="/vendor/dreamball-loader.js"></script>
+  <script>
+    var summary = document.getElementById('summary');
+    var out = document.getElementById('out');
+
+    function esc(s){ return String(s).replace(/[&<>]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]; }); }
+
+    async function decode(bytes, label) {
+      summary.innerHTML = 'decoding ' + esc(label) + '… (' + bytes.length + ' bytes)';
+      out.className = 'muted'; out.textContent = 'decoding…';
+      try {
+        var ball = await DreamBall.parseBall(bytes);
+        var v = await DreamBall.verifyBall(bytes);   // optional — included to show it works
+        var vpill = v.ok
+          ? '<span class="pill ok">signatures ok' + (v.hadEd25519 ? '' : ' (unsigned)') + '</span>'
+          : '<span class="pill bad">verify failed: ' + esc(v.reason || v.code) + '</span>';
+        // surface __cborTag passthrough (nested slots not yet typed-decoded)
+        var nested = Object.keys(ball).filter(function(k){
+          var x = ball[k]; return x && typeof x === 'object' && (x.__cborTag !== undefined ||
+            (Array.isArray(x) && x.some(function(e){ return e && e.__cborTag !== undefined; }))); });
+        summary.innerHTML =
+          '<div class="kv"><b>type</b> ' + esc(ball.type) + '</div>' +
+          '<div class="kv"><b>name</b> ' + esc(ball.name || '—') + ' &nbsp; <b>stage</b> ' + esc(ball.stage || '—') + '</div>' +
+          '<div class="kv"><b>identity</b> ' + esc(ball.identity || '—') + '</div>' +
+          '<div class="kv">' + vpill +
+            (nested.length ? ' <span class="pill" style="background:#2a2440;color:#cba6f7">opaque slots: ' + esc(nested.join(', ')) + '</span>' : '') +
+          '</div>';
+        out.className = ''; out.textContent = JSON.stringify(ball, null, 2);
+      } catch (e) {
+        summary.innerHTML = '<span class="pill bad">error</span> ' + esc(e.message);
+        out.className = 'muted'; out.textContent = String(e && e.stack || e);
+      }
+    }
+
+    // auto-load the bundled sample
+    DreamBall.fetchBall('/vendor/sample.ball')
+      .then(function (b) { return decode(b, '/vendor/sample.ball'); })
+      .catch(function (e) { summary.innerHTML = '<span class="pill bad">no sample</span> ' + esc(e.message); out.textContent=''; });
+
+    // drag in any .ball
+    document.getElementById('file').addEventListener('change', function (ev) {
+      var f = ev.target.files[0]; if (!f) return;
+      f.arrayBuffer().then(function (buf) { return decode(new Uint8Array(buf), f.name); });
+    });
+  </script>
+</body>
+</html>

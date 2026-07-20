@@ -11,7 +11,7 @@
 
   function playChime(notes, durations) {
     try {
-      if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!_audioCtx) _audioCtx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)();
       var ctx = _audioCtx;
       var t = ctx.currentTime;
       notes.forEach(function(freq, i) {

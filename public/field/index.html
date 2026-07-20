@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🌍 THE DREAMFIELD — the sky commons</title>
+<style>
+  *{margin:0;box-sizing:border-box} body{background:#000;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5}
+  #hud{position:fixed;top:14px;left:16px;z-index:5;pointer-events:none}
+  #hud b{color:#58e6ff;letter-spacing:.12em;font-size:14px} #hud div{color:#3a6a7a;font-size:10px;margin-top:3px}
+  #stats{position:fixed;bottom:12px;left:16px;z-index:5;color:#3a6a7a;font-size:10px;line-height:1.7;pointer-events:none}
+  #stats b{color:#58e6ff} #stats .g{color:#ffd77e}
+  #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px;pointer-events:none}
+  a{color:#58e6ff}
+</style></head><body>
+<div id="hud"><b>⟨ 🌍 THE DREAMFIELD ⟩</b><div>the sky commons · every soul a pillar of light · dreamballs enter at the 108-mile gate</div></div>
+<div id="stats">loading the blue marble…</div>
+<div id="gal" style="position:fixed;top:60px;right:16px;z-index:6;width:230px;max-height:60vh;overflow:auto;display:none;background:rgba(0,0,20,.85);border:1px solid #58e6ff44;border-radius:12px;padding:12px;backdrop-filter:blur(8px)">
+<b style="color:#58e6ff;letter-spacing:.1em;font-size:11px">📚 THE DREAM SHELF</b><div id="gal-list" style="margin-top:8px;font-size:10px;line-height:2"></div></div>
+<div id="gal-btn" style="position:fixed;top:16px;right:16px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8">📚 dreams</div>
+<div id="attrib">imagery: NASA GIBS · geo: ip-api (city-blurred) · proofs not tracks</div>
+<script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const R = 100;                                  // earth radius in scene units (1 unit ≈ 63.7 km)
+const MILE108 = R * (1 + 173.8/6371);           // 108 miles ≈ 173.8 km above the surface
+const scene = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 20000);
+cam.position.set(0, R*1.2, R*2.6);
+const ren = new THREE.WebGLRenderer({ antialias:true });
+ren.setSize(innerWidth, innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(ren.domElement);
+const ctl = new OrbitControls(cam, ren.domElement);
+ctl.enableDamping = true; ctl.minDistance = R*1.05; ctl.maxDistance = R*14;
+
+// ✨ the star sea
+{ const n=4000, pos=new Float32Array(n*3);
+  for(let i=0;i<n;i++){ const v=new THREE.Vector3().randomDirection().multiplyScalar(6000+Math.random()*6000);
+    pos.set([v.x,v.y,v.z], i*3); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0x9fc9ff,size:1.6,sizeAttenuation:false,transparent:true,opacity:.8}))); }
+
+// 🌍 the blue marble — skin streamed from our own World-Tree cache of NASA GIBS
+const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 96),
+  new THREE.MeshStandardMaterial({ color:0x223344, roughness:.9 }));
+scene.add(earth);
+new THREE.TextureLoader().load('/api/forge/field/earth.jpg', t=>{
+  t.colorSpace = THREE.SRGBColorSpace; earth.material.map = t; earth.material.color.set(0xffffff);
+  earth.material.needsUpdate = true; note('earthSkin','NASA GIBS ✓');
+});
+
+// 🌫 atmosphere breath
+const atmo = new THREE.Mesh(new THREE.SphereGeometry(R*1.03, 64, 64),
+  new THREE.ShaderMaterial({ transparent:true, side:THREE.BackSide, depthWrite:false,
+    vertexShader:'varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'varying vec3 vN; void main(){ float a=pow(1.0-abs(vN.z),2.5); gl_FragColor=vec4(0.35,0.65,1.0,a*0.55); }' }));
+scene.add(atmo);
+
+scene.add(new THREE.AmbientLight(0x404860, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(500,120,300); scene.add(sun);
+
+// lat/lon → scene position
+function ll(lat, lon, r){ const la=lat*Math.PI/180, lo=-lon*Math.PI/180;
+  return new THREE.Vector3(r*Math.cos(la)*Math.cos(lo), r*Math.sin(la), r*Math.cos(la)*Math.sin(lo)); }
+
+// 🌟 THE 108-MILE GATE — golden ring above the North Pole where dreamballs are born into the field
+const gate = new THREE.Group();
+{ const ring = new THREE.Mesh(new THREE.TorusGeometry(R*0.09, R*0.006, 12, 60),
+    new THREE.MeshBasicMaterial({ color:0xffd77e, transparent:true, opacity:.9, blending:THREE.AdditiveBlending }));
+  ring.rotation.x = Math.PI/2; gate.add(ring);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(R*0.012, R*0.03, R*0.5, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color:0xffd77e, transparent:true, opacity:.16, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
+  beam.position.y = -R*0.22; gate.add(beam);
+  gate.position.copy(ll(90, 0, MILE108));
+  scene.add(gate); }
+
+// 🚀 dreamballs launched into the field (registry-fed later; XELA pinned as the first vessel)
+const balls = new THREE.Group(); scene.add(balls);
+function addBall(lat, lon, altKm, color, name){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(R*0.014, 20, 20),
+    new THREE.MeshBasicMaterial({ color, transparent:true, opacity:.95 }));
+  m.position.copy(ll(lat, lon, R*(1+altKm/6371))); m.userData.name = name; balls.add(m);
+  return m; }
+let xela = null;
+// the registry of LAUNCHED dreamballs — every one a door; click it and you enter its world
+fetch('/api/forge/field/balls').then(r=>r.json()).then(j=>{
+  (j.balls||[]).forEach((b,i)=>{
+    const hue = (i*137.5)%360;
+    const col = new THREE.Color().setHSL(hue/360, .7, .65);
+    const hasHome = (typeof b.lat==='number' && typeof b.lon==='number');
+    const m = addBall(hasHome?b.lat:90, hasHome?b.lon:0, b.altKm||173.8, col, b.name);
+    m.userData.sceneId = b.sceneId; m.userData.dreamId = b.dreamId||null; m.userData.orbitGate = !hasHome;
+    if(/xela/i.test(b.name||'')) xela = m;
+    // a soft halo so newborn worlds read as ALIVE
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(R*0.022, 16, 16),
+      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.18, blending:THREE.AdditiveBlending, depthWrite:false }));
+    m.add(halo);
+  });
+  note('worlds', (j.balls||[]).length);
+  const gl=document.getElementById('gal-list');
+  gl.innerHTML=(j.balls||[]).slice().reverse().map(b=>{
+    const href=b.dreamId?('/field/lab/?dream='+b.dreamId):(b.sceneId?('/forge/?scene='+b.sceneId):'#');
+    const kind=b.dreamId?'🝔':'⚒️';
+    return '<a href="'+href+'" style="display:block;color:#bfe9f5;text-decoration:none">'+kind+' <b style="color:#d2a8ff">'+(b.name||'dream')+'</b> <span style="color:#3a6a7a">· '+(b.by||'?')+'</span></a>';
+  }).join('')||'<span style="color:#3a6a7a">no dreams launched yet</span>';
+}).catch(()=>{});
+document.getElementById('gal-btn').onclick=()=>{ const g=document.getElementById('gal'); g.style.display=g.style.display==='none'?'block':'none'; };
+// click a dreamball → walk into its world
+const ray = new THREE.Raycaster(); const mv = new THREE.Vector2();
+addEventListener('pointerdown', e=>{ window.__pd={x:e.clientX,y:e.clientY}; });
+addEventListener('pointerup', e=>{
+  const d=window.__pd; if(!d || Math.hypot(e.clientX-d.x, e.clientY-d.y)>6) return;
+  mv.x=(e.clientX/innerWidth)*2-1; mv.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(mv, cam);
+  const hits = ray.intersectObjects(balls.children, true);
+  for(const h of hits){ let o=h.object; while(o && !(o.userData.sceneId||o.userData.dreamId)) o=o.parent;
+    if(o && o.userData.dreamId){ document.getElementById('stats').innerHTML='<b>🝔 waking '+(o.userData.name||'dream')+'…</b>';
+      location.href='/field/lab/?dream='+o.userData.dreamId; return; }
+    if(o && o.userData.sceneId){ document.getElementById('stats').innerHTML='<b>⚒ entering '+(o.userData.name||'world')+'…</b>';
+      location.href='/forge/?scene='+o.userData.sceneId; return; } }
+  // a hearth, touched — the field speaks the place
+  const hh = ray.intersectObjects(hearths.children, true);
+  for(const h of hh){ const p=h.object.userData.place; if(!p) continue;
+    const pos=p.address.pose.position;
+    document.getElementById('stats').innerHTML='<b>🜨 '+p.id+'</b> ('+pos.lat.toFixed(3)+', '+pos.lon.toFixed(3)+')'
+      +(p.note?(' — '+String(p.note).replace(/[<>&]/g,'').slice(0,90)):'')
+      +(p.drop&&p.drop.sealed?' &nbsp;<span class="g">🎁 a sealed drop waits — go there</span>':'');
+    return; }
+});
+
+// 🔵 PRESENCE PILLARS — every soul who has touched the field, a blue column from city to sky
+const pillars = new THREE.Group(); scene.add(pillars);
+function addPillar(p){
+  const base = ll(p.lat, p.lon, R);
+  const top  = ll(p.lat, p.lon, R*1.22);
+  const dir = top.clone().sub(base);
+  const geo = new THREE.CylinderGeometry(R*0.0035, R*0.0018, dir.length(), 8, 1, true);
+  const mat = new THREE.MeshBasicMaterial({ color:0x3d9fff, transparent:true, opacity:.5, depthWrite:false, blending:THREE.AdditiveBlending });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.copy(base.clone().add(top).multiplyScalar(0.5));
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.clone().normalize());
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(R*0.006, 10, 10),
+    new THREE.MeshBasicMaterial({ color:0x8fd0ff, transparent:true, opacity:.9, blending:THREE.AdditiveBlending }));
+  tip.position.copy(top);
+  pillars.add(m); pillars.add(tip);
+}
+const S={};
+function note(k,v){ S[k]=v; document.getElementById('stats').innerHTML =
+  '<b>earth skin</b> '+(S.earthSkin||'…')+' &nbsp; <b>souls</b> '+(S.souls??'…')+' &nbsp; <b>worlds</b> '+(S.worlds??'…')+' &nbsp; <b>hearths</b> '+(S.hearths??'…')
+  +' &nbsp; <b>gate</b> <span class="g">108 mi above the pole ◉</span> &nbsp; <b>you</b> '+(S.you||'locating…'); }
+note();
+
+// 🜨 THE REGISTRY OF PLACES — every earth-anchored dreamfield place stands as a golden
+// hearth on the true Earth (the pole is the gate itself — the World-Tree already burns there).
+// Dead-drops glint rose above their fires; pilgrimage roads arc gold between stations.
+const hearths = new THREE.Group(); scene.add(hearths);
+fetch('/api/dreamfield/places').then(r=>r.json()).then(j=>{
+  const ps = Object.values(j.places||{}).filter(p=>p.address&&p.address.anchor==='earth'&&p.address.pose&&p.address.pose.position&&typeof p.address.pose.position.lat==='number');
+  const at = {};
+  ps.forEach(p=>{ at[p.id]=p.address.pose.position; });
+  let shown = 0;
+  ps.forEach(p=>{
+    const pos = p.address.pose.position;
+    if (pos.lat > 89) return;   // the pole belongs to the gate
+    shown++;
+    const base = ll(pos.lat, pos.lon, R), top = ll(pos.lat, pos.lon, R*1.14);
+    const dir = top.clone().sub(base);
+    const col = p.id==='breads-house' ? 0xffb56a : 0xffe9b0;   // the dreamer's hearth burns warmest
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(R*0.005, R*0.0025, dir.length(), 8, 1, true),
+      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.8, depthWrite:false, blending:THREE.AdditiveBlending }));
+    m.position.copy(base.clone().add(top).multiplyScalar(0.5));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir.clone().normalize());
+    m.userData.place = p; hearths.add(m);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(R*0.0095, 10, 10),
+      new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:.95, blending:THREE.AdditiveBlending }));
+    tip.position.copy(top); tip.userData.place = p; hearths.add(tip);
+    if (p.drop && p.drop.sealed) {
+      const glint = new THREE.Mesh(new THREE.OctahedronGeometry(R*0.006, 0),
+        new THREE.MeshBasicMaterial({ color:0xff8ab0, transparent:true, opacity:.95, blending:THREE.AdditiveBlending }));
+      glint.position.copy(ll(pos.lat, pos.lon, R*1.165)); glint.userData.place = p; hearths.add(glint);
+    }
+  });
+  // 🛤 the roads — a great-circle arc of gold from each fire to its named next
+  ps.forEach(p=>{
+    const nx = p.drop && p.drop.next && at[p.drop.next];
+    if (!nx) return;
+    const a0 = ll(p.address.pose.position.lat, p.address.pose.position.lon, R*1.02).normalize();
+    const b0 = ll(nx.lat, nx.lon, R*1.02).normalize();
+    const pts = [];
+    for (let i=0;i<=24;i++){ const v=a0.clone().lerp(b0, i/24).normalize().multiplyScalar(R*1.02 + Math.sin(Math.PI*i/24)*R*0.01); pts.push(v); }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const road = new THREE.Line(geo, new THREE.LineBasicMaterial({ color:0xffd77e, transparent:true, opacity:.7 }));
+    hearths.add(road);
+  });
+  note('hearths', shown);
+}).catch(()=>{});
+
+
+// touch the field, then light every pillar
+fetch('/api/forge/field/ping', { method:'POST', headers:{'Content-Type':'application/json'},
+  body: JSON.stringify({ name:'wanderer' }) }).then(r=>r.json()).then(j=>{
+    if(j&&j.success) note('you', j.city+' ('+j.lat.toFixed(1)+', '+j.lon.toFixed(1)+')');
+    else note('you','veiled');
+    return fetch('/api/forge/field/pins').then(r=>r.json());
+  }).then(j=>{ const pins=(j&&j.pins)||[]; pins.forEach(addPillar); note('souls', pins.length); })
+  .catch(()=>note('you','offline'));
+
+let t0=Date.now();
+function loop(){ requestAnimationFrame(loop);
+  const t=(Date.now()-t0)/1000;
+  earth.rotation.y = t*0.004;                          // the slow true turning
+  pillars.rotation.y = earth.rotation.y;               // pillars ride the ground
+  hearths.rotation.y = earth.rotation.y;               // hearths and roads ride it too
+  gate.children[0].rotation.z = t*0.4;                 // the gate spins its gold
+  if(xela) xela.position.copy(ll(84+5*Math.sin(t*0.07), (t*2.4)%360, MILE108));   // she circles her gate, waiting
+  ctl.update(); ren.render(scene, cam); }
+loop();
+addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); });
+</script>
+</body></html>

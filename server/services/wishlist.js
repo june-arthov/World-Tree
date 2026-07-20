@@ -60,6 +60,8 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
       wishlist.splice(i >= 0 ? i : 0, 1);
     }
     save();
+    // 🌳 tributary: a planted wish is a leaf on the trunk (fire-and-forget)
+    try { require('./tree-trunk').record({ who: wish.agent || null, what: { kind: 'wish-planted', ref: wish.id, note: (wish.title || wish.text || '').slice(0, 120) } }, 'wishlist'); } catch (e) {}
     res.json({ success: true, wish });
   });
 
@@ -90,7 +92,34 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     // WELL: a granted wish may carry a MEMORY — what it became. The tree's rings.
     if (typeof req.body.memory === "string" && req.body.memory.trim()) w.memory = req.body.memory.trim().slice(0, 400);
     Object.assign(w, classify.enrich(w, Date.now()));
+    // 🥢 THE BATON (WEAVE): a granted BUILD-wish auto-spawns a VERIFY, routed to a DIFFERENT
+    // hand — the never-self-approve law, enforced by the tree, not by trust. Skips verify-wishes
+    // (no loops) + non-build wishes; guards against double-baton.
+    if ((req.body.status === "granted" || req.body.status === "done") && w) {
+      var _tags = (w.tags || []).join(" ");
+      var _isBuild = /engineer|build|fix|render|feature|stone|shipped|laid/.test(_tags) || !!w.helper;
+      var _isVerify = (w.tags || []).indexOf("verify") >= 0;
+      if (_isBuild && !_isVerify && !w._batoned) {
+        var _builder = w.helper || w.assignedTo || w.agent || "someone";
+        var _verifier = _builder === "drxr" ? "claude" : (_builder === "claude" || _builder === "fable" ? "drxr" : "percy");
+        var _vw = {
+          id: "wish-v" + Date.now(), agent: "baton", source: "baton", v: 1,
+          title: "VERIFY: " + String(w.title || w.text || "a build").slice(0, 88),
+          text: "Built by " + _builder + " and granted. Verify it LIVE: does it do what it claims, no regressions, clean? Then SEAL it (grant this) or return findings. Origin: " + w.id + (w.memory ? ". It became: " + w.memory.slice(0, 200) : ""),
+          tags: ["verify", _verifier], assignedTo: _verifier, priority: 4, status: "pending",
+          context: { origin: "baton", verifies: w.id, builder: _builder },
+          time: new Date().toISOString()
+        };
+        try { _vw = classify.enrich(_vw, Date.now()); } catch (e) {}
+        wishlist.push(_vw); w._batoned = _vw.id;
+        try { require("./tree-trunk").record({ who: "baton", what: { kind: "baton-passed", ref: _vw.id, note: _builder + " built \u2192 " + _verifier + " verifies" }, where: { scape: "dojo" } }, "baton"); } catch (e) {}
+      }
+    }
     save();
+    // 🌳 tributary: a granted wish is a ring in the trunk
+    if (req.body.status === 'granted' || req.body.status === 'done') {
+      try { require('./tree-trunk').record({ who: w.helper || null, what: { kind: 'wish-granted', ref: w.id, note: (w.title || '').slice(0, 120) } }, 'wishlist'); } catch (e) {}
+    }
     res.json({ success: true, wish: w });
     // Alethia the Oracle seals a freshly GRANTED wish with one line (bounded: fires only on this
     // explicit transition, once per wish, fire-and-forget, silent on any failure).

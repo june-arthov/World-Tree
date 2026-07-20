@@ -454,7 +454,7 @@
       if (micOn){ micOn = false; micLevel = 0; if (btn) btn.textContent = '🗣 Jaw'; return; }
       if (!navigator.mediaDevices){ netStatus('no mic'); return; }
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){
-        var ctx = new (window.AudioContext||window.webkitAudioContext)();
+        var ctx = (window.Audiobus&&window.Audiobus.ctx())||new (window.AudioContext||window.webkitAudioContext)();
         var src = ctx.createMediaStreamSource(s); _micAnalyser = ctx.createAnalyser(); _micAnalyser.fftSize = 256; src.connect(_micAnalyser);
         _micData = new Uint8Array(_micAnalyser.frequencyBinCount); micOn = true; if (btn) btn.textContent = '🗣 ✓';
       }).catch(function(){ netStatus('mic denied'); });

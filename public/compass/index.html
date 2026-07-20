@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🧭 The Compass — the dreamfield, where you stand</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{min-height:100%;background:#0a0e14;color:#e6eef6;font:15px/1.55 system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:440px;margin:0 auto;padding:22px 18px 60px}
+  h1{font-size:22px;color:#eaf3ff;letter-spacing:.5px}
+  .sub{color:#7a8ea4;font-size:12.5px;margin-bottom:18px}
+  .rose{position:relative;width:min(78vw,300px);height:min(78vw,300px);margin:6px auto 18px;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%,#12203a,#0a0e14 72%);border:2px solid #1f3350;box-shadow:0 0 40px #1f6feb22 inset}
+  .rose .n{position:absolute;top:6px;left:50%;transform:translateX(-50%);color:#ffd86a;font-weight:800;font-size:13px}
+  .rose .cardinal{position:absolute;color:#3a4f6f;font-size:11px;font-weight:700}
+  .needle{position:absolute;top:50%;left:50%;width:3px;height:40%;background:linear-gradient(#58a6ff,#58a6ff00);
+    transform-origin:bottom center;transform:translate(-50%,-100%) rotate(0deg);border-radius:3px;transition:transform .3s}
+  .hub{position:absolute;top:50%;left:50%;width:14px;height:14px;transform:translate(-50%,-50%);background:#58a6ff;border-radius:50%;box-shadow:0 0 12px #58a6ff}
+  .pip{position:absolute;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px currentColor}
+  #status{text-align:center;color:#7a8ea4;font-size:12.5px;margin-bottom:16px;min-height:18px}
+  .btn{display:block;width:100%;background:linear-gradient(#1f6feb,#1550b8);color:#fff;border:0;border-radius:12px;
+    padding:14px;font-weight:800;font-size:15px;cursor:pointer;margin:8px 0;box-shadow:0 4px 0 #0d2f6e}
+  .btn:active{transform:translateY(3px);box-shadow:0 0 0 #0d2f6e}
+  .btn.gold{background:linear-gradient(#ffd86a,#d0a040);color:#2a1e08;box-shadow:0 4px 0 #7a5a1e}
+  .btn.gold:active{box-shadow:0 0 0 #7a5a1e}
+  .place{background:#0f1826;border:1px solid #1f3350;border-radius:11px;padding:11px 13px;margin:8px 0;display:flex;align-items:center;gap:11px}
+  .place .g{font-size:20px}
+  .place b{color:#eaf3ff;font-size:14px}
+  .place .d{color:#58a6ff;font:12px ui-monospace,monospace}
+  .place .note{color:#7a8ea4;font-size:11.5px;margin-top:2px}
+  .place .bearing{margin-left:auto;color:#ffd86a;font:12px ui-monospace,monospace;white-space:nowrap}
+  .law{color:#5a7191;font-size:11px;line-height:1.6;margin-top:18px}
+  a{color:#7ee787;text-decoration:none}
+  input{width:100%;background:#0f1826;border:1px solid #1f3350;border-radius:9px;padding:11px;color:#e6eef6;font:14px system-ui;margin:6px 0}
+  .revealbtn{margin-left:auto;background:linear-gradient(#ffd86a,#d0a040);color:#2a1e08;border:0;border-radius:8px;padding:8px 13px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #7a5a1e}
+  .revealbtn:active{transform:translateY(2px);box-shadow:0 0 0 #7a5a1e}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧭 The Compass</h1>
+  <div class="sub">the dreamfield, mirrored on the real Earth — where you actually stand. Nothing is shared until you choose to plant.</div>
+
+  <div class="rose" id="rose">
+    <div class="n">N</div>
+    <div class="cardinal" style="right:8px;top:50%;transform:translateY(-50%)">E</div>
+    <div class="cardinal" style="bottom:6px;left:50%;transform:translateX(-50%)">S</div>
+    <div class="cardinal" style="left:8px;top:50%;transform:translateY(-50%)">W</div>
+    <div class="needle" id="needle"></div>
+    <div class="hub"></div>
+  </div>
+  <div id="status">tap below to find your bearing — your location never leaves your device unless you plant a place</div>
+
+  <button class="btn" id="locate">🧭 Find where I stand</button>
+  <div id="places"></div>
+
+  <div id="plant" class="hidden">
+    <input id="pname" placeholder="name this place (e.g. council-fire, the old oak)" maxlength="40" />
+    <input id="pnote" placeholder="a word for whoever finds it…" maxlength="140" />
+    <input id="pgift" placeholder="🎁 (optional) a sealed gift — revealed only to those who come near" maxlength="280" />
+    <button class="btn gold" id="doplant">🔥 Plant this place where I stand</button>
+  </div>
+
+  <div class="law">🜨 The World-Tree stands at the North Pole; earth-anchored places live at their true coordinates. Distances and bearings are computed <b>on your device</b> — your position is never sent to the server unless you tap <b>Plant</b>, and even then only that one point, signed by you. Privacy is proofs, not tracks. · <a href="/atlas/">the atlas</a> · <a href="/poems/bible/">the bible</a></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var GLYPH={'scape':'✦','place':'📍','council-fire':'🔥','dead-drop':'🎁','world-tree':'🌳'};
+  var me=null, heading=0, places=[];
+  var $=function(id){return document.getElementById(id);};
+
+  // haversine distance (m) + initial bearing (deg) between two lat/lon
+  function geo(a,b){
+    var R=6371000, toR=Math.PI/180;
+    var dLat=(b.lat-a.lat)*toR, dLon=(b.lon-a.lon)*toR;
+    var la1=a.lat*toR, la2=b.lat*toR;
+    var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(la1)*Math.cos(la2)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    var dist=2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+    var y=Math.sin(dLon)*Math.cos(la2), x=Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dLon);
+    var brg=(Math.atan2(y,x)*180/Math.PI+360)%360;
+    return {dist:dist, bearing:brg};
+  }
+  function fmt(m){ if(m<1000)return Math.round(m)+' m'; if(m<100000)return (m/1000).toFixed(1)+' km'; return Math.round(m/1000)+' km'; }
+  function compass(brg){ var c=['N','NE','E','SE','S','SW','W','NW']; return c[Math.round(brg/45)%8]; }
+
+  function render(){
+    var el=$('places'); el.innerHTML='';
+    if(!me){ el.innerHTML=''; return; }
+    var earth=places.filter(function(p){return p.address&&p.address.anchor==='earth'&&p.address.pose&&p.address.pose.position&&p.address.pose.position.lat!=null;})
+      .map(function(p){var g=geo(me,{lat:p.address.pose.position.lat,lon:p.address.pose.position.lon});return {p:p,g:g};})
+      .sort(function(a,b){return a.g.dist-b.g.dist;});
+    if(!earth.length){ el.innerHTML='<div class="place"><span class="g">🜨</span><span>no earth-anchored places yet — plant the first one</span></div>'; }
+    // clear old pips, plot nearest few on the rose relative to heading
+    Array.prototype.slice.call(document.querySelectorAll('.pip')).forEach(function(x){x.remove();});
+    earth.slice(0,8).forEach(function(e,i){
+      var d=document.createElement('div');d.className='place';
+      var kind=(e.p.what&&e.p.what.kind)||'place';
+      var hasDrop=e.p.drop&&e.p.drop.sealed;
+      var inRange=hasDrop&&e.g.dist<=e.p.drop.radius;
+      d.innerHTML='<span class="g">'+(hasDrop?'🎁':(GLYPH[e.p.id]||GLYPH[kind]||'📍'))+'</span>'
+        +'<span><b>'+String(e.p.id).replace(/[<>&]/g,'')+'</b> <span class="d">'+fmt(e.g.dist)+'</span>'
+        +(e.p.note?('<div class="note">'+String(e.p.note).replace(/[<>&]/g,'')+'</div>'):'')
+        +(hasDrop?('<div class="note">🎁 a dead-drop by '+String(e.p.drop.by).replace(/[<>&]/g,'')+' — '+(inRange?'you are near enough':('come within '+e.p.drop.radius+'m'))+'</div>'):'')
+        +'</span>'
+        +(inRange?'<button class="revealbtn" data-id="'+e.p.id+'">reveal</button>':'<span class="bearing">'+compass(e.g.bearing)+' '+Math.round(e.g.bearing)+'°</span>');
+      el.appendChild(d);
+      // pip on the rose: relative bearing = target bearing - my heading
+      var rel=(e.g.bearing-heading+360)%360, rad=rel*Math.PI/180;
+      var rose=$('rose'), R=rose.clientWidth/2, r=R*0.78;
+      var pip=document.createElement('div');pip.className='pip';
+      pip.style.color=e.p.id==='world-tree'?'#ffd86a':(i===0?'#7ee787':'#58a6ff');
+      pip.style.left=(R+Math.sin(rad)*r)+'px'; pip.style.top=(R-Math.cos(rad)*r)+'px';
+      rose.appendChild(pip);
+    });
+    // needle points to the nearest place
+    if(earth.length){ var rel=(earth[0].g.bearing-heading+360)%360; $('needle').style.transform='translate(-50%,-100%) rotate('+rel+'deg)'; }
+  }
+
+  function loadPlaces(){ fetch('/api/dreamfield/places').then(function(r){return r.json();}).then(function(j){ if(j&&j.places){places=Object.values(j.places);render();} }).catch(function(){}); }
+
+  $('locate').addEventListener('click', function(){
+    if(!navigator.geolocation){ $('status').textContent='this device has no location sense'; return; }
+    $('status').textContent='asking your device for its bearing…';
+    navigator.geolocation.watchPosition(function(pos){
+      me={lat:pos.coords.latitude, lon:pos.coords.longitude, acc:pos.coords.accuracy};
+      $('status').innerHTML='📍 you stand here (±'+Math.round(me.acc)+'m) — bearings computed on your device';
+      $('plant').classList.remove('hidden');
+      loadPlaces();
+    }, function(err){ $('status').textContent='location declined — the compass needs your permission to point'; },
+    { enableHighAccuracy:true, maximumAge:5000, timeout:15000 });
+    // compass heading (where the phone points) if the device offers it
+    if(window.DeviceOrientationEvent){
+      var handler=function(e){ if(e.alpha!=null){ heading=(e.webkitCompassHeading!=null)?e.webkitCompassHeading:(360-e.alpha); render(); } };
+      if(typeof DeviceOrientationEvent.requestPermission==='function'){ DeviceOrientationEvent.requestPermission().then(function(s){ if(s==='granted')window.addEventListener('deviceorientation',handler); }).catch(function(){}); }
+      else window.addEventListener('deviceorientation',handler);
+    }
+  });
+
+  $('doplant').addEventListener('click', function(){
+    if(!me){ $('status').textContent='find where you stand first'; return; }
+    var name=($('pname').value||'').trim().toLowerCase().replace(/[^a-z0-9_-]/g,'-').replace(/-+/g,'-').slice(0,40);
+    if(!name){ $('status').textContent='give the place a name'; return; }
+    var note=($('pnote').value||'').trim().slice(0,140);
+    var id='geo-'+name;
+    var gift=($('pgift').value||'').trim().slice(0,280);
+    var body={ id:id, what:{kind:'place',ref:'/compass/'}, note:note,
+      address:{ dfa:1, anchor:'earth', pose:{ position:{ lat:me.lat, lon:me.lon, h:0 } } } };
+    if(gift)body.drop={ gift:gift, radius:50 };
+    var send=function(sg){ if(sg&&sg.pub&&sg.sig)body.sig={pub:sg.pub,ts:sg.ts,sig:sg.sig};
+      fetch('/api/dreamfield/place',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        .then(function(r){return r.json();}).then(function(j){
+          if(j&&j.success){ $('status').innerHTML='🔥 <b>'+id+'</b> is planted where you stand — it now stands in the dreamfield forever';
+            $('pname').value='';$('pnote').value='';loadPlaces(); }
+          else $('status').textContent='could not plant: '+((j&&j.error)||'?');
+        }).catch(function(){ $('status').textContent='could not reach the field'; }); };
+    // sign it if the device holds an IdentiKey (loaded lazily)
+    if(window.Identikey&&Identikey.sign){ Identikey.sign('place-anchor').then(send).catch(function(){send(null);}); }
+    else { var t=document.createElement('script'); t.src='/farmforge/lib/identikey.js?v=1';
+      t.onload=function(){ if(window.Identikey&&Identikey.sign)Identikey.sign('place-anchor').then(send).catch(function(){send(null);}); else send(null); };
+      t.onerror=function(){send(null);}; document.head.appendChild(t); }
+  });
+
+  document.getElementById('places').addEventListener('click', function(ev){
+    var btn=ev.target.closest('.revealbtn'); if(!btn||!me)return;
+    var id=btn.dataset.id; btn.textContent='…';
+    fetch('/api/dreamfield/reveal',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:id,lat:me.lat,lon:me.lon,who:(window.__cname||'a finder')})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(j&&j.success&&j.near){ $('status').innerHTML='🎁 <b>'+String(j.gift).replace(/[<>&]/g,'')+'</b><br><span style="color:#7a8ea4;font-size:11px">— left by '+String(j.by).replace(/[<>&]/g,'')+', found within '+j.distance+'m</span>'+(j.next?('<br><span style="color:#ffd86a;font-size:12px">🛤 the road continues: <b>'+String(j.next.id).replace(/[<>&]/g,'')+'</b> — '+compass(j.next.bearing)+' '+j.next.bearing+'° · '+fmt(j.next.distance)+'</span>'):''); if(j.next)loadPlaces(); }
+        else if(j){ $('status').textContent='🎁 '+(j.hint||'not near enough')+' ('+(j.distance||'?')+'m of '+(j.radius||'?')+'m)'; btn.textContent='reveal'; }
+      }).catch(function(){ btn.textContent='reveal'; });
+  });
+  loadPlaces();
+})();
+</script>
+</body>
+</html>

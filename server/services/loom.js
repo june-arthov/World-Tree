@@ -34,10 +34,12 @@ const NODES = [
   { id: 'inv',      label: 'DreamBalls',   emoji: '🔮', slot: 'inv',      desc: 'Inventory + 3 dreamball formats (catalogue / harvest / signed .jelly) — one word, three ids.' },
   { id: 'agent',    label: 'Copilot',      emoji: '🧞', slot: 'agent',    desc: 'The council brain (/api/brain) — personas share Recall + journals; forge-copilot & percy-wake call it.' },
   { id: 'wish',     label: 'Wishing Tree', emoji: '🌱', slot: 'wish',     desc: 'Every wish carries origin circuitry + is placed on the tree anatomy; feeds foldergraph/tree/dreamballs/quests.' },
+  { id: 'trunk',    label: 'Tree Trunk',   emoji: '🌳', slot: 'trunk',    desc: 'Phase 2: ONE deed stream (leaf:1) — six tributaries emit; the Asking answers who/what/where/when. /rings/ shows it; the /palace/ walks it.' },
 ];
 const WIRED = [
   ['mp', 'audio'], ['mp', 'vr'], ['mp', 'forge'], ['mp', 'inv'], ['mp', 'identity'],
   ['agent', 'wish'], ['forge', 'agent'], ['forge', 'inv'], ['wish', 'inv'], ['wish', 'identity'],
+  ['trunk', 'wish'], ['trunk', 'forge'], ['trunk', 'mp'], ['trunk', 'identity'],
 ];
 const MISSING = [
   { a: 'identity', b: 'mp',    gap: 1, q: 'Canonical identity join-table: map wt1 ↔ supabase ↔ ws._id ↔ handle so every subsystem shares one user identity', why: 'Identity is fractured 4 ways; every join is fragile string-matching.' },
@@ -101,6 +103,7 @@ function buildVolumes() {
     inv:      { n: invCount + dreamballScenes,     label: (invCount + dreamballScenes) + ' balls' },
     agent:    { n: personas.length,               label: personas.length + ' personas' },
     wish:     { n: wishes.length,                 label: wishes.length + ' wishes' },
+    trunk:    (function () { let n = 0; try { n = require('fs').readFileSync('/root/dashboard_v3/data/tree-leaves.jsonl', 'utf8').trim().split('\n').filter(Boolean).length; } catch (e) {} return { n, label: n + ' leaves' }; })(),
   };
 }
 

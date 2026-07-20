@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🜨 THE DREAMFIELD — real sky, real Earth, halfway to the Moon</title>
+<style>
+  *{margin:0;box-sizing:border-box} body{background:#000;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5}
+  #hud{position:fixed;top:14px;left:16px;z-index:5;pointer-events:none}
+  #hud b{color:#58e6ff;letter-spacing:.1em;font-size:14px} #hud div{color:#3a6a7a;font-size:10px;margin-top:3px}
+  #sky{position:fixed;top:14px;right:16px;z-index:5;text-align:right;line-height:1.8;background:rgba(0,0,20,.5);padding:9px 13px;border-radius:10px;border:1px solid #1f3350}
+  #sky b{color:#ffd86a} #sky .m{color:#8ab4d8}
+  #stats{position:fixed;bottom:12px;left:16px;z-index:5;color:#3a6a7a;font-size:10px;line-height:1.7;pointer-events:none}
+  #stats b{color:#58e6ff}
+  #views{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:8px}
+  #views button{background:rgba(0,10,26,.85);border:1px solid #33557755;border-radius:8px;color:#aaccff;padding:8px 14px;cursor:pointer;font:10px ui-monospace,monospace;letter-spacing:.05em}
+  #views button:hover{border-color:#58e6ff} #views button.on{border-color:#ffd86a;color:#ffe9b0}
+  #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px}
+  a{color:#58e6ff}
+</style></head><body>
+<div id="hud"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · Sun &amp; Moon where they truly are · the vantage halfway to the Moon</div></div>
+<div id="sky">reading the heavens…</div>
+<div id="stats">loading the blue marble…</div>
+<div id="views">
+  <button data-v="bali" class="on">🏝 over Bali</button>
+  <button data-v="halfway">🚀 halfway to the Moon</button>
+  <button data-v="moon">🌕 the Moon's view</button>
+  <button data-v="orbit">🌍 free orbit</button>
+  <button data-v="fly" style="border-color:#ffd77e55;color:#ffe9b0">🛳 board &amp; fly XELA</button>
+</div>
+<div id="attrib">earth: NASA GIBS · sky: NOAA solar + ELP-2000 lunar · anchor: Bali -8.525°,115.256° · proofs not tracks</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
+<script src="/farmforge/lib/celestial.js?v=1"></script>
+<script>
+// ═══ CELESTIAL ENGINE (NOAA solar + truncated ELP-2000 lunar — Mark's research, made real) ═══
+function getSunData(date, lat, lon){
+  const y=date.getUTCFullYear(), mo=date.getUTCMonth()+1;
+  const d=date.getUTCDate()+date.getUTCHours()/24+date.getUTCMinutes()/1440+date.getUTCSeconds()/86400;
+  let year=y,month=mo; if(month<=2){year-=1;month+=12;}
+  const A=Math.floor(year/100), B=2-A+Math.floor(A/4);
+  const JD=Math.floor(365.25*(year+4716))+Math.floor(30.6001*(month+1))+d+B-1524.5;
+  const T=(JD-2451545.0)/36525.0;
+  const M=(357.52911+35999.05029*T-0.0001537*T*T)%360, Mr=M*Math.PI/180;
+  const C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(Mr)+(0.019993-0.000101*T)*Math.sin(2*Mr)+0.000289*Math.sin(3*Mr);
+  const lam=(M+C+180+102.9372)%360, lamR=lam*Math.PI/180;
+  const eps=(23.43929111-0.013004166*T)*Math.PI/180;
+  let ra=Math.atan2(Math.cos(eps)*Math.sin(lamR),Math.cos(lamR))*180/Math.PI; if(ra<0)ra+=360;
+  const dec=Math.asin(Math.sin(eps)*Math.sin(lamR))*180/Math.PI;
+  const dist=1.00014-0.01671*Math.cos(Mr)-0.00014*Math.cos(2*Mr);
+  let LST=(280.46061837+360.98564736629*(JD-2451545.0)+lon)%360; if(LST<0)LST+=360;
+  let HA=LST-ra; if(HA<-180)HA+=360; if(HA>180)HA-=360;
+  const har=HA*Math.PI/180, dr=dec*Math.PI/180, lr=lat*Math.PI/180;
+  const sinAlt=Math.sin(dr)*Math.sin(lr)+Math.cos(dr)*Math.cos(lr)*Math.cos(har);
+  const alt=Math.asin(sinAlt)*180/Math.PI;
+  const sinAz=-Math.cos(dr)*Math.sin(har)/Math.cos(alt*Math.PI/180);
+  const cosAz=(Math.sin(dr)-Math.sin(lr)*sinAlt)/(Math.cos(lr)*Math.cos(alt*Math.PI/180));
+  let az=Math.atan2(sinAz,cosAz)*180/Math.PI; if(az<0)az+=360;
+  const colorTemp=alt>10?5500+(alt-10)*20:2000+Math.max(alt,0)*350;
+  return {azimuth:az,altitude:alt,distance_au:dist,isDaytime:alt>-0.833,colorTemp,ra,dec};
+}
+function getMoonData(date, lat, lon){
+  const y=date.getUTCFullYear(), mo=date.getUTCMonth()+1;
+  const d=date.getUTCDate()+date.getUTCHours()/24+date.getUTCMinutes()/1440+date.getUTCSeconds()/86400;
+  let year=y,month=mo; if(month<=2){year-=1;month+=12;}
+  const A=Math.floor(year/100), B=2-A+Math.floor(A/4);
+  const JD=Math.floor(365.25*(year+4716))+Math.floor(30.6001*(month+1))+d+B-1524.5;
+  const T=(JD-2451545.0)/36525.0, R=Math.PI/180;
+  const Lm=(218.3164477+481267.88123421*T)%360, D=(297.8501921+445267.1114034*T)%360;
+  const Mm=(134.9634114+477198.8676313*T)%360, Ms=(357.5291092+35999.0502909*T)%360;
+  const F=(93.2720993+483202.0175273*T)%360;
+  const Dr=D*R, Mmr=Mm*R, Msr=Ms*R, Fr=F*R;
+  const lon2=Lm+6.289*Math.sin(Mmr)+1.274*Math.sin(2*Dr-Mmr)+0.658*Math.sin(2*Dr)+0.214*Math.sin(2*Mmr)-0.186*Math.sin(Msr)-0.114*Math.sin(2*Fr);
+  const lat2=5.128*Math.sin(Fr)+0.280*Math.sin(Mmr+Fr)-0.278*Math.sin(Fr-Mmr)-0.173*Math.sin(Fr-2*Dr);
+  const dist=385000-20905*Math.cos(Mmr)-3699*Math.cos(2*Dr-Mmr)-2956*Math.cos(2*Dr)-570*Math.cos(2*Mmr);
+  const eps=(23.43929111-0.013004166*T)*R;
+  const sl=Math.sin(lon2*R), cl=Math.cos(lon2*R), sb=Math.sin(lat2*R), cb=Math.cos(lat2*R);
+  let ra=Math.atan2(sl*Math.cos(eps)-(sb/cb)*Math.sin(eps),cl)*180/Math.PI; if(ra<0)ra+=360;
+  const dec=Math.asin(sb*Math.cos(eps)+cb*Math.sin(eps)*sl)*180/Math.PI;
+  let LST=(280.46061837+360.98564736629*(JD-2451545.0)+lon)%360; if(LST<0)LST+=360;
+  let HA=LST-ra; if(HA<-180)HA+=360; if(HA>180)HA-=360;
+  const har=HA*R, dr=dec*R, lr=lat*R;
+  const sinAlt=Math.sin(dr)*Math.sin(lr)+Math.cos(dr)*Math.cos(lr)*Math.cos(har);
+  const alt=Math.asin(sinAlt)*180/Math.PI, cosAlt=Math.cos(Math.asin(sinAlt));
+  const sinAz=-Math.cos(dr)*Math.sin(har)/cosAlt, cosAz=(Math.sin(dr)-Math.sin(lr)*sinAlt)/(Math.cos(lr)*cosAlt);
+  let az=Math.atan2(sinAz,cosAz)*180/Math.PI; if(az<0)az+=360;
+  const moonAge=((JD-2451550.1)%29.53058867+29.53058867)%29.53058867;
+  const illum=(1+Math.cos((moonAge/29.53058867)*2*Math.PI))/2;
+  const names=["New","Waxing Crescent","First Quarter","Waxing Gibbous","Full","Waning Gibbous","Last Quarter","Waning Crescent"];
+  const phaseName=names[Math.floor(((moonAge/29.53058867)*8+0.5))%8];
+  return {azimuth:az,altitude:alt,distance:dist,illum,phaseName,moonAge};
+}
+// az/alt → a direction in the LOCAL sky (Bali's tangent frame): x=East, y=Up, z=North
+function azAlt(azDeg,altDeg){ const a=azDeg*Math.PI/180, e=altDeg*Math.PI/180;
+  return new THREE.Vector3(Math.cos(e)*Math.sin(a), Math.sin(e), Math.cos(e)*Math.cos(a)); }
+
+// ═══ SCENE ═══
+const BALI={lat:-8.525464, lon:115.256483};
+const NOW=new Date();   // the real moment (server-rendered date passed from context: 2026-07-20)
+const sun=(window.Celestial?Celestial.sunData:getSunData)(NOW,BALI.lat,BALI.lon), moon=(window.Celestial?Celestial.moonData:getMoonData)(NOW,BALI.lat,BALI.lon);
+
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.01,50000);
+const ren=new THREE.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.15;
+document.body.appendChild(ren.domElement);
+
+const R=100;                       // Earth radius in scene units
+const MOON_DIST=R*(384400/6371);   // true Earth-Moon distance, to scale (~6034 units)
+const MOON_R=R*(1737/6371);        // true Moon radius, to scale
+const HALFWAY=MOON_DIST*0.5;       // XELA's vantage — 192,200 km up
+
+// starfield
+{ const n=5000,p=new Float32Array(n*3),c=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const th=Math.random()*6.283,ph=Math.acos(2*Math.random()-1),rr=14000+Math.random()*20000;
+    p.set([Math.sin(ph)*Math.cos(th)*rr,Math.cos(ph)*rr,Math.sin(ph)*Math.sin(th)*rr],i*3);
+    const w=.7+Math.random()*.4;c.set([w,w,Math.min(1,w+.1)],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.85}))); }
+
+// the Earth — the true blue marble (NASA GIBS from our own cache)
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,96,96), new THREE.MeshStandardMaterial({color:0x0d1a2e,roughness:.95,metalness:0}));
+scene.add(earth);
+new THREE.TextureLoader().load('/api/forge/field/earth.jpg', t=>{ t.colorSpace=THREE.SRGBColorSpace; earth.material.map=t; earth.material.color.set(0xffffff); earth.material.needsUpdate=true; note('earth','NASA GIBS ✓'); });
+// atmosphere
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.025,64,64), new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,
+  vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vN;void main(){float a=pow(1.0-abs(vN.z),2.4);gl_FragColor=vec4(0.35,0.65,1.0,a*0.6);}'})));
+
+// lat/lon → point on the globe (Bali's tangent frame is built at this point)
+function ll(lat,lon,r){const la=lat*Math.PI/180,lo=-lon*Math.PI/180;
+  return new THREE.Vector3(r*Math.cos(la)*Math.cos(lo),r*Math.sin(la),r*Math.cos(la)*Math.sin(lo));}
+const baliPos=ll(BALI.lat,BALI.lon,R);
+// Bali's local frame: up = surface normal, and East/North from az/alt
+const up=baliPos.clone().normalize();
+const north=new THREE.Vector3(0,1,0).sub(up.clone().multiplyScalar(up.y)).normalize();
+const east=new THREE.Vector3().crossVectors(north,up).normalize();
+function skyDir(azDeg,altDeg){ const a=azDeg*Math.PI/180,e=altDeg*Math.PI/180;
+  return east.clone().multiplyScalar(Math.cos(e)*Math.sin(a)).add(north.clone().multiplyScalar(Math.cos(e)*Math.cos(a))).add(up.clone().multiplyScalar(Math.sin(e))).normalize(); }
+
+// 🏝 Bali hearth — amber pillar of light from the real coordinate
+{ const top=baliPos.clone().add(up.clone().multiplyScalar(R*0.14));
+  const g=new THREE.BufferGeometry().setFromPoints([baliPos,top]);
+  scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffb56a})));
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(R*0.012,12,12),new THREE.MeshBasicMaterial({color:0xffb56a}));
+  tip.position.copy(top); scene.add(tip);
+  const bl=new THREE.PointLight(0xffb56a,.5,R*0.7); bl.position.copy(top); scene.add(bl); }
+
+// ☀️ the Sun — at its TRUE direction in Bali's sky, driving the light
+const sunDir=skyDir(sun.azimuth,sun.altitude);
+const sunLight=new THREE.DirectionalLight(0xffffff, sun.altitude>0?2.4:0.05);
+const st=sun.colorTemp/1000; sunLight.color.setRGB(1, st<=6.6?Math.min(1,0.39+0.095*(st-2)):0.83, st<=6.6?Math.max(0,0.15+0.13*(st-2)):0.95);
+sunLight.position.copy(baliPos.clone().add(sunDir.clone().multiplyScalar(R*40))); scene.add(sunLight);
+scene.add(new THREE.AmbientLight(0x30425a, sun.altitude>0?0.5:0.12));
+// sun disc + glow at the true direction (far)
+{ const p=baliPos.clone().add(sunDir.clone().multiplyScalar(R*38));
+  const disc=new THREE.Mesh(new THREE.SphereGeometry(R*0.9,24,24),new THREE.MeshBasicMaterial({color:0xfff4d0})); disc.position.copy(p); scene.add(disc);
+  const glowTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');const gr=x.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,240,1)');gr.addColorStop(.2,'rgba(255,230,150,.6)');gr.addColorStop(1,'rgba(255,180,80,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);})();
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,blending:THREE.AdditiveBlending,transparent:true,color:0xffe0a0}));gl.scale.setScalar(R*8);gl.position.copy(p);scene.add(gl); }
+
+// 🌕 the Moon — at its TRUE position + distance + phase, from Bali
+const moonDir=skyDir(moon.azimuth,moon.altitude);
+const moonPos=baliPos.clone().add(moonDir.clone().multiplyScalar(MOON_DIST));
+const moonMesh=new THREE.Mesh(new THREE.SphereGeometry(MOON_R,48,48), new THREE.MeshStandardMaterial({color:0xd8d8d8,roughness:.9,emissive:0x0a0a0a}));
+moonMesh.position.copy(moonPos); scene.add(moonMesh);
+new THREE.TextureLoader().load('https://threejs.org/examples/textures/planets/moon_1024.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;moonMesh.material.map=t;moonMesh.material.color.set(0xffffff);moonMesh.material.needsUpdate=true;},undefined,()=>{});
+
+// 🚀 XELA's vantage — the golden waypoint HALFWAY to the Moon, above Bali's sky
+const halfwayPos=baliPos.clone().add(moonDir.clone().multiplyScalar(HALFWAY));
+{ // 🛳 XELA — the actual ship, waiting at the waypoint (sealed DreamBall FjuB4N…, crew of 4)
+  const ship=new THREE.Group(); ship.position.copy(halfwayPos);
+  const hull=new THREE.Mesh(new THREE.SphereGeometry(R*1.4,20,16),new THREE.MeshStandardMaterial({color:0xf2eae0,metalness:.35,roughness:.35,emissive:0x2a4a6a,emissiveIntensity:.4}));
+  hull.scale.set(1,.55,1.5); ship.add(hull);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(R*0.62,16,12),new THREE.MeshStandardMaterial({color:0xaee6ff,transparent:true,opacity:.5,emissive:0x58e6ff,emissiveIntensity:.7}));
+  dome.position.set(0,R*.45,R*.7); ship.add(dome);
+  const engine=new THREE.Mesh(new THREE.CylinderGeometry(R*.4,R*.5,R*.5,12),new THREE.MeshBasicMaterial({color:0xbc8cff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending}));
+  engine.rotation.x=Math.PI/2; engine.position.set(0,0,-R*1.4); ship.add(engine);
+  ship.add(new THREE.PointLight(0xbc8cff,1.2,R*8));
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(R*2.4,R*0.08,12,48),new THREE.MeshBasicMaterial({color:0xffd77e,transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));
+  halo.rotation.x=Math.PI/2.4; ship.add(halo);
+  ship.lookAt(baliPos); scene.add(ship);
+  window.__xelaRing=halo; window.__xelaShip=ship;
+  // the tether line: Bali → halfway → Moon (the flight path)
+  const path=new THREE.BufferGeometry().setFromPoints([baliPos,halfwayPos,moonPos]);
+  scene.add(new THREE.Line(path,new THREE.LineBasicMaterial({color:0x3a6a4a,transparent:true,opacity:.4}))); }
+
+// 🛳 FLIGHT — board XELA and pilot her through space (the vantage becomes a voyage)
+let piloting=false, vel=new THREE.Vector3(), shipQuat=new THREE.Quaternion(), yaw=0, pitch=0;
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+let flyDrag=false,flx=0,fly=0;
+function flightPointerDown(e){ if(!piloting)return; flyDrag=true; flx=e.clientX; fly=e.clientY; }
+function flightPointerMove(e){ if(!piloting||!flyDrag)return; yaw-=(e.clientX-flx)*.004; pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-fly)*.003)); flx=e.clientX; fly=e.clientY; }
+addEventListener('pointerdown',flightPointerDown);
+addEventListener('pointermove',flightPointerMove);
+addEventListener('pointerup',()=>flyDrag=false);
+function boardXELA(){
+  piloting=true;
+  // start at the ship, facing the Moon
+  if(window.__xelaShip){ const f=new THREE.Vector3().subVectors(moonPos,window.__xelaShip.position).normalize();
+    yaw=Math.atan2(-f.x,-f.z); pitch=Math.asin(Math.max(-1,Math.min(1,f.y))); }   // -Z forward: face the Moon
+  document.getElementById('sky').innerHTML='<div style="color:#ffd77e">🛳 you have the helm, captain</div><div style="color:#8ab4d8">W/S thrust · A/D roll · drag steer · SPACE boost</div>';
+}
+function flightUpdate(dt){
+  if(!piloting||!window.__xelaShip)return;
+  const ship=window.__xelaShip;
+  const e=new THREE.Euler(pitch,yaw,0,'YXZ'); ship.quaternion.setFromEuler(e);
+  const fwd=new THREE.Vector3(0,0,-1).applyEuler(e);
+  const thrust=(keys[' ']?1400:400)*R*0.01;
+  if(keys['w'])vel.addScaledVector(fwd,thrust*dt);
+  if(keys['s'])vel.addScaledVector(fwd,-thrust*dt);
+  ship.position.addScaledVector(vel,dt); vel.multiplyScalar(0.985);
+  // camera rides just behind + above the hull (third-person cockpit)
+  const back=fwd.clone().multiplyScalar(-R*5).add(new THREE.Vector3(0,R*2,0));
+  target.pos.copy(ship.position.clone().add(back));
+  target.look.copy(ship.position.clone().add(fwd.clone().multiplyScalar(R*10)));
+  // live nav readout
+  const dMoon=ship.position.distanceTo(moonPos)/R*6371;
+  const dEarth=ship.position.length()/R*6371;
+  const spd=vel.length()/R*6371;
+  document.getElementById('stats').innerHTML='<b>🛳 XELA underway</b> &nbsp; speed '+spd.toFixed(0)+' km/frame &nbsp; <b>to Moon</b> '+dMoon.toFixed(0)+' km &nbsp; <b>from Earth</b> '+dEarth.toFixed(0)+' km &nbsp; W/S thrust · drag steer · SPACE boost';
+}
+// ═══ VIEWS ═══
+const target={pos:new THREE.Vector3(),look:new THREE.Vector3()};
+function setView(v){
+  document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v!=='fly')piloting=false;
+  if(v==='bali'){ target.pos.copy(baliPos.clone().add(up.clone().multiplyScalar(R*1.4)).add(east.clone().multiplyScalar(R*1.6))); target.look.copy(baliPos); }
+  else if(v==='halfway'){ const toEarth=baliPos.clone().sub(halfwayPos).normalize(); target.pos.copy(halfwayPos.clone().add(toEarth.clone().multiplyScalar(R*10)).add(east.clone().multiplyScalar(R*5)).add(up.clone().multiplyScalar(R*2.5))); target.look.copy(halfwayPos); }
+  else if(v==='moon'){ target.pos.copy(moonPos.clone().add(moonDir.clone().multiplyScalar(MOON_R*4))); target.look.copy(baliPos); }
+  else if(v==='fly'){ boardXELA(); return; }
+  else { piloting=false; target.pos.set(R*2.4,R*1.6,R*3.2); target.look.set(0,0,0); }
+}
+document.querySelectorAll('#views button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+setView('bali'); cam.position.copy(target.pos);
+
+// orbit drag (free view)
+let drag=false,lx=0,ly=0,ry=0,rx=.3,freeR=R*4.5;
+addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;});
+addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{if(!drag)return;ry+=(e.clientX-lx)*.005;rx=Math.max(-1.3,Math.min(1.3,rx+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;});
+addEventListener('wheel',e=>{freeR=Math.max(R*1.3,Math.min(MOON_DIST*1.2,freeR+e.deltaY*R*0.01));});
+
+// HUD
+function skyState(){
+  document.getElementById('sky').innerHTML=
+    '<div>☀️ Sun <b>'+sun.altitude.toFixed(1)+'°</b> alt · '+sun.azimuth.toFixed(0)+'° az · '+(sun.isDaytime?'day':'night')+'</div>'+
+    '<div>🌕 Moon <b>'+moon.altitude.toFixed(1)+'°</b> alt · <span class="m">'+moon.phaseName+'</span> '+(moon.illum*100).toFixed(0)+'%</div>'+
+    '<div style="color:#ffd77e;margin-top:4px">🛳 XELA waits at the waypoint · crew of 4 · signed DreamBall</div>'+'<div style="color:#3a6a7a">'+NOW.toISOString().slice(0,16).replace('T',' ')+' UTC · over Bali</div>';
+}
+skyState();
+const S={};
+function note(k,v){S[k]=v;document.getElementById('stats').innerHTML=
+  '<b>earth</b> '+(S.earth||'…')+' &nbsp; <b>moon</b> '+moon.distance.toFixed(0)+' km ('+moon.phaseName+') &nbsp; <b>XELA waypoint</b> '+(HALFWAY/R*6371/1000).toFixed(0)+'k km up &nbsp; <b>sky</b> true';}
+note('earth','loading…');
+
+let t0=Date.now();
+let _lt=Date.now();
+function loop(){requestAnimationFrame(loop);
+  const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now(); flightUpdate(dt);
+  earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
+  if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;} if(window.__xelaShip&&!piloting){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}
+  if(drag && document.querySelector('#views button.on').dataset.v==='orbit'){
+    target.pos.set(Math.cos(ry)*Math.cos(rx)*freeR,Math.sin(rx)*freeR,Math.sin(ry)*Math.cos(rx)*freeR);
+  }
+  cam.position.lerp(target.pos,0.06);
+  cam.lookAt(target.look);
+  ren.render(scene,cam);
+}
+loop();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+</script>
+</body></html>

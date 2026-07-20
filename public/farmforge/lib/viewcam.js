@@ -112,12 +112,12 @@
     if (el || typeof document === 'undefined') return;
     el = document.createElement('button');
     el.id = 'viewcam-badge'; el.className = 'scape-ui viewcam-ui';
-    el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9150;border:1px solid #2f8f57;'
+    el.style.cssText = 'position:fixed;left:66px;bottom:14px;z-index:9150;border:1px solid #2f8f57;'
       + 'background:#0b160fdd;color:#b9ffd6;border-radius:8px;padding:5px 9px;font:600 11px ui-monospace,monospace;'
       + 'cursor:pointer;backdrop-filter:blur(4px);display:flex;gap:6px;align-items:center;';
     pop = document.createElement('div');
     pop.id = 'viewcam-pop'; pop.className = 'scape-ui viewcam-ui';
-    pop.style.cssText = 'position:fixed;left:10px;bottom:46px;z-index:9151;width:210px;display:none;'
+    pop.style.cssText = 'position:fixed;left:66px;bottom:88px;z-index:9151;width:210px;display:none;'
       + 'background:#0b160fee;border:1px solid #2f8f57;border-radius:10px;padding:10px 12px;'
       + 'font:11px ui-monospace,monospace;color:#b9ffd6;backdrop-filter:blur(6px);box-shadow:0 6px 22px #000a;';
     document.body.appendChild(el); document.body.appendChild(pop);

@@ -43,7 +43,7 @@
       assert.strictEqual(cleanText('[[BRIDGE: A -> B]] hi there [[/BRIDGE]]'), 'hi there');
       assert.strictEqual(clip('abcdef', 4), 'abc…');
       assert.strictEqual(clip('ab', 4), 'ab');
-      assert.strictEqual(isSummon('hey Xibudojo wake up', 'xibudojo'), true);   // case-insensitive
+      assert.strictEqual(isSummon('hey Dreamballz wake up', 'xibudojo'), true);   // case-insensitive
       assert.strictEqual(isSummon('just chatting', 'xibudojo'), false);
       assert.strictEqual(isSummon('xibudojo', ''), false);                       // no trigger set
       console.log('aicollab self-test: 10/10 OK');

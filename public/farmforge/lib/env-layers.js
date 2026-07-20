@@ -120,10 +120,10 @@
       listenMic: function () {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('🎧 no mic for reactive'); return; }
         navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-          try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var src = actx.createMediaStreamSource(stream); analyser = actx.createAnalyser(); analyser.fftSize = 64; freq = new Uint8Array(analyser.frequencyBinCount); src.connect(analyser); toast('🎧 sky is listening — set a layer\'s react'); } catch (e) {}
+          try { actx = actx || (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)(); var src = actx.createMediaStreamSource(stream); analyser = actx.createAnalyser(); analyser.fftSize = 64; freq = new Uint8Array(analyser.frequencyBinCount); src.connect(analyser); toast('🎧 sky is listening — set a layer\'s react'); } catch (e) {}
         }).catch(function () { toast('🎧 mic denied'); });
       },
-      listenEl: function (el) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); var src = actx.createMediaElementSource(el); analyser = actx.createAnalyser(); analyser.fftSize = 64; freq = new Uint8Array(analyser.frequencyBinCount); src.connect(analyser); analyser.connect(actx.destination); } catch (e) {} },
+      listenEl: function (el) { try { actx = actx || (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)(); var src = actx.createMediaElementSource(el); analyser = actx.createAnalyser(); analyser.fftSize = 64; freq = new Uint8Array(analyser.frequencyBinCount); src.connect(analyser); analyser.connect(actx.destination); } catch (e) {} },
       update: function (dt) {
         for (var i = 0; i < MAX; i++) { var f = fades[i]; if (f) { f.t += dt; var k = Math.min(1, f.t / f.dur); uni.uOp.value[i] = lerp(f.from, f.to, k); if (k >= 1) { fades[i] = null; if (uni.uOp.value[i] <= 0.001) uni.uOn.value[i] = 0; } } if (vids[i]) uni[texKey(i)].value && (uni[texKey(i)].value.needsUpdate = true); }
         if (analyser) { analyser.getByteFrequencyData(freq); uni.uBeat.value = uni.uBeat.value * 0.6 + bassOf(freq) * 0.4; }

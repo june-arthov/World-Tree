@@ -38,6 +38,7 @@
   function ls(k, d){ try { var v = localStorage.getItem(k); return v == null ? d : v; } catch(e){ return d; } }
   function lsSet(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
   var voices = [], chosenURI = ls('devterm-voice-uri', ''), rate = parseFloat(ls('devterm-voice-rate', '1')) || 1, autoRead = ls('devterm-voice-auto', '1') !== '0';
+  var vol = parseFloat(ls('devterm-voice-vol', '1')); if (isNaN(vol) || vol < 0 || vol > 1) vol = 1;   // read-aloud volume 0..1
   function loadVoices(){ try { voices = (window.speechSynthesis && window.speechSynthesis.getVoices()) || []; } catch(e){ voices = []; } }
   if (window.speechSynthesis){ loadVoices(); try { window.speechSynthesis.onvoiceschanged = function(){ loadVoices(); fillVoiceSelect(); }; } catch(e){} }
 
@@ -45,7 +46,7 @@
     if (!window.speechSynthesis) return;
     var u = new SpeechSynthesisUtterance(clip(text, 500));
     var v = null; for (var i=0;i<voices.length;i++) if (voices[i].voiceURI === chosenURI) v = voices[i];
-    if (v) u.voice = v; u.rate = rate;
+    if (v) u.voice = v; u.rate = rate; u.volume = vol;
     try { window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch(e){}
   }
 
@@ -113,14 +114,20 @@
       '.vc-sifu{background:linear-gradient(#9effa0,#3fb87e);} .vc-live{background:linear-gradient(#ffd86a,#e0a01f);} .vc-wire{background:linear-gradient(#8fd0ff,#3a6ea5);color:#04182b;} .vc-brg{background:linear-gradient(#c8a6ff,#7a45d0);color:#160a30;}' +
       '.vc-set{display:flex;gap:6px;align-items:center;font-size:.72rem;color:#9fc0d8;flex-wrap:wrap;}' +
       '.vc-set select{flex:1;min-width:120px;background:#0e2230;color:#eaf3ff;border:1px solid #2f4a5a;border-radius:7px;padding:5px;font-size:.72rem;}' +
-      '.vc-set input[type=range]{width:80px;accent-color:#6fd8ff;} .vc-auto{cursor:pointer;}' +
+      '.vc-set input[type=range]{width:70px;accent-color:#6fd8ff;} .vc-auto{cursor:pointer;}' +
+      '.vc-lbl{background:rgba(4,12,20,.85);border:1px solid #2f4a5a;border-radius:6px;padding:2px 6px;white-space:nowrap;}' +
+      '.vc-lbl-vol{border-color:#ffd426;color:#ffd426;} .vc-set .vc-vol{accent-color:#ffd426;}' +
+      '.vc-volval,.vc-rateval{min-width:34px;font-variant-numeric:tabular-nums;background:rgba(4,12,20,.85);border-radius:5px;padding:1px 4px;} .vc-volval{color:#ffd426;}' +
       '</style>' +
       '<div class="vc-wrap"><div class="vc-s">● ready</div>' +
       '<textarea class="vc-t" placeholder="🎙 dictate (or type), then route your words below — to Sifu, the terminal, the council wire, or the bridge"></textarea>' +
       '<div class="vc-reply"></div>' +
       '<div class="vc-row"><button class="vc-mic">🎙 dictate</button><button class="vc-say">🔊 read last</button></div>' +
       '<div class="vc-row"><button class="vc-sifu">🐕 Sifu</button><button class="vc-live">⚡ Terminal</button><button class="vc-wire">📡 Wire</button><button class="vc-brg">➤ Bridge</button></div>' +
-      '<div class="vc-set"><span>🔊</span><select class="vc-voice"></select><span title="speed">🐢</span><input class="vc-rate" type="range" min="0.6" max="1.6" step="0.1"><label class="vc-auto"><input class="vc-autobox" type="checkbox"> auto-read</label></div>' +
+      '<div class="vc-set"><span>🔊</span><select class="vc-voice"></select>' +
+        '<span class="vc-lbl" title="speed">🐢spd</span><input class="vc-rate" type="range" min="0.6" max="1.6" step="0.1"><span class="vc-rateval"></span>' +
+        '<span class="vc-lbl vc-lbl-vol" title="volume">🔊 vol</span><input class="vc-vol" type="range" min="0" max="1" step="0.05"><span class="vc-volval"></span>' +
+        '<label class="vc-auto"><input class="vc-autobox" type="checkbox"> auto-read</label></div>' +
       '</div>';
     var ta = panel.querySelector('.vc-t'); ta.value = buf; ta.addEventListener('input', function(){ buf = ta.value; });
     panel.querySelector('.vc-mic').addEventListener('click', function(){ listen(!listening); });
@@ -131,7 +138,13 @@
     panel.querySelector('.vc-brg').addEventListener('click', function(){ route('bridge'); });
     fillVoiceSelect();
     var vsel = panel.querySelector('.vc-voice'); vsel.addEventListener('change', function(){ chosenURI = vsel.value; lsSet('devterm-voice-uri', chosenURI); });
-    var rslider = panel.querySelector('.vc-rate'); rslider.value = rate; rslider.addEventListener('input', function(){ rate = parseFloat(rslider.value) || 1; lsSet('devterm-voice-rate', String(rate)); });
+    var rslider = panel.querySelector('.vc-rate'), rval = panel.querySelector('.vc-rateval');
+    rslider.value = rate; if (rval) rval.textContent = rate.toFixed(1) + 'x';
+    rslider.addEventListener('input', function(){ rate = parseFloat(rslider.value) || 1; lsSet('devterm-voice-rate', String(rate)); if (rval) rval.textContent = rate.toFixed(1) + 'x'; });
+    var vslider = panel.querySelector('.vc-vol'), vval = panel.querySelector('.vc-volval');
+    function paintVol(){ var p = Math.round(vol*100); if (vval) vval.textContent = p + '%'; vslider.title = 'volume ' + p + '%'; }
+    vslider.value = vol; paintVol();
+    vslider.addEventListener('input', function(){ vol = parseFloat(vslider.value); if (isNaN(vol)) vol = 1; lsSet('devterm-voice-vol', String(vol)); paintVol(); });
     var abox = panel.querySelector('.vc-autobox'); abox.checked = autoRead; abox.addEventListener('change', function(){ autoRead = abox.checked; lsSet('devterm-voice-auto', autoRead ? '1' : '0'); });
     if (lastReply) showReply(lastReply);
     paintMic(); status(SR() ? '● ready — talk to Sifu' : '✗ voice input unsupported here', SR() ? '#37e06a' : '#ffb84d');

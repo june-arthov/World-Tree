@@ -15,7 +15,10 @@
  *     is derived from its world-space geometric error + the live viewport height + camera FOV, so
  *     the swap happens when the error crosses a pixel budget — correct on any device/resolution.
  *   • fails SAFE: worker error / offline / no-index / tiny mesh → the original full-res mesh, never
- *     a crash and never a broken mesh.  SkinnedMesh is left full-res in v1 (skin-safe LOD = bd follow-up).
+ *     a crash and never a broken mesh.
+ *   • SkinnedMesh (rigged avatars): LOD by swapping geometry IN PLACE (skeleton/bindMatrix/material
+ *     untouched) — index-only simplify keeps skinIndex/skinWeight valid, so rigs deform correctly at
+ *     every level. No THREE.LOD wrapper (it would fight the bone-driven transform).
  *
  * True UE5 Nanite (virtual micro-geometry + cluster culling on the GPU) needs compute shaders →
  * the WebGPU meshlet path (program phase P5, bd si9). This is the WebGL reality, done right.
@@ -73,6 +76,8 @@
   var THREE = null, worker = null, jobs = {}, jid = 0;
   var DEFAULTS = {
     pixelError: 1.5,          // target screen-space error budget (px) that triggers a level swap
+    nearMargin: 1.5,          // a level never swaps in closer than radius·(level+1)·this — so a
+                              // near-zero-error simplification can't replace the original point-blank
     minTris: 800,             // meshes below this keep full-res (LOD overhead not worth it)
     levels: [                 // ratio = fraction of tris kept; error = meshopt target (normalized)
       { ratio: 0.5, error: 0.02 },
@@ -82,9 +87,11 @@
   };
   var CFG = assign({}, DEFAULTS);
   var LEVEL_SALT = 1;         // bump if the level config format changes (invalidates cache)
-  var registry = [];          // [{ lod, errors:[worldErr…] }] — for SSE distance recompute on resize
+  var registry = [];          // static meshes: [{ lod, errors:[worldErr…] }] — SSE distance recompute on resize
+  var skinnedReg = [];        // skinned meshes: [{ mesh, geos:[…], dists:[…], errors:[…], cur }] — in-place geometry swap
+  var _tmpCam = null, _tmpObj = null;   // scratch Vector3 for skinned distance (lazy: THREE is null at module eval)
   var _viewportH = 1080, _fov = 55;   // last known, updated by update()
-  var stat = { built: 0, cached: 0, skipped: 0, trisSaved: 0, meshes: 0 };
+  var stat = { built: 0, cached: 0, skipped: 0, trisSaved: 0, meshes: 0, skinned: 0 };
 
   function assign(t, s1, s2) { [s1, s2].forEach(function (s) { if (s) for (var k in s) t[k] = s[k]; }); return t; }
 
@@ -139,58 +146,89 @@
     });
   }
 
-  // ── build one mesh → THREE.LOD (level 0 = original now; coarser levels attach async) ──
+  // shared simplify pipeline: cache → worker → applyFn(scale, [{ratio,error,index:Uint32Array}]).
+  // applyFn differs per mesh kind (static builds LOD levels; skinned swaps geometry in place).
+  function eligible(geo) {
+    if (!geo || !geo.index || !geo.attributes || !geo.attributes.position) return false;
+    return triCountOf(geo.index.array, geo.attributes.position.count) >= CFG.minTris;
+  }
+  function radiusOf(geo) { if (!geo.boundingSphere) { try { geo.computeBoundingSphere(); } catch (_) {} } return (geo.boundingSphere && geo.boundingSphere.radius) || 1; }
+  // swap distance for level i: screen-space-error distance, but never closer than a radius-based
+  // floor (so a trivially-simplifiable mesh with ~0 error still shows full-res up close).
+  function levelDistance(worldErr, radius, i) {
+    return Math.max(sseDistance(worldErr, _viewportH, _fov, CFG.pixelError), radius * (i + 1) * CFG.nearMargin);
+  }
+  function simplifyGeometry(posArr, idxArr, radius, keyPrefix, applyFn) {
+    var key = keyPrefix + geoHash(posArr, idxArr, LEVEL_SALT);
+    cacheGet(key).then(function (hit) {
+      if (hit && hit.levels) {   // rehydrate stored plain arrays → typed arrays
+        stat.cached++;
+        applyFn(hit.scale, hit.levels.map(function (L) { return { ratio: L.ratio, error: L.error, index: new Uint32Array(L.index) }; }));
+        return;
+      }
+      return simplifyAsync(posArr, idxArr, CFG.levels, radius).then(function (r) {
+        stat.built++;
+        cachePut(key, { scale: r.scale, levels: r.levels.map(function (L) { return { ratio: L.ratio, error: L.error, index: Array.from(L.index) }; }) });
+        applyFn(r.scale, r.levels);
+      });
+    }).catch(function () { /* fail safe: original full-res geometry stays, never a crash */ });
+  }
+
+  // ── static mesh → THREE.LOD (level 0 = original now; coarser levels attach async) ──
   function buildMesh(mesh) {
     var geo = mesh.geometry;
-    if (!geo || !geo.index || !geo.attributes || !geo.attributes.position) { stat.skipped++; return null; }
-    var tris = triCountOf(geo.index.array, geo.attributes.position.count);
-    if (tris < CFG.minTris) { stat.skipped++; return null; }
-
-    if (!geo.boundingSphere) { try { geo.computeBoundingSphere(); } catch (_) {} }
-    var radius = (geo.boundingSphere && geo.boundingSphere.radius) || 1;
-
+    if (!eligible(geo)) { stat.skipped++; return null; }
+    var radius = radiusOf(geo);
     var lod = new THREE.LOD();
     lod.name = (mesh.name || 'mesh') + ' (LOD)';
     lod.addLevel(mesh, 0);
-    var rec = { lod: lod, errors: [] };
+    var rec = { lod: lod, errors: [], radius: radius };
     registry.push(rec);
     stat.meshes++;
-
-    var posArr = geo.attributes.position.array, idxArr = geo.index.array;
-    var key = 'g:' + geoHash(posArr, idxArr, LEVEL_SALT);
-
-    var apply = function (scale, levels) {
+    var idxLen = geo.index.array.length;
+    simplifyGeometry(geo.attributes.position.array, geo.index.array, radius, 'g:', function (scale, levels) {
       if (!levels || !levels.length) return;
-      levels.forEach(function (L) {
+      levels.forEach(function (L, idx) {
         try {
           var g = geo.clone();                     // shares attribute buffers; only the index differs
           g.setIndex(new THREE.BufferAttribute(L.index, 1));
           var m = mesh.clone(); m.geometry = g; m.userData.__lodLevel = L.ratio;
           var worldErr = (L.error || 0) * (scale || radius);
           rec.errors.push(worldErr);
-          lod.addLevel(m, sseDistance(worldErr, _viewportH, _fov, CFG.pixelError));
-          stat.trisSaved += Math.max(0, (idxArr.length - L.index.length) / 3) | 0;
+          lod.addLevel(m, levelDistance(worldErr, radius, idx));
+          stat.trisSaved += Math.max(0, (idxLen - L.index.length) / 3) | 0;
         } catch (_) {}
       });
       report();
-    };
-
-    cacheGet(key).then(function (hit) {
-      if (hit && hit.levels) {
-        stat.cached++;
-        // rehydrate the stored plain arrays back into typed arrays
-        apply(hit.scale, hit.levels.map(function (L) { return { ratio: L.ratio, error: L.error, index: new Uint32Array(L.index) }; }));
-        return;
-      }
-      return simplifyAsync(posArr, idxArr, CFG.levels, radius).then(function (r) {
-        stat.built++;
-        // store as plain arrays (structured-clone-safe, small)
-        cachePut(key, { scale: r.scale, levels: r.levels.map(function (L) { return { ratio: L.ratio, error: L.error, index: Array.from(L.index) }; }) });
-        apply(r.scale, r.levels);
-      });
-    }).catch(function () { /* fail safe: LOD keeps only level 0 = original full-res quality */ });
-
+    });
     return lod;
+  }
+
+  // ── skinned mesh → in-place geometry swap by screen-space error. A THREE.LOD wrapper would
+  //    fight the bone-driven transform + bindMatrix; instead we keep the SkinnedMesh, its skeleton
+  //    and bind untouched, and swap ONLY mesh.geometry. Index-only simplify is skin-safe: the
+  //    reduced index references the same vertices, so skinIndex/skinWeight stay valid per vertex. ──
+  function buildSkinned(mesh) {
+    var geo = mesh.geometry;
+    if (!eligible(geo)) { stat.skipped++; return; }
+    var radius = radiusOf(geo);
+    var rec = { mesh: mesh, geos: [geo], dists: [0], errors: [], cur: 0, radius: radius };
+    skinnedReg.push(rec); stat.meshes++; stat.skinned++;
+    var idxLen = geo.index.array.length;
+    simplifyGeometry(geo.attributes.position.array, geo.index.array, radius, 's:', function (scale, levels) {
+      if (!levels || !levels.length) return;
+      levels.forEach(function (L, idx) {
+        try {
+          var g = geo.clone(); g.setIndex(new THREE.BufferAttribute(L.index, 1));   // shares skinIndex/skinWeight buffers
+          rec.geos.push(g);
+          var worldErr = (L.error || 0) * (scale || radius);
+          rec.errors.push(worldErr);
+          rec.dists.push(levelDistance(worldErr, radius, idx));
+          stat.trisSaved += Math.max(0, (idxLen - L.index.length) / 3) | 0;
+        } catch (_) {}
+      });
+      report();
+    });
   }
 
   // ── public build: drop-in replacement for the old buildNaniteLOD(obj) ──
@@ -198,11 +236,12 @@
     if (o) CFG = assign(assign({}, DEFAULTS), o);
     if (!THREE || !API.enabled || !obj) return obj;
     try {
-      if (obj.isMesh && !obj.isSkinnedMesh) { var l = buildMesh(obj); return l || obj; }
+      if (obj.isSkinnedMesh) { buildSkinned(obj); return obj; }          // in place — no LOD wrapper
+      if (obj.isMesh) { var l = buildMesh(obj); return l || obj; }
       var meshes = [];
       obj.traverse(function (c) { if (c.isMesh) meshes.push(c); });
       meshes.forEach(function (mesh) {
-        if (mesh.isSkinnedMesh) { stat.skipped++; return; }   // skin-safe LOD = bd follow-up; full-res is correct
+        if (mesh.isSkinnedMesh) { buildSkinned(mesh); return; }           // geometry-swap in place; skeleton untouched
         var parent = mesh.parent; if (!parent) return;
         var lod = buildMesh(mesh); if (!lod) return;
         var p = mesh.position.clone(), q = mesh.quaternion.clone(), s = mesh.scale.clone();
@@ -221,18 +260,39 @@
   //    THREE.LOD do the cheap distance compare. ──
   function update(camera, renderer) {
     if (!THREE || !camera) return;
+    if (!_tmpCam) { _tmpCam = new THREE.Vector3(); _tmpObj = new THREE.Vector3(); }
     var h = (renderer && renderer.domElement && renderer.domElement.height) || _viewportH;
     var fov = camera.fov || _fov;
-    if (h !== _viewportH || fov !== _fov) {
+    if (h !== _viewportH || fov !== _fov) {   // viewport/FOV changed → recompute every SSE distance
       _viewportH = h; _fov = fov;
       for (var i = 0; i < registry.length; i++) {
         var rec = registry[i], lv = rec.lod.levels;
         for (var n = 0; n < rec.errors.length && (n + 1) < lv.length; n++) {
-          lv[n + 1].distance = sseDistance(rec.errors[n], _viewportH, _fov, CFG.pixelError);
+          lv[n + 1].distance = levelDistance(rec.errors[n], rec.radius, n);
+        }
+      }
+      for (var s = 0; s < skinnedReg.length; s++) {
+        var sr = skinnedReg[s];
+        for (var e = 0; e < sr.errors.length && (e + 1) < sr.dists.length; e++) {
+          sr.dists[e + 1] = levelDistance(sr.errors[e], sr.radius, e);
         }
       }
     }
+    // static: THREE.LOD does the cheap distance compare
     for (var m = 0; m < registry.length; m++) { try { registry[m].lod.update(camera); } catch (_) {} }
+    // skinned: pick the coarsest level whose swap distance ≤ camera distance, swap geometry only on change
+    camera.getWorldPosition(_tmpCam);
+    for (var k = 0; k < skinnedReg.length; k++) {
+      var r = skinnedReg[k];
+      if (r.dists.length <= 1) continue;
+      try {
+        r.mesh.getWorldPosition(_tmpObj);
+        var d = _tmpObj.distanceTo(_tmpCam);
+        var pick = 0;
+        for (var j = r.dists.length - 1; j >= 0; j--) { if (d >= r.dists[j]) { pick = j; break; } }
+        if (pick !== r.cur && r.geos[pick]) { r.cur = pick; r.mesh.geometry = r.geos[pick]; }
+      } catch (_) {}
+    }
   }
 
   // ── telemetry → PerfScope (Dr XR / Percy can perceive the LOD savings) ──

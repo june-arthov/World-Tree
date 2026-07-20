@@ -6,7 +6,9 @@
  *   2. SPAWNER — 📦 UI listing YOUR dreamball catalogue (IdentiKey, lazy-loaded); spawning
  *      broadcasts each object through the normal op path, anchored near you — every player in the
  *      room watches it appear, and it persists.
- * r128-compatible (THREE passed in; only stable APIs). Declarative prims only — no code in a ball.
+ * r128-compatible (THREE passed in; only stable APIs). Declarative — no code in a ball.
+ * 🧬 STONE 3/4: when composer.js (window.Composer, the ONE grammar) is loaded, BUILDER and
+ * SPAWNER delegate to it — media/materials/maps/flat/wire light up. Without it: prims, as ever.
  *
  *   var bs = Ballspawn.mount(THREE, { scene, scape:()=>SCAPE, send, toast, anchor:()=>Vector3 });
  *   bs.onObject(n)   // route kind==='forgeobj' messages here (n = Net.parse'd object msg)
@@ -136,17 +138,25 @@
     }
     function add(od) {
       if (!od || !od.id || byId[od.id]) return;
+      if (root.Composer) {   // 🧬 the ONE grammar builds it (async for media; placeholder guards the id)
+        byId[od.id] = true;
+        root.Composer.build(THREE, od, { toast: toast, attachAudio: opts.attachAudio || null }, function (o) {
+          if (byId[od.id] === undefined) return;   // removed while loading
+          o.name = od.name || od.prim || 'obj'; group.add(o); byId[od.id] = o;
+        });
+        return;
+      }
       var o = makePrim(od.prim); o.name = od.name || od.prim || 'obj';
       applyOd(o, od); group.add(o); byId[od.id] = o;
     }
     function onObject(n) {
       var od = n && n.objectData; if (!od || od.kind !== 'forgeobj') return;
       if (n.action === 'add') add(od);
-      else if (n.action === 'update') { var o = byId[od.id]; if (o) { if (od.touch) fireTouch(o); else applyOd(o, od); } }
-      else if (n.action === 'remove') { var o2 = byId[od.id]; if (o2) { group.remove(o2); delete byId[od.id]; } }
+      else if (n.action === 'update') { var o = byId[od.id]; if (o && o !== true) { if (od.touch) fireTouch(o); else applyOd(o, od); } }
+      else if (n.action === 'remove') { var o2 = byId[od.id]; if (o2 && o2 !== true) group.remove(o2); delete byId[od.id]; }
     }
     function spawn(ball) {
-      var ods = serializeSpawn(ball, scapeOf(), anchorOf());
+      var ods = (root.Composer && root.Composer.serializeSpawn ? root.Composer.serializeSpawn : serializeSpawn)(ball, scapeOf(), anchorOf());
       if (!ods.length) { toast('empty ball'); return 0; }
       for (var i = 0; i < ods.length; i++) { add(ods[i]); send({ type: 'room-object-sync', action: 'add', objectData: ods[i] }); }
       toast('🔮 "' + ((ball && ball.name) || 'ball') + '" opened here — ' + ods.length + ' objects, everyone sees it');
@@ -230,13 +240,16 @@
       var pp = null; try { pp = playerOf ? playerOf() : null; } catch (e) {}
       for (var id in byId) {
         var o = byId[id];
+        if (!o || o === true) continue;   // still loading (composer async build)
         if (!clipApply(o, t)) animApply(o, t); else if (o.userData.anim && o.userData.anim.k === 'pulse') animApply(o, t);
         touchApply(o, dt);
         if (pp) { if (interactApply(o, pp.x, pp.y, pp.z, dt) === 'rise' && o.userData.ix && o.userData.ix.fx === 'chime') chime(); }
       }
     })();
 
-    return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; } };
+    // despawn: remove one spawned object everywhere (broadcast + local) — cleanup/agents
+    function despawn(id){ var o=byId[id]; if(o&&o!==true)group.remove(o); delete byId[id]; send({ type:'room-object-sync', action:'remove', objectData:{ id:id, scape:scapeOf(), kind:'forgeobj' } }); }
+    return { onObject: onObject, spawn: spawn, toggleUI: toggleUI, group: group, count: function () { return Object.keys(byId).length; }, ids: function(){ return Object.keys(byId); }, despawn: despawn };
   }
 
   var API = { mount: mount, serializeSpawn: serializeSpawn, animApply: animApply, interactApply: interactApply, clipApply: clipApply, touchApply: touchApply };

@@ -12,7 +12,7 @@
   function getContext() {
     if (!_ctx) {
       try {
-        _ctx = new (window.AudioContext || window.webkitAudioContext)();
+        _ctx = (window.Audiobus && window.Audiobus.ctx()) || new (window.AudioContext || window.webkitAudioContext)();
         _listener = _ctx.listener;
         console.log('[SpatialAudio] AudioContext created');
       } catch(e) {

@@ -104,6 +104,11 @@ app.use(async (req, res, next) => {
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
+  if (req.path.startsWith('/api/doors')) return next(); // Portal Doors world-graph registry (rate-limited in-service)
+  if (req.path.startsWith('/api/dreamfield/')) return next();
+  if (req.path.startsWith('/api/mandala')) return next();
+  if (req.path.startsWith('/api/agents/')) return next(); // 🜈 places registry (rate-limited + signed in-service)
+  if (req.path.startsWith('/api/tree/')) return next(); // 🌳 TRUNK leaves — public tell/ask (rate-limited + bounded in-service; signed leaves verify Ed25519)
   if (req.path.startsWith("/api/dreamball")) return next(); // Dreamball — Lock 2 harvest pipeline (wish→manifest→forge)
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/scenes')) return next();     // published-GLB scene list — read-only (worlds/ + hermterm; was a missing endpoint)
@@ -120,6 +125,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith('/api/wake')) return next();          // wake trigger — gated by its OWN X-Wake-Key pre-shared key (wake.js), not the session auth
+  if (req.path.startsWith('/api/kimi')) return next();          // Kimi collaborator agent — data-only ask (key stays server-side)
   if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center — 3D graph + waiting room
   if (req.path.startsWith("/api/latch")) return next();       // LATCH portal door — PWA install + hardware detect
   if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
@@ -283,6 +289,7 @@ app.post('/api/auth/login', (req, res) => {
 // ─── Mount service modules ─────────────────────────────────────────────────
 require('./services/system')(app);
 require('./services/wake')(app);   // POST /api/wake — auth-gated fixed-prompt trigger to wake the devterm agent (COLLAB-SYSTEM.md)
+require('./services/kimi')(app);   // POST /api/kimi/ask — Kimi (Moonshot AI) collaborator agent, alongside Hermes/DeepSeek
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
@@ -293,6 +300,10 @@ require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
+require('./services/tree-trunk')(app, DATA_DIR);
+require('./services/dreamfield')(app, DATA_DIR);
+require('./services/mandala')(app, DATA_DIR);
+require('./services/agent-forge')(app, DATA_DIR);         // 🜈 Registry of Places — ROOTS k3 + the atlas seed   // 🌳 Phase 2 TRUNK — one stream, every deed a leaf (bible /poems/bible/)
 require('./services/world-api')(app, { ROOMS_DIR, rooms, roomPlayers, broadcastToRoom, requireAuth, saveJsonAtomic });   // K1+K4: governed verbs + the perception endpoint
 require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcasts its own rings/seals/counsel (bounded, cached)
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
@@ -328,6 +339,10 @@ require("./services/forge-mcp-http")(app);   // wt-forge MCP over HTTP — remot
 require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/forge-dreamball")(app);  // DreamBall Forge — compositions -> signed .jelly via jelly-server
 require("./services/forge-gallery")(app);  // gallery: scene meta/duplicate + folders
+require("./services/door-registry")(app);  // Portal Doors: world-graph registry (constellation map)
+require("./services/blender-live")(app);
+require("./services/ship-mind")(app);
+require("./services/field")(app);      // 🌍 Dreamfield E0: earth skin, presence pillars, 108-mile gate   // ⚓ N3b: the vessel reasons (Claude via /api/ship/chat)  // Blender <-> Forge LIVE SYNC (raw-GLB room relay)
 require("./services/reach")(app, DATA_DIR);      // SN1 reach-awareness — PII-free timezone beacon + owner-only reach-map (plan 56)
 require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — public "ways in" list + owner-writable mirrors (plan 56)
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)

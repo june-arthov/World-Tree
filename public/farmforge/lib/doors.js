@@ -13,6 +13,8 @@
     { key:'egg',            url:'/egg',            label:'🥚 Eggshell' },
     { key:'dojo',           url:'/dojo/',          label:'🥋 Dojo' },
     { key:'ballroom',       url:'/ballroom',       label:'💃 Ballroom' },
+    { key:'kindness',       url:'/kindness/',      label:'🌸 Kindness Garden' },
+    { key:'palace',         url:'/palace/',        label:'📜 Memory Palace' },
     { key:'farmforge',      url:'/farm',           label:'🝔 FarmForge' },
     { key:'dreamballforge', url:'/dreamballforge', label:'🔮 DreamballForge' },
     { key:'ballroomdevterm',url:'/ballroomdevterm', label:'🖥 DevTerm Cockpit' },

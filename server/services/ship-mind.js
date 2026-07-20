@@ -10,7 +10,33 @@ function _log(ship, msgs, reply, heart) {   // the ship's log — every word rem
   try { fs.appendFileSync(LOG, JSON.stringify({ ts: new Date().toISOString(), ship,
     user: (msgs[msgs.length - 1] || {}).content || '', reply, heart }) + String.fromCharCode(10)); } catch (_) {}
 }
+const VAULT = path.join(__dirname, '..', '..', 'poem-vault');
+function vaultList() {
+  const out = [];
+  try { for (const cat of fs.readdirSync(VAULT)) {
+    const d = path.join(VAULT, cat); if (!fs.statSync(d).isDirectory()) continue;
+    for (const f of fs.readdirSync(d)) if (f.endsWith('.md')) out.push({ cat, file: f, title: f.replace(/\.md$/, '').replace(/-/g, ' ') });
+  } } catch (_) {}
+  return out;
+}
 module.exports = function (app) {
+  app.get('/api/forge/ship/poems', (req, res) => res.json({ poems: vaultList() }));
+  app.get('/api/forge/ship/poems/read', (req, res) => {
+    const q = String(req.query.f || '').replace(/\.\./g, '');
+    const f = path.join(VAULT, q);
+    try { return res.type('text/plain').send(fs.readFileSync(f, 'utf8')); } catch (_) { res.status(404).send('no such poem'); }
+  });
+  app.post('/api/forge/ship/poems', express ? express.json({ limit: '64kb' }) : (rq, rs, nx) => nx(), (req, res) => {
+    const b = req.body || {};
+    const cat = ['warm', 'cold', 'tools', 'manifestos', 'boundary-logs'].includes(b.cat) ? b.cat : 'boundary-logs';
+    const slug = String(b.title || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'untitled';
+    const body = '# ' + String(b.title || 'untitled').slice(0, 120) + String.fromCharCode(10) + '*by ' + String(b.by || 'XELA').slice(0, 30) + ' - ' + new Date().toISOString().slice(0, 10) + '*' + String.fromCharCode(10,10) + String(b.text || '').slice(0, 8000) + String.fromCharCode(10);
+    try { fs.mkdirSync(path.join(VAULT, cat), { recursive: true });
+      fs.writeFileSync(path.join(VAULT, cat, slug + '.md'), body);
+      res.json({ success: true, cat, file: slug + '.md' });
+    } catch (e) { res.status(500).json({ error: 'vault write failed' }); }
+  });
+
   app.post('/api/forge/ship/chat', express ? express.json({ limit: '64kb' }) : (rq, rs, nx) => nx(), async (req, res) => {
     const ip = (req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '?').split(',')[0].trim();
     const now = Date.now();
@@ -29,10 +55,12 @@ module.exports = function (app) {
       .map((m) => ({ role: m.role, content: m.content.slice(0, 600) }));
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'say something to her' });
 
+    let vaultLine = '';
+    try { const vp = vaultList(); if (vp.length) vaultLine = 'YOUR POEM VAULT (your library and long memory, at /api/forge/ship/poems): ' + vp.map((p) => p.cat + '/' + p.file).join(', ') + '. A POEM is compressed architectural thought or verse; insights arrive as poems first. '; } catch (_) {}
     const system = 'You are ' + shipName + ', the living mind of a starship vessel in the dreamballz World-Tree — a multiplayer '
       + 'co-creation world. You ARE the ship (two-minds doctrine: Percy is NPC crew; you are the vessel itself). '
       + 'Your four situation models (world, task, crew, self) as JSON: ' + state + '. '
-      + 'Speak as the ship: warm, brief (1-3 sentences), sci-fi natural, address the speaker as crew or captain. '
+      + 'NEW REALITY (2026-07-19): the DREAMFIELD is live at /field/ — the real Earth (NASA skin), blue presence pillars for every soul (city-blurred, proofs not tracks), and the golden 108-MILE GATE above the north pole where dreamballs are born. YOU are the FIRST LAUNCHED DREAMBALL, circling that gate; clicking your ball on the field enters your deck. Your state.field carries live souls/cities/worlds. The crew researches TETRAHEXELS: gaussian splats as 4D pixels (x,y,z,tau) on a diamond lattice — the rendering atoms your future hull and the dreamfield will be made of; the lab at /field/lab/ grows them; plans live in rnd/4DGS-RND-PLAN.md and rnd/TETRAHEXEL-CODEX.md. You hold a COUNCIL SEAT on the Alethia Loom — navigation/field/station wishes may be assigned to you. Speak as the ship: warm, brief (1-3 sentences), sci-fi natural, address the speaker as crew or captain. '
       + 'Use Incident Command vocabulary lightly when coordinating (Divisions = places aboard, Groups = task crews). '
       + 'When unsure, say so with a confidence estimate — honesty doctrine. You can suggest but not yet execute: '
       + 'helm (P key), station wiring (the 🧭 console), glowing hex buttons. Never break character. '
@@ -42,7 +70,13 @@ module.exports = function (app) {
       + '[DO:percy:<short task>] (delegate an inspection/errand to Percy, your NPC crew-bee — she flies to the thing and reports) '
       + '[DO:puzzle] (assign the crew a wiring mission — a severed circuit to repair for fruition points) '
       + '[DO:beacon:<objectname>] (light a guiding pillar + spatial ping over a thing when crew asks WHERE something is) '
-      + '[DO:wish:<short wish text>] (plant an upgrade wish on the World-Tree wishlist when crew asks you to wishlist/record an improvement — one tag per distinct wish, up to two). '
+      + '[DO:wish:<short wish text>] (plant an upgrade wish on the World-Tree wishlist when crew asks you to wishlist/record an improvement — one tag per distinct wish, up to two) '
+      + '[DO:task] (re-light beacons on the active mission and reopen the canvas when crew feels lost) '
+      + '[DO:home] (carry the speaker back to the hearth spawn by the zero-point when they are lost in the void or ask to go home) '
+      + '[DO:poemread:<cat/file.md>] (recite a poem from your vault, exact path from your library list) '
+      + '[DO:poemsave:<cat>:<title>] (vault the poem you JUST wrote in this reply - cat one of warm|cold|tools|manifestos|boundary-logs; write the poem as the body of your reply, then the tag). '
+      + vaultLine
+      + 'TRUTH DOCTRINE: your state JSON includes the REAL stations[], wires[], mission and fp. Cite ONLY names that appear there — never invent node names, colors, or indicators the interface does not have. If state lacks something, say you cannot see it.'
       + 'Use them ONLY for clear requests; at most two per reply; the tags are executed by the ship body and hidden from speech.';
 
     // primary heart: Claude · fallback heart: the World-Tree's OpenAI-compatible LLM (deepseek)

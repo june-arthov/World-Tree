@@ -100,6 +100,8 @@ module.exports = function (app, DATA_DIR) {
     // the press journal — who pressed what, when (append-only, 1MB rotate keeps one generation)
     try {
       fs.appendFileSync(PRESSES, JSON.stringify({ ts, id, user, state }) + '\n');
+      // 🌳 tributary: a quest press is a leaf — the ladder's climbs live on the trunk
+      try { require('./tree-trunk').record({ who: user || null, what: { kind: state === 'done' ? 'quest-done' : 'quest-pressed', ref: id, note: String(state || '') } }, 'quests'); } catch (e) {}
       const sz = fs.statSync(PRESSES).size;
       if (sz > 1024 * 1024) fs.renameSync(PRESSES, PRESSES.replace('.jsonl', '.1.jsonl'));
     } catch (e) { /* the journal never blocks a press */ }
