@@ -69,6 +69,10 @@
   <label>STRETCH — hair <span id="v-stretch"></span></label><input id="stretch" type="range" min="1" max="6" step="0.05" value="1">
   <h4 style="margin-top:7px">✎ Caps (footprint presets)</h4>
   <div class="seg"><button data-cap="skinny" data-tip="Skinny cap — thin tight line">skinny</button><button data-cap="round" class="on" data-tip="Round cap — the default dab">round</button><button data-cap="fat" data-tip="Fat cap — big soft spread">fat</button><button data-cap="soft" data-tip="Soft cap — wide scattered mist">soft</button></div>
+  <h4 style="margin-top:7px">🎨 Mixer — blend colours</h4>
+  <div class="seg" id="mixbase" style="gap:2px" data-tip="Click a pigment to load it, smear on the pad to mix, click the pad to load the mixed colour"></div>
+  <canvas id="mixpad" width="150" height="64" style="width:100%;border:1px solid #33557755;border-radius:6px;cursor:crosshair;touch-action:none;margin-top:3px"></canvas>
+  <div class="seg" style="margin-top:2px"><button id="mixwipe" data-tip="Wipe the mixer clean">wipe</button></div>
   <h4 style="margin-top:7px">〜 Stroke feel</h4>
   <label>FOLLOW <span id="v-follow"></span></label><input id="follow" type="range" min="0" max="1" step="0.01" value="0.6">
   <label>LOOK-AHEAD <span id="v-lookahead"></span></label><input id="lookahead" type="range" min="0" max="1" step="0.01" value="0.3">
@@ -187,6 +191,15 @@ try{
   S('linetog').onclick=()=>{ lineMode=!lineMode; S('linetog').classList.toggle('on',lineMode); say(lineMode?'／ straightedge on — drag a straight line':'freehand'); };
   const CAPS={skinny:{size:0.15,scat:0,stretch:1},round:{size:0.45,scat:0,stretch:1},fat:{size:1.1,scat:0.3,stretch:1},soft:{size:0.75,scat:0.7,stretch:1}};
   document.querySelectorAll('[data-cap]').forEach(b=>b.onclick=()=>{ document.querySelectorAll('[data-cap]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); const P=CAPS[b.dataset.cap]; paint.setBrush(P); S('size').value=P.size; S('scat').value=P.scat; S('stretch').value=P.stretch; S('v-size').textContent=P.size.toFixed(2); S('v-scat').textContent=P.scat.toFixed(2); S('v-stretch').textContent=P.stretch.toFixed(2); say('✎ cap: '+b.dataset.cap); });
+  // 🎨 Mixer — click pigments to load, smear to blend, click the pad to pick the mixed colour
+  let mixColor='#7fd0ff'; const mc=S('mixpad'), mx=mc.getContext('2d'); mx.fillStyle='#0a1018'; mx.fillRect(0,0,mc.width,mc.height);
+  const loadCol=hex=>{ mixColor=hex; paint.setColor(hex); paint.brush.rainbow=false; S('rain').classList.remove('on'); S('sw').style.background=hex; };
+  ['#e74c4c','#f0993e','#f7e463','#4caf6e','#4d8fe0','#8a5cf0','#ffffff','#12141c'].forEach(col=>{ const b=document.createElement('div'); b.style.cssText='width:14px;height:14px;border-radius:3px;cursor:pointer;border:1px solid #ffffff33;background:'+col; b.onclick=()=>loadCol(col); S('mixbase').appendChild(b); });
+  let md=false, moved=false, msx=0, msy=0; const mpos=e=>{ const r=mc.getBoundingClientRect(); return {x:(e.clientX-r.left)*mc.width/r.width, y:(e.clientY-r.top)*mc.height/r.height}; };
+  mc.addEventListener('pointerdown',e=>{ md=true; moved=false; const p=mpos(e); msx=p.x; msy=p.y; mc.setPointerCapture(e.pointerId); });
+  mc.addEventListener('pointermove',e=>{ if(!md)return; moved=true; const p=mpos(e); mx.globalAlpha=0.28; mx.fillStyle=mixColor; mx.beginPath(); mx.arc(p.x,p.y,9,0,6.29); mx.fill(); mx.globalAlpha=1; });
+  mc.addEventListener('pointerup',()=>{ if(!md)return; md=false; if(!moved){ const d=mx.getImageData(Math.max(0,msx|0),Math.max(0,msy|0),1,1).data; const hex='#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join(''); loadCol(hex); say('🎨 loaded mixed '+hex); } });
+  S('mixwipe').onclick=()=>{ mx.fillStyle='#0a1018'; mx.fillRect(0,0,mc.width,mc.height); };
   S('orbit').onclick=()=>{drawMode=false;S('orbit').classList.add('on');ctl.enableRotate=true;setMode();};
   const symB=(id,k)=>S(id).onclick=()=>{B2[k]=!B2[k];S(id).classList.toggle('on',B2[k]);}; symB('sx','symX');symB('sy','symY');symB('sz','symZ');
   S('srad').onclick=()=>{B2.symRad=B2.symRad?0:6;S('srad').classList.toggle('on',!!B2.symRad);};
