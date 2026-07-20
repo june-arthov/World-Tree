@@ -43,6 +43,18 @@ module.exports = function (app, DATA_DIR) {
     });
   }
 
+  // auto-recall (THE MEMORY SKILL, given to every summoned agent): pull this agent's own memories + the
+  // shared canon (the mythos + forge/dreamfield scope) most relevant to the question, so the persona answers
+  // grounded — without lifting a finger. Best-effort, short timeout, silent on failure.
+  function recall(name, query) {
+    return new Promise((res) => {
+      const q = encodeURIComponent(String(query || '').slice(0, 500));
+      const rq = http.get({ host: 'localhost', port: 3000, path: '/api/memory/recall?who=' + encodeURIComponent(name) + '&q=' + q + '&k=3' },
+        (x) => { let d = ''; x.on('data', c => d += c); x.on('end', () => { try { const j = JSON.parse(d); res((j.results || []).map(r => '- ' + r.text).join('\n')); } catch (e) { res(''); } }); });
+      rq.on('error', () => res('')); rq.setTimeout(4000, () => { rq.destroy(); res(''); });
+    });
+  }
+
   // public view — never the key
   function pub(name, p) { return { name, glyph: p.glyph || '🤖', role: p.role || '', model: p.model, baseUrl: p.baseUrl, temperature: p.temperature, tags: p.tags || [name], summonedAt: p.summonedAt, by: p.by || null }; }
 
@@ -73,9 +85,15 @@ module.exports = function (app, DATA_DIR) {
     const name = S(req.params.name, 24).toLowerCase();
     const c = loadConf(), k = loadKeys();
     if (!c[name] || !k[name]) return res.status(404).json({ error: 'no such agent' });
+    const userText = S((req.body || {}).text, 8000) || 'hello';
     const messages = [];
+    // the memory SKILL: ground the persona in the mythos + its own memories (caller can opt out with memory:false)
+    if ((req.body || {}).memory !== false) {
+      const ctx = await recall(name, userText);
+      if (ctx) messages.push({ role: 'system', content: 'World-Tree dojo — relevant memory & canon you carry (recall before you build):\n' + ctx });
+    }
     if (S((req.body || {}).system, 4000)) messages.push({ role: 'system', content: S(req.body.system, 4000) });
-    messages.push({ role: 'user', content: S((req.body || {}).text, 8000) || 'hello' });
+    messages.push({ role: 'user', content: userText });
     const out = await callPersona(c[name], k[name], messages, Math.min(1200, Number((req.body || {}).maxTokens) || 400));
     if (out.error) return res.status(502).json({ error: out.error });
     res.json({ success: true, agent: name, model: c[name].model, text: out.text });

@@ -85,7 +85,13 @@ module.exports = function (app, DATA_DIR) {
     const scope = req.query.scope === 'all' ? 'all' : 'own';
     if (!q.trim()) return res.status(400).json({ error: 'q required' });
     const all = load();
-    const pool = (scope === 'own' && who) ? all.filter(m => m.who === who) : all;
+    // THE SHARED SKILL: every agent always recalls against the CANON (the project mythos + forge/dreamfield
+    // scope, stored under who='canon') folded into its own memories. So the whole tribe thinks from the same
+    // roots. scope='all' = the entire tribe's memory; scope='own' = this agent's memories + the shared canon.
+    let pool;
+    if (scope === 'all') pool = all;
+    else if (who) pool = all.filter(m => m.who === who || m.who === 'canon');
+    else pool = all.filter(m => m.who === 'canon');
     if (!pool.length) return res.json({ success: true, results: [] });
 
     // idf over the candidate pool: rare terms weigh more
@@ -111,6 +117,13 @@ module.exports = function (app, DATA_DIR) {
     if (who) arr = arr.filter(m => m.who === who);
     const out = arr.slice(-limit).reverse().map(m => ({ id: m.id, who: m.who, text: m.text, tags: m.tags, ref: m.ref, ts: m.ts }));
     res.json({ success: true, count: out.length, total: arr.length, memories: out });
+  });
+
+  // ---- CANON (the shared skill: the mythos every agent carries) --------------
+  app.get('/api/memory/canon', (req, res) => {
+    const arr = load().filter(m => m.who === 'canon')
+      .map(m => ({ id: m.id, text: m.text, tags: m.tags, ts: m.ts }));
+    res.json({ success: true, count: arr.length, canon: arr });
   });
 
   // ---- FORGET ----------------------------------------------------------------
