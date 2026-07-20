@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const evlog = require('../ws/eventlog');   // append checkpoint markers to the same append-only log rollback reads
+const kinded = require('../ws/kinded-store');   // replay events → living map (for the rollback endpoint)
 
 var TYPES = ['sandbox', 'scape', 'dreamball'];
 var STATUSES = ['started', 'doing', 'done', 'published'];
@@ -147,7 +148,39 @@ module.exports = function (app, ROOMS_DIR) {
     res.json({ ok: true, version: version, gen: gen, manifest: manifestFrom(slug, meta) });
   });
 
-  console.log('[scene-manifest] /api/scene/:room/{manifest,contributors,checkpoint,publish} ready — Scene Ledger classification + provenance + checkpoints + publish');
+  // Scene Ledger Layer 4: ROLLBACK endpoint (the API behind tools/rollback.mjs, for the forge UI).
+  // Owner-gated. Replays the log up to a target (checkpoint label | #N | @ts) → rewrites the live
+  // kinded-objects.json → appends a NON-destructive 'rollback' marker (forward history preserved).
+  app.post('/api/scene/:room/rollback', function (req, res) {
+    var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
+    var b = req.body || {}, by = cleanId(b.by), target = String(b.to || '').trim();
+    if (!target) return res.status(400).json({ ok: false, error: 'to required (checkpoint label | #N | @ts)' });
+    var meta = readMeta(slug) || {};
+    if (!canWrite(meta, by)) return res.status(403).json({ ok: false, error: 'owner-gated' });
+    if (!meta.owner && by) { meta.owner = by; meta.updatedAt = new Date().toISOString(); if (!meta.slug) meta.slug = slug; writeMeta(slug, meta); }   // first writer claims → gate engages
+    var roomDir = path.join(ROOMS_DIR, slug), logP = path.join(roomDir, 'events.jsonl');
+    var entries; try { entries = fs.readFileSync(logP, 'utf8').trim().split('\n').filter(Boolean).map(function (l) { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean); } catch (e) { return res.status(404).json({ ok: false, error: 'no event log for this scene' }); }
+    var cut = -1;
+    if (target.charAt(0) === '#') { var n = parseInt(target.slice(1), 10); if (n > 0) cut = Math.min(n, entries.length) - 1; }
+    else if (target.charAt(0) === '@') { var ts = parseInt(target.slice(1), 10); for (var i = 0; i < entries.length; i++) if (entries[i].ts <= ts) cut = i; }
+    else { for (var j = 0; j < entries.length; j++) if (entries[j].type === 'checkpoint' && entries[j].data && entries[j].data.label === target) cut = j; }
+    if (cut < 0) return res.status(404).json({ ok: false, error: 'target not found: ' + target });
+    var kept = entries.slice(0, cut + 1);
+    var map, before, after;
+    try {
+      map = evlog.replayKinded(kept, kinded.apply);
+      before = evlog.replayKinded(entries, kinded.apply);
+      var living = function (m) { return Object.keys(m).filter(function (k) { return m[k] && !m[k]._dead; }).length; };
+      after = living(map);
+      var tmp = path.join(roomDir, 'kinded-objects.json') + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(map)); fs.renameSync(tmp, path.join(roomDir, 'kinded-objects.json'));
+    } catch (e) { return res.status(500).json({ ok: false, error: 'replay/write failed' }); }
+    try { evlog.append(ROOMS_DIR, slug, 'rollback', by || null, { to: target, keptEntries: kept.length, totalEntries: entries.length }); } catch (e) {}
+    res.json({ ok: true, to: target, keptEntries: kept.length, totalEntries: entries.length, livingBefore: living2(before), livingAfter: after });
+    function living2(m) { return Object.keys(m).filter(function (k) { return m[k] && !m[k]._dead; }).length; }
+  });
+
+  console.log('[scene-manifest] /api/scene/:room/{manifest,contributors,checkpoint,publish,rollback} ready — Scene Ledger full API');
 };
 
 module.exports.normType = normType;
