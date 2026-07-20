@@ -65,6 +65,35 @@
   }
   function originWorld(obj) { var p = V3(0, 0, 0); obj.getWorldPosition(p); return p; }
 
+  // ── Active-Component pivot: Alt-click the object → snap the pivot to the nearest vertex ──
+  // Manual ray→triangle (Möller–Trumbore) so we need no THREE.Raycaster (module-scoped in the forge).
+  var RAY_TRI_CAP = 200000;   // skip active-snap on pathologically dense meshes (a click, not a loop)
+  function rayTri(o, d, a, b, c) {
+    var e1 = b.clone().sub(a), e2 = c.clone().sub(a), pv = d.clone().cross(e2), det = e1.dot(pv);
+    if (det > -1e-9 && det < 1e-9) return null;
+    var inv = 1 / det, tv = o.clone().sub(a), u = tv.dot(pv) * inv; if (u < 0 || u > 1) return null;
+    var qv = tv.cross(e1), v = d.dot(qv) * inv; if (v < 0 || u + v > 1) return null;
+    var t = e2.dot(qv) * inv; return t > 1e-6 ? t : null;
+  }
+  function activeSnap(mesh, cx, cy) {
+    var f = F(); if (!f || !mesh.isMesh || !mesh.geometry) return null;
+    var cam = f.camera, ndcX = (cx / innerWidth) * 2 - 1, ndcY = -(cy / innerHeight) * 2 + 1;
+    var oW = cam.position.clone(), dW = V3(ndcX, ndcY, 0.5).unproject(cam).sub(oW).normalize();
+    mesh.updateWorldMatrix(true, false); var invM = mesh.matrixWorld.clone().invert();
+    var oL = oW.clone().applyMatrix4(invM), dL = oW.clone().add(dW).applyMatrix4(invM).sub(oL).normalize();
+    var pos = mesh.geometry.attributes.position, idx = mesh.geometry.index, count = idx ? idx.count : pos.count;
+    if (count > RAY_TRI_CAP) return null;
+    var a = V3(), b = V3(), c = V3(), best = Infinity, hit = null, vtx = null;
+    for (var i = 0; i + 2 < count; i += 3) {
+      var ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+      a.set(pos.getX(ia), pos.getY(ia), pos.getZ(ia)); b.set(pos.getX(ib), pos.getY(ib), pos.getZ(ib)); c.set(pos.getX(ic), pos.getY(ic), pos.getZ(ic));
+      var t = rayTri(oL, dL, a, b, c);
+      if (t != null && t < best) { best = t; hit = oL.clone().add(dL.clone().multiplyScalar(t)); var da = a.distanceTo(hit), db = b.distanceTo(hit), dc = c.distanceTo(hit); vtx = (da <= db && da <= dc) ? a.clone() : (db <= dc ? b.clone() : c.clone()); }
+    }
+    if (!vtx) return null;
+    return vtx.applyMatrix4(mesh.matrixWorld);   // nearest hit vertex in world space
+  }
+
   // ── state ──
   var pivotMode = false, tempPivot = null, dragging = false;
 
@@ -128,6 +157,13 @@
     vizEls.pivot.addEventListener('pointerdown', function (e) { if (!pivotMode) return; e.preventDefault(); e.stopPropagation(); dragging = true; disableControls(); vizEls.pivot.style.cursor = 'grabbing'; try { vizEls.pivot.setPointerCapture(e.pointerId); } catch (_) {} });
     window.addEventListener('pointermove', function (e) { if (!dragging) return; var p = screenToPlane(e.clientX, e.clientY); if (p) tempPivot = p; });
     window.addEventListener('pointerup', function () { if (!dragging) return; dragging = false; restoreControls(); if (vizEls) vizEls.pivot.style.cursor = 'grab'; });
+    // Alt-click the object → snap the pivot to the nearest vertex (active-component)
+    window.addEventListener('pointerdown', function (e) {
+      if (!pivotMode || !e.altKey) return;
+      var o = sel(); if (!o || !o.isMesh) return;
+      var w = activeSnap(o, e.clientX, e.clientY);
+      if (w) { e.preventDefault(); e.stopPropagation(); tempPivot = w; toast('🎯 snapped to nearest vertex — Lock to apply'); }
+    }, true);
   }
   function project(worldV) { var f = F(); if (!f) return null; var v = worldV.clone().project(f.camera); if (v.z > 1) return null; return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight }; }
   function vizTick() {
@@ -171,7 +207,7 @@
     injectCSS(); injectTopButton();
     var el = document.createElement('div'); el.id = 'pivot-axis'; el.className = 'scape-ui';
     el.innerHTML = '<div id="pa-head">▾ 🎯 Pivot</div><div id="pa-body">'
-      + '<div id="pa-drag-hint" style="display:none;font-size:10px;color:#f5b301;margin-bottom:6px">Drag the gold ring in the viewport, then Lock.</div>'
+      + '<div id="pa-drag-hint" style="display:none;font-size:10px;color:#f5b301;margin-bottom:6px">Drag the gold ring — or Alt-click the object to snap to a vertex — then Lock.</div>'
       + '<button id="pa-lock" class="full" style="margin-bottom:6px">🔒 Lock pivot here</button>'
       + '<div class="g"><button data-a="mass">Center (Mass)</button><button data-a="bottom">Bottom</button>'
       + '<button data-a="top">Top</button><button data-a="center">BBox Center</button>'
