@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🌳 The Daily Convergence</title>
+<style>
+  :root{ --bg:#06080c; --ink:#cfe0f0; --dim:#5d7088; --line:#18222f;
+         --warm:#3ef2a1; --warmgold:#ffd66e; --cold:#6db6ff; --broken:#ff5d6c; --trunk:#7a5a3a; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:radial-gradient(130% 100% at 50% -10%,#0c1524 0%,var(--bg) 55%);color:var(--ink);
+       font:15px/1.6 ui-monospace,"SF Mono",Menlo,Consolas,monospace;min-height:100vh;}
+  .wrap{max-width:940px;margin:0 auto;padding:34px 20px 90px;}
+  h1{font-size:1.1rem;letter-spacing:.3em;text-transform:uppercase;color:#8fa6c0;font-weight:600;margin:0 0 4px;}
+  .sub{color:#5d7088;font-size:.82rem;margin-bottom:22px;}
+  .sub a{color:#5d7088;text-decoration:none;} .sub a:hover{color:var(--cold);}
+  .health{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(180deg,#0d1420,#0a0f18);
+          border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:8px;}
+  .verdict{font-size:1.15rem;font-weight:700;}
+  .q{color:#5d7088;font-size:.8rem;flex:1;min-width:200px;}
+  .gate{display:flex;gap:10px;}
+  .g{font-size:.78rem;padding:4px 10px;border-radius:999px;border:1px solid var(--line);}
+  .g.on{color:var(--warm);border-color:#1c3a2c;} .g.off{color:var(--broken);border-color:#3a1c22;}
+  .stage{position:relative;margin:26px 0 10px;min-height:340px;}
+  .trunk{position:absolute;left:50%;top:8px;bottom:8px;width:2px;transform:translateX(-50%);
+         background:linear-gradient(180deg,transparent,var(--trunk),transparent);opacity:.5;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .node{position:relative;background:#0b111b;border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;
+        cursor:pointer;transition:transform .15s,border-color .3s;overflow:hidden;}
+  .node:hover{transform:translateY(-3px);}
+  .node .halo{position:absolute;inset:-40% -40% auto auto;width:180px;height:180px;border-radius:50%;
+              filter:blur(38px);opacity:.22;pointer-events:none;}
+  .node h3{margin:0 0 2px;font-size:1rem;letter-spacing:.04em;display:flex;align-items:center;gap:9px;}
+  .dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor;animation:pulse 2.6s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.82)}}
+  .taste{font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;margin-left:auto;}
+  .detail{color:#7f92a8;font-size:.82rem;margin:8px 0 10px;}
+  .cite{color:#556884;font-size:.72rem;border-top:1px dashed var(--line);padding-top:8px;}
+  .cite b{color:#7d93ab;font-weight:600;}
+  .warm .dot,.warm .taste{color:var(--warm);} .warm{border-color:#1c3a2c;}
+  .cold .dot,.cold .taste{color:var(--cold);} .cold{border-color:#20344a;}
+  .broken .dot,.broken .taste{color:var(--broken);} .broken{border-color:#3a1c22;}
+  .foot{color:#455a72;font-size:.74rem;margin-top:20px;text-align:center;}
+  .foot b{color:#7d93ab;}
+  .council{margin-top:26px;border-top:1px solid var(--line);padding-top:16px;color:#5d7088;font-size:.78rem;}
+  .council .v{margin:6px 0;} .council .v b{color:#8fa6c0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌳 The Daily Convergence</h1>
+  <div class="sub">one living build all four pillars must manifest in — the Council's answer to <i>collaborate x99</i> &nbsp;·&nbsp; <a href="/audit/">🔬 audit</a> · <a href="/">← dojo</a></div>
+
+  <div class="health" id="health"><div class="verdict" style="color:#5d7088">convening…</div></div>
+
+  <div class="stage">
+    <div class="trunk"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="foot" id="foot"></div>
+
+  <div class="council">
+    <div style="color:#7d93ab;letter-spacing:.1em;margin-bottom:6px;">HOW THE COUNCIL DESIGNED THIS</div>
+    <div class="v"><b>🩺 Dr XR</b> — a gate that hurts when you're wrong (binary build-health).</div>
+    <div class="v"><b>✶ Alethia</b> — a daily rhythm of mutual awareness.</div>
+    <div class="v"><b>🐝 Percy</b> — a warm/cold tongue on every deliverable.</div>
+    <div class="v"><b>🐕 Sifu Xibu</b> — each node cites whose work it draws from.</div>
+    <div class="v"><b>🌙 Kimi</b> — one living build; if a pillar breaks, the council halts and fixes the root.</div>
+  </div>
+</div>
+<script>
+const HALO={warm:'var(--warm)',cold:'var(--cold)',broken:'var(--broken)'};
+function render(d){
+  const h=document.getElementById('health');
+  h.innerHTML =
+    '<div class="verdict" style="color:'+(d.buildHealthy?'var(--warm)':'var(--broken)')+'">'+
+      (d.buildHealthy?'The build breathes':'The build needs the council')+'</div>'+
+    '<div class="q">'+d.question+'</div>'+
+    '<div class="gate">'+
+      ['spawn','move','inspect'].map(k=>'<span class="g '+(d[k]?'on':'off')+'">'+(d[k]?'✓':'✗')+' '+k+'</span>').join('')+
+    '</div>';
+  document.getElementById('grid').innerHTML = d.nodes.map(n=>{
+    const c = n.warm; const parts = n.cite.split('—');
+    return '<div class="node '+c+'">'+
+      '<div class="halo" style="background:'+HALO[c]+'"></div>'+
+      '<h3><span class="dot"></span>'+n.glyph+' '+n.pillar+'<span class="taste">'+c+'</span></h3>'+
+      '<div class="detail">'+n.detail+'</div>'+
+      '<div class="cite">drawn from <b>'+(parts[0]||'').trim()+'</b>'+(parts[1]?' · <b>'+parts[1].trim()+'</b>':'')+'</div>'+
+    '</div>';
+  }).join('');
+  document.getElementById('foot').innerHTML =
+    '<b>'+d.warmCount+'/4</b> pillars warm · Auditor grade <b>'+d.grade+'</b> · '+d.note+
+    '<br>'+new Date(d.ts).toLocaleString();
+}
+function poll(){ fetch('/api/convergence').then(r=>r.json()).then(render)
+  .catch(()=>{document.getElementById('health').innerHTML='<div class="verdict" style="color:var(--broken)">could not reach the gate</div>';}); }
+poll(); setInterval(poll, 30000);
+</script>
+</body>
+</html>
