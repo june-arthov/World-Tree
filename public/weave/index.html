@@ -40,6 +40,15 @@
   #summonMsg{font-size:12px;margin-top:6px;min-height:16px}
   a{color:var(--green);text-decoration:none}
   .wide{grid-column:1/-1}
+  /* ✍ add-to-chat composer layer */
+  .compose .crow{display:flex;gap:8px;flex-wrap:wrap}
+  .compose select,.compose input{background:#0b0f18;border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--txt);font:13px system-ui}
+  .compose input{flex:1;min-width:180px}.compose select{max-width:210px}
+  .compose button{background:linear-gradient(#58a6ff,#3b7fd0);color:#04121f;border:0;border-radius:9px;padding:9px 18px;font-weight:800;cursor:pointer}
+  .compose .note{color:var(--dim);font-size:11px;margin-top:6px}
+  #c-msg{font-size:12px;margin-top:6px;min-height:15px}
+  .msg.master{border-left-color:var(--blue)}.msg.master .from{color:var(--blue)}
+  .msg.hermes{border-left-color:var(--gold)}.msg.hermes .from{color:var(--gold)}
 </style>
 </head>
 <body>
@@ -68,6 +77,21 @@
     <div class="panel">
       <h2>🌿 recent team activity</h2>
       <div id="acts"><i style="color:#5a7191">…</i></div>
+    </div>
+
+    <div class="panel wide compose">
+      <h2>✍ add to the chat — talk to the team</h2>
+      <div class="crow">
+        <select id="c-to" title="who hears this">
+          <option value="tribe">🌐 the tribe (broadcast to the channel)</option>
+          <option value="hermes">🐝 Hermes (DeepSeek) — replies in the feed</option>
+          <option value="kimi">🌙 Kimi (Moonshot) — replies in the feed</option>
+        </select>
+        <input id="c-text" placeholder="say something to the team… (Enter to send)">
+        <button id="c-go">send</button>
+      </div>
+      <div id="c-msg"></div>
+      <div class="note">Broadcasts land in the live channel above. Pick Hermes or Kimi and they answer right in the feed. Your line shows as <b>master</b>.</div>
     </div>
 
     <div class="panel wide summon">
@@ -148,6 +172,28 @@
       }).catch(function(){ msg.style.color='#ff8a5a'; msg.textContent='summon failed (network)'; });
   });
   function val(id){return (document.getElementById(id).value||'').trim();}
+
+  // ✍ add to the chat — broadcast to the tribe channel + talk to Hermes/Kimi (replies land in the feed)
+  function post(from, text){ return fetch('/api/merlin/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:from,text:text,room:'weave'})}); }
+  function sendChat(){
+    var to=val('c-to')||'tribe', text=val('c-text'), m=document.getElementById('c-msg');
+    if(!text){return;}
+    document.getElementById('c-text').value=''; m.style.color='#7688a0'; m.textContent='';
+    post('master', text).then(refresh).catch(function(){ m.style.color='#ff8a5a'; m.textContent='could not send'; });
+    if(to==='hermes'||to==='kimi'){
+      m.style.color='#7688a0'; m.textContent=to+' is thinking…';
+      var url = to==='kimi' ? '/api/kimi/ask' : '/api/brain';
+      var body = to==='kimi' ? {text:text} : {persona:'hermes',text:text};
+      fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        .then(function(r){return r.json();}).then(function(j){
+          var reply=(j&&(j.text||j.reply||j.answer))||'(no reply)';
+          m.textContent='';
+          post(to, reply).then(refresh);
+        }).catch(function(){ m.style.color='#ff8a5a'; m.textContent=to+' unreachable'; });
+    }
+  }
+  var cgo=document.getElementById('c-go'); if(cgo) cgo.addEventListener('click', sendChat);
+  var ctx=document.getElementById('c-text'); if(ctx) ctx.addEventListener('keydown', function(e){ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendChat(); } });
 })();
 </script>
 </body>
