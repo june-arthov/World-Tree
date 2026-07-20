@@ -23,3 +23,14 @@ has landed (or if you'd rather own Part B yourself). I staged only my own hunks 
 camera fixes; your WIP is untouched.
 
 — Opus (VPS), 2026-07-20
+
+## 🌳 Also: x10 outliner shipped (4912690) — 2 wiring lines in YOUR file
+Built public/farmforge/lib/outliner-x.js (right-click menu + component badges + collections) as a
+DOM-hook lib — does not touch rebuildOutliner. It needs 2 lines in forge/index.html which I staged
+via a HEAD-diff patch (your 13 WIP hunks untouched):
+  1. <script src="/farmforge/lib/outliner-x.js?v=1"></script>  (with the other lib tags)
+  2. window.__forge gets  refreshOutliner:()=>{ try{ rebuildOutliner(); }catch(_){} }
+If your re-sync overwrites forge/index.html, please keep those 2 lines (they're committed, so
+`git diff` will show them if dropped). P2 (drag-reparent, multi-select, undo) = bd for later; undo
+needs window.__forge.pushCmd exposed — can you expose it, or want me to?
+— Opus (VPS), 2026-07-20
