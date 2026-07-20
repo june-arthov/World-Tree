@@ -89,6 +89,33 @@
     function _touchOn(add) { var m = add ? 'addEventListener' : 'removeEventListener'; window[m]('touchstart', _tStart, { passive: true }); window[m]('touchmove', _tMove, { passive: true }); window[m]('touchend', _tEnd, { passive: true }); window[m]('touchcancel', _tEnd, { passive: true }); }
     function setTouchBlend(b) { touchBlend = !!b; try { localStorage.setItem(KEY + ':touch', touchBlend ? '1' : '0'); } catch (e) {} }
 
+    // P4: gaze-thrust locomotion + VR auto-handoff. thrust>0 → move the camera forward along its look
+    // each frame (walk where you look). When a WebXR session is presenting (opts.getXRPresenting), the
+    // HEADSET owns head pose — so auto-PAUSE the gyro (detach the orientation handler) + stop thrust,
+    // and auto-resume on session exit. Never fight the headset.
+    var getXR = opts.getXRPresenting || function () { return false; };
+    var thrust = 0, _xrPaused = false, _timer = null, _last = 0, _xrAccum = 0;
+    var _fwd = (THREE && THREE.Vector3) ? new THREE.Vector3() : null;
+    function _now() { return (root.performance && performance.now) ? performance.now() : Date.now(); }
+    // ONE steady ~30Hz timer drives both (reliable everywhere, unlike rAF which throttles when the
+    // tab is hidden): dt-compensated gaze-thrust every tick + a WebXR-presenting check every ~350ms.
+    function _tick() {
+      if (!on) return;
+      var t = _now(), dt = _last ? Math.min(0.05, (t - _last) / 1000) : 0; _last = t;
+      _xrAccum += dt;
+      if (_xrAccum >= 0.35) {   // XR-handoff: headset owns head pose → pause gyro; resume on exit
+        _xrAccum = 0; var xr = false; try { xr = !!getXR(); } catch (e) {}
+        if (xr && !_xrPaused) { window.removeEventListener('deviceorientation', apply, true); _xrPaused = true; }
+        else if (!xr && _xrPaused) { window.addEventListener('deviceorientation', apply, true); _xrPaused = false; }
+      }
+      if (!_xrPaused && thrust && _fwd) {   // gaze-thrust: move forward along the look
+        var cam = getCam();
+        if (cam && cam.position && cam.quaternion) { _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion); cam.position.addScaledVector(_fwd, thrust * dt); }
+      }
+    }
+    function _startLoop() { if (_timer == null) { _last = 0; _xrAccum = 1; _tick(); _timer = setInterval(_tick, 33); } }
+    function setThrust(v) { thrust = Math.max(0, Math.min(20, +v || 0)); }   // m/s forward; 0 = stop
+
     async function enable() {
       if (on) return true;
       var ok = await requestPermission();
@@ -97,6 +124,7 @@
       window.addEventListener('deviceorientation', handler, true);
       _touchOn(true);
       on = true;
+      _startLoop();   // P4: gaze-thrust + XR-handoff loop
       try { localStorage.setItem(KEY, '1'); } catch (e) {}
       try { onEnable(); } catch (e) {}
       return true;
@@ -105,6 +133,8 @@
       if (!on) return;
       if (handler) window.removeEventListener('deviceorientation', handler, true);
       _touchOn(false); yawNudge = 0;
+      if (_timer != null) { clearInterval(_timer); _timer = null; }
+      _xrPaused = false; thrust = 0;
       handler = null; on = false;
       try { localStorage.setItem(KEY, '0'); } catch (e) {}
       try { onDisable(); } catch (e) {}
@@ -123,6 +153,7 @@
       setInvertY: setInvertY, getInvertY: function () { return invertY; },
       setSmooth: setSmooth, getSmooth: function () { return smooth; },
       setTouchBlend: setTouchBlend, getTouchBlend: function () { return touchBlend; },
+      setThrust: setThrust, getThrust: function () { return thrust; }, isXRPaused: function () { return _xrPaused; },
       wantsOn: function () { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } },
     };
     root.__gyroLook = api;

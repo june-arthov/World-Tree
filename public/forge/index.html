@@ -968,7 +968,7 @@
 <script src="/farmforge/lib/avatar.js?v=5"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/forge-autoux.js?v=3"></script>
-<script src="/farmforge/lib/gyro-look.js?v=4"></script>
+<script src="/farmforge/lib/gyro-look.js?v=5"></script>
 <script src="/farmforge/lib/outliner-x.js?v=2"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/audiobus.js?v=2"></script>
@@ -6546,6 +6546,7 @@ window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; ca
 try{
   var _gyro = window.GyroLook ? GyroLook.mount(THREE, {
     getCamera: function(){ return camera; },
+    getXRPresenting: function(){ try{ return renderer.xr.isPresenting; }catch(_){ return false; } },   // P4: gyro yields to the headset in VR
     onEnable: function(){ try{ controls.enabled=false; }catch(_){} },
     onDisable: function(){ try{ controls.enabled=true; }catch(_){} }
   }) : null;
