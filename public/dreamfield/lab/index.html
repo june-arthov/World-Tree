@@ -1,35 +1,26 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>🜨 The Dreamfield Lab — 3D/4D paint studio</title>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🜨 The Dreamfield Lab — natural-media 3D/4D studio</title>
 <style>
-  *{margin:0;box-sizing:border-box}
-  body{background:#05070d;overflow:hidden;font:11px ui-monospace,Menlo,Consolas,monospace;color:#a8c4ff}
-  canvas{display:block;position:fixed;inset:0}
-  .panel{position:fixed;z-index:10;background:rgba(6,10,20,.82);backdrop-filter:blur(9px);border:1px solid rgba(90,130,190,.22);
-    border-radius:12px;padding:11px 13px;}
-  .panel h4{font-size:10px;letter-spacing:.16em;color:#8fb4ff;margin-bottom:7px;text-transform:uppercase;font-weight:600}
-  label{display:block;font-size:9px;letter-spacing:.08em;opacity:.72;margin:6px 0 1px}
-  input[type=range]{width:100%;accent-color:#7fb0ff;height:14px}
-  .row{display:flex;gap:5px;flex-wrap:wrap}
-  button{background:rgba(10,18,34,.9);border:1px solid #33557755;border-radius:7px;color:#a8c4ff;
-    padding:6px 9px;cursor:pointer;font:9px ui-monospace,monospace;letter-spacing:.05em}
-  button:hover{border-color:#8fb4ff}
-  button.on{border-color:#7ee787;color:#aef3c9;background:#12261a}
-  #tools{top:12px;left:12px;width:150px}
-  #brush{top:12px;right:12px;width:172px}
-  #pbr{bottom:12px;right:12px;width:172px}
-  #time{bottom:12px;left:12px;width:186px}
-  #hud{top:12px;left:50%;transform:translateX(-50%);text-align:center;padding:8px 18px}
-  #hud b{color:#8fb4ff;letter-spacing:.14em}
-  #status{bottom:150px;left:12px;width:186px;font-size:9px;opacity:.85;padding:7px 11px}
-  #status.err{color:#ff6b78;border-color:#5a2630}
-  #swatch{width:22px;height:22px;border-radius:6px;border:1px solid #ffffff44;cursor:pointer;flex:none}
-  .seg{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:4px}
-  .seg button{flex:1 0 auto;padding:5px 6px}
-  a.x{color:#5f7699;text-decoration:none;font-size:9px} a.x:hover{color:#8fb4ff}
+  *{margin:0;box-sizing:border-box} html,body{height:100%;overflow:hidden;background:#05070d;color:#a8c4ff;font:11px ui-monospace,Menlo,Consolas,monospace}
+  canvas#gl{display:block;position:fixed;inset:0}
+  .panel{position:fixed;z-index:6;background:rgba(6,10,20,.84);backdrop-filter:blur(9px);border:1px solid rgba(90,130,190,.22);border-radius:12px;padding:9px 11px;max-height:94vh;overflow:auto}
+  .panel h4{font-size:9.5px;letter-spacing:.14em;color:#8fb4ff;margin:3px 0 5px;text-transform:uppercase;font-weight:600}
+  label{display:block;font-size:9px;letter-spacing:.05em;opacity:.72;margin:4px 0 1px}
+  input[type=range]{width:100%;accent-color:#7fb0ff;height:12px}
+  .seg{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:3px}
+  button{background:rgba(10,18,34,.9);border:1px solid #33557755;border-radius:7px;color:#a8c4ff;padding:5px 8px;cursor:pointer;font:9px ui-monospace,monospace;letter-spacing:.03em}
+  .seg button{flex:1 0 auto} button:hover{border-color:#8fb4ff} button.on{border-color:#7ee787;color:#aef3c9;background:#12261a}
+  #tools{top:10px;left:10px;width:146px} #brush{top:10px;right:10px;width:170px} #media{bottom:10px;left:10px;width:186px} #pbr{bottom:10px;right:10px;width:170px}
+  #hud{top:10px;left:50%;transform:translateX(-50%);text-align:center;padding:6px 14px}
+  #hud b{color:#8fb4ff;letter-spacing:.12em}
+  #s{position:fixed;bottom:230px;left:10px;z-index:6;width:186px;font-size:9px;opacity:.85;background:rgba(6,10,20,.7);border:1px solid #1b2a3d;border-radius:9px;padding:6px 10px}
+  #s.err{color:#ff6b78;border-color:#5a2630}
+  #sw{width:20px;height:20px;border-radius:6px;border:1px solid #fff5;cursor:pointer;background:#7fd0ff;flex:none}
+  #thumbs{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px} #thumbs canvas{width:26px;height:26px;border:1px solid #33557755;border-radius:4px;cursor:pointer;background:#000} #thumbs canvas.on{border-color:#7ee787}
+  a{color:#5f7699;text-decoration:none} a:hover{color:#8fb4ff}
 </style>
 <script type="importmap">
 { "imports": {
@@ -40,355 +31,160 @@
 </script>
 </head>
 <body>
-<div id="hud" class="panel"><b>🜨 THE DREAMFIELD LAB</b> &nbsp;·&nbsp; <span id="h-mode">orbit</span> · <span id="h-count">0</span> marks · <span id="h-fps">—</span>fps &nbsp; <a class="x" href="/convergence/">convergence</a></div>
+<canvas id="gl"></canvas>
+<div id="hud" class="panel"><b>🜨 DREAMFIELD LAB</b> · <span id="h-mode">draw·splat</span> · <span id="h-n">0</span> · <span id="h-fps">—</span>fps · <a href="/dreamfield/canvas/">studio</a> · <a href="/convergence/">↩</a></div>
 
 <div id="tools" class="panel">
   <h4>✦ Tool</h4>
-  <div class="seg">
-    <button data-tool="splat" class="on">☁ splat</button>
-    <button data-tool="tube">➰ tube</button>
-    <button data-tool="ribbon">〜 ribbon</button>
-  </div>
-  <div class="seg">
-    <button data-tool="spray">✷ spray</button>
-    <button data-tool="erase">⌫ erase</button>
-    <button id="t-orbit">🔄 orbit</button>
-  </div>
-  <h4 style="margin-top:9px">◈ Symmetry</h4>
-  <div class="row">
-    <button id="sx">X</button><button id="sy">Y</button><button id="sz">Z</button>
-    <button id="srad">✺ radial</button>
-  </div>
-  <h4 style="margin-top:9px">☷ Layers</h4>
-  <div class="row"><button id="l-add">＋ layer</button><button id="l-cycle">layer 1</button></div>
-  <div class="row" style="margin-top:5px"><button id="undo">↶ undo</button><button id="clear">🌑 clear</button></div>
-  <div class="row" style="margin-top:5px"><button id="drop">📥 drop media/.ply</button></div>
-  <div class="row" style="margin-top:5px"><button id="save">🚀 save → DreamBall</button></div>
+  <div class="seg"><button data-tool="splat" class="on">☁</button><button data-tool="hose">🌿</button><button data-tool="spray">✷</button><button data-tool="smudge">👆</button></div>
+  <div class="seg"><button data-tool="tube">➰ tube</button><button data-tool="ribbon">〜 rib</button></div>
+  <div class="seg"><button data-tool="erase">⌫ erase</button><button id="orbit">🔄</button></div>
+  <h4 style="margin-top:7px">◈ Symmetry</h4>
+  <div class="seg"><button id="sx">X</button><button id="sy">Y</button><button id="sz">Z</button><button id="srad">✺</button></div>
+  <h4 style="margin-top:7px">☷ Layers</h4>
+  <div class="seg"><button id="ladd">＋</button><button id="lcyc">L1</button><button id="undo">↶</button><button id="clr">🌑</button></div>
+  <label>DEPTH <span id="v-depth"></span></label><input id="depth" type="range" min="1" max="30" step="0.1" value="8">
 </div>
 
 <div id="brush" class="panel">
   <h4>🖌 Brush</h4>
-  <div class="row" style="align-items:center;gap:8px"><div id="swatch" style="background:#7fd0ff"></div><button id="rainbow" style="flex:1">🌈 auto-hue: on</button></div>
-  <label>SIZE <span id="v-size"></span></label><input id="b-size" type="range" min="0.02" max="2.5" step="0.01" value="0.35">
-  <label>OPACITY <span id="v-op"></span></label><input id="b-op" type="range" min="0.02" max="1" step="0.01" value="0.8">
-  <label>FLOW <span id="v-flow"></span></label><input id="b-flow" type="range" min="0.02" max="1" step="0.01" value="0.6">
-  <label>HARDNESS <span id="v-hard"></span></label><input id="b-hard" type="range" min="0" max="1" step="0.01" value="0.5">
-  <label>SPACING <span id="v-space"></span></label><input id="b-space" type="range" min="0.01" max="1" step="0.01" value="0.12">
-  <label>SCATTER <span id="v-scat"></span></label><input id="b-scat" type="range" min="0" max="1.5" step="0.01" value="0">
-  <label>SMOOTHING <span id="v-smooth"></span></label><input id="b-smooth" type="range" min="0" max="0.95" step="0.01" value="0.4">
-  <label>DEPTH (distance) <span id="v-depth"></span></label><input id="b-depth" type="range" min="1" max="30" step="0.1" value="8">
-  <label>STRETCH — splat elongation (hair) <span id="v-stretch"></span></label><input id="b-stretch" type="range" min="1" max="6" step="0.05" value="1">
-  <h4 style="margin-top:8px">✍ Pen / VR pressure</h4>
-  <div class="seg"><button id="d-size" class="on">pr→size</button><button id="d-op" class="on">pr→opacity</button></div>
-  <div class="seg"><button id="d-flow">pr→flow</button><button id="d-scat">pr→scatter</button><button id="d-tilt" class="on">tilt→stretch</button></div>
-  <div class="seg"><button id="vr">🥽 enter VR — trigger = pressure</button></div>
+  <div class="seg" style="align-items:center;gap:6px"><div id="sw"></div><button id="rain" class="on" style="flex:1">🌈 hue</button></div>
+  <label>SIZE <span id="v-size"></span></label><input id="size" type="range" min="0.02" max="2.5" step="0.01" value="0.45">
+  <label>OPACITY <span id="v-op"></span></label><input id="op" type="range" min="0.02" max="1" step="0.01" value="0.85">
+  <label>SCATTER <span id="v-scat"></span></label><input id="scat" type="range" min="0" max="1.5" step="0.01" value="0">
+  <label>STRETCH — hair <span id="v-stretch"></span></label><input id="stretch" type="range" min="1" max="6" step="0.05" value="1">
+  <h4 style="margin-top:7px">〜 Stroke feel</h4>
+  <label>FOLLOW <span id="v-follow"></span></label><input id="follow" type="range" min="0" max="1" step="0.01" value="0.6">
+  <label>LOOK-AHEAD <span id="v-lookahead"></span></label><input id="lookahead" type="range" min="0" max="1" step="0.01" value="0.3">
+  <label>STEADY <span id="v-steady"></span></label><input id="steady" type="range" min="0" max="1" step="0.01" value="0">
+  <div class="seg" style="margin-top:5px"><button id="vr">🥽 VR</button></div>
 </div>
 
 <div id="pbr" class="panel">
-  <h4>💎 PBR / Darkroom</h4>
-  <label>METALNESS <span id="v-metal"></span></label><input id="p-metal" type="range" min="0" max="1" step="0.01" value="0.1">
-  <label>ROUGHNESS <span id="v-rough"></span></label><input id="p-rough" type="range" min="0" max="1" step="0.01" value="0.35">
-  <label>CLEARCOAT <span id="v-cc"></span></label><input id="p-cc" type="range" min="0" max="1" step="0.01" value="0.3">
-  <label>🦋 IRIDESCENCE <span id="v-iri"></span></label><input id="p-iri" type="range" min="0" max="1" step="0.01" value="0">
-  <label>EMISSIVE <span id="v-emis"></span></label><input id="p-emis" type="range" min="0" max="3" step="0.01" value="0.15">
-  <label>GLOW (splats) <span id="v-glow"></span></label><input id="p-glow" type="range" min="0.2" max="3" step="0.01" value="1.1">
-  <div class="row" style="margin-top:6px"><button id="blend">◐ splat blend: LIGHT</button></div>
+  <h4>💎 PBR (tube/ribbon)</h4>
+  <label>METAL <span id="v-metal"></span></label><input id="metal" type="range" min="0" max="1" step="0.01" value="0.1">
+  <label>ROUGH <span id="v-rough"></span></label><input id="rough" type="range" min="0" max="1" step="0.01" value="0.35">
+  <label>CLEARCOAT <span id="v-cc"></span></label><input id="cc" type="range" min="0" max="1" step="0.01" value="0.3">
+  <label>🦋 IRIDESCENCE <span id="v-iri"></span></label><input id="iri" type="range" min="0" max="1" step="0.01" value="0">
+  <label>EMISSIVE <span id="v-emis"></span></label><input id="emis" type="range" min="0" max="3" step="0.01" value="0.15">
+  <label>GLOW (splats) <span id="v-glow"></span></label><input id="glow" type="range" min="0.2" max="3" step="0.01" value="1.3">
+  <label>TAU (4D) <span id="v-tau"></span></label><input id="tau" type="range" min="0" max="1" step="0.001" value="0.5">
+  <div class="seg" style="margin-top:4px"><button id="onion">👻 onion</button><button id="play">▶</button></div>
 </div>
 
-<div id="time" class="panel">
-  <h4>◈ 4D — Tau (the 4th dimension)</h4>
-  <label>TAU <span id="v-tau"></span></label><input id="tau" type="range" min="0" max="1" step="0.001" value="0.5">
-  <div class="row" style="margin-top:5px">
-    <button id="rec" class="on">● record at tau</button>
-    <button id="onion">👻 onion</button>
-    <button id="play">▶ play</button>
-  </div>
+<div id="media" class="panel">
+  <h4>🎨 Natural media</h4>
+  <label>PAPER GRAIN <span id="v-grain"></span></label><input id="grain" type="range" min="0" max="1" step="0.01" value="0">
+  <label>BRISTLES <span id="v-bristles"></span></label><input id="bristles" type="range" min="1" max="24" step="1" value="1">
+  <label>SPREAD <span id="v-spread"></span></label><input id="spread" type="range" min="0" max="2" step="0.01" value="0.6">
+  <h4 style="margin-top:7px">🖼 Tips & media</h4>
+  <div class="seg"><button id="loadtip">📥 PNG tip</button><button id="loadply">🜨 .ply</button></div>
+  <div class="seg"><button id="mask" class="on">tint</button><button id="image">image</button><button id="gauss" class="on">● round</button></div>
+  <div id="thumbs"></div>
+  <div class="seg" style="margin-top:5px"><button id="save">🚀 save → DreamBall</button></div>
 </div>
 
-<div id="status" class="panel">warming the studio…</div>
-
+<div id="s" class="panel">warming the studio…</div>
 <script type="module">
-const S = (id)=>document.getElementById(id);
-const status = S('status'), say=(t,err)=>{status.textContent=t; status.classList.toggle('err',!!err);};
-try {
-  const THREE = await import('three');
-  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
-  const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+const S=id=>document.getElementById(id), say=(t,e)=>{S('s').textContent=t;S('s').classList.toggle('err',!!e);};
+try{
+  const THREE=await import('three');
+  const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
+  const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
+  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js');
 
-  // ═══════════ SCENE · SKY · LIGHT · ENV (PBR needs an environment to reflect) ═══════════
-  const ren = new THREE.WebGLRenderer({ antialias:true });
-  ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
-  ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.05;
-  document.body.appendChild(ren.domElement);
+  const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
+  ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a1024);
+  const pmrem=new THREE.PMREMGenerator(ren); scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+  scene.add(new THREE.HemisphereLight(0x99bbff,0x101825,0.7));
+  const sun=new THREE.DirectionalLight(0xfff2d8,1.6); sun.position.set(5,9,4); scene.add(sun);
+  const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.01,500); cam.position.set(0,3,11);
+  const ctl=new OrbitControls(cam,ren.domElement); ctl.enableDamping=true; ctl.target.set(0,2,0); ctl.enableRotate=false;
+  const grid=new THREE.GridHelper(24,24,0x24406a,0x162236); grid.material.transparent=true; grid.material.opacity=.35; scene.add(grid);
 
-  const scene = new THREE.Scene();
-  // a soft dusk-sky gradient background (stands in for the celestial sky until Phase 3)
-  scene.background = new THREE.Color(0x0a1024);
-  const pmrem = new THREE.PMREMGenerator(ren);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;  // image-based lighting for PBR
-  scene.add(new THREE.HemisphereLight(0x99bbff, 0x101825, 0.7));
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.6); sun.position.set(5,9,4); scene.add(sun);
+  const paint=new SplatCanvas(THREE,{maxSplats:220000}); scene.add(paint.object3d); paint.brush.tip=-1;
 
-  const cam = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.01, 500); cam.position.set(0,3,11);
-  const ctl = new OrbitControls(cam, ren.domElement); ctl.enableDamping=true; ctl.target.set(0,2,0);
+  // ── volumetric PBR strokes (tube / ribbon) + layers ──
+  const layers=[new THREE.Group()]; scene.add(layers[0]); let curLayer=0;
+  const stack=[];                                 // undo: {objs, splatStart}
+  const B2={ metal:.1, rough:.35, cc:.3, iri:0, emis:.15, symX:false,symY:false,symZ:false,symRad:0 };
+  function pbrMat(c){ return new THREE.MeshPhysicalMaterial({ color:c, metalness:B2.metal, roughness:B2.rough, clearcoat:B2.cc, clearcoatRoughness:0.2, iridescence:B2.iri, iridescenceIOR:1.3, emissive:c, emissiveIntensity:B2.emis, envMapIntensity:1.1, side:THREE.DoubleSide }); }
+  function makeTube(pts,col,ribbon){ if(pts.length<2) return null; const curve=new THREE.CatmullRomCurve3(pts.map(p=>p.clone())); const seg=Math.min(400,Math.max(8,pts.length*3)); const geo=new THREE.TubeGeometry(curve,seg,paint.brush.size*(ribbon?0.5:0.35),ribbon?3:8,false); return new THREE.Mesh(geo,pbrMat(col)); }
+  function symImgs(pl){ let imgs=[pl];
+    if(B2.symX) imgs=imgs.concat(imgs.map(a=>a.map(p=>new THREE.Vector3(-p.x,p.y,p.z))));
+    if(B2.symY) imgs=imgs.concat(imgs.map(a=>a.map(p=>new THREE.Vector3(p.x,-p.y,p.z))));
+    if(B2.symZ) imgs=imgs.concat(imgs.map(a=>a.map(p=>new THREE.Vector3(p.x,p.y,-p.z))));
+    if(B2.symRad){ const base=imgs.slice(); for(let i=1;i<B2.symRad;i++){ const a=i/B2.symRad*Math.PI*2,co=Math.cos(a),si=Math.sin(a); imgs=imgs.concat(base.map(pl=>pl.map(p=>new THREE.Vector3(p.x*co-p.z*si,p.y,p.x*si+p.z*co)))); } }
+    return imgs; }
 
-  // soft round sprite for splats/points
-  const softDot=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d');
-    const g=x.createRadialGradient(32,32,0,32,32,32); g.addColorStop(0,'#fff'); g.addColorStop(.4,'rgba(255,255,255,.5)'); g.addColorStop(1,'rgba(255,255,255,0)');
-    x.fillStyle=g; x.fillRect(0,0,64,64); return new THREE.CanvasTexture(c); })();
-  { const n=700,p=new Float32Array(n*3); for(let i=0;i<n;i++){p[i*3]=(Math.random()-.5)*90;p[i*3+1]=(Math.random()-.5)*90;p[i*3+2]=(Math.random()-.5)*90;}
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(p,3));
-    scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0x2a3a5c,size:.08,map:softDot,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending}))); }
-  // ground grid for spatial sense
-  const grid = new THREE.GridHelper(24,24,0x24406a,0x162236); grid.position.y=0; grid.material.opacity=.35; grid.material.transparent=true; scene.add(grid);
-
-  // ═══════════ SPLAT ENGINE — free 3D gaussian splats w/ 4D tau (from Tetrahexel, r180) ═══════════
-  const MAXS=300000;
-  const quad=new THREE.PlaneGeometry(1,1);
-  const ig=new THREE.InstancedBufferGeometry(); ig.index=quad.index; ig.attributes.position=quad.attributes.position; ig.attributes.uv=quad.attributes.uv;
-  const aOff=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*3),3);
-  const aCol=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*3),3);
-  const aSA =new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // size, alpha
-  const aTau=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // t0, sigma
-  const aStr=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // aspect, angle — anisotropic "hair" splats
-  ig.setAttribute('iOffset',aOff); ig.setAttribute('iColor',aCol); ig.setAttribute('iSA',aSA); ig.setAttribute('iTau',aTau); ig.setAttribute('iStr',aStr);
-  const smat=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
-    uniforms:{ uTime:{value:0}, uTau:{value:0.5}, uHue:{value:0}, uGlow:{value:1.1}, uOnion:{value:0} },
-    vertexShader:`
-      attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau; attribute vec2 iStr;
-      varying vec3 vC; varying float vA; varying vec2 vUv;
-      uniform float uTime; uniform float uTau; uniform float uOnion;
-      void main(){
-        vC=iColor; vUv=uv;
-        float dt=abs(uTau-iTau.x); dt=min(dt,1.0-dt);
-        float tg=exp(-(dt*dt)/max(iTau.y*iTau.y,1e-6));
-        tg=mix(tg,max(tg,0.14),uOnion);                       // onion-skin: faint neighbours in time
-        if(tg<0.02){ gl_Position=vec4(2.0,2.0,2.0,1.0); vA=0.0; return; }
-        float breathe=1.0+0.10*sin(uTime*1.6+iOffset.x*3.1);
-        vA=iSA.y*tg;
-        vec4 mv=modelViewMatrix*vec4(iOffset,1.0);
-        vec2 q=uv-0.5;                                         // anisotropic dab: rotate + stretch (hair / butterfly body)
-        float ca=cos(iStr.y), sa=sin(iStr.y);
-        vec2 rq=vec2(q.x*ca-q.y*sa, q.x*sa+q.y*ca); rq.x*=max(iStr.x,0.05);
-        mv.xy += rq*iSA.x*breathe;                            // billboard the (stretched) quad in view space
-        gl_Position=projectionMatrix*mv;
-      }`,
-    fragmentShader:`
-      varying vec3 vC; varying float vA; varying vec2 vUv;
-      uniform float uHue; uniform float uGlow;
-      vec3 hs(vec3 c,float h){ float a=h*6.28318,co=cos(a),si=sin(a);
-        mat3 m=mat3(.299,.587,.114,.299,.587,.114,.299,.587,.114)+co*mat3(.701,-.587,-.114,-.299,.413,-.114,-.3,-.588,.886)+si*mat3(.168,.33,-.497,-.328,.035,.292,1.25,-1.05,-.203);
-        return clamp(m*c,0.0,2.0); }
-      void main(){
-        vec2 d=vUv-0.5; float rr=length(d)*2.0; if(rr>=1.0) discard;
-        float g=exp(-6.5*rr*rr); if(g<0.008) discard;
-        vec3 col=uHue>0.001?hs(vC,uHue):vC;
-        float a=g*vA*uGlow;
-        gl_FragColor=vec4(col*clamp(a,0.0,1.5), min(a,1.0));
-      }`
-  });
-  const splats=new THREE.Mesh(ig,smat); splats.frustumCulled=false; scene.add(splats);
-  ig.instanceCount=0;
-  let sCount=0;
-  function pushSplat(x,y,z,r,g,b,size,alpha,tau,aspect,angle){ if(sCount>=MAXS) return;
-    const k=sCount++; aOff.array[k*3]=x;aOff.array[k*3+1]=y;aOff.array[k*3+2]=z;
-    aCol.array[k*3]=r;aCol.array[k*3+1]=g;aCol.array[k*3+2]=b; aSA.array[k*2]=size;aSA.array[k*2+1]=alpha;
-    aTau.array[k*2]=tau;aTau.array[k*2+1]=0.06; aStr.array[k*2]=aspect||1; aStr.array[k*2+1]=angle||0; ig.instanceCount=sCount;
-    aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=aStr.needsUpdate=true; }
-
-  // ═══════════ VOLUMETRIC STROKE ENGINE — Gravity-Sketch-style PBR tubes/ribbons ═══════════
-  const layers=[ new THREE.Group() ]; scene.add(layers[0]); let curLayer=0;
-  const strokeStack=[];   // for undo — each entry: {objs:[], layer}
-  function pbrMat(color){ return new THREE.MeshPhysicalMaterial({ color,
-    metalness:B.metal, roughness:B.rough, clearcoat:B.cc, clearcoatRoughness:0.2,
-    iridescence:B.iri, iridescenceIOR:1.3, emissive:color, emissiveIntensity:B.emis,
-    envMapIntensity:1.1, side:THREE.DoubleSide }); }
-  function makeTube(pts,color,ribbon){ if(pts.length<2) return null;
-    const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p.x,p.y,p.z)));
-    const seg=Math.min(400,Math.max(8,pts.length*3));
-    let geo;
-    if(ribbon){ geo=new THREE.TubeGeometry(curve,seg,B.size*0.5,3,false); }   // flat-ish: few radial segs
-    else { geo=new THREE.TubeGeometry(curve,seg,B.size*0.35,8,false); }
-    const m=new THREE.Mesh(geo,pbrMat(color)); m.userData.tau=B.tau; return m; }
-
-  // ═══════════ BRUSH STATE + UI ═══════════
-  const B={ tool:'splat', size:.35, op:.8, flow:.6, hard:.5, space:.12, scat:0, smooth:.4, depth:8, stretch:1,
-    metal:.1, rough:.35, cc:.3, iri:0, emis:.15, glow:1.1, tau:.5, rainbow:true, color:new THREE.Color('#7fd0ff'),
-    symX:false, symY:false, symZ:false, symRad:0, rec:true, onion:false };
-  // ── pen (Wacom) / touch / VR-trigger PRESSURE + TILT + stroke VELOCITY → brush dynamics ──
-  const PD={ prSize:true, prOp:true, prFlow:false, prScat:false, tiltStretch:true };
-  let lastCX=null,lastCY=null,lastAngle=0;
-  function paintPressure(e){ let p=(e&&e.pressure!=null)?e.pressure:0.5; if(p<=0) p=0.5; return p; }
-  function penDyn(e,pr){
-    const cx=(e.clientX!=null)?e.clientX:lastCX, cy=(e.clientY!=null)?e.clientY:lastCY;
-    let vx=0,vy=0; if(lastCX!=null&&cx!=null){ vx=cx-lastCX; vy=-(cy-lastCY); }
-    lastCX=cx; lastCY=cy;
-    const speed=Math.hypot(vx,vy);
-    const angle=speed>1.2?Math.atan2(vy,vx):lastAngle; lastAngle=angle;   // stroke direction orients the hair
-    const tilt=Math.min(1,Math.hypot(e.tiltX||0,e.tiltY||0)/55);          // Wacom tilt adds elongation
-    const aspect=B.stretch*(PD.tiltStretch?(1+tilt*3):1);
-    const size=B.size*(PD.prSize?(0.25+pr):1);
-    const alpha=B.op*(PD.prOp?(0.3+pr*0.7):1)*B.flow*(PD.prFlow?(0.4+pr*0.6):1);
-    const scat=B.scat*(PD.prScat?(0.3+pr):1);
-    return { size, alpha, scat, aspect, angle };
-  }
-  const bind=(id,key,fmt)=>{ const el=S(id),out=S('v-'+id.split('-')[1]); const set=()=>{ B[key]=parseFloat(el.value); if(out)out.textContent=(fmt?fmt(B[key]):B[key].toFixed(2)); };
-    el.addEventListener('input',()=>{ set(); if(key==='glow')smat.uniforms.uGlow.value=B.glow; if(key==='tau'){smat.uniforms.uTau.value=B.tau;} }); set(); };
-  bind('b-size','size'); bind('b-op','op'); bind('b-flow','flow'); bind('b-hard','hard'); bind('b-space','space');
-  bind('b-scat','scat'); bind('b-smooth','smooth'); bind('b-depth','depth');
-  bind('p-metal','metal'); bind('p-rough','rough'); bind('p-cc','cc'); bind('p-iri','iri'); bind('p-emis','emis'); bind('p-glow','glow');
-  bind('tau','tau'); bind('b-stretch','stretch');
-  // pen/VR dynamics indicator buttons — which properties pressure & tilt drive
-  const dynBtn=(id,key)=>{ S(id).onclick=()=>{ PD[key]=!PD[key]; S(id).classList.toggle('on',PD[key]); }; };
-  dynBtn('d-size','prSize'); dynBtn('d-op','prOp'); dynBtn('d-flow','prFlow'); dynBtn('d-scat','prScat'); dynBtn('d-tilt','tiltStretch');
-  // ── VR: paint from the controller ray; the trigger's analog value IS the pressure ──
-  const vrCtrls=[]; const _o=new THREE.Vector3(), _d=new THREE.Vector3(), _q=new THREE.Quaternion();
-  S('vr').onclick=async ()=>{ if(!navigator.xr){ say('this vessel has no XR eyes',1); return; }
-    try{ const sess=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
-      ren.xr.enabled=true; await ren.xr.setSession(sess); drawMode=true;
-      for(const i of [0,1]){ const c=ren.xr.getController(i); scene.add(c); vrCtrls.push(c);
-        c.addEventListener('connected',ev=>c.userData.gp=ev.data&&ev.data.gamepad);
-        c.addEventListener('selectstart',()=>c.userData.paint=true);
-        c.addEventListener('selectend',()=>{ c.userData.paint=false; lastAngle=0; }); }
-      say('🥽 inside the field — hold trigger to paint; press harder = bigger & brighter');
-      sess.addEventListener('end',()=>{ ren.xr.enabled=false; });
-    }catch(e){ say('the VR passage would not open: '+(e.message||''),1); } };
-  function vrPaint(){ for(const c of vrCtrls){ if(!c.userData.paint) continue;
-    const gp=c.userData.gp; const pr=(gp&&gp.buttons&&gp.buttons[0])?Math.max(0.05,gp.buttons[0].value):1;
-    c.updateMatrixWorld(); _o.setFromMatrixPosition(c.matrixWorld); _q.setFromRotationMatrix(c.matrixWorld);
-    _d.set(0,0,-1).applyQuaternion(_q); const pt=_o.clone().add(_d.multiplyScalar(Math.max(0.3,B.depth*0.15)));
-    const col=curColor(), size=B.size*(PD.prSize?(0.25+pr):1), alpha=B.op*(PD.prOp?(0.3+pr*0.7):1)*B.flow;
-    stampSplat(pt,col,size,alpha,B.scat,B.stretch,0); } }
-  // tool select
-  document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>{
-    document.querySelectorAll('[data-tool]').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
-    B.tool=btn.dataset.tool; drawMode=true; S('t-orbit').classList.remove('on'); ctl.enableRotate=false; setMode(); });
-  S('t-orbit').onclick=()=>{ drawMode=false; document.querySelectorAll('[data-tool]').forEach(b=>b.classList.remove('on'));
-    S('t-orbit').classList.add('on'); ctl.enableRotate=true; setMode(); };
-  const symBtn=(id,key)=>{ S(id).onclick=()=>{ B[key]=!B[key]; S(id).classList.toggle('on',B[key]); }; };
-  symBtn('sx','symX'); symBtn('sy','symY'); symBtn('sz','symZ');
-  S('srad').onclick=()=>{ B.symRad=B.symRad?0:6; S('srad').classList.toggle('on',!!B.symRad); say(B.symRad?'✺ radial symmetry ×6':'radial off'); };
-  S('rainbow').onclick=()=>{ B.rainbow=!B.rainbow; S('rainbow').textContent='🌈 auto-hue: '+(B.rainbow?'on':'off'); S('rainbow').classList.toggle('on',B.rainbow); };
-  S('swatch').onclick=()=>{ const i=document.createElement('input'); i.type='color'; i.value='#7fd0ff';
-    i.oninput=e=>{ B.color.set(e.target.value); B.rainbow=false; S('rainbow').textContent='🌈 auto-hue: off'; S('swatch').style.background=e.target.value; }; i.click(); };
-  S('rec').onclick=()=>{ B.rec=!B.rec; S('rec').classList.toggle('on',B.rec); };
-  S('onion').onclick=()=>{ B.onion=!B.onion; smat.uniforms.uOnion.value=B.onion?1:0; S('onion').classList.toggle('on',B.onion); };
-  // splat blend modes
-  const BLENDS=[['LIGHT',THREE.AdditiveBlending],['NORMAL',THREE.NormalBlending],['SMOKE',THREE.MultiplyBlending]];
-  let bi=0; S('blend').onclick=()=>{ bi=(bi+1)%BLENDS.length; smat.blending=BLENDS[bi][1]; smat.needsUpdate=true; S('blend').textContent='◐ splat blend: '+BLENDS[bi][0]; };
-  // layers
-  S('l-add').onclick=()=>{ const g=new THREE.Group(); scene.add(g); layers.push(g); curLayer=layers.length-1; S('l-cycle').textContent='layer '+(curLayer+1); };
-  S('l-cycle').onclick=()=>{ curLayer=(curLayer+1)%layers.length; S('l-cycle').textContent='layer '+(curLayer+1); };
-  S('undo').onclick=()=>{ const last=strokeStack.pop(); if(!last) return; last.objs.forEach(o=>{o.parent&&o.parent.remove(o); o.geometry&&o.geometry.dispose();});
-    if(last.splatEnd!=null){ sCount=last.splatStart; ig.instanceCount=sCount; } S('h-count').textContent=strokeStack.length; };
-  S('clear').onclick=()=>{ layers.forEach(g=>{ [...g.children].forEach(o=>{g.remove(o); o.geometry&&o.geometry.dispose();}); }); sCount=0; ig.instanceCount=0; strokeStack.length=0; S('h-count').textContent=0; say('the field is clear'); };
-
-  // ═══════════ DRAW MECHANICS ═══════════
-  let drawMode=true, painting=false, lastPt=null, curPts=[], curObjs=[], splatStart=0, hueClock=0, preview=null;
-  function setMode(){ S('h-mode').textContent=drawMode?('draw · '+B.tool):'orbit'; ctl.enableRotate=!drawMode; }
-  setMode();
+  let tool='splat', drawMode=true, painting=false, depth=8, curPts=[], curObjs=[], splatStart=0, preview=null;
+  const setMode=()=>S('h-mode').textContent=drawMode?('draw·'+tool):'orbit';
   const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
-  function pointAt(e){ ndc.x=(e.clientX/innerWidth)*2-1; ndc.y=-(e.clientY/innerHeight)*2+1; ray.setFromCamera(ndc,cam);
-    return ray.ray.at(B.depth,new THREE.Vector3()); }
-  function curColor(){ if(B.rainbow){ hueClock=(hueClock+0.008)%1; const c=new THREE.Color(); c.setHSL(hueClock,.7,.6); return c;} return B.color.clone(); }
-  function mirrors(p){ const out=[p.clone()];
-    if(B.symX) out.slice().forEach(q=>out.push(new THREE.Vector3(-q.x,q.y,q.z)));
-    if(B.symY) out.slice().forEach(q=>out.push(new THREE.Vector3(q.x,-q.y,q.z)));
-    if(B.symZ) out.slice().forEach(q=>out.push(new THREE.Vector3(q.x,q.y,-q.z)));
-    if(B.symRad){ const base=[...out]; for(let i=1;i<B.symRad;i++){ const a=i/B.symRad*Math.PI*2,co=Math.cos(a),si=Math.sin(a);
-      base.forEach(q=>out.push(new THREE.Vector3(q.x*co-q.z*si,q.y,q.x*si+q.z*co))); } }
-    return out; }
-  function stampSplat(p,col,size,alpha,scat,aspect,angle){ const sc=scat;
-    mirrors(p).forEach(q=>{ const jx=(Math.random()-.5)*sc,jy=(Math.random()-.5)*sc,jz=(Math.random()-.5)*sc;
-      pushSplat(q.x+jx,q.y+jy,q.z+jz, col.r,col.g,col.b, size*(0.7+Math.random()*0.3), alpha, B.tau, aspect, angle); }); }
-  function eraseAt(p){ // remove the stroke mesh under the cursor + dim nearby splats
-    ray.setFromCamera(ndc,cam); const hit=ray.intersectObjects(layers.flatMap(l=>l.children),false)[0];
-    if(hit){ hit.object.parent.remove(hit.object); hit.object.geometry.dispose(); }
-    for(let k=0;k<sCount;k++){ const dx=aOff.array[k*3]-p.x,dy=aOff.array[k*3+1]-p.y,dz=aOff.array[k*3+2]-p.z;
-      if(dx*dx+dy*dy+dz*dz < B.size*B.size*2){ aSA.array[k*2+1]*=0.4; } } aSA.needsUpdate=true; }
+  function ptAt(e){ ndc.x=(e.clientX/innerWidth)*2-1; ndc.y=-(e.clientY/innerHeight)*2+1; ray.setFromCamera(ndc,cam); return ray.ray.at(depth,new THREE.Vector3()); }
+  function eraseAt(e){ ndc.x=(e.clientX/innerWidth)*2-1; ndc.y=-(e.clientY/innerHeight)*2+1; ray.setFromCamera(ndc,cam); const hit=ray.intersectObjects(layers.flatMap(l=>l.children),false)[0]; if(hit){ hit.object.parent.remove(hit.object); hit.object.geometry.dispose(); } }
 
-  ren.domElement.addEventListener('pointerdown',e=>{ if(!drawMode||e.button!==0) return; painting=true; lastPt=null; curPts=[]; curObjs=[]; splatStart=sCount;
-    handlePaint(e); });
-  addEventListener('pointerup',()=>{ if(!painting) return; painting=false;
-    if((B.tool==='tube'||B.tool==='ribbon') && curPts.length>1){ const col=curColor();
-      // build one tube per symmetry image of the whole polyline (each concat doubles the set)
-      let imgs=[curPts];
-      if(B.symX) imgs=imgs.concat(imgs.map(pl=>pl.map(p=>new THREE.Vector3(-p.x,p.y,p.z))));
-      if(B.symY) imgs=imgs.concat(imgs.map(pl=>pl.map(p=>new THREE.Vector3(p.x,-p.y,p.z))));
-      if(B.symZ) imgs=imgs.concat(imgs.map(pl=>pl.map(p=>new THREE.Vector3(p.x,p.y,-p.z))));
-      if(B.symRad){ const base=imgs.slice(); for(let i=1;i<B.symRad;i++){ const a=i/B.symRad*Math.PI*2,co=Math.cos(a),si=Math.sin(a);
-        imgs=imgs.concat(base.map(pl=>pl.map(p=>new THREE.Vector3(p.x*co-p.z*si,p.y,p.x*si+p.z*co)))); } }
-      imgs.forEach(pl=>{ const m=makeTube(pl,col.clone(),B.tool==='ribbon'); if(m){ layers[curLayer].add(m); curObjs.push(m); } });
-    }
-    if(preview){ preview.parent&&preview.parent.remove(preview); preview.geometry.dispose(); preview=null; }
-    strokeStack.push({objs:curObjs, layer:curLayer, splatStart, splatEnd:sCount});
-    S('h-count').textContent=strokeStack.length; });
+  const bindNum=(id,fn)=>{const el=S(id),out=S('v-'+id);const set=()=>{const v=parseFloat(el.value);if(out)out.textContent=v.toFixed(id==='bristles'?0:2);fn(v);};el.addEventListener('input',set);set();};
+  bindNum('depth',v=>depth=v); bindNum('size',v=>paint.brush.size=v); bindNum('op',v=>paint.brush.op=v); bindNum('scat',v=>paint.brush.scat=v);
+  bindNum('stretch',v=>paint.brush.stretch=v); bindNum('follow',v=>paint.brush.follow=v); bindNum('lookahead',v=>paint.brush.lookahead=v); bindNum('steady',v=>paint.brush.steady=v);
+  bindNum('grain',v=>paint.setGrain(v)); bindNum('bristles',v=>paint.brush.bristles=v); bindNum('spread',v=>paint.brush.spread=v); bindNum('glow',v=>paint.setGlow(v)); bindNum('tau',v=>paint.setTau(v));
+  bindNum('metal',v=>B2.metal=v); bindNum('rough',v=>B2.rough=v); bindNum('cc',v=>B2.cc=v); bindNum('iri',v=>B2.iri=v); bindNum('emis',v=>B2.emis=v);
 
-  function handlePaint(e){ const p=pointAt(e);
-    // smoothing: lerp toward new point
-    let pt=p; if(lastPt && B.smooth>0){ pt=lastPt.clone().lerp(p,1-B.smooth); }
-    // spacing gate
-    if(lastPt && pt.distanceTo(lastPt) < B.space*B.size*3 && B.tool!=='erase') return;
-    lastPt=pt.clone();
-    if(B.tool==='erase'){ eraseAt(pt); return; }
-    // PRESSURE (Wacom pen / VR trigger) + TILT + stroke VELOCITY drive size/opacity/scatter/stretch
-    const pr=paintPressure(e), dyn=penDyn(e,pr);
-    if(B.tool==='splat'||B.tool==='spray'){ const col=curColor(); const dabs=B.tool==='spray'?4:1;
-      for(let i=0;i<dabs;i++) stampSplat(pt,col,dyn.size,dyn.alpha,dyn.scat,dyn.aspect,dyn.angle); }
-    if(B.tool==='tube'||B.tool==='ribbon'){ curPts.push(pt.clone());
-      // live preview line
-      if(preview){ preview.parent&&preview.parent.remove(preview); preview.geometry.dispose(); }
-      if(curPts.length>1){ const g=new THREE.BufferGeometry().setFromPoints(curPts);
-        preview=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x8fd0ff,transparent:true,opacity:.6})); scene.add(preview); } }
-  }
-  ren.domElement.addEventListener('pointermove',e=>{ if(painting&&drawMode) handlePaint(e); });
-
-  // ═══════════ MEDIA / .PLY DROP (image→splats · Spark loads real captures) ═══════════
-  async function loadSplatFile(file){ try{ const { SplatMesh } = await import('@sparkjsdev/spark');
-      const url=URL.createObjectURL(file); const mesh=new SplatMesh({ url }); mesh.position.set(0,2,0);
-      layers[curLayer].add(mesh); curObjs=[mesh]; strokeStack.push({objs:[mesh],layer:curLayer,splatStart:sCount,splatEnd:sCount});
-      say('🜨 loaded real splat capture: '+file.name); }catch(err){ say('spark could not open that splat',1); console.error(err);} }
-  function projectImage(img){ const s=Math.min(160/img.width,160/img.height,1), W=img.width*s|0,H=img.height*s|0;
-    const c=document.createElement('canvas'); c.width=W;c.height=H; const x=c.getContext('2d'); x.drawImage(img,0,0,W,H);
-    const D=x.getImageData(0,0,W,H).data;
-    for(let z=0;z<H;z+=1) for(let xx=0;xx<W;xx+=1){ const i=(z*W+xx)*4,r=D[i]/255,g=D[i+1]/255,b=D[i+2]/255,a=D[i+3]/255;
-      const lum=(r+g+b)/3; if(a<0.1||lum<0.05) continue;
-      pushSplat((xx/W-0.5)*10, lum*3+0.5, (z/H-0.5)*10, r,g,b, 0.12+lum*0.1, 0.9, B.tau); }
-    say('🝔 image bloomed into '+sCount.toLocaleString()+' splats'); }
-  function handleFile(f){ const n=f.name.toLowerCase();
-    if(/\.(ply|spz|splat|ksplat|sog)$/.test(n)) return loadSplatFile(f);
-    if(f.type.startsWith('image/')){ const img=new Image(),u=URL.createObjectURL(f); img.onload=()=>{projectImage(img);URL.revokeObjectURL(u);}; img.src=u; return; }
-    say('drop an image or a .ply/.spz splat capture'); }
-  S('drop').onclick=()=>{ const i=document.createElement('input'); i.type='file'; i.accept='image/*,.ply,.spz,.splat,.ksplat,.sog';
-    i.onchange=e=>{ const f=e.target.files[0]; if(f) handleFile(f); }; i.click(); };
+  document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('on'));b.classList.add('on');tool=b.dataset.tool;paint.setTool(tool);drawMode=true;S('orbit').classList.remove('on');ctl.enableRotate=false;setMode();});
+  S('orbit').onclick=()=>{drawMode=false;S('orbit').classList.add('on');ctl.enableRotate=true;setMode();};
+  const symB=(id,k)=>S(id).onclick=()=>{B2[k]=!B2[k];S(id).classList.toggle('on',B2[k]);}; symB('sx','symX');symB('sy','symY');symB('sz','symZ');
+  S('srad').onclick=()=>{B2.symRad=B2.symRad?0:6;S('srad').classList.toggle('on',!!B2.symRad);};
+  S('ladd').onclick=()=>{const g=new THREE.Group();scene.add(g);layers.push(g);curLayer=layers.length-1;S('lcyc').textContent='L'+(curLayer+1);};
+  S('lcyc').onclick=()=>{curLayer=(curLayer+1)%layers.length;S('lcyc').textContent='L'+(curLayer+1);};
+  S('undo').onclick=()=>{const u=stack.pop();if(!u)return;u.objs.forEach(o=>{o.parent&&o.parent.remove(o);o.geometry&&o.geometry.dispose();});};
+  S('clr').onclick=()=>{paint.clear();layers.forEach(g=>[...g.children].forEach(o=>{g.remove(o);o.geometry&&o.geometry.dispose();}));stack.length=0;say('cleared');};
+  S('sw').onclick=()=>{const i=document.createElement('input');i.type='color';i.value='#7fd0ff';i.oninput=e=>{paint.setColor(e.target.value);S('sw').style.background=e.target.value;S('rain').classList.remove('on');};i.click();};
+  S('rain').onclick=()=>{paint.brush.rainbow=!paint.brush.rainbow;S('rain').classList.toggle('on',paint.brush.rainbow);};
+  S('onion').onclick=()=>{const on=!paint.smat.uniforms.uOnion.value;paint.setOnion(on);S('onion').classList.toggle('on',on);};
+  let tauPlay=false; S('play').onclick=()=>{tauPlay=!tauPlay;S('play').classList.toggle('on',tauPlay);};
+  const tipMode=m=>{paint.brush.stampColor=m?'mask':'image';S('mask').classList.toggle('on',m);S('image').classList.toggle('on',!m);};
+  S('mask').onclick=()=>tipMode(true); S('image').onclick=()=>tipMode(false);
+  S('gauss').onclick=()=>{paint.brush.tip=-1;refreshThumbs();say('round dab');};
+  function refreshThumbs(){const box=S('thumbs');box.innerHTML='';const g=paint.tipGrid,cs=paint.tipCanvas.width/g;for(let i=0;i<paint.tipCount;i++){const c=document.createElement('canvas');c.width=c.height=26;c.getContext('2d').drawImage(paint.tipCanvas,(i%g)*cs,Math.floor(i/g)*cs,cs,cs,0,0,26,26);if(paint.brush.tip===i)c.classList.add('on');c.onclick=()=>{paint.brush.tip=i;S('gauss').classList.remove('on');refreshThumbs();say('tip '+i);};box.appendChild(c);}}
+  async function loadTipFile(f){try{const i=await paint.loadTip(f);S('gauss').classList.remove('on');refreshThumbs();say('🖼 tip '+i+' loaded');}catch(e){say('bad image',1);}}
+  async function loadPly(f){try{const {SplatMesh}=await import('@sparkjsdev/spark');const url=URL.createObjectURL(f);const m=new SplatMesh({url});m.position.set(0,2,0);layers[curLayer].add(m);stack.push({objs:[m]});say('🜨 real splat: '+f.name);}catch(e){say('spark could not open that',1);}}
+  S('loadtip').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=e=>{const f=e.target.files[0];if(f)loadTipFile(f);};i.click();};
+  S('loadply').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.ply,.spz,.splat,.ksplat,.sog';i.onchange=e=>{const f=e.target.files[0];if(f)loadPly(f);};i.click();};
   addEventListener('dragover',e=>e.preventDefault());
-  addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]; if(f) handleFile(f); });
+  addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;if(/\.(ply|spz|splat|ksplat|sog)$/i.test(f.name))loadPly(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
+  S('save').onclick=async ()=>{const rows=paint.serialize(150000);if(rows.length<10){say('paint some splats first',1);return;}const name=prompt('name this dream:','my dream')||'dream';say('🚀 '+rows.length.toLocaleString()+' splats → gate…');try{const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',splats:rows})});const j=await r.json();say(j.success?('🚀 "'+name+'" born — '+(j.count||rows.length).toLocaleString()+' splats'):('gate refused: '+(j.error||'')),!j.success);}catch(e){say('gate unreachable',1);}};
 
-  // ═══════════ SAVE → DREAMBALL (splat payload, compatible with the forge gate) ═══════════
-  S('save').onclick=async ()=>{ if(sCount<10){ say('paint some splats first — tubes save in a later phase',1); return; }
-    const name=prompt('name this dream:','my dream')||'dream'; const out=[];
-    for(let k=0;k<sCount;k++){ if(aSA.array[k*2+1]<=0.02) continue;
-      out.push([+aOff.array[k*3].toFixed(2),+aOff.array[k*3+1].toFixed(2),+aOff.array[k*3+2].toFixed(2),
-        +aCol.array[k*3].toFixed(2),+aCol.array[k*3+1].toFixed(2),+aCol.array[k*3+2].toFixed(2),
-        +aSA.array[k*2].toFixed(2),+aSA.array[k*2+1].toFixed(2),+aTau.array[k*2].toFixed(3),0.06]); }
-    say('🚀 carrying '+out.length.toLocaleString()+' splats to the gate…');
-    try{ const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',splats:out})});
-      const j=await r.json(); say(j.success?('🚀 "'+name+'" born at the gate — '+(j.count||out.length).toLocaleString()+' splats'):('gate refused: '+(j.error||'')), !j.success);
-    }catch(e){ say('the gate is unreachable',1); } };
+  // ── pointer paint ──
+  function down(e){ if(!drawMode||e.button!==0)return; painting=true; splatStart=paint.n; curPts=[]; curObjs=[];
+    if(tool==='erase'){ eraseAt(e); return; }
+    if(tool==='tube'||tool==='ribbon'){ curPts.push(ptAt(e)); return; }
+    paint.paintFromPointer(e,cam,depth); }
+  function move(e){ if(!painting||!drawMode)return;
+    if(tool==='erase'){ eraseAt(e); return; }
+    if(tool==='tube'||tool==='ribbon'){ curPts.push(ptAt(e)); if(preview){preview.parent&&preview.parent.remove(preview);preview.geometry.dispose();} if(curPts.length>1){preview=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curPts),new THREE.LineBasicMaterial({color:0x8fd0ff,transparent:true,opacity:.6}));scene.add(preview);} return; }
+    paint.paintFromPointer(e,cam,depth); }
+  function up(){ if(!painting)return; painting=false; paint.strokeEnd();
+    if((tool==='tube'||tool==='ribbon')&&curPts.length>1){ const col=paint._color(); symImgs(curPts).forEach(pl=>{const m=makeTube(pl,col.clone(),tool==='ribbon');if(m){layers[curLayer].add(m);curObjs.push(m);}}); }
+    if(preview){preview.parent&&preview.parent.remove(preview);preview.geometry.dispose();preview=null;}
+    stack.push({objs:curObjs, splatStart}); }
+  ren.domElement.addEventListener('pointerdown',down); addEventListener('pointerup',up); ren.domElement.addEventListener('pointermove',move);
 
-  // ═══════════ LOOP ═══════════
+  // ── VR (trigger = pressure) ──
+  const vrC=[]; const _o=new THREE.Vector3(),_d=new THREE.Vector3(),_q=new THREE.Quaternion();
+  S('vr').onclick=async ()=>{ if(!navigator.xr){say('no XR',1);return;} try{ const sess=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}); ren.xr.enabled=true; await ren.xr.setSession(sess);
+    for(const i of [0,1]){const c=ren.xr.getController(i);scene.add(c);vrC.push(c);c.addEventListener('connected',ev=>c.userData.gp=ev.data&&ev.data.gamepad);c.addEventListener('selectstart',()=>c.userData.p=true);c.addEventListener('selectend',()=>{c.userData.p=false;paint.strokeEnd();});}
+    say('🥽 inside — trigger paints (harder=bigger)'); sess.addEventListener('end',()=>ren.xr.enabled=false);
+  }catch(e){say('VR: '+(e.message||''),1);} };
+  function vrPaint(){ for(const c of vrC){ if(!c.userData.p)continue; const gp=c.userData.gp,pr=(gp&&gp.buttons&&gp.buttons[0])?Math.max(0.05,gp.buttons[0].value):1; c.updateMatrixWorld(); _o.setFromMatrixPosition(c.matrixWorld); _q.setFromRotationMatrix(c.matrixWorld); _d.set(0,0,-1).applyQuaternion(_q); const pt=_o.clone().add(_d.multiplyScalar(Math.max(0.3,depth*0.15))); paint.paint(pt,{pressure:pr,angle:0}); } }
+
+  addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
   let fc=0,lt=performance.now();
-  ren.setAnimationLoop(()=>{ const now=performance.now(); fc++;
-    if(now-lt>500){ S('h-fps').textContent=(fc/((now-lt)/1000)).toFixed(0); S('h-count').textContent=strokeStack.length; fc=0; lt=now; }
-    smat.uniforms.uTime.value=now*0.001;
-    if(tauPlaying){ B.tau=(B.tau+0.004)%1; smat.uniforms.uTau.value=B.tau; S('tau').value=B.tau.toFixed(3); }
-    if(ren.xr.isPresenting) vrPaint(); else ctl.update();
-    ren.render(scene,cam); });
-  let tauPlaying=false; S('play').onclick=()=>{ tauPlaying=!tauPlaying; S('play').textContent=tauPlaying?'⏸ pause':'▶ play'; S('play').classList.toggle('on',tauPlaying); };
-  addEventListener('resize',()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); });
-  say('🜨 studio ready — pick a tool (top-left), drag to paint. drop a .ply to load real splats.');
-  console.log('🜨 Dreamfield Lab ready — r180, splats+PBR tubes+4D');
-} catch(err){ say('studio failed to start: '+(err&&err.message||err),1); console.error('[dreamlab]',err); }
+  ren.setAnimationLoop(()=>{const now=performance.now();fc++;if(now-lt>500){S('h-fps').textContent=(fc/((now-lt)/1000)).toFixed(0);S('h-n').textContent=paint.n.toLocaleString();fc=0;lt=now;}
+    if(tauPlay){paint.brush.tau=(paint.brush.tau+0.004)%1;S('tau').value=paint.brush.tau.toFixed(3);}
+    paint.update(now*0.001); if(ren.xr.isPresenting)vrPaint(); else ctl.update(); ren.render(scene,cam);});
+  setMode(); say('🜨 Lab ready — natural-media brushes on splats + PBR tubes. Load a PNG tip, try hose/grain/bristles.');
+  console.log('🜨 Dreamfield Lab v2 (SplatCanvas engine) ready');
+}catch(err){ say('lab failed: '+(err&&err.message||err),1); console.error(err); }
 </script>
 </body>
 </html>
