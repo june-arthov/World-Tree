@@ -103,7 +103,8 @@
   <label>BRISTLES <span id="v-bristles"></span></label><input id="bristles" type="range" min="1" max="24" step="1" value="1">
   <label>SPREAD <span id="v-spread"></span></label><input id="spread" type="range" min="0" max="2" step="0.01" value="0.6">
   <h4 style="margin-top:7px">🖼 Tips & media</h4>
-  <div class="seg"><button id="loadtip">📥 PNG tip</button><button id="loadply">🜨 .ply</button></div>
+  <div class="seg"><button id="loadtip" data-tip="Load a PNG as a brush tip / stamp">📥 PNG tip</button><button id="loadply" data-tip="Load a real captured splat (.ply/.spz/.sog) via Spark">🜨 .ply</button></div>
+  <div class="seg"><button id="splatify" data-tip="Convert a 3D model (.glb/.gltf/.obj) into gaussian splats — surface-sampled with colour">🧊 splatify model</button></div>
   <div class="seg"><button id="mask" class="on">tint</button><button id="image">image</button><button id="gauss" class="on">● round</button></div>
   <div id="thumbs"></div>
   <div class="seg" style="margin-top:5px"><button id="save">🚀 save → DreamBall</button></div>
@@ -116,7 +117,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=8');   // bump on engine change to bust cache
+  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=9');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -199,8 +200,25 @@ try{
   async function loadPly(f){try{const {SplatMesh}=await import('@sparkjsdev/spark');const url=URL.createObjectURL(f);const m=new SplatMesh({url});m.position.set(0,2,0);layers[curLayer].add(m);stack.push({objs:[m]});say('🜨 real splat: '+f.name);}catch(e){say('spark could not open that',1);}}
   S('loadtip').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=e=>{const f=e.target.files[0];if(f)loadTipFile(f);};i.click();};
   S('loadply').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.ply,.spz,.splat,.ksplat,.sog';i.onchange=e=>{const f=e.target.files[0];if(f)loadPly(f);};i.click();};
+  // 🧊 CONVERT: a 3D model → gaussian splats (area-weighted surface sampling)
+  async function splatifyFile(f){ const name=f.name.toLowerCase(), url=URL.createObjectURL(f);
+    try{ let root;
+      if(/\.(glb|gltf)$/.test(name)){ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'); root=(await new GLTFLoader().loadAsync(url)).scene; }
+      else if(/\.obj$/.test(name)){ const {OBJLoader}=await import('three/addons/loaders/OBJLoader.js'); root=await new OBJLoader().loadAsync(url); }
+      else { say('drop a .glb / .gltf / .obj to splatify',1); return; }
+      root.updateMatrixWorld(true);
+      const box=new THREE.Box3().setFromObject(root), sz=box.getSize(new THREE.Vector3()), ctr=box.getCenter(new THREE.Vector3());
+      const scale=6/Math.max(sz.x,sz.y,sz.z||1); let total=0;
+      root.traverse(o=>{ if(o.isMesh&&o.geometry&&o.geometry.attributes.position){
+        const M=new THREE.Matrix4().makeTranslation(0,2,0).multiply(new THREE.Matrix4().makeScale(scale,scale,scale)).multiply(new THREE.Matrix4().makeTranslation(-ctr.x,-ctr.y,-ctr.z)).multiply(o.matrixWorld);
+        const col=(o.material&&o.material.color)?('#'+o.material.color.getHexString()):null;
+        total+=paint.splatifyGeometry(o.geometry,{count:15000,size:0.05,matrix:M,color:o.geometry.attributes.color?null:col}); } });
+      say(total?('🧊 splatified '+total.toLocaleString()+' splats from '+f.name):'no mesh geometry found in that file',!total);
+    }catch(e){ say('could not splatify: '+(e.message||''),1); console.error(e); } finally { URL.revokeObjectURL(url); } }
+  S('splatify').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.glb,.gltf,.obj';i.onchange=e=>{const f=e.target.files[0];if(f)splatifyFile(f);};i.click();};
+  window.__lab={paint,scene,cam,THREE};   // debug handle
   addEventListener('dragover',e=>e.preventDefault());
-  addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;if(/\.(ply|spz|splat|ksplat|sog)$/i.test(f.name))loadPly(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
+  addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const n=f.name.toLowerCase();if(/\.(ply|spz|splat|ksplat|sog)$/.test(n))loadPly(f);else if(/\.(glb|gltf|obj)$/.test(n))splatifyFile(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
   S('save').onclick=async ()=>{const rows=paint.serialize(150000);if(rows.length<10){say('paint some splats first',1);return;}const name=prompt('name this dream:','my dream')||'dream';say('🚀 '+rows.length.toLocaleString()+' splats → gate…');try{const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',splats:rows})});const j=await r.json();say(j.success?('🚀 "'+name+'" born — '+(j.count||rows.length).toLocaleString()+' splats'):('gate refused: '+(j.error||'')),!j.success);}catch(e){say('gate unreachable',1);}};
 
   // ── pointer paint ──

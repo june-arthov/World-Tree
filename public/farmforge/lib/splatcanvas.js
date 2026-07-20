@@ -212,6 +212,43 @@ export class SplatCanvas {
     return born;
   }
 
+  // 🧊 CONVERT — turn a 3D mesh into gaussian splats (the good idea from the copilot scaffold, done right:
+  // AREA-WEIGHTED surface sampling + barycentric vertex colour, not sparse vertex-only).
+  //   opts: { count, size, matrix (world transform), color (hex; else vertex-colour or height-hue) }
+  splatifyGeometry(geo, opts = {}) {
+    const T = this.T, pos = geo.attributes && geo.attributes.position; if (!pos) return 0;
+    const colAttr = geo.attributes.color, idx = geo.index;
+    const count = opts.count || 15000, size = opts.size || 0.05;
+    const base = opts.color ? new T.Color(opts.color) : null, mat = opts.matrix || null;
+    const triCount = idx ? (idx.count / 3) | 0 : (pos.count / 3) | 0;
+    if (triCount < 1) return 0;
+    const gi = (t, k) => idx ? idx.getX(t * 3 + k) : t * 3 + k;
+    const vA = new T.Vector3(), vB = new T.Vector3(), vC = new T.Vector3(), ab = new T.Vector3(), ac = new T.Vector3(), cr = new T.Vector3();
+    const cum = new Float32Array(triCount); let total = 0;
+    for (let t = 0; t < triCount; t++) {
+      vA.fromBufferAttribute(pos, gi(t, 0)); vB.fromBufferAttribute(pos, gi(t, 1)); vC.fromBufferAttribute(pos, gi(t, 2));
+      ab.subVectors(vB, vA); ac.subVectors(vC, vA); cr.crossVectors(ab, ac);
+      total += cr.length() * 0.5; cum[t] = total;
+    }
+    if (total <= 0) return 0;
+    const p = new T.Vector3(), c = new T.Color(); let born = 0;
+    for (let s = 0; s < count && this.n < this.max; s++) {
+      const r = Math.random() * total; let lo = 0, hi = triCount - 1;   // pick triangle ∝ area
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
+      const i0 = gi(lo, 0), i1 = gi(lo, 1), i2 = gi(lo, 2);
+      vA.fromBufferAttribute(pos, i0); vB.fromBufferAttribute(pos, i1); vC.fromBufferAttribute(pos, i2);
+      let u = Math.random(), v = Math.random(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = 1 - u - v;
+      p.set(vA.x*w + vB.x*u + vC.x*v, vA.y*w + vB.y*u + vC.y*v, vA.z*w + vB.z*u + vC.z*v);
+      if (mat) p.applyMatrix4(mat);
+      if (base) c.copy(base);
+      else if (colAttr) c.setRGB(colAttr.getX(i0)*w + colAttr.getX(i1)*u + colAttr.getX(i2)*v, colAttr.getY(i0)*w + colAttr.getY(i1)*u + colAttr.getY(i2)*v, colAttr.getZ(i0)*w + colAttr.getZ(i1)*u + colAttr.getZ(i2)*v);
+      else c.setHSL((p.y * 0.12 + 0.55) % 1, 0.45, 0.6);
+      this.pushSplat(p.x, p.y, p.z, c.r, c.g, c.b, size, 0.9, this.brush.tau, 1, 0, -1);
+      born++;
+    }
+    return born;
+  }
+
   _color() {
     if (this.brush.rainbow) { this._hue = (this._hue + 0.008) % 1; const c = new this.T.Color(); c.setHSL(this._hue, 0.7, 0.6); return c; }
     return this.brush.color.clone();
