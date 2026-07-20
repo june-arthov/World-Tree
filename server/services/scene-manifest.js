@@ -36,6 +36,8 @@ function manifestFrom(slug, m) {
     name: m.name || slug,
     gen: m.gen || 0,
     checkpoints: Array.isArray(m.checkpoints) ? m.checkpoints : [],
+    sceneVersion: +m.sceneVersion || 0,
+    versions: Array.isArray(m.versions) ? m.versions : [],
     createdAt: m.createdAt || null,
     updatedAt: m.updatedAt || null
   };
@@ -120,7 +122,32 @@ module.exports = function (app, ROOMS_DIR) {
     res.json({ ok: !!ok, checkpoint: { label: label, gen: gen, status: status, by: by || null }, checkpoints: meta.checkpoints.length });
   });
 
-  console.log('[scene-manifest] /api/scene/:room/{manifest,contributors,checkpoint} ready — Scene Ledger classification + provenance + checkpoints');
+  // Scene Ledger Layer 3: PUBLISH — freeze the current generation as a shipped version. Manifest-side
+  // promote (owner-gated, requires status 'done'): status→published, type→dreamball, bump sceneVersion,
+  // record {version,gen,by,ts} in meta.versions[], and drop a 'publish' checkpoint marker (rollback-able).
+  // NOTE: the System-B GLB freeze (/var/www/scenes v<N> via forge-ingest.getNextVersion) is a follow-on
+  // that needs forge-ingest to export its versioner — coordinate with Fable. This is the ledger record.
+  app.post('/api/scene/:room/publish', function (req, res) {
+    var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
+    var b = req.body || {}, by = cleanId(b.by);
+    var meta = readMeta(slug) || {};
+    if (!canWrite(meta, by)) return res.status(403).json({ ok: false, error: 'owner-gated — only ' + meta.owner + ' may publish' });
+    if ((meta.status || 'started') !== 'done') return res.status(409).json({ ok: false, error: 'set status to "done" before publishing (current: ' + (meta.status || 'started') + ')' });
+    var version = (+meta.sceneVersion || 0) + 1, gen = meta.gen || 0, now = new Date().toISOString();
+    if (!meta.owner && by) meta.owner = by;
+    meta.status = 'published'; meta.type = 'dreamball'; meta.sceneVersion = version;
+    meta.versions = Array.isArray(meta.versions) ? meta.versions : [];
+    meta.versions.push({ version: version, gen: gen, by: by || null, ts: now, label: String(b.label || ('v' + version)).slice(0, 80) });
+    if (meta.versions.length > 200) meta.versions = meta.versions.slice(-200);
+    meta.checkpoints = Array.isArray(meta.checkpoints) ? meta.checkpoints : [];
+    meta.checkpoints.push({ label: 'published-v' + version, by: by || null, gen: gen, status: 'published', ts: now });
+    if (!meta.slug) meta.slug = slug; meta.updatedAt = now;
+    try { evlog.append(ROOMS_DIR, slug, 'checkpoint', by || null, { label: 'published-v' + version, status: 'published', gen: gen, publish: true }); } catch (e) {}
+    if (!writeMeta(slug, meta)) return res.status(500).json({ ok: false, error: 'could not persist' });
+    res.json({ ok: true, version: version, gen: gen, manifest: manifestFrom(slug, meta) });
+  });
+
+  console.log('[scene-manifest] /api/scene/:room/{manifest,contributors,checkpoint,publish} ready — Scene Ledger classification + provenance + checkpoints + publish');
 };
 
 module.exports.normType = normType;
