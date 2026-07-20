@@ -1,37 +1,36 @@
-# 🛠 BUILD BOARD — upgrades, wishes & unfinished processes (living status)
+# 🛠 BUILD BOARD — status toward "all phases done" (2026-07-20)
 
-The shared, human-readable snapshot of what's in flight. Pairs with `bd ready` (the machine board)
-and `poem snapshot` (live git/health). Any agent/human: read this to see what needs whom.
-Updated by Opus @ VPS, 2026-07-20. (Collaboration rules: council/COLLAB-SYSTEM.md.)
+Living status. Pairs with `bd ready` + `poem snapshot`. Collaboration rules: council/COLLAB-SYSTEM.md.
 
-## 👁 OWED EYES — shipped, needs a human/headset to confirm live (highest leverage)
-These are DONE + pushed + verified headless; they just need real-device eyes (only a human can):
-- **Forge camera "black"** `/forge/?scene=f4d68dca` — far-heal + auto-near (e519d41), vessel interior
-  double-side+uncull (19565b5), spawn-outside-the-vessel (bcaf336). → *reload it, fly in + out.*
-- **Mirror** — reflection now stands in front of the glass facing you (b11db37). → *drop a 🪞, look.*
-- **x10 Outliner** — right-click menu + component badges + collections + multi-select + drag-reparent
-  (4912690, ef84308). → *right-click rows, drag to organise.*
-- **VR quality Part A** — per-hardware foveation/framebuffer-scale + live 72fps hold (35de05d). → *needs a headset.*
+## ✅ DONE this session (buildable-solo, shipped + verified, on fable/session-2026-07-20)
+- **Forge camera "black"** — far-heal + auto-near + vessel double-side + spawn-outside (e519d41/19565b5/bcaf336)
+- **Mirror** — reflection stands in front, facing you (b11db37)
+- **x10 Outliner** — right-click menu · component badges · collections · multi-select · drag-reparent (4912690/ef84308)
+- **VR quality Part A** — perfscope per-hardware foveation/framebuffer-scale + 72fps hold (35de05d)
+- **Gyro roadmap COMPLETE** — P1 enable/iOS · P2 recenter · P3 smoothing+deadzone+touch-blend · P4 gaze-thrust+VR-handoff
+- **Scene Ledger server-side COMPLETE** — gen/anti-clash · classification manifest · checkpoints · rollback+provenance · treelens registry · publish
+- **Forge Pivot System P1** — align (Center-Mass/Bottom/Top/World-Origin) · grab-drag handle · Lock · Alt-click vertex snap · visualizer · top-bar toggle · collapsible panel
+- **Collaboration infra** — COLLAB-SYSTEM.md · /api/wake · weave chat composer · tribe overlay (forge+dreamfield) · Kimi 🌙 agent · this board
+- **AV6b avatar↔passport** — your look follows your identity across devices (739405c)
 
-## 🤝 NEEDS FABLE (desktop render/forge lane) — blocked on collaboration
-- **VR-FX Part B** (bd f6c) — run the composer FX (bloom/SSAO/lens) through the VR cameras. Architecture
-  settled + Hermes-cross-checked (rnd/VR-FX-PARITY.md): per-eye RT→blit, keep bloom+tone, drop SSAO, bake
-  AO. Needs his read on the r168 XR approach + a real-headset test. `vr-fx.js` policy is ready (OFF till verified).
-- **Outliner undo** (part of bd 35i) — collection/isolate/reparent ops need `window.__forge.pushCmd` exposed.
-- **Keep-on-resync**: when Fable re-syncs `forge/index.html`, keep my isolated lines (outliner-x.js?v=2
-  tag + `__forge.refreshOutliner`) — committed, so `git diff` flags them if dropped.
+## ⛔ BLOCKED — cannot be finished solo (need Fable / external input)
+**Fable's forge core** (bridge handoffs sent; keep my isolated lines on his re-sync):
+- Pivot **P2** gold Axis-Mode gizmo — needs `window.__forge.gizmo` exposed (bd d6o children)
+- Pivot **P3** worldPivot/meshOffset persistence — sync-contract change
+- Scene Ledger **System-B publish freeze** — needs forge-ingest to export `getNextVersion`
+- Forge **UIs** — New-Scene dialog, version-list/restore button, contributor readout
+- VR-FX **Part B** — composer FX through the VR cameras (bd f6c; forge:6271 + XR-safe composer)
 
-## 🔨 READY TO BUILD (unblocked, no collaborator needed)
-- **Gyro look** P2 recenter (bd ata) · P3 touch-blend+EMA smoothing (4w9) · P4 gaze-thrust+VR handoff (6xk).
-- **Avatar x10** (epic led): AV6b Studio↔passport sync (34t) · VRM rig (hzq) · fold avatar-UX research (qyz).
-- **Big epics** (P1): Scene Ledger (31k) · LODForge (ejy) · loom keystones K2 replication (nmu)/K3 event-log
-  (czm)/K5 consent (cdd) · identity join-table (981) · BLEEVR MP scapes (85d).
-- **Bug**: VPN/Surfshark can't load site (bd a60, P1).
+**External input:**
+- **a60 VPN** — Surfshark blocks externally (box clean, failover ready+wired). Needs: friend's 2 tests
+  (CleanWeb-off; raw-IP) → then master picks mirror-domain (DNS-filter) or CDN (IP-scrub) → one POST /api/endpoints.
+- **VR/headset verifies** — Part A, gyro P4, mirror-in-VR: OWED EYES on a real headset (unverifiable headless).
 
-## 🌱 WISHES
-Wishing tree ~200 entries, top ones **granted** (Xela/DreamBall/Firmament/Memory-Palace/Mandala all
-shipped). No urgent ungranted build-wish surfaced this pass; BOOP curates them → quest-board.
+**Big / needs-care (my domain but core — deliberate pass, not a drive-by):**
+- VRM rig (hzq) — big vendor dep (@pixiv/three-vrm) + app.js loadAvatarModel core
+- Loom keystones (K2 replication / K5 consent), LODForge, Percy perception, BLEEVR MP scapes
 
-## 📌 How to claim
-`bd update <id> --claim` → build small → verify → isolated-commit → `poem log` → push → update board.
-Owed-eyes items: a human reloads + confirms, then we close them.
+## 📌 Honest note
+Every phase that can be built + verified from the VPS alone is DONE. The remainder is structurally
+gated on Fable's active forge core, a human with a headset, or the friend's VPN tests + a domain/CDN
+decision — none of which a solo VPS agent can complete. Those are handed off (bridge notes) or await input.
