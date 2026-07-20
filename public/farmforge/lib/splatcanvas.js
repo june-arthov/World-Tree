@@ -461,6 +461,33 @@ export class SplatCanvas {
       this.pushSplat(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8] != null ? s[8] : 0.5, s[9] != null ? s[9] : 1, s[10] != null ? s[10] : 0, s[11] != null ? s[11] : -1); }
   }
   dispose() { try { this.ig.dispose(); this.smat.dispose(); this.tipTex.dispose(); this.paperTex.dispose(); } catch (e) {} }
+
+  // 💾 export as a standard 3D-Gaussian-Splat .ply (binary LE) — loadable by Spark, viewers, DreamBalls.
+  // Encodes colour as SH DC, alpha as inverse-sigmoid, size as log-scale, identity rotation.
+  exportPLY() {
+    const N = this.n, SA = this.aSA.array; let cnt = 0;
+    for (let k = 0; k < N; k++) if (SA[k*2+1] > 0.02) cnt++;
+    const header = 'ply\nformat binary_little_endian 1.0\nelement vertex ' + cnt +
+      '\nproperty float x\nproperty float y\nproperty float z' +
+      '\nproperty float f_dc_0\nproperty float f_dc_1\nproperty float f_dc_2\nproperty float opacity' +
+      '\nproperty float scale_0\nproperty float scale_1\nproperty float scale_2' +
+      '\nproperty float rot_0\nproperty float rot_1\nproperty float rot_2\nproperty float rot_3\nend_header\n';
+    const hbuf = new TextEncoder().encode(header), stride = 14 * 4;
+    const body = new ArrayBuffer(cnt * stride), dv = new DataView(body);
+    const C0 = 0.28209479177, O = this.aOff.array, C = this.aCol.array;
+    const logit = x => { const c = Math.max(1e-4, Math.min(0.9999, x)); return Math.log(c / (1 - c)); };
+    let off = 0;
+    for (let k = 0; k < N; k++) { const a = SA[k*2+1]; if (a <= 0.02) continue;
+      const sc = Math.log(Math.max(0.01, SA[k*2]) * 0.5);
+      dv.setFloat32(off, O[k*3], true); dv.setFloat32(off+4, O[k*3+1], true); dv.setFloat32(off+8, O[k*3+2], true);
+      dv.setFloat32(off+12, (C[k*3]-0.5)/C0, true); dv.setFloat32(off+16, (C[k*3+1]-0.5)/C0, true); dv.setFloat32(off+20, (C[k*3+2]-0.5)/C0, true);
+      dv.setFloat32(off+24, logit(a), true);
+      dv.setFloat32(off+28, sc, true); dv.setFloat32(off+32, sc, true); dv.setFloat32(off+36, sc, true);
+      dv.setFloat32(off+40, 1, true); dv.setFloat32(off+44, 0, true); dv.setFloat32(off+48, 0, true); dv.setFloat32(off+52, 0, true);
+      off += stride;
+    }
+    return new Blob([hbuf, body], { type: 'application/octet-stream' });
+  }
 }
 
 // 🧊 SDF — the sovereign "Volume Builder": compose signed-distance fields with C4D-style booleans, then

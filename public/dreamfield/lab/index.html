@@ -113,7 +113,8 @@
   <div class="seg"><button id="stencil" data-tip="Stencil — load a reference image onto a plane in the scene to trace splats over (Kingspray-style)">🖼 stencil</button><button id="stenclr" data-tip="Remove the stencil plane">✕</button></div>
   <div class="seg"><button id="mask" class="on">tint</button><button id="image">image</button><button id="gauss" class="on">● round</button></div>
   <div id="thumbs"></div>
-  <div class="seg" style="margin-top:5px"><button id="save">🚀 save → DreamBall</button></div>
+  <div class="seg" style="margin-top:5px"><button id="save" data-tip="Save the painting to the World-Tree gate as a DreamBall">🚀 save → DreamBall</button></div>
+  <div class="seg"><button id="exportply" data-tip="Export as a standard 3DGS .ply — loadable in Spark, splat viewers, DreamBalls">💾 export .ply</button></div>
 </div>
 
 <div id="s" class="panel">warming the studio…</div>
@@ -123,7 +124,7 @@ try{
   const THREE=await import('three');
   const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
   const { RoomEnvironment }=await import('three/addons/environments/RoomEnvironment.js');
-  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=14');   // bump on engine change to bust cache
+  const { SplatCanvas, SDF, Field }=await import('/farmforge/lib/splatcanvas.js?v=15');   // bump on engine change to bust cache
 
   const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
   ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.05;
@@ -251,6 +252,7 @@ try{
       const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false});
       stencilMesh=new THREE.Mesh(g,m); stencilMesh.position.set(0,2.5,-2); scene.add(stencilMesh); say('🖼 stencil placed — trace over it'); URL.revokeObjectURL(url); }); }; i.click(); };
   S('stenclr').onclick=()=>{ if(stencilMesh){scene.remove(stencilMesh);stencilMesh.geometry.dispose();stencilMesh.material.dispose();stencilMesh=null;say('stencil removed');} };
+  S('exportply').onclick=()=>{ const blob=paint.exportPLY(); if(blob.size<100){say('paint some splats first',1);return;} const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='dreamfield-'+Date.now()+'.ply'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),2000); say('💾 exported .ply ('+((blob.size/1024)|0)+' KB) — loadable anywhere'); };
   window.__lab={paint,scene,cam,THREE,SDF,Field};   // debug handle
   addEventListener('dragover',e=>e.preventDefault());
   addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const n=f.name.toLowerCase();if(/\.(ply|spz|splat|ksplat|sog)$/.test(n))loadPly(f);else if(/\.(glb|gltf|obj)$/.test(n))splatifyFile(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
