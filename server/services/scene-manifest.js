@@ -12,6 +12,7 @@
 //   POST /api/scene/:room/manifest {by,type?,status?,name?,team?}  -> merged manifest (owner-gated)
 const fs = require('fs');
 const path = require('path');
+const evlog = require('../ws/eventlog');   // append checkpoint markers to the same append-only log rollback reads
 
 var TYPES = ['sandbox', 'scape', 'dreamball'];
 var STATUSES = ['started', 'doing', 'done', 'published'];
@@ -101,7 +102,25 @@ module.exports = function (app, ROOMS_DIR) {
     res.json({ ok: true, slug: slug, contributors: out, total: out.length });
   });
 
-  console.log('[scene-manifest] /api/scene/:room/manifest + /contributors ready — Scene Ledger classification + provenance');
+  // Scene Ledger Layer 3: named CHECKPOINT — a non-destructive freeze marker in the event log that
+  // tools/rollback.mjs can restore to by label. Records it in meta.checkpoints[] too (for GET manifest).
+  app.post('/api/scene/:room/checkpoint', function (req, res) {
+    var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
+    var b = req.body || {}, by = cleanId(b.by), label = String(b.label || '').trim().slice(0, 80);
+    if (!label) return res.status(400).json({ ok: false, error: 'label required' });
+    var meta = readMeta(slug) || {};
+    var gen = meta.gen || 0, status = normStatus(b.status) || meta.status || 'doing';
+    var ok = false; try { ok = evlog.append(ROOMS_DIR, slug, 'checkpoint', by || null, { label: label, status: status, gen: gen }); } catch (e) {}
+    meta.checkpoints = Array.isArray(meta.checkpoints) ? meta.checkpoints : [];
+    meta.checkpoints.push({ label: label, by: by || null, gen: gen, status: status, ts: new Date().toISOString() });
+    if (meta.checkpoints.length > 200) meta.checkpoints = meta.checkpoints.slice(-200);
+    if (!meta.slug) meta.slug = slug;
+    meta.updatedAt = new Date().toISOString();
+    writeMeta(slug, meta);
+    res.json({ ok: !!ok, checkpoint: { label: label, gen: gen, status: status, by: by || null }, checkpoints: meta.checkpoints.length });
+  });
+
+  console.log('[scene-manifest] /api/scene/:room/{manifest,contributors,checkpoint} ready — Scene Ledger classification + provenance + checkpoints');
 };
 
 module.exports.normType = normType;
