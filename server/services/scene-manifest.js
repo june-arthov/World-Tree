@@ -79,7 +79,29 @@ module.exports = function (app, ROOMS_DIR) {
     res.json({ ok: true, manifest: manifestFrom(slug, meta) });
   });
 
-  console.log('[scene-manifest] /api/scene/:room/manifest ready — Scene Ledger classification (type/status/owner/team)');
+  // Scene Ledger Layer 4: provenance ledger — who did what, for how long. Folds the append-only
+  // events.jsonl by author (cheap; read-only). "who did what" surfaces in a forge contributor readout.
+  app.get('/api/scene/:room/contributors', function (req, res) {
+    var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
+    var by = {};
+    try {
+      var lines = fs.readFileSync(path.join(ROOMS_DIR, slug, 'events.jsonl'), 'utf8').trim().split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        var e; try { e = JSON.parse(lines[i]); } catch (_) { continue; }
+        if (!e || !e.from) continue;
+        var c = by[e.from] || (by[e.from] = { by: e.from, edits: 0, kinds: {}, firstTs: e.ts, lastTs: e.ts });
+        c.edits++; if (e.ts > c.lastTs) c.lastTs = e.ts; if (e.ts < c.firstTs) c.firstTs = e.ts;
+        var kind = e.data && e.data.objectData && e.data.objectData.kind; if (kind) c.kinds[kind] = 1;
+      }
+    } catch (_) {}
+    var out = Object.keys(by).map(function (k) {
+      var c = by[k];
+      return { by: c.by, edits: c.edits, kinds: Object.keys(c.kinds), firstTs: c.firstTs, lastTs: c.lastTs, activeSpanMin: Math.round((c.lastTs - c.firstTs) / 60000) };
+    }).sort(function (a, b) { return b.edits - a.edits; });
+    res.json({ ok: true, slug: slug, contributors: out, total: out.length });
+  });
+
+  console.log('[scene-manifest] /api/scene/:room/manifest + /contributors ready — Scene Ledger classification + provenance');
 };
 
 module.exports.normType = normType;
