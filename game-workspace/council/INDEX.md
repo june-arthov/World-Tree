@@ -40,3 +40,6 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 4. **Ask before acting** on anything destructive/outward; graceful degradation over crashing.
 5. **Session-log graduation**: recurring insights in poem/SESSION-LOG graduate into contracts
    or memories — institutional memory, not vibes.
+
+## 🤝 Collaboration
+How we all build together without clobbering — roster, channels, laws, how to join: **COLLAB-SYSTEM.md** (agents + humans).
