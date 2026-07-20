@@ -2026,6 +2026,23 @@ function frameAll(){
   const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()), r=Math.max(s.x,s.y,s.z)||2;
   controls.target.copy(c); camera.position.set(c.x+r*1.1, c.y+r*0.8, c.z+r*1.4); controls.update();
 }
+// frame the CONTENT, not the sky: Blender scenes often carry a huge sky-dome mesh (f4d68dca's
+// 'skysphere' is r≈4000 vs the ship's r≈33). Framing everything either flings the camera 4km out
+// or leaves it spawned INSIDE the hull (half the view = dark metal). Exclude dome-scale meshes
+// (r>500) from the framing box so you load OUTSIDE the vessel, looking at it, under the sky.
+function frameVessel(){
+  try{
+    const items=[]; const v=new THREE.Vector3();
+    editRoot.traverse(o=>{ if(!o.isMesh)return; const b=new THREE.Box3().setFromObject(o); if(b.isEmpty())return; items.push({b:b, r:b.getSize(v).length()/2}); });
+    if(!items.length){ frameAll(); return; }
+    const content=items.filter(i=>i.r<500);
+    const box=new THREE.Box3(); (content.length?content:items).forEach(i=>box.union(i.b));
+    const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3()), r=Math.max(s.x,s.y,s.z)||2;
+    controls.target.copy(c); camera.position.set(c.x+r*0.9, c.y+r*0.6, c.z+r*1.1); controls.update();
+    if(window.__forgeAutoClipNear)window.__forgeAutoClipNear();
+  }catch(e){ try{ frameAll(); }catch(_){} }
+}
+window.__forgeFrameVessel=frameVessel;
 // ─── F to FOCUS the selected object (Maya/Unity 'f') — frame it keeping the current view
 // direction, at the right distance for the fov, with a smooth "navigate-in" tween. Falls back
 // to frame-all when nothing is selected. ───
@@ -2798,7 +2815,7 @@ if (sceneId){
       register(model, (sceneMeta&&sceneMeta.name)||'Imported');
       if(!UNPACK_OK) toast('🗂 collection unpack disabled (?unpack=0) — loaded as one model');
     }
-    select(null); frameAll();
+    select(null); frameVessel();   // frame the CONTENT (ignore sky-dome scale), not everything
     setTimeout(()=>{ try{ window.forgeHome(); }catch(_){} }, 400);   // 🏠 anti-void: refresh never strands you in black
     // 🧭 N1.5 — stations auto-wake on arrival: any object carrying station wiring (Blender custom
     // prop `station` e.g. "telemetry" / "video:https://…", or a saved userData.station) goes live.
@@ -4733,17 +4750,23 @@ window.__optSelfTest = function(){
 window.forgeHome=function(){
   let anchor=null;
   try{ editRoot.traverse(o=>{ if(!anchor && /^spawn/i.test(o.name||'')) anchor=o; }); }catch(_){}
+  if(!anchor){
+    // NO intentional spawn marker → FRAME THE VESSEL from outside. The old fallback dropped the
+    // camera at a fixed hearth (5,2.6,7); for a big imported ship (r≈33) that point is INSIDE the
+    // hull → "more than half the view black on load" (master 2026-07-19). frameVessel() ignores
+    // dome-scale meshes (the sky sphere, r≈4000) so you load looking AT the content, not buried
+    // in it nor flung 4km away. Small scenes: r is tiny, so the camera sits close — same as before.
+    try{ frameVessel(); toast('🏠 home — framed the vessel'); return true; }catch(_){}
+  }
   let pos, look;
   if(anchor){ const p=new THREE.Vector3(); anchor.getWorldPosition(p);
     pos=p.clone().add(new THREE.Vector3(0,1.7,4)); look=p.clone().add(new THREE.Vector3(0,1.2,0)); }
-  else {
-    // the hearth: just off the side of the zero point — close enough to see, far enough to breathe
-    pos=new THREE.Vector3(5,2.6,7); look=new THREE.Vector3(0,1,0);
-  }
+  else { pos=new THREE.Vector3(5,2.6,7); look=new THREE.Vector3(0,1,0); }   // last-ditch hearth
   camera.position.copy(pos);
   if(typeof controls!=='undefined'&&controls&&controls.target){ controls.target.copy(look); controls.update&&controls.update(); }
   else camera.lookAt(look);
-  toast('🏠 home — the hearth by the zero-point'+(anchor?' (spawn marker)':''));
+  if(window.__forgeAutoClipNear)window.__forgeAutoClipNear();
+  toast('🏠 home'+(anchor?' — spawn marker':' — the hearth'));
   return true;
 };
 addEventListener('keydown',e=>{ if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
