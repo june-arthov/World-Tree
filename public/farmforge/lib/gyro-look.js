@@ -35,8 +35,14 @@
     var a0 = 0, b0 = 0, g0 = 0;                       // recenter baseline (look centers here)
     // x10 options (persisted per device)
     var gain = 1, invertY = false;
+    // P3: EMA smoothing + dead-zone — kill phone-gyro jitter. smooth = slerp factor toward the target
+    // each event (1 = raw/instant, lower = smoother but laggier); deadzone (rad) skips micro-tremor
+    // when you hold still. Persisted per device.
+    var smooth = 0.35, deadzone = 0.006;
+    var qT = new THREE.Quaternion();   // reusable target quaternion (no per-event alloc)
     try { var pg = parseFloat(localStorage.getItem(KEY + ':gain')); if (pg > 0) gain = Math.max(0.3, Math.min(4, pg)); } catch (e) {}
     try { invertY = localStorage.getItem(KEY + ':invY') === '1'; } catch (e) {}
+    try { var psm = parseFloat(localStorage.getItem(KEY + ':smooth')); if (psm > 0) smooth = Math.max(0.08, Math.min(1, psm)); } catch (e) {}
     function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 
     async function requestPermission() {
@@ -62,10 +68,13 @@
       var b = b0 + (beta - b0) * gain * (invertY ? -1 : 1);
       var g = g0 + wrap(gamma - g0) * gain;
       euler.set(b, a, -g, 'YXZ');
-      cam.quaternion.setFromEuler(euler);
-      cam.quaternion.multiply(q0);
+      qT.setFromEuler(euler);          // build the TARGET orientation, don't write the camera yet
+      qT.multiply(q0);
       q1.setFromAxisAngle(zAxis, -orient);
-      cam.quaternion.multiply(q1);
+      qT.multiply(q1);
+      // P3: dead-zone (ignore micro-tremor while holding still) + EMA slerp (low-pass the rest)
+      if (cam.quaternion.angleTo(qT) < deadzone) return;
+      if (smooth >= 1) cam.quaternion.copy(qT); else cam.quaternion.slerp(qT, smooth);
     }
 
     async function enable() {
@@ -90,6 +99,7 @@
     function recenter() { a0 = _lastA; b0 = _lastB; g0 = _lastG; }   // face-forward = wherever you point now
     function setGain(v) { gain = Math.max(0.3, Math.min(4, +v || 1)); try { localStorage.setItem(KEY + ':gain', String(gain)); } catch (e) {} }
     function setInvertY(b) { invertY = !!b; try { localStorage.setItem(KEY + ':invY', invertY ? '1' : '0'); } catch (e) {} }
+    function setSmooth(v) { smooth = Math.max(0.08, Math.min(1, +v || 0.35)); try { localStorage.setItem(KEY + ':smooth', String(smooth)); } catch (e) {} }   // P3: 1=raw, lower=smoother
 
     var api = {
       available: true,
@@ -97,6 +107,7 @@
       enable: enable, disable: disable, toggle: toggle, recenter: recenter,
       setGain: setGain, getGain: function () { return gain; },
       setInvertY: setInvertY, getInvertY: function () { return invertY; },
+      setSmooth: setSmooth, getSmooth: function () { return smooth; },
       wantsOn: function () { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } },
     };
     root.__gyroLook = api;
