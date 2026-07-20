@@ -35,8 +35,21 @@ import { SplatCanvas } from '/farmforge/lib/splatcanvas.js?v=12';
     c.updateMatrixWorld(); _o.setFromMatrixPosition(c.matrixWorld); _q.setFromRotationMatrix(c.matrixWorld); _d.set(0, 0, -1).applyQuaternion(_q);
     paint.paint(_o.clone().add(_d.multiplyScalar(0.05)), { pressure: pr, angle: 0 }); } }
 
-  // ── our own rAF: time uniforms + VR paint (the Forge's setAnimationLoop still renders the scene) ──
-  (function tick(t) { paint.update(t * 0.001); if (f.renderer.xr.isPresenting) vrPaint(); requestAnimationFrame(tick); })(performance.now());
+  // ── two-handed grab-to-scale the splat artwork (Gravity Sketch): both grips → scale by distance ratio ──
+  let _twoHand = null; const _pA = new THREE.Vector3(), _pB = new THREE.Vector3();
+  function twoHandScale() { if (vrCtrls.length < 2) return;
+    const grip = c => { const g = c.userData.gp; return g && g.buttons && g.buttons[1] && g.buttons[1].pressed; };
+    if (grip(vrCtrls[0]) && grip(vrCtrls[1])) {
+      vrCtrls[0].updateMatrixWorld(); vrCtrls[1].updateMatrixWorld();
+      _pA.setFromMatrixPosition(vrCtrls[0].matrixWorld); _pB.setFromMatrixPosition(vrCtrls[1].matrixWorld);
+      const dist = _pA.distanceTo(_pB);
+      if (!_twoHand) _twoHand = { dist, scale: paint.object3d.scale.x || 1 };
+      else paint.object3d.scale.setScalar(Math.max(0.05, Math.min(20, _twoHand.scale * (dist / Math.max(1e-3, _twoHand.dist)))));
+    } else _twoHand = null;
+  }
+
+  // ── our own rAF: time uniforms + VR paint + two-handed scale (Forge's setAnimationLoop renders) ──
+  (function tick(t) { paint.update(t * 0.001); if (f.renderer.xr.isPresenting) { vrPaint(); twoHandScale(); } requestAnimationFrame(tick); })(performance.now());
 
   // ── UI: styles + palette panel ──
   const css = document.createElement('style'); css.textContent = `
