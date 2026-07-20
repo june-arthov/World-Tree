@@ -26,10 +26,11 @@ export class SplatCanvas {
       bristles: 1, spread: 0.6,       // bristle brush
       follow: 0.6, lookahead: 0.3, steady: 0,   // directional flow + stabilizer
       grain: 0, smudgeStrength: 0.5,
+      rec4d: false, frames: 16, timeScale: 0.5,   // 4D record: a stroke laid across time (in-between frames)
     };
     this.dyn = { prSize: true, prOp: true, prScat: false, tiltStretch: true };
     this._hue = 0; this._lastAngle = 0; this._flowAngle = 0; this._lastC = null;
-    this._anchor = null; this._lastAnchor = null;
+    this._anchor = null; this._lastAnchor = null; this._strokeLen = 0; this._smudgeColor = null;
     this._buildTip(); this._buildPaper(); this._build();
   }
 
@@ -99,7 +100,7 @@ export class SplatCanvas {
       transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 }, uTau: { value: 0.5 }, uHue: { value: 0 }, uGlow: { value: 1.3 }, uOnion: { value: 0 },
-        uMedium: { value: 0.25 }, uMetal: { value: 0 }, uIri: { value: 0 }, uStretch: { value: 0 },   // 4D DARKROOM
+        uMedium: { value: 0.25 }, uMetal: { value: 0 }, uIri: { value: 0 }, uStretch: { value: 0 }, uMetalView: { value: 0 },   // 4D DARKROOM
         uTipAtlas: { value: this.tipTex }, uTipGrid: { value: this.tipGrid },
         uPaper: { value: this.paperTex }, uGrain: { value: 0 }, uPaperScale: { value: 3 }, uRes: { value: new T.Vector2(1, 1) },
       },
@@ -132,7 +133,7 @@ export class SplatCanvas {
         }`,
       fragmentShader: `
         varying vec3 vC; varying float vA; varying vec2 vUv; varying float vTip; varying float vIri;
-        uniform float uHue; uniform float uGlow; uniform float uMedium; uniform float uMetal; uniform float uIri;
+        uniform float uHue; uniform float uGlow; uniform float uMedium; uniform float uMetal; uniform float uIri; uniform float uMetalView;
         uniform sampler2D uTipAtlas; uniform float uTipGrid;
         uniform sampler2D uPaper; uniform float uGrain; uniform float uPaperScale; uniform vec2 uRes;
         vec3 hs(vec3 c,float h){ float a=h*6.28318,co=cos(a),si=sin(a);
@@ -153,7 +154,8 @@ export class SplatCanvas {
             float k=mix(9.0,3.0,uMedium);                                                 // MEDIUM: sharp -> soft oil
             float win=1.0-smoothstep(0.55,1.0,rr);
             mask=exp(-k*r2)*win; col=vC;
-            float rim=uMetal*smoothstep(0.18,0.30,r2)*smoothstep(0.62,0.34,r2);           // METALLIC rim
+            float glint=mix(1.0, pow(vIri,6.0)*2.4, uMetalView);                          // camera-perspective: metal catches light at angles
+            float rim=uMetal*smoothstep(0.18,0.30,r2)*smoothstep(0.62,0.34,r2)*glint;      // METALLIC rim (view-dependent)
             col+=rim*vec3(1.1,1.05,0.95);
           }
           if(mask<0.01) discard;
@@ -183,6 +185,7 @@ export class SplatCanvas {
   setMetal(v) { this.smat.uniforms.uMetal.value = v; return this; }
   setIri(v) { this.smat.uniforms.uIri.value = v; return this; }
   setStretch4D(v) { this.smat.uniforms.uStretch.value = v; return this; }   // time-stretch (tau across space)
+  setMetalView(v) { this.smat.uniforms.uMetalView.value = v; return this; } // camera-perspective metallic
   setBlend(mode) {                                                          // LIGHT · SCREEN · VEIL · SMOKE
     const T = this.T, m = this.smat;
     if (mode === 'screen') { m.blending = T.CustomBlending; m.blendEquation = T.AddEquation; m.blendSrc = T.OneFactor; m.blendDst = T.OneMinusSrcColorFactor; }
@@ -234,7 +237,7 @@ export class SplatCanvas {
     this.aOff.needsUpdate=this.aCol.needsUpdate=this.aSA.needsUpdate=this.aTau.needsUpdate=this.aStr.needsUpdate=this.aTip.needsUpdate=true;
   }
 
-  // ── smudge / blender: pull nearby splat colours toward their local mean ──────
+  // ── smudge / blender (Photoshop-style): pick up colour and DRAG it along the stroke ──────
   _smudge(point, radius, strength) {
     const R2 = radius * radius, A = this.aOff.array, C = this.aCol.array, SA = this.aSA.array;
     const N = this.n, stride = N > 40000 ? Math.ceil(N / 40000) : 1;   // bound the scan
@@ -242,8 +245,11 @@ export class SplatCanvas {
     for (let k = 0; k < N; k += stride) { if (SA[k*2+1] <= 0.02) continue;
       const dx = A[k*3]-point.x, dy = A[k*3+1]-point.y, dz = A[k*3+2]-point.z; const d2 = dx*dx+dy*dy+dz*dz;
       if (d2 < R2) { sr += C[k*3]; sg += C[k*3+1]; sb += C[k*3+2]; cnt++; near.push(k); } }
-    if (cnt < 2) return; sr/=cnt; sg/=cnt; sb/=cnt;
-    for (const k of near) { C[k*3]+= (sr-C[k*3])*strength; C[k*3+1]+=(sg-C[k*3+1])*strength; C[k*3+2]+=(sb-C[k*3+2])*strength; }
+    if (cnt < 1) return; const lr = sr/cnt, lg = sg/cnt, lb = sb/cnt;    // local mean under the brush
+    if (this._smudgeColor == null) { this._smudgeColor = [lr, lg, lb]; return; }  // pick up on first touch
+    const s = strength, car = this._smudgeColor;
+    for (const k of near) { C[k*3] += (car[0]-C[k*3])*s; C[k*3+1] += (car[1]-C[k*3+1])*s; C[k*3+2] += (car[2]-C[k*3+2])*s; }  // drag carried colour forward
+    car[0] += (lr-car[0])*s*0.5; car[1] += (lg-car[1])*s*0.5; car[2] += (lb-car[2])*s*0.5;   // finger picks up as it moves
     this.aCol.needsUpdate = true;
   }
 
@@ -260,6 +266,9 @@ export class SplatCanvas {
 
     if (b.tool === 'smudge') { this._smudge(point, size * 2.2, b.smudgeStrength * (0.4 + pr)); return; }
 
+    // 4D record: the dabs of a stroke march through time so scrubbing the timeline replays the stroke
+    let dtau = b.tau;
+    if (b.rec4d) { const raw = (this._strokeLen * (b.timeScale || 0.5)) % 1; dtau = b.frames > 1 ? Math.floor(raw * b.frames) / b.frames : raw; }
     const dabs = input.dabs || (b.tool === 'spray' || b.tool === 'hose' ? 4 : 1);
     const bristles = Math.max(1, Math.round(b.bristles));
     // perpendicular (in world XY) to the flow tangent, for bristle spread
@@ -275,7 +284,7 @@ export class SplatCanvas {
         const jSize = hose ? size*(0.6+Math.random()*0.8) : size*(0.7+Math.random()*0.3);
         const col = this._color(); if (bristles>1) { const hsl={h:0,s:0,l:0}; col.getHSL(hsl); col.setHSL((hsl.h+(Math.random()-0.5)*0.05+1)%1, hsl.s, Math.min(1,hsl.l*(0.85+Math.random()*0.3))); }
         this.pushSplat(point.x + px*boff + jx, point.y + py*boff + jy, point.z + jz,
-          col.r, col.g, col.b, jSize, alpha, b.tau, aspect, jAng, this._tipCode());
+          col.r, col.g, col.b, jSize, alpha, dtau, aspect, jAng, this._tipCode());
       }
     }
   }
@@ -315,12 +324,12 @@ export class SplatCanvas {
       const from = this._lastPaintPt, dist = from.distanceTo(pt);
       const step = Math.max(0.02, this.brush.size * (this.brush.spacing || 0.4));
       const steps = Math.min(96, Math.max(1, Math.floor(dist / step)));
-      for (let i = 1; i <= steps; i++) this.paint(from.clone().lerp(pt, i / steps), input);
+      for (let i = 1; i <= steps; i++) { this._strokeLen += step; this.paint(from.clone().lerp(pt, i / steps), input); }
     } else { this.paint(pt, input); }
     this._lastPaintPt = pt.clone();
     return pt;
   }
-  strokeEnd() { this._anchor = null; this._lastAnchor = null; this._lastPaintPt = null; }   // pointerup: reset rope + stroke
+  strokeEnd() { this._anchor = null; this._lastAnchor = null; this._lastPaintPt = null; this._strokeLen = 0; this._smudgeColor = null; }   // pointerup: reset rope + stroke + smudge
 
   update(timeSeconds) { this.smat.uniforms.uTime.value = timeSeconds; this.smat.uniforms.uTau.value = this.brush.tau;
     this.smat.uniforms.uGrain.value = this.brush.grain; this.smat.uniforms.uRes.value.set(innerWidth, innerHeight); }
