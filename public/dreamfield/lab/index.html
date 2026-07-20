@@ -110,6 +110,7 @@
   <div class="seg"><button id="splatify" data-tip="Convert a 3D model (.glb/.gltf/.obj) into gaussian splats — surface-sampled with texture colour">🧊 splatify model</button></div>
   <div class="seg"><button id="sdfvol" data-tip="SDF Volume Builder demo — a sphere MINUS a box, sampled to splats (Cinema4D-style booleans, sovereign, no OpenVDB)">◧ SDF volume</button></div>
   <div class="seg"><button id="cloud" data-tip="Cloud Alchemist — a puffy volumetric cloud (density noise → soft splats)">☁ cloud</button><button id="fire" data-tip="Fire — density + temperature (blackbody colour) → rising flame splats">🔥 fire</button></div>
+  <div class="seg"><button id="stencil" data-tip="Stencil — load a reference image onto a plane in the scene to trace splats over (Kingspray-style)">🖼 stencil</button><button id="stenclr" data-tip="Remove the stencil plane">✕</button></div>
   <div class="seg"><button id="mask" class="on">tint</button><button id="image">image</button><button id="gauss" class="on">● round</button></div>
   <div id="thumbs"></div>
   <div class="seg" style="margin-top:5px"><button id="save">🚀 save → DreamBall</button></div>
@@ -242,6 +243,14 @@ try{
   // ☁🔥 Cloud Alchemist demos — elemental volumes → splats
   S('cloud').onclick=()=>{ const M=new THREE.Matrix4().makeTranslation(0,2.9,0); const n=paint.volumeToSplats(Field.cloud(2.3,1.1),{res:48,bound:3,size:0.12,threshold:0.13,alpha:0.5,color:'#dbe8ff',matrix:M}); say('☁ cloud → '+n.toLocaleString()+' splats'); };
   S('fire').onclick=()=>{ paint.setBlend('light'); const M=new THREE.Matrix4().makeTranslation(0,2.2,0); const n=paint.volumeToSplats(Field.fireDensity(1.5,3),{res:54,bound:3,size:0.09,threshold:0.14,alpha:0.6,temperature:Field.fireTemp(3),matrix:M}); say('🔥 fire → '+n.toLocaleString()+' splats (density+temperature)'); };
+  // 🖼 stencil / reference plane — load an image to trace splats over
+  let stencilMesh=null;
+  S('stencil').onclick=()=>{ const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange=e=>{ const fl=e.target.files[0]; if(!fl)return; const url=URL.createObjectURL(fl);
+    new THREE.TextureLoader().load(url,tex=>{ if(stencilMesh){scene.remove(stencilMesh);stencilMesh.geometry.dispose();stencilMesh.material.dispose();}
+      const ar=(tex.image.width||1)/(tex.image.height||1), h=4, w=h*ar; const g=new THREE.PlaneGeometry(w,h);
+      const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false});
+      stencilMesh=new THREE.Mesh(g,m); stencilMesh.position.set(0,2.5,-2); scene.add(stencilMesh); say('🖼 stencil placed — trace over it'); URL.revokeObjectURL(url); }); }; i.click(); };
+  S('stenclr').onclick=()=>{ if(stencilMesh){scene.remove(stencilMesh);stencilMesh.geometry.dispose();stencilMesh.material.dispose();stencilMesh=null;say('stencil removed');} };
   window.__lab={paint,scene,cam,THREE,SDF,Field};   // debug handle
   addEventListener('dragover',e=>e.preventDefault());
   addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const n=f.name.toLowerCase();if(/\.(ply|spz|splat|ksplat|sog)$/.test(n))loadPly(f);else if(/\.(glb|gltf|obj)$/.test(n))splatifyFile(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
