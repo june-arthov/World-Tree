@@ -40,9 +40,9 @@ module.exports = function (app, DATA_DIR) {
         cite: 'composer.js (forgeobj/1) + hands.js — Fable', detail: 'makes: DreamBalls, ships, scapes' },
       { pillar: 'Dreamfield', glyph: '🜨',
         present: has(path.join(LIB, 'celestial.js')),
-        // warm once Spark (gaussian splats) is vendored; celestial-only = cold (real sky, no substance yet)
-        healthy: has(path.join(ROOT, 'public', 'vendor', 'spark')) || has(path.join(ROOT, 'public', 'vendor', 'spark.module.js')),
-        cite: 'celestial.js (NOAA+ELP-2000) + crystallize.js — Fable', detail: 'where: real sky; splats = Node 1 (Spark)' },
+        // warm once Spark (gaussian splats) has a substance page; celestial-only = cold (real sky, no substance)
+        healthy: has(path.join(ROOT, 'public', 'dreamfield', 'spark', 'index.html')),
+        cite: 'celestial.js + crystallize.js + Spark splats (Node 1) — Fable', detail: 'where: real sky + gaussian-splat substance' },
       { pillar: 'Framework', glyph: '🗝',
         present: has(path.join(SVC, 'identikey.js')),
         healthy: has(path.join(SVC, 'identikey.js')) && has(path.join(SVC, 'passport.js')),
