@@ -30,6 +30,14 @@
   // P2 distance cull (rnd PLAN): the brief's "reduce draw distance" degrade step. Opt-in (default off —
   // it hides authored objects). Hysteresis band + big-object protection so skydome/ground never blink.
   var CULL = { dist: { 1: 160, 2: 100, 3: 64 }, margin: 8 };
+  // P3 VR adaptive levers (the deferred lever, done this session — master's "quality per hardware,
+  // consistent across users, into VR"). The XR framebuffer ignores flat setPixelRatio; its knobs are
+  // setFramebufferScaleFactor (per-session base resolution, MUST be set before a session — the "best
+  // your headset can do" dial) + setFoveation (peripheral-resolution drop, changeable mid-session —
+  // the live dial). Baseline is keyed by GPU tier so the SAME hardware always gets the SAME look
+  // (consistency); foveation then adapts to hold fpsVR. tier1=PCVR/desktop-GPU, tier2=mid/Quest3,
+  // tier3=mobile/standalone. fovBase honors any device foveation viewcam already set.
+  var VR = { fbScale: { 1: 1.1, 2: 1.0, 3: 0.85 }, fovBase: { 1: 0.2, 2: 0.4, 3: 0.6 }, fovMax: 0.9, fovStep: 0.15, downAfter: 3, upAfter: 8, debounceMs: 2500, shadowsOffFov: 0.7 };
   var SAMPLE_MS = 1000;      // dial refresh + fps window
   var ATTRIBUTE_MS = 2000;   // scene traverse (the expensive part) — throttled hard
   var PRODUCE_MS = 15000;    // bus summary cadence (matches :9878 per-source rate window)
@@ -60,6 +68,9 @@
     this.tier = this.detectTier();
     var cd = CULL.dist[this.tier.tier] || 140;
     this.cull = { on: !!opts.cull, base: cd, cur: cd, margin: CULL.margin, hidden: 0, total: 0 };
+    // P3 VR adaptive state + one-time framebuffer-scale baseline (set before any session).
+    this.adaptVR = { fov: null, fovBaseline: null, fbScale: null, below: 0, above: 0, last: 0, shadowSaved: null, wasXR: false };
+    this.initVRBaseline();
     // P4 bridge: escalate a CHRONIC severe offender to Dr XR as one grounded wish (the gated
     // council-engineer loop consumes wishes tagged 'drxr'). Opt-in; strict dedup + session cap.
     this.escalateOn = !!opts.escalate;
@@ -106,6 +117,7 @@
     this.metrics.geo = mem.geometries || 0;
     this.metrics.tex = mem.textures || 0;
     this.metrics.xr = !!(r.xr && r.xr.isPresenting);
+    this.onXRState(now);   // apply the per-hardware VR baseline on entering VR / restore on leaving
 
     if (now - this._lastAttr >= ATTRIBUTE_MS) { this._lastAttr = now; this.attribute(); }
     this.evaluate();
@@ -184,10 +196,9 @@
   // ── the P1 policy: one graduated controller, hysteresis + debounce, degrade-in-order then recover ──
   Scope.prototype.stepAdaptive = function (now) {
     if (!this.adaptOn) return;
-    // P1 is FLAT-only: setPixelRatio does NOT resize the XR framebuffer (headset layer has its own
-    // scale via xr.setFramebufferScaleFactor / foveation) — that lever is P3. Skip in VR so we don't
-    // climb rungs uselessly + toast-storm. (fpsFloor still reports the 72 VR warning via evaluate().)
-    if (this.metrics.xr) return;
+    // FLAT uses setPixelRatio (below). VR has its own levers (framebuffer scale + foveation) — hand
+    // off to the VR ladder. (P3, done: was a bare early-return + "climb rungs uselessly" TODO.)
+    if (this.metrics.xr) { this.stepAdaptiveVR(now); return; }
     var r = this.renderer; if (!r || !r.setPixelRatio) return;
     if (this.adapt.base == null) this.adapt.base = (r.getPixelRatio ? r.getPixelRatio() : 1) / (ADAPT.rungs[this.adapt.rung] || 1);
     var m = this.metrics; if (!(m.fps > 0)) return;
@@ -218,6 +229,62 @@
     this.adaptOn = !!on;
     if (!this.adaptOn && this.adapt.rung > 0) this.applyRung(0, 0);   // turning off restores full quality
     return this.adaptOn;
+  };
+
+  // ── P3 VR: per-hardware baseline resolution (set ONCE, before any session) ──────────────────
+  // "best your headset can do, same for everyone on the same hardware." framebufferScaleFactor cannot
+  // change mid-session, so it's set at attach; the tier keys it so identical devices render identically.
+  Scope.prototype.initVRBaseline = function () {
+    var r = this.renderer;
+    if (!r || !r.xr || typeof r.xr.setFramebufferScaleFactor !== 'function') return;
+    try {
+      if (r.xr.isPresenting) return;   // can't change scale during a session — leave it
+      var sc = VR.fbScale[this.tier.tier] || 1.0;
+      r.xr.setFramebufferScaleFactor(sc);
+      this.adaptVR.fbScale = sc;
+    } catch (e) {}
+  };
+  // apply the per-hardware FOVEATION baseline on entering VR (consistency); restore shadows on leaving.
+  Scope.prototype.onXRState = function () {
+    var r = this.renderer; if (!r || !r.xr) return;
+    var xr = this.metrics.xr;
+    if (xr && !this.adaptVR.wasXR) {
+      try {
+        // honor a device foveation viewcam may already have set; else the tier default.
+        var cur = (typeof r.xr.getFoveation === 'function') ? r.xr.getFoveation() : null;
+        var base = (cur != null) ? cur : (VR.fovBase[this.tier.tier] || 0.4);
+        this.adaptVR.fovBaseline = base; this.adaptVR.fov = base;
+        if (typeof r.xr.setFoveation === 'function') r.xr.setFoveation(base);
+      } catch (e) {}
+    } else if (!xr && this.adaptVR.wasXR) {
+      try { if (this.adaptVR.shadowSaved != null && r.shadowMap) { r.shadowMap.enabled = this.adaptVR.shadowSaved; this.adaptVR.shadowSaved = null; } } catch (e) {}
+    }
+    this.adaptVR.wasXR = xr;
+  };
+  // live VR ladder: hold fpsVR by raising foveation (peripheral res drop — cheap, mid-session-safe),
+  // step shadows off when heavily foveated; recover slowly back toward the hardware baseline.
+  Scope.prototype.stepAdaptiveVR = function (now) {
+    var r = this.renderer; if (!r || !r.xr || typeof r.xr.setFoveation !== 'function') return;
+    var m = this.metrics; if (!(m.fps > 0)) return;
+    var base = (this.adaptVR.fovBaseline != null) ? this.adaptVR.fovBaseline : (VR.fovBase[this.tier.tier] || 0.4);
+    if (this.adaptVR.fov == null) this.adaptVR.fov = base;
+    if (m.fps < BUDGET.fpsVR) { this.adaptVR.below++; this.adaptVR.above = 0; }
+    else if (m.fps >= BUDGET.fpsVR * 1.05) { this.adaptVR.above++; this.adaptVR.below = 0; }
+    else { this.adaptVR.below = 0; this.adaptVR.above = 0; }
+    if (now - this.adaptVR.last < VR.debounceMs) return;
+    var fov = this.adaptVR.fov, changed = false;
+    if (this.adaptVR.below >= VR.downAfter && fov < VR.fovMax) { fov = Math.min(VR.fovMax, fov + VR.fovStep); changed = true; }
+    else if (this.adaptVR.above >= VR.upAfter && fov > base) { fov = Math.max(base, fov - VR.fovStep); changed = true; }
+    if (!changed) return;
+    this.adaptVR.fov = fov; this.adaptVR.last = now; this.adaptVR.below = 0; this.adaptVR.above = 0;
+    try { r.xr.setFoveation(fov); } catch (e) {}
+    if (r.shadowMap) {
+      var wantShadow = fov < VR.shadowsOffFov;
+      if (this.adaptVR.shadowSaved == null) this.adaptVR.shadowSaved = !!r.shadowMap.enabled;
+      var target = wantShadow ? this.adaptVR.shadowSaved : false;
+      if (r.shadowMap.enabled !== target) r.shadowMap.enabled = target;
+    }
+    this.toast('🥽 VR quality · foveation ' + Math.round(fov * 100) + '%' + (fov >= VR.shadowsOffFov ? ' · shadows off' : ''));
   };
 
   // ── P2 distance cull: hide meshes beyond cur distance from the camera (hysteresis band; only
@@ -363,7 +430,7 @@
       + (this.warnings.length ? '<div style="margin-top:6px;color:#f85149;white-space:normal">⚠ ' + this.warnings.join('; ') + '</div>' : '<div style="margin-top:6px;color:#3fb950">✓ within budget</div>')
       + '<div style="border-top:1px solid #21262d;margin:6px 0 4px;padding-top:4px;display:flex;justify-content:space-between;align-items:center">'
       + '<span style="color:#8b949e">adaptive <span style="color:#6e7681">· tier' + this.tier.tier + (m.xr ? ' VR' : '') + '</span></span>'
-      + '<span id="perfscope-adapt" style="cursor:pointer;color:' + (this.adaptOn ? '#3fb950' : '#6e7681') + '">' + (this.adaptOn ? (this.adapt.rung === 0 ? 'ON · full' : 'ON · rung ' + this.adapt.rung + ' (' + Math.round(ADAPT.rungs[this.adapt.rung] * 100) + '%)') : 'OFF') + '</span></div>'
+      + '<span id="perfscope-adapt" style="cursor:pointer;color:' + (this.adaptOn ? '#3fb950' : '#6e7681') + '">' + (this.adaptOn ? (m.xr ? ('ON · fov ' + Math.round((this.adaptVR.fov != null ? this.adaptVR.fov : 0) * 100) + '%' + (this.adaptVR.fbScale != null ? ' · fb ' + Math.round(this.adaptVR.fbScale * 100) + '%' : '')) : (this.adapt.rung === 0 ? 'ON · full' : 'ON · rung ' + this.adapt.rung + ' (' + Math.round(ADAPT.rungs[this.adapt.rung] * 100) + '%)')) : 'OFF') + '</span></div>'
       + '<div style="display:flex;justify-content:space-between;align-items:center">'
       + '<span style="color:#8b949e">cull dist <span style="color:#6e7681">· ' + Math.round(this.cull.cur) + 'm</span></span>'
       + '<span id="perfscope-cull" style="cursor:pointer;color:' + (this.cull.on ? '#3fb950' : '#6e7681') + '">' + (this.cull.on ? 'ON · hid ' + this.cull.hidden + '/' + this.cull.total : 'OFF') + '</span></div>'
