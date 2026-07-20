@@ -77,6 +77,11 @@
   <label>SCATTER <span id="v-scat"></span></label><input id="b-scat" type="range" min="0" max="1.5" step="0.01" value="0">
   <label>SMOOTHING <span id="v-smooth"></span></label><input id="b-smooth" type="range" min="0" max="0.95" step="0.01" value="0.4">
   <label>DEPTH (distance) <span id="v-depth"></span></label><input id="b-depth" type="range" min="1" max="30" step="0.1" value="8">
+  <label>STRETCH — splat elongation (hair) <span id="v-stretch"></span></label><input id="b-stretch" type="range" min="1" max="6" step="0.05" value="1">
+  <h4 style="margin-top:8px">✍ Pen / VR pressure</h4>
+  <div class="seg"><button id="d-size" class="on">pr→size</button><button id="d-op" class="on">pr→opacity</button></div>
+  <div class="seg"><button id="d-flow">pr→flow</button><button id="d-scat">pr→scatter</button><button id="d-tilt" class="on">tilt→stretch</button></div>
+  <div class="seg"><button id="vr">🥽 enter VR — trigger = pressure</button></div>
 </div>
 
 <div id="pbr" class="panel">
@@ -145,11 +150,12 @@ try {
   const aCol=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*3),3);
   const aSA =new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // size, alpha
   const aTau=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // t0, sigma
-  ig.setAttribute('iOffset',aOff); ig.setAttribute('iColor',aCol); ig.setAttribute('iSA',aSA); ig.setAttribute('iTau',aTau);
+  const aStr=new THREE.InstancedBufferAttribute(new Float32Array(MAXS*2),2);   // aspect, angle — anisotropic "hair" splats
+  ig.setAttribute('iOffset',aOff); ig.setAttribute('iColor',aCol); ig.setAttribute('iSA',aSA); ig.setAttribute('iTau',aTau); ig.setAttribute('iStr',aStr);
   const smat=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
     uniforms:{ uTime:{value:0}, uTau:{value:0.5}, uHue:{value:0}, uGlow:{value:1.1}, uOnion:{value:0} },
     vertexShader:`
-      attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau;
+      attribute vec3 iOffset; attribute vec3 iColor; attribute vec2 iSA; attribute vec2 iTau; attribute vec2 iStr;
       varying vec3 vC; varying float vA; varying vec2 vUv;
       uniform float uTime; uniform float uTau; uniform float uOnion;
       void main(){
@@ -161,7 +167,10 @@ try {
         float breathe=1.0+0.10*sin(uTime*1.6+iOffset.x*3.1);
         vA=iSA.y*tg;
         vec4 mv=modelViewMatrix*vec4(iOffset,1.0);
-        mv.xy += (uv-0.5)*iSA.x*breathe;                      // billboard the quad in view space
+        vec2 q=uv-0.5;                                         // anisotropic dab: rotate + stretch (hair / butterfly body)
+        float ca=cos(iStr.y), sa=sin(iStr.y);
+        vec2 rq=vec2(q.x*ca-q.y*sa, q.x*sa+q.y*ca); rq.x*=max(iStr.x,0.05);
+        mv.xy += rq*iSA.x*breathe;                            // billboard the (stretched) quad in view space
         gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`
@@ -181,11 +190,11 @@ try {
   const splats=new THREE.Mesh(ig,smat); splats.frustumCulled=false; scene.add(splats);
   ig.instanceCount=0;
   let sCount=0;
-  function pushSplat(x,y,z,r,g,b,size,alpha,tau){ if(sCount>=MAXS) return;
+  function pushSplat(x,y,z,r,g,b,size,alpha,tau,aspect,angle){ if(sCount>=MAXS) return;
     const k=sCount++; aOff.array[k*3]=x;aOff.array[k*3+1]=y;aOff.array[k*3+2]=z;
     aCol.array[k*3]=r;aCol.array[k*3+1]=g;aCol.array[k*3+2]=b; aSA.array[k*2]=size;aSA.array[k*2+1]=alpha;
-    aTau.array[k*2]=tau;aTau.array[k*2+1]=0.06; ig.instanceCount=sCount;
-    aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=true; }
+    aTau.array[k*2]=tau;aTau.array[k*2+1]=0.06; aStr.array[k*2]=aspect||1; aStr.array[k*2+1]=angle||0; ig.instanceCount=sCount;
+    aOff.needsUpdate=aCol.needsUpdate=aSA.needsUpdate=aTau.needsUpdate=aStr.needsUpdate=true; }
 
   // ═══════════ VOLUMETRIC STROKE ENGINE — Gravity-Sketch-style PBR tubes/ribbons ═══════════
   const layers=[ new THREE.Group() ]; scene.add(layers[0]); let curLayer=0;
@@ -203,15 +212,53 @@ try {
     const m=new THREE.Mesh(geo,pbrMat(color)); m.userData.tau=B.tau; return m; }
 
   // ═══════════ BRUSH STATE + UI ═══════════
-  const B={ tool:'splat', size:.35, op:.8, flow:.6, hard:.5, space:.12, scat:0, smooth:.4, depth:8,
+  const B={ tool:'splat', size:.35, op:.8, flow:.6, hard:.5, space:.12, scat:0, smooth:.4, depth:8, stretch:1,
     metal:.1, rough:.35, cc:.3, iri:0, emis:.15, glow:1.1, tau:.5, rainbow:true, color:new THREE.Color('#7fd0ff'),
     symX:false, symY:false, symZ:false, symRad:0, rec:true, onion:false };
+  // ── pen (Wacom) / touch / VR-trigger PRESSURE + TILT + stroke VELOCITY → brush dynamics ──
+  const PD={ prSize:true, prOp:true, prFlow:false, prScat:false, tiltStretch:true };
+  let lastCX=null,lastCY=null,lastAngle=0;
+  function paintPressure(e){ let p=(e&&e.pressure!=null)?e.pressure:0.5; if(p<=0) p=0.5; return p; }
+  function penDyn(e,pr){
+    const cx=(e.clientX!=null)?e.clientX:lastCX, cy=(e.clientY!=null)?e.clientY:lastCY;
+    let vx=0,vy=0; if(lastCX!=null&&cx!=null){ vx=cx-lastCX; vy=-(cy-lastCY); }
+    lastCX=cx; lastCY=cy;
+    const speed=Math.hypot(vx,vy);
+    const angle=speed>1.2?Math.atan2(vy,vx):lastAngle; lastAngle=angle;   // stroke direction orients the hair
+    const tilt=Math.min(1,Math.hypot(e.tiltX||0,e.tiltY||0)/55);          // Wacom tilt adds elongation
+    const aspect=B.stretch*(PD.tiltStretch?(1+tilt*3):1);
+    const size=B.size*(PD.prSize?(0.25+pr):1);
+    const alpha=B.op*(PD.prOp?(0.3+pr*0.7):1)*B.flow*(PD.prFlow?(0.4+pr*0.6):1);
+    const scat=B.scat*(PD.prScat?(0.3+pr):1);
+    return { size, alpha, scat, aspect, angle };
+  }
   const bind=(id,key,fmt)=>{ const el=S(id),out=S('v-'+id.split('-')[1]); const set=()=>{ B[key]=parseFloat(el.value); if(out)out.textContent=(fmt?fmt(B[key]):B[key].toFixed(2)); };
     el.addEventListener('input',()=>{ set(); if(key==='glow')smat.uniforms.uGlow.value=B.glow; if(key==='tau'){smat.uniforms.uTau.value=B.tau;} }); set(); };
   bind('b-size','size'); bind('b-op','op'); bind('b-flow','flow'); bind('b-hard','hard'); bind('b-space','space');
   bind('b-scat','scat'); bind('b-smooth','smooth'); bind('b-depth','depth');
   bind('p-metal','metal'); bind('p-rough','rough'); bind('p-cc','cc'); bind('p-iri','iri'); bind('p-emis','emis'); bind('p-glow','glow');
-  bind('tau','tau');
+  bind('tau','tau'); bind('b-stretch','stretch');
+  // pen/VR dynamics indicator buttons — which properties pressure & tilt drive
+  const dynBtn=(id,key)=>{ S(id).onclick=()=>{ PD[key]=!PD[key]; S(id).classList.toggle('on',PD[key]); }; };
+  dynBtn('d-size','prSize'); dynBtn('d-op','prOp'); dynBtn('d-flow','prFlow'); dynBtn('d-scat','prScat'); dynBtn('d-tilt','tiltStretch');
+  // ── VR: paint from the controller ray; the trigger's analog value IS the pressure ──
+  const vrCtrls=[]; const _o=new THREE.Vector3(), _d=new THREE.Vector3(), _q=new THREE.Quaternion();
+  S('vr').onclick=async ()=>{ if(!navigator.xr){ say('this vessel has no XR eyes',1); return; }
+    try{ const sess=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+      ren.xr.enabled=true; await ren.xr.setSession(sess); drawMode=true;
+      for(const i of [0,1]){ const c=ren.xr.getController(i); scene.add(c); vrCtrls.push(c);
+        c.addEventListener('connected',ev=>c.userData.gp=ev.data&&ev.data.gamepad);
+        c.addEventListener('selectstart',()=>c.userData.paint=true);
+        c.addEventListener('selectend',()=>{ c.userData.paint=false; lastAngle=0; }); }
+      say('🥽 inside the field — hold trigger to paint; press harder = bigger & brighter');
+      sess.addEventListener('end',()=>{ ren.xr.enabled=false; });
+    }catch(e){ say('the VR passage would not open: '+(e.message||''),1); } };
+  function vrPaint(){ for(const c of vrCtrls){ if(!c.userData.paint) continue;
+    const gp=c.userData.gp; const pr=(gp&&gp.buttons&&gp.buttons[0])?Math.max(0.05,gp.buttons[0].value):1;
+    c.updateMatrixWorld(); _o.setFromMatrixPosition(c.matrixWorld); _q.setFromRotationMatrix(c.matrixWorld);
+    _d.set(0,0,-1).applyQuaternion(_q); const pt=_o.clone().add(_d.multiplyScalar(Math.max(0.3,B.depth*0.15)));
+    const col=curColor(), size=B.size*(PD.prSize?(0.25+pr):1), alpha=B.op*(PD.prOp?(0.3+pr*0.7):1)*B.flow;
+    stampSplat(pt,col,size,alpha,B.scat,B.stretch,0); } }
   // tool select
   document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll('[data-tool]').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
@@ -251,9 +298,9 @@ try {
     if(B.symRad){ const base=[...out]; for(let i=1;i<B.symRad;i++){ const a=i/B.symRad*Math.PI*2,co=Math.cos(a),si=Math.sin(a);
       base.forEach(q=>out.push(new THREE.Vector3(q.x*co-q.z*si,q.y,q.x*si+q.z*co))); } }
     return out; }
-  function stampSplat(p,col){ const s=B.size*(0.5+Math.random()*0.5), sc=B.scat;
+  function stampSplat(p,col,size,alpha,scat,aspect,angle){ const sc=scat;
     mirrors(p).forEach(q=>{ const jx=(Math.random()-.5)*sc,jy=(Math.random()-.5)*sc,jz=(Math.random()-.5)*sc;
-      pushSplat(q.x+jx,q.y+jy,q.z+jz, col.r,col.g,col.b, s, B.op*B.flow*(0.6+B.hard*0.4), B.tau); }); }
+      pushSplat(q.x+jx,q.y+jy,q.z+jz, col.r,col.g,col.b, size*(0.7+Math.random()*0.3), alpha, B.tau, aspect, angle); }); }
   function eraseAt(p){ // remove the stroke mesh under the cursor + dim nearby splats
     ray.setFromCamera(ndc,cam); const hit=ray.intersectObjects(layers.flatMap(l=>l.children),false)[0];
     if(hit){ hit.object.parent.remove(hit.object); hit.object.geometry.dispose(); }
@@ -284,8 +331,10 @@ try {
     if(lastPt && pt.distanceTo(lastPt) < B.space*B.size*3 && B.tool!=='erase') return;
     lastPt=pt.clone();
     if(B.tool==='erase'){ eraseAt(pt); return; }
+    // PRESSURE (Wacom pen / VR trigger) + TILT + stroke VELOCITY drive size/opacity/scatter/stretch
+    const pr=paintPressure(e), dyn=penDyn(e,pr);
     if(B.tool==='splat'||B.tool==='spray'){ const col=curColor(); const dabs=B.tool==='spray'?4:1;
-      for(let i=0;i<dabs;i++) stampSplat(pt,col); }
+      for(let i=0;i<dabs;i++) stampSplat(pt,col,dyn.size,dyn.alpha,dyn.scat,dyn.aspect,dyn.angle); }
     if(B.tool==='tube'||B.tool==='ribbon'){ curPts.push(pt.clone());
       // live preview line
       if(preview){ preview.parent&&preview.parent.remove(preview); preview.geometry.dispose(); }
@@ -333,7 +382,7 @@ try {
     if(now-lt>500){ S('h-fps').textContent=(fc/((now-lt)/1000)).toFixed(0); S('h-count').textContent=strokeStack.length; fc=0; lt=now; }
     smat.uniforms.uTime.value=now*0.001;
     if(tauPlaying){ B.tau=(B.tau+0.004)%1; smat.uniforms.uTau.value=B.tau; S('tau').value=B.tau.toFixed(3); }
-    if(!drawMode) ctl.update(); else ctl.update();
+    if(ren.xr.isPresenting) vrPaint(); else ctl.update();
     ren.render(scene,cam); });
   let tauPlaying=false; S('play').onclick=()=>{ tauPlaying=!tauPlaying; S('play').textContent=tauPlaying?'⏸ pause':'▶ play'; S('play').classList.toggle('on',tauPlaying); };
   addEventListener('resize',()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); });
