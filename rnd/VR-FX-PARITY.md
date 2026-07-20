@@ -66,6 +66,21 @@ No real WebXR device in headless swiftshader — the VR render path is **owed-ey
 - **P2 (Fable + me)**: pick the Layer-2 approach, implement the XR-safe render reusing existing passes, wire the 1-line :6271 hook, test on a headset (owed-eyes), tier-gate via policy.
 - **P3**: Blender bake fallback for low tiers (Fable), so parity is cheap everywhere.
 
+## Second opinion — Hermes (DeepSeek brain), 2026-07-20
+Woke the Hermes/DeepSeek agent for an independent research pass. It **converges on this architecture**,
+and adds concrete budget numbers (treat specific three.js API names below as UNVERIFIED — DeepSeek
+isn't authoritative on r168 internals; confirm before use):
+- **Approach**: per-eye render→RT→passes→blit into the XR viewport is the feasible path (matches Layer 2
+  option 1). No maintained VR-aware EffectComposer in r168. Single-wide-RT breaks SSAO (per-eye depth).
+- **Keep in VR**: bloom (emissive, **1/4 res, strength 0.3–0.5, single pass** — ~1ms/eye, highest impact),
+  tone/exposure (renderer-level, free), color grade (cheap shader). **Drop**: SSAO (~8–12ms/eye on
+  standalone), lens FX (optional). → refines our tier policy: bloom in VR should be low-res/low-strength;
+  SSAO tier-1 only (already how vr-fx.js is set).
+- **80/20 without real-time passes**: bake AO into `aoMap`/lightmap (works in VR natively, zero runtime) +
+  emissive bloom + tone/exposure that already carry. This is exactly our Layer 3 (Blender bake) — validated.
+- **First step it would ship**: a low-res (1/4) per-eye RT bloom-only pass. Aligns with tier-gated Layer 2.
+Net: the plan holds; when we build Layer 2, cap VR bloom at ~1/4 res + 0.3–0.5 strength and keep SSAO PCVR-only.
+
 ## Guardrails
 Reuse existing passes (no new shaders). Tier-gated for consistency. OFF until hardware-verified.
 Forge edit = one line, coordinated with Fable (his active zone). Never break the flat path.
