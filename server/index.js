@@ -154,6 +154,7 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
   if (req.path === "/api/worldstate") return next();
+  if (req.path.startsWith('/api/scene/')) return next();     // Scene Ledger classification manifest — read public, write owner-gated in-service
   if (req.path.startsWith("/api/scenestate")) return next();  // plan 61: read-only unified scene state + hash       // TB1: read-only situational awareness (PII/path/secret-free)
   if (req.path === "/api/ingest/log") return next();            // plan 60: public read of the ingest provenance ledger
   if (req.path.startsWith("/api/transcribe")) return next();    // sovereign ears — bounded (10MB, 12/hr/IP in transcribe.js); your own mic audio, transcribed on OUR box, deleted after
@@ -349,7 +350,8 @@ require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — own
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
 require("./services/council-agents")(app, DATA_DIR);
   require("./services/council-engineer")(app, DATA_DIR); // DrXR active-engineer loop (bounded -> dev-agent; gate COUNCIL_ENGINEER, default off)
-require("./services/scenestate")(app, ROOMS_DIR); // SceneState read model + consistency hash (plan 61) // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
+require("./services/scenestate")(app, ROOMS_DIR);
+require("./services/scene-manifest")(app, ROOMS_DIR); // Scene Ledger L1 — classification manifest (bd e48) // SceneState read model + consistency hash (plan 61) // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
 require("./services/worldstate")(app, DATA_DIR);  // TB1 Trinity Bridge — read-only situational awareness (plan 58)
 require("./services/deploy")(app, DATA_DIR);      // TB5 Trinity Bridge — bounded drop + owner-gated promote-to-live (plan 58)
 // dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)

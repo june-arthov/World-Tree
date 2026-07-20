@@ -1,0 +1,109 @@
+// scene-manifest.js — Scene Ledger Layer 1: the CLASSIFICATION MANIFEST (bd dashboard_v3-e48,
+// rnd/SCENE-LEDGER-PLAN.md). Gives every scene a first-class identity in its room meta.json:
+//   type:   sandbox | scape | dreamball        (what it is)
+//   status: started | doing | done | published (lifecycle, matures left→right)
+//   owner:  <wt1 id>   team: [<wt1 id>...]      (who; [] = solo; sandbox ignores team = open)
+//   name, gen, checkpoints, createdAt, updatedAt
+// Read is public; writes are soft-gated to the owner (first writer claims ownership) and validate the
+// enums. Non-destructive: this is metadata only — the anti-clash gen core (scenestate) + rollback are
+// the safety nets. Merges into meta.json (never clobbers other fields).
+//
+//   GET  /api/scene/:room/manifest                          -> the manifest (defaults if unset)
+//   POST /api/scene/:room/manifest {by,type?,status?,name?,team?}  -> merged manifest (owner-gated)
+const fs = require('fs');
+const path = require('path');
+
+var TYPES = ['sandbox', 'scape', 'dreamball'];
+var STATUSES = ['started', 'doing', 'done', 'published'];
+function normType(t) { return TYPES.indexOf(t) >= 0 ? t : null; }
+function normStatus(s) { return STATUSES.indexOf(s) >= 0 ? s : null; }
+function cleanSlug(s) { return String(s == null ? '' : s).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80); }
+function cleanId(s) { return String(s == null ? '' : s).replace(/[^A-Za-z0-9_@.:-]/g, '').slice(0, 80); }
+// default type: the open sandbox for lobby / forge-lobby, else a named scape
+function defaultType(slug) { return (slug === 'lobby' || slug === 'forge-lobby') ? 'sandbox' : 'scape'; }
+// a write is allowed if there's no owner yet (first writer claims it) or the caller IS the owner
+function canWrite(meta, by) { return !meta || !meta.owner || (by && meta.owner === by); }
+
+function manifestFrom(slug, m) {
+  m = m || {};
+  return {
+    slug: slug,
+    type: normType(m.type) || defaultType(slug),
+    status: normStatus(m.status) || 'started',
+    owner: m.owner || null,
+    team: Array.isArray(m.team) ? m.team : [],
+    name: m.name || slug,
+    gen: m.gen || 0,
+    checkpoints: Array.isArray(m.checkpoints) ? m.checkpoints : [],
+    createdAt: m.createdAt || null,
+    updatedAt: m.updatedAt || null
+  };
+}
+
+module.exports = function (app, ROOMS_DIR) {
+  function metaPath(slug) { return path.join(ROOMS_DIR, slug, 'meta.json'); }
+  function readMeta(slug) { try { return JSON.parse(fs.readFileSync(metaPath(slug), 'utf8')); } catch (e) { return null; } }
+  function writeMeta(slug, m) {
+    var dir = path.join(ROOMS_DIR, slug);
+    try { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); } catch (e) { return false; }
+    var tmp = metaPath(slug) + '.tmp';
+    try { fs.writeFileSync(tmp, JSON.stringify(m, null, 2)); fs.renameSync(tmp, metaPath(slug)); return true; }
+    catch (e) { try { fs.unlinkSync(tmp); } catch (_) {} return false; }
+  }
+
+  app.get('/api/scene/:room/manifest', function (req, res) {
+    var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
+    res.json({ ok: true, manifest: manifestFrom(slug, readMeta(slug)) });
+  });
+
+  app.post('/api/scene/:room/manifest', function (req, res) {
+    var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
+    var b = req.body || {}, by = cleanId(b.by);
+    var meta = readMeta(slug) || {};
+    if (!canWrite(meta, by)) return res.status(403).json({ ok: false, error: 'owner-gated — only ' + meta.owner + ' may change this scene\'s classification' });
+    // validate any provided enums up-front
+    if (b.type != null && !normType(b.type)) return res.status(400).json({ ok: false, error: 'type must be one of ' + TYPES.join('/') });
+    if (b.status != null && !normStatus(b.status)) return res.status(400).json({ ok: false, error: 'status must be one of ' + STATUSES.join('/') });
+    var now = new Date().toISOString();
+    if (!meta.owner && by) meta.owner = by;                 // first writer claims ownership
+    if (b.type != null) meta.type = normType(b.type);
+    if (b.status != null) meta.status = normStatus(b.status);
+    if (typeof b.name === 'string' && b.name.trim()) meta.name = b.name.trim().slice(0, 120);
+    if (Array.isArray(b.team)) meta.team = b.team.map(cleanId).filter(Boolean).slice(0, 32);
+    if (!meta.type) meta.type = defaultType(slug);
+    if (!meta.status) meta.status = 'started';
+    if (!meta.slug) meta.slug = slug;
+    if (!meta.createdAt) meta.createdAt = now;
+    meta.updatedAt = now;
+    if (!writeMeta(slug, meta)) return res.status(500).json({ ok: false, error: 'could not persist' });
+    res.json({ ok: true, manifest: manifestFrom(slug, meta) });
+  });
+
+  console.log('[scene-manifest] /api/scene/:room/manifest ready — Scene Ledger classification (type/status/owner/team)');
+};
+
+module.exports.normType = normType;
+module.exports.normStatus = normStatus;
+module.exports.manifestFrom = manifestFrom;
+module.exports.canWrite = canWrite;
+module.exports.TYPES = TYPES;
+module.exports.STATUSES = STATUSES;
+
+// self-test: node server/services/scene-manifest.js
+if (require.main === module) {
+  var assert = require('assert');
+  assert.strictEqual(normType('scape'), 'scape');
+  assert.strictEqual(normType('nope'), null);
+  assert.strictEqual(normStatus('published'), 'published');
+  assert.strictEqual(normStatus('x'), null);
+  var d = manifestFrom('lobby', null);
+  assert.strictEqual(d.type, 'sandbox');          // lobby defaults to open sandbox
+  assert.strictEqual(d.status, 'started');
+  assert.strictEqual(manifestFrom('aurora-hall', null).type, 'scape');   // named → scape
+  assert.strictEqual(canWrite(null, 'x'), true);                   // no meta → first writer ok
+  assert.strictEqual(canWrite({ owner: null }, 'x'), true);        // no owner → claim ok
+  assert.strictEqual(canWrite({ owner: 'a' }, 'a'), true);         // owner writes
+  assert.strictEqual(canWrite({ owner: 'a' }, 'b'), false);        // non-owner blocked
+  assert.strictEqual(manifestFrom('s', { team: 'x' }).team.length, 0);  // bad team → []
+  console.log('scene-manifest self-test: 10/10 OK');
+}
