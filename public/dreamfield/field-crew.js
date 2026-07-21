@@ -59,13 +59,34 @@
       else if (d.type === 'player-move' && d.playerId !== myId) { pres.onMove(d.playerId, names[d.playerId] || 'voyager', d.position, d.rotation, d.face, d.xr); }
       else if (d.type === 'player-leave') { pres.remove(d.playerId); roster(pres.count() + 1); }
       else if (voice && d.type && d.type.indexOf('voice-') === 0) { voice.handle(d); }
+      // 🛳 shared vessel: a remote pilot's XELA pose — lerp the ship there (the idle bob yields for 3s)
+      else if (d.type === 'ship-pose' && d.ship === 'xela' && window.__xelaShip && Array.isArray(d.p)) {
+        window.__xelaRemote = Date.now();
+        window.__xelaTarget = { p: d.p, q: d.q };
+      }
     };
 
-    var lt = Date.now();
+    var lt = Date.now(), lastShip = 0;
     (function tick() { requestAnimationFrame(tick);
       var dt = Math.min(0.05, (Date.now() - lt) / 1000); lt = Date.now();
       try { pres.tick(dt); } catch (e) {}
       if (voice) try { voice.update(); } catch (e) {}
+      try {
+        // pilot → broadcast XELA's pose at ~5Hz while flying her (window.__piloting is the reliable flag —
+        // the inline script's top-level `let piloting` isn't guaranteed visible from this external script)
+        var amPilot = !!window.__piloting;
+        if (amPilot && window.__xelaShip && Date.now() - lastShip > 200) {
+          lastShip = Date.now(); var s = window.__xelaShip;
+          send({ type: 'ship-pose', ship: 'xela', p: [+s.position.x.toFixed(2), +s.position.y.toFixed(2), +s.position.z.toFixed(2)], q: [+s.quaternion.x.toFixed(4), +s.quaternion.y.toFixed(4), +s.quaternion.z.toFixed(4), +s.quaternion.w.toFixed(4)] });
+          window.__shipSent = (window.__shipSent || 0) + 1;
+        }
+        // crew → lerp the ship toward the remote pilot's pose
+        if (window.__xelaTarget && window.__xelaShip && !amPilot) {
+          var tg = window.__xelaTarget, sh = window.__xelaShip;
+          sh.position.lerp(new T.Vector3(tg.p[0], tg.p[1], tg.p[2]), Math.min(1, dt * 5));
+          if (tg.q) { var q = new T.Quaternion(tg.q[0], tg.q[1], tg.q[2], tg.q[3]); sh.quaternion.slerp(q, Math.min(1, dt * 5)); }
+        }
+      } catch (e) {}
     })();
   }
 

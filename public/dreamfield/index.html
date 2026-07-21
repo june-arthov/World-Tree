@@ -226,7 +226,7 @@ addEventListener('pointerdown',flightPointerDown);
 addEventListener('pointermove',flightPointerMove);
 addEventListener('pointerup',()=>flyDrag=false);
 function boardXELA(){
-  piloting=true;
+  piloting=true; window.__piloting=true;
   // start at the ship, facing the Moon
   if(window.__xelaShip){ const f=new THREE.Vector3().subVectors(moonPos,window.__xelaShip.position).normalize();
     yaw=Math.atan2(-f.x,-f.z); pitch=Math.asin(Math.max(-1,Math.min(1,f.y))); }   // -Z forward: face the Moon
@@ -255,7 +255,7 @@ function flightUpdate(dt){
 const target={pos:new THREE.Vector3(),look:new THREE.Vector3()};
 function setView(v){
   document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(v!=='fly')piloting=false;
+  if(v!=='fly'){piloting=false; window.__piloting=false;}
   if(v==='bali'){ target.pos.copy(baliPos.clone().add(up.clone().multiplyScalar(R*1.4)).add(east.clone().multiplyScalar(R*1.6))); target.look.copy(baliPos); }
   else if(v==='halfway'){ const toEarth=baliPos.clone().sub(halfwayPos).normalize(); target.pos.copy(halfwayPos.clone().add(toEarth.clone().multiplyScalar(R*10)).add(east.clone().multiplyScalar(R*5)).add(up.clone().multiplyScalar(R*2.5))); target.look.copy(halfwayPos); }
   else if(v==='moon'){ target.pos.copy(moonPos.clone().add(moonDir.clone().multiplyScalar(MOON_R*4))); target.look.copy(baliPos); }
@@ -291,7 +291,7 @@ let _lt=Date.now();
 function loop(){requestAnimationFrame(loop);
   const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now(); flightUpdate(dt);
   earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
-  if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;} if(window.__xelaShip&&!piloting){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}
+  if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;} if(window.__xelaShip&&!piloting&&!(window.__xelaRemote&&Date.now()-window.__xelaRemote<3000)){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}   // remote pilot (ship-pose) overrides the idle bob
   if(drag && document.querySelector('#views button.on').dataset.v==='orbit'){
     target.pos.set(Math.cos(ry)*Math.cos(rx)*freeR,Math.sin(rx)*freeR,Math.sin(ry)*Math.cos(rx)*freeR);
   }
@@ -309,6 +309,6 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
-<script src="/dreamfield/field-crew.js?v=2"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/dreamfield/field-crew.js?v=4"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 </body></html>

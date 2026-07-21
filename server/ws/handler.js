@@ -87,7 +87,7 @@ const ALLOWED_WS_TYPES = new Set([
   'auth', 'room-rejoin',
   'chat-message', 'update-tasks', 'server-action',
   'join-room', 'leave-room',
-  'player-move', 'player-emote', 'room-chat',
+  'player-move', 'player-emote', 'ship-pose', 'room-chat',
   'room-object-sync', 'room-object-claim', 'room-object-release', 'consent',
   'dream-transfer', 'object-own',
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
@@ -235,7 +235,7 @@ module.exports = function handleConnection(ws, req, ctx) {
       // GUESTS: room + voice messages only — never dashboard data/mutations.
       if (ws._guest) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
-          'room-chat':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
+          'room-chat':1,'ship-pose':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
           'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
         // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
@@ -391,6 +391,16 @@ module.exports = function handleConnection(ws, req, ctx) {
       // Player emote
       if (data.type === 'player-emote' && ws._roomSlug) {
         broadcastToRoom(ws._roomSlug, { type: 'player-emote', playerId: ws._id, emoteId: data.emoteId }, ws);
+      }
+
+      // 🛳 ship-pose — a pilot broadcasts a shared vessel's live pose (XELA etc). EPHEMERAL like
+      // player-emote: broadcast-only, never persisted (a 5Hz pose stream must not touch the event log).
+      if (data.type === 'ship-pose' && ws._roomSlug) {
+        const _p = Array.isArray(data.p) ? data.p.slice(0, 3).map(Number) : null;
+        const _q = Array.isArray(data.q) ? data.q.slice(0, 4).map(Number) : null;
+        if (_p && _p.every(isFinite)) {
+          broadcastToRoom(ws._roomSlug, { type: 'ship-pose', playerId: ws._id, ship: String(data.ship || 'xela').replace(/[^a-z0-9_-]/gi, '').slice(0, 16), p: _p, q: (_q && _q.every(isFinite)) ? _q : null }, ws);
+        }
       }
 
       // Object sync
