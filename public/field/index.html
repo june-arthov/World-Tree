@@ -25,6 +25,7 @@
 <script src="/farmforge/lib/xrmode.js?v=1"></script>           <!-- bridge P5: one entry point for VR + passthrough -->
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>    <!-- bridge P5: the spectral-blue VR hands -->
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>         <!-- bridge P6: hardware capability probe -->
+<script src="/farmforge/lib/field-console.js?v=1"></script>    <!-- ⚙ player settings: comms + visuals + identity -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -158,6 +159,7 @@ function toggleConstellations(){
 { const cb=document.createElement('div'); cb.id='fld-const'; cb.textContent='✧ figures';
   cb.style.cssText='position:fixed;top:16px;right:300px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 12px;font-size:11px;color:#8fd7e8;user-select:none';
   cb.onclick=toggleConstellations; document.body.appendChild(cb); }
+window.__toggleConstellations=toggleConstellations;   // for the settings console
 fetch('/vendor/stars/bsc5p.slim.json').then(r=>r.ok?r.json():null).then(cat=>{
   if(!cat||!cat.length) return;
   const n=cat.length, RS=R*70, pos=new Float32Array(n*3), col=new Float32Array(n*3), szs=new Float32Array(n), als=new Float32Array(n);
@@ -387,7 +389,7 @@ try {
     listener:()=>{ cam.getWorldPosition(_vp); cam.getWorldDirection(_vd); return {pos:{x:_vp.x,y:_vp.y,z:_vp.z},dir:{x:_vd.x,y:_vd.y,z:_vd.z}}; },
     peerPos:(id)=>{ try{ const r=__pres&&__pres.rigs?__pres.rigs()[id]:null; if(!r||!r.tp) return null;
       cam.getWorldPosition(_vp); _pp.copy(r.tp).sub(_vp); const d=_pp.length()||1;
-      const COMMS_MAX=18;   // clamp apparent range: direction true, always audible
+      const COMMS_MAX=window.__commsRange||18;   // clamp apparent range (player-tunable via the console): direction true, always audible
       if(d>COMMS_MAX) _pp.multiplyScalar(COMMS_MAX/d);
       _pp.add(_vp); return {x:_pp.x, y:_pp.y, z:_pp.z}; }catch(e){ return null; } },
     toast:(m)=>{ try{ document.getElementById('stats').innerHTML='<b>🎙 '+m+'</b>'; }catch(e){} }
@@ -508,6 +510,28 @@ function loop(){
   if(ren.xr.isPresenting){ ren.render(scene, cam); }               // XR: plain forward render (composer incompatible in-session)
   else { ctl.update(); composer.render(); } }
 ren.setAnimationLoop(loop);   // WebXR-compatible loop (drives rAF outside XR too)
+
+// ⚙ THE FIELD CONSOLE — player parameters for comms, visuals + identity (persisted)
+window.__commsRange = window.__commsRange || 18;
+if (window.FieldConsole) FieldConsole.mount({ title:'⚙ Field Console', storageKey:'dreamfield_prefs', sections:[
+  { label:'🎙 Communication', controls:[
+    { id:'mic', type:'toggle', label:'Microphone', get:()=>!!(window.__voice&&__voice.isOn&&__voice.isOn()),
+      set:(on)=>{ if(!window.__voice)return; const cur=__voice.isOn&&__voice.isOn(); if(on!==cur)__voice.toggle(); } },
+    { id:'comms', type:'slider', label:'Comms range', min:6, max:60, step:2, get:()=>window.__commsRange, set:(v)=>{ window.__commsRange=v; }, fmt:(v)=>Math.round(v/(100/6371))+'k km' },
+  ]},
+  { label:'🎨 Visuals', controls:[
+    { id:'exposure', type:'slider', label:'Exposure', min:0.4, max:2.0, step:0.05, get:()=>ren.toneMappingExposure, set:(v)=>{ ren.toneMappingExposure=v; }, fmt:(v)=>(+v).toFixed(2) },
+    { id:'bloom', type:'slider', label:'Bloom', min:0, max:1.5, step:0.05, get:()=>bloom.strength, set:(v)=>{ bloom.strength=v; }, fmt:(v)=>(+v).toFixed(2) },
+    { id:'stars', type:'toggle', label:'Constellations', get:()=>false, set:(on)=>{ try{ const vis=!!(document.getElementById('fld-const')&&/255/.test(document.getElementById('fld-const').style.borderColor)); if(on!==vis && window.__toggleConstellations)__toggleConstellations(); }catch(e){} } },
+    { id:'quality', type:'select', label:'Quality', options:[{v:'auto',label:'Auto'},{v:'low',label:'Low'},{v:'high',label:'High'}],
+      get:()=>'auto', set:(v)=>{ try{ if(v==='low'){ ren.setPixelRatio(1); bloom.strength=0; } else if(v==='high'){ ren.setPixelRatio(Math.min(devicePixelRatio,2)); bloom.strength=0.55; } else { ren.setPixelRatio(Math.min(devicePixelRatio,2)); } }catch(e){} } },
+  ]},
+  { label:'🧑 You', controls:[
+    { id:'name', type:'text', label:'Name', placeholder:'your name', maxlen:24,
+      get:()=>{ try{ return (JSON.parse(localStorage.getItem('worldtree_avatar')||'{}').displayName)||''; }catch(e){ return ''; } },
+      set:(v)=>{ try{ const a=JSON.parse(localStorage.getItem('worldtree_avatar')||'{}'); a.displayName=String(v).slice(0,24); localStorage.setItem('worldtree_avatar',JSON.stringify(a)); const el=document.getElementById('stats'); if(el)el.innerHTML='<b>🧑 name saved — reload to rejoin as '+String(v).slice(0,24)+'</b>'; }catch(e){} } },
+  ]},
+]});
 addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
 </script>
 </body></html>

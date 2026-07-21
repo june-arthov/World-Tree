@@ -103,7 +103,7 @@ const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.01,50000);
 const ren=new THREE.WebGLRenderer({antialias:true});
 ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
 ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.15;
-document.body.appendChild(ren.domElement);
+document.body.appendChild(ren.domElement); window.__ren=ren;
 
 // ✨ HDR BLOOM (bloom-r128.js) — threshold bloom so only the true emissives glow: the Sun (emissive
 // >1) + its corona, bright stars, the aurora curtains, the golden gate, the dream souls. The lit Earth
@@ -117,7 +117,7 @@ try {
     _bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.7, 0.55, 0.75);  // strength, radius, threshold
     composer.addPass(_bloom);
   }
-} catch(e){ composer=null; }
+} catch(e){ composer=null; } window.__bloom=_bloom;
 
 // ⚙ CAPABILITIES auto-tune (dev-layer bridge P6, ported from /field/) — one detected GPU profile
 // so a weak/software device isn't crushed by the sky dome + 9k stars + volumetrics + bloom: low tier
@@ -325,6 +325,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/field-roster.js?v=1"></script>
-<script src="/dreamfield/field-crew.js?v=5"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/farmforge/lib/field-console.js?v=1"></script>
+<script src="/dreamfield/field-crew.js?v=6"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 </body></html>

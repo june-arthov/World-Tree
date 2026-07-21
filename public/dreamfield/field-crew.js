@@ -29,7 +29,7 @@
       listener: function () { camera.getWorldPosition(_vp); camera.getWorldDirection(_vd); return { pos: { x: _vp.x, y: _vp.y, z: _vp.z }, dir: { x: _vd.x, y: _vd.y, z: _vd.z } }; },
       peerPos: function (id) { try { var r = pres.rigs()[id]; if (!r || !r.tp) return null;
         camera.getWorldPosition(_vp); _pp.copy(r.tp).sub(_vp); var d = _pp.length() || 1;
-        if (d > 18) _pp.multiplyScalar(18 / d); _pp.add(_vp); return { x: _pp.x, y: _pp.y, z: _pp.z }; } catch (e) { return null; } },
+        var cm = window.__commsRange || 18; if (d > cm) _pp.multiplyScalar(cm / d); _pp.add(_vp); return { x: _pp.x, y: _pp.y, z: _pp.z }; } catch (e) { return null; } },
       toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🎙 ' + m + '</b>'; } catch (e) {} }
     });
     window.__voice = voice;
@@ -74,6 +74,25 @@
         window.__xelaTarget = { p: d.p, q: d.q };
       }
     };
+
+    // ⚙ THE FIELD CONSOLE — player parameters (comms + visuals + identity), persisted
+    window.__commsRange = window.__commsRange || 18;
+    if (window.FieldConsole) FieldConsole.mount({ title: '⚙ Field Console', storageKey: 'dreamfield_prefs', sections: [
+      { label: '🎙 Communication', controls: [
+        { id: 'mic', type: 'toggle', label: 'Microphone', get: function () { return !!(voice && voice.isOn && voice.isOn()); }, set: function (on) { if (!voice) return; var cur = voice.isOn && voice.isOn(); if (on !== cur) voice.toggle(); } },
+        { id: 'comms', type: 'slider', label: 'Comms range', min: 6, max: 60, step: 2, get: function () { return window.__commsRange; }, set: function (v) { window.__commsRange = v; }, fmt: function (v) { return Math.round(v / (100 / 6371)) + 'k km'; } },
+      ]},
+      { label: '🎨 Visuals', controls: [
+        { id: 'exposure', type: 'slider', label: 'Exposure', min: 0.4, max: 2.0, step: 0.05, get: function () { return window.__ren?window.__ren.toneMappingExposure:1.15; }, set: function (v) { if(window.__ren) window.__ren.toneMappingExposure = v; }, fmt: function (v) { return (+v).toFixed(2); } },
+        { id: 'bloom', type: 'slider', label: 'Bloom', min: 0, max: 1.5, step: 0.05, get: function () { return (window.__bloom ? window.__bloom.strength : 0.7); }, set: function (v) { try { if (window.__bloom) window.__bloom.strength = v; } catch (e) {} }, fmt: function (v) { return (+v).toFixed(2); } },
+        { id: 'stars', type: 'toggle', label: 'Constellations', get: function () { return false; }, set: function (on) { try { var b = document.getElementById('fd-const'); var vis = !!(b && /215/.test(b.style.borderColor)); if (on !== vis && b) b.click(); } catch (e) {} } },
+      ]},
+      { label: '🧑 You', controls: [
+        { id: 'name', type: 'text', label: 'Name', placeholder: 'your name', maxlen: 24,
+          get: function () { try { return (JSON.parse(localStorage.getItem('worldtree_avatar') || '{}').displayName) || ''; } catch (e) { return ''; } },
+          set: function (v) { try { var a = JSON.parse(localStorage.getItem('worldtree_avatar') || '{}'); a.displayName = String(v).slice(0, 24); localStorage.setItem('worldtree_avatar', JSON.stringify(a)); var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🧑 name saved — reload to rejoin as ' + String(v).slice(0, 24) + '</b>'; } catch (e) {} } },
+      ]},
+    ]});
 
     var lt = Date.now(), lastShip = 0;
     (function tick() { requestAnimationFrame(tick);
