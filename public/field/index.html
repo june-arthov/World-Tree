@@ -19,6 +19,7 @@
 <div id="attrib">imagery: NASA GIBS · star map: NASA/GSFC SVS, Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P · geo: ip-api (city-blurred) · proofs not tracks</div>
 <script src="/farmforge/lib/avatar.js?v=1"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/farmforge/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -327,6 +328,15 @@ try {
   __pres = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene, getCamera:()=>cam, renderer:ren,
     send:(o)=>{ try{ if(pws.readyState===1) pws.send(JSON.stringify(o)); }catch(e){} } }) : null;
   window.__pres=__pres;   // expose the presence layer (debugging + future locomotion/voice libs hook it)
+  // 🧭 cosmic beacons (bridge P2): every voyager findable — on-screen marker w/ name+distance,
+  // off-screen edge chevron; click = RALLY (swing the view to them). Reads presence rigs, no new net.
+  if (window.FieldBeacons) FieldBeacons.mount(THREE, {
+    getCamera: ()=>cam,
+    getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{};
+      for(const id in rigs){ const r=rigs[id]; if(r&&r.tp) out.push({id:id, name:__names[id]||'voyager', x:r.tp.x, y:r.tp.y, z:r.tp.z}); } }catch(e){} return out; },
+    onRally: (peer)=>{ try{ ctl.target.set(peer.x, peer.y, peer.z); document.getElementById('stats').innerHTML='<b>🧭 rallying to '+(peer.name||'voyager')+'…</b>'; }catch(e){} },
+    unitsPerKm: 100/6371
+  });
   const rosterHUD=(n)=>{ let el=document.getElementById('fld-souls'); if(!el){ el=document.createElement('div'); el.id='fld-souls'; el.style.cssText='position:fixed;top:44px;left:16px;z-index:6;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el);} el.textContent='🧭 '+n+' voyager'+(n===1?'':'s')+' in the field'; };
   pws.onopen=()=>pws.send(JSON.stringify({type:'auth', guest:true, password:'worldtree'}));
   pws.onmessage=(e)=>{ let d; try{d=JSON.parse(e.data)}catch(_){return;}
