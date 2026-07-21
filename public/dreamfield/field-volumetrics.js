@@ -22,6 +22,13 @@
     try { sc = scene; er = earth; RR = R; moonP = (typeof moonPos !== 'undefined') ? moonPos : null; } catch (e) { return; }
     if (!T || !sc || !RR) return;
     try { sunDir = sunLight.position.clone().normalize(); } catch (e) { sunDir = new T.Vector3(1, 0.2, 0.3).normalize(); }
+    // ⚙ tier-aware budget (reads the P6 capability profile): low-end devices get a lighter sky —
+    // fewer dust splats, a coarser aurora ring, and the faintest organs skipped entirely.
+    var LOW = !!window.__lowGfx || (window.__caps && window.__caps.tier === 'low');
+    var HIGH = window.__caps && window.__caps.tier === 'high';
+    var KORD_N = LOW ? 220 : (HIGH ? 900 : 700);       // Kordylewski splats per L-point
+    var AUR_SEG = LOW ? 90 : 220;                       // aurora ribbon segments
+    var SKIP_FAINT = LOW;                               // drop the near-invisible organs (zodiacal, noctilucent) on low-end
 
     var group = new T.Group(); group.name = 'field-volumetrics'; sc.add(group);
     var clk = new T.Clock();
@@ -65,7 +72,7 @@
       function rotY(v, deg) { var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return new T.Vector3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
       var earthC = new T.Vector3(0, 0, 0);
       [{ p: rotY(moonP.clone(), 60), n: 'L4' }, { p: rotY(moonP.clone(), -60), n: 'L5' }].forEach(function (L) {
-        var N = 700, spread = RR * 2.6;    // a few degrees at Moon distance — a diffuse patch
+        var N = KORD_N, spread = RR * 2.6;    // tier-aware splat count (LOW 220 / mid 700 / HIGH 900)
         var pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N), al = new Float32Array(N);
         // build the local frame at the Lagrange point
         var f = L.p.clone().normalize(), rt = new T.Vector3().crossVectors(f, new T.Vector3(0, 1, 0)).normalize(), upv = new T.Vector3().crossVectors(rt, f).normalize();
@@ -111,7 +118,7 @@
       var tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), poleSign * 9.7 * Math.PI / 180);
       var colat = (colatDeg || 23) * Math.PI / 180;   // Kp-driven: 23° (Kp0, ~67° maglat) → wider in storms
       var rBot = RR * (1 + 100 / 6371), rTop = RR * (1 + 320 / 6371);   // 100 km → 320 km curtains
-      var SEG = 220, ringR = Math.sin(colat), ringY = Math.cos(colat) * poleSign;
+      var SEG = AUR_SEG, ringR = Math.sin(colat), ringY = Math.cos(colat) * poleSign;
       var pos = new Float32Array(SEG * 6 * 3), col = new Float32Array(SEG * 6 * 3), idx = 0;
       for (var s = 0; s < SEG; s++) {
         var a0 = (s / SEG) * Math.PI * 2, a1 = ((s + 1) / SEG) * Math.PI * 2;
@@ -173,7 +180,7 @@
     // ── ZODIACAL LIGHT + GEGENSCHEIN — sunlight scattered off interplanetary dust along the ecliptic
     // (DeepSeek: ~60 S10 zodiacal at 30° elongation, gegenschein ~200 S10 & ~10° at the anti-solar
     // point; G2V solar colour slightly reddened). A single faint additive shell — one draw call.
-    (function () {
+    if (!SKIP_FAINT) (function () {
       var eclN = new T.Vector3(0, Math.cos(23.44 * Math.PI / 180), Math.sin(23.44 * Math.PI / 180)).normalize();  // ecliptic pole ≈ 23.44° off the spin axis
       var zl = new T.Mesh(new T.SphereGeometry(RR * 96, 64, 32), new T.ShaderMaterial({
         transparent: true, side: T.BackSide, depthWrite: false, blending: T.AdditiveBlending, fog: false,
@@ -193,7 +200,7 @@
 
     // ── NOCTILUCENT CLOUDS — ~83 km electric-blue mesospheric clouds, on the SUMMER pole (50–65° lat).
     // Season from the real month: N summer May–Aug, S summer Nov–Feb. A thin bright cap ring.
-    (function () {
+    if (!SKIP_FAINT) (function () {
       var m = (new Date()).getUTCMonth();   // 0=Jan
       var north = (m >= 4 && m <= 7);        // May–Aug → northern summer
       var south = (m >= 10 || m <= 1);       // Nov–Feb → southern summer
