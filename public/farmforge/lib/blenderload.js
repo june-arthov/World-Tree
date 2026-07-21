@@ -132,6 +132,7 @@
       if (!THREE.GLTFLoader) { toast('GLTFLoader missing — include vendor/GLTFLoader.js'); if (cb) cb(new Error('no GLTFLoader')); return; }
       var l = new THREE.GLTFLoader();
       if (THREE.DRACOLoader) { try { var d = new THREE.DRACOLoader(); if (opts.dracoPath) d.setDecoderPath(opts.dracoPath); l.setDRACOLoader(d); } catch (e) {} }
+      if (window.MeshoptDecoder) { try { l.setMeshoptDecoder(window.MeshoptDecoder); } catch (e) {} }
       l.load(url, function (gltf) {
         group.add(gltf.scene); index(gltf.scene); applyMaterials(gltf.scene, manifest);
         if (gltf.animations && gltf.animations.length) {

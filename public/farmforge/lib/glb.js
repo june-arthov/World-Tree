@@ -42,12 +42,17 @@
     } catch (e){ if (cb) cb(e); }
   }
 
+  function _configureLoader(loader){
+    try { if (window.MeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder); } catch(e){}
+    return loader;
+  }
+
   // load a .glb/.gltf from a URL into a THREE.Object3D (Dream Seeds render their carried creation)
   function loadURL(THREE, url, onScene, onErr){
     if (!THREE || !THREE.GLTFLoader){ if (onErr) onErr(new Error('GLTFLoader missing')); return; }
     if (!url){ if (onErr) onErr(new Error('no url')); return; }
     try {
-      new THREE.GLTFLoader().load(url, function(gltf){ if (onScene) onScene(gltf.scene || (gltf.scenes && gltf.scenes[0])); },
+      _configureLoader(new THREE.GLTFLoader()).load(url, function(gltf){ if (onScene) onScene(gltf.scene || (gltf.scenes && gltf.scenes[0])); },
         undefined, function(err){ if (onErr) onErr(err); });
     } catch (e){ if (onErr) onErr(e); }
   }
@@ -58,7 +63,7 @@
     var rd = new FileReader();
     rd.onload = function(){
       try {
-        var loader = new THREE.GLTFLoader();
+        var loader = _configureLoader(new THREE.GLTFLoader());
         // .glb (binary) -> ArrayBuffer; .gltf (json/text) -> string. parse handles both.
         loader.parse(rd.result, '', function(gltf){ if (onScene) onScene(gltf.scene || gltf.scenes && gltf.scenes[0]); },
           function(err){ if (onErr) onErr(err); });

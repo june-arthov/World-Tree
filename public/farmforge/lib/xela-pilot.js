@@ -20,12 +20,13 @@
 
   // ── load the real XELA hull ──
   function loadHull() {
-    const loaderSrc = '/vendor/three168/examples/jsm/loaders/GLTFLoader.js';
     const script = document.createElement('script');
     script.type = 'module';
     script.textContent = `
-      import { GLTFLoader } from '${loaderSrc}';
+      import { GLTFLoader } from '/vendor/three168/examples/jsm/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from '/vendor/three168/addons/libs/meshopt_decoder.module.js';
       const loader = new GLTFLoader();
+      try { loader.setMeshoptDecoder(MeshoptDecoder); } catch (e) {}
       loader.load('/live/xela.glb', (gltf) => {
         window.__xelaRealHull = gltf.scene;
         window.dispatchEvent(new CustomEvent('xela-hull-ready', { detail: gltf.scene }));

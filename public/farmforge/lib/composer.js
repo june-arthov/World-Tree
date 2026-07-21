@@ -194,7 +194,9 @@
           toast('⬡ ' + (m.name || 'model') + ' — GLTFLoader not in this scape (stand-in shown)');
           tag(st); return;
         }
-        new THREE.GLTFLoader().load(m.url, function (g) {
+        var _mloader = new THREE.GLTFLoader();
+        if (window.MeshoptDecoder) { try { _mloader.setMeshoptDecoder(window.MeshoptDecoder); } catch (e) {} }
+        _mloader.load(m.url, function (g) {
           var o = g.scene || (g.scenes && g.scenes[0]); if (!o) { toast('✗ empty model'); return; }
           var box = new THREE.Box3().setFromObject(o), c = box.getCenter(new THREE.Vector3()); o.position.sub(c);
           if (!od.s) { var sz = box.getSize(new THREE.Vector3()); var maxd = Math.max(sz.x, sz.y, sz.z) || 1; if (maxd > 6 || maxd < 0.15) o.scale.setScalar(2 / maxd); }
