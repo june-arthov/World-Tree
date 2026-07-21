@@ -17,6 +17,8 @@
 <b style="color:#58e6ff;letter-spacing:.1em;font-size:11px">📚 THE DREAM SHELF</b><div id="gal-list" style="margin-top:8px;font-size:10px;line-height:2"></div></div>
 <div id="gal-btn" style="position:fixed;top:16px;right:16px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8">📚 dreams</div>
 <div id="attrib">imagery: NASA GIBS · star map: NASA/GSFC SVS, Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P · geo: ip-api (city-blurred) · proofs not tracks</div>
+<script src="/farmforge/lib/avatar.js?v=1"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
+<script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -317,7 +319,26 @@ fetch('/api/forge/field/ping', { method:'POST', headers:{'Content-Type':'applica
   }).then(j=>{ const pins=(j&&j.pins)||[]; pins.forEach(addPillar); note('souls', pins.length); })
   .catch(()=>note('you','offline'));
 
-let t0=Date.now();
+// ═══ LIVE PRESENCE (dev-layer bridge P1) — the forge's presence layer in the field: everyone appears
+// as a head billboard (+ spectral hands in VR), over a guest room ws. rnd/DEV-LAYER-BRIDGE.md.
+let __pres=null; const __names={}; let __myId=null;
+try {
+  const pws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  __pres = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene, getCamera:()=>cam, renderer:ren,
+    send:(o)=>{ try{ if(pws.readyState===1) pws.send(JSON.stringify(o)); }catch(e){} } }) : null;
+  window.__pres=__pres;   // expose the presence layer (debugging + future locomotion/voice libs hook it)
+  const rosterHUD=(n)=>{ let el=document.getElementById('fld-souls'); if(!el){ el=document.createElement('div'); el.id='fld-souls'; el.style.cssText='position:fixed;top:44px;left:16px;z-index:6;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el);} el.textContent='🧭 '+n+' voyager'+(n===1?'':'s')+' in the field'; };
+  pws.onopen=()=>pws.send(JSON.stringify({type:'auth', guest:true, password:'worldtree'}));
+  pws.onmessage=(e)=>{ let d; try{d=JSON.parse(e.data)}catch(_){return;}
+    if(d.type==='init'){ __myId=d.userId; pws.send(JSON.stringify({type:'join-room', slug:'world-tree-worlds', playerName:'voyager', avatarConfig:{}})); }
+    else if(d.type==='room-joined'){ (d.players||[]).forEach(p=>{ __names[p.id]=p.name; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation); }); rosterHUD(((d.players||[]).length)+1); }
+    else if(d.type==='player-join'){ const p=d.player; if(p&&p.id!==__myId){ __names[p.id]=p.name; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation,p.avatar&&p.avatar.face,p.xr); rosterHUD((__pres&&__pres.count?__pres.count():1)+1);} }
+    else if(d.type==='player-move'&&d.playerId!==__myId){ if(__pres)__pres.onMove(d.playerId, __names[d.playerId]||'voyager', d.position, d.rotation, d.face, d.xr); }
+    else if(d.type==='player-leave'){ if(__pres)__pres.remove(d.playerId); rosterHUD((__pres&&__pres.count?__pres.count():0)+1); }
+  };
+} catch(e){ __pres=null; }
+
+let t0=Date.now(), _plt=Date.now();
 function loop(){ requestAnimationFrame(loop);
   const t=(Date.now()-t0)/1000;
   earth.rotation.y = t*0.004;                          // the slow true turning
@@ -326,6 +347,7 @@ function loop(){ requestAnimationFrame(loop);
   gate.children[0].rotation.z = t*0.4;                 // the gate spins its gold
   if(xela) xela.position.copy(ll(84+5*Math.sin(t*0.07), (t*2.4)%360, MILE108));   // she circles her gate, waiting
   skyGroup.rotation.y = earth.rotation.y - GMST_RAD;   // the sky stays TRUE against the turning ground
+  if(__pres){ const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now(); try{__pres.tick(_dt);}catch(e){} }
   ctl.update(); composer.render(); }
 loop();
 addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
