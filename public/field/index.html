@@ -20,6 +20,7 @@
 <script src="/farmforge/lib/avatar.js?v=1"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
+<script src="/farmforge/lib/voice.js?v=1"></script>            <!-- bridge P3: the ONE spatial-voice contract (WebRTC + HRTF) -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -330,6 +331,27 @@ try {
   window.__pres=__pres;   // expose the presence layer (debugging + future locomotion/voice libs hook it)
   // 🧭 cosmic beacons (bridge P2): every voyager findable — on-screen marker w/ name+distance,
   // off-screen edge chevron; click = RALLY (swing the view to them). Reads presence rigs, no new net.
+  // 🎙 spatial voice (bridge P3) — the shared voice.js contract over the same guest ws. COSMIC COMMS:
+  // at true scale a crewmate 6,000 units away is silent, so peerPos compresses DISTANCE while keeping
+  // DIRECTION true — a friend to your left sounds left, but the crew is always audible (radio, not air).
+  var __voice=null; const _vp=new THREE.Vector3(), _vd=new THREE.Vector3(), _pp=new THREE.Vector3();
+  if (window.Voice) __voice=Voice.mount({
+    caps:{ mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia), rtc:!!window.RTCPeerConnection },
+    send:(o)=>{ try{ if(pws.readyState===1) pws.send(JSON.stringify(o)); }catch(e){} },
+    listener:()=>{ cam.getWorldPosition(_vp); cam.getWorldDirection(_vd); return {pos:{x:_vp.x,y:_vp.y,z:_vp.z},dir:{x:_vd.x,y:_vd.y,z:_vd.z}}; },
+    peerPos:(id)=>{ try{ const r=__pres&&__pres.rigs?__pres.rigs()[id]:null; if(!r||!r.tp) return null;
+      cam.getWorldPosition(_vp); _pp.copy(r.tp).sub(_vp); const d=_pp.length()||1;
+      const COMMS_MAX=18;   // clamp apparent range: direction true, always audible
+      if(d>COMMS_MAX) _pp.multiplyScalar(COMMS_MAX/d);
+      _pp.add(_vp); return {x:_pp.x, y:_pp.y, z:_pp.z}; }catch(e){ return null; } },
+    toast:(m)=>{ try{ document.getElementById('stats').innerHTML='<b>🎙 '+m+'</b>'; }catch(e){} }
+  });
+  window.__voice=__voice;
+  // mic button
+  try{ const vb=document.createElement('div'); vb.id='fld-mic'; vb.textContent='🎙 voice';
+    vb.style.cssText='position:fixed;top:16px;right:120px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
+    vb.onclick=()=>{ if(__voice){ __voice.toggle(vb); vb.style.borderColor=__voice.isOn()?'#3fb950':'#58e6ff44'; } };
+    document.body.appendChild(vb); }catch(e){}
   if (window.FieldBeacons) FieldBeacons.mount(THREE, {
     getCamera: ()=>cam,
     getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{};
@@ -345,6 +367,7 @@ try {
     else if(d.type==='player-join'){ const p=d.player; if(p&&p.id!==__myId){ __names[p.id]=p.name; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation,p.avatar&&p.avatar.face,p.xr); rosterHUD((__pres&&__pres.count?__pres.count():1)+1);} }
     else if(d.type==='player-move'&&d.playerId!==__myId){ if(__pres)__pres.onMove(d.playerId, __names[d.playerId]||'voyager', d.position, d.rotation, d.face, d.xr); }
     else if(d.type==='player-leave'){ if(__pres)__pres.remove(d.playerId); rosterHUD((__pres&&__pres.count?__pres.count():0)+1); }
+    else if(__voice && d.type && d.type.indexOf('voice-')===0){ __voice.handle(d); }
   };
 } catch(e){ __pres=null; }
 
@@ -358,6 +381,7 @@ function loop(){ requestAnimationFrame(loop);
   if(xela) xela.position.copy(ll(84+5*Math.sin(t*0.07), (t*2.4)%360, MILE108));   // she circles her gate, waiting
   skyGroup.rotation.y = earth.rotation.y - GMST_RAD;   // the sky stays TRUE against the turning ground
   if(__pres){ const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now(); try{__pres.tick(_dt);}catch(e){} }
+  if(window.__voice){ try{ __voice.update(); }catch(e){} }
   ctl.update(); composer.render(); }
 loop();
 addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
