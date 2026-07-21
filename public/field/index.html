@@ -329,6 +329,7 @@ try {
   __pres = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene, getCamera:()=>cam, renderer:ren,
     send:(o)=>{ try{ if(pws.readyState===1) pws.send(JSON.stringify(o)); }catch(e){} } }) : null;
   window.__pres=__pres;   // expose the presence layer (debugging + future locomotion/voice libs hook it)
+  window.__field={ get cam(){return cam;}, get ctl(){return ctl;}, R:R };   // debug/tooling handle (headless verify + future libs)
   // 🧭 cosmic beacons (bridge P2): every voyager findable — on-screen marker w/ name+distance,
   // off-screen edge chevron; click = RALLY (swing the view to them). Reads presence rigs, no new net.
   // 🎙 spatial voice (bridge P3) — the shared voice.js contract over the same guest ws. COSMIC COMMS:
@@ -356,7 +357,7 @@ try {
     getCamera: ()=>cam,
     getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{};
       for(const id in rigs){ const r=rigs[id]; if(r&&r.tp) out.push({id:id, name:__names[id]||'voyager', x:r.tp.x, y:r.tp.y, z:r.tp.z}); } }catch(e){} return out; },
-    onRally: (peer)=>{ try{ ctl.target.set(peer.x, peer.y, peer.z); document.getElementById('stats').innerHTML='<b>🧭 rallying to '+(peer.name||'voyager')+'…</b>'; }catch(e){} },
+    onRally: (peer)=>{ try{ window.__glide={x:peer.x,y:peer.y,z:peer.z,name:peer.name}; ctl.target.set(peer.x, peer.y, peer.z); document.getElementById('stats').innerHTML='<b>🧭 warping to '+(peer.name||'voyager')+'…</b>'; }catch(e){} },
     unitsPerKm: 100/6371
   });
   const rosterHUD=(n)=>{ let el=document.getElementById('fld-souls'); if(!el){ el=document.createElement('div'); el.id='fld-souls'; el.style.cssText='position:fixed;top:44px;left:16px;z-index:6;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el);} el.textContent='🧭 '+n+' voyager'+(n===1?'':'s')+' in the field'; };
@@ -371,6 +372,35 @@ try {
   };
 } catch(e){ __pres=null; }
 
+// ✈ FREE FLIGHT (bridge P4) — scale-adaptive locomotion for the vastness: WASD/QE thrust whose speed
+// grows with distance from Earth (crawl at the surface, warp in the void); SHIFT boosts. Plus WARP —
+// clicking a beacon glides you to that crewmate (eases in, stops at conversation range).
+const __keys={}; let __fly=false;
+addEventListener('keydown',e=>{ __keys[e.key.toLowerCase()]=true; if(e.key.toLowerCase()==='f'&&!e.repeat){ __fly=!__fly; try{ document.getElementById('fld-fly').style.borderColor=__fly?'#3fb950':'#58e6ff44'; document.getElementById('stats').innerHTML='<b>✈ flight '+(__fly?'ON — WASD/QE thrust, SHIFT boost':'off')+'</b>'; }catch(_){}}});
+addEventListener('keyup',e=>{ __keys[e.key.toLowerCase()]=false; });
+try{ const fb2=document.createElement('div'); fb2.id='fld-fly'; fb2.textContent='✈ fly (F)';
+  fb2.style.cssText='position:fixed;top:16px;right:210px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
+  fb2.onclick=()=>{ __fly=!__fly; fb2.style.borderColor=__fly?'#3fb950':'#58e6ff44'; };
+  document.body.appendChild(fb2); }catch(e){}
+const _fv=new THREE.Vector3(), _fr=new THREE.Vector3(), _fu=new THREE.Vector3(0,1,0);
+function flight(dt){
+  // warp glide toward a rally target (eases, disengages at 12u)
+  if(window.__glide){ const g=window.__glide, gp=new THREE.Vector3(g.x,g.y,g.z);
+    const to=gp.clone().sub(cam.position), d=to.length();
+    if(d<130){ window.__glide=null; try{ document.getElementById('stats').innerHTML='<b>🧭 arrived — '+(g.name||'voyager')+' is here</b>'; }catch(_){}}   // >ctl.minDistance (105) — OrbitControls clamps closer approach
+    else { const step=Math.min(d-120, Math.max(80, d*3.2)*dt); cam.position.addScaledVector(to.normalize(), step); ctl.target.copy(gp); return; } }
+  if(!__fly) return;
+  cam.getWorldDirection(_fv); _fr.crossVectors(_fv,_fu).normalize();
+  const move=new THREE.Vector3();
+  if(__keys['w'])move.add(_fv); if(__keys['s'])move.sub(_fv);
+  if(__keys['d'])move.add(_fr); if(__keys['a'])move.sub(_fr);
+  if(__keys['q'])move.y+=1; if(__keys['e']||__keys['z'])move.y-=1;
+  if(!move.lengthSq()) return;
+  const alt=Math.max(0.05, cam.position.length()-R);                    // distance above the surface
+  const speed=Math.min(2600, Math.max(3, alt*0.9)) * (__keys['shift']?3:1);   // scale-adaptive: crawl low, warp high
+  move.normalize().multiplyScalar(speed*dt);
+  cam.position.add(move); ctl.target.add(move);
+}
 let t0=Date.now(), _plt=Date.now();
 function loop(){ requestAnimationFrame(loop);
   const t=(Date.now()-t0)/1000;
@@ -380,7 +410,9 @@ function loop(){ requestAnimationFrame(loop);
   gate.children[0].rotation.z = t*0.4;                 // the gate spins its gold
   if(xela) xela.position.copy(ll(84+5*Math.sin(t*0.07), (t*2.4)%360, MILE108));   // she circles her gate, waiting
   skyGroup.rotation.y = earth.rotation.y - GMST_RAD;   // the sky stays TRUE against the turning ground
-  if(__pres){ const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now(); try{__pres.tick(_dt);}catch(e){} }
+  { const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now();
+    try{ flight(_dt); }catch(e){}
+    if(__pres){ try{__pres.tick(_dt);}catch(e){} } }
   if(window.__voice){ try{ __voice.update(); }catch(e){} }
   ctl.update(); composer.render(); }
 loop();
