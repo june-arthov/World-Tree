@@ -114,6 +114,35 @@ module.exports = function (app) {
     res.json({ pins: loadPins().filter((p) => p.ts > cutoff) });
   });
 
+  // ⚡ SPACE WEATHER — NOAA SWPC planetary K-index (the real geomagnetic activity level, 0–9).
+  // Drives the live aurora oval: higher Kp → the oval expands equatorward + brightens. Cached 15 min
+  // (SWPC updates every ~3 h). The plasma-physics tie-in — the aurora responds to the actual Sun.
+  let _kpCache = null;
+  app.get('/api/forge/field/spaceweather', async (req, res) => {
+    try {
+      if (_kpCache && Date.now() - _kpCache.ts < 15 * 60000) return res.json(_kpCache.data);
+      const r = await fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json');
+      if (!r.ok) throw new Error('swpc ' + r.status);
+      const rows = await r.json();
+      let latest = null;
+      // format is either [[headers],[row]...] or [{time_tag,Kp}...] — handle both
+      if (Array.isArray(rows) && rows.length) {
+        const last = rows[rows.length - 1];
+        if (Array.isArray(last)) { latest = { time: last[0], kp: parseFloat(last[1]) }; }
+        else if (last && typeof last === 'object') { latest = { time: last.time_tag, kp: parseFloat(last.Kp), a: last.a_running }; }
+      }
+      if (!latest || !isFinite(latest.kp)) throw new Error('no Kp in feed');
+      const data = { ok: true, kp: latest.kp, time: latest.time, a: latest.a || null,
+        level: latest.kp >= 7 ? 'severe storm' : latest.kp >= 5 ? 'storm' : latest.kp >= 4 ? 'active' : 'quiet',
+        source: 'NOAA SWPC' };
+      _kpCache = { ts: Date.now(), data };
+      res.json(data);
+    } catch (e) {
+      if (_kpCache) return res.json(_kpCache.data);   // serve stale rather than fail the aurora
+      res.json({ ok: false, kp: 2, level: 'quiet', error: String(e.message).slice(0, 80) });   // sane quiet default
+    }
+  });
+
   // 🚀 THE LAUNCH RITUAL — a saved dreamball leaves the inventory and is BORN into the field
   // at the 108-mile gate above the pole; if given a home (lat/lon), it drifts there and settles.
   const BALLS = path.join(__dirname, '..', 'field-balls.json');

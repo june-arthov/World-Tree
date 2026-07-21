@@ -74,7 +74,8 @@ reasoning_content, raises the token cap (2k→8k so the answer survives the thin
   easy follow-on.
 - **Volumetric raymarch upgrade**: the clouds are splat-based (phone-friendly). A raymarched FBM
   nebula tier (Elite/UE-style) is the heavy-desktop option; splats were chosen for the mobile budget.
-- **Aurora accuracy**: real-time Kp-index-driven oval size/brightness (NOAA SWPC feed) would make it
-  respond to actual space weather — a genuinely live "plasma physics" tie-in.
+- **Aurora accuracy**: ✅ SHIPPED — real-time Kp-index-driven oval (NOAA SWPC planetary K-index):
+  the oval expands equatorward (maglat 67°→~58°) + brightens with real geomagnetic activity, HUD
+  shows live Kp + storm level, refreshed every 15 min. Server: /api/forge/field/spaceweather.
 - **Redo the killed research**: fresh web sweep on Kordylewski polarimetry numbers, aurora oval
   models (Feldstein-Starkov), and WebGL volumetric recipes to refine colours/brightness/geometry.

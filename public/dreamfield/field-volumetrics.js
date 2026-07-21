@@ -106,10 +106,10 @@
     group.add(airglowShell(150, 0xff5a4a, 0.22, 6.0));  // 630nm red oxygen, higher + fainter
 
     // ── AURORA — green→red curtain ovals at both geomagnetic poles (plasma glow) ──
-    function auroraOval(poleSign) {
+    function auroraOval(poleSign, colatDeg, bright) {
       // geomagnetic pole ≈ 80.7°N / 72.7°W (north); tilt the oval ~10° off the spin axis toward it.
       var tilt = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), poleSign * 9.7 * Math.PI / 180);
-      var colat = 23 * Math.PI / 180;         // oval at ~67° magnetic latitude → 23° from the pole
+      var colat = (colatDeg || 23) * Math.PI / 180;   // Kp-driven: 23° (Kp0, ~67° maglat) → wider in storms
       var rBot = RR * (1 + 100 / 6371), rTop = RR * (1 + 320 / 6371);   // 100 km → 320 km curtains
       var SEG = 220, ringR = Math.sin(colat), ringY = Math.cos(colat) * poleSign;
       var pos = new Float32Array(SEG * 6 * 3), col = new Float32Array(SEG * 6 * 3), idx = 0;
@@ -133,20 +133,42 @@
       g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
       var mat = new T.ShaderMaterial({
         transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true,
-        uniforms: { uTime: { value: 0 } },
+        uniforms: { uTime: { value: 0 }, uBright: { value: (bright == null ? 0.5 : bright) } },
         vertexShader: 'varying vec3 vC; varying vec3 vP; void main(){ vC=color; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-        fragmentShader: 'varying vec3 vC; varying vec3 vP; uniform float uTime;\n'
-          + 'float h(float x){ return fract(sin(x*127.1)*43758.5); }\n'
+        fragmentShader: 'varying vec3 vC; varying vec3 vP; uniform float uTime; uniform float uBright;\n'
           + 'void main(){ float ang=atan(vP.z, vP.x);\n'
           + '  float curtain = 0.5 + 0.5*sin(ang*26.0 + uTime*1.2) * sin(ang*11.0 - uTime*0.7);\n'   // field-aligned shimmer
-          + '  float a = curtain*curtain * 0.5;\n'
+          + '  float a = curtain*curtain * uBright;\n'
           + '  gl_FragColor = vec4(vC, a); }'
       });
       var mesh = new T.Mesh(g, mat); mesh.name = 'aurora-' + (poleSign > 0 ? 'N' : 'S');
       tickers.push(function (t) { mat.uniforms.uTime.value = t; });
       return mesh;
     }
-    group.add(auroraOval(1)); group.add(auroraOval(-1));
+    var auroraN = auroraOval(1, 23, 0.5), auroraS = auroraOval(-1, 23, 0.5);
+    group.add(auroraN); group.add(auroraS);
+
+    // ⚡ LIVE SPACE WEATHER — rebuild the ovals from the real NOAA planetary Kp: higher Kp expands the
+    // oval equatorward (maglat 67° at Kp0 → ~58° at Kp6) and brightens it. Refreshed every 15 min.
+    function applyKp() {
+      fetch('/api/forge/field/spaceweather').then(function (r) { return r.json(); }).then(function (sw) {
+        var kp = (sw && isFinite(sw.kp)) ? sw.kp : 2;
+        var colat = 23 + 1.5 * kp;                 // equatorward with activity
+        var bright = 0.4 + 0.11 * kp;              // brighter in storms
+        [auroraN, auroraS].forEach(function (m) { try { group.remove(m); m.geometry.dispose(); m.material.dispose(); } catch (e) {} });
+        auroraN = auroraOval(1, colat, bright); auroraS = auroraOval(-1, colat, bright);
+        group.add(auroraN); group.add(auroraS);
+        var el = document.getElementById('stats');
+        if (el && !document.getElementById('fd-kp')) {
+          var k = document.createElement('div'); k.id = 'fd-kp';
+          k.style.cssText = 'position:fixed;bottom:16px;right:8px;z-index:5;font-size:10px;pointer-events:none';
+          document.body.appendChild(k);
+        }
+        var kel = document.getElementById('fd-kp');
+        if (kel) { kel.innerHTML = '⚡ live aurora · Kp ' + kp + ' <span style="color:' + (kp >= 5 ? '#ff6a4a' : kp >= 4 ? '#ffd77e' : '#3fb98a') + '">' + (sw.level || '') + '</span> <span style="color:#22333d">(NOAA SWPC)</span>'; }
+      }).catch(function () {});
+    }
+    applyKp(); setInterval(applyKp, 15 * 60000);
 
     // ── ZODIACAL LIGHT + GEGENSCHEIN — sunlight scattered off interplanetary dust along the ecliptic
     // (DeepSeek: ~60 S10 zodiacal at 30° elongation, gegenschein ~200 S10 & ~10° at the anti-solar
