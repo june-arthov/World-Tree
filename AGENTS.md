@@ -14,6 +14,7 @@ Anthropic API key (out of credits) and NOT DeepSeek. Per-agent model is fixed:
 | Merlin | 🐕 | wise-master (Sifu Xibu) | **Fable** |
 | Agent | ◆ | public/team assistant (front door) | 3-choice — public=Sonnet, team/owner=Sonnet/Opus/Fable |
 | devclaude | — | autonomous devterm loops | 3-choice (same rule) |
+| Kimi | 🌙 | game-dev / gameplay systems / rapid prototyping (devterm2) | kimi-k2.7-code |
 
 Enforcement: `server/services/agent-brain.js` → `POST /api/agent/persona` (internal-only; the council
 loops call it). The model map lives there. Mark's automations (council beat, percy-wake) route through it.
