@@ -63,7 +63,7 @@ try {
 // (a dir under game-workspace/rooms), so if it's missing every guest join-room fails with
 // "Room not found" and multiplayer on those scapes silently dies (found 2026-07-07: the room
 // never existed on this box). Guarantee the shared guest rooms at startup.
-const _guestRoomNames = { 'world-tree-worlds': 'World-Tree Worlds', 'world-tree-dojo': 'World-Tree Dojo', 'world-tree-forge': 'World-Tree Forge' };
+const _guestRoomNames = { 'world-tree-worlds': 'World-Tree Worlds', 'world-tree-dojo': 'World-Tree Dojo', 'world-tree-forge': 'World-Tree Forge', 'world-tree-field': 'World-Tree Field' };   // field = the dreamfield's OWN room (its units are 63.71 km — mixing with metre-scale walkers put peers inside the Earth)
 Object.keys(_guestRoomNames).forEach(slug => {
   if (rooms[slug]) return;
   const meta = {
@@ -109,6 +109,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/mandala')) return next();
   if (req.path.startsWith('/api/agents/')) return next(); // 🜈 places registry (rate-limited + signed in-service)
   if (req.path.startsWith('/api/tree/')) return next(); // 🌳 TRUNK leaves — public tell/ask (rate-limited + bounded in-service; signed leaves verify Ed25519)
+  if (req.path.startsWith('/api/memory/')) return next(); // 🧠 agent semantic recall (TF-IDF, no secrets)
+  if (req.path.startsWith('/api/convergence')) return next(); // 🌳 the living-build gate (read-only aggregate)
   if (req.path.startsWith("/api/dreamball")) return next(); // Dreamball — Lock 2 harvest pipeline (wish→manifest→forge)
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/scenes')) return next();     // published-GLB scene list — read-only (worlds/ + hermterm; was a missing endpoint)
@@ -154,8 +156,8 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
   if (req.path === "/api/worldstate") return next();
+  if (req.path.startsWith("/api/scenestate")) return next();
   if (req.path.startsWith('/api/scene/')) return next();     // Scene Ledger classification manifest — read public, write owner-gated in-service
-  if (req.path.startsWith("/api/scenestate")) return next();  // plan 61: read-only unified scene state + hash       // TB1: read-only situational awareness (PII/path/secret-free)
   if (req.path === "/api/ingest/log") return next();            // plan 60: public read of the ingest provenance ledger
   if (req.path.startsWith("/api/transcribe")) return next();    // sovereign ears — bounded (10MB, 12/hr/IP in transcribe.js); your own mic audio, transcribed on OUR box, deleted after
   if (req.path === "/api/deploy/incoming" || req.path === "/api/deploy/zip" || req.path === "/api/deploy/dropzone" || req.path === "/api/deploy/sandbox" || req.path === "/api/deploy/propose" || req.path === "/api/deploy/proposals" || req.path === "/api/deploy/task" || req.path === "/api/deploy/tasks") return next(); // TB2/TB3/TB4/TB5: bounded drop + parse-check + code-proposal + daemon task-queue (auto-promote scoped to /dropzone); /api/deploy/promote stays owner-auth
@@ -305,6 +307,8 @@ require('./services/tree-trunk')(app, DATA_DIR);
 require('./services/dreamfield')(app, DATA_DIR);
 require('./services/mandala')(app, DATA_DIR);
 require('./services/agent-forge')(app, DATA_DIR);         // 🜈 Registry of Places — ROOTS k3 + the atlas seed   // 🌳 Phase 2 TRUNK — one stream, every deed a leaf (bible /poems/bible/)
+require('./services/agent-memory')(app, DATA_DIR);   // 🧠 semantic recall for the tribe (ruflo idea, sovereign build)
+require('./services/convergence')(app, DATA_DIR);   // 🌳 THE DAILY CONVERGENCE — one living build, binary health
 require('./services/world-api')(app, { ROOMS_DIR, rooms, roomPlayers, broadcastToRoom, requireAuth, saveJsonAtomic });   // K1+K4: governed verbs + the perception endpoint
 require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcasts its own rings/seals/counsel (bounded, cached)
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
