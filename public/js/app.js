@@ -7750,6 +7750,7 @@ function onRemotePlayerJoin(player) {
   avatarGroup.name = `RemoteAvatar_${player.name}`;
   avatarGroup.userData.isRemoteAvatar = true;
   avatarGroup.userData.playerId = player.id;
+  avatarGroup.userData.avatarCfg = player.avatar || {};   // AV7: peer info card (peer-card.js) reads profile from here
 
   // Floating Name Label (billboard sprite)
   const nameCanvas = document.createElement('canvas');

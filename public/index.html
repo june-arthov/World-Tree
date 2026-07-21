@@ -66,7 +66,7 @@
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
   <script src="/farmforge/lib/audiobus.js?v=2"></script>
-  <script src="js/app.js?v=20260718-avatar5"></script>
+  <script src="js/app.js?v=20260721-peercard"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script data-exp-src="js/door-garden.js"></script>
@@ -102,6 +102,7 @@ body:not(.app-active) #rnd-toolbar { display: none !important; }
    Gated room-only per owner: axiohm, dreamseed(seed), room-export, timeline(time),
    agent terminal, task status bar, quest, wishlist. (#rnd-toolbar stays dashboard
    chrome above — only landing-gated.) */
+body:not(.room-open) #peer-card,
 body:not(.room-open) #axiohm-panel,
 body:not(.room-open) #axiohm-btn,
 body:not(.room-open) #dreamseed-panel,
@@ -1697,6 +1698,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/room-export.js"></script>
   <script src="js/vr-system.js"></script>
   <script src="js/vrm-animate.js"></script>  <!-- activate dormant VRM rig: drive vrm.update(delta) springbones/blink from a room-gated loop (bd led/qyz) -->
+  <script src="js/peer-card.js"></script>  <!-- AV7: click a peer avatar in a room → profile card (bd 5pf) -->
   <script src="/farmforge/lib/identikey.js?v=1"></script>       <!-- AV6b(34t): main-app IdentiKey (restored — clobbered by an index.html overwrite) -->
   <script src="/farmforge/lib/avatar-passport.js?v=1"></script>  <!-- AV6b(34t): Studio look ↔ passport sync + cross-device restore -->
   <script data-exp-src="js/alethia-torch.js"></script>
