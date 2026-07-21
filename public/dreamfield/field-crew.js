@@ -47,6 +47,15 @@
       unitsPerKm: 100 / 6371
     });
 
+    // 🧭 crew roster — the tangible who's-here list (name · distance · 🎙 speaking · click to gaze)
+    if (window.FieldRoster) FieldRoster.mount(T, {
+      getCamera: function () { return camera; },
+      getPeers: function () { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; },
+      getLevel: function (id) { return (voice && voice.level) ? voice.level(id) : 0; },
+      onRally: function (peer) { try { target.look.set(peer.x, peer.y, peer.z); } catch (e) {} },
+      unitsPerKm: 100 / 6371
+    });
+
     function roster(n) { try { var el = document.getElementById('dfd-souls'); if (!el) { el = document.createElement('div'); el.id = 'dfd-souls'; el.style.cssText = 'position:fixed;top:44px;left:16px;z-index:8;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el); } el.textContent = '🧭 ' + n + ' voyager' + (n === 1 ? '' : 's') + ' in the field'; } catch (e) {} }
 
     pws.onopen = function () { send({ type: 'auth', guest: true, password: 'worldtree' }); };
