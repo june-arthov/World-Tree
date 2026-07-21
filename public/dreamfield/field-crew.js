@@ -1,0 +1,72 @@
+/* field-crew.js — the dev-layer bridge on the Bali dreamfield (rnd/DEV-LAYER-BRIDGE.md): live
+ * presence + cosmic beacons + spatial voice, in the SAME room ('world-tree-field') and the SAME
+ * coordinate scale (Earth at origin, R=100) as /field/ — so voyagers on either page meet each other.
+ * Additive classic script: reaches the page's global lexical bindings (scene, cam, R), mounts the
+ * shared libs (avatar.js + forge-presence.js + field-beacons.js + voice.js), zero core edits.
+ */
+(function () {
+  'use strict';
+  if (typeof window === 'undefined') return;
+
+  function boot() {
+    var T = window.THREE, sc, camera, RR;
+    try { sc = scene; camera = cam; RR = R; } catch (e) { return; }
+    if (!T || !sc || !camera || !window.ForgePresence || !window.Avatar) return;
+
+    var names = {}, myId = null, pres = null, voice = null;
+    var pws;
+    try { pws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { return; }
+    function send(o) { try { if (pws.readyState === 1) pws.send(JSON.stringify(o)); } catch (e) {} }
+
+    pres = ForgePresence.mount(T, { scene: sc, getCamera: function () { return camera; }, renderer: (typeof ren !== 'undefined' ? ren : null), send: send });
+    window.__pres = pres;
+
+    // spatial voice with cosmic comms compression (direction true, range clamped)
+    var _vp = new T.Vector3(), _vd = new T.Vector3(), _pp = new T.Vector3();
+    if (window.Voice) voice = Voice.mount({
+      caps: { mic: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), rtc: !!window.RTCPeerConnection },
+      send: send,
+      listener: function () { camera.getWorldPosition(_vp); camera.getWorldDirection(_vd); return { pos: { x: _vp.x, y: _vp.y, z: _vp.z }, dir: { x: _vd.x, y: _vd.y, z: _vd.z } }; },
+      peerPos: function (id) { try { var r = pres.rigs()[id]; if (!r || !r.tp) return null;
+        camera.getWorldPosition(_vp); _pp.copy(r.tp).sub(_vp); var d = _pp.length() || 1;
+        if (d > 18) _pp.multiplyScalar(18 / d); _pp.add(_vp); return { x: _pp.x, y: _pp.y, z: _pp.z }; } catch (e) { return null; } },
+      toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🎙 ' + m + '</b>'; } catch (e) {} }
+    });
+    window.__voice = voice;
+    try { var vb = document.createElement('div'); vb.textContent = '🎙 voice';
+      vb.style.cssText = 'position:fixed;top:14px;right:14px;z-index:8;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
+      vb.onclick = function () { if (voice) { voice.toggle(vb); vb.style.borderColor = voice.isOn() ? '#3fb950' : '#58e6ff44'; } };
+      vb.className = 'scape-ui'; document.body.appendChild(vb); } catch (e) {}
+
+    // beacons — find crew across the void; click = swing the view target (this page has no OrbitControls,
+    // it eases target.look, so rally just aims the gaze)
+    if (window.FieldBeacons) FieldBeacons.mount(T, {
+      getCamera: function () { return camera; },
+      getPeers: function () { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; },
+      onRally: function (peer) { try { target.look.set(peer.x, peer.y, peer.z); var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🧭 gazing to ' + (peer.name || 'voyager') + '…</b>'; } catch (e) {} },
+      unitsPerKm: 100 / 6371
+    });
+
+    function roster(n) { try { var el = document.getElementById('dfd-souls'); if (!el) { el = document.createElement('div'); el.id = 'dfd-souls'; el.style.cssText = 'position:fixed;top:44px;left:16px;z-index:8;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el); } el.textContent = '🧭 ' + n + ' voyager' + (n === 1 ? '' : 's') + ' in the field'; } catch (e) {} }
+
+    pws.onopen = function () { send({ type: 'auth', guest: true, password: 'worldtree' }); };
+    pws.onmessage = function (e) { var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+      if (d.type === 'init') { myId = d.userId; send({ type: 'join-room', slug: 'world-tree-field', playerName: 'dreamer', avatarConfig: {} }); }
+      else if (d.type === 'room-joined') { (d.players || []).forEach(function (p) { names[p.id] = p.name; pres.onMove(p.id, p.name, p.position, p.rotation); }); roster((d.players || []).length + 1); }
+      else if (d.type === 'player-join') { var pl = d.player; if (pl && pl.id !== myId) { names[pl.id] = pl.name; pres.onMove(pl.id, pl.name, pl.position, pl.rotation, pl.avatar && pl.avatar.face, pl.xr); roster(pres.count() + 1); } }
+      else if (d.type === 'player-move' && d.playerId !== myId) { pres.onMove(d.playerId, names[d.playerId] || 'voyager', d.position, d.rotation, d.face, d.xr); }
+      else if (d.type === 'player-leave') { pres.remove(d.playerId); roster(pres.count() + 1); }
+      else if (voice && d.type && d.type.indexOf('voice-') === 0) { voice.handle(d); }
+    };
+
+    var lt = Date.now();
+    (function tick() { requestAnimationFrame(tick);
+      var dt = Math.min(0.05, (Date.now() - lt) / 1000); lt = Date.now();
+      try { pres.tick(dt); } catch (e) {}
+      if (voice) try { voice.update(); } catch (e) {}
+    })();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 600); });
+  else setTimeout(boot, 600);
+})();
