@@ -1014,6 +1014,8 @@
 <script src="/farmforge/lib/vrportal.js?v=1"></script>
 <script src="/farmforge/lib/vrkeys.js?v=1"></script>
 <script src="/farmforge/lib/xterm3d.js?v=4"></script>
+<script src="/farmforge/lib/celestial-sky.js?v=1"></script>  <!-- bridge: the dreamfield's real-sky rendering system, mountable in the forge (🌌) -->
+
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
                "three/addons/": "/vendor/three168/addons/" } }
@@ -6292,6 +6294,10 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
 if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
+// 🌌 BRIDGE — the dreamfield's real-sky rendering system in the forge: NASA/Gaia star dome + 9,096 real
+// stars + true limb-darkened Sun + HDR bloom, GMST-true. Opt-in via a 🌌 toggle (default off — the
+// editor keeps its clean dark bg until you want the cosmos). Same mount pattern as ViewCam/PerfScope.
+if(window.CelestialSky) window.__cosmos = CelestialSky.mount(THREE, { scene:scene, camera:camera, renderer:renderer, bloomPass:bloomPass, sun:sun, toast:toast });
 
 // ── FC-VR: the universal interactor + VR control legend & self-check (bd ejy family). Fixes the
 //    "enter VR → nothing there" gap: a laser you can point, trigger/pinch to SELECT a scene object,
