@@ -51,7 +51,9 @@
 
     pws.onopen = function () { send({ type: 'auth', guest: true, password: 'worldtree' }); };
     pws.onmessage = function (e) { var d; try { d = JSON.parse(e.data); } catch (x) { return; }
-      if (d.type === 'init') { myId = d.userId; send({ type: 'join-room', slug: 'world-tree-field', playerName: 'dreamer', avatarConfig: {} }); }
+      if (d.type === 'init') { myId = d.userId;
+        var nm = 'dreamer'; try { var av = JSON.parse(localStorage.getItem('worldtree_avatar') || '{}'); if (av.displayName && av.displayName.trim()) nm = av.displayName.trim().slice(0, 24); } catch (x) {}
+        send({ type: 'join-room', slug: 'world-tree-field', playerName: nm, avatarConfig: {} }); }   // your Studio name rides with you
       else if (d.type === 'room-joined') { (d.players || []).forEach(function (p) { names[p.id] = p.name; pres.onMove(p.id, p.name, p.position, p.rotation); }); roster((d.players || []).length + 1); }
       else if (d.type === 'player-join') { var pl = d.player; if (pl && pl.id !== myId) { names[pl.id] = pl.name; pres.onMove(pl.id, pl.name, pl.position, pl.rotation, pl.avatar && pl.avatar.face, pl.xr); roster(pres.count() + 1); } }
       else if (d.type === 'player-move' && d.playerId !== myId) { pres.onMove(d.playerId, names[d.playerId] || 'voyager', d.position, d.rotation, d.face, d.xr); }
