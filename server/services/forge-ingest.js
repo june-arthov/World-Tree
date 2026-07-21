@@ -925,3 +925,6 @@ module.exports.meshProxy = function(app) {
   });
   console.log('[Forge] Mesh proxy registered — /mesh/* → hello-mesh:3099');
 };
+
+// SL-P3 System-B: expose the versioner so the Scene Ledger publish can freeze immutable v<N> snapshots
+module.exports.getNextVersion = getNextVersion;

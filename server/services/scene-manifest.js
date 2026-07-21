@@ -126,8 +126,8 @@ module.exports = function (app, ROOMS_DIR) {
   // Scene Ledger Layer 3: PUBLISH — freeze the current generation as a shipped version. Manifest-side
   // promote (owner-gated, requires status 'done'): status→published, type→dreamball, bump sceneVersion,
   // record {version,gen,by,ts} in meta.versions[], and drop a 'publish' checkpoint marker (rollback-able).
-  // NOTE: the System-B GLB freeze (/var/www/scenes v<N> via forge-ingest.getNextVersion) is a follow-on
-  // that needs forge-ingest to export its versioner — coordinate with Fable. This is the ledger record.
+  // On publish it also does the SYSTEM-B FREEZE: snapshots the living scene (kinded-objects.json) into an
+  // immutable versioned artifact under rooms/<slug>/published/v<N>/ (N via forge-ingest.getNextVersion).
   app.post('/api/scene/:room/publish', function (req, res) {
     var slug = cleanSlug(req.params.room); if (!slug) return res.status(400).json({ error: 'bad room' });
     var b = req.body || {}, by = cleanId(b.by);
@@ -144,8 +144,23 @@ module.exports = function (app, ROOMS_DIR) {
     meta.checkpoints.push({ label: 'published-v' + version, by: by || null, gen: gen, status: 'published', ts: now });
     if (!meta.slug) meta.slug = slug; meta.updatedAt = now;
     try { evlog.append(ROOMS_DIR, slug, 'checkpoint', by || null, { label: 'published-v' + version, status: 'published', gen: gen, publish: true }); } catch (e) {}
+    // ── System-B freeze: immutable versioned snapshot of the living scene ──
+    var frozenRel = null;
+    try {
+      var ing = require('./forge-ingest');
+      var pubRoot = path.join(ROOMS_DIR, slug, 'published');
+      var fv = (ing && typeof ing.getNextVersion === 'function') ? ing.getNextVersion(pubRoot) : version;
+      var vDir = path.join(pubRoot, 'v' + fv);
+      fs.mkdirSync(vDir, { recursive: true });
+      var koPath = path.join(ROOMS_DIR, slug, 'kinded-objects.json');
+      fs.writeFileSync(path.join(vDir, 'scene.json'), fs.existsSync(koPath) ? fs.readFileSync(koPath, 'utf8') : '{}');
+      fs.writeFileSync(path.join(vDir, 'manifest.json'), JSON.stringify({ systemBVersion: fv, sceneVersion: version, slug: slug, by: by || null, ts: now, gen: gen, status: 'published', frozen: 'scene.json' }, null, 2));
+      frozenRel = 'published/v' + fv + '/scene.json';
+      meta.versions[meta.versions.length - 1].frozen = frozenRel;
+      meta.versions[meta.versions.length - 1].systemBVersion = fv;
+    } catch (e) { /* freeze best-effort — the ledger publish still succeeds */ }
     if (!writeMeta(slug, meta)) return res.status(500).json({ ok: false, error: 'could not persist' });
-    res.json({ ok: true, version: version, gen: gen, manifest: manifestFrom(slug, meta) });
+    res.json({ ok: true, version: version, gen: gen, frozen: frozenRel, manifest: manifestFrom(slug, meta) });
   });
 
   // Scene Ledger Layer 4: ROLLBACK endpoint (the API behind tools/rollback.mjs, for the forge UI).
