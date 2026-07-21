@@ -1696,6 +1696,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/room-sharing.js"></script>
   <script src="js/room-export.js"></script>
   <script src="js/vr-system.js"></script>
+  <script src="js/vrm-animate.js"></script>  <!-- activate dormant VRM rig: drive vrm.update(delta) springbones/blink from a room-gated loop (bd led/qyz) -->
   <script data-exp-src="js/alethia-torch.js"></script>
   <script data-exp-src="js/scape-library.js"></script>
   <script src="js/perf-suite.js"></script>
@@ -2091,8 +2092,6 @@ onmouseup="this.style.transform='scale(1.1)';"
 >SAVE</button>
 <!-- SN3 failover (plan 56): if this node is unreachable from the visitor's network, offer trusted mirror/onion ways in (host-allowlisted, no open redirect). -->
 <script src="/farmforge/lib/failover.js?v=1"></script>
-<script src="/farmforge/lib/identikey.js?v=1"></script>
-<script src="/farmforge/lib/avatar-passport.js?v=1"></script>
 <!-- PerfScope (bd 9zw): render telemetry + per-object cost + Dr XR bus producer. Auto-scans window.builderRenderer in-room; button is .scape-ui (gated off landing/dashboard). -->
 <script src="/farmforge/lib/perfscope.js?v=5"></script>
 <!-- SN1 reach beacon (plan 56): PII-free — reports only coarse timezone so we can SEE if a whole region/cohort goes dark (the VPN case). No IP, no PII. -->
