@@ -80,6 +80,52 @@
       sc.add(atmo);
     } catch (e) {}
 
+    // ── 🌌 THE REAL SKY — NASA Deep Star Maps 2020 (Gaia DR2) + the 9,096 naked-eye stars ──
+    // (rnd/STARSKY.md) J2000 equatorial dome + Yale BSC5P catalog points, both rotated −GMST so the
+    // sky stands TRUE against the Earth-fixed globe: Polaris over the pole, Orion where Orion is NOW.
+    var skyGroup = new T.Group(); skyGroup.name = 'real-sky'; sc.add(skyGroup);
+    try {
+      var JD = Date.now() / 86400000 + 2440587.5;
+      var gmst = (((280.46061837 + 360.98564736629 * (JD - 2451545.0)) % 360) + 360) % 360;
+      skyGroup.rotation.y = -gmst * Math.PI / 180;
+      // the dome: equirect star map on a z-mirrored sphere (SVS maps are drawn for the inside view)
+      new T.TextureLoader().load('/api/forge/field/starsky.jpg', function (st) {
+        try {
+          var domeGeo = new T.SphereGeometry(RR * 110, 64, 32); domeGeo.scale(1, 1, -1);
+          var dome = new T.Mesh(domeGeo, new T.MeshBasicMaterial({ map: st, side: T.FrontSide, depthWrite: false, fog: false }));
+          dome.renderOrder = -2; skyGroup.add(dome);
+        } catch (e) {}
+      }, undefined, function () {});
+      // the bright stars: real directions + blackbody colors + flux-scaled gaussian points
+      fetch('/vendor/stars/bsc5p.slim.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (cat) {
+        if (!cat || !cat.length) return;
+        var n = cat.length, RS = RR * 100;
+        var pos = new Float32Array(n * 3), col = new Float32Array(n * 3), szs = new Float32Array(n), als = new Float32Array(n);
+        for (var i = 0; i < n; i++) { var s = cat[i];
+          pos[i*3] = s[0] * RS; pos[i*3+1] = s[1] * RS; pos[i*3+2] = s[2] * RS;
+          col[i*3] = s[4]; col[i*3+1] = s[5]; col[i*3+2] = s[6];
+          szs[i] = Math.min(9, 1.6 + 1.5 * Math.log10(1 + s[3] * 90)); als[i] = Math.min(1, 0.35 + 0.5 * Math.log10(1 + s[3] * 200)); }
+        var g = new T.BufferGeometry();
+        g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aCol', new T.BufferAttribute(col, 3));
+        g.setAttribute('aSize', new T.BufferAttribute(szs, 1)); g.setAttribute('aAlpha', new T.BufferAttribute(als, 1));
+        skyGroup.add(new T.Points(g, new T.ShaderMaterial({
+          transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+          vertexShader: 'attribute vec3 aCol; attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA;\n'
+            + 'void main(){ vC=aCol; vA=aAlpha; gl_PointSize=aSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+          fragmentShader: 'varying vec3 vC; varying float vA;\n'
+            + 'void main(){ vec2 d=gl_PointCoord-0.5; float g=exp(-dot(d,d)*14.0); if(g<0.02) discard; gl_FragColor=vec4(vC, vA*g); }'
+        })));
+      }).catch(function () {});
+      // credit (Gaia DR2 terms)
+      var at = document.getElementById('stats');
+      if (at && at.parentNode && !document.getElementById('fd-skycredit')) {
+        var cr = document.createElement('div'); cr.id = 'fd-skycredit';
+        cr.style.cssText = 'position:fixed;bottom:2px;right:8px;z-index:5;color:#22333d;font-size:8.5px;pointer-events:none';
+        cr.textContent = 'star map: NASA/GSFC SVS · Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P';
+        document.body.appendChild(cr);
+      }
+    } catch (e) {}
+
     // ── THE 108-MILE GATE — golden ring above the North Pole ──
     var gateR = RR * (1 + GATE_ALT_KM / 6371);
     var gate = new T.Mesh(new T.TorusGeometry(RR * 0.16, RR * 0.008, 10, 64),

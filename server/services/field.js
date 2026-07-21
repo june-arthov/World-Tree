@@ -41,6 +41,37 @@ module.exports = function (app) {
     } catch (e) { res.status(502).json({ error: 'earth skin unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // 🌌 THE REAL SKY — NASA SVS "Deep Star Maps 2020" (1.7B Gaia DR2 stars + Hipparcos/Tycho,
+  // J2000 equatorial equirect, true-HDR EXR) tone-mapped once to a web JPEG and cached forever
+  // (static archive — never re-fetch on a timer). Credit (required by Gaia DR2 terms, shown
+  // client-side): NASA/GSFC SVS · Gaia DR2: ESA/Gaia/DPAC.
+  const STARSKY = path.join(__dirname, '..', 'field-starsky.jpg');
+  let _skyBuilding = false;
+  app.get('/api/forge/field/starsky.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(STARSKY) || fs.statSync(STARSKY).size < 100000) {
+        if (_skyBuilding) return res.status(503).json({ error: 'star map is being fetched — retry shortly' });
+        _skyBuilding = true;
+        try {
+          const url = 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_4k.exr';
+          const r = await fetch(url);
+          if (!r.ok) throw new Error('svs ' + r.status);
+          const exr = STARSKY + '.exr.tmp';
+          fs.writeFileSync(exr, Buffer.from(await r.arrayBuffer()));
+          // linear half-float EXR → sRGB JPEG (the EXR decoder applies the transfer curve)
+          await new Promise((resolve, reject) => {
+            require('child_process').execFile('ffmpeg', ['-y', '-loglevel', 'error', '-apply_trc', 'iec61966_2_1',
+              '-i', exr, '-frames:v', '1', '-q:v', '3', STARSKY],
+              { timeout: 120000 }, (err) => err ? reject(err) : resolve());
+          });
+          try { fs.unlinkSync(exr); } catch (_) {}
+        } finally { _skyBuilding = false; }
+      }
+      res.set('Cache-Control', 'public, max-age=604800');
+      res.type('image/jpeg').send(fs.readFileSync(STARSKY));
+    } catch (e) { res.status(502).json({ error: 'star sky unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // the Earth's night face — VIIRS city lights, for the dark-side emissive (day/night terminator)
   app.get('/api/forge/field/earth-night.jpg', async (req, res) => {
     try {
