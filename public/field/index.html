@@ -393,7 +393,10 @@ try {
     getCamera: ()=>cam,
     getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{};
       for(const id in rigs){ const r=rigs[id]; if(r&&r.tp) out.push({id:id, name:__names[id]||'voyager', x:r.tp.x, y:r.tp.y, z:r.tp.z}); } }catch(e){} return out; },
-    onRally: (peer)=>{ try{ window.__glide={x:peer.x,y:peer.y,z:peer.z,name:peer.name}; ctl.target.set(peer.x, peer.y, peer.z); document.getElementById('stats').innerHTML='<b>🧭 warping to '+(peer.name||'voyager')+'…</b>'; }catch(e){} },
+    onRally: (peer)=>{ try{
+      if(window.__follow && window.__follow.id===peer.id){ window.__follow=null; document.getElementById('stats').innerHTML='<b>🧭 follow off</b>'; return; }   // click again → unfollow
+      if(window.__arrivedAt===peer.id){ window.__follow={id:peer.id, name:peer.name}; document.getElementById('stats').innerHTML='<b>🛳 following '+(peer.name||'voyager')+' — click their beacon again to stop</b>'; return; }   // click after arrival → FOLLOW
+      window.__glide={x:peer.x,y:peer.y,z:peer.z,name:peer.name,id:peer.id}; ctl.target.set(peer.x, peer.y, peer.z); document.getElementById('stats').innerHTML='<b>🧭 warping to '+(peer.name||'voyager')+'… (click again on arrival to follow)</b>'; }catch(e){} },
     unitsPerKm: 100/6371
   });
   const rosterHUD=(n)=>{ let el=document.getElementById('fld-souls'); if(!el){ el=document.createElement('div'); el.id='fld-souls'; el.style.cssText='position:fixed;top:44px;left:16px;z-index:6;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el);} el.textContent='🧭 '+n+' voyager'+(n===1?'':'s')+' in the field'; };
@@ -433,8 +436,16 @@ function flight(dt){
   // warp glide toward a rally target (eases, disengages at 12u)
   if(window.__glide){ const g=window.__glide, gp=new THREE.Vector3(g.x,g.y,g.z);
     const to=gp.clone().sub(cam.position), d=to.length();
-    if(d<130){ window.__glide=null; try{ document.getElementById('stats').innerHTML='<b>🧭 arrived — '+(g.name||'voyager')+' is here</b>'; }catch(_){}}   // >ctl.minDistance (105) — OrbitControls clamps closer approach
+    if(d<130){ window.__arrivedAt=g.id||null; window.__glide=null; try{ document.getElementById('stats').innerHTML='<b>🧭 arrived — '+(g.name||'voyager')+' is here (click their beacon to FOLLOW)</b>'; }catch(_){}}   // >ctl.minDistance (105)
     else { const step=Math.min(d-120, Math.max(80, d*3.2)*dt); cam.position.addScaledVector(to.normalize(), step); ctl.target.copy(gp); return; } }
+  // 🛳 FOLLOW — ride with a crewmate: continuously track their live rig, holding formation distance.
+  if(window.__follow&&(__keys['w']||__keys['a']||__keys['s']||__keys['d'])){ window.__follow=null; try{ document.getElementById('stats').innerHTML='<b>🧭 follow broken — you have the stick</b>'; }catch(_){} }   // any thrust = take back control
+  if(window.__follow){ try{
+    const fr=__pres&&__pres.rigs?__pres.rigs()[window.__follow.id]:null;
+    if(!fr||!fr.tp){ window.__follow=null; }
+    else { const gp2=fr.tp, to2=gp2.clone().sub(cam.position), d2=to2.length();
+      if(d2>160){ const step=Math.min(d2-140, Math.max(80, d2*3.0)*dt); cam.position.addScaledVector(to2.normalize(), step); }
+      ctl.target.copy(gp2); return; } }catch(e){} }
   if(!__fly) return;
   cam.getWorldDirection(_fv); _fr.crossVectors(_fv,_fu).normalize();
   const move=new THREE.Vector3();
