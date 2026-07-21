@@ -54,6 +54,13 @@
     // 🌌 pulse-drive — space streaks + whoosh when flying fast (Tier-1 space-game upgrade)
     try { if (window.FieldWarp) FieldWarp.mount(T, { getCamera: function () { return window.__dfCam || camera; } }); } catch (e) {}
 
+    // ∞ sky — camera-locked self-lit NASA dome + sun-direction HDRI (PMREM IBL from window.__sunDir,
+    // the same astronomical az/alt vector that drives the DirectionalLight + Sun disc)
+    try { if (window.FieldSkyEnv && window.__ren) FieldSkyEnv.mount(T, { renderer: window.__ren, scene: sc,
+      getCamera: function () { return window.__dfCam || camera; },
+      getSunDir: function () { return window.__sunDir; },
+      getDomes: function () { return window.__skyDomes || []; } }); } catch (e) {}
+
     // shared peer list (was duplicated across the beacons + roster mounts)
     function getPeers() { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; }
     function gaze(peer) { try { target.look.set(peer.x, peer.y, peer.z); } catch (e) {} }

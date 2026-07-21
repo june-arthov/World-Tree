@@ -94,6 +94,7 @@
           var domeGeo = new T.SphereGeometry(RR * 110, 64, 32); domeGeo.scale(1, 1, -1);
           var dome = new T.Mesh(domeGeo, new T.MeshBasicMaterial({ map: st, side: T.FrontSide, depthWrite: false, fog: false }));
           dome.renderOrder = -2; skyGroup.add(dome);
+          (window.__skyDomes = window.__skyDomes || []).push(dome);   // → field-sky-env: camera-lock + self-lit
         } catch (e) {}
       }, undefined, function () {});
       // the bright stars: real directions + blackbody colors + flux-scaled gaussian points
@@ -123,6 +124,7 @@
         if (!conMesh) {
           conMesh = new T.Mesh(new T.SphereGeometry(RR * 109.5, 64, 32), new T.MeshBasicMaterial({ transparent: true, side: T.FrontSide, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.5, fog: false }));
           conMesh.geometry.scale(1, 1, -1); conMesh.renderOrder = -8; conMesh.frustumCulled = false; conMesh.visible = false; skyGroup.add(conMesh);
+          (window.__skyDomes = window.__skyDomes || []).push(conMesh);   // → field-sky-env lock too
         }
         if (!conLoaded) { conLoaded = true; new T.TextureLoader().load('/api/forge/field/constellations.jpg', function (ct) { try { if (ct.colorSpace !== undefined) ct.colorSpace = T.SRGBColorSpace; conMesh.material.map = ct; conMesh.material.needsUpdate = true; } catch (e) {} }, undefined, function () {}); }
         conMesh.visible = !conMesh.visible;

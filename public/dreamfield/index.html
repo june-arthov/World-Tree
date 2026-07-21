@@ -188,6 +188,7 @@ const sunDir=skyDir(sun.azimuth,sun.altitude);
 const sunLight=new THREE.DirectionalLight(0xffffff, sun.altitude>0?2.4:0.05);
 const st=sun.colorTemp/1000; sunLight.color.setRGB(1, st<=6.6?Math.min(1,0.39+0.095*(st-2)):0.83, st<=6.6?Math.max(0,0.15+0.13*(st-2)):0.95);
 sunLight.position.copy(baliPos.clone().add(sunDir.clone().multiplyScalar(R*40))); scene.add(sunLight);
+window.__sunDir=sunDir;   // → field-sky-env: the HDRI sun lobe rides the SAME astronomical direction
 scene.add(new THREE.AmbientLight(0x30425a, sun.altitude>0?0.5:0.12));
 // ☀️ THE SUN — true direction, TRUE ANGULAR SIZE. Real scale is vast: 1 AU = 149.6M km = 23,481
 // Earth-radii (R·23481 ≈ 2.35M units) — 390× the Moon's distance — and the Sun's radius is 109× Earth's
@@ -351,6 +352,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/firstrun.js?v=1"></script>      <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
 <script src="/farmforge/lib/field-invite.js?v=1"></script>  <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
 <script src="/farmforge/lib/field-warp.js?v=1"></script>    <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast (rnd/SPACE-GAME-UPGRADES.md) -->
-<script src="/dreamfield/field-crew.js?v=8"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/farmforge/lib/field-sky-env.js?v=1"></script> <!-- ∞ self-lit NASA star sphere (camera-locked) + sun-direction HDRI (PMREM IBL) -->
+<script src="/dreamfield/field-crew.js?v=9"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 </body></html>

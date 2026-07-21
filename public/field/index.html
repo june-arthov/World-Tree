@@ -31,6 +31,7 @@
 <script src="/farmforge/lib/firstrun.js?v=1"></script>         <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
 <script src="/farmforge/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
 <script src="/farmforge/lib/field-warp.js?v=1"></script>       <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast -->
+<script src="/farmforge/lib/field-sky-env.js?v=1"></script>    <!-- ∞ self-lit NASA star sphere (camera-locked, tonemap-exempt) + sun-direction HDRI (PMREM IBL) -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -153,13 +154,15 @@ new THREE.TextureLoader().load('/api/forge/field/starsky.jpg', st=>{
   const dg = new THREE.SphereGeometry(R*80, 64, 32); dg.scale(1,1,-1);   // z-mirror: SVS maps are drawn for the inside view
   const dome = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ map:st, side:THREE.FrontSide, depthWrite:false, fog:false }));
   dome.renderOrder = -2; skyGroup.add(dome); note('sky','NASA SVS ✓');
+  (window.__skyDomes=window.__skyDomes||[]).push(dome);   // → field-sky-env: camera-lock + self-lit
 }, undefined, ()=>{});
 // ✧ constellation figures — additive IAU line overlay on the dome, toggled (default off), lazy-loaded
 let conMesh=null, conLoaded=false;
 function toggleConstellations(){
   if(!conMesh){ const cg=new THREE.SphereGeometry(R*79, 64, 32); cg.scale(1,1,-1);
     conMesh=new THREE.Mesh(cg, new THREE.MeshBasicMaterial({transparent:true, side:THREE.FrontSide, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.55, fog:false}));
-    conMesh.renderOrder=-1; conMesh.visible=false; skyGroup.add(conMesh); }
+    conMesh.renderOrder=-1; conMesh.visible=false; skyGroup.add(conMesh);
+    (window.__skyDomes=window.__skyDomes||[]).push(conMesh); }   // → field-sky-env lock too
   if(!conLoaded){ conLoaded=true; new THREE.TextureLoader().load('/api/forge/field/constellations.jpg', ct=>{ ct.colorSpace=THREE.SRGBColorSpace; conMesh.material.map=ct; conMesh.material.needsUpdate=true; }, undefined, ()=>{}); }
   conMesh.visible=!conMesh.visible;
   const b=document.getElementById('fld-const'); if(b){ b.style.borderColor=conMesh.visible?'#ffd77e':'#58e6ff44'; b.dataset.on=conMesh.visible?'1':'0'; }
@@ -384,7 +387,11 @@ try {
   __pres = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene, getCamera:()=>cam, renderer:ren,
     send:(o)=>{ try{ if(pws.readyState===1) pws.send(JSON.stringify(o)); }catch(e){} } }) : null;
   window.__pres=__pres;   // expose the presence layer (debugging + future locomotion/voice libs hook it)
-  window.__field={ get cam(){return cam;}, get ctl(){return ctl;}, R:R };   // debug/tooling handle (headless verify + future libs)
+  window.__field={ get cam(){return cam;}, get ctl(){return ctl;}, get scene(){return scene;}, R:R };   // debug/tooling handle (headless verify + future libs)
+  // ∞ sky: camera-locked self-lit NASA dome (stars at infinity, tonemap-exempt) + sun-direction HDRI
+  // (PMREM environment whose bright lobe sits on sunDirC — Earth's PBR catches light from the REAL sun side)
+  try { if (window.FieldSkyEnv) FieldSkyEnv.mount(THREE, { renderer:ren, scene, getCamera:()=>cam,
+    getSunDir:()=>sunDirC, getDomes:()=>window.__skyDomes||[] }); } catch(e){}
   // 🧭 cosmic beacons (bridge P2): every voyager findable — on-screen marker w/ name+distance,
   // off-screen edge chevron; click = RALLY (swing the view to them). Reads presence rigs, no new net.
   // 🎙 spatial voice (bridge P3) — the shared voice.js contract over the same guest ws. COSMIC COMMS:
