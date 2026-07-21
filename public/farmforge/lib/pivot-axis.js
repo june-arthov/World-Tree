@@ -114,6 +114,52 @@
   }
   function reattach(o) { var f = F(); if (f && f.select) try { f.select(o); } catch (e) {} }
 
+  // ── Center System (bd bleevr) — WORLD-space recenter of the selected object onto the grid.
+  // localBox()/align() work in OBJECT-local space and move the PIVOT; this instead moves the object so
+  // its GEOMETRY sits at the scene center. Uses per-mesh world centers so one stray far-flung part (e.g.
+  // a mesh with an unapplied Blender transform) can't drag the whole model off — the median ignores it.
+  function meshWorldData(obj) {
+    var centers = [], wmin = V3(Infinity, Infinity, Infinity), wmax = V3(-Infinity, -Infinity, -Infinity), any = false;
+    try { obj.updateWorldMatrix(true, true); } catch (e) {}
+    obj.traverse(function (m) {
+      if (!m.isMesh || !m.geometry) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      var b = m.geometry.boundingBox; if (!b) return;
+      var cmin = V3(Infinity, Infinity, Infinity), cmax = V3(-Infinity, -Infinity, -Infinity);
+      for (var i = 0; i < 8; i++) {
+        var c = V3((i & 1) ? b.max.x : b.min.x, (i & 2) ? b.max.y : b.min.y, (i & 4) ? b.max.z : b.min.z); c.applyMatrix4(m.matrixWorld);
+        any = true;
+        wmin.x = Math.min(wmin.x, c.x); wmin.y = Math.min(wmin.y, c.y); wmin.z = Math.min(wmin.z, c.z);
+        wmax.x = Math.max(wmax.x, c.x); wmax.y = Math.max(wmax.y, c.y); wmax.z = Math.max(wmax.z, c.z);
+        cmin.x = Math.min(cmin.x, c.x); cmin.y = Math.min(cmin.y, c.y); cmin.z = Math.min(cmin.z, c.z);
+        cmax.x = Math.max(cmax.x, c.x); cmax.y = Math.max(cmax.y, c.y); cmax.z = Math.max(cmax.z, c.z);
+      }
+      centers.push(V3((cmin.x + cmax.x) / 2, (cmin.y + cmax.y) / 2, (cmin.z + cmax.z) / 2));
+    });
+    if (!any) { var z = V3(0, 0, 0); return { centers: [], min: z, max: z.clone(), bboxCenter: z.clone(), minY: 0 }; }
+    return { centers: centers, min: wmin, max: wmax, bboxCenter: V3((wmin.x + wmax.x) / 2, (wmin.y + wmax.y) / 2, (wmin.z + wmax.z) / 2), minY: wmin.y };
+  }
+  function median(a) { if (!a.length) return 0; var s = a.slice().sort(function (x, y) { return x - y; }); var m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function robustCenterXZ(d) { if (d.centers.length >= 3) return { x: median(d.centers.map(function (c) { return c.x; })), z: median(d.centers.map(function (c) { return c.z; })) }; return { x: d.bboxCenter.x, z: d.bboxCenter.z }; }
+  function offsetFromOrigin(obj) { var d = meshWorldData(obj); return Math.hypot(d.bboxCenter.x, d.bboxCenter.z); }
+  function centerToGrid(robust) {
+    var o = sel(); if (!o) { toast('select an object first'); return; }
+    var d = meshWorldData(o); if (!d.centers.length) { toast('nothing to center'); return; }
+    var cx, cz; if (robust) { var r = robustCenterXZ(d); cx = r.x; cz = r.z; } else { cx = d.bboxCenter.x; cz = d.bboxCenter.z; }
+    // editRoot sits at world origin (identity), so a world delta applies directly to o.position:
+    // X/Z centered on origin, bottom dropped to the grid (y=0).
+    if (isFinite(cx)) { try { o.position.x -= cx; o.position.z -= cz; o.position.y -= d.minY; o.updateMatrixWorld && o.updateMatrixWorld(true); } catch (e) {} }
+    reattach(o); refreshOffset();
+    toast('⊕ centered on grid' + (robust ? ' (outlier-safe)' : ''));
+  }
+  function refreshOffset() {
+    var el = document.getElementById('pa-offset'); if (!el) return;
+    var o = sel(); if (!o) { el.textContent = 'select an object to check its offset'; el.style.color = '#6e7681'; return; }
+    var off = offsetFromOrigin(o);
+    el.textContent = 'offset from center: ' + off.toFixed(1) + 'u' + (off < 0.5 ? ' ✓ centered' : '');
+    el.style.color = off < 0.5 ? '#3fb950' : (off < 10 ? '#d7dde6' : '#f5b301');
+  }
+
   // lock: re-origin the object so its pivot sits at the dragged tempPivot (world) point
   function lockPivot() {
     var o = sel(); if (!o) { toast('select an object first'); return; }
@@ -179,7 +225,7 @@
   }
 
   // ── UI: collapsible panel + top-bar toggle by the edit modes ──
-  function openPanel(on) { var b = document.getElementById('pa-body'), h = document.getElementById('pa-head'); if (!b) return; var open = (on == null) ? (b.style.display === 'none') : !!on; b.style.display = open ? '' : 'none'; if (h) h.textContent = (open ? '▾' : '▸') + ' 🎯 Pivot'; }
+  function openPanel(on) { var b = document.getElementById('pa-body'), h = document.getElementById('pa-head'); if (!b) return; var open = (on == null) ? (b.style.display === 'none') : !!on; b.style.display = open ? '' : 'none'; if (h) h.textContent = (open ? '▾' : '▸') + ' 🎯 Pivot'; if (open) try { refreshOffset(); } catch (e) {} }
   function injectCSS() {
     if (document.getElementById('pa-css')) return; var s = document.createElement('style'); s.id = 'pa-css';
     s.textContent = '#pivot-axis{position:fixed;left:12px;top:120px;z-index:61;width:184px;background:#12171fF2;border:1px solid #2b3444;border-radius:10px;padding:8px;font:12px system-ui;color:#d7dde6;box-shadow:0 8px 26px #0009}'
@@ -212,6 +258,12 @@
       + '<div class="g"><button data-a="mass">Center (Mass)</button><button data-a="bottom">Bottom</button>'
       + '<button data-a="top">Top</button><button data-a="center">BBox Center</button>'
       + '<button class="full" data-a="worldorigin">Move to World Origin</button></div>'
+      + '<div style="margin-top:8px;border-top:1px solid #232c39;padding-top:6px">'
+      + '<div style="font-size:10px;color:#6e7681;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">Center on grid</div>'
+      + '<div id="pa-offset" style="font-size:10px;color:#6e7681;margin-bottom:5px">select an object to check its offset</div>'
+      + '<div class="g"><button data-a="gridrobust" title="Center X/Z on origin + drop to the grid; ignores stray far-flung parts (median of parts)">⊕ Grid (safe)</button>'
+      + '<button data-a="gridall" title="Center including every part — outliers count">⊕ Grid (all)</button></div>'
+      + '</div>'
       + '<div style="margin-top:6px;font-size:10px;color:#6e7681">🎯 in the top bar toggles grab-mode. Object never slides. Gold-gizmo drag = P2.</div>'
       + '</div>';
     document.body.appendChild(el);
@@ -219,9 +271,14 @@
     el.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
       if (b.id === 'pa-lock') { lockPivot(); return; }
-      var a = b.getAttribute('data-a'); if (a === 'worldorigin') worldOrigin(); else if (a) align(a);
+      var a = b.getAttribute('data-a');
+      if (a === 'worldorigin') worldOrigin();
+      else if (a === 'gridrobust') centerToGrid(true);
+      else if (a === 'gridall') centerToGrid(false);
+      else if (a) align(a);
     });
     var api = { align: align, worldOrigin: worldOrigin, setPivot: setPivot, centerOfMass: centerOfMass, localBox: localBox,
+      centerToGrid: centerToGrid, offsetFromOrigin: offsetFromOrigin,
       togglePivotMode: togglePivotMode, lockPivot: lockPivot, openPanel: openPanel,
       teardown: function () { try { el.remove(); if (vizEls) vizEls.wrap.remove(); if (vizTimer) clearInterval(vizTimer); var tb = document.getElementById('pa-topbtn'); if (tb) tb.remove(); } catch (e) {} root.__pivotAxis = null; } };
     root.__pivotAxis = api;
