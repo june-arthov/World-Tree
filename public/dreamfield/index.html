@@ -30,6 +30,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
 <script src="/farmforge/lib/celestial.js?v=1"></script>
+<script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script>
 // ═══ CELESTIAL ENGINE (NOAA solar + truncated ELP-2000 lunar — Mark's research, made real) ═══
 function getSunData(date, lat, lon){
@@ -108,15 +109,28 @@ document.body.appendChild(ren.domElement);
 // >1) + its corona, bright stars, the aurora curtains, the golden gate, the dream souls. The lit Earth
 // stays crisp (its tone-mapped values sit below the threshold). Space-game doctrine: fixed exposure +
 // selective-by-threshold bloom. Guarded so a missing addon degrades to the plain renderer.
-let composer=null;
+let composer=null, _bloom=null;
 try {
   if (THREE.EffectComposer && THREE.UnrealBloomPass) {
     composer=new THREE.EffectComposer(ren);
     composer.addPass(new THREE.RenderPass(scene,cam));
-    const _bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.7, 0.55, 0.75);  // strength, radius, threshold
+    _bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.7, 0.55, 0.75);  // strength, radius, threshold
     composer.addPass(_bloom);
   }
 } catch(e){ composer=null; }
+
+// ⚙ CAPABILITIES auto-tune (dev-layer bridge P6, ported from /field/) — one detected GPU profile
+// so a weak/software device isn't crushed by the sky dome + 9k stars + volumetrics + bloom: low tier
+// drops the pixel ratio to 1 + kills bloom (composer falls back to plain render). window.__caps for libs.
+window.__caps = { tier:'mid', gpu:null, mem:navigator.deviceMemory||4, xr:false };
+if (window.GPUCheck) GPUCheck.probe().then(info=>{
+  const soft = info.webgl && info.webgl.software;
+  const tier = soft ? 'low' : (info.recommend==='webgpu' || (navigator.deviceMemory||4)>=8) ? 'high' : 'mid';
+  Object.assign(window.__caps, { gpu:info, tier });
+  if (tier==='low'){ ren.setPixelRatio(1); if(_bloom) _bloom.strength=0; window.__lowGfx=true; }   // honest degrade on software GPUs
+  try{ const el=document.getElementById('attrib'); if(el && GPUCheck.badge) el.textContent = GPUCheck.badge(info)+' · '+el.textContent; }catch(e){}
+}).catch(()=>{});
+if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ window.__caps.xr=ok; }).catch(()=>{});
 
 const R=100;                       // Earth radius in scene units
 const MOON_DIST=R*(384400/6371);   // true Earth-Moon distance, to scale (~6034 units)
