@@ -104,6 +104,20 @@ ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio
 ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.15;
 document.body.appendChild(ren.domElement);
 
+// ✨ HDR BLOOM (bloom-r128.js) — threshold bloom so only the true emissives glow: the Sun (emissive
+// >1) + its corona, bright stars, the aurora curtains, the golden gate, the dream souls. The lit Earth
+// stays crisp (its tone-mapped values sit below the threshold). Space-game doctrine: fixed exposure +
+// selective-by-threshold bloom. Guarded so a missing addon degrades to the plain renderer.
+let composer=null;
+try {
+  if (THREE.EffectComposer && THREE.UnrealBloomPass) {
+    composer=new THREE.EffectComposer(ren);
+    composer.addPass(new THREE.RenderPass(scene,cam));
+    const _bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.7, 0.55, 0.75);  // strength, radius, threshold
+    composer.addPass(_bloom);
+  }
+} catch(e){ composer=null; }
+
 const R=100;                       // Earth radius in scene units
 const MOON_DIST=R*(384400/6371);   // true Earth-Moon distance, to scale (~6034 units)
 const MOON_R=R*(1737/6371);        // true Moon radius, to scale
@@ -283,10 +297,10 @@ function loop(){requestAnimationFrame(loop);
   }
   cam.position.lerp(target.pos,0.06);
   cam.lookAt(target.look);
-  ren.render(scene,cam);
+  if(composer) composer.render(); else ren.render(scene,cam);
 }
 loop();
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
 </script>
 <script src="/farmforge/lib/aicollab.js?v=2"></script>
 <script src="/dreamfield/field-dreams.js?v=3"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
