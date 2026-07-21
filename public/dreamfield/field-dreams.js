@@ -126,7 +126,7 @@
         }
         if (!conLoaded) { conLoaded = true; new T.TextureLoader().load('/api/forge/field/constellations.jpg', function (ct) { try { if (ct.colorSpace !== undefined) ct.colorSpace = T.SRGBColorSpace; conMesh.material.map = ct; conMesh.material.needsUpdate = true; } catch (e) {} }, undefined, function () {}); }
         conMesh.visible = !conMesh.visible;
-        var b = document.getElementById('fd-const'); if (b) b.style.borderColor = conMesh.visible ? '#ffd77e' : '#2b3444';
+        var b = document.getElementById('fd-const'); if (b) { b.style.borderColor = conMesh.visible ? '#ffd77e' : '#2b3444'; b.dataset.on = conMesh.visible ? '1' : '0'; }
       }
       try {
         var cb = document.createElement('button'); cb.id = 'fd-const'; cb.textContent = '✧'; cb.title = 'Constellation figures (IAU)';

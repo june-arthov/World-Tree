@@ -30,14 +30,10 @@
 
     // ── on-screen thrust pad (touch + click), bottom-right, glassy ──
     var pad = document.createElement('div'); pad.id = 'ff-pad'; pad.className = 'scape-ui';
-    pad.style.cssText = 'position:fixed;right:14px;bottom:64px;z-index:41;display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:5px;user-select:none;touch-action:none';
-    var BUT = [ ['','up','⤒'], ['left','fwd','▲'], ['','down','⤓'], ['','','• '], ['back','','▼'], ['','right','▶'] ];
-    // layout: row1: up / fwd / down ; row2: left / back / right  (compact 3x2 mapped into 3x3-ish)
+    pad.style.cssText = 'position:fixed;right:14px;bottom:64px;z-index:41;display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,40px);gap:5px;user-select:none;touch-action:none';
+    // row1: strafe-left / forward / up ; row2: back / down / strafe-right
     var cells = [ {k:'left',t:'◀'}, {k:'fwd',t:'▲'}, {k:'up',t:'⤒'},
                   {k:'back',t:'▼'}, {k:'down',t:'⤓'}, {k:'right',t:'▶'} ];
-    pad.innerHTML = '';
-    // simpler robust layout: 2 rows x 3
-    pad.style.gridTemplateRows = 'repeat(2,40px)';
     cells.forEach(function (c) {
       var b = document.createElement('div'); b.textContent = c.t; b.setAttribute('data-k', c.k);
       b.style.cssText = 'width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(103,232,255,.35);border-radius:10px;background:linear-gradient(180deg,rgba(103,232,255,.12),rgba(6,16,26,.55));color:#cfefff;font-size:15px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
@@ -48,16 +44,19 @@
     });
     document.body.appendChild(pad);
 
+    // named handlers so dispose() can remove them (no listener leak on re-mount)
+    var onKeyDn = function (e) { keys[e.key.toLowerCase()] = 1; };
+    var onKeyUp = function (e) { keys[e.key.toLowerCase()] = 0; };
+    var onGpOn = function (e) { gpConnected = true; showGP((e.gamepad && e.gamepad.id) || 'controller'); };
+    var onGpOff = function () { gpConnected = false; if (gpIndicator) gpIndicator.style.display = 'none'; };
+
     // ── keyboard (optional) ──
-    if (opts.keys !== false) {
-      window.addEventListener('keydown', function (e) { keys[e.key.toLowerCase()] = 1; });
-      window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = 0; });
-    }
+    if (opts.keys !== false) { window.addEventListener('keydown', onKeyDn); window.addEventListener('keyup', onKeyUp); }
 
     // ── gamepad auto-detect ──
     var gpIndicator = null, gpConnected = false;
-    window.addEventListener('gamepadconnected', function (e) { gpConnected = true; showGP((e.gamepad && e.gamepad.id) || 'controller'); });
-    window.addEventListener('gamepaddisconnected', function () { gpConnected = false; if (gpIndicator) gpIndicator.style.display = 'none'; });
+    window.addEventListener('gamepadconnected', onGpOn);
+    window.addEventListener('gamepaddisconnected', onGpOff);
     function showGP(id) {
       if (!gpIndicator) { gpIndicator = document.createElement('div'); gpIndicator.className = 'scape-ui';
         gpIndicator.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:41;font:10px ui-monospace,monospace;color:#67e8ff;background:rgba(6,16,26,.6);border:1px solid rgba(103,232,255,.35);border-radius:8px;padding:5px 9px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
@@ -78,10 +77,11 @@
     }
 
     // ── VR button (optional) ──
+    var xrHost = null;
     if (opts.renderer && window.XRMode) {
       try {
         var xrm = XRMode.mount({ renderer: opts.renderer, scene: opts.scene, camera: getCam, toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🥽 ' + m + '</b>'; } catch (e) {} } });
-        var host = document.createElement('div'); host.id = 'ff-xr'; host.className = 'scape-ui';
+        var host = document.createElement('div'); host.id = 'ff-xr'; host.className = 'scape-ui'; xrHost = host;
         host.style.cssText = 'position:fixed;right:14px;bottom:212px;z-index:41;display:flex;gap:6px';
         document.body.appendChild(host);
         if (xrm.buttons) xrm.buttons(host);
@@ -91,7 +91,7 @@
 
     // ── per-frame: gather inputs → camera-relative, scale-adaptive world delta → thrust() ──
     var raf = 0, _lt = (root.performance && performance.now) ? performance.now() : Date.now();
-    var _f = new THREE.Vector3(), _r = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _mv = new THREE.Vector3(), _out = new THREE.Vector3();
+    var _f = new THREE.Vector3(), _r = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _out = new THREE.Vector3();
     function frame() {
       raf = requestAnimationFrame(frame);
       var cam = getCam(); if (!cam) return;
@@ -125,7 +125,11 @@
     // pick up an already-connected pad
     try { var g0 = navigator.getGamepads && navigator.getGamepads(); if (g0) for (var i = 0; i < g0.length; i++) if (g0[i]) { showGP(g0[i].id); break; } } catch (e) {}
 
-    var api = { dispose: function () { try { cancelAnimationFrame(raf); pad.remove(); if (gpIndicator) gpIndicator.remove(); } catch (e) {} } };
+    var api = { dispose: function () { try {
+      cancelAnimationFrame(raf); pad.remove(); if (gpIndicator) gpIndicator.remove(); if (xrHost) xrHost.remove();
+      window.removeEventListener('keydown', onKeyDn); window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('gamepadconnected', onGpOn); window.removeEventListener('gamepaddisconnected', onGpOff);
+    } catch (e) {} } };
     root.__fieldFlight = api; return api;
   }
 

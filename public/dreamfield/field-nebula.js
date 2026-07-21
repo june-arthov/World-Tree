@@ -42,7 +42,7 @@
     if (opts.gmstRad != null) mesh.rotation.y = opts.gmstRad;   // track the real sky like the dome
     sc.add(mesh);
     var clk = new THREE.Clock();
-    var raf = (function loop() { var id = requestAnimationFrame(loop); mesh.material.uniforms.uTime.value = clk.getElapsedTime(); mesh._raf = id; return id; })();
+    (function loop() { var id = requestAnimationFrame(loop); mesh.material.uniforms.uTime.value = clk.getElapsedTime(); mesh._raf = id; return id; })();  // rAF stored on mesh._raf
     var api = { mesh: mesh, dispose: function () { try { cancelAnimationFrame(mesh._raf); sc.remove(mesh); } catch (e) {} } };
     root.__fieldNebula = api; return api;
   }

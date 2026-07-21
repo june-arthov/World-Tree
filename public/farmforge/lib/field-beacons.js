@@ -30,6 +30,7 @@
     layer.style.cssText = 'position:fixed;inset:0;z-index:7;pointer-events:none;overflow:hidden';
     document.body.appendChild(layer);
     var els = {};   // id -> element
+    var _inv = new THREE.Matrix4(), _cs = new THREE.Vector3(), _ndc = new THREE.Vector3();   // per-frame scratch (no rAF allocs)
 
     function fmtDist(u) { var km = u / unitsPerKm; return km >= 1e6 ? (km / 1e6).toFixed(2) + 'M km' : km >= 1000 ? (km / 1000).toFixed(0) + 'k km' : km.toFixed(0) + ' km'; }
 
@@ -49,16 +50,17 @@
       var cam = getCam(); if (!cam) return;
       var W = innerWidth, H = innerHeight, cx = W / 2, cy = H / 2, margin = 34;
       cam.updateMatrixWorld();
-      var inv = cam.matrixWorldInverse || new THREE.Matrix4().copy(cam.matrixWorld).invert();
+      _inv.copy(cam.matrixWorld).invert();   // compute fresh — matrixWorldInverse is only refreshed by the renderer, not our rAF
+      var inv = _inv;
       var peers = getPeers() || [];
       for (var k in els) els[k]._seen = false;
       for (var i = 0; i < peers.length; i++) {
         var pr = peers[i]; if (!pr || pr.x == null) continue;
-        var wp = new THREE.Vector3(pr.x, pr.y, pr.z);
-        var cs = wp.clone().applyMatrix4(inv);              // camera space (camera looks down -z)
-        var behind = cs.z >= -0.001;
-        var ndc = wp.clone().project(cam);
-        var dist = cs.length();
+        _cs.set(pr.x, pr.y, pr.z).applyMatrix4(inv);        // camera space (camera looks down -z) — scratch, no per-frame alloc
+        var behind = _cs.z >= -0.001;
+        var dist = _cs.length();
+        _ndc.set(pr.x, pr.y, pr.z).project(cam);
+        var ndc = _ndc;
         var e = elFor(pr);
         var onScreen = !behind && Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1;
         if (onScreen) {

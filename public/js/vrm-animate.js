@@ -38,11 +38,10 @@
   }
 
   // Auto-blink via the 0.6.x blendShapeProxy (best-effort — silently skipped if the API differs).
-  function applyBlink(vrm, dt) {
+  function applyBlink(vrm) {
     try {
       var proxy = vrm.blendShapeProxy;
       if (!proxy || typeof proxy.setValue !== 'function') return;
-      blinkT += dt;
       var name = (window.THREE_VRM && window.THREE_VRM.VRMSchema && window.THREE_VRM.VRMSchema.BlendShapePresetName && window.THREE_VRM.VRMSchema.BlendShapePresetName.Blink) || 'blink';
       var phase = blinkT % BLINK_EVERY;
       var v = 0;
@@ -62,10 +61,11 @@
     if (dt > 0.25) dt = 0.25;                                     // clamp after a tab-away so springbones don't explode
     var now = (window.performance && performance.now) ? performance.now() : 0;
     if (now - lastScan > SCAN_MS) { vrms = scan(scene); lastScan = now; }
+    blinkT += dt;   // advance the shared blink clock ONCE per frame (was per-vrm ÷count → cadence slowed with more avatars)
     for (var i = 0; i < vrms.length; i++) {
       var v = vrms[i];
       if (!v) continue;
-      applyBlink(v, dt / (vrms.length || 1));
+      applyBlink(v);
       try { v.update(dt); } catch (e) { /* drop this VRM for the frame */ }
     }
   }

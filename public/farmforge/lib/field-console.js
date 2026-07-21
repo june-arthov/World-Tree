@@ -60,7 +60,7 @@
         if (c.type === 'slider') html += '<div class="row"><label>' + esc(c.label) + '</label><input type="range" data-id="' + c.id + '" min="' + c.min + '" max="' + c.max + '" step="' + (c.step || 1) + '"><span class="val" id="v_' + c.id + '"></span></div>';
         else if (c.type === 'toggle') html += '<div class="row"><label>' + esc(c.label) + '</label><div class="sw" data-id="' + c.id + '"></div></div>';
         else if (c.type === 'select') html += '<div class="row"><label>' + esc(c.label) + '</label><select data-id="' + c.id + '">' + (c.options || []).map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.label) + '</option>'; }).join('') + '</select></div>';
-        else if (c.type === 'text') html += '<div class="row"><label>' + esc(c.label) + '</label><input type="text" data-id="' + c.id + '" placeholder="' + esc(c.placeholder || '') + '"></div>';
+        else if (c.type === 'text') html += '<div class="row"><label>' + esc(c.label) + '</label><input type="text" data-id="' + c.id + '"' + (c.maxlen ? ' maxlength="' + (c.maxlen | 0) + '"' : '') + ' placeholder="' + esc(c.placeholder || '') + '"></div>';
         else if (c.type === 'button') html += '<button class="btn" data-id="' + c.id + '">' + esc(c.label) + '</button>';
       });
     });

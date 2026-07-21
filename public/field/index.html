@@ -159,7 +159,7 @@ function toggleConstellations(){
     conMesh.renderOrder=-1; conMesh.visible=false; skyGroup.add(conMesh); }
   if(!conLoaded){ conLoaded=true; new THREE.TextureLoader().load('/api/forge/field/constellations.jpg', ct=>{ ct.colorSpace=THREE.SRGBColorSpace; conMesh.material.map=ct; conMesh.material.needsUpdate=true; }, undefined, ()=>{}); }
   conMesh.visible=!conMesh.visible;
-  const b=document.getElementById('fld-const'); if(b) b.style.borderColor=conMesh.visible?'#ffd77e':'#58e6ff44';
+  const b=document.getElementById('fld-const'); if(b){ b.style.borderColor=conMesh.visible?'#ffd77e':'#58e6ff44'; b.dataset.on=conMesh.visible?'1':'0'; }
 }
 { const cb=document.createElement('div'); cb.id='fld-const'; cb.textContent='✧ figures';
   cb.style.cssText='position:fixed;top:16px;right:300px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 12px;font-size:11px;color:#8fd7e8;user-select:none';
@@ -527,7 +527,7 @@ if (window.FieldConsole) FieldConsole.mount({ title:'⚙ Field Console', storage
   { label:'🎨 Visuals', controls:[
     { id:'exposure', type:'slider', label:'Exposure', min:0.4, max:2.0, step:0.05, get:()=>ren.toneMappingExposure, set:(v)=>{ ren.toneMappingExposure=v; }, fmt:(v)=>(+v).toFixed(2) },
     { id:'bloom', type:'slider', label:'Bloom', min:0, max:1.5, step:0.05, get:()=>bloom.strength, set:(v)=>{ bloom.strength=v; }, fmt:(v)=>(+v).toFixed(2) },
-    { id:'stars', type:'toggle', label:'Constellations', get:()=>false, set:(on)=>{ try{ const vis=!!(document.getElementById('fld-const')&&/255/.test(document.getElementById('fld-const').style.borderColor)); if(on!==vis && window.__toggleConstellations)__toggleConstellations(); }catch(e){} } },
+    { id:'stars', type:'toggle', label:'Constellations', get:()=>false, set:(on)=>{ try{ const _cb=document.getElementById('fld-const'); const vis=!!(_cb&&_cb.dataset.on==='1'); if(on!==vis && window.__toggleConstellations)__toggleConstellations(); }catch(e){} } },
     { id:'quality', type:'select', label:'Quality', options:[{v:'auto',label:'Auto'},{v:'low',label:'Low'},{v:'high',label:'High'}],
       get:()=>'auto', set:(v)=>{ try{ if(v==='low'){ ren.setPixelRatio(1); bloom.strength=0; } else if(v==='high'){ ren.setPixelRatio(Math.min(devicePixelRatio,2)); bloom.strength=0.55; } else { ren.setPixelRatio(Math.min(devicePixelRatio,2)); } }catch(e){} } },
   ]},

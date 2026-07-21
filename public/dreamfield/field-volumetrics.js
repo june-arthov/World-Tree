@@ -70,7 +70,6 @@
       // about the polar (Y) axis is the faithful proxy for "60° ahead / behind along the orbit"
       // (keeps |L4|=|L5|=Moon distance — the equilateral-triangle law). See rnd/VOLUMETRICS.md.
       function rotY(v, deg) { var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return new T.Vector3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
-      var earthC = new T.Vector3(0, 0, 0);
       [{ p: rotY(moonP.clone(), 60), n: 'L4' }, { p: rotY(moonP.clone(), -60), n: 'L5' }].forEach(function (L) {
         var N = KORD_N, spread = RR * 2.6;    // tier-aware splat count (LOW 220 / mid 700 / HIGH 900)
         var pos = new Float32Array(N * 3), col = new Float32Array(N * 3), sz = new Float32Array(N), al = new Float32Array(N);

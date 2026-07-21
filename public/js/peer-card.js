@@ -68,7 +68,7 @@
     if (moved > 6 || dt > 500) return;                                     // a drag/orbit, not a click
     if (!document.body.classList.contains('room-open')) return;           // rooms only
     if (e.target && e.target.closest && e.target.closest('#peer-card')) return;
-    if (e.target && e.target.tagName && /^(BUTTON|INPUT|A|SELECT|TEXTAREA|CANVAS)$/.test(e.target.tagName) && e.target.tagName !== 'CANVAS') return;
+    if (e.target && e.target.tagName && /^(BUTTON|INPUT|A|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     var g = findPeer(e.clientX, e.clientY);
     if (g) show(g, e.clientX, e.clientY);
   });

@@ -38,22 +38,22 @@
       vb.onclick = function () { if (voice) { voice.toggle(vb); vb.style.borderColor = voice.isOn() ? '#3fb950' : '#58e6ff44'; } };
       vb.className = 'scape-ui'; document.body.appendChild(vb); } catch (e) {}
 
-    // beacons — find crew across the void; click = swing the view target (this page has no OrbitControls,
-    // it eases target.look, so rally just aims the gaze)
+    // shared peer list (was duplicated across the beacons + roster mounts)
+    function getPeers() { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; }
+    function gaze(peer) { try { target.look.set(peer.x, peer.y, peer.z); } catch (e) {} }
+
+    // beacons — find crew across the void; click = swing the view target (this page has no OrbitControls)
     if (window.FieldBeacons) FieldBeacons.mount(T, {
-      getCamera: function () { return camera; },
-      getPeers: function () { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; },
-      onRally: function (peer) { try { target.look.set(peer.x, peer.y, peer.z); var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🧭 gazing to ' + (peer.name || 'voyager') + '…</b>'; } catch (e) {} },
+      getCamera: function () { return camera; }, getPeers: getPeers,
+      onRally: function (peer) { gaze(peer); var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🧭 gazing to ' + (peer.name || 'voyager') + '…</b>'; },
       unitsPerKm: 100 / 6371
     });
 
     // 🧭 crew roster — the tangible who's-here list (name · distance · 🎙 speaking · click to gaze)
     if (window.FieldRoster) FieldRoster.mount(T, {
-      getCamera: function () { return camera; },
-      getPeers: function () { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; },
+      getCamera: function () { return camera; }, getPeers: getPeers,
       getLevel: function (id) { return (voice && voice.level) ? voice.level(id) : 0; },
-      onRally: function (peer) { try { target.look.set(peer.x, peer.y, peer.z); } catch (e) {} },
-      unitsPerKm: 100 / 6371
+      onRally: gaze, unitsPerKm: 100 / 6371
     });
 
     function roster(n) { try { var el = document.getElementById('dfd-souls'); if (!el) { el = document.createElement('div'); el.id = 'dfd-souls'; el.style.cssText = 'position:fixed;top:44px;left:16px;z-index:8;color:#8fd7e8;font-size:10px;pointer-events:none'; document.body.appendChild(el); } el.textContent = '🧭 ' + n + ' voyager' + (n === 1 ? '' : 's') + ' in the field'; } catch (e) {} }
@@ -85,7 +85,7 @@
       { label: '🎨 Visuals', controls: [
         { id: 'exposure', type: 'slider', label: 'Exposure', min: 0.4, max: 2.0, step: 0.05, get: function () { return window.__ren?window.__ren.toneMappingExposure:1.15; }, set: function (v) { if(window.__ren) window.__ren.toneMappingExposure = v; }, fmt: function (v) { return (+v).toFixed(2); } },
         { id: 'bloom', type: 'slider', label: 'Bloom', min: 0, max: 1.5, step: 0.05, get: function () { return (window.__bloom ? window.__bloom.strength : 0.7); }, set: function (v) { try { if (window.__bloom) window.__bloom.strength = v; } catch (e) {} }, fmt: function (v) { return (+v).toFixed(2); } },
-        { id: 'stars', type: 'toggle', label: 'Constellations', get: function () { return false; }, set: function (on) { try { var b = document.getElementById('fd-const'); var vis = !!(b && /215/.test(b.style.borderColor)); if (on !== vis && b) b.click(); } catch (e) {} } },
+        { id: 'stars', type: 'toggle', label: 'Constellations', get: function () { return false; }, set: function (on) { try { var b = document.getElementById('fd-const'); var vis = !!(b && b.dataset.on === '1'); if (on !== vis && b) b.click(); } catch (e) {} } },
       ]},
       { label: '🧑 You', controls: [
         { id: 'name', type: 'text', label: 'Name', placeholder: 'your name', maxlen: 24,
@@ -94,7 +94,7 @@
       ]},
     ]});
 
-    var lt = Date.now(), lastShip = 0;
+    var lt = Date.now(), lastShip = 0, _shipP = new T.Vector3(), _shipQ = new T.Quaternion();
     (function tick() { requestAnimationFrame(tick);
       var dt = Math.min(0.05, (Date.now() - lt) / 1000); lt = Date.now();
       try { pres.tick(dt); } catch (e) {}
@@ -108,11 +108,11 @@
           send({ type: 'ship-pose', ship: 'xela', p: [+s.position.x.toFixed(2), +s.position.y.toFixed(2), +s.position.z.toFixed(2)], q: [+s.quaternion.x.toFixed(4), +s.quaternion.y.toFixed(4), +s.quaternion.z.toFixed(4), +s.quaternion.w.toFixed(4)] });
           window.__shipSent = (window.__shipSent || 0) + 1;
         }
-        // crew → lerp the ship toward the remote pilot's pose
+        // crew → lerp the ship toward the remote pilot's pose (scratch objects — no per-frame alloc)
         if (window.__xelaTarget && window.__xelaShip && !amPilot) {
-          var tg = window.__xelaTarget, sh = window.__xelaShip;
-          sh.position.lerp(new T.Vector3(tg.p[0], tg.p[1], tg.p[2]), Math.min(1, dt * 5));
-          if (tg.q) { var q = new T.Quaternion(tg.q[0], tg.q[1], tg.q[2], tg.q[3]); sh.quaternion.slerp(q, Math.min(1, dt * 5)); }
+          var tg = window.__xelaTarget, sh = window.__xelaShip, k = Math.min(1, dt * 5);
+          sh.position.lerp(_shipP.set(tg.p[0], tg.p[1], tg.p[2]), k);
+          if (tg.q) sh.quaternion.slerp(_shipQ.set(tg.q[0], tg.q[1], tg.q[2], tg.q[3]), k);
         }
       } catch (e) {}
     })();

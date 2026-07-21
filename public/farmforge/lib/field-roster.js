@@ -30,7 +30,8 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; }); }
     function fmt(u) { var km = u / unitsPerKm; return km >= 1e6 ? (km / 1e6).toFixed(2) + 'M km' : km >= 1000 ? (km / 1000).toFixed(0) + 'k km' : km.toFixed(0) + ' km'; }
 
-    var rows = {};   // id -> {row, peer}
+    var rows = {};   // id -> {peer}
+    var _cp = new THREE.Vector3(), _pv = new THREE.Vector3();   // per-frame scratch
     el.addEventListener('click', function (e) {
       var r = e.target.closest ? e.target.closest('[data-pid]') : null; if (!r) return;
       var rec = rows[r.getAttribute('data-pid')]; if (rec) try { onRally(rec.peer); } catch (x) {}
@@ -41,15 +42,14 @@
       raf = requestAnimationFrame(tick);
       if (t - last < 150) return; last = t;   // 6-7 Hz is plenty for a text panel
       var cam = getCam(); if (!cam) return;
-      var cp = new THREE.Vector3(); cam.getWorldPosition(cp);
+      cam.getWorldPosition(_cp);
       var peers = getPeers() || [];
-      var seen = {};
-      var head = '<div style="font-size:9px;letter-spacing:.6px;color:#5a8a9a;text-transform:uppercase;margin-bottom:5px">🧭 crew · ' + (peers.length + 1) + '</div>';
-      if (el.firstChild && el.firstChild.id !== '__stamp') { /* rebuild once */ }
-      var html = head + '<div style="font-size:10px;color:#7fd7c0;padding:2px 3px">● you</div>';
+      rows = {};
+      var html = '<div style="font-size:9px;letter-spacing:.6px;color:#5a8a9a;text-transform:uppercase;margin-bottom:5px">🧭 crew · ' + (peers.length + 1) + '</div>'
+        + '<div style="font-size:10px;color:#7fd7c0;padding:2px 3px">● you</div>';
       for (var i = 0; i < peers.length; i++) {
-        var pr = peers[i]; if (!pr) continue; seen[pr.id] = 1;
-        var d = cp.distanceTo(new THREE.Vector3(pr.x, pr.y, pr.z));
+        var pr = peers[i]; if (!pr) continue; rows[pr.id] = { peer: pr };
+        var d = _cp.distanceTo(_pv.set(pr.x, pr.y, pr.z));
         var lvl = 0; try { lvl = getLevel(pr.id) || 0; } catch (x) {}
         var speaking = lvl > 0.06;
         html += '<div data-pid="' + esc(pr.id) + '" style="display:flex;align-items:center;gap:6px;padding:3px;border-radius:6px;cursor:pointer;' + (speaking ? 'background:#1f6feb22;' : '') + '" '
@@ -59,8 +59,6 @@
           + '<span style="font-size:9px;color:#5a8a9a">' + fmt(d) + '</span></div>';
       }
       el.innerHTML = html;
-      for (var id in rows) if (!seen[id]) delete rows[id];
-      peers.forEach(function (pr) { rows[pr.id] = { peer: pr }; });
     }
     raf = requestAnimationFrame(tick);
 
