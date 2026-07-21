@@ -72,6 +72,33 @@ module.exports = function (app) {
     } catch (e) { res.status(502).json({ error: 'star sky unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // ✧ CONSTELLATION FIGURES — NASA SVS IAU constellation line-figures (grayscale on black), the same
+  // J2000 equatorial frame as the star dome, tone-mapped to a web JPEG once + cached. White lines on
+  // black → drawn ADDITIVE, only the figures show. Credit: IAU / Alan MacRobert (Sky & Telescope).
+  const CONST = path.join(__dirname, '..', 'field-constellations.jpg');
+  let _conBuilding = false;
+  app.get('/api/forge/field/constellations.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(CONST) || fs.statSync(CONST).size < 20000) {
+        if (_conBuilding) return res.status(503).json({ error: 'building — retry shortly' });
+        _conBuilding = true;
+        try {
+          const r = await fetch('https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/constellation_figures_8k.tif');
+          if (!r.ok) throw new Error('svs ' + r.status);
+          const tif = CONST + '.tif.tmp';
+          fs.writeFileSync(tif, Buffer.from(await r.arrayBuffer()));
+          await new Promise((resolve, reject) => {
+            require('child_process').execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', tif, '-vf', 'scale=4096:2048', '-q:v', '4', CONST],
+              { timeout: 60000 }, (err) => err ? reject(err) : resolve());
+          });
+          try { fs.unlinkSync(tif); } catch (_) {}
+        } finally { _conBuilding = false; }
+      }
+      res.set('Cache-Control', 'public, max-age=604800');
+      res.type('image/jpeg').send(fs.readFileSync(CONST));
+    } catch (e) { res.status(502).json({ error: 'constellations unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // the Earth's night face — VIIRS city lights, for the dark-side emissive (day/night terminator)
   app.get('/api/forge/field/earth-night.jpg', async (req, res) => {
     try {

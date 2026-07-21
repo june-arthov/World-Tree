@@ -116,6 +116,23 @@
             + 'void main(){ vec2 d=gl_PointCoord-0.5; float g=exp(-dot(d,d)*14.0); if(g<0.02) discard; gl_FragColor=vec4(vC, vA*g); }'
         })));
       }).catch(function () {});
+      // ✧ constellation figures — additive overlay on the dome (white IAU lines on black), same frame,
+      // toggled by a ✧ button. Default off. Loads the texture only on first toggle-on (lazy).
+      var conMesh = null, conLoaded = false;
+      function toggleConstellations() {
+        if (!conMesh) {
+          conMesh = new T.Mesh(new T.SphereGeometry(RR * 109.5, 64, 32), new T.MeshBasicMaterial({ transparent: true, side: T.FrontSide, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.5, fog: false }));
+          conMesh.geometry.scale(1, 1, -1); conMesh.renderOrder = -8; conMesh.frustumCulled = false; conMesh.visible = false; skyGroup.add(conMesh);
+        }
+        if (!conLoaded) { conLoaded = true; new T.TextureLoader().load('/api/forge/field/constellations.jpg', function (ct) { try { if (ct.colorSpace !== undefined) ct.colorSpace = T.SRGBColorSpace; conMesh.material.map = ct; conMesh.material.needsUpdate = true; } catch (e) {} }, undefined, function () {}); }
+        conMesh.visible = !conMesh.visible;
+        var b = document.getElementById('fd-const'); if (b) b.style.borderColor = conMesh.visible ? '#ffd77e' : '#2b3444';
+      }
+      try {
+        var cb = document.createElement('button'); cb.id = 'fd-const'; cb.textContent = '✧'; cb.title = 'Constellation figures (IAU)';
+        cb.style.cssText = 'position:fixed;right:56px;bottom:12px;z-index:40;width:34px;height:34px;border-radius:9px;border:1px solid #2b3444;background:rgba(13,17,23,.85);color:#d7dde6;cursor:pointer;font-size:15px';
+        cb.className = 'scape-ui'; cb.onclick = toggleConstellations; document.body.appendChild(cb);
+      } catch (e) {}
       // credit (Gaia DR2 terms)
       var at = document.getElementById('stats');
       if (at && at.parentNode && !document.getElementById('fd-skycredit')) {

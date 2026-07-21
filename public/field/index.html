@@ -134,6 +134,19 @@ new THREE.TextureLoader().load('/api/forge/field/starsky.jpg', st=>{
   const dome = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ map:st, side:THREE.FrontSide, depthWrite:false, fog:false }));
   dome.renderOrder = -2; skyGroup.add(dome); note('sky','NASA SVS ✓');
 }, undefined, ()=>{});
+// ✧ constellation figures — additive IAU line overlay on the dome, toggled (default off), lazy-loaded
+let conMesh=null, conLoaded=false;
+function toggleConstellations(){
+  if(!conMesh){ const cg=new THREE.SphereGeometry(R*79, 64, 32); cg.scale(1,1,-1);
+    conMesh=new THREE.Mesh(cg, new THREE.MeshBasicMaterial({transparent:true, side:THREE.FrontSide, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.55, fog:false}));
+    conMesh.renderOrder=-1; conMesh.visible=false; skyGroup.add(conMesh); }
+  if(!conLoaded){ conLoaded=true; new THREE.TextureLoader().load('/api/forge/field/constellations.jpg', ct=>{ ct.colorSpace=THREE.SRGBColorSpace; conMesh.material.map=ct; conMesh.material.needsUpdate=true; }, undefined, ()=>{}); }
+  conMesh.visible=!conMesh.visible;
+  const b=document.getElementById('fld-const'); if(b) b.style.borderColor=conMesh.visible?'#ffd77e':'#58e6ff44';
+}
+{ const cb=document.createElement('div'); cb.id='fld-const'; cb.textContent='✧ figures';
+  cb.style.cssText='position:fixed;top:16px;right:300px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 12px;font-size:11px;color:#8fd7e8;user-select:none';
+  cb.onclick=toggleConstellations; document.body.appendChild(cb); }
 fetch('/vendor/stars/bsc5p.slim.json').then(r=>r.ok?r.json():null).then(cat=>{
   if(!cat||!cat.length) return;
   const n=cat.length, RS=R*70, pos=new Float32Array(n*3), col=new Float32Array(n*3), szs=new Float32Array(n), als=new Float32Array(n);

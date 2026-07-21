@@ -56,7 +56,7 @@ stars: Yale BSC5P". Constellation figures (if added): IAU/Alan MacRobert, Sky & 
   InstancedMesh for ball swarms; progressive 1k→4k texture swap.
 
 ## Future tiers (in order of value)
-1. Constellation-figures overlay toggle (0.8 MB TIFF → faint line layer, same dome mapping).
+1. Constellation-figures overlay toggle — ✅ SHIPPED: /api/forge/field/constellations.jpg (NASA SVS IAU figures, TIFF→JPEG cached), additive ✧ toggle on both field pages.
 2. Bloom on `/dreamfield/` (bloom-r128.js is vendored+loaded but unwired — needs composer plumbing
    in the r128 page).
 3. `hiptyc`/`milkyway` split layers with independent exposure (true-HDR feel without EXR-in-browser).
