@@ -61,6 +61,9 @@
       getSunDir: function () { return window.__sunDir; },
       getDomes: function () { return window.__skyDomes || []; } }); } catch (e) {}
 
+    // 🔊 space audio (bd j50) — engine hum ∝ speed, thruster burns, UI blips, radio-ified comms
+    try { if (window.FieldAudio) FieldAudio.mount(T, { getCamera: function () { return window.__dfCam || camera; } }); } catch (e) {}
+
     // shared peer list (was duplicated across the beacons + roster mounts)
     function getPeers() { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; }
     function gaze(peer) { try { target.look.set(peer.x, peer.y, peer.z); } catch (e) {} }

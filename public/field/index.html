@@ -32,6 +32,8 @@
 <script src="/farmforge/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
 <script src="/farmforge/lib/field-warp.js?v=1"></script>       <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast -->
 <script src="/farmforge/lib/field-sky-env.js?v=1"></script>    <!-- ∞ self-lit NASA star sphere (camera-locked, tonemap-exempt) + sun-direction HDRI (PMREM IBL) -->
+<script src="/farmforge/lib/audiobus.js?v=1"></script>         <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
+<script src="/farmforge/lib/field-audio.js?v=1"></script>      <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -425,6 +427,7 @@ try {
     ] });
     if (window.FieldInvite) FieldInvite.mount({ toast:(m)=>{ try{ document.getElementById('stats').innerHTML='<b>'+m+'</b>'; }catch(e){} } });
     if (window.FieldWarp) FieldWarp.mount(THREE, { getCamera:()=>cam });   // 🌌 pulse-drive streaks when flying fast
+    if (window.FieldAudio) FieldAudio.mount(THREE, { getCamera:()=>cam }); // 🔊 space audio: engine hum + thrusters + blips + radio comms
   } catch(e){}
   // 🥽 VR shell (bridge P5) — XRMode entry (VR + passthrough) + the spectral-blue hands riding the
   // dolly. Thumbsticks fly the dolly with the same scale-adaptive speed as desktop flight. Headset

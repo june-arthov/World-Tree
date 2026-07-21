@@ -116,7 +116,13 @@
           var an = audioCtx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = 0.55; src.connect(an); pcs[pid]._an = an; pcs[pid]._buf = new Uint8Array(an.fftSize); pcs[pid]._level = 0;   // voice-track → avatar: RMS drives the speak indicator
           pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 2; pan.maxDistance = 80; pan.rolloffFactor = 1.4;
           var vol = audioCtx.createGain();   // K5: per-peer volume — the consent bubble's audio hand
-          src.connect(pan); pan.connect(vol); vol.connect((window.Audiobus && window.Audiobus.bus('voice')) || audioCtx.destination); pcs[pid].panner = pan; pcs[pid]._vol = vol;
+          src.connect(pan);
+          // optional page voice-FX seam (field-audio radio-ify): a page may define window.__voiceFX(ctx)
+          // -> {input,output}; it's inserted per-peer between panner and volume. Pages that don't define
+          // it (forge rooms) keep the untouched full-fidelity path.
+          var tail = pan;
+          try { if (typeof window.__voiceFX === 'function') { var fx = window.__voiceFX(audioCtx); if (fx && fx.input && fx.output) { pan.connect(fx.input); tail = fx.output; pcs[pid]._fx = fx; } } } catch(_){}
+          tail.connect(vol); vol.connect((window.Audiobus && window.Audiobus.bus('voice')) || audioCtx.destination); pcs[pid].panner = pan; pcs[pid]._vol = vol;
         } catch(_){}
       };
       if (init) pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ send({ type:'voice-offer', to:pid, sdp:pc.localDescription }); }).catch(function(){});
