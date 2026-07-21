@@ -191,6 +191,30 @@
       zl.renderOrder = -1; group.add(zl);
     })();
 
+    // ── NOCTILUCENT CLOUDS — ~83 km electric-blue mesospheric clouds, on the SUMMER pole (50–65° lat).
+    // Season from the real month: N summer May–Aug, S summer Nov–Feb. A thin bright cap ring.
+    (function () {
+      var m = (new Date()).getUTCMonth();   // 0=Jan
+      var north = (m >= 4 && m <= 7);        // May–Aug → northern summer
+      var south = (m >= 10 || m <= 1);       // Nov–Feb → southern summer
+      if (!north && !south) return;          // NLC season is the polar summer only
+      var sign = north ? 1 : -1;
+      var rN = RR * (1 + 83 / 6371);
+      // a band between 50° and 65° latitude on the summer pole (colatitude 25°–40°)
+      var geo = new T.SphereGeometry(rN, 96, 48, 0, Math.PI * 2, north ? 0 : Math.PI * 0.72, Math.PI * 0.22);
+      var mesh = new T.Mesh(geo, new T.ShaderMaterial({
+        transparent: true, side: T.DoubleSide, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+        uniforms: { uTime: { value: 0 }, uSun: { value: sunDir } },
+        vertexShader: 'varying vec3 vWN; varying vec3 vP; void main(){ vWN=normalize(mat3(modelMatrix)*normal); vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: 'varying vec3 vWN; varying vec3 vP; uniform float uTime; uniform vec3 uSun;\n'
+          + 'void main(){ float twilight = smoothstep(0.35, -0.15, dot(normalize(vWN), uSun));\n'   // lit by sun from below — brightest at the twilight edge
+          + '  float ripple = 0.6 + 0.4*sin(atan(vP.z,vP.x)*40.0 + uTime*0.5) * sin(vP.y*0.6 + uTime*0.3);\n'  // billow structure
+          + '  gl_FragColor = vec4(0.55, 0.78, 1.0, twilight*ripple*0.16); }'                       // electric blue-white
+      }));
+      mesh.name = 'noctilucent'; group.add(mesh);
+      tickers.push(function (t) { mesh.material.uniforms.uTime.value = t; });
+    })();
+
     (function tick() { window.requestAnimationFrame(tick); var t = clk.getElapsedTime(); for (var i = 0; i < tickers.length; i++) tickers[i](t); })();
 
     window.__fieldVolumetrics = { group: group, organs: function () { return group.children.length; } };

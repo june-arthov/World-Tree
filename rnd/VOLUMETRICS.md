@@ -5,7 +5,7 @@ for this pass died on a Fable-5 spend cap mid-run — the science below is from 
 plasma-physics knowledge, textbook-stable; the fresh-web sweep is a follow-up if numbers need refining.)*
 
 ## What shipped — `public/dreamfield/field-volumetrics.js` (additive, no field-core edit)
-Six organs, all null-guarded + additive-blended + faint-by-design, on `/dreamfield/`:
+Eight organs, all null-guarded + additive-blended + faint-by-design, on `/dreamfield/`:
 
 ### 1. Kordylewski clouds (the headline) — OUR 4D GAUSSIAN SPLAT SKILL, applied
 - **Placement**: Earth–Moon **L4 & L5** — 60° ahead of / behind the Moon at Moon distance, forming
@@ -68,10 +68,8 @@ reasoning_content, raises the token cap (2k→8k so the answer survives the thin
 - **L4/L5 orbital plane**: I rotate about the scene Y axis (spin axis) as the orbital-normal proxy;
   the Moon's true orbital plane is ~5° off the ecliptic (~23–28° off the equator). For exact L4/L5,
   compute the orbital normal from the Moon's velocity (successive positions) — sub-degree cosmetic.
-- **Zodiacal light / gegenschein**: not yet added — a faint warm band along the ecliptic + the
-  anti-solar gegenschein glow would complete the dust story (the research pass would pin brightness).
-- **Noctilucent clouds**: ~83 km electric-blue polar mesospheric layer — a thin summer-pole shell,
-  easy follow-on.
+- **Noctilucent clouds**: ✅ SHIPPED — ~83 km electric-blue mesospheric cap on the SUMMER pole
+  (season from the real date), thin bright rim at 50–65° latitude.
 - **Volumetric raymarch upgrade**: the clouds are splat-based (phone-friendly). A raymarched FBM
   nebula tier (Elite/UE-style) is the heavy-desktop option; splats were chosen for the mobile budget.
 - **Aurora accuracy**: ✅ SHIPPED — real-time Kp-index-driven oval (NOAA SWPC planetary K-index):
