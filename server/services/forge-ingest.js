@@ -62,6 +62,35 @@ function saveIndex(idx) {
 // isn't minted for that scene (it can be minted later). Never let minting
 // break ingest.
 const { spawn } = require('child_process');
+
+// Auto-optimize: Draco geometry + WebP textures for the runtime glb (incl. .forge inner glb)
+function optimizeGlbBuffer(buf, sceneName) {
+  try {
+    if (!buf || buf.length < 12 || buf.slice(0, 4).toString('ascii') !== 'glTF') return buf;
+    const { execSync } = require('child_process');
+    const os = require('os');
+    const base = path.join(os.tmpdir(), 'opt-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+    const tmpIn = base + '.glb', tmpOut = base + '.out.glb';
+    try {
+      fs.writeFileSync(tmpIn, buf);
+      execSync('gltf-transform optimize ' + JSON.stringify(tmpIn) + ' ' + JSON.stringify(tmpOut) + ' --compress draco --texture-compress webp', { timeout: 120000, stdio: 'ignore' });
+      if (fs.existsSync(tmpOut)) {
+        const out = fs.readFileSync(tmpOut);
+        if (out.length > 12 && out.slice(0, 4).toString('ascii') === 'glTF' && out.length < buf.length) {
+          console.log('[Optimize] ' + (sceneName || 'scene') + ': ' + (buf.length/1048576).toFixed(1) + 'MB -> ' + (out.length/1048576).toFixed(1) + 'MB');
+          return out;
+        }
+      }
+    } finally {
+      try { fs.unlinkSync(tmpIn); } catch (e) {}
+      try { fs.unlinkSync(tmpOut); } catch (e) {}
+    }
+  } catch (e) {
+    console.warn('[Optimize] skipped ' + (sceneName || '') + ': ' + String(e).slice(0, 120));
+  }
+  return buf;
+}
+
 const DREAMBALL_DIR = '/root/Dreamball';
 const BUN_BIN = '/root/.bun/bin/bun';
 function mintSceneDreamball(sceneId, name, background) {
@@ -354,8 +383,8 @@ module.exports = function(app) {
         const tmpPath = scenePath + ".tmp-draco.glb";
         fs.writeFileSync(tmpPath, sceneFile.buffer);
         const optimizedPath = scenePath + ".tmp-draco.out.glb";
-        const cmd = "gltf-transform draco " + JSON.stringify(tmpPath) + " " + JSON.stringify(optimizedPath);
-        execSync(cmd, { timeout: 60000 });
+        const cmd = "gltf-transform optimize " + JSON.stringify(tmpPath) + " " + JSON.stringify(optimizedPath) + " --compress draco --texture-compress webp";
+        execSync(cmd, { timeout: 120000 });
         if (fs.existsSync(optimizedPath)) {
           const optimizedBuf = fs.readFileSync(optimizedPath);
           const isRealGlb = optimizedBuf.length > 12 && optimizedBuf.slice(0, 4).toString("ascii") === "glTF";
@@ -388,7 +417,7 @@ module.exports = function(app) {
         const glbEntry = zip.getEntry('scene.glb');
         if (glbEntry) {
           const glbBuf = glbEntry.getData();
-          fs.writeFileSync(path.join(versionDir, 'scene.glb'), glbBuf);
+          fs.writeFileSync(path.join(versionDir, 'scene.glb'), optimizeGlbBuffer(glbBuf, sceneName));
           stats = extractGLBStats(glbBuf);
           sceneExt = '.glb'; // gallery fast path serves the inner glb
           const activeGlb = path.join(sceneDir, 'scene.glb');
