@@ -28,6 +28,8 @@
 <script src="/farmforge/lib/viewcam.js?v=1"></script>          <!-- forge camera system: device-adaptive FOV/quality + VR + settings popover -->
 <script src="/farmforge/lib/field-console.js?v=1"></script>    <!-- ⚙ player settings: comms + visuals + identity -->
 <script src="/farmforge/lib/field-fui.js?v=1"></script>        <!-- sci-fi FUI skin: glass + glow + scanlines + decode text -->
+<script src="/farmforge/lib/firstrun.js?v=1"></script>         <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
+<script src="/farmforge/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -403,8 +405,18 @@ try {
   // mic button
   try{ const vb=document.createElement('div'); vb.id='fld-mic'; vb.textContent='🎙 voice';
     vb.style.cssText='position:fixed;top:16px;right:120px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
-    vb.onclick=()=>{ if(__voice){ __voice.toggle(vb); vb.style.borderColor=__voice.isOn()?'#3fb950':'#58e6ff44'; } };
+    vb.onclick=()=>{ if(__voice){ __voice.toggle(vb); const on=__voice.isOn(); vb.style.borderColor=on?'#3fb950':'#58e6ff44'; vb.classList.toggle('on',on); } };   // 'on' → firstrun mic-consent pill
     document.body.appendChild(vb); }catch(e){}
+  // 🌱 onboarding — the field explains itself + an invite affordance (reused firstrun.js + field-invite.js)
+  try {
+    if (window.Firstrun) Firstrun.mount({ voiceBtn:'#fld-mic', lines:[
+      '🕹 drag to look · thrust or WASD to fly',
+      '🎙 tap Voice (top-right) to talk — crew hear you in 3D',
+      '🧭 the roster (left) lists crew — click a name to warp to them',
+      '❔ tap Guide (top) to invite a friend into this field'
+    ] });
+    if (window.FieldInvite) FieldInvite.mount({ toast:(m)=>{ try{ document.getElementById('stats').innerHTML='<b>'+m+'</b>'; }catch(e){} } });
+  } catch(e){}
   // 🥽 VR shell (bridge P5) — XRMode entry (VR + passthrough) + the spectral-blue hands riding the
   // dolly. Thumbsticks fly the dolly with the same scale-adaptive speed as desktop flight. Headset
   // verify owed; code-complete + headless-checked.

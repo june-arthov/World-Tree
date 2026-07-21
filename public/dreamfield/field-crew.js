@@ -33,10 +33,23 @@
       toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🎙 ' + m + '</b>'; } catch (e) {} }
     });
     window.__voice = voice;
-    try { var vb = document.createElement('div'); vb.textContent = '🎙 voice';
+    try { var vb = document.createElement('div'); vb.id = 'fld-mic'; vb.textContent = '🎙 voice';
       vb.style.cssText = 'position:fixed;top:14px;right:14px;z-index:8;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
-      vb.onclick = function () { if (voice) { voice.toggle(vb); vb.style.borderColor = voice.isOn() ? '#3fb950' : '#58e6ff44'; } };
+      vb.onclick = function () { if (voice) { voice.toggle(vb); var on = voice.isOn(); vb.style.borderColor = on ? '#3fb950' : '#58e6ff44'; vb.classList.toggle('on', on); } };   // 'on' class → the firstrun mic-consent pill
       vb.className = 'scape-ui'; document.body.appendChild(vb); } catch (e) {}
+
+    // 🌱 onboarding — the field explains itself (reused firstrun.js whisper) + an invite affordance.
+    // Both are dismissible/one-time; no engine access, gated .scape-ui. This is the "how do I use it /
+    // how do I bring a friend" gap master hit.
+    try {
+      if (window.Firstrun) Firstrun.mount({ voiceBtn: '#fld-mic', lines: [
+        '🕹 drag to look · thrust pad (bottom-right) or WASD to fly',
+        '🎙 tap Voice (top-right) to talk — crew hear you in 3D',
+        '🧭 the roster (left) lists crew — click a name to gaze to them',
+        '❔ tap Guide (top) to invite a friend into this field'
+      ] });
+      if (window.FieldInvite) FieldInvite.mount({ toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>' + m + '</b>'; } catch (e) {} } });
+    } catch (e) {}
 
     // shared peer list (was duplicated across the beacons + roster mounts)
     function getPeers() { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; }
