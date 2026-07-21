@@ -170,7 +170,9 @@
     for (var i = 0; i < n; i++) for (var a = 0; a < 3; a++) { var v = positions[i * 3 + a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
     var c = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
     var span = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) || 1;
-    return { center: c, scale: span > 16 || span < 0.5 ? 8 / span : 1 };
+    // WORLDSCALE (rnd/WORLDSCALE.md): auto-fit is a VIEW op — spanM preserves the capture's real
+    // bounding size (capture apps export metres) so the truth survives the fit.
+    return { center: c, scale: span > 16 || span < 0.5 ? 8 / span : 1, spanM: +span.toFixed(3) };
   }
 
   if (typeof window === 'undefined') {   // node self-test — synthetic buffers round-trip
@@ -317,6 +319,7 @@
     mesh.name = opts.name || 'splat-capture';
     mesh.userData.splatCount = n;
     mesh.userData.splatMode = 'splats';
+    mesh.userData.worldtree = { metersPerUnit: 1, sizeM: ft.spanM, autoFit: ft.scale };   // the capture's REAL size, kept
     mesh.frustumCulled = false;
     // back-to-front sort — throttled, only when the view direction actually changed
     var src = { centers: centers.slice(0), colors: colors4.slice(0), cov0: cov0.slice(0), cov1: cov1.slice(0) };
@@ -361,6 +364,7 @@
     pts.name = opts.name || 'splat-capture';
     pts.userData.splatCount = res.count;
     pts.userData.splatMode = 'points';
+    pts.userData.worldtree = { metersPerUnit: 1, sizeM: ft.spanM, autoFit: ft.scale };   // the capture's REAL size, kept
     return pts;
   }
   function load(THREE, url, opts) {
