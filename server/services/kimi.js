@@ -20,23 +20,31 @@ module.exports = function (app) {
       messages: [{ role: 'system', content: String(b.system || SYS) }, { role: 'user', content: text }],
       temperature: (b.temperature != null) ? Math.max(0, Math.min(1, +b.temperature)) : 1,   // kimi-k3 (reasoning) requires temp=1
 
-      max_tokens: Math.min(2000, +b.maxTokens || 700)
+      // Kimi's k2.6/k2.7/k3 are REASONING models — they spend tokens thinking (in reasoning_content)
+      // BEFORE emitting the answer, so a low cap → the reply truncates (finish_reason:length) with an
+      // EMPTY content. Give reasoning room (up to 8k) so the final answer actually lands.
+      max_tokens: Math.min(8000, +b.maxTokens || 1200)
     });
     let u; try { u = new URL(BASE + '/chat/completions'); } catch (e) { return res.json({ ok: false, error: 'bad KIMI_BASE_URL' }); }
     const rq = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + KEY, 'Content-Length': Buffer.byteLength(payload) },
-      timeout: 60000 }, (pr) => {
+      timeout: 180000 }, (pr) => {   // reasoning models (k2.6/k3) can think for a while — give them room
       let d = ''; pr.on('data', c => d += c); pr.on('end', () => {
         try {
           const j = JSON.parse(d);
-          const txt = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-          if (txt) return res.json({ ok: true, text: txt, model: j.model || MODEL, agent: 'kimi' });
-          return res.json({ ok: false, error: (j.error && j.error.message) || 'no reply', agent: 'kimi' });
-        } catch (e) { res.json({ ok: false, error: 'parse error', raw: d.slice(0, 160) }); }
+          const msg = j.choices && j.choices[0] && j.choices[0].message;
+          // reasoning models leave `content` empty and put the answer's thinking in reasoning_content;
+          // prefer clean content, fall back to reasoning so Kimi is never mute.
+          const txt = (msg && msg.content) || (msg && msg.reasoning_content);
+          const fin = j.choices && j.choices[0] && j.choices[0].finish_reason;
+          if (txt) return reply({ ok: true, text: txt, reasoned: !(msg && msg.content), truncated: fin === 'length', model: j.model || MODEL, agent: 'kimi' });
+          return reply({ ok: false, error: (j.error && j.error.message) || ('no reply (finish=' + fin + ')'), agent: 'kimi' });
+        } catch (e) { reply({ ok: false, error: 'parse error', raw: d.slice(0, 160) }); }
       });
     });
-    rq.on('timeout', () => { rq.destroy(); });
-    rq.on('error', e => res.json({ ok: false, error: String(e.message || e), agent: 'kimi' }));
+    let _done = false; const reply = (o) => { if (_done) return; _done = true; try { res.json(o); } catch (e) {} };
+    rq.on('timeout', () => { rq.destroy(); reply({ ok: false, error: 'kimi timeout (>180s reasoning)', agent: 'kimi' }); });
+    rq.on('error', e => reply({ ok: false, error: String(e.message || e), agent: 'kimi' }));
     rq.write(payload); rq.end();
   });
 
