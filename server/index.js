@@ -351,7 +351,8 @@ require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin a
 require("./services/council-agents")(app, DATA_DIR);
   require("./services/council-engineer")(app, DATA_DIR); // DrXR active-engineer loop (bounded -> dev-agent; gate COUNCIL_ENGINEER, default off)
 require("./services/scenestate")(app, ROOMS_DIR);
-require("./services/scene-manifest")(app, ROOMS_DIR); // Scene Ledger L1 — classification manifest (bd e48) // SceneState read model + consistency hash (plan 61) // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
+require("./services/scene-manifest")(app, ROOMS_DIR);
+require("./services/steward")(app, { wss: wss, broadcastToRoom: broadcastToRoom, ROOMS_DIR: ROOMS_DIR }); // K5 steward moderation (off behind STEWARD_ENABLED) // Scene Ledger L1 — classification manifest (bd e48) // SceneState read model + consistency hash (plan 61) // SECOND TRIANGLE: Percy/DrXR/Alethia beat + answer directed msgs (plan 58)
 require("./services/worldstate")(app, DATA_DIR);  // TB1 Trinity Bridge — read-only situational awareness (plan 58)
 require("./services/deploy")(app, DATA_DIR);      // TB5 Trinity Bridge — bounded drop + owner-gated promote-to-live (plan 58)
 // dev-team awareness (who's in the scene, by IP) + shared-terminal host allowlist (owner-only; plan 52)
