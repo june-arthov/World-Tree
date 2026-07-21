@@ -31,6 +31,7 @@
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
 <script src="/farmforge/lib/celestial.js?v=1"></script>
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
+<script src="/farmforge/lib/viewcam.js?v=1"></script>
 <script>
 // ═══ CELESTIAL ENGINE (NOAA solar + truncated ELP-2000 lunar — Mark's research, made real) ═══
 function getSunData(date, lat, lon){
@@ -110,6 +111,9 @@ const dfDolly=new THREE.Group(); scene.add(dfDolly); dfDolly.add(cam); window.__
 // field-flight.js calls this each frame with a camera-relative, scale-adaptive thrust vector.
 window.__dfFly=function(v){ try{ target.pos.add(v); target.look.add(v); cam.position.add(v); }catch(e){} };
 ren.xr.addEventListener('sessionstart',()=>{ try{ cam.getWorldPosition(dfDolly.position); dfDolly.position.y-=1.6; }catch(e){} });
+// 🎥 the forge's camera system — device-adaptive FOV/near/pixel-ratio + VR foveation + a viewer
+// PROPERTIES popover (field-of-view, look-sensitivity, quality) and a 🥽-ready indicator.
+if(window.ViewCam){ try{ ViewCam.mount(THREE,{renderer:ren, camera:cam, controls:{}, label:'dreamfield'}); cam.updateProjectionMatrix(); }catch(e){} }
 
 // ✨ HDR BLOOM (bloom-r128.js) — threshold bloom so only the true emissives glow: the Sun (emissive
 // >1) + its corona, bright stars, the aurora curtains, the golden gate, the dream souls. The lit Earth

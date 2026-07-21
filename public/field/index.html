@@ -25,6 +25,7 @@
 <script src="/farmforge/lib/xrmode.js?v=1"></script>           <!-- bridge P5: one entry point for VR + passthrough -->
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>    <!-- bridge P5: the spectral-blue VR hands -->
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>         <!-- bridge P6: hardware capability probe -->
+<script src="/farmforge/lib/viewcam.js?v=1"></script>          <!-- forge camera system: device-adaptive FOV/quality + VR + settings popover -->
 <script src="/farmforge/lib/field-console.js?v=1"></script>    <!-- ⚙ player settings: comms + visuals + identity -->
 <script src="/farmforge/lib/field-fui.js?v=1"></script>        <!-- sci-fi FUI skin: glass + glow + scanlines + decode text -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
@@ -50,6 +51,9 @@ document.body.appendChild(ren.domElement);
 const dolly = new THREE.Group(); scene.add(dolly); dolly.add(cam);
 const ctl = new OrbitControls(cam, ren.domElement);
 ctl.enableDamping = true; ctl.minDistance = R*1.05; ctl.maxDistance = R*14;
+// 🎥 the forge's camera system — device-adaptive FOV/sensitivity/quality + VR foveation + a viewer
+// properties popover (field-of-view, look-sensitivity, quality) and a 🥽-ready indicator.
+if(window.ViewCam){ try{ ViewCam.mount(THREE,{renderer:ren, camera:cam, controls:ctl, label:'field'}); cam.updateProjectionMatrix(); }catch(e){} }
 
 // ⚙ CAPABILITIES (bridge P6) — one detected hardware profile every layer reads: GPU tier (gpucheck),
 // XR support, mic/RTC, memory. Weak/software GPUs get lower pixel ratio + bloom off; layers read
