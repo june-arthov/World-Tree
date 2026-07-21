@@ -104,6 +104,12 @@ const ren=new THREE.WebGLRenderer({antialias:true});
 ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
 ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.15;
 document.body.appendChild(ren.domElement); window.__ren=ren;
+ren.xr.enabled=true;   // VR shell
+const dfDolly=new THREE.Group(); scene.add(dfDolly); dfDolly.add(cam); window.__dfDolly=dfDolly; window.__dfCam=cam; window.__dfScene=scene;
+// free-flight translate hook — a pure dolly move (target + cam together so the loop's lerp is satisfied);
+// field-flight.js calls this each frame with a camera-relative, scale-adaptive thrust vector.
+window.__dfFly=function(v){ try{ target.pos.add(v); target.look.add(v); cam.position.add(v); }catch(e){} };
+ren.xr.addEventListener('sessionstart',()=>{ try{ cam.getWorldPosition(dfDolly.position); dfDolly.position.y-=1.6; }catch(e){} });
 
 // ✨ HDR BLOOM (bloom-r128.js) — threshold bloom so only the true emissives glow: the Sun (emissive
 // >1) + its corona, bright stars, the aurora curtains, the golden gate, the dream souls. The lit Earth
@@ -302,18 +308,26 @@ note('earth','loading…');
 
 let t0=Date.now();
 let _lt=Date.now();
-function loop(){requestAnimationFrame(loop);
+function loop(){
   const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now(); flightUpdate(dt);
   earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
   if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;} if(window.__xelaShip&&!piloting&&!(window.__xelaRemote&&Date.now()-window.__xelaRemote<3000)){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}   // remote pilot (ship-pose) overrides the idle bob
-  if(drag && document.querySelector('#views button.on').dataset.v==='orbit'){
-    target.pos.set(Math.cos(ry)*Math.cos(rx)*freeR,Math.sin(rx)*freeR,Math.sin(ry)*Math.cos(rx)*freeR);
+  if(ren.xr.isPresenting){
+    // VR: thumbsticks fly the dolly through space (scale-adaptive: crawl near a body, warp in the void)
+    try{ const s=ren.xr.getSession(); if(s){ const alt=Math.max(0.05,dfDolly.position.length()-R); const spd=Math.min(2600,Math.max(3,alt*0.9))*dt;
+      for(const src of s.inputSources){ const gp=src.gamepad; if(!gp||gp.axes.length<4)continue; const f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion), rr=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion);
+        if(src.handedness==='right'){ dfDolly.position.addScaledVector(f,-gp.axes[3]*spd); dfDolly.position.addScaledVector(rr,gp.axes[2]*spd); } else { dfDolly.position.y+=-gp.axes[3]*spd*0.6; } } } }catch(e){}
+    ren.render(scene,cam);   // composer is incompatible inside an XR session
+  } else {
+    if(drag && document.querySelector('#views button.on').dataset.v==='orbit'){
+      target.pos.set(Math.cos(ry)*Math.cos(rx)*freeR,Math.sin(rx)*freeR,Math.sin(ry)*Math.cos(rx)*freeR);
+    }
+    cam.position.lerp(target.pos,0.06);
+    cam.lookAt(target.look);
+    if(composer) composer.render(); else ren.render(scene,cam);
   }
-  cam.position.lerp(target.pos,0.06);
-  cam.lookAt(target.look);
-  if(composer) composer.render(); else ren.render(scene,cam);
 }
-loop();
+ren.setAnimationLoop(loop);   // WebXR-compatible loop
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
 </script>
 <script src="/farmforge/lib/aicollab.js?v=2"></script>
@@ -326,6 +340,9 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/voice.js?v=1"></script>
 <script src="/farmforge/lib/field-roster.js?v=1"></script>
 <script src="/farmforge/lib/field-console.js?v=1"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/field-flight.js?v=1"></script>
 <script src="/farmforge/lib/field-fui.js?v=1"></script>
 <script src="/dreamfield/field-crew.js?v=6"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>

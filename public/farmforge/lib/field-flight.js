@@ -1,0 +1,162 @@
+/* field-flight.js — fly-about controls for the Dreamfield: a VR button, gamepad AUTO-DETECT, and
+ * on-screen thrust buttons — all pushing in the CAMERA'S LOOK DIRECTION, scale-adaptively (crawl near
+ * a body, warp in the void). Self-contained, glassy (inherits the FUI skin). THREE injected.
+ *
+ *   FieldFlight.mount(THREE, {
+ *     getCamera:()=>cam,
+ *     thrust:(vec3)=>{},          // apply a WORLD-space delta (page moves its camera/target by it)
+ *     altOf:()=>number,           // distance above the surface (for scale-adaptive speed)
+ *     renderer,                   // (optional) enables the 🥽 VR button via XRMode
+ *     keys:true                   // (optional) also bind WASD/QE/Shift
+ *   })  -> { dispose }
+ */
+(function (root) {
+  'use strict';
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    root.FieldFlight = { mount: function () { return { dispose: function () {} }; } };
+    if (typeof module !== 'undefined' && module.exports) module.exports = root.FieldFlight;
+    return;
+  }
+
+  function mount(THREE, opts) {
+    opts = opts || {};
+    var getCam = opts.getCamera || function () { return opts.camera; };
+    var thrust = opts.thrust || function () {};
+    var altOf = opts.altOf || function () { var c = getCam(); return c ? c.position.length() : 100; };
+    if (!THREE) return { dispose: function () {} };
+
+    var held = { fwd: 0, back: 0, left: 0, right: 0, up: 0, down: 0, boost: false };
+    var keys = {};
+
+    // ── on-screen thrust pad (touch + click), bottom-right, glassy ──
+    var pad = document.createElement('div'); pad.id = 'ff-pad'; pad.className = 'scape-ui';
+    pad.style.cssText = 'position:fixed;right:14px;bottom:64px;z-index:41;display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(3,40px);gap:5px;user-select:none;touch-action:none';
+    var BUT = [ ['','up','⤒'], ['left','fwd','▲'], ['','down','⤓'], ['','','• '], ['back','','▼'], ['','right','▶'] ];
+    // layout: row1: up / fwd / down ; row2: left / back / right  (compact 3x2 mapped into 3x3-ish)
+    var cells = [ {k:'left',t:'◀'}, {k:'fwd',t:'▲'}, {k:'up',t:'⤒'},
+                  {k:'back',t:'▼'}, {k:'down',t:'⤓'}, {k:'right',t:'▶'} ];
+    pad.innerHTML = '';
+    // simpler robust layout: 2 rows x 3
+    pad.style.gridTemplateRows = 'repeat(2,40px)';
+    cells.forEach(function (c) {
+      var b = document.createElement('div'); b.textContent = c.t; b.setAttribute('data-k', c.k);
+      b.style.cssText = 'width:40px;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(103,232,255,.35);border-radius:10px;background:linear-gradient(180deg,rgba(103,232,255,.12),rgba(6,16,26,.55));color:#cfefff;font-size:15px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
+      var on = function (e) { e.preventDefault(); held[c.k] = 1; b.style.borderColor = '#67e8ff'; b.style.boxShadow = '0 0 12px rgba(103,232,255,.5)'; };
+      var off = function () { held[c.k] = 0; b.style.borderColor = 'rgba(103,232,255,.35)'; b.style.boxShadow = 'none'; };
+      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+      pad.appendChild(b);
+    });
+    document.body.appendChild(pad);
+
+    // ── keyboard (optional) ──
+    if (opts.keys !== false) {
+      window.addEventListener('keydown', function (e) { keys[e.key.toLowerCase()] = 1; });
+      window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = 0; });
+    }
+
+    // ── gamepad auto-detect ──
+    var gpIndicator = null, gpConnected = false;
+    window.addEventListener('gamepadconnected', function (e) { gpConnected = true; showGP((e.gamepad && e.gamepad.id) || 'controller'); });
+    window.addEventListener('gamepaddisconnected', function () { gpConnected = false; if (gpIndicator) gpIndicator.style.display = 'none'; });
+    function showGP(id) {
+      if (!gpIndicator) { gpIndicator = document.createElement('div'); gpIndicator.className = 'scape-ui';
+        gpIndicator.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:41;font:10px ui-monospace,monospace;color:#67e8ff;background:rgba(6,16,26,.6);border:1px solid rgba(103,232,255,.35);border-radius:8px;padding:5px 9px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
+        document.body.appendChild(gpIndicator); }
+      gpIndicator.textContent = '🎮 ' + String(id).slice(0, 22); gpIndicator.style.display = '';
+    }
+    function pollGamepad(mv) {
+      var pads; try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return; }
+      for (var i = 0; i < pads.length; i++) { var gp = pads[i]; if (!gp) continue;
+        if (!gpConnected) { gpConnected = true; showGP(gp.id || 'controller'); }
+        var ax = gp.axes || []; var dz = function (v) { return Math.abs(v) > 0.15 ? v : 0; };
+        if (ax.length >= 2) { mv.x += dz(ax[0]); mv.z += dz(ax[1]); }          // left stick: strafe + fwd/back
+        if (ax.length >= 4) { mv.y += -dz(ax[3]); }                            // right stick Y: up/down
+        // triggers (buttons 6/7) → forward/back thrust too
+        if (gp.buttons) { if (gp.buttons[7] && gp.buttons[7].value > 0.1) mv.z -= gp.buttons[7].value; if (gp.buttons[6] && gp.buttons[6].value > 0.1) mv.z += gp.buttons[6].value; if (gp.buttons[10] && gp.buttons[10].pressed) mv._boost = 1; }
+        break;   // first connected pad
+      }
+    }
+
+    // ── VR button (optional) ──
+    if (opts.renderer && window.XRMode) {
+      try {
+        var xrm = XRMode.mount({ renderer: opts.renderer, scene: opts.scene, camera: getCam, toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🥽 ' + m + '</b>'; } catch (e) {} } });
+        var host = document.createElement('div'); host.id = 'ff-xr'; host.className = 'scape-ui';
+        host.style.cssText = 'position:fixed;right:14px;bottom:212px;z-index:41;display:flex;gap:6px';
+        document.body.appendChild(host);
+        if (xrm.buttons) xrm.buttons(host);
+        if (window.SpectralHands && window.__dfDolly) window.__ffHands = SpectralHands.mount(THREE, { renderer: opts.renderer, parent: window.__dfDolly });
+      } catch (e) {}
+    }
+
+    // ── per-frame: gather inputs → camera-relative, scale-adaptive world delta → thrust() ──
+    var raf = 0, _lt = (root.performance && performance.now) ? performance.now() : Date.now();
+    var _f = new THREE.Vector3(), _r = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _mv = new THREE.Vector3(), _out = new THREE.Vector3();
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      var cam = getCam(); if (!cam) return;
+      if (opts.renderer && opts.renderer.xr && opts.renderer.xr.isPresenting) return;   // in VR the loop handles thumbstick flight
+      var now = (root.performance && performance.now) ? performance.now() : Date.now();
+      var dt = Math.min(0.05, (now - _lt) / 1000); _lt = now;
+      var mv = { x: 0, y: 0, z: 0, _boost: 0 };
+      // buttons
+      mv.z += (held.back - held.fwd);          // fwd = -z
+      mv.x += (held.right - held.left);
+      mv.y += (held.up - held.down);
+      // keys
+      if (keys['w']) mv.z -= 1; if (keys['s']) mv.z += 1; if (keys['a']) mv.x -= 1; if (keys['d']) mv.x += 1;
+      if (keys['q'] || keys[' ']) mv.y += 1; if (keys['e'] || keys['c']) mv.y -= 1;
+      var boost = keys['shift'] || mv._boost;
+      // gamepad
+      pollGamepad(mv); if (mv._boost) boost = 1;
+      if (!mv.x && !mv.y && !mv.z) return;
+      // camera basis
+      cam.getWorldDirection(_f); _f.normalize();
+      _r.crossVectors(_f, _up).normalize();
+      var alt = Math.max(0.05, altOf());
+      var spd = Math.min(2600, Math.max(3, alt * 0.9)) * (boost ? 3 : 1) * dt;
+      _out.set(0, 0, 0)
+        .addScaledVector(_f, -mv.z)     // forward (screen ▲) = -z
+        .addScaledVector(_r, mv.x)
+        .addScaledVector(_up, mv.y);
+      if (_out.lengthSq()) { _out.normalize().multiplyScalar(spd); try { thrust(_out); } catch (e) {} }
+    }
+    raf = requestAnimationFrame(frame);
+    // pick up an already-connected pad
+    try { var g0 = navigator.getGamepads && navigator.getGamepads(); if (g0) for (var i = 0; i < g0.length; i++) if (g0[i]) { showGP(g0[i].id); break; } } catch (e) {}
+
+    var api = { dispose: function () { try { cancelAnimationFrame(raf); pad.remove(); if (gpIndicator) gpIndicator.remove(); } catch (e) {} } };
+    root.__fieldFlight = api; return api;
+  }
+
+  root.FieldFlight = { mount: mount };
+  if (typeof module !== 'undefined' && module.exports) { module.exports = root.FieldFlight; return; }
+
+  // self-boot on the Dreamfield (the inline scene script runs BEFORE this tag, so it can't call us —
+  // instead we wait for the handles it exposes: window.__dfCam / __dfFly / __ren / __dfScene).
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    function autoboot(n) {
+      if (window.__fieldFlight) return;
+      if (window.__dfCam && window.__dfFly && window.__ren && window.THREE) {
+        mount(window.THREE, {
+          getCamera: function () { return window.__dfCam; },
+          thrust: function (v) { window.__dfFly(v); },
+          altOf: function () { return Math.max(0.05, window.__dfCam.position.length() - 100); },   // R=100
+          renderer: window.__ren, scene: window.__dfScene, keys: true
+        });
+        return;
+      }
+      if (n < 60) setTimeout(function () { autoboot(n + 1); }, 300);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(function () { autoboot(0); }, 500); });
+    else setTimeout(function () { autoboot(0); }, 500);
+  }
+})(typeof window !== 'undefined' ? window : this);
+
+// self-test: node public/farmforge/lib/field-flight.js
+if (typeof module !== 'undefined' && require.main === module) {
+  var assert = require('assert');
+  assert.ok(module.exports && typeof module.exports.mount === 'function', 'exports.mount');
+  assert.ok(module.exports.mount(null, {}).dispose, 'headless stub');
+  console.log('field-flight self-test: 2/2 OK');
+}
