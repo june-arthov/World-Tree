@@ -110,14 +110,28 @@
           for (i = 0; i < rows.length; i += step) for (a = 0; a < 3; a++) { var v = +rows[i][a] || 0; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
           var span = Math.max(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) || 1;
           var cx = (mn[0] + mx[0]) / 2, cy = (mn[1] + mx[1]) / 2, cz = (mn[2] + mx[2]) / 2, s = (visU * 2) / span;
-          var n = Math.ceil(rows.length / step), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), k = 0;
+          // REAL gaussian point-splats: each splat keeps its painted size (row[6]) and alpha (row[7]),
+          // drawn with a gaussian falloff — not the uniform square dots of PointsMaterial.
+          var n = Math.ceil(rows.length / step), pos = new Float32Array(n * 3), col = new Float32Array(n * 3),
+              szs = new Float32Array(n), als = new Float32Array(n), k = 0;
           for (i = 0; i < rows.length; i += step) { var r0 = rows[i];
             pos[k*3] = ((+r0[0]||0) - cx) * s; pos[k*3+1] = ((+r0[1]||0) - cy) * s; pos[k*3+2] = ((+r0[2]||0) - cz) * s;
-            col[k*3] = +r0[3]||0.8; col[k*3+1] = +r0[4]||0.8; col[k*3+2] = +r0[5]||0.9; k++; }
+            col[k*3] = +r0[3]||0.8; col[k*3+1] = +r0[4]||0.8; col[k*3+2] = +r0[5]||0.9;
+            szs[k] = Math.max((+r0[6]||0.3) * s, visU * 0.02); als[k] = Math.min(1, (+r0[7]||0.6)); k++; }
           var g = new T.BufferGeometry();
-          g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
-          node.add(new T.Points(g, new T.PointsMaterial({ size: Math.max(visU * 0.06, 0.02), vertexColors: true,
-            transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false, sizeAttenuation: true })));
+          g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aCol', new T.BufferAttribute(col, 3));
+          g.setAttribute('aSize', new T.BufferAttribute(szs, 1)); g.setAttribute('aAlpha', new T.BufferAttribute(als, 1));
+          node.add(new T.Points(g, new T.ShaderMaterial({
+            transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+            uniforms: { uScale: { value: (window.innerHeight || 800) * 0.9 } },
+            vertexShader: 'attribute vec3 aCol; attribute float aSize; attribute float aAlpha;\n'
+              + 'varying vec3 vC; varying float vA; uniform float uScale;\n'
+              + 'void main(){ vC=aCol; vA=aAlpha; vec4 mv=modelViewMatrix*vec4(position,1.0);\n'
+              + '  gl_PointSize = clamp(aSize * uScale / -mv.z, 1.0, 64.0); gl_Position=projectionMatrix*mv; }',
+            fragmentShader: 'varying vec3 vC; varying float vA;\n'
+              + 'void main(){ vec2 d=gl_PointCoord-0.5; float g=exp(-dot(d,d)*12.0); if(g<0.01) discard;\n'
+              + '  gl_FragColor=vec4(vC, vA*g); }'
+          })));
         }).catch(function () {});
       }
       // the orb heart (also the whole body for non-dream balls)
