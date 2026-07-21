@@ -269,7 +269,10 @@ try{
   window.__lab={paint,scene,cam,THREE,SDF,Field};   // debug handle
   addEventListener('dragover',e=>e.preventDefault());
   addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;const n=f.name.toLowerCase();if(/\.(ply|spz|splat|ksplat|sog)$/.test(n))loadPly(f);else if(/\.(glb|gltf|obj)$/.test(n))splatifyFile(f);else if(f.type.startsWith('image/'))loadTipFile(f);});
-  S('save').onclick=async ()=>{const rows=paint.serialize(150000);if(rows.length<10){say('paint some splats first',1);return;}const name=prompt('name this dream:','my dream')||'dream';say('🚀 '+rows.length.toLocaleString()+' splats → gate…');try{const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',splats:rows})});const j=await r.json();say(j.success?('🚀 "'+name+'" born — '+(j.count||rows.length).toLocaleString()+' splats'):('gate refused: '+(j.error||'')),!j.success);}catch(e){say('gate unreachable',1);}};
+  S('save').onclick=async ()=>{const rows=paint.serialize(150000);if(rows.length<10){say('paint some splats first',1);return;}const name=prompt('name this dream:','my dream')||'dream';
+    // WORLDSCALE (rnd/WORLDSCALE.md): lab units = metres — send the dream's real bounding diameter so the field can size the launched ball truly
+    let sizeM=null;try{let mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];for(const s of rows){for(let a=0;a<3;a++){if(s[a]<mn[a])mn[a]=s[a];if(s[a]>mx[a])mx[a]=s[a];}}sizeM=+Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]).toFixed(3);}catch(_){ }
+    say('🚀 '+rows.length.toLocaleString()+' splats → gate…');try{const r=await fetch('/api/forge/field/dream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,by:'dreamlab',sizeM,splats:rows})});const j=await r.json();say(j.success?('🚀 "'+name+'" born — '+(j.count||rows.length).toLocaleString()+' splats'+(sizeM?(' · '+sizeM+'m'):'')):('gate refused: '+(j.error||'')),!j.success);}catch(e){say('gate unreachable',1);}};
 
   // ── pointer paint ──
   const isSplatTool=()=>tool==='splat'||tool==='spray'||tool==='hose';

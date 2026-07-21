@@ -2123,8 +2123,21 @@ function updateInfo(){
 }
 
 // ─── Export .glb (GLTFExporter) ───────────
+// WORLDSCALE (rnd/WORLDSCALE.md): forge units ARE metres (glTF convention). Stamp the edit tree's
+// real-world size into userData → glTF `extras` so every export carries its true scale downstream
+// (dreamfield sizes launched balls by it; avatars declare their true height the same way).
+function stampWorldScale(){
+  try{
+    const bb=new THREE.Box3().setFromObject(editRoot); const d=bb.getSize(new THREE.Vector3());
+    if(!isFinite(d.x)) return null;
+    const sizeM=+Math.max(d.x,d.y,d.z).toFixed(3);
+    editRoot.userData.worldtree={ metersPerUnit:1, sizeM:sizeM, dimsM:{x:+d.x.toFixed(3),y:+d.y.toFixed(3),z:+d.z.toFixed(3)}, stamped:new Date().toISOString() };
+    return sizeM;
+  }catch(_){ return null; }
+}
 window.exportGLB = function(){
   if (!editRoot.children.length){ toast('nothing to export'); return; }
+  stampWorldScale();
   const exp = new GLTFExporter();
   exp.parse(editRoot, (result)=>{
     const blob = new Blob([result], { type:'model/gltf-binary' });
@@ -2144,6 +2157,7 @@ window.saveToForge = function(){
   const nm = prompt('Name this forge scene:', (cur && cur!=='Editor') ? cur : 'forge scene');
   if (nm===null) return;
   toast('💾 exporting…');
+  const _sizeM = stampWorldScale();   // WORLDSCALE: real size rides in glTF extras + the upload header
   const exp = new GLTFExporter();
   exp.parse(editRoot, (result)=>{
     const blob = new Blob([result], { type:'model/gltf-binary' });
@@ -2151,7 +2165,7 @@ window.saveToForge = function(){
     fd.append('glb', blob, (nm||'scene').replace(/[^\w.-]/g,'_')+'.glb');
     toast('💾 publishing to the forge…');
     fetch('/api/forge/upload', { method:'POST',
-      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author': (myWt1||'forge-editor') },
+      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author': (myWt1||'forge-editor'), 'x-forge-size-m': String(_sizeM||'') },
       body: fd
     }).then(r=>r.json()).then(j=>{
       const id = j && ((j.scene && j.scene.id) || j.scene_id || j.id);
