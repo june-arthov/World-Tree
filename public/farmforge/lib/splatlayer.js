@@ -27,10 +27,11 @@
     if (hEnd < 0) throw new Error('not a PLY (no end_header)');
     var header = text.slice(0, hEnd), dataStart = hEnd + 11;
     if (header.indexOf('binary_little_endian') < 0) throw new Error('only binary_little_endian PLY supported');
-    var count = 0, props = [];
+    var count = 0, props = [], declaredSizeM = null;
     header.split('\n').forEach(function (line) {
       var m = line.match(/^element vertex (\d+)/); if (m) count = +m[1];
       var p = line.match(/^property (\w+) (\S+)/); if (p && count && props.length < 64) props.push({ type: p[1], name: p[2] });
+      var w = line.match(/^comment worldtree_sizeM ([\d.]+)/); if (w && +w[1] > 0) declaredSizeM = +w[1];   // WORLDSCALE: declared truth survives the round-trip
     });
     if (!count) throw new Error('PLY has no vertices');
     var SIZES = { float: 4, float32: 4, double: 8, uchar: 1, uint8: 1, char: 1, int8: 1, ushort: 2, uint16: 2, short: 2, int16: 2, uint: 4, uint32: 4, int: 4, int32: 4 };
@@ -65,6 +66,7 @@
       }
       out.scales = scales; out.quats = quats; out.opacity = opacity;
     }
+    if (declaredSizeM) out.sizeM = declaredSizeM;   // WORLDSCALE comment round-trip
     return out;
   }
 
@@ -319,7 +321,7 @@
     mesh.name = opts.name || 'splat-capture';
     mesh.userData.splatCount = n;
     mesh.userData.splatMode = 'splats';
-    mesh.userData.worldtree = { metersPerUnit: 1, sizeM: ft.spanM, autoFit: ft.scale };   // the capture's REAL size, kept
+    mesh.userData.worldtree = { metersPerUnit: 1, sizeM: res.sizeM || ft.spanM, autoFit: ft.scale };   // declared truth (PLY comment) beats measured
     mesh.frustumCulled = false;
     // back-to-front sort — throttled, only when the view direction actually changed
     var src = { centers: centers.slice(0), colors: colors4.slice(0), cov0: cov0.slice(0), cov1: cov1.slice(0) };
@@ -364,7 +366,7 @@
     pts.name = opts.name || 'splat-capture';
     pts.userData.splatCount = res.count;
     pts.userData.splatMode = 'points';
-    pts.userData.worldtree = { metersPerUnit: 1, sizeM: ft.spanM, autoFit: ft.scale };   // the capture's REAL size, kept
+    pts.userData.worldtree = { metersPerUnit: 1, sizeM: res.sizeM || ft.spanM, autoFit: ft.scale };   // declared truth (PLY comment) beats measured
     return pts;
   }
   function load(THREE, url, opts) {

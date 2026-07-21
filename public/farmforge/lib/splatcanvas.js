@@ -467,7 +467,13 @@ export class SplatCanvas {
   exportPLY() {
     const N = this.n, SA = this.aSA.array; let cnt = 0;
     for (let k = 0; k < N; k++) if (SA[k*2+1] > 0.02) cnt++;
-    const header = 'ply\nformat binary_little_endian 1.0\nelement vertex ' + cnt +
+    // WORLDSCALE (rnd/WORLDSCALE.md): PLY has no extras, but comments are legal — declare the real
+    // bounding size (canvas units = metres) so a re-import can restore true scale after auto-fit.
+    let sizeM = 0; { const O2 = this.aOff.array; let mn=[1/0,1/0,1/0], mx=[-1/0,-1/0,-1/0];
+      for (let k = 0; k < N; k++) { if (SA[k*2+1] <= 0.02) continue;
+        for (let a = 0; a < 3; a++) { const v = O2[k*3+a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; } }
+      if (isFinite(mn[0])) sizeM = +Math.max(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]).toFixed(3); }
+    const header = 'ply\nformat binary_little_endian 1.0\ncomment worldtree_sizeM ' + sizeM + '\nelement vertex ' + cnt +
       '\nproperty float x\nproperty float y\nproperty float z' +
       '\nproperty float f_dc_0\nproperty float f_dc_1\nproperty float f_dc_2\nproperty float opacity' +
       '\nproperty float scale_0\nproperty float scale_1\nproperty float scale_2' +
