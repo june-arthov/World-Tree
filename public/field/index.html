@@ -123,6 +123,17 @@ scene.add(atmo);
 scene.add(new THREE.AmbientLight(0x404860, 1.2));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(500,120,300); scene.add(sun);
 
+// ☀️ the visible SUN — a true-0.53° limb-darkened disc + corona along the sun-light direction, on the
+// celestial sphere (planetarium convention, like /dreamfield/). The commons had light but no sun to see.
+{ const SUN_DIST=R*76, SUN_R=SUN_DIST*Math.tan(0.2665*Math.PI/180), sp=sunDirC.clone().multiplyScalar(SUN_DIST);
+  const disc=new THREE.Mesh(new THREE.SphereGeometry(SUN_R,48,48), new THREE.ShaderMaterial({ depthWrite:false,
+    vertexShader:'varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'varying vec3 vN; void main(){ float limb=pow(max(0.0,vN.z),0.5); vec3 c=mix(vec3(1.0,0.62,0.28), vec3(1.0,0.97,0.92), limb); gl_FragColor=vec4(c*1.4,1.0); }' }));
+  disc.position.copy(sp); disc.renderOrder=-1; disc.frustumCulled=false; scene.add(disc);
+  const gt=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(255,252,240,.85)');g.addColorStop(.1,'rgba(255,244,210,.45)');g.addColorStop(.35,'rgba(255,215,150,.12)');g.addColorStop(1,'rgba(255,190,110,0)');x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(cv);})();
+  const corona=new THREE.Sprite(new THREE.SpriteMaterial({map:gt,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+  corona.scale.setScalar(SUN_R*16); corona.position.copy(sp); corona.frustumCulled=false; scene.add(corona); window.__fieldSun=disc; }
+
 // 🌌 THE REAL SKY (rnd/STARSKY.md) — NASA Deep Star Maps 2020 (Gaia DR2, J2000 equatorial) dome +
 // the 9,096 Yale BSC5P naked-eye stars as gaussian points. The group tracks earth.rotation − GMST
 // so the sky-to-ground relation stays astronomically TRUE even as the globe turns.
