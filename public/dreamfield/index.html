@@ -103,7 +103,7 @@ const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.01,50000);
 const ren=new THREE.WebGLRenderer({antialias:true});
 ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
-ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.15;
+ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.35;   // domes tonemap-exempt → lifts only the planet (percy photo audit)
 document.body.appendChild(ren.domElement); window.__ren=ren;
 ren.xr.enabled=true;   // VR shell
 const dfDolly=new THREE.Group(); scene.add(dfDolly); dfDolly.add(cam); window.__dfDolly=dfDolly; window.__dfCam=cam; window.__dfScene=scene;
@@ -158,7 +158,7 @@ const HALFWAY=MOON_DIST*0.5;       // XELA's vantage — 192,200 km up
 // the Earth — the true blue marble (NASA GIBS from our own cache)
 const earth=new THREE.Mesh(new THREE.SphereGeometry(R,96,96), new THREE.MeshStandardMaterial({color:0x0d1a2e,roughness:.95,metalness:0}));
 scene.add(earth);
-new THREE.TextureLoader().load('/api/forge/field/earth.jpg', t=>{ t.colorSpace=THREE.SRGBColorSpace; earth.material.map=t; earth.material.color.set(0xffffff); earth.material.needsUpdate=true; note('earth','NASA GIBS ✓'); });
+new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', t=>{ t.colorSpace=THREE.SRGBColorSpace; earth.material.map=t; earth.material.color.set(0xffffff); earth.material.needsUpdate=true; note('earth','NASA Blue Marble ✓'); });   // cloudless base — live clouds are their own layer
 // atmosphere
 scene.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.025,64,64), new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,
   vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -189,7 +189,7 @@ const sunLight=new THREE.DirectionalLight(0xffffff, sun.altitude>0?2.4:0.05);
 const st=sun.colorTemp/1000; sunLight.color.setRGB(1, st<=6.6?Math.min(1,0.39+0.095*(st-2)):0.83, st<=6.6?Math.max(0,0.15+0.13*(st-2)):0.95);
 sunLight.position.copy(baliPos.clone().add(sunDir.clone().multiplyScalar(R*40))); scene.add(sunLight);
 window.__sunDir=sunDir;   // → field-sky-env: the HDRI sun lobe rides the SAME astronomical direction
-scene.add(new THREE.AmbientLight(0x30425a, sun.altitude>0?0.5:0.12));
+scene.add(new THREE.AmbientLight(0x3a4e6e, sun.altitude>0?0.5:0.32));   // night = EARTHSHINE fill (moon+starlight) — dark blue, never void (percy audit)
 // ☀️ THE SUN — true direction, TRUE ANGULAR SIZE. Real scale is vast: 1 AU = 149.6M km = 23,481
 // Earth-radii (R·23481 ≈ 2.35M units) — 390× the Moon's distance — and the Sun's radius is 109× Earth's
 // (R·109 ≈ 10,900 units). Rendering it at a literal 1 AU shatters the depth buffer, so we use the

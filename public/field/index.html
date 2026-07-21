@@ -76,7 +76,7 @@ if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSuppo
 
 // HDR pipeline (space-game doctrine, rnd/STARSKY.md): ACES tonemap + FIXED exposure (no auto-eye-
 // adaptation — stars must survive Earth in frame) + threshold bloom so only true emissives glow.
-ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.1;
+ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.35;   // domes are tonemap-exempt → this lifts ONLY the planet/scene (percy photo audit)
 const composer = new EffectComposer(ren);
 composer.addPass(new RenderPass(scene, cam));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.4, 0.82);
@@ -94,14 +94,14 @@ window.__bloom = bloom;   // → field-sky-env sun heat-bloom (bd 8nc) + tooling
 const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 96),
   new THREE.MeshStandardMaterial({ color:0x223344, roughness:.9 }));
 scene.add(earth);
-new THREE.TextureLoader().load('/api/forge/field/earth.jpg', t=>{
+new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', t=>{   // cloudless Blue Marble (live clouds are their own layer)
   t.colorSpace = THREE.SRGBColorSpace; earth.material.map = t; earth.material.color.set(0xffffff);
   earth.material.needsUpdate = true; note('earthSkin','NASA GIBS ✓');
 });
 // ☁️ the living cloud veil (bd 3jd) — NASA Blue Marble cloud fraction as an alphaMap on a shell just
 // above the surface, drifting slowly relative to the ground. Lambert: lit by the same sun, dark at night.
 const clouds = new THREE.Mesh(new THREE.SphereGeometry(R*1.012, 96, 96),
-  new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, depthWrite:false, opacity:0.88 }));
+  new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, depthWrite:false, opacity:0.5 }));
 clouds.visible = false; scene.add(clouds);
 new THREE.TextureLoader().load('/api/forge/field/clouds.jpg', t=>{
   clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true; note('clouds','NASA ✓'); }, undefined, ()=>{});
@@ -112,7 +112,7 @@ const sunDirC = new THREE.Vector3(500,120,300).normalize();
 new THREE.TextureLoader().load('/api/forge/field/earth-night.jpg', nt=>{
   nt.colorSpace = THREE.SRGBColorSpace;
   const m = earth.material;
-  m.emissiveMap = nt; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 1.2; m.roughness = .82;
+  m.emissiveMap = nt; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 2.2; m.roughness = .82;   // cities from space are STRIKING (percy night audit)
   m.onBeforeCompile = (shader)=>{
     shader.uniforms.uSunDir = { value: sunDirC };
     shader.vertexShader = shader.vertexShader
@@ -142,7 +142,7 @@ const atmo = new THREE.Mesh(new THREE.SphereGeometry(R*1.03, 96, 96),
 scene.add(atmo);
 
 scene.add(new THREE.AmbientLight(0x404860, 1.2));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(500,120,300); scene.add(sun);
+const sun = new THREE.DirectionalLight(0xffffff, 3.2); sun.position.set(500,120,300); scene.add(sun);   // 3.2 (was 2.2): ACES eats ~1 stop — Earth must outshine the self-lit sky
 
 // ☀️ the visible SUN — a true-0.53° limb-darkened disc + corona along the sun-light direction, on the
 // celestial sphere (planetarium convention, like /dreamfield/). The commons had light but no sun to see.

@@ -113,6 +113,22 @@ module.exports = function (app) {
     } catch (e) { res.status(502).json({ error: 'night skin unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // the CLOUDLESS base skin — NASA Blue Marble Next Generation (topo+bathy, July composite).
+  // The GIBS daily snapshot bakes that day's clouds into the surface (double-clouding against the
+  // live cloud veil) and its ocean is a dark navy that ACES crushes to black; BMNG is the classic
+  // vivid cloud-free earth. Percy's photo audit (2026-07-21) drove this swap.
+  const TEXBM = path.join(__dirname, '..', 'field-earth-bm.jpg');
+  app.get('/api/forge/field/earth-bm.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(TEXBM) || fs.statSync(TEXBM).size < 100000) {
+        const r = await fetch('https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73751/world.topo.bathy.200407.3x5400x2700.jpg');
+        if (!r.ok) throw new Error('visible-earth ' + r.status);
+        fs.writeFileSync(TEXBM, Buffer.from(await r.arrayBuffer()));
+      }
+      res.type('image/jpeg').send(fs.readFileSync(TEXBM));
+    } catch (e) { res.status(502).json({ error: 'blue marble unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // the cloud veil — NASA Blue Marble combined cloud fraction (grayscale → client alphaMap).
   // Living-Earth layer (bd 3jd): a translucent cloud sphere drifting over the day skin.
   const TEXC = path.join(__dirname, '..', 'field-clouds.jpg');

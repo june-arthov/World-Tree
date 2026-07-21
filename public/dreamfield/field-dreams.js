@@ -40,7 +40,7 @@
       try {
         nt.colorSpace = T.SRGBColorSpace;
         var m = er.material;
-        m.emissiveMap = nt; m.emissive = new T.Color(0xffffff); m.emissiveIntensity = 1.25;
+        m.emissiveMap = nt; m.emissive = new T.Color(0xffffff); m.emissiveIntensity = 2.2;   // cities from space are STRIKING (percy night audit)
         m.roughness = 0.82;
         m.onBeforeCompile = function (shader) {
           shader.uniforms.uSunDir = { value: sunDirC };
@@ -84,7 +84,7 @@
     // shell just above the surface, drifting slowly. Lambert: lit by the same sun, dark at night.
     try {
       var clouds = new T.Mesh(new T.SphereGeometry(RR * 1.012, 96, 96),
-        new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.88 }));
+        new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.5 }));
       clouds.visible = false; clouds.position.copy(er.position); sc.add(clouds);
       new T.TextureLoader().load('/api/forge/field/clouds.jpg', function (t) {
         clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true;
