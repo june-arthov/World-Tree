@@ -51,6 +51,9 @@
       if (window.FieldInvite) FieldInvite.mount({ toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>' + m + '</b>'; } catch (e) {} } });
     } catch (e) {}
 
+    // 🌌 pulse-drive — space streaks + whoosh when flying fast (Tier-1 space-game upgrade)
+    try { if (window.FieldWarp) FieldWarp.mount(T, { getCamera: function () { return window.__dfCam || camera; } }); } catch (e) {}
+
     // shared peer list (was duplicated across the beacons + roster mounts)
     function getPeers() { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; }
     function gaze(peer) { try { target.look.set(peer.x, peer.y, peer.z); } catch (e) {} }

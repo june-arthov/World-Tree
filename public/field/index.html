@@ -30,6 +30,7 @@
 <script src="/farmforge/lib/field-fui.js?v=1"></script>        <!-- sci-fi FUI skin: glass + glow + scanlines + decode text -->
 <script src="/farmforge/lib/firstrun.js?v=1"></script>         <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
 <script src="/farmforge/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
+<script src="/farmforge/lib/field-warp.js?v=1"></script>       <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -416,6 +417,7 @@ try {
       '❔ tap Guide (top) to invite a friend into this field'
     ] });
     if (window.FieldInvite) FieldInvite.mount({ toast:(m)=>{ try{ document.getElementById('stats').innerHTML='<b>'+m+'</b>'; }catch(e){} } });
+    if (window.FieldWarp) FieldWarp.mount(THREE, { getCamera:()=>cam });   // 🌌 pulse-drive streaks when flying fast
   } catch(e){}
   // 🥽 VR shell (bridge P5) — XRMode entry (VR + passthrough) + the spectral-blue hands riding the
   // dolly. Thumbsticks fly the dolly with the same scale-adaptive speed as desktop flight. Headset
