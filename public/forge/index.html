@@ -4579,7 +4579,12 @@ function blenderLiveLoad(url, author){
     const BL=window.__blenderLive;
     if(BL.group){ try{ scene.remove(BL.group); }catch(_){} }
     root.userData._blenderLive=true;
-    // sit it beside the editor origin so it never fights the live scene; a soft cyan tint pulse marks it "live"
+    // CENTER SYSTEM: BLEEVR exports raw Blender world-space geometry, so a model built away from
+    // Blender's origin arrives far from the forge center. Recenter it onto the grid — X/Z centered on
+    // origin, bottom dropped to y=0 — the same correction every OTHER loader already applies (scene
+    // L2891, asset L3595, percy L4123); the live-sync path was the only one missing it.
+    try{ const _bb=new THREE.Box3().setFromObject(root); const _c=_bb.getCenter(new THREE.Vector3());
+         if(isFinite(_c.x)){ root.position.x-=_c.x; root.position.z-=_c.z; root.position.y-=_bb.min.y; } }catch(_){}
     scene.add(root); BL.group=root;
     try{ if(clips&&clips.length&&window.__forgePlayClips)__forgePlayClips(root,clips); }catch(_){}
     toast('🌉 Blender pushed an update'+(author?' — '+author:'')+' (v'+BL.version+')');
