@@ -5,12 +5,22 @@
 //                                     to ~11km, proofs-not-tracks law) → blue pillar pin
 //   GET  /api/forge/field/pins      — recent presence pillars (last 500)
 // Launch gate doctrine: dreamballs enter the field 108 miles above the North Pole.
+//
+// ═══ WORLDSCALE (canonical, see rnd/WORLDSCALE.md) ═══
+//   FORGE / WORLDS / LAB : 1 unit = 1 metre       (glTF convention; avatars ~1.7 units tall)
+//   DREAMFIELD           : 1 unit = 63.71 km      (Earth R=100 units ↔ 6371 km)
+//   Bridge: FIELD_UNITS_PER_METER = 100/6371000 ≈ 1.5696e-5
+//   A dreamball carries its REAL size as `sizeM` (bounding diameter in metres) from export →
+//   launch → field. The field renders TRUE scale when visible and clamps to a minimum apparent
+//   size for legibility — the data stays honest, only the view is clamped.
 const fs = require('fs');
 const path = require('path');
 let express; try { express = require('express'); } catch (_) { express = null; }
 
 const PINS = path.join(__dirname, '..', 'field-pins.json');
-const TEX = path.join(__dirname, '..', 'field-earth.jpg');
+const TEX = path.join(__dirname, '..', 'field-earth-4k.jpg');       // 4096×2048 Blue Marble (was 2048 — the low-res skin was the globe's main quality ceiling)
+const TEXN = path.join(__dirname, '..', 'field-earth-night.jpg');   // VIIRS night lights for the dark-side emissive
+const cleanSizeM = (v) => (typeof v === 'number' && isFinite(v) && v > 0) ? Math.max(0.01, Math.min(100000, v)) : null;
 const geoCache = {};   // ip -> {lat,lon,city,country,ts}
 
 function loadPins() { try { return JSON.parse(fs.readFileSync(PINS, 'utf8')); } catch (_) { return []; } }
@@ -21,7 +31,7 @@ module.exports = function (app) {
   app.get('/api/forge/field/earth.jpg', async (req, res) => {
     try {
       if (!fs.existsSync(TEX) || fs.statSync(TEX).size < 50000) {
-        const url = 'https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&LAYERS=BlueMarble_NextGeneration&CRS=EPSG:4326&FORMAT=image/jpeg&WIDTH=2048&HEIGHT=1024&BBOX=-90,-180,90,180';
+        const url = 'https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&LAYERS=BlueMarble_NextGeneration&CRS=EPSG:4326&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&BBOX=-90,-180,90,180';
         const r = await fetch(url);
         if (!r.ok) throw new Error('gibs ' + r.status);
         const buf = Buffer.from(await r.arrayBuffer());
@@ -29,6 +39,20 @@ module.exports = function (app) {
       }
       res.type('image/jpeg').send(fs.readFileSync(TEX));
     } catch (e) { res.status(502).json({ error: 'earth skin unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
+  // the Earth's night face — VIIRS city lights, for the dark-side emissive (day/night terminator)
+  app.get('/api/forge/field/earth-night.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(TEXN) || fs.statSync(TEXN).size < 20000) {   // night is mostly black — compresses far smaller than the day skin
+        const url = 'https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&LAYERS=VIIRS_Black_Marble&CRS=EPSG:4326&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&BBOX=-90,-180,90,180';
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('gibs ' + r.status);
+        const buf = Buffer.from(await r.arrayBuffer());
+        fs.writeFileSync(TEXN, buf);
+      }
+      res.type('image/jpeg').send(fs.readFileSync(TEXN));
+    } catch (e) { res.status(502).json({ error: 'night skin unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
   // a soul touches the field
@@ -73,6 +97,7 @@ module.exports = function (app) {
       lat: (typeof b.lat === 'number') ? Math.max(-90, Math.min(90, b.lat)) : null,
       lon: (typeof b.lon === 'number') ? Math.max(-180, Math.min(180, b.lon)) : null,
       altKm: (typeof b.altKm === 'number') ? Math.max(50, Math.min(2000, b.altKm)) : 173.8,
+      sizeM: cleanSizeM(b.sizeM),   // WORLDSCALE: real bounding diameter in metres (from the forge export), null if unknown
       by: String(b.by || 'dreamer').slice(0, 24), ts: Date.now() };
     balls.push(ball);
     try { fs.writeFileSync(BALLS, JSON.stringify(balls.slice(-300))); } catch (e) { return res.status(500).json({ error: 'write failed' }); }
@@ -89,14 +114,15 @@ module.exports = function (app) {
     if (!Array.isArray(b.splats) || !b.splats.length) return res.status(400).json({ error: 'no splats' });
     const id = 'dream' + Date.now().toString(36);
     const splats = b.splats.slice(0, 150000);
+    const sizeM = cleanSizeM(b.sizeM);   // WORLDSCALE: the painted dream's real bounding diameter (lab units = metres)
     try { fs.writeFileSync(path.join(__dirname, '..', '..', 'public', 'live', id + '.json'),
-      JSON.stringify({ name, by, ts: Date.now(), count: splats.length, splats })); }
+      JSON.stringify({ name, by, ts: Date.now(), count: splats.length, sizeM, splats })); }
     catch (e) { return res.status(500).json({ error: 'vault write failed' }); }
     // launch it as a ball at the gate
     try {
       const BALLSF = path.join(__dirname, '..', 'field-balls.json');
       let balls = []; try { balls = JSON.parse(fs.readFileSync(BALLSF, 'utf8')); } catch (_) {}
-      balls.push({ id: 'db' + id, name, dreamId: id, sceneId: '', lat: null, lon: null, altKm: 173.8, by, ts: Date.now() });
+      balls.push({ id: 'db' + id, name, dreamId: id, sceneId: '', lat: null, lon: null, altKm: 173.8, sizeM, by, ts: Date.now() });
       fs.writeFileSync(BALLSF, JSON.stringify(balls.slice(-300)));
     } catch (_) {}
     res.json({ success: true, id, count: splats.length, url: '/field/lab/?dream=' + id });
