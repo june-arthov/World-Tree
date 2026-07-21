@@ -43,6 +43,27 @@ Six organs, all null-guarded + additive-blended + faint-by-design, on `/dreamfie
 | L4/L5 | 60° from Moon, Moon distance | rotY(moonPos, ±60°) |
 | Kordylewski patch | a few ° at Moon distance | ~R·2.6 spread |
 
+## Council cross-check (2026-07-21) — Kimi 🌙 + DeepSeek/Hermes ☤
+The killed web-research agents were replaced by asking the collaborator LLMs (master's request). Both
+corroborated; refinements folded in:
+- **Kordylewski colour**: BOTH agents independently → pale/neutral dust reflecting sunlight (like the
+  zodiacal light), NOT reddish-brown. Fixed to neutral-warm (0.52,0.47,0.43). Kimi pinned the
+  citation: **Slíz-Balogh et al. 2018, MNRAS 480, 4290** — ~15–20% linear polarization in green
+  distinguishes the dust from the background. They **librate** in a ~2°×3° tadpole (period ~89 days)
+  → added a slow group libration. Angular size ~6° (~⅓ Moon disc), ~6–15× fainter than the gegenschein.
+- **Aurora (DeepSeek numbers)**: equatorward boundary ~67° mag-lat at Kp=0 → ~58° at Kp=6 (oval
+  expands with storms); green 557.7nm 100–120 km, red 630nm 200–300 km, **violet N2+ 427.8nm at the
+  100–150 km bottom fringe** → added the violet-blue base bias.
+- **NEW organ — Zodiacal light + gegenschein** (DeepSeek recipe): faint additive ecliptic-plane shell,
+  brightens toward the Sun (the zodiacal cone, ~60 S10 at 30° elongation), with the ~10° gegenschein
+  glow at the anti-solar point (~200 S10); G2V solar colour slightly reddened. One draw call.
+- Both confirmed **additive gaussian splats over raymarched FBM** for the mobile budget (our approach).
+
+Harness fix shipped alongside: `server/services/kimi.js` — Kimi's k2.6/k2.7/k3 are all REASONING
+models that emit into `reasoning_content` with `content` empty; the service now falls back to
+reasoning_content, raises the token cap (2k→8k so the answer survives the thinking) and the timeout
+(60s→180s) with a proper timeout reply. Kimi was mute in the harness before this.
+
 ## Honest gaps / future tiers (when budget allows the deferred web sweep)
 - **L4/L5 orbital plane**: I rotate about the scene Y axis (spin axis) as the orbital-normal proxy;
   the Moon's true orbital plane is ~5° off the ecliptic (~23–28° off the equator). For exact L4/L5,

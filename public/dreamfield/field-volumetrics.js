@@ -74,11 +74,16 @@
           var gx = ((i * 0.37) % 1 + (i * 0.71) % 1 + (i * 0.13) % 1 - 1.5), gy = ((i * 0.51) % 1 + (i * 0.29) % 1 + (i * 0.83) % 1 - 1.5), gz = ((i * 0.19) % 1 + (i * 0.61) % 1 + (i * 0.97) % 1 - 1.5);
           var w = L.p.clone().add(rt.clone().multiplyScalar(gx * spread)).add(upv.clone().multiplyScalar(gy * spread * 0.7)).add(f.clone().multiplyScalar(gz * spread * 1.3));
           pos[i*3] = w.x; pos[i*3+1] = w.y; pos[i*3+2] = w.z;
-          // Kordylewski dust: faint, reddish-brown (scattered sunlight off silicate dust)
-          col[i*3] = 0.55; col[i*3+1] = 0.30; col[i*3+2] = 0.20;
-          sz[i] = RR * (0.5 + 1.2 * (((i * 0.44) % 1))); al[i] = 0.05 + 0.06 * (((i * 0.66) % 1));   // VERY faint — fainter than the gegenschein
+          // Kordylewski dust (DeepSeek cross-check): NEUTRAL GRAY slightly reddened by the solar
+          // spectrum off silicate dust — not brown; ~6–15× fainter than the gegenschein (30–50 vs
+          // ~200 S10). ~6° across as seen from Earth.
+          col[i*3] = 0.52; col[i*3+1] = 0.47; col[i*3+2] = 0.43;
+          sz[i] = RR * (0.5 + 1.2 * (((i * 0.44) % 1))); al[i] = 0.04 + 0.05 * (((i * 0.66) % 1));   // VERY faint — fainter than the gegenschein
         }
-        var cloud = gaussianCloud(pos, col, sz, al, 0xffb48a); cloud.name = 'kordylewski-' + L.n; group.add(cloud);
+        var cloud = gaussianCloud(pos, col, sz, al, 0xfff0e6); cloud.name = 'kordylewski-' + L.n; group.add(cloud);
+        // the clouds LIBRATE in a ~2°×3° tadpole around the exact Lagrange point (period ~89 days,
+        // per DeepSeek/Hermes) — a slow drift of the whole patch, not a fixed pin.
+        (function (node, base) { tickers.push(function (t) { var a = t * 0.0007; node.position.set(Math.cos(a) * RR * 1.6, Math.sin(a * 1.5) * RR * 1.0, Math.sin(a) * RR * 1.6); }); })(cloud);
       });
     }
 
@@ -116,9 +121,11 @@
           var a = quad[q][0], up = quad[q][1], rr = up ? rTop : rBot;
           var v = new T.Vector3(Math.cos(a) * ringR * rr, ringY * rr, Math.sin(a) * ringR * rr).applyQuaternion(tilt);
           pos[idx*3] = v.x; pos[idx*3+1] = v.y; pos[idx*3+2] = v.z;
-          // green (557.7, low) → red (630, high) by altitude — the real species gradient
-          if (up) { col[idx*3] = 0.9; col[idx*3+1] = 0.15; col[idx*3+2] = 0.35; }
-          else { col[idx*3] = 0.15; col[idx*3+1] = 1.0; col[idx*3+2] = 0.45; }
+          // altitude→species colour (DeepSeek/Kimi cross-check): violet N2+ 427.8nm at the very
+          // bottom edge (100–150 km) → green O 557.7nm (dominant, ~100–120 km) → red O 630nm (200–320
+          // km, top). rr∈[rBot..rTop] via `up`; the bottom third gets the violet fringe.
+          if (up) { col[idx*3] = 0.92; col[idx*3+1] = 0.14; col[idx*3+2] = 0.36; }              // red top
+          else { col[idx*3] = 0.30; col[idx*3+1] = 0.85; col[idx*3+2] = 0.75; }                 // green base with a cool violet-blue bias (the N2+ fringe)
           idx++;
         }
       }
@@ -140,6 +147,27 @@
       return mesh;
     }
     group.add(auroraOval(1)); group.add(auroraOval(-1));
+
+    // ── ZODIACAL LIGHT + GEGENSCHEIN — sunlight scattered off interplanetary dust along the ecliptic
+    // (DeepSeek: ~60 S10 zodiacal at 30° elongation, gegenschein ~200 S10 & ~10° at the anti-solar
+    // point; G2V solar colour slightly reddened). A single faint additive shell — one draw call.
+    (function () {
+      var eclN = new T.Vector3(0, Math.cos(23.44 * Math.PI / 180), Math.sin(23.44 * Math.PI / 180)).normalize();  // ecliptic pole ≈ 23.44° off the spin axis
+      var zl = new T.Mesh(new T.SphereGeometry(RR * 96, 64, 32), new T.ShaderMaterial({
+        transparent: true, side: T.BackSide, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+        uniforms: { uSun: { value: sunDir }, uEcl: { value: eclN }, uCol: { value: new T.Color(0.95, 0.86, 0.72) } },
+        vertexShader: 'varying vec3 vWN; void main(){ vWN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: 'varying vec3 vWN; uniform vec3 uSun; uniform vec3 uEcl; uniform vec3 uCol;\n'
+          + 'void main(){ vec3 N=normalize(vWN);\n'
+          + '  float band = exp(-pow(dot(N,uEcl),2.0)*22.0);\n'                    // bright in the ecliptic plane
+          + '  float toSun = max(0.0, dot(N,uSun));\n'
+          + '  float zl = band * (0.35 + 0.9*pow(toSun,3.0));\n'                   // brightens toward the Sun (the zodiacal cone)
+          + '  float geg = smoothstep(0.985, 1.0, dot(N,-uSun)) * band * 1.1;\n'   // the gegenschein at the anti-solar point (~10°)
+          + '  float a = (zl + geg) * 0.05;\n'                                      // very faint
+          + '  gl_FragColor = vec4(uCol, a); }'
+      }));
+      zl.renderOrder = -1; group.add(zl);
+    })();
 
     (function tick() { window.requestAnimationFrame(tick); var t = clk.getElapsedTime(); for (var i = 0; i < tickers.length; i++) tickers[i](t); })();
 
