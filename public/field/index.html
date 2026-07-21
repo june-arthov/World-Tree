@@ -21,6 +21,9 @@
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
 <script src="/farmforge/lib/voice.js?v=1"></script>            <!-- bridge P3: the ONE spatial-voice contract (WebRTC + HRTF) -->
+<script src="/farmforge/lib/xrmode.js?v=1"></script>           <!-- bridge P5: one entry point for VR + passthrough -->
+<script src="/farmforge/lib/spectralhands.js?v=1"></script>    <!-- bridge P5: the spectral-blue VR hands -->
+<script src="/farmforge/lib/gpucheck.js?v=1"></script>         <!-- bridge P6: hardware capability probe -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -37,9 +40,26 @@ const cam = new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.1, 20000);
 cam.position.set(0, R*1.2, R*2.6);
 const ren = new THREE.WebGLRenderer({ antialias:true });
 ren.setSize(innerWidth, innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.xr.enabled = true;   // bridge P5: WebXR shell
 document.body.appendChild(ren.domElement);
+// the VR dolly — identity transform, so desktop behaviour is unchanged; in VR the headset pose is
+// relative to it and thumbsticks move IT (scale-adaptive) through cislunar space.
+const dolly = new THREE.Group(); scene.add(dolly); dolly.add(cam);
 const ctl = new OrbitControls(cam, ren.domElement);
 ctl.enableDamping = true; ctl.minDistance = R*1.05; ctl.maxDistance = R*14;
+
+// ⚙ CAPABILITIES (bridge P6) — one detected hardware profile every layer reads: GPU tier (gpucheck),
+// XR support, mic/RTC, memory. Weak/software GPUs get lower pixel ratio + bloom off; layers read
+// window.__caps to size their budgets. Detection is async — safe defaults first, tune when known.
+window.__caps = { gpu:null, tier:'mid', xr:false, mic:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia), rtc:!!window.RTCPeerConnection, mem:navigator.deviceMemory||4 };
+if (window.GPUCheck) GPUCheck.probe().then(info=>{
+  const soft = info.webgl && info.webgl.software;
+  const tier = soft ? 'low' : (info.recommend==='webgpu' || (navigator.deviceMemory||4)>=8) ? 'high' : 'mid';
+  Object.assign(window.__caps, { gpu:info, tier });
+  if (tier==='low'){ ren.setPixelRatio(1); bloom.strength=0; }                  // software GPU: keep it honest
+  try{ const el=document.getElementById('attrib'); if(el) el.textContent = GPUCheck.badge(info)+' · '+el.textContent; }catch(e){}
+}).catch(()=>{});
+if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ window.__caps.xr=ok; }).catch(()=>{});
 
 // HDR pipeline (space-game doctrine, rnd/STARSKY.md): ACES tonemap + FIXED exposure (no auto-eye-
 // adaptation — stars must survive Earth in frame) + threshold bloom so only true emissives glow.
@@ -353,6 +373,22 @@ try {
     vb.style.cssText='position:fixed;top:16px;right:120px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
     vb.onclick=()=>{ if(__voice){ __voice.toggle(vb); vb.style.borderColor=__voice.isOn()?'#3fb950':'#58e6ff44'; } };
     document.body.appendChild(vb); }catch(e){}
+  // 🥽 VR shell (bridge P5) — XRMode entry (VR + passthrough) + the spectral-blue hands riding the
+  // dolly. Thumbsticks fly the dolly with the same scale-adaptive speed as desktop flight. Headset
+  // verify owed; code-complete + headless-checked.
+  try {
+    if (window.XRMode) {
+      const xrm = XRMode.mount({ renderer: ren, scene: scene, toast: (m)=>{ try{ document.getElementById('stats').innerHTML='<b>🥽 '+m+'</b>'; }catch(e){} }, camera: ()=>cam });
+      const host = document.createElement('div'); host.id='fld-xr';
+      host.style.cssText='position:fixed;bottom:14px;right:14px;z-index:6;display:flex;gap:8px';
+      document.body.appendChild(host);
+      if (xrm.buttons) xrm.buttons(host);
+      window.__xrm = xrm;
+    }
+    if (window.SpectralHands) window.__hands = SpectralHands.mount(THREE, { renderer: ren, parent: dolly });
+    ren.xr.addEventListener('sessionstart', ()=>{ try{ cam.getWorldPosition(dolly.position); dolly.position.y -= 1.6; ctl.enabled=false; }catch(e){} });
+    ren.xr.addEventListener('sessionend', ()=>{ try{ ctl.enabled=true; }catch(e){} });
+  } catch(e){}
   if (window.FieldBeacons) FieldBeacons.mount(THREE, {
     getCamera: ()=>cam,
     getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{};
@@ -384,6 +420,14 @@ try{ const fb2=document.createElement('div'); fb2.id='fld-fly'; fb2.textContent=
   document.body.appendChild(fb2); }catch(e){}
 const _fv=new THREE.Vector3(), _fr=new THREE.Vector3(), _fu=new THREE.Vector3(0,1,0);
 function flight(dt){
+  // VR: thumbsticks fly the dolly, same scale-adaptive law (right stick = fwd/strafe, left = vertical)
+  if(ren.xr.isPresenting){ try{ const s=ren.xr.getSession(); if(s){
+    const alt=Math.max(0.05, dolly.position.length()-R);
+    const spd=Math.min(2600, Math.max(3, alt*0.9))*dt;
+    for(const src of s.inputSources){ const gp=src.gamepad; if(!gp||gp.axes.length<4) continue;
+      const f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion), r2=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion);
+      if(src.handedness==='right'){ dolly.position.addScaledVector(f,-gp.axes[3]*spd); dolly.position.addScaledVector(r2, gp.axes[2]*spd); }
+      else { dolly.position.y += -gp.axes[3]*spd*0.6; } } } }catch(e){} return; }
   // warp glide toward a rally target (eases, disengages at 12u)
   if(window.__glide){ const g=window.__glide, gp=new THREE.Vector3(g.x,g.y,g.z);
     const to=gp.clone().sub(cam.position), d=to.length();
@@ -402,7 +446,7 @@ function flight(dt){
   cam.position.add(move); ctl.target.add(move);
 }
 let t0=Date.now(), _plt=Date.now();
-function loop(){ requestAnimationFrame(loop);
+function loop(){
   const t=(Date.now()-t0)/1000;
   earth.rotation.y = t*0.004;                          // the slow true turning
   pillars.rotation.y = earth.rotation.y;               // pillars ride the ground
@@ -414,8 +458,9 @@ function loop(){ requestAnimationFrame(loop);
     try{ flight(_dt); }catch(e){}
     if(__pres){ try{__pres.tick(_dt);}catch(e){} } }
   if(window.__voice){ try{ __voice.update(); }catch(e){} }
-  ctl.update(); composer.render(); }
-loop();
+  if(ren.xr.isPresenting){ ren.render(scene, cam); }               // XR: plain forward render (composer incompatible in-session)
+  else { ctl.update(); composer.render(); } }
+ren.setAnimationLoop(loop);   // WebXR-compatible loop (drives rAF outside XR too)
 addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
 </script>
 </body></html>
