@@ -80,6 +80,18 @@
       sc.add(atmo);
     } catch (e) {}
 
+    // ── ☁️ THE LIVING CLOUD VEIL (bd 3jd) — NASA Blue Marble cloud fraction as an alphaMap on a
+    // shell just above the surface, drifting slowly. Lambert: lit by the same sun, dark at night.
+    try {
+      var clouds = new T.Mesh(new T.SphereGeometry(RR * 1.012, 96, 96),
+        new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.88 }));
+      clouds.visible = false; clouds.position.copy(er.position); sc.add(clouds);
+      new T.TextureLoader().load('/api/forge/field/clouds.jpg', function (t) {
+        clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true;
+      }, undefined, function () {});
+      clouds.onBeforeRender = function () { clouds.rotation.y = performance.now() * 2.2e-6; };   // gentle drift, no loop wiring
+    } catch (e) {}
+
     // ── 🌌 THE REAL SKY — NASA Deep Star Maps 2020 (Gaia DR2) + the 9,096 naked-eye stars ──
     // (rnd/STARSKY.md) J2000 equatorial dome + Yale BSC5P catalog points, both rotated −GMST so the
     // sky stands TRUE against the Earth-fixed globe: Polaris over the pole, Orion where Orion is NOW.

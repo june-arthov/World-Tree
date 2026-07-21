@@ -59,7 +59,9 @@
     try { if (window.FieldSkyEnv && window.__ren) FieldSkyEnv.mount(T, { renderer: window.__ren, scene: sc,
       getCamera: function () { return window.__dfCam || camera; },
       getSunDir: function () { return window.__sunDir; },
-      getDomes: function () { return window.__skyDomes || []; } }); } catch (e) {}
+      getDomes: function () { return window.__skyDomes || []; }, earthR: RR,
+      getBloom: function () { return window.__bloom; },
+      getSunPos: function () { return window.__sun; }, heatDist: RR * 8 }); } catch (e) {}
 
     // 🔊 space audio (bd j50) — engine hum ∝ speed, thruster burns, UI blips, radio-ified comms
     try { if (window.FieldAudio) FieldAudio.mount(T, { getCamera: function () { return window.__dfCam || camera; } }); } catch (e) {}

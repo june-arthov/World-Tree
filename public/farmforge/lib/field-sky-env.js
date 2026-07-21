@@ -56,18 +56,27 @@
     var cosCore = Math.cos((opts.sunAngularDeg || 6) * Math.PI / 180);   // soft sun lobe half-angle
     var fill = (opts.fill != null) ? opts.fill : 0.015;     // faint cool starlight ambient
 
-    // ── 1. self-lit + camera-locked domes ──────────────────────────────────────────────
-    var _v = new THREE.Vector3(), locked = [], applied = new WeakSet();
+    // ── 1. self-lit + camera-locked domes (+ distance-driven brightness, bd 8nc) ────────
+    var earthR = opts.earthR || 100;                      // Earth radius in scene units (WORLDSCALE)
+    var _v = new THREE.Vector3(), _e = new THREE.Vector3(), locked = [], applied = new WeakSet();
     function applyDome(m) {
       if (!m || applied.has(m)) return; applied.add(m);
       try {
-        if (m.material) { m.material.toneMapped = false; m.material.depthTest = false; m.material.depthWrite = false; m.material.fog = false; m.material.needsUpdate = true; }
+        if (m.material) { m.material.toneMapped = false; m.material.depthTest = false; m.material.depthWrite = false; m.material.fog = false; m.material.transparent = true; m.material.needsUpdate = true; }
+        m.userData._baseOpacity = (m.material && m.material.opacity != null) ? m.material.opacity : 1;
         m.renderOrder = -1e6; m.frustumCulled = false;
         // camera-lock: recentre on the camera right before this mesh draws, so the star sphere has
         // ZERO parallax — it reads as infinitely far however near the geometric radius is. The domes
         // live inside a GMST-rotated skyGroup, so convert the camera's WORLD position into the
         // parent's LOCAL frame (position-only; the sidereal rotation itself is preserved).
-        m.onBeforeRender = function (r, s, cam) { try { cam.getWorldPosition(_v); if (m.parent) m.parent.worldToLocal(_v); m.position.copy(_v); m.updateMatrixWorld(true); } catch (e) {} };
+        m.onBeforeRender = function (r, s, cam) { try {
+          cam.getWorldPosition(_v);
+          // distance-driven sky (light-pollution feel): near Earth its glare mutes the stars; in deep
+          // space they blaze. altitude in Earth radii → opacity base×(0.35 … 1) over ~0.02R…2R up.
+          var h = _v.distanceTo(_e) / earthR - 1;
+          m.material.opacity = m.userData._baseOpacity * (0.35 + 0.65 * Math.max(0, Math.min(1, (h - 0.02) / 2)));
+          if (m.parent) m.parent.worldToLocal(_v); m.position.copy(_v); m.updateMatrixWorld(true);
+        } catch (e) {} };
         locked.push(m);
       } catch (e) {}
     }
@@ -116,11 +125,36 @@
     }
     if (renderer && scene) refresh();
 
+    // ── 3. Sun heat-bloom (bd 8nc, Dr XR / Outer Wilds): the Sun should feel DANGEROUS up close.
+    // Bloom strength ramps from its page baseline toward ×2.6 as you approach the Sun disc.
+    var getBloom = opts.getBloom || function () { return null; };
+    var getSunPos = opts.getSunPos || function () { return null; };
+    var heatDist = opts.heatDist || earthR * 10;          // full heat inside this range of the disc
+    var _s = new THREE.Vector3(), baseStrength = null, lastWritten = null, heatRaf = 0, _hl = 0;
+    function heatTick(t) {
+      heatRaf = requestAnimationFrame(heatTick);
+      if (t - _hl < 120) return; _hl = t;                 // ~8 Hz is plenty for a slow ramp
+      try {
+        var bloom = getBloom(), sunP = getSunPos(), cam = getCam();
+        if (!bloom || !sunP || !cam) return;
+        // adopt-external-changes baseline: if anything else set bloom.strength since our last write
+        // (the settings-console slider, tier gating), treat THAT as the new baseline — never fight it.
+        if (baseStrength == null || bloom.strength !== lastWritten) baseStrength = bloom.strength;
+        cam.getWorldPosition(_v); _s.copy(sunP.isVector3 ? sunP : sunP.position || sunP);
+        var d = _v.distanceTo(_s);
+        var heat = Math.max(0, Math.min(1, 1 - (d - heatDist) / (heatDist * 5)));   // 0 beyond 6×, 1 inside
+        bloom.strength = lastWritten = baseStrength * (1 + 1.6 * heat * heat);
+      } catch (e) {}
+    }
+    if (getBloom() || opts.getBloom) heatRaf = requestAnimationFrame(heatTick);
+
     var api = {
       refresh: refresh,
       dispose: function () {
         try {
           if (pollT) clearTimeout(pollT);
+          if (heatRaf) cancelAnimationFrame(heatRaf);
+          var b = getBloom(); if (b && baseStrength != null) b.strength = baseStrength;
           locked.forEach(function (m) { m.onBeforeRender = function () {}; });
           if (envRT) envRT.dispose(); if (pmrem) pmrem.dispose(); if (srcTex) srcTex.dispose();
           if (scene && scene.environment === (envRT && envRT.texture)) scene.environment = null;

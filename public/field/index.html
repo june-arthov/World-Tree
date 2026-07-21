@@ -31,7 +31,7 @@
 <script src="/farmforge/lib/firstrun.js?v=1"></script>         <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
 <script src="/farmforge/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
 <script src="/farmforge/lib/field-warp.js?v=1"></script>       <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast -->
-<script src="/farmforge/lib/field-sky-env.js?v=1"></script>    <!-- ∞ self-lit NASA star sphere (camera-locked, tonemap-exempt) + sun-direction HDRI (PMREM IBL) -->
+<script src="/farmforge/lib/field-sky-env.js?v=2"></script>    <!-- ∞ self-lit NASA star sphere (camera-locked, tonemap-exempt) + sun-direction HDRI (PMREM IBL) -->
 <script src="/farmforge/lib/audiobus.js?v=1"></script>         <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
 <script src="/farmforge/lib/field-audio.js?v=1"></script>      <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
@@ -56,7 +56,7 @@ document.body.appendChild(ren.domElement);
 // relative to it and thumbsticks move IT (scale-adaptive) through cislunar space.
 const dolly = new THREE.Group(); scene.add(dolly); dolly.add(cam);
 const ctl = new OrbitControls(cam, ren.domElement);
-ctl.enableDamping = true; ctl.minDistance = R*1.05; ctl.maxDistance = R*14;
+ctl.enableDamping = true; ctl.minDistance = R*1.05; ctl.maxDistance = R*90;   // R*90: the Sun disc (R*76) is REACHABLE — heat-bloom + true exploration range (was R*14)
 // 🎥 the forge's camera system — device-adaptive FOV/sensitivity/quality + VR foveation + a viewer
 // properties popover (field-of-view, look-sensitivity, quality) and a 🥽-ready indicator.
 if(window.ViewCam){ try{ ViewCam.mount(THREE,{renderer:ren, camera:cam, controls:ctl, label:'field'}); cam.updateProjectionMatrix(); }catch(e){} }
@@ -81,6 +81,7 @@ const composer = new EffectComposer(ren);
 composer.addPass(new RenderPass(scene, cam));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.4, 0.82);
 composer.addPass(bloom); composer.addPass(new OutputPass());
+window.__bloom = bloom;   // → field-sky-env sun heat-bloom (bd 8nc) + tooling
 
 // ✨ the star sea
 { const n=4000, pos=new Float32Array(n*3);
@@ -97,6 +98,14 @@ new THREE.TextureLoader().load('/api/forge/field/earth.jpg', t=>{
   t.colorSpace = THREE.SRGBColorSpace; earth.material.map = t; earth.material.color.set(0xffffff);
   earth.material.needsUpdate = true; note('earthSkin','NASA GIBS ✓');
 });
+// ☁️ the living cloud veil (bd 3jd) — NASA Blue Marble cloud fraction as an alphaMap on a shell just
+// above the surface, drifting slowly relative to the ground. Lambert: lit by the same sun, dark at night.
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(R*1.012, 96, 96),
+  new THREE.MeshLambertMaterial({ color:0xffffff, transparent:true, depthWrite:false, opacity:0.88 }));
+clouds.visible = false; scene.add(clouds);
+new THREE.TextureLoader().load('/api/forge/field/clouds.jpg', t=>{
+  clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true; note('clouds','NASA ✓'); }, undefined, ()=>{});
+clouds.onBeforeRender = ()=>{ clouds.rotation.y = performance.now()*2.2e-6; };   // gentle drift, no loop wiring
 // 🌃 night lights — VIIRS Black Marble as emissive, gated to the DARK side by a terminator hook
 // (cities glow at night, vanish in daylight; the hook rides the earth's rotation via modelMatrix)
 const sunDirC = new THREE.Vector3(500,120,300).normalize();
@@ -393,7 +402,8 @@ try {
   // ∞ sky: camera-locked self-lit NASA dome (stars at infinity, tonemap-exempt) + sun-direction HDRI
   // (PMREM environment whose bright lobe sits on sunDirC — Earth's PBR catches light from the REAL sun side)
   try { if (window.FieldSkyEnv) FieldSkyEnv.mount(THREE, { renderer:ren, scene, getCamera:()=>cam,
-    getSunDir:()=>sunDirC, getDomes:()=>window.__skyDomes||[] }); } catch(e){}
+    getSunDir:()=>sunDirC, getDomes:()=>window.__skyDomes||[], earthR:R,
+    getBloom:()=>window.__bloom, getSunPos:()=>window.__fieldSun, heatDist:R*8 }); } catch(e){}
   // 🧭 cosmic beacons (bridge P2): every voyager findable — on-screen marker w/ name+distance,
   // off-screen edge chevron; click = RALLY (swing the view to them). Reads presence rigs, no new net.
   // 🎙 spatial voice (bridge P3) — the shared voice.js contract over the same guest ws. COSMIC COMMS:

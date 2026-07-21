@@ -113,6 +113,20 @@ module.exports = function (app) {
     } catch (e) { res.status(502).json({ error: 'night skin unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // the cloud veil — NASA Blue Marble combined cloud fraction (grayscale → client alphaMap).
+  // Living-Earth layer (bd 3jd): a translucent cloud sphere drifting over the day skin.
+  const TEXC = path.join(__dirname, '..', 'field-clouds.jpg');
+  app.get('/api/forge/field/clouds.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(TEXC) || fs.statSync(TEXC).size < 20000) {
+        const r = await fetch('https://eoimages.gsfc.nasa.gov/images/imagerecords/57000/57747/cloud_combined_2048.jpg');
+        if (!r.ok) throw new Error('visible-earth ' + r.status);
+        fs.writeFileSync(TEXC, Buffer.from(await r.arrayBuffer()));
+      }
+      res.type('image/jpeg').send(fs.readFileSync(TEXC));
+    } catch (e) { res.status(502).json({ error: 'cloud skin unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // a soul touches the field
   app.post('/api/forge/field/ping', express ? express.json({ limit: '4kb' }) : (rq, rs, nx) => nx(), async (req, res) => {
     const ip = (req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || '').split(',')[0].trim();
