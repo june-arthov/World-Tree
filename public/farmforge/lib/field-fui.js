@@ -87,6 +87,24 @@
       document.body.appendChild(el); setTimeout(function () { try { el.remove(); } catch (x) {} }, 520);
     }, true);
 
+    // ── IDLE-FADE / cinematic mode (Kimi 🌙's counsel, 2026-07-22 joint fix): "it's a DREAMFIELD —
+    // immersion matters." When you just watch, the chrome melts away (~9s idle); any input wakes it.
+    // Opacity-only (hit targets stay live), smooth both ways.
+    if (!document.getElementById('fui-idle-css')) {
+      var ic = document.createElement('style'); ic.id = 'fui-idle-css';
+      var CHROME = '#hud,#sky,#stats,#views,#attrib,#fd-kp,#fd-skycredit,#fd-const,#gal-btn,#gal,#xela-hud,.scape-ui,.aic-wrap';
+      ic.textContent = CHROME + '{transition:opacity .6s}'
+        + CHROME.split(',').map(function (s) { return 'body.fui-idle ' + s; }).join(',') + '{opacity:.05 !important;transition:opacity 2.2s}';
+      document.head.appendChild(ic);
+      var idleT = null;
+      var wake = function () {
+        document.body.classList.remove('fui-idle');
+        clearTimeout(idleT); idleT = setTimeout(function () { document.body.classList.add('fui-idle'); }, 9000);
+      };
+      ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, wake, { passive: true }); });
+      wake();
+    }
+
     root.__fieldFUI = { decode: decode, reskin: boot };
   }
 
