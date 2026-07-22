@@ -4836,17 +4836,19 @@ window.shaderNodesOpen=function(room){
   let p=document.getElementById('shadernodes');
   if(!p){ p=document.createElement('div'); p.id='shadernodes';
     p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
-    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-tsl" style="cursor:pointer;background:#58a6ff22;border:1px solid #58a6ff55;border-radius:5px;padding:2px 8px;font-size:10px;color:#79c0ff" title="open a WebGPU TSL preview of this graph">⚡ TSL</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
+    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><select id="sn-add" title="add node" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"><option value="">+ add</option><option value="RGB">RGB</option><option value="VALUE">Value</option><option value="MATH">Math</option><option value="MIX_RGB">MixRGB</option><option value="TEX_NOISE">Noise</option><option value="BSDF_PRINCIPLED">Principled BSDF</option></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-tsl" style="cursor:pointer;background:#58a6ff22;border:1px solid #58a6ff55;border-radius:5px;padding:2px 8px;font-size:10px;color:#79c0ff" title="open a WebGPU TSL preview of this graph">⚡ TSL</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
       +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
       +'<div id="sn-edit" style="display:none;border-top:1px solid #241a3a;background:#0d1117;padding:8px 12px;max-height:120px;overflow-y:auto;font-size:11px;color:#c9d1d9"></div>'
-      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>click a node to edit · 🎨 renders on selected object</span></div>';
+      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>click a node to edit · + add · Del delete · 🎨 renders on selected object</span></div>';
     document.body.appendChild(p);
     try{ makeDraggable('shadernodes','sn-bar'); }catch(_){}
     p.querySelector('#sn-x').onclick=()=>{ p.style.display='none'; };
     p.querySelector('#sn-apply').onclick=()=>snApplyToSelected(p);
     p.querySelector('#sn-mirror').onclick=()=>snMirror3D(p);
     p.querySelector('#sn-tsl').onclick=()=>snTSLPreview(p);
+    p.querySelector('#sn-add').onchange=e=>{ if(e.target.value){ snAddNode(p,e.target.value); e.target.value=''; } };
     p.querySelector('#sn-refresh').onclick=()=>shaderNodesLoad(p.dataset.room);
+    p.addEventListener('keydown',e=>{ if(e.key==='Delete'||e.key==='Backspace'){ const t=e.target; if(t&&t.tagName&&/INPUT|SELECT|TEXTAREA/.test(t.tagName))return; snDeleteSelected(p); } });
     p.querySelector('#sn-mat').onchange=e=>{ p._selNode=null; snDraw(p, e.target.value); snBuildEdit(p); };
     const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly,mdown=null;
     p._cam={x:0,y:0,z:1}; p._selNode=null;
@@ -5123,6 +5125,59 @@ function snApplyToSelected(p){
 }
 window.__snApply=()=>{ const p=document.getElementById('shadernodes'); if(p)snApplyToSelected(p); return !!(typeof selected!=='undefined'&&selected); };
 window.__snMatKind=()=>{ const p=document.getElementById('shadernodes'); if(!p||!p._mat)return null; return snBuildProceduralMaterial(p._mat)._snMode; };
+
+// Persist the current graph onto the selected object without re-rendering.
+function snPersistGraph(p){
+  const m=p&&p._mat; if(!m) return;
+  const graph={ name:m.name, nodes:m.nodes, connections:m.connections };
+  if(typeof selected!=='undefined' && selected){
+    if(selected.traverse) selected.traverse(o=>{ if(o.isMesh) o.userData._shaderGraph=graph; });
+    else if(selected.isMesh) selected.userData._shaderGraph=graph;
+  }
+}
+
+function snUniqueNodeName(m, type){
+  const base=type.replace(/[^a-zA-Z0-9_]/g,'')||'Node';
+  let i=1; while(m.nodes.find(n=>n.name===base+'.'+i)) i++;
+  return base+'.'+i;
+}
+
+function snDefaultLocation(m){
+  // place new nodes near the average location so they don't land on top of each other
+  let cx=0, cy=0, n=0;
+  for(const node of (m.nodes||[])){ const l=node.location||[0,0]; cx+=l[0]; cy+=l[1]; n++; }
+  return n ? [cx/n+40, cy/n] : [0,0];
+}
+
+window.snAddNode=function(p, type){
+  p=p||document.getElementById('shadernodes'); if(!p||!p._mat) return;
+  const m=p._mat; m.nodes=m.nodes||[]; m.connections=m.connections||[];
+  const loc=snDefaultLocation(m);
+  const name=snUniqueNodeName(m, type);
+  let node={ name, type, location:[loc[0]+(Math.random()*60-30), loc[1]+(Math.random()*60-30)], inputs:{} };
+  switch(type){
+    case 'RGB': node.color=[0.8,0.8,0.8]; break;
+    case 'VALUE': node.value=0.5; break;
+    case 'MATH': node.operation='ADD'; node.inputs={Value:0, Value_001:1}; break;
+    case 'MIX_RGB': node.blend_type='MIX'; node.inputs={Fac:0.5, Color1:[0,0,0], Color2:[1,1,1]}; break;
+    case 'TEX_NOISE': node.inputs={Scale:5}; break;
+    case 'BSDF_PRINCIPLED': node.inputs={'Base Color':[0.8,0.8,0.8], Roughness:0.5, Metallic:0}; break;
+  }
+  m.nodes.push(node);
+  p._selNode=node;
+  snRender(p); snBuildEdit(p); snPersistGraph(p);
+  toast('+ '+type+' added');
+};
+
+window.snDeleteSelected=function(p){
+  p=p||document.getElementById('shadernodes'); if(!p||!p._mat||!p._selNode) return;
+  const m=p._mat, name=p._selNode.name;
+  m.nodes=m.nodes.filter(n=>n.name!==name);
+  m.connections=m.connections.filter(c=>(c.from_node||c.from)!==name && (c.to_node||c.to)!==name);
+  p._selNode=null;
+  snRender(p); snBuildEdit(p); snPersistGraph(p);
+  toast('node deleted');
+};
 
 // 🪞 SHADER GRAPH 3D MIRROR — read-only cornerstone using the existing nodegraph.js engine.
 // Summons the current Blender material graph as glowing spheres+links in the Forge scene.
