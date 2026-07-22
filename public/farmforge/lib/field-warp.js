@@ -42,7 +42,9 @@
 
     var cv = document.createElement('canvas');
     cv.id = 'field-warp'; cv.className = 'scape-ui';
-    cv.style.cssText = 'position:fixed;inset:0;z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .25s';
+    // width/height:100% is REQUIRED — inset:0 alone doesn't stretch a canvas past its intrinsic
+    // buffer size (the 2026-07-22 UI audit found a hard 825×459 edge in the corner)
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;mix-blend-mode:screen;opacity:0;transition:opacity .25s';
     document.body.appendChild(cv);
     var ctx = cv.getContext('2d');
     function resize() { cv.width = Math.floor(innerWidth * 0.75); cv.height = Math.floor(innerHeight * 0.75); }
@@ -80,8 +82,12 @@
       if (_last) speed = _p.distanceTo(_last) / dt;   // scene units / second
       (_last || (_last = new THREE.Vector3())).copy(_p);
 
-      // threshold ~8 u/s (a brisk cruise); ceiling ~90 u/s (full pulse). WORLDSCALE: 1 u = 63.7 km.
-      var target = ramp(speed, 8, 90);
+      // SCALE-ADAPTIVE thresholds (2026-07-22 audit): flight speeds scale with altitude (cap≈alt·1.1),
+      // so absolute thresholds made every high-orbit chase/preset drift read as warp. Threshold rides
+      // the same envelope: a brisk-cruise fraction of the local speed scale. WORLDSCALE: 1 u = 63.7 km.
+      var alt = Math.max(1, _p.length() - (opts.earthR || 100));
+      var thresh = Math.max(8, alt * 0.06);
+      var target = ramp(speed, thresh, thresh * 10);
       cur += (target - cur) * Math.min(1, dt * 6);   // ease so it swells/settles, never flickers
       if (cur < 0.01) { if (cv.style.opacity !== '0') cv.style.opacity = '0'; if (humGain) humGain.gain.value = 0; return; }
       cv.style.opacity = String(Math.min(1, cur));

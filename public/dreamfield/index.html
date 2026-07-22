@@ -15,6 +15,25 @@
   #views button:hover{border-color:#58e6ff} #views button.on{border-color:#ffd86a;color:#ffe9b0}
   #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px}
   a{color:#58e6ff}
+  /* ══ LAYOUT CHARTER (2026-07-22 UI audit) — every floating panel gets ONE slot. Two dev contexts
+     (xela-pilot + the space-game arc) landed panels in parallel and they collided; this block is the
+     single reconciliation point. If you mount a NEW panel, claim a slot HERE — do not freelance.
+     Zones: top-left = identity/crew · top-center = guide + XELA tabs · top-right = sky data/mic ·
+     bottom-left = agent dock + console · bottom-center = view presets · bottom-right = flight.
+     Z tiers: 3-7 overlays · 8-15 HUD · 40-49 controls · 50 dock · 60+ modals. */
+  #hud{max-width:320px}                                                            /* stop the subtitle running under the guide btn */
+  #field-roster{top:104px !important}                                              /* clear of hud */
+  #fld-mic{top:14px !important;right:14px !important}                              /* top-right stack: mic … */
+  #sky{top:52px !important;max-width:340px;font-size:10px}                         /* … sky data below it (was 648px wide, ran under everything) */
+  #fd-kp{top:305px !important;right:16px !important;bottom:auto !important;left:auto !important}        /* sky data lives under the sky panel */
+  #fd-skycredit{top:319px !important;right:16px !important;bottom:auto !important;left:auto !important}
+  #xela-hud{top:auto !important;bottom:66px !important;z-index:12 !important}      /* XELA modes dock with the view presets they steer */
+  .aic-wrap{z-index:50 !important;bottom:14px !important;left:14px !important}     /* agent dock — tamed from z:999990 */
+  #fcon-gear{left:340px !important;bottom:14px !important}                         /* ⚙ beside the dock, not under it */
+  #viewcam-badge{right:16px !important;top:340px !important;bottom:auto !important;left:auto !important;z-index:48 !important}   /* device/tier info → the top-right data column */
+  #stats{bottom:78px !important;max-width:300px}                                   /* toast line above the dock */
+  #attrib{bottom:2px !important}
+  #fd-const{right:160px !important;bottom:70px !important;top:auto !important;left:auto !important}     /* ✧ beside the thrust pad */
 </style></head><body>
 <div id="hud"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · Sun &amp; Moon where they truly are · the vantage halfway to the Moon</div></div>
 <div id="sky">reading the heavens…</div>
@@ -352,7 +371,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-fui.js?v=1"></script>
 <script src="/farmforge/lib/firstrun.js?v=1"></script>      <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
 <script src="/farmforge/lib/field-invite.js?v=1"></script>  <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
-<script src="/farmforge/lib/field-warp.js?v=1"></script>    <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast (rnd/SPACE-GAME-UPGRADES.md) -->
+<script src="/farmforge/lib/field-warp.js?v=2"></script>    <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast (rnd/SPACE-GAME-UPGRADES.md) -->
 <script src="/farmforge/lib/field-sky-env.js?v=2"></script> <!-- ∞ self-lit NASA star sphere (camera-locked) + sun-direction HDRI (PMREM IBL) -->
 <script src="/farmforge/lib/audiobus.js?v=1"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
 <script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
