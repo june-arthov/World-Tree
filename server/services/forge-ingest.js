@@ -73,7 +73,7 @@ function optimizeGlbBuffer(buf, sceneName) {
     const tmpIn = base + '.glb', tmpOut = base + '.out.glb';
     try {
       fs.writeFileSync(tmpIn, buf);
-      execSync('gltf-transform optimize ' + JSON.stringify(tmpIn) + ' ' + JSON.stringify(tmpOut) + ' --compress meshopt --texture-compress webp --simplify false', { timeout: 120000, stdio: 'ignore' });
+      execSync('gltf-transform optimize ' + JSON.stringify(tmpIn) + ' ' + JSON.stringify(tmpOut) + ' --compress meshopt --texture-compress webp --simplify false --quantize-normal 16', { timeout: 120000, stdio: 'ignore' });
       if (fs.existsSync(tmpOut)) {
         const out = fs.readFileSync(tmpOut);
         if (out.length > 12 && out.slice(0, 4).toString('ascii') === 'glTF' && out.length < buf.length) {
@@ -383,7 +383,7 @@ module.exports = function(app) {
         const tmpPath = scenePath + ".tmp-draco.glb";
         fs.writeFileSync(tmpPath, sceneFile.buffer);
         const optimizedPath = scenePath + ".tmp-draco.out.glb";
-        const cmd = "gltf-transform optimize " + JSON.stringify(tmpPath) + " " + JSON.stringify(optimizedPath) + " --compress meshopt --texture-compress webp --simplify false";
+        const cmd = "gltf-transform optimize " + JSON.stringify(tmpPath) + " " + JSON.stringify(optimizedPath) + " --compress meshopt --texture-compress webp --simplify false --quantize-normal 16";
         execSync(cmd, { timeout: 120000 });
         if (fs.existsSync(optimizedPath)) {
           const optimizedBuf = fs.readFileSync(optimizedPath);
