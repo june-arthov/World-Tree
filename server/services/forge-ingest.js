@@ -437,6 +437,11 @@ module.exports = function(app) {
           if (e) {
             const flat = arc.replace('/', '_');
             fs.writeFileSync(path.join(versionDir, flat), e.getData());
+            // Also mirror key sidecars to the scene root so the active version is addressable
+            // without knowing the version number (Forge loads /scenes/:id/scene.glb + render.json).
+            if (arc === 'render.json' || arc === 'shaders/world.json') {
+              try { fs.writeFileSync(path.join(sceneDir, flat), e.getData()); } catch (_) {}
+            }
           }
         }
       } catch (e) {

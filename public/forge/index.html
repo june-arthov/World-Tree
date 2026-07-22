@@ -1342,6 +1342,19 @@ scene.add(sun);
 const TONEMAP = { ACESFilmic:THREE.ACESFilmicToneMapping, AgX:THREE.AgXToneMapping, Neutral:THREE.NeutralToneMapping, Reinhard:THREE.ReinhardToneMapping, Cineon:THREE.CineonToneMapping, Linear:THREE.LinearToneMapping, None:THREE.NoToneMapping };
 function setTone(name){ const t=TONEMAP[name]; if(t==null)return; renderer.toneMapping=t; scene.traverse(o=>{ if(o.isMesh&&o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{m.needsUpdate=true;}); } }); }
 window.__setTone = setTone;
+const DEFAULT_TONE = 'ACESFilmic';
+// A .forge container carries render.json with Blender color_management.view_transform.
+// Map it per-scene without altering the Forge's global default, so existing/empty scenes keep ACESFilmic.
+function applySceneToneFromRender(render){
+  if(!render || !render.color_management || !render.color_management.view_transform){ setTone(DEFAULT_TONE); return; }
+  const vt = String(render.color_management.view_transform).toLowerCase().replace(/[\s_-]+/g,'');
+  let tone = DEFAULT_TONE;
+  if(vt.includes('standard') || vt.includes('raw')) tone = 'None';
+  else if(vt.includes('agx')) tone = 'AgX';
+  else if(vt.includes('filmic')) tone = 'ACESFilmic';
+  setTone(tone);
+}
+window.__applySceneToneFromRender = applySceneToneFromRender;
 const fill = new THREE.DirectionalLight(0x8899cc, 0.8);
 fill.position.set(-3, 2, -4); scene.add(fill);
 
@@ -2974,6 +2987,13 @@ if (sceneId){
   const loader=new GLTFLoader(); loader.setDRACOLoader(draco); try{ loader.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
   let sceneMeta=null;
   const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
+  // tone parity: .forge containers carry Blender view_transform in render.json
+  fetch('/scenes/'+sceneId+'/render.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(render=>{
+    if(render && render.color_management && render.color_management.view_transform){
+      applySceneToneFromRender(render);
+      toast('🎨 tone: '+render.color_management.view_transform);
+    } else { applySceneToneFromRender(null); }
+  }).catch(()=>applySceneToneFromRender(null));
   fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
     sceneMeta=meta; if(meta&&meta.loading_words)toast('✨ '+meta.loading_words);   // the scene's custom transition words
     if(meta&&meta.fx&&window.__applyFX){ window.__applyFX(meta.fx); toast('🎥 scene look restored'); }   // saved camera-FX
