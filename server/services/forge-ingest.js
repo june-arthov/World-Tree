@@ -444,6 +444,22 @@ module.exports = function(app) {
             }
           }
         }
+        // Extract image assets (HDRI backgrounds, textures) preserving their zip path so
+        // shaders/world.json can reference them by relative path under /scenes/:id/.
+        try {
+          for (const entry of zip.getEntries()) {
+            const name = entry.entryName;
+            if (!entry.isDirectory && /\.(hdr|exr|jpg|jpeg|png|webp)$/i.test(name)) {
+              const out = path.join(sceneDir, name);
+              try { fs.mkdirSync(path.dirname(out), { recursive: true }); } catch (_) {}
+              fs.writeFileSync(out, entry.getData());
+              // Also mirror to the active version dir so deep links stay stable.
+              const vOut = path.join(versionDir, name);
+              try { fs.mkdirSync(path.dirname(vOut), { recursive: true }); } catch (_) {}
+              fs.writeFileSync(vOut, entry.getData());
+            }
+          }
+        } catch (_) {}
       } catch (e) {
         return res.status(400).json({ error: `Bad .forge container: ${e.message}`, checkpoint: 'invalid_forge' });
       }

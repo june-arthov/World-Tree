@@ -1355,6 +1355,63 @@ function applySceneToneFromRender(render){
   setTone(tone);
 }
 window.__applySceneToneFromRender = applySceneToneFromRender;
+// A .forge container carries shaders/world.json describing Blender's world nodes.
+// Parse the common cases (background color, HDRI environment, rotation, intensity) and apply them
+// to the Forge scene. Falls back to manifest.environment if the shader sidecar is absent.
+function resolveSceneAssetUrl(sceneId, url){
+  if(!url) return null;
+  const s = String(url);
+  if(/^https?:\/\//i.test(s) || s.startsWith('/')) return s;
+  return '/scenes/'+sceneId+'/'+s;
+}
+function applyWorldFromForge(sceneId, world, manifestEnv){
+  if(!world && !manifestEnv) return;
+  // Flat manifest.environment fallback (scene_manifest.json sidecar)
+  if(!world && manifestEnv){ world = { environment: manifestEnv }; }
+  // Node-graph world: dig for Background + Environment Texture nodes
+  let bgColor = null, bgStrength = null, envUrl = null, envIntensity = null, envRotation = null;
+  if(world.background && Array.isArray(world.background.color)) bgColor = world.background.color;
+  if(world.background && typeof world.background.strength === 'number') bgStrength = world.background.strength;
+  if(world.environment){
+    if(world.environment.hdri || world.environment.url) envUrl = world.environment.hdri || world.environment.url;
+    if(typeof world.environment.intensity === 'number') envIntensity = world.environment.intensity;
+    if(typeof world.environment.rotation === 'number') envRotation = world.environment.rotation;
+  }
+  // Node-based parse (Blender-style node graph exported by the BLEEVR packer)
+  const nodes = world.nodes || (world.node_tree && world.node_tree.nodes) || [];
+  nodes.forEach(n=>{
+    const t = (n.type||'').toUpperCase();
+    if(t==='BACKGROUND' || t==='BACKGROUND_NODE'){
+      const c = n.inputs && (n.inputs.Color || n.inputs.color);
+      if(Array.isArray(c)) bgColor = c;
+      const s = n.inputs && (n.inputs.Strength || n.inputs.strength);
+      if(typeof s === 'number') bgStrength = s;
+    }
+    if(t==='TEX_ENVIRONMENT' || t==='TEX_ENVIRONMENT_NODE' || t==='ENVIRONMENT_TEXTURE'){
+      const u = n.inputs && (n.inputs.Color || n.inputs.color || n.image);
+      if(typeof u === 'string') envUrl = u;
+      if(n.image && typeof n.image === 'string') envUrl = n.image;
+    }
+    if(t==='MAPPING' || t==='MAPPING_NODE'){
+      const r = n.inputs && (n.inputs.Rotation || n.inputs.rotation);
+      if(Array.isArray(r) && r[1]!=null) envRotation = r[1] * 180 / Math.PI;
+    }
+  });
+  if(bgColor){
+    try{ const c = new THREE.Color(bgColor[0], bgColor[1], bgColor[2]); scene.background = c; }catch(_){}
+  }
+  if(envUrl){
+    const url = resolveSceneAssetUrl(sceneId, envUrl);
+    if(url){
+      applyHDRIFromUrl(url, false);
+      _customHdriUrl = url;
+    }
+  }
+  if(envIntensity != null){ scene.environmentIntensity = envIntensity; if('backgroundIntensity' in scene) scene.backgroundIntensity = envIntensity; }
+  if(envRotation != null){ const r = envRotation * Math.PI / 180; if(scene.environmentRotation) scene.environmentRotation.y = r; if(scene.backgroundRotation) scene.backgroundRotation.y = r; }
+  if(bgStrength != null && !envUrl && scene.environment){ scene.environmentIntensity = bgStrength; if('backgroundIntensity' in scene) scene.backgroundIntensity = bgStrength; }
+}
+window.__applyWorldFromForge = applyWorldFromForge;
 const fill = new THREE.DirectionalLight(0x8899cc, 0.8);
 fill.position.set(-3, 2, -4); scene.add(fill);
 
@@ -2987,13 +3044,22 @@ if (sceneId){
   const loader=new GLTFLoader(); loader.setDRACOLoader(draco); try{ loader.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
   let sceneMeta=null;
   const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
-  // tone parity: .forge containers carry Blender view_transform in render.json
-  fetch('/scenes/'+sceneId+'/render.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(render=>{
+  // tone + world parity: .forge containers carry render.json (tone) and shaders/world.json (IBL/background)
+  const _sidecarBase = '/scenes/'+sceneId+'/';
+  fetch(_sidecarBase+'render.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(render=>{
     if(render && render.color_management && render.color_management.view_transform){
       applySceneToneFromRender(render);
       toast('🎨 tone: '+render.color_management.view_transform);
     } else { applySceneToneFromRender(null); }
   }).catch(()=>applySceneToneFromRender(null));
+  Promise.all([
+    fetch(_sidecarBase+'shaders_world.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),
+    fetch(_sidecarBase+'manifest.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+  ]).then(([world, manifest])=>{
+    const manifestEnv = manifest && manifest.environment;
+    applyWorldFromForge(sceneId, world, manifestEnv);
+    if(world || manifestEnv) toast('🌍 world look applied');
+  }).catch(()=>{});
   fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
     sceneMeta=meta; if(meta&&meta.loading_words)toast('✨ '+meta.loading_words);   // the scene's custom transition words
     if(meta&&meta.fx&&window.__applyFX){ window.__applyFX(meta.fx); toast('🎥 scene look restored'); }   // saved camera-FX
