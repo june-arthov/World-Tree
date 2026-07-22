@@ -70,19 +70,28 @@ function optimizeGlbBuffer(buf, sceneName) {
     const { execSync } = require('child_process');
     const os = require('os');
     const base = path.join(os.tmpdir(), 'opt-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-    const tmpIn = base + '.glb', tmpOut = base + '.out.glb';
+    const tmpIn = base + '.glb', tmpTan = base + '.tan.glb', tmpOut = base + '.out.glb';
     try {
       fs.writeFileSync(tmpIn, buf);
-      execSync('gltf-transform optimize ' + JSON.stringify(tmpIn) + ' ' + JSON.stringify(tmpOut) + ' --compress meshopt --texture-compress webp --simplify false --quantize-normal 16', { timeout: 120000, stdio: 'ignore' });
+      // MikkTSpace tangents FIRST — normal maps without TANGENT attrs render
+      // faceted in three.js (per-triangle derivative tangents). Non-fatal.
+      let optIn = tmpIn;
+      try {
+        execSync('gltf-transform tangents ' + JSON.stringify(tmpIn) + ' ' + JSON.stringify(tmpTan), { timeout: 120000, stdio: 'ignore' });
+        if (fs.existsSync(tmpTan)) optIn = tmpTan;
+      } catch (e) { /* keep original */ }
+      execSync('gltf-transform optimize ' + JSON.stringify(optIn) + ' ' + JSON.stringify(tmpOut) + ' --compress meshopt --texture-compress webp --simplify false', { timeout: 120000, stdio: 'ignore' });
       if (fs.existsSync(tmpOut)) {
         const out = fs.readFileSync(tmpOut);
-        if (out.length > 12 && out.slice(0, 4).toString('ascii') === 'glTF' && out.length < buf.length) {
-          console.log('[Optimize] ' + (sceneName || 'scene') + ': ' + (buf.length/1048576).toFixed(1) + 'MB -> ' + (out.length/1048576).toFixed(1) + 'MB');
+        // Allow modest growth (tangents add data but fix faceted normal maps)
+        if (out.length > 12 && out.slice(0, 4).toString('ascii') === 'glTF' && out.length < buf.length * 1.5) {
+          console.log('[Optimize] ' + (sceneName || 'scene') + ': ' + (buf.length/1048576).toFixed(1) + 'MB -> ' + (out.length/1048576).toFixed(1) + 'MB (tangents+meshopt+webp)');
           return out;
         }
       }
     } finally {
       try { fs.unlinkSync(tmpIn); } catch (e) {}
+      try { fs.unlinkSync(tmpTan); } catch (e) {}
       try { fs.unlinkSync(tmpOut); } catch (e) {}
     }
   } catch (e) {
@@ -382,13 +391,21 @@ module.exports = function(app) {
         // then orphan (the 2026-07-18 XELA bug). Binary in, binary out, magic-checked.
         const tmpPath = scenePath + ".tmp-draco.glb";
         fs.writeFileSync(tmpPath, sceneFile.buffer);
+        // MikkTSpace tangents first — normal maps without TANGENT render faceted
+        const tanPath = scenePath + ".tmp-tan.glb";
+        let optInPath = tmpPath;
+        try {
+          execSync("gltf-transform tangents " + JSON.stringify(tmpPath) + " " + JSON.stringify(tanPath), { timeout: 120000 });
+          if (fs.existsSync(tanPath)) optInPath = tanPath;
+        } catch (e) { /* keep original */ }
         const optimizedPath = scenePath + ".tmp-draco.out.glb";
-        const cmd = "gltf-transform optimize " + JSON.stringify(tmpPath) + " " + JSON.stringify(optimizedPath) + " --compress meshopt --texture-compress webp --simplify false --quantize-normal 16";
+        const cmd = "gltf-transform optimize " + JSON.stringify(optInPath) + " " + JSON.stringify(optimizedPath) + " --compress meshopt --texture-compress webp --simplify false";
         execSync(cmd, { timeout: 120000 });
+        try { if (fs.existsSync(tanPath)) fs.unlinkSync(tanPath); } catch (e) {}
         if (fs.existsSync(optimizedPath)) {
           const optimizedBuf = fs.readFileSync(optimizedPath);
           const isRealGlb = optimizedBuf.length > 12 && optimizedBuf.slice(0, 4).toString("ascii") === "glTF";
-          if (isRealGlb && optimizedBuf.length < sceneFile.buffer.length) {
+          if (isRealGlb && optimizedBuf.length < sceneFile.buffer.length * 1.5) {
             fs.writeFileSync(scenePath, optimizedBuf);
             sceneFile.size = optimizedBuf.length;
             sceneFile.buffer = optimizedBuf;
