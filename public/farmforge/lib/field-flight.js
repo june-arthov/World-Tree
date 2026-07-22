@@ -2,18 +2,35 @@
  * on-screen thrust buttons — all pushing in the CAMERA'S LOOK DIRECTION, scale-adaptively (crawl near
  * a body, warp in the void). Self-contained, glassy (inherits the FUI skin). THREE injected.
  *
+ * SHIP-FEEL MOMENTUM (bd lsl, T2 space-game, 2026-07-22 — Kimi/Dr XR's #1 feel item): thrust now
+ * accelerates a persistent velocity instead of teleporting the camera — the ship has MASS. Two modes,
+ * Elite-style, on the pad's toggle:
+ *   🛟 FLIGHT ASSIST (default) — releasing thrust brakes you smoothly to rest (~1s), speed capped.
+ *   🌀 NEWTONIAN — you COAST: velocity persists in the void (real orbital flight), tap retro to brake.
+ *
  *   FieldFlight.mount(THREE, {
  *     getCamera:()=>cam,
  *     thrust:(vec3)=>{},          // apply a WORLD-space delta (page moves its camera/target by it)
  *     altOf:()=>number,           // distance above the surface (for scale-adaptive speed)
  *     renderer,                   // (optional) enables the 🥽 VR button via XRMode
  *     keys:true                   // (optional) also bind WASD/QE/Shift
- *   })  -> { dispose }
+ *   })  -> { state, setAssist, dispose }
  */
 (function (root) {
   'use strict';
+
+  // pure physics step (node-testable): one integration tick of the ship's speed along the thrust
+  // axis. speed' = (speed + acc·dt if thrusting) · e^(−damp·dt), then eased toward cap if above it.
+  function stepSpeed(speed, thrusting, acc, damp, cap, dt) {
+    var s = (speed + (thrusting ? acc * dt : 0)) * Math.exp(-damp * dt);
+    // the cap is HARD while burning (the drive simply can't push past it) and EASED while coasting
+    // (a dropped boost bleeds off smoothly instead of slamming the brakes)
+    if (s > cap) s = thrusting ? cap : s * Math.pow(cap / s, Math.min(1, dt * 3));
+    return s;
+  }
+
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    root.FieldFlight = { mount: function () { return { dispose: function () {} }; } };
+    root.FieldFlight = { mount: function () { return { dispose: function () {} }; }, _stepSpeed: stepSpeed };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.FieldFlight;
     return;
   }
@@ -42,6 +59,17 @@
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
       pad.appendChild(b);
     });
+    // ── flight-assist toggle (Elite FA ON/OFF) — a wide strip under the thrust grid ──
+    var assist = true;
+    var ast = document.createElement('div'); ast.id = 'ff-assist';
+    ast.style.cssText = 'grid-column:1 / span 3;height:22px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(103,232,255,.35);border-radius:8px;background:rgba(6,16,26,.55);color:#9fe6ff;font:9px ui-monospace,monospace;letter-spacing:.8px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
+    function paintAssist() {
+      ast.textContent = assist ? '🛟 FLIGHT ASSIST' : '🌀 NEWTONIAN COAST';
+      ast.style.color = assist ? '#9fe6ff' : '#ffd77e';
+      ast.style.borderColor = assist ? 'rgba(103,232,255,.35)' : 'rgba(255,215,126,.55)';
+    }
+    ast.onclick = function () { assist = !assist; paintAssist(); };
+    paintAssist(); pad.appendChild(ast);
     document.body.appendChild(pad);
 
     // named handlers so dispose() can remove them (no listener leak on re-mount)
@@ -89,9 +117,10 @@
       } catch (e) {}
     }
 
-    // ── per-frame: gather inputs → camera-relative, scale-adaptive world delta → thrust() ──
+    // ── per-frame: gather inputs → accelerate a PERSISTENT velocity (the ship has mass) → thrust() ──
     var raf = 0, _lt = (root.performance && performance.now) ? performance.now() : Date.now();
     var _f = new THREE.Vector3(), _r = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _out = new THREE.Vector3();
+    var vel = new THREE.Vector3();     // world-space, units/second — survives between frames
     function frame() {
       raf = requestAnimationFrame(frame);
       var cam = getCam(); if (!cam) return;
@@ -109,31 +138,47 @@
       var boost = keys['shift'] || mv._boost;
       // gamepad
       pollGamepad(mv); if (mv._boost) boost = 1;
-      if (!mv.x && !mv.y && !mv.z) return;
-      // camera basis
+      // camera basis + thrust direction
       cam.getWorldDirection(_f); _f.normalize();
       _r.crossVectors(_f, _up).normalize();
-      var alt = Math.max(0.05, altOf());
-      var spd = Math.min(2600, Math.max(3, alt * 0.9)) * (boost ? 3 : 1) * dt;
       _out.set(0, 0, 0)
         .addScaledVector(_f, -mv.z)     // forward (screen ▲) = -z
         .addScaledVector(_r, mv.x)
         .addScaledVector(_up, mv.y);
-      if (_out.lengthSq()) { _out.normalize().multiplyScalar(spd); try { thrust(_out); } catch (e) {} }
+      var thrusting = _out.lengthSq() > 0;
+      // scale-adaptive envelope: crawl near a body, warp in the void (same curve as before, now as a cap)
+      var alt = Math.max(0.05, altOf());
+      var cap = Math.min(2600, Math.max(3, alt * 1.1)) * (boost ? 3 : 1);
+      var acc = cap * 2.4;                                             // ~0.6 s from rest to cap
+      if (thrusting) vel.addScaledVector(_out.normalize(), acc * dt);
+      // damping: light while burning; assist brakes you to rest when idle; Newtonian coasts (bd lsl)
+      var damp = thrusting ? 0.4 : (assist ? 3.2 : 0.02);
+      vel.multiplyScalar(Math.exp(-damp * dt));
+      var sp = vel.length();
+      if (sp > cap) { vel.multiplyScalar(thrusting ? cap / sp : Math.pow(cap / sp, Math.min(1, dt * 3))); sp = vel.length(); }   // hard cap under burn, eased when coasting
+      st.speed = sp; st.thrusting = thrusting;
+      if (sp < 0.02 && !thrusting) { vel.set(0, 0, 0); return; }
+      _out.copy(vel).multiplyScalar(dt);
+      try { thrust(_out); } catch (e) {}
     }
+    var st = { speed: 0, thrusting: false };
     raf = requestAnimationFrame(frame);
     // pick up an already-connected pad
     try { var g0 = navigator.getGamepads && navigator.getGamepads(); if (g0) for (var i = 0; i < g0.length; i++) if (g0[i]) { showGP(g0[i].id); break; } } catch (e) {}
 
-    var api = { dispose: function () { try {
-      cancelAnimationFrame(raf); pad.remove(); if (gpIndicator) gpIndicator.remove(); if (xrHost) xrHost.remove();
-      window.removeEventListener('keydown', onKeyDn); window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('gamepadconnected', onGpOn); window.removeEventListener('gamepaddisconnected', onGpOff);
-    } catch (e) {} } };
+    var api = {
+      state: function () { return { speed: +st.speed.toFixed(2), assist: assist, thrusting: st.thrusting }; },
+      setAssist: function (on) { assist = !!on; paintAssist(); },
+      dispose: function () { try {
+        cancelAnimationFrame(raf); pad.remove(); if (gpIndicator) gpIndicator.remove(); if (xrHost) xrHost.remove();
+        window.removeEventListener('keydown', onKeyDn); window.removeEventListener('keyup', onKeyUp);
+        window.removeEventListener('gamepadconnected', onGpOn); window.removeEventListener('gamepaddisconnected', onGpOff);
+      } catch (e) {} }
+    };
     root.__fieldFlight = api; return api;
   }
 
-  root.FieldFlight = { mount: mount };
+  root.FieldFlight = { mount: mount, _stepSpeed: stepSpeed };
   if (typeof module !== 'undefined' && module.exports) { module.exports = root.FieldFlight; return; }
 
   // self-boot on the Dreamfield (the inline scene script runs BEFORE this tag, so it can't call us —
@@ -162,5 +207,19 @@ if (typeof module !== 'undefined' && require.main === module) {
   var assert = require('assert');
   assert.ok(module.exports && typeof module.exports.mount === 'function', 'exports.mount');
   assert.ok(module.exports.mount(null, {}).dispose, 'headless stub');
-  console.log('field-flight self-test: 2/2 OK');
+  var step = module.exports._stepSpeed;
+  // burn from rest accelerates
+  var s = 0; for (var i = 0; i < 30; i++) s = step(s, true, 24, 0.4, 10, 1 / 60);
+  assert.ok(s > 5, 'burn accelerates from rest (got ' + s.toFixed(2) + ')');
+  // assist brakes to near-rest in ~1s of idle
+  var a = s; for (i = 0; i < 60; i++) a = step(a, false, 24, 3.2, 10, 1 / 60);
+  assert.ok(a < s * 0.1, 'assist brakes on idle (got ' + a.toFixed(2) + ')');
+  // newtonian coast barely decays over the same second (vs the CAP — a burn can end slightly over it,
+  // and the cap-easing pulls that excess off even while coasting)
+  var n = s; for (i = 0; i < 60; i++) n = step(n, false, 24, 0.02, 10, 1 / 60);
+  assert.ok(n > Math.min(s, 10) * 0.95, 'newtonian coasts (got ' + n.toFixed(2) + ' of ' + s.toFixed(2) + ')');
+  // cap holds under sustained burn
+  var c = 0; for (i = 0; i < 600; i++) c = step(c, true, 24, 0.4, 10, 1 / 60);
+  assert.ok(c <= 10.5, 'speed cap holds (got ' + c.toFixed(2) + ')');
+  console.log('field-flight self-test: 6/6 OK');
 }
