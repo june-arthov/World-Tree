@@ -2244,13 +2244,16 @@ function lightToManifest(l){
   return out;
 }
 function buildSceneManifest(name, author){
-  const mats=new Map(), lights=[], stats={ triangles:0, meshes:0, lights:0, materials:0 };
+  const mats=new Map(), lights=[], shaderGraphs=new Map(), stats={ triangles:0, meshes:0, lights:0, materials:0 };
   editRoot.traverse(o=>{
     if(o.isMesh && o.material){
       stats.meshes++;
       if(o.geometry && o.geometry.index) stats.triangles+=Math.floor(o.geometry.index.count/3);
       const list=Array.isArray(o.material)?o.material:[o.material];
       list.forEach(m=>{ if(m && !mats.has(m.uuid)) mats.set(m.uuid, materialToManifest(m)); });
+      if(o.userData && o.userData._shaderGraph && !shaderGraphs.has(o.userData._shaderGraph.name)){
+        shaderGraphs.set(o.userData._shaderGraph.name, o.userData._shaderGraph);
+      }
     }
     if(o.isLight){ stats.lights++; lights.push(lightToManifest(o)); }
   });
@@ -2265,6 +2268,7 @@ function buildSceneManifest(name, author){
     },
     materials:Array.from(mats.values()),
     lights:lights,
+    shader_graphs:Array.from(shaderGraphs.values()),
     performance:{ triangles:stats.triangles, meshes:stats.meshes, lights:stats.lights, materials:stats.materials }
   };
 }
@@ -4798,18 +4802,27 @@ window.shaderNodesOpen=function(room){
     p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
     p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
       +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
-      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>v1 mirror — drag to pan, wheel to zoom · edit + TSL rebuild = v2</span></div>';
+      +'<div id="sn-edit" style="display:none;border-top:1px solid #241a3a;background:#0d1117;padding:8px 12px;max-height:120px;overflow-y:auto;font-size:11px;color:#c9d1d9"></div>'
+      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>click a node to edit · 🎨 renders on selected object</span></div>';
     document.body.appendChild(p);
     try{ makeDraggable('shadernodes','sn-bar'); }catch(_){}
     p.querySelector('#sn-x').onclick=()=>{ p.style.display='none'; };
     p.querySelector('#sn-apply').onclick=()=>snApplyToSelected(p);
     p.querySelector('#sn-refresh').onclick=()=>shaderNodesLoad(p.dataset.room);
-    p.querySelector('#sn-mat').onchange=e=>snDraw(p, e.target.value);
-    const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly;
-    p._cam={x:0,y:0,z:1};
-    cv.addEventListener('mousedown',e=>{drag=true;lx=e.clientX;ly=e.clientY;});
-    addEventListener('mouseup',()=>drag=false);
-    cv.addEventListener('mousemove',e=>{ if(drag){ p._cam.x+=(e.clientX-lx); p._cam.y+=(e.clientY-ly); lx=e.clientX;ly=e.clientY; snRender(p); } });
+    p.querySelector('#sn-mat').onchange=e=>{ p._selNode=null; snDraw(p, e.target.value); snBuildEdit(p); };
+    const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly,mdown=null;
+    p._cam={x:0,y:0,z:1}; p._selNode=null;
+    cv.addEventListener('mousedown',e=>{ drag=false; mdown={x:e.clientX,y:e.clientY}; lx=e.clientX; ly=e.clientY; });
+    addEventListener('mouseup',e=>{
+      if(!mdown)return; const dx=e.clientX-mdown.x, dy=e.clientY-mdown.y; mdown=null;
+      if(!drag && cv.contains(document.elementFromPoint(e.clientX,e.clientY))) snClick(p,e);
+      drag=false;
+    });
+    cv.addEventListener('mousemove',e=>{
+      if(!mdown)return;
+      if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>3) drag=true;
+      if(drag){ p._cam.x+=(e.clientX-lx); p._cam.y+=(e.clientY-ly); lx=e.clientX;ly=e.clientY; snRender(p); }
+    });
     cv.addEventListener('wheel',e=>{ p._cam.z=Math.max(0.35,Math.min(2.4,p._cam.z*(e.deltaY<0?1.12:0.9))); snRender(p); e.preventDefault(); },{passive:false});
   }
   p.style.display='flex';
@@ -4849,8 +4862,95 @@ function snRender(p){ const cv=p.querySelector('#sn-canvas'); const r=cv.getBoun
     x.fillStyle=col; x.beginPath(); x.roundRect(nx,ny,NW,15*cam.z,[7*cam.z,7*cam.z,0,0]); x.fill();
     x.fillStyle='#0d1117'; x.font='700 '+(9*cam.z)+'px ui-monospace,monospace'; x.textAlign='left'; x.fillText(String(n.type||'NODE').slice(0,20),nx+6,ny+11*cam.z);
     x.fillStyle='#c9d1d9'; x.font=(9.5*cam.z)+'px system-ui'; x.fillText(String(n.name||'').slice(0,22),nx+6,ny+30*cam.z);
-    if(n.image){ x.fillStyle='#3fd68f'; x.fillText('🖼 '+String(n.image).split(/[\\/]/).pop().slice(0,16),nx+6,ny+40*cam.z); } });
+    if(n.image){ x.fillStyle='#3fd68f'; x.fillText('🖼 '+String(n.image).split(/[\\/]/).pop().slice(0,16),nx+6,ny+40*cam.z); }
+    if(p._selNode && p._selNode.name===n.name){
+      x.strokeStyle='#fff'; x.lineWidth=2.5*cam.z; x.beginPath(); x.roundRect(nx-2,ny-2,NW+4,NH+4,9*cam.z); x.stroke();
+    } });
 }
+function snNodeRects(p){
+  const m=p._mat, cam=p._cam||{x:0,y:0,z:1}; if(!m) return [];
+  const nodes=m.nodes||[], xs=nodes.map(n=>(n.location&&n.location[0])||0), ys=nodes.map(n=>(n.location&&n.location[1])||0);
+  const minx=Math.min.apply(null,xs), maxy=Math.max.apply(null,ys);
+  const S=0.42*cam.z, NW=150*cam.z, NH=44*cam.z;
+  return nodes.map(n=>{
+    const nx=(((n.location&&n.location[0])||0)-minx)*S+cam.x, ny=((maxy-((n.location&&n.location[1])||0)))*S+cam.y;
+    return { node:n, x:nx, y:ny, w:NW, h:NH };
+  });
+}
+function snClick(p,e){
+  const cv=p.querySelector('#sn-canvas'), r=cv.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  const hit=snNodeRects(p).slice().reverse().find(rc=>mx>=rc.x&&mx<=rc.x+rc.w&&my>=rc.y&&my<=rc.y+rc.h);
+  p._selNode=hit?hit.node:null; snRender(p); snBuildEdit(p);
+}
+function snInput(label, type, value, onchange){
+  return '<label style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="color:#8b949e;min-width:70px">'+label+'</span><input type="'+type+'" value="'+value+'" style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#c9d1d9;padding:3px 5px;font-size:11px" onchange="'+onchange+'"></label>';
+}
+function snSelect(label, options, value, onchange){
+  return '<label style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="color:#8b949e;min-width:70px">'+label+'</span><select style="flex:1;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#c9d1d9;padding:3px 5px;font-size:11px" onchange="'+onchange+'">'+options.map(o=>'<option value="'+o+'"'+(o===value?' selected':'')+'>'+o+'</option>').join('')+'</select></label>';
+}
+function snBuildEdit(p){
+  const el=p.querySelector('#sn-edit'); if(!el)return;
+  const n=p._selNode; if(!n){ el.style.display='none'; el.innerHTML=''; return; }
+  const type=n.type||'';
+  let html='<div style="font-weight:700;color:#a371f7;margin-bottom:4px">'+type+' <span style="color:#6e7681;font-weight:400">— '+(n.name||'')+'</span></div>';
+  const refresh='(function(){const p=document.getElementById(\'shadernodes\');snRender(p);snApplyToSelected(p);})()';
+  if(type==='RGB'){
+    const c=Array.isArray(n.color)?n.color:[0.8,0.8,0.8];
+    html+=snInput('color','color','#'+new THREE.Color(c[0],c[1],c[2]).getHexString(),'snEditColor(this.value)');
+  } else if(type==='VALUE'){
+    html+=snInput('value','number',+(n.value!=null?n.value:0.5).toFixed(3),'snEditValue("value",this.value)');
+  } else if(type==='MATH'){
+    html+=snSelect('operation',['ADD','SUBTRACT','MULTIPLY','DIVIDE','POWER','MAXIMUM','MINIMUM','SINE','COSINE','ABSOLUTE','FRACT'],n.operation||'ADD','snEditValue("operation",this.value)');
+    html+=snInput('A','number',+(numEdit(n.inputs&&n.inputs.Value,0.5)).toFixed(3),'snEditInput("Value",this.value)');
+    html+=snInput('B','number',+(numEdit(n.inputs&&n.inputs.Value_001,0.5)).toFixed(3),'snEditInput("Value_001",this.value)');
+  } else if(type==='MIX_RGB'||type==='MIX'){
+    html+=snSelect('blend',['MIX','ADD','MULTIPLY','SUBTRACT','SCREEN'],n.blend_type||'MIX','snEditValue("blend_type",this.value)');
+    html+=snInput('fac','number',+(numEdit(n.inputs&&n.inputs.Fac,0.5)).toFixed(3),'snEditInput("Fac",this.value)');
+  } else if(type==='TEX_NOISE'||type==='TEX_MUSGRAVE'||type==='TEX_VORONOI'||type==='TEX_WAVE'||type==='TEX_GRADIENT'){
+    html+=snInput('scale','number',+(numEdit(n.inputs&&n.inputs.Scale,5)).toFixed(3),'snEditInput("Scale",this.value)');
+  } else if(type==='BSDF_PRINCIPLED'){
+    html+=snInput('base color','color','#'+colHex(n.inputs&&n.inputs['Base Color']),'snEditInputColor("Base Color",this.value)');
+    html+=snInput('roughness','number',+(numEdit(n.inputs&&n.inputs.Roughness,0.5)).toFixed(3),'snEditInput("Roughness",this.value)');
+    html+=snInput('metallic','number',+(numEdit(n.inputs&&n.inputs.Metallic,0)).toFixed(3),'snEditInput("Metallic",this.value)');
+  } else if(type==='MAPPING'){
+    html+=snInput('scale x','number',+(numEdit(n.inputs&&n.inputs.Scale&&n.inputs.Scale[0],1)).toFixed(3),'snEditVec3("Scale",0,this.value)');
+    html+=snInput('scale y','number',+(numEdit(n.inputs&&n.inputs.Scale&&n.inputs.Scale[1],1)).toFixed(3),'snEditVec3("Scale",1,this.value)');
+    html+=snInput('scale z','number',+(numEdit(n.inputs&&n.inputs.Scale&&n.inputs.Scale[2],1)).toFixed(3),'snEditVec3("Scale",2,this.value)');
+  } else if(type==='VALTORGB'){
+    html+='<div style="color:#6e7681">Edit ColorRamp via Blender for now</div>';
+  } else {
+    html+='<div style="color:#6e7681">No editable fields for this node yet</div>';
+  }
+  html+='<div style="margin-top:6px;text-align:right"><span style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;color:#e2d4ff" onclick="'+refresh+'">🎨 render</span></div>';
+  el.innerHTML=html; el.style.display='block';
+}
+function numEdit(v,d){ v=(typeof v==='number')?v:(Array.isArray(v)?+v[0]:parseFloat(v)); return isFinite(v)?v:d; }
+function colHex(c){ try{ if(Array.isArray(c)) return new THREE.Color(c[0],c[1],c[2]).getHexString(); }catch(_){} return 'cccccc'; }
+window.snEditColor=function(hex){
+  const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
+  const c=new THREE.Color(hex); n.color=[c.r,c.g,c.b]; snRender(p); snApplyToSelected(p);
+};
+window.snEditValue=function(k,v){
+  const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
+  if(k==='value') n.value=parseFloat(v); else n[k]=v;
+  snRender(p); snApplyToSelected(p);
+};
+window.snEditInput=function(k,v){
+  const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
+  n.inputs=n.inputs||{}; const f=parseFloat(v); n.inputs[k]=isNaN(f)?v:f;
+  snRender(p); snApplyToSelected(p);
+};
+window.snEditInputColor=function(k,v){
+  const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
+  const c=new THREE.Color(v); n.inputs=n.inputs||{}; n.inputs[k]=[c.r,c.g,c.b];
+  snRender(p); snApplyToSelected(p);
+};
+window.snEditVec3=function(k,i,v){
+  const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
+  n.inputs=n.inputs||{}; n.inputs[k]=n.inputs[k]||[1,1,1]; n.inputs[k][i]=parseFloat(v);
+  snRender(p); snApplyToSelected(p);
+};
 window.__shaderNodesData=()=>{ const p=document.getElementById('shadernodes'); return p&&p._data; };
 
 // 🎨 v2 — RENDER the procedural graph on the selected mesh. glTF drops procedural nodes; here we
@@ -4954,6 +5054,10 @@ function snApplyToSelected(p){
   const mat=snBuildProceduralMaterial(m); let n=0;
   const swap=o=>{ if(o.isMesh){ if(o.material&&o.material.isForgeProcedural&&o.material.dispose)o.material.dispose(); o.material=mat; n++; } };
   if(selected.traverse) selected.traverse(swap); else swap(selected);
+  // persist the edited graph on the object so it round-trips via scene_manifest.json
+  const graph={ name:m.name, nodes:m.nodes, connections:m.connections };
+  if(selected.traverse) selected.traverse(o=>{ if(o.isMesh) o.userData._shaderGraph=graph; });
+  else if(selected.isMesh) selected.userData._shaderGraph=graph;
   const modeTxt=['solid base color','procedural noise','noise → color ramp'][mat._snMode]||'shader';
   toast(n?('🎨 '+modeTxt+' rendered on '+(selected.name||'object')):'no mesh under selection');
   try{ if(selected.isMesh||selected.traverse)MP&&MP.live&&MP.live(selected); }catch(_){}

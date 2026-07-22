@@ -42,6 +42,11 @@
       "description": "Blender lights to rebuild in the runtime scene",
       "items": { "$ref": "#/definitions/light" }
     },
+    "shader_graphs": {
+      "type": "array",
+      "description": "Editable Blender-style shader node graphs produced by the Forge node editor",
+      "items": { "$ref": "#/definitions/shaderGraph" }
+    },
     "vertex_colors": {
       "type": "object",
       "description": "Map of mesh name → vertex color attributes",
@@ -140,6 +145,20 @@
             "cast": { "type": "boolean" },
             "shadow_soft_size": { "type": "number" }
           }
+        }
+      }
+    },
+    "shaderGraph": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "nodes": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "connections": {
+          "type": "array",
+          "items": { "type": "object" }
         }
       }
     },
