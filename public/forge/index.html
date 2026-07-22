@@ -1015,6 +1015,7 @@
 <script src="/farmforge/lib/vrkeys.js?v=1"></script>
 <script src="/farmforge/lib/xterm3d.js?v=4"></script>
 <script src="/farmforge/lib/celestial-sky.js?v=1"></script>  <!-- bridge: the dreamfield's real-sky rendering system, mountable in the forge (🌌) -->
+<script src="/farmforge/lib/nodegraph.js?v=4"></script>  <!-- read-only 3D mirror for shader node graphs (cathedral cornerstone) -->
 
 <script type="importmap">
 { "imports": { "three": "/vendor/three168/three.module.js",
@@ -4800,7 +4801,7 @@ window.shaderNodesOpen=function(room){
   let p=document.getElementById('shadernodes');
   if(!p){ p=document.createElement('div'); p.id='shadernodes';
     p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
-    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
+    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
       +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
       +'<div id="sn-edit" style="display:none;border-top:1px solid #241a3a;background:#0d1117;padding:8px 12px;max-height:120px;overflow-y:auto;font-size:11px;color:#c9d1d9"></div>'
       +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>click a node to edit · 🎨 renders on selected object</span></div>';
@@ -4808,6 +4809,7 @@ window.shaderNodesOpen=function(room){
     try{ makeDraggable('shadernodes','sn-bar'); }catch(_){}
     p.querySelector('#sn-x').onclick=()=>{ p.style.display='none'; };
     p.querySelector('#sn-apply').onclick=()=>snApplyToSelected(p);
+    p.querySelector('#sn-mirror').onclick=()=>snMirror3D(p);
     p.querySelector('#sn-refresh').onclick=()=>shaderNodesLoad(p.dataset.room);
     p.querySelector('#sn-mat').onchange=e=>{ p._selNode=null; snDraw(p, e.target.value); snBuildEdit(p); };
     const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly,mdown=null;
@@ -5064,6 +5066,35 @@ function snApplyToSelected(p){
 }
 window.__snApply=()=>{ const p=document.getElementById('shadernodes'); if(p)snApplyToSelected(p); return !!(typeof selected!=='undefined'&&selected); };
 window.__snMatKind=()=>{ const p=document.getElementById('shadernodes'); if(!p||!p._mat)return null; return snBuildProceduralMaterial(p._mat)._snMode; };
+
+// 🪞 SHADER GRAPH 3D MIRROR — read-only cornerstone using the existing nodegraph.js engine.
+// Summons the current Blender material graph as glowing spheres+links in the Forge scene.
+function snCatForNode(type){ type=String(type||''); if(type.match(/^TEX_/)) return 'scape'; if(type.match(/^BSDF_/)) return 'system'; if(type.match(/^OUTPUT_/)) return 'hub'; if(type.match(/^MIX/)) return 'lane'; if(['MATH','VALTORGB'].includes(type)) return 'frame'; if(['ATTRIBUTE','VERTEX_COLOR','TEX_COORD'].includes(type)) return 'poem'; return 'frame'; }
+window.snMirror3D=function(p){
+  p=p||document.getElementById('shadernodes'); if(!p) return;
+  if(p._ng){ try{ p._ng.dispose(); }catch(_){} p._ng=null; window.__snNodegraph=null; toast('🪞 node-graph mirror dismissed'); return; }
+  const m=p._mat; if(!m || !m.nodes || !m.nodes.length){ toast('no node graph to mirror — push shaders from Blender first'); return; }
+  if(typeof Nodegraph==='undefined' || !Nodegraph || !Nodegraph.mount){ toast('nodegraph engine not loaded'); return; }
+  const ng=Nodegraph.mount(THREE,{ scene:scene, camera:()=>camera, span:4, mine:()=>'' });
+  const nodes=m.nodes||[];
+  const xs=nodes.map(n=>(n.location&&n.location[0])||0), ys=nodes.map(n=>(n.location&&n.location[1])||0);
+  const minx=Math.min.apply(null,xs), maxx=Math.max.apply(null,xs), miny=Math.min.apply(null,ys), maxy=Math.max.apply(null,ys);
+  const dx=(maxx-minx)||1, dy=(maxy-miny)||1;
+  const dataNodes=nodes.map(n=>{
+    const u=((((n.location&&n.location[0])||0)-minx)/dx), v=((((n.location&&n.location[1])||0)-miny)/dy);
+    return { id:n.name, label:(n.type||'NODE')+'\n'+(n.name||''), cat:snCatForNode(n.type), status:'planned', cx:u, cy:v, h:0.4+v*2.2 };
+  });
+  const conns=m.connections||[];
+  const dataLinks=conns.map(c=>[c.from_node||c.from, c.to_node||c.to]).filter(l=>l[0]&&l[1]);
+  ng.setData({ nodes:dataNodes, links:dataLinks });
+  // place near the selected object, or a few meters in front of the camera
+  let origin=new THREE.Vector3(0,1.5,0);
+  if(typeof selected!=='undefined' && selected && selected.position){ origin=selected.position.clone().add(new THREE.Vector3(0,2.2,0)); }
+  else if(camera && camera.position){ const dir=new THREE.Vector3(); camera.getWorldDirection(dir); origin=camera.position.clone().add(dir.multiplyScalar(3)); }
+  ng.group.position.copy(origin);
+  p._ng=ng; window.__snNodegraph=ng;
+  toast('🪞 3D node-graph mirror summoned — click 🪞 again to dismiss');
+};
 
 // 🔌 DRIVE BLENDER — queue a command to the room; the addon (Live Sync on) polls & executes it.
 window.forgeDriveBlender=function(room, op, args){
@@ -6544,6 +6575,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
   if(window.__handindic){ try{ window.__handindic.update(); }catch(_){} }   // FC-VR: on-hand state indicators
   if(window.__forgeWrist){ try{ window.__forgeWrist.update(); }catch(_){} }   // FC-VR: wrist palette billboard
   if(window.__xterm3d){ try{ window.__xterm3d.update(); }catch(_){} }   // FC-VR: 3D-textured live terminal in VR
+  if(window.__snNodegraph){ try{ window.__snNodegraph.update(0.016); }catch(_){} }   // 🪞 read-only shader-graph mirror lives
   if(__mixers.length){ const _md=__mixClock.getDelta(); for(let i=0;i<__mixers.length;i++){ try{__mixers[i].update(_md);}catch(_){} } }   // P3: imported GLTF/FBX/USDZ animation
   camfxPass.uniforms.uTime.value = performance.now()*0.001;   // drives glitch/grain/scanline time
   try{ if(window.__suite)window.__suite.update(); }catch(_){}   // FC4: spatial-audio pan/vol + reverb-zone + viz need a per-frame tick against the listener
