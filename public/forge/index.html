@@ -1017,9 +1017,21 @@
 <script src="/farmforge/lib/celestial-sky.js?v=1"></script>  <!-- bridge: the dreamfield's real-sky rendering system, mountable in the forge (🌌) -->
 <script src="/farmforge/lib/nodegraph.js?v=4"></script>  <!-- read-only 3D mirror for shader node graphs (cathedral cornerstone) -->
 
-<script type="importmap">
-{ "imports": { "three": "/vendor/three168/three.module.js",
-               "three/addons/": "/vendor/three168/addons/" } }
+<script>
+// W1 renderer seam: opt into WebGPU via ?gpu=webgpu. The importmap is injected
+// before the module script runs so "three" resolves to the WebGPU build when flagged.
+(function(){
+  const params = new URLSearchParams(location.search);
+  const webgpu = params.get('gpu') === 'webgpu';
+  window.__forgeWebGPU = webgpu;
+  const imports = webgpu
+    ? { "three": "/vendor/three168/three.webgpu.min.js", "three/addons/": "/vendor/three168/addons/" }
+    : { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" };
+  const el = document.createElement('script');
+  el.type = 'importmap';
+  el.textContent = JSON.stringify({ imports });
+  document.head.appendChild(el);
+})();
 </script>
 
 <script type="module">
@@ -1308,13 +1320,25 @@ function bindAudioPanel(){
   g('au-spatial').addEventListener('change',e=>setA('spatial',e.target.checked));
 }
 
-// WebGL context creation is the #1 boot killer (Brave Shields / no hardware accel) — report it
-// through the browser-check panel instantly instead of dying silently into the spinner.
+// Renderer creation: WebGL by default; WebGPU via ?gpu=webgpu (W1 seam).
+// The importmap above already routed "three" to the WebGPU build when flagged.
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); }
-catch (e1) {
-  try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true }); }
-  catch (e2) { if (window.__forgeFail) window.__forgeFail(e2 && e2.message || 'WebGL context failed'); throw e2; }
+if (window.__forgeWebGPU) {
+  try {
+    renderer = new THREE.WebGPURenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+    await renderer.init();
+  } catch (e) {
+    if (window.__forgeFail) window.__forgeFail('WebGPU context failed: ' + (e && e.message || 'unknown'));
+    throw e;
+  }
+} else {
+  // WebGL context creation is the #1 boot killer (Brave Shields / no hardware accel) — report it
+  // through the browser-check panel instantly instead of dying silently into the spinner.
+  try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }); }
+  catch (e1) {
+    try { renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true }); }
+    catch (e2) { if (window.__forgeFail) window.__forgeFail(e2 && e2.message || 'WebGL context failed'); throw e2; }
+  }
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -1322,7 +1346,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
-renderer.xr.enabled = true;   // FC3 — WebXR (VR + passthrough)
+if (renderer.xr) renderer.xr.enabled = true;   // FC3 — WebXR (VR + passthrough)
 
 // ─── Lighting ─────────────────────────────
 const ambient = new THREE.AmbientLight(0x404060, 0.6); scene.add(ambient);
@@ -1424,75 +1448,86 @@ scene.add(grid);
 const editRoot = new THREE.Group(); editRoot.name = 'Scene'; scene.add(editRoot);
 
 // ─── Look-dev engine: post-FX (bloom), IBL environment, sky world-shader ──
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.4, 0.85);  // strength 0 = off by default
-composer.addPass(bloomPass);
+let composer, bloomPass, ssaoPass, camfxPass, pmrem;
+if (window.__forgeWebGPU) {
+  // GLSL post-processing and PMREM are not compatible with the WebGPU path in r168.
+  // Provide no-op stubs so the rest of the UI can reference them without crashing.
+  composer = { addPass(){}, insertPass(){}, render(){}, setSize(){}, dispose(){} };
+  bloomPass = { strength:0, radius:0.4, threshold:0.85 };
+  ssaoPass = { enabled:false };
+  camfxPass = { uniforms:{ uTime:{value:0}, uIris:{value:0}, resolution:{value:new THREE.Vector2(innerWidth,innerHeight)} } };
+  pmrem = { fromScene:()=>({texture:null}), fromEquirectangular:()=>({texture:null}) };
+} else {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.4, 0.85);  // strength 0 = off by default
+  composer.addPass(bloomPass);
 
-// ─── Ambient Occlusion (A3) — SSAOPass after RenderPass, OFF by default (skipped
-// when disabled → no cost / no risk). Fully guarded so a failure can't black the view.
-let ssaoPass=null;
-try{
-  ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
-  ssaoPass.kernelRadius = 8; ssaoPass.minDistance = 0.003; ssaoPass.maxDistance = 0.12; ssaoPass.enabled = false;
-  composer.insertPass(ssaoPass, 1);   // slot 1: RenderPass(0) → SSAO → bloom → camfx → output
-  window.__ssao = ssaoPass;
-}catch(e){ try{ console.warn('[forge] SSAO init skipped:', e); }catch(_){} }
+  // ─── Ambient Occlusion (A3) — SSAOPass after RenderPass, OFF by default (skipped
+  // when disabled → no cost / no risk). Fully guarded so a failure can't black the view.
+  ssaoPass=null;
+  try{
+    ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
+    ssaoPass.kernelRadius = 8; ssaoPass.minDistance = 0.003; ssaoPass.maxDistance = 0.12; ssaoPass.enabled = false;
+    composer.insertPass(ssaoPass, 1);   // slot 1: RenderPass(0) → SSAO → bloom → camfx → output
+    window.__ssao = ssaoPass;
+  }catch(e){ console.warn('[forge] SSAO init skipped:', e); }
 
-// ─── Camera FX (F1) — one megashader: lens distortion + stylize, each 0=off ──
-const CameraFXShader = {
-  uniforms: {
-    tDiffuse:{value:null}, resolution:{value:new THREE.Vector2(innerWidth,innerHeight)}, uTime:{value:0},
-    uFish:{value:0}, uCA:{value:0}, uVig:{value:0}, uPixel:{value:0}, uOil:{value:0},
-    uGlitch:{value:0}, uGrain:{value:0}, uScan:{value:0},
-    uSat:{value:1}, uHue:{value:0}, uContrast:{value:1}, uToon:{value:0},
-    uHex:{value:0}, uFlare:{value:0}, uIris:{value:0}
-  },
-  vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader:[
-    'uniform sampler2D tDiffuse; uniform vec2 resolution; uniform float uTime;',
-    'uniform float uFish,uCA,uVig,uPixel,uOil,uGlitch,uGrain,uScan,uSat,uHue,uContrast,uToon,uHex,uFlare,uIris; varying vec2 vUv;',
-    'float rnd(vec2 c){ return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453); }',
-    'vec3 hueShift(vec3 c, float a){ const vec3 k=vec3(0.57735); float ca=cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.0-ca); }',
-    'vec2 hexSnap(vec2 uv, float cells){ float ar=resolution.x/resolution.y; vec2 p=uv*vec2(cells*ar,cells);',
-    '  vec2 r=vec2(1.0,1.7320508), h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 c=dot(a,a)<dot(b,b)?p-a:p-b;',
-    '  return c/vec2(cells*ar,cells); }',
-    'void main(){ vec2 uv=vUv;',
-    '  if(uFish!=0.0){ vec2 c=uv-0.5; uv=0.5+c*(1.0+uFish*dot(c,c)); }',                       // fisheye/barrel
-    '  if(uGlitch>0.001){ float b=step(0.985-uGlitch*0.2, rnd(vec2(floor(uv.y*36.0),floor(uTime*11.0))));',
-    '    uv.x += b*(rnd(vec2(floor(uTime*19.0),floor(uv.y*36.0)))-0.5)*uGlitch*0.18; }',       // glitch bands
-    '  if(uPixel>0.001){ float bl=mix(420.0,20.0,uPixel); vec2 g=vec2(bl*resolution.x/resolution.y,bl); uv=(floor(uv*g)+0.5)/g; }', // mosaic 8-bit
-    '  if(uHex>0.001){ uv=hexSnap(uv, mix(220.0,12.0,uHex)); }',                                  // hexagonal lens pixels
-    '  vec2 dir=uv-0.5; vec4 col;',
-    '  if(uCA>0.001){ float a=uCA*0.02; col.r=texture2D(tDiffuse,uv-dir*a).r; col.g=texture2D(tDiffuse,uv).g; col.b=texture2D(tDiffuse,uv+dir*a).b; col.a=1.0; }',
-    '  else col=texture2D(tDiffuse,uv);',                                                       // chromatic aberration
-    '  if(uOil>0.001){ vec2 t=1.0/resolution; float r=uOil*3.0; vec3 acc=vec3(0.0);',
-    '    for(int i=-2;i<=2;i++){ for(int j=-2;j<=2;j++){ acc+=texture2D(tDiffuse,uv+vec2(float(i),float(j))*t*r).rgb; } }',
-    '    vec3 avg=acc/25.0; col.rgb=mix(col.rgb, floor(avg*6.0)/6.0, uOil); }',                 // oil paint (smooth+posterize)
-    '  if(uFlare>0.001){ vec3 fl=vec3(0.0); vec2 fuv=vec2(1.0)-uv;',                             // lens flare — ghost bright spots toward center
-    '    for(int i=1;i<=5;i++){ vec2 gg=(fuv-0.5)*(1.0-0.3*float(i))+0.5; fl+=max(texture2D(tDiffuse,gg).rgb-0.5,0.0)*(1.0-float(i)/6.0); }',
-    '    col.rgb+=fl*uFlare*1.6; }',
-    '  if(uVig>0.001){ float d=distance(uv,vec2(0.5)); col.rgb*=mix(1.0, 1.0-smoothstep(0.35,0.9,d), uVig); }',  // vignette
-    '  if(uIris>0.001){ vec2 iv=(uv-0.5)*vec2(resolution.x/resolution.y,1.0); float irad=1.15*(1.0-uIris);',      // 🚪 iris-wipe (Blink door travel)
-    '    col.rgb*=1.0-smoothstep(max(irad-0.14,0.0), irad, length(iv)); }',
-    '  col.rgb=(col.rgb-0.5)*uContrast+0.5;',                                                     // contrast (1=neutral)
-    '  { float l=dot(col.rgb,vec3(0.299,0.587,0.114)); col.rgb=mix(vec3(l),col.rgb,uSat); }',    // saturation (1=neutral)
-    '  if(uHue!=0.0) col.rgb=hueShift(col.rgb, uHue);',                                          // hue rotate (radians)
-    '  if(uToon>0.001){ float lv=mix(10.0,3.0,uToon); vec3 q=floor(col.rgb*lv+0.5)/lv;',         // cartoon: posterize +
-    '    vec2 t=1.0/resolution; float lc=dot(texture2D(tDiffuse,uv).rgb,vec3(0.333));',
-    '    float lx=dot(texture2D(tDiffuse,uv+vec2(t.x,0.0)).rgb,vec3(0.333)); float ly=dot(texture2D(tDiffuse,uv+vec2(0.0,t.y)).rgb,vec3(0.333));',
-    '    float edge=smoothstep(0.05,0.25,abs(lc-lx)+abs(lc-ly)); col.rgb=mix(q, col.rgb, 1.0-uToon); col.rgb*=1.0-edge*uToon; }',  // + ink edges
-    '  if(uScan>0.001){ float s=sin(uv.y*resolution.y*3.14159)*0.5+0.5; col.rgb*=1.0-uScan*0.4*(1.0-s); }',  // scanlines
-    '  if(uGrain>0.001){ col.rgb+=(rnd(uv+fract(uTime))*2.0-1.0)*uGrain*0.12; }',               // film grain
-    '  gl_FragColor=col; }'
-  ].join('\n')
-};
-const camfxPass = new ShaderPass(CameraFXShader);
-composer.addPass(camfxPass);
-window.__camfx = camfxPass;
+  // ─── Camera FX (F1) — one megashader: lens distortion + stylize, each 0=off ──
+  const CameraFXShader = {
+    uniforms: {
+      tDiffuse:{value:null}, resolution:{value:new THREE.Vector2(innerWidth,innerHeight)}, uTime:{value:0},
+      uFish:{value:0}, uCA:{value:0}, uVig:{value:0}, uPixel:{value:0}, uOil:{value:0},
+      uGlitch:{value:0}, uGrain:{value:0}, uScan:{value:0},
+      uSat:{value:1}, uHue:{value:0}, uContrast:{value:1}, uToon:{value:0},
+      uHex:{value:0}, uFlare:{value:0}, uIris:{value:0}
+    },
+    vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:[
+      'uniform sampler2D tDiffuse; uniform vec2 resolution; uniform float uTime;',
+      'uniform float uFish,uCA,uVig,uPixel,uOil,uGlitch,uGrain,uScan,uSat,uHue,uContrast,uToon,uHex,uFlare,uIris; varying vec2 vUv;',
+      'float rnd(vec2 c){ return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453); }',
+      'vec3 hueShift(vec3 c, float a){ const vec3 k=vec3(0.57735); float ca=cos(a); return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.0-ca); }',
+      'vec2 hexSnap(vec2 uv, float cells){ float ar=resolution.x/resolution.y; vec2 p=uv*vec2(cells*ar,cells);',
+      '  vec2 r=vec2(1.0,1.7320508), h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 c=dot(a,a)<dot(b,b)?p-a:p-b;',
+      '  return c/vec2(cells*ar,cells); }',
+      'void main(){ vec2 uv=vUv;',
+      '  if(uFish!=0.0){ vec2 c=uv-0.5; uv=0.5+c*(1.0+uFish*dot(c,c)); }',                       // fisheye/barrel
+      '  if(uGlitch>0.001){ float b=step(0.985-uGlitch*0.2, rnd(vec2(floor(uv.y*36.0),floor(uTime*11.0))));',
+      '    uv.x += b*(rnd(vec2(floor(uTime*19.0),floor(uv.y*36.0)))-0.5)*uGlitch*0.18; }',       // glitch bands
+      '  if(uPixel>0.001){ float bl=mix(420.0,20.0,uPixel); vec2 g=vec2(bl*resolution.x/resolution.y,bl); uv=(floor(uv*g)+0.5)/g; }', // mosaic 8-bit
+      '  if(uHex>0.001){ uv=hexSnap(uv, mix(220.0,12.0,uHex)); }',                                  // hexagonal lens pixels
+      '  vec2 dir=uv-0.5; vec4 col;',
+      '  if(uCA>0.001){ float a=uCA*0.02; col.r=texture2D(tDiffuse,uv-dir*a).r; col.g=texture2D(tDiffuse,uv).g; col.b=texture2D(tDiffuse,uv+dir*a).b; col.a=1.0; }',
+      '  else col=texture2D(tDiffuse,uv);',                                                       // chromatic aberration
+      '  if(uOil>0.001){ vec2 t=1.0/resolution; float r=uOil*3.0; vec3 acc=vec3(0.0);',
+      '    for(int i=-2;i<=2;i++){ for(int j=-2;j<=2;j++){ acc+=texture2D(tDiffuse,uv+vec2(float(i),float(j))*t*r).rgb; } }',
+      '    vec3 avg=acc/25.0; col.rgb=mix(col.rgb, floor(avg*6.0)/6.0, uOil); }',                 // oil paint (smooth+posterize)
+      '  if(uFlare>0.001){ vec3 fl=vec3(0.0); vec2 fuv=vec2(1.0)-uv;',                             // lens flare — ghost bright spots toward center
+      '    for(int i=1;i<=5;i++){ vec2 gg=(fuv-0.5)*(1.0-0.3*float(i))+0.5; fl+=max(texture2D(tDiffuse,gg).rgb-0.5,0.0)*(1.0-float(i)/6.0); }',
+      '    col.rgb+=fl*uFlare*1.6; }',
+      '  if(uVig>0.001){ float d=distance(uv,vec2(0.5)); col.rgb*=mix(1.0, 1.0-smoothstep(0.35,0.9,d), uVig); }',  // vignette
+      '  if(uIris>0.001){ vec2 iv=(uv-0.5)*vec2(resolution.x/resolution.y,1.0); float irad=1.15*(1.0-uIris);',      // 🚪 iris-wipe (Blink door travel)
+      '    col.rgb*=1.0-smoothstep(max(irad-0.14,0.0), irad, length(iv)); }',
+      '  col.rgb=(col.rgb-0.5)*uContrast+0.5;',                                                     // contrast (1=neutral)
+      '  { float l=dot(col.rgb,vec3(0.299,0.587,0.114)); col.rgb=mix(vec3(l),col.rgb,uSat); }',    // saturation (1=neutral)
+      '  if(uHue!=0.0) col.rgb=hueShift(col.rgb, uHue);',                                          // hue rotate (radians)
+      '  if(uToon>0.001){ float lv=mix(10.0,3.0,uToon); vec3 q=floor(col.rgb*lv+0.5)/lv;',         // cartoon: posterize +
+      '    vec2 t=1.0/resolution; float lc=dot(texture2D(tDiffuse,uv).rgb,vec3(0.333));',
+      '    float lx=dot(texture2D(tDiffuse,uv+vec2(t.x,0.0)).rgb,vec3(0.333)); float ly=dot(texture2D(tDiffuse,uv+vec2(0.0,t.y)).rgb,vec3(0.333));',
+      '    float edge=smoothstep(0.05,0.25,abs(lc-lx)+abs(lc-ly)); col.rgb=mix(q, col.rgb, 1.0-uToon); col.rgb*=1.0-edge*uToon; }',  // + ink edges
+      '  if(uScan>0.001){ float s=sin(uv.y*resolution.y*3.14159)*0.5+0.5; col.rgb*=1.0-uScan*0.4*(1.0-s); }',  // scanlines
+      '  if(uGrain>0.001){ col.rgb+=(rnd(uv+fract(uTime))*2.0-1.0)*uGrain*0.12; }',               // film grain
+      '  gl_FragColor=col; }'
+    ].join('\n')
+  };
+  camfxPass = new ShaderPass(CameraFXShader);
+  composer.addPass(camfxPass);
+  window.__camfx = camfxPass;
 
-composer.addPass(new OutputPass());
-const pmrem = new THREE.PMREMGenerator(renderer);
+  composer.addPass(new OutputPass());
+  pmrem = new THREE.PMREMGenerator(renderer);
+}
 let _roomEnv = null, _hdriEnv = null, sky = null;
 let _customHdriUrl = null;      // persisted /uploads/ url of an uploaded HDRI (shared to the scene)
 let _applyingWorld = false;     // guard: don't re-broadcast a world look we just received
@@ -3962,7 +3997,7 @@ window.percyWish = function(){ const t=document.getElementById('pcy-wish').value
     .then(r=>r.json()).then(j=>toast(j&&j.success?'✦ Percy planted your wish on the tree':'wish failed')).catch(()=>toast('wish failed')); };
 window.percyCapture = function(){
   try {
-    if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render();   // fresh frame in the buffer
+    if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render();   // fresh frame in the buffer
     const url = renderer.domElement.toDataURL('image/png');
     const img=document.getElementById('pcy-shot'); img.src=url; img.style.display='block';
     toast('📸 Percy caught the view…');
@@ -5054,13 +5089,34 @@ function snBuildProceduralMaterial(mat){
 function snApplyToSelected(p){
   const m=p&&p._mat; if(!m){ toast('no material graph loaded'); return; }
   if(typeof selected==='undefined'||!selected){ toast('select an object first, then 🎨'); return; }
-  const mat=snBuildProceduralMaterial(m); let n=0;
-  const swap=o=>{ if(o.isMesh){ if(o.material&&o.material.isForgeProcedural&&o.material.dispose)o.material.dispose(); o.material=mat; n++; } };
-  if(selected.traverse) selected.traverse(swap); else swap(selected);
-  // persist the edited graph on the object so it round-trips via scene_manifest.json
-  const graph={ name:m.name, nodes:m.nodes, connections:m.connections };
-  if(selected.traverse) selected.traverse(o=>{ if(o.isMesh) o.userData._shaderGraph=graph; });
-  else if(selected.isMesh) selected.userData._shaderGraph=graph;
+
+  function persistGraph(){
+    const graph={ name:m.name, nodes:m.nodes, connections:m.connections };
+    if(selected.traverse) selected.traverse(o=>{ if(o.isMesh) o.userData._shaderGraph=graph; });
+    else if(selected.isMesh) selected.userData._shaderGraph=graph;
+  }
+  function swapMaterial(mat){ let n=0; const swap=o=>{ if(o.isMesh){ if(o.material&&o.material.dispose)o.material.dispose(); o.material=mat; n++; } }; if(selected.traverse) selected.traverse(swap); else swap(selected); return n; }
+
+  if(window.__forgeWebGPU){
+    // TSL path: compile the graph to a MeshPhysicalNodeMaterial using the WebGPU build.
+    import('/forge/lib/shader-graph/tsl-preview.js?v=2')
+      .then(mod=>{
+        const compiled=mod.nodesToTSL(THREE,m);
+        if(!compiled){ toast('⚡ TSL compile failed'); return; }
+        const mat=new THREE.MeshPhysicalNodeMaterial({ colorNode: compiled.colorNode });
+        const n=swapMaterial(mat);
+        persistGraph();
+        toast(n?('⚡ TSL rendered on '+(selected.name||'object')):'no mesh under selection');
+        try{ if(selected.isMesh||selected.traverse)MP&&MP.live&&MP.live(selected); }catch(_){}
+      })
+      .catch(e=>{ console.error(e); toast('⚡ TSL apply failed: '+(e.message||e)); });
+    return;
+  }
+
+  // GLSL fallback path
+  const mat=snBuildProceduralMaterial(m);
+  const n=swapMaterial(mat);
+  persistGraph();
   const modeTxt=['solid base color','procedural noise','noise → color ramp'][mat._snMode]||'shader';
   toast(n?('🎨 '+modeTxt+' rendered on '+(selected.name||'object')):'no mesh under selection');
   try{ if(selected.isMesh||selected.traverse)MP&&MP.live&&MP.live(selected); }catch(_){}
@@ -6610,7 +6666,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
       else if(bub.classList.contains('show')) bub.classList.remove('show'); } }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
-  if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
+  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
 if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
 // 🌌 BRIDGE — the dreamfield's real-sky rendering system in the forge: NASA/Gaia star dome + 9,096 real
 // stars + true limb-darkened Sun + HDR bloom, GMST-true. Opt-in via a 🌌 toggle (default off — the
@@ -6880,7 +6936,7 @@ window.__forgeHeldTick = function(){
 // (the forge's spatial voice is mounted ONCE above, wired to the 🎙 btn-voice button + presence rigs.
 //  the duplicate Voice.mount that used to live here was removed — it split the WebRTC signaling so
 //  no one could hear; see the consolidation note at the single mount.)
-window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); });
+window.addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); if(!window.__forgeWebGPU){ composer.setSize(innerWidth,innerHeight); camfxPass.uniforms.resolution.value.set(innerWidth,innerHeight); } });
 
 // 🪄 AUTO-UX — detect phone/tablet/desktop/vr → dock the scattered FABs, scale controls, idle-hide
 // chrome (forge-autoux.js; arranges existing elements only). Re-apply late to catch FABs that

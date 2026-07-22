@@ -1,5 +1,6 @@
-/* tsl-preview.js — Phase 1 of the TSL cathedral (Approach B).
- * Builds a self-contained WebGPU preview panel for a Forge shader node graph.
+/* tsl-preview.js — Phase 1/2 of the TSL cathedral (Approach B).
+ * Builds a self-contained WebGPU preview panel for a Forge shader node graph,
+ * and exports nodesToTSL() so the main scene can reuse the same TSL emitter.
  * Uses the vendored r168 WebGPU build as a separate renderer universe so it
  * cannot collide with the main WebGL Forge renderer.
  */
@@ -26,6 +27,24 @@ function connectionsTo(conns, toNode, toSocket) {
   );
 }
 
+function literal(W, v) {
+  if (Array.isArray(v)) return W.color(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
+  return W.float(v == null ? 0 : v);
+}
+
+// Resolve a socket to a TSL node. If a connection feeds it, recurse; else
+// return a literal from the node's inputs, falling back to `defaultValue`.
+function resolveSocket(ctx, node, socketName, defaultValue) {
+  const incoming = connectionsTo(ctx.conns, node.name, socketName);
+  if (incoming.length) {
+    const c = incoming[0];
+    return resolve(ctx, c.from_node || c.from, c.from_socket || c.from_socket);
+  }
+  if (node.inputs && node.inputs[socketName] != null) return literal(ctx.WGPU, node.inputs[socketName]);
+  if (socketName === 'Base Color' && Array.isArray(node.color)) return ctx.WGPU.color(node.color[0], node.color[1], node.color[2]);
+  return literal(ctx.WGPU, defaultValue);
+}
+
 // Resolve a socket value by recursively walking the graph.
 function resolve(ctx, nodeName, socketName) {
   const key = nodeName + ':' + socketName;
@@ -35,17 +54,6 @@ function resolve(ctx, nodeName, socketName) {
   if (!node) return ctx.WGPU.color(1, 0, 1); // missing node = magenta
 
   const type = String(node.type || '');
-
-  // Is this socket fed by a connection?
-  const incoming = connectionsTo(ctx.conns, nodeName, socketName);
-  if (incoming.length) {
-    const c = incoming[0];
-    const val = resolve(ctx, c.from_node || c.from, c.from_socket || c.from_socket);
-    ctx.cache.set(key, val);
-    return val;
-  }
-
-  // Otherwise emit from the node itself.
   const W = ctx.WGPU;
   let val;
 
@@ -59,8 +67,8 @@ function resolve(ctx, nodeName, socketName) {
       val = W.float(node.value == null ? 0 : node.value);
       break;
     case 'MATH': {
-      const a = resolveSocketOrDefault(ctx, node, 'Value', 0);
-      const b = resolveSocketOrDefault(ctx, node, 'Value_001', 1);
+      const a = resolveSocket(ctx, node, 'Value', 0);
+      const b = resolveSocket(ctx, node, 'Value_001', 1);
       const op = String(node.operation || 'ADD').toUpperCase();
       if (op === 'ADD') val = W.add(a, b);
       else if (op === 'SUBTRACT') val = W.sub(a, b);
@@ -73,10 +81,10 @@ function resolve(ctx, nodeName, socketName) {
     }
     case 'MIX_RGB':
     case 'MIX': {
-      const a = resolveSocketOrDefault(ctx, node, 'Color1', [0, 0, 0]);
-      const b = resolveSocketOrDefault(ctx, node, 'Color2', [1, 1, 1]);
-      const fac = resolveSocketOrDefault(ctx, node, 'Fac', 0.5);
-      val = W.mix(a, b, W.float(fac));
+      const a = resolveSocket(ctx, node, 'Color1', [0, 0, 0]);
+      const b = resolveSocket(ctx, node, 'Color2', [1, 1, 1]);
+      const fac = resolveSocket(ctx, node, 'Fac', 0.5);
+      val = W.mix(a, b, fac);
       break;
     }
     case 'TEX_NOISE': {
@@ -91,13 +99,11 @@ function resolve(ctx, nodeName, socketName) {
       break;
     }
     case 'BSDF_PRINCIPLED': {
-      const base = resolveSocketOrDefault(ctx, node, 'Base Color', [0.8, 0.8, 0.8]);
-      val = base;
+      val = resolveSocket(ctx, node, 'Base Color', [0.8, 0.8, 0.8]);
       break;
     }
     case 'OUTPUT_MATERIAL': {
-      const surface = resolveSocketOrDefault(ctx, node, 'Surface', [0.8, 0.8, 0.8]);
-      val = surface;
+      val = resolveSocket(ctx, node, 'Surface', [0.8, 0.8, 0.8]);
       break;
     }
     default:
@@ -108,27 +114,7 @@ function resolve(ctx, nodeName, socketName) {
   return val;
 }
 
-function resolveSocketOrDefault(ctx, node, socketName, defaultValue) {
-  const incoming = connectionsTo(ctx.conns, node.name, socketName);
-  if (incoming.length) {
-    const c = incoming[0];
-    return resolve(ctx, c.from_node || c.from, c.from_socket || c.from_socket);
-  }
-  // Try to read a literal input value from the node.
-  if (node.inputs && node.inputs[socketName] != null) {
-    const v = node.inputs[socketName];
-    if (Array.isArray(v)) return ctx.WGPU.color(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
-    return ctx.WGPU.float(v);
-  }
-  if (socketName === 'Base Color' && node.color) {
-    const c = node.color;
-    return ctx.WGPU.color(c[0] ?? 0, c[1] ?? 0, c[2] ?? 0);
-  }
-  if (Array.isArray(defaultValue)) return ctx.WGPU.color(defaultValue[0], defaultValue[1], defaultValue[2]);
-  return ctx.WGPU.float(defaultValue);
-}
-
-function nodesToTSL(W, mat) {
+export function nodesToTSL(W, mat) {
   const nodes = mat.nodes || [];
   const conns = mat.connections || [];
   const ctx = { WGPU: W, byName: byName(nodes), conns, cache: new Map() };
@@ -137,11 +123,15 @@ function nodesToTSL(W, mat) {
   const output = nodes.find(n => String(n.type || '') === 'OUTPUT_MATERIAL') || nodes[nodes.length - 1];
   if (!output) return null;
 
-  const colorNode = resolve(ctx, output.name, 'Surface');
+  let colorNode = resolve(ctx, output.name, 'Surface');
+  // Ensure the surface is a vec3 color. Float outputs become grayscale.
+  if (colorNode && colorNode.getNodeType && colorNode.getNodeType() === 'float') {
+    colorNode = W.vec3(colorNode, colorNode, colorNode);
+  }
   return { colorNode };
 }
 
-function createPanel(title) {
+function createPanel() {
   let p = document.getElementById('tsl-preview-panel');
   if (!p) {
     p = document.createElement('div');
