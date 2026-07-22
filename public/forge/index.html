@@ -2124,6 +2124,81 @@ function updateInfo(){
   document.getElementById('info-tris').textContent=Math.round(tris).toLocaleString();
 }
 
+// ─── Forge → Blender sidecar (scene_manifest.json) ─────────────────────────
+// Extracts the edit tree's materials + lights into the same scene_manifest.json format
+// blenderload.js consumes, so a Forge export round-trips back into Blender/the runtime scapes
+// without losing Principled BSDF extras that glTF/GLTFExporter may not carry.
+function materialToManifest(m){
+  if(!m) return null;
+  const out={ name:m.name||'' };
+  if(m.color) out.base_color=[m.color.r,m.color.g,m.color.b, m.opacity!=null?m.opacity:1];
+  if(m.emissive) out.emission=[m.emissive.r,m.emissive.g,m.emissive.b];
+  if('emissiveIntensity' in m) out.emission_strength=m.emissiveIntensity;
+  if('metalness' in m) out.metallic=m.metalness;
+  if('roughness' in m) out.roughness=m.roughness;
+  if('ior' in m) out.ior=m.ior;
+  if('specularIntensity' in m) out.specular=m.specularIntensity;
+  if(m.specularColor) out.specular_tint=[m.specularColor.r,m.specularColor.g,m.specularColor.b];
+  if('clearcoat' in m) out.clearcoat=m.clearcoat;
+  if('clearcoatRoughness' in m) out.clearcoat_roughness=m.clearcoatRoughness;
+  if('sheen' in m) out.sheen=m.sheen;
+  if(m.sheenColor) out.sheen_tint=[m.sheenColor.r,m.sheenColor.g,m.sheenColor.b];
+  if('sheenRoughness' in m) out.sheen_roughness=m.sheenRoughness;
+  if('transmission' in m) out.transmission=m.transmission;
+  if('thickness' in m) out.thickness=m.thickness;
+  if(m.attenuationColor) out.attenuation_color=[m.attenuationColor.r,m.attenuationColor.g,m.attenuationColor.b];
+  if('attenuationDistance' in m) out.attenuation_distance=m.attenuationDistance;
+  if('iridescence' in m) out.iridescence=m.iridescence;
+  if('iridescenceIOR' in m) out.iridescence_ior=m.iridescenceIOR;
+  if(m.iridescenceThicknessRange){
+    out.iridescence_thickness_min=m.iridescenceThicknessRange[0];
+    out.iridescence_thickness_max=m.iridescenceThicknessRange[1];
+  }
+  if(m.normalScale) out.normal_scale=(typeof m.normalScale==='number')?m.normalScale:m.normalScale.x;
+  if(m.opacity!=null && m.opacity<1) out.alpha=m.opacity;
+  if(m.transparent) out.alpha_mode='BLEND';
+  if(m.userData && m.userData.emission_only) out.emission_only=true;
+  return out;
+}
+function lightToManifest(l){
+  if(!l) return null;
+  const out={ name:l.name||'', location:[l.position.x,l.position.y,l.position.z] };
+  if(l.color) out.color=[l.color.r,l.color.g,l.color.b];
+  if('intensity' in l) out.energy=l.intensity;
+  if(l.isDirectionalLight) out.type='SUN';
+  else if(l.isSpotLight){ out.type='SPOT'; if(l.angle) out.spot_size=l.angle*2; }
+  else if(l.isPointLight) out.type='POINT';
+  else if(l.isRectAreaLight) out.type='AREA';
+  else out.type='POINT';
+  if(l.castShadow && l.shadow){ out.shadow={ cast:true }; if(l.shadow.radius) out.shadow.shadow_soft_size=l.shadow.radius; }
+  return out;
+}
+function buildSceneManifest(name, author){
+  const mats=new Map(), lights=[], stats={ triangles:0, meshes:0, lights:0, materials:0 };
+  editRoot.traverse(o=>{
+    if(o.isMesh && o.material){
+      stats.meshes++;
+      if(o.geometry && o.geometry.index) stats.triangles+=Math.floor(o.geometry.index.count/3);
+      const list=Array.isArray(o.material)?o.material:[o.material];
+      list.forEach(m=>{ if(m && !mats.has(m.uuid)) mats.set(m.uuid, materialToManifest(m)); });
+    }
+    if(o.isLight){ stats.lights++; lights.push(lightToManifest(o)); }
+  });
+  stats.materials=mats.size; stats.triangles=Math.round(stats.triangles);
+  const wt=editRoot.userData && editRoot.userData.worldtree;
+  return {
+    version:'1.0',
+    scene:{
+      name:name || document.getElementById('scene-name').textContent || 'forge scene',
+      author:author || myWt1 || 'forge-editor',
+      worldtree:wt || { metersPerUnit:1 }
+    },
+    materials:Array.from(mats.values()),
+    lights:lights,
+    performance:{ triangles:stats.triangles, meshes:stats.meshes, lights:stats.lights, materials:stats.materials }
+  };
+}
+
 // ─── Export .glb (GLTFExporter) ───────────
 // WORLDSCALE (rnd/WORLDSCALE.md): forge units ARE metres (glTF convention). Stamp the edit tree's
 // real-world size into userData → glTF `extras` so every export carries its true scale downstream
@@ -2141,11 +2216,18 @@ window.exportGLB = function(){
   if (!editRoot.children.length){ toast('nothing to export'); return; }
   stampWorldScale();
   const exp = new GLTFExporter();
+  const baseName=(document.getElementById('scene-name').textContent||'forge-scene').replace(/[^\w.-]/g,'_');
+  const manifest=buildSceneManifest(baseName.replace(/_/g,' '));
   exp.parse(editRoot, (result)=>{
     const blob = new Blob([result], { type:'model/gltf-binary' });
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-    a.download=(document.getElementById('scene-name').textContent||'forge-scene').replace(/[^\w.-]/g,'_')+'.glb';
-    a.click(); URL.revokeObjectURL(a.href); toast('⬇ exported .glb');
+    a.download=baseName+'.glb';
+    a.click(); URL.revokeObjectURL(a.href);
+    // sidecar: same basename so a Blender/scape re-import finds it
+    const mBlob=new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'});
+    const ma=document.createElement('a'); ma.href=URL.createObjectURL(mBlob);
+    ma.download=baseName+'_scene_manifest.json'; ma.click(); URL.revokeObjectURL(ma.href);
+    toast('⬇ exported .glb + scene_manifest.json');
     window.__lastExportBytes = blob.size;   // headless verification hook
   }, (err)=>toast('export failed'), { binary:true });
 };
@@ -2161,10 +2243,12 @@ window.saveToForge = function(){
   toast('💾 exporting…');
   const _sizeM = stampWorldScale();   // WORLDSCALE: real size rides in glTF extras + the upload header
   const exp = new GLTFExporter();
+  const manifest = buildSceneManifest(nm, myWt1||'forge-editor');
   exp.parse(editRoot, (result)=>{
     const blob = new Blob([result], { type:'model/gltf-binary' });
     const fd = new FormData();
     fd.append('glb', blob, (nm||'scene').replace(/[^\w.-]/g,'_')+'.glb');
+    fd.append('manifest', new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}), 'manifest.json');
     toast('💾 publishing to the forge…');
     fetch('/api/forge/upload', { method:'POST',
       headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author': (myWt1||'forge-editor'), 'x-forge-size-m': String(_sizeM||'') },

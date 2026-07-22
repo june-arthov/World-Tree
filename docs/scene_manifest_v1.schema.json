@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xibudojo.com/schemas/scene_manifest_v1.json",
+  "title": "Scene Manifest v1 — FORGE⇄LOOM Shared Material Contract",
+  "description": "Material + light sidecar for glTF 2.0 GLB files. Carries BSDF properties and lights that the Three.js r128 GLTFLoader does not parse (clearcoat, sheen, ior, specular, emission_strength, normalScale, alpha mode, iridescence). The LOOM (blenderload.js) reads this to rebuild MeshPhysicalMaterial and lights. The FORGE emits it alongside the GLB on export and upload so Blender/scape round-trips keep physical material fidelity.",
+  "type": "object",
+  "required": ["version", "scene", "materials"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Schema version for forward compatibility"
+    },
+    "scene": {
+      "type": "object",
+      "required": ["name", "author"],
+      "properties": {
+        "name": { "type": "string", "description": "Scene name from Blender" },
+        "author": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "glb_url": { "type": "string", "format": "uri", "description": "URL of the GLB file" },
+        "glb_size_bytes": { "type": "integer" },
+        "objects": { "type": "integer" },
+        "meshes": { "type": "integer" },
+        "triangles": { "type": "integer" },
+        "lights": { "type": "integer" },
+        "cameras": { "type": "array", "items": { "$ref": "#/definitions/camera" } },
+        "env_intent": {
+          "type": "string",
+          "enum": ["studio", "outdoor", "dark", "none"],
+          "description": "Hint for environment map selection"
+        }
+      }
+    },
+    "materials": {
+      "type": "array",
+      "description": "Array of PBR material extras, keyed by material name. Order matches Blender export order as a fallback for nameless matching.",
+      "items": { "$ref": "#/definitions/material" }
+    },
+    "lights": {
+      "type": "array",
+      "description": "Blender lights to rebuild in the runtime scene",
+      "items": { "$ref": "#/definitions/light" }
+    },
+    "vertex_colors": {
+      "type": "object",
+      "description": "Map of mesh name → vertex color attributes",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "domain": { "enum": ["POINT", "CORNER"] },
+                "data_type": { "enum": ["FLOAT_COLOR", "BYTE_COLOR"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "performance": {
+      "type": "object",
+      "properties": {
+        "draw_calls": { "type": "integer" },
+        "triangles": { "type": "integer" },
+        "textures": { "type": "integer" },
+        "geometries": { "type": "integer" },
+        "programs": { "type": "integer" },
+        "score": { "type": "string", "enum": ["FEATHER", "LIGHT", "MEDIUM", "HEAVY", "CRITICAL"] }
+      }
+    }
+  },
+  "definitions": {
+    "material": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "base_color": { "$ref": "#/definitions/color4" },
+        "roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "metallic": { "type": "number", "minimum": 0, "maximum": 1 },
+        "specular": { "type": "number", "minimum": 0 },
+        "specular_tint": { "type": "number", "minimum": 0, "maximum": 1 },
+        "ior": { "type": "number", "minimum": 1, "description": "Index of refraction (default 1.5)" },
+        "clearcoat": { "type": "number", "minimum": 0, "maximum": 1 },
+        "clearcoat_roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sheen": { "type": "number", "minimum": 0, "maximum": 1 },
+        "sheen_tint": { "type": "number", "minimum": 0, "maximum": 1 },
+        "emission_color": { "$ref": "#/definitions/color3" },
+        "emission_strength": { "type": "number", "minimum": 0 },
+        "alpha": { "type": "number", "minimum": 0, "maximum": 1 },
+        "alpha_mode": {
+          "type": "string",
+          "enum": ["OPAQUE", "BLEND", "MASK", "HASHED"],
+          "description": "Blender blend_method → glTF alphaMode"
+        },
+        "alpha_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+        "transmission": { "type": "number", "minimum": 0, "maximum": 1 },
+        "transmission_roughness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "normal_scale": { "type": "number", "description": "Bump strength multiplier" },
+        "thickness": { "type": "number", "minimum": 0, "description": "Volume thickness for transmission/refraction" },
+        "attenuation_color": { "$ref": "#/definitions/color3", "description": "Volume absorption color" },
+        "attenuation_distance": { "type": "number", "minimum": 0, "description": "Volume attenuation distance" },
+        "iridescence": { "type": "number", "minimum": 0, "maximum": 1, "description": "Iridescence intensity" },
+        "iridescence_ior": { "type": "number", "minimum": 1, "description": "Iridescence IOR" },
+        "iridescence_thickness_min": { "type": "number", "minimum": 0, "description": "Iridescence thickness minimum (nm)" },
+        "iridescence_thickness_max": { "type": "number", "minimum": 0, "description": "Iridescence thickness maximum (nm)" },
+        "emission_only": {
+          "type": "boolean",
+          "description": "If true, this material is emission-only (unlit, bloom target)"
+        }
+      }
+    },
+    "camera": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "position": { "$ref": "#/definitions/vec3" },
+        "rotation": { "$ref": "#/definitions/vec3" },
+        "fov": { "type": "number" },
+        "clip_start": { "type": "number" },
+        "clip_end": { "type": "number" }
+      }
+    },
+    "light": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "enum": ["SUN", "POINT", "SPOT", "AREA"] },
+        "location": { "$ref": "#/definitions/vec3" },
+        "color": { "$ref": "#/definitions/color3" },
+        "energy": { "type": "number", "minimum": 0 },
+        "spot_size": { "type": "number" },
+        "shadow": {
+          "type": "object",
+          "properties": {
+            "cast": { "type": "boolean" },
+            "shadow_soft_size": { "type": "number" }
+          }
+        }
+      }
+    },
+    "color3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "RGB values 0-1"
+    },
+    "color4": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "RGBA values 0-1"
+    },
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}
