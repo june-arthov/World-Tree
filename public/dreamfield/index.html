@@ -10,16 +10,11 @@
   #sky b{color:#ffd86a} #sky .m{color:#8ab4d8}
   #stats{position:fixed;bottom:12px;left:16px;z-index:5;color:#3a6a7a;font-size:10px;line-height:1.7;pointer-events:none}
   #stats b{color:#58e6ff}
-  #views{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:8px}
-  #views button{background:rgba(0,10,26,.85);border:1px solid #33557755;border-radius:8px;color:#aaccff;padding:8px 14px;cursor:pointer;font:10px ui-monospace,monospace;letter-spacing:.05em}
-  #views button:hover{border-color:#58e6ff} #views button.on{border-color:#ffd86a;color:#ffe9b0}
   #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px}
   a{color:#58e6ff}
-  /* ══ LAYOUT CHARTER (2026-07-22 UI audit) — every floating panel gets ONE slot. Two dev contexts
-     (xela-pilot + the space-game arc) landed panels in parallel and they collided; this block is the
-     single reconciliation point. If you mount a NEW panel, claim a slot HERE — do not freelance.
-     Zones: top-left = identity/crew · top-center = guide + XELA tabs · top-right = sky data/mic ·
-     bottom-left = agent dock + console · bottom-center = view presets · bottom-right = flight.
+  /* ══ LAYOUT CHARTER (2026-07-22 UI audit) — every floating panel gets ONE slot.
+     Zones: top-left = identity/crew · top-center = guide · top-right = sky data/mic ·
+     bottom-left = agent dock + console · bottom-right = flight pad + VR button.
      Z tiers: 3-7 overlays · 8-15 HUD · 40-49 controls · 50 dock · 60+ modals. */
   #hud{max-width:320px}                                                            /* stop the subtitle running under the guide btn */
   #field-roster{top:104px !important}                                              /* clear of hud */
@@ -27,24 +22,20 @@
   #sky{top:52px !important;max-width:340px;font-size:10px}                         /* … sky data below it (was 648px wide, ran under everything) */
   #fd-kp{top:305px !important;right:16px !important;bottom:auto !important;left:auto !important}        /* sky data lives under the sky panel */
   #fd-skycredit{top:319px !important;right:16px !important;bottom:auto !important;left:auto !important}
-  #xela-hud{top:auto !important;bottom:66px !important;z-index:12 !important}      /* XELA modes dock with the view presets they steer */
+  #ff-pad{right:14px !important;bottom:14px !important}                            /* field-flight thrust pad */
   .aic-wrap{z-index:50 !important;bottom:14px !important;left:14px !important}     /* agent dock — tamed from z:999990 */
   #fcon-gear{left:340px !important;bottom:14px !important}                         /* ⚙ beside the dock, not under it */
   #viewcam-badge{right:16px !important;top:340px !important;bottom:auto !important;left:auto !important;z-index:48 !important}   /* device/tier info → the top-right data column */
   #stats{bottom:78px !important;max-width:300px}                                   /* toast line above the dock */
   #attrib{bottom:2px !important}
   #fd-const{right:160px !important;bottom:70px !important;top:auto !important;left:auto !important}     /* ✧ beside the thrust pad */
-</style></head><body>
-<div id="hud"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · Sun &amp; Moon where they truly are · the vantage halfway to the Moon</div></div>
+</style>
+<link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=1">
+</head><body>
+<div id="hud"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · drag to look · WASD or thrust pad to fly · 🥽 for VR</div></div>
 <div id="sky">reading the heavens…</div>
 <div id="stats">loading the blue marble…</div>
-<div id="views">
-  <button data-v="bali" class="on">🏝 over Bali</button>
-  <button data-v="halfway">🚀 halfway to the Moon</button>
-  <button data-v="moon">🌕 the Moon's view</button>
-  <button data-v="orbit">🌍 free orbit</button>
-  <button data-v="fly" style="border-color:#ffd77e55;color:#ffe9b0">🛳 board &amp; fly XELA</button>
-</div>
+
 <div id="attrib">earth: NASA GIBS · sky: NOAA solar + ELP-2000 lunar · anchor: Bali -8.525°,115.256° · proofs not tracks</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
@@ -129,7 +120,7 @@ const dfDolly=new THREE.Group(); scene.add(dfDolly); dfDolly.add(cam); window.__
 // free-flight translate hook — a pure dolly move (target + cam together so the loop's lerp is satisfied);
 // field-flight.js calls this each frame with a camera-relative, scale-adaptive thrust vector.
 window.__dfFly=function(v){ try{ target.pos.add(v); target.look.add(v); cam.position.add(v); }catch(e){} };
-ren.xr.addEventListener('sessionstart',()=>{ try{ cam.getWorldPosition(dfDolly.position); dfDolly.position.y-=1.6; }catch(e){} });
+ren.xr.addEventListener('sessionstart',()=>{ try{ cam.getWorldPosition(dfDolly.position); dfDolly.position.y-=1.6; if(window.FlyMode && !window.__dfFlyMode) window.__dfFlyMode=FlyMode.mount(THREE,{renderer:ren, camera:cam, dolly:dfDolly}); }catch(e){} });
 // 🎥 the forge's camera system — device-adaptive FOV/near/pixel-ratio + VR foveation + a viewer
 // PROPERTIES popover (field-of-view, look-sensitivity, quality) and a 🥽-ready indicator.
 if(window.ViewCam){ try{ ViewCam.mount(THREE,{renderer:ren, camera:cam, controls:{}, label:'dreamfield'}); cam.updateProjectionMatrix(); }catch(e){} }
@@ -258,63 +249,27 @@ const halfwayPos=baliPos.clone().add(moonDir.clone().multiplyScalar(HALFWAY));
   const path=new THREE.BufferGeometry().setFromPoints([baliPos,halfwayPos,moonPos]);
   scene.add(new THREE.Line(path,new THREE.LineBasicMaterial({color:0x3a6a4a,transparent:true,opacity:.4}))); }
 
-// 🛳 FLIGHT — board XELA and pilot her through space (the vantage becomes a voyage)
-let piloting=false, vel=new THREE.Vector3(), shipQuat=new THREE.Quaternion(), yaw=0, pitch=0;
-const keys={};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
-let flyDrag=false,flx=0,fly=0;
-function flightPointerDown(e){ if(!piloting)return; flyDrag=true; flx=e.clientX; fly=e.clientY; }
-function flightPointerMove(e){ if(!piloting||!flyDrag)return; yaw-=(e.clientX-flx)*.004; pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-fly)*.003)); flx=e.clientX; fly=e.clientY; }
-addEventListener('pointerdown',flightPointerDown);
-addEventListener('pointermove',flightPointerMove);
-addEventListener('pointerup',()=>flyDrag=false);
-function boardXELA(){
-  piloting=true; window.__piloting=true;
-  // start at the ship, facing the Moon
-  if(window.__xelaShip){ const f=new THREE.Vector3().subVectors(moonPos,window.__xelaShip.position).normalize();
-    yaw=Math.atan2(-f.x,-f.z); pitch=Math.asin(Math.max(-1,Math.min(1,f.y))); }   // -Z forward: face the Moon
-  document.getElementById('sky').innerHTML='<div style="color:#ffd77e">🛳 you have the helm, captain</div><div style="color:#8ab4d8">W/S thrust · A/D roll · drag steer · SPACE boost</div>';
-}
-function flightUpdate(dt){
-  if(!piloting||!window.__xelaShip)return;
-  const ship=window.__xelaShip;
-  const e=new THREE.Euler(pitch,yaw,0,'YXZ'); ship.quaternion.setFromEuler(e);
-  const fwd=new THREE.Vector3(0,0,-1).applyEuler(e);
-  const thrust=(keys[' ']?1400:400)*R*0.01;
-  if(keys['w'])vel.addScaledVector(fwd,thrust*dt);
-  if(keys['s'])vel.addScaledVector(fwd,-thrust*dt);
-  ship.position.addScaledVector(vel,dt); vel.multiplyScalar(0.985);
-  // camera rides just behind + above the hull (third-person cockpit)
-  const back=fwd.clone().multiplyScalar(-R*5).add(new THREE.Vector3(0,R*2,0));
-  target.pos.copy(ship.position.clone().add(back));
-  target.look.copy(ship.position.clone().add(fwd.clone().multiplyScalar(R*10)));
-  // live nav readout
-  const dMoon=ship.position.distanceTo(moonPos)/R*6371;
-  const dEarth=ship.position.length()/R*6371;
-  const spd=vel.length()/R*6371;
-  document.getElementById('stats').innerHTML='<b>🛳 XELA underway</b> &nbsp; speed '+spd.toFixed(0)+' km/frame &nbsp; <b>to Moon</b> '+dMoon.toFixed(0)+' km &nbsp; <b>from Earth</b> '+dEarth.toFixed(0)+' km &nbsp; W/S thrust · drag steer · SPACE boost';
-}
-// ═══ VIEWS ═══
+// 🎥 ONE CAMERA — free-roam flight + mouse look. field-flight.js (loaded below) provides the thrust
+// pad, WASD, gamepad, and the 🥽 VR button. This script just aims the camera where you drag.
 const target={pos:new THREE.Vector3(),look:new THREE.Vector3()};
-function setView(v){
-  document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(v!=='fly'){piloting=false; window.__piloting=false;}
-  if(v==='bali'){ target.pos.copy(baliPos.clone().add(up.clone().multiplyScalar(R*1.4)).add(east.clone().multiplyScalar(R*1.6))); target.look.copy(baliPos); }
-  else if(v==='halfway'){ const toEarth=baliPos.clone().sub(halfwayPos).normalize(); target.pos.copy(halfwayPos.clone().add(toEarth.clone().multiplyScalar(R*10)).add(east.clone().multiplyScalar(R*5)).add(up.clone().multiplyScalar(R*2.5))); target.look.copy(halfwayPos); }
-  else if(v==='moon'){ target.pos.copy(moonPos.clone().add(moonDir.clone().multiplyScalar(MOON_R*4))); target.look.copy(baliPos); }
-  else if(v==='fly'){ boardXELA(); return; }
-  else { piloting=false; target.pos.set(R*2.4,R*1.6,R*3.2); target.look.set(0,0,0); }
-}
-document.querySelectorAll('#views button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
-setView('bali'); cam.position.copy(target.pos);
+// start over Bali, looking toward the hearth
+target.pos.copy(baliPos.clone().add(up.clone().multiplyScalar(R*1.4)).add(east.clone().multiplyScalar(R*1.6)));
+target.look.copy(baliPos);
+cam.position.copy(target.pos);
+let lookOffset=target.look.clone().sub(cam.position).normalize().multiplyScalar(1000);
+function refreshLook(){ target.look.copy(cam.position).add(lookOffset); }
 
-// orbit drag (free view)
-let drag=false,lx=0,ly=0,ry=0,rx=.3,freeR=R*4.5;
-addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;});
+let drag=false,lx=0,ly=0;
+addEventListener('pointerdown',e=>{ if(ren.xr.isPresenting)return; drag=true; lx=e.clientX; ly=e.clientY; });
 addEventListener('pointerup',()=>drag=false);
-addEventListener('pointermove',e=>{if(!drag)return;ry+=(e.clientX-lx)*.005;rx=Math.max(-1.3,Math.min(1.3,rx+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;});
-addEventListener('wheel',e=>{freeR=Math.max(R*1.3,Math.min(MOON_DIST*1.2,freeR+e.deltaY*R*0.01));});
+addEventListener('pointermove',e=>{
+  if(!drag||ren.xr.isPresenting)return;
+  const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+  lookOffset.applyAxisAngle(new THREE.Vector3(0,1,0), -dx*0.005);
+  const right=new THREE.Vector3().crossVectors(lookOffset, new THREE.Vector3(0,1,0)).normalize();
+  if(right.lengthSq()>0.001) lookOffset.applyAxisAngle(right, -dy*0.005);
+  refreshLook();
+});
 
 // HUD
 function skyState(){
@@ -327,25 +282,21 @@ function skyState(){
 skyState();
 const S={};
 function note(k,v){S[k]=v;document.getElementById('stats').innerHTML=
-  '<b>earth</b> '+(S.earth||'…')+' &nbsp; <b>moon</b> '+moon.distance.toFixed(0)+' km ('+moon.phaseName+') &nbsp; <b>XELA waypoint</b> '+(HALFWAY/R*6371/1000).toFixed(0)+'k km up &nbsp; <b>sky</b> true';}
+  '<b>earth</b> '+(S.earth||'…')+' &nbsp; <b>moon</b> '+moon.distance.toFixed(0)+' km ('+moon.phaseName+') &nbsp; <b>XELA waypoint</b> '+(HALFWAY/R*6371/1000).toFixed(0)+'k km up &nbsp; <b>controls</b> WASD / pad / 🥽 VR';}
 note('earth','loading…');
 
 let t0=Date.now();
 let _lt=Date.now();
 function loop(){
-  const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now(); flightUpdate(dt);
+  const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now();
   earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
-  if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;} if(window.__xelaShip&&!piloting&&!(window.__xelaRemote&&Date.now()-window.__xelaRemote<3000)){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}   // remote pilot (ship-pose) overrides the idle bob
+  if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;}
+  if(window.__xelaShip && !(window.__xelaRemote && Date.now()-window.__xelaRemote<3000)){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}   // remote pilot (ship-pose) overrides the idle bob
   if(ren.xr.isPresenting){
-    // VR: thumbsticks fly the dolly through space (scale-adaptive: crawl near a body, warp in the void)
-    try{ const s=ren.xr.getSession(); if(s){ const alt=Math.max(0.05,dfDolly.position.length()-R); const spd=Math.min(2600,Math.max(3,alt*0.9))*dt;
-      for(const src of s.inputSources){ const gp=src.gamepad; if(!gp||gp.axes.length<4)continue; const f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion), rr=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion);
-        if(src.handedness==='right'){ dfDolly.position.addScaledVector(f,-gp.axes[3]*spd); dfDolly.position.addScaledVector(rr,gp.axes[2]*spd); } else { dfDolly.position.y+=-gp.axes[3]*spd*0.6; } } } }catch(e){}
+    // VR: dolphin-glide thumbstick locomotion via the same FlyMode the Forge uses
+    if(window.__dfFlyMode) try{ window.__dfFlyMode.update(dt); }catch(e){}
     ren.render(scene,cam);   // composer is incompatible inside an XR session
   } else {
-    if(drag && document.querySelector('#views button.on').dataset.v==='orbit'){
-      target.pos.set(Math.cos(ry)*Math.cos(rx)*freeR,Math.sin(rx)*freeR,Math.sin(ry)*Math.cos(rx)*freeR);
-    }
     cam.position.lerp(target.pos,0.06);
     cam.lookAt(target.look);
     if(composer) composer.render(); else ren.render(scene,cam);
@@ -366,8 +317,8 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-console.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/field-flight.js?v=2"></script>
-<script src="/farmforge/lib/xela-pilot.js?v=1"></script>
 <script src="/farmforge/lib/field-fui.js?v=2"></script>
 <script src="/farmforge/lib/firstrun.js?v=1"></script>      <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
 <script src="/farmforge/lib/field-invite.js?v=1"></script>  <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
@@ -377,4 +328,14 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
 <script src="/dreamfield/field-crew.js?v=11"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
+<!-- HUDL dev-layer — portable HUD toolkit (skill: council/skills/SKILL-hudl.md) -->
+<script src="/dreamfield/hudl-kit.js?v=1"></script>
+<script>
+window.addEventListener("load",function(){
+  setTimeout(function(){
+    try{ if(window.HUDL) HUDL.mount({ panels:"#field-roster", glass:false, reveal:false, field:false }); }
+    catch(e){ console.warn("HUDL mount skipped:", e); }
+  }, 1500);
+});
+</script>
 </body></html>
