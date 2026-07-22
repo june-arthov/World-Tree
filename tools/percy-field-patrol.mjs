@@ -67,14 +67,26 @@ async function main() {
     console.log('📷 ' + v.id + ' captured (' + Math.round(shot.data.length * 0.75 / 1024) + ' KB)');
     let verdict = '(dry run — no vision spend)';
     if (!DRY) {
+      const ask = 'PHOTO AUDIT, vantage "' + v.id + '" of our 3D space scene (' + v.page + '). Question: ' + v.check
+        + ' Reply with 2-4 blunt sentences: what works, what is visually wrong or too dark/unreadable, and the ONE highest-value fix. No flattery.';
+      // primary eye: Anthropic vision (persona percy); fallback eye: Kimi 🌙 vision (Moonshot) —
+      // added 2026-07-22 while the Anthropic key is out of credits.
       try {
         const r = await fetch(BASE + '/api/forge/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ persona: 'percy', image: shot.data, imageType: 'jpeg',
-            prompt: 'PHOTO AUDIT, vantage "' + v.id + '" of our 3D space scene (' + v.page + '). Question: ' + v.check
-              + ' Reply with 2-4 blunt sentences: what works, what is visually wrong or too dark/unreadable, and the ONE highest-value fix. No flattery.' }) });
+          body: JSON.stringify({ persona: 'percy', image: shot.data, imageType: 'jpeg', prompt: ask }) });
         const j = await r.json();
         verdict = (j.reply || j.error || '(no reply)').trim();
-      } catch (e) { verdict = '(vision call failed: ' + e.message + ')'; }
+      } catch (e) { verdict = 'Copilot hit an error: ' + e.message; }
+      if (/hit an error|credit balance|invalid_request/i.test(verdict)) {
+        try {
+          const r2 = await fetch(BASE + '/api/kimi/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: shot.data, imageType: 'jpeg', maxTokens: 500, temperature: 0.4,
+              system: 'You are Percy 🐝 (channelled through Kimi vision), the World-Tree QA bee: blunt, perceptive, taste-driven visual QA of 3D scenes. No flattery.',
+              text: ask }) });
+          const j2 = await r2.json();
+          verdict = j2.ok ? ('(via Kimi 🌙 eye) ' + j2.text.trim()) : '(both eyes down — anthropic: credits; kimi: ' + (j2.error || '?') + ')';
+        } catch (e) { verdict = '(both eyes down: ' + e.message + ')'; }
+      }
       console.log('🐝 ' + v.id + ': ' + verdict.split('\n')[0]);
     }
     report.push('## ' + v.id + ' (' + v.page + ')', '', '![' + v.id + '](' + v.id + '.jpg)', '', '**Checking:** ' + v.check, '', '**Percy:** ' + verdict, '');

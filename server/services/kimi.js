@@ -15,9 +15,22 @@ module.exports = function (app) {
     const b = req.body || {};
     const text = String(b.text || '').slice(0, 12000);
     if (!text) return res.status(400).json({ ok: false, error: 'text required' });
+    // VISION (2026-07-22): optional b.image = base64 jpeg/png (no data: prefix, ≤3MB). Moonshot's
+    // vision models take OpenAI-style image_url content parts. Fallback eye for Percy's field patrol
+    // while the Anthropic lane is out of credits — and a second opinion lane after.
+    let userContent = text;
+    let model = String(b.model || MODEL);
+    if (b.image && String(b.image).length <= 3 * 1024 * 1024) {
+      const mt = b.imageType === 'png' ? 'image/png' : 'image/jpeg';
+      userContent = [
+        { type: 'image_url', image_url: { url: 'data:' + mt + ';base64,' + String(b.image) } },
+        { type: 'text', text: text }
+      ];
+      if (!b.model) model = process.env.KIMI_VISION_MODEL || 'moonshot-v1-8k-vision-preview';   // k-series are text-only
+    }
     const payload = JSON.stringify({
-      model: String(b.model || MODEL),
-      messages: [{ role: 'system', content: String(b.system || SYS) }, { role: 'user', content: text }],
+      model: model,
+      messages: [{ role: 'system', content: String(b.system || SYS) }, { role: 'user', content: userContent }],
       temperature: (b.temperature != null) ? Math.max(0, Math.min(1, +b.temperature)) : 1,   // kimi-k3 (reasoning) requires temp=1
 
       // Kimi's k2.6/k2.7/k3 are REASONING models — they spend tokens thinking (in reasoning_content)
