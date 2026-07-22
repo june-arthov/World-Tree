@@ -28,9 +28,18 @@ module.exports = function (app) {
       ];
       if (!b.model) model = process.env.KIMI_VISION_MODEL || 'moonshot-v1-8k-vision-preview';   // k-series are text-only
     }
+    // GROUNDING (2026-07-22): Kimi is a fresh-context reasoning model — it told us straight it retains
+    // nothing between sessions, which is how the parallel-build UI collision happened. Auto-prepend the
+    // shared DREAMFIELD-STATE.md pack (served by rnd-log) so every ask wakes up knowing the systems,
+    // conventions, and in-flight work. Opt out with {ground:false}; caller's system prompt still wins.
+    let sys = String(b.system || SYS);
+    if (b.ground !== false) {
+      let pack = ''; try { pack = (app.locals.rndStatePack && app.locals.rndStatePack()) || ''; } catch (e) {}
+      if (pack) sys += '\n\n=== WORLD-TREE / DREAMFIELD STATE (shared crew ground-truth, read before answering) ===\n' + pack.slice(0, 6000);
+    }
     const payload = JSON.stringify({
       model: model,
-      messages: [{ role: 'system', content: String(b.system || SYS) }, { role: 'user', content: userContent }],
+      messages: [{ role: 'system', content: sys }, { role: 'user', content: userContent }],
       temperature: (b.temperature != null) ? Math.max(0, Math.min(1, +b.temperature)) : 1,   // kimi-k3 (reasoning) requires temp=1
 
       // Kimi's k2.6/k2.7/k3 are REASONING models — they spend tokens thinking (in reasoning_content)

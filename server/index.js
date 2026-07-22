@@ -128,6 +128,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith('/api/wake')) return next();          // wake trigger — gated by its OWN X-Wake-Key pre-shared key (wake.js), not the session auth
   if (req.path.startsWith('/api/kimi')) return next();          // Kimi collaborator agent — data-only ask (key stays server-side)
+  if (req.path.startsWith('/api/rnd')) return next();           // R&D coordination feed — crew log/board/state, data-only bounded
   if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center — 3D graph + waiting room
   if (req.path.startsWith("/api/latch")) return next();       // LATCH portal door — PWA install + hardware detect
   if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
@@ -292,6 +293,7 @@ app.post('/api/auth/login', (req, res) => {
 // ─── Mount service modules ─────────────────────────────────────────────────
 require('./services/system')(app);
 require('./services/wake')(app);   // POST /api/wake — auth-gated fixed-prompt trigger to wake the devterm agent (COLLAB-SYSTEM.md)
+require('./services/rnd-log')(app);   // /api/rnd/{log,board,state} — shared crew R&D coordination feed (exposes app.locals.rndStatePack)
 require('./services/kimi')(app);   // POST /api/kimi/ask — Kimi (Moonshot AI) collaborator agent, alongside Hermes/DeepSeek
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
@@ -344,6 +346,7 @@ require("./services/forge-ai")(app);
 require("./services/forge-mcp-http")(app);   // wt-forge MCP over HTTP — remote desktop crew drive the forge
 require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/forge-dreamball")(app);  // DreamBall Forge — compositions -> signed .jelly via jelly-server
+require('./services/poem-dreamball')(app, DATA_DIR);  // POEM corpus -> signed jelly.dreamball.agent
 require("./services/forge-gallery")(app);  // gallery: scene meta/duplicate + folders
 require("./services/door-registry")(app);  // Portal Doors: world-graph registry (constellation map)
 require("./services/blender-live")(app);
