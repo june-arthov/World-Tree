@@ -71,7 +71,7 @@ module.exports = [
   // public/**/*.worker.js + *.module.js — browser ESM (module workers / ES-module scripts use
   // top-level import/export, which sourceType:'script' rejects). Same hard-errors-only strictness.
   {
-    files: ['public/**/*.worker.js', 'public/**/*.module.js', 'public/farmforge/lib/splatcanvas.js'],   // splatcanvas = ES module (import/export), predates the *.module.js convention
+    files: ['public/**/*.worker.js', 'public/**/*.module.js', 'public/farmforge/lib/splatcanvas.js', 'public/forge/lib/shader-graph/*.js'],   // splatcanvas + shader-graph = ES module (import/export), predates the *.module.js convention
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

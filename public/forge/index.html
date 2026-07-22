@@ -4801,7 +4801,7 @@ window.shaderNodesOpen=function(room){
   let p=document.getElementById('shadernodes');
   if(!p){ p=document.createElement('div'); p.id='shadernodes';
     p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
-    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
+    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-tsl" style="cursor:pointer;background:#58a6ff22;border:1px solid #58a6ff55;border-radius:5px;padding:2px 8px;font-size:10px;color:#79c0ff" title="open a WebGPU TSL preview of this graph">⚡ TSL</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
       +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
       +'<div id="sn-edit" style="display:none;border-top:1px solid #241a3a;background:#0d1117;padding:8px 12px;max-height:120px;overflow-y:auto;font-size:11px;color:#c9d1d9"></div>'
       +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>click a node to edit · 🎨 renders on selected object</span></div>';
@@ -4810,6 +4810,7 @@ window.shaderNodesOpen=function(room){
     p.querySelector('#sn-x').onclick=()=>{ p.style.display='none'; };
     p.querySelector('#sn-apply').onclick=()=>snApplyToSelected(p);
     p.querySelector('#sn-mirror').onclick=()=>snMirror3D(p);
+    p.querySelector('#sn-tsl').onclick=()=>snTSLPreview(p);
     p.querySelector('#sn-refresh').onclick=()=>shaderNodesLoad(p.dataset.room);
     p.querySelector('#sn-mat').onchange=e=>{ p._selNode=null; snDraw(p, e.target.value); snBuildEdit(p); };
     const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly,mdown=null;
@@ -5094,6 +5095,17 @@ window.snMirror3D=function(p){
   ng.group.position.copy(origin);
   p._ng=ng; window.__snNodegraph=ng;
   toast('🪞 3D node-graph mirror summoned — click 🪞 again to dismiss');
+};
+
+// ⚡ TSL PREVIEW — Phase 1 of the cathedral: render the current shader graph
+// in a self-contained WebGPU panel using the vendored r168 webgpu build.
+window.snTSLPreview=function(p){
+  p=p||document.getElementById('shadernodes'); if(!p)return;
+  const m=p._mat; if(!m || !m.nodes || !m.nodes.length){ toast('no node graph to preview — push shaders from Blender first'); return; }
+  toast('⚡ opening TSL preview…');
+  import('/forge/lib/shader-graph/tsl-preview.js?v=1')
+    .then(mod=>mod.openTSLPreview(m))
+    .catch(e=>{ console.error(e); toast('⚡ TSL preview failed: '+(e.message||e)); });
 };
 
 // 🔌 DRIVE BLENDER — queue a command to the room; the addon (Live Sync on) polls & executes it.
