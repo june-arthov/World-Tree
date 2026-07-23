@@ -39,7 +39,10 @@ module.exports = function (app) {
     const all = readAll();
     const claims = {}, freezes = {};
     for (const e of all) {
-      const key = (e.area || '?') + '::' + (e.agent || '?') + '::' + (e.what || '');
+      // a claim is keyed by (area, agent) ONLY — a release clears it regardless of its `what` text.
+      // (v1 keyed on `what` too, so a release phrased differently never cleared its claim — found
+      // 2026-07-23 when the shipped orrery still showed as claimed.)
+      const key = (e.area || '?') + '::' + (e.agent || '?');
       if (e.kind === 'claim') claims[key] = e;
       else if (e.kind === 'release') delete claims[key];
       else if (e.kind === 'freeze') freezes[e.area || '?'] = e;
