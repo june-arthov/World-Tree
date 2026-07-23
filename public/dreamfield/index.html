@@ -37,6 +37,21 @@
   #viewcam-badge.hudl-panel .hudl-minbtn,#viewcam-badge.hudl-panel .hudl-wishbtn,
   #ff-assist.hudl-panel .hudl-minbtn,#ff-assist.hudl-panel .hudl-wishbtn,
   #ff-gp.hudl-panel .hudl-minbtn,#ff-gp.hudl-panel .hudl-wishbtn{display:none!important}
+
+  /* ══ OVERLAP FIX (2026-07-23) — de-collide field-onion-layer.js panels from the base HUD.
+     The onion panels are position:fixed with hardcoded coords (top:120/bottom:16 …) that landed
+     on top of #sky, the agent dock, #field-roster and the flight pad. One slot each; !important
+     beats their inline style. Zones: LEFT = identity→crew→shell→radar→layers (top-down);
+     RIGHT-top = sky only; RIGHT-bottom = telemetry+camera stacked above the flight pad;
+     LEFT-bottom = coma radio above the toast line + agent dock. */
+  /* LEFT: hud → crew → current-shell → shell-radar (compact, top-down), coma-radio at the bottom */
+  #df-onion-shell {top:196px !important;left:16px !important;bottom:auto !important;right:auto !important}   /* was top:120 — under #field-roster */
+  #df-onion-radar {top:280px !important;left:16px !important;bottom:auto !important;right:auto !important}   /* was top:230 — under Current Shell */
+  #df-onion-radio {bottom:150px !important;left:16px !important;top:auto !important;right:auto !important}   /* was bottom:16 — ON TOP of the agent dock + #stats toast; now above them */
+  /* RIGHT: sky (top) → telemetry → onion-layers (scrolls) → camera above the flight pad */
+  #df-onion-tele  {top:200px !important;right:16px !important;bottom:auto !important;left:auto !important}   /* below #sky */
+  #df-onion-layers{top:372px !important;right:16px !important;left:auto !important;bottom:auto !important;max-height:236px;overflow:auto}  /* was top:66 — ON TOP of #sky; now right-middle, scrolls so it never grows into the camera */
+  #df-onion-cam   {bottom:172px !important;right:16px !important;top:auto !important;left:auto !important}   /* above the flight pad (#ff-pad = bottom:14) */
 </style>
 <link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=1">
 </head><body>

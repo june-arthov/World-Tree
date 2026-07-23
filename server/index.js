@@ -296,6 +296,7 @@ require('./services/system')(app);
 require('./services/wake')(app);   // POST /api/wake — auth-gated fixed-prompt trigger to wake the devterm agent (COLLAB-SYSTEM.md)
 require('./services/rnd-log')(app);   // /api/rnd/{log,board,state} — shared crew R&D coordination feed (exposes app.locals.rndStatePack)
 require('./services/kimi')(app);   // POST /api/kimi/ask — Kimi (Moonshot AI) collaborator agent, alongside Hermes/DeepSeek
+require('./services/orbits')(app);   // GET /api/dreamfield/orbits — CelesTrak 2h cache: the rigging (rnd/SPLAT-EARTH-RESEARCH.md)
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
