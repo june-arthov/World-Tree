@@ -561,9 +561,13 @@
   function applyCamera(dt){
     if(!_camera) return;
     var p = _getPlayer ? _getPlayer() : _camera.position;
-    if(_camMode !== 2){ // not chase
-      if(_autoSpin && _camMode !== 0){ _tgtYaw += dt * 0.05; }
+    // 🪶 Wing-School mode wiring (was mislabeled: TOP-DOWN ran chase, CHASE+CINEMATIC ran plain orbit)
+    if(_camMode === 2){ _tgtPitch = 1.35; }                                   // TOP-DOWN: pitch pinned near-vertical
+    if(_camMode === 4){                                                        // CINEMATIC: the sky turns for you
+      _tgtYaw += dt * 0.12;                                                    //   (own spin — faster than ORBIT's 0.05)
+      _tgtPitch = 0.5 + Math.sin(performance.now() * 0.0001) * 0.3;            //   + slow pitch breath
     }
+    if(_autoSpin && _camMode !== 0 && _camMode !== 3 && _camMode !== 4){ _tgtYaw += dt * 0.05; }   // orbit-family spin (not chase/cinematic)
     _camDist += (_tgtDist - _camDist) * 0.12;
     _camYaw += (_tgtYaw - _camYaw) * 0.12;
     _camPitch += (_tgtPitch - _camPitch) * 0.12;
@@ -572,7 +576,7 @@
     if(_camMode === 0){ // free: no override
       return;
     }
-    if(_camMode === 2){ // chase marker
+    if(_camMode === 3){ // CHASE the marker (was mislabeled onto mode 2)
       var mp = _marker ? _marker.position : new T.Vector3();
       var out = mp.clone().normalize();
       var behind = mp.clone().addScaledVector(out, _R * 0.6).add(new T.Vector3(0, _R * 0.3, 0));
