@@ -52,6 +52,10 @@
   #df-onion-tele  {top:200px !important;right:16px !important;bottom:auto !important;left:auto !important}   /* below #sky */
   #df-onion-layers{top:372px !important;right:16px !important;left:auto !important;bottom:auto !important;max-height:236px;overflow:auto}  /* was top:66 — ON TOP of #sky; now right-middle, scrolls so it never grows into the camera */
   #df-onion-cam   {bottom:172px !important;right:16px !important;top:auto !important;left:auto !important}   /* above the flight pad (#ff-pad = bottom:14) */
+  /* ⊞ FIELD ARRANGE button (hudl-kit.js autoArrange) — naive flow-packing that dumps every panel
+     into a top-left grid, colliding with the charter-pinned panels. The charter IS the layout now,
+     so the manual arrange button only makes a mess. Hide it; mobile-reflow + XR detection stay live. */
+  #hudl-field{display:none !important}
 </style>
 <link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=1">
 </head><body>
