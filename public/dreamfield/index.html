@@ -19,19 +19,21 @@
      bottom-left = agent dock + console · bottom-right = flight pad + VR button.
      Z tiers: 3-7 overlays · 8-15 HUD · 40-49 controls · 50 dock · 60+ modals. */
   #hud{max-width:320px;pointer-events:auto}                                        /* stop the subtitle running under the guide btn */
-  #field-roster{top:104px !important}                                              /* clear of hud */
-  #fld-mic{top:14px !important;right:62px !important;left:auto !important;width:fit-content !important;max-width:max-content !important}   /* voice pill — content-sized; left:auto stops it stretching edge-to-edge into a nav bar when HUDL sets a left */
-  #sky{top:52px !important;right:16px !important;left:auto !important;max-width:340px;font-size:10px;pointer-events:auto;opacity:1 !important}     /* … sky data top-right (was 648px wide + drifting off-screen via a stale saved pos) */
-  #fd-kp{top:305px !important;right:16px !important;bottom:auto !important;left:auto !important;pointer-events:auto}
-  #fd-skycredit{top:319px !important;right:16px !important;bottom:auto !important;left:auto !important}
-  #ff-pad{right:14px !important;bottom:14px !important}                            /* field-flight thrust pad */
-  .aic-wrap{z-index:50 !important;bottom:14px !important;left:14px !important}     /* agent dock — tamed from z:999990 */
-  #fcon-gear{left:340px !important;bottom:14px !important}                         /* ⚙ beside the dock, not under it */
-  #viewcam-badge{right:16px !important;top:340px !important;bottom:auto !important;left:auto !important;z-index:48 !important}
-  #stats{bottom:78px !important;max-width:300px;pointer-events:auto}               /* toast line above the dock */
+  /* Positions below are DEFAULTS only (no !important on top/left/right/bottom) so EVERY panel stays
+     draggable — HUDL writes the drag position inline and must win. The tidy arrangement is applied
+     by tidyField() in the load-script (also inline, non-important); the ⊞ button re-tidies.
+     !important is kept only where it isn't a position: the voice pill's width (never a nav bar) and
+     a couple of z-index tames. */
+  #fld-mic{width:fit-content !important;max-width:max-content !important}          /* voice pill — content width, never edge-to-edge */
+  #sky{max-width:340px;font-size:10px;pointer-events:auto}
+  #ff-pad{right:14px;bottom:14px}                                                  /* field-flight thrust pad */
+  .aic-wrap{z-index:50 !important;bottom:14px;left:14px}                           /* agent dock — z tamed from 999990 */
+  #fcon-gear{left:340px;bottom:14px}
+  #viewcam-badge{z-index:48 !important}
+  #stats{bottom:78px;max-width:300px;pointer-events:auto}                          /* toast line above the dock */
   #attrib{bottom:2px !important}
-  #fd-const{right:160px !important;bottom:70px !important;top:auto !important;left:auto !important}     /* ✧ beside the thrust pad */
-  #orrery{bottom:150px !important}                                                 /* 🌗 timewarp strip — bottom-center, clear above xela-hud + view presets */
+  #fd-const{right:160px;bottom:70px}
+  #orrery{bottom:150px}                                                            /* 🌗 timewarp strip — bottom-center */
   /* HUDL: tiny tool buttons don’t need minimise/wishlist crowding */
   #fd-const.hudl-panel .hudl-minbtn,#fd-const.hudl-panel .hudl-wishbtn,
   #fld-mic.hudl-panel .hudl-minbtn,#fld-mic.hudl-panel .hudl-wishbtn,
@@ -39,24 +41,6 @@
   #viewcam-badge.hudl-panel .hudl-minbtn,#viewcam-badge.hudl-panel .hudl-wishbtn,
   #ff-assist.hudl-panel .hudl-minbtn,#ff-assist.hudl-panel .hudl-wishbtn,
   #ff-gp.hudl-panel .hudl-minbtn,#ff-gp.hudl-panel .hudl-wishbtn{display:none!important}
-
-  /* ══ OVERLAP FIX (2026-07-23) — de-collide field-onion-layer.js panels from the base HUD.
-     The onion panels are position:fixed with hardcoded coords (top:120/bottom:16 …) that landed
-     on top of #sky, the agent dock, #field-roster and the flight pad. One slot each; !important
-     beats their inline style. Zones: LEFT = identity→crew→shell→radar→layers (top-down);
-     RIGHT-top = sky only; RIGHT-bottom = telemetry+camera stacked above the flight pad;
-     LEFT-bottom = coma radio above the toast line + agent dock. */
-  /* LEFT: hud → crew → current-shell → shell-radar (compact, top-down), coma-radio at the bottom */
-  #df-onion-shell {top:196px !important;left:16px !important;bottom:auto !important;right:auto !important}   /* was top:120 — under #field-roster */
-  #df-onion-radar {top:280px !important;left:16px !important;bottom:auto !important;right:auto !important}   /* was top:230 — under Current Shell */
-  #df-onion-radio {bottom:150px !important;left:16px !important;top:auto !important;right:auto !important}   /* was bottom:16 — ON TOP of the agent dock + #stats toast; now above them */
-  /* RIGHT: sky (top) → telemetry → onion-layers (scrolls) → camera above the flight pad */
-  #df-onion-tele  {top:200px !important;right:16px !important;bottom:auto !important;left:auto !important}   /* below #sky */
-  #df-onion-layers{top:372px !important;right:16px !important;left:auto !important;bottom:auto !important;max-height:236px;overflow:auto}  /* was top:66 — ON TOP of #sky; now right-middle, scrolls so it never grows into the camera */
-  #df-onion-cam   {bottom:172px !important;right:16px !important;top:auto !important;left:auto !important}   /* above the flight pad (#ff-pad = bottom:14) */
-  /* The ⊞ FIELD ARRANGE button stays. hudl-kit.js autoArrange() flow-packs panels into a naive
-     top-left grid (worse, not better) — so the load-script below re-binds ⊞ to tidyField(), which
-     snaps every panel back to its charter zone. Click = re-tidy, never scramble. */
 </style>
 <link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=1">
 </head><body>
@@ -293,7 +277,10 @@ let lookOffset=target.look.clone().sub(cam.position).normalize().multiplyScalar(
 function refreshLook(){ target.look.copy(cam.position).add(lookOffset); }
 
 let drag=false,lx=0,ly=0;
-addEventListener('pointerdown',e=>{ if(ren.xr.isPresenting)return; drag=true; lx=e.clientX; ly=e.clientY; });
+addEventListener('pointerdown',e=>{ if(ren.xr.isPresenting)return;
+  // don't rotate the camera when the press starts on a HUD panel/control — let it drag/click freely
+  if(e.target.closest && e.target.closest('.hudl-panel,.scape-ui,#hudl-field,#hudl-master,#hudl-reveal,#orrery,button,input,select,textarea,a')) return;
+  drag=true; lx=e.clientX; ly=e.clientY; });
 addEventListener('pointerup',()=>drag=false);
 addEventListener('pointermove',e=>{
   if(!drag||ren.xr.isPresenting)return;
@@ -398,65 +385,58 @@ window.addEventListener("load",function(){
     }
     catch(e){ console.warn("FieldOnionLayer mount skipped:", e); }
 
-    // ⊞ FIELD ARRANGE — a real anchored-column layout engine (replaces hudl-kit's naive top-left
-    // flow-packer). It MEASURES each panel and stacks it into an edge column with a constant gap,
-    // so panels never overlap regardless of their height, the viewport size, or which panels are
-    // currently shown. Hidden/empty panels are skipped (no gaps). Idempotent — click = re-tidy.
+    // The onion panels (Current Shell, Radar, Layers, Radio, Camera, Sat Atlas, Telemetry) are
+    // created by FieldOnionLayer.mount ABOVE — AFTER the first HUDL.mount — so they never got drag
+    // handlers. Re-mount: HUDL skips already-mounted panels (dataset flag), so this only wires drag
+    // onto the new panels → every panel becomes draggable.
+    try{ if(window.HUDL) HUDL.mount({ panels: ".hudl-panel", techSelector: '.hudl-panel[data-hudl-tech="1"]', prefix: "df-hudl", glass:false, font:false, reveal:true, field:true }); }catch(e){}
+
+    // ⊞ FIELD ARRANGE + default layout. A real anchored-column engine: it MEASURES each panel and
+    // lays it out in edge columns with a constant gap — no overlap, at any viewport size, whatever
+    // panels are shown. Positions are written as LEFT/TOP inline WITHOUT !important, which does two
+    // things a front-end HUD needs: (1) it matches HUDL's drag model (drag writes left/top), so a
+    // later manual drag simply wins and EVERY panel stays draggable; (2) the ⊞ button re-runs this
+    // to re-dock everything. Runs on load (default is tidy), on resize, and on ⊞.
     try{
       var M = 16, GAP = 12;
-      function _vis(el){ if(!el) return false; var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.offsetHeight > 0; }   /* NOT offsetParent — that's null for every position:fixed panel */
-      // HUDL persists drag/auto-arrange positions to localStorage and restores them as inline
-      // styles — the source of panels drifting off-screen. Wipe those keys so tidyField owns layout.
-      function _wipeSavedPositions(){
-        try{ Object.keys(localStorage).forEach(function(k){ if(/pos_/.test(k) || /hudl/i.test(k)) localStorage.removeItem(k); }); }catch(e){}
+      function _vis(el){ if(!el) return false; var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.offsetHeight > 0; }   /* NOT offsetParent — null for every position:fixed panel */
+      // place by LEFT/TOP (never left+right → no edge-to-edge stretch; matches HUDL drag → draggable)
+      function _put(el, left, top){
+        el.style.position = 'fixed';
+        el.style.left = Math.round(Math.max(4, left)) + 'px';
+        el.style.top  = Math.round(Math.max(4, top)) + 'px';
+        el.style.right = ''; el.style.bottom = ''; el.style.opacity = '1';
       }
-      // stack ids into a column; returns the next free coordinate (px from the anchored edge)
-      function _stack(ids, side, x, edge, start){
-        var y = start;
-        ids.forEach(function(id){
-          var el = document.getElementById(id); if(!_vis(el)) return;
-          if(side === 'left'){ el.style.setProperty('left', x+'px','important'); el.style.setProperty('right','auto','important'); }
-          else               { el.style.setProperty('right', x+'px','important'); el.style.setProperty('left','auto','important'); }
-          el.style.setProperty(edge, y+'px','important');
-          el.style.setProperty(edge === 'top' ? 'bottom' : 'top', 'auto', 'important');
-          el.style.setProperty('opacity', '1', 'important');   // undo any stuck reveal/dim
-          y += el.offsetHeight + GAP;
-        });
-        return y;
-      }
+      // column from the left edge; returns next free y
+      function _colL(ids, x, startY){ var y = startY; ids.forEach(function(id){ var el = document.getElementById(id); if(!_vis(el)) return; _put(el, x, y); y += el.offsetHeight + GAP; }); return y; }
+      // column pinned to the right edge (left computed from measured width); returns next free y
+      function _colR(ids, marginR, startY){ var y = startY; ids.forEach(function(id){ var el = document.getElementById(id); if(!_vis(el)) return; _put(el, innerWidth - el.offsetWidth - marginR, y); y += el.offsetHeight + GAP; }); return y; }
       window.tidyField = function(){
-        _wipeSavedPositions();
-        // LEFT, top-down: identity → crew → current-shell → shell-radar → telemetry
-        _stack(['hud','field-roster','df-onion-shell','df-onion-radar','df-onion-tele'], 'left', M, 'top', 14);
-        // LEFT, bottom-up: coma radio above the agent dock (dock ≈ bottom:14, ~70 tall)
-        _stack(['df-onion-radio'], 'left', M, 'bottom', 92);
-        // RIGHT, top-down: sky data → small status badges (start at 52 to clear the voice button)
-        var ry = _stack(['sky','fd-kp','fd-skycredit','viewcam-badge'], 'right', M, 'top', 52);
-        // RIGHT: onion layers fills the gap between the badges and the camera, clamped + scrollable
+        // clear HUDL's saved drag/auto positions so nothing drifts back over the tidy layout
+        try{ Object.keys(localStorage).forEach(function(k){ if(/pos_|hudl/i.test(k)) localStorage.removeItem(k); }); }catch(e){}
+        // LEFT column, top-down
+        _colL(['hud','field-roster','df-onion-shell','df-onion-radar'], M, 14);
+        // LEFT bottom: coma radio above the agent dock (dock ≈ bottom:14, ~76 tall)
+        var radio = document.getElementById('df-onion-radio');
+        if(_vis(radio)) _put(radio, M, innerHeight - radio.offsetHeight - 96);
+        // TOP-CENTER-LEFT: satellite atlas, clear of the hud and the day/night slider
+        var satlas = document.getElementById('df-onion-satlas');
+        if(_vis(satlas)) _put(satlas, 344, 14);
+        // RIGHT column, top-down: voice pill → sky → badges → telemetry (start at 52, below the ◉/⊞ corner)
+        var ry = _colR(['fld-mic','sky','fd-kp','fd-skycredit','viewcam-badge','df-onion-tele'], M, 52);
+        // RIGHT: onion layers fills the gap down to the camera, clamped + scrollable
         var lay = document.getElementById('df-onion-layers');
-        if(_vis(lay)){
-          lay.style.setProperty('right', M+'px','important'); lay.style.setProperty('left','auto','important');
-          lay.style.setProperty('top', ry+'px','important'); lay.style.setProperty('bottom','auto','important');
-          lay.style.setProperty('max-height', Math.max(140, innerHeight - ry - 210) + 'px', 'important');
-          lay.style.setProperty('overflow', 'auto', 'important');
-          lay.style.setProperty('opacity', '1', 'important');
-        }
-        // RIGHT, bottom-up: camera above the flight pad (#ff-pad ≈ bottom:14, ~150 tall)
-        _stack(['df-onion-cam'], 'right', M, 'bottom', 172);
-        // TOP-CENTER-LEFT: satellite atlas pill, clear of the hud (left) and the day/night slider (center)
-        var s = document.getElementById('df-onion-satlas');
-        if(_vis(s)){ s.style.setProperty('top','14px','important'); s.style.setProperty('left','340px','important'); s.style.setProperty('right','auto','important'); s.style.setProperty('bottom','auto','important'); s.style.setProperty('opacity','1','important'); }
-        // 🎙 voice pill — force content width + clear any left so it never stretches into a nav bar
-        var mic = document.getElementById('fld-mic');
-        if(_vis(mic)){ mic.style.setProperty('top','14px','important'); mic.style.setProperty('right','62px','important'); mic.style.setProperty('left','auto','important'); mic.style.setProperty('bottom','auto','important'); mic.style.setProperty('width','fit-content','important'); mic.style.setProperty('max-width','max-content','important'); }
+        if(_vis(lay)){ _put(lay, innerWidth - lay.offsetWidth - M, ry); lay.style.maxHeight = Math.max(140, innerHeight - ry - 200) + 'px'; lay.style.overflow = 'auto'; }
+        // RIGHT bottom: camera above the flight pad (#ff-pad ≈ bottom:14, ~150 tall)
+        var cam = document.getElementById('df-onion-cam');
+        if(_vis(cam)) _put(cam, innerWidth - cam.offsetWidth - M, innerHeight - cam.offsetHeight - 172);
         try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
       };
       if(window.HUDL) HUDL.arrange = window.tidyField;
       // re-bind the ⊞ button: clone to strip hudl-kit's autoArrange listener, attach tidyField
       var _fb = document.getElementById('hudl-field');
       if(_fb){ var _nb = _fb.cloneNode(true); _fb.parentNode.replaceChild(_nb, _fb); _nb.addEventListener('click', window.tidyField); }
-      // tidy on load — twice, so a late HUDL position-restore can't leave the layout scrambled —
-      // plus on resize. tidyField wipes saved positions first, so the second pass locks it in.
+      // tidy on load — twice, so a late HUDL position-restore can't leave it scrambled — plus on resize
       window.tidyField();
       setTimeout(window.tidyField, 900);
       var _rt; window.addEventListener('resize', function(){ clearTimeout(_rt); _rt = setTimeout(window.tidyField, 200); });
