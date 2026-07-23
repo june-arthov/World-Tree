@@ -32,6 +32,7 @@
   function findObj(uid) { var s = scene(); try { return (s && s.getObjectByProperty) ? s.getObjectByProperty('uuid', uid) : null; } catch (e) { return null; } }
   function isUnder(o, anc) { for (var p = o; p; p = p.parent) if (p === anc) return true; return false; }
   function refresh() { try { var f = F(); if (f && typeof f.refreshOutliner === 'function') f.refreshOutliner(); } catch (e) {} }
+  function push(cmd) { try { var p = root.__forgePushCmd; if (p) p(cmd); } catch (e) {} }
 
   // ── P2 multi-select + drag state (Blender/Unreal: grab many, drag to parent/collections) ──
   var sel = new Set();     // uids in the multi-selection (on top of the Forge's own single-select)
@@ -154,7 +155,13 @@
       var g = new G(); g.name = 'Collection';
       if (g.userData) g.userData.kind = 'collection';
       er.add(g);
+      var parents = objs.map(function (o) { return o.parent; });
       for (var i = 0; i < objs.length; i++) { if (g.attach) g.attach(objs[i]); else g.add(objs[i]); }   // attach keeps world transform
+      push({
+        label: 'group into collection',
+        undo: function () { for (var i = 0; i < objs.length; i++) { if (parents[i]) parents[i].attach(objs[i]); } er.remove(g); refresh(); },
+        redo: function () { er.add(g); for (var i = 0; i < objs.length; i++) { if (g.attach) g.attach(objs[i]); else g.add(objs[i]); } refresh(); }
+      });
       var f = F(); if (f) f.select(g);
       refresh();
       root.__forgeToast && root.__forgeToast('📁 grouped into a collection — rename it in the outliner');
@@ -162,14 +169,25 @@
   }
   function unparent(o) {
     var er = editRoot(); if (!er) return;
-    try { if (er.attach) er.attach(o); else er.add(o); refresh(); } catch (e) {}
+    try {
+      var oldParent = o.parent;
+      if (er.attach) er.attach(o); else er.add(o);
+      push({ label: 'unparent', undo: function () { if (oldParent) oldParent.attach(o); refresh(); }, redo: function () { if (er.attach) er.attach(o); else er.add(o); refresh(); } });
+      refresh();
+    } catch (e) {}
   }
   // P2 drag-reparent: move objects UNDER a target (any object — group, collection or mesh), keeping
   // world transform via attach(). Cycle-guarded by the caller (target must not be a descendant of a moved obj).
   function reparentInto(objs, target) {
     if (!target || !objs || !objs.length) return;
     try {
+      var parents = objs.map(function (o) { return o.parent; });
       for (var i = 0; i < objs.length; i++) { if (objs[i] === target) continue; if (target.attach) target.attach(objs[i]); else target.add(objs[i]); }
+      push({
+        label: 'reparent',
+        undo: function () { for (var i = 0; i < objs.length; i++) { if (parents[i]) parents[i].attach(objs[i]); } refresh(); },
+        redo: function () { for (var i = 0; i < objs.length; i++) { if (target.attach) target.attach(objs[i]); else target.add(objs[i]); } refresh(); }
+      });
       refresh();
       root.__forgeToast && root.__forgeToast('🔗 parented ' + objs.length + ' → ' + (target.name || 'target'));
     } catch (e) {}
