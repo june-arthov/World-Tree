@@ -84,6 +84,25 @@ ok('SHELL: reads as a ship at gate distance (12–40u)', sh.maxDim >= 12 && sh.m
 ok('STATION: xela-ship lanes wake (__xela)', sh.station, (sh.parts || []).join(','));
 ok('TWO-SCENE LAW: her windows show the field (glass transparent)', sh.glassClear, 'glass meshes=' + sh.glass);
 
+// ── 2d. THE LIVE CHAIN: a forge save swaps her shell in place, old disposed ──
+const ch = await page.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  if (!window.__xelaShell || !window.__refreshXelaShell) return r;
+  r.oldUuid = window.__xelaShell.uuid;
+  r.oldUrl = window.__xelaShellUrl;
+  window.__refreshXelaShell('/live/XELASHIPXxx.glb');   // simulate a new body landing
+  let shell = null;
+  for (let i = 0; i < 90 && !shell; i++) { await sleep(500); shell = window.__xelaShell; }
+  r.swapped = !!(shell && shell.uuid !== r.oldUuid);
+  r.newUrl = window.__xelaShellUrl;
+  // the chain watcher is armed
+  r.chainArmed = !!window.__xelaChain;
+  return r;
+});
+ok('CHAIN: shell swaps in place on a new body', ch.swapped, ch.oldUrl + ' → ' + ch.newUrl);
+ok('CHAIN: the 60s watcher is armed', ch.chainArmed);
+
 // ── 2c. STAGE 2 BOARDING — E docks you inside, the ship carries you, E returns you ──
 const bd = await page.evaluate(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));

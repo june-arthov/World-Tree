@@ -477,17 +477,28 @@ function loadXelaShell(orb, ball){
     const loader=new GLTFLoader();
     try{ const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/'); loader.setDRACOLoader(draco); }catch(_){}
     try{ if(MeshoptDecoder) loader.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
-    loader.load(url, g=>fitShell(g.scene), undefined, ()=>{ if(urls.length) tryLoad(urls); });
+    loader.load(url, g=>{ fitShell(g.scene); window.__xelaShellUrl=url; }, undefined, ()=>{ if(urls.length) tryLoad(urls); });
   };
-  fetch('/api/forge/scenes?limit=100').then(r=>r.json()).then(j=>{
+  const newestXelaUrl=()=>fetch('/api/forge/scenes?limit=100').then(r=>r.json()).then(j=>{
     const xs=(j.scenes||[]).filter(s=>/xela/i.test(s.name||''));
     xs.sort((a,b)=>(b.uploaded||'').localeCompare(a.uploaded||''));
-    const urls=[];
-    if(xs[0]&&xs[0].glb_url) urls.push(xs[0].glb_url);
+    return (xs[0]&&xs[0].glb_url)||null; }).catch(()=>null);
+  newestXelaUrl().then(u=>{
+    const urls=[]; if(u) urls.push(u);
     if(ball.sceneId) urls.push('/scenes/'+ball.sceneId+'/scene.glb');
     urls.push('/live/XELASHIPXxx.glb');
     tryLoad(urls);
-  }).catch(()=>tryLoad(ball.sceneId?['/scenes/'+ball.sceneId+'/scene.glb','/live/XELASHIPXxx.glb']:['/live/XELASHIPXxx.glb']));
+  });
+  // 🔗 THE LIVE CHAIN (forge→field): a save lands in the forge → her shell here refreshes itself.
+  // Poll the index; when the newest body URL changes, swap the shell in place (no page reload).
+  window.__refreshXelaShell=(url)=>{
+    const old=window.__xelaShell; if(old){ try{ orb.remove(old); old.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose&&m.dispose()); }); }catch(_){} window.__xelaShell=null; }
+    tryLoad([url||('/live/XELASHIPXxx.glb')]);
+  };
+  if(!window.__xelaChain){ window.__xelaChain=setInterval(()=>{
+    newestXelaUrl().then(u=>{ if(u && window.__xelaShellUrl && u!==window.__xelaShellUrl){
+      try{ document.getElementById('stats').innerHTML='<b>🛳 she changed shape — a save just landed from the forge</b>'; }catch(_){}
+      window.__refreshXelaShell(u); } }); }, 60000); }
 }
 // the registry of LAUNCHED dreamballs — every one a door; click it and you enter its world
 fetch('/api/forge/field/balls').then(r=>r.json()).then(j=>{
