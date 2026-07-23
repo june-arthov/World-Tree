@@ -17,6 +17,11 @@
       "properties": {
         "name": { "type": "string", "description": "Scene name from Blender" },
         "author": { "type": "string" },
+        "classification": {
+          "type": "string",
+          "enum": ["scene", "scape", "ship"],
+          "description": "what the saver says this IS: a plain scene, a walkable scape, or a vessel"
+        },
         "tags": { "type": "array", "items": { "type": "string" } },
         "glb_url": { "type": "string", "format": "uri", "description": "URL of the GLB file" },
         "glb_size_bytes": { "type": "integer" },

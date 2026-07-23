@@ -97,3 +97,20 @@ test('schema rejects extra properties on a shader node', () => {
   assert.strictEqual(r.valid, false);
   assert.ok(r.errors.some(e => e.message.includes('additional property not allowed')));
 });
+
+test('schema accepts a scene classification (scene | scape | ship)', () => {
+  for (const cls of ['scene', 'scape', 'ship']) {
+    const manifest = baseManifest();
+    manifest.scene.classification = cls;
+    const r = check(schema, manifest);
+    assert.strictEqual(r.valid, true, cls + ': ' + r.errors.map(e => e.message).join('; '));
+  }
+});
+
+test('schema rejects an unknown scene classification', () => {
+  const manifest = baseManifest();
+  manifest.scene.classification = 'yacht';
+  const r = check(schema, manifest);
+  assert.strictEqual(r.valid, false);
+  assert.ok(r.errors.some(e => e.path.includes('classification') && e.message.includes('expected one of')));
+});

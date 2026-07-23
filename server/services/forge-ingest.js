@@ -344,6 +344,10 @@ module.exports = function(app) {
     const author = req.headers['x-forge-author'] || 'bleevr';
     const format = req.headers['x-forge-format'] || detectFormat(sceneFile.originalname, sceneFile.buffer);
     const isUpdate = req.headers['x-forge-update'] === 'true';
+    // 🏷 save classification (scene | scape | ship) — header or manifest scene block, validated
+    const SCENE_CLASSES = ['scene', 'scape', 'ship'];
+    const _clsRaw = req.headers['x-forge-scene-class'];
+    const sceneClass = SCENE_CLASSES.includes(_clsRaw) ? _clsRaw : null;
 
     // Parse upload metadata if sent as JSON header
     let uploadMeta = {};
@@ -518,6 +522,8 @@ module.exports = function(app) {
     // Merge stats
     if (manifest.stats) stats = { ...stats, ...manifest.stats };
 
+    const _prevScene = loadIndex().scenes.find(s => s.id === sceneId) || null;   // for classification carry-over on updates
+
     // Build scene record
     const scene = {
       id: sceneId,
@@ -541,6 +547,7 @@ module.exports = function(app) {
       gallery_url: `/blenderz/gallery/`,
       thumbnail: thumbnailPath ? `/scenes/thumbnails/${sceneId}.jpg` : null,
       source: uploadMeta.source || 'bleevr',
+      classification: sceneClass || (manifest.scene && SCENE_CLASSES.includes(manifest.scene.classification) ? manifest.scene.classification : null) || (_prevScene && _prevScene.classification) || null,
       wish_id: uploadMeta.wish_id || manifest.wish_id || null,
       dreamball_id: uploadMeta.dreamball_id || manifest.dreamball_id || null,
       published: uploadMeta.published !== false,

@@ -56,7 +56,7 @@
     var el = document.createElement('div'); el.id = 'scene-ledger'; el.className = 'scape-ui hudl-panel forge-tech';
     el.innerHTML = '<div id="slu-head">▾ 📜 Scene Ledger</div><div id="slu-body">'
       + '<div id="slu-owner" style="font-size:10px;color:#6e7681;margin-bottom:4px"></div>'
-      + '<div class="row"><select id="slu-type"><option value="sandbox">sandbox</option><option value="scape">scape</option><option value="dreamball">dreamball</option></select>'
+      + '<div class="row"><select id="slu-type"><option value="sandbox">sandbox</option><option value="scape">scape</option><option value="ship">ship</option><option value="dreamball">dreamball</option></select>'
       + '<select id="slu-status"><option value="started">started</option><option value="doing">doing</option><option value="done">done</option><option value="published">published</option></select></div>'
       + '<input id="slu-name" placeholder="scene name" maxlength="80">'
       + '<button id="slu-save" class="full">💾 Save classification</button>'

@@ -1,6 +1,6 @@
 // scene-manifest.js — Scene Ledger Layer 1: the CLASSIFICATION MANIFEST (bd dashboard_v3-e48,
 // rnd/SCENE-LEDGER-PLAN.md). Gives every scene a first-class identity in its room meta.json:
-//   type:   sandbox | scape | dreamball        (what it is)
+//   type:   sandbox | scape | ship | dreamball (what it is; ship = vessel, added 2026-07-23)
 //   status: started | doing | done | published (lifecycle, matures left→right)
 //   owner:  <wt1 id>   team: [<wt1 id>...]      (who; [] = solo; sandbox ignores team = open)
 //   name, gen, checkpoints, createdAt, updatedAt
@@ -15,7 +15,7 @@ const path = require('path');
 const evlog = require('../ws/eventlog');   // append checkpoint markers to the same append-only log rollback reads
 const kinded = require('../ws/kinded-store');   // replay events → living map (for the rollback endpoint)
 
-var TYPES = ['sandbox', 'scape', 'dreamball'];
+var TYPES = ['sandbox', 'scape', 'ship', 'dreamball'];
 var STATUSES = ['started', 'doing', 'done', 'published'];
 function normType(t) { return TYPES.indexOf(t) >= 0 ? t : null; }
 function normStatus(s) { return STATUSES.indexOf(s) >= 0 ? s : null; }
