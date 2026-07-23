@@ -586,6 +586,11 @@
             <option value="toon">✒ toon</option><option value="hex">⬡ hex lens</option><option value="flare">☀ flare</option><option value="oil">🎨 oil paint</option>
           </select>
           <div class="sld"><label>Strength</label><input id="np-fxs" type="range" min="0" max="3" step="0.05" value="0.8"><span id="np-fxs-v" class="sv">0.80</span></div></div>
+        <div class="grp" id="np-botgrp" style="display:none"><div class="lbl">🤖 Bot behavior</div>
+          <select id="np-botmode" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
+            <option value="idle">🧘 idle</option><option value="wander">🚶 wander</option><option value="follow">🐾 follow me</option>
+          </select>
+          <div class="sld"><label>Speed</label><input id="np-botspeed" type="range" min="0.2" max="3" step="0.1" value="1"><span id="np-botspeed-v" class="sv">1.0</span></div></div>
       </div>
     </div>
     <div id="tab-material" class="ptab">
@@ -798,6 +803,7 @@
   <div class="ai" onclick="addDoor()">🚪 Portal Door<span class="k">8</span></div>
   <div class="ai" onclick="addMirror()">🪞 Mirror<span class="k">9</span></div>
   <div class="ai" data-add="effect">🎛 Post FX Node<span class="k">0</span></div>
+  <div class="ai" data-add="character">🤖 Character (bot)<span class="k"></span></div>
 </div>
 
 <div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
@@ -1901,9 +1907,60 @@ function tickEffectNodes(){
   else if(_fxBloomDriven && bloomPass){ const el=document.getElementById('fx-bloom'); bloomPass.strength = el?+el.value:0; _fxBloomDriven = false; }
 }
 
+// 🤖 CHARACTER SPAWN — a rigged NPC as a scene-graph citizen: the guardian precedent
+// (__forgeMedia.build model path — the URL travels, every client re-loads it) + a declarative
+// behavior layer (idle|wander|follow) riding userData.bot → kindFor 🤖, MP-synced, undoable.
+const BOT_MODEL = '/forge/npc/robot.glb';   // 464KB — clips Wave/ThumbsUp/Dance/Jump + expression morphs
+function addCharacter(){
+  if(window.__hands&&!__hands.is(1)){__hands.nudge('add to the shared build'); return;}
+  ensureWt1(); addMenu(false);
+  if(!window.__forgeMedia){ toast('media layer not ready yet'); return; }
+  toast('🤖 summoning a bot…');
+  window.__forgeMedia.build({ k:'model', url:BOT_MODEL, name:'bot', p:[0,0,0], r:[0,0,0], s:[1,1,1] }, function(o){
+    if(!o){ toast('bot failed to load'); return; }
+    o.userData.bot = { mode:'idle', speed:1 };
+    o.userData.baseY = o.position.y;
+    register(o,'Bot');
+    try{   // bots idle on ONE looping clip (the generic media path's all-clips-at-once wart stays off bots)
+      const mx=o.userData._mixer, clips=o.userData._clips||[];
+      if(mx&&clips.length){ mx.stopAllAction(); mx.clipAction(clips[0]).reset().setLoop(THREE.LoopRepeat,Infinity).play(); }
+    }catch(_){}
+    select(o);
+    pushCmd({ undo:()=>{ MP.remove(o); sceneRemove(o); }, redo:()=>{ sceneAdd(o); select(o); MP.add(o); } });
+    MP.add(o);
+    toast('🤖 bot placed — behavior (idle/wander/follow) in the inspector');
+  });
+}
+// 🤖 bot behavior tick — owner-driven (userData.by), peers ride the MP.live stream. Wander: pick a
+// waypoint in a radius, walk, turn to face, gentle bob (bot-autonomy pattern). Follow: close to
+// conversation range of the owner's camera, then stop. Runtime waypoints stay OUT of userData.bot
+// (which is serialized) — they live in _botState keyed by netId.
+const _botState = {};
+function tickBots(dt){
+  const t = performance.now();
+  for(const o of editRoot.children){
+    const b = o.userData && o.userData.bot; if(!b || !b.mode || b.mode==='idle' || o.visible===false) continue;
+    const by = o.userData.by; if(by && myWt1 && by!==myWt1) continue;   // not mine — the owner drives
+    const st = _botState[o.userData.netId] || (_botState[o.userData.netId] = { wp:null });
+    if(b.mode==='wander'){
+      const R = 6;
+      if(!st.wp){ st.wp = new THREE.Vector3((Math.random()-0.5)*2*R, 0, (Math.random()-0.5)*2*R); }
+      const d = new THREE.Vector3(st.wp.x-o.position.x, 0, st.wp.z-o.position.z); const len = d.length();
+      if(len < 0.35){ st.wp = null; }
+      else { d.normalize(); o.position.addScaledVector(d, Math.min(len, (b.speed||1)*dt)); o.rotation.y = Math.atan2(d.x, d.z); }
+      o.position.y = (o.userData.baseY!=null?o.userData.baseY:o.position.y) + Math.sin(t*0.003)*0.06;
+      MP.live(o);
+    } else if(b.mode==='follow'){
+      const d = new THREE.Vector3(camera.position.x-o.position.x, 0, camera.position.z-o.position.z); const len = d.length();
+      if(len > 2.5){ d.normalize(); o.position.addScaledVector(d, (b.speed||1)*dt); o.rotation.y = Math.atan2(d.x, d.z); MP.live(o); }
+    }
+  }
+}
+
 function addPrimitive(kind){
   if(window.__hands&&!__hands.is(1)){__hands.nudge('add to the shared build'); return;}
   ensureWt1();
+  if (kind === 'character') return addCharacter();   // 🤖 rides the add-menu path
   if (kind === 'effect') return addEffectNode();   // 🎛 rides the add-menu keyboard path (0)
   if (kind === 'mirror') return addMirror();   // 🪞 rides the add-menu keyboard path (9)
   const make = PRIM[kind]; if (!make) return;
@@ -1983,6 +2040,9 @@ function syncPanel(obj){
   const _isFx=obj.userData&&obj.userData.kind==='effect'; const _fxg=g('np-fxgrp');
   if(_fxg){ _fxg.style.display=_isFx?'block':'none';
     if(_isFx){ const e=obj.userData.effect||{k:'bloom',s:0.8}; g('np-fx').value=e.k; g('np-fxs').value=e.s; g('np-fxs-v').textContent=(+e.s).toFixed(2); } }
+  const _isBot=obj.userData&&!!obj.userData.bot; const _bg=g('np-botgrp');
+  if(_bg){ _bg.style.display=_isBot?'block':'none';
+    if(_isBot){ const b=obj.userData.bot; g('np-botmode').value=b.mode||'idle'; g('np-botspeed').value=b.speed||1; g('np-botspeed-v').textContent=(b.speed||1).toFixed(1); } }
   syncMatPanel(obj);
   if(window.syncAudioPanel) syncAudioPanel(obj);
   if(window.syncVideoPanel) syncVideoPanel(obj);
@@ -2163,6 +2223,13 @@ function bindPanel(){
     selected.userData.effect={k:k,s:s}; g('np-fxs-v').textContent=s.toFixed(2); try{MP.update(selected);}catch(_){} };
   g('np-fx').addEventListener('change',setFx);
   g('np-fxs').addEventListener('input',setFx);
+  // 🤖 bot behavior editing — writes userData.bot, tickBots drives it (owner-side) + MP syncs
+  const setBot=()=>{ if(!selected||!selected.userData.bot)return; const m=g('np-botmode').value, s=+g('np-botspeed').value;
+    selected.userData.bot={mode:m,speed:s}; g('np-botspeed-v').textContent=s.toFixed(1);
+    if(m!=='idle'&&selected.userData.baseY==null)selected.userData.baseY=selected.position.y;
+    try{MP.update(selected);}catch(_){} };
+  g('np-botmode').addEventListener('change',setBot);
+  g('np-botspeed').addEventListener('input',setBot);
   // ⏺ TIME layer v2 — record the selected object's motion at 10Hz into a looping clip
   let _rec=null;
   g('np-rec').addEventListener('click',()=>{
@@ -3551,7 +3618,7 @@ var MP = (function(){
     color: (m&&m.color)?('#'+m.color.getHexString()):null,
     rough:(m&&m.roughness!=null)?m.roughness:null, metal:(m&&m.metalness!=null)?m.metalness:null,
     opac:(m&&m.opacity!=null)?m.opacity:null, emis:(m&&m.emissive)?('#'+m.emissive.getHexString()):null,
-    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null, fx:obj.userData.effect||null, by:obj.userData.by||null }; }
+    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null, fx:obj.userData.effect||null, bot:obj.userData.bot||null, by:obj.userData.by||null }; }
   function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
   function xform(o,od){ if(window.Composer)return Composer.applyTransform(o,od);   // 🧬 the ONE grammar (stone 3: Forge = first customer)
     if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
@@ -3561,7 +3628,7 @@ var MP = (function(){
     if(od.rough!=null&&'roughness'in m)m.roughness=od.rough; if(od.metal!=null&&'metalness'in m)m.metalness=od.metal;
     if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
     if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
-  function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.effect=(od.fx&&od.fx.k)?{k:od.fx.k,s:+od.fx.s||0}:null; o.userData.baseY=o.position.y; }
+  function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.effect=(od.fx&&od.fx.k)?{k:od.fx.k,s:+od.fx.s||0}:null; o.userData.bot=(od.bot&&od.bot.mode)?{mode:od.bot.mode,speed:+od.bot.speed||1}:null; o.userData.baseY=o.position.y; }
   function applyAdd(od){ if(findByNet(od.id))return;
     if(od.keyRelic){   // 🗝 a teammate's key — regrow it deterministically from its seed (no bytes travel)
       const kg=growKey(od.keyRelic.seed); kg.userData.keyRelic=od.keyRelic; kg.userData.netId=od.id;
@@ -3570,6 +3637,7 @@ var MP = (function(){
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
       window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
         o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
+        if(od.bot)o.userData.bot=od.bot;   // 🤖 a teammate's bot keeps its behavior for me
         if(od.portal)o.userData.portal=od.portal;   // 🚪 a teammate's door works for me too
         applying=true; register(o, 'media'); applying=false;
         if(od.maps) applyMapsToObj(o, od.maps);   // 🖼 FIX: media/models re-apply their textures on replay (was skipped)
@@ -7165,7 +7233,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
       else if(bub.classList.contains('show')) bub.classList.remove('show'); } }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
-  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); try{ tickEffectNodes(); }catch(e){} });
+  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); try{ tickEffectNodes(); }catch(e){} try{ tickBots(0.016); }catch(e){} });
 if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
 // 🌌 BRIDGE — the dreamfield's real-sky rendering system in the forge: NASA/Gaia star dome + 9,096 real
 // stars + true limb-darkened Sun + HDR bloom, GMST-true. Opt-in via a 🌌 toggle (default off — the
@@ -7494,7 +7562,7 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
   lookdev:{ composer, bloomPass, setEnvironment, setSky, get env(){return scene.environment;}, get sky(){return sky;} },
   undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
   get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;},
-  get fxDriven(){ return Object.keys(_fxDriven).concat(_fxBloomDriven?['bloom']:[]); }, tickFx:()=>tickEffectNodes(),
+  get fxDriven(){ return Object.keys(_fxDriven).concat(_fxBloomDriven?['bloom']:[]); }, tickFx:()=>tickEffectNodes(), tickBots:()=>tickBots(0.016),
   get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;}, get camera(){return camera;}, get controls(){return controls;},
   refreshOutliner:()=>{ try{ rebuildOutliner(); }catch(_){} } };   // outliner-x.js drives collections/isolate through this
 </script>
