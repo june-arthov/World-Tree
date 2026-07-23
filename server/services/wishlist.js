@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const classify = require("../lib/classify");
+const qualityBridge = require("../lib/quality-bridge");
 
 module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
   // Load existing wishlist
@@ -113,6 +114,20 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
         try { _vw = classify.enrich(_vw, Date.now()); } catch (e) {}
         wishlist.push(_vw); w._batoned = _vw.id;
         try { require("./tree-trunk").record({ who: "baton", what: { kind: "baton-passed", ref: _vw.id, note: _builder + " built \u2192 " + _verifier + " verifies" }, where: { scape: "dojo" } }, "baton"); } catch (e) {}
+        // 🎯 QUESTS: the verify wish also becomes a quest on the board, so devs/agents see it.
+        const _scape = (w.context && w.context.scape) ? w.context.scape : 'devterm';
+        qualityBridge.addQuest({
+          id: 'verify-' + w.id.replace(/[^a-z0-9]/gi, '').slice(-24),
+          realm: w.realm || 'foundation',
+          title: 'VERIFY: ' + String(w.title || w.text || 'a build').slice(0, 88),
+          where: '/' + _scape + '/',
+          do: 'Built by ' + _builder + '. Verify live, no regressions. Orig wish: ' + w.id + (w.memory ? '. It became: ' + w.memory.slice(0, 200) : ''),
+          reward: '✅ Verified',
+          test: true,
+          target: _verifier,
+          minRank: 'Scout',
+          wishId: w.id
+        }).catch(() => {});
       }
     }
     save();

@@ -17,6 +17,7 @@
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, writeFileSync } from 'fs';
 import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
+import { fileWish } from '../server/lib/quality-bridge.js';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const argv = process.argv.slice(2);
@@ -24,6 +25,7 @@ function opt(name, def) { const i = argv.indexOf('--' + name); return i >= 0 ? p
 const FRAMES = Math.max(3, opt('frames', 8));
 const INTERVAL = Math.max(120, opt('interval', 650));
 const optIdx = new Set(); ['frames', 'interval'].forEach(n => { const i = argv.indexOf('--' + n); if (i >= 0) { optIdx.add(i); optIdx.add(i + 1); } });
+const WISH_MODE = argv.includes('--wish');
 const scapes = argv.filter((a, i) => !a.startsWith('--') && !optIdx.has(i));
 if (!scapes.length) scapes.push('forge', 'farmforge', 'egg');
 
@@ -105,6 +107,31 @@ async function check(browser, scape) {
   } finally { await browser.close(); }
   try { mkdirSync('.framecheck', { recursive: true }); writeFileSync('.framecheck/results.json', JSON.stringify({ time: new Date().toISOString(), base: BASE, frames: FRAMES, intervalMs: INTERVAL, results }, null, 2)); } catch (e) {}
   const bad = results.filter(r => r.verdict === 'FROZEN' || r.verdict === 'STALLS');
+
+  if (WISH_MODE) {
+    for (const r of bad) {
+      const w = await fileWish({
+        agent: 'framecheck',
+        title: `Framecheck ${r.verdict}: ${r.scape}`,
+        text: `Scape ${r.scape} is ${r.verdict}: ${r.note}${r.diffs ? ' Δ[' + r.diffs.join(' ') + ']' : ''}`,
+        source: 'framecheck',
+        priority: 4,
+        tags: ['framecheck', 'verify', `scape:${r.scape}`, 'foundation'],
+        context: {
+          origin: 'framecheck --wish',
+          module: 'tools/framecheck.mjs',
+          scape: r.scape,
+          ui: '/devterm/',
+          why: `scape ${r.scape} is ${r.verdict}`,
+          where: `.framecheck/results.json`,
+          by: 'framecheck',
+          route: 'council'
+        }
+      });
+      console.log(`     🌱 filed wish ${w.wish?.id || w.id} for ${r.scape}`);
+    }
+  }
+
   console.log(`\n🎞  done — ${results.filter(r => r.verdict === 'LIVE').length} live · ${bad.length} frozen/stalling · results → .framecheck/results.json`);
   if (bad.length) process.exitCode = 1;
 })();
