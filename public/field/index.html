@@ -663,7 +663,13 @@ try{ const fb2=document.createElement('div'); fb2.id='fld-fly'; fb2.className='h
   fb2.onclick=()=>{ window.__fly=!window.__fly; fb2.style.borderColor=window.__fly?'#3fb950':'#58e6ff44'; };
   document.body.appendChild(fb2); }catch(e){}
 const _fv=new THREE.Vector3(), _fr=new THREE.Vector3(), _fu=new THREE.Vector3(0,1,0);
+const _fovBase=cam.fov; let _fovCur=cam.fov;   // 🪶 Wing-School: the resting field of view
 function flight(dt){
+  // 🪶 Wing-School warp honesty (FOV as emotion): boost dilates FOV ≤15°, eases home on release.
+  // Never in VR — the projection belongs to the pose (Vow 4: sovereignty).
+  { const thrust=__keys['w']||__keys['a']||__keys['s']||__keys['d']||__keys['q']||__keys['e']||__keys['z'];
+    const fovT=_fovBase+((__keys['shift']&&thrust&&window.__fly&&!ren.xr.isPresenting)?12:0);
+    if(Math.abs(_fovCur-fovT)>0.01){ _fovCur+=(fovT-_fovCur)*Math.min(1,dt*5); cam.fov=_fovCur; cam.updateProjectionMatrix(); } }
   // VR: thumbsticks fly the dolly, same scale-adaptive law (right stick = fwd/strafe, left = vertical)
   if(ren.xr.isPresenting){ try{ const s=ren.xr.getSession(); if(s){
     const alt=Math.max(0.05, dolly.position.length()-R);
