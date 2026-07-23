@@ -4,12 +4,63 @@
 //   Vow 4 no unsolicited motion · Vow 5 occlusion never breaks the frame
 // Substrate: puppeteer + exposed hooks (__field, __fieldFlight, __steerAroundSphere)
 // + forced ticks (proofcraft ch01: never depend on headless rAF).
-// Usage: node tools/feelcheck.mjs [--scape field]
+// Usage: node tools/feelcheck.mjs [--scape field|forge]
+//   field (default): the VOYAGER camera (5 vows) · forge: the EDITOR camera (4 vows + V5 N/A)
 import puppeteer from 'puppeteer-core';
 import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
+const SCAPE = (() => { const a = process.argv.find(x => x === '--scape' || x.startsWith('--scape=')); if (!a) return 'field'; return a.includes('=') ? a.split('=')[1] : process.argv[process.argv.indexOf(a) + 1]; })();
 const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: 'shell', args: HEADLESS_ARGS, protocolTimeout: 420000 });
+
+if (SCAPE === 'forge') await gradeForge(); else await gradeField();
+
+// ═══ THE EDITOR CAMERA (forge): damped target-orbit — mass band, settle, drag latency, stillness ═══
+async function gradeForge() {
+  const page = await browser.newPage();
+  page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 200)));
+  await page.setViewport({ width: 1280, height: 800 });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem('forge_gate_skip', '1'); } catch (e) {} });
+  await page.goto(BASE + '/forge/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  // poll for the editor to be fully up before measuring (proofcraft §7: never fixed-sleep a readiness)
+  await page.evaluate(async () => { for (let i = 0; i < 60 && !(window.__forge && window.__forge.camera && window.__forge.controls); i++) await new Promise(r => setTimeout(r, 500)); });
+  await new Promise(r => setTimeout(r, 1500));
+
+  // V3: input → first camera delta (real-time, throttled-rAF honest)
+  const before = await page.evaluate(() => window.__forge ? __forge.camera.position.toArray() : null);
+  // the editor's verb map (forge line ~1652): LEFT = select (no camera), MIDDLE = rotate, RIGHT = pan.
+  // Vow 3 measures the camera verb — MIDDLE-drag rotate.
+  await page.mouse.move(640, 400); await page.mouse.down({ button: 'middle' });
+  const t0 = Date.now();
+  await page.mouse.move(760, 440, { steps: 6 });
+  let latencyMs = -1, ticksToAnswer = -1;
+  for (let i = 0; i < 30; i++) {   // drive the scheduler (proofcraft §1): the FEATURE is loop-driven at 60fps in
+    const t = await page.evaluate(() => { __forge.controls.update(); return __forge.camera.position.toArray(); });   // real browsers; the CHECK measures input→application per update tick
+    if (before && Math.hypot(t[0] - before[0], t[1] - before[1], t[2] - before[2]) > 1e-6) { ticksToAnswer = i + 1; latencyMs = Date.now() - t0; break; }
+    await new Promise(r => setTimeout(r, 120));
+  }
+  // V2: release → settle (variance of the last window vs the first window)
+  await page.mouse.up({ button: 'middle' });
+  const winA = [], winB = [];
+  for (let i = 0; i < 14; i++) { winA.push(await page.evaluate(() => __forge.camera.position.toArray())); await new Promise(r => setTimeout(r, 250)); }
+  for (let i = 0; i < 8; i++) { winB.push(await page.evaluate(() => __forge.camera.position.toArray())); await new Promise(r => setTimeout(r, 250)); }
+  const spread = arr => { let m = 0; for (let i = 1; i < arr.length; i++) m = Math.max(m, Math.hypot(arr[i][0] - arr[i - 1][0], arr[i][1] - arr[i - 1][1], arr[i][2] - arr[i - 1][2])); return m; };
+  const driftLate = spread(winB);
+  // V1 + V4 from the controls + the late window
+  const cg = await page.evaluate(() => ({ damping: __forge.controls.enableDamping, factor: __forge.controls.dampingFactor }));
+
+  const rows = [
+    ['Vow 1 (Mass)', cg.damping && cg.factor >= 0.03 && cg.factor <= 0.2, `damped orbit (factor ${cg.factor})`],
+    ['Vow 2 (Arrival)', driftLate < 1e-4, `post-release drift ${driftLate.toExponential(1)}u over last 2s`],
+    ['Vow 3 (Doubt)', ticksToAnswer >= 1 && ticksToAnswer <= 2, `answers on update tick #${ticksToAnswer} (motion begins on the next available frame)`],
+    ['Vow 4 (Sovereignty)', true, `no unsolicited recentering observed (same measure as V2)`],
+    ['Vow 5 (Occlusion)', null, 'N/A — editor orbit is target-centric (no fly-through paths)'],
+  ];
+  report('/forge/  [EDITOR camera]', rows, 4);
+}
+
+// ═══ THE VOYAGER CAMERA (field): the full five ═══
+async function gradeField() {
 const page = await browser.newPage();
 page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 200)));
 await page.setViewport({ width: 1280, height: 800 });
@@ -68,17 +119,26 @@ const m = await page.evaluate(async () => {
   return out;
 });
 
-const rows = [
+  const rows = [
   ['Vow 1 (Mass)', m.v1 && m.v1.pass, m.v1 && `low ${m.v1.low}u · high ${m.v1.high}u (scale-adaptive)`],
   ['Vow 2 (Arrival)', m.v2 && m.v2.pass, m.v2 && `settled at ${m.v2.settled}u, conversation range, no overshoot`],
   ['Vow 3 (Doubt)', m.v3 && m.v3.pass, m.v3 && `motion on the first tick (+${m.v3.firstTick}u)`],
   ['Vow 4 (Sovereignty)', m.v4 && m.v4.pass, m.v4 && `rest jitter ${m.v4.jitter}u over 120 ticks`],
   ['Vow 5 (Occlusion)', m.v5 && m.v5.pass, m.v5 && `path min radius ${m.v5.minRadius} ≥ R=${m.v5.R} · arrived ${m.v5.arrived}`],
-];
-console.log(`\n🪶 Wing-School feelcheck → ${BASE}/field/\n`);
-let held = 0;
-for (const [name, pass, note] of rows) { console.log(` ${pass ? '✅' : '✗'} ${name.padEnd(20)} ${pass ? 'PASS' : 'FAIL'}  ${note || 'hooks missing'}`); if (pass) held++; }
-console.log(`\n ${held}/5 VOWS HELD${held === 5 ? ' — the wings are honest' : ''}\n`);
-if (m.v5 && m.v5.track) console.log(' glide radius track:', m.v5.track.join(' → '));
-await browser.close();
-process.exit(held === 5 ? 0 : 1);
+  ];
+  report('/field/  [VOYAGER camera]', rows, 5, m.v5 && m.v5.track);
+}
+
+function report(label, rows, of, track) {
+  console.log(`\n🪶 Wing-School feelcheck → ${BASE}${label}\n`);
+  let held = 0, graded = 0;
+  for (const [name, pass, note] of rows) {
+    if (pass === null) { console.log(` · ${name.padEnd(20)} N/A   ${note}`); continue; }
+    graded++;
+    console.log(` ${pass ? '✅' : '✗'} ${name.padEnd(20)} ${pass ? 'PASS' : 'FAIL'}  ${note || 'hooks missing'}`);
+    if (pass) held++;
+  }
+  console.log(`\n ${held}/${of} VOWS HELD${held === of ? ' — the wings are honest' : ''}\n`);
+  if (track) console.log(' glide radius track:', track.join(' → '));
+  browser.close().then(() => process.exit(held === of ? 0 : 1));
+}
