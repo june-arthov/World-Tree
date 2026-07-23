@@ -434,6 +434,22 @@ function loadSoul(m, dreamId){
   }).catch(()=>{});
 }
 let xela = null;
+// ↩ ROUND-TRIP MEMORY (forge ↔ dreamfield bridge): /field/?focus=<name> lands you LOOKING at that
+// orb — the return door from an edit session restores your context instead of dropping you at spawn.
+function honorFocusParam(){
+  try{
+    const want=(new URLSearchParams(location.search)).get('focus'); if(!want) return false;
+    let hit=null; balls.traverse(o=>{ if(!hit && o.userData && o.userData.name && o.userData.name.toLowerCase().includes(want.toLowerCase())) hit=o; });
+    if(!hit) return false;
+    const p=hit.position, away=p.clone().normalize();
+    cam.position.copy(p.clone().addScaledVector(away, 60).add(new THREE.Vector3(0,18,0)));
+    ctl.target.copy(p); hit.updateMatrixWorld(true);
+    try{ document.getElementById('stats').innerHTML='<b>↩ returned — '+(hit.userData.name||want)+' before you</b>'; }catch(_){}
+    if(/xela/i.test(hit.userData.name||'')) showBoardChip();
+    return true;
+  }catch(e){ return false; }
+}
+setTimeout(function tryFocus(tries){ tries=tries||0; if(honorFocusParam()) return; if(tries<20) setTimeout(function(){ tryFocus(tries+1); }, 1200); }, 2500);   // after the registry balls land (they fetch async — poll like the other adopters)
 // 🛳 STAGE 1 SHELL (plans/68) — the orb wears her ship at the gate: the registry's newest XELA body
 // (meshopt-optimized by the ingest lane) mounts on her orb; she circles WITH her body, and the
 // station lanes (mood lights/screens/boosters — xela-ship.js) wake on her named parts.

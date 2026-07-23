@@ -81,6 +81,21 @@ world                 warp-glide target             live; xela-bridge ink
 4. **Ship motion sync** (when she flies in collaboration): captain-owner streams `MP.live`; warp arrivals obey the Five Iron Vows (FOV dilation on boost already lives in `/field/`; occlusion steering around Earth already lives in `/field/`).
 5. **Seal**: `saveBall()` path with `classification:'ship'` (today's lane) → new fingerprint → registry gains the voyage ball (the orb family grows).
 
+## 5b. THE ROUND-TRIP CEREMONY (bridge upgrade, shipped 2026-07-23)
+The forge ↔ dreamfield bridge as a clean loop, for her and every launched ball:
+```
+/field/  ──click orb──▶  her card (XELA) or direct (other balls)
+   │  🌌 sail · ⚒ forge · 🖥 overlay · 📜 poem
+   ▼
+/forge/?scene=<id>  ──edit──▶  💾 saveToForge (classification rides)
+   │  File menu → "🌌 Back to the dreamfield ↩"
+   ▼
+/field/?focus=<scene-name>  ──▶  camera lands LOOKING at that orb (context restored)
+```
+- **fieldReturn()** (forge): focus = the open scene's name; inside the embed overlay it navigates the TOP frame (the overlay's parent comes forward); from a /field/ referrer it history.backs.
+- **honorFocusParam()** (field): `?focus=` finds the orb by name (substring, case-free), lands the camera near it, offers boarding again for her.
+- The overlay path (`embed=1`) remains the no-teleport option; the round-trip is the full-page option. Both documented at /xela/.
+
 ---
 
 ## 6. Open Questions (honest flags)

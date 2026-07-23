@@ -490,6 +490,7 @@
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/substance/','_blank')" title="THE SUBSTANCE — what the dreamfield is made of: solid, cloud, plasma">🧬 Substance codex</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/firmament/','_blank')" title="THE FIRMAMENT - the dreamiverse integration plan, share with team" style="color:#ffd86a">🌄 The Firmament (the plan)</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/xela/','_blank')" title="XELA — the ship who wakes; the agent-poem law">🛳 XELA (ship AI)</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();fieldReturn()" title="↩ the round-trip: back to the dreamfield with your context (focus-memory)" style="color:#6fd8ff">🌌 Back to the dreamfield ↩</div>
     </div>
   </div>
   <div class="drxr-menu" data-menu="collab">
@@ -2755,6 +2756,18 @@ window.saveToForge = function(){
       }
     }).catch(()=>toast('save failed (network)'));
   }, ()=>toast('export failed'), { binary:true });
+};
+
+// ↩ THE ROUND-TRIP (forge ↔ dreamfield bridge): back to the field WITH context — if this scene is a
+// launched ball (or her), /field/?focus=<name> lands you looking right at it. In the embed overlay
+// (iframe), navigate the TOP frame so the overlay's parent scape comes forward, not the iframe.
+window.fieldReturn = function(){
+  let focus='';
+  try{ const nm=(document.getElementById('scene-name').textContent||'').trim(); if(nm&&nm!=='Editor') focus=nm; }catch(_){}
+  const url='/field/'+(focus?('?focus='+encodeURIComponent(focus)):'');
+  try{ if(window.top && window.top!==window.self){ window.top.location.href=url; return; } }catch(_){}
+  if(document.referrer && document.referrer.includes('/field/')){ history.back(); return; }
+  location.href=url;
 };
 
 // ─── Invite — copy the current URL; whoever opens it lands in the same co-edit scape ──

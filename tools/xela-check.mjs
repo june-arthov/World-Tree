@@ -128,6 +128,28 @@ if (f.overlay) {
   ok('forge boots inside the overlay (embed skips the gate)', booted);
 }
 
+// ── 4. THE ROUND-TRIP (bridge upgrade): focus-memory + the return door ──
+const rt = await browser.newPage();
+await rt.goto(BASE + '/field/?focus=xela', { waitUntil: 'domcontentloaded', timeout: 45000 });
+await new Promise(r => setTimeout(r, 16000));
+const r4 = await rt.evaluate(() => {
+  let orb = null;
+  (window.__field.scene).traverse(o => { if (/xela/i.test(o.userData && o.userData.name || '')) orb = o; });
+  const d = orb ? window.__field.cam.position.distanceTo(orb.position) : 1e9;
+  return { d: +d.toFixed(1), orb: !!orb };
+});
+ok('round-trip: ?focus=xela lands the camera near her', r4.orb && r4.d < 150, 'distance=' + r4.d);
+
+const fg = await browser.newPage();
+await fg.evaluateOnNewDocument(() => { try { localStorage.setItem('forge_gate_skip', '1'); } catch (e) {} });
+await fg.goto(BASE + '/forge/?scene=f4d68dca', { waitUntil: 'domcontentloaded', timeout: 30000 });
+await new Promise(r => setTimeout(r, 9000));
+const r6 = await fg.evaluate(() => ({
+  hasReturn: typeof window.fieldReturn === 'function',
+  rowText: !![...document.querySelectorAll('.drxr-menu-row')].find(d => d.textContent.includes('Back to the dreamfield')),
+}));
+ok('round-trip: forge has the return door (menu row + fieldReturn)', r6.hasReturn && r6.rowText);
+
 console.log(JSON.stringify(steps, null, 1));
 await browser.close();
 const fails = steps.filter(s => !s.pass);
