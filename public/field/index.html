@@ -530,6 +530,10 @@ function xelaCard(o){
   mk('🌌 sail to her (eased glide)', ()=>{ window.__glide={x:o.position.x,y:o.position.y,z:o.position.z,name:'XELA',id:'xela'}; ctl.target.copy(o.position); hideXelaCard(); });
   mk('⚒ edit her in the forge →', ()=>{ location.href='/forge/?scene='+(o.userData.sceneId||''); });
   mk('🖥 edit her RIGHT HERE (forge panel)', ()=>{ toggleXelaForge(o.userData.sceneId); });
+  mk('🔮 capsule — copy her live share link', ()=>{ const url=location.origin+'/worlds/?scene='+(o.userData.sceneId||'');
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(url); }catch(_){}
+    try{ document.getElementById('stats').innerHTML='<b>🔮 capsule copied — a live ws view of her, share anywhere</b>'; }catch(_){}
+    window.open(url,'_blank'); });
   mk('📜 her poem (/poems/xela/)', ()=>{ window.open('/poems/xela/','_blank'); });
   c.querySelector('#xc-x').onclick=hideXelaCard;
   document.body.appendChild(c);

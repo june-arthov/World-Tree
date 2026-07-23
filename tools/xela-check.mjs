@@ -43,7 +43,7 @@ const f = await page.evaluate(async () => {
   await sleep(400);
   const card = [...document.querySelectorAll('.hudl-panel')].find(d => d.textContent.includes('the ship who wakes'));
   r.card = !!card;
-  r.doors = card ? [...card.querySelectorAll('button')].map(b => b.textContent.slice(0, 28)).filter(t => /sail to her|in the forge|RIGHT HERE|her poem/.test(t)) : [];
+  r.doors = card ? [...card.querySelectorAll('button')].map(b => b.textContent.slice(0, 28)).filter(t => /sail to her|in the forge|RIGHT HERE|capsule|her poem/.test(t)) : [];
   // open the forge overlay via the card's third button
   if (card) { const b = [...card.querySelectorAll('button')].find(x => x.textContent.includes('RIGHT HERE')); if (b) b.click(); }
   await sleep(600);
@@ -54,7 +54,7 @@ const f = await page.evaluate(async () => {
 });
 ok('field: her orb found in the scene', f.orb);
 ok('field: orb click opens HER card (not a teleport)', f.card);
-ok('field: card has the four doors', f.doors && f.doors.length === 4, (f.doors || []).join(' | '));
+ok('field: card has the five doors', f.doors && f.doors.length === 5, (f.doors || []).join(' | '));
 ok('field: forge overlay opens with embed=1', f.overlay, f.overlaySrc && f.overlaySrc.slice(-60));
 
 // ── 2b. STAGE 1 SHELL — the orb wears her ship + station lanes wake ──
@@ -159,6 +159,15 @@ const r6 = await fg.evaluate(() => ({
   rowText: !![...document.querySelectorAll('.drxr-menu-row')].find(d => d.textContent.includes('Back to the dreamfield')),
 }));
 ok('round-trip: forge has the return door (menu row + fieldReturn)', r6.hasReturn && r6.rowText);
+
+// ── 5. THE CAPSULE (MODE 3): /worlds/?scene= renders her live ──
+const cap = await browser.newPage();
+const capErrs = [];
+cap.on('pageerror', e => capErrs.push(String(e)));
+await cap.goto(BASE + '/worlds/?scene=f4d68dca', { waitUntil: 'domcontentloaded', timeout: 45000 });
+await new Promise(r => setTimeout(r, 12000));
+const c5 = await cap.evaluate(() => ({ canvas: document.querySelectorAll('canvas').length > 0 }));
+ok('capsule: /worlds/?scene= renders a live view (canvas, no fatal errors)', c5.canvas && capErrs.length === 0, capErrs[0] && capErrs[0].slice(0, 80));
 
 console.log(JSON.stringify(steps, null, 1));
 await browser.close();

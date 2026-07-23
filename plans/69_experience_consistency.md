@@ -59,4 +59,4 @@ the rooms are two. Consistency is not sameness — the forge edits, the field li
 1. **ear-law pass**: one verb for mute/voice/push-to-talk across both scapes + zone semantics shared
 2. **feelcheck v1.2**: the editor-camera metrics (damping band, settle variance, drag latency)
 3. **hand-law in VR aboard**: boarding in VR — the pose-sovereign version of E
-4. **the capsule link**: 🔮 share door on her card (jelly-live view of the same room)
+4. **the capsule link**: 🔮 share door on her card (jelly-live view of the same room) — ✅ SHIPPED 2026-07-23: `/worlds/?scene=<id>` copy+open from the card, renders live (xela-check 22/22)
