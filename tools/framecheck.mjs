@@ -34,6 +34,7 @@ async function check(browser, scape) {
   const page = await browser.newPage();
   try {
     await page.setViewport({ width: 1280, height: 800 });
+    await page.evaluateOnNewDocument(() => { try { localStorage.setItem('forge_gate_skip', '1'); } catch (e) {} });   // proofcraft: gated pages suspend boot in headless — skip the intro gate for every scape (harmless where no gate exists)
     let navErr = null;
     for (let a = 0; a < 2; a++) {
       try { await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 }); navErr = null; break; }

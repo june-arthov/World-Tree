@@ -6,13 +6,13 @@ import puppeteer from 'puppeteer-core';
 import { resolveChrome, HEADLESS_ARGS } from './browser.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
-const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: 'shell', args: HEADLESS_ARGS, protocolTimeout: 300000 });
+const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: 'shell', args: HEADLESS_ARGS, protocolTimeout: 600000 });
 
 async function bootPage() {
   const page = await browser.newPage();
   page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 250)));
   await page.evaluateOnNewDocument(() => { try { localStorage.setItem('forge_gate_skip', '1'); } catch (e) {} });
-  await page.goto(BASE + '/forge/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto(BASE + '/forge/', { waitUntil: 'domcontentloaded', timeout: 60000 });
   await new Promise(r => setTimeout(r, 2500));
   await page.evaluate(() => {
     const b = document.getElementById('start') || Array.from(document.querySelectorAll('button,.big'))
@@ -27,8 +27,10 @@ const steps = [];
 const ok = (name, cond, extra) => steps.push({ name, pass: !!cond, extra });
 
 const A = await bootPage();
+console.log('[stage] A booted');
 
 // ── page A: spawn + behavior ──
+console.log('[stage] A eval start');
 const ra = await A.evaluate(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const r = {};
@@ -159,7 +161,10 @@ ok('A: behavior kept across swap', rs.cfg && rs.cfg.mode === 'wander' && rs.cfg.
 ok('A: old body gone', rs.oldGone);
 
 // ── page B: MP sync ──
+console.log('[stage] A eval done');
 const B = await bootPage();
+console.log('[stage] B booted');
+console.log('[stage] B eval start');
 const rb = await B.evaluate(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const r = {};
@@ -172,6 +177,7 @@ const rb = await B.evaluate(async () => {
 ok('B: bot received over MP', rb.received);
 ok('B: behavior cfg survived the wire', rb.cfg && rb.cfg.mode === 'wander' && rb.cfg.speed === 2, JSON.stringify(rb.cfg));
 
+console.log('[stage] B eval done — cleanup');
 // ── cleanup on A → B loses it ──
 await A.evaluate(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -179,8 +185,11 @@ await A.evaluate(async () => {
     if (o.userData.bot) { __forge.select(o); __forge.deleteSel(); await sleep(300); }
   }
 });
-await new Promise(r => setTimeout(r, 4000));
-const rc = await B.evaluate(() => !__forge.editRoot.children.some(o => o.userData.bot));
+const rc = await B.evaluate(async () => {   // poll: MP relay on a loaded box takes seconds, not frames
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 30; i++) { await sleep(500); if (!__forge.editRoot.children.some(o => o.userData.bot)) return true; }
+  return false;
+});
 ok('B: bot removed after A deletes', rc);
 
 console.log(JSON.stringify(steps, null, 1));

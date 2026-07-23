@@ -3694,13 +3694,15 @@ var MP = (function(){
     if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
     if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
   function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.effect=(od.fx&&od.fx.k)?{k:od.fx.k,s:+od.fx.s||0}:null; o.userData.bot=(od.bot&&od.bot.mode)?{mode:od.bot.mode,speed:+od.bot.speed||1}:null; o.userData.baseY=o.position.y; }
-  function applyAdd(od){ if(findByNet(od.id))return;
+  const removedNet = new Set();   // 🪦 tombstones: ids removed while a media build may still be in flight (sync-grammar failure catalog #5)
+  function applyAdd(od){ if(findByNet(od.id))return; removedNet.delete(od.id);
     if(od.keyRelic){   // 🗝 a teammate's key — regrow it deterministically from its seed (no bytes travel)
       const kg=growKey(od.keyRelic.seed); kg.userData.keyRelic=od.keyRelic; kg.userData.netId=od.id;
       if(od.name)kg.name=od.name; xform(kg,od);
       applying=true; register(kg,'key'); applying=false; return; }
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
       window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
+        if(removedNet.has(od.id)) return;   // 🪦 ghost guard: a remove beat the build — do NOT raise the zombie
         o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
         if(od.bot)o.userData.bot=od.bot;   // 🤖 a teammate's bot keeps its behavior for me
         if(od.portal)o.userData.portal=od.portal;   // 🚪 a teammate's door works for me too
@@ -3719,7 +3721,7 @@ var MP = (function(){
     xform(o,od); applyMat(o,od); applyAnim(o,od); if(od.name&&od.name!==o.name){ o.name=od.name; rebuildOutliner(); } refreshClaim(od.id); if(selected===o)syncPanel(o);
     if(od.portal)o.userData.portal=od.portal;   // 🚪 door retargeted by a teammate
     if(od.maps){ const sig=JSON.stringify(od.maps); if(o.userData._mapsSig!==sig) applyMapsToObj(o, od.maps); } }   // 📡 texture changed
-  function applyRemove(od){ const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
+  function applyRemove(od){ removedNet.add(od.id); const o=findByNet(od.id); if(!o)return; clearClaim(od.id); applying=true; sceneRemove(o); applying=false; }
   function connect(){ try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host); }catch(e){ return; }
     ws.onopen=function(){ send(Net.buildAuth((function(){try{return localStorage.getItem('vps_token');}catch(e){return null;}})())); };
     ws.onmessage=function(ev){ let d; try{ d=JSON.parse(ev.data); }catch(e){ return; }

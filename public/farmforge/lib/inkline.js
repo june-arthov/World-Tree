@@ -20,7 +20,7 @@
   var MAXPTS = 120;                        // per stroke (server caps 128 flat = 64 pts)
   var canvas = null, ctx = null, strokes = [], cur = null, on = false, btn = null, eyeBtn = null;
   var ownWs = null;                        // fallback wire — inkline self-wires on pages without a crew socket
-  var worldMode = false, worldBtn = null, pinBtn = null, worldStrokes = [];
+  var worldMode = false, worldBtn = null, pinBtn = null, replayBtn = null, sealBtn = null, worldStrokes = [];
   var WTTL = 180000, WFADE = 15000;        // world ink lives 3 minutes, fades over 15s
 
   // ── 🖌 world ink: raycast screen strokes onto the scene — ink anchored IN the world
@@ -41,27 +41,153 @@
       return out;
     } catch (e) { return null; }
   }
-  function spawnWorldStroke(p3, color, w) {
+  // soft radial gaussian sprite (the substance a splat is made of) — cached once
+  function gaussSprite() {
+    if (spawnWorldStroke._tex) return spawnWorldStroke._tex;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    var x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.7)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return (spawnWorldStroke._tex = new window.THREE.CanvasTexture(cv));
+  }
+  function spawnWorldStroke(p3, color, w, ang) {
     try {
       var T = window.THREE, sc = scene;
-      var pts = [];
-      for (var i = 0; i < p3.length; i += 3) pts.push(new T.Vector3(p3[i], p3[i + 1], p3[i + 2]));
-      if (pts.length < 2) return;
-      var g = new T.BufferGeometry().setFromPoints(pts);
-      var m = new T.LineBasicMaterial({ color: color || BLUE, transparent: true, opacity: 0.9, blending: T.AdditiveBlending, depthWrite: false });
-      var line = new T.Line(g, m);
+      var raw = [];
+      for (var i = 0; i < p3.length; i += 3) raw.push(new T.Vector3(p3[i], p3[i + 1], p3[i + 2]));
+      if (raw.length < 2) return;
+      // THE DREAMER'S BRUSH: densify the path into a ribbon of gaussian splats — pressure→size,
+      // warm-cored spectral blue, additive, stylus tilt → scatter angle. Ink becomes substance (P3).
+      var col = new T.Color(color || BLUE);
+      var size = Math.max(3, (w || 3) * 1.6);
+      var ca = (typeof ang === 'number') ? Math.cos(ang) : 1, sa = (typeof ang === 'number') ? Math.sin(ang) : 1;
+      var positions = [], colors = [], sizes = [], ats = [];
+      var totalSteps = 0;
+      for (var s0 = 0; s0 < raw.length - 1; s0++) { totalSteps += Math.max(2, Math.min(40, Math.round(raw[s0].distanceTo(raw[s0 + 1]) / (size * 0.12)))); }
+      var idx = 0;
+      for (var s = 0; s < raw.length - 1; s++) {
+        var a = raw[s], b = raw[s + 1], seg = a.distanceTo(b);
+        var steps = Math.max(2, Math.min(40, Math.round(seg / (size * 0.12))));
+        for (var k = 0; k < steps; k++) {
+          var t = k / steps;
+          var px = a.x + (b.x - a.x) * t, py = a.y + (b.y - a.y) * t, pz = a.z + (b.z - a.z) * t;
+          // perpendicular scatter gives painted thickness; stylus tilt biases its direction (calligraphy)
+          var sc0 = (Math.sin(s * 12.9 + k * 7.3)) * size * 0.06;
+          var sc1 = (Math.cos(s * 4.7 + k * 9.1)) * size * 0.06;
+          var jx = sc0 * ca - sc1 * sa, jy = sc0 * sa + sc1 * ca;
+          positions.push(px + jx, py + jy, pz);
+          // warm core → cool edge shimmer along the stroke
+          var warm = 0.5 + 0.5 * Math.sin(s * 0.7 + k * 0.5);
+          colors.push(Math.min(1, col.r + warm * 0.35), Math.min(1, col.g + warm * 0.12), col.b);
+          sizes.push(size * (0.7 + 0.6 * Math.random()));
+          ats.push(totalSteps > 1 ? (idx / (totalSteps - 1)) : 0);   // tau position along the stroke (0→1)
+          idx++;
+        }
+      }
+      var g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+      g.setAttribute('size', new T.Float32BufferAttribute(sizes, 1));
+      g.setAttribute('aT', new T.Float32BufferAttribute(ats, 1));
+      // per-point size + REVEAL FRONT (tau): points appear as uReveal sweeps 0→1 — the stroke draws itself
+      var m, isShader = false;
+      try {
+        m = new T.ShaderMaterial({
+          uniforms: { uTex: { value: gaussSprite() }, uOpacity: { value: 0.85 }, uReveal: { value: 0.0 } },
+          vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+          vertexShader: 'attribute float size; attribute float aT; uniform float uReveal; varying vec3 vC; varying float vE; void main(){ vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); float vis=step(aT,uReveal); vE=1.0-clamp((uReveal-aT)*8.0,0.0,1.0); gl_PointSize=size*(300.0/max(1.0,-mv.z))*vis*(1.0+vE*0.9); gl_Position=projectionMatrix*mv; }',
+          fragmentShader: 'uniform sampler2D uTex; uniform float uOpacity; varying vec3 vC; varying float vE; void main(){ vec4 t=texture2D(uTex,gl_PointCoord); vec3 c=mix(vC,vec3(1.0),vE*0.6); gl_FragColor=vec4(c,1.0)*t.a*uOpacity; }'
+        });
+        isShader = true;
+      } catch (e2) {
+        m = new T.PointsMaterial({ map: gaussSprite(), size: size, vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, sizeAttenuation: true });
+      }
+      var line = new T.Points(g, m);
+      line.frustumCulled = false;
       sc.add(line);
-      worldStrokes.push({ line: line, t: Date.now() });
+      // born with reveal at 0; drawSelf() sweeps it to 1 over a short tau — the Chronomancer's pen
+      worldStrokes.push({ line: line, t: Date.now(), born: Date.now(), dur: Math.min(1600, 400 + totalSteps * 14), shader: isShader });
       if (!spawnWorldStroke._sweep) spawnWorldStroke._sweep = setInterval(function () {
         var now = Date.now(), keep = [];
         for (var j = 0; j < worldStrokes.length; j++) {
           var ws2 = worldStrokes[j], age = now - ws2.t;
-          if (age > WTTL + WFADE) { try { scene.remove(ws2.line); ws2.line.geometry.dispose(); } catch (e) {} }
-          else { if (age > WTTL) ws2.line.material.opacity = 0.9 * (1 - (age - WTTL) / WFADE); keep.push(ws2); }
+          if (age > WTTL + WFADE) { try { scene.remove(ws2.line); ws2.line.geometry.dispose(); ws2.line.material.dispose(); } catch (e) {} }
+          else {
+            if (age > WTTL) { var o = 0.9 * (1 - (age - WTTL) / WFADE);
+              try { if (ws2.line.material.uniforms && ws2.line.material.uniforms.uOpacity) ws2.line.material.uniforms.uOpacity.value = o; else ws2.line.material.opacity = o; } catch (e) {} }
+            keep.push(ws2);
+          }
         }
         worldStrokes = keep;
       }, 1000);
     } catch (e) {}
+  }
+
+  // ── tau: advance each stroke's reveal front so it draws itself; called every frame (2D + XR)
+  function updateReveal() {
+    if (!worldStrokes.length) return;
+    var now = Date.now();
+    for (var i = 0; i < worldStrokes.length; i++) {
+      var ws = worldStrokes[i];
+      if (!ws.shader || !ws.line.material.uniforms) continue;
+      var u = ws.line.material.uniforms.uReveal; if (!u || u.value >= 1) continue;
+      u.value = Math.min(1, (now - ws.born) / (ws.dur || 1000));
+    }
+  }
+  // ── ▶ replay: the whole drawing paints itself again, in the order it was made (the Chronomancer's pen)
+  function replay() {
+    if (!worldStrokes.length) { toastMsg('▶ nothing painted in the world yet'); return; }
+    var byT = worldStrokes.slice().sort(function (a, b) { return a.t - b.t; });
+    var now = Date.now(), acc = 0;
+    for (var i = 0; i < byT.length; i++) {
+      var ws = byT[i];
+      if (!ws.shader || !ws.line.material.uniforms) continue;
+      ws.line.material.uniforms.uReveal.value = 0;
+      ws.born = now + acc;                 // staggered re-birth → they redraw in sequence
+      acc += Math.min(900, (ws.dur || 800) * 0.6);
+    }
+    toastMsg('▶ the drawing draws itself…', 3000);
+  }
+
+  // ── 🔮 seal: freeze the world-ink painting into a signed DreamBall — vaulted, placed at the gate,
+  // TAU preserved (each splat's tau0 = its draw-order, so the sealed dream still draws itself in the Lab)
+  function seal() {
+    if (!worldStrokes.length) { toastMsg('🔮 paint in the world (🖌) first, then seal'); return; }
+    var pts = [];   // {x,y,z,r,g,b,tau}
+    for (var i = 0; i < worldStrokes.length; i++) {
+      var geo = worldStrokes[i].line.geometry; if (!geo || !geo.attributes.position) continue;
+      var P = geo.attributes.position.array, C = geo.attributes.color ? geo.attributes.color.array : null;
+      var A = geo.attributes.aT ? geo.attributes.aT.array : null;
+      for (var k = 0; k < P.length / 3; k++) {
+        pts.push({ x: P[k*3], y: P[k*3+1], z: P[k*3+2],
+          r: C ? C[k*3] : 0.44, g: C ? C[k*3+1] : 0.85, b: C ? C[k*3+2] : 1.0,
+          tau: A ? A[k] : (k / (P.length/3)) });
+      }
+    }
+    if (pts.length < 3) { toastMsg('🔮 not enough ink to seal'); return; }
+    // recenter to origin + scale to a handheld dream (~1.5m diameter)
+    var cx=0,cy=0,cz=0; for (var j=0;j<pts.length;j++){ cx+=pts[j].x; cy+=pts[j].y; cz+=pts[j].z; }
+    cx/=pts.length; cy/=pts.length; cz/=pts.length;
+    var maxR=0.0001; for (var j2=0;j2<pts.length;j2++){ var dx=pts[j2].x-cx,dy=pts[j2].y-cy,dz=pts[j2].z-cz; var d=Math.sqrt(dx*dx+dy*dy+dz*dz); if(d>maxR)maxR=d; }
+    var sizeM = 1.5, scl = (sizeM*0.5)/maxR;
+    var splats = [];
+    for (var m2=0;m2<pts.length;m2++){ var p=pts[m2];
+      splats.push([ +((p.x-cx)*scl).toFixed(4), +((p.y-cy)*scl).toFixed(4), +((p.z-cz)*scl).toFixed(4),
+        +p.r.toFixed(3), +p.g.toFixed(3), +p.b.toFixed(3), 0.02, 1.0, +p.tau.toFixed(3), +Math.min(1,p.tau+0.04).toFixed(3) ]);
+    }
+    toastMsg('🔮 sealing the dream…');
+    fetch('/api/forge/field/dream', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ name:'a hand-drawn dream', by:'pointer', sizeM: sizeM, splats: splats.slice(0,150000) }) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if (j && j.success) {
+          toastMsg('🔮 sealed — ' + j.count + ' tetrahexels, launched at the gate ✦', 8000);
+          try { fetch('/api/tree/leaf', { method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ who:'pointer', what:{ kind:'ink-sealed', ref:j.url||('dream:'+j.id), note:('a hand-drawn dream sealed to a DreamBall — '+j.count+' splats, tau preserved').slice(0,200) } }) }); } catch(e){}
+          try { console.log('[inkline] sealed dream:', j.url); } catch(e){}
+        } else toastMsg('🔮 ' + ((j&&j.error)||'the seal did not take'), 5000);
+      }).catch(function(){ toastMsg('🔮 vault unreachable', 4000); });
   }
 
   // ── 📌 pin: a perception (or a bare pointing) becomes a permanent leaf on the trunk
@@ -134,6 +260,73 @@
     clearTimeout(_toast._t); _toast._t = setTimeout(function () { _toast.style.display = 'none'; }, ms || 3000);
   }
 
+  // ══ THE VR BRUSH — paint in the air with spectral hands (pinch) or controllers (trigger) ══
+  // pen-ink and hand-ink are one family; in VR the gesture IS the pen. World-ink gaussian ribbons
+  // spawn at the fingertip/controller tip. The Dreamers Brush, held in the hand.
+  var vrBuf = {};              // id → array of flat xyz (a live VR stroke)
+  var vrWired = false, vrTmp = null;
+  var PINCH = 0.028;           // index-tip↔thumb-tip metres = pinch closed
+  var VRSTEP = 0.012;          // min metres between sampled points
+
+  function vrBegin(id) { vrBuf[id] = []; }
+  function vrSample(id, v) {
+    var b = vrBuf[id]; if (!b) return;
+    var n = b.length;
+    if (n >= 3) { var dx = v.x - b[n-3], dy = v.y - b[n-2], dz = v.z - b[n-1]; if (dx*dx+dy*dy+dz*dz < VRSTEP*VRSTEP) return; }
+    b.push(v.x, v.y, v.z);
+    if (b.length >= 192) { vrEnd(id); vrBegin(id); b = vrBuf[id]; b.push(v.x, v.y, v.z); }
+  }
+  function vrEnd(id) {
+    var b = vrBuf[id]; vrBuf[id] = null;
+    if (!b || b.length < 6) return;
+    spawnWorldStroke(b, BLUE, 5);
+    try { wireSend({ type: 'ink', mode: 'world', p3: b.slice(0, 192), color: BLUE, w: 5 }); } catch (e) {}
+  }
+
+  function vrWire() {
+    if (vrWired) return;
+    var ren = window.__ren; var T = window.THREE;
+    if (!ren || !ren.xr || !T) return;
+    vrTmp = new T.Vector3();
+    for (var c = 0; c < 2; c++) (function (c) {
+      var ctrl; try { ctrl = ren.xr.getController(c); } catch (e) { return; }
+      if (!ctrl) return;
+      ctrl.addEventListener('selectstart', function () { vrBegin('c' + c); });
+      ctrl.addEventListener('selectend', function () { vrEnd('c' + c); });
+      // squeeze paints too (either trigger)
+      ctrl.addEventListener('squeezestart', function () { vrBegin('c' + c); });
+      ctrl.addEventListener('squeezeend', function () { vrEnd('c' + c); });
+    })(c);
+    vrWired = true;
+  }
+
+  // per-frame VR sampler — called from the field's XR-capable render loop via Inkline.xrTick
+  function xrTick() {
+    try { updateReveal(); } catch (e) {}   // tau: driven by the field's always-running render loop (flat + XR)
+    try {
+      var ren = window.__ren, T = window.THREE;
+      if (!ren || !ren.xr || !ren.xr.isPresenting || !T) return;
+      vrWire();
+      // controllers: sample the tip while a stroke is open
+      for (var c = 0; c < 2; c++) {
+        if (!vrBuf['c' + c]) continue;
+        var ctrl = ren.xr.getController(c);
+        if (ctrl) { ctrl.getWorldPosition(vrTmp); vrSample('c' + c, vrTmp); }
+      }
+      // hands: pinch = draw. index-finger-tip ↔ thumb-tip distance
+      for (var h = 0; h < 2; h++) {
+        var hand = ren.xr.getHand(h); if (!hand || !hand.joints) continue;
+        var it = hand.joints['index-finger-tip'], th = hand.joints['thumb-tip'];
+        if (!it || !th) continue;
+        var pinch = it.position.distanceTo(th.position) < PINCH;
+        var id = 'h' + h;
+        if (pinch && !vrBuf[id]) vrBegin(id);
+        if (pinch && vrBuf[id]) { it.getWorldPosition(vrTmp); vrSample(id, vrTmp); }
+        if (!pinch && vrBuf[id]) vrEnd(id);
+      }
+    } catch (e) {}
+  }
+
   function ensure() {
     if (canvas) return;
     canvas = document.createElement('canvas');
@@ -162,27 +355,60 @@
     } catch (e) { return null; }
   }
 
+  function tiltAngle(e) {   // stylus tilt → calligraphic scatter angle (radians); 0 if unsupported
+    var tx = e.tiltX || 0, ty = e.tiltY || 0;
+    if (!tx && !ty) return null;
+    return Math.atan2(ty, tx);
+  }
   function pDown(e) {
     if (!on) return;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}   // synthetic/edge pointers must still draw
-    cur = { p: [e.clientX / innerWidth, e.clientY / innerHeight], color: BLUE, w: Math.max(2, 4 * (e.pressure || 0.75)), t: Date.now(), mine: true, name: 'you' };
+    var pr = e.pressure || 0.75;
+    cur = { p: [e.clientX / innerWidth, e.clientY / innerHeight], color: BLUE, w: Math.max(2, 6 * pr), pk: pr, ang: tiltAngle(e), t: Date.now(), mine: true, name: 'you' };
   }
   function pMove(e) {
     if (!cur) return;
     var x = e.clientX / innerWidth, y = e.clientY / innerHeight;
     var n = cur.p.length;
     if (n >= 4 && Math.abs(cur.p[n - 2] - x) < 0.002 && Math.abs(cur.p[n - 1] - y) < 0.002) return;
+    var pr = e.pressure || 0.75; if (pr > cur.pk) { cur.pk = pr; cur.w = Math.max(2, 6 * pr); }   // peak pressure → width
+    var a = tiltAngle(e); if (a !== null) cur.ang = a;
     cur.p.push(x, y);
     if (cur.p.length >= MAXPTS) { finish(); pDown(e); }   // long strokes continue as siblings
   }
   function pUp() { if (cur) finish(); }
+  // ── P2 anchoring: what is the pointing AT? Raycast the stroke centroid from the camera into
+  // the scene → first solid hit {name, point}. LOCAL v1: the anchor rides the pin's leaf (the
+  // tree remembers WHERE) — no wire change needed. Sky/dome/background helpers don't count.
+  var _lastAnchor = null;
+  function anchorOf(s) {
+    try {
+      var T = window.THREE; if (!T) return null;
+      var cam = window.__dfCam || (window.__forge && window.__forge.camera) || (typeof camera !== 'undefined' ? camera : null);
+      var sc = (typeof scene !== 'undefined' ? scene : null) || (window.__forge && window.__forge.scene);
+      if (!cam || !sc) return null;
+      var cx = 0, cy = 0, n = s.p.length / 2; if (!n) return null;
+      for (var i = 0; i < s.p.length; i += 2) { cx += s.p[i]; cy += s.p[i + 1]; }
+      var ray = new T.Raycaster();
+      ray.setFromCamera(new T.Vector2((cx / n) * 2 - 1, -((cy / n) * 2 - 1)), cam);
+      var hits = ray.intersectObjects(sc.children, true);
+      for (var j = 0; j < hits.length; j++) {
+        var o = hits[j].object, nm = o.name || (o.parent && o.parent.name) || '';
+        if (/sky|dome|star|background|cloud|atmo|inkline/i.test(nm)) continue;   // the pointing is never AT the skybox
+        return { name: (nm || 'the deep').slice(0, 48), point: [+hits[j].point.x.toFixed(1), +hits[j].point.y.toFixed(1), +hits[j].point.z.toFixed(1)] };
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function finish() {
     if (!cur || cur.p.length < 4) { cur = null; return; }
     var s = cur; cur = null;
+    s.anchor = anchorOf(s); if (s.anchor) _lastAnchor = s.anchor;
     if (worldMode && threeReady()) {
       var p3 = toWorldPoints(s.p);
       if (p3 && p3.length >= 6) {
-        spawnWorldStroke(p3, s.color, s.w);
+        spawnWorldStroke(p3, s.color, s.w, s.ang);
         try { wireSend({ type: 'ink', mode: 'world', p3: p3.slice(0, 192), color: s.color, w: s.w }); } catch (e) {}
       }
       return;   // world ink lives in the scene, not on the glass
@@ -206,6 +432,7 @@
 
   function loop() {
     requestAnimationFrame(loop);
+    try { updateReveal(); } catch (e) {}   // tau: strokes draw themselves (also driven in XR via xrTick)
     if (!ctx) return;
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     var now = Date.now(), alive = [];
@@ -238,6 +465,8 @@
     if (eyeBtn) eyeBtn.style.display = on ? 'flex' : 'none';
     if (worldBtn) worldBtn.style.display = (on && threeReady()) ? 'flex' : 'none';
     if (pinBtn) pinBtn.style.display = on ? 'flex' : 'none';
+    if (replayBtn) replayBtn.style.display = on ? 'flex' : 'none';
+    if (sealBtn) sealBtn.style.display = on ? 'flex' : 'none';
     return on;
   }
 
@@ -272,6 +501,8 @@
       toastMsg(worldMode ? '🖌 world ink — your strokes land IN the sky' : '✍ note ink — back on the glass');
     });
     pinBtn = smallBtn(198, '📌', 'Pin — the last perception becomes a permanent leaf on the trunk', pin);
+    replayBtn = smallBtn(244, '▶', 'Replay — the world-ink draws itself again, in the order it was made (the Chronomancer’s pen)', replay);
+    sealBtn = smallBtn(290, '🔮', 'Seal — freeze the painting into a signed DreamBall, launched at the gate (tau preserved)', seal);
     setTimeout(selfWire, 8000);   // pages without a crew wire get their own line (Forge = one script tag)
     // the Lens learns the new organ (the editor upgrades its ability to be upgraded)
     var tries = 0; (function reg() {
@@ -283,9 +514,8 @@
     })();
   }
 
-  // ── the note cards (P1 UX — Kimi's lane; field-ink checklist: quiet ground, ONE accent,
-  //    hairline separation, same anatomy per card, <100ms ack, one ease family, no chrome cancer).
-  //    Draft-first law: the eye's reading is a DRAFT — the hand reviews, edits a word, pins or discards.
+  // ═══ KIMI'S LANE — the note cards (P1 UX). Please don't clobber this block (2× today!); it is
+  //    marked so merges stay clean: Fable owns inkline core (slate/world-ink/XR/seal), Kimi owns the cards. ═══
   var draftCard = null, pinnedCol = null, pinned = [];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : (c === '<' ? '&lt;' : '&gt;'); }); }
   function cardBase(el, w) {
@@ -313,7 +543,8 @@
       '<span style="color:#7286a8;font-size:10px">' + esc(ann.intent || 'mark') + '</span>' +
       '<span style="flex:1"></span>' +
       '<span data-x style="cursor:pointer;color:#7286a8;padding:0 2px" title="discard (nothing is saved)">✗</span></div>'
-      + cardRows(ann);
+      + cardRows(ann)
+      + (_lastAnchor ? '<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid rgba(111,216,255,.08)"><span style="flex:0 0 44px;color:#7286a8">at</span><span style="flex:1;color:#9fe8ff">🎯 ' + esc(_lastAnchor.name) + '</span></div>' : '');
     var note = document.createElement('input');
     note.placeholder = '+ your word rides the leaf…'; note.maxLength = 180;
     note.style.cssText = 'width:100%;box-sizing:border-box;margin-top:6px;background:rgba(0,0,0,.4);border:1px solid rgba(111,216,255,.2);border-radius:5px;color:#c9d6ee;font:10px ui-monospace,monospace;padding:4px 7px';
@@ -338,7 +569,8 @@
     var leaf = { who: 'pointer',
       what: { kind: 'ink-annotation', target: String(ann.target || '').slice(0, 120),
         region: String(ann.region || '').slice(0, 120), intent: String(ann.intent || 'mark').slice(0, 24),
-        note: (word || String((ann.qualities && (ann.qualities.notes || ann.qualities.note)) || '')).slice(0, 200) },
+        note: (word || String((ann.qualities && (ann.qualities.notes || ann.qualities.note)) || '')).slice(0, 200),
+        anchor: _lastAnchor ? { name: _lastAnchor.name, point: _lastAnchor.point } : null },
       where: { scape: 'dreamfield', ref: location.pathname } };
     function send(sig) {
       if (sig && sig.pub && sig.sig) leaf.sig = sig;
@@ -383,11 +615,12 @@
         verbs: [{ label: '👁', run: function () { if (pinnedCol) pinnedCol.style.display = pinnedCol.style.display === 'none' ? 'flex' : 'none'; } }] });
     } catch (e) {}
   }
+  // ═══ end of Kimi's lane (the note cards) ═══
 
-  root.Inkline = { recv: recv, toggle: toggle, perceive: perceive, pin: pin,
+  root.Inkline = { recv: recv, toggle: toggle, perceive: perceive, pin: pin, xrTick: xrTick, replay: replay, seal: seal,
     world: function (f) { worldMode = (f === undefined) ? !worldMode : !!f; return worldMode; },
     count: function () { return strokes.length; }, worldCount: function () { return worldStrokes.length; }, lastPerception: null,
-    pinnedCount: function () { return pinned.length; }, draftOpen: function () { return !!draftCard; } };
+    pinnedCount: function () { return pinned.length; }, draftOpen: function () { return !!draftCard; }, lastAnchor: function () { return _lastAnchor; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ensure(); mountBtn(); });
   else { ensure(); mountBtn(); }
 })(window);
