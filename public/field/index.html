@@ -664,6 +664,30 @@ try{ const fb2=document.createElement('div'); fb2.id='fld-fly'; fb2.className='h
   document.body.appendChild(fb2); }catch(e){}
 const _fv=new THREE.Vector3(), _fr=new THREE.Vector3(), _fu=new THREE.Vector3(0,1,0);
 const _fovBase=cam.fov; let _fovCur=cam.fov;   // 🪶 Wing-School: the resting field of view
+// 🪶 Wing-School Vow 5 (occlusion never breaks the frame): steer a straight-line path AROUND the
+// planet instead of through it. The main occluder out here is a perfect sphere, so the fix is
+// analytic: find the path's closest approach to the core; if it pierces the clearance shell, bend
+// the direction so the approach grazes the shell instead (grazing the limb, never drilling the core).
+function steerAroundSphere(from, dir, radius, clearance){
+  const shellR = radius + clearance;
+  const tCA = -from.dot(dir);                      // param of closest approach (dir must be normalized)
+  if (tCA <= 0) return dir;                        // sphere is behind us
+  const ca = from.clone().addScaledVector(dir, tCA);
+  if (ca.length() >= shellR) return dir;           // path already clears the shell
+  if (from.length() < shellR * 0.999) return dir;  // inside the shell — keep climbing out, don't steer
+  // pierce predicted: slide TANGENTIALLY around the limb — strip the radial-inward component of dir,
+  // keep the tangential part, add a slight outward lift until the straight shot clears.
+  const radial = from.clone().normalize();
+  const inward = radial.clone().multiplyScalar(dir.dot(radial));
+  let tangent = dir.clone().sub(inward);
+  if (tangent.lengthSq() < 1e-6){                  // diametric plunge (degenerate: every limb is equal)
+    tangent = new THREE.Vector3(0,1,0).cross(radial);
+    if (tangent.lengthSq() < 1e-6) tangent = new THREE.Vector3(1,0,0).cross(radial);
+  }
+  tangent.normalize();
+  return tangent.addScaledVector(radial, 0.15).normalize();   // mostly slide + gentle lift
+}
+window.__steerAroundSphere = steerAroundSphere;    // proof hook (proofcraft: expose the tick)
 function flight(dt){
   // 🪶 Wing-School warp honesty (FOV as emotion): boost dilates FOV ≤15°, eases home on release.
   // Never in VR — the projection belongs to the pose (Vow 4: sovereignty).
@@ -678,18 +702,24 @@ function flight(dt){
       const f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion), r2=new THREE.Vector3(1,0,0).applyQuaternion(cam.quaternion);
       if(src.handedness==='right'){ dolly.position.addScaledVector(f,-gp.axes[3]*spd); dolly.position.addScaledVector(r2, gp.axes[2]*spd); }
       else { dolly.position.y += -gp.axes[3]*spd*0.6; } } } }catch(e){} return; }
-  // warp glide toward a rally target (eases, disengages at 12u)
+  // warp glide toward a rally target (eases, disengages at 12u) — Vow 5: the path bends around the planet
   if(window.__glide){ const g=window.__glide, gp=new THREE.Vector3(g.x,g.y,g.z);
     const to=gp.clone().sub(cam.position), d=to.length();
     if(d<130){ window.__arrivedAt=g.id||null; window.__glide=null; try{ document.getElementById('stats').innerHTML='<b>🧭 arrived — '+(g.name||'voyager')+' is here (click their beacon to FOLLOW)</b>'; }catch(_){}}   // >ctl.minDistance (105)
-    else { const step=Math.min(d-120, Math.max(80, d*3.2)*dt); cam.position.addScaledVector(to.normalize(), step); ctl.target.copy(gp); return; } }
+    else { const step=Math.min(d-120, Math.max(80, d*3.2)*dt);
+      const dir=steerAroundSphere(cam.position, to.normalize(), R, R*0.05);
+      cam.position.addScaledVector(dir, step);
+      if(cam.position.length()<R*1.02) cam.position.setLength(R*1.02);   // Vow 5 hard floor: never below the surface
+      ctl.target.copy(gp); return; } }
   // 🛳 FOLLOW — ride with a crewmate: continuously track their live rig, holding formation distance.
   if(window.__follow&&(__keys['w']||__keys['a']||__keys['s']||__keys['d'])){ window.__follow=null; try{ document.getElementById('stats').innerHTML='<b>🧭 follow broken — you have the stick</b>'; }catch(_){} }   // any thrust = take back control
   if(window.__follow){ try{
     const fr=__pres&&__pres.rigs?__pres.rigs()[window.__follow.id]:null;
     if(!fr||!fr.tp){ window.__follow=null; }
     else { const gp2=fr.tp, to2=gp2.clone().sub(cam.position), d2=to2.length();
-      if(d2>160){ const step=Math.min(d2-140, Math.max(80, d2*3.0)*dt); cam.position.addScaledVector(to2.normalize(), step); }
+      if(d2>160){ const step=Math.min(d2-140, Math.max(80, d2*3.0)*dt);
+        const dir2=steerAroundSphere(cam.position, to2.normalize(), R, R*0.05);
+        cam.position.addScaledVector(dir2, step); }
       ctl.target.copy(gp2); return; } }catch(e){} }
   if(!window.__fly) return;
   cam.getWorldDirection(_fv); _fr.crossVectors(_fv,_fu).normalize();
@@ -745,6 +775,7 @@ if (window.FieldConsole) FieldConsole.mount({ title:'⚙ Field Console', storage
 ]});
 addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
 window.__field = { scene, cam, ren, R, ctl, sunDir: sunDirC };
+window.__fieldFlight = flight;   // proof hook: force the flight tick headless (proofcraft §1)
 // expose the globals field-shells.js expects (it reads `scene`, `earth`, `R` from window)
 window.scene = scene; window.earth = earth; window.R = R;
 

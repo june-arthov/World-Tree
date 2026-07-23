@@ -74,9 +74,9 @@ Two dreamers, one dream, two sovereign head-poses. The classical canon does not 
 
 ---
 
-## VI. V1.1 — tools/feelcheck.mjs (the awesome)
+## VI. V1.1 — tools/feelcheck.mjs (the awesome) — ✅ BUILT 2026-07-23
 
-The scroll becomes a lens: headless grading of real camera behavior against the Vows. **Substrate correction**: not RenderDoc (desktop-GL tool, wrong stack) — OUR pipeline: puppeteer + exposed hooks (`__forge.tick*`, `__field`) + framecheck pixel ground-truth (proofcraft ch01–02).
+The scroll became a lens: `node tools/feelcheck.mjs` grades a live scape's camera feel against the Five Iron Vows and exits non-zero on any failure. **Substrate** (corrected from the draft): puppeteer + exposed hooks (`__field`, `__fieldFlight`, `__steerAroundSphere`) + forced ticks — not RenderDoc (wrong stack). First report card, /field/: **5/5 VOWS HELD** — and its first FAIL caught a real defect (see Entry 007).
 
 | Metric | Vow | Method |
 |---|---|---|
@@ -108,6 +108,7 @@ The scroll becomes a lens: headless grading of real camera behavior against the 
 - **Entry 004 — vow 5 marked OPEN**: no predictive occlusion raycast in our chase/warp paths today. Honest gap, first consumer named.
 - **Entry 005 — first Wing-School pass over `/field/` flight**: audit found Vows 1–4 already held (alt-scaled mass, proportional ease-in, same-tick response, thrust-breaks-follow ceremony); **warp honesty was missing** — shipped FOV dilation on boost (≤+12° of the 15° cap, eased home ~0.3s, never in VR) in `field/index.html flight()`. Proven by `tools/wing-check.mjs` (6/6: dilation peaks +9.3°, recovery ≤1.5° residue, fly ceremony intact). Vow 5 wish planted (`wish-1784832025262` — glide-through-planet occlusion).
 - **Entry 006 — onion cockpit mode machine**: the audit caught a REAL bug, not a feel issue — `CAM_MODES[2]='TOP-DOWN'` ran the *chase-marker* branch while CHASE(3) and CINEMATIC(4) both fell through to plain orbit: **the buttons lied**. Rewired `applyCamera`: TOP-DOWN pins pitch 1.35, CHASE follows the marker, CINEMATIC gets its own faster spin + slow pitch breath. Proven by `tools/onioncam-check.mjs` (6/6: pitch=1.35 exact, chase moved 317u, cinematic spin 2.4× orbit, FREE releases the override — Vow 4 ceremony intact).
+- **Entry 007 — Vow 5 brought home + the lens catches its first defect**: planted occlusion wish fulfilled — glide/follow paths now steer AROUND the planet (tangential limb-slide + hard floor: never below the surface) instead of raying through it. feelcheck's first Vow-5 run FAILED for real: a diametric glide degenerated (closest-approach = origin → no bend) and pinned the camera on the floor — caught by the radius track (102→102→102). Fixed with tangential sliding (strip radial-inward, keep tangential + slight lift); rerun: **5/5 VOWS HELD** (min radius 118.9 ≥ R, arrived). `wish-1784832025262` fulfilled.
 
 ## IX. AGENT INSTRUCTIONS
 1. Every camera question is a vow question — name the vow before the fix. 2. Identify the mode; a "fourth mode" is a blend. 3. Walk the pipeline; a skipped stage is a explained absence. 4. Never fabricate certainty about the GAP sections. 5. Propose the feelcheck measurement with every claim. 6. Nausea is not a metric — it is a dreamer waking. Frame accordingly.
