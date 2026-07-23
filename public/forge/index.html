@@ -579,6 +579,13 @@
           <select id="np-tx" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
             <option value="">none</option><option value="pop">💥 pop</option><option value="spin">🌀 spin-burst</option><option value="flash">⚡ flash</option>
           </select></div>
+        <div class="grp" id="np-fxgrp" style="display:none"><div class="lbl">🎛 Post FX (camera layer)</div>
+          <select id="np-fx" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:4px">
+            <option value="bloom">🌟 bloom</option><option value="vignette">🔳 vignette</option><option value="grain">📼 grain</option><option value="glitch">👾 glitch</option>
+            <option value="scanline">📺 scanline</option><option value="fisheye">🐟 fisheye</option><option value="chromatic">🌈 chromatic ab.</option><option value="pixelate">🕹 pixelate</option>
+            <option value="toon">✒ toon</option><option value="hex">⬡ hex lens</option><option value="flare">☀ flare</option><option value="oil">🎨 oil paint</option>
+          </select>
+          <div class="sld"><label>Strength</label><input id="np-fxs" type="range" min="0" max="3" step="0.05" value="0.8"><span id="np-fxs-v" class="sv">0.80</span></div></div>
       </div>
     </div>
     <div id="tab-material" class="ptab">
@@ -790,6 +797,7 @@
   <div class="ai" data-add="light">💡 Point Light<span class="k">7</span></div>
   <div class="ai" onclick="addDoor()">🚪 Portal Door<span class="k">8</span></div>
   <div class="ai" onclick="addMirror()">🪞 Mirror<span class="k">9</span></div>
+  <div class="ai" data-add="effect">🎛 Post FX Node<span class="k">0</span></div>
 </div>
 
 <div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
@@ -1858,9 +1866,45 @@ function addMirror(){
 }
 window.addMirror = addMirror;
 
+// 🎛 POST-FX NODE — a camera/post effect as a scene-graph citizen: visible in the outliner,
+// selectable, editable in the inspector, serialized + MP-synced like any prim, undoable.
+// While it exists (and stays visible) it drives its slot on the global post chain (tickEffectNodes).
+const FX_KINDS = { bloom:'bloom', vignette:'uVig', grain:'uGrain', glitch:'uGlitch', scanline:'uScan', fisheye:'uFish', chromatic:'uCA', pixelate:'uPixel', toon:'uToon', hex:'uHex', flare:'uFlare', oil:'uOil' };
+function makeEffectMarker(){
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.25,0), new THREE.MeshBasicMaterial({ color:0xff77ff, wireframe:true, transparent:true, opacity:0.9 }));
+  m.userData.kind='effect'; m.userData.effect={ k:'bloom', s:0.8 };
+  return m;
+}
+function addEffectNode(){
+  if(window.__hands&&!__hands.is(1)){__hands.nudge('add to the shared build'); return;}
+  ensureWt1();
+  const o = makeEffectMarker(); o.position.set(0,1.2,0);
+  register(o,'Effect'); select(o); addMenu(false); toast('🎛 post-fx node — set the effect in the inspector');
+  pushCmd({ undo:()=>{ MP.remove(o); sceneRemove(o); }, redo:()=>{ sceneAdd(o); select(o); MP.add(o); } });
+  MP.add(o);
+}
+// 🎛 effect-node driver — runs every frame: each visible effect node contributes its strength to its
+// post-chain slot (max wins). When the last node driving a slot goes away the slot falls back to the
+// CamFX tab's slider value, so nodes never permanently clobber the manual look.
+const _fxDriven = {}; let _fxBloomDriven = false;
+function tickEffectNodes(){
+  if(typeof camfxPass==='undefined'||!camfxPass) return;
+  const now = {}; let bloom = null;
+  for(const o of editRoot.children){
+    const e = o.userData && o.userData.effect; if(!e || !e.k || o.visible===false) continue;
+    if(e.k==='bloom'){ bloom = Math.max(bloom==null?0:bloom, +e.s||0); }
+    else if(FX_KINDS[e.k]){ const u = FX_KINDS[e.k]; now[u] = Math.max(now[u]||0, +e.s||0); }
+  }
+  for(const u in now){ if(camfxPass.uniforms[u]) camfxPass.uniforms[u].value = now[u]; _fxDriven[u]=1; }
+  for(const u in _fxDriven){ if(!(u in now) && camfxPass.uniforms[u]){ const el=document.getElementById('fx-'+u); camfxPass.uniforms[u].value = el?+el.value:0; delete _fxDriven[u]; } }
+  if(bloom!=null && bloomPass){ bloomPass.strength = bloom; _fxBloomDriven = true; }
+  else if(_fxBloomDriven && bloomPass){ const el=document.getElementById('fx-bloom'); bloomPass.strength = el?+el.value:0; _fxBloomDriven = false; }
+}
+
 function addPrimitive(kind){
   if(window.__hands&&!__hands.is(1)){__hands.nudge('add to the shared build'); return;}
   ensureWt1();
+  if (kind === 'effect') return addEffectNode();   // 🎛 rides the add-menu keyboard path (0)
   if (kind === 'mirror') return addMirror();   // 🪞 rides the add-menu keyboard path (9)
   const make = PRIM[kind]; if (!make) return;
   const o = make(); o.position.set(0, kind==='plane'?0:0.6, 0); o.userData.kind = kind;
@@ -1936,6 +1980,9 @@ function syncPanel(obj){
   const an=obj.userData.anim; g('np-anim').value=an?an.k:''; g('np-anims').value=an?an.s:1; g('np-anims-v').textContent=(an?an.s:1).toFixed(1);
   const ix=obj.userData.ix; g('np-ix').value=ix?ix.fx:''; g('np-ixr').value=ix?ix.r:3; g('np-ixr-v').textContent=(ix?ix.r:3).toFixed(1);
   g('np-tx').value=obj.userData.tx?obj.userData.tx.fx:'';
+  const _isFx=obj.userData&&obj.userData.kind==='effect'; const _fxg=g('np-fxgrp');
+  if(_fxg){ _fxg.style.display=_isFx?'block':'none';
+    if(_isFx){ const e=obj.userData.effect||{k:'bloom',s:0.8}; g('np-fx').value=e.k; g('np-fxs').value=e.s; g('np-fxs-v').textContent=(+e.s).toFixed(2); } }
   syncMatPanel(obj);
   if(window.syncAudioPanel) syncAudioPanel(obj);
   if(window.syncVideoPanel) syncVideoPanel(obj);
@@ -2111,6 +2158,11 @@ function bindPanel(){
   g('np-ix').addEventListener('change',setIx);
   g('np-ixr').addEventListener('input',setIx);
   g('np-tx').addEventListener('change',()=>{ if(!selected)return; const fx=g('np-tx').value; selected.userData.tx=fx?{fx:fx}:null; selected.userData._txBaseS=selected.scale.x||1; try{MP.update(selected);}catch(_){} });
+  // 🎛 post-fx node editing — writes userData.effect, tickEffectNodes applies it to the post chain
+  const setFx=()=>{ if(!selected||selected.userData.kind!=='effect')return; const k=g('np-fx').value, s=+g('np-fxs').value;
+    selected.userData.effect={k:k,s:s}; g('np-fxs-v').textContent=s.toFixed(2); try{MP.update(selected);}catch(_){} };
+  g('np-fx').addEventListener('change',setFx);
+  g('np-fxs').addEventListener('input',setFx);
   // ⏺ TIME layer v2 — record the selected object's motion at 10Hz into a looping clip
   let _rec=null;
   g('np-rec').addEventListener('click',()=>{
@@ -2185,6 +2237,7 @@ function kindFor(o){
   if(u.mediaKind === 'video') return { icon:'🎬', label:'video' };
   if(u.mediaKind === 'splat' || u.splatCount || u.genesis) return { icon:'☁️', label:'splat' };
   if(u.kind === 'mirror') return { icon:'🪞', label:'mirror' };
+  if(u.kind === 'effect') return { icon:'🎛', label:'post fx' };
   if(u.kind === 'collection') return { icon:'📁', label:'collection' };
   if(u._shaderGraph) return { icon:'✨', label:'effect' };
   if(u.bot || u.npc) return { icon:'🤖', label:'bot' };
@@ -2356,7 +2409,7 @@ window.duplicateSel = function(){
 };
 
 // ─── Add menu open/close ──────────────────
-const ADD_KEYS = { '1':'cube','2':'sphere','3':'cylinder','4':'cone','5':'plane','6':'torus','7':'light','9':'mirror' };
+const ADD_KEYS = { '1':'cube','2':'sphere','3':'cylinder','4':'cone','5':'plane','6':'torus','7':'light','9':'mirror','0':'effect' };
 window.addMenu = function(open){ document.getElementById('addmenu').classList.toggle('show', !!open); };
 document.querySelectorAll('#addmenu .ai').forEach(el=>el.addEventListener('click',()=>addPrimitive(el.dataset.add)));
 
@@ -2473,7 +2526,7 @@ function lightToManifest(l){
   if(l.castShadow && l.shadow){ out.shadow={ cast:true }; if(l.shadow.radius) out.shadow.shadow_soft_size=l.shadow.radius; }
   return out;
 }
-function buildSceneManifest(name, author){
+function buildSceneManifest(name, author, classification){
   const mats=new Map(), lights=[], shaderGraphs=new Map(), stats={ triangles:0, meshes:0, lights:0, materials:0 };
   editRoot.traverse(o=>{
     if(o.isMesh && o.material){
@@ -2494,6 +2547,7 @@ function buildSceneManifest(name, author){
     scene:{
       name:name || document.getElementById('scene-name').textContent || 'forge scene',
       author:author || myWt1 || 'forge-editor',
+      ...(classification ? { classification:classification } : {}),
       worldtree:wt || { metersPerUnit:1 }
     },
     materials:Array.from(mats.values()),
@@ -2536,6 +2590,18 @@ window.exportGLB = function(){
   }, (err)=>toast('export failed'), { binary:true });
 };
 
+// 🏷 SAVE CLASSIFICATION — what IS this thing being saved? ship = a vessel (station parts, ship-y
+// names), scape = a place (has doors, or big enough to walk), else a plain scene. The saver can
+// override the guess in the prompt. Rides the manifest scene block + the x-forge-scene-class header.
+function guessSceneClass(){
+  let ship=false, door=false, n=0;
+  editRoot.traverse(o=>{ n++;
+    if(o.userData && o.userData.station) ship=true;
+    if(o.name && /ship|vessel|xela/i.test(o.name)) ship=true;
+    if(o.userData && o.userData.portal) door=true; });
+  return ship ? 'ship' : (door || n>14) ? 'scape' : 'scene';
+}
+
 // ─── Save to Forge — the round-trip: edit → publish → walkable + in the gallery ──
 // Exports the edit tree to glb, POSTs to the forge upload lane (public, 20/hr rate-limited,
 // field 'glb' + x-forge-* metadata headers). On success the scene is live at /worlds/?scene=<id>.
@@ -2544,10 +2610,14 @@ window.saveToForge = function(){
   const cur = document.getElementById('scene-name').textContent;
   const nm = prompt('Name this forge scene:', (cur && cur!=='Editor') ? cur : 'forge scene');
   if (nm===null) return;
+  const _clsGuess = guessSceneClass();
+  const _clsRaw = (prompt('Classify this save — scene | scape | ship:', _clsGuess)||'').trim().toLowerCase();
+  if (_clsRaw===null) return;
+  const _cls = ['scene','scape','ship'].indexOf(_clsRaw)>=0 ? _clsRaw : _clsGuess;
   toast('💾 exporting…');
   const _sizeM = stampWorldScale();   // WORLDSCALE: real size rides in glTF extras + the upload header
   const exp = new GLTFExporter();
-  const manifest = buildSceneManifest(nm, myWt1||'forge-editor');
+  const manifest = buildSceneManifest(nm, myWt1||'forge-editor', _cls);
   exp.parse(editRoot, (result)=>{
     const blob = new Blob([result], { type:'model/gltf-binary' });
     const fd = new FormData();
@@ -2555,7 +2625,7 @@ window.saveToForge = function(){
     fd.append('manifest', new Blob([JSON.stringify(manifest,null,2)],{type:'application/json'}), 'manifest.json');
     toast('💾 publishing to the forge…');
     fetch('/api/forge/upload', { method:'POST',
-      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author': (myWt1||'forge-editor'), 'x-forge-size-m': String(_sizeM||'') },
+      headers:{ 'x-forge-scene-name': (nm||'forge scene').slice(0,80), 'x-forge-author': (myWt1||'forge-editor'), 'x-forge-size-m': String(_sizeM||''), 'x-forge-scene-class': _cls },
       body: fd
     }).then(r=>r.json()).then(j=>{
       const id = j && ((j.scene && j.scene.id) || j.scene_id || j.id);
@@ -3481,7 +3551,7 @@ var MP = (function(){
     color: (m&&m.color)?('#'+m.color.getHexString()):null,
     rough:(m&&m.roughness!=null)?m.roughness:null, metal:(m&&m.metalness!=null)?m.metalness:null,
     opac:(m&&m.opacity!=null)?m.opacity:null, emis:(m&&m.emissive)?('#'+m.emissive.getHexString()):null,
-    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null, by:obj.userData.by||null }; }
+    emisI:(m&&m.emissiveIntensity!=null)?m.emissiveIntensity:null, flat:!!(m&&m.flatShading), wire:!!(m&&m.wireframe), anim:obj.userData.anim||null, ix:obj.userData.ix||null, clip:obj.userData.clip||null, tx:obj.userData.tx||null, fx:obj.userData.effect||null, by:obj.userData.by||null }; }
   function findByNet(id){ let f=null; editRoot.children.forEach(o=>{ if(o.userData.netId===id) f=o; }); return f; }
   function xform(o,od){ if(window.Composer)return Composer.applyTransform(o,od);   // 🧬 the ONE grammar (stone 3: Forge = first customer)
     if(od.p)o.position.set(od.p[0],od.p[1],od.p[2]); if(od.r)o.rotation.set(od.r[0],od.r[1],od.r[2]); if(od.s)o.scale.set(od.s[0],od.s[1],od.s[2]); }
@@ -3491,7 +3561,7 @@ var MP = (function(){
     if(od.rough!=null&&'roughness'in m)m.roughness=od.rough; if(od.metal!=null&&'metalness'in m)m.metalness=od.metal;
     if(od.opac!=null){m.opacity=od.opac;m.transparent=od.opac<1;} if(od.emisI!=null&&'emissiveIntensity'in m)m.emissiveIntensity=od.emisI;
     if(typeof od.flat==='boolean'){m.flatShading=od.flat;m.needsUpdate=true;} if(typeof od.wire==='boolean')m.wireframe=od.wire; }); }
-  function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.baseY=o.position.y; }
+  function applyAnim(o,od){ o.userData.anim=(od.anim&&od.anim.k)?{k:od.anim.k,s:+od.anim.s||1}:null; o.userData.ix=(od.ix&&od.ix.k)?{k:od.ix.k,fx:od.ix.fx||'glow',r:+od.ix.r||3}:null; o.userData.clip=(od.clip&&od.clip.frames&&od.clip.frames.length>1)?{fps:+od.clip.fps||10,frames:od.clip.frames.slice(0,150)}:null; o.userData.tx=(od.tx&&od.tx.fx)?{fx:od.tx.fx}:null; o.userData.effect=(od.fx&&od.fx.k)?{k:od.fx.k,s:+od.fx.s||0}:null; o.userData.baseY=o.position.y; }
   function applyAdd(od){ if(findByNet(od.id))return;
     if(od.keyRelic){   // 🗝 a teammate's key — regrow it deterministically from its seed (no bytes travel)
       const kg=growKey(od.keyRelic.seed); kg.userData.keyRelic=od.keyRelic; kg.userData.netId=od.id;
@@ -3506,7 +3576,7 @@ var MP = (function(){
         applyOverlayTo(o);                          // 🖼🔊 durable local overlay (textures/audio survive even if store dropped them)
         if(window.__userGestured){ const A=o.userData.audio; if(!A||A.autoplay!==false){ const el=o.userData._media; if(el&&el.play&&el.paused)el.play().catch(()=>{}); } } });
       return; }
-    const make=PRIM[od.prim]||PRIM.cube; const o=make();
+    const make=(od.prim==='effect')?makeEffectMarker:(PRIM[od.prim]||PRIM.cube); const o=make();
     o.userData.netId=od.id; o.userData.kind=od.prim||'cube'; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name; xform(o,od); applyMat(o,od); applyAnim(o,od);
     applying=true; register(o, od.kind||'obj'); applying=false;
     if(od.maps) applyMapsToObj(o, od.maps);   // 📡 teammate's textures
@@ -7095,7 +7165,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
       else if(bub.classList.contains('show')) bub.classList.remove('show'); } }
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
-  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); });
+  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); try{ tickEffectNodes(); }catch(e){} });
 if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
 // 🌌 BRIDGE — the dreamfield's real-sky rendering system in the forge: NASA/Gaia star dome + 9,096 real
 // stars + true limb-darkened Sun + HDR bloom, GMST-true. Opt-in via a 🌌 toggle (default off — the
@@ -7420,10 +7490,11 @@ try{
 }catch(_){}
 
 // headless hooks
-window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode,
+window.__forge = { addPrimitive, select, get selected(){return selected;}, editRoot, exportGLB, setMode, guessSceneClass,
   lookdev:{ composer, bloomPass, setEnvironment, setSky, get env(){return scene.environment;}, get sky(){return sky;} },
   undo:()=>window.undo(), redo:()=>window.redo(), deleteSel:()=>window.deleteSel(), duplicateSel:()=>window.duplicateSel(),
   get undoLen(){return undoStack.length;}, get redoLen(){return redoStack.length;},
+  get fxDriven(){ return Object.keys(_fxDriven).concat(_fxBloomDriven?['bloom']:[]); }, tickFx:()=>tickEffectNodes(),
   get scene(){return scene;}, get renderer(){return renderer;}, get sun(){return sun;}, get camera(){return camera;}, get controls(){return controls;},
   refreshOutliner:()=>{ try{ rebuildOutliner(); }catch(_){} } };   // outliner-x.js drives collections/isolate through this
 </script>
@@ -7536,36 +7607,5 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
   };
 })();
 </script>
-<script>
-/* Merlin panel-fix (2026-07-23): de-collide the two lib panels that overlap the built-in ones and
-   make all three draggable by their title bars. forge's own makeDraggable isn't global, so this is
-   self-contained. Positions are inline (non-important) so a drag simply overrides; placed once via a
-   flag so re-runs never fight a manual drag. */
-(function(){
-  function drag(el, handle){
-    if(!el || !handle || handle.__mdrag) return; handle.__mdrag = 1; handle.style.cursor = 'move';
-    handle.addEventListener('pointerdown', function(e){
-      if(e.target.closest('button,input,select,textarea,a')) return; e.preventDefault();
-      var r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = r.left, oy = r.top;
-      el.style.right = 'auto'; el.style.bottom = 'auto';
-      function mv(ev){ el.style.left = (ox + ev.clientX - sx) + 'px'; el.style.top = (oy + ev.clientY - sy) + 'px'; }
-      function up(){ document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); }
-      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
-    });
-  }
-  function place(el, top){ if(el && !el.__placed){ el.style.top = top + 'px'; el.__placed = 1; } }
-  function wire(){
-    var sl = document.getElementById('scene-ledger'), pv = document.getElementById('pivot-axis'), info = document.getElementById('info');
-    place(pv, 230);   // Pivot below the Forge Editor panel (was top:120, over it)
-    place(sl, 338);   // Scene Ledger below the Outliner (was top:120, over it)
-    drag(sl, document.getElementById('slu-head'));   // ▾ 📜 Scene Ledger title bar
-    drag(pv, document.getElementById('pa-head'));     // ▾ 🎯 Pivot title bar
-    if(info) drag(info, info);                        // Forge Editor panel (whole body, buttons excluded)
-  }
-  var n = 0, t = setInterval(function(){ wire(); if(++n > 30) clearInterval(t); }, 400);
-  window.addEventListener('load', wire);
-})();
-</script>
-
 </body>
 </html>
