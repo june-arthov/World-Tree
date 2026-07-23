@@ -89,6 +89,7 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || "127.0.0.1";
 
 app.use(express.json({ limit: '500mb' }));
 app.use(express.urlencoded({ limit: '500mb', extended: true }));
@@ -514,7 +515,7 @@ app.get("/dingdong", (req, res) => {
   res.sendFile("/root/dashboard_v3/public/dingdong/index.html");
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   console.log(`====================================================`);
   console.log(`World-Tree OS Game Portal — http://localhost:${PORT}`);
   console.log(`Modular architecture: ${(fs.readdirSync(path.join(__dirname, 'services')).length)} service modules`);
