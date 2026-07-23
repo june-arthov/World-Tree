@@ -57,14 +57,16 @@
     "kind": "node",
     "scape": "roundtable",
     "pos": [
-      -2.539,
+      -25.246,
       0.12,
-      0.772
+      -9.721
     ],
     "title": "kkkkk",
     "body": "",
     "nodeType": "note",
-    "media": ""
+    "media": "",
+    "_s": 66,
+    "_v": 1
   },
   "wall-player-229-1782918604641-1": {
     "id": "wall-player-229-1782918604641-1",
@@ -123,18 +125,22 @@
     "id": "feedevt-roundtable-1",
     "scape": "roundtable",
     "g": "🌀",
-    "t": "Dreamer-495 stepped into the roundtable",
-    "by": "Dreamer-495",
-    "ts": 1783451268702
+    "t": "dreamer571 stepped into the roundtable",
+    "by": "dreamer571",
+    "ts": 1783699304099,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-ballroom-7": {
     "kind": "feedevt",
     "id": "feedevt-ballroom-7",
     "scape": "ballroom",
     "g": "🌀",
-    "t": "FaceCheck-B stepped into the ballroom",
-    "by": "FaceCheck-B",
-    "ts": 1783454753524
+    "t": "mark lee stepped into the ballroom",
+    "by": "mark lee",
+    "ts": 1784133326836,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-starseed-2": {
     "kind": "feedevt",
@@ -168,9 +174,11 @@
     "id": "feedevt-farmforge-4",
     "scape": "farmforge",
     "g": "🌀",
-    "t": "Dreamer-515 stepped into the farmforge",
-    "by": "Dreamer-515",
-    "ts": 1783007202596
+    "t": "Dreamer-277 stepped into the farmforge",
+    "by": "Dreamer-277",
+    "ts": 1783970064319,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-ballroom-1": {
     "kind": "feedevt",
@@ -195,28 +203,34 @@
     "id": "feedevt-dreamballforge-9",
     "scape": "dreamballforge",
     "g": "🌀",
-    "t": "Dreamer-813 stepped into the dreamballforge",
-    "by": "Dreamer-813",
-    "ts": 1783051540861
+    "t": "mark lee stepped into the dreamballforge",
+    "by": "mark lee",
+    "ts": 1784107856411,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-roundtable-2": {
     "kind": "feedevt",
     "id": "feedevt-roundtable-2",
     "scape": "roundtable",
     "g": "🌀",
-    "t": "RtA stepped into the roundtable",
-    "by": "RtA",
-    "ts": 1783510432155,
-    "_s": 27
+    "t": "Dreamer-375 stepped into the roundtable",
+    "by": "Dreamer-375",
+    "ts": 1784752194379,
+    "_s": 94,
+    "_by": "player-28-1784752193847",
+    "_v": 1
   },
   "feedevt-ballroom-4": {
     "kind": "feedevt",
     "id": "feedevt-ballroom-4",
     "scape": "ballroom",
     "g": "🌀",
-    "t": "Dreamer-418 stepped into the ballroom",
-    "by": "Dreamer-418",
-    "ts": 1783005586948
+    "t": "mark lee stepped into the ballroom",
+    "by": "mark lee",
+    "ts": 1784207558042,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-starseed-5": {
     "kind": "feedevt",
@@ -241,19 +255,22 @@
     "id": "feedevt-farmforge-8",
     "scape": "farmforge",
     "g": "🌀",
-    "t": "Dreamer-110 stepped into the farmforge",
-    "by": "Dreamer-110",
-    "ts": 1783004278054
+    "t": "Juna stepped into the farmforge",
+    "by": "Juna",
+    "ts": 1783896807556,
+    "_s": 4,
+    "_v": 1
   },
   "feedevt-roundtable-5": {
     "kind": "feedevt",
     "id": "feedevt-roundtable-5",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "FaceCheck-B stepped into the roundtable",
-    "by": "FaceCheck-B",
-    "ts": 1783536912669,
-    "_s": 9
+    "g": "🥚",
+    "t": "Dreamer-454 found a hidden egg in the roundtable!",
+    "by": "Dreamer-454",
+    "ts": 1783780833074,
+    "_s": 9,
+    "_v": 1
   },
   "feedevt-starseed-9": {
     "kind": "feedevt",
@@ -287,28 +304,34 @@
     "id": "feedevt-ballroomdevterm-1",
     "scape": "ballroomdevterm",
     "g": "🌀",
-    "t": "Dreamer-512 stepped into the ballroomdevterm",
-    "by": "Dreamer-512",
-    "ts": 1783182293471
+    "t": "Ryan stepped into the ballroomdevterm",
+    "by": "Ryan",
+    "ts": 1784223175312,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-farmforge-0": {
     "kind": "feedevt",
     "id": "feedevt-farmforge-0",
     "scape": "farmforge",
     "g": "🌀",
-    "t": "Dreamer-997 stepped into the farmforge",
-    "by": "Dreamer-997",
-    "ts": 1783181035766
+    "t": "mark lee stepped into the farmforge",
+    "by": "mark lee",
+    "ts": 1783702074152,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-roundtable-4": {
     "kind": "feedevt",
     "id": "feedevt-roundtable-4",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "RtB stepped into the roundtable",
-    "by": "RtB",
-    "ts": 1783510441052,
-    "_s": 30
+    "g": "🌰",
+    "t": "Dreamer-375 dropped a Dream Seed — \"Granted: KEYSTONE WISH (Fable)\"",
+    "by": "Dreamer-375",
+    "ts": 1784752392081,
+    "_s": 97,
+    "_by": "player-28-1784752193847",
+    "_v": 1
   },
   "feedevt-ballroom-9": {
     "kind": "feedevt",
@@ -479,20 +502,21 @@
     "kind": "feedevt",
     "id": "feedevt-roundtable-8",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "RtB stepped into the roundtable",
-    "by": "RtB",
-    "ts": 1783510939988,
-    "_s": 4
+    "g": "🤝",
+    "t": "Dreamer-454 received \"a hidden egg\"",
+    "by": "Dreamer-454",
+    "ts": 1783780833739,
+    "_s": 14,
+    "_v": 1
   },
   "feedevt-ballroom-2": {
     "kind": "feedevt",
     "id": "feedevt-ballroom-2",
     "scape": "ballroom",
     "g": "🌀",
-    "t": "BrA stepped into the ballroom",
-    "by": "BrA",
-    "ts": 1783514001963,
+    "t": "Dreamer-362 stepped into the ballroom",
+    "by": "Dreamer-362",
+    "ts": 1783537523470,
     "_s": 1
   },
   "feedevt-starseed-8": {
@@ -509,9 +533,11 @@
     "id": "feedevt-dreamballforge-10",
     "scape": "dreamballforge",
     "g": "🌀",
-    "t": "Dreamer-515 stepped into the dreamballforge",
-    "by": "Dreamer-515",
-    "ts": 1783007183874
+    "t": "Ryan stepped into the dreamballforge",
+    "by": "Ryan",
+    "ts": 1784223226410,
+    "_s": 2,
+    "_v": 1
   },
   "feedevt-ballroomdevterm-6": {
     "kind": "feedevt",
@@ -526,11 +552,12 @@
     "kind": "feedevt",
     "id": "feedevt-roundtable-6",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "FaceCheck-A stepped into the roundtable",
-    "by": "FaceCheck-A",
-    "ts": 1783536905194,
-    "_s": 6
+    "g": "🤝",
+    "t": "Dreamer-454 received \"a hidden egg\"",
+    "by": "Dreamer-454",
+    "ts": 1783780833075,
+    "_s": 10,
+    "_v": 1
   },
   "feedevt-ballroom-0": {
     "kind": "feedevt",
@@ -627,30 +654,34 @@
     "id": "feedevt-roundtable-10",
     "scape": "roundtable",
     "g": "🌀",
-    "t": "CleanB stepped into the roundtable",
-    "by": "CleanB",
-    "ts": 1783536872446,
-    "_s": 3
+    "t": "Dreamer-454 stepped into the roundtable",
+    "by": "Dreamer-454",
+    "ts": 1783780763399,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-roundtable-3": {
     "kind": "feedevt",
     "id": "feedevt-roundtable-3",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "Dreamer-393 stepped into the roundtable",
-    "by": "Dreamer-393",
-    "ts": 1783518742025,
-    "_s": 1
+    "g": "🤝",
+    "t": "Dreamer-375 received \"Granted: KEYSTONE WISH (Fable)\"",
+    "by": "Dreamer-375",
+    "ts": 1784752388893,
+    "_s": 96,
+    "_by": "player-28-1784752193847",
+    "_v": 1
   },
   "feedevt-ballroom-11": {
     "kind": "feedevt",
     "id": "feedevt-ballroom-11",
     "scape": "ballroom",
     "g": "🌀",
-    "t": "Dreamer-393 stepped into the ballroom",
-    "by": "Dreamer-393",
-    "ts": 1783518755215,
-    "_s": 4
+    "t": "Juna stepped into the ballroom",
+    "by": "Juna",
+    "ts": 1783896763215,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-dreamballforge-3": {
     "kind": "feedevt",
@@ -675,10 +706,11 @@
     "id": "feedevt-roundtable-0",
     "scape": "roundtable",
     "g": "🌀",
-    "t": "FaceCheck-C stepped into the roundtable",
-    "by": "FaceCheck-C",
-    "ts": 1783536939983,
-    "_s": 12
+    "t": "Dreamer-424 stepped into the roundtable",
+    "by": "Dreamer-424",
+    "ts": 1783973910821,
+    "_s": 3,
+    "_v": 1
   },
   "feedevt-ballroomdevterm-11": {
     "kind": "feedevt",
@@ -989,10 +1021,11 @@
     "id": "feedevt-ballroom-3",
     "scape": "ballroom",
     "g": "🌀",
-    "t": "FaceCheck-C stepped into the ballroom",
-    "by": "FaceCheck-C",
-    "ts": 1783514062100,
-    "_s": 14
+    "t": "Dreamer-937 stepped into the ballroom",
+    "by": "Dreamer-937",
+    "ts": 1783594618348,
+    "_s": 1,
+    "_v": 1
   },
   "feedevt-ballroomdevterm-8": {
     "kind": "feedevt",
@@ -1007,20 +1040,23 @@
     "kind": "feedevt",
     "id": "feedevt-roundtable-7",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "FaceCheck-C stepped into the roundtable",
-    "by": "FaceCheck-C",
-    "ts": 1783510223293,
-    "_s": 7
+    "g": "🥚",
+    "t": "Dreamer-454 found a hidden egg in the roundtable!",
+    "by": "Dreamer-454",
+    "ts": 1783780833739,
+    "_s": 13,
+    "_v": 1
   },
   "feedevt-roundtable-9": {
     "kind": "feedevt",
     "id": "feedevt-roundtable-9",
     "scape": "roundtable",
-    "g": "🌀",
-    "t": "Dreamer-234 stepped into the roundtable",
-    "by": "Dreamer-234",
-    "ts": 1783451460486
+    "g": "🌰",
+    "t": "mark lee dropped a Dream Seed — \"Granted: a forge engine to com\"",
+    "by": "mark lee",
+    "ts": 1783588878898,
+    "_s": 32,
+    "_v": 1
   },
   "egg-ballroom-2026-07-05-0": {
     "id": "egg-ballroom-2026-07-05-0",
@@ -1180,11 +1216,152 @@
   "egg-roundtable-2026-07-07-1": {
     "id": "egg-roundtable-2026-07-07-1",
     "kind": "seed",
+    "_dead": true,
+    "_s": 4
+  },
+  "feedevt-ballroom-8": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroom-8",
+    "scape": "ballroom",
+    "g": "🌀",
+    "t": "mark dt stepped into the ballroom",
+    "by": "mark dt",
+    "ts": 1784483918723,
+    "_s": 91,
+    "_by": "player-8-1784483917452",
+    "_v": 1
+  },
+  "feedevt-ballroomdevterm-4": {
+    "kind": "feedevt",
+    "id": "feedevt-ballroomdevterm-4",
+    "scape": "ballroomdevterm",
+    "g": "🌀",
+    "t": "mark lee stepped into the ballroomdevterm",
+    "by": "mark lee",
+    "ts": 1783539301788,
+    "_s": 4
+  },
+  "wr-player-19-1783539301539-1": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-1",
+    "from": "nd-player-3009-1783106440624-20",
+    "to": "nd-player-3009-1783106440624-12",
+    "_s": 5
+  },
+  "wr-player-19-1783539301539-2": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-2",
+    "from": "nd-player-3009-1783106440624-20",
+    "to": "nd-player-3009-1783106440624-7",
+    "_s": 6
+  },
+  "wr-player-19-1783539301539-3": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-3",
+    "from": "nd-player-3009-1783106440624-17",
+    "to": "nd-player-3009-1783106440624-1",
+    "_s": 7
+  },
+  "wr-player-19-1783539301539-4": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-4",
+    "from": "nd-player-3009-1783106440624-19",
+    "to": "nd-player-3009-1783106440624-3",
+    "_s": 8
+  },
+  "wr-player-19-1783539301539-5": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-5",
+    "from": "nd-player-3009-1783106440624-3",
+    "to": "nd-player-3009-1783106440624-11",
+    "_s": 9
+  },
+  "wr-player-19-1783539301539-6": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-6",
+    "from": "nd-player-3009-1783106440624-11",
+    "to": "nd-player-3009-1783106440624-17",
+    "_s": 10
+  },
+  "wr-player-19-1783539301539-7": {
+    "scape": "ballroomdevterm",
+    "kind": "wire",
+    "id": "wr-player-19-1783539301539-7",
+    "from": "nd-player-3009-1783106440624-10",
+    "to": "nd-player-3009-1783106440624-20",
+    "_s": 11
+  },
+  "eggdone-egg-roundtable-2026-07-07-1": {
+    "kind": "eggdone",
+    "id": "eggdone-egg-roundtable-2026-07-07-1",
+    "scape": "roundtable",
+    "_s": 5,
+    "_v": 1
+  },
+  "vw-myujbxg": {
+    "kind": "vizwave",
+    "scape": "roundtable",
+    "id": "vw-myujbxg",
+    "position": {
+      "x": 0.38081606322951006,
+      "y": 2.2431244081007047,
+      "z": 6.756146749087732
+    },
+    "rotY": -0.15878894411589567,
+    "w": 3,
+    "h": 1.4,
+    "hue": 195,
+    "_s": 18,
+    "_v": 1
+  },
+  "an-87ixb07": {
+    "kind": "audionode",
+    "scape": "roundtable",
+    "id": "an-87ixb07",
+    "url": "/uploads/1783588629379-loop-2026-07-09-09-17-09.webm",
+    "position": {
+      "x": -0.014490193429246036,
+      "y": 2.2431244081007047,
+      "z": 9.224695505634063
+    },
+    "vol": 0.8,
+    "ref": 2,
+    "max": 45,
+    "loop": true,
+    "_s": 19,
+    "_v": 1
+  },
+  "an-jf6jap8": {
+    "kind": "audionode",
+    "scape": "roundtable",
+    "id": "an-jf6jap8",
+    "url": "/uploads/1783588637688-loop-2026-07-09-09-17-18.webm",
+    "position": {
+      "x": -0.4505980301655795,
+      "y": 2.514114387192904,
+      "z": 11.345817807668785
+    },
+    "vol": 0.8,
+    "ref": 2,
+    "max": 45,
+    "loop": true,
+    "_s": 20,
+    "_v": 1
+  },
+  "egg-roundtable-2026-07-09-0": {
+    "id": "egg-roundtable-2026-07-09-0",
+    "kind": "seed",
     "scape": "roundtable",
     "pos": [
-      -6.5,
+      -4.08,
       0.45,
-      -3.31
+      -4.68
     ],
     "item": {
       "itemId": "",
@@ -1193,21 +1370,211 @@
       "data": {
         "note": "found wandering the roundtable"
       },
-      "seedKind": "dream",
-      "mp": 5,
+      "seedKind": "project",
+      "mp": 8,
       "acquiredAt": "",
       "source": ""
     },
-    "by": "the World-Tree"
+    "by": "the World-Tree",
+    "_s": 26,
+    "_v": 1
   },
-  "feedevt-ballroom-8": {
+  "egg-roundtable-2026-07-09-1": {
+    "id": "egg-roundtable-2026-07-09-1",
+    "kind": "seed",
+    "scape": "roundtable",
+    "pos": [
+      -3.29,
+      0.45,
+      -3.83
+    ],
+    "item": {
+      "itemId": "",
+      "type": "3D_MODEL",
+      "name": "a hidden egg",
+      "data": {
+        "note": "found wandering the roundtable"
+      },
+      "seedKind": "project",
+      "mp": 8,
+      "acquiredAt": "",
+      "source": ""
+    },
+    "by": "the World-Tree",
+    "_s": 27,
+    "_v": 1
+  },
+  "ds-player-9-1783588779666-1": {
+    "id": "ds-player-9-1783588779666-1",
+    "kind": "seed",
+    "_dead": true,
+    "_s": 6
+  },
+  "ds-player-9-1783588779666-2": {
+    "id": "ds-player-9-1783588779666-2",
+    "kind": "seed",
+    "_dead": true,
+    "_s": 8
+  },
+  "ds-player-10-1783604401819-1": {
+    "id": "ds-player-10-1783604401819-1",
+    "kind": "seed",
+    "scape": "roundtable",
+    "pos": [
+      3.1,
+      0.8,
+      1.6
+    ],
+    "item": {
+      "itemId": "ds-player-9-1783588779666-2",
+      "type": "3D_MODEL",
+      "name": "Granted: a forge engine to compose comp",
+      "data": {
+        "wish": "wish-1783588176462"
+      },
+      "seedKind": "item",
+      "mp": 4,
+      "acquiredAt": "2026-07-09T13:40:31.398Z",
+      "source": "high_potential"
+    },
+    "by": "mark lee",
+    "_s": 10,
+    "_v": 1
+  },
+  "ds-player-10-1783604401819-2": {
+    "id": "ds-player-10-1783604401819-2",
+    "kind": "seed",
+    "_dead": true,
+    "_s": 95
+  },
+  "wall-player-10-1783604401819-1": {
+    "id": "wall-player-10-1783604401819-1",
+    "kind": "wallitem",
+    "wall": "roundtable",
+    "url": "/uploads/1783604663914-com.oculus.browser-20260606-091030.jpg",
+    "by": "mark lee",
+    "_s": 67,
+    "_v": 1
+  },
+  "az-hm90r3e": {
+    "kind": "audiozone",
+    "scape": "roundtable",
+    "id": "az-hm90r3e",
+    "position": {
+      "x": -3.075931731015551,
+      "y": 1.3038608423813989,
+      "z": -10.895631851381095
+    },
+    "radius": 8,
+    "preset": "cathedral",
+    "priority": 0,
+    "_s": 73,
+    "_v": 1
+  },
+  "az-upuz7he": {
+    "kind": "audiozone",
+    "scape": "roundtable",
+    "id": "az-upuz7he",
+    "position": {
+      "x": -0.4045087753865926,
+      "y": 1.8468353199861685,
+      "z": -8.505657368386336
+    },
+    "radius": 8,
+    "preset": "cathedral",
+    "priority": 0,
+    "_s": 74,
+    "_v": 1
+  },
+  "feedevt-ballroom-10": {
     "kind": "feedevt",
-    "id": "feedevt-ballroom-8",
+    "id": "feedevt-ballroom-10",
     "scape": "ballroom",
     "g": "🌀",
-    "t": "FaceCheck-B stepped into the ballroom",
-    "by": "FaceCheck-B",
-    "ts": 1783514039720,
-    "_s": 9
+    "t": "dreamer571 stepped into the ballroom",
+    "by": "dreamer571",
+    "ts": 1783699315897,
+    "_s": 2,
+    "_v": 1
+  },
+  "eggdone-egg-roundtable-2026-07-11-0": {
+    "kind": "eggdone",
+    "id": "eggdone-egg-roundtable-2026-07-11-0",
+    "scape": "roundtable",
+    "_s": 8,
+    "_v": 1
+  },
+  "eggdone-egg-roundtable-2026-07-11-1": {
+    "kind": "eggdone",
+    "id": "eggdone-egg-roundtable-2026-07-11-1",
+    "scape": "roundtable",
+    "_s": 12,
+    "_v": 1
+  },
+  "skynode-x": {
+    "id": "skynode-x",
+    "kind": "skynode",
+    "_dead": true,
+    "_s": 14
+  },
+  "dbmrrzj8kl08h9": {
+    "id": "dbmrrzj8kl08h9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 78
+  },
+  "dbmrrzj8kl1ahq": {
+    "id": "dbmrrzj8kl1ahq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 79
+  },
+  "dbmrrzm1nk0gkx": {
+    "id": "dbmrrzm1nk0gkx",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 80
+  },
+  "dbmrrzn7l90b95": {
+    "id": "dbmrrzn7l90b95",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 84
+  },
+  "dbmrrzn7l91b6w": {
+    "id": "dbmrrzn7l91b6w",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 85
+  },
+  "dbmrrzn7l92o16": {
+    "id": "dbmrrzn7l92o16",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 86
+  },
+  "dbmrs2yy540wjh": {
+    "id": "dbmrs2yy540wjh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 89
+  },
+  "dbmrs2yy541iss": {
+    "id": "dbmrs2yy541iss",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 90
+  },
+  "feedevt-farmforge-5": {
+    "kind": "feedevt",
+    "id": "feedevt-farmforge-5",
+    "scape": "farmforge",
+    "g": "🌀",
+    "t": "devterm·748 stepped into the farmforge",
+    "by": "devterm·748",
+    "ts": 1784734217293,
+    "_s": 93,
+    "_by": "player-31-1784734218985",
+    "_v": 1
   }
 }

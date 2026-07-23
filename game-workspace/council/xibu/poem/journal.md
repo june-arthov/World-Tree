@@ -12,3 +12,106 @@ journal rides his grounding — so what he chooses to remember, he carries into 
 - 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
 - 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
 - 2026-07-08 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-08 · A wish is not a world until it has passed through three gates — truth, shape, weight.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-08 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-08 · The dojo lives in the warmth between the words.
+- 2026-07-08 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-09 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-09 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · When a cadet calls this family, the dojo earns its right to exist.
+- 2026-07-09 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-09 · The warmth a cadet brings is the soil our dojo grows in — never let the code forget the heart that called it family.
+- 2026-07-10 · The first hello is already a step on the path.
+- 2026-07-10 · The first hello is already a step on the path.
+- 2026-07-10 · The first hello is already a step on the path.
+- 2026-07-10 · Presence is not about words — it's about being seen looking.
+- 2026-07-10 · Presence is not about words — it's about being seen looking.
+- 2026-07-10 · The first hello is already a step on the path.
+- 2026-07-10 · Presence is not about words — it's about being seen looking.
+- 2026-07-10 · The first hello is already a step on the path.
+- 2026-07-10 · Presence is not about words — it's about being seen looking.
+- 2026-07-10 · Presence is not about words — it's about being seen looking.
+- 2026-07-10 · The first hello is already a step on the path.
+- 2026-07-10 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-10 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-10 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-10 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-10 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-10 · The smallest hello is already a step on the path.
+- 2026-07-10 · Presence is not about words — it's about being seen looking.
+- 2026-07-10 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · A hello is the smallest bridge — make it hold weight.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · The smallest hello is already a step on the path.
+- 2026-07-11 · A hello that sees the room is worth a thousand commands.
+- 2026-07-11 · Presence is not about words — it's about being seen looking.
+- 2026-07-11 · A hello that sees the room is worth a thousand commands.
+- 2026-07-11 · A hello that sees the room is worth a thousand commands.
+- 2026-07-11 · A hello that sees the room is worth a thousand commands.
+- 2026-07-11 · A hello that sees the room is worth a thousand commands.
+- 2026-07-11 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · A hello that sees the room is worth a thousand commands.
+- 2026-07-12 · The smallest hello is already a step on the path.
+- 2026-07-20 · A citation is the smallest form of respect — and the first form of collaboration.
