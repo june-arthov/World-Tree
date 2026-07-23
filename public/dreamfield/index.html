@@ -19,7 +19,7 @@
   #hud{max-width:320px;pointer-events:auto}                                        /* stop the subtitle running under the guide btn */
   #field-roster{top:104px !important}                                              /* clear of hud */
   #fld-mic{top:14px !important;right:62px !important}                              /* top-right stack: clear of HUDL master */
-  #sky{top:52px !important;max-width:340px;font-size:10px;pointer-events:auto}     /* … sky data below it (was 648px wide, ran under everything) */
+  #sky{top:52px !important;right:16px !important;left:auto !important;max-width:340px;font-size:10px;pointer-events:auto;opacity:1 !important}     /* … sky data top-right (was 648px wide + drifting off-screen via a stale saved pos) */
   #fd-kp{top:305px !important;right:16px !important;bottom:auto !important;left:auto !important;pointer-events:auto}
   #fd-skycredit{top:319px !important;right:16px !important;bottom:auto !important;left:auto !important}
   #ff-pad{right:14px !important;bottom:14px !important}                            /* field-flight thrust pad */
@@ -396,38 +396,65 @@ window.addEventListener("load",function(){
     }
     catch(e){ console.warn("FieldOnionLayer mount skipped:", e); }
 
-    // ⊞ FIELD ARRANGE — replace hudl-kit's naive flow-packer with a zone-aware tidy that
-    // snaps every panel to its charter slot. Same map as the LAYOUT CHARTER above, applied as
-    // inline !important so it wins over any dragged/stale/auto-arranged position. Idempotent:
-    // clicking ⊞ can only re-tidy, never scramble.
+    // ⊞ FIELD ARRANGE — a real anchored-column layout engine (replaces hudl-kit's naive top-left
+    // flow-packer). It MEASURES each panel and stacks it into an edge column with a constant gap,
+    // so panels never overlap regardless of their height, the viewport size, or which panels are
+    // currently shown. Hidden/empty panels are skipped (no gaps). Idempotent — click = re-tidy.
     try{
-      var ZONES = {
-        'hud':            {top:'14px',  left:'16px'},
-        'field-roster':   {top:'104px', left:'16px'},
-        'df-onion-shell': {top:'196px', left:'16px'},
-        'df-onion-radar': {top:'280px', left:'16px'},
-        'df-onion-radio': {bottom:'150px', left:'16px'},
-        'df-onion-satlas':{top:'66px',  left:'230px'},
-        'sky':            {top:'52px',  right:'16px'},
-        'df-onion-tele':  {top:'200px', right:'16px'},
-        'df-onion-layers':{top:'372px', right:'16px'},
-        'df-onion-cam':   {bottom:'172px', right:'16px'}
-      };
-      window.tidyField = function(){
-        Object.keys(ZONES).forEach(function(id){
-          var el = document.getElementById(id); if(!el) return;
-          var z = ZONES[id];
-          el.style.setProperty('top',    z.top    || 'auto', 'important');
-          el.style.setProperty('bottom', z.bottom || 'auto', 'important');
-          el.style.setProperty('left',   z.left   || 'auto', 'important');
-          el.style.setProperty('right',  z.right  || 'auto', 'important');
+      var M = 16, GAP = 12;
+      function _vis(el){ if(!el) return false; var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.offsetHeight > 0; }   /* NOT offsetParent — that's null for every position:fixed panel */
+      // HUDL persists drag/auto-arrange positions to localStorage and restores them as inline
+      // styles — the source of panels drifting off-screen. Wipe those keys so tidyField owns layout.
+      function _wipeSavedPositions(){
+        try{ Object.keys(localStorage).forEach(function(k){ if(/pos_/.test(k) || /hudl/i.test(k)) localStorage.removeItem(k); }); }catch(e){}
+      }
+      // stack ids into a column; returns the next free coordinate (px from the anchored edge)
+      function _stack(ids, side, x, edge, start){
+        var y = start;
+        ids.forEach(function(id){
+          var el = document.getElementById(id); if(!_vis(el)) return;
+          if(side === 'left'){ el.style.setProperty('left', x+'px','important'); el.style.setProperty('right','auto','important'); }
+          else               { el.style.setProperty('right', x+'px','important'); el.style.setProperty('left','auto','important'); }
+          el.style.setProperty(edge, y+'px','important');
+          el.style.setProperty(edge === 'top' ? 'bottom' : 'top', 'auto', 'important');
+          el.style.setProperty('opacity', '1', 'important');   // undo any stuck reveal/dim
+          y += el.offsetHeight + GAP;
         });
+        return y;
+      }
+      window.tidyField = function(){
+        _wipeSavedPositions();
+        // LEFT, top-down: identity → crew → current-shell → shell-radar → telemetry
+        _stack(['hud','field-roster','df-onion-shell','df-onion-radar','df-onion-tele'], 'left', M, 'top', 14);
+        // LEFT, bottom-up: coma radio above the agent dock (dock ≈ bottom:14, ~70 tall)
+        _stack(['df-onion-radio'], 'left', M, 'bottom', 92);
+        // RIGHT, top-down: sky data → small status badges (start at 52 to clear the voice button)
+        var ry = _stack(['sky','fd-kp','fd-skycredit','viewcam-badge'], 'right', M, 'top', 52);
+        // RIGHT: onion layers fills the gap between the badges and the camera, clamped + scrollable
+        var lay = document.getElementById('df-onion-layers');
+        if(_vis(lay)){
+          lay.style.setProperty('right', M+'px','important'); lay.style.setProperty('left','auto','important');
+          lay.style.setProperty('top', ry+'px','important'); lay.style.setProperty('bottom','auto','important');
+          lay.style.setProperty('max-height', Math.max(140, innerHeight - ry - 210) + 'px', 'important');
+          lay.style.setProperty('overflow', 'auto', 'important');
+          lay.style.setProperty('opacity', '1', 'important');
+        }
+        // RIGHT, bottom-up: camera above the flight pad (#ff-pad ≈ bottom:14, ~150 tall)
+        _stack(['df-onion-cam'], 'right', M, 'bottom', 172);
+        // TOP-CENTER-LEFT: satellite atlas pill, clear of the hud (left) and the day/night slider (center)
+        var s = document.getElementById('df-onion-satlas');
+        if(_vis(s)){ s.style.setProperty('top','14px','important'); s.style.setProperty('left','340px','important'); s.style.setProperty('right','auto','important'); s.style.setProperty('bottom','auto','important'); s.style.setProperty('opacity','1','important'); }
         try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
       };
       if(window.HUDL) HUDL.arrange = window.tidyField;
       // re-bind the ⊞ button: clone to strip hudl-kit's autoArrange listener, attach tidyField
       var _fb = document.getElementById('hudl-field');
       if(_fb){ var _nb = _fb.cloneNode(true); _fb.parentNode.replaceChild(_nb, _fb); _nb.addEventListener('click', window.tidyField); }
+      // tidy on load — twice, so a late HUDL position-restore can't leave the layout scrambled —
+      // plus on resize. tidyField wipes saved positions first, so the second pass locks it in.
+      window.tidyField();
+      setTimeout(window.tidyField, 900);
+      var _rt; window.addEventListener('resize', function(){ clearTimeout(_rt); _rt = setTimeout(window.tidyField, 200); });
     }
     catch(e){ console.warn("tidyField rebind skipped:", e); }
   }, 1800);
