@@ -33,6 +33,8 @@
 <div id="gal-btn" class="hudl-panel" data-hudl-tech="1" style="position:fixed;top:16px;right:16px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8">📚 dreams</div>
 <div id="attrib">imagery: NASA GIBS · star map: NASA/GSFC SVS, Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P · geo: ip-api (city-blurred) · proofs not tracks</div>
 <script src="/farmforge/lib/avatar.js?v=1"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
+<script src="/farmforge/lib/xela-ship.js?v=1"></script>        <!-- ⟨ 🧭 STATION ⟩ — the ship's wiring: lights · screens · eyes · boosters · collision · polywog · portal -->
+<script src="/farmforge/lib/xela-station.js?v=1"></script>     <!-- ⟨ 🧭 STATION ⟩ — the crew's HUDL control panel -->
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
 <script src="/farmforge/lib/field-roster.js?v=1"></script>     <!-- crew roster: who's here, distance, speaking, click-to-warp -->
@@ -54,6 +56,9 @@
 import * as THREE from 'three';
 window.THREE = THREE;           // expose for vanilla JS layers (onion cockpit, HUDL) loaded after this module
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -429,6 +434,40 @@ function loadSoul(m, dreamId){
   }).catch(()=>{});
 }
 let xela = null;
+// 🛳 STAGE 1 SHELL (plans/68) — the orb wears her ship at the gate: the registry's newest XELA body
+// (meshopt-optimized by the ingest lane) mounts on her orb; she circles WITH her body, and the
+// station lanes (mood lights/screens/boosters — xela-ship.js) wake on her named parts.
+function loadXelaShell(orb, ball){
+  const fitShell=(ship)=>{
+    const box=new THREE.Box3().setFromObject(ship), sz=box.getSize(new THREE.Vector3());
+    const orbR=(orb.userData&&orb.userData.rad)||2;
+    const target=Math.max(12, Math.min(40, orbR*10));                 // reads as a ship at gate distance
+    const k=target/(Math.max(sz.x,sz.y,sz.z)||1); ship.scale.setScalar(k);
+    const c=box.getCenter(new THREE.Vector3()).multiplyScalar(k); ship.position.set(-c.x,-c.y,-c.z);
+    ship.name='XELA-shell'; orb.add(ship); window.__xelaShell=ship;
+    try{   // ⟨ 🧭 STATION ⟩ wakes on her named parts (screens/eyes/boosters/seats intact in the registry body)
+      if(window.XelaShip){ window.XelaShip.mount({ root:ship, THREE:THREE });
+        if(window.XelaStation) window.XelaStation.mount({}); }
+    }catch(e){ console.warn('xela station lanes skipped:', e); }
+    note('xelaShell','aboard ✓');
+  };
+  const tryLoad=(urls)=>{
+    const url=urls.shift(); if(!url) return;
+    const loader=new GLTFLoader();
+    try{ const draco=new DRACOLoader(); draco.setDecoderPath('/vendor/three168/addons/libs/draco/'); loader.setDRACOLoader(draco); }catch(_){}
+    try{ if(MeshoptDecoder) loader.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
+    loader.load(url, g=>fitShell(g.scene), undefined, ()=>{ if(urls.length) tryLoad(urls); });
+  };
+  fetch('/api/forge/scenes?limit=100').then(r=>r.json()).then(j=>{
+    const xs=(j.scenes||[]).filter(s=>/xela/i.test(s.name||''));
+    xs.sort((a,b)=>(b.uploaded||'').localeCompare(a.uploaded||''));
+    const urls=[];
+    if(xs[0]&&xs[0].glb_url) urls.push(xs[0].glb_url);
+    if(ball.sceneId) urls.push('/scenes/'+ball.sceneId+'/scene.glb');
+    urls.push('/live/XELASHIPXxx.glb');
+    tryLoad(urls);
+  }).catch(()=>tryLoad(ball.sceneId?['/scenes/'+ball.sceneId+'/scene.glb','/live/XELASHIPXxx.glb']:['/live/XELASHIPXxx.glb']));
+}
 // the registry of LAUNCHED dreamballs — every one a door; click it and you enter its world
 fetch('/api/forge/field/balls').then(r=>r.json()).then(j=>{
   (j.balls||[]).forEach((b,i)=>{
@@ -437,7 +476,7 @@ fetch('/api/forge/field/balls').then(r=>r.json()).then(j=>{
     const hasHome = (typeof b.lat==='number' && typeof b.lon==='number');
     const m = addBall(hasHome?b.lat:90, hasHome?b.lon:0, b.altKm||173.8, col, b.name, b.sizeM);
     m.userData.sceneId = b.sceneId; m.userData.dreamId = b.dreamId||null; m.userData.orbitGate = !hasHome;
-    if(/xela/i.test(b.name||'')) xela = m;
+    if(/xela/i.test(b.name||'')){ xela = m; loadXelaShell(m, b); }   // 🛳 the orb wears her ship (Stage 1)
     if(b.dreamId) loadSoul(m, b.dreamId);
     // a soft halo so newborn worlds read as ALIVE
     const halo = new THREE.Mesh(new THREE.SphereGeometry(m.userData.rad*1.6, 16, 16),
@@ -774,6 +813,8 @@ function loop(){
   hearths.rotation.y = earth.rotation.y;               // hearths and roads ride it too
   gate.children[0].rotation.z = t*0.4;                 // the gate spins its gold
   if(xela) xela.position.copy(ll(84+5*Math.sin(t*0.07), (t*2.4)%360, MILE108));   // she circles her gate, waiting
+  if(window.__xelaShell){ try{ __xelaShell.rotation.y += 0.016*0.05; }catch(_){} }   // her body rides the orb, slow own-yaw for life
+  if(window.__xela){ try{ window.__xela.update(); }catch(_){} }   // ⟨ 🧭 STATION ⟩ — mood lights + plasma boosters, live in the field
   skyGroup.rotation.y = earth.rotation.y - GMST_RAD;   // the sky stays TRUE against the turning ground
   if (scene.background && scene.backgroundRotation) scene.backgroundRotation.y = skyGroup.rotation.y;
   { const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now();

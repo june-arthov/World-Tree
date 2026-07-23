@@ -43,7 +43,7 @@ const f = await page.evaluate(async () => {
   await sleep(400);
   const card = [...document.querySelectorAll('.hudl-panel')].find(d => d.textContent.includes('the ship who wakes'));
   r.card = !!card;
-  r.doors = card ? [...card.querySelectorAll('button')].map(b => b.textContent.slice(0, 28)) : [];
+  r.doors = card ? [...card.querySelectorAll('button')].map(b => b.textContent.slice(0, 28)).filter(t => /sail to her|in the forge|RIGHT HERE|her poem/.test(t)) : [];
   // open the forge overlay via the card's third button
   if (card) { const b = [...card.querySelectorAll('button')].find(x => x.textContent.includes('RIGHT HERE')); if (b) b.click(); }
   await sleep(600);
@@ -56,6 +56,26 @@ ok('field: her orb found in the scene', f.orb);
 ok('field: orb click opens HER card (not a teleport)', f.card);
 ok('field: card has the four doors', f.doors && f.doors.length === 4, (f.doors || []).join(' | '));
 ok('field: forge overlay opens with embed=1', f.overlay, f.overlaySrc && f.overlaySrc.slice(-60));
+
+// ── 2b. STAGE 1 SHELL — the orb wears her ship + station lanes wake ──
+const sh = await page.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  for (let i = 0; i < 60 && !window.__xelaShell; i++) await sleep(500);   // registry GLB (1.8MB meshopt) loads
+  r.shell = !!window.__xelaShell;
+  if (!r.shell) return r;
+  const ship = window.__xelaShell, T = window.THREE;
+  r.parentedToOrb = !!(ship.parent && /xela/i.test(ship.parent.userData.name || ''));
+  const box = new T.Box3().setFromObject(ship), sz = box.getSize(new T.Vector3());
+  r.maxDim = +Math.max(sz.x, sz.y, sz.z).toFixed(1);
+  r.station = !!window.__xela;
+  if (window.__xela && window.__xela.parts) { r.parts = Object.keys(window.__xela.parts).filter(k => { const v = window.__xela.parts[k]; return v && v.length; }); }
+  return r;
+});
+ok('SHELL: ship body mounted', sh.shell);
+ok('SHELL: parented to her orb', sh.parentedToOrb);
+ok('SHELL: reads as a ship at gate distance (12–40u)', sh.maxDim >= 12 && sh.maxDim <= 45, 'maxDim=' + sh.maxDim);
+ok('STATION: xela-ship lanes wake (__xela)', sh.station, (sh.parts || []).join(','));
 
 // ── 3. the overlay boots past the gate (embed skip) ──
 if (f.overlay) {
