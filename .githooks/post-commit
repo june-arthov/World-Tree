@@ -7,6 +7,11 @@
 # web-rebuild-poll.timer (systemd, every 90s) picks it up and runs
 # web/rebuild-web.sh, so a burst of commits collapses into one rebuild.
 set -euo pipefail
+# Only the PRIMARY checkout drives web rebuilds. Agent-dev job sandboxes (and any other linked
+# git worktree) share this hook via core.hooksPath; a commit inside one must NEVER flag the live
+# tree's build. `rev-parse --show-toplevel` returns the *worktree's own* root, so this bails in
+# any working tree that is not the main checkout.
+[ "$(git rev-parse --show-toplevel 2>/dev/null)" = "/root/dashboard_v3" ] || exit 0
 if git diff-tree --no-commit-id --name-only -r HEAD | grep -q '^web/'; then
   touch /root/dashboard_v3/web/.rebuild-pending
 fi
