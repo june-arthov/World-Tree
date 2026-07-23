@@ -95,7 +95,7 @@ async function check(browser, scape) {
 
 (async () => {
   console.log(`🎞  framecheck (4D) → ${BASE}  [${scapes.join(', ')}]  ${FRAMES} frames @ ${INTERVAL}ms`);
-  const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: true, args: HEADLESS_ARGS });
+  const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: true, args: HEADLESS_ARGS, protocolTimeout: 420000 });   // heavy lived-in scenes (forge room: 260+ objects incl. FBX/GLB media) make swiftshader canvas readbacks exceed the 180s default
   const results = [];
   try {
     for (const scape of scapes) {
