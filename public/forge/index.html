@@ -7536,5 +7536,36 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
   };
 })();
 </script>
+<script>
+/* Merlin panel-fix (2026-07-23): de-collide the two lib panels that overlap the built-in ones and
+   make all three draggable by their title bars. forge's own makeDraggable isn't global, so this is
+   self-contained. Positions are inline (non-important) so a drag simply overrides; placed once via a
+   flag so re-runs never fight a manual drag. */
+(function(){
+  function drag(el, handle){
+    if(!el || !handle || handle.__mdrag) return; handle.__mdrag = 1; handle.style.cursor = 'move';
+    handle.addEventListener('pointerdown', function(e){
+      if(e.target.closest('button,input,select,textarea,a')) return; e.preventDefault();
+      var r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = r.left, oy = r.top;
+      el.style.right = 'auto'; el.style.bottom = 'auto';
+      function mv(ev){ el.style.left = (ox + ev.clientX - sx) + 'px'; el.style.top = (oy + ev.clientY - sy) + 'px'; }
+      function up(){ document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); }
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    });
+  }
+  function place(el, top){ if(el && !el.__placed){ el.style.top = top + 'px'; el.__placed = 1; } }
+  function wire(){
+    var sl = document.getElementById('scene-ledger'), pv = document.getElementById('pivot-axis'), info = document.getElementById('info');
+    place(pv, 230);   // Pivot below the Forge Editor panel (was top:120, over it)
+    place(sl, 338);   // Scene Ledger below the Outliner (was top:120, over it)
+    drag(sl, document.getElementById('slu-head'));   // ▾ 📜 Scene Ledger title bar
+    drag(pv, document.getElementById('pa-head'));     // ▾ 🎯 Pivot title bar
+    if(info) drag(info, info);                        // Forge Editor panel (whole body, buttons excluded)
+  }
+  var n = 0, t = setInterval(function(){ wire(); if(++n > 30) clearInterval(t); }, 400);
+  window.addEventListener('load', wire);
+})();
+</script>
+
 </body>
 </html>
