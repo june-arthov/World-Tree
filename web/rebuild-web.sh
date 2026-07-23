@@ -19,6 +19,12 @@
 
 set -uo pipefail
 
+# systemd's oneshot service PATH is minimal and doesn't include ~/.bun/bin —
+# make PATH explicit so this runs identically from a login shell, cron, or
+# web-rebuild-poll.service.
+export PATH="/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+BUN="/root/.bun/bin/bun"
+
 ROOT="/root/dashboard_v3/web"
 PROC="web"
 PORT=5180
@@ -49,7 +55,7 @@ else
 fi
 
 log "==> [3/5] Running production build (nice -n 15)…"
-if ! nice -n 15 bun run build >/tmp/rebuild-web-build.log 2>&1; then
+if ! nice -n 15 "$BUN" run build >/tmp/rebuild-web-build.log 2>&1; then
   log "  BUILD FAILED. See /tmp/rebuild-web-build.log. Previous build/ left untouched. Nothing restarted."
   tail -40 /tmp/rebuild-web-build.log | tee -a "$LOG_DIR/web-rebuild.log"
   exit 1
