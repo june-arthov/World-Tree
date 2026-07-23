@@ -55,6 +55,20 @@ module.exports = [
     },
   },
 
+  // test/**/*.mjs — ESM unit tests (e.g. tsl-preview, scene-manifest).
+  {
+    files: ['test/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+    rules: {
+      ...hardErrors,
+      'no-undef': 'error',
+    },
+  },
+
   // public/** — browser, sprawling cross-module globals. Hard errors only;
   // no-undef OFF (cross-file window globals would flood). node --check still
   // gates syntax in the pre-commit hook.

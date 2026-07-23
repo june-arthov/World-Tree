@@ -150,17 +150,70 @@
     },
     "shaderGraph": {
       "type": "object",
+      "required": ["name", "nodes", "connections"],
       "properties": {
         "name": { "type": "string" },
         "nodes": {
           "type": "array",
-          "items": { "type": "object" }
+          "items": { "$ref": "#/definitions/shaderNode" }
         },
         "connections": {
           "type": "array",
-          "items": { "type": "object" }
+          "items": { "$ref": "#/definitions/shaderConnection" }
         }
       }
+    },
+    "shaderNode": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "RGB", "VALUE", "MATH", "MIX_RGB", "MIX", "MIX_SHADER",
+            "TEX_IMAGE", "TEX_NOISE", "TEX_MUSGRAVE", "TEX_VORONOI", "TEX_WAVE", "TEX_GRADIENT",
+            "BSDF_PRINCIPLED", "BSDF_DIFFUSE", "BSDF_GLOSSY", "EMISSION", "OUTPUT_MATERIAL",
+            "VALTORGB", "MAPPING", "TEX_COORD", "UVMAP", "NEW_GEOMETRY", "ATTRIBUTE", "VERTEX_COLOR",
+            "NORMAL_MAP", "BUMP"
+          ]
+        },
+        "location": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              { "type": "number" },
+              { "type": "boolean" },
+              { "$ref": "#/definitions/vec3" }
+            ]
+          }
+        },
+        "color": { "$ref": "#/definitions/color3" },
+        "value": { "type": "number" },
+        "operation": { "type": "string" },
+        "blend_type": { "type": "string" },
+        "image": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "shaderConnection": {
+      "type": "object",
+      "required": ["from_node", "from_socket", "to_node", "to_socket"],
+      "properties": {
+        "from_node": { "type": "string" },
+        "from_socket": { "type": "string" },
+        "to_node": { "type": "string" },
+        "to_socket": { "type": "string" },
+        "from": { "type": "string" },
+        "to": { "type": "string" }
+      },
+      "additionalProperties": false
     },
     "color3": {
       "type": "array",

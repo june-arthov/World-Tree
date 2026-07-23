@@ -75,6 +75,9 @@
   #outliner .row .eye:hover{opacity:1}
   #outliner .row .eye.off{opacity:.9;color:#f85149}
   #outliner .empty{color:#484f58;padding:8px 4px;font-style:italic}
+  #out-search{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;padding:4px 6px;font:11px system-ui;margin-bottom:6px}
+  #out-search:focus{outline:none;border-color:#f5792a}
+  #outliner .tag{font-size:8.5px;color:#5a6a7a;margin-left:6px;letter-spacing:.4px;text-transform:uppercase}
 
   /* Properties editor (right, BELOW the outliner — Blender's tabbed properties) */
   #npanel{position:fixed;right:12px;top:calc(44px + 30vh + 10px);bottom:70px;width:236px;z-index:10;background:rgba(13,17,23,.88);border:1px solid #21262d;border-radius:10px;backdrop-filter:blur(8px);display:flex;overflow:hidden;padding-top:24px}
@@ -294,6 +297,13 @@
   #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);z-index:20;background:rgba(13,17,23,.92);border:1px solid #f5792a;color:#e6edf3;padding:8px 16px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none}
   #toast.show{opacity:1}
 </style>
+<link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=2">
+<style>
+  /* Forge HUDL placement — keep master/field/reveal clear of the 36px menubar */
+  #hudl-master{ position:fixed; top:44px; left:260px; right:auto; z-index:100001; }
+  #hudl-field { position:fixed; top:44px; left:304px; right:auto; z-index:100001; }
+  #hudl-reveal{ position:fixed; top:80px; z-index:100001; }
+</style>
 </head>
 <body>
 
@@ -435,6 +445,13 @@
       <div class="drxr-menu-row" onclick="drxrMenuClose();if(confirm('Leave the editor and go to the Gallery? Your scene is auto-saved.'))location.href='/blenderz/gallery/'" title="Leave the editor — scene is auto-saved">✕ Close</div>
     </div>
   </div>
+  <div class="drxr-menu" data-menu="scenes">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">📂 Scenes ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();forgeOpenScenes()" title="Open a published scene in the editor">🗂 Load published scene…</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/blenderz/gallery/'" title="Browse the gallery in a new tab">🖼 Open gallery</div>
+    </div>
+  </div>
   <div class="drxr-menu" data-menu="edit">
     <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">Edit ▾</div>
     <div class="drxr-menu-dropdown">
@@ -501,7 +518,7 @@
 })();
 </script>
 
-<div id="info">
+<div id="info" class="hudl-panel forge-tech">
   <h2 id="info-name">Forge Editor</h2>
   <div class="stat"><span>Objects</span><span class="val" id="info-objs">0</span></div>
   <div class="stat"><span>Meshes</span><span class="val" id="info-meshes">0</span></div>
@@ -512,12 +529,13 @@
   <div class="stat"><span>Draws</span><span class="val" id="info-draws">—</span></div>
 </div>
 
-<div id="outliner">
+<div id="outliner" class="hudl-panel forge-tech">
   <div class="oh" id="out-grab">⛁ Outliner<span class="oh-btn" onclick="panelWish('outliner')" title="raise a wish">✦</span></div>
+  <input id="out-search" placeholder="filter objects…" title="Filter by name or type">
   <div class="rows" id="outliner-rows"><div class="empty">empty scene — Shift+A to add</div></div>
 </div>
 
-<div id="npanel">
+<div id="npanel" class="hudl-panel forge-tech">
   <div class="np-bar" id="npanel-bar">
     <span class="np-title">⚙ Properties</span>
     <span class="np-tools">
@@ -594,7 +612,9 @@
           <label class="chk"><input id="np-double" type="checkbox"> 2-sided</label>
           <label class="chk"><input id="np-flat" type="checkbox"> flat</label>
           <label class="chk"><input id="np-wire" type="checkbox"> wire</label>
+          <button id="np-smooth" title="Smooth normals by angle" style="margin-left:auto;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:9px;padding:3px 8px;cursor:pointer">🧈 smooth</button>
         </div>
+        <div class="sld"><label>Smooth°</label><input id="np-smooth-angle" type="range" min="0" max="180" step="1" value="60"><span id="np-smooth-angle-v" class="sv">60°</span></div>
         <div class="sec">🖌 Vertex paint</div>
         <div class="mrow"><label class="chk"><input id="vp-on" type="checkbox"> paint mode</label>
           <input id="vp-color" type="color" value="#ff3355" title="brush colour" style="width:34px;height:22px;border:1px solid #30363d;border-radius:5px;background:#0d1117;cursor:pointer"></div>
@@ -774,7 +794,7 @@
 
 <div id="wish-btn" title="Add to wishlist" onclick="wish()">★</div>
 
-<div id="toolbar">
+<div id="toolbar" class="hudl-panel forge-tech">
   <button id="btn-translate" class="active" title="Grab / Move (G)" onclick="setMode('translate')">↔</button>
   <button id="btn-rotate" title="Rotate (R)" onclick="setMode('rotate')">↻</button>
   <button id="btn-scale" title="Scale (S)" onclick="setMode('scale')">⤡</button>
@@ -786,8 +806,9 @@
   <button id="btn-ear" title="the Ear — audio mixer + sound tools" onclick="forgeToggleEar()">👂</button>
   <button id="btn-voice" title="🎙 multiplayer voice" onclick="forgeVoiceToggle(this)">🎙</button>
   <div class="sep"></div>
-  <button title="Undo (Ctrl+Z)" onclick="undo()">↶</button>
-  <button title="Redo (Ctrl+Shift+Z)" onclick="redo()">↷</button>
+  <button id="btn-undo" title="Undo (Ctrl+Z)" onclick="undo()">↶</button>
+  <button id="btn-redo" title="Redo (Ctrl+Shift+Z)" onclick="redo()">↷</button>
+  <span id="undo-count" style="font-size:9px;color:#6e7681;align-self:center;min-width:24px;text-align:center"></span>
   <div class="sep"></div>
   <button title="Duplicate (Shift+D)" onclick="duplicateSel()">⧉</button>
   <button title="Delete (X)" onclick="deleteSel()">🗑</button>
@@ -796,19 +817,19 @@
   <button title="🌀 Auto-arrange the UI — settles overlapping panels apart" onclick="forgeAutoArrange()">🌀</button>
 </div>
 
-<div id="modehud"><span id="mh-mode">Object Mode</span> · <b id="mh-tool">Grab</b><span class="axis" id="mh-axis"></span></div>
+<div id="modehud" class="hudl-panel forge-tech"><span id="mh-mode">Object Mode</span> · <b id="mh-tool">Grab</b><span class="axis" id="mh-axis"></span></div>
 
-<div id="mproster" title="who's building here">🔨 <span id="mp-count">solo</span></div>
+<div id="mproster" class="hudl-panel forge-tech" title="who's building here">🔨 <span id="mp-count">solo</span></div>
 <div id="mplabels"></div>
 <div id="percybubble"></div>
 <input id="pcy-bodyfile" type="file" accept=".glb,.gltf,.fbx,.obj,.usdz" style="display:none">
 
-<div id="invpanel">
+<div id="invpanel" class="hudl-panel forge-dream">
   <div class="inv-head" id="inv-grab">📦 Dreamball Catalogue <span><span class="inv-x" onclick="panelWish('inventory')" title="raise a wish">✦</span> <span class="inv-x" onclick="toggleInventory()">✕</span></span></div>
   <div class="inv-rows" id="inv-rows"><div class="inv-empty">…</div></div>
 </div>
 
-<div id="assetpanel">
+<div id="assetpanel" class="hudl-panel forge-dream">
   <div class="ab-head">📁 Content Browser <span class="ab-x" onclick="toggleAssets()">✕</span></div>
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-grid" id="ab-grid"><div class="ab-empty">loading…</div></div>
@@ -833,7 +854,7 @@
   <button id="vrbtn" title="step inside the scene (WebXR)">🥽 Enter VR</button>
 </div>
 
-<div id="copilot">
+<div id="copilot" class="hudl-panel forge-dream">
   <div class="cop-head" id="cop-grab"><span>🧞 <span id="cop-who">Forge Copilot</span></span><span><span class="cop-editbtn" onclick="copilotWish()" title="raise a wish">✦</span> <span class="cop-editbtn" onclick="copilotEdit()" title="edit the copilot's harness">✎</span> <span class="cop-x" onclick="toggleCopilot()">✕</span></span></div>
   <div class="cop-edit-panel" id="cop-editpanel">
     <div class="ce-tier">① SOUL — persona</div>
@@ -881,7 +902,7 @@
   <div class="cop-in"><input id="cop-input" placeholder="ask me to build…" autocomplete="off"><button id="cop-send" onclick="copilotSend()">▸</button></div>
 </div>
 
-<div id="percypanel">
+<div id="percypanel" class="hudl-panel forge-dream">
   <div class="pcy-head" id="pcy-grab"><span>🐝 Percy — your eye in the scene</span><span><span class="pcy-x" onclick="panelWish('percy')" title="raise a wish">✦</span> <span class="pcy-x" onclick="percyPanel(false)">✕</span></span></div>
   <div class="pcy-body">
     <button class="pcy-btn" onclick="percyCapture()">📸 Capture the view (to review)</button>
@@ -904,7 +925,7 @@
   </div>
 </div>
 
-<div id="charforge">
+<div id="charforge" class="hudl-panel forge-dream">
   <div class="cf-head" id="cf-grab"><span>🎭 Character Forge</span><span class="cf-x" onclick="openCharForge(false)">✕</span></div>
   <div class="cf-body">
     <div class="cf-lbl">load a character package</div>
@@ -970,8 +991,10 @@
 <script src="/farmforge/lib/forge-autoux.js?v=3"></script>
 <script src="/farmforge/lib/gyro-look.js?v=5"></script>
 <script src="/farmforge/lib/outliner-x.js?v=2"></script>
-<script src="/farmforge/lib/pivot-axis.js?v=1"></script>
-<script src="/farmforge/lib/scene-ledger-ui.js?v=1"></script>
+<script src="/farmforge/lib/pivot-axis.js?v=2"></script>
+<script src="/farmforge/lib/scene-ledger-ui.js?v=2"></script>
+<script src="/farmforge/lib/xela-ship.js?v=1"></script>   <!-- ⟨ 🧭 STATION ⟩ — the ship's wiring: lights · screens · eyes · boosters · collision · polywog · portal -->
+<script src="/farmforge/lib/xela-station.js?v=1"></script> <!-- ⟨ 🧭 STATION ⟩ — the crew's HUDL control panel -->
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/audiobus.js?v=2"></script>
 <script src="/farmforge/lib/composer.js?v=1"></script>
@@ -1053,6 +1076,9 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as __snGraphModel from '/forge/lib/shader-graph/graph-model.js';
+window.__snGraphModel = __snGraphModel;
+window.THREE = THREE;   // expose for vanilla-JS ship/station modules (xela-ship.js, onion layers)
 
 // wait at the gate — the intro page opens it on ▶ (user gesture) or auto-skips for returning users
 if (window.__gate) await window.__gate;
@@ -1638,9 +1664,14 @@ function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg
 
 // ─── Undo / redo (command stack) ──────────
 const undoStack = [], redoStack = [];
-function pushCmd(cmd){ undoStack.push(cmd); if (undoStack.length>120) undoStack.shift(); redoStack.length=0; }
-window.undo = function(){ const c=undoStack.pop(); if(!c){ toast('nothing to undo'); return; } c.undo(); redoStack.push(c); toast('↶ undo'); };
-window.redo = function(){ const c=redoStack.pop(); if(!c){ toast('nothing to redo'); return; } c.redo(); undoStack.push(c); toast('↷ redo'); };
+function updateUndoUI(){ const u=document.getElementById('btn-undo'), r=document.getElementById('btn-redo'), c=document.getElementById('undo-count');
+  if(u){ u.disabled = !undoStack.length; u.style.opacity = undoStack.length ? '1' : '.4'; }
+  if(r){ r.disabled = !redoStack.length; r.style.opacity = redoStack.length ? '1' : '.4'; }
+  if(c){ c.textContent = undoStack.length ? (undoStack.length + (redoStack.length ? '/'+redoStack.length : '')) : ''; } }
+function pushCmd(cmd, label){ if(label) cmd.label = label; undoStack.push(cmd); if (undoStack.length>120) undoStack.shift(); redoStack.length=0; updateUndoUI(); }
+window.__forgePushCmd = pushCmd;
+window.undo = function(){ const c=undoStack.pop(); if(!c){ toast('nothing to undo'); return; } c.undo(); redoStack.push(c); toast('↶ undo'); updateUndoUI(); };
+window.redo = function(){ const c=redoStack.pop(); if(!c){ toast('nothing to redo'); return; } c.redo(); undoStack.push(c); toast('↷ redo'); updateUndoUI(); };
 function snapObj(o){ return { p:o.position.clone(), q:o.quaternion.clone(), s:o.scale.clone() }; }
 function applySnap(o,s){ o.position.copy(s.p); o.quaternion.copy(s.q); o.scale.copy(s.s); if(selected===o) syncPanel(o); }
 // structural add/remove used by both the ops and their undo commands (never disposes — the object
@@ -1756,9 +1787,10 @@ function addMirror(){
   rig.traverse((o) => o.layers.set(MIRROR_LAYER)); rig.layers.set(MIRROR_LAYER);
   scene.add(rig);
   // face source: live cam beats still face; refreshed cheaply per render
+  const _isFaceUrl = (u) => typeof u === 'string' && u.length > 0 && /^(https?:|data:|\/)/i.test(u);
   let faceMode = '';
   function syncFace(){
-    const vid = window.__avatarCamVideo, still = (window.__avatar && __avatar.face) || '';
+    const vid = window.__avatarCamVideo, still = _isFaceUrl(window.__avatar && window.__avatar.face) ? window.__avatar.face : '';
     if (vid && faceMode !== '@cam'){ faceMode = '@cam'; facePl.material.map = new THREE.VideoTexture(vid); facePl.material.needsUpdate = true; facePl.visible = true; }
     else if (!vid && still && faceMode !== still){ faceMode = still; new THREE.TextureLoader().load(still, (t) => { t.colorSpace = THREE.SRGBColorSpace; facePl.material.map = t; facePl.material.needsUpdate = true; facePl.visible = true; }); }
     else if (!vid && !still && faceMode){ faceMode = ''; facePl.visible = false; }
@@ -1949,6 +1981,114 @@ function ensurePhysical(obj){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.m
   const up=m=>{ if(m.isMeshPhysicalMaterial)return m; const p=new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(p, m); p.needsUpdate=true; return p; };
   c.material = Array.isArray(c.material)?c.material.map(up):up(c.material); } }); }
 function eachPhysical(obj, fn){ ensurePhysical(obj); eachMaterial(obj, m=>{ if(m.isMeshPhysicalMaterial) fn(m); }); }
+
+// Smooth vertex normals with an angle threshold (Cinema 4D Phong / Blender Auto Smooth style).
+// Duplicates vertices along hard edges so sharp corners keep their definition.
+function smoothGeometry(geometry, angleDeg){
+  if(!geometry || !geometry.attributes.position) return false;
+  if(geometry.morphAttributes && Object.keys(geometry.morphAttributes).length){
+    geometry.computeVertexNormals();
+    return true;
+  }
+  const pos = geometry.attributes.position;
+  const idxAttr = geometry.index;
+  const V = pos.count;
+  if(!V) return false;
+  let indices, F;
+  if(idxAttr){ indices = idxAttr.array; F = indices.length / 3; }
+  else {
+    F = Math.floor(V / 3);
+    indices = new Uint32Array(F * 3);
+    for(let i=0;i<indices.length;i++) indices[i] = i;
+  }
+  if(F <= 0) return false;
+
+  const threshold = Math.cos(THREE.MathUtils.degToRad(angleDeg));
+  const faceNormals = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+  for(let f=0; f<F; f++){
+    const i0=indices[f*3], i1=indices[f*3+1], i2=indices[f*3+2];
+    a.fromBufferAttribute(pos, i0); b.fromBufferAttribute(pos, i1); c.fromBufferAttribute(pos, i2);
+    cb.subVectors(c, b); ab.subVectors(a, b);
+    const n = new THREE.Vector3().crossVectors(cb, ab);
+    if(n.lengthSq() < 1e-20){ n.set(0, 0, 1); } else { n.normalize(); }
+    faceNormals.push(n);
+  }
+
+  const vfaces = new Array(V);
+  for(let v=0; v<V; v++) vfaces[v] = [];
+  for(let f=0; f<F; f++){ vfaces[indices[f*3]].push(f); vfaces[indices[f*3+1]].push(f); vfaces[indices[f*3+2]].push(f); }
+
+  const clusters = new Array(V);
+  for(let v=0; v<V; v++){
+    const list = [];
+    for(const f of vfaces[v]){
+      const fn = faceNormals[f];
+      let hit = null;
+      for(const cl of list){ if(fn.dot(cl.refN) >= threshold){ hit = cl; break; } }
+      if(hit){ hit.faces.push(f); hit.sum.add(fn); }
+      else { list.push({ refN: fn, sum: fn.clone(), faces: [f] }); }
+    }
+    for(const cl of list){ if(cl.sum.lengthSq() < 1e-20) cl.sum.copy(cl.refN); cl.sum.normalize(); }
+    clusters[v] = list;
+  }
+
+  const outMap = new Array(V);
+  for(let v=0; v<V; v++) outMap[v] = new Array(clusters[v].length).fill(-1);
+  const newIdx = [];
+  let outCount = 0;
+  const cornerIndex = (v, f) => {
+    const list = clusters[v];
+    for(let ci=0; ci<list.length; ci++){
+      if(list[ci].faces.indexOf(f) >= 0){
+        if(outMap[v][ci] < 0) outMap[v][ci] = outCount++;
+        return outMap[v][ci];
+      }
+    }
+    return -1;
+  };
+  for(let f=0; f<F; f++){
+    const i0=indices[f*3], i1=indices[f*3+1], i2=indices[f*3+2];
+    newIdx.push(cornerIndex(i0,f), cornerIndex(i1,f), cornerIndex(i2,f));
+  }
+
+  const newPos = new Float32Array(outCount * 3);
+  const newNorm = new Float32Array(outCount * 3);
+  for(let v=0; v<V; v++){
+    for(let ci=0; ci<clusters[v].length; ci++){
+      const oi = outMap[v][ci];
+      if(oi < 0) continue;
+      newPos[oi*3] = pos.getX(v); newPos[oi*3+1] = pos.getY(v); newPos[oi*3+2] = pos.getZ(v);
+      const n = clusters[v][ci].sum;
+      newNorm[oi*3] = n.x; newNorm[oi*3+1] = n.y; newNorm[oi*3+2] = n.z;
+    }
+  }
+
+  geometry.setIndex(newIdx);
+  geometry.setAttribute('position', new THREE.BufferAttribute(newPos, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(newNorm, 3));
+
+  for(const name of Object.keys(geometry.attributes)){
+    if(name === 'position' || name === 'normal') continue;
+    const attr = geometry.attributes[name];
+    const C = attr.itemSize;
+    const out = new attr.array.constructor(outCount * C);
+    for(let v=0; v<V; v++){
+      for(let ci=0; ci<clusters[v].length; ci++){
+        const oi = outMap[v][ci];
+        if(oi < 0) continue;
+        for(let k=0; k<C; k++) out[oi*C + k] = attr.getComponent(v, k);
+      }
+    }
+    geometry.setAttribute(name, new THREE.BufferAttribute(out, C, attr.normalized));
+  }
+
+  geometry.attributes.normal.needsUpdate = true;
+  if(geometry.index) geometry.index.needsUpdate = true;
+  return true;
+}
+
 function bindPanel(){
   const on=(id,fn)=>document.getElementById(id).addEventListener('input',e=>{ if(!selected)return; fn(parseFloat(e.target.value)||0); try{MP.live(selected);}catch(_){} });
   on('np-px',v=>selected.position.x=v); on('np-py',v=>selected.position.y=v); on('np-pz',v=>selected.position.z=v);
@@ -1994,6 +2134,21 @@ function bindPanel(){
   g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
   g('np-flat').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
   g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
+  g('np-smooth-angle').addEventListener('input',e=>{ g('np-smooth-angle-v').textContent = e.target.value + '°'; });
+  g('np-smooth').addEventListener('click',()=>{
+    if(!selected){ toast('select an object first'); return; }
+    const angle = parseFloat(g('np-smooth-angle').value) || 60;
+    let n=0;
+    selected.traverse(c=>{
+      if(c.isMesh && c.geometry){
+        if(smoothGeometry(c.geometry, angle)){ c.geometry.computeBoundingSphere(); c.geometry.computeBoundingBox(); n++; }
+      }
+    });
+    eachMaterial(selected,m=>{ m.flatShading=false; m.needsUpdate=true; });
+    syncMatPanel(selected);
+    mlive();
+    toast(n ? `🧈 smoothed normals (${angle}°) on ${n} mesh${n>1?'es':''}` : 'no mesh geometry found');
+  });
   // ── Full Principled BSDF params (Phase A) ──
   g('np-ior').addEventListener('input',e=>{ const v=+e.target.value; showv('np-ior-v',v); eachMaterial(selected,m=>{ if('ior'in m)m.ior=v; }); mlive(); });
   g('np-norm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-norm-v',v); eachMaterial(selected,m=>{ if(m.normalScale)m.normalScale.set(v,v); }); mlive(); });
@@ -2019,11 +2174,36 @@ function bindPanel(){
 
 // ─── Outliner (Blender-style: type icons · double-click rename · 👁 visibility) ──
 const TYPE_ICO = { cube:'🧊', sphere:'🔵', cylinder:'🥫', cone:'🔺', plane:'▭', torus:'🍩', light:'💡' };
-function icoFor(o){ if(o.userData.portal)return'🚪'; if(o.userData.keyRelic)return'🗝'; if(o.userData.audio&&o.userData.audio.message)return'🎙'; if(o.userData.mediaKind==='audio')return'🔊'; if(o.userData.mediaKind==='video')return'🎬'; if(o.isLight)return'💡'; if(o.userData.imported)return'📦'; return TYPE_ICO[o.userData.kind]||'◈'; }
+// Unified type taxonomy — one place that knows what every scene-graph citizen IS.
+function kindFor(o){
+  const u = o.userData || {};
+  if(u.portal) return { icon:'🚪', label:'portal' };
+  if(u.keyRelic) return { icon:'🗝', label:'key relic' };
+  if(u.audio && u.audio.message) return { icon:'🎙', label:'voice note' };
+  if(u.mediaKind === 'audio') return { icon:'🔊', label:'audio' };
+  if(u.mediaKind === 'video') return { icon:'🎬', label:'video' };
+  if(u.mediaKind === 'splat' || u.splatCount || u.genesis) return { icon:'☁️', label:'splat' };
+  if(u.kind === 'mirror') return { icon:'🪞', label:'mirror' };
+  if(u.kind === 'collection') return { icon:'📁', label:'collection' };
+  if(u._shaderGraph) return { icon:'✨', label:'effect' };
+  if(u.bot || u.npc) return { icon:'🤖', label:'bot' };
+  if(u.avatar || u.isAvatar) return { icon:'🧍', label:'avatar' };
+  if(u.station) return { icon:'🛰', label:'station' };
+  if(u.mediaKind === 'model' || u.imported) return { icon:'📦', label:'model' };
+  if(o.isLight) return { icon:'💡', label:'light' };
+  if(o.isCamera) return { icon:'🎥', label:'camera' };
+  if(o.isBone) return { icon:'🦴', label:'bone' };
+  if(o.isGroup || (o.children && o.children.length)) return { icon:'📁', label:'group' };
+  return { icon: TYPE_ICO[u.kind] || '◈', label: u.kind || 'object' };
+}
+function icoFor(o){ return kindFor(o).icon; }
 function startRename(o,nmSpan){
   const inp=document.createElement('input'); inp.value=o.name||''; inp.maxLength=48;
   nmSpan.textContent=''; nmSpan.appendChild(inp); inp.focus(); inp.select();
-  const commit=()=>{ const v=inp.value.trim(); if(v&&v!==o.name){ o.name=v; try{MP.update(o);}catch(_){} } rebuildOutliner(); if(selected===o)syncPanel(o); };
+  const commit=()=>{ const v=inp.value.trim(); if(v&&v!==o.name){ const old=o.name; o.name=v; try{MP.update(o);}catch(_){}
+    pushCmd({ label:'rename', undo:()=>{ o.name=old; try{MP.update(o);}catch(_){} rebuildOutliner(); if(selected===o)syncPanel(o); },
+      redo:()=>{ o.name=v; try{MP.update(o);}catch(_){} rebuildOutliner(); if(selected===o)syncPanel(o); } }); }
+    rebuildOutliner(); if(selected===o)syncPanel(o); };
   inp.addEventListener('keydown',e=>{ if(e.key==='Enter')commit(); if(e.key==='Escape')rebuildOutliner(); e.stopPropagation(); });
   inp.addEventListener('blur',commit);
 }
@@ -2104,26 +2284,37 @@ function rebuildOutliner(){
   }
   const kids = editRoot.children;
   if (!kids.length){ if(!window.__percy && !ears.length) box.innerHTML='<div class="empty">empty scene — Shift+A to add</div>'; markOutliner(); return; }
+  const q = (document.getElementById('out-search') && document.getElementById('out-search').value || '').toLowerCase();
+  function matches(o, q){
+    if(!q) return true;
+    if((o.name||'').toLowerCase().indexOf(q) >= 0) return true;
+    const k = kindFor(o); if(k.label.toLowerCase().indexOf(q) >= 0) return true;
+    const cs = outlinerChildren(o);
+    for(let i=0;i<cs.length;i++) if(matches(cs[i], q)) return true;
+    return false;
+  }
   let rowBudget = 3000;   // guard against a pathological deep model exploding the DOM
   const addRow=(o, depth)=>{
     if(rowBudget-- <= 0) return;
-    const subs = outlinerChildren(o);
+    const subs = q ? outlinerChildren(o).filter(c=>matches(c,q)) : outlinerChildren(o);
     const row=document.createElement('div'); row.className='row'+(depth?' child':''); row.dataset.uid=o.uuid; row.style.paddingLeft=(6+depth*13)+'px';
     const car=document.createElement('span'); car.className='caret';
     if(subs.length){ const open=__outExp.has(o.uuid); car.textContent=open?'▾':'▸'; car.title=open?'collapse':'expand children';
       car.addEventListener('click',e=>{ e.stopPropagation(); if(__outExp.has(o.uuid))__outExp.delete(o.uuid); else __outExp.add(o.uuid); rebuildOutliner(); }); }
     const ico=document.createElement('span'); ico.className='ico'; ico.textContent= depth===0 ? icoFor(o) : nodeIco(o);
     const nm=document.createElement('span'); nm.className='nm'; nm.textContent=o.name||nodeIco(o)+' node'; nm.title='click to select · double-click to rename';
+    const tag=document.createElement('span'); tag.className='tag'; tag.textContent=kindFor(o).label;
     const eye=document.createElement('span'); eye.className='eye'+(o.visible?'':' off'); eye.textContent=o.visible?'👁':'🚫';
     eye.title='show/hide (your view only)';
-    eye.addEventListener('click',e=>{ e.stopPropagation(); o.visible=!o.visible; rebuildOutliner(); });
+    eye.addEventListener('click',e=>{ e.stopPropagation(); const old=o.visible; o.visible=!o.visible; rebuildOutliner();
+      pushCmd({ label:'visibility', undo:()=>{ o.visible=old; rebuildOutliner(); }, redo:()=>{ o.visible=!old; rebuildOutliner(); } }); });
     row.addEventListener('click',()=>select(o));
     nm.addEventListener('dblclick',e=>{ e.stopPropagation(); startRename(o,nm); });
-    row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(eye);
+    row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(tag); row.appendChild(eye);
     box.appendChild(row);
     if(subs.length && __outExp.has(o.uuid)) subs.forEach(c=>addRow(c, depth+1));
   };
-  kids.forEach(o=>addRow(o,0));
+  (q ? kids.filter(o=>matches(o,q)) : kids).forEach(o=>addRow(o,0));
   markOutliner();
 }
 function markOutliner(){
@@ -2131,6 +2322,8 @@ function markOutliner(){
     r.classList.toggle('sel', !!selected && r.dataset.uid===selected.uuid);
   });
 }
+// outliner search — re-filter on every keystroke
+(function(){ const s=document.getElementById('out-search'); if(s) s.addEventListener('input', rebuildOutliner); })();
 
 // ─── Delete / Duplicate ───────────────────
 // no dispose on delete — the object lives on in the undo stack so it can come back
@@ -2834,17 +3027,64 @@ window.npanelMax = function(){ const el=document.getElementById('npanel'); el.cl
 // DOM-heavy (text-input / <img> / file-picker) → the flat dom-overlay layer in passthrough only,
 // ABSENT in immersive-vr. This flag is data-only today (surfaced in the Composer); it's what the VR
 // renderer (CU3, headset-gated) will read to know which panels to project into the world.
-const FORGE_PANELS = [
-  { id:'outliner',   label:'⛁ Outliner',  surfaces:['dom','world'] },
-  { id:'npanel',     label:'🧊 Properties', surfaces:['dom','world'] },
-  { id:'copilot',    label:'🧞 Copilot',   surfaces:['dom','overlay'] },   // chat text-input → overlay
-  { id:'invpanel',   label:'📦 Catalogue', surfaces:['dom','world'] },
-  { id:'percypanel', label:'🐝 Percy',     surfaces:['dom','overlay'] },   // holds an <img> → overlay
+// ── FORGE_UI: every tab, panel, HUD, menubar and modal in the workshop, classified ──
+//  category: system | scene | edit | create | ai | collab | view | xr
+//  type:     menubar | panel | tabbar | hud | modal
+//  managed:  true  → appears in the Panel Composer and participates in save/restore/arrange
+//  toggle:   'show' → visibility is toggled via the .show CSS class (see setPanelVisible)
+const FORGE_UI = [
+  // system
+  { id:'drxr-menubar',   label:'⚒️ Forge menubar', category:'system', type:'menubar', surfaces:['dom'], default:true },
+  { id:'menu-file',      label:'File',             category:'system', type:'menubar', surfaces:['dom'], default:true, parent:'drxr-menubar' },
+  { id:'menu-edit',      label:'Edit',             category:'system', type:'menubar', surfaces:['dom'], default:true, parent:'drxr-menubar' },
+  { id:'menu-view',      label:'View',             category:'system', type:'menubar', surfaces:['dom'], default:true, parent:'drxr-menubar' },
+  { id:'menu-tree',      label:'Tree',             category:'system', type:'menubar', surfaces:['dom'], default:true, parent:'drxr-menubar' },
+  { id:'menu-collab',    label:'Collab',           category:'system', type:'menubar', surfaces:['dom'], default:true, parent:'drxr-menubar' },
+  { id:'menu-scenes',    label:'Scenes',           category:'system', type:'menubar', surfaces:['dom'], default:true, parent:'drxr-menubar' },
+  { id:'scenes-modal',   label:'📂 Load scene',    category:'scene',  type:'modal',   surfaces:['dom'], default:false },
+  { id:'forge-composer', label:'🪟 Panel Composer',category:'system', type:'panel',   surfaces:['dom'], default:false },
+  { id:'wish-btn',       label:'★ Wishlist',       category:'system', type:'hud',     surfaces:['dom'], default:true },
+  { id:'loading',        label:'Loading gate',     category:'system', type:'modal',   surfaces:['dom'], default:true, transient:true },
+  { id:'toast',          label:'Toast',            category:'system', type:'hud',     surfaces:['dom'], default:false, transient:true },
+  // scene
+  { id:'outliner',       label:'⛁ Outliner',       category:'scene',  type:'panel',   surfaces:['dom','world'], default:true, managed:true },
+  { id:'scene-ledger',   label:'📜 Scene Ledger',  category:'scene',  type:'panel',   surfaces:['dom'],         default:false, managed:true, dynamic:true },
+  // edit
+  { id:'npanel',         label:'🧊 Properties',    category:'edit',   type:'panel',   surfaces:['dom','world'], default:true, managed:true },
+  { id:'npanel-tabs',    label:'Properties tabs',  category:'edit',   type:'tabbar',  surfaces:['dom'],         default:true, parent:'npanel', tabs:['object','material','world','audio','camfx','video','door'] },
+  { id:'ear-panel',      label:'👂 The Ear',       category:'edit',   type:'panel',   surfaces:['dom','world'], default:false, managed:true, dynamic:true },
+  { id:'pivot-axis',     label:'🎯 Pivot',         category:'edit',   type:'panel',   surfaces:['dom'],         default:false, managed:true, dynamic:true },
+  { id:'matpick',        label:'🖼 Texture picker', category:'edit',   type:'modal',   surfaces:['dom'],         default:false },
+  // create
+  { id:'invpanel',       label:'📦 Catalogue',     category:'create', type:'panel',   surfaces:['dom','world'], default:false, managed:true, toggle:'show' },
+  { id:'assetpanel',     label:'📁 Asset Browser', category:'create', type:'panel',   surfaces:['dom','world'], default:false, managed:true, toggle:'show' },
+  { id:'assetpanel-tabs',label:'Asset categories', category:'create', type:'tabbar',  surfaces:['dom'],         default:false, parent:'assetpanel', tabs:['all','3d','splat','image','audio','video','sky'] },
+  { id:'addmenu',        label:'➕ Add',            category:'create', type:'modal',   surfaces:['dom'],         default:false },
+  // ai
+  { id:'copilot',        label:'🧞 Copilot',       category:'ai',     type:'panel',   surfaces:['dom','overlay'], default:false, managed:true, toggle:'show' },
+  { id:'percypanel',     label:'🐝 Percy',         category:'ai',     type:'panel',   surfaces:['dom','overlay'], default:false, managed:true, toggle:'show' },
+  { id:'percybubble',    label:'Percy bubble',     category:'ai',     type:'hud',     surfaces:['dom'],          default:false, transient:true },
+  { id:'charforge',      label:'🎭 Character Forge',category:'ai',    type:'panel',   surfaces:['dom'],          default:false, managed:true, toggle:'show' },
+  // collab
+  { id:'mproster',       label:'🔨 Presence',      category:'collab', type:'hud',     surfaces:['dom'], default:true },
+  { id:'mplabels',       label:'Peer labels',      category:'collab', type:'hud',     surfaces:['dom'], default:true },
+  // view
+  { id:'info',           label:'Scene info',       category:'view',   type:'hud',     surfaces:['dom'], default:true },
+  { id:'modehud',        label:'Mode HUD',         category:'view',   type:'hud',     surfaces:['dom'], default:true },
+  { id:'toolbar',        label:'Toolbar',          category:'view',   type:'hud',     surfaces:['dom'], default:true },
+  // xr
+  { id:'xrbtns',         label:'XR entry',         category:'xr',     type:'hud',     surfaces:['dom'], default:true },
+  { id:'gyro-panel',     label:'🧭 Gyro look',     category:'xr',     type:'panel',   surfaces:['dom'], default:false, managed:true }
 ];
-const FORGE_PANEL_IDS = FORGE_PANELS.map(p=>p.id);   // legacy alias (check/arrange still read this live via forgePanelIds())
+window.FORGE_UI = FORGE_UI;   // introspection hook for agents / debug
+
+// The Composer, save/restore and overlap-check operate on managed workspace panels only.
+const FORGE_PANELS = FORGE_UI.filter(u => u.managed).map(u => ({ id:u.id, label:u.label, surfaces:u.surfaces||['dom'], category:u.category }));
+window.FORGE_PANELS = FORGE_PANELS;   // managed panels (Composer source of truth)
+const FORGE_PANEL_IDS = FORGE_PANELS.map(p=>p.id);
 function forgePanelIds(){ return FORGE_PANELS.map(p=>p.id); }
-function panelSurfaces(id){ const p=FORGE_PANELS.find(x=>x.id===id); return (p&&p.surfaces)||['dom']; }
-window.__forgeSurfaces = ()=>FORGE_PANELS.map(p=>({ id:p.id, surfaces:p.surfaces||['dom'] }));   // introspection/test hook
+function panelSurfaces(id){ const p=FORGE_UI.find(x=>x.id===id) || FORGE_PANELS.find(x=>x.id===id); return (p&&p.surfaces)||['dom']; }
+window.__forgeSurfaces = ()=>FORGE_PANELS.map(p=>({ id:p.id, surfaces:p.surfaces||['dom'], category:p.category }));
 function makeResizable(elId, opts){ const el=document.getElementById(elId); if(!el) return;
   opts = opts||{}; const minW=opts.minW||160, minH=opts.minH||90, EDGE=8;
   const CURSOR={n:'ns-resize',s:'ns-resize',e:'ew-resize',w:'ew-resize',nw:'nwse-resize',se:'nwse-resize',ne:'nesw-resize',sw:'nesw-resize'};
@@ -2917,7 +3157,10 @@ function clampPos(left, top, keep){ keep=keep||48; return { left:Math.max(0,Math
 // register a panel created AFTER boot (the Ear mixer) into every compose system at once
 function registerForgePanel(id, label, grabId, surfaces){
   if(FORGE_PANELS.some(p=>p.id===id)) return;   // idempotent
-  FORGE_PANELS.push({ id, label, surfaces: surfaces||['dom'] });
+  FORGE_PANELS.push({ id, label, surfaces: surfaces||['dom'], category:'edit' });
+  if(!FORGE_UI.some(u=>u.id===id)){
+    FORGE_UI.push({ id, label, category:'edit', type:'panel', surfaces: surfaces||['dom'], default:false, managed:true, dynamic:true });
+  }
   if(grabId) makeDraggable(id, grabId);
   makeResizable(id);
   if(document.getElementById('composer-rows')) renderComposer();
@@ -2945,34 +3188,47 @@ function resetForgeLayout(){ try{ localStorage.removeItem(FORGE_LAYOUT_KEY); }ca
   toast('↺ layout reset to defaults'); if(document.getElementById('composer-rows'))renderComposer();
 }
 // show/hide honouring each panel's OWN toggle path (so its own ✕ + our composer stay in sync)
-const PANEL_SHOW={ copilot:v=>document.getElementById('copilot').classList.toggle('show',v),
-  invpanel:v=>document.getElementById('invpanel').classList.toggle('show',v),
+const PANEL_SHOW={
+  // Percy has its own helper because it may be skinned differently than a plain .show toggle
   percypanel:v=>{ if(window.percyPanel)percyPanel(v); else document.getElementById('percypanel').classList.toggle('show',v); },
   // route the Ear through its OWN toggle so hiding also stops its 12fps spectrum draw interval
-  'ear-panel':v=>{ const e=window.__suite&&window.__suite.ear&&window.__suite.ear(); if(e)e.toggle(v); else document.getElementById('ear-panel').style.display=v?'':'none'; if(window.__syncEarBtn)__syncEarBtn(); } };
+  'ear-panel':v=>{ const e=window.__suite&&window.__suite.ear&&window.__suite.ear(); if(e)e.toggle(v); else document.getElementById('ear-panel').style.display=v?'':'none'; if(window.__syncEarBtn)__syncEarBtn(); }
+};
 function setPanelVisible(id, vis, silent){ const el=document.getElementById(id); if(!el)return;
-  if(PANEL_SHOW[id]){ PANEL_SHOW[id](vis); } else { el.style.display = vis ? '' : 'none'; }
+  const ui = FORGE_UI.find(u=>u.id===id);
+  if(PANEL_SHOW[id]){ PANEL_SHOW[id](vis); }
+  else if(ui && ui.toggle==='show'){ el.classList.toggle('show', vis); }
+  else { el.style.display = vis ? '' : 'none'; }
   if(!silent && document.getElementById('composer-rows'))renderComposer(); }
 function isPanelVisible(id){ const el=document.getElementById(id); return !!el && getComputedStyle(el).display!=='none'; }
 
 function renderComposer(){ const rows=document.getElementById('composer-rows'); if(!rows)return; rows.innerHTML='';
-  FORGE_PANELS.forEach(p=>{ const el=document.getElementById(p.id); if(!el)return; const vis=isPanelVisible(p.id);
-    const row=document.createElement('div'); row.className='fc-row';
-    const eye=document.createElement('span'); eye.className='fc-eye'+(vis?'':' off'); eye.textContent=vis?'👁':'🚫'; eye.title='show / hide';
-    eye.onclick=()=>{ setPanelVisible(p.id, !isPanelVisible(p.id)); };
-    const nm=document.createElement('span'); nm.className='fc-nm'; nm.textContent=p.label; nm.title='bring to front';
-    nm.onclick=()=>{ el.style.zIndex=200; };
-    // CU0: surface badge — which hardware this panel can live on (🖥 desktop/touch always; 🥽 becomes
-    // a 3D panel in VR; 🪟 flat passthrough overlay only). Makes the composable-UI reach legible now.
-    const sf=panelSurfaces(p.id); const badge=document.createElement('span'); badge.className='fc-sf';
-    badge.textContent='🖥'+(sf.indexOf('world')>=0?'🥽':'')+(sf.indexOf('overlay')>=0?'🪟':'');
-    badge.title='surfaces: '+sf.join(' · ')+(sf.indexOf('world')<0?'  (desktop/touch only — not a 3D panel in VR)':'');
-    const op=document.createElement('input'); op.type='range'; op.min=20; op.max=100; op.value=Math.round((+(el.style.opacity||1))*100);
-    op.className='fc-op'; op.title='opacity'; op.oninput=()=>{ el.style.opacity=(op.value/100); };
-    row.appendChild(eye); row.appendChild(nm); row.appendChild(badge); row.appendChild(op); rows.appendChild(row); });
+  const CAT_ORDER = ['scene','edit','create','ai','collab','view','xr','system'];
+  const byCat = {};
+  FORGE_PANELS.forEach(p=>{ (byCat[p.category] = byCat[p.category]||[]).push(p); });
+  CAT_ORDER.forEach(cat=>{
+    const list = byCat[cat]; if(!list || !list.length) return;
+    const hdr = document.createElement('div'); hdr.className='fc-cat'; hdr.textContent = cat;
+    hdr.style.cssText = 'font-size:9px;letter-spacing:.6px;text-transform:uppercase;color:#6e7681;padding:6px 2px 2px;border-top:1px solid #21262d;margin-top:4px';
+    rows.appendChild(hdr);
+    list.forEach(p=>{ const el=document.getElementById(p.id); if(!el)return; const vis=isPanelVisible(p.id);
+      const row=document.createElement('div'); row.className='fc-row';
+      const eye=document.createElement('span'); eye.className='fc-eye'+(vis?'':' off'); eye.textContent=vis?'👁':'🚫'; eye.title='show / hide';
+      eye.onclick=()=>{ setPanelVisible(p.id, !isPanelVisible(p.id)); };
+      const nm=document.createElement('span'); nm.className='fc-nm'; nm.textContent=p.label; nm.title='bring to front';
+      nm.onclick=()=>{ el.style.zIndex=200; };
+      // CU0: surface badge — which hardware this panel can live on (🖥 desktop/touch always; 🥽 becomes
+      // a 3D panel in VR; 🪟 flat passthrough overlay only). Makes the composable-UI reach legible now.
+      const sf=panelSurfaces(p.id); const badge=document.createElement('span'); badge.className='fc-sf';
+      badge.textContent='🖥'+(sf.indexOf('world')>=0?'🥽':'')+(sf.indexOf('overlay')>=0?'🪟':'');
+      badge.title='surfaces: '+sf.join(' · ')+(sf.indexOf('world')<0?'  (desktop/touch only — not a 3D panel in VR)':'');
+      const op=document.createElement('input'); op.type='range'; op.min=20; op.max=100; op.value=Math.round((+(el.style.opacity||1))*100);
+      op.className='fc-op'; op.title='opacity'; op.oninput=()=>{ el.style.opacity=(op.value/100); };
+      row.appendChild(eye); row.appendChild(nm); row.appendChild(badge); row.appendChild(op); rows.appendChild(row); });
+  });
 }
 window.toggleComposer = function(){ let c=document.getElementById('forge-composer');
-  if(!c){ c=document.createElement('div'); c.id='forge-composer';
+  if(!c){ c=document.createElement('div'); c.id='forge-composer'; c.className='hudl-panel forge-tech';
     c.innerHTML='<div class="fc-head" id="composer-grab">🪟 Panels'
       +'<span><span class="fc-btn" title="save layout" onclick="saveForgeLayout()">💾</span>'
       +'<span class="fc-btn" title="restore saved layout" onclick="restoreForgeLayout(true)">⟲</span>'
@@ -4825,6 +5081,7 @@ window.blenderLivePublish=function(){
   toast('🌉 Blender scene published into the Forge — everyone sees it');
 };
 window.__blenderLiveState=function(){ const BL=window.__blenderLive; return {room:BL.room,version:BL.version,hasGroup:!!BL.group}; };
+// __snGraphModel is imported at the top of this module and exposed on window.
 // ═══ 🕸 SHADER NODES — mirror the Blender material graph the Forge can't otherwise carry ═══
 // glTF/USDZ only carry the PBR subset; procedural nodes, mix shaders & node wiring cannot travel
 // as geometry — so the BLEEVR addon extracts the graph as JSON and this module DRAWS it. v1 = a
@@ -4832,14 +5089,22 @@ window.__blenderLiveState=function(){ const BL=window.__blenderLive; return {roo
 const NODE_COL={ TEX_IMAGE:'#3fb950', TEX_NOISE:'#a371f7', TEX_VORONOI:'#a371f7', TEX_WAVE:'#a371f7', TEX_MUSGRAVE:'#a371f7',
   BSDF_PRINCIPLED:'#1f6feb', MIX_SHADER:'#f0883e', MIX:'#f0883e', MIX_RGB:'#f0883e', OUTPUT_MATERIAL:'#f778ba',
   VALTORGB:'#d29922', MATH:'#8b949e', VERTEX_COLOR:'#3fd68f', ATTRIBUTE:'#3fd68f', MAPPING:'#6e7681', TEX_COORD:'#6e7681', NORMAL_MAP:'#79c0ff', BUMP:'#79c0ff' };
+// Socket names for drag-wiring (Phase 4). Unknown node types get a single generic in/out.
+const SN_INPUTS={ RGB:[], VALUE:[], MATH:['Value','Value_001'], MIX_RGB:['Color1','Color2','Fac'], MIX:['Color1','Color2','Fac'],
+  TEX_NOISE:['Vector','Scale'], TEX_MUSGRAVE:['Vector','Scale'], TEX_VORONOI:['Vector','Scale'], TEX_WAVE:['Vector','Scale'], TEX_GRADIENT:['Vector'],
+  BSDF_PRINCIPLED:['Base Color','Roughness','Metallic','Normal'], OUTPUT_MATERIAL:['Surface'],
+  VALTORGB:['Fac'], MAPPING:['Vector'], MIX_SHADER:['Shader','Shader_001','Fac'] };
+const SN_OUTPUTS={ RGB:['Color'], VALUE:['Value'], MATH:['Value'], MIX_RGB:['Color'], MIX:['Color'],
+  TEX_NOISE:['Fac'], TEX_MUSGRAVE:['Fac'], TEX_VORONOI:['Distance'], TEX_WAVE:['Color'], TEX_GRADIENT:['Color'],
+  BSDF_PRINCIPLED:['BSDF'], OUTPUT_MATERIAL:[], VALTORGB:['Color'], MAPPING:['Vector'], MIX_SHADER:['Shader'] };
 window.shaderNodesOpen=function(room){
   let p=document.getElementById('shadernodes');
   if(!p){ p=document.createElement('div'); p.id='shadernodes';
     p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
-    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><select id="sn-add" title="add node" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"><option value="">+ add</option><option value="RGB">RGB</option><option value="VALUE">Value</option><option value="MATH">Math</option><option value="MIX_RGB">MixRGB</option><option value="TEX_NOISE">Noise</option><option value="BSDF_PRINCIPLED">Principled BSDF</option></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-tsl" style="cursor:pointer;background:#58a6ff22;border:1px solid #58a6ff55;border-radius:5px;padding:2px 8px;font-size:10px;color:#79c0ff" title="open a WebGPU TSL preview of this graph">⚡ TSL</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
+    p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><select id="sn-add" title="add node" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"><option value="">+ add</option><option value="RGB">RGB</option><option value="VALUE">Value</option><option value="MATH">Math</option><option value="MIX_RGB">MixRGB</option><option value="TEX_NOISE">Noise</option><option value="TEX_IMAGE">Image</option><option value="BSDF_PRINCIPLED">Principled BSDF</option></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-tsl" style="cursor:pointer;background:#58a6ff22;border:1px solid #58a6ff55;border-radius:5px;padding:2px 8px;font-size:10px;color:#79c0ff" title="open a WebGPU TSL preview of this graph">⚡ TSL</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
       +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
       +'<div id="sn-edit" style="display:none;border-top:1px solid #241a3a;background:#0d1117;padding:8px 12px;max-height:120px;overflow-y:auto;font-size:11px;color:#c9d1d9"></div>'
-      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>click a node to edit · + add · Del delete · 🎨 renders on selected object</span></div>';
+      +'<div style="padding:6px 12px;border-top:1px solid #241a3a;font-size:10px;color:#6e7681;display:flex;justify-content:space-between"><span id="sn-legend">🟢 texture · 🟣 procedural · 🔵 shader · 🟠 mix · 🩷 output</span><span>drag sockets to wire · + add · Del delete · 🎨 renders on selected object</span></div>';
     document.body.appendChild(p);
     try{ makeDraggable('shadernodes','sn-bar'); }catch(_){}
     p.querySelector('#sn-x').onclick=()=>{ p.style.display='none'; };
@@ -4851,14 +5116,30 @@ window.shaderNodesOpen=function(room){
     p.addEventListener('keydown',e=>{ if(e.key==='Delete'||e.key==='Backspace'){ const t=e.target; if(t&&t.tagName&&/INPUT|SELECT|TEXTAREA/.test(t.tagName))return; snDeleteSelected(p); } });
     p.querySelector('#sn-mat').onchange=e=>{ p._selNode=null; snDraw(p, e.target.value); snBuildEdit(p); };
     const cv=p.querySelector('#sn-canvas'); let drag=false,lx,ly,mdown=null;
-    p._cam={x:0,y:0,z:1}; p._selNode=null;
-    cv.addEventListener('mousedown',e=>{ drag=false; mdown={x:e.clientX,y:e.clientY}; lx=e.clientX; ly=e.clientY; });
+    p._cam={x:0,y:0,z:1}; p._selNode=null; p._connDrag=null;
+    cv.addEventListener('mousedown',e=>{
+      const sock=snSocketAt(p,e.clientX,e.clientY);
+      if(sock && sock.kind==='out'){
+        p._connDrag={ fromNode:sock.node.name, fromSocket:sock.socket, sx:sock.x, sy:sock.y, mx:sock.x, my:sock.y };
+        mdown=null; drag=false;
+        return;
+      }
+      drag=false; mdown={x:e.clientX,y:e.clientY}; lx=e.clientX; ly=e.clientY;
+    });
     addEventListener('mouseup',e=>{
+      if(p._connDrag){
+        const target=snSocketAt(p,e.clientX,e.clientY);
+        if(target && target.kind==='in' && target.node.name!==p._connDrag.fromNode){
+          snAddConnection(p,p._connDrag.fromNode,p._connDrag.fromSocket,target.node.name,target.socket);
+        }
+        p._connDrag=null; snRender(p); mdown=null; drag=false; return;
+      }
       if(!mdown)return; const dx=e.clientX-mdown.x, dy=e.clientY-mdown.y; mdown=null;
       if(!drag && cv.contains(document.elementFromPoint(e.clientX,e.clientY))) snClick(p,e);
       drag=false;
     });
     cv.addEventListener('mousemove',e=>{
+      if(p._connDrag){ p._connDrag.mx=e.clientX-(cv.getBoundingClientRect().left); p._connDrag.my=e.clientY-(cv.getBoundingClientRect().top); snRender(p); return; }
       if(!mdown)return;
       if(Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly)>3) drag=true;
       if(drag){ p._cam.x+=(e.clientX-lx); p._cam.y+=(e.clientY-ly); lx=e.clientX;ly=e.clientY; snRender(p); }
@@ -4895,7 +5176,7 @@ function snRender(p){ const cv=p.querySelector('#sn-canvas'); const r=cv.getBoun
   (m.connections||[]).forEach(c=>{ const a=byName[c.from_node||c.from], b=byName[c.to_node||c.to]; if(!a||!b)return;
     const ax=px(a)+NW, ay=py(a)+NH/2, bx=px(b), by=py(b)+NH/2;
     x.strokeStyle='rgba(163,113,247,.5)'; x.lineWidth=1.5*cam.z; x.beginPath(); x.moveTo(ax,ay); x.bezierCurveTo(ax+40*cam.z,ay,bx-40*cam.z,by,bx,by); x.stroke(); });
-  // nodes
+  // nodes + sockets
   nodes.forEach(n=>{ const nx=px(n), ny=py(n); const col=NODE_COL[n.type]||'#484f58';
     x.fillStyle='#161b22'; x.strokeStyle=col; x.lineWidth=1.6*cam.z;
     x.beginPath(); x.roundRect(nx,ny,NW,NH,7*cam.z); x.fill(); x.stroke();
@@ -4905,7 +5186,22 @@ function snRender(p){ const cv=p.querySelector('#sn-canvas'); const r=cv.getBoun
     if(n.image){ x.fillStyle='#3fd68f'; x.fillText('🖼 '+String(n.image).split(/[\\/]/).pop().slice(0,16),nx+6,ny+40*cam.z); }
     if(p._selNode && p._selNode.name===n.name){
       x.strokeStyle='#fff'; x.lineWidth=2.5*cam.z; x.beginPath(); x.roundRect(nx-2,ny-2,NW+4,NH+4,9*cam.z); x.stroke();
-    } });
+    }
+    // sockets
+    const ins=SN_INPUTS[n.type]||['Color'], outs=SN_OUTPUTS[n.type]||['Color'];
+    const sr=5*cam.z;
+    x.fillStyle='#7ee787';
+    ins.forEach((sock,i)=>{ const sy=ny+((i+1)*(NH/(ins.length+1))); x.beginPath(); x.arc(nx,sy,sr,0,Math.PI*2); x.fill(); });
+    x.fillStyle='#79c0ff';
+    outs.forEach((sock,i)=>{ const sy=ny+((i+1)*(NH/(outs.length+1))); x.beginPath(); x.arc(nx+NW,sy,sr,0,Math.PI*2); x.fill(); });
+  });
+  // temporary connection line while dragging a wire
+  if(p._connDrag){
+    const mx=p._connDrag.mx, my=p._connDrag.my;
+    x.strokeStyle='rgba(121,192,255,.85)'; x.lineWidth=2*cam.z;
+    x.beginPath(); x.moveTo(p._connDrag.sx,p._connDrag.sy);
+    x.bezierCurveTo(p._connDrag.sx+40*cam.z,p._connDrag.sy,mx-40*cam.z,my,mx,my); x.stroke();
+  }
 }
 function snNodeRects(p){
   const m=p._mat, cam=p._cam||{x:0,y:0,z:1}; if(!m) return [];
@@ -4916,6 +5212,41 @@ function snNodeRects(p){
     const nx=(((n.location&&n.location[0])||0)-minx)*S+cam.x, ny=((maxy-((n.location&&n.location[1])||0)))*S+cam.y;
     return { node:n, x:nx, y:ny, w:NW, h:NH };
   });
+}
+function snSocketAt(p, cx, cy){
+  const cv=p.querySelector('#sn-canvas'); if(!cv) return null;
+  const rect=cv.getBoundingClientRect();
+  const mx=cx-rect.left, my=cy-rect.top;
+  const cam=p._cam||{x:0,y:0,z:1};
+  for(const rc of snNodeRects(p).slice().reverse()){
+    const type=rc.node.type||'';
+    const ins=SN_INPUTS[type]||['Color'], outs=SN_OUTPUTS[type]||['Color'];
+    const r=7*cam.z;
+    // outputs on the right
+    for(let i=0;i<outs.length;i++){
+      const sx=rc.x+rc.w, sy=rc.y+((i+1)*(rc.h/(outs.length+1)));
+      if((mx-sx)*(mx-sx)+(my-sy)*(my-sy)<=r*r) return { kind:'out', node:rc.node, socket:outs[i], x:sx, y:sy };
+    }
+    // inputs on the left
+    for(let i=0;i<ins.length;i++){
+      const sx=rc.x, sy=rc.y+((i+1)*(rc.h/(ins.length+1)));
+      if((mx-sx)*(mx-sx)+(my-sy)*(my-sy)<=r*r) return { kind:'in', node:rc.node, socket:ins[i], x:sx, y:sy };
+    }
+  }
+  return null;
+}
+function snAddConnection(p, fromNode, fromSocket, toNode, toSocket){
+  const m=p._mat; if(!m) return;
+  const gm=window.__snGraphModel;
+  if(gm&&gm.addConnection) gm.addConnection(m, fromNode, fromSocket, toNode, toSocket);
+  else {
+    m.connections=m.connections||[];
+    // replace any existing connection to the same target socket
+    m.connections=m.connections.filter(c=>!((c.to_node||c.to)===toNode && (c.to_socket||c.to_socket)===toSocket));
+    m.connections.push({ from_node:fromNode, from_socket:fromSocket, to_node:toNode, to_socket:toSocket });
+  }
+  snRender(p); snPersistGraph(p);
+  toast('wired '+fromNode+' → '+toNode);
 }
 function snClick(p,e){
   const cv=p.querySelector('#sn-canvas'), r=cv.getBoundingClientRect();
@@ -4949,6 +5280,8 @@ function snBuildEdit(p){
     html+=snInput('fac','number',+(numEdit(n.inputs&&n.inputs.Fac,0.5)).toFixed(3),'snEditInput("Fac",this.value)');
   } else if(type==='TEX_NOISE'||type==='TEX_MUSGRAVE'||type==='TEX_VORONOI'||type==='TEX_WAVE'||type==='TEX_GRADIENT'){
     html+=snInput('scale','number',+(numEdit(n.inputs&&n.inputs.Scale,5)).toFixed(3),'snEditInput("Scale",this.value)');
+  } else if(type==='TEX_IMAGE'){
+    html+=snInput('image url','text',n.image||'','snEditImage(this.value)');
   } else if(type==='BSDF_PRINCIPLED'){
     html+=snInput('base color','color','#'+colHex(n.inputs&&n.inputs['Base Color']),'snEditInputColor("Base Color",this.value)');
     html+=snInput('roughness','number',+(numEdit(n.inputs&&n.inputs.Roughness,0.5)).toFixed(3),'snEditInput("Roughness",this.value)');
@@ -4989,6 +5322,11 @@ window.snEditInputColor=function(k,v){
 window.snEditVec3=function(k,i,v){
   const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
   n.inputs=n.inputs||{}; n.inputs[k]=n.inputs[k]||[1,1,1]; n.inputs[k][i]=parseFloat(v);
+  snRender(p); snApplyToSelected(p);
+};
+window.snEditImage=function(v){
+  const p=document.getElementById('shadernodes'); const n=p&&p._selNode; if(!n)return;
+  n.image=String(v||'');
   snRender(p); snApplyToSelected(p);
 };
 window.__shaderNodesData=()=>{ const p=document.getElementById('shadernodes'); return p&&p._data; };
@@ -5101,11 +5439,14 @@ function snApplyToSelected(p){
 
   if(window.__forgeWebGPU){
     // TSL path: compile the graph to a MeshPhysicalNodeMaterial using the WebGPU build.
-    import('/forge/lib/shader-graph/tsl-preview.js?v=2')
-      .then(mod=>{
-        const compiled=mod.nodesToTSL(THREE,m);
+    import('/forge/lib/shader-graph/tsl-preview.js?v=3')
+      .then(async mod=>{
+        const textureCache=await mod.preloadTextures(THREE,m);
+        const compiled=mod.nodesToTSL(THREE,m,textureCache);
         if(!compiled){ toast('⚡ TSL compile failed'); return; }
-        const mat=new THREE.MeshPhysicalNodeMaterial({ colorNode: compiled.colorNode });
+        const matParams={ colorNode: compiled.colorNode };
+        if(compiled.normalNode) matParams.normalNode=compiled.normalNode;
+        const mat=new THREE.MeshPhysicalNodeMaterial(matParams);
         const n=swapMaterial(mat);
         persistGraph();
         toast(n?('⚡ TSL rendered on '+(selected.name||'object')):'no mesh under selection');
@@ -5137,13 +5478,16 @@ function snPersistGraph(p){
 }
 
 function snUniqueNodeName(m, type){
+  const gm=window.__snGraphModel;
+  if(gm&&gm.uniqueNodeName) return gm.uniqueNodeName(m.nodes, type);
   const base=type.replace(/[^a-zA-Z0-9_]/g,'')||'Node';
   let i=1; while(m.nodes.find(n=>n.name===base+'.'+i)) i++;
   return base+'.'+i;
 }
 
 function snDefaultLocation(m){
-  // place new nodes near the average location so they don't land on top of each other
+  const gm=window.__snGraphModel;
+  if(gm&&gm.defaultLocation) return gm.defaultLocation(m.nodes);
   let cx=0, cy=0, n=0;
   for(const node of (m.nodes||[])){ const l=node.location||[0,0]; cx+=l[0]; cy+=l[1]; n++; }
   return n ? [cx/n+40, cy/n] : [0,0];
@@ -5151,29 +5495,40 @@ function snDefaultLocation(m){
 
 window.snAddNode=function(p, type){
   p=p||document.getElementById('shadernodes'); if(!p||!p._mat) return;
-  const m=p._mat; m.nodes=m.nodes||[]; m.connections=m.connections||[];
-  const loc=snDefaultLocation(m);
-  const name=snUniqueNodeName(m, type);
-  let node={ name, type, location:[loc[0]+(Math.random()*60-30), loc[1]+(Math.random()*60-30)], inputs:{} };
-  switch(type){
-    case 'RGB': node.color=[0.8,0.8,0.8]; break;
-    case 'VALUE': node.value=0.5; break;
-    case 'MATH': node.operation='ADD'; node.inputs={Value:0, Value_001:1}; break;
-    case 'MIX_RGB': node.blend_type='MIX'; node.inputs={Fac:0.5, Color1:[0,0,0], Color2:[1,1,1]}; break;
-    case 'TEX_NOISE': node.inputs={Scale:5}; break;
-    case 'BSDF_PRINCIPLED': node.inputs={'Base Color':[0.8,0.8,0.8], Roughness:0.5, Metallic:0}; break;
+  const gm=window.__snGraphModel;
+  if(gm&&gm.addNode){
+    const r=gm.addNode(p._mat, type);
+    p._mat=r.material; p._selNode=r.node;
+  } else {
+    const m=p._mat; m.nodes=m.nodes||[]; m.connections=m.connections||[];
+    const loc=snDefaultLocation(m);
+    const name=snUniqueNodeName(m, type);
+    let node={ name, type, location:[loc[0]+(Math.random()*60-30), loc[1]+(Math.random()*60-30)], inputs:{} };
+    switch(type){
+      case 'RGB': node.color=[0.8,0.8,0.8]; break;
+      case 'VALUE': node.value=0.5; break;
+      case 'MATH': node.operation='ADD'; node.inputs={Value:0, Value_001:1}; break;
+      case 'MIX_RGB': node.blend_type='MIX'; node.inputs={Fac:0.5, Color1:[0,0,0], Color2:[1,1,1]}; break;
+      case 'TEX_NOISE': node.inputs={Scale:5}; break;
+      case 'TEX_IMAGE': node.image=''; break;
+      case 'BSDF_PRINCIPLED': node.inputs={'Base Color':[0.8,0.8,0.8], Roughness:0.5, Metallic:0}; break;
+    }
+    m.nodes.push(node); p._selNode=node;
   }
-  m.nodes.push(node);
-  p._selNode=node;
   snRender(p); snBuildEdit(p); snPersistGraph(p);
   toast('+ '+type+' added');
 };
 
 window.snDeleteSelected=function(p){
   p=p||document.getElementById('shadernodes'); if(!p||!p._mat||!p._selNode) return;
-  const m=p._mat, name=p._selNode.name;
-  m.nodes=m.nodes.filter(n=>n.name!==name);
-  m.connections=m.connections.filter(c=>(c.from_node||c.from)!==name && (c.to_node||c.to)!==name);
+  const name=p._selNode.name;
+  const gm=window.__snGraphModel;
+  if(gm&&gm.deleteNode) p._mat=gm.deleteNode(p._mat, name);
+  else {
+    const m=p._mat;
+    m.nodes=m.nodes.filter(n=>n.name!==name);
+    m.connections=m.connections.filter(c=>(c.from_node||c.from)!==name && (c.to_node||c.to)!==name);
+  }
   p._selNode=null;
   snRender(p); snBuildEdit(p); snPersistGraph(p);
   toast('node deleted');
@@ -6323,7 +6678,7 @@ setInterval(function(){ try{
       status.textContent='🎋 cadet — '+nm; sub.textContent='your persona is yours to shape';
       up.disabled=false; up.style.opacity=1; colorI.disabled=false; note.style.display='none';
       prev.style.borderColor=__avatar.color||'#58a6ff';
-      if(__avatar.face){ prev.innerHTML='<img src="'+__avatar.face+'" style="width:100%;height:100%;object-fit:cover">'; }
+      if(_isFaceUrl(__avatar.face)){ prev.innerHTML='<img src="'+__avatar.face+'" style="width:100%;height:100%;object-fit:cover">'; }
       else prev.textContent=nm.slice(0,1).toUpperCase(); }
     if(__avatar.color) colorI.value=__avatar.color; }
   up.onclick=function(){ if(!up.disabled) file.click(); };
@@ -6681,7 +7036,25 @@ function skyTick(){
 // ?ball= arrival — a door aimed at a DreamBall rehydrates its composition after boot
 try{ const bf=params.get('ball'); if(bf) setTimeout(()=>{ try{ toast('🔮 opening the DreamBall…'); spawnDreamBall(bf); }catch(_){} }, 3500); }catch(_){}
 
+// ⟨ 🧭 STATION ⟩ — auto-wire the ship's function lanes when its parts are present
+(function wireXelaShip(tries){
+  tries = tries || 0;
+  try{
+    if(window.XelaShip && editRoot && !window.__xela){
+      var hasXela = false;
+      editRoot.traverse(function(o){ if(/XELA|ship_control_ball|polywog_ships_computer_dreamball/i.test(o.name||'')) hasXela = true; });
+      if(hasXela){
+        window.XelaShip.mount({ root: editRoot, THREE: THREE });
+        if(window.__xela && window.__xela.interactions) window.__xela.interactions.bind(renderer.domElement, camera);
+        return;
+      }
+    }
+  }catch(e){}
+  if(tries < 30) setTimeout(function(){ wireXelaShip(tries + 1); }, 2000);
+})();
+
 renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();}catch(_){} doorStepTick(); doorIrisTick(); skyTick(); try{xrPadTick();}catch(_){} try{audioRippleTick();}catch(_){} try{speakTick();}catch(_){} try{avatarTick();}catch(_){}
+  if(window.__xela){ try{ window.__xela.update(); }catch(_){} }   // ⟨ 🧭 STATION ⟩ — ship mood lights + plasma boosters
   if(__presence){ try{ __presence.tick(0.016); }catch(_){} }   // broadcast my camera + glide peer head billboards
   if(window.LODForge){ try{ LODForge.update(camera,renderer); }catch(_){} }   // bd ejy: screen-space-error LOD level selection
   if(window.__xp){ try{ window.__xp.update(); }catch(_){} }   // FC-VR: universal laser/select + reticle each frame (controllers/hands)
@@ -7013,7 +7386,7 @@ try{
     gb.style.cssText='position:fixed;right:12px;bottom:150px;z-index:11;width:52px;height:52px;border-radius:50%;background:rgba(13,17,23,.9);border:2px solid #58a6ff;color:#9cd;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.5)';
     function _paintGyro(){ const onN=_gyro.isOn(); gb.style.borderColor=onN?'#3fd68f':'#58a6ff'; gb.style.color=onN?'#7de8b5':'#9cd'; var t=document.getElementById('gyro-onoff'); if(t){ t.textContent=onN?'🧭 Gyro look: ON':'🧭 Gyro look: OFF'; t.style.color=onN?'#7de8b5':'#9cd'; } }
     // P5 — the mobile-look x10 OPTIONS PANEL (rnd/MOBILE-GYRO-LOOK.md): on/off · sensitivity · invert-Y · recenter, persisted per device
-    var gp=document.createElement('div'); gp.id='gyro-panel';
+    var gp=document.createElement('div'); gp.id='gyro-panel'; gp.className='hudl-panel forge-dream';
     gp.style.cssText='position:fixed;right:12px;bottom:210px;z-index:32;width:210px;display:none;flex-direction:column;gap:9px;background:rgba(10,14,22,.97);border:1px solid #58a6ff;border-radius:12px;padding:12px;font:12px system-ui;color:#cfe;box-shadow:0 14px 44px rgba(0,0,0,.55)';
     gp.innerHTML='<div style="font-weight:800;color:#9cd;display:flex;justify-content:space-between">🧭 Look options<span id="gyro-x" style="cursor:pointer;color:#5a7">✕</span></div>'
       +'<button id="gyro-onoff" title="Turn phone-tilt look on or off" style="background:#58a6ff22;border:1px solid #58a6ff55;color:#9cd;border-radius:7px;padding:8px;cursor:pointer;font-size:12px;font-weight:700">🧭 Gyro look: OFF</button>'
@@ -7068,5 +7441,99 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
 })();
 </script>
 <script type="module" src="/farmforge/lib/forge-splatpalette.js?v=3"></script>
+<script src="/dreamfield/hudl-kit.js?v=2"></script>
+<script>
+(function(){
+  if(!window.HUDL) return;
+  function mountHUDL(){
+    try{
+      HUDL.mount({
+        panels: '.hudl-panel',
+        techSelector: '.forge-tech',
+        prefix: 'forge_hudl',
+        glass: false,
+        font: false,
+        drag: false,
+        resize: false,
+        minimise: true,
+        wishlist: false,
+        master: true,
+        reveal: true,
+        field: true
+      });
+    }catch(e){ console.warn('HUDL mount skipped:', e); }
+  }
+  mountHUDL();
+  // lazy panels (forge-composer, gyro-panel) may be created after the first mount; remount when they appear
+  var _hudlTimer = null;
+  var obs = new MutationObserver(function(muts){
+    var hasNew = false;
+    muts.forEach(function(m){
+      m.addedNodes.forEach(function(n){
+        if(n.nodeType !== 1) return;
+        if(n.classList && n.classList.contains('hudl-panel')) hasNew = true;
+        else if(n.querySelector && n.querySelector('.hudl-panel')) hasNew = true;
+      });
+    });
+    if(hasNew){ clearTimeout(_hudlTimer); _hudlTimer = setTimeout(mountHUDL, 50); }
+  });
+  obs.observe(document.body, { childList:true, subtree:true });
+})();
+</script>
+<script>
+// 📂 Scenes — open a published scene into the editor (/forge/?scene=<id>)
+(function(){
+  var _scenes = [];
+  function esc(s){ return String(s==null?'':s).replace(/[<>&]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;'}[c]; }); }
+  function renderScenes(){
+    var list = document.getElementById('scenes-list'); if(!list) return;
+    var q = (document.getElementById('scenes-search').value || '').toLowerCase();
+    list.innerHTML = '';
+    var n = 0;
+    _scenes.forEach(function(s){
+      var name = s.name || s.id || 'untitled';
+      if(q && name.toLowerCase().indexOf(q) < 0 && String(s.id).toLowerCase().indexOf(q) < 0) return;
+      n++;
+      var row = document.createElement('div');
+      row.style.cssText = 'padding:8px 10px;border-bottom:1px solid #21262d;cursor:pointer;display:flex;gap:8px;align-items:center';
+      row.onmouseenter = function(){ row.style.background = '#161b22'; };
+      row.onmouseleave = function(){ row.style.background = ''; };
+      var date = s.uploaded ? new Date(s.uploaded).toLocaleDateString() : '';
+      var size = s.size ? (s.size/1024/1024).toFixed(1)+'MB' : '';
+      var pub = s.published !== false ? '🚀' : '🔒';
+      row.innerHTML = '<span style="flex:none">'+pub+'</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e6edf3;font-weight:600">'+esc(name)+'</span><span style="flex:none;color:#6e7681;font-size:10px">'+date+' · '+size+'</span>';
+      row.onclick = function(){ location.href = '/forge/?scene=' + encodeURIComponent(s.id); };
+      list.appendChild(row);
+    });
+    var st = document.getElementById('scenes-status'); if(st) st.textContent = n ? n + ' scenes' : 'no scenes match';
+  }
+  function loadScenes(){
+    var st = document.getElementById('scenes-status'); if(st) st.textContent = 'loading…';
+    fetch('/api/forge/scenes?limit=100').then(function(r){ return r.json(); }).then(function(j){
+      _scenes = (j && j.scenes) || [];
+      renderScenes();
+    }).catch(function(){ if(st) st.textContent = 'failed to load scenes'; });
+  }
+  window.forgeOpenScenes = function(){
+    var modal = document.getElementById('scenes-modal');
+    if(!modal){
+      modal = document.createElement('div');
+      modal.id = 'scenes-modal';
+      modal.className = 'hudl-panel forge-tech';
+      modal.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100002;width:360px;max-height:70vh;display:none;flex-direction:column;background:rgba(13,17,23,.96);border:1px solid #30363d;border-radius:12px;box-shadow:0 16px 52px rgba(0,0,0,.62);font:12px system-ui;color:#c9d1d9;overflow:hidden';
+      modal.innerHTML = '<div style="padding:10px 12px;font:800 13px system-ui;color:#f5792a;border-bottom:1px solid #21262d;display:flex;justify-content:space-between;align-items:center">📂 Scenes <span id="scenes-x" style="cursor:pointer;color:#6e7681">✕</span></div>'
+        + '<div style="padding:8px 10px"><input id="scenes-search" placeholder="filter…" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#c9d1d9;padding:6px 8px;font:12px system-ui"></div>'
+        + '<div id="scenes-status" style="padding:0 10px 4px;font-size:10px;color:#6e7681"></div>'
+        + '<div id="scenes-list" style="flex:1;overflow:auto;max-height:50vh"></div>';
+      document.body.appendChild(modal);
+      modal.querySelector('#scenes-x').onclick = function(){ modal.style.display = 'none'; };
+      modal.querySelector('#scenes-search').oninput = renderScenes;
+    }
+    var vis = modal.style.display === 'none' || !modal.style.display;
+    modal.style.display = vis ? 'flex' : 'none';
+    if(vis) loadScenes();
+  };
+})();
+</script>
 </body>
 </html>

@@ -94,12 +94,28 @@ function resolve(ctx, nodeName, socketName) {
       break;
     }
     case 'TEX_IMAGE': {
-      // placeholder: hot pink with a stripe so we know the node fired
-      val = W.color(1, 0.2, 0.6);
+      const url = node.image;
+      if (url && ctx.textureCache[url]) {
+        val = W.texture(ctx.textureCache[url]);
+      } else {
+        // placeholder: hot pink with a stripe so we know the node fired
+        val = W.color(1, 0.2, 0.6);
+      }
       break;
     }
     case 'BSDF_PRINCIPLED': {
       val = resolveSocket(ctx, node, 'Base Color', [0.8, 0.8, 0.8]);
+      break;
+    }
+    case 'NORMAL_MAP': {
+      const color = resolveSocket(ctx, node, 'Color', [0.5, 0.5, 1]);
+      // map [0,1] colors to [-1,1] tangent-space normals
+      val = W.mul(W.sub(color, W.vec3(0.5, 0.5, 0.5)), W.vec3(2, 2, 2));
+      break;
+    }
+    case 'BUMP': {
+      // placeholder: return float so it is not used as a normal map yet
+      val = W.float(0);
       break;
     }
     case 'OUTPUT_MATERIAL': {
@@ -114,10 +130,28 @@ function resolve(ctx, nodeName, socketName) {
   return val;
 }
 
-export function nodesToTSL(W, mat) {
+export async function preloadTextures(W, mat) {
+  const cache = {};
+  const nodes = (mat && mat.nodes) || [];
+  const urls = [...new Set(nodes.filter(n => n.type === 'TEX_IMAGE' && n.image).map(n => n.image))];
+  if (!urls.length || !W.TextureLoader) return cache;
+  const loader = new W.TextureLoader();
+  for (const url of urls) {
+    try {
+      const tex = await loader.loadAsync(url);
+      if (tex) cache[url] = tex;
+    } catch (e) {
+      console.warn('[tsl-preview] texture load failed:', url, e.message);
+    }
+  }
+  return cache;
+}
+
+export function nodesToTSL(W, mat, textureCache) {
+  const cacheMap = textureCache || {};
   const nodes = mat.nodes || [];
   const conns = mat.connections || [];
-  const ctx = { WGPU: W, byName: byName(nodes), conns, cache: new Map() };
+  const ctx = { WGPU: W, byName: byName(nodes), conns, cache: new Map(), textureCache: cacheMap };
 
   // Find the material output node; fall back to the last node.
   const output = nodes.find(n => String(n.type || '') === 'OUTPUT_MATERIAL') || nodes[nodes.length - 1];
@@ -128,7 +162,20 @@ export function nodesToTSL(W, mat) {
   if (colorNode && colorNode.getNodeType && colorNode.getNodeType() === 'float') {
     colorNode = W.vec3(colorNode, colorNode, colorNode);
   }
-  return { colorNode };
+
+  // If a Principled BSDF has a Normal input, build a normal node too.
+  let normalNode = null;
+  const bsdf = nodes.find(n => String(n.type || '') === 'BSDF_PRINCIPLED');
+  if (bsdf) {
+    normalNode = resolveSocket(ctx, bsdf, 'Normal', null);
+    if (normalNode && normalNode.getNodeType && normalNode.getNodeType() === 'float') {
+      normalNode = null; // bump not yet converted
+    }
+  }
+
+  const out = { colorNode };
+  if (normalNode) out.normalNode = normalNode;
+  return out;
 }
 
 function createPanel() {
@@ -175,7 +222,8 @@ export async function openTSLPreview(mat) {
     scene.add(light);
     scene.add(new W.AmbientLight(0x404040, 2));
 
-    const compiled = nodesToTSL(W, mat);
+    const textureCache = await preloadTextures(W, mat);
+    const compiled = nodesToTSL(W, mat, textureCache);
     if (!compiled) { info.textContent = 'could not compile graph'; return; }
 
     const material = new W.MeshPhysicalNodeMaterial({ colorNode: compiled.colorNode });
