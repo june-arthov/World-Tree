@@ -36,7 +36,7 @@
     try { var vb = document.createElement('div'); vb.id = 'fld-mic'; vb.textContent = '🎙 voice';
       vb.style.cssText = 'position:fixed;top:14px;right:14px;z-index:8;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
       vb.onclick = function () { if (voice) { voice.toggle(vb); var on = voice.isOn(); vb.style.borderColor = on ? '#3fb950' : '#58e6ff44'; vb.classList.toggle('on', on); } };   // 'on' class → the firstrun mic-consent pill
-      vb.className = 'scape-ui'; document.body.appendChild(vb); } catch (e) {}
+      vb.className = 'scape-ui hudl-panel'; document.body.appendChild(vb); } catch (e) {}
 
     // 🌱 onboarding — the field explains itself (reused firstrun.js whisper) + an invite affordance.
     // Both are dismissible/one-time; no engine access, gated .scape-ui. This is the "how do I use it /
@@ -65,6 +65,13 @@
 
     // 🔊 space audio (bd j50) — engine hum ∝ speed, thruster burns, UI blips, radio-ified comms
     try { if (window.FieldAudio) FieldAudio.mount(T, { getCamera: function () { return window.__dfCam || camera; } }); } catch (e) {}
+
+    // 🌗 living orrery (bd 2nt) — timewarp the real sky: sun arcs, moon cycles phases, eclipses land
+    try { if (window.FieldOrrery && window.__orreryRefs && window.__skyDir) FieldOrrery.mount(T, {
+      refs: window.__orreryRefs, skyDir: window.__skyDir, bali: window.__bali,
+      getSkyGroup: function () { return sc.getObjectByName('real-sky'); },
+      onEclipse: function (e) { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🌑 ECLIPSE — Sun & Moon align (' + e.sep.toFixed(2) + '°). Gather the crew.</b>'; }
+    }); } catch (e) {}
 
     // shared peer list (was duplicated across the beacons + roster mounts)
     function getPeers() { var out = []; try { var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.tp) out.push({ id: id, name: names[id] || 'voyager', x: r.tp.x, y: r.tp.y, z: r.tp.z }); } } catch (e) {} return out; }

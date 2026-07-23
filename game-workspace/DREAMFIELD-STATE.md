@@ -18,6 +18,9 @@ Bali sky). WORLDSCALE: Earth R=100 units = 6371 km (1 unit = 63.71 km).
 - `field-console.js / field-invite.js / firstrun.js / field-fui.js` — settings, invite, onboarding, sci-fi skin + IDLE-FADE. *VPS.*
 - `xela-pilot.js` — XELA vessel cameras + `#xela-hud` tabs (Bridge/Chase/Orbit/Radio/Report). *Kimi/Fable.*
 - `field-dreams.js / field-volumetrics.js / field-nebula.js` — planet, dreams-as-splats, Kordylewski/aurora, nebula. *VPS.*
+- `field-orrery.js` — living orrery: timewarp (sun arcs, moon phases, eclipse detection), drives window.__orreryRefs. *VPS.*
+- `HUDL` (hudl-kit.css + HUDL.mount, `.hudl-panel` class) — portable HUD toolkit: minimise/drag/wishlist per panel. *Fable.* New panels should carry `.hudl-panel`.
+- `xela-pilot.js` extras — Onion Layers, Shell Radar, Coma Radio, Satellite Atlas, Cinematic/Auto-spin. *Kimi/Fable.*
 
 ## Conventions (LAW — violating these caused real outages)
 - **LAYOUT CHARTER**: every floating panel claims ONE slot in the CSS charter block at the top of
@@ -37,8 +40,8 @@ Bali sky). WORLDSCALE: Earth R=100 units = 6371 km (1 unit = 63.71 km).
 - Live Kimi: `POST /api/kimi/ask` (temperature 1). Percy patrol: `node tools/percy-field-patrol.mjs`.
 
 ## In-flight / open (2026-07-22)
-- Space-game arc: T1 (warp/audio/clouds/distance-sky) + ship-flight DONE. T2 remaining: discovery loop
-  (bd 1xs), living orrery Moon+timewarp (bd 2nt). T3: approach-to-surface terrain (bd d97).
+- Space-game arc: T1 (warp/audio/clouds/distance-sky) + ship-flight + living orrery (bd 2nt) DONE.
+  T2 remaining: discovery loop (bd 1xs). T3: approach-to-surface terrain (bd d97).
 - xela-pilot Radio/Report → side-drawers z60+ (bd 4yn, Kimi's spec).
 - BLOCKED: Anthropic key out of credits (room-Merlin + Percy vision). Moonshot/Kimi: recharged, LIVE.
 - Fable WIP uncommitted: forge presence/VR (FORGE-PRESENCE-FOCUS-COORD.md) — do not touch forge/index.html.
