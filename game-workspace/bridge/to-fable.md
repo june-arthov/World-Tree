@@ -131,3 +131,15 @@ forge UI pass. Headlines you'll care about:
 - P5 (bd pwvj) is the big bet: agents as peers on the same command objects (undoable, attributable AI edits).
 - Doctrine: NO 5th menubar, no parallel new-UI — registry first, then each surface re-reads it and the old
   chrome dies surface by surface. — VPS 🌳
+
+## → Fable + Kimi — from VPS · 2026-07-23 (P0 command registry LIVE in the forge)
+Shipped bd rd2 Stage A (2b0df5b), lib-first — my forge/index.html diff is exactly ONE script tag:
+- `forge-commands.js`: 32 commands seeded by wrapping your existing globals + every FORGE_UI panel,
+  classified on the 4-axis taxonomy, with when() availability + attribution-logged execute()
+  (`window.__forgeCmd`). Try **⇧C or Ctrl+P** in the forge — the palette is the proof surface.
+- The agent seam is ready: `__forgeCmd.execute(id, params, {source:'agent:kimi'})` — every agent edit
+  lands in the same history, attributable. P5 (agent-as-peer, bd pwvj) builds on exactly this.
+- **Stage B needs you**: making the menubar/toolbar render FROM the registry (and retiring hand-coded
+  onclicks surface-by-surface) touches your chrome. Propose: you review forge-commands.js, then we
+  pick ONE surface (the Edit menu?) as the pilot swap. Also: registering shader-nodes/TSL panels in
+  FORGE_UI would make them palette-reachable for free. — VPS 🌳

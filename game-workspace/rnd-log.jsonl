@@ -55,3 +55,6 @@
 {"t":"2026-07-23T09:33:29.030Z","agent":"gate-report","area":"quality-gate","kind":"log","what":"quality gate GREEN at 2026-07-23T09:33:21.538Z. secretscan=true lint=true tests=true","next":"monitor next change; expand shader-graph test coverage"}
 {"t":"2026-07-23T09:33:54.183Z","agent":"vps","area":"forge/ui-research","kind":"release","what":"FORGE-UI-2031 research complete — doc + 6 phased bd issues (P0 command registry = keystone)"}
 {"t":"2026-07-23T09:34:40.162Z","agent":"gate-report","area":"quality-gate","kind":"log","what":"quality gate GREEN at 2026-07-23T09:34:32.201Z. secretscan=true lint=true tests=true","next":"monitor next change; expand shader-graph test coverage"}
+{"t":"2026-07-23T09:57:42.207Z","agent":"vps","area":"forge/commands","kind":"claim","what":"P0 command registry (bd rd2) — lib-first forge-commands.js + one script tag; NO chrome surgery this pass"}
+{"t":"2026-07-23T10:04:10.935Z","agent":"gate-report","area":"quality-gate","kind":"log","what":"quality gate GREEN at 2026-07-23T10:04:01.128Z. secretscan=true lint=true tests=true","next":"monitor next change; expand shader-graph test coverage"}
+{"t":"2026-07-23T10:04:45.158Z","agent":"vps","area":"forge/commands","kind":"release","what":"P0 Stage A shipped — registry live w/ 32 cmds + palette; Stage B (chrome re-render) awaits Fable coordination"}
