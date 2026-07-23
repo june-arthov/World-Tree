@@ -15,6 +15,9 @@
 
 cd /root/dashboard_v3 || exit 1
 
+# Isolated Claude config: devterm gets its OWN account, separate from devterm2 + agents.
+export CLAUDE_CONFIG_DIR=/root/.claude-devterm
+
 while true; do
   # --continue resumes the latest convo in this dir; falls back to a fresh
   # session if there is none yet (first-ever run).

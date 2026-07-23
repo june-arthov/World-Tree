@@ -9,7 +9,7 @@
     "lint": "eslint server server.js test",
     "lint:all": "eslint .",
     "test": "node --test test/",
-    "gate": "npm run secretscan && npm run lint && npm test",
+    "gate": "node tools/gate-report.mjs",
     "eyecheck": "node tools/eyecheck.mjs",
     "retro": "node tools/harness-retro.mjs",
     "new-scape": "node tools/new-scape.mjs",

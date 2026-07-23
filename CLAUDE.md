@@ -151,3 +151,25 @@ bd close <id>         # Complete work
 
 ## FORGE EDITING RULES (MANDATORY)
 Before touching public/forge/index.html READ ./FORGE-RULES.md — edit from the CURRENT live file, git diff before writing back, merge don't overwrite, commit what you ship.
+
+## Server Atlas
+Full server documentation (all pm2 apps, nginx routing, docker, cron, security notes) lives at /root/atlas/ — see /root/ATLAS.md.
+
+## MetaCoding code graph
+
+This repo is indexed by MetaCoding (SCIP/LSP/tree-sitter graph + FTS5, served over MCP).
+Agents: prefer the metacoding MCP tools over blind grep for who-calls-what /
+where-is-this-wired questions — `graph_callers`, `graph_implementers`,
+`graph_neighbors`, `graph_diff`, `code_search` (FTS over string DI /
+reflection / route literals the AST misses), plus live `lsp_hover`,
+`lsp_definition`, `lsp_references`, `lsp_diagnostics`, and the `ctkr.*`
+cross-repo structural tools (`ctkr.motif_search`, `ctkr.role_equivalent`,
+`ctkr.subsystems`, etc.). Call `describe_api` on the MCP server to see the
+live tool list.
+
+Re-index after big changes:
+
+```bash
+metacoding index . --scip
+```
+

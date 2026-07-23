@@ -26,3 +26,8 @@ loops call it). The model map lives there. Mark's automations (council beat, per
 4. **Bounded** — agents never edit `server/**` or others' work directly; changes go through staging/proposal, then owner promote (bounded Hand + safe-restart.sh).
 5. **New agents** — only the owner adds or renames agents; keep one roster in this file; avoid name collisions.
 6. **Internal endpoints** (`/api/agent/persona`) reject public traffic (requests carrying X-Forwarded-For).
+
+## Server Atlas
+Full server documentation (all pm2 apps, nginx routing, docker, cron, security notes) lives at /root/atlas/ — see /root/ATLAS.md.
+
+See CLAUDE.md "MetaCoding code graph" section — this repo is indexed; prefer the metacoding MCP tools over blind grep.
