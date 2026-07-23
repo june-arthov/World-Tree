@@ -82,6 +82,82 @@ ok('A: wander moved the bot', ra.moved > 0.5, 'moved=' + (ra.moved || 0).toFixed
 ok('A: undo removes', ra.presentBefore && ra.goneAfterUndo);
 ok('A: redo restores', ra.backAfterRedo);
 
+// ── upgrades: gesture trigger + model swap + DreamBall seal ──
+const ru = await A.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  const bot = __forge.editRoot.children.find(o => o.userData.bot);
+  if (!bot) return r;
+  r.found = true;
+
+  // 👋 gesture: park the camera next to the bot → next tick greets with the Wave clip
+  __forge.camera.position.set(bot.position.x + 2, bot.position.y + 1, bot.position.z + 2);
+  __forge.tickBots();
+  await sleep(300);
+  const cur = bot.userData._curAction;
+  r.greeted = !!(cur && cur.getClip && /wave/i.test(cur.getClip().name));
+  // cooldown: second tick right away must NOT retrigger
+  bot.userData._curAction = null; // reset bookkeeping; cooldown itself lives in _botState
+  __forge.tickBots();
+  await sleep(200);
+  r.cooldownHeld = !(bot.userData._curAction && /wave/i.test(bot.userData._curAction.getClip().name));
+
+  // 🔮 DreamBall seal: ballObjects must carry the bot cfg
+  const sealed = __forge.ballObjects();
+  const entry = sealed.find(e => e.bot);
+  r.sealHasBot = !!(entry && entry.bot.mode === 'wander' && entry.bot.speed === 2);
+  r.sealEntry = entry ? JSON.stringify(entry.bot) : null;
+  return r;
+});
+ok('A: bot still present for upgrades', ru.found);
+ok('A: approach triggers 👋 wave gesture', ru.greeted);
+ok('A: greet cooldown holds', ru.cooldownHeld);
+ok('A: DreamBall seal carries bot cfg', ru.sealHasBot, ru.sealEntry);
+
+// ── rehydrate: delete the bot, spawnBall from the sealed composition ──
+const rr = await A.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  const sealed = __forge.ballObjects();
+  for (const o of [...__forge.editRoot.children]) { if (o.userData.bot) { __forge.select(o); __forge.deleteSel(); await sleep(250); } }
+  r.cleared = !__forge.editRoot.children.some(o => o.userData.bot);
+  __forge.spawnBall({ name: 'test-ball', layers: { scene: { objects: sealed }, world: {} } });
+  let bot = null;
+  for (let i = 0; i < 40 && !bot; i++) { await sleep(500); bot = __forge.editRoot.children.find(o => o.userData.bot) || null; }
+  r.rehydrated = !!bot;
+  if (bot) { r.cfg = bot.userData.bot; r.idleRunning = !!(bot.userData._curAction && bot.userData._curAction.isRunning()); }
+  return r;
+});
+ok('A: bot cleared before rehydrate', rr.cleared);
+ok('A: spawnBall rehydrates the bot', rr.rehydrated);
+ok('A: behavior survives the seal round-trip', rr.cfg && rr.cfg.mode === 'wander' && rr.cfg.speed === 2, JSON.stringify(rr.cfg));
+ok('A: rehydrated bot idles on a running clip', rr.idleRunning);
+
+// ── body swap through the inspector select (robot → percy_lod), behavior kept ──
+const rs = await A.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  const bot = __forge.editRoot.children.find(o => o.userData.bot);
+  if (!bot) return r;
+  r.oldNet = bot.userData.netId;
+  __forge.select(bot);
+  await sleep(300);
+  const sel = document.getElementById('np-botmodel');
+  r.selectFound = !!sel;
+  sel.value = '/forge/npc/percy_lod.glb';
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+  let nb = null;
+  for (let i = 0; i < 50 && !nb; i++) { await sleep(500); nb = __forge.editRoot.children.find(o => o.userData.bot && o.userData.mediaUrl === '/forge/npc/percy_lod.glb') || null; }
+  r.swapped = !!nb;
+  if (nb) { r.sameNet = nb.userData.netId === r.oldNet; r.cfg = nb.userData.bot; r.oldGone = !__forge.editRoot.children.some(o => o.userData.bot && o.userData.mediaUrl === '/forge/npc/robot.glb'); }
+  return r;
+});
+ok('A: body select found', rs.selectFound);
+ok('A: body swapped to percy_lod', rs.swapped);
+ok('A: netId preserved across swap', rs.sameNet);
+ok('A: behavior kept across swap', rs.cfg && rs.cfg.mode === 'wander' && rs.cfg.speed === 2, JSON.stringify(rs.cfg));
+ok('A: old body gone', rs.oldGone);
+
 // ── page B: MP sync ──
 const B = await bootPage();
 const rb = await B.evaluate(async () => {
