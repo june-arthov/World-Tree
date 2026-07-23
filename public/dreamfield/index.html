@@ -52,10 +52,9 @@
   #df-onion-tele  {top:200px !important;right:16px !important;bottom:auto !important;left:auto !important}   /* below #sky */
   #df-onion-layers{top:372px !important;right:16px !important;left:auto !important;bottom:auto !important;max-height:236px;overflow:auto}  /* was top:66 — ON TOP of #sky; now right-middle, scrolls so it never grows into the camera */
   #df-onion-cam   {bottom:172px !important;right:16px !important;top:auto !important;left:auto !important}   /* above the flight pad (#ff-pad = bottom:14) */
-  /* ⊞ FIELD ARRANGE button (hudl-kit.js autoArrange) — naive flow-packing that dumps every panel
-     into a top-left grid, colliding with the charter-pinned panels. The charter IS the layout now,
-     so the manual arrange button only makes a mess. Hide it; mobile-reflow + XR detection stay live. */
-  #hudl-field{display:none !important}
+  /* The ⊞ FIELD ARRANGE button stays. hudl-kit.js autoArrange() flow-packs panels into a naive
+     top-left grid (worse, not better) — so the load-script below re-binds ⊞ to tidyField(), which
+     snaps every panel back to its charter zone. Click = re-tidy, never scramble. */
 </style>
 <link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=1">
 </head><body>
@@ -396,6 +395,41 @@ window.addEventListener("load",function(){
       });
     }
     catch(e){ console.warn("FieldOnionLayer mount skipped:", e); }
+
+    // ⊞ FIELD ARRANGE — replace hudl-kit's naive flow-packer with a zone-aware tidy that
+    // snaps every panel to its charter slot. Same map as the LAYOUT CHARTER above, applied as
+    // inline !important so it wins over any dragged/stale/auto-arranged position. Idempotent:
+    // clicking ⊞ can only re-tidy, never scramble.
+    try{
+      var ZONES = {
+        'hud':            {top:'14px',  left:'16px'},
+        'field-roster':   {top:'104px', left:'16px'},
+        'df-onion-shell': {top:'196px', left:'16px'},
+        'df-onion-radar': {top:'280px', left:'16px'},
+        'df-onion-radio': {bottom:'150px', left:'16px'},
+        'df-onion-satlas':{top:'66px',  left:'230px'},
+        'sky':            {top:'52px',  right:'16px'},
+        'df-onion-tele':  {top:'200px', right:'16px'},
+        'df-onion-layers':{top:'372px', right:'16px'},
+        'df-onion-cam':   {bottom:'172px', right:'16px'}
+      };
+      window.tidyField = function(){
+        Object.keys(ZONES).forEach(function(id){
+          var el = document.getElementById(id); if(!el) return;
+          var z = ZONES[id];
+          el.style.setProperty('top',    z.top    || 'auto', 'important');
+          el.style.setProperty('bottom', z.bottom || 'auto', 'important');
+          el.style.setProperty('left',   z.left   || 'auto', 'important');
+          el.style.setProperty('right',  z.right  || 'auto', 'important');
+        });
+        try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
+      };
+      if(window.HUDL) HUDL.arrange = window.tidyField;
+      // re-bind the ⊞ button: clone to strip hudl-kit's autoArrange listener, attach tidyField
+      var _fb = document.getElementById('hudl-field');
+      if(_fb){ var _nb = _fb.cloneNode(true); _fb.parentNode.replaceChild(_nb, _fb); _nb.addEventListener('click', window.tidyField); }
+    }
+    catch(e){ console.warn("tidyField rebind skipped:", e); }
   }, 1800);
 });
 </script>
