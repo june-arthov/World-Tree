@@ -454,6 +454,38 @@ fetch('/api/forge/field/balls').then(r=>r.json()).then(j=>{
   }).join('')||'<span style="color:#3a6a7a">no dreams launched yet</span>';
 }).catch(()=>{});
 document.getElementById('gal-btn').onclick=()=>{ const g=document.getElementById('gal'); g.style.display=g.style.display==='none'?'block':'none'; };
+
+// 🛳 THE XELA CARD (plans/68) — clicking her orb opens her doors instead of a blind teleport:
+// sail to her (Vow-safe glide) · edit in the forge · edit RIGHT HERE (forge overlay) · her poem.
+let _xcard=null, _xforgeFrame=null;
+function xelaCard(o){
+  if(_xcard){ _xcard.remove(); _xcard=null; }
+  const c=document.createElement('div'); _xcard=c; c.className='hudl-panel';
+  c.style.cssText='position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:40;background:rgba(8,12,24,.94);border:1px solid rgba(111,216,255,.45);border-radius:12px;padding:12px 14px;font:11px ui-monospace,monospace;color:#c9d6ee;backdrop-filter:blur(8px);width:270px';
+  c.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="letter-spacing:.16em;color:#66e0ff;font-size:10px">🛳 XELA — the ship who wakes</span><span style="flex:1"></span><span id="xc-x" style="cursor:pointer;color:#7286a8">✕</span></div>'
+    +'<div style="color:#7286a8;font-size:10px;margin-bottom:9px">she circles her gate, waiting. pick a door:</div>';
+  const mk=(label,fn)=>{ const b=document.createElement('button'); b.textContent=label;
+    b.style.cssText='width:100%;margin-top:5px;text-align:left;background:rgba(111,216,255,.1);border:1px solid rgba(111,216,255,.4);border-radius:6px;color:#9fe8ff;font:10px ui-monospace,monospace;padding:6px 8px;cursor:pointer';
+    b.onclick=fn; c.appendChild(b); return b; };
+  mk('🌌 sail to her (eased glide)', ()=>{ window.__glide={x:o.position.x,y:o.position.y,z:o.position.z,name:'XELA',id:'xela'}; ctl.target.copy(o.position); hideXelaCard(); });
+  mk('⚒ edit her in the forge →', ()=>{ location.href='/forge/?scene='+(o.userData.sceneId||''); });
+  mk('🖥 edit her RIGHT HERE (forge panel)', ()=>{ toggleXelaForge(o.userData.sceneId); });
+  mk('📜 her poem (/poems/xela/)', ()=>{ window.open('/poems/xela/','_blank'); });
+  c.querySelector('#xc-x').onclick=hideXelaCard;
+  document.body.appendChild(c);
+}
+function hideXelaCard(){ if(_xcard){ _xcard.remove(); _xcard=null; } }
+window.__xelaCard = xelaCard;   // proof hook (proofcraft: expose the path)
+// 🖥 the forge, overlaid in the field — no teleport (embed=1: the forge skips its intro gate)
+function toggleXelaForge(sceneId){
+  if(_xforgeFrame){ _xforgeFrame.remove(); _xforgeFrame=null; return; }
+  const w=document.createElement('div'); _xforgeFrame=w; w.className='hudl-panel';
+  w.style.cssText='position:fixed;inset:5vh 4vw;z-index:45;background:rgba(5,7,14,.97);border:1px solid rgba(111,216,255,.5);border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7)';
+  w.innerHTML='<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(10,16,32,.9);border-bottom:1px solid rgba(111,216,255,.25);font:10px ui-monospace,monospace;color:#66e0ff;letter-spacing:.14em">⚒ THE FORGE — editing XELA (scene '+(sceneId||'?')+')<span style="flex:1"></span><span id="xf-x" style="cursor:pointer;color:#7286a8;font-size:13px">✕</span></div>'
+    +'<iframe src="/forge/?scene='+(sceneId||'')+'&embed=1" style="width:100%;height:calc(100% - 30px);border:none"></iframe>';
+  w.querySelector('#xf-x').onclick=()=>{ _xforgeFrame.remove(); _xforgeFrame=null; };
+  document.body.appendChild(w);
+}
 // click a dreamball → walk into its world
 const ray = new THREE.Raycaster(); const mv = new THREE.Vector2();
 addEventListener('pointerdown', e=>{ window.__pd={x:e.clientX,y:e.clientY}; });
@@ -463,6 +495,7 @@ addEventListener('pointerup', e=>{
   ray.setFromCamera(mv, cam);
   const hits = ray.intersectObjects(balls.children, true);
   for(const h of hits){ let o=h.object; while(o && !(o.userData.sceneId||o.userData.dreamId)) o=o.parent;
+    if(o && /xela/i.test(o.userData.name||'')){ xelaCard(o); return; }   // 🛳 SHE gets a card, not a teleport
     if(o && o.userData.dreamId){ document.getElementById('stats').innerHTML='<b>🝔 waking '+(o.userData.name||'dream')+'…</b>';
       location.href='/field/lab/?dream='+o.userData.dreamId; return; }
     if(o && o.userData.sceneId){ document.getElementById('stats').innerHTML='<b>⚒ entering '+(o.userData.name||'world')+'…</b>';

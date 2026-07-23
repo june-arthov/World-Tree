@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🛳 XELA — the ship who wakes</title>
+<style>
+:root{--bg:#05070e;--card:rgba(10,16,32,.86);--line:rgba(111,216,255,.28);--txt:#c9d6ee;--dim:#7286a8;--ink:#eaf3ff;--acc:#6fd8ff}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(1200px 700px at 70% -10%,#0a1626 0%,var(--bg) 55%);color:var(--txt);font:14px/1.65 ui-monospace,monospace;min-height:100vh}
+.wrap{max-width:720px;margin:0 auto;padding:44px 18px 90px}
+h1{font-size:26px;color:var(--ink);letter-spacing:.04em}
+.sub{color:var(--dim);font-size:11px;margin:6px 0 26px;letter-spacing:.14em}
+.doors{display:grid;gap:10px;margin:20px 0 30px}
+.door{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;backdrop-filter:blur(8px);transition:border-color .15s,transform .15s;text-decoration:none;color:var(--txt)}
+.door:hover{border-color:var(--acc);transform:translateY(-1px)}
+.door .g{font-size:22px}.door b{color:var(--ink);font-size:14px;display:block}
+.door span{color:var(--dim);font-size:11px}
+.door .go{margin-left:auto;color:var(--acc);font-size:12px}
+h3{font-size:11px;letter-spacing:.2em;color:var(--acc);margin:26px 0 8px}
+.lineage{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px)}
+.row{display:flex;gap:10px;padding:5px 0;border-top:1px solid rgba(111,216,255,.08);font-size:11px}
+.row:first-child{border-top:none}
+.row .id{color:var(--acc);flex:0 0 74px}.row .nm{flex:1;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .dt{color:var(--dim)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:11px;backdrop-filter:blur(8px)}
+.mode b{color:var(--ink);display:block;font-size:12px;margin-bottom:5px}
+.mode em{color:var(--acc);font-style:normal}
+footer{margin-top:34px;color:#3a4a63;font-size:10px}
+a{color:var(--acc);text-decoration:none}
+#status{color:var(--dim);font-size:11px;margin-top:4px}
+</style></head><body><div class="wrap">
+<h1>🛳 XELA — the ship who wakes</h1>
+<div class="sub">THE FRONT DOOR · find her, board her, edit her — one page, three doors</div>
+<div id="status">reading the registry…</div>
+
+<div class="doors">
+  <a class="door" id="d-field" href="/field/"><div class="g">🌌</div><div><b>Board her in the dreamfield</b><span>she circles the 108-mile gate — click her orb for her card (sail · edit · poem)</span></div><div class="go">→ /field/</div></a>
+  <a class="door" id="d-forge" href="#"><div class="g">⚒</div><div><b>Edit her in the forge</b><span id="forge-sub">the latest body, loaded and ready</span></div><div class="go" id="forge-go">→ /forge/</div></a>
+  <a class="door" href="/poems/xela/"><div class="g">📜</div><div><b>Her poem</b><span>the mythos — she wakes because someone wrote down how</span></div><div class="go">→ /poems/xela/</div></a>
+</div>
+
+<h3>THE TWO EDIT MODES (+ the tenth)</h3>
+<div class="modes">
+  <div class="mode"><b>⚒ Bridge to the forge</b>One click — <em>/forge/?scene=&lt;id&gt;</em>. The full editor, her body loaded. Committed, proven lane.</div>
+  <div class="mode"><b>🖥 Forge panel in the field</b>Her orb card → <em>edit right here</em> — the forge opens as an overlay inside /field/, no teleport.</div>
+  <div class="mode"><b>🌊 The tenth: one room, two doors</b>Her interior as ONE ws room — the forge joins as editor, the dreamfield joins as world. Edit there, watch live here. (The x10 stone — plans/68.)</div>
+  <div class="mode"><b>🧭 Find her anywhere</b>This door is <em>/xela/</em> — short, canonical, always pointing at her newest body.</div>
+</div>
+
+<h3>THE LINEAGE (newest first)</h3>
+<div class="lineage" id="lin">…</div>
+
+<footer>plans/68_xela_dreamball_scene.md · she circles her gate, waiting — this page is the map to her doors</footer>
+</div>
+<script>
+fetch('/api/forge/scenes?limit=100').then(r=>r.json()).then(j=>{
+  const xs=(j.scenes||[]).filter(s=>/xela/i.test(s.name||''));
+  xs.sort((a,b)=>(b.uploaded||'').localeCompare(a.uploaded||''));
+  if(!xs.length){ document.getElementById('status').textContent='no XELA bodies in the registry yet'; document.getElementById('lin').textContent='—'; return; }
+  const cur=xs[0];
+  document.getElementById('status').innerHTML='current body: <b style="color:#eaf3ff">'+cur.name+'</b> · '+cur.id+' · '+(cur.uploaded||'').slice(0,10)+' · '+xs.length+' bodies in the lineage';
+  const f=document.getElementById('d-forge');
+  f.href='/forge/?scene='+cur.id;
+  document.getElementById('forge-sub').textContent=cur.name+' · '+cur.id+' (newest)';
+  document.getElementById('forge-go').textContent='→ /forge/?scene='+cur.id;
+  document.getElementById('lin').innerHTML=xs.slice(0,13).map(s=>
+    '<div class="row"><span class="id">'+s.id+'</span><span class="nm">'+s.name+'</span><span class="dt">'+(s.uploaded||'').slice(0,10)+'</span><a href="/forge/?scene='+s.id+'">⚒</a></div>').join('');
+}).catch(()=>{ document.getElementById('status').textContent='registry unreachable — the doors above still sail'; });
+</script>
+</body></html>

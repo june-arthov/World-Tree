@@ -379,7 +379,7 @@
     var l = document.getElementById('loading'); if (!l) return;
     var d = await forgeDiag();
     var ok = d.modules && d.webgl2 && d.engine;
-    var skip = false; try { skip = localStorage.getItem('forge_gate_skip') === '1'; } catch(e){}
+    var skip = false; try { skip = localStorage.getItem('forge_gate_skip') === '1' || (new URLSearchParams(location.search)).get('embed') === '1'; } catch(e){}   // embed=1: opened inside another scape (the field's XELA overlay) — no gate
     function enter(){ l.style.display='none'; window.__armWatchdog(); window.__gateOpen(); }
     if (ok && skip){ enter(); return; }   // returning user, healthy browser -> straight in
     function row(okv,label){ return '<div style="display:flex;gap:8px;align-items:center;font-size:12px;color:'+(okv?'#7ee787':'#f85149')+'"><span>'+(okv?'✓':'✗')+'</span><span>'+label+'</span></div>'; }
