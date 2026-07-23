@@ -18,7 +18,7 @@
      Z tiers: 3-7 overlays · 8-15 HUD · 40-49 controls · 50 dock · 60+ modals. */
   #hud{max-width:320px;pointer-events:auto}                                        /* stop the subtitle running under the guide btn */
   #field-roster{top:104px !important}                                              /* clear of hud */
-  #fld-mic{top:14px !important;right:62px !important}                              /* top-right stack: clear of HUDL master */
+  #fld-mic{top:14px !important;right:62px !important;left:auto !important;width:fit-content !important;max-width:max-content !important}   /* voice pill — content-sized; left:auto stops it stretching edge-to-edge into a nav bar when HUDL sets a left */
   #sky{top:52px !important;right:16px !important;left:auto !important;max-width:340px;font-size:10px;pointer-events:auto;opacity:1 !important}     /* … sky data top-right (was 648px wide + drifting off-screen via a stale saved pos) */
   #fd-kp{top:305px !important;right:16px !important;bottom:auto !important;left:auto !important;pointer-events:auto}
   #fd-skycredit{top:319px !important;right:16px !important;bottom:auto !important;left:auto !important}
@@ -444,6 +444,9 @@ window.addEventListener("load",function(){
         // TOP-CENTER-LEFT: satellite atlas pill, clear of the hud (left) and the day/night slider (center)
         var s = document.getElementById('df-onion-satlas');
         if(_vis(s)){ s.style.setProperty('top','14px','important'); s.style.setProperty('left','340px','important'); s.style.setProperty('right','auto','important'); s.style.setProperty('bottom','auto','important'); s.style.setProperty('opacity','1','important'); }
+        // 🎙 voice pill — force content width + clear any left so it never stretches into a nav bar
+        var mic = document.getElementById('fld-mic');
+        if(_vis(mic)){ mic.style.setProperty('top','14px','important'); mic.style.setProperty('right','62px','important'); mic.style.setProperty('left','auto','important'); mic.style.setProperty('bottom','auto','important'); mic.style.setProperty('width','fit-content','important'); mic.style.setProperty('max-width','max-content','important'); }
         try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
       };
       if(window.HUDL) HUDL.arrange = window.tidyField;
