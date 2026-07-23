@@ -104,7 +104,13 @@ def from_blender():
     import bpy  # only exists inside Blender
     tmp = os.path.join(tempfile.gettempdir(), "xibu_export.glb")
     print("↳ exporting active scene to", tmp)
-    bpy.ops.export_scene.gltf(filepath=tmp, export_format="GLB")
+    bpy.ops.export_scene.gltf(filepath=tmp, export_format="GLB",
+                              use_selection=False, export_apply=True,
+                              export_normals=True,
+                              export_tangents=True,
+                              export_texcoords=True,
+                              export_materials='EXPORT',
+                              export_animations=True)
     return send(tmp)
 
 

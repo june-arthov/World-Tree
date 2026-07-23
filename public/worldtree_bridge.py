@@ -119,6 +119,10 @@ def _export_glb():
     path = os.path.join(tempfile.gettempdir(), "worldtree_export.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB',
                               use_selection=False, export_apply=True,
+                              export_normals=True,
+                              export_tangents=True,
+                              export_texcoords=True,
+                              export_materials='EXPORT',
                               export_animations=True)
     return path
 
