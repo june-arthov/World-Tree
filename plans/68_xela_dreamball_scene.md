@@ -92,8 +92,8 @@ world                 warp-glide target             live; xela-bridge ink
 ---
 
 ## 7. Next Build Stones (each shippable, each provable)
-1. 🌑 Stage 1 SHELL — the orb wears her ship at the gate (field mount + scale + proof screenshot)
-2. 🚪 Board seam — click → glide → range → interior rehydrate (two-mode entry: ghost walks, crew works)
+1. 🌑 Stage 1 SHELL — ✅ SHIPPED 2026-07-23 (`ef33201`): the orb wears the registry's newest body, station lanes wake in the field
+2. 🚪 Board seam — ✅ v1 SHIPPED same day: glide → arrival chip → **E boards** — camera rides INSIDE her shell (ship-local anchor, WASD walks her deck in world-unit bounds, look sovereign, E disembarks + restores). Explorations mode lives. v2 next: interior as a proper room (multiplayer presence aboard)
 3. 🧭 Explorations pass — seats/eyes/screens readable; Lens `🛳 XELA` organ
 4. ⚒ Collaboration pass — [DO:fly] owner-driven + [DO:seal] voyage ball + xela-bridge ink orders
 5. 📜 Her ledger — `type:'ship'` manifest + voyage checkpoints on the trunk

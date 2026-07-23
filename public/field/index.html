@@ -515,6 +515,54 @@ function xelaCard(o){
 }
 function hideXelaCard(){ if(_xcard){ _xcard.remove(); _xcard=null; } }
 window.__xelaCard = xelaCard;   // proof hook (proofcraft: expose the path)
+
+// 🛳 STAGE 2 BOARDING (plans/68) — dock inside her shell (explorations mode v1):
+// arrive by glide → E boards (ceremony, Vow 4) → camera rides INSIDE her body as she
+// circles (ship-local anchor, WASD walks her deck within bounds, look stays sovereign) → E disembarks.
+let __aboard = null;   // { save:{pos,quat,tgt}, anchor, walk }
+function showBoardChip(){
+  if(document.getElementById('board-chip')) return;
+  const c=document.createElement('div'); c.id='board-chip'; c.className='hudl-panel';
+  c.style.cssText='position:fixed;left:50%;bottom:100px;transform:translateX(-50%);z-index:39;background:rgba(8,12,24,.92);border:1px solid rgba(111,216,255,.5);border-radius:10px;color:#9fe8ff;font:11px ui-monospace,monospace;padding:7px 14px;cursor:pointer;backdrop-filter:blur(6px)';
+  c.textContent='🛳 docked at XELA — E to board her';
+  c.onclick=()=>{ boardXela(); };
+  document.body.appendChild(c);
+  setTimeout(()=>{ const el=document.getElementById('board-chip'); if(el&&!__aboard)el.remove(); }, 12000);
+}
+function boardXela(){
+  const shell=window.__xelaShell; if(!shell||__aboard) return;
+  let anchor=new THREE.Vector3(0,0,0), found=null;
+  shell.traverse(o=>{ if(!found && /interior|podium|floor/i.test(o.name||'')) found=o; });
+  if(found){ anchor=found.getWorldPosition(new THREE.Vector3()); shell.worldToLocal(anchor); }
+  anchor.y += 1.2;   // eye height above her deck
+  __aboard={ save:{ pos:cam.position.clone(), quat:cam.quaternion.clone(), tgt:ctl.target.clone() }, anchor, walk:new THREE.Vector3() };
+  try{ document.getElementById('stats').innerHTML='<b>🛳 aboard XELA — WASD walk her deck · E disembark</b>'; }catch(_){}
+  const chip=document.getElementById('board-chip'); if(chip)chip.remove();
+}
+function disembark(){
+  if(!__aboard) return;
+  cam.position.copy(__aboard.save.pos); cam.quaternion.copy(__aboard.save.quat); ctl.target.copy(__aboard.save.tgt);
+  __aboard=null;
+  try{ document.getElementById('stats').innerHTML='<b>🛳 disembarked — she sails on</b>'; }catch(_){}
+}
+function aboardTick(dt){
+  if(!__aboard) return;
+  const shell=window.__xelaShell; if(!shell){ disembark(); return; }
+  const w=new THREE.Vector3();
+  if(__keys['w'])w.z-=1; if(__keys['s'])w.z+=1; if(__keys['a'])w.x-=1; if(__keys['d'])w.x+=1;
+  if(w.lengthSq()){ w.normalize().multiplyScalar(2.2*dt);
+    const f=new THREE.Vector3(); cam.getWorldDirection(f);
+    const yaw=Math.atan2(f.x,f.z), cos=Math.cos(-yaw), sin=Math.sin(-yaw);
+    const ws=Math.max(1e-6, shell.getWorldScale(new THREE.Vector3()).x);   // the registry body is downscaled — walk in WORLD units
+    __aboard.walk.x=Math.max(-2.5/ws,Math.min(2.5/ws,__aboard.walk.x + (w.x*cos - w.z*sin)/ws));
+    __aboard.walk.z=Math.max(-3.5/ws,Math.min(3.5/ws,__aboard.walk.z + (w.x*sin + w.z*cos)/ws)); }
+  const world=shell.localToWorld(__aboard.anchor.clone().add(__aboard.walk));
+  cam.position.copy(world);
+  const f2=new THREE.Vector3(); cam.getWorldDirection(f2);
+  ctl.target.copy(world.clone().add(f2.multiplyScalar(2)));   // look stays sovereign, body rides her
+}
+window.__boardXela=boardXela; window.__disembark=disembark; window.__isAboard=()=>!!__aboard; window.__aboardTick=aboardTick;   // proof hooks
+addEventListener('keydown',e=>{ if(e.key.toLowerCase()==='e'&&!e.repeat){ if(__aboard) disembark(); else if(window.__arrivedAt==='xela'&&window.__xelaShell) boardXela(); } });
 // 🖥 the forge, overlaid in the field — no teleport (embed=1: the forge skips its intro gate)
 function toggleXelaForge(sceneId){
   if(_xforgeFrame){ _xforgeFrame.remove(); _xforgeFrame=null; return; }
@@ -777,7 +825,8 @@ function flight(dt){
   // warp glide toward a rally target (eases, disengages at 12u) — Vow 5: the path bends around the planet
   if(window.__glide){ const g=window.__glide, gp=new THREE.Vector3(g.x,g.y,g.z);
     const to=gp.clone().sub(cam.position), d=to.length();
-    if(d<130){ window.__arrivedAt=g.id||null; window.__glide=null; try{ document.getElementById('stats').innerHTML='<b>🧭 arrived — '+(g.name||'voyager')+' is here (click their beacon to FOLLOW)</b>'; }catch(_){}}   // >ctl.minDistance (105)
+    if(d<130){ window.__arrivedAt=g.id||null; window.__glide=null; try{ document.getElementById('stats').innerHTML='<b>🧭 arrived — '+(g.name||'voyager')+' is here (click their beacon to FOLLOW)</b>'; }catch(_){}
+      if(g.id==='xela') showBoardChip(); }   // 🛳 she offers boarding at conversation range
     else { const step=Math.min(d-120, Math.max(80, d*3.2)*dt);
       const dir=steerAroundSphere(cam.position, to.normalize(), R, R*0.05);
       cam.position.addScaledVector(dir, step);
@@ -818,7 +867,8 @@ function loop(){
   skyGroup.rotation.y = earth.rotation.y - GMST_RAD;   // the sky stays TRUE against the turning ground
   if (scene.background && scene.backgroundRotation) scene.backgroundRotation.y = skyGroup.rotation.y;
   { const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now();
-    try{ flight(_dt); }catch(e){}
+    if(__aboard){ try{ aboardTick(_dt); }catch(e){} }   // 🛳 aboard: the ship carries the camera
+    else { try{ flight(_dt); }catch(e){} }
     if(__pres){ try{__pres.tick(_dt);}catch(e){} }
     if(window.__onionLayer){ try{ window.__onionLayer.update(_dt); }catch(e){} } }
   if(window.__voice){ try{ __voice.update(); }catch(e){} }

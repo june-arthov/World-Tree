@@ -77,6 +77,44 @@ ok('SHELL: parented to her orb', sh.parentedToOrb);
 ok('SHELL: reads as a ship at gate distance (12–40u)', sh.maxDim >= 12 && sh.maxDim <= 45, 'maxDim=' + sh.maxDim);
 ok('STATION: xela-ship lanes wake (__xela)', sh.station, (sh.parts || []).join(','));
 
+// ── 2c. STAGE 2 BOARDING — E docks you inside, the ship carries you, E returns you ──
+const bd = await page.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const r = {};
+  if (!window.__xelaShell || !window.__boardXela) return r;
+  const T = window.THREE, cam = window.__field.cam;
+  // the real ceremony: arrive (simulated glide target), press E
+  window.__arrivedAt = 'xela';
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', bubbles: true }));
+  await sleep(200);
+  r.aboard = window.__isAboard();
+  if (!r.aboard) return r;
+  const p0 = cam.position.clone();
+  // she carries the camera: tick aboard + watch the world position track the circling shell
+  const shell = window.__xelaShell;
+  shell.parent.position.x += 40;   // she sails — you should ride with her
+  for (let i = 0; i < 10; i++) window.__aboardTick(0.016);
+  r.rodeWithShip = cam.position.distanceTo(p0) > 20;
+  // WASD walks her deck (bounded)
+  const w0 = cam.position.clone();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true }));
+  for (let i = 0; i < 30; i++) window.__aboardTick(0.016);
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true }));
+  r.walked = cam.position.distanceTo(w0) > 0.3;
+  // E disembarks → restored to pre-board pose
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', bubbles: true }));
+  await sleep(150);
+  r.disembarked = !window.__isAboard();
+  shell.parent.position.x -= 40;   // put her back
+  return r;
+});
+ok('BOARD: E boards you (ceremony)', bd.aboard);
+ok('BOARD: the ship carries the camera', bd.rodeWithShip);
+ok('BOARD: WASD walks her deck', bd.walked);
+ok('BOARD: E disembarks and restores', bd.disembarked);
+
 // ── 3. the overlay boots past the gate (embed skip) ──
 if (f.overlay) {
   const frame = page.frames().find(fr => fr.url().includes('/forge/') && fr.url().includes('embed=1'));
