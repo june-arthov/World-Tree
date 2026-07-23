@@ -5,9 +5,11 @@
  *     the celestial sphere sits at "infinity". We realise that by CAMERA-LOCKING the NASA star dome
  *     (+ constellation dome) so it never shifts as you fly cislunar space (the true intent of "scale
  *     it ×10000"), and making it SELF-LIT: material.toneMapped=false (renders at the map's true
- *     brightness, unaffected by exposure/ACES) + depthTest/depthWrite off + a very negative
- *     renderOrder so it's always the farthest thing, never dimmed or occluded. Literal 1e6-unit
- *     geometry is the WRONG fix — it exceeds the camera far-plane and destroys depth precision.
+ *     brightness, unaffected by exposure/ACES). Because the domes are transparent for distance-
+ *     driven fade, they draw in the transparent pass AFTER opaque objects; depthTest stays ON and
+ *     depthWrite stays OFF so foreground objects occlude the stars, while the very negative
+ *     renderOrder keeps the dome behind other transparents. Literal 1e6-unit geometry is the WRONG
+ *     fix — it exceeds the camera far-plane and destroys depth precision.
  *
  *  2. SUN HDRI (image-based lighting). We build a PMREM environment whose bright lobe sits at the
  *     REAL sun direction (the same vector that positions the Sun object + its DirectionalLight), so
@@ -62,7 +64,7 @@
     function applyDome(m) {
       if (!m || applied.has(m)) return; applied.add(m);
       try {
-        if (m.material) { m.material.toneMapped = false; m.material.depthTest = false; m.material.depthWrite = false; m.material.fog = false; m.material.transparent = true; m.material.needsUpdate = true; }
+        if (m.material) { m.material.toneMapped = false; m.material.depthTest = true; m.material.depthWrite = false; m.material.fog = false; m.material.transparent = true; m.material.needsUpdate = true; }
         m.userData._baseOpacity = (m.material && m.material.opacity != null) ? m.material.opacity : 1;
         m.renderOrder = -1e6; m.frustumCulled = false;
         // camera-lock: recentre on the camera right before this mesh draws, so the star sphere has

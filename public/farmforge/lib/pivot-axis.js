@@ -251,7 +251,7 @@
     if (root.__pivotAxis) return root.__pivotAxis;
     if (!F()) { if (_ret++ < 60) return setTimeout(mount, 500) && null; return null; }
     injectCSS(); injectTopButton();
-    var el = document.createElement('div'); el.id = 'pivot-axis'; el.className = 'scape-ui';
+    var el = document.createElement('div'); el.id = 'pivot-axis'; el.className = 'scape-ui hudl-panel forge-tech';
     el.innerHTML = '<div id="pa-head">▾ 🎯 Pivot</div><div id="pa-body">'
       + '<div id="pa-drag-hint" style="display:none;font-size:10px;color:#f5b301;margin-bottom:6px">Drag the gold ring — or Alt-click the object to snap to a vertex — then Lock.</div>'
       + '<button id="pa-lock" class="full" style="margin-bottom:6px">🔒 Lock pivot here</button>'

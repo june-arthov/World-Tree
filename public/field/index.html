@@ -10,12 +10,27 @@
   #stats b{color:#58e6ff} #stats .g{color:#ffd77e}
   #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px;pointer-events:none}
   a{color:#58e6ff}
-</style></head><body>
-<div id="hud"><b>⟨ 🌍 THE DREAMFIELD ⟩</b><div>the sky commons · every soul a pillar of light · dreamballs enter at the 108-mile gate</div></div>
-<div id="stats">loading the blue marble…</div>
-<div id="gal" style="position:fixed;top:60px;right:16px;z-index:6;width:230px;max-height:60vh;overflow:auto;display:none;background:rgba(0,0,20,.85);border:1px solid #58e6ff44;border-radius:12px;padding:12px;backdrop-filter:blur(8px)">
+  #hud{pointer-events:auto}
+  #stats{pointer-events:auto}
+  /* HUDL top-right stack: keep clear of master (right:16) + field (right:62) */
+  #fld-mic{top:14px !important;right:108px !important}
+  #fld-const{top:14px !important;right:180px !important}
+  #gal-btn{top:14px !important;right:240px !important}
+  /* hide minimise/wishlist buttons on tiny tool chips */
+  #fld-const.hudl-panel .hudl-minbtn,#fld-const.hudl-panel .hudl-wishbtn,
+  #fld-mic.hudl-panel .hudl-minbtn,#fld-mic.hudl-panel .hudl-wishbtn,
+  #fld-fly.hudl-panel .hudl-minbtn,#fld-fly.hudl-panel .hudl-wishbtn,
+  #gal-btn.hudl-panel .hudl-minbtn,#gal-btn.hudl-panel .hudl-wishbtn,
+  #fcon-gear.hudl-panel .hudl-minbtn,#fcon-gear.hudl-panel .hudl-wishbtn{display:none!important}
+</style>
+<link rel="stylesheet" href="/dreamfield/hudl-kit.css?v=2">
+<script src="/dreamfield/hudl-kit.js?v=2"></script>
+</head><body>
+<div id="hud" class="hudl-panel"><b>⟨ 🌍 THE DREAMFIELD ⟩</b><div>the sky commons · every soul a pillar of light · dreamballs enter at the 108-mile gate</div></div>
+<div id="stats" class="hudl-panel" data-hudl-tech="1">loading the blue marble…</div>
+<div id="gal" class="hudl-panel" data-hudl-tech="1" style="position:fixed;top:60px;right:16px;z-index:6;width:230px;max-height:60vh;overflow:auto;display:none;background:rgba(0,0,20,.85);border:1px solid #58e6ff44;border-radius:12px;padding:12px;backdrop-filter:blur(8px)">
 <b style="color:#58e6ff;letter-spacing:.1em;font-size:11px">📚 THE DREAM SHELF</b><div id="gal-list" style="margin-top:8px;font-size:10px;line-height:2"></div></div>
-<div id="gal-btn" style="position:fixed;top:16px;right:16px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8">📚 dreams</div>
+<div id="gal-btn" class="hudl-panel" data-hudl-tech="1" style="position:fixed;top:16px;right:16px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8">📚 dreams</div>
 <div id="attrib">imagery: NASA GIBS · star map: NASA/GSFC SVS, Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P · geo: ip-api (city-blurred) · proofs not tracks</div>
 <script src="/farmforge/lib/avatar.js?v=1"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
@@ -37,6 +52,7 @@
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
+window.THREE = THREE;           // expose for vanilla JS layers (onion cockpit, HUDL) loaded after this module
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -90,14 +106,86 @@ window.__bloom = bloom;   // → field-sky-env sun heat-bloom (bd 8nc) + tooling
   const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
   scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0x9fc9ff,size:1.6,sizeAttenuation:false,transparent:true,opacity:.8}))); }
 
-// 🌍 the blue marble — skin streamed from our own World-Tree cache of NASA GIBS
+// 🌍 the blue marble — custom day/night/specular physical shader (Tier B)
 const earth = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 96),
   new THREE.MeshStandardMaterial({ color:0x223344, roughness:.9 }));
 scene.add(earth);
-new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', t=>{   // cloudless Blue Marble (live clouds are their own layer)
-  t.colorSpace = THREE.SRGBColorSpace; earth.material.map = t; earth.material.color.set(0xffffff);
-  earth.material.needsUpdate = true; note('earthSkin','NASA GIBS ✓');
+
+const sunDirC = new THREE.Vector3(500,120,300).normalize();
+
+function makeEarthMaterial(dayTex, nightTex) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      dayMap: { value: dayTex },
+      nightMap: { value: nightTex },
+      uSunDir: { value: sunDirC },
+      uSunColor: { value: new THREE.Color(0xfff5e8) },
+      uAmbient: { value: new THREE.Color(0x2a3a4a) },
+      uSpecular: { value: 0.55 },
+      uShininess: { value: 96.0 },
+      uNightIntensity: { value: 7.0 }
+    },
+    vertexShader:
+      'varying vec2 vUv;\n'
+      + 'varying vec3 vNormal;\n'
+      + 'varying vec3 vWorldPos;\n'
+      + 'void main(){\n'
+      + '  vUv = uv;\n'
+      + '  vNormal = normalize(mat3(modelMatrix) * normal);\n'
+      + '  vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\n'
+      + '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n'
+      + '}',
+    fragmentShader:
+      'uniform sampler2D dayMap;\n'
+      + 'uniform sampler2D nightMap;\n'
+      + 'uniform vec3 uSunDir;\n'
+      + 'uniform vec3 uSunColor;\n'
+      + 'uniform vec3 uAmbient;\n'
+      + 'uniform float uSpecular;\n'
+      + 'uniform float uShininess;\n'
+      + 'uniform float uNightIntensity;\n'
+      + 'varying vec2 vUv;\n'
+      + 'varying vec3 vNormal;\n'
+      + 'varying vec3 vWorldPos;\n'
+      + 'void main(){\n'
+      + '  vec3 N = normalize(vNormal);\n'
+      + '  vec3 L = normalize(uSunDir);\n'
+      + '  vec3 V = normalize(cameraPosition - vWorldPos);\n'
+      + '  float NdotL = dot(N, L);\n'
+      + '  vec3 day = pow(texture2D(dayMap, vUv).rgb, vec3(2.2));\n'
+      + '  vec3 night = pow(texture2D(nightMap, vUv).rgb, vec3(2.2));\n'
+      + '  float diff = smoothstep(-0.12, 0.12, NdotL);\n'
+      + '  vec3 H = normalize(L + V);\n'
+      + '  float specAngle = max(dot(N, H), 0.0);\n'
+      + '  float water = step(0.05, day.b - day.r) * step(day.r + day.g + day.b, 0.85) * step(0.02, day.b - day.g);\n'
+      + '  float spec = pow(specAngle, uShininess) * water * uSpecular * max(NdotL, 0.0);\n'
+      + '  vec3 litDay = day * (uAmbient + uSunColor * max(NdotL, 0.0)) + vec3(spec);\n'
+      + '  vec3 litNight = night * uNightIntensity;\n'
+      + '  vec3 col = mix(litNight, litDay, diff);\n'
+      + '  gl_FragColor = vec4(col, 1.0);\n'
+      + '}',
+    toneMapped: true
+  });
+}
+
+const dayLoader = new Promise((resolve) => {
+  new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; resolve(t);
+  }, undefined, () => resolve(null));
 });
+const nightLoader = new Promise((resolve) => {
+  new THREE.TextureLoader().load('/api/forge/field/earth-night.jpg', (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; resolve(t);
+  }, undefined, () => resolve(null));
+});
+Promise.all([dayLoader, nightLoader]).then((texs) => {
+  const [dayTex, nightTex] = texs;
+  if (!dayTex || !nightTex) return;
+  try { earth.material.dispose(); } catch (e) {}
+  earth.material = makeEarthMaterial(dayTex, nightTex);
+  note('earthSkin','NASA GIBS ✓');
+});
+
 // ☁️ the living cloud veil (bd 3jd) — NASA Blue Marble cloud fraction as an alphaMap on a shell just
 // above the surface, drifting slowly relative to the ground. Lambert: lit by the same sun, dark at night.
 const clouds = new THREE.Mesh(new THREE.SphereGeometry(R*1.012, 96, 96),
@@ -106,39 +194,116 @@ clouds.visible = false; scene.add(clouds);
 new THREE.TextureLoader().load('/api/forge/field/clouds.jpg', t=>{
   clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true; note('clouds','NASA ✓'); }, undefined, ()=>{});
 clouds.onBeforeRender = ()=>{ clouds.rotation.y = performance.now()*2.2e-6; };   // gentle drift, no loop wiring
-// 🌃 night lights — VIIRS Black Marble as emissive, gated to the DARK side by a terminator hook
-// (cities glow at night, vanish in daylight; the hook rides the earth's rotation via modelMatrix)
-const sunDirC = new THREE.Vector3(500,120,300).normalize();
-new THREE.TextureLoader().load('/api/forge/field/earth-night.jpg', nt=>{
-  nt.colorSpace = THREE.SRGBColorSpace;
-  const m = earth.material;
-  m.emissiveMap = nt; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 2.2; m.roughness = .82;   // cities from space are STRIKING (percy night audit)
-  m.onBeforeCompile = (shader)=>{
-    shader.uniforms.uSunDir = { value: sunDirC };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
-      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWN;\nuniform vec3 uSunDir;')
-      .replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\nfloat _night = smoothstep(0.08, -0.12, dot(normalize(vWN), uSunDir));\ntotalEmissiveRadiance *= _night;');
-  };
-  m.needsUpdate = true;
-}, undefined, ()=>{});
 
-// 🌫 atmosphere breath
-// world-space fresnel limb, day/night-tinted with a warm terminator band (was a crude view-z rim)
-const atmo = new THREE.Mesh(new THREE.SphereGeometry(R*1.03, 96, 96),
-  new THREE.ShaderMaterial({ transparent:true, side:THREE.BackSide, depthWrite:false, blending:THREE.AdditiveBlending,
-    uniforms:{ uSunDir:{ value:new THREE.Vector3(500,120,300).normalize() } },
-    vertexShader:'varying vec3 vWPos; varying vec3 vWN; void main(){ vWPos=(modelMatrix*vec4(position,1.0)).xyz; vWN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader:'varying vec3 vWPos; varying vec3 vWN; uniform vec3 uSunDir;\n'
-      +'void main(){ vec3 V=normalize(cameraPosition-vWPos);\n'
-      +'  float fres=pow(1.0-abs(dot(V,normalize(vWN))),2.6);\n'
-      +'  float day=clamp(dot(normalize(vWN),uSunDir)*0.5+0.5,0.0,1.0);\n'
-      +'  float term=pow(1.0-abs(dot(normalize(vWN),uSunDir)),6.0);\n'
-      +'  vec3 col=mix(vec3(0.05,0.10,0.30), vec3(0.30,0.62,1.00), day) + vec3(0.9,0.45,0.15)*term*0.35;\n'
-      +'  gl_FragColor=vec4(col, fres*(0.30+0.45*day)); }' }));
+// 🌫 atmosphere breath — Rayleigh + Mie single-scattering shell (Tier B)
+const atmo = (() => {
+  const PLANET_R_KM = 6371.0;
+  const ATMOS_R_KM = 6471.0;
+  const SCALE_KM_PER_UNIT = PLANET_R_KM / R;
+  return new THREE.Mesh(new THREE.SphereGeometry(ATMOS_R_KM / SCALE_KM_PER_UNIT, 128, 64), new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, depthTest:true, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+    uniforms:{
+      uSunDir:{ value:sunDirC },
+      uPlanetRadius:{ value:PLANET_R_KM },
+      uAtmosphereRadius:{ value:ATMOS_R_KM },
+      uScale:{ value:SCALE_KM_PER_UNIT },
+      uBetaRayleigh:{ value:new THREE.Vector3(5.8e-6, 1.35e-5, 3.31e-5) },
+      uBetaMie:{ value:new THREE.Vector3(4.0e-6, 4.0e-6, 4.0e-6) },
+      uHRayleigh:{ value:8.0 },
+      uHMie:{ value:1.2 },
+      uG:{ value:0.76 },
+      uSunIntensity:{ value:45.0 },
+      uSamples:{ value:8.0 },
+      uLightSamples:{ value:4.0 }
+    },
+    vertexShader:
+      'varying vec3 vWorldPos;\n'
+      + 'void main(){\n'
+      + '  vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\n'
+      + '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n'
+      + '}',
+    fragmentShader:
+      'uniform vec3 uSunDir;\n'
+      + 'uniform float uPlanetRadius;\n'
+      + 'uniform float uAtmosphereRadius;\n'
+      + 'uniform float uScale;\n'
+      + 'uniform vec3 uBetaRayleigh;\n'
+      + 'uniform vec3 uBetaMie;\n'
+      + 'uniform float uHRayleigh;\n'
+      + 'uniform float uHMie;\n'
+      + 'uniform float uG;\n'
+      + 'uniform float uSunIntensity;\n'
+      + 'uniform float uSamples;\n'
+      + 'uniform float uLightSamples;\n'
+      + 'varying vec3 vWorldPos;\n'
+      + 'const float PI = 3.14159265359;\n'
+      + 'vec2 raySphere(vec3 r0, vec3 rd, float r){\n'
+      + '  float b = dot(r0, rd);\n'
+      + '  float c = dot(r0, r0) - r * r;\n'
+      + '  float det = b * b - c;\n'
+      + '  if (det < 0.0) return vec2(-1.0, -1.0);\n'
+      + '  float sd = sqrt(det);\n'
+      + '  return vec2(-b - sd, -b + sd);\n'
+      + '}\n'
+      + 'float opticalDepth(vec3 p, vec3 dir, float len, float H){\n'
+      + '  float ds = len / uLightSamples;\n'
+      + '  float d = 0.0;\n'
+      + '  for (float i = 0.0; i < 8.0; i += 1.0){\n'
+      + '    if (i >= uLightSamples) break;\n'
+      + '    vec3 s = p + dir * (i + 0.5) * ds;\n'
+      + '    float h = length(s) - uPlanetRadius;\n'
+      + '    d += exp(-h / H) * ds;\n'
+      + '  }\n'
+      + '  return d;\n'
+      + '}\n'
+      + 'void main(){\n'
+      + '  vec3 r0 = cameraPosition * uScale;\n'
+      + '  vec3 rd = normalize(vWorldPos * uScale - r0);\n'
+      + '  vec2 atmosHit = raySphere(r0, rd, uAtmosphereRadius);\n'
+      + '  if (atmosHit.y < 0.0) discard;\n'
+      + '  float tStart = max(atmosHit.x, 0.0);\n'
+      + '  float tEnd = atmosHit.y;\n'
+      + '  vec2 planetHit = raySphere(r0, rd, uPlanetRadius);\n'
+      + '  if (planetHit.x > 0.0) tEnd = min(tEnd, planetHit.x);\n'
+      + '  float len = tEnd - tStart;\n'
+      + '  if (len <= 0.0) discard;\n'
+      + '  float ds = len / uSamples;\n'
+      + '  vec3 sunDir = normalize(uSunDir);\n'
+      + '  float mu = dot(rd, sunDir);\n'
+      + '  float rayleighPhase = (3.0 / (16.0 * PI)) * (1.0 + mu * mu);\n'
+      + '  float g2 = uG * uG;\n'
+      + '  float miePhase = (3.0 / (8.0 * PI)) * ((1.0 - g2) * (1.0 + mu * mu)) / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * uG * mu, 1.5));\n'
+      + '  vec3 totalR = vec3(0.0);\n'
+      + '  vec3 totalM = vec3(0.0);\n'
+      + '  float opticalDepthR = 0.0;\n'
+      + '  float opticalDepthM = 0.0;\n'
+      + '  for (float i = 0.0; i < 32.0; i += 1.0){\n'
+      + '    if (i >= uSamples) break;\n'
+      + '    float t = tStart + (i + 0.5) * ds;\n'
+      + '    vec3 P = r0 + rd * t;\n'
+      + '    float h = length(P) - uPlanetRadius;\n'
+      + '    float hr = exp(-h / uHRayleigh) * ds;\n'
+      + '    float hm = exp(-h / uHMie) * ds;\n'
+      + '    opticalDepthR += hr;\n'
+      + '    opticalDepthM += hm;\n'
+      + '    vec2 sunAtmos = raySphere(P, sunDir, uAtmosphereRadius);\n'
+      + '    float sunLen = sunAtmos.y;\n'
+      + '    vec2 sunPlanet = raySphere(P, sunDir, uPlanetRadius);\n'
+      + '    bool shadow = sunPlanet.x > 0.0 && sunPlanet.x < sunLen;\n'
+      + '    vec3 transmittance = vec3(0.0);\n'
+      + '    if (!shadow){\n'
+      + '      float odR = opticalDepth(P, sunDir, sunLen, uHRayleigh);\n'
+      + '      float odM = opticalDepth(P, sunDir, sunLen, uHMie);\n'
+      + '      transmittance = exp(-(uBetaRayleigh * (opticalDepthR + odR) + uBetaMie * (opticalDepthM + odM)));\n'
+      + '    }\n'
+      + '    totalR += hr * transmittance;\n'
+      + '    totalM += hm * transmittance;\n'
+      + '  }\n'
+      + '  vec3 color = (uBetaRayleigh * totalR * rayleighPhase + uBetaMie * totalM * miePhase) * uSunIntensity;\n'
+      + '  gl_FragColor = vec4(color, 1.0);\n'
+      + '}'
+  }));
+})();
 scene.add(atmo);
 
 scene.add(new THREE.AmbientLight(0x404860, 1.2));
@@ -155,33 +320,32 @@ const sun = new THREE.DirectionalLight(0xffffff, 3.2); sun.position.set(500,120,
   const corona=new THREE.Sprite(new THREE.SpriteMaterial({map:gt,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
   corona.scale.setScalar(SUN_R*16); corona.position.copy(sp); corona.frustumCulled=false; scene.add(corona); window.__fieldSun=disc; }
 
-// 🌌 THE REAL SKY (rnd/STARSKY.md) — NASA Deep Star Maps 2020 (Gaia DR2, J2000 equatorial) dome +
-// the 9,096 Yale BSC5P naked-eye stars as gaussian points. The group tracks earth.rotation − GMST
-// so the sky-to-ground relation stays astronomically TRUE even as the globe turns.
+// 🌌 THE REAL SKY (rnd/STARSKY.md) — NASA star map as an infinite equirect background +
+// the 9,096 Yale BSC5P naked-eye stars as gaussian points + optional constellation overlay.
 const skyGroup = new THREE.Group(); scene.add(skyGroup);
 const GMST_RAD = ((((280.46061837 + 360.98564736629 * ((Date.now()/86400000 + 2440587.5) - 2451545.0)) % 360) + 360) % 360) * Math.PI/180;
 new THREE.TextureLoader().load('/api/forge/field/starsky.jpg', st=>{
   st.colorSpace = THREE.SRGBColorSpace;
-  const dg = new THREE.SphereGeometry(R*80, 64, 32); dg.scale(1,1,-1);   // z-mirror: SVS maps are drawn for the inside view
-  const dome = new THREE.Mesh(dg, new THREE.MeshBasicMaterial({ map:st, side:THREE.FrontSide, depthWrite:false, fog:false }));
-  dome.renderOrder = -2; skyGroup.add(dome); note('sky','NASA SVS ✓');
-  (window.__skyDomes=window.__skyDomes||[]).push(dome);   // → field-sky-env: camera-lock + self-lit
+  st.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = st;
+  if (scene.backgroundRotation !== undefined) scene.backgroundRotation = new THREE.Euler(0, -GMST_RAD, 0);
+  note('sky','NASA SVS ✓');
 }, undefined, ()=>{});
-// ✧ constellation figures — additive IAU line overlay on the dome, toggled (default off), lazy-loaded
+// ✧ constellation figures — additive IAU line overlay, toggled (default off), lazy-loaded
 let conMesh=null, conLoaded=false;
 function toggleConstellations(){
   if(!conMesh){ const cg=new THREE.SphereGeometry(R*79, 64, 32); cg.scale(1,1,-1);
     conMesh=new THREE.Mesh(cg, new THREE.MeshBasicMaterial({transparent:true, side:THREE.FrontSide, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0.55, fog:false}));
-    conMesh.renderOrder=-1; conMesh.visible=false; skyGroup.add(conMesh);
-    (window.__skyDomes=window.__skyDomes||[]).push(conMesh); }   // → field-sky-env lock too
+    conMesh.visible=false; skyGroup.add(conMesh);
+    (window.__skyDomes=window.__skyDomes||[]).push(conMesh); }   // → field-sky-env lock + self-lit
   if(!conLoaded){ conLoaded=true; new THREE.TextureLoader().load('/api/forge/field/constellations.jpg', ct=>{ ct.colorSpace=THREE.SRGBColorSpace; conMesh.material.map=ct; conMesh.material.needsUpdate=true; }, undefined, ()=>{}); }
   conMesh.visible=!conMesh.visible;
   const b=document.getElementById('fld-const'); if(b){ b.style.borderColor=conMesh.visible?'#ffd77e':'#58e6ff44'; b.dataset.on=conMesh.visible?'1':'0'; }
 }
-{ const cb=document.createElement('div'); cb.id='fld-const'; cb.textContent='✧ figures';
+{ const cb=document.createElement('div'); cb.id='fld-const'; cb.className='hudl-panel'; cb.textContent='✧ figures';
   cb.style.cssText='position:fixed;top:16px;right:300px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 12px;font-size:11px;color:#8fd7e8;user-select:none';
   cb.onclick=toggleConstellations; document.body.appendChild(cb); }
-window.__toggleConstellations=toggleConstellations;   // for the settings console
+window.__toggleConstellations=toggleConstellations;
 fetch('/vendor/stars/bsc5p.slim.json').then(r=>r.ok?r.json():null).then(cat=>{
   if(!cat||!cat.length) return;
   const n=cat.length, RS=R*70, pos=new Float32Array(n*3), col=new Float32Array(n*3), szs=new Float32Array(n), als=new Float32Array(n);
@@ -423,7 +587,7 @@ try {
   });
   window.__voice=__voice;
   // mic button
-  try{ const vb=document.createElement('div'); vb.id='fld-mic'; vb.textContent='🎙 voice';
+  try{ const vb=document.createElement('div'); vb.id='fld-mic'; vb.className='hudl-panel'; vb.textContent='🎙 voice';
     vb.style.cssText='position:fixed;top:16px;right:120px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
     vb.onclick=()=>{ if(__voice){ __voice.toggle(vb); const on=__voice.isOn(); vb.style.borderColor=on?'#3fb950':'#58e6ff44'; vb.classList.toggle('on',on); } };   // 'on' → firstrun mic-consent pill
     document.body.appendChild(vb); }catch(e){}
@@ -445,7 +609,7 @@ try {
   try {
     if (window.XRMode) {
       const xrm = XRMode.mount({ renderer: ren, scene: scene, toast: (m)=>{ try{ document.getElementById('stats').innerHTML='<b>🥽 '+m+'</b>'; }catch(e){} }, camera: ()=>cam });
-      const host = document.createElement('div'); host.id='fld-xr';
+      const host = document.createElement('div'); host.id='fld-xr'; host.className='hudl-panel';
       host.style.cssText='position:fixed;bottom:14px;right:14px;z-index:6;display:flex;gap:8px';
       document.body.appendChild(host);
       if (xrm.buttons) xrm.buttons(host);
@@ -491,12 +655,12 @@ try {
 // ✈ FREE FLIGHT (bridge P4) — scale-adaptive locomotion for the vastness: WASD/QE thrust whose speed
 // grows with distance from Earth (crawl at the surface, warp in the void); SHIFT boosts. Plus WARP —
 // clicking a beacon glides you to that crewmate (eases in, stops at conversation range).
-const __keys={}; let __fly=false;
-addEventListener('keydown',e=>{ __keys[e.key.toLowerCase()]=true; if(e.key.toLowerCase()==='f'&&!e.repeat){ __fly=!__fly; try{ document.getElementById('fld-fly').style.borderColor=__fly?'#3fb950':'#58e6ff44'; document.getElementById('stats').innerHTML='<b>✈ flight '+(__fly?'ON — WASD/QE thrust, SHIFT boost':'off')+'</b>'; }catch(_){}}});
+const __keys={}; window.__fly=false;
+addEventListener('keydown',e=>{ __keys[e.key.toLowerCase()]=true; if(e.key.toLowerCase()==='f'&&!e.repeat){ window.__fly=!window.__fly; try{ document.getElementById('fld-fly').style.borderColor=window.__fly?'#3fb950':'#58e6ff44'; document.getElementById('stats').innerHTML='<b>✈ flight '+(window.__fly?'ON — WASD/QE thrust, SHIFT boost':'off')+'</b>'; }catch(_){}}});
 addEventListener('keyup',e=>{ __keys[e.key.toLowerCase()]=false; });
-try{ const fb2=document.createElement('div'); fb2.id='fld-fly'; fb2.textContent='✈ fly (F)';
+try{ const fb2=document.createElement('div'); fb2.id='fld-fly'; fb2.className='hudl-panel'; fb2.textContent='✈ fly (F)';
   fb2.style.cssText='position:fixed;top:16px;right:210px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8;user-select:none';
-  fb2.onclick=()=>{ __fly=!__fly; fb2.style.borderColor=__fly?'#3fb950':'#58e6ff44'; };
+  fb2.onclick=()=>{ window.__fly=!window.__fly; fb2.style.borderColor=window.__fly?'#3fb950':'#58e6ff44'; };
   document.body.appendChild(fb2); }catch(e){}
 const _fv=new THREE.Vector3(), _fr=new THREE.Vector3(), _fu=new THREE.Vector3(0,1,0);
 function flight(dt){
@@ -521,7 +685,7 @@ function flight(dt){
     else { const gp2=fr.tp, to2=gp2.clone().sub(cam.position), d2=to2.length();
       if(d2>160){ const step=Math.min(d2-140, Math.max(80, d2*3.0)*dt); cam.position.addScaledVector(to2.normalize(), step); }
       ctl.target.copy(gp2); return; } }catch(e){} }
-  if(!__fly) return;
+  if(!window.__fly) return;
   cam.getWorldDirection(_fv); _fr.crossVectors(_fv,_fu).normalize();
   const move=new THREE.Vector3();
   if(__keys['w'])move.add(_fv); if(__keys['s'])move.sub(_fv);
@@ -542,9 +706,11 @@ function loop(){
   gate.children[0].rotation.z = t*0.4;                 // the gate spins its gold
   if(xela) xela.position.copy(ll(84+5*Math.sin(t*0.07), (t*2.4)%360, MILE108));   // she circles her gate, waiting
   skyGroup.rotation.y = earth.rotation.y - GMST_RAD;   // the sky stays TRUE against the turning ground
+  if (scene.background && scene.backgroundRotation) scene.backgroundRotation.y = skyGroup.rotation.y;
   { const _dt=Math.min(.05,(Date.now()-_plt)/1000); _plt=Date.now();
     try{ flight(_dt); }catch(e){}
-    if(__pres){ try{__pres.tick(_dt);}catch(e){} } }
+    if(__pres){ try{__pres.tick(_dt);}catch(e){} }
+    if(window.__onionLayer){ try{ window.__onionLayer.update(_dt); }catch(e){} } }
   if(window.__voice){ try{ __voice.update(); }catch(e){} }
   if(ren.xr.isPresenting){ ren.render(scene, cam); }               // XR: plain forward render (composer incompatible in-session)
   else { ctl.update(); composer.render(); } }
@@ -572,5 +738,70 @@ if (window.FieldConsole) FieldConsole.mount({ title:'⚙ Field Console', storage
   ]},
 ]});
 addEventListener('resize', ()=>{ cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+window.__field = { scene, cam, ren, R, ctl, sunDir: sunDirC };
+// expose the globals field-shells.js expects (it reads `scene`, `earth`, `R` from window)
+window.scene = scene; window.earth = earth; window.R = R;
+
+// mount the onion cockpit after this module runs so window.THREE is already exposed
+function mountOnion(){
+  if(!window.FieldOnionLayer || window.__onionLayer) return;
+  const proxy = new THREE.PerspectiveCamera(cam.fov, cam.aspect, cam.near, cam.far);
+  proxy.position.copy(cam.position); proxy.quaternion.copy(cam.quaternion);
+  window.__onionProxy = proxy; window.__onionOverride = false;
+  FieldOnionLayer.mount({
+    scene, camera: proxy, renderer: ren, R,
+    useFieldShells: true,
+    getPlayer: () => cam,
+    getSunDir: () => sunDirC,
+    onCamOverride: function(active){
+      window.__onionOverride = active;
+      ctl.enabled = !active;
+      if(active){
+        window.__fly = false;
+        try{ document.getElementById('fld-fly').style.borderColor = '#58e6ff44'; }catch(_){}
+      }
+    }
+  });
+  const origUpdate = FieldOnionLayer.update;
+  FieldOnionLayer.update = function(dt){
+    origUpdate.call(FieldOnionLayer, dt);
+    if(window.__onionOverride && proxy){
+      cam.position.copy(proxy.position);
+      cam.quaternion.copy(proxy.quaternion);
+      cam.updateMatrixWorld();
+      const target = new THREE.Vector3(0,0,-1).applyQuaternion(proxy.quaternion).add(proxy.position);
+      ctl.target.copy(target);
+    }
+  };
+  window.__onionLayer = FieldOnionLayer;
+}
+function loadScript(src){
+  return new Promise(function(resolve){
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = resolve;
+    document.body.appendChild(s);
+  });
+}
+(async function bootOnionPanels(){
+  // Fable's shells first — the layer panel will drive them via window.__fieldShells
+  await loadScript('/dreamfield/field-shells.js?v=1');
+  // satellite propagation library for the atlas + trade routes
+  await loadScript('https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js');
+  // Kimi's panels: radar, telemetry, camera modes, coma radio, sat atlas, layer panel
+  await loadScript('/dreamfield/field-onion-layer.js?v=3');
+  // field-shells.js boots on window.load; poll until the API is ready
+  for(let i=0; i<120 && !window.__fieldShells; i++) await new Promise(r=>setTimeout(r,100));
+  try{ mountOnion(); }catch(e){ console.warn('onion mount skipped:', e); }
+  try{
+    if(window.HUDL) HUDL.mount({
+      panels: '.hudl-panel',
+      techSelector: '[data-hudl-tech="1"], .onion-tech',
+      glass: false,
+      reveal: true,
+      field: true,
+      prefix: 'fld-hudl'
+    });
+  }catch(e){ console.warn('HUDL mount skipped:', e); }
+})();
 </script>
 </body></html>

@@ -53,7 +53,7 @@
     if (root.__sceneLedgerUI) return root.__sceneLedgerUI;
     if (!root.__forge) { if (_ret++ < 60) return setTimeout(mount, 600) && null; return null; }
     css();
-    var el = document.createElement('div'); el.id = 'scene-ledger'; el.className = 'scape-ui';
+    var el = document.createElement('div'); el.id = 'scene-ledger'; el.className = 'scape-ui hudl-panel forge-tech';
     el.innerHTML = '<div id="slu-head">▾ 📜 Scene Ledger</div><div id="slu-body">'
       + '<div id="slu-owner" style="font-size:10px;color:#6e7681;margin-bottom:4px"></div>'
       + '<div class="row"><select id="slu-type"><option value="sandbox">sandbox</option><option value="scape">scape</option><option value="dreamball">dreamball</option></select>'

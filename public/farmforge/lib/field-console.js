@@ -49,8 +49,8 @@
       document.head.appendChild(st);
     }
 
-    var panel = document.createElement('div'); panel.id = 'fcon'; panel.className = 'scape-ui'; panel.style.display = 'none';   // explicit inline so the gear toggle is never inverted
-    var gear = document.createElement('button'); gear.id = 'fcon-gear'; gear.textContent = '⚙'; gear.title = 'Field settings'; gear.className = 'scape-ui';
+    var panel = document.createElement('div'); panel.id = 'fcon'; panel.className = 'scape-ui hudl-panel'; panel.dataset.hudlTech = '1'; panel.style.display = 'none';   // explicit inline so the gear toggle is never inverted
+    var gear = document.createElement('button'); gear.id = 'fcon-gear'; gear.textContent = '⚙'; gear.title = 'Field settings'; gear.className = 'scape-ui hudl-panel'; gear.dataset.hudlTech = '1';
     document.body.appendChild(gear); document.body.appendChild(panel);
 
     var html = '<div class="hd"><b>' + esc(opts.title || 'Field Console') + '</b><span class="x" id="fcon-x">✕</span></div>';

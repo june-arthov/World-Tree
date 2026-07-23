@@ -46,7 +46,7 @@
     var keys = {};
 
     // ── on-screen thrust pad (touch + click), bottom-right, glassy ──
-    var pad = document.createElement('div'); pad.id = 'ff-pad'; pad.className = 'scape-ui';
+    var pad = document.createElement('div'); pad.id = 'ff-pad'; pad.className = 'scape-ui hudl-panel';
     pad.style.cssText = 'position:fixed;right:14px;bottom:64px;z-index:41;display:grid;grid-template-columns:repeat(3,40px);grid-template-rows:repeat(2,40px);gap:5px;user-select:none;touch-action:none';
     // row1: strafe-left / forward / up ; row2: back / down / strafe-right
     var cells = [ {k:'left',t:'◀'}, {k:'fwd',t:'▲'}, {k:'up',t:'⤒'},
@@ -61,7 +61,7 @@
     });
     // ── flight-assist toggle (Elite FA ON/OFF) — a wide strip under the thrust grid ──
     var assist = true;
-    var ast = document.createElement('div'); ast.id = 'ff-assist';
+    var ast = document.createElement('div'); ast.id = 'ff-assist'; ast.className = 'hudl-panel';
     ast.style.cssText = 'grid-column:1 / span 3;height:22px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(103,232,255,.35);border-radius:8px;background:rgba(6,16,26,.55);color:#9fe6ff;font:9px ui-monospace,monospace;letter-spacing:.8px;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
     function paintAssist() {
       ast.textContent = assist ? '🛟 FLIGHT ASSIST' : '🌀 NEWTONIAN COAST';
@@ -86,7 +86,7 @@
     window.addEventListener('gamepadconnected', onGpOn);
     window.addEventListener('gamepaddisconnected', onGpOff);
     function showGP(id) {
-      if (!gpIndicator) { gpIndicator = document.createElement('div'); gpIndicator.className = 'scape-ui';
+      if (!gpIndicator) { gpIndicator = document.createElement('div'); gpIndicator.id = 'ff-gp'; gpIndicator.className = 'scape-ui hudl-panel';
         gpIndicator.style.cssText = 'position:fixed;right:14px;bottom:150px;z-index:41;font:10px ui-monospace,monospace;color:#67e8ff;background:rgba(6,16,26,.6);border:1px solid rgba(103,232,255,.35);border-radius:8px;padding:5px 9px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)';
         document.body.appendChild(gpIndicator); }
       gpIndicator.textContent = '🎮 ' + String(id).slice(0, 22); gpIndicator.style.display = '';
@@ -109,7 +109,7 @@
     if (opts.renderer && window.XRMode) {
       try {
         var xrm = XRMode.mount({ renderer: opts.renderer, scene: opts.scene, camera: getCam, toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🥽 ' + m + '</b>'; } catch (e) {} } });
-        var host = document.createElement('div'); host.id = 'ff-xr'; host.className = 'scape-ui'; xrHost = host;
+        var host = document.createElement('div'); host.id = 'ff-xr'; host.className = 'scape-ui hudl-panel'; xrHost = host;
         host.style.cssText = 'position:fixed;right:14px;bottom:212px;z-index:41;display:flex;gap:6px';
         document.body.appendChild(host);
         if (xrm.buttons) xrm.buttons(host);

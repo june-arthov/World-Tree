@@ -57,8 +57,8 @@
       document.head.appendChild(st);
     }
 
-    var btn = document.createElement('div'); btn.id = 'fi-btn'; btn.className = 'scape-ui'; btn.textContent = '❔ guide · invite';
-    var panel = document.createElement('div'); panel.id = 'fi-panel'; panel.className = 'scape-ui'; panel.style.display = 'none';
+    var btn = document.createElement('div'); btn.id = 'fi-btn'; btn.className = 'scape-ui hudl-panel'; btn.textContent = '❔ guide · invite';
+    var panel = document.createElement('div'); panel.id = 'fi-panel'; panel.className = 'scape-ui hudl-panel'; panel.style.display = 'none';
     panel.innerHTML = '<span class="x">✕</span><h4>🌍 the dreamfield — how to roam & meet</h4>'
       + lines.map(function (l) { return '<div class="ln">' + l + '</div>'; }).join('')
       + '<button id="fi-copy">📋 copy invite link</button>';

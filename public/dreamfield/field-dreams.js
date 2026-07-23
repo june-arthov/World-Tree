@@ -35,47 +35,192 @@
     var sunDirC = new T.Vector3(1, 0, 0);
     try { sunDirC = sunLight.position.clone().normalize(); } catch (e) {}
 
-    // ── PLANET: night lights on the dark side (true terminator) ──
-    new T.TextureLoader().load('/api/forge/field/earth-night.jpg', function (nt) {
-      try {
-        nt.colorSpace = T.SRGBColorSpace;
-        var m = er.material;
-        m.emissiveMap = nt; m.emissive = new T.Color(0xffffff); m.emissiveIntensity = 2.2;   // cities from space are STRIKING (percy night audit)
-        m.roughness = 0.82;
-        m.onBeforeCompile = function (shader) {
-          shader.uniforms.uSunDir = { value: sunDirC };
-          shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
-            .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvWN = normalize(mat3(modelMatrix) * normal);');
-          shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', '#include <common>\nvarying vec3 vWN;\nuniform vec3 uSunDir;')
-            .replace('#include <emissivemap_fragment>',
-              '#include <emissivemap_fragment>\n'
-              + 'float _night = smoothstep(0.08, -0.12, dot(normalize(vWN), uSunDir));\n'   // 1 on the dark side, 0 in daylight
-              + 'totalEmissiveRadiance *= _night;');
-        };
-        m.needsUpdate = true;
-      } catch (e) {}
-    }, undefined, function () {});
+    // ── EARTH: custom day/night/specular physical shader (Tier B) ──
+    function makeEarthMaterial(dayTex, nightTex) {
+      return new T.ShaderMaterial({
+        uniforms: {
+          dayMap: { value: dayTex },
+          nightMap: { value: nightTex },
+          uSunDir: { value: sunDirC },
+          uSunColor: { value: new T.Color(0xfff5e8) },
+          uAmbient: { value: new T.Color(sun.altitude > 0 ? 0x2a3a4a : 0x202a35) },
+          uSpecular: { value: 0.55 },
+          uShininess: { value: 96.0 },
+          uNightIntensity: { value: 7.0 }
+        },
+        vertexShader:
+          'varying vec2 vUv;\n'
+          + 'varying vec3 vNormal;\n'
+          + 'varying vec3 vWorldPos;\n'
+          + 'void main(){\n'
+          + '  vUv = uv;\n'
+          + '  vNormal = normalize(mat3(modelMatrix) * normal);\n'
+          + '  vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\n'
+          + '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n'
+          + '}',
+        fragmentShader:
+          'uniform sampler2D dayMap;\n'
+          + 'uniform sampler2D nightMap;\n'
+          + 'uniform vec3 uSunDir;\n'
+          + 'uniform vec3 uSunColor;\n'
+          + 'uniform vec3 uAmbient;\n'
+          + 'uniform float uSpecular;\n'
+          + 'uniform float uShininess;\n'
+          + 'uniform float uNightIntensity;\n'
+          + 'varying vec2 vUv;\n'
+          + 'varying vec3 vNormal;\n'
+          + 'varying vec3 vWorldPos;\n'
+          + 'void main(){\n'
+          + '  vec3 N = normalize(vNormal);\n'
+          + '  vec3 L = normalize(uSunDir);\n'
+          + '  vec3 V = normalize(cameraPosition - vWorldPos);\n'
+          + '  float NdotL = dot(N, L);\n'
+          + '  vec3 day = pow(texture2D(dayMap, vUv).rgb, vec3(2.2));\n'
+          + '  vec3 night = pow(texture2D(nightMap, vUv).rgb, vec3(2.2));\n'
+          + '  float diff = smoothstep(-0.12, 0.12, NdotL);\n'
+          + '  vec3 H = normalize(L + V);\n'
+          + '  float specAngle = max(dot(N, H), 0.0);\n'
+          // water mask: blue-ish, relatively dark, not bright desert/vegetation
+          + '  float water = step(0.05, day.b - day.r) * step(day.r + day.g + day.b, 0.85) * step(0.02, day.b - day.g);\n'
+          + '  float spec = pow(specAngle, uShininess) * water * uSpecular * max(NdotL, 0.0);\n'
+          + '  vec3 litDay = day * (uAmbient + uSunColor * max(NdotL, 0.0)) + vec3(spec);\n'
+          + '  vec3 litNight = night * uNightIntensity;\n'
+          + '  vec3 col = mix(litNight, litDay, diff);\n'
+          + '  gl_FragColor = vec4(col, 1.0);\n'
+          + '}',
+        toneMapped: true
+      });
+    }
 
-    // ── ATMOSPHERE: replace the crude view-z rim with a world-space fresnel + sun-tinted limb ──
+    var dayLoader = new Promise(function (resolve) {
+      new T.TextureLoader().load('/api/forge/field/earth-bm.jpg', function (t) {
+        t.colorSpace = T.SRGBColorSpace; resolve(t);
+      }, undefined, function () { resolve(null); });
+    });
+    var nightLoader = new Promise(function (resolve) {
+      new T.TextureLoader().load('/api/forge/field/earth-night.jpg', function (t) {
+        t.colorSpace = T.SRGBColorSpace; resolve(t);
+      }, undefined, function () { resolve(null); });
+    });
+    Promise.all([dayLoader, nightLoader]).then(function (texs) {
+      var dayTex = texs[0], nightTex = texs[1];
+      if (!dayTex || !nightTex) return;
+      try { er.material.dispose(); } catch (e) {}
+      er.material = makeEarthMaterial(dayTex, nightTex);
+    });
+
+    // ── ATMOSPHERE: Rayleigh + Mie single-scattering shell (Tier B) ──
     try {
       var oldShell = null;
       sc.traverse(function (o) { if (o.isMesh && o.material && o.material.isShaderMaterial && o.geometry && o.geometry.parameters && Math.abs((o.geometry.parameters.radius || 0) - RR * 1.025) < 0.01) oldShell = o; });
       if (oldShell) sc.remove(oldShell);
-      var atmo = new T.Mesh(new T.SphereGeometry(RR * 1.028, 96, 96), new T.ShaderMaterial({
-        transparent: true, side: T.BackSide, depthWrite: false, blending: T.AdditiveBlending,
-        uniforms: { uSunDir: { value: sunDirC } },
-        vertexShader: 'varying vec3 vWPos; varying vec3 vWN;\n'
-          + 'void main(){ vWPos=(modelMatrix*vec4(position,1.0)).xyz; vWN=normalize(mat3(modelMatrix)*normal);\n'
-          + '  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-        fragmentShader: 'varying vec3 vWPos; varying vec3 vWN; uniform vec3 uSunDir;\n'
-          + 'void main(){ vec3 V=normalize(cameraPosition-vWPos);\n'
-          + '  float fres=pow(1.0-abs(dot(V,normalize(vWN))),2.6);\n'
-          + '  float day=clamp(dot(normalize(vWN),uSunDir)*0.5+0.5,0.0,1.0);\n'
-          + '  float term=pow(1.0-abs(dot(normalize(vWN),uSunDir)),6.0);\n'                       // the terminator band
-          + '  vec3 col=mix(vec3(0.05,0.10,0.30), vec3(0.30,0.62,1.00), day) + vec3(0.9,0.45,0.15)*term*0.35;\n'
-          + '  gl_FragColor=vec4(col, fres*(0.30+0.45*day)); }'
+
+      var PLANET_R_KM = 6371.0;
+      var ATMOS_R_KM = 6471.0;                 // ~100 km atmosphere shell
+      var SCALE_KM_PER_UNIT = PLANET_R_KM / RR;
+
+      var atmo = new T.Mesh(new T.SphereGeometry(ATMOS_R_KM / SCALE_KM_PER_UNIT, 128, 64), new T.ShaderMaterial({
+        transparent: true, depthWrite: false, depthTest: true, blending: T.AdditiveBlending, side: T.DoubleSide,
+        uniforms: {
+          uSunDir: { value: sunDirC },
+          uPlanetRadius: { value: PLANET_R_KM },
+          uAtmosphereRadius: { value: ATMOS_R_KM },
+          uScale: { value: SCALE_KM_PER_UNIT },
+          uBetaRayleigh: { value: new T.Vector3(5.8e-6, 1.35e-5, 3.31e-5) },
+          uBetaMie: { value: new T.Vector3(4.0e-6, 4.0e-6, 4.0e-6) },
+          uHRayleigh: { value: 8.0 },
+          uHMie: { value: 1.2 },
+          uG: { value: 0.76 },
+          uSunIntensity: { value: 45.0 },
+          uSamples: { value: 8.0 },
+          uLightSamples: { value: 4.0 }
+        },
+        vertexShader:
+          'varying vec3 vWorldPos;\n'
+          + 'void main(){\n'
+          + '  vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\n'
+          + '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n'
+          + '}',
+        fragmentShader:
+          'uniform vec3 uSunDir;\n'
+          + 'uniform float uPlanetRadius;\n'
+          + 'uniform float uAtmosphereRadius;\n'
+          + 'uniform float uScale;\n'
+          + 'uniform vec3 uBetaRayleigh;\n'
+          + 'uniform vec3 uBetaMie;\n'
+          + 'uniform float uHRayleigh;\n'
+          + 'uniform float uHMie;\n'
+          + 'uniform float uG;\n'
+          + 'uniform float uSunIntensity;\n'
+          + 'uniform float uSamples;\n'
+          + 'uniform float uLightSamples;\n'
+          + 'varying vec3 vWorldPos;\n'
+          + 'const float PI = 3.14159265359;\n'
+          + 'vec2 raySphere(vec3 r0, vec3 rd, float r){\n'
+          + '  float b = dot(r0, rd);\n'
+          + '  float c = dot(r0, r0) - r * r;\n'
+          + '  float det = b * b - c;\n'
+          + '  if (det < 0.0) return vec2(-1.0, -1.0);\n'
+          + '  float sd = sqrt(det);\n'
+          + '  return vec2(-b - sd, -b + sd);\n'
+          + '}\n'
+          + 'float opticalDepth(vec3 p, vec3 dir, float len, float H){\n'
+          + '  float ds = len / uLightSamples;\n'
+          + '  float d = 0.0;\n'
+          + '  for (float i = 0.0; i < 8.0; i += 1.0){\n'
+          + '    if (i >= uLightSamples) break;\n'
+          + '    vec3 s = p + dir * (i + 0.5) * ds;\n'
+          + '    float h = length(s) - uPlanetRadius;\n'
+          + '    d += exp(-h / H) * ds;\n'
+          + '  }\n'
+          + '  return d;\n'
+          + '}\n'
+          + 'void main(){\n'
+          + '  vec3 r0 = cameraPosition * uScale;\n'
+          + '  vec3 rd = normalize(vWorldPos * uScale - r0);\n'
+          + '  vec2 atmosHit = raySphere(r0, rd, uAtmosphereRadius);\n'
+          + '  if (atmosHit.y < 0.0) discard;\n'
+          + '  float tStart = max(atmosHit.x, 0.0);\n'
+          + '  float tEnd = atmosHit.y;\n'
+          + '  vec2 planetHit = raySphere(r0, rd, uPlanetRadius);\n'
+          + '  if (planetHit.x > 0.0) tEnd = min(tEnd, planetHit.x);\n'
+          + '  float len = tEnd - tStart;\n'
+          + '  if (len <= 0.0) discard;\n'
+          + '  float ds = len / uSamples;\n'
+          + '  vec3 sunDir = normalize(uSunDir);\n'
+          + '  float mu = dot(rd, sunDir);\n'
+          + '  float rayleighPhase = (3.0 / (16.0 * PI)) * (1.0 + mu * mu);\n'
+          + '  float g2 = uG * uG;\n'
+          + '  float miePhase = (3.0 / (8.0 * PI)) * ((1.0 - g2) * (1.0 + mu * mu)) / ((2.0 + g2) * pow(1.0 + g2 - 2.0 * uG * mu, 1.5));\n'
+          + '  vec3 totalR = vec3(0.0);\n'
+          + '  vec3 totalM = vec3(0.0);\n'
+          + '  float opticalDepthR = 0.0;\n'
+          + '  float opticalDepthM = 0.0;\n'
+          + '  for (float i = 0.0; i < 32.0; i += 1.0){\n'
+          + '    if (i >= uSamples) break;\n'
+          + '    float t = tStart + (i + 0.5) * ds;\n'
+          + '    vec3 P = r0 + rd * t;\n'
+          + '    float h = length(P) - uPlanetRadius;\n'
+          + '    float hr = exp(-h / uHRayleigh) * ds;\n'
+          + '    float hm = exp(-h / uHMie) * ds;\n'
+          + '    opticalDepthR += hr;\n'
+          + '    opticalDepthM += hm;\n'
+          + '    vec2 sunAtmos = raySphere(P, sunDir, uAtmosphereRadius);\n'
+          + '    float sunLen = sunAtmos.y;\n'
+          + '    vec2 sunPlanet = raySphere(P, sunDir, uPlanetRadius);\n'
+          + '    bool shadow = sunPlanet.x > 0.0 && sunPlanet.x < sunLen;\n'
+          + '    vec3 transmittance = vec3(0.0);\n'
+          + '    if (!shadow){\n'
+          + '      float odR = opticalDepth(P, sunDir, sunLen, uHRayleigh);\n'
+          + '      float odM = opticalDepth(P, sunDir, sunLen, uHMie);\n'
+          + '      transmittance = exp(-(uBetaRayleigh * (opticalDepthR + odR) + uBetaMie * (opticalDepthM + odM)));\n'
+          + '    }\n'
+          + '    totalR += hr * transmittance;\n'
+          + '    totalM += hm * transmittance;\n'
+          + '  }\n'
+          + '  vec3 color = (uBetaRayleigh * totalR * rayleighPhase + uBetaMie * totalM * miePhase) * uSunIntensity;\n'
+          + '  gl_FragColor = vec4(color, 1.0);\n'
+          + '}'
       }));
       sc.add(atmo);
     } catch (e) {}
@@ -145,13 +290,13 @@
       try {
         var cb = document.createElement('button'); cb.id = 'fd-const'; cb.textContent = '✧'; cb.title = 'Constellation figures (IAU)';
         cb.style.cssText = 'position:fixed;right:56px;bottom:12px;z-index:40;width:34px;height:34px;border-radius:9px;border:1px solid #2b3444;background:rgba(13,17,23,.85);color:#d7dde6;cursor:pointer;font-size:15px';
-        cb.className = 'scape-ui'; cb.onclick = toggleConstellations; document.body.appendChild(cb);
+        cb.className = 'scape-ui hudl-panel'; cb.onclick = toggleConstellations; document.body.appendChild(cb);
       } catch (e) {}
       // credit (Gaia DR2 terms)
       var at = document.getElementById('stats');
       if (at && at.parentNode && !document.getElementById('fd-skycredit')) {
-        var cr = document.createElement('div'); cr.id = 'fd-skycredit';
-        cr.style.cssText = 'position:fixed;bottom:2px;right:8px;z-index:5;color:#22333d;font-size:8.5px;pointer-events:none';
+        var cr = document.createElement('div'); cr.id = 'fd-skycredit'; cr.className = 'hudl-panel';
+        cr.style.cssText = 'position:fixed;bottom:2px;right:8px;z-index:5;color:#22333d;font-size:8.5px;pointer-events:auto';
         cr.textContent = 'star map: NASA/GSFC SVS · Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P';
         document.body.appendChild(cr);
       }

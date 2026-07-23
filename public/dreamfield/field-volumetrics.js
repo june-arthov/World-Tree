@@ -166,8 +166,8 @@
         group.add(auroraN); group.add(auroraS);
         var el = document.getElementById('stats');
         if (el && !document.getElementById('fd-kp')) {
-          var k = document.createElement('div'); k.id = 'fd-kp';
-          k.style.cssText = 'position:fixed;bottom:16px;right:8px;z-index:5;font-size:10px;pointer-events:none';
+          var k = document.createElement('div'); k.id = 'fd-kp'; k.className = 'hudl-panel';
+          k.style.cssText = 'position:fixed;bottom:16px;right:8px;z-index:5;font-size:10px;pointer-events:auto';
           document.body.appendChild(k);
         }
         var kel = document.getElementById('fd-kp');

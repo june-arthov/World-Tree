@@ -23,7 +23,7 @@
     if (!THREE) return { dispose: function () {} };
 
     var el = document.createElement('div');
-    el.id = 'field-roster'; el.className = 'scape-ui';
+    el.id = 'field-roster'; el.className = 'scape-ui hudl-panel';
     el.style.cssText = 'position:fixed;left:12px;top:72px;z-index:8;min-width:150px;max-width:210px;background:rgba(6,10,18,.82);border:1px solid #23405588;border-radius:11px;padding:8px 9px;font:11px system-ui;color:#bfe9f5;backdrop-filter:blur(6px);pointer-events:auto;user-select:none';
     document.body.appendChild(el);
 
