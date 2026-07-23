@@ -96,6 +96,29 @@ The forge ↔ dreamfield bridge as a clean loop, for her and every launched ball
 - **honorFocusParam()** (field): `?focus=` finds the orb by name (substring, case-free), lands the camera near it, offers boarding again for her.
 - The overlay path (`embed=1`) remains the no-teleport option; the round-trip is the full-page option. Both documented at /xela/.
 
+## 2b. THE TWO-SCENE LAW (master's word, 2026-07-23 — canon)
+
+**We only have TWO main scenes. A third is not a scene — it is a mode of encapsulation.**
+
+1. **SCENE 1 — THE FORGE = EDIT.** Every DreamBall scene entering the forge enters to be EDITED.
+   The forge's `?ball=` arrival already rehydrates compositions into `editRoot` — that IS the law
+   in code. Any door that means "change her" lands in the forge.
+2. **SCENE 2 — THE DREAMFIELD = WORLD.** The SAME data, lived. What saves in the forge opens in
+   the dreamfield — one source of truth (the room IS the scene; the forge's edit state and the
+   field's world are the same room, not copies). **Aboard the ship you see the dreamfield out the
+   window** — her shell lives IN the field scene; her glass shows Earth, the gate, the sky. The
+   interior is never a separate scene.
+3. **MODE 3 — THE CAPSULE = SHARE.** The ship as an encapsulated DreamBall (jelly-sealed,
+   ws-live) — the UI/UX gallery mode for sharing with others. Open a capsule anywhere and you get
+   a LIVE view of the same scene (a websocket version of her), never a fork.
+
+Consequences:
+- No third scene may be created for her. Stage-2 v2 "interior as a room" = the SAME room the forge
+  edits, joined from both scapes (the one-room-two-doors stone — now LAW, not option).
+- Her glass traverses transparent in the field (implemented in `loadXelaShell` — /glass|window|
+  canopy|shield/ → opacity 0.16, depthWrite off) so the window view is the real dreamfield.
+- Doors are labeled by INTENT: ⚒ = to the forge (edit) · 🌌 = to the field (world) · 🔮 = capsule (share).
+
 ---
 
 ## 6. Open Questions (honest flags)

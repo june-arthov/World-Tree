@@ -461,6 +461,11 @@ function loadXelaShell(orb, ball){
     const k=target/(Math.max(sz.x,sz.y,sz.z)||1); ship.scale.setScalar(k);
     const c=box.getCenter(new THREE.Vector3()).multiplyScalar(k); ship.position.set(-c.x,-c.y,-c.z);
     ship.name='XELA-shell'; orb.add(ship); window.__xelaShell=ship;
+    // THE TWO-SCENE LAW: aboard her you see the DREAMFIELD out the window — not a separate scene.
+    // Her glass must be truly transparent in the field renderer (the shell lives IN the field scene).
+    try{ ship.traverse(o=>{ if(o.isMesh && /glass|window|canopy|shield/i.test(o.name||'')){
+      const mats=Array.isArray(o.material)?o.material:[o.material]; mats.forEach(mm=>{ if(!mm)return;
+        mm.transparent=true; mm.opacity=0.16; mm.depthWrite=false; mm.side=THREE.DoubleSide; mm.needsUpdate=true; }); } }); }catch(_){}
     try{   // ⟨ 🧭 STATION ⟩ wakes on her named parts (screens/eyes/boosters/seats intact in the registry body)
       if(window.XelaShip){ window.XelaShip.mount({ root:ship, THREE:THREE });
         if(window.XelaStation) window.XelaStation.mount({}); }

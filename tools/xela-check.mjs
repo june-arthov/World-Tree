@@ -70,12 +70,19 @@ const sh = await page.evaluate(async () => {
   r.maxDim = +Math.max(sz.x, sz.y, sz.z).toFixed(1);
   r.station = !!window.__xela;
   if (window.__xela && window.__xela.parts) { r.parts = Object.keys(window.__xela.parts).filter(k => { const v = window.__xela.parts[k]; return v && v.length; }); }
+  // TWO-SCENE LAW: her glass must show the dreamfield (transparent, not a wall)
+  let glassMeshes = 0, transparentGlass = 0;
+  ship.traverse(o => { if (o.isMesh && /glass|window|canopy|shield/i.test(o.name || '')) { glassMeshes++;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (mats.every(mm => mm && mm.transparent && mm.opacity <= 0.3)) transparentGlass++; } });
+  r.glass = glassMeshes; r.glassClear = glassMeshes > 0 && transparentGlass === glassMeshes;
   return r;
 });
 ok('SHELL: ship body mounted', sh.shell);
 ok('SHELL: parented to her orb', sh.parentedToOrb);
 ok('SHELL: reads as a ship at gate distance (12–40u)', sh.maxDim >= 12 && sh.maxDim <= 45, 'maxDim=' + sh.maxDim);
 ok('STATION: xela-ship lanes wake (__xela)', sh.station, (sh.parts || []).join(','));
+ok('TWO-SCENE LAW: her windows show the field (glass transparent)', sh.glassClear, 'glass meshes=' + sh.glass);
 
 // ── 2c. STAGE 2 BOARDING — E docks you inside, the ship carries you, E returns you ──
 const bd = await page.evaluate(async () => {
@@ -131,12 +138,15 @@ if (f.overlay) {
 // ── 4. THE ROUND-TRIP (bridge upgrade): focus-memory + the return door ──
 const rt = await browser.newPage();
 await rt.goto(BASE + '/field/?focus=xela', { waitUntil: 'domcontentloaded', timeout: 45000 });
-await new Promise(r => setTimeout(r, 16000));
-const r4 = await rt.evaluate(() => {
+await new Promise(r => setTimeout(r, 6000));
+const r4 = await rt.evaluate(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   let orb = null;
-  (window.__field.scene).traverse(o => { if (/xela/i.test(o.userData && o.userData.name || '')) orb = o; });
-  const d = orb ? window.__field.cam.position.distanceTo(orb.position) : 1e9;
-  return { d: +d.toFixed(1), orb: !!orb };
+  for (let i = 0; i < 70 && !orb; i++) { await sleep(500);   // poll: the registry fetches async
+    (window.__field.scene).traverse(o => { if (!orb && /xela/i.test(o.userData && o.userData.name || '')) orb = o; }); }
+  if (!orb) return { d: 1e9, orb: false };
+  for (let i = 0; i < 40; i++) { await sleep(400); const d = window.__field.cam.position.distanceTo(orb.position); if (d < 150) return { d: +d.toFixed(1), orb: true }; }
+  return { d: +window.__field.cam.position.distanceTo(orb.position).toFixed(1), orb: true };
 });
 ok('round-trip: ?focus=xela lands the camera near her', r4.orb && r4.d < 150, 'distance=' + r4.d);
 
