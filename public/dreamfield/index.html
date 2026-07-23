@@ -414,22 +414,19 @@ window.addEventListener("load",function(){
       window.tidyField = function(){
         // clear HUDL's saved drag/auto positions so nothing drifts back over the tidy layout
         try{ Object.keys(localStorage).forEach(function(k){ if(/pos_|hudl/i.test(k)) localStorage.removeItem(k); }); }catch(e){}
-        // LEFT column, top-down
-        _colL(['hud','field-roster','df-onion-shell','df-onion-radar'], M, 14);
-        // LEFT bottom: coma radio above the agent dock (dock ≈ bottom:14, ~76 tall)
-        var radio = document.getElementById('df-onion-radio');
-        if(_vis(radio)) _put(radio, M, innerHeight - radio.offsetHeight - 96);
-        // TOP-CENTER-LEFT: satellite atlas, clear of the hud and the day/night slider
-        var satlas = document.getElementById('df-onion-satlas');
-        if(_vis(satlas)) _put(satlas, 344, 14);
-        // RIGHT column, top-down: voice pill → sky → badges → telemetry (start at 52, below the ◉/⊞ corner)
-        var ry = _colR(['fld-mic','sky','fd-kp','fd-skycredit','viewcam-badge','df-onion-tele'], M, 52);
-        // RIGHT: onion layers fills the gap down to the camera, clamped + scrollable
+        // LEFT column, top-down: identity → crew → current-shell → shell-radar → coma-radio
+        _colL(['hud','field-roster','df-onion-shell','df-onion-radar','df-onion-radio'], M, 14);
+        // CENTER-LEFT: Onion Layers — the big expanded panel, to the RIGHT of the identity column
         var lay = document.getElementById('df-onion-layers');
-        if(_vis(lay)){ _put(lay, innerWidth - lay.offsetWidth - M, ry); lay.style.maxHeight = Math.max(140, innerHeight - ry - 200) + 'px'; lay.style.overflow = 'auto'; }
-        // RIGHT bottom: camera above the flight pad (#ff-pad ≈ bottom:14, ~150 tall)
+        if(_vis(lay)){ _put(lay, 220, 88); lay.style.maxHeight = Math.max(220, innerHeight - 88 - 120) + 'px'; lay.style.overflow = 'auto'; }
+        // TOP: satellite atlas, right of the hud, clear of the day/night slider
+        var satlas = document.getElementById('df-onion-satlas');
+        if(_vis(satlas)) _put(satlas, 352, 14);
+        // RIGHT column, top-down: sky data → status badges → telemetry (start at 90, below the guide/voice/⊞ corner row)
+        _colR(['sky','fd-kp','fd-skycredit','df-onion-tele'], M, 90);
+        // RIGHT bottom: camera (above the flight controls)
         var cam = document.getElementById('df-onion-cam');
-        if(_vis(cam)) _put(cam, innerWidth - cam.offsetWidth - M, innerHeight - cam.offsetHeight - 172);
+        if(_vis(cam)) _put(cam, innerWidth - cam.offsetWidth - M, innerHeight - cam.offsetHeight - 176);
         try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
       };
       if(window.HUDL) HUDL.arrange = window.tidyField;
