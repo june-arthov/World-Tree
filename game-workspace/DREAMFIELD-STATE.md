@@ -44,4 +44,5 @@ Bali sky). WORLDSCALE: Earth R=100 units = 6371 km (1 unit = 63.71 km).
   T2 remaining: discovery loop (bd 1xs). T3: approach-to-surface terrain (bd d97).
 - xela-pilot Radio/Report → side-drawers z60+ (bd 4yn, Kimi's spec).
 - BLOCKED: Anthropic key out of credits (room-Merlin + Percy vision). Moonshot/Kimi: recharged, LIVE.
-- Fable WIP uncommitted: forge presence/VR (FORGE-PRESENCE-FOCUS-COORD.md) — do not touch forge/index.html.
+- Forge freeze LIFTED (2026-07-23): Fable landed shader-graph Phases 1-3 + WebGPU/TSL swap. forge/index.html edits per FORGE-RULES (diff-before-write, merge-dont-overwrite, coordinate on bridge).
+- Forge UI redesign: rnd/FORGE-UI-2031.md (tool taxonomy, outliner folders, properties rail, menu doctrine, AI-native layer) — phased bd rd2/3l3/bw9c/jfi9/9ew3/pwvj; P0 command registry = keystone.
