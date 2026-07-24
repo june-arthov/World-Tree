@@ -439,6 +439,12 @@ window.addEventListener("load",function(){
         // RIGHT bottom: camera (above the flight controls)
         var cam = document.getElementById('df-onion-cam');
         if(_vis(cam)) _put(cam, innerWidth - cam.offsetWidth - M, innerHeight - cam.offsetHeight - 176);
+        // bottom-left utility buttons the harness added (ship systems, design tree, wish) landed on
+        // top of the agent dock — lay them in a row to the RIGHT of the dock, along the bottom.
+        (function(){ var bx = 316;
+          ['shipsys-gear','dtree-btn','wish-btn'].forEach(function(id){ var e=document.getElementById(id);
+            if(e && _vis(e)){ _put(e, bx, innerHeight - e.offsetHeight - 16); bx += e.offsetWidth + 8; } });
+        })();
         // GENERIC SWEEP (2026-07-24) — tidy any panel the harness adds later (board/ship/design-tree/
         // lens…) WITHOUT naming each. Nothing is removed; a panel is only MOVED when it overlaps
         // something, into a spillover column so no two panels land on top of each other.
