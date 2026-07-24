@@ -268,7 +268,7 @@ const halfwayPos=baliPos.clone().add(moonDir.clone().multiplyScalar(HALFWAY));
 
 // 🎥 ONE CAMERA — free-roam flight + mouse look. field-flight.js (loaded below) provides the thrust
 // pad, WASD, gamepad, and the 🥽 VR button. This script just aims the camera where you drag.
-const target={pos:new THREE.Vector3(),look:new THREE.Vector3()};
+const target={pos:new THREE.Vector3(),look:new THREE.Vector3()}; window.__dfTarget=target;
 // start over Bali, looking toward the hearth
 target.pos.copy(baliPos.clone().add(up.clone().multiplyScalar(R*1.4)).add(east.clone().multiplyScalar(R*1.6)));
 target.look.copy(baliPos);
@@ -308,6 +308,7 @@ note('earth','loading…');
 let t0=Date.now();
 let _lt=Date.now();
 function loop(){
+  try{ if(window.Inkline&&Inkline.xrTick)Inkline.xrTick(); }catch(e){}   // ✍ VR brush: pinch/trigger paints gaussian ribbons (pen-overlay P3-VR)
   const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now();
   earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
   if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;}
@@ -336,6 +337,8 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/vendor/satellite.min.js?v=1"></script>  <!-- SGP4 (MIT) — two lines of text bloom into moving bodies -->
 <script src="/dreamfield/field-orbits.js?v=1"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield/field-ovation.js?v=1"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield/field-earthskin.js?v=1"></script>  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield/field-lens.js?v=1"></script>  <!-- ⚙ THE FIELD LENS E1: organ registry + observing outliner, bottom-left cog (panels = Kimi lane, wish planted) -->
 <script src="/farmforge/lib/avatar.js?v=1"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>
@@ -354,7 +357,16 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/audiobus.js?v=1"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
 <script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
 <script src="/farmforge/lib/field-orrery.js?v=1"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
-<script src="/dreamfield/field-crew.js?v=12"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/dreamfield/field-crew.js?v=13"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
+<script src="/dreamfield/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
+<script src="/dreamfield/field-ship.js?v=1"></script>
+<script src="/dreamfield/field-board.js?v=12"></script>
+<script src="/dreamfield/field-xela.js?v=1"></script>
+<script src="/dreamfield/field-shipsys.js?v=5"></script>
+<script src="/dreamfield/field-designtree.js?v=2"></script>
+<script src="/dreamfield/field-trails.js?v=2"></script>
+<script src="/dreamfield/field-wish.js?v=1"></script>  <!-- 🕯 wordless wishes (Phase H) -->  <!-- 👻 async ghost trails (Phase C) -->  <!-- ⊞ design tree (Kimi H1) -->  <!-- ⚙ ship systems submenu (Forge bridge) -->  <!-- the XELA sigil: 3 lenses + mythic transitions -->  <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->  <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
 <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
 <script src="/dreamfield/field-onion-layer.js?v=4"></script>
 <script>window.AICollab&&AICollab.mount({});</script>
@@ -427,6 +439,27 @@ window.addEventListener("load",function(){
         // RIGHT bottom: camera (above the flight controls)
         var cam = document.getElementById('df-onion-cam');
         if(_vis(cam)) _put(cam, innerWidth - cam.offsetWidth - M, innerHeight - cam.offsetHeight - 176);
+        // GENERIC SWEEP (2026-07-24) — tidy any panel the harness adds later (board/ship/design-tree/
+        // lens…) WITHOUT naming each. Nothing is removed; a panel is only MOVED when it overlaps
+        // something, into a spillover column so no two panels land on top of each other.
+        (function(){
+          var KNOWN={hud:1,'field-roster':1,'df-onion-shell':1,'df-onion-radar':1,'df-onion-radio':1,'df-onion-layers':1,'df-onion-satlas':1,sky:1,'fd-kp':1,'fd-skycredit':1,'df-onion-tele':1,'df-onion-cam':1,'fld-mic':1};
+          var SKIP={orrery:1,'ff-pad':1,'ff-xr':1,'ff-assist':1,'ff-gp':1,stats:1,'viewcam-badge':1,'viewcam-pop':1,'fd-const':1,'fcon-gear':1,fcon:1,'fi-btn':1,'fi-panel':1,'field-warp':1,'field-beacons':1,'hudl-field':1,'hudl-master':1,'hudl-reveal':1,'df-onion-flash':1};
+          function ov(a,b){ return !(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom); }
+          var placed=[];
+          Object.keys(KNOWN).concat(Object.keys(SKIP)).forEach(function(id){ var e=document.getElementById(id); if(_vis(e)) placed.push(e.getBoundingClientRect()); });
+          var sx=472, sy=14, colW=0;
+          document.querySelectorAll('.hudl-panel').forEach(function(e){
+            if(!e.id||KNOWN[e.id]||SKIP[e.id]||!_vis(e)) return;
+            var r=e.getBoundingClientRect();
+            if(r.height<100||r.width<120) return;                          // a button/pill, not a panel — leave it
+            if(r.width>innerWidth*0.9&&r.height>innerHeight*0.9) return;    // a full-screen overlay — never move
+            if(!placed.some(function(p){return ov(r,p);})){ placed.push(r); return; }   // already clear — leave it
+            if(sy + r.height + GAP > innerHeight - 60){ sx += colW + GAP; sy = 14; colW = 0; }
+            _put(e, sx, sy); var nr=e.getBoundingClientRect(); sy += nr.height + GAP; colW = Math.max(colW, nr.width); placed.push(nr);
+          });
+        })();
+
         try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
       };
       if(window.HUDL) HUDL.arrange = window.tidyField;
