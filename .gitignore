@@ -62,3 +62,4 @@ game-workspace/proposals/
 game-workspace/tasks.json
 game-workspace/ingest-log.json
 /.secrets/
+tools/book-skill-venv/
