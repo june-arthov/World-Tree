@@ -16,13 +16,25 @@
 
   // ── destinations resolve to a LIVE scene position each call (real ephemeris the field computes) ──
   var DESTS = [
-    { key:'moon', label:'🌕 The Moon', stand: 3.2,
+    { key:'moon', label:'🌕 The Moon', stand: 3.2, arr: 3.6,
       pos:function(){ return refs().moonMesh.position.clone(); } },
-    { key:'orbit', label:'🛰 Low Earth Orbit', stand: 0,
+    { key:'orbit', label:'🛰 Low Earth Orbit', stand: 0, arr: 0.4,
       pos:function(){ var c=window.__dfCam.position; return c.clone().normalize().multiplyScalar(R*1.28); } },
-    { key:'waypoint', label:'🛳 XELA Waypoint', stand: 1.6,
+    { key:'waypoint', label:'🛳 XELA Waypoint', stand: 1.6, arr: 1.9,
       pos:function(){ return (window.__xelaShip? window.__xelaShip.position.clone() : refs().baliPos.clone().multiplyScalar(1.5)); } }
   ];
+
+  // the onion shells at their real scene radii (field-onion-layer: radius = R*(1 + br/12)) — used to
+  // announce real shell crossings during the climb out. Ordered low→high.
+  var BASE_R = 12;
+  var SHELLS = [
+    ['D Layer',1.8],['E Layer',3.5],['F1 Layer',6.0],['F2 Layer',9.5],['Plasmasphere',14.5],
+    ['Magnetosphere',21.0],['Van Allen belt',30.0],['Magnetopause',42.0],['Solar wind',58.0],
+    ['Cislunar space',80.0],['Lunar orbit',104.0]
+  ].map(function(s){ return { name:s[0], r: R*(1 + s[1]/BASE_R) }; });
+
+  function readKp(){ try{ var t=(document.getElementById('fd-kp')||{}).textContent||''; var m=t.match(/Kp\s+(\d+(?:\.\d+)?)/i); return m?parseFloat(m[1]):0; }catch(e){ return 0; } }
+  function satCount(){ try{ return (window.__fieldOrbits&&window.__fieldOrbits.count)||0; }catch(e){ return 0; } }
 
   var V = {
     state:'IDLE', dest:null, from:null, to:null, elapsed:0, dur:24, seen:[], beacons:[], _last:0
@@ -100,7 +112,7 @@
     V.from=cam.position.clone();
     var dir=V.from.clone().sub(tgt).normalize();
     V.to=tgt.clone().add(dir.multiplyScalar(V.dest.stand*R));   // stand off so we arrive facing it, not inside it
-    V.elapsed=0; V.seen=[]; V.state='TRANSIT'; renderAct();
+    V.elapsed=0; V.seen=[]; resetEncounters(); V.state='TRANSIT'; renderAct();
     try{ if(window.FieldWarp&&FieldWarp.pulse) FieldWarp.pulse(); }catch(e){}
     statusEl.textContent='⚡ warp engaged — en route';
   }
@@ -166,19 +178,28 @@
     tgt.pos.lerpVectors(V.from, V.to, ke);       // the field's loop lerps the camera toward target.pos
     tgt.look.copy(V.dest.pos());                  // auto-pilot: keep the destination framed
     if(V.bar()) V.bar().style.width=Math.round(k*100)+'%';
-    // cheap encounters: announce onion-shell / body proximity crossings (always-something rule)
-    encounters(k);
-    if(k>=1) arrive();
+    encounters();
+    // arrive on real proximity to the destination, with the time as a safety cap
+    var d=window.__dfCam.position.distanceTo(V.dest.pos());
+    if(d < V.dest.arr*R || k>=1) arrive();
   }
-  var _milestones={};
-  function encounters(k){
-    var m=Math.floor(k*4);   // quarter checkpoints
-    if(!_milestones[m]){ _milestones[m]=1;
-      var lines=['left the waypoint','crossed the exosphere','deep space · satellites adrift','approach'];
-      if(m>0&&lines[m]&&V.seen.indexOf(lines[m])<0){ V.seen.push(lines[m]); flash(lines[m]); }
+  // ── encounters: REAL shell crossings by altitude, + a satellite-belt ping (real count) + an aurora
+  //    storm if NOAA Kp is elevated. Always-something: shell crossings always happen on the climb out.
+  var _lastShell=-1;
+  function resetEncounters(){ _lastShell=-1; }
+  function encounters(){
+    var ed=window.__dfCam.position.length();          // earth at origin → distance = altitude proxy
+    var idx=-1, i; for(i=0;i<SHELLS.length;i++){ if(ed>=SHELLS[i].r) idx=i; }
+    if(idx>_lastShell){
+      for(var j=_lastShell+1;j<=idx;j++){
+        push('crossed '+SHELLS[j].name);
+        if(SHELLS[j].name==='F2 Layer'){ var n=satCount(); if(n) push('satellite belt · '+n+' tracked craft'); }
+        if(SHELLS[j].name==='E Layer'||SHELLS[j].name==='F1 Layer'){ var kp=readKp(); if(kp>=5) push('⚡ AURORA STORM · Kp '+kp+' — flying the curtain'); }
+      }
     }
-    if(k<0.02) _milestones={};
+    _lastShell=idx;
   }
+  function push(msg){ if(V.seen.indexOf(msg)<0){ V.seen.push(msg); flash(msg); } }
   function flash(txt){ statusEl.textContent='⚡ '+txt; }
 
   // ── boot: wait for the field to be ready, then build + start ──
