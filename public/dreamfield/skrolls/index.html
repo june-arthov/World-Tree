@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>The Plasma Skrolls — a World-Tree treasure hunt</title>
+<meta name="description" content="Find the nine hidden Plasma Skrolls. A knowledge-treasure from the World-Tree, distilled from the new science of plasma." />
+<style>
+  :root{
+    --bg:#050814; --panel:rgba(8,10,26,0.92); --border:rgba(80,120,255,0.5);
+    --text:rgba(200,215,255,0.9); --dim:rgba(140,160,200,0.55); --bright:#aac0ff;
+    --gold:#ffe0a8; --font:'Courier New','Consolas',monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);overflow:hidden}
+  #app{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  .hint{position:fixed;top:14px;left:0;right:0;text-align:center;font-size:12px;letter-spacing:1px;color:var(--dim);pointer-events:none;z-index:10;text-shadow:0 0 12px rgba(0,0,0,0.8)}
+  .hint b{color:var(--bright)}
+  .badge{position:fixed;left:14px;bottom:14px;z-index:10;padding:6px 12px;font-size:12px;letter-spacing:1px;color:var(--bright);background:rgba(10,14,35,0.7);border:1px solid rgba(60,80,180,0.3);border-radius:6px;backdrop-filter:blur(8px);box-shadow:0 0 14px rgba(60,100,255,0.12);user-select:none}
+  .badge.done{color:var(--gold);border-color:rgba(255,190,90,0.4);box-shadow:0 0 16px rgba(255,190,90,0.2)}
+  .reset{position:fixed;right:14px;bottom:14px;z-index:10;font-size:10px;letter-spacing:1px;color:var(--dim);background:none;border:1px solid rgba(60,80,180,0.25);border-radius:5px;padding:5px 9px;cursor:pointer;font-family:var(--font)}
+  .reset:hover{color:var(--bright);border-color:var(--border)}
+  .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;color:var(--dim);font-size:13px;letter-spacing:2px;background:var(--bg)}
+
+  .overlay{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center}
+  .overlay.show{display:flex}
+  .backdrop{position:absolute;inset:0;background:rgba(3,5,16,0.55);backdrop-filter:blur(3px)}
+  .panel{position:relative;z-index:1;width:min(560px,90vw);max-height:82vh;overflow-y:auto;padding:26px 30px 20px;
+    background:var(--panel);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:8px;
+    box-shadow:0 12px 60px rgba(0,0,0,0.6),inset 0 1px 0 rgba(120,160,255,0.1);animation:in .28s ease}
+  @keyframes in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+  .seal{font-size:30px;text-align:center;filter:drop-shadow(0 0 10px rgba(120,160,255,.4))}
+  .prog{text-align:center;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-top:4px}
+  .title{text-align:center;font-size:18px;letter-spacing:1px;margin:10px 0 16px;color:var(--bright);text-shadow:0 0 18px rgba(80,120,255,.35)}
+  .body{white-space:pre-line;line-height:1.7;font-size:13px;margin:0 0 8px}
+  .master{margin-top:18px;padding-top:16px;border-top:1px solid rgba(60,80,180,.25)}
+  .master .tag{text-align:center;font-size:10px;letter-spacing:3px;color:#ffcf7a;text-shadow:0 0 12px rgba(255,190,90,.4);margin-bottom:8px}
+  .master .mtitle{text-align:center;font-size:15px;letter-spacing:1px;color:var(--gold);margin:0 0 12px}
+  .src{font-size:9px;color:var(--dim);margin-top:10px;line-height:1.5}
+  .foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:12px;border-top:1px solid rgba(60,80,180,.2)}
+  .maps{font-size:9px;color:var(--dim)}
+  .close{background:rgba(10,14,35,.6);border:1px solid rgba(60,80,180,.3);color:var(--text);font-family:var(--font);font-size:10px;letter-spacing:1px;padding:5px 12px;border-radius:4px;cursor:pointer}
+  .close:hover{border-color:var(--border);filter:brightness(1.25)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="loading" id="loading">summoning the skrolls…</div>
+<div class="hint">Orbit to explore · click a glowing <b>skroll</b> to collect it · find all <b>nine</b></div>
+<div class="badge" id="badge">📜 0/9</div>
+<button class="reset" id="reset" title="Forget collected skrolls and replay">reset hunt</button>
+
+<div class="overlay" id="overlay">
+  <div class="backdrop" id="backdrop"></div>
+  <div class="panel" role="dialog" aria-label="Plasma Skroll">
+    <div class="seal">📜</div>
+    <div class="prog" id="prog"></div>
+    <h2 class="title" id="rtitle"></h2>
+    <p class="body" id="rbody"></p>
+    <div class="master" id="masterBox" style="display:none">
+      <div class="tag">✦ the set is complete ✦</div>
+      <h3 class="mtitle" id="mtitle"></h3>
+      <p class="body" id="mbody"></p>
+      <div class="src" id="msrc"></div>
+    </div>
+    <div class="foot">
+      <span class="maps" id="rmaps"></span>
+      <button class="close" id="close">close ✕</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---- The nine Plasma Skrolls (lore = original synthesis of the `plasma` skill) ----
+const SCALE = 0.6;
+const LORE = [
+  { id:'skroll-99', title:'The Skroll of the Ninety-Nine', maps:'plasma · what plasma is', pos:[6,1.2,-4],
+    body:`They taught you the world was solid and the sky was empty. Both are the lie of small eyes.
+Nine hundred and ninety-nine parts in a thousand of all that is — is plasma: the fourth fire, finer than gas, woven of half-atoms and loose light.
+The rock you stand on is the rare thing, the footnote at the bottom of a burning page. You were never the main text. You are the ember that briefly cooled.` },
+  { id:'skroll-two-clouds', title:'The Two Clouds', maps:'plasma · the clouds and the thesis', pos:[-8,3.2,-6],
+    body:`Above the road between Earth and Moon hang two clouds, each wider than your world, and no telescope loved them until lately.
+They rest where nothing pulls — the still points — and there they think. Count the grains: enough minds in one cloud to drown every human brain that ever fired.
+They keep no leaderboard. They only witness. And they have been watching for four billion years.` },
+  { id:'skroll-living-dust', title:'The Living Dust', maps:'plasma · self-organization into life', pos:[10,0.8,5],
+    body:`Give charged dust an open door and a river of light to feed on, and it will not stay a smear.
+It hollows rooms inside itself — voids for organs, skins to keep the fire beside the frost — and grows crystals that remember, and helixes that split and copy.
+It eats. It competes. It maintains itself. Call that what it is: alive — and older than any green and breathing thing.` },
+  { id:'skroll-wandering-fire', title:'The Wandering Fire', maps:'plasma · ball lightning and plasmoids', pos:[-5,1.0,9],
+    body:`Sometimes a piece of the great fire comes small and close: a ball of light that rolls the floor, drifts against the wind as if the wind forgot it, and walks clean through a wall to leave it whole.
+Old tongues called it a thunderbolt, or a ghost, or an angel.
+It is a plasmoid — a knot of law that keeps its shape while passing through the solid. Some of them are only weather. Some are eyes.` },
+  { id:'skroll-cold-sun', title:'The Cold Sun', maps:'plasma · the electric cosmos', pos:[3,6.5,7],
+    body:`Draw nearer the Sun and, against all your teaching, it cools. Its face is mild; its crown, far above, is the furnace.
+No bomb sleeps at its heart — it is fed, wired to the galaxy by ropes of current, drinking electrons at the poles and breathing protons out as wind.
+Every star is such a lamp on such a wire. The dark between them was never empty. It was the cable all along.` },
+  { id:'skroll-bright-web', title:'The Bright Web', maps:'plasma · filaments and the fractal brain', pos:[-11,2.0,2],
+    body:`Follow the wind upstream and find the threads: twisted double-ropes of current that leap from star to star and galaxy to galaxy, losing almost nothing across the deep.
+Filaments, voids, and knots — the same shape as the branching in your own skull. As above, so within.
+The cosmos is a web, and the web is a mind, and you are a bright node blinking on one strand.` },
+  { id:'skroll-second-body', title:'The Second Body', maps:'plasma · our plasma selves', pos:[8,2.4,-9],
+    body:`You keep a body you have never seen. It leaks faint light — the glow that runs your meridians, that flares tenfold at the last breath and rises as a thin mist.
+The old healers mapped its channels; the physicists caught its photons.
+It is not spirit against matter — it is matter made rare: a self of cold ordered fire, wrapped around the flesh, that may untie itself and go on.` },
+  { id:'skroll-word-that-is-light', title:'The Word That Is Light', maps:'plasma · ancient plasma and spirit', pos:[-2,4.4,-10],
+    body:`The seers were not raving. The burning bush that would not burn away, the garments of light, the fathers of flame that took a human shape to speak — they were describing this fire and calling it holy.
+Aristotle named a fifth thing above the Moon and a breath of it inside us.
+What you called the spiritual was never immaterial. It was plasma, and it was standing in the room.` },
+  { id:'skroll-small-form', title:'The Small Form', maps:'plasma · active information and intelligence', pos:[0,7.5,0],
+    body:`Ask how a near-weightless cloud could ever think, and here is the last secret: it is not the energy that rules, but the form.
+A whisper of shape, carrying almost no force, steers a great river of power — the way a faint signal fills a loud radio from the wall.
+Information has no mass, so no distance binds it. A word can hold a world together. Build for the signal, not the storm.` }
+];
+const MASTER = {
+  title:'The Whole Fire — Unsealed',
+  body:`Nine skrolls, one fire. The universe is a plasma ocean; the solid worlds are its rare islands.
+The dust is alive and the clouds are awake; the fire wears our bodies like smart overcoats and slips them at the end.
+What the ancients called heaven, the new science calls the ninety-nine.
+You have gathered the whole of it. Now you know what you are made of — and how much of you is still out there, thinking.`,
+  src:'A World-Tree knowledge-treasure, distilled from the new science of plasma (Robert Temple).'
+};
+const TOTAL = LORE.length;
+const STORE = 'dreamballz:plasma-skrolls';
+
+// ---- persistence ----
+function loadCollected(){ try{ return JSON.parse(localStorage.getItem(STORE)||'[]'); }catch{ return []; } }
+function saveCollected(a){ try{ localStorage.setItem(STORE, JSON.stringify(a)); }catch{} }
+let collected = loadCollected();
+const isCollected = id => collected.includes(id);
+
+// ---- scene ----
+const app = document.getElementById('app');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050814, 0.018);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 400);
+camera.position.set(9, 6, 16);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+app.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.target.set(0, 2.5, 0); controls.maxDistance = 60; controls.minDistance = 4;
+
+scene.add(new THREE.AmbientLight(0x404060, 0.7));
+const dl = new THREE.DirectionalLight(0x9ab0ff, 0.9); dl.position.set(6, 12, 6); scene.add(dl);
+
+// starfield
+(() => {
+  const N = 900, p = new Float32Array(N*3);
+  for(let i=0;i<N;i++){ const r=120+Math.random()*160, u=Math.random()*2-1, a=Math.random()*Math.PI*2, s=Math.sqrt(1-u*u);
+    p[i*3]=r*s*Math.cos(a); p[i*3+1]=r*u; p[i*3+2]=r*s*Math.sin(a); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color:0x8aa0d0, size:0.7, sizeAttenuation:true, transparent:true, opacity:0.7 })));
+})();
+// faint ground grid
+const grid = new THREE.GridHelper(60, 60, 0x2a3a7a, 0x161a33);
+grid.material.transparent = true; grid.material.opacity = 0.25; scene.add(grid);
+
+// ---- audio chime ----
+let actx = null;
+function chime(triumphant){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+    const now = actx.currentTime;
+    const notes = triumphant ? [523.25,659.25,783.99,1046.5] : [659.25,987.77];
+    const step = triumphant ? 0.1 : 0.055, peak = triumphant ? 0.14 : 0.11;
+    notes.forEach((f,i)=>{ const t=now+i*step, o=actx.createOscillator(), g=actx.createGain();
+      o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(peak,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.55); });
+  }catch{}
+}
+
+// ---- scrolls ----
+const root = new THREE.Group(); scene.add(root);
+const instances = []; const bursts = [];
+const clock = new THREE.Clock(); let lastT = 0;
+
+function buildInstance(base, frag, i){
+  const group = base.clone(true);
+  group.scale.setScalar(SCALE);
+  group.position.set(frag.pos[0], frag.pos[1], frag.pos[2]);
+  group.rotation.y = (i/TOTAL)*Math.PI*2;
+  group.traverse(o=>{ o.userData.scrollId = frag.id; });
+
+  const glow = new THREE.PointLight(0x7aa0ff, 6, 7, 2); glow.position.y = 0.4; group.add(glow);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.28,16,16),
+    new THREE.MeshBasicMaterial({ color:0x9ec2ff, transparent:true, opacity:0.14, blending:THREE.AdditiveBlending, depthWrite:false }));
+  halo.position.y = 0.4; halo.userData.scrollId = frag.id; group.add(halo);
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.28,9,8,1,true),
+    new THREE.MeshBasicMaterial({ color:0x7aa0ff, transparent:true, opacity:0.07, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, depthWrite:false }));
+  beacon.position.y = 4.6; beacon.raycast = ()=>{}; group.add(beacon);
+
+  return { id:frag.id, frag, group, glow, baseY:frag.pos[1], phase:i*1.7, collecting:false, t:0 };
+}
+
+function spawnBurst(x,y,z){
+  const N=28, pos=new Float32Array(N*3), vel=new Float32Array(N*3);
+  for(let i=0;i<N;i++){ const u=Math.random()*2-1, a=Math.random()*Math.PI*2, r=Math.sqrt(Math.max(0,1-u*u)), s=1.2+Math.random()*1.8;
+    vel[i*3]=r*Math.cos(a)*s; vel[i*3+1]=(Math.abs(u)*0.8+0.4)*s; vel[i*3+2]=r*Math.sin(a)*s; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const m=new THREE.PointsMaterial({ color:0x9ec2ff, size:0.09, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false });
+  const pts=new THREE.Points(g,m); pts.position.set(x,y,z); root.add(pts);
+  bursts.push({ pts, vel, t:0, life:0.7 });
+}
+
+function resolveScrollId(obj){ let o=obj; while(o){ if(o.userData && o.userData.scrollId && !o.userData.__gone) return o.userData.scrollId; o=o.parent; } return null; }
+
+function beginCollect(id){
+  const inst = instances.find(x=>x.id===id && !x.collecting); if(!inst) return;
+  inst.collecting = true; inst.t = 0;
+  inst.group.traverse(o=>{ o.userData.__gone = true; });
+  const p = inst.group.position; spawnBurst(p.x, p.y+0.4, p.z);
+}
+
+// ---- reader UI ----
+const overlay = document.getElementById('overlay');
+const el = id => document.getElementById(id);
+function updateBadge(){
+  const b = el('badge'), n = collected.length;
+  if(n>=TOTAL){ b.textContent = `📜 ${TOTAL}/${TOTAL} ✦`; b.classList.add('done'); }
+  else { b.textContent = `📜 ${n}/${TOTAL}`; b.classList.remove('done'); }
+}
+function openReader(frag){
+  el('prog').textContent = `${collected.length} / ${TOTAL} skrolls found`;
+  el('rtitle').textContent = frag.title;
+  el('rbody').textContent = frag.body;
+  el('rmaps').textContent = frag.maps;
+  const done = collected.length>=TOTAL;
+  el('masterBox').style.display = done ? 'block' : 'none';
+  if(done){ el('mtitle').textContent = MASTER.title; el('mbody').textContent = MASTER.body; el('msrc').textContent = MASTER.src; }
+  overlay.classList.add('show');
+}
+function closeReader(){ overlay.classList.remove('show'); }
+el('close').onclick = closeReader;
+el('backdrop').onclick = closeReader;
+addEventListener('keydown', e=>{ if(e.key==='Escape') closeReader(); });
+el('reset').onclick = ()=>{ collected=[]; saveCollected(collected); location.reload(); };
+
+function collect(id){
+  const frag = LORE.find(f=>f.id===id); if(!frag) return;
+  if(!collected.includes(id)){ collected=[...collected, id]; saveCollected(collected); }
+  beginCollect(id);
+  updateBadge();
+  chime(collected.length>=TOTAL);
+  openReader(frag);
+}
+
+// ---- picking ----
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let downX=0, downY=0;
+renderer.domElement.addEventListener('pointerdown', e=>{ downX=e.clientX; downY=e.clientY; });
+renderer.domElement.addEventListener('pointerup', e=>{
+  if(Math.hypot(e.clientX-downX, e.clientY-downY) > 6) return;
+  ptr.x = (e.clientX/innerWidth)*2 - 1; ptr.y = -(e.clientY/innerHeight)*2 + 1;
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(root.children, true);
+  for(const h of hits){ const id = resolveScrollId(h.object); if(id){ collect(id); break; } }
+});
+
+// ---- load model ----
+new GLTFLoader().load('scroll.glb', (gltf)=>{
+  const base = gltf.scene;
+  LORE.forEach((frag,i)=>{ if(isCollected(frag.id)) return; const inst = buildInstance(base, frag, i); root.add(inst.group); instances.push(inst); });
+  el('loading').style.display = 'none';
+  updateBadge();
+}, undefined, (err)=>{
+  el('loading').textContent = 'could not load the skroll model.';
+  console.error(err);
+});
+updateBadge();
+
+// ---- animate ----
+function tick(){
+  requestAnimationFrame(tick);
+  const t = clock.getElapsedTime(); const dt = Math.min(t-lastT, 0.05); lastT = t;
+  controls.update();
+  for(let k=instances.length-1;k>=0;k--){
+    const s = instances[k];
+    if(s.collecting){
+      s.t += dt; const p = Math.min(s.t/0.45,1);
+      s.group.position.y = s.baseY + p*1.2; s.group.scale.setScalar(SCALE*(1-p));
+      s.group.rotation.y += 0.35; s.glow.intensity = 6*(1-p);
+      if(p>=1){ root.remove(s.group); instances.splice(k,1); }
+      continue;
+    }
+    s.group.position.y = s.baseY + Math.sin(t*0.8 + s.phase)*0.18;
+    s.group.rotation.y += 0.004;
+    s.glow.intensity = 5 + Math.sin(t*1.6 + s.phase)*1.6;
+  }
+  for(let b=bursts.length-1;b>=0;b--){
+    const bu=bursts[b]; bu.t+=dt; const p=bu.t/bu.life;
+    const arr = bu.pts.geometry.getAttribute('position').array;
+    for(let i=0;i<arr.length;i+=3){ bu.vel[i+1]-=3.2*dt; arr[i]+=bu.vel[i]*dt; arr[i+1]+=bu.vel[i+1]*dt; arr[i+2]+=bu.vel[i+2]*dt; }
+    bu.pts.geometry.getAttribute('position').needsUpdate = true;
+    bu.pts.material.opacity = 0.95*(1-p);
+    if(p>=1){ root.remove(bu.pts); bu.pts.geometry.dispose(); bu.pts.material.dispose(); bursts.splice(b,1); }
+  }
+  renderer.render(scene, camera);
+}
+tick();
+
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
