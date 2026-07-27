@@ -1579,6 +1579,7 @@ if (window.__forgeWebGPU) {
   composer.addPass(new RenderPass(scene, camera));
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.4, 0.85);  // strength 0 = off by default
   composer.addPass(bloomPass);
+  bloomPass.enabled = false;   // perf: gated on-demand (skip the blur pipeline when strength is 0)
 
   // ─── Ambient Occlusion (A3) — SSAOPass after RenderPass, OFF by default (skipped
   // when disabled → no cost / no risk). Fully guarded so a failure can't black the view.
@@ -1641,6 +1642,7 @@ if (window.__forgeWebGPU) {
   camfxPass = new ShaderPass(CameraFXShader);
   composer.addPass(camfxPass);
   window.__camfx = camfxPass;
+  camfxPass.enabled = false;   // perf: gated on-demand (skip the fullscreen FX pass when idle)
 
   composer.addPass(new OutputPass());
   pmrem = new THREE.PMREMGenerator(renderer);
@@ -1981,6 +1983,12 @@ function tickEffectNodes(){
   for(const u in _fxDriven){ if(!(u in now) && camfxPass.uniforms[u]){ const el=document.getElementById('fx-'+u); camfxPass.uniforms[u].value = el?+el.value:0; delete _fxDriven[u]; } }
   if(bloom!=null && bloomPass){ bloomPass.strength = bloom; _fxBloomDriven = true; }
   else if(_fxBloomDriven && bloomPass){ const el=document.getElementById('fx-bloom'); bloomPass.strength = el?+el.value:0; _fxBloomDriven = false; }
+  // perf (Fable 2026-07-27): skip these fullscreen passes when they would do nothing - restores FPS on all devices
+  if(bloomPass) bloomPass.enabled = (bloomPass.strength > 0.0009);
+  if(camfxPass){ const _U=camfxPass.uniforms; camfxPass.enabled = (
+    _U.uFish.value>0||_U.uCA.value>0||_U.uVig.value>0||_U.uPixel.value>0||_U.uOil.value>0||
+    _U.uGlitch.value>0||_U.uGrain.value>0||_U.uScan.value>0||_U.uToon.value>0||_U.uHex.value>0||
+    _U.uFlare.value>0||_U.uIris.value>0||_U.uSat.value!==1||_U.uContrast.value!==1||_U.uHue.value!==0); }
 }
 
 // 🤖 CHARACTER SPAWN — a rigged NPC as a scene-graph citizen: the guardian precedent
@@ -7323,7 +7331,7 @@ try{ const bf=params.get('ball'); if(bf) setTimeout(()=>{ try{ toast('🔮 openi
       var hasXela = false;
       editRoot.traverse(function(o){ if(/XELA|ship_control_ball|polywog_ships_computer_dreamball/i.test(o.name||'')) hasXela = true; });
       if(hasXela){
-        window.XelaShip.mount({ root: editRoot, THREE: THREE });
+        window.XelaShip.mount({ root: editRoot, THREE: THREE, camera: camera, renderer: renderer });
         if(window.__xela && window.__xela.interactions) window.__xela.interactions.bind(renderer.domElement, camera);
         return;
       }
@@ -7374,7 +7382,7 @@ renderer.setAnimationLoop(function(){ controls.update(); _diag(); try{MP.tick();
   if(window.Ballspawn){ const t=performance.now()/1000; const dt=0.016;
     for(const o of editRoot.children){ if(o!==selected){ if(!(o.userData.clip&&Ballspawn.clipApply(o,t))&&o.userData.anim)Ballspawn.animApply(o,t); if(o.userData.ix)Ballspawn.interactApply(o,camera.position.x,camera.position.y,camera.position.z,dt); if(o.userData._tx)Ballspawn.touchApply(o,dt); } } }
   try{ __shadowTick(); }catch(_){}
-  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else composer.render(); try{ tickEffectNodes(); }catch(e){} try{ tickBots(0.016); }catch(e){} });
+  if(window.__forgeWebGPU) renderer.render(scene,camera); else if(renderer.xr.isPresenting) renderer.render(scene,camera); else if((bloomPass&&bloomPass.enabled)||(camfxPass&&camfxPass.enabled)||(ssaoPass&&ssaoPass.enabled)) composer.render(); else renderer.render(scene,camera); try{ tickEffectNodes(); }catch(e){} try{ tickBots(0.016); }catch(e){} });
 if(window.PerfScope)PerfScope.attach(THREE,{renderer:renderer,scene:scene,getCamera:()=>camera,label:'forge',adaptive:true,escalate:true,toast:toast});   // bd 9zw: render telemetry + Dr XR bus producer
 // 🌌 BRIDGE — the dreamfield's real-sky rendering system in the forge: NASA/Gaia star dome + 9,096 real
 // stars + true limb-darkened Sun + HDR bloom, GMST-true. Opt-in via a 🌌 toggle (default off — the
