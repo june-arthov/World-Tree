@@ -1448,6 +1448,37 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // Trade-off: shadows of continuously-animating avatars no longer track every frame.
 // That is deliberate — a periodic refresh would reintroduce a ~78 ms hitch each tick.
 renderer.shadowMap.autoUpdate = false;
+
+// ─── Who casts a shadow (perf pass 2026-07-27) ──────────────────────────────
+// Everything imported used to get castShadow=true unconditionally, which grew to
+// 290 casters. Two groups in there contribute nothing but still cost a draw call
+// in the shadow pass:
+//   * Splats / point clouds. Measured live: 6 "test-capture" meshes 11350 units
+//     across, versus a 30x30-unit shadow camera (far 60). They cannot produce a
+//     meaningful shadow at that scale, and a point cloud has no solid silhouette.
+//   * Sub-0.35-unit character interiors - tongues, tear lines, eye occlusion,
+//     neck seams (40 of them). Their shadows are not visible at any zoom.
+// Receiving stays on for everything: it is free (no extra shadow-pass draw).
+const __CASTER_MIN = 0.35;     // smaller than this: shadow is never visible
+const __CASTER_MAX = 40;       // larger than the shadow frustum: pointless
+const __casterBox = new THREE.Box3(), __casterSize = new THREE.Vector3();
+function __setCasterFlags(o){
+  if(!o || !o.isMesh) return;
+  o.receiveShadow = true;
+  if(o.isPoints || o.userData.splatCount || o.userData.genesis){ o.castShadow = false; return; }
+  let d = 0;
+  try { __casterBox.setFromObject(o); __casterBox.getSize(__casterSize);
+        d = Math.max(__casterSize.x, __casterSize.y, __casterSize.z) || 0; } catch(_){ d = 1; }
+  o.castShadow = (d >= __CASTER_MIN && d <= __CASTER_MAX);
+}
+window.__setCasterFlags = __setCasterFlags;
+// one-shot sweep so the objects already in the scene follow the same policy
+window.__reapplyCasters = function(){
+  let on = 0, off = 0;
+  editRoot.traverse(o=>{ if(!o.isMesh) return; __setCasterFlags(o); o.castShadow ? on++ : off++; });
+  try{ __shadowDirty(2); }catch(_){}
+  return { casting:on, skipped:off };
+};
 renderer.shadowMap.needsUpdate = true;          // paint it once on the first frame
 let __shadowFrames = 2;
 window.__shadowDirty = function (frames) {      // request N more shadow renders
@@ -1785,7 +1816,7 @@ function register(obj, base){
   obj.userData.forgeEditable = true;
   if (!obj.userData.netId) obj.userData.netId = 'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);  // shared id for MP
   if (!obj.userData.by && myWt1) obj.userData.by = myWt1;   // 🪪 provenance: who placed it
-  obj.traverse(c => { if (c.isMesh){ c.castShadow = true; c.receiveShadow = true; } });
+  obj.traverse(c => { if (c.isMesh) __setCasterFlags(c); });
   editRoot.add(obj); rebuildOutliner(); updateInfo(); return obj;
 }
 
@@ -4891,7 +4922,7 @@ function percySwapBodyURL(url, name, opts){ opts=opts||{};
     const s=1.2/maxd; root.scale.setScalar(s);   // fit to Percy's scale
     const c=box.getCenter(new THREE.Vector3()); root.position.set(-c.x*s, -box.min.y*s, -c.z*s);   // feet at Percy's origin
     root.name='Percy body ('+(name||'model')+')'; root.userData.isPercyBody=true;
-    root.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } });
+    root.traverse(m=>{ if(m.isMesh) __setCasterFlags(m); });
     _pcyBody.visible=false; percy.add(root); percy.userData.bodyModel=root;
     percySetupClips(root, clips);                                   // ← single-clip idle controller (not __forgePlayClips)
     // CC4 bone-driver sidecar: <model>.face.json (percy_lod.glb also resolves to percy.face.json)
@@ -5911,7 +5942,7 @@ window.forgeOptimize = function(root){
       const merged = mergeGeometries(geos, false);
       if(!merged){ after += b.items.length; return; }
       const mesh = new THREE.Mesh(merged, b.mat); mesh.name='opt_'+(b.mat.name||'mat').slice(0,20);
-      mesh.castShadow = mesh.receiveShadow = true; holder.add(mesh); after++;
+      __setCasterFlags(mesh); holder.add(mesh); after++;
       b.items.forEach(m=>{ m.visible=false; __forgeOpt.hidden.push(m); });
       __forgeOpt.groups.push({mesh, sources:b.items});
     }catch(e){ after += b.items.length; }
