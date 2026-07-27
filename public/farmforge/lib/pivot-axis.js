@@ -228,7 +228,7 @@
   function openPanel(on) { var b = document.getElementById('pa-body'), h = document.getElementById('pa-head'); if (!b) return; var open = (on == null) ? (b.style.display === 'none') : !!on; b.style.display = open ? '' : 'none'; if (h) h.textContent = (open ? '▾' : '▸') + ' 🎯 Pivot'; if (open) try { refreshOffset(); } catch (e) {} }
   function injectCSS() {
     if (document.getElementById('pa-css')) return; var s = document.createElement('style'); s.id = 'pa-css';
-    s.textContent = '#pivot-axis{position:fixed;left:12px;top:120px;z-index:61;width:184px;background:#12171fF2;border:1px solid #2b3444;border-radius:10px;padding:8px;font:12px system-ui;color:#d7dde6;box-shadow:0 8px 26px #0009}'
+    s.textContent = '#pivot-axis{position:static;width:auto;background:transparent;border:0;border-radius:0;padding:0;font:12px system-ui;color:#d7dde6;box-shadow:none}'
       + '#pa-head{cursor:pointer;font-size:11px;letter-spacing:1px;color:#8b949e;text-transform:uppercase;user-select:none;margin-bottom:6px}'
       + '#pivot-axis .g{display:grid;grid-template-columns:1fr 1fr;gap:5px}'
       + '#pivot-axis button{background:#0b0f18;border:1px solid #2b3444;border-radius:7px;padding:7px 6px;color:#d7dde6;cursor:pointer;font:11px system-ui}'
@@ -251,7 +251,7 @@
     if (root.__pivotAxis) return root.__pivotAxis;
     if (!F()) { if (_ret++ < 60) return setTimeout(mount, 500) && null; return null; }
     injectCSS(); injectTopButton();
-    var el = document.createElement('div'); el.id = 'pivot-axis'; el.className = 'scape-ui hudl-panel forge-tech';
+    var el = document.createElement('div'); el.id = 'pivot-axis'; el.className = 'forge-tech';
     el.innerHTML = '<div id="pa-head">▾ 🎯 Pivot</div><div id="pa-body">'
       + '<div id="pa-drag-hint" style="display:none;font-size:10px;color:#f5b301;margin-bottom:6px">Drag the gold ring — or Alt-click the object to snap to a vertex — then Lock.</div>'
       + '<button id="pa-lock" class="full" style="margin-bottom:6px">🔒 Lock pivot here</button>'
@@ -266,7 +266,9 @@
       + '</div>'
       + '<div style="margin-top:6px;font-size:10px;color:#6e7681">🎯 in the top bar toggles grab-mode. Object never slides. Gold-gizmo drag = P2.</div>'
       + '</div>';
-    document.body.appendChild(el);
+    var host = document.getElementById('pivot-host');            // 🎯 Properties > Pivot tab
+    if (!host) { if (_ret++ < 60) return setTimeout(mount, 500) && null; console.warn('[pivot-axis] #pivot-host missing - not mounting'); return null; }
+    host.appendChild(el);
     document.getElementById('pa-head').addEventListener('click', function () { openPanel(); });
     el.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;

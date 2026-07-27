@@ -20,7 +20,7 @@
 
   function css() {
     if (document.getElementById('slu-css')) return; var s = document.createElement('style'); s.id = 'slu-css';
-    s.textContent = '#scene-ledger{position:fixed;right:12px;top:120px;z-index:61;width:212px;background:#12171fF2;border:1px solid #2b3444;border-radius:10px;padding:8px;font:12px system-ui;color:#d7dde6;box-shadow:0 8px 26px #0009}'
+    s.textContent = '#scene-ledger{position:static;width:auto;background:transparent;border:0;border-radius:0;padding:0;font:12px system-ui;color:#d7dde6;box-shadow:none}'
       + '#slu-head{cursor:pointer;font-size:11px;letter-spacing:1px;color:#8b949e;text-transform:uppercase;user-select:none;margin-bottom:6px}'
       + '#scene-ledger select,#scene-ledger input{width:100%;background:#0b0f18;border:1px solid #2b3444;border-radius:6px;padding:6px;color:#d7dde6;font:11px system-ui;margin:3px 0}'
       + '#scene-ledger button{background:#0b0f18;border:1px solid #2b3444;border-radius:6px;padding:6px;color:#d7dde6;cursor:pointer;font:11px system-ui;margin:2px 0}'
@@ -53,7 +53,7 @@
     if (root.__sceneLedgerUI) return root.__sceneLedgerUI;
     if (!root.__forge) { if (_ret++ < 60) return setTimeout(mount, 600) && null; return null; }
     css();
-    var el = document.createElement('div'); el.id = 'scene-ledger'; el.className = 'scape-ui hudl-panel forge-tech';
+    var el = document.createElement('div'); el.id = 'scene-ledger'; el.className = 'forge-tech';
     el.innerHTML = '<div id="slu-head">▾ 📜 Scene Ledger</div><div id="slu-body">'
       + '<div id="slu-owner" style="font-size:10px;color:#6e7681;margin-bottom:4px"></div>'
       + '<div class="row"><select id="slu-type"><option value="sandbox">sandbox</option><option value="scape">scape</option><option value="ship">ship</option><option value="dreamball">dreamball</option></select>'
@@ -65,7 +65,9 @@
       + '<h5>versions</h5><div id="slu-cps"></div>'
       + '<h5>contributors</h5><div id="slu-contribs"></div>'
       + '</div>';
-    document.body.appendChild(el);
+    var host = document.getElementById('ledger-host');            // 📜 Properties > Ledger tab
+    if (!host) { if (_ret++ < 60) return setTimeout(mount, 600) && null; console.warn('[scene-ledger] #ledger-host missing - not mounting'); return null; }
+    host.appendChild(el);
     document.getElementById('slu-head').addEventListener('click', function () { openPanel(); });
     var S = slug();
     document.getElementById('slu-save').addEventListener('click', async function () {

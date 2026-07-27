@@ -553,6 +553,8 @@
     <button id="ptab-camfx" title="Camera FX (post-processing)" onclick="propsTab('camfx')">🎥</button>
     <button id="ptab-video" title="Video properties (blend, chroma-key)" onclick="propsTab('video')">🎬</button>
     <button id="ptab-door" title="Portal door (destination, lock, transition)" onclick="propsTab('door')">🚪</button>
+    <button id="ptab-pivot" title="Pivot (origin, align, center on grid)" onclick="propsTab('pivot')">🎯</button>
+    <button id="ptab-ledger" title="Scene ledger (classification, checkpoints, publish)" onclick="propsTab('ledger')">📜</button>
   </div>
   <div class="pbody">
     <div id="tab-object" class="ptab on">
@@ -792,6 +794,12 @@
       <div class="lbl" style="margin-top:10px;border-top:1px solid #1c2128;padding-top:7px">your keyring</div>
       <div id="dr-keyring" style="max-height:14vh;overflow-y:auto"></div>
     </div>
+    <div id="tab-pivot" class="ptab">
+      <div id="pivot-host"></div>
+    </div>
+    <div id="tab-ledger" class="ptab">
+      <div id="ledger-host"></div>
+    </div>
   </div>
 </div>
 
@@ -1009,9 +1017,9 @@
 <script src="/farmforge/lib/forge-autoux.js?v=3"></script>
 <script src="/farmforge/lib/gyro-look.js?v=5"></script>
 <script src="/farmforge/lib/outliner-x.js?v=2"></script>
-<script src="/farmforge/lib/pivot-axis.js?v=2"></script>
+<script src="/farmforge/lib/pivot-axis.js?v=3"></script>
 <script src="/farmforge/lib/forge-commands.js?v=1"></script><!-- P0 command registry (bd rd2, rnd/FORGE-UI-2031.md): one command graph for palette(⇧C)/hotkeys/agents -->
-<script src="/farmforge/lib/scene-ledger-ui.js?v=2"></script>
+<script src="/farmforge/lib/scene-ledger-ui.js?v=3"></script>
 <script src="/farmforge/lib/xela-ship.js?v=1"></script>   <!-- ⟨ 🧭 STATION ⟩ — the ship's wiring: lights · screens · eyes · boosters · collision · polywog · portal -->
 <script src="/farmforge/lib/xela-station.js?v=1"></script> <!-- ⟨ 🧭 STATION ⟩ — the crew's HUDL control panel -->
 <script src="/farmforge/lib/identikey.js?v=1"></script>
@@ -2088,7 +2096,7 @@ function setPropsSel(has){
   if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
 }
 window.propsTab = function(name){
-  ['object','material','world','audio','camfx','video','door'].forEach(t=>{
+  ['object','material','world','audio','camfx','video','door','pivot','ledger'].forEach(t=>{
     const b=document.getElementById('ptab-'+t), p=document.getElementById('tab-'+t);
     if(b)b.classList.toggle('on', t===name); if(p)p.classList.toggle('on', t===name);
   });
@@ -3317,7 +3325,7 @@ const FORGE_UI = [
   { id:'scene-ledger',   label:'📜 Scene Ledger',  category:'scene',  type:'panel',   surfaces:['dom'],         default:false, managed:true, dynamic:true },
   // edit
   { id:'npanel',         label:'🧊 Properties',    category:'edit',   type:'panel',   surfaces:['dom','world'], default:true, managed:true },
-  { id:'npanel-tabs',    label:'Properties tabs',  category:'edit',   type:'tabbar',  surfaces:['dom'],         default:true, parent:'npanel', tabs:['object','material','world','audio','camfx','video','door'] },
+  { id:'npanel-tabs',    label:'Properties tabs',  category:'edit',   type:'tabbar',  surfaces:['dom'],         default:true, parent:'npanel', tabs:['object','material','world','audio','camfx','video','door','pivot','ledger'] },
   { id:'ear-panel',      label:'👂 The Ear',       category:'edit',   type:'panel',   surfaces:['dom','world'], default:false, managed:true, dynamic:true },
   { id:'pivot-axis',     label:'🎯 Pivot',         category:'edit',   type:'panel',   surfaces:['dom'],         default:false, managed:true, dynamic:true },
   { id:'matpick',        label:'🖼 Texture picker', category:'edit',   type:'modal',   surfaces:['dom'],         default:false },
