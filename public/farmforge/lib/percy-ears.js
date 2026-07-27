@@ -66,7 +66,7 @@
     btn.id = 'wt-percy-ear';
     btn.title = Rec ? 'hold to speak to Percy (push-to-talk — mic only while held)' : 'ask Percy (typed — this browser has no speech input)';
     btn.textContent = '🐝🎙';
-    btn.style.cssText = 'position:fixed;right:108px;top:14px;z-index:46;cursor:pointer;background:linear-gradient(#ffe08a,#e0a81f);color:#2a1d04;border:2px solid #fff0bf;border-radius:11px;font-size:13px;font-weight:800;padding:7px 10px;box-shadow:0 3px 0 #7a5510';
+    btn.style.cssText = 'position:fixed;right:300px;top:42px;z-index:46;cursor:pointer;background:linear-gradient(#ffe08a,#e0a81f);color:#2a1d04;border:2px solid #fff0bf;border-radius:11px;font-size:13px;font-weight:800;padding:7px 10px;box-shadow:0 3px 0 #7a5510';
     document.body.appendChild(btn);
     var busy = false, rec = null;
 
