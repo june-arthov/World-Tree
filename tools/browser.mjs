@@ -8,6 +8,50 @@
  * removed --use-gl=swiftshader; headless must be `true`, not 'new').
  */
 import { existsSync, readdirSync } from 'node:fs';
+import puppeteer from 'puppeteer-core';
+
+/* ─── Leak guard (added 2026-07-28 after a 21-hour outage) ───────────────────
+ * Three orphaned Chrome instances (33 processes, 4.48 GB, PPID=1) had the forge
+ * page open for 21 hours rendering WebGL through swiftshader on the CPU. Load
+ * average on this 2-core box was 47 and 52% of CPU was being stolen.
+ * Cause: 22 of the 28 tools here call browser.close() on the happy path only -
+ * no try/finally - so any throw (protocolTimeout, failed assertion, page error)
+ * leaves the browser running after node exits.
+ *
+ * Rather than edit 22 heterogeneous scripts (and still lose the next one that
+ * gets written), we patch puppeteer.launch here. ESM modules are singletons per
+ * resolved specifier, so the `puppeteer-core` object below is the SAME object
+ * every tool imports - and browser.mjs is evaluated before their bodies run.
+ * Every launch is therefore tracked and force-killed on any exit path.
+ *
+ * A SIGKILLed node cannot run these handlers; /root/reap-chrome.sh covers that.
+ * ─────────────────────────────────────────────────────────────────────────── */
+const __open = new Set();
+const __launch = puppeteer.launch.bind(puppeteer);
+
+function __reapBrowsers() {
+  for (const b of __open) {
+    try { const p = b.process && b.process(); if (p) p.kill('SIGKILL'); } catch (e) { /* already gone */ }
+  }
+  __open.clear();
+}
+
+if (!puppeteer.__leakGuard) {
+  puppeteer.__leakGuard = true;
+  puppeteer.launch = async function (...args) {
+    const b = await __launch(...args);
+    __open.add(b);
+    try { b.on('disconnected', () => __open.delete(b)); } catch (e) { /* older api */ }
+    return b;
+  };
+  // 'exit' must stay synchronous - kill() is, close() is not.
+  process.on('exit', __reapBrowsers);
+  process.on('uncaughtException', (e) => { console.error(e); __reapBrowsers(); process.exit(1); });
+  process.on('unhandledRejection', (e) => { console.error(e); __reapBrowsers(); process.exit(1); });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => { __reapBrowsers(); process.exit(130); });
+  }
+}
 
 const CFT_ROOT = '/root/.cache/chrome-testing/chrome';
 
