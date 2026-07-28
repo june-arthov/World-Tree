@@ -102,8 +102,16 @@ module.exports = function (app) {
   // the Earth's night face — VIIRS city lights, for the dark-side emissive (day/night terminator)
   app.get('/api/forge/field/earth-night.jpg', async (req, res) => {
     try {
-      if (!fs.existsSync(TEXN) || fs.statSync(TEXN).size < 20000) {   // night is mostly black — compresses far smaller than the day skin
-        const url = 'https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&LAYERS=VIIRS_Black_Marble&CRS=EPSG:4326&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&BBOX=-90,-180,90,180';
+      // VIIRS_Black_Marble returns a UNIFORMLY BLACK frame from this endpoint — measured
+      // 2026-07-28: mean 4.9, max 5 of 255, zero bright pixels, always exactly 49,436
+      // bytes. The dark-side emissive was fully wired in field-dreams.js (nightMap,
+      // uNightIntensity 7) but fed that blank frame, so Earth's night side rendered
+      // dead black with no cities at all. VIIRS_CityLights_2012 is the real composite:
+      // 463 KB, mean 12.3, max 153, ~2% bright pixels - the sparse-lights signature.
+      // The floor is 100000 because the blank frame cleared the old 20000 guard, so it
+      // was cached on 2026-07-21 and never refreshed itself.
+      if (!fs.existsSync(TEXN) || fs.statSync(TEXN).size < 100000) {
+        const url = 'https://wvs.earthdata.nasa.gov/api/v1/snapshot?REQUEST=GetSnapshot&LAYERS=VIIRS_CityLights_2012&CRS=EPSG:4326&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&BBOX=-90,-180,90,180';
         const r = await fetch(url);
         if (!r.ok) throw new Error('gibs ' + r.status);
         const buf = Buffer.from(await r.arrayBuffer());

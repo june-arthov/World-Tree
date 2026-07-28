@@ -46,7 +46,7 @@
           uAmbient: { value: new T.Color(sun.altitude > 0 ? 0x2a3a4a : 0x202a35) },
           uSpecular: { value: 0.55 },
           uShininess: { value: 96.0 },
-          uNightIntensity: { value: 7.0 }
+          uNightIntensity: { value: 4.5 }
         },
         vertexShader:
           'varying vec2 vUv;\n'
@@ -84,7 +84,9 @@
           + '  float water = step(0.05, day.b - day.r) * step(day.r + day.g + day.b, 0.85) * step(0.02, day.b - day.g);\n'
           + '  float spec = pow(specAngle, uShininess) * water * uSpecular * max(NdotL, 0.0);\n'
           + '  vec3 litDay = day * (uAmbient + uSunColor * max(NdotL, 0.0)) + vec3(spec);\n'
-          + '  vec3 litNight = night * uNightIntensity;\n'
+          + '  float nl = dot(night, vec3(0.299, 0.587, 0.114));\n'
+          + '  nl = max(0.0, nl - 0.0035);\n'                                    // drop the blue land wash
+          + '  vec3 litNight = vec3(1.0, 0.76, 0.46) * nl * uNightIntensity;\n'  // sodium-amber, like real city light
           + '  vec3 col = mix(litNight, litDay, diff);\n'
           + '  gl_FragColor = vec4(col, 1.0);\n'
           + '}',
