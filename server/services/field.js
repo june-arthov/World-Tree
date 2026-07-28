@@ -121,6 +121,58 @@ module.exports = function (app) {
     } catch (e) { res.status(502).json({ error: 'night skin unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // ── 🌊 LAND/WATER MASK — OSM_Land_Water_Map via GIBS WMS ────────────────────
+  // The dreamfield shader used to guess water from the albedo's colour
+  // (step(0.05, day.b - day.r) etc). That misfires both ways: dark forest and
+  // shadowed terrain read as water and pick up a false sun glint, while shallow
+  // turquoise shelf seas fail the test and go matte.
+  // Verified 2026-07-28 by sampling known points: this layer is cleanly bimodal,
+  // 128/255 = water, 75/255 = land (3/3 ocean points and 4/4 land points correct).
+  // Served as PNG on purpose - JPEG would blur the binary coastline.
+  // Note this uses the WMS endpoint, not wvs.earthdata's snapshot API: snapshot was
+  // returning 503 under repeated calls and has no entry for this layer.
+  const TEXLW = path.join(__dirname, '..', 'field-landwater.png');
+  app.get('/api/forge/field/landwater.png', async (req, res) => {
+    try {
+      if (!fs.existsSync(TEXLW) || fs.statSync(TEXLW).size < 40000) {
+        const url = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi'
+          + '?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=OSM_Land_Water_Map'
+          + '&CRS=CRS:84&BBOX=-180,-90,180,90&WIDTH=2048&HEIGHT=1024&FORMAT=image/png';
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('gibs ' + r.status);
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length < 40000) throw new Error('mask too small (' + buf.length + 'B) - refusing to cache');
+        fs.writeFileSync(TEXLW, buf);
+      }
+      res.type('image/png').send(fs.readFileSync(TEXLW));
+    } catch (e) { res.status(502).json({ error: 'land/water mask unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
+  // ── ⛰ SHADED RELIEF — BlueMarble_ShadedRelief via GIBS WMS ─────────────────
+  // Used as a subtle detail multiply on the LAND albedo, not as a normal map.
+  // Being honest about the limit: this is pre-shaded imagery, not elevation, so its
+  // light direction is baked in and cannot track our sun. GIBS' actual elevation
+  // layers (GMTED2010, ASTER_GDEM_*) return XML errors on both the WMS and snapshot
+  // endpoints, and there is no heightmap on disk, so a true normal map is not
+  // reachable today. A gentle albedo modulation still reads as terrain at globe
+  // scale without pretending to be lighting.
+  const TEXRL = path.join(__dirname, '..', 'field-relief.jpg');
+  app.get('/api/forge/field/relief.jpg', async (req, res) => {
+    try {
+      if (!fs.existsSync(TEXRL) || fs.statSync(TEXRL).size < 80000) {
+        const url = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi'
+          + '?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=BlueMarble_ShadedRelief'
+          + '&CRS=CRS:84&BBOX=-180,-90,180,90&WIDTH=2048&HEIGHT=1024&FORMAT=image/jpeg';
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('gibs ' + r.status);
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (buf.length < 80000) throw new Error('relief too small (' + buf.length + 'B) - refusing to cache');
+        fs.writeFileSync(TEXRL, buf);
+      }
+      res.type('image/jpeg').send(fs.readFileSync(TEXRL));
+    } catch (e) { res.status(502).json({ error: 'relief unreachable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // the CLOUDLESS base skin — NASA Blue Marble Next Generation (topo+bathy, July composite).
   // The GIBS daily snapshot bakes that day's clouds into the surface (double-clouding against the
   // live cloud veil) and its ocean is a dark navy that ACES crushes to black; BMNG is the classic

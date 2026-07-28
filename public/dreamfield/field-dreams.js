@@ -36,7 +36,7 @@
     try { sunDirC = sunLight.position.clone().normalize(); } catch (e) {}
 
     // ── EARTH: custom day/night/specular physical shader (Tier B) ──
-    function makeEarthMaterial(dayTex, nightTex) {
+    function makeEarthMaterial(dayTex, nightTex, waterTex, reliefTex) {
       return new T.ShaderMaterial({
         uniforms: {
           dayMap: { value: dayTex },
@@ -46,7 +46,12 @@
           uAmbient: { value: new T.Color(sun.altitude > 0 ? 0x2a3a4a : 0x202a35) },
           uSpecular: { value: 0.55 },
           uShininess: { value: 96.0 },
-          uNightIntensity: { value: 4.5 }
+          uNightIntensity: { value: 4.5 },
+          waterMask: { value: waterTex || null },
+          reliefMap: { value: reliefTex || null },
+          uHasMask: { value: waterTex ? 1.0 : 0.0 },
+          uRelief: { value: reliefTex ? 0.5 : 0.0 },
+          uTwilight: { value: 0.08 }
         },
         vertexShader:
           'varying vec2 vUv;\n'
@@ -67,6 +72,11 @@
           + 'uniform float uSpecular;\n'
           + 'uniform float uShininess;\n'
           + 'uniform float uNightIntensity;\n'
+          + 'uniform sampler2D waterMask;\n'
+          + 'uniform sampler2D reliefMap;\n'
+          + 'uniform float uHasMask;\n'
+          + 'uniform float uRelief;\n'
+          + 'uniform float uTwilight;\n'
           + 'varying vec2 vUv;\n'
           + 'varying vec3 vNormal;\n'
           + 'varying vec3 vWorldPos;\n'
@@ -80,14 +90,36 @@
           + '  float diff = smoothstep(-0.12, 0.12, NdotL);\n'
           + '  vec3 H = normalize(L + V);\n'
           + '  float specAngle = max(dot(N, H), 0.0);\n'
-          // water mask: blue-ish, relatively dark, not bright desert/vegetation
-          + '  float water = step(0.05, day.b - day.r) * step(day.r + day.g + day.b, 0.85) * step(0.02, day.b - day.g);\n'
+          // WATER: the real OSM land/water mask (128/255 water, 75/255 land - verified by
+          // sampling known points 2026-07-28). The old colour heuristic below is kept as the
+          // fallback for when the mask fails to load: it read dark forest and shadowed terrain
+          // as water (false sun glint) and missed turquoise shelf seas entirely.
+          + '  float wHeur = step(0.05, day.b - day.r) * step(day.r + day.g + day.b, 0.85) * step(0.02, day.b - day.g);\n'
+          + '  float wMask = step(0.39, texture2D(waterMask, vUv).r);\n'
+          + '  float water = mix(wHeur, wMask, uHasMask);\n'
           + '  float spec = pow(specAngle, uShininess) * water * uSpecular * max(NdotL, 0.0);\n'
-          + '  vec3 litDay = day * (uAmbient + uSunColor * max(NdotL, 0.0)) + vec3(spec);\n'
+          // RELIEF: shaded-relief greyscale modulates the LAND albedo, centred on its own mean
+          // (0.19) so it lightens highlands and darkens lowlands without shifting overall
+          // exposure. NOT a normal map - it is pre-shaded imagery, so its baked light direction
+          // cannot follow our sun. GIBS elevation layers (GMTED2010, ASTER_GDEM_*) return XML
+          // errors on both endpoints and there is no heightmap on disk, so true normals are out
+          // of reach for now. Kept gentle for that reason.
+          + '  float relief = texture2D(reliefMap, vUv).r;\n'
+          + '  float reliefMul = 1.0 + (relief - 0.19) * 1.4;\n'
+          + '  vec3 dayS = day * mix(1.0, reliefMul, uRelief * (1.0 - water));\n'
+          // ATMOSPHERIC REDDENING: near the terminator the sun's path through air is long, so
+          // blue scatters out and the surviving light goes orange - the sunrise/sunset limb.
+          // Previously the day side was lit by one flat uSunColor all the way to the edge.
+          + '  float grazing = 1.0 - smoothstep(0.0, 0.20, NdotL);\n'
+          + '  vec3 sunTint = mix(uSunColor, vec3(1.0, 0.42, 0.16), grazing * 0.55);\n'
+          + '  vec3 litDay = dayS * (uAmbient + sunTint * max(NdotL, 0.0)) + vec3(spec);\n'
           + '  float nl = dot(night, vec3(0.299, 0.587, 0.114));\n'
           + '  nl = max(0.0, nl - 0.0035);\n'                                    // drop the blue land wash
           + '  vec3 litNight = vec3(1.0, 0.76, 0.46) * nl * uNightIntensity;\n'  // sodium-amber, like real city light
           + '  vec3 col = mix(litNight, litDay, diff);\n'
+          // a narrow warm band right on the day/night boundary - lit air seen edge-on
+          + '  float twilight = exp(-NdotL * NdotL * 42.0);\n'
+          + '  col += vec3(1.0, 0.40, 0.15) * twilight * uTwilight;\n'
           + '  gl_FragColor = vec4(col, 1.0);\n'
           + '}',
         toneMapped: true
@@ -104,11 +136,19 @@
         t.colorSpace = T.SRGBColorSpace; resolve(t);
       }, undefined, function () { resolve(null); });
     });
-    Promise.all([dayLoader, nightLoader]).then(function (texs) {
+    // optional: resolve(null) on failure so the globe still renders with the fallbacks
+    function optionalTex(url) {
+      return new Promise(function (resolve) {
+        new T.TextureLoader().load(url, function (t) { resolve(t); }, undefined, function () { resolve(null); });
+      });
+    }
+    var waterLoader = optionalTex('/api/forge/field/landwater.png');
+    var reliefLoader = optionalTex('/api/forge/field/relief.jpg');
+    Promise.all([dayLoader, nightLoader, waterLoader, reliefLoader]).then(function (texs) {
       var dayTex = texs[0], nightTex = texs[1];
       if (!dayTex || !nightTex) return;
       try { er.material.dispose(); } catch (e) {}
-      er.material = makeEarthMaterial(dayTex, nightTex);
+      er.material = makeEarthMaterial(dayTex, nightTex, texs[2], texs[3]);
     });
 
     // ── ATMOSPHERE: Rayleigh + Mie single-scattering shell (Tier B) ──
