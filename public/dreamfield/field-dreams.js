@@ -36,7 +36,7 @@
     try { sunDirC = sunLight.position.clone().normalize(); } catch (e) {}
 
     // ── EARTH: custom day/night/specular physical shader (Tier B) ──
-    function makeEarthMaterial(dayTex, nightTex, waterTex, reliefTex) {
+    function makeEarthMaterial(dayTex, nightTex, waterTex, reliefTex, normalTex) {
       return new T.ShaderMaterial({
         uniforms: {
           dayMap: { value: dayTex },
@@ -50,7 +50,9 @@
           waterMask: { value: waterTex || null },
           reliefMap: { value: reliefTex || null },
           uHasMask: { value: waterTex ? 1.0 : 0.0 },
-          uRelief: { value: reliefTex ? 0.5 : 0.0 },
+          uRelief: { value: 0.0 },
+          normalMapT: { value: normalTex || null },
+          uNormalStrength: { value: normalTex ? 0.85 : 0.0 },
           uTwilight: { value: 0.08 }
         },
         vertexShader:
@@ -77,6 +79,8 @@
           + 'uniform float uHasMask;\n'
           + 'uniform float uRelief;\n'
           + 'uniform float uTwilight;\n'
+          + 'uniform sampler2D normalMapT;\n'
+          + 'uniform float uNormalStrength;\n'
           + 'varying vec2 vUv;\n'
           + 'varying vec3 vNormal;\n'
           + 'varying vec3 vWorldPos;\n'
@@ -97,6 +101,24 @@
           + '  float wHeur = step(0.05, day.b - day.r) * step(day.r + day.g + day.b, 0.85) * step(0.02, day.b - day.g);\n'
           + '  float wMask = step(0.39, texture2D(waterMask, vUv).r);\n'
           + '  float water = mix(wHeur, wMask, uHasMask);\n'
+          // TRUE SURFACE NORMALS, from real elevation (GEBCO_08 via NASA Visible Earth,
+          // verified as elevation not shaded relief: Everest 219, Tibet 207, ocean flat 4).
+          // Unlike the relief.jpg albedo trick this carries orientation, so ranges shade from
+          // OUR sun and their shadows swing as the terminator crosses them.
+          // Tangent frame is built here because this is a custom ShaderMaterial - three does
+          // not wire normalMap for us. cross(ref, N) degenerates at the poles where N is
+          // parallel to +Y, so the reference axis flips there.
+          // MASKED TO LAND: the DEM clamps every ocean pixel to one value, so each coastline is
+          // a hard step. Unmasked, every shore on Earth would wear a cliff-shaped ridge.
+          + '  vec3 nref = abs(N.y) > 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);\n'
+          + '  vec3 nEast = normalize(cross(nref, N));\n'
+          + '  vec3 nNorth = normalize(cross(N, nEast));\n'
+          + '  vec3 nTex = texture2D(normalMapT, vUv).xyz * 2.0 - 1.0;\n'
+          + '  vec3 Np = normalize(N + (nEast * nTex.x + nNorth * nTex.y) * (uNormalStrength * (1.0 - water)));\n'
+          // NdotL, diff and specAngle were all derived from the smooth normal above - redo them
+          + '  NdotL = dot(Np, L);\n'
+          + '  diff = smoothstep(-0.12, 0.12, NdotL);\n'
+          + '  specAngle = max(dot(Np, H), 0.0);\n'
           + '  float spec = pow(specAngle, uShininess) * water * uSpecular * max(NdotL, 0.0);\n'
           // RELIEF: shaded-relief greyscale modulates the LAND albedo, centred on its own mean
           // (0.19) so it lightens highlands and darkens lowlands without shifting overall
@@ -144,11 +166,12 @@
     }
     var waterLoader = optionalTex('/api/forge/field/landwater.png');
     var reliefLoader = optionalTex('/api/forge/field/relief.jpg');
-    Promise.all([dayLoader, nightLoader, waterLoader, reliefLoader]).then(function (texs) {
+    var normalLoader = optionalTex('/api/forge/field/earth-normal.png');
+    Promise.all([dayLoader, nightLoader, waterLoader, reliefLoader, normalLoader]).then(function (texs) {
       var dayTex = texs[0], nightTex = texs[1];
       if (!dayTex || !nightTex) return;
       try { er.material.dispose(); } catch (e) {}
-      er.material = makeEarthMaterial(dayTex, nightTex, texs[2], texs[3]);
+      er.material = makeEarthMaterial(dayTex, nightTex, texs[2], texs[3], texs[4]);
     });
 
     // ── ATMOSPHERE: Rayleigh + Mie single-scattering shell (Tier B) ──

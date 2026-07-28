@@ -173,6 +173,42 @@ module.exports = function (app) {
     } catch (e) { res.status(502).json({ error: 'relief unreachable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // ── ⛰ TRUE NORMAL MAP — derived from real elevation ────────────────────────
+  // Unlike the shaded-relief detail (relief.jpg), this one carries actual surface
+  // orientation, so mountains shade from OUR sun and their shadows swing as the
+  // terminator crosses them.
+  //
+  // Built from NASA Visible Earth's GEBCO_08 revised elevation raster
+  // (gebco_08_rev_elev_21600x10800.png, 18.4 MB, already equirectangular so no
+  // reprojection is needed). Verified as genuine elevation before use by sampling
+  // known ground: Everest 219, Tibet 207, ocean a flat 4 - high ground exceeds
+  // ocean by 166.
+  //
+  // Why not the obvious sources: GIBS' GMTED2010 and ASTER_GDEM_* return XML
+  // errors on both the WMS and snapshot endpoints, and every GEBCO WMS layer is a
+  // rendered product rather than a DEM (GEBCO_LATEST is only 10% grayscale; the
+  // 100%-grayscale GEBCO_LATEST_TID encodes source-type IDs, not height). AWS
+  // terrarium tiles are real elevation but Web Mercator, needing reprojection and
+  // 64+ stitched tiles.
+  //
+  // This asset is DERIVED, not fetched, so there is no auto-download here - a
+  // silent re-fetch could not reproduce it anyway. Regenerate with
+  // tools/make-normalmap.py (see tools/backup/../README or the header there).
+  //
+  // Note the DEM clamps all ocean to a single value, so coastlines are a hard step.
+  // The shader therefore masks this map to land via waterMask, or every shoreline
+  // on Earth would wear a cliff-shaped ridge.
+  const TEXNM = path.join(__dirname, '..', 'field-earth-normal.png');
+  app.get('/api/forge/field/earth-normal.png', (req, res) => {
+    try {
+      if (!fs.existsSync(TEXNM) || fs.statSync(TEXNM).size < 200000) {
+        return res.status(404).json({ error: 'normal map not built - run tools/make-normalmap.py' });
+      }
+      res.set('Cache-Control', 'public, max-age=604800');
+      res.type('image/png').send(fs.readFileSync(TEXNM));
+    } catch (e) { res.status(500).json({ error: 'normal map unreadable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // the CLOUDLESS base skin — NASA Blue Marble Next Generation (topo+bathy, July composite).
   // The GIBS daily snapshot bakes that day's clouds into the surface (double-clouding against the
   // live cloud veil) and its ocean is a dark navy that ACES crushes to black; BMNG is the classic
