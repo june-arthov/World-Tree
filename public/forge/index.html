@@ -3655,16 +3655,29 @@ if (sceneId){
   let sceneMeta=null;
   const tryLoad=(cands)=>new Promise((res,rej)=>{ const next=()=>{ const u=cands.shift(); if(!u)return rej(new Error('scene not found')); loader.load(u,res,(p)=>{ if(p.total)toast('📦 '+sceneId+' — '+Math.round(p.loaded/p.total*100)+'%'); },next); }; next(); });
   // tone + world parity: .forge containers carry render.json (tone) and shaders/world.json (IBL/background)
-  const _sidecarBase = '/scenes/'+sceneId+'/';
-  fetch(_sidecarBase+'render.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null).then(render=>{
+  // Sidecars live next to the scene OR inside its published version dir. Publishing
+  // writes render.json / shaders_world.json / manifest.json only under v1/, while
+  // scene.glb is written to both - so loading the GLB worked while the sidecars
+  // 404'd, and the authored tone + world look were dropped in silence (both fetches
+  // are .ok-guarded, so nothing appeared in the console).
+  // Observed 2026-07-28 on /forge/?scene=1a8c6bc4:
+  //   404 /scenes/1a8c6bc4/render.json          but v1/render.json exists
+  //   404 /scenes/1a8c6bc4/shaders_world.json   but v1/shaders_world.json exists
+  // Try the flat path first so the 8 scenes that already keep a top-level
+  // manifest.json behave exactly as before; fall back to v1/ only when it is absent.
+  const _sidecarDirs = ['/scenes/'+sceneId+'/', '/scenes/'+sceneId+'/v1/'];
+  const _sidecarJson = (name)=>_sidecarDirs.reduce((chain,dir)=>chain.then(found=>
+    found || fetch(dir+name,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+  ), Promise.resolve(null));
+  _sidecarJson('render.json').then(render=>{
     if(render && render.color_management && render.color_management.view_transform){
       applySceneToneFromRender(render);
       toast('🎨 tone: '+render.color_management.view_transform);
     } else { applySceneToneFromRender(null); }
   }).catch(()=>applySceneToneFromRender(null));
   Promise.all([
-    fetch(_sidecarBase+'shaders_world.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null),
-    fetch(_sidecarBase+'manifest.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+    _sidecarJson('shaders_world.json'),
+    _sidecarJson('manifest.json')
   ]).then(([world, manifest])=>{
     const manifestEnv = manifest && manifest.environment;
     applyWorldFromForge(sceneId, world, manifestEnv);
