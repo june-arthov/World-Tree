@@ -335,9 +335,18 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/dreamfield/field-volumetrics.js?v=5"></script>  <!-- Kordylewski L4/L5 dust splats + airglow + aurora (rnd/VOLUMETRICS.md) -->
 <script src="/dreamfield/field-nebula.js?v=1"></script>  <!-- HIGH-tier nebula veil (fbm gas along the galactic band) -->
 <script src="/farmforge/lib/vendor/satellite.min.js?v=1"></script>  <!-- SGP4 (MIT) — two lines of text bloom into moving bodies -->
-<script src="/dreamfield/field-orbits.js?v=1"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
-<script src="/dreamfield/field-ovation.js?v=1"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
-<script src="/dreamfield/field-earthskin.js?v=1"></script>  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<!-- ⚠ MISSING MODULES (disabled 2026-07-29): the 11 field-*.js below were referenced by
+     commits bbbd388 / e6b60b3 but the .js files were never committed and exist nowhere on the
+     box (no worktree, stash, branch, or backup) — uncommitted work lost from another agent's
+     session. They 404'd, the SPA fallback returned index.html, and the browser then threw 11
+     "MIME type (text/html) is not executable" errors on every page load.
+     type="text/plain" means the browser neither fetches nor executes them, so the tags + their
+     design comments (which cite rnd/SPLAT-EARTH-RESEARCH.md, rnd/DRYDOCK-CONCEPT.md) survive as
+     the record. TO RESTORE: re-add the file, then delete type="text/plain" data-missing-module="1".
+     bd issue filed; bridged to Fable. -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-orbits.js?v=1"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-ovation.js?v=1"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-earthskin.js?v=1"></script>  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield/field-lens.js?v=1"></script>  <!-- ⚙ THE FIELD LENS E1: organ registry + observing outliner, bottom-left cog (panels = Kimi lane, wish planted) -->
 <script src="/farmforge/lib/avatar.js?v=1"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
@@ -359,14 +368,14 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-orrery.js?v=1"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
 <script src="/dreamfield/field-crew.js?v=13"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
-<script src="/dreamfield/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
-<script src="/dreamfield/field-ship.js?v=1"></script>
-<script src="/dreamfield/field-board.js?v=12"></script>
-<script src="/dreamfield/field-xela.js?v=1"></script>
-<script src="/dreamfield/field-shipsys.js?v=5"></script>
-<script src="/dreamfield/field-designtree.js?v=2"></script>
-<script src="/dreamfield/field-trails.js?v=2"></script>
-<script src="/dreamfield/field-wish.js?v=1"></script>  <!-- 🕯 wordless wishes (Phase H) -->  <!-- 👻 async ghost trails (Phase C) -->  <!-- ⊞ design tree (Kimi H1) -->  <!-- ⚙ ship systems submenu (Forge bridge) -->  <!-- the XELA sigil: 3 lenses + mythic transitions -->  <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->  <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-ship.js?v=1"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-board.js?v=12"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-xela.js?v=1"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-shipsys.js?v=5"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-designtree.js?v=2"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-trails.js?v=2"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield/field-wish.js?v=1"></script>  <!-- 🕯 wordless wishes (Phase H) -->  <!-- 👻 async ghost trails (Phase C) -->  <!-- ⊞ design tree (Kimi H1) -->  <!-- ⚙ ship systems submenu (Forge bridge) -->  <!-- the XELA sigil: 3 lenses + mythic transitions -->  <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->  <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
 <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
 <script src="/dreamfield/field-onion-layer.js?v=4"></script>
 <script src="/dreamfield/field-voyage.js?v=2"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
