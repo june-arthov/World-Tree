@@ -35,6 +35,12 @@
 
   var PLANET_R_KM = 6371.0;      // page convention (field-shells.js)
   var AURORA_ALT_KM = 110;       // green-line emission peak
+  // AURORA CURTAINS, not a razor shell (2026-07-29 — master: "make the shells not look like dashes").
+  // Seen edge-on at the limb, an infinitely thin sheet shows only its brightest cells, so the oval broke
+  // into pink ticks. Real auroral emission is a CURTAIN spanning roughly 90-250 km: the green 557.7 nm
+  // line peaks near 110 km and the red 630 nm line reaches far higher. Three stacked sheets with falling
+  // weight give the limb a soft vertical glow — what an ISS photograph shows — and cost less than a blur.
+  var ALT_LAYERS = [{ km: 100, w: 1.0 }, { km: 135, w: 0.5 }, { km: 180, w: 0.24 }];
   var CAP_LAT = 45;              // aurora ovals live poleward of ~45°; skip the rest of the globe
   var LON_STEP = 2, LAT_STEP = 1;
   var MIN_PROB = 1;              // below this the sheet is transparent — no invented glow
@@ -106,13 +112,13 @@
   var group = null, caps = [], lastFetch = 0, grid = null;
   var status = { obs: null, forecast: null, max: 0, nonZero: 0, error: null };
 
-  function buildCap(sign) {
+  function buildCap(sign, altKm, weight) {
     var lats = [], la;
     for (la = CAP_LAT; la <= 90; la += LAT_STEP) lats.push(sign * la);
     var lons = []; for (var lo = 0; lo < 360; lo += LON_STEP) lons.push(lo);
     var nV = lats.length * lons.length;
     var pos = new Float32Array(nV * 3), col = new Float32Array(nV * 3), alp = new Float32Array(nV);
-    var rad = RU * (PLANET_R_KM + AURORA_ALT_KM) / PLANET_R_KM;
+    var rad = RU * (PLANET_R_KM + (altKm || AURORA_ALT_KM)) / PLANET_R_KM;
     for (var i = 0; i < lats.length; i++) for (var j = 0; j < lons.length; j++) {
       var k = i * lons.length + j, u = latLonToUnit(lats[i], lons[j]);
       pos[k * 3] = u.x * rad; pos[k * 3 + 1] = u.y * rad; pos[k * 3 + 2] = u.z * rad;
@@ -139,12 +145,16 @@
       ].join('\n'),
       fragmentShader: [
         'uniform float uGain; varying vec3 vC; varying float vA;',
-        'void main(){ if (vA <= 0.001) discard; gl_FragColor = vec4(vC * vA * uGain, vA * uGain); }'
+        // A smooth rolloff instead of a hard cutoff: discarding at a fixed threshold drew every faint
+        // cell with a crisp edge, which is the other half of the dashed look. The DATA is unchanged.
+        'void main(){ if (vA <= 0.0008) discard; float a = vA * smoothstep(0.0, 0.06, vA) * uGain;',
+        '  gl_FragColor = vec4(vC * a, a); }'
       ].join('\n'),
       vertexColors: true
     });
     var mesh = new T.Mesh(geo, mat);
-    mesh.name = 'field-ovation-' + (sign > 0 ? 'north' : 'south');
+    mesh.name = 'field-ovation-' + (sign > 0 ? 'north' : 'south') + '-' + Math.round(altKm || AURORA_ALT_KM);
+    mesh._w = (weight == null ? 1 : weight);
     mesh.frustumCulled = false;
     mesh.renderOrder = -1;
     mesh._lats = lats; mesh._lons = lons;
@@ -159,8 +169,19 @@
       var col = m.geometry.attributes.color.array, alp = m.geometry.attributes.aAlpha.array;
       for (var i = 0; i < m._lats.length; i++) for (var j = 0; j < m._lons.length; j++) {
         var k = i * m._lons.length + j;
-        var c = auroraColor(grid.get(m._lons[j], m._lats[i]), grid.max);
-        col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; alp[k] = c.a;
+        // Average the 3x3 neighbourhood. OVATION's own grid is coarser than this lattice, so sampling
+        // one cell per vertex ALIASES it: adjacent vertices could jump the full range and the oval broke
+        // into ticks at the limb. Averaging removes the aliasing — it adds no structure of its own.
+        var pSum = 0, pN = 0;
+        for (var dj = -1; dj <= 1; dj++) for (var di = -1; di <= 1; di++) {
+          var lo2 = ((m._lons[j] + dj * LON_STEP) % 360 + 360) % 360;
+          var la2 = m._lats[i] + di * LAT_STEP;
+          if (la2 > 90 || la2 < -90) continue;
+          pSum += grid.get(lo2, la2); pN++;
+        }
+        var c = auroraColor(pN ? pSum / pN : 0, grid.max);
+        col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+        alp[k] = c.a * (m._w == null ? 1 : m._w);      // the curtain's vertical falloff
       }
       m.geometry.attributes.color.needsUpdate = true;
       m.geometry.attributes.aAlpha.needsUpdate = true;
@@ -196,7 +217,8 @@
     group.name = 'field-ovation';
     try { if (earthObj) group.position.copy(earthObj.position); } catch (e) {}
     sc.add(group);
-    buildCap(1); buildCap(-1);
+    // three stacked sheets per hemisphere = a curtain with height, not a razor-thin shell
+    ALT_LAYERS.forEach(function (L) { buildCap(1, L.km, L.w); buildCap(-1, L.km, L.w); });
     built = true;
 
     lastFetch = Date.now();
