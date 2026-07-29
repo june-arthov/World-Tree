@@ -33,5 +33,9 @@
   },
   "worktree": {
     "bgIsolation": "none"
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash /root/dashboard_v3/tools/caveman-statusline.sh"
   }
 }
