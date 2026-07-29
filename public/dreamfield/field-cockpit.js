@@ -166,15 +166,15 @@
     mSkin.appendChild(tag('div', 'ck-h', '🌍 EARTH SKIN'));
     var kb = tag('div', 'ck-btns');
     // VIIRS first: it is the seamless one (measured — MODIS leaves between-swath wedges at the equator)
-    kb.appendChild(btn('VIIRS', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('viirs'); }, true));
-    kb.appendChild(btn('TERRA', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('truecolor'); }));
-    kb.appendChild(btn('AQUA', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('truecolorAqua'); }));
-    kb.appendChild(btn('FIRE', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('bands721'); }));
+    kb.appendChild(btn('VIIRS', function () { var s = sub('__fieldEarthskin'); if (s) Promise.resolve(s.setLayer('viirs')).catch(function(){}); }, true));
+    kb.appendChild(btn('TERRA', function () { var s = sub('__fieldEarthskin'); if (s) Promise.resolve(s.setLayer('truecolor')).catch(function(){}); }));
+    kb.appendChild(btn('AQUA', function () { var s = sub('__fieldEarthskin'); if (s) Promise.resolve(s.setLayer('truecolorAqua')).catch(function(){}); }));
+    kb.appendChild(btn('FIRE', function () { var s = sub('__fieldEarthskin'); if (s) Promise.resolve(s.setLayer('bands721')).catch(function(){}); }));
     kb.appendChild(btn('SHIPPED', function () { var s = sub('__fieldEarthskin'); if (s) s.restore(); }));
     mSkin.appendChild(kb);
     var day = document.createElement('input'); day.type = 'range'; day.min = 0; day.max = 21; day.step = 1; day.value = 0;
     day.title = 'scrub real days — 0 = yesterday (GIBS near-real-time lag)';
-    day.oninput = function () { var s = sub('__fieldEarthskin'); if (s) s.setDate(dateForOffset(21 - +day.value)); };
+    day.oninput = function () { var s = sub('__fieldEarthskin'); if (s) Promise.resolve(s.setDate(dateForOffset(21 - +day.value))).catch(function(){}); };
     day.value = 21;
     mSkin.appendChild(day);
     mSkin.appendChild(tag('div', 'ck-rd', '<span id="ck-skin">—</span>'));

@@ -157,7 +157,13 @@
     return new Promise(function (resolve, reject) {
       var im = new Image();
       im.crossOrigin = 'anonymous';
-      im.onload = function () { resolve(im); };
+      im.onload = function () {
+        // GIBS answers a throttle with HTTP 200 and an XML ServiceExceptionReport body (868 bytes,
+        // measured 2026-07-29). Some decoders hand that back as a 0-or-tiny image rather than firing
+        // onerror, so check the decoded size instead of trusting the load event.
+        if (!im.naturalWidth || im.naturalWidth < 64) return reject(new Error('degenerate image (upstream error body?)'));
+        resolve(im);
+      };
       im.onerror = function () { reject(new Error('image load failed')); };
       im.src = url;
     });
@@ -192,6 +198,24 @@
     }
     cx.putImageData(out, 0, 0);
     return { canvas: cv, baseFraction: gapPx / n };
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // Never REJECT out of the public API. A transient upstream hiccup used to surface as an unhandled
+  // rejection the moment anyone clicked an EARTH SKIN button (found by tools/check-field-buttons.mjs:
+  // two buttons "threw" with 'GIBS load failed'). Instead: retry once, then step the resolution down,
+  // then fall back to the daily image alone, then keep the shipped map — and report what happened.
+  function applySafe(layerKey, date) {
+    return apply(layerKey, date)
+      .catch(function () { return sleep(900).then(function () { return apply(layerKey, date); }); })
+      .catch(function () { return apply(layerKey, date, 2048, 1024); })
+      .then(function (r) { return Object.assign({ ok: true }, r); })
+      .catch(function (e) {
+        status.error = (e && e.message) || 'GIBS unavailable';
+        console.warn('[field-earthskin] all attempts failed (' + status.error + ') — keeping the current skin');
+        return { ok: false, error: status.error };
+      });
   }
 
   function apply(layerKey, date, w, h) {
@@ -287,11 +311,11 @@
 
     root.__fieldEarthskin = {
       // the skin itself
-      apply: apply, restore: restore,
+      apply: applySafe, restore: restore,
       // tau scrubbing: hand it a Date or 'YYYY-MM-DD' and the globe wears that real day
-      setDate: function (d) { return apply(current.layer, d); },
-      setLayer: function (k) { return apply(k, current.date); },
-      setResolution: function (w, h) { current.w = w || DEFAULT_W; current.h = h || DEFAULT_H; return apply(); },
+      setDate: function (d) { return applySafe(current.layer, d); },
+      setLayer: function (k) { return applySafe(k, current.date); },
+      setResolution: function (w, h) { current.w = w || DEFAULT_W; current.h = h || DEFAULT_H; return applySafe(); },
       layers: function () { return JSON.parse(JSON.stringify(LAYERS)); },
       status: function () { return JSON.parse(JSON.stringify(status)); },
       isApplied: function () { return applied; },
@@ -308,7 +332,7 @@
     };
 
     // Default: wear yesterday's real Earth. That is the whole point of the module, and the doc's #3.
-    apply().catch(function () {});
+    applySafe();          // resolves either way; the status carries any failure
     console.log('[field-earthskin] wired to the globe shader dayMap — GIBS date-parameterised (default ' + current.date + ', NRT lag ' + NRT_LAG_DAYS + 'd)');
   }
 
