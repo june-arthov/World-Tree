@@ -132,6 +132,35 @@
     var deg = ((s / 240.0) % 360 + 360) % 360;                   // seconds of time → degrees
     return deg * D2R;
   }
+  // ── THE SUBSOLAR DIRECTION — where the Sun actually stands over the Earth ─────────────────────
+  // Needed because the globe shader's day/night terminator axis must be GEOCENTRIC. (The dreamfield
+  // was feeding it Bali's LOCAL sky direction, so the Earth went black whenever it was night in
+  // Bali — measured 2026-07-29. From space the Earth is always half-lit; only the local scene cares
+  // about Bali's horizon.) Low-precision solar position, NOAA/Meeus form: good to ~0.01°, which is
+  // far inside a pixel of terminator at planet scale.
+  function subsolar(when) {
+    var jd = when.getTime() / 86400000 + 2440587.5;
+    var n = jd - 2451545.0;                                  // days from J2000.0
+    var Ldeg = (280.460 + 0.9856474 * n) % 360;              // mean longitude
+    var gDeg = (357.528 + 0.9856003 * n) % 360;              // mean anomaly
+    var g = gDeg * D2R;
+    var lam = (Ldeg + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * D2R;   // ecliptic longitude
+    var epsDeg = 23.439 - 0.0000004 * n;                     // obliquity of the ecliptic
+    var eps = epsDeg * D2R;
+    var decl = Math.asin(Math.sin(eps) * Math.sin(lam));     // declination = subsolar LATITUDE
+    var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));        // right ascension
+    // subsolar longitude = RA − GMST (east-positive), wrapped to (−180, 180]
+    var lonDeg = ((ra - gmstRad(when)) * R2D % 360 + 540) % 360 - 180;
+    return { latDeg: decl * R2D, lonDeg: lonDeg, declDeg: decl * R2D, raDeg: ((ra * R2D) % 360 + 360) % 360 };
+  }
+  // The same thing as a unit vector in the page's Y-up frame (Y = spin axis, X at lat0/lon0) —
+  // identical convention to field-orbits / field-ovation, so all three agree about where noon is.
+  function subsolarDir(when) {
+    var s = subsolar(when);
+    var la = s.latDeg * D2R, lo = s.lonDeg * D2R, cl = Math.cos(la);
+    return { x: cl * Math.cos(lo), y: Math.sin(la), z: -cl * Math.sin(lo), latDeg: s.latDeg, lonDeg: s.lonDeg };
+  }
+
   // ECI → ECEF is a single rotation about z by −GMST.
   function eciToEcef(p, when) {
     var g = gmstRad(when), c = Math.cos(g), s = Math.sin(g);
@@ -142,6 +171,7 @@
     MU: MU, RE_KM: RE_KM, J2: J2,
     parseTLE: parseTLE, parseTLESet: parseTLESet,
     periodMin: periodMin, semiMajorKm: semiMajorKm, solveKepler: solveKepler,
-    j2Rates: j2Rates, propagate: propagate, gmstRad: gmstRad, eciToEcef: eciToEcef
+    j2Rates: j2Rates, propagate: propagate, gmstRad: gmstRad, eciToEcef: eciToEcef,
+    subsolar: subsolar, subsolarDir: subsolarDir
   };
 });

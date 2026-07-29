@@ -112,7 +112,11 @@
         tex.wrapS = T.RepeatWrapping; tex.wrapT = T.ClampToEdgeWrapping;
         tex.minFilter = T.LinearFilter; tex.magFilter = T.LinearFilter;
         tex.generateMipmaps = false;
-        try { tex.encoding = T.sRGBEncoding; } catch (e) {}
+        // DO NOT set an sRGB encoding here. The globe shader converts the texture itself —
+        // field-dreams.js:92 does `pow(texture2D(dayMap, vUv).rgb, vec3(2.2))`. Letting three.js
+        // ALSO decode sRGB applies gamma twice (c^2.2 twice = c^4.84): mid-grey 0.44 renders as
+        // 0.016 and the Earth goes BLACK. Master caught this live; the shipped dayMap is likewise
+        // left in the default (undecoded) encoding, which is the contract this shader expects.
         if (!original) original = mat.uniforms.dayMap.value;    // keep the shipped skin for restore()
         var prev = mat.uniforms.dayMap.value;
         mat.uniforms.dayMap.value = tex;

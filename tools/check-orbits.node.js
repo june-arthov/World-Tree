@@ -124,3 +124,32 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 })();
 
 if (ok) console.log('ALL-CHECKS-OK'); else { console.error('CHECKS FAILED'); process.exit(1); }
+
+// 8 — THE SUBSOLAR POINT. Pinned to almanac truth: the Sun's declination is +23.44° at the June
+// solstice, −23.44° at December, ~0° at the equinoxes, and the subsolar longitude sits near 0° when
+// it is solar noon at Greenwich. This is what the globe's day/night terminator must ride; the
+// dreamfield was feeding it Bali's LOCAL sky vector, which turned the Earth black at Bali night.
+(() => {
+  const jun = O.subsolar(new Date('2026-06-21T12:00:00Z'));
+  const dec = O.subsolar(new Date('2026-12-21T12:00:00Z'));
+  const mar = O.subsolar(new Date('2026-03-20T12:00:00Z'));
+  A(near(jun.latDeg, 23.44, 0.3), 'June solstice declination ' + jun.latDeg.toFixed(2) + '° (want +23.44)');
+  A(near(dec.latDeg, -23.44, 0.3), 'Dec solstice declination ' + dec.latDeg.toFixed(2) + '° (want −23.44)');
+  A(Math.abs(mar.latDeg) < 1.0, 'March equinox declination ' + mar.latDeg.toFixed(2) + '° (want ≈0)');
+  const noon = O.subsolar(new Date('2026-07-29T12:00:00Z'));
+  A(Math.abs(noon.lonDeg) < 6, 'solar noon at Greenwich → subsolar longitude ' + noon.lonDeg.toFixed(2) + '° (want ≈0)');
+  A(near(noon.latDeg, 18.5, 1.5), 'late-July declination ' + noon.latDeg.toFixed(2) + '° (want ≈+18.5)');
+  // 12 h later the subsolar point must be on the far side of the planet
+  const midnight = O.subsolar(new Date('2026-07-29T00:00:00Z'));
+  const sep = Math.abs(Math.abs(noon.lonDeg - midnight.lonDeg) - 180);
+  A(sep < 6, '12 h apart → 180° of longitude (off by ' + sep.toFixed(2) + '°)');
+  // the vector form must be a unit vector, and agree with the lat/lon it reports
+  const v = O.subsolarDir(new Date('2026-07-29T12:00:00Z'));
+  A(Math.abs(Math.hypot(v.x, v.y, v.z) - 1) < 1e-12, 'subsolarDir is a unit vector');
+  A(v.y > 0, 'northern summer → sun vector points north of the equator');
+  const vJun = O.subsolarDir(new Date('2026-06-21T12:00:00Z'));
+  A(near(Math.asin(vJun.y) * 180 / Math.PI, 23.44, 0.3), 'vector latitude matches the declination');
+  console.log('8. subsolar OK (Jun ' + jun.latDeg.toFixed(2) + '° · Dec ' + dec.latDeg.toFixed(2) + '° · noon lon ' + noon.lonDeg.toFixed(2) + '°)');
+})();
+
+if (ok) console.log('SUBSOLAR-CHECKS-OK'); else process.exit(1);

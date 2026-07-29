@@ -285,6 +285,30 @@
     if(_onCamOverride) _onCamOverride(true);
     flash('◇ CAM — ' + CAM_MODES[i], 0x00ffff);
   }
+  // ── PUBLIC CAMERA API (added 2026-07-29) ────────────────────────────────────────────────────
+  // This module owns the camera: every frame it lerps cam toward _tgtYaw/_tgtPitch/_tgtDist (12%/frame).
+  // Anything that writes cam.position directly is therefore erased within a few frames — measured while
+  // fixing master's "the earth has turned black" (an external frame-the-day-side call kept snapping back
+  // from 3.2 R to 1.83 R). So the owner exposes its targets instead of other modules fighting it.
+  //   __fieldCam.lookDir(x,y,z,dist)  aim the camera FROM a world direction (e.g. the subsolar vector)
+  //   __fieldCam.look(yaw,pitch,dist) raw orbit params · .state() · .setAutoSpin(bool)
+  // Inverse of this module's own model: yaw = atan2(x, z), pitch = asin(y / |p|).
+  window.__fieldCam = {
+    look: function (yaw, pitch, dist) {
+      if (typeof yaw === 'number') _tgtYaw = yaw;
+      if (typeof pitch === 'number') _tgtPitch = Math.max(-1.5, Math.min(1.5, pitch));
+      if (typeof dist === 'number' && dist > 0) _tgtDist = dist;
+      return this.state();
+    },
+    lookDir: function (x, y, z, dist) {
+      var l = Math.hypot(x, y, z) || 1;
+      return this.look(Math.atan2(x / l, z / l), Math.asin(Math.max(-1, Math.min(1, y / l))), dist);
+    },
+    state: function () { return { yaw: _tgtYaw, pitch: _tgtPitch, dist: _tgtDist, mode: _camMode, autoSpin: _autoSpin }; },
+    setAutoSpin: function (on) { _autoSpin = !!on; try { updateCamToggles(); } catch (e) {} return _autoSpin; },
+    setMode: function (m) { if (typeof m === 'number') { _camMode = m; try { updateCamToggles(); } catch (e) {} } return _camMode; }
+  };
+
   function resetCam(){ _camMode = 0; if(_onCamOverride) _onCamOverride(false); _tgtDist = _R * 1.8; _tgtYaw = 0.6; _tgtPitch = 0.35; updateCamToggles(); flash('◎ VIEW RESET', 0x00ffff); }
 
   // ── Radio ──
