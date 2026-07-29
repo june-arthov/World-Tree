@@ -82,6 +82,10 @@
       var isLine = o.isLine || o.isLineSegments || o.isLineLoop;
       var isWire = o.isMesh && o.material && o.material.wireframe;
       var isMark = o.isSprite || o.isPoints;
+      // OPT-OUT: userData.realismKeep marks an object the USER (or an API on their behalf) turned on
+      // deliberately. The sweep still owns the default look, but it must never silently undo an
+      // explicit choice — that read as a bug when satellites vanished ~7s after being enabled.
+      if (o.userData && o.userData.realismKeep) return;
       if (isLine || isWire || isMark) { o.visible = false; saved.hidden.push(o); }
     });
 
@@ -147,6 +151,10 @@
       var isLine = o.isLine || o.isLineSegments || o.isLineLoop;
       var isWire = o.isMesh && o.material && o.material.wireframe;
       var isMark = o.isSprite || o.isPoints;
+      // OPT-OUT: userData.realismKeep marks an object the USER (or an API on their behalf) turned on
+      // deliberately. The sweep still owns the default look, but it must never silently undo an
+      // explicit choice — that read as a bug when satellites vanished ~7s after being enabled.
+      if (o.userData && o.userData.realismKeep) return;
       if (isLine || isWire || isMark) { o.visible = false; saved.hidden.push(o); }
     });
   }
