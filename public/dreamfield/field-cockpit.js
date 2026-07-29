@@ -165,7 +165,9 @@
     var mSkin = tag('div', 'ck-mod');
     mSkin.appendChild(tag('div', 'ck-h', '🌍 EARTH SKIN'));
     var kb = tag('div', 'ck-btns');
-    kb.appendChild(btn('TERRA', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('truecolor'); }, true));
+    // VIIRS first: it is the seamless one (measured — MODIS leaves between-swath wedges at the equator)
+    kb.appendChild(btn('VIIRS', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('viirs'); }, true));
+    kb.appendChild(btn('TERRA', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('truecolor'); }));
     kb.appendChild(btn('AQUA', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('truecolorAqua'); }));
     kb.appendChild(btn('FIRE', function () { var s = sub('__fieldEarthskin'); if (s) s.setLayer('bands721'); }));
     kb.appendChild(btn('SHIPPED', function () { var s = sub('__fieldEarthskin'); if (s) s.restore(); }));
@@ -253,7 +255,7 @@
 
     if (k) {
       var ks = k.status();
-      g('ck-skin').textContent = ks.applied ? (ks.layer.replace('truecolor', 'terra') + ' · ' + ks.date + (ks.px ? ' · ' + ks.px : '')) : (ks.error ? 'GIBS failed — shipped map' : 'shipped map');
+      g('ck-skin').textContent = ks.applied ? (ks.layer.replace('truecolorAqua', 'aqua').replace('truecolor', 'terra') + ' · ' + ks.date + (ks.px ? ' · ' + ks.px : '')) : (ks.error ? 'GIBS failed — shipped map' : 'shipped map');
       lamp('skin', lampState(true, !!ks.error || !ks.applied));
     } else { g('ck-skin').innerHTML = '<span class="ck-off">offline</span>'; lamp('skin', 'off'); }
   }

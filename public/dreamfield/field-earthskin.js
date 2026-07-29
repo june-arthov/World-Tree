@@ -33,7 +33,37 @@
   'use strict';
 
   var WMS = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi';
+  // THE GAP-FREE BASE (added 2026-07-29 — master: "there are black gaps and it looks like the pieces
+  // aren't connected"). A MODIS DAILY mosaic is exactly that: a mosaic. Measured on the 1024x512 tile
+  // for 2026-07-28, 24.5% of it is pure black — the between-swath wedges where consecutive orbits do
+  // not quite meet at low latitude, AND everything south of about 60S, which in July is polar night and
+  // was never imaged at all. Painted straight onto a sphere that reads as a broken planet.
+  // BlueMarble_ShadedRelief_Bathymetry is a static, seamless, whole-globe basemap (0 black columns,
+  // full poles). So the daily imagery is COMPOSITED over it: today's real clouds and dust where the
+  // satellite actually looked, the Blue Marble ground everywhere it didn't. Nothing is invented — the
+  // gaps are filled with NASA's own basemap, and status() reports how much of the globe came from it.
+  // THE BASE, in preference order:
+  //  1. the SHIPPED dayMap the page already loads (/api/forge/field/earth-bm.jpg, 5400px, cloudless
+  //     Blue Marble) — same-origin, gap-free, and already the intended ground truth for this globe.
+  //  2. GIBS BlueMarble_ShadedRelief_Bathymetry, if the shipped one is not ready yet.
+  // Measured why order matters: compositing over the GIBS bathymetry basemap still left 54 black runs
+  // (widest 35 px) along the equator row, because that map's own deep-ocean pixels are darker than the
+  // gap threshold — filling black with black. The shipped Blue Marble does not have that problem.
+  var BASE_LAYER = 'BlueMarble_ShadedRelief_Bathymetry';
+  var GAP_LO = 12, GAP_HI = 30;      // luminance ramp: <LO is certainly a gap, >HI is certainly imagery
+  // THE DAILY SOURCE — measured, not assumed (2026-07-29, 1024x512 tiles for 2026-07-28, counting
+  // black runs along the equator row at full width):
+  //    VIIRS_SNPP   2 runs, widest  1 px   ← effectively seamless
+  //    VIIRS_NOAA20 14 runs, widest  1 px
+  //    MODIS_Terra  54 runs, widest 35 px   ← what the globe was wearing
+  //    MODIS_Aqua   30 runs, widest 11 px
+  // MODIS/Terra's 2330 km swath does not quite close at the equator, so consecutive orbits leave the
+  // wedges master saw ("black gaps … the pieces aren't connected"). VIIRS's 3060 km swath OVERLAPS
+  // itself, which is why Worldview looks continuous. So VIIRS is the default and MODIS stays available
+  // (it is the older, longer archive — worth having when scrubbing back in time).
   var LAYERS = {
+    viirs: 'VIIRS_SNPP_CorrectedReflectance_TrueColor',
+    viirsN20: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor',
     truecolor: 'MODIS_Terra_CorrectedReflectance_TrueColor',
     truecolorAqua: 'MODIS_Aqua_CorrectedReflectance_TrueColor',
     bands721: 'MODIS_Terra_CorrectedReflectance_Bands721',   // fire/burn-scar emphasis
@@ -67,6 +97,16 @@
     return WMS + '?' + q.join('&');
   }
 
+  // How much of the DAILY pixel to keep, from its luminance. 0 = a swath gap (use the base), 1 = real
+  // imagery. The ramp matters: a hard cutoff leaves a visible black rim one pixel wide along every
+  // wedge, which reads as a crack in the planet.
+  function dailyWeight(lum) {
+    if (lum <= GAP_LO) return 0;
+    if (lum >= GAP_HI) return 1;
+    return (lum - GAP_LO) / (GAP_HI - GAP_LO);
+  }
+  function luma(r, g, b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }   // Rec.709
+
   if (typeof window === 'undefined') {                        // ── node self-test ──
     var ok = true, A = function (c, m) { if (!c) { ok = false; console.error('FAIL', m); } };
     A(dateStamp('2026-07-28T22:00:00Z') === '2026-07-28', 'dateStamp from ISO');
@@ -81,15 +121,24 @@
     A(u.indexOf('TIME=2026-07-28') > 0, 'date parameterised — this is what tau scrubs');
     A(gibsUrl('clouds', '2026-07-28', 512, 256, 'image/png').indexOf('FORMAT=image%2Fpng') > 0, 'format override');
     A(gibsUrl('SOME_OTHER_GIBS_LAYER', '2026-07-28').indexOf('LAYERS=SOME_OTHER_GIBS_LAYER') > 0, 'raw layer ids pass through');
+    A(dailyWeight(0) === 0, 'a pure-black swath gap keeps none of the daily pixel');
+    A(dailyWeight(GAP_LO) === 0, 'at the low edge it is still all base');
+    A(dailyWeight(GAP_HI) === 1, 'at the high edge it is all daily imagery');
+    A(dailyWeight(200) === 1, 'bright imagery is kept whole');
+    A(Math.abs(dailyWeight((GAP_LO + GAP_HI) / 2) - 0.5) < 1e-9, 'the ramp is linear across the middle');
+    A(dailyWeight(GAP_LO + 1) > 0 && dailyWeight(GAP_HI - 1) < 1, 'the edge is FEATHERED — a hard cutoff leaves a black rim');
+    A(Math.abs(luma(255, 255, 255) - 255) < 1e-6 && luma(0, 0, 0) === 0, 'Rec.709 luma spans 0..255');
+    A(luma(0, 255, 0) > luma(255, 0, 0), 'green weighs more than red, as Rec.709 says');
     console.log(ok ? '🟢 field-earthskin core PASS' : '🔴 field-earthskin core FAIL');
-    if (typeof module !== 'undefined') module.exports = { dateStamp: dateStamp, defaultDate: defaultDate, gibsUrl: gibsUrl, LAYERS: LAYERS };
+    if (typeof module !== 'undefined') module.exports = { dateStamp: dateStamp, defaultDate: defaultDate, gibsUrl: gibsUrl, LAYERS: LAYERS, dailyWeight: dailyWeight, luma: luma };
     return;
   }
 
   // ── browser ─────────────────────────────────────────────────────────────────────────────────
   var built = false, tries = 0, T = null, mat = null, original = null, applied = false;
-  var current = { date: null, layer: 'truecolor', w: DEFAULT_W, h: DEFAULT_H };
-  var status = { date: null, layer: null, loading: false, error: null, applied: false, px: null };
+  var current = { date: null, layer: 'viirs', w: DEFAULT_W, h: DEFAULT_H };
+  var status = { date: null, layer: null, loading: false, error: null, applied: false, px: null,
+                 composited: false, baseFractionPct: null, baseSource: null };
 
   function findEarthMaterial() {
     var e = null; try { e = earth; } catch (err) {}
@@ -101,11 +150,89 @@
     return found;
   }
 
+  // Load one GIBS image as a raw HTMLImageElement. crossOrigin is essential: without it the canvas is
+  // tainted and getImageData throws, so no compositing is possible. GIBS sends
+  // access-control-allow-origin: * (verified 2026-07-29), so this is allowed.
+  function loadImage(url) {
+    return new Promise(function (resolve, reject) {
+      var im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = function () { resolve(im); };
+      im.onerror = function () { reject(new Error('image load failed')); };
+      im.src = url;
+    });
+  }
+
+  // ── THE COMPOSITE: today's imagery over the seamless base ────────────────────────────────────
+  // Returns a canvas and the fraction of the globe that had to come from the base, so the caption can
+  // say so honestly instead of implying the whole disc is today's photograph.
+  function composite(dailyImg, baseImg, w, h) {
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var cx = cv.getContext('2d', { willReadFrequently: true });
+
+    cx.drawImage(baseImg, 0, 0, w, h);
+    var out = cx.getImageData(0, 0, w, h);
+
+    var dc = document.createElement('canvas'); dc.width = w; dc.height = h;
+    var dcx = dc.getContext('2d', { willReadFrequently: true });
+    dcx.drawImage(dailyImg, 0, 0, w, h);
+    var day = dcx.getImageData(0, 0, w, h);
+
+    var o = out.data, p = day.data, gapPx = 0, n = w * h;
+    for (var i = 0; i < n; i++) {
+      var j = i * 4;
+      var wgt = dailyWeight(luma(p[j], p[j + 1], p[j + 2]));
+      if (wgt <= 0) { gapPx++; continue; }                       // a swath gap: leave the base pixel
+      if (wgt >= 1) { o[j] = p[j]; o[j + 1] = p[j + 1]; o[j + 2] = p[j + 2]; continue; }
+      var inv = 1 - wgt;                                          // the feathered rim along each wedge
+      o[j] = p[j] * wgt + o[j] * inv;
+      o[j + 1] = p[j + 1] * wgt + o[j + 1] * inv;
+      o[j + 2] = p[j + 2] * wgt + o[j + 2] * inv;
+      gapPx += inv;
+    }
+    cx.putImageData(out, 0, 0);
+    return { canvas: cv, baseFraction: gapPx / n };
+  }
+
   function apply(layerKey, date, w, h) {
     if (!mat) return Promise.reject(new Error('globe material not found'));
     var lk = layerKey || current.layer, d = dateStamp(date || current.date || defaultDate());
-    var url = gibsUrl(lk, d, w || current.w, h || current.h);
+    var W = w || current.w, H = h || current.h;
+    var url = gibsUrl(lk, d, W, H);
     status.loading = true; status.error = null;
+
+    // Composite path first. If anything about it fails (a tainted canvas, a missing base tile) we fall
+    // through to painting the daily image alone — gaps and all — rather than showing nothing.
+    var shipped = original && original.image && original.image.width ? original.image : null;
+    var basePromise = shipped ? Promise.resolve(shipped) : loadImage(gibsUrl(BASE_LAYER, null, W, H));
+    return Promise.all([loadImage(url), basePromise])
+      .then(function (imgs) {
+        var comp = composite(imgs[0], imgs[1], W, H);
+        status.baseSource = shipped ? 'shipped Blue Marble' : BASE_LAYER;
+        var tex = new T.CanvasTexture(comp.canvas);
+        tex.wrapS = T.RepeatWrapping; tex.wrapT = T.ClampToEdgeWrapping;
+        tex.minFilter = T.LinearFilter; tex.magFilter = T.LinearFilter; tex.generateMipmaps = false;
+        // Same gamma contract as below: the shader does its own pow(rgb, 2.2), so no encoding here.
+        if (!original) original = mat.uniforms.dayMap.value;
+        var prev = mat.uniforms.dayMap.value;
+        mat.uniforms.dayMap.value = tex;
+        if (prev && prev !== original && prev.dispose) prev.dispose();
+        applied = true;
+        current.layer = lk; current.date = d;
+        status.date = d; status.layer = lk; status.loading = false; status.applied = true;
+        status.px = W + '×' + H;
+        status.composited = true;
+        status.baseFractionPct = +(comp.baseFraction * 100).toFixed(1);
+        console.log('[field-earthskin] composited ' + lk + ' ' + d + ' over ' + status.baseSource
+          + ' — ' + status.baseFractionPct + '% of the globe came from the seamless base (swath gaps + polar night)');
+        return { date: d, layer: lk, px: status.px, baseFractionPct: status.baseFractionPct };
+      })
+      .catch(function () { return applyDailyOnly(lk, d, W, H); });
+  }
+
+  // The original single-image path, kept as the fallback.
+  function applyDailyOnly(lk, d, w, h) {
+    var url = gibsUrl(lk, d, w, h);
     return new Promise(function (resolve, reject) {
       new T.TextureLoader().setCrossOrigin('anonymous').load(url, function (tex) {
         // Equirectangular → UV sphere: clamp vertically, wrap horizontally, sRGB for a photo.
@@ -125,7 +252,8 @@
         current.layer = lk; current.date = d;
         status.date = d; status.layer = lk; status.loading = false; status.applied = true;
         status.px = (tex.image && tex.image.width) ? (tex.image.width + '×' + tex.image.height) : null;
-        console.log('[field-earthskin] real Earth applied — ' + lk + ' ' + d + (status.px ? ' (' + status.px + ')' : ''));
+        status.composited = false; status.baseFractionPct = null;
+        console.log('[field-earthskin] FALLBACK — daily image alone (swath gaps will show): ' + lk + ' ' + d);
         resolve({ date: d, layer: lk, px: status.px });
       }, undefined, function (err) {
         status.loading = false;
@@ -153,6 +281,9 @@
     if (!T || !mat) { if (tries++ < 240) setTimeout(boot, 250); return; }
     built = true;
     current.date = defaultDate();
+    // Capture the shipped skin NOW, so the very first composite has a gap-free base to sit on. (It was
+    // previously captured inside apply(), i.e. one frame too late to be usable as that base.)
+    if (!original) original = mat.uniforms.dayMap.value;
 
     root.__fieldEarthskin = {
       // the skin itself
@@ -168,7 +299,11 @@
       caption: function () {
         if (status.error) return 'real-Earth skin unavailable (' + status.error + ') — showing the shipped map';
         if (!status.applied) return 'shipped map (real-Earth skin not applied)';
-        return 'NASA GIBS ' + status.layer + ' · ' + status.date + (status.px ? ' · ' + status.px : '') + ' · CC0-class, derivatives allowed';
+        return 'NASA GIBS ' + status.layer + ' · ' + status.date + (status.px ? ' · ' + status.px : '')
+          + (status.composited
+              ? ' · composited over ' + (status.baseSource || BASE_LAYER) + ' (' + status.baseFractionPct + '% of the globe: swath gaps + polar night)'
+              : ' · daily image alone — swath gaps visible')
+          + ' · CC0-class, derivatives allowed';
       }
     };
 
