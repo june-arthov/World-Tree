@@ -1,0 +1,12 @@
+Planetary and solar surface maps in this directory are from Solar System Scope
+(https://www.solarsystemscope.com/textures/), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/).
+
+  "Textures by Solar System Scope — CC BY 4.0. Based on NASA elevation and
+   imagery data. Colours and shades of the textures were tuned according to
+   true-colour photos made by Messenger, Viking and Cassini spacecraft, and
+   the Hubble Space Telescope."
+
+Attribution is REQUIRED and is displayed in the dreamfield page credit line
+(#attrib) whenever these maps are shown. Do not remove that credit.
+Downloaded 2026-07-29 for /dreamfield/ planetary bodies.

@@ -67,7 +67,7 @@
 
   // ── browser ─────────────────────────────────────────────────────────────────────────────────
   var built = false, tries = 0, el = null, open = true, timer = null;
-  var bGnss = null, bStn = null, bAur = null, bSpin = null;   // toggles are MIRRORS of module state, never their own truth
+  var bGnss = null, bStn = null, bAur = null, bSpin = null, bPl = null, bPlLab = null, pickSel = null;   // toggles are MIRRORS of module state, never their own truth
 
   var CSS = [
     '#cockpit{position:fixed;left:50%;transform:translateX(-50%);bottom:196px;z-index:46;width:min(940px,96vw);',
@@ -108,7 +108,7 @@
     var bar = tag('div', 'ck-bar');
     bar.appendChild(tag('span', 'ck-ttl', '⬢ COCKPIT'));
     var lamps = tag('span', 'ck-lamps');
-    ['view', 'sats', 'aurora', 'skin'].forEach(function (k) { var l = tag('i', 'ck-lamp'); l.id = 'ck-l-' + k; l.title = k; lamps.appendChild(l); });
+    ['view', 'sats', 'aurora', 'skin', 'bodies'].forEach(function (k) { var l = tag('i', 'ck-lamp'); l.id = 'ck-l-' + k; l.title = k; lamps.appendChild(l); });
     bar.appendChild(lamps);
     bar.onclick = function () {
       open = !open; el.classList.toggle('ck-shut', !open);
@@ -178,6 +178,33 @@
     mSkin.appendChild(tag('div', 'ck-rd', '<span id="ck-skin">—</span>'));
     body.appendChild(mSkin);
 
+    // ── PLANETS: the official bodies, with an HONEST telescope ──
+    var mPl = tag('div', 'ck-mod');
+    mPl.appendChild(tag('div', 'ck-h', '🪐 BODIES'));
+    var pb = tag('div', 'ck-btns');
+    bPl = btn('SHOW', function () { var q = sub('__fieldPlanets'); if (q) q.setVisible(!q.isVisible()); });
+    bPlLab = btn('LABELS', function () { var q = sub('__fieldPlanets'); if (q) q.setLabels(!q.labelsOn()); });
+    pb.appendChild(bPl); pb.appendChild(bPlLab);
+    // a body picker: reads out where it is and how it spins — the numbers, not vibes
+    var sel = document.createElement('select');
+    sel.style.cssText = 'font:inherit;font-size:10px;color:#bcd6e0;background:#161c21;border:1px solid #33414c;border-radius:5px;margin-left:auto';
+    ['sun','mercury','venus','mars','jupiter','saturn','uranus','neptune'].forEach(function (k) {
+      var o = document.createElement('option'); o.value = k; o.textContent = k.toUpperCase(); sel.appendChild(o);
+    });
+    sel.value = 'jupiter';
+    sel.onchange = refresh; sel.onclick = function (e) { e.stopPropagation(); };
+    pb.appendChild(sel); pickSel = sel;
+    mPl.appendChild(pb);
+    // The telescope is EXPLICIT: 1x means the discs are at true angular size (Neptune really is 2.3
+    // arcsec). Magnifying is the user's choice and the readout says so — no silent inflation.
+    var mag = document.createElement('input'); mag.type = 'range'; mag.min = 1; mag.max = 200; mag.step = 1; mag.value = 1;
+    mag.title = 'telescope — 1x is TRUE angular size; higher magnifies the discs only, never the positions';
+    mag.oninput = function () { var q = sub('__fieldPlanets'); if (q) q.setMagnify(+mag.value); refresh(); };
+    mPl.appendChild(mag);
+    mPl.appendChild(tag('div', 'ck-rd', '<span id="ck-pl">—</span>'));
+    mPl.appendChild(tag('div', 'ck-rd', '<span id="ck-plspin">—</span>'));
+    body.appendChild(mPl);
+
     el.appendChild(body);
     document.body.appendChild(el);
   }
@@ -185,6 +212,7 @@
   function refresh() {
     if (!el) return;
     var s = sub('__fieldSuntrack'), o = sub('__fieldOrbits'), a = sub('__fieldOvation'), k = sub('__fieldEarthskin');
+    var q = sub('__fieldPlanets');
     var g = function (id) { return document.getElementById(id); };
     var lamp = function (key, state) { var l = g('ck-l-' + key); if (l) l.className = 'ck-lamp' + (state === 'ok' ? ' ok' : state === 'warn' ? ' warn' : ''); };
 
@@ -192,6 +220,19 @@
     else { g('ck-sun').innerHTML = '<span class="ck-off">offline</span>'; lamp('view', 'off'); }
 
     var lit = function (b, on) { if (b) b.classList.toggle('on', !!on); };
+    lit(bPl, q && q.isVisible()); lit(bPlLab, q && q.labelsOn());
+    if (q && pickSel) {
+      var bd = q.body(pickSel.value), ps = q.status();
+      if (bd) {
+        g('ck-pl').innerHTML = bd.designation + ' · <b>' + bd.angDiamArcsec + '&Prime;</b> · '
+          + bd.distAU + ' AU · ' + bd.phasePct + '% lit'
+          + (ps.magnify > 1 ? ' · <b>&times;' + ps.magnify + '</b>' : ' · true size');
+        g('ck-plspin').innerHTML = 'spin <b>' + (bd.rotationHours < 48 ? bd.rotationHours + ' h' : (bd.rotationHours / 24).toFixed(2) + ' d')
+          + '</b>' + (bd.retrograde ? ' retrograde' : '') + ' · tilt <b>' + bd.obliquityDeg + '°</b>'
+          + (bd.orbitDays ? ' · year ' + (bd.orbitDays / 365.25).toFixed(2) + ' yr' : '');
+      }
+      lamp('bodies', 'ok');
+    } else { lamp('bodies', 'off'); }
     var camS = sub('__fieldCam'); lit(bSpin, camS && camS.state().autoSpin);
     lit(bAur, a && a.isVisible());
     lit(bGnss, o && o.groupVisible('gnss')); lit(bStn, o && o.groupVisible('stations'));
