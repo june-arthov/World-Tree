@@ -52,6 +52,12 @@
 <div id="attrib">earth: NASA GIBS · sky: NOAA solar + ELP-2000 lunar · anchor: Bali -8.525°,115.256° · proofs not tracks</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
+<!-- 🛳 XELA needs a GLB loader: the sealed ship is meshopt-compressed (EXT_meshopt_compression is in
+     its extensionsRequired), so the decoder is not optional. Vendored r128 builds, same pair the main
+     app uses (public/js/app.js:5232-5234) and glb.js wires. -->
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
+<script src="/farmforge/lib/xela-ship.js?v=1"></script>
 <script src="/farmforge/lib/celestial.js?v=1"></script>
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/viewcam.js?v=1"></script>
@@ -375,14 +381,14 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-ship.js?v=1"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-board.js?v=12"></script>
-<script type="text/plain" data-missing-module="1" src="/dreamfield/field-xela.js?v=1"></script>
+<script src="/dreamfield/field-xela.js?v=4"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-shipsys.js?v=5"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-designtree.js?v=2"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-trails.js?v=2"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield/field-wish.js?v=1"></script>  <!-- 🕯 wordless wishes (Phase H) -->  <!-- 👻 async ghost trails (Phase C) -->  <!-- ⊞ design tree (Kimi H1) -->  <!-- ⚙ ship systems submenu (Forge bridge) -->  <!-- the XELA sigil: 3 lenses + mythic transitions -->  <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->  <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
 <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
-<script src="/dreamfield/field-onion-layer.js?v=9"></script>
-<script src="/dreamfield/field-voyage.js?v=2"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
+<script src="/dreamfield/field-onion-layer.js?v=10"></script>
+<script src="/dreamfield/field-voyage.js?v=4"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 <!-- HUDL dev-layer — portable HUD toolkit (skill: council/skills/SKILL-hudl.md) -->
 <script src="/dreamfield/hudl-kit.js?v=1"></script>

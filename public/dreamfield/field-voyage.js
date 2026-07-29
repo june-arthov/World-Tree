@@ -20,7 +20,7 @@
       pos:function(){ return refs().moonMesh.position.clone(); } },
     { key:'orbit', label:'🛰 Low Earth Orbit', stand: 0, arr: 0.4,
       pos:function(){ var c=window.__dfCam.position; return c.clone().normalize().multiplyScalar(R*1.28); } },
-    { key:'waypoint', label:'🛳 XELA Waypoint', stand: 1.6, arr: 1.9,
+    { key:'waypoint', label:'🛳 XELA Waypoint', stand: 1.6, arr: 1.9, standU: 2.0, arrU: 2.6,
       pos:function(){ return (window.__xelaShip? window.__xelaShip.position.clone() : refs().baliPos.clone().multiplyScalar(1.5)); } }
   ];
 
@@ -108,10 +108,20 @@
   // ── voyage actions ──
   function launch(){
     if(V.state!=='MUSTER'||!V.dest) return;
+    // TAKE THE CAMERA. field-onion-layer owns it in ORBIT/TOP-DOWN/CHASE and lerps it toward its own
+    // targets every frame, so a transit's position writes are silently erased — measured 2026-07-29
+    // while flying to XELA: the distance oscillated around 3,400u and never closed. FREE is the mode
+    // that yields (field-onion-layer.js:600 returns early), so a voyage must ask for it.
+    try{ if(window.__fieldCam && window.__fieldCam.state().mode !== 0) window.__fieldCam.setMode(0); }catch(e){}
     var cam=window.__dfCam, tgt=V.dest.pos();
     V.from=cam.position.clone();
     var dir=V.from.clone().sub(tgt).normalize();
-    V.to=tgt.clone().add(dir.multiplyScalar(V.dest.stand*R));   // stand off so we arrive facing it, not inside it
+    // standU/arrU = an ABSOLUTE standoff in field units, for destinations far smaller than a planet.
+    // XELA is drawn at the 0.4u view clamp (≈25 km apparent); the old stand:1.6 meant 1.6·R = 160u, so
+    // arriving at the ship put the camera 10,000 km away from a 25 km object — a speck. Planets keep
+    // their R-relative standoff.
+    var standU = (V.dest.standU != null) ? V.dest.standU : V.dest.stand*R;
+    V.to=tgt.clone().add(dir.multiplyScalar(standU));   // stand off so we arrive facing it, not inside it
     V.elapsed=0; V.seen=[]; resetEncounters(); V.state='TRANSIT'; renderAct();
     try{ if(window.FieldWarp&&FieldWarp.pulse) FieldWarp.pulse(); }catch(e){}
     statusEl.textContent='⚡ warp engaged — en route';
@@ -181,7 +191,7 @@
     encounters();
     // arrive on real proximity to the destination, with the time as a safety cap
     var d=window.__dfCam.position.distanceTo(V.dest.pos());
-    if(d < V.dest.arr*R || k>=1) arrive();
+    if(d < ((V.dest.arrU != null) ? V.dest.arrU : V.dest.arr*R) || k>=1) arrive();
   }
   // ── encounters: REAL shell crossings by altitude, + a satellite-belt ping (real count) + an aurora
   //    storm if NOAA Kp is elevated. Always-something: shell crossings always happen on the climb out.

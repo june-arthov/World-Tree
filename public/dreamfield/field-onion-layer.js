@@ -306,7 +306,19 @@
     },
     state: function () { return { yaw: _tgtYaw, pitch: _tgtPitch, dist: _tgtDist, mode: _camMode, autoSpin: _autoSpin }; },
     setAutoSpin: function (on) { _autoSpin = !!on; try { updateCamToggles(); } catch (e) {} return _autoSpin; },
-    setMode: function (m) { if (typeof m === 'number') { _camMode = m; try { updateCamToggles(); } catch (e) {} } return _camMode; }
+    // Mode changes MUST report the camera override, exactly as the toggle buttons do (line 282-285):
+    // index.html:329 only runs its own `cam.position.lerp(target.pos)` when __onionCamOverride is
+    // false, so a mode set that skips the notification either fights the page for the camera or — in
+    // FREE — leaves the override latched and NOTHING can fly. Measured 2026-07-29: the voyage to XELA
+    // ran its whole transit (encounter messages and all) while the camera sat still at radius 240.
+    setMode: function (m) {
+      if (typeof m === 'number') {
+        _camMode = m;
+        try { updateCamToggles(); } catch (e) {}
+        if (_onCamOverride) _onCamOverride(m !== 0);
+      }
+      return _camMode;
+    }
   };
 
   function resetCam(){ _camMode = 0; if(_onCamOverride) _onCamOverride(false); _tgtDist = _R * 1.8; _tgtYaw = 0.6; _tgtPitch = 0.35; updateCamToggles(); flash('◎ VIEW RESET', 0x00ffff); }
