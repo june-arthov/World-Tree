@@ -34,6 +34,7 @@
   #attrib{bottom:2px !important}
   #fd-const{right:160px;bottom:70px}
   #orrery{bottom:150px}                                                            /* 🌗 timewarp strip — bottom-center */
+  #cockpit{bottom:196px}                                                          /* ⬢ cockpit console — bottom-center, stacked above the timewarp strip */
   /* HUDL: tiny tool buttons don’t need minimise/wishlist crowding */
   #fd-const.hudl-panel .hudl-minbtn,#fd-const.hudl-panel .hudl-wishbtn,
   #fld-mic.hudl-panel .hudl-minbtn,#fld-mic.hudl-panel .hudl-wishbtn,
@@ -345,10 +346,11 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
      the record. TO RESTORE: re-add the file, then delete type="text/plain" data-missing-module="1".
      bd issue filed; bridged to Fable. -->
 <script src="/dreamfield/field-orbits-core.js?v=1"></script>  <!-- pure orbital maths; verified by tools/check-orbits.node.js -->
-<script src="/dreamfield/field-orbits.js?v=3"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
-<script src="/dreamfield/field-ovation.js?v=2"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield/field-orbits.js?v=4"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield/field-ovation.js?v=3"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield/field-earthskin.js?v=3"></script>
-<script src="/dreamfield/field-suntrack.js?v=5"></script>  <!-- true geocentric terminator: the globe was riding Bali's local sun vector and went black at Bali night -->  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield/field-suntrack.js?v=5"></script>
+<script src="/dreamfield/field-cockpit.js?v=4"></script>  <!-- ⬢ COCKPIT: bottom-centre slot above #orrery, z46 (charter) -->  <!-- true geocentric terminator: the globe was riding Bali's local sun vector and went black at Bali night -->  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield/field-lens.js?v=1"></script>  <!-- ⚙ THE FIELD LENS E1: organ registry + observing outliner, bottom-left cog (panels = Kimi lane, wish planted) -->
 <script src="/farmforge/lib/avatar.js?v=1"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
@@ -430,57 +432,204 @@ window.addEventListener("load",function(){
         el.style.position = 'fixed';
         el.style.left = Math.round(Math.max(4, left)) + 'px';
         el.style.top  = Math.round(Math.max(4, top)) + 'px';
-        el.style.right = ''; el.style.bottom = ''; el.style.opacity = '1';
+        // 'auto', NOT '' — clearing the INLINE value leaves the STYLESHEET's bottom/right in force, and a
+        // fixed box with BOTH top and bottom has its height FORCED to the gap between them. The charter
+        // sets #orrery{bottom:150px} / #cockpit{bottom:196px} as pre-tidy defaults, so at top:778 in an
+        // 820px viewport the height resolved to 820−778−196 < 0 → clamped to 0, leaving a 2px sliver of
+        // border and the panel's content spilling off the bottom of the screen. Measured 2026-07-29:
+        // #cockpit 2px (content 244), #orrery 12px (content 31).
+        el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.opacity = '1';
+        // A panel centred with `left:50%; transform:translateX(-50%)` renders 50% of its own width to
+        // the LEFT of the left we just wrote — the 🌗 orrery had inline left:334px and rendered at x=28
+        // (613/2 = 306 px adrift), and the dash needed the same hand-patch. Drop the centring translate
+        // for every panel, but KEEP a user's HUDL scale (the grip stores it in dataset.hudlScale).
+        var _sc = parseFloat(el.dataset.hudlScale || '');
+        el.style.transform = (isFinite(_sc) && _sc && Math.abs(_sc - 1) > 0.001) ? 'scale(' + _sc + ')' : 'none';
+
+      }
+      // bottom-anchored placement — for a panel whose CONTENT GROWS (the toast line went 53px → 235px
+      // after boot messages arrived and swallowed everything beneath it). Anchored at the bottom it
+      // grows upward into empty sky instead.
+      function _putB(el, left, bottomGap){
+        el.style.position = 'fixed';
+        el.style.left = Math.round(Math.max(4, left)) + 'px';
+        el.style.bottom = Math.round(Math.max(4, bottomGap)) + 'px';
+        el.style.top = 'auto'; el.style.right = 'auto'; el.style.opacity = '1';   // same trap, mirrored
+        // A panel centred with `left:50%; transform:translateX(-50%)` renders 50% of its own width to
+        // the LEFT of the left we just wrote — the 🌗 orrery had inline left:334px and rendered at x=28
+        // (613/2 = 306 px adrift), and the dash needed the same hand-patch. Drop the centring translate
+        // for every panel, but KEEP a user's HUDL scale (the grip stores it in dataset.hudlScale).
+        var _sc = parseFloat(el.dataset.hudlScale || '');
+        el.style.transform = (isFinite(_sc) && _sc && Math.abs(_sc - 1) > 0.001) ? 'scale(' + _sc + ')' : 'none';
+
       }
       // column from the left edge; returns next free y
       function _colL(ids, x, startY){ var y = startY; ids.forEach(function(id){ var el = document.getElementById(id); if(!_vis(el)) return; _put(el, x, y); y += el.offsetHeight + GAP; }); return y; }
       // column pinned to the right edge (left computed from measured width); returns next free y
       function _colR(ids, marginR, startY){ var y = startY; ids.forEach(function(id){ var el = document.getElementById(id); if(!_vis(el)) return; _put(el, innerWidth - el.offsetWidth - marginR, y); y += el.offsetHeight + GAP; }); return y; }
-      window.tidyField = function(){
+      // horizontal rail: lay elements left→right from x, all sharing a baseline y. Returns next free x.
+      function _row(els, x, y){ var cx = x; els.forEach(function(el){ if(!_vis(el)) return; _put(el, cx, y); cx += el.offsetWidth + 8; }); return cx; }
+      // horizontal rail growing LEFTWARD from the right edge (corner button clusters)
+      function _rowR(els, right, y){ var cx = right; els.forEach(function(el){ if(!_vis(el)) return; cx -= el.offsetWidth; _put(el, cx, y); cx -= 8; }); return cx; }
+      function _byId(ids){ return ids.map(function(i){ return document.getElementById(i); }).filter(_vis); }
+      function _w(el){ return _vis(el) ? el.offsetWidth : 0; }
+      function _h(el){ return _vis(el) ? el.offsetHeight : 0; }
+
+      // Free horizontal span across a given row range: how much room is genuinely left between the
+      // things that share those rows. Lane WIDTHS are the wrong measure — the Onion Layers lane ends
+      // above the dash yet was cutting it from 940px to 353px (measured).
+      function _band(top, bottom, self){
+        var L = M, Rl = innerWidth - M;
+        document.querySelectorAll('body > *').forEach(function(e){
+          if(!(e instanceof HTMLElement) || e === self || !_vis(e)) return;
+          var cs = getComputedStyle(e); if(cs.position !== 'fixed' && cs.position !== 'absolute') return;
+          var q = e.getBoundingClientRect();
+          if(q.width < 24 || q.height < 18) return;
+          if(q.width > innerWidth * 0.92 && q.height > innerHeight * 0.92) return;      // the canvas host
+          if(q.bottom <= top || q.top >= bottom) return;                                // not in these rows
+          if(q.left + q.width / 2 < innerWidth / 2) L = Math.max(L, q.right); else Rl = Math.min(Rl, q.left);
+        });
+        return { l: L + GAP, r: Rl - GAP };
+      }
+      window.tidyField = function(){ _arrange(); _arrange(); };        // pass 2 uses settled heights
+      function _arrange(){
         // clear HUDL's saved drag/auto positions so nothing drifts back over the tidy layout
         try{ Object.keys(localStorage).forEach(function(k){ if(/pos_|hudl/i.test(k)) localStorage.removeItem(k); }); }catch(e){}
-        // LEFT column, top-down: identity → crew → current-shell → shell-radar → coma-radio
-        _colL(['hud','field-roster','df-onion-shell','df-onion-radar','df-onion-radio'], M, 14);
-        // CENTER-LEFT: Onion Layers — the big expanded panel, to the RIGHT of the identity column
+
+        // ══ THE DOCK PLAN (2026-07-29 tidy — master: "organize all the buttons, not messy") ══
+        // Measured before this rewrite: 25 visible panels/buttons, 16 OVERLAPPING PAIRS. The old
+        // version placed the named panels well but let a generic overlap-sweep scatter everything
+        // else into spill columns, and small buttons piled on the agent dock in the bottom-left.
+        // This version reserves bands instead: four edge lanes + explicit BUTTON RAILS, and the
+        // centre dash is measured to fit the gap the lanes leave. Bar: tools/check-field-layout.mjs
+        // reports overlaps 0 / offscreen 0 (LAYOUT-OK) at 1280×820, 1440×900 and 1920×1080.
+        var BTN = 8;                                            // rail gap — tighter than panel GAP
+
+        // ── TOP-RIGHT corner cluster: the HUDL buttons + the voice pill, right→left ─────────────
+        _rowR(_byId(['hudl-master','hudl-field','fld-mic']), innerWidth - M, 14);
+
+        // ── TOP-CENTRE: the guide strip + inline buttons on one centred rail, helm beneath ──────
+        var topRail = _byId(['hudl-reveal','fi-btn']);
+        var trW = topRail.reduce(function(a,e){ return a + _w(e) + BTN; }, -BTN);
+        _row(topRail, Math.max(M, (innerWidth - trW) / 2), 14);
+        var helm = document.getElementById('voyage-helm');
+        if(_vis(helm)) _put(helm, (innerWidth - _w(helm)) / 2, 14 + 32 + GAP);
+
+        // ── LEFT lane: identity → crew → shell → radar → coma radio ────────────────────────────
+        var laneA = ['hud','field-roster','df-onion-shell','df-onion-radar','df-onion-radio'];
+        // Reserve the bottom-left stack's rows (dock + button rail + badge + toast ≈ 210px) so the lane
+        // stops above them; whatever will not fit spills into lane B. At 1100×720 the coma radio used to
+        // run straight down into the view badge.
+        var aFloor = innerHeight - 210, spill = [], ay = 14;
+        laneA = laneA.filter(function(id){ var e = document.getElementById(id); if(!_vis(e)) return false;
+          if(ay + e.offsetHeight > aFloor){ spill.push(id); return false; }
+          ay += e.offsetHeight + GAP; return true; });
+        _colL(laneA, M, 14);
+        var aR = laneA.reduce(function(a,id){ return Math.max(a, _w(document.getElementById(id))); }, 0) + M;
+
+        // ── SECOND lane: the tall Onion Layers list + sat atlas, clear of the helm above ────────
+        var laneB = ['df-onion-layers','df-onion-satlas'].concat(spill);
+        var bY = 14 + 32 + GAP + _h(helm) + GAP;
+        _colL(laneB, aR + GAP, bY);
         var lay = document.getElementById('df-onion-layers');
-        if(_vis(lay)){ _put(lay, 220, 88); lay.style.maxHeight = Math.max(220, innerHeight - 88 - 120) + 'px'; lay.style.overflow = 'auto'; }
-        // TOP: satellite atlas, right of the hud, clear of the day/night slider
-        var satlas = document.getElementById('df-onion-satlas');
-        if(_vis(satlas)) _put(satlas, 352, 14);
-        // RIGHT column, top-down: sky data → status badges → telemetry (start at 90, below the guide/voice/⊞ corner row)
-        _colR(['sky','fd-kp','fd-skycredit','df-onion-tele'], M, 90);
-        // RIGHT bottom: camera (above the flight controls)
-        var cam = document.getElementById('df-onion-cam');
-        if(_vis(cam)) _put(cam, innerWidth - cam.offsetWidth - M, innerHeight - cam.offsetHeight - 176);
-        // bottom-left utility buttons the harness added (ship systems, design tree, wish) landed on
-        // top of the agent dock — lay them in a row to the RIGHT of the dock, along the bottom.
-        (function(){ var bx = 316;
-          ['shipsys-gear','dtree-btn','wish-btn'].forEach(function(id){ var e=document.getElementById(id);
-            if(e && _vis(e)){ _put(e, bx, innerHeight - e.offsetHeight - 16); bx += e.offsetWidth + 8; } });
-        })();
-        // GENERIC SWEEP (2026-07-24) — tidy any panel the harness adds later (board/ship/design-tree/
-        // lens…) WITHOUT naming each. Nothing is removed; a panel is only MOVED when it overlaps
-        // something, into a spillover column so no two panels land on top of each other.
-        (function(){
-          var KNOWN={hud:1,'field-roster':1,'df-onion-shell':1,'df-onion-radar':1,'df-onion-radio':1,'df-onion-layers':1,'df-onion-satlas':1,sky:1,'fd-kp':1,'fd-skycredit':1,'df-onion-tele':1,'df-onion-cam':1,'fld-mic':1};
-          var SKIP={orrery:1,'ff-pad':1,'ff-xr':1,'ff-assist':1,'ff-gp':1,stats:1,'viewcam-badge':1,'viewcam-pop':1,'fd-const':1,'fcon-gear':1,fcon:1,'fi-btn':1,'fi-panel':1,'field-warp':1,'field-beacons':1,'hudl-field':1,'hudl-master':1,'hudl-reveal':1,'df-onion-flash':1};
-          function ov(a,b){ return !(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom); }
-          var placed=[];
-          Object.keys(KNOWN).concat(Object.keys(SKIP)).forEach(function(id){ var e=document.getElementById(id); if(_vis(e)) placed.push(e.getBoundingClientRect()); });
-          var sx=472, sy=14, colW=0;
-          document.querySelectorAll('.hudl-panel').forEach(function(e){
-            if(!e.id||KNOWN[e.id]||SKIP[e.id]||!_vis(e)) return;
-            var r=e.getBoundingClientRect();
-            if(r.height<100||r.width<120) return;                          // a button/pill, not a panel — leave it
-            if(r.width>innerWidth*0.9&&r.height>innerHeight*0.9) return;    // a full-screen overlay — never move
-            if(!placed.some(function(p){return ov(r,p);})){ placed.push(r); return; }   // already clear — leave it
-            if(sy + r.height + GAP > innerHeight - 60){ sx += colW + GAP; sy = 14; colW = 0; }
-            _put(e, sx, sy); var nr=e.getBoundingClientRect(); sy += nr.height + GAP; colW = Math.max(colW, nr.width); placed.push(nr);
-          });
-        })();
+        if(_vis(lay)){ lay.style.maxHeight = Math.max(200, innerHeight - bY - 260) + 'px'; lay.style.overflow = 'auto'; }
+        var bR = aR + GAP + laneB.reduce(function(a,id){ return Math.max(a, _w(document.getElementById(id))); }, 0);
+
+        // ── RIGHT lane: sky data → telemetry → camera, below the corner cluster ────────────────
+        var laneC = ['sky','fd-kp','fd-skycredit','df-onion-tele','df-onion-cam'];
+        _colR(laneC, M, 14 + 40 + GAP);
+        var cL = innerWidth - M - laneC.reduce(function(a,id){ return Math.max(a, _w(document.getElementById(id))); }, 0);
+
+        // ── BOTTOM-RIGHT: flight pad, with its small buttons railed to its LEFT, same baseline ──
+        var pad = document.getElementById('ff-pad');
+        var padTop = innerHeight - _h(pad) - M, padL = innerWidth - _w(pad) - M;
+        if(_vis(pad)) _put(pad, padL, padTop);
+        var brRail = _byId(['fd-const','ff-assist','ff-gp']);
+        var brBase = innerHeight - M - brRail.reduce(function(a,e){ return Math.max(a, _h(e)); }, 0);
+        var brLeft = _rowR(brRail, (_vis(pad) ? padL - BTN : innerWidth - M), brBase);
+
+        // ── BOTTOM-LEFT stack, bottom-up: agent dock → BUTTON RAIL → view badge → toast line ───
+        // Every small square button on the page that nothing else claims goes on the rail, in DOM
+        // order. That is what stops the pile-up: new modules drop a 34px button on document.body
+        // and it used to land on top of the dock. Now it simply extends the rail.
+        var dock = document.querySelector('.aic-wrap');
+        var y = innerHeight - M;
+        if(_vis(dock)){ y -= _h(dock); _put(dock, M, y); y -= GAP; }
+        var CLAIMED = {};
+        ['hudl-master','hudl-field','fld-mic','hudl-reveal','fi-btn','voyage-helm','ff-pad','fd-const',
+         'ff-assist','ff-gp','orrery','cockpit','stats','viewcam-badge','viewcam-pop']
+          .concat(laneA, laneB, laneC).forEach(function(id){ CLAIMED[id] = 1; });
+        var loose = [];
+        document.querySelectorAll('body > *').forEach(function(e){
+          if(!(e instanceof HTMLElement) || CLAIMED[e.id] || e === dock || (dock && dock.contains(e))) return;
+          var cs = getComputedStyle(e);
+          if((cs.position !== 'fixed' && cs.position !== 'absolute') || !_vis(e)) return;
+          if(e.offsetWidth > 72 || e.offsetHeight > 72 || e.offsetWidth < 20) return;   // buttons only
+          loose.push(e);
+        });
+        if(loose.length){ var rh = loose.reduce(function(a,e){ return Math.max(a, _h(e)); }, 0);
+          y -= rh; _row(loose, M, y); y -= BTN; }
+        var badge = document.getElementById('viewcam-badge');
+        if(_vis(badge)){ y -= _h(badge); _put(badge, M, y); y -= GAP; }
+        var blRight = M + Math.max(_w(dock), _w(badge),
+          loose.reduce(function(a,e){ return a + _w(e) + BTN; }, -BTN));
+
+        // ── BOTTOM-CENTRE: 🌗 timewarp strip, with the ⬢ COCKPIT dash stacked above it ──────────
+        // The dash is SIZED to the gap the lanes leave, then measured, then placed — so it can never
+        // be the thing that overlaps. Its grid re-flows to 2 rows when the window is narrow.
+        var orr = document.getElementById('orrery');
+        var oBot = innerHeight - M;
+        if(_vis(orr)){
+          // The strip is 613px wide and the bottom row's free span can be narrower than that (at
+          // 1100×720 it was 598px, so centring still ran it under the flight pad). Step UP a row at a
+          // time until the strip actually fits, rather than overlapping in place.
+          var oh = _h(orr), oTry = oBot, ob = _band(oTry - oh, oTry, orr);
+          for(var t = 0; t < 3 && (ob.r - ob.l) < _w(orr); t++){ oTry -= oh + GAP; ob = _band(oTry - oh, oTry, orr); }
+          _put(orr, Math.min(Math.max(ob.l, ob.l + (ob.r - ob.l - _w(orr)) / 2), Math.max(ob.l, ob.r - _w(orr))), oTry - oh);
+          oBot = oTry - oh - GAP;
+        }
+        var ck = document.getElementById('cockpit');
+        if(_vis(ck)){
+          // Scan for the real free width in the dash's own rows. Lane widths are the wrong measure:
+          // the Onion Layers lane ends 25px ABOVE the dash yet was cutting it from 940 to 353.
+          function band(hEst){ return _band(oBot - hEst, oBot, ck); }
+          var bd = band(180);
+          var tooTight = (bd.r - bd.l) < 420 || innerHeight < 760;
+          ck.classList.toggle('ck-shut', tooTight && !ck.dataset.userOpened);
+          bd = band(tooTight ? 40 : 180);
+          ck.style.width = Math.max(300, Math.min(940, bd.r - bd.l)) + 'px';
+          bd = band(ck.offsetHeight);                          // re-scan with the height the width gave us
+          ck.style.width = Math.max(300, Math.min(940, bd.r - bd.l)) + 'px';
+          _put(ck, bd.l + Math.max(0, (bd.r - bd.l - ck.offsetWidth) / 2), oBot - ck.offsetHeight);
+          // The toast line rides above the dash at its RIGHT end: centred, it sat under the Onion
+          // Layers lane (measured overlap). Capped + bottom-anchored so a burst of messages grows it
+          // upward into empty sky instead of over its neighbours.
+          var toast = document.getElementById('stats');
+          if(_vis(toast)){ toast.style.maxHeight = '92px'; toast.style.overflow = 'hidden';
+            var tTop = oBot - ck.offsetHeight - GAP - _h(toast), tb = _band(tTop, tTop + _h(toast), toast);
+            _putB(toast, Math.max(tb.l, tb.r - _w(toast)), innerHeight - tTop - _h(toast)); }
+        }
 
         try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
       };
+      // ── SELF-HEALING: a panel that RESIZES after placement used to leave a permanent overlap ──
+      // Measured causes: #sky grew 185→199px when its readout filled in, #orrery went 1224→613px wide
+      // as its strip laid out, #stats grows with every toast. A tidy pass can only be as good as the
+      // sizes it measured, so watch the managed panels and re-run, debounced.
+      try{
+        var _rot = null, _roPasses = 0, _roWin = 0;
+        var ro = new ResizeObserver(function(){
+          clearTimeout(_rot); _rot = setTimeout(function(){
+            var t = performance.now();
+            if(t - _roWin > 5000){ _roWin = t; _roPasses = 0; }   // new burst
+            if(++_roPasses > 8) return;                           // backstop against oscillation only
+            window.tidyField();
+          }, 350);
+        });
+        var _obs = function(){ document.querySelectorAll('.hudl-panel, .aic-wrap').forEach(function(e){
+          if(e.dataset.roWatched) return; e.dataset.roWatched = '1'; ro.observe(e); }); };
+        _obs(); setTimeout(_obs, 3000); setTimeout(_obs, 12000); setTimeout(_obs, 25000);   // late modules
+      }catch(e){ console.warn('layout ResizeObserver skipped:', e); }
       if(window.HUDL) HUDL.arrange = window.tidyField;
       // re-bind the ⊞ button: clone to strip hudl-kit's autoArrange listener, attach tidyField
       var _fb = document.getElementById('hudl-field');

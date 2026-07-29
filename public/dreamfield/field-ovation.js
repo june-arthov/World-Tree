@@ -206,6 +206,7 @@
     root.__fieldOvation = {
       group: group, caps: caps,
       setVisible: function (v) { group.visible = !!v; },
+      isVisible: function () { return !!(group && group.visible); },   // read-back for the cockpit's lamp
       setGain: function (g) { caps.forEach(function (m) { m.material.uniforms.uGain.value = Math.max(0, +g || 0); }); },
       refresh: function () { lastFetch = Date.now(); return load(); },
       status: function () { return JSON.parse(JSON.stringify(status)); },

@@ -140,6 +140,9 @@
         sets[k].pts.visible = !!v;
         sets[k].pts.userData.realismKeep = !!v;
       },
+      // Read-back so a HUD can show what IS, not what it last asked for (the cockpit's lamps use this).
+      groupVisible: function (k) { return !!(sets[k] && sets[k].pts && sets[k].pts.visible); },
+      isVisible: function () { return !!(group && group.visible); },
       setSize: function (k, px) { if (sets[k] && sets[k].pts) sets[k].pts.material.size = Math.max(0.005, +px || 0.05); },
       refresh: function () { lastFetch = Date.now(); return Promise.all([load('gnss'), load('stations')]); },
       count: function () { return { gnss: sets.gnss.sats.length, stations: sets.stations.sats.length }; },
