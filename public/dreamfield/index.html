@@ -191,6 +191,9 @@ function setRung(key){
   window.__dfRung = key;
   const fp = document.getElementById('focus');
   if (fp) { buildFocusPicker(); fp.classList.toggle('on', key === 'local'); }
+  // the jelbean follows the rung: true scale beside its own frame, exaggerated beside Earth on the system
+  // rung — master pressed SYSTEM and saw nothing, because it was both hidden AND 800× smaller than the Earth
+  try { if (window.__fieldJelbean && window.__fieldJelbean.model()) window.__fieldJelbean.attachTo(key); } catch(e){}
   if (window.__onRungChange) try { window.__onRungChange(key); } catch(e){}
 }
 // the moon rung needs to know WHICH planet you are standing at
@@ -531,7 +534,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/dreamfield/field-jelbean.js?v=7"></script>
+<script src="/dreamfield/field-jelbean.js?v=8"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->

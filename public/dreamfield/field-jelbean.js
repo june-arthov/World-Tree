@@ -126,6 +126,16 @@
     return (maxRad == null ? 0.9 : maxRad) * Math.sin(a * 2);
   }
 
+  // ── THROTTLE, DERIVED FROM THE MANOEUVRE ────────────────────────────────────────────────────
+  // A plume that simply pulses is decoration. Thrust has a job: it fights gravity and it accelerates the
+  // craft, so it should be hardest where the ship is CLIMBING and eased where it is coming over the top and
+  // falling. That is available analytically — the vertical component of the tangent — so the throttle is the
+  // climb rate mapped to 0..1, with a floor because an engine at idle still burns.
+  function throttleAt(t, radius) {
+    var g = loopTangent(t, radius);
+    return Math.max(0.18, Math.min(1, 0.5 + g.y * 0.85));
+  }
+
   if (typeof window === 'undefined' && typeof module !== 'undefined' && require.main === module) {
     var ok = true, A = function (c, m) { if (!c) { ok = false; console.error('FAIL', m); } };
     A(isSceneryNode('earth sphre.001'), "the file's own Earth is recognised as scenery");
@@ -192,10 +202,19 @@
     A(bankAngle(0.125, 0.9) * bankAngle(0.375, 0.9) < 0, 'and it banks the OTHER way through the reverse turn');
     A(Math.abs(bankAngle(1, 0.9) - bankAngle(0, 0.9)) < 1e-9, 'the bank closes with the path');
     A(Math.abs(bankAngle(0.5, 0)) < 1e-9, 'a zero maximum means no bank at all');
+    // ── THE THROTTLE follows the climb, which is what thrust is for ──
+    var thUp = throttleAt(0.125, 1), thOver = throttleAt(0.5, 1), thDown = throttleAt(0.75, 1);
+    A(thUp > thDown, 'the throttle is higher climbing than descending (' + thUp.toFixed(2) + ' vs ' + thDown.toFixed(2) + ')');
+    A(thOver > 0.15 && thOver < 0.95, 'and eases coming over the top');
+    var minTh = 1, maxTh = 0;
+    for (var q = 0; q < 400; q++) { var v2 = throttleAt(q / 400, 1); minTh = Math.min(minTh, v2); maxTh = Math.max(maxTh, v2); }
+    A(minTh >= 0.18, 'an engine at idle still burns — the floor holds');
+    A(maxTh <= 1.0, 'and it never exceeds full throttle');
+    A(maxTh - minTh > 0.3, 'the throttle genuinely varies round the circuit rather than sitting still');
     console.log(ok ? '🟢 field-jelbean core PASS' : '🔴 field-jelbean core FAIL');
     if (typeof module !== 'undefined') module.exports = { isSceneryNode: isSceneryNode, fitFactor: fitFactor,
       supportedExtensions: supportedExtensions, NOT_THE_SHIP: NOT_THE_SHIP, isScenerySize: isScenerySize, median: median, isInCluster: isInCluster,
-      loopPosition: loopPosition, loopTangent: loopTangent, bankAngle: bankAngle };
+      loopPosition: loopPosition, loopTangent: loopTangent, bankAngle: bankAngle, throttleAt: throttleAt };
     if (!ok) process.exit(1);
     return;
   }
@@ -203,6 +222,8 @@
   // ── browser ─────────────────────────────────────────────────────────────────────────────────
   var T = null, built = false, tries = 0, model = null, parts = {}, setAside = [];
   var flying = false, flyStart = 0, loopSeconds = 12, loopRadius = 1;
+  var plumes = [], trail = null, trailPos = null, trailHead = 0, trailFilled = 0, systemMode = false;
+  var TRAIL_N = 240;
   var status = { loaded: false, loading: false, error: null, shipParts: 0, sceneryHidden: 0,
     triangles: 0, sizeMB: 17.8, fitFactor: 0, ignoredExtensions: [] };
 
@@ -290,6 +311,68 @@
         holder.scale.setScalar(k);
         model = holder;
 
+        // ── THRUSTERS ─────────────────────────────────────────────────────────────────────────
+        // Attached to the parts master NAMED as boosters in Blender — BACKBOOSTER, back_boosters_L/R,
+        // Lbacboost, Rbacboost — so the plumes come out of the actual nozzles rather than a guessed point.
+        // Each is a cone pointing back along the ship's own −Z, additive, with a hot core and a cooler
+        // outer flame, and its length and brightness follow the derived throttle.
+        Object.keys(parts).forEach(function (name) {
+          if (!/boost/i.test(name)) return;
+          var part = parts[name];
+          var pb = new T.Box3().setFromObject(part), psz = new T.Vector3(), pc = new T.Vector3();
+          pb.getSize(psz); pb.getCenter(pc);
+          var nozzle = Math.max(psz.x, psz.y, psz.z) * 0.5 || 0.004;
+          var plume = new T.Mesh(
+            new T.ConeGeometry(nozzle * 0.62, nozzle * 5.2, 14, 1, true),
+            new T.ShaderMaterial({
+              transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
+              uniforms: { uThrottle: { value: 0.5 }, uTime: { value: 0 } },
+              vertexShader: ['varying float vY; varying vec2 vUv;',
+                'void main(){ vY = uv.y; vUv = uv;',
+                '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'].join('\n'),
+              fragmentShader: [
+                'uniform float uThrottle; uniform float uTime; varying float vY; varying vec2 vUv;',
+                'void main(){',
+                // the flame is hottest at the nozzle and cools along its length: white → blue → orange, which
+                // is the order a real exhaust plume runs in as it expands and drops in temperature
+                '  float along = clamp(vY, 0.0, 1.0);',
+                '  float live = smoothstep(0.0, 0.25, uThrottle);',
+                '  if (along > uThrottle * 1.05) discard;',
+                '  vec3 core = vec3(1.0, 0.97, 0.92);',
+                '  vec3 mid  = vec3(0.55, 0.72, 1.0);',
+                '  vec3 tail = vec3(1.0, 0.52, 0.16);',
+                '  vec3 col = mix(core, mid, smoothstep(0.0, 0.35, along));',
+                '  col = mix(col, tail, smoothstep(0.4, 1.0, along));',
+                // flicker: combustion is not steady, and a perfectly smooth plume is the tell of a fake one
+                '  float flick = 0.86 + 0.14 * sin(uTime * 47.0 + along * 19.0);',
+                '  float a = (1.0 - along) * live * flick * 0.9;',
+                '  gl_FragColor = vec4(col * a, a);',
+                '}'
+              ].join('\n')
+            }));
+          plume.name = 'plume-' + name;
+          // the cone's own axis is +Y, so lay it along the ship's −Z and set it just behind the nozzle
+          plume.rotation.x = Math.PI / 2;
+          plume.position.copy(pc).add(new T.Vector3(0, 0, -nozzle * 2.9));
+          plume.renderOrder = 2;
+          scene.add(plume);
+          plumes.push(plume);
+        });
+
+        // ── THE TRAIL ─────────────────────────────────────────────────────────────────────────
+        // A ring buffer of the ship's own past positions, so the trail is where it ACTUALLY went rather than
+        // a copy of the ideal path — if the flight ever drifts, the trail shows it. Fades with age.
+        var tg = new T.BufferGeometry();
+        trailPos = new Float32Array(TRAIL_N * 3);
+        var tcol = new Float32Array(TRAIL_N * 3);
+        tg.setAttribute('position', new T.BufferAttribute(trailPos, 3));
+        tg.setAttribute('color', new T.BufferAttribute(tcol, 3));
+        trail = new T.Line(tg, new T.LineBasicMaterial({ vertexColors: true, transparent: true,
+          blending: T.AdditiveBlending, depthWrite: false, opacity: 0.9 }));
+        trail.name = 'jelbean-trail';
+        trail.frustumCulled = false;
+        trail.raycast = function () {};
+
         var used = (gltf.parser && gltf.parser.json && gltf.parser.json.extensionsUsed) || [];
         status.ignoredExtensions = supportedExtensions(used).ignored;
         status.loaded = true; status.loading = false;
@@ -318,7 +401,17 @@
       var t = ((Date.now() - flyStart) / 1000 / loopSeconds) % 1;
       var p = loopPosition(t, loopRadius);
       var g = loopTangent(t, loopRadius);
-      model.position.set(p.x, p.y, p.z);
+      // on the system rung the loop is flown BESIDE EARTH, and Earth is moving 0.0175 AU a day — so the
+      // circuit is offset to wherever the planet is now, or the ship would be left behind within seconds
+      var ox = 0, oy = 0, oz = 0;
+      if (systemMode && root.__fieldPlanets) {
+        var eh = root.__fieldPlanets.group.getObjectByName('planet-earth');
+        if (eh) {
+          var eR2 = root.__fieldPlanets.body('earth').drawnRadiusAU;
+          ox = eh.position.x + eR2 * 2.6; oy = eh.position.y; oz = eh.position.z;
+        }
+      }
+      model.position.set(ox + p.x, oy + p.y, oz + p.z);
       // ATTITUDE FROM THE TANGENT: forward along the velocity, then roll about it by the bank angle. Built
       // as an orthonormal basis rather than as Euler angles, because Euler angles gimbal-lock at the top of
       // a loop — which is precisely where this path spends its time.
@@ -334,8 +427,36 @@
       var ux = _up.x * cb - _side.x * sb, uy = _up.y * cb - _side.y * sb, uz = _up.z * cb - _side.z * sb;
       _m4.makeBasis(new T.Vector3(sx, sy, sz), new T.Vector3(ux, uy, uz), _fwd);
       model.quaternion.setFromRotationMatrix(_m4);
+      // THRUSTERS: the throttle comes from the climb, so they flare going up and ease over the top
+      var th = throttleAt(t, loopRadius);
+      for (var pi = 0; pi < plumes.length; pi++) {
+        plumes[pi].material.uniforms.uThrottle.value = th;
+        plumes[pi].material.uniforms.uTime.value = nowMs / 1000;
+        plumes[pi].scale.set(1, 0.35 + th * 1.5, 1);
+      }
+      // THE TRAIL: record where the ship really is, as a ring buffer
+      if (trail && trailPos) {
+        var wp = model.position;
+        trailPos[trailHead * 3] = wp.x; trailPos[trailHead * 3 + 1] = wp.y; trailPos[trailHead * 3 + 2] = wp.z;
+        trailHead = (trailHead + 1) % TRAIL_N;
+        trailFilled = Math.min(TRAIL_N, trailFilled + 1);
+        var ca = trail.geometry.attributes.color;
+        for (var ti = 0; ti < TRAIL_N; ti++) {
+          // age measured backwards from the head, so the newest point is brightest
+          var age = ((trailHead - 1 - ti) + TRAIL_N * 2) % TRAIL_N;
+          var f = 1 - age / Math.max(1, trailFilled);
+          f = Math.max(0, f) * (0.35 + 0.65 * th);
+          ca.setXYZ(ti, f * 1.0, f * 0.72, f * 0.32);
+        }
+        ca.needsUpdate = true;
+        trail.geometry.attributes.position.needsUpdate = true;
+        trail.geometry.setDrawRange(0, trailFilled);
+      }
       root.__dfRungNote = 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
-        + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0) + '°';
+        + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0)
+        + '° · throttle ' + (th * 100).toFixed(0) + '% (from the climb rate) · ' + plumes.length + ' thrusters'
+        + (systemMode ? ' · beside Earth, drawn ×' + status.systemExaggeration + ' to be visible at 1 AU per unit'
+                      : ' · TRUE scale');
     };
 
     root.__fieldJelbean = {
@@ -345,7 +466,11 @@
         return load().then(function (m) {
           var frames = root.__dfFrames;
           if (m.parent !== frames.local) frames.local.add(m);
+          // the trail is parented to the FRAME, not the ship — a trail that inherited the ship's attitude
+          // would roll with it through every bank, which is not what a wake does
+          if (trail && trail.parent !== frames.local) frames.local.add(trail);
           m.visible = true;
+          if (trail) trail.visible = true;
           // A CLEAN STAGE. The moons rung already holds a true-scale Earth and its Moon, and their label
           // sprites are drawn with depthTest off — so on first showing, "Earth" and "6 × 1000 km radius ·
           // true scale" were written straight across the ship. A 7 cm craft and a 12,742 km planet have no
@@ -384,6 +509,34 @@
         return flying;
       },
       flying: function () { return flying; },
+      // ── WHY THE SHIP WAS NOT ON THE SYSTEM RUNG, and the fix ──────────────────────────────────
+      // Master pressed SYSTEM and saw nothing. Two real reasons, both measured: the ship lives in the MOONS
+      // frame, which the system rung hides by design; and even unhidden it is 0.4 local units = 400 km =
+      // 2.67e-6 AU, against Earth's drawn radius of 0.00213 AU — 800× smaller than the planet beside it, so
+      // a fraction of a pixel. Hiding it was not the whole story; it was invisible either way.
+      // So on the system rung the ship MOVES FRAME: it flies its loop beside Earth, follows Earth along its
+      // orbit, and is drawn at a stated exaggeration so it can actually be seen. On the moons rung it returns
+      // to the local frame at true scale. Both facts are in the readout.
+      attachTo: function (rung) {
+        if (!model) return null;
+        var frames = root.__dfFrames;
+        var target = (rung === 'system') ? frames.system : frames.local;
+        if (model.parent !== target) target.add(model);
+        if (trail && trail.parent !== target) target.add(trail);
+        systemMode = (rung === 'system');
+        if (systemMode) {
+          // sized to a fraction of the drawn Earth so both read in one frame — the exaggeration is enormous
+          // and is therefore reported rather than implied
+          var eR = root.__fieldPlanets ? root.__fieldPlanets.body('earth').drawnRadiusAU : 0.002;
+          loopRadius = eR * 1.7;
+          status.systemExaggeration = Math.round(loopRadius / (0.4 * 1000 / 149597870.7));
+        } else {
+          loopRadius = status.drawnSpan * 2.2;
+          status.systemExaggeration = 1;
+        }
+        return rung;
+      },
+      systemMode: function () { return systemMode; },
       loopSeconds: function () { return loopSeconds; },
       // where the ship is on its circuit, 0..1 — so a test can check the path rather than guess at it
       loopPhase: function () {
