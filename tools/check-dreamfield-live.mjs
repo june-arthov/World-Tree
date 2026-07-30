@@ -204,6 +204,24 @@ if (mo.ok) {
   mo.rows.forEach(r=>console.log('  '+r.name.padEnd(10)+'drawn '+r.drawnUnits+' vs true '+r.trueUnits
     +' (1000 km)   '+(r.sizeExact?'exact':'MISMATCH')+'   sub-planet face off by '+r.faceOffsetDeg+'°'));
 }
+// ══ THE CHROME MUST NOT OVERLAP ITSELF ═════════════════════════════════════════════════════════
+// Master reported the buttons covering the readout, and it was measurable: the line spanned 984 px across
+// the bottom with the ladder sitting in the middle of it. The legacy field learned this lesson with a
+// layout charter and a checker; the rebuilt page gets the same bar.
+const chrome = await p.evaluate(()=>{
+  const ids=['wordmark','scale','ladder','focus','extras','time','credit'];
+  const els=ids.map(id=>({id,el:document.getElementById(id)})).filter(o=>o.el && getComputedStyle(o.el).display!=='none')
+    .map(o=>({id:o.id,r:o.el.getBoundingClientRect()})).filter(o=>o.r.width>4&&o.r.height>4);
+  const pairs=[];
+  for(let i=0;i<els.length;i++) for(let j=i+1;j<els.length;j++){
+    const a=els[i].r,b=els[j].r;
+    if(!(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top)) pairs.push(els[i].id+' ✕ '+els[j].id);
+  }
+  const off=els.filter(o=>o.r.left<-2||o.r.top<-2||o.r.right>innerWidth+2||o.r.bottom>innerHeight+2).map(o=>o.id);
+  return {overlaps:pairs, offscreen:off, count:els.length};
+});
+console.log('\nchrome: ' + chrome.count + ' elements · overlaps ' + chrome.overlaps.length
+  + (chrome.overlaps.length?' → '+chrome.overlaps.join(', '):'') + ' · offscreen ' + chrome.offscreen.length);
 console.log('errors:', errs.length?errs.slice(0,4):'none');
 // the measured galaxy must match the law it was sampled from, and the Sun its published numbers
 const m=r.measured||{};
@@ -220,6 +238,7 @@ const pass = r.core && r.sun && r.galaxy && errs.length===0
   && Math.abs(st.brightest.raDeg-101.287) < 0.02 && Math.abs(st.brightest.decDeg+16.716) < 0.02
   && audit.consistent && audit.worstDeparture < 0.001
   && mo.ok && mo.total === 22 && mo.worstKepler < 0.5
-  && mo.rows.every(r=>r.sizeExact && (!r.locked || r.faceOffsetDeg < 13));
+  && mo.rows.every(r=>r.sizeExact && (!r.locked || r.faceOffsetDeg < 13))
+  && chrome.overlaps.length === 0 && chrome.offscreen.length === 0;
 console.log(pass?'DREAMFIELD-OK':'DREAMFIELD-MISMATCH');
 await b.close();

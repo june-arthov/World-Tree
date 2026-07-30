@@ -193,7 +193,7 @@
         'varying vec2 vP;',
         'void main(){',
         '  float r = length(vP);',
-        '  if (r < 1.0 || r > 4.0) discard;',
+        '  if (r < 1.0 || r > 9.0) discard;',
         // the white-light K-corona falls steeply: I ∝ r^-2.5
         '  float fall = pow(r, -2.5);',
         // streamers: continuous, no branching, no floor() — three harmonics of the angle
@@ -201,9 +201,13 @@
         '  float streak = 0.70 + 0.30 * ((sin(a * 3.0) + sin(a * 5.0 + 1.7) + sin(a * 8.0 + 3.1)) / 3.0 * 0.5 + 0.5);',
         // faint. The corona is ~1e-6 of the photosphere in white light; this is the largest value that still
         // reads as a glow rather than as paint.
-        '  float alpha = clamp(fall * 0.42 * streak, 0.0, 0.5);',
-        '  alpha *= smoothstep(1.0, 1.25, r);',      // a soft join, no seam at the limb
-        '  gl_FragColor = vec4(uColour * alpha, alpha);',
+        // TWO components, because looking at the Sun really does give you two. The steep r^-2.5 K-corona,
+        // and a broad shallow HALO — light scattered in the optics and in the eye, which is why the Sun is
+        // never a bare disc against black. Master asked for a glow; this is the glow that is actually there.
+        '  float halo = pow(r, -1.15) * 0.30;',
+        '  float alpha = clamp(fall * 0.75 * streak + halo, 0.0, 0.85);',
+        '  alpha *= smoothstep(1.0, 1.18, r);',      // a soft join, no seam at the limb
+        '  gl_FragColor = vec4(uColour * alpha * 1.25, alpha);',
         '}'
       ].join('\n')
     });
@@ -232,7 +236,7 @@
     coronaMat = coronaMaterial(colour);
     // An ANNULUS authored in solar radii (1.02 → 4), then scaled up. Because it starts outside the
     // photosphere it can never be drawn across the disc, whatever the camera does.
-    corona = new T.Mesh(new T.RingGeometry(1.02, 4.0, 160, 1), coronaMat);
+    corona = new T.Mesh(new T.RingGeometry(1.02, 9.0, 200, 1), coronaMat);   // out to 9 radii: the halo is broad
     corona.name = 'corona';
     corona.renderOrder = 2;
     corona.scale.setScalar(rUnits);

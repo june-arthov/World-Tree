@@ -32,39 +32,53 @@
   #wordmark{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:16px;z-index:10;
     letter-spacing:.34em;font-size:11px;color:var(--ink);text-shadow:0 0 18px #000}
   #wordmark small{display:block;letter-spacing:.12em;font-size:9.5px;color:var(--dim);margin-top:4px}
-  #scale{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:16px;z-index:10;
-    color:var(--dim);font-size:10.5px;letter-spacing:.06em;text-shadow:0 0 14px #000}
+  /* THE READOUT GETS ITS OWN ROW. Master: "the button's position is covering the information text" — and it
+     was, measurably: the line spanned 984 px across the bottom while the ladder sat in the middle of it, so
+     the text ran underneath the buttons. Fixed the way the legacy field's layout charter did it: reserved
+     bands that never overlap. The readout is a full-width row ABOVE the ladder, the ladder owns the bottom,
+     and a check in tools/check-dreamfield-live.mjs fails if they ever touch again. */
+  #scale{position:fixed;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:16px;right:16px;z-index:10;
+    color:var(--dim);font-size:10.5px;letter-spacing:.06em;text-shadow:0 0 14px #000;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #scale b{color:var(--warm);font-weight:600}
-  #ladder{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;
+  #ladder{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;
     transform:translateX(-50%);z-index:10;display:flex;gap:6px}
   #ladder button{font:inherit;font-size:10px;letter-spacing:.14em;color:var(--dim);
     background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;
     padding:9px 13px;min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
   #ladder button.on{color:#04121a;background:var(--warm);border-color:var(--warm)}
   #ladder button:hover{color:var(--ink);border-color:#3d5665}
-  #focus{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom,0px));left:50%;
+  #focus{position:fixed;bottom:calc(98px + env(safe-area-inset-bottom,0px));left:50%;
     transform:translateX(-50%);z-index:10;display:none;gap:5px}
   #focus.on{display:flex}
   #focus button{font:inherit;font-size:9.5px;letter-spacing:.1em;color:var(--dim);
     background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:8px 10px;
     min-height:36px;cursor:pointer}
   #focus button.on{color:#04121a;background:#9fd7c4;border-color:#9fd7c4}
-  #time{position:fixed;top:calc(64px + env(safe-area-inset-top,0px));right:16px;z-index:10;
-    display:flex;flex-direction:column;gap:4px;align-items:flex-end}
-  #time button{font:inherit;font-size:9.5px;letter-spacing:.1em;color:var(--dim);
-    background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:7px 10px;
-    min-width:76px;min-height:34px;cursor:pointer;text-align:right}
+  /* The rate strip moved from the right edge to under the wordmark on the LEFT. On the right it sat on top
+     of the readout's full-width row — the same overlap master called out for the ladder, which I had then
+     recreated with a different control. The chrome check in tools/check-dreamfield-live.mjs now covers all
+     seven regions, so this class of mistake fails a gate instead of reaching master. */
+  #time{position:fixed;top:calc(74px + env(safe-area-inset-top,0px));left:16px;z-index:10;
+    display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;max-width:44vw}
+  #time button{font:inherit;font-size:9.5px;letter-spacing:.08em;color:var(--dim);
+    background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:6px 9px;
+    min-height:32px;cursor:pointer}
   #time button.on{color:#04121a;background:#cfe3ea;border-color:#cfe3ea}
   #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10}
   #extras button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);
     background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;padding:9px 12px;
     min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
   #extras button.on{color:#04121a;background:#e6dcff;border-color:#e6dcff}
-  #credit{position:fixed;bottom:2px;right:8px;z-index:10;color:#24333d;font-size:8px}
+  /* the attribution line gets the last row to itself: it is a LICENCE CONDITION (Solar System Scope,
+     CC BY 4.0) and must stay legible, so nothing is allowed to sit on it. The ladder was doing exactly
+     that — found by the chrome check, not by eye. */
+  #credit{position:fixed;bottom:2px;left:16px;right:16px;z-index:10;color:#2b3a44;font-size:8px;
+    text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
   #credit a{color:#2f4552;text-decoration:none}
   @media (max-width:560px){
     #wordmark{font-size:10px;left:10px}
-    #scale{left:10px;font-size:9.5px;max-width:62vw}
+    #scale{left:10px;right:10px;font-size:9.5px}
     #ladder button{padding:10px 11px}
   }
 </style>
@@ -111,7 +125,7 @@ window.__dfCore = CORE;
 // system and the moons fall outside the view. Measured exactly that before this existed.
 window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbit.dist; };
 // aim the orbit camera at an arbitrary point — used by anything that wants to be looked at
-window.__dfSetTarget = function(vec3, dist){ orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
+window.__dfSetTarget = function(vec3, dist){ following = null; orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
 
 // ── the ladder: which rung is the camera on ─────────────────────────────────────────────────────
 let rung = 'body';                                   // master asked for the Sun first, so we start on it
@@ -131,6 +145,7 @@ function rungDefaultDist(key){
   return 420;
 }
 function setRung(key){
+  if (key !== 'system') following = null;      // the follow only means something among the planets
   rung = key;
   orbit.dist = rungDefaultDist(key);
   // Each rung gets the vantage its subject actually reads from. Seen edge-on the galaxy is a lens-shaped
@@ -321,11 +336,17 @@ ren.domElement.addEventListener('pointerup', e => {
     if (key) { focusBody(key); break; }
   }
 });
+// FOLLOW, don't snapshot. Copying a planet's position ONCE is why "position the camera on Earth" looked
+// like it did nothing: the target was set correctly and then EARTH WALKED AWAY. It moves 0.0175 AU per
+// simulated day, so at one day per second it was 0.18 AU adrift within seconds — a 1.4° speck with the Sun
+// filling the frame. The camera now tracks whatever it follows, every frame.
+let following = null;
 function focusBody(key){
   const b = window.__fieldPlanets.body(key);
   const holder = window.__fieldPlanets.group.getObjectByName('planet-' + key);
   if (!holder) return;
   flyMode = false;
+  following = key;
   orbit.target.copy(holder.position);
   // never inside the planet: 3.2 radii is close enough to fill the frame and outside its own surface
   orbit.dist = Math.max(b.drawnRadiusAU * 3.2, b.drawnRadiusAU * 1.3);
@@ -340,6 +361,16 @@ window.__dfFocusBody = focusBody;
 let t0 = performance.now();
 function loop(){
   const now = performance.now(), dt = Math.min(0.05, (now - t0)/1000); t0 = now;
+  // keep the orbit target on the body being followed, since the body is in motion
+  if (following && !flyMode && window.__fieldPlanets) {
+    const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
+    if (h) orbit.target.copy(h.position);
+  }
+  // keep the orbit target ON the body being followed, since the body is in motion
+  if (following && !flyMode && window.__fieldPlanets) {
+    const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
+    if (h) orbit.target.copy(h.position);
+  }
   if (flyMode) {
     flyStep(dt);
   } else {
@@ -392,6 +423,19 @@ addEventListener('keydown', e => {
 setTimeout(applyRate, 2500);              // once the modules have booted
 setTimeout(applyRate, 6000);
 
+// ── ARRIVE AT EARTH ─────────────────────────────────────────────────────────────────────────────
+// Master: "Position the camera on Earth, not on the Sun again." The page opened on the SUN rung because the
+// Sun was the first body built and I never revisited that once the planets existed. Home is Earth.
+function startAtEarth(){
+  if (!window.__fieldPlanets) return false;
+  const h = window.__fieldPlanets.group.getObjectByName('planet-earth');
+  if (!h) return false;
+  setRung('system');
+  focusBody('earth');
+  return true;
+}
+(function tryStart(n){ if (startAtEarth() || n > 40) return; setTimeout(function(){ tryStart(n+1); }, 300); })(0);
+
 document.getElementById('btn-hole').onclick = function(){
   if (!window.__fieldBlackHole) return;
   const on = !window.__fieldBlackHole.visible();
@@ -412,11 +456,11 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ★ THE GALAXY: real structure — GRAVITY's R₀, Vallée's pitch angle, four arms plus the Orion spur -->
 <script src="/dreamfield/field-galaxy.js?v=3"></script>
 <!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
-<script src="/dreamfield/field-sun.js?v=11"></script>
+<script src="/dreamfield/field-sun.js?v=12"></script>
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
 <script src="/dreamfield/field-stars.js?v=2"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=7"></script>
+<script src="/dreamfield/field-planets.js?v=11"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
 <script src="/dreamfield/field-moons.js?v=5"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->

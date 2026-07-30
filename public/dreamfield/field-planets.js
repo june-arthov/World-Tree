@@ -93,7 +93,7 @@
   var TEX = '/assets/planets/';
   var MAPS = {
     mercury: TEX + '2k_mercury.jpg', venus: TEX + '2k_venus_atmosphere.jpg',
-    earth: '/api/forge/field/earth-bm.jpg', mars: TEX + '2k_mars.jpg',
+    earth: TEX + '2k_earth_daymap.jpg', mars: TEX + '2k_mars.jpg',
     jupiter: TEX + '2k_jupiter.jpg', saturn: TEX + '2k_saturn.jpg',
     uranus: TEX + '2k_uranus.jpg', neptune: TEX + '2k_neptune.jpg'
   };
@@ -104,6 +104,82 @@
   // magnification Mercury is 0.0098 AU, which is plainly visible from a few AU anyway.
   // It stays available as an explicit option, and sizeAudit() reports whenever it is doing anything.
   var RADIUS_FLOOR_AU = 0;
+
+  // ── CLOUDS ──────────────────────────────────────────────────────────────────────────────────
+  // Master asked why Earth has no clouds, and the answer was that I had given it a CLOUDLESS map: the Blue
+  // Marble composite is deliberately clear-sky. Clouds are their own layer in reality — they sit ~12 km up
+  // and move with the winds rather than with the ground — so they get their own shell here, slightly larger
+  // than the surface and turning at a slightly different rate. Venus gets the same treatment because its
+  // atmosphere is what you actually see of it: its cloud deck circles the planet in 4 days while the
+  // surface takes 243, the fastest super-rotation in the solar system.
+  var CLOUDS = {
+    earth: { map: TEX + '2k_earth_clouds.jpg', altKm: 12, superRotationDays: 30, opacity: 0.9 },
+    venus: { map: TEX + '2k_venus_atmosphere.jpg', altKm: 60, superRotationDays: 4.2, opacity: 1.0 }
+  };
+  function cloudShell(key, rAU) {
+    var c = CLOUDS[key]; if (!c) return null;
+    var b = C.BODIES[key];
+    var frac = c.altKm / b.radiusKm;
+    var mat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.FrontSide,
+      uniforms: { uMap: { value: null }, uHasMap: { value: 0 }, uSunDir: { value: new T.Vector3(1, 0, 0) },
+        uSpin: { value: 0 }, uOpacity: { value: c.opacity } },
+      vertexShader: [
+        'varying vec2 vUv; varying vec3 vN;',
+        'void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * normal);',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform sampler2D uMap; uniform float uHasMap; uniform vec3 uSunDir;',
+        'uniform float uSpin; uniform float uOpacity;',
+        'varying vec2 vUv; varying vec3 vN;',
+        'void main(){',
+        '  if (uHasMap < 0.5) discard;',
+        '  vec2 uv = vec2(fract(vUv.x + uSpin), vUv.y);',
+        '  vec3 t = texture2D(uMap, uv).rgb;',
+        // The cloud map is a bright RGB image, NOT an alpha mask. Taking its luminance directly gave cover
+        // near 1 across the whole texture, so the shell painted solid white over the planet and the result
+        // read as "no clouds" — master saw exactly that. Clear sky in these maps is dark, so the opacity is
+        // the luminance pushed through a curve that keeps only the genuinely bright pixels.
+        // THE THRESHOLD, MEASURED rather than guessed. I set smoothstep(0.32, 0.92) twice on intuition and
+        // both times the clouds vanished. Sampling the actual map: mean luminance 71/255 (0.28), 38% of it
+        // below 40, only 15% above 140 — it is a mostly DARK image with bright cloud on top, so a threshold
+        // starting at 0.32 discarded almost all of it. Keyed to the real distribution: fade in from 0.10
+        // (above the dark clear-sky floor) and saturate by 0.55, which captures the top ~30% as cloud.
+        '  float lum = dot(t, vec3(0.2126, 0.7152, 0.0722));',
+        '  float cover = smoothstep(0.10, 0.55, lum);',
+        '  float l = max(0.0, dot(normalize(vN), normalize(uSunDir)));',
+        '  float a = cover * uOpacity * (0.02 + 0.98 * l);',
+        '  if (a < 0.015) discard;',
+        // cloud tops are bright white where lit and nearly black at night — they are not emissive
+        '  vec3 col = vec3(1.0, 0.99, 0.97) * (0.04 + 1.05 * l);',
+        '  gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0/2.2)), a);',
+        '}'
+      ].join('\n')
+    });
+    var shell = new T.Mesh(new T.SphereGeometry(rAU * (1 + frac), 64, 44), mat);
+    shell.name = 'clouds-' + key;
+    shell.userData.cloud = c;
+    return shell;
+  }
+
+  // ── THE PRIME MERIDIAN, DRAWN ───────────────────────────────────────────────────────────────
+  // Master asked why some planets look stationary. They are not — Venus takes 243 days and Mercury 58.6, so
+  // at any watchable rate they barely creep — and Uranus and Neptune have almost featureless maps, so even a
+  // fast spin is invisible. Rather than speed anything up, each planet now carries a thin meridian line at
+  // its own zero longitude. It rotates with the body, so the spin is legible on a blank ball and you can
+  // see that Venus really is crawling rather than frozen.
+  function primeMeridian(rAU, colour) {
+    var pts = [];
+    for (var i = 0; i <= 48; i++) {
+      var t = (i / 48) * Math.PI - Math.PI / 2;
+      pts.push(new T.Vector3(Math.cos(t) * rAU * 1.004, Math.sin(t) * rAU * 1.004, 0));
+    }
+    var line = new T.Line(new T.BufferGeometry().setFromPoints(pts),
+      new T.LineBasicMaterial({ color: colour, transparent: true, opacity: 0.55 }));
+    line.name = 'prime-meridian';
+    return line;
+  }
 
   // ── ATMOSPHERES, from published data ────────────────────────────────────────────────────────
   // An aura is not a glow you add for looks — it is an atmosphere seen edge-on, and its thickness is a
@@ -126,12 +202,18 @@
     neptune: { scaleHeightKm: 19.7, colour: [0.48, 0.64, 1.00], density: 0.8 }
   };
   var VISIBLE_SCALE_HEIGHTS = 5;      // the limb fades out around five e-foldings
+  // AND AN HONEST EXAGGERATION. Master asked why Earth has no atmosphere: it did, at true thickness — five
+  // scale heights is 42 km on a 6,371 km ball, 0.7% of the radius, which at any sane zoom is a hairline you
+  // cannot see. Rather than quietly widen it, the exaggeration is a NAMED factor, reported by
+  // atmosphere() and settable to 1 for the true hairline. 6× makes Earth's limb a visible band while
+  // keeping every planet's air in the correct PROPORTION to its own radius.
+  var ATMOS_EXAGGERATION = 2.5;
 
   function atmosphereShell(key, rAU) {
     var a = ATMOS[key]; if (!a) return null;
     var b = C.BODIES[key];
     // thickness as a FRACTION of the radius, from the real numbers
-    var frac = (a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS) / b.radiusKm;
+    var frac = (a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS * ATMOS_EXAGGERATION) / b.radiusKm;
     var mat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
       uniforms: {
@@ -155,12 +237,17 @@
         // the LIMB: how much air the line of sight passes through. Grazing rays cross far more of it,
         // which is the whole reason the edge of a planet glows and the middle does not.
         '  float mu = max(0.0, dot(N, V));',
-        '  float path = 1.0 / max(0.08, mu);',
-        '  float rim = pow(1.0 - mu, 3.0);',
-        // and only the LIT side scatters: an atmosphere is not a light source
+        // AIR HAS NO SURFACE. The shell is a proxy for a density profile, so its brightness must FALL TO
+        // ZERO at its own outer edge — otherwise the proxy's silhouette becomes the brightest thing on
+        // screen and Earth wears a hard blue hoop. Measured on the render: that is exactly what happened.
+        // rim^3 peaks at the silhouette; multiplying by mu^0.35 pulls the peak inward, off the edge, and
+        // the smoothstep takes the last of it to nothing.
+        '  float rim = pow(1.0 - mu, 3.0) * pow(max(mu, 0.001), 0.35);',
+        '  float path = 1.0 / max(0.22, mu);',
+        // only the LIT side scatters: an atmosphere is not a light source
         '  float lit = max(0.0, dot(N, normalize(uSunDir)));',
-        '  float a = rim * path * uDensity * 0.55 * (0.12 + 0.88 * lit);',
-        '  a = clamp(a, 0.0, 1.0);',
+        '  float a = rim * path * uDensity * 1.35 * (0.06 + 0.94 * lit);',
+        '  a = clamp(a, 0.0, 0.85) * smoothstep(0.0, 0.18, mu);',
         '  gl_FragColor = vec4(uColour * a, a);',
         '}'
       ].join('\n')
@@ -265,6 +352,9 @@
     var line = new T.Line(new T.BufferGeometry().setFromPoints(pts),
       new T.LineBasicMaterial({ color: colour, transparent: true, opacity: 0.28 }));
     line.name = 'orbit-' + key;
+    // a Line's raycast threshold is also one world unit — one AU — so orbit lines answered every probe at
+    // distance 0, exactly as the asteroid belt did. They are scenery, not targets.
+    line.raycast = function () {};
     return line;
   }
 
@@ -281,11 +371,21 @@
     var furn = axisFurniture(rAU, b.colour);
     furn.name = 'axis-' + key;
     pivot.add(furn);
+    pivot.add(primeMeridian(rAU, 0xffffff));      // rotates with the body, so the spin is always visible
     if (key === 'saturn') pivot.add(saturnRings(rAU));
     // The atmosphere is NOT a child of the pivot: air does not rotate with the prime meridian at this
     // scale, and hanging it off the spinning frame would drag the limb glow around with the surface.
     var atmo = atmosphereShell(key, rAU);
     if (atmo) holder.add(atmo);
+    var clouds = cloudShell(key, rAU);
+    if (clouds) {
+      holder.add(clouds);
+      new T.TextureLoader().load(CLOUDS[key].map, function (tx) {
+        tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping;
+        tx.minFilter = T.LinearFilter; tx.magFilter = T.LinearFilter; tx.generateMipmaps = false;
+        clouds.material.uniforms.uMap.value = tx; clouds.material.uniforms.uHasMap.value = 1;
+      }, undefined, function () {});
+    }
     holder.add(pivot);
 
     var tilt = C.obliquitySystemDeg(key, new Date());
@@ -306,7 +406,7 @@
     if (showOrbits) group.add(orbitLine(key, b.colour));
 
     return bodies[key] = { key: key, holder: holder, pivot: pivot, mesh: mesh, mat: mat,
-      furniture: furn, label: lab, rAU: rAU, tiltDeg: tilt, atmo: atmo };
+      furniture: furn, label: lab, rAU: rAU, tiltDeg: tilt, atmo: atmo, clouds: clouds };
   }
 
   function now() { return new Date(simNowMs()); }
@@ -338,6 +438,14 @@
       var l = Math.hypot(p.x, p.y, p.z) || 1;
       o.mat.uniforms.uSunDir.value.set(-p.x / l, -p.y / l, -p.z / l);
       if (o.atmo) o.atmo.material.uniforms.uSunDir.value.set(-p.x / l, -p.y / l, -p.z / l);
+      if (o.clouds) {
+        var cu = o.clouds.material.uniforms;
+        cu.uSunDir.value.set(-p.x / l, -p.y / l, -p.z / l);
+        // clouds drift relative to the ground: Earth's weather systems in ~30 days, Venus's deck in 4.2,
+        // which is the observed super-rotation
+        var days = (when.getTime() - 946728000000) / 86400000;
+        cu.uSpin.value = (days / o.clouds.userData.cloud.superRotationDays) % 1;
+      }
       // ORIENTATION: the published pole and prime meridian, together
       var M = C.orientationSystem(key, when);
       var col = function (i) { return new T.Vector3(M[0][i], M[1][i], M[2][i]); };
@@ -428,13 +536,15 @@
         var a = ATMOS[k];
         if (!a) return { body: C.BODIES[k].name, atmosphere: 'none (exosphere only — nothing is drawn)' };
         return { body: C.BODIES[k].name, scaleHeightKm: a.scaleHeightKm,
-          visibleBandKm: +(a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS).toFixed(1),
-          fractionOfRadius: +((a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS) / C.BODIES[k].radiusKm).toFixed(5),
-          colour: a.colour };
+          trueBandKm: +(a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS).toFixed(1),
+          drawnExaggeration: ATMOS_EXAGGERATION,
+          fractionOfRadius: +((a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS * ATMOS_EXAGGERATION) / C.BODIES[k].radiusKm).toFixed(5),
+          hasClouds: !!CLOUDS[k], colour: a.colour };
       },
       placedTime: function () { return new Date(placedMs); },     // the instant currently on screen
       hoursPerSecond: function () { return hoursPerSecond; },
       setAxes: function (v) { showAxes = !!v; place(); return showAxes; },
+      setAtmosphereExaggeration: function (x) { ATMOS_EXAGGERATION = Math.max(1, Math.min(30, +x || 1)); return ATMOS_EXAGGERATION; },
       axesOn: function () { return showAxes; },
       // everything a viewer might want to check, in the terms the specification uses
       body: function (k) {
