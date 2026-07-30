@@ -268,7 +268,9 @@
   var flying = false, flyStart = 0, loopSeconds = 12, loopRadius = 1;
   var plumes = [], trail = null, trailPos = null, trailHead = 0, trailFilled = 0, systemMode = false;
   var doorHinge = null, doorU = 0, doorTarget = 0, doorMoving = false, camMode = 'off';
+  var piloting = false, vel = null, angVel = null, throttleManual = 0, keys = {};
   var TRAIL_N = 240;
+  var SHIP_LENGTH_M = 24;        // the craft's real length, in metres — stated, and settable
   var status = { loaded: false, loading: false, error: null, shipParts: 0, sceneryHidden: 0,
     triangles: 0, sizeMB: 17.8, fitFactor: 0, ignoredExtensions: [] };
 
@@ -338,13 +340,22 @@
         box.getSize(size); box.getCenter(ctr);
         var measured = Math.max(size.x, size.y, size.z);
 
-        // the moons rung is 1 unit = 1000 km, so a 40 m craft is 4e-5 units — invisible. Drawn at a stated
-        // size instead, exactly as XELA is, with the exaggeration reported rather than hidden.
-        var target = 0.4;
+        // ── A REAL SIZE ─────────────────────────────────────────────────────────────────────────
+        // Master: the ship is too big and wants a proportional scale. Measured, and master is right: it was
+        // drawn at 0.4 local units, and this rung is 1 unit = 1000 km — so the jelbean was 400 KM ACROSS,
+        // larger than 11% of the Moon's diameter. Beside Earth or the Moon nothing about it could look
+        // proportional at that size.
+        // It has a SEAT and a DOOR, so it is a crewed craft, and 24 m is a reasonable length for one — a
+        // little longer than a Soyuz stack is wide, a little shorter than the ISS's Zvezda module. At TRUE
+        // scale that is 2.4e-5 units, invisible from a distance and correct up close, which is exactly where
+        // the CHASE and SEAT cameras sit. The number is stated rather than implied and can be set.
+        var target = SHIP_LENGTH_M / 1e6;             // metres → 1000-km units
         var k = fitFactor(measured, target);
         status.fitFactor = +k.toFixed(6);
         status.measuredMetres = +measured.toFixed(3);
-        status.drawnSpan = +(measured * k).toFixed(4);      // the ship's size AFTER scaling, ship-only
+        status.drawnSpan = measured * k;                    // the ship's size AFTER scaling, ship-only
+        status.lengthMetres = SHIP_LENGTH_M;
+        status.trueScale = true;
 
         var holder = new T.Group();
         holder.name = 'jelbean-ship';
@@ -447,11 +458,76 @@
     if (!T || !root.__dfFrames) { if (tries++ < 400) setTimeout(boot, 150); return; }
     built = true;
 
+    // THE TRAIL, shared by the autopilot and the pilot: where the ship REALLY went, as a ring buffer.
+    function recordTrail(intensity) {
+      if (!trail || !trailPos || !model) return;
+      var wp = model.position;
+      trailPos[trailHead * 3] = wp.x; trailPos[trailHead * 3 + 1] = wp.y; trailPos[trailHead * 3 + 2] = wp.z;
+      trailHead = (trailHead + 1) % TRAIL_N;
+      trailFilled = Math.min(TRAIL_N, trailFilled + 1);
+      var ca = trail.geometry.attributes.color;
+      for (var ti = 0; ti < TRAIL_N; ti++) {
+        var age = ((trailHead - 1 - ti) + TRAIL_N * 2) % TRAIL_N;
+        var f = 1 - age / Math.max(1, trailFilled);
+        f = Math.max(0, f) * (0.35 + 0.65 * intensity);
+        ca.setXYZ(ti, f * 1.0, f * 0.72, f * 0.32);
+      }
+      ca.needsUpdate = true;
+      trail.geometry.attributes.position.needsUpdate = true;
+      trail.geometry.setDrawRange(0, trailFilled);
+    }
+
+    vel = new T.Vector3(); angVel = new T.Vector3();
+    // the controls only listen while piloting, so they never steal keys from the page's own WASD
+    root.addEventListener('keydown', function (e) {
+      if (!piloting) return;
+      keys[e.key.toLowerCase()] = true;
+      if (['w','a','s','d','q','e','r','f',' ','shift'].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();
+    });
+    root.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
+
     // the flight tick: position from the path, attitude from its tangent
     var prevTick = root.__dfTick;
     var _fwd = null, _up = null, _side = null, _m4 = null;
     root.__dfTick = function (dt, nowMs) {
       if (prevTick) prevTick(dt, nowMs);
+      // ── PILOTED FLIGHT ────────────────────────────────────────────────────────────────────
+      if (piloting && model && model.visible) {
+        var span2 = status.drawnSpan || 2.4e-5;
+        // rates scaled to the ship's own length, so a 24 m craft and a 240 m one both handle sensibly
+        var thrust = span2 * (keys['shift'] ? 5.2 : 1.6);      // per second per second
+        var turn = keys['shift'] ? 1.5 : 0.9;                  // radians per second per second
+        var q = model.quaternion;
+        var fwd2 = new T.Vector3(0, 0, 1).applyQuaternion(q);
+        throttleManual = 0;
+        if (keys['w']) { vel.addScaledVector(fwd2, thrust * dt); throttleManual = keys['shift'] ? 1 : 0.7; }
+        if (keys['s']) { vel.addScaledVector(fwd2, -thrust * 0.7 * dt); throttleManual = 0.45; }
+        if (keys[' ']) { vel.multiplyScalar(Math.max(0, 1 - dt * 2.2)); throttleManual = 0.85; }  // all-stop
+        // attitude: yaw, pitch and roll as angular ACCELERATIONS in the ship's own axes
+        if (keys['a']) angVel.y += turn * dt;
+        if (keys['d']) angVel.y -= turn * dt;
+        if (keys['r']) angVel.x += turn * dt;
+        if (keys['f']) angVel.x -= turn * dt;
+        if (keys['q']) angVel.z += turn * dt;
+        if (keys['e']) angVel.z -= turn * dt;
+        // reaction wheels trim the rotation; NOTHING damps the velocity, because a vacuum has no drag
+        angVel.multiplyScalar(Math.max(0, 1 - dt * 1.7));
+        var dq = new T.Quaternion().setFromEuler(new T.Euler(angVel.x * dt, angVel.y * dt, angVel.z * dt, 'XYZ'));
+        model.quaternion.multiply(dq);
+        model.position.addScaledVector(vel, dt);
+        // the plumes answer the throttle the pilot is actually holding
+        for (var qi = 0; qi < plumes.length; qi++) {
+          plumes[qi].material.uniforms.uThrottle.value = Math.max(0.12, throttleManual);
+          plumes[qi].material.uniforms.uTime.value = nowMs / 1000;
+          plumes[qi].scale.set(1, 0.3 + throttleManual * 1.7, 1);
+        }
+        recordTrail(Math.max(0.25, throttleManual));
+        root.__dfRungNote = 'PILOTING the jelbean · <b>' + (vel.length() * 1e6).toFixed(1) + ' m/s</b> · '
+          + SHIP_LENGTH_M + ' m craft at true scale · <b>W</b> thrust <b>S</b> retro <b>A/D</b> yaw '
+          + '<b>R/F</b> pitch <b>Q/E</b> roll <b>shift</b> boost <b>space</b> all-stop'
+          + ' · vacuum has no drag, so you coast until you thrust back';
+        return;
+      }
       if (!flying || !model || !model.visible) return;
       if (!_fwd) { _fwd = new T.Vector3(); _up = new T.Vector3(); _side = new T.Vector3(); _m4 = new T.Matrix4(); }
       var t = ((Date.now() - flyStart) / 1000 / loopSeconds) % 1;
@@ -499,24 +575,7 @@
         plumes[pi].material.uniforms.uTime.value = nowMs / 1000;
         plumes[pi].scale.set(1, 0.35 + th * 1.5, 1);
       }
-      // THE TRAIL: record where the ship really is, as a ring buffer
-      if (trail && trailPos) {
-        var wp = model.position;
-        trailPos[trailHead * 3] = wp.x; trailPos[trailHead * 3 + 1] = wp.y; trailPos[trailHead * 3 + 2] = wp.z;
-        trailHead = (trailHead + 1) % TRAIL_N;
-        trailFilled = Math.min(TRAIL_N, trailFilled + 1);
-        var ca = trail.geometry.attributes.color;
-        for (var ti = 0; ti < TRAIL_N; ti++) {
-          // age measured backwards from the head, so the newest point is brightest
-          var age = ((trailHead - 1 - ti) + TRAIL_N * 2) % TRAIL_N;
-          var f = 1 - age / Math.max(1, trailFilled);
-          f = Math.max(0, f) * (0.35 + 0.65 * th);
-          ca.setXYZ(ti, f * 1.0, f * 0.72, f * 0.32);
-        }
-        ca.needsUpdate = true;
-        trail.geometry.attributes.position.needsUpdate = true;
-        trail.geometry.setDrawRange(0, trailFilled);
-      }
+      recordTrail(th);
       root.__dfRungNote = 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
         + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0)
         + '° · throttle ' + (th * 100).toFixed(0) + '% (from the climb rate) · ' + plumes.length + ' thrusters'
@@ -592,9 +651,18 @@
       view: function (mode) {
         var self = this;
         camMode = (mode === 'seat' || mode === 'chase') ? mode : 'off';
-        if (camMode === 'off') { root.__dfCamDriver = null; return camMode; }
+        if (camMode === 'off') {
+          root.__dfCamDriver = null;
+          self.pilot(false);
+          // hand the near/far planes back to the rung that owns them
+          if (root.__dfRestoreClip) root.__dfRestoreClip();
+          return camMode;
+        }
         // opening the door for the seat view is the honest thing: you cannot sit in a sealed craft
         if (camMode === 'seat') self.openDoor(true);
+        // CHASE HANDS OVER THE STICK, because master asked for it and because a chase camera with no controls
+        // is just a camera. SEAT flies it too — same ship, different eye.
+        self.pilot(true);
         root.__dfCamDriver = function () {
           if (!model || !model.visible) return false;
           var span = status.drawnSpan || 0.4;
@@ -625,6 +693,14 @@
             : model.position.clone();
           var camUp = new T.Vector3(0, 1, 0).applyQuaternion(model.quaternion);
           var cam = root.__dfCam;
+          // A 24 m CRAFT NEEDS A NEAR PLANE TO MATCH. The moons rung sets near = 0.2 units = 200 KM, so at
+          // true scale the entire ship sits inside it and vanishes. Clipping is a property of what you are
+          // looking at, not of the rung alone, so the driver sets it and hands it back on release.
+          var wantNear = Math.max(1e-7, span * 0.02);
+          if (Math.abs(cam.near - wantNear) > wantNear * 0.1) {
+            cam.near = wantNear;
+            cam.updateProjectionMatrix();
+          }
           cam.position.copy(eye);
           cam.up.copy(camUp);
           cam.lookAt(look);
@@ -633,6 +709,41 @@
         return camMode;
       },
       viewMode: function () { return camMode; },
+
+      // ── PILOT IT ──────────────────────────────────────────────────────────────────────────────
+      // Master: "I want to operate the jelbean ship if I click CHASE." So CHASE hands over the controls.
+      // NEWTONIAN, because this is a vacuum: thrust changes velocity and nothing slows you down again, so you
+      // coast until you thrust the other way. That is not a difficulty setting, it is what space is — and it
+      // is why the brake is a retro-thrust rather than a friction term. A small damping remains on the
+      // ROTATION only, standing in for the reaction wheels a real craft trims its attitude with.
+      //   W / S   thrust forward / retro-brake        A / D   yaw
+      //   R / F   pitch up / down                     Q / E   roll
+      //   shift   boost                               space   all-stop (kill the velocity)
+      pilot: function (on) {
+        piloting = (on !== false);
+        if (piloting) {
+          flying = false;                            // the autopilot lets go of the stick
+          vel.set(0, 0, 0); angVel.set(0, 0, 0);
+        }
+        return piloting;
+      },
+      isPiloting: function () { return piloting; },
+      shipState: function () {
+        return { speedMetresPerSec: +(vel.length() * 1e6).toFixed(2),
+          lengthMetres: SHIP_LENGTH_M, piloting: piloting,
+          throttle: +throttleManual.toFixed(2) };
+      },
+      setLengthMetres: function (m) {
+        SHIP_LENGTH_M = Math.max(1, Math.min(5000, +m || 24));
+        if (model && status.measuredMetres) {
+          var k2 = fitFactor(status.measuredMetres, SHIP_LENGTH_M / 1e6);
+          model.scale.setScalar(k2);
+          status.fitFactor = k2;
+          status.drawnSpan = status.measuredMetres * k2;
+          status.lengthMetres = SHIP_LENGTH_M;
+        }
+        return SHIP_LENGTH_M;
+      },
 
       // ── FLY THE LOOP ──────────────────────────────────────────────────────────────────────────
       // The ship is driven along the parametrised path with its attitude built from the tangent, so the nose
@@ -716,7 +827,8 @@
         return '🫘 jelbean ship · ' + status.shipParts + ' named parts, ' + status.triangles.toLocaleString()
           + ' triangles · ' + status.sceneryHidden + ' scenery nodes set aside (the file carries its own Earth, '
           + 'Moon and starmap; the dreamfield\'s are Horizons-verified, so those are hidden not used) · '
-          + 'measured ' + status.measuredMetres + ' m, drawn at ×' + status.fitFactor
+          + 'measured ' + status.measuredMetres + ' m in the file, flown as a ' + SHIP_LENGTH_M
+          + ' m craft at TRUE scale (' + (SHIP_LENGTH_M / 1e6).toExponential(1) + ' units on this rung)'
           + (status.ignoredExtensions.length ? ' · r128 ignores ' + status.ignoredExtensions.length
               + ' material extensions (' + status.ignoredExtensions.map(function (e) {
                   return e.replace('KHR_materials_', ''); }).join(', ') + ')' : '');

@@ -130,6 +130,8 @@ window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbi
 // aim the orbit camera at an arbitrary point — used by anything that wants to be looked at
 // let a module aim the orbit camera's ANGLES — used by field-visitor to swing the view around to the
 // visitor's own longitude without disturbing the follow or the planet's true rotation
+// a module that changes the near/far planes for its own subject must be able to hand them back
+window.__dfRestoreClip = function(){ setRung(rung); };
 window.__dfSetView = function(yaw, pitch){
   if (isFinite(yaw)) orbit.yaw = yaw;
   if (isFinite(pitch)) orbit.pitch = Math.max(-1.45, Math.min(1.45, pitch));
@@ -286,7 +288,14 @@ function readout(){
   const mode = flyMode ? ' · <b>FLYING</b>' + flySpeedNote + ' · WASD+QE · shift fast · F to orbit'
     : (rung === 'system' ? ' · click a planet · WASD to fly' : ' · WASD to fly');
   const sel = window.__dfSelected ? ' · [' + window.__dfSelected + ']' : '';
-  scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + mode + sel + extra;
+  // WHEN A MODULE OWNS THE CAMERA, THE RIG'S NUMBERS ARE FICTION. The orbit distance reads 0 km because the
+  // rig is not where the camera is, and "WASD to fly" is a lie because those keys now fly the SHIP. Say what
+  // is actually true instead: the module's own note is the whole readout.
+  if (window.__dfCamDriver) {
+    scaleEl.innerHTML = CORE.FRAMES[rung].label + sel + extra;
+  } else {
+    scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + mode + sel + extra;
+  }
 }
 
 // ── WASD FREE FLIGHT ────────────────────────────────────────────────────────────────────────────
@@ -304,6 +313,9 @@ addEventListener('keydown', e => {
   // WASD MOVES YOU, with no toggle to find first. Master asked for "free camera movement using WASD" and
   // I had put it behind an F key that nobody was told about; pressing a movement key now enters free flight
   // by itself, seeded from wherever the orbit camera was looking.
+  // while a module drives the camera, WASD belongs to IT — the jelbean takes the stick in CHASE, and the
+  // page must not also fly its own camera with the same keys
+  if (window.__dfCamDriver) return;
   if (!flyMode && ['w','a','s','d','q','e'].indexOf(k) >= 0) {
     flyMode = true;
     flyLook.yaw = orbit.yaw + Math.PI; flyLook.pitch = -orbit.pitch; flyPos.copy(cam.position);
@@ -553,7 +565,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/dreamfield/field-jelbean.js?v=11"></script>
+<script src="/dreamfield/field-jelbean.js?v=12"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->
