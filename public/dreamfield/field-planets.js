@@ -89,6 +89,27 @@
   // real sky at the real moment.
   var anchorSimMs = Date.now(), anchorRealMs = Date.now();
   function simNowMs() { return anchorSimMs + (Date.now() - anchorRealMs) * hoursPerSecond * 3600; }
+
+  // ── SPIN SLOWDOWN ───────────────────────────────────────────────────────────────────────────
+  // Master: "the rotation is too fast." Measured at the default 1 day per second, one full turn took
+  // Jupiter 414 ms and Earth 997 ms — Jupiter was spinning 2.4 times a SECOND, which reads as a top, not
+  // a planet. The cause is a genuine conflict between two things master has asked for: orbits need a fast
+  // clock to be visible at all, and rotation needs a slow one to be watchable. No single rate satisfies
+  // both, so the SPIN gets its own divisor while POSITIONS stay on the true clock.
+  // What is preserved: the RATIOS, which are the physically meaningful part. Jupiter's day really is 2.4×
+  // shorter than Earth's, Venus really is 243 days, and those relationships stay exact — only the common
+  // scale is slowed. The readout states the divisor and setSpinSlowdown(1) restores true rate.
+  // RESOLVED BY MASTER'S NEXT INSTRUCTION: "follow the rotation based on the time. we use Bali time."
+  // I had answered "the rotation is too fast" with a ÷12 divisor on the spin clock. It slowed the spin, but
+  // at the cost of the thing that matters: with a divisor the prime meridian no longer corresponds to the
+  // actual moment, so the WRONG FACE of Earth points at the Sun. Following the clock answers both complaints
+  // at once, because at real time Earth turns 15° per hour — correct, and not fast at all. The divisor is
+  // therefore 1 by default (true rate) and survives only as an explicit override.
+  var spinSlowdown = 1;
+  function spinTimeMs() {
+    return spinSlowdown === 1 ? simNowMs()
+      : anchorSimMs + (Date.now() - anchorRealMs) * (hoursPerSecond / spinSlowdown) * 3600;
+  }
   var showAxes = true, showOrbits = true;
   var TEX = '/assets/planets/';
   var MAPS = {
@@ -446,8 +467,9 @@
         var days = (when.getTime() - 946728000000) / 86400000;
         cu.uSpin.value = (days / o.clouds.userData.cloud.superRotationDays) % 1;
       }
-      // ORIENTATION: the published pole and prime meridian, together
-      var M = C.orientationSystem(key, when);
+      // ORIENTATION: the published pole and prime meridian, together — evaluated on the SPIN clock so the
+      // rotation is watchable while the position above stays on the true one
+      var M = C.orientationSystem(key, new Date(spinTimeMs()));
       var col = function (i) { return new T.Vector3(M[0][i], M[1][i], M[2][i]); };
       var xb = col(0), yb = col(2);                       // body x = prime meridian, body z = north pole
       var zb = new T.Vector3().crossVectors(xb, yb);
@@ -481,8 +503,13 @@
       // honest consequence of a 243-day day, not a bug.
       place();
       var d = now();
-      if (root.__dfRung === 'system' || root.__dfRung === undefined) root.__dfRungNote = '8 planets · axes from the IAU pole · ×' + magnify + ' size (positions true) · '
-        + d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC · ' + hoursPerSecond + ' h/s';
+      if (root.__dfRung === 'system' || root.__dfRung === undefined) root.__dfRungNote = '8 planets · ×' + magnify + ' size (positions true) · '
+        // BALI TIME (UTC+8, Asia/Makassar) is the clock master keeps, so it leads. The rotation is derived
+        // from this same instant, which is the whole point: at 15° per hour the face of the Earth on screen
+        // is the face really turned sunward right now.
+        + new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ') + ' BALI'
+        + ' · ' + (Math.abs(hoursPerSecond - 1 / 3600) < 1e-9 ? 'REAL TIME' : hoursPerSecond + ' h/s')
+        + (spinSlowdown > 1 ? ' · spin ÷' + spinSlowdown : ' · rotation follows the clock');
     };
 
     root.__fieldPlanets = {
@@ -522,6 +549,17 @@
           consistent: worst < 0.001,
           note: worst < 0.001 ? 'every drawn size is the published radius scaled by the same factor'
                               : 'a floor is inflating the smallest bodies — sizes are NOT proportional' };
+      },
+      setSpinSlowdown: function (n) {
+        spinSlowdown = Math.max(1, Math.min(500, +n || 1));
+        place();
+        return spinSlowdown;
+      },
+      spinSlowdown: function () { return spinSlowdown; },
+      // one full turn on screen, in real seconds — the number a viewer actually experiences
+      screenTurnSecondsFor: function (k) {
+        var h = C.rotationPeriodHours(k);
+        return hoursPerSecond > 0 ? +(h / (hoursPerSecond / spinSlowdown)).toFixed(2) : Infinity;
       },
       setHoursPerSecond: function (h) {
         // re-anchor first, or changing the warp would retroactively rewrite where the planets have been

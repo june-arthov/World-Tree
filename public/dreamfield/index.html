@@ -394,15 +394,20 @@ addEventListener('resize', () => {
 // The scene was accurate and lifeless, and the reason was the rate: at 1 hour per second Earth moves 2.5°
 // in a minute and the belt looks painted on. Nothing here changes the physics — only how fast the same
 // equations are evaluated — and each setting says what it means in real time.
+// REAL TIME leads, because master asked for the rotation to follow the clock: at 1 second per second Earth
+// turns 15° an hour, which is both correct for the moment and calm to look at. The faster rates remain for
+// watching orbits, and the readout always says which one is running — a rate is a claim about time and has
+// to be visible.
 const RATES = [
+  { label: 'REAL',   hps: 1/3600, note: 'the actual moment · Earth turns 15° an hour' },
   { label: 'PAUSE',  hps: 0,      note: 'frozen' },
+  { label: '1 min/s',hps: 1/60,   note: 'a minute a second · Earth turns in 24 min' },
   { label: '1 h/s',  hps: 1,      note: 'Earth turns in 24 s' },
   { label: '6 h/s',  hps: 6,      note: 'Earth turns in 4 s' },
   { label: '1 d/s',  hps: 24,     note: 'Mercury orbits in 88 s' },
-  { label: '1 wk/s', hps: 168,    note: 'Earth orbits in 52 s' },
-  { label: '1 mo/s', hps: 730,    note: 'Jupiter orbits in 2.4 min' }
+  { label: '1 wk/s', hps: 168,    note: 'Earth orbits in 52 s' }
 ];
-let rateIndex = 3;                        // 1 day per second: orbits you can actually watch
+let rateIndex = 0;                        // real time: the rotation matches the clock
 function applyRate(){
   const r = RATES[rateIndex];
   try { if (window.__fieldPlanets) window.__fieldPlanets.setHoursPerSecond(r.hps); } catch(e){}
@@ -460,7 +465,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
 <script src="/dreamfield/field-stars.js?v=2"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=11"></script>
+<script src="/dreamfield/field-planets.js?v=13"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
 <script src="/dreamfield/field-moons.js?v=5"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->

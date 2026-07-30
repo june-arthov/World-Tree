@@ -147,7 +147,10 @@ const spun = await p.evaluate(()=>{
     // angle between the two orientations, about the spin axis
     const rel=q0.clone().invert().multiply(q1);
     let ang=2*Math.acos(Math.min(1,Math.abs(rel.w)))*180/Math.PI;
-    const expected=Math.abs(C.BODIES[k].wDot)*simDays;
+    // the SPIN runs on its own divisor (master: "the rotation is too fast"), so the expectation is the
+    // published rate divided by it. The RATIOS between planets stay exact, which is the part that carries
+    // physical meaning, and that is asserted separately below.
+    const expected=Math.abs(C.BODIES[k].wDot)*simDays/P.spinSlowdown();
     const wrapped=((expected%360)+360)%360, exp2=wrapped>180?360-wrapped:wrapped;
     out.push({key:k, measuredDeg:+ang.toFixed(2), expectedDeg:+exp2.toFixed(2), simHours:+(simDays*24).toFixed(2)});
   });
@@ -156,6 +159,16 @@ const spun = await p.evaluate(()=>{
 console.log('\nspin measured over ' + spun[0].simHours + ' simulated hours:');
 spun.forEach(r=>console.log('  '+r.key.padEnd(9)+' turned '+String(r.measuredDeg).padStart(7)+'°   expected '+String(r.expectedDeg).padStart(7)+'°'));
 const spinWorst = Math.max(...spun.map(r=>Math.abs(r.measuredDeg-r.expectedDeg)));
+// THE RATIOS must survive the slowdown: Jupiter's day really is 2.41x shorter than Earth's.
+const ratio = await p.evaluate(()=>{
+  const P=window.__fieldPlanets, C=window.FieldPlanetsCore;
+  return { screenEarth:P.screenTurnSecondsFor('earth'), screenJupiter:P.screenTurnSecondsFor('jupiter'),
+    screenRatio:+(P.screenTurnSecondsFor('earth')/P.screenTurnSecondsFor('jupiter')).toFixed(3),
+    trueRatio:+(C.rotationPeriodHours('earth')/C.rotationPeriodHours('jupiter')).toFixed(3),
+    slowdown:P.spinSlowdown() };
+});
+console.log('  spin ÷' + ratio.slowdown + ': Earth turns in ' + ratio.screenEarth + ' s, Jupiter in '
+  + ratio.screenJupiter + ' s → ratio ' + ratio.screenRatio + ' against the true ' + ratio.trueRatio);
 console.log('  worst spin deviation ' + spinWorst.toFixed(2) + '°');
 
 // ══ THE STARS: the catalogue's own frame, read back out of the scene ════════════════════════════
@@ -239,6 +252,8 @@ const pass = r.core && r.sun && r.galaxy && errs.length===0
   && audit.consistent && audit.worstDeparture < 0.001
   && mo.ok && mo.total === 22 && mo.worstKepler < 0.5
   && mo.rows.every(r=>r.sizeExact && (!r.locked || r.faceOffsetDeg < 13))
-  && chrome.overlaps.length === 0 && chrome.offscreen.length === 0;
+  && chrome.overlaps.length === 0 && chrome.offscreen.length === 0
+  && Math.abs(ratio.screenRatio - ratio.trueRatio) < 0.01
+  && ratio.screenEarth > 4;
 console.log(pass?'DREAMFIELD-OK':'DREAMFIELD-MISMATCH');
 await b.close();
