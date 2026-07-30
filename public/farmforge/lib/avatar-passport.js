@@ -49,9 +49,19 @@
       await ensureAnnounced();
       var me = await root.Identikey.mine(); if (!me || !me.name) return null;
       var r = await fetch('/api/passport/' + encodeURIComponent(me.name)); if (!r.ok) return { restored: false, name: me.name };
-      var j = await r.json(); var card = j && (j.card || j); var av = card && card.avatar;
-      if (av && typeof av === 'object') {
-        if (empty(get())) { set(Object.assign({}, get() || {}, av)); return { restored: true, name: me.name }; }
+      var j = await r.json(); var card = j && (j.card || j); var av = card && card.avatar; var pf = (card && card.profile) || {};
+      // personalization phase 1: a fresh device restores the 3D look (av) AND the rest of the
+      // signed profile (role/bio/portrait/handle/hidden) — previously only `avatar` came back,
+      // so role/portrait/hidden silently reset on every new device.
+      var profileBack = {};
+      if (pf.role) profileBack.role = pf.role;
+      if (pf.bio) profileBack.bio = pf.bio;
+      if (pf.portrait) profileBack.portrait = pf.portrait;
+      if (pf.handle) profileBack.handle = pf.handle;
+      if (typeof card.hidden === 'boolean') profileBack.hidden = card.hidden;
+      var back = Object.assign({}, av && typeof av === 'object' ? av : {}, profileBack);
+      if (Object.keys(back).length) {
+        if (empty(get())) { set(Object.assign({}, get() || {}, back)); return { restored: true, name: me.name }; }
         return { restored: false, hasRemote: true, name: me.name };   // local edits win on this device; save syncs up
       }
       return { restored: false, name: me.name };

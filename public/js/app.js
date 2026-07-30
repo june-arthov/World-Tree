@@ -13005,7 +13005,11 @@ function _avStudioSectionProfile(c) {
         <textarea id="avatar-bio-input" maxlength="280" rows="3" placeholder="A line about you…" class="av-in" style="resize:vertical;">${_avEsc(c.bio)}</textarea></div>
       <div><label class="av-lbl">Links</label>
         <input id="avatar-links-input" type="text" value="${_avEsc(c.links)}" maxlength="200" placeholder="site · handle · anything" class="av-in"></div>
-      <p style="margin:0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Saved with your avatar now; cross-device passport sync lands in AV6.</p>
+      <p style="margin:0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">These power the quick in-room card peers see when they click you.</p>
+      <div style="border-top:1px solid var(--border-color); padding-top:12px; margin-top:2px;">
+        <button onclick="openMyPassport()" class="btn btn-secondary btn-sm">🪪 View / Edit My Passport Card</button>
+        <p style="margin:6px 0 0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Your signed, cross-device profile — role, portrait, rank, stats, and privacy — synced to your IdentiKey.</p>
+      </div>
     </div></div>`;
 }
 function _avStudioSectionWish() {
@@ -13037,6 +13041,13 @@ function sendAvatarWish() {
     body: JSON.stringify({ text, agent: 'user', source: 'avatar-studio', context: { module: 'avatar-ui', ui: 'avatar-studio', scape: currentRoomSlug || null, by } }),
   }).then(r => r.json()).then(() => { if (ta) ta.value = ''; showNotification('Wish sent ★', 'Your avatar wish joined the wishlist.'); })
     .catch(() => showNotification('Wish', 'Could not send — try again.'));
+}
+
+// personalization phase 1: reuse the real rank/belt/portrait/stats card (farmforge/lib/passport.js)
+// instead of building a 3rd profile UI — see /root/.claude-devterm3/plans/polymorphic-rolling-whisper.md
+function openMyPassport() {
+  if (!window.Passport) { showNotification('Passport', 'Still loading — try again in a moment.'); return; }
+  window.Passport.mount({ toast: (msg) => showNotification('Passport', msg) }).openMine();
 }
 
 function openAvatarSettings() {

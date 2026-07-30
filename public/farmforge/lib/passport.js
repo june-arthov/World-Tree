@@ -108,6 +108,7 @@
               '<div class="pp-gal" id="pp-gal">' + HERO_EMOJI.map(function (e) { return '<span data-e="' + e + '">' + e + '</span>'; }).join('') + '</div>' +
               '<label class="pp-btn ghost" style="text-align:center;cursor:pointer;">📷 upload your own art<input id="pp-file" type="file" accept="image/*" style="display:none"></label>' +
               '<input id="pp-por-url" maxlength="400" placeholder="…or paste a portrait image URL" value="' + (isEmoji(portrait) ? '' : esc(portrait)) + '">' +
+              '<label class="pp-btn ghost" style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="pp-hidden" type="checkbox"' + (card.hidden ? ' checked' : '') + '> 🔒 private (hide from the roll)</label>' +
               '<button class="pp-btn" id="pp-seal">🥋 seal it into the dojo</button>' +
             '</div>'
           : '') +
@@ -159,7 +160,8 @@
         var url = v.querySelector('#pp-por-url').value.trim();
         var portrait = url || picked || '🥷';
         var profile = { displayName: v.querySelector('#pp-dn').value.trim(), role: v.querySelector('#pp-role').value.trim(),
-          bio: v.querySelector('#pp-bio').value.trim(), portrait: portrait, handle: (card.profile && card.profile.handle) || '' };
+          bio: v.querySelector('#pp-bio').value.trim(), portrait: portrait, handle: (card.profile && card.profile.handle) || '',
+          hidden: v.querySelector('#pp-hidden').checked };
         if (!root.Identikey) { toast('🔑 no IdentiKey — cannot sign the scroll'); return; }
         root.Identikey.sign(JSON.stringify(profile)).then(function (signed) {
           if (!signed) { toast('🔑 sign failed'); return; }
