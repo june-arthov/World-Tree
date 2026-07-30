@@ -295,7 +295,12 @@ ren.domElement.addEventListener('pointerup', e => {
   if (moved > 6 || held > 400) return;                      // that was a drag, not a click
   if (!window.__fieldPlanets || rung !== 'system') return;
   ray.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1), cam);
-  const hits = ray.intersectObjects(window.__fieldPlanets.group.children, true);
+  // ONLY the body meshes. Raycasting the whole group let labels, orbit lines and atmosphere shells answer
+  // for a planet they merely stand near — a click aimed at Jupiter selected Earth, whose label was in the
+  // way. The bodies are named body-<key>, so that is exactly what is offered to the ray.
+  const targets = [];
+  window.__fieldPlanets.group.traverse(o => { if (o.isMesh && o.name && o.name.indexOf('body-') === 0) targets.push(o); });
+  const hits = ray.intersectObjects(targets, false);
   for (const h of hits) {
     let o = h.object, key = null;
     while (o && !key) { if (o.name && o.name.indexOf('planet-') === 0) key = o.name.slice(7); o = o.parent; }
@@ -308,7 +313,8 @@ function focusBody(key){
   if (!holder) return;
   flyMode = false;
   orbit.target.copy(holder.position);
-  orbit.dist = Math.max(b.drawnRadiusAU * 4.5, 0.02);
+  // never inside the planet: 3.2 radii is close enough to fill the frame and outside its own surface
+  orbit.dist = Math.max(b.drawnRadiusAU * 3.2, b.drawnRadiusAU * 1.3);
   window.__dfSelected = key;
   window.__dfPick = b;
   console.log('[dreamfield] ' + b.name + ' · ' + b.obliquityDeg + '° tilt · ' + b.rotationHours + ' h rotation · '
@@ -359,14 +365,14 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ★ THE GALAXY: real structure — GRAVITY's R₀, Vallée's pitch angle, four arms plus the Orion spur -->
 <script src="/dreamfield/field-galaxy.js?v=1"></script>
 <!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
-<script src="/dreamfield/field-sun.js?v=8"></script>
+<script src="/dreamfield/field-sun.js?v=10"></script>
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
 <script src="/dreamfield/field-stars.js?v=2"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=5"></script>
+<script src="/dreamfield/field-planets.js?v=6"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
 <script src="/dreamfield/field-moons.js?v=4"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
-<script src="/dreamfield/field-smallbodies.js?v=1"></script>
+<script src="/dreamfield/field-smallbodies.js?v=2"></script>
 <!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
 <script src="/dreamfield/field-blackhole.js?v=2"></script>

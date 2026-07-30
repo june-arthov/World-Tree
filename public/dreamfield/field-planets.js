@@ -202,6 +202,9 @@
     g.font = '400 22px ui-monospace, monospace'; g.fillStyle = '#93b0bd';
     g.fillText(sub, 256, 82);
     var s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false }));
+    // A label is not the planet. Left raycastable, Earth's label intercepted a click aimed at Jupiter and
+    // the wrong world was selected — the label is wide, depth-tested off, and sits right in the way.
+    s.raycast = function () {};
     return s;
   }
 

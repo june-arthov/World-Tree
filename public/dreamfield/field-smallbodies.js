@@ -171,7 +171,10 @@
       uniforms: {},
       vertexShader: ['attribute float aSize; varying vec3 vC;',
         'void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);',
-        '  gl_PointSize = clamp(aSize * 26.0 / max(0.02, -mv.z), 0.6, 4.0);',
+        // An asteroid is a few hundred km across at best — from 1 AU that is a thousandth of a pixel, so
+        // these are MARKERS and the honest thing is to keep them marker-sized. At 26/distance they grew to
+        // 9 px when the camera sat inside the belt and the screen filled with what looked like snow.
+        '  gl_PointSize = clamp(aSize * 2.2 / max(0.35, -mv.z * 0.28), 0.55, 1.9);',
         '  gl_Position = projectionMatrix * mv; }'].join('\n'),
       fragmentShader: ['varying vec3 vC;',
         'void main(){ vec2 d = gl_PointCoord - 0.5; if (dot(d,d) > 0.25) discard;',
@@ -180,6 +183,10 @@
     belt = new T.Points(geo, mat);
     belt.name = 'asteroid-belt';
     belt.frustumCulled = false;
+    // A Points object's raycast threshold defaults to ONE WORLD UNIT — one AU here — so every ray in the
+    // scene "hit" the belt at distance 0 and any click or diagnostic probe was swallowed by it. The belt
+    // is scenery, not a click target, so it opts out of raycasting entirely.
+    belt.raycast = function () {};
     status.belt = n;
     return belt;
   }

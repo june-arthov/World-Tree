@@ -165,29 +165,45 @@
     });
   }
 
-  // The corona: 1.5 million K, optically thin, reaching a couple of radii. Additive, radially falling,
-  // and slightly ragged — never a clean halo, because it is a plasma held by a tangled field.
+  // ── THE CORONA ───────────────────────────────────────────────────────────────────────────────
+  // Third attempt, and the two failures are worth recording because both were the "artificial effect"
+  // master asked to avoid:
+  //   1. a BackSide SPHERE whose brightness peaked at rim = 1 — i.e. at the shell's own silhouette — so the
+  //      corona was brightest at an arbitrary boundary 2.6 radii out and had a hard visible edge. Inside-out.
+  //   2. a camera-facing QUAD with streamers built from floor()/hash of the angle. The discontinuities at
+  //      every floor boundary drew a starburst of hard-edged white wedges across the whole frame, and the
+  //      amplitude blew the disc out entirely.
+  // What it is now: an ANNULUS from 1.02 to 4 solar radii, camera-facing, so it geometrically cannot cover
+  // the photosphere. Brightness follows the white-light K-corona, I ∝ r^-2.5, which fades to nothing on its
+  // own — there is no edge to see. Streamers are a SUM OF SINUSOIDS in angle, continuous everywhere, because
+  // the corona is shaped by a smooth magnetic field and never has straight edges. And it is FAINT: in white
+  // light the corona is about a millionth of the photosphere's surface brightness, so against a bright disc
+  // it should be a pearly whisper, visible against black sky and nowhere near saturation.
   function coronaMaterial(colour) {
     return new T.ShaderMaterial({
-      transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.BackSide,
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide,
       uniforms: { uColour: { value: new T.Color(colour.r, colour.g, colour.b) }, uTime: { value: 0 } },
       vertexShader: [
-        'varying vec3 vN; varying vec3 vP;',
-        'void main(){ vN = normalize(normalMatrix * normal); vP = (modelViewMatrix*vec4(position,1.0)).xyz;',
-        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+        'varying vec2 vP;',
+        'void main(){ vP = position.xy;',        // the geometry is authored in solar radii
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
       ].join('\n'),
       fragmentShader: [
         'uniform vec3 uColour; uniform float uTime;',
-        'varying vec3 vN; varying vec3 vP;',
-        'float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }',
+        'varying vec2 vP;',
         'void main(){',
-        '  vec3 V = normalize(-vP);',
-        '  float rim = 1.0 - abs(dot(normalize(vN), V));',
-        // the K-corona falls steeply with height; streamers make it uneven
-        '  float fall = pow(clamp(rim, 0.0, 1.0), 2.6);',
-        '  float streak = 0.82 + 0.35 * hash(floor(normalize(vN) * 26.0));',
-        '  float a = fall * 0.5 * streak;',
-        '  gl_FragColor = vec4(uColour * a * 2.2, a);',
+        '  float r = length(vP);',
+        '  if (r < 1.0 || r > 4.0) discard;',
+        // the white-light K-corona falls steeply: I ∝ r^-2.5
+        '  float fall = pow(r, -2.5);',
+        // streamers: continuous, no branching, no floor() — three harmonics of the angle
+        '  float a = atan(vP.y, vP.x);',
+        '  float streak = 0.70 + 0.30 * ((sin(a * 3.0) + sin(a * 5.0 + 1.7) + sin(a * 8.0 + 3.1)) / 3.0 * 0.5 + 0.5);',
+        // faint. The corona is ~1e-6 of the photosphere in white light; this is the largest value that still
+        // reads as a glow rather than as paint.
+        '  float alpha = clamp(fall * 0.42 * streak, 0.0, 0.5);',
+        '  alpha *= smoothstep(1.0, 1.25, r);',      // a soft join, no seam at the limb
+        '  gl_FragColor = vec4(uColour * alpha, alpha);',
         '}'
       ].join('\n')
     });
@@ -214,8 +230,12 @@
     sun.add(photosphere);
 
     coronaMat = coronaMaterial(colour);
-    corona = new T.Mesh(new T.SphereGeometry(rUnits * 2.6, 96, 64), coronaMat);
+    // An ANNULUS authored in solar radii (1.02 → 4), then scaled up. Because it starts outside the
+    // photosphere it can never be drawn across the disc, whatever the camera does.
+    corona = new T.Mesh(new T.RingGeometry(1.02, 4.0, 160, 1), coronaMat);
     corona.name = 'corona';
+    corona.renderOrder = 2;
+    corona.scale.setScalar(rUnits);
     sun.add(corona);
 
     // a real light source, so anything placed later is lit by the Sun rather than by ambience
@@ -249,6 +269,8 @@
       // you would wait a month to see the equator lap latitude 60°.
       var days = (Date.now() - startMs) / 1000;
       mat.uniforms.uDays.value = days;
+      // face the camera: a corona is an appearance around the disc, not a shell in space
+      if (corona && root.__dfCam) corona.quaternion.copy(root.__dfCam.quaternion);
       mat.uniforms.uTime.value = now / 1000;
       coronaMat.uniforms.uTime.value = now / 1000;
       root.__dfRungNote = C.SUN.designation + ' ' + C.SUN.spectralType + ' · ' + C.SUN.teffK + ' K · '
