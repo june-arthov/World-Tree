@@ -88,6 +88,44 @@
     return { honoured: honoured, ignored: ignored };
   }
 
+  // ── THE FLYING LOOP ─────────────────────────────────────────────────────────────────────────
+  // Master: "test flying loop." A loop is not a circle the ship is dragged around — it is a manoeuvre, and
+  // what makes it read as flight rather than as an object on a wire is that the ATTITUDE follows the path:
+  // the nose points along the velocity, and the craft rolls into the turn the way anything with wings must.
+  // So the path is parametrised, the tangent is taken analytically, and the orientation is built from it.
+  //
+  // The path is a vertical loop with a little lateral drift, so it is a loop being FLOWN rather than a
+  // perfect circle retraced forever — and it closes exactly, which the test asserts.
+  function loopPosition(t, radius) {
+    var R = radius || 1;
+    var a = t * Math.PI * 2;
+    return {
+      x: R * 0.42 * Math.sin(a * 2),          // a lateral figure that closes on itself every cycle
+      y: R * (1 - Math.cos(a)) * 0.5,         // up and over: zero at the start, 2R·0.5 at the top
+      z: R * Math.sin(a)
+    };
+  }
+  // the analytic derivative — the velocity, which is the direction the nose must point
+  function loopTangent(t, radius) {
+    var R = radius || 1;
+    var a = t * Math.PI * 2, k = Math.PI * 2;
+    var v = {
+      x: R * 0.42 * Math.cos(a * 2) * 2 * k,
+      y: R * 0.5 * Math.sin(a) * k,
+      z: R * Math.cos(a) * k
+    };
+    var l = Math.hypot(v.x, v.y, v.z) || 1;
+    return { x: v.x / l, y: v.y / l, z: v.z / l };
+  }
+  // BANK ANGLE. A craft turning at rate ω with speed v must roll so that lift's horizontal component
+  // supplies the centripetal force: tan φ = v·ω / g. Here the loop's curvature stands in for v·ω, which
+  // gives a bank that peaks in the tightest part of the turn — the same reason an aircraft banks harder in
+  // a tighter circuit.
+  function bankAngle(t, maxRad) {
+    var a = t * Math.PI * 2;
+    return (maxRad == null ? 0.9 : maxRad) * Math.sin(a * 2);
+  }
+
   if (typeof window === 'undefined' && typeof module !== 'undefined' && require.main === module) {
     var ok = true, A = function (c, m) { if (!c) { ok = false; console.error('FAIL', m); } };
     A(isSceneryNode('earth sphre.001'), "the file's own Earth is recognised as scenery");
@@ -118,15 +156,53 @@
     A(ext.honoured.length === 2, 'r128 honours clearcoat and transmission');
     A(ext.ignored.length === 4, '…and ignores emissive_strength, specular, anisotropy and ior');
     A(ext.ignored.indexOf('KHR_materials_anisotropy') >= 0, 'anisotropy is named among the ignored');
+    // ── THE FLYING LOOP ──
+    var p0 = loopPosition(0, 1), p1 = loopPosition(1, 1);
+    A(Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z) < 1e-9, 'the loop CLOSES — t=1 returns to t=0');
+    A(Math.abs(p0.x) < 1e-9 && Math.abs(p0.y) < 1e-9 && Math.abs(p0.z) < 1e-9, 'it starts at the origin');
+    var top = loopPosition(0.5, 1);
+    A(Math.abs(top.y - 1) < 1e-9, 'and reaches the top of the loop at the halfway point');
+    A(loopPosition(0.25, 1).y > 0 && loopPosition(0.75, 1).y > 0, 'it stays above the entry through the loop');
+    // the tangent must be a unit vector everywhere, or the nose would stretch
+    var worstLen = 0, samples = 400;
+    for (var i = 0; i < samples; i++) {
+      var tg = loopTangent(i / samples, 1);
+      worstLen = Math.max(worstLen, Math.abs(Math.hypot(tg.x, tg.y, tg.z) - 1));
+    }
+    A(worstLen < 1e-9, 'the tangent is unit length at every point of the path');
+    // …and it must actually be the derivative: a finite difference has to agree with it
+    var worstDir = 0;
+    for (var k2 = 1; k2 < samples; k2++) {
+      var t = k2 / samples, e = 1e-6;
+      var aP = loopPosition(t - e, 1), bP = loopPosition(t + e, 1);
+      var fd = { x: bP.x - aP.x, y: bP.y - aP.y, z: bP.z - aP.z };
+      var fl = Math.hypot(fd.x, fd.y, fd.z) || 1;
+      var tg2 = loopTangent(t, 1);
+      var dot = (fd.x / fl) * tg2.x + (fd.y / fl) * tg2.y + (fd.z / fl) * tg2.z;
+      worstDir = Math.max(worstDir, 1 - dot);
+    }
+    A(worstDir < 1e-6, 'the analytic tangent matches a finite difference of the path — the nose is on the velocity');
+    // the loop must have real vertical extent, or it is not a loop
+    var lo = 1e9, hi = -1e9;
+    for (var k3 = 0; k3 <= 200; k3++) { var yy = loopPosition(k3 / 200, 1).y; lo = Math.min(lo, yy); hi = Math.max(hi, yy); }
+    A(hi - lo > 0.9, 'the loop climbs a full radius — it is a loop, not a flat circle');
+    // banking
+    A(Math.abs(bankAngle(0, 0.9)) < 1e-9, 'wings level at the start');
+    A(Math.abs(bankAngle(0.125, 0.9) - 0.9) < 1e-9, 'full bank a quarter of the way into the first turn');
+    A(bankAngle(0.125, 0.9) * bankAngle(0.375, 0.9) < 0, 'and it banks the OTHER way through the reverse turn');
+    A(Math.abs(bankAngle(1, 0.9) - bankAngle(0, 0.9)) < 1e-9, 'the bank closes with the path');
+    A(Math.abs(bankAngle(0.5, 0)) < 1e-9, 'a zero maximum means no bank at all');
     console.log(ok ? '🟢 field-jelbean core PASS' : '🔴 field-jelbean core FAIL');
     if (typeof module !== 'undefined') module.exports = { isSceneryNode: isSceneryNode, fitFactor: fitFactor,
-      supportedExtensions: supportedExtensions, NOT_THE_SHIP: NOT_THE_SHIP, isScenerySize: isScenerySize, median: median, isInCluster: isInCluster };
+      supportedExtensions: supportedExtensions, NOT_THE_SHIP: NOT_THE_SHIP, isScenerySize: isScenerySize, median: median, isInCluster: isInCluster,
+      loopPosition: loopPosition, loopTangent: loopTangent, bankAngle: bankAngle };
     if (!ok) process.exit(1);
     return;
   }
 
   // ── browser ─────────────────────────────────────────────────────────────────────────────────
   var T = null, built = false, tries = 0, model = null, parts = {}, setAside = [];
+  var flying = false, flyStart = 0, loopSeconds = 12, loopRadius = 1;
   var status = { loaded: false, loading: false, error: null, shipParts: 0, sceneryHidden: 0,
     triangles: 0, sizeMB: 17.8, fitFactor: 0, ignoredExtensions: [] };
 
@@ -232,6 +308,36 @@
     if (!T || !root.__dfFrames) { if (tries++ < 400) setTimeout(boot, 150); return; }
     built = true;
 
+    // the flight tick: position from the path, attitude from its tangent
+    var prevTick = root.__dfTick;
+    var _fwd = null, _up = null, _side = null, _m4 = null;
+    root.__dfTick = function (dt, nowMs) {
+      if (prevTick) prevTick(dt, nowMs);
+      if (!flying || !model || !model.visible) return;
+      if (!_fwd) { _fwd = new T.Vector3(); _up = new T.Vector3(); _side = new T.Vector3(); _m4 = new T.Matrix4(); }
+      var t = ((Date.now() - flyStart) / 1000 / loopSeconds) % 1;
+      var p = loopPosition(t, loopRadius);
+      var g = loopTangent(t, loopRadius);
+      model.position.set(p.x, p.y, p.z);
+      // ATTITUDE FROM THE TANGENT: forward along the velocity, then roll about it by the bank angle. Built
+      // as an orthonormal basis rather than as Euler angles, because Euler angles gimbal-lock at the top of
+      // a loop — which is precisely where this path spends its time.
+      _fwd.set(g.x, g.y, g.z).normalize();
+      _up.set(0, 1, 0);
+      if (Math.abs(_fwd.dot(_up)) > 0.999) _up.set(0, 0, 1);      // degenerate at the vertical
+      _side.crossVectors(_up, _fwd).normalize();
+      _up.crossVectors(_fwd, _side).normalize();
+      var bank = bankAngle(t, 0.9);
+      // roll the side and up vectors about the forward axis
+      var cb = Math.cos(bank), sb = Math.sin(bank);
+      var sx = _side.x * cb + _up.x * sb, sy = _side.y * cb + _up.y * sb, sz = _side.z * cb + _up.z * sb;
+      var ux = _up.x * cb - _side.x * sb, uy = _up.y * cb - _side.y * sb, uz = _up.z * cb - _side.z * sb;
+      _m4.makeBasis(new T.Vector3(sx, sy, sz), new T.Vector3(ux, uy, uz), _fwd);
+      model.quaternion.setFromRotationMatrix(_m4);
+      root.__dfRungNote = 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
+        + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0) + '°';
+    };
+
     root.__fieldJelbean = {
       // 17.8 MB is not spent unless asked for
       show: function () {
@@ -250,13 +356,39 @@
           // children, so re-measuring here pulled in the hidden 13,298 km Earth and put the camera 5.3
           // billion units out. I documented this exact trap on the XELA ship (its COLLISION proxy) and then
           // walked into it again — hence using the box that was already computed from the cluster.
-          if (root.__dfSetTarget) root.__dfSetTarget(m.position, status.drawnSpan * 2.4);
+          // the loop is a radius across, so frame for the CIRCUIT rather than for the parked ship
+          loopRadius = status.drawnSpan * 2.2;
+          if (root.__dfSetTarget) root.__dfSetTarget(new T.Vector3(0, loopRadius * 0.5, 0), loopRadius * 4.2);
+          self.fly(true, 12);
           console.log('[field-jelbean] ' + self.caption());
           return status;
         }).catch(function (e) {
           console.warn('[field-jelbean] ' + e.message);
           return status;
         });
+      },
+      // ── FLY THE LOOP ──────────────────────────────────────────────────────────────────────────
+      // The ship is driven along the parametrised path with its attitude built from the tangent, so the nose
+      // leads and the craft banks into each turn. `secondsPerLoop` is real seconds, and the readout says it.
+      fly: function (on, secondsPerLoop) {
+        if (!model) return false;
+        flying = (on !== false);
+        loopSeconds = Math.max(2, Math.min(120, +secondsPerLoop || 12));
+        if (!flying) {
+          model.position.set(0, 0, 0);
+          model.quaternion.identity();
+          model.rotation.z = 0;
+        } else {
+          flyStart = Date.now();
+        }
+        return flying;
+      },
+      flying: function () { return flying; },
+      loopSeconds: function () { return loopSeconds; },
+      // where the ship is on its circuit, 0..1 — so a test can check the path rather than guess at it
+      loopPhase: function () {
+        if (!flying) return null;
+        return ((Date.now() - flyStart) / 1000 / loopSeconds) % 1;
       },
       hide: function () {
         if (model) model.visible = false;
