@@ -262,7 +262,19 @@ function readout(){
   else if (distKm > CORE.AU_KM * 0.05) dist = (distKm / CORE.AU_KM).toFixed(2) + ' AU';
   else dist = Math.round(distKm).toLocaleString() + ' km';
   const extra = window.__dfRungNote ? ' · ' + window.__dfRungNote : '';
-  const mode = flyMode ? ' · <b>FLYING</b> WASD+QE · shift fast · F to orbit'
+  let flySpeedNote = '';
+  if (flyMode) {
+    // STATE THE SPEED, including the awkward part. Distances here are true, so any usable navigation speed
+    // in a solar system is superluminal: light itself takes 8.3 minutes to cross one AU, and a viewer who
+    // wants to travel between planets in seconds must exceed c. That is a property of a viewer, not a claim
+    // about physics, so it is shown as a multiple of light speed rather than buried in a big number.
+    const kmPerSec = flySpeedUnitsPerSec() * CORE.kmPerUnit(rung);
+    const C_KMS = 299792.458;
+    flySpeedNote = kmPerSec > C_KMS
+      ? ' at <b>' + (kmPerSec / C_KMS >= 1000 ? (kmPerSec / C_KMS).toExponential(1) : (kmPerSec / C_KMS).toFixed(1)) + '× light</b>'
+      : ' at <b>' + Math.round(kmPerSec).toLocaleString() + ' km/s</b>';
+  }
+  const mode = flyMode ? ' · <b>FLYING</b>' + flySpeedNote + ' · WASD+QE · shift fast · F to orbit'
     : (rung === 'system' ? ' · click a planet · WASD to fly' : ' · WASD to fly');
   const sel = window.__dfSelected ? ' · [' + window.__dfSelected + ']' : '';
   scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + mode + sel + extra;
@@ -292,9 +304,32 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 const flyPos = new THREE.Vector3(), flyLook = { yaw: 0, pitch: 0 };
+// ── HOW FAST IS "FORWARD"? ───────────────────────────────────────────────────────────────────────
+// Master: "WASD movement is too fast, it needs to be slowed down." Measured, and it was absurd: the speed
+// was a fixed fraction of the RUNG's default distance, which on the system rung came to 1.26 AU per second —
+// 188 million km/s, or 629 times the speed of light. Worse than fast, it was the wrong MODEL: a constant
+// speed cannot suit both hanging beside Earth and crossing to Neptune.
+// So the speed is now proportional to how far you are from the NEAREST body. That is scale-invariant: close
+// in you creep, far out you cover ground, and the pace feels the same at every zoom. The factor is chosen so
+// that holding W for about twelve seconds halves your distance to whatever you are approaching — which is a
+// pace you can steer rather than one you fight.
+function flyReferenceDistance(){
+  let best = cam.position.length();                       // the Sun sits at the origin of the system rung
+  const P = window.__fieldPlanets;
+  if (rung === 'system' && P) {
+    P.group.children.forEach(h => {
+      if (h.name && h.name.indexOf('planet-') === 0) best = Math.min(best, cam.position.distanceTo(h.position));
+    });
+  }
+  if (rung === 'body') best = Math.max(best - CORE.toUnits(CORE.SUN.radiusKm, 'body'), best * 0.02);
+  return Math.max(best, 1e-7);
+}
+function flySpeedUnitsPerSec(){
+  return flyReferenceDistance() * (keys['shift'] ? 0.42 : 0.085);
+}
 function flyStep(dt){
   // look with the same drag the orbit mode uses, so the hands do not have to relearn anything
-  const speedUnitsPerSec = rungDefaultDist(rung) * (keys['shift'] ? 1.6 : 0.42);
+  const speedUnitsPerSec = flySpeedUnitsPerSec();
   const fwd = new THREE.Vector3(
     Math.cos(flyLook.pitch) * Math.sin(flyLook.yaw),
     Math.sin(flyLook.pitch),
