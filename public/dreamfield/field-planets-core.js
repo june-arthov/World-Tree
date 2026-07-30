@@ -343,6 +343,58 @@
     };
   }
 
+
+  // ══ THE HELIOCENTRIC SYSTEM FRAME (added 2026-07-30 for the rebuilt dreamfield) ═══════════════
+  // The rebuilt scene's SYSTEM rung is heliocentric with 1 unit = 1 AU, Y up. Everything above was
+  // written for the old Earth-fixed frame, so these are the conversions the new one needs — and they are
+  // the same convention the rest of the field uses: x toward the vernal equinox, y ecliptic north,
+  // z = −(ecliptic y), which keeps the handedness three.js expects.
+  function equatorialToEcliptic(v) {
+    var e = OBLIQ_J2000 * D2R, c = Math.cos(e), s = Math.sin(e);
+    return { x: v.x, y: v.y * c + v.z * s, z: -v.y * s + v.z * c };   // inverse of eclipticToEquatorial
+  }
+  function systemFromEcliptic(v) { return { x: v.x, y: v.z, z: -v.y }; }
+  // A planet's heliocentric position in AU, in the scene's system frame.
+  function systemPositionAU(key, when) {
+    var h = heliocentricEcliptic(key, when);
+    return h ? systemFromEcliptic(h) : null;
+  }
+  // The IAU NORTH POLE in the system frame — the axis the specification names, and the one a rendered
+  // body is oriented by. For a retrograde rotator this is NOT the right-hand rotation axis: the body
+  // turns clockwise about it. Both are legitimate answers to "where is the axis", so both are provided
+  // and the difference is stated rather than papered over.
+  function poleSystem(key) {
+    var p = poleVector(key); if (!p) return null;
+    return systemFromEcliptic(equatorialToEcliptic(p));
+  }
+  // The RIGHT-HAND spin axis in the system frame — this is the axis a renderer tilts the body about,
+  // and the one an on-screen axis indicator must point along. Retrograde bodies get the negation, which
+  // is why Venus and Uranus lean the way they do.
+  function spinAxisSystem(key) {
+    var a = spinAxis(key); if (!a) return null;
+    return systemFromEcliptic(equatorialToEcliptic(a));
+  }
+  // The full body-fixed → system-frame orientation, light-time ignored (a heliocentric view is not an
+  // observation from a particular place, so there is no single retardation to apply).
+  function orientationSystem(key, when) {
+    var B = bodyToICRF(key, when);
+    // ICRF → ecliptic → system, applied column by column so the result stays a proper rotation
+    var out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (var c = 0; c < 3; c++) {
+      var v = systemFromEcliptic(equatorialToEcliptic({ x: B[0][c], y: B[1][c], z: B[2][c] }));
+      out[0][c] = v.x; out[1][c] = v.y; out[2][c] = v.z;
+    }
+    return out;
+  }
+  // Obliquity measured the way an almanac states it: spin axis against the ORBIT normal.
+  function obliquitySystemDeg(key, when) {
+    var a = spinAxisSystem(key), n = orbitNormal(key, when || new Date());
+    if (!a || !n) return null;
+    var ns = systemFromEcliptic(equatorialToEcliptic(n));
+    var d = a.x * ns.x + a.y * ns.y + a.z * ns.z;
+    return Math.acos(Math.max(-1, Math.min(1, d))) * R2D;
+  }
+
   var api = {
     AU_KM: AU_KM, OBLIQ_J2000: OBLIQ_J2000, ORDER: ORDER, BODIES: BODIES, ORBITS: ORBITS,
     julianDay: julianDay, daysJ2000: daysJ2000, centuriesJ2000: centuriesJ2000,
@@ -356,6 +408,9 @@
     sceneFromRaDec: sceneFromRaDec, sceneOrientation: sceneOrientation,
     sceneOrientationApparent: sceneOrientationApparent, orientationWithLightTime: orientationWithLightTime,
     subObserver: subObserver, lightTimeSeconds: lightTimeSeconds,
+    equatorialToEcliptic: equatorialToEcliptic, systemFromEcliptic: systemFromEcliptic,
+    systemPositionAU: systemPositionAU, spinAxisSystem: spinAxisSystem, poleSystem: poleSystem,
+    orientationSystem: orientationSystem, obliquitySystemDeg: obliquitySystemDeg,
     // one honest line for a HUD
     caption: function () {
       return '8 IAU planets + the Sun · orbits: JPL approximate elements (not the DE ephemeris) · '

@@ -58,6 +58,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/dreamfield/field-galaxy-core.js?v=1"></script>
+<script src="/dreamfield/field-planets-core.js?v=7"></script>
 
 <script>
 // ── renderer ────────────────────────────────────────────────────────────────────────────────────
@@ -110,9 +111,24 @@ function setRung(key){
   [...document.querySelectorAll('#ladder button')].forEach(b =>
     b.classList.toggle('on', b.dataset.rung === key));
   // each rung shows its own scale, and the ones far above it are hidden rather than z-fighting
+  // ── SCALE-LINK THE FRAMES ────────────────────────────────────────────────────────────────────
+  // Each frame holds its contents in ITS OWN unit, so to draw two rungs at once the inactive one must be
+  // scaled into the active one's unit. Without this the ladder was three unrelated scenes sharing a
+  // camera: the Sun, 695.7 units wide in the BODY frame, was 695.7 AU wide on the system rung — the
+  // camera sat inside it and saw nothing at all, saved from an all-white screen only by back-face culling.
+  // The factor is just the ratio of the two units, which is exact.
+  Object.keys(frames).forEach(f => {
+    const k = CORE.kmPerUnit(f) / CORE.kmPerUnit(key);
+    frames[f].scale.setScalar(k);
+  });
+  // The Sun is the centre of the system as well as a body, so it is drawn on both of those rungs; the
+  // galaxy is only legible on its own.
   frames.body.visible   = key === 'body' || key === 'system';
-  frames.system.visible = key === 'system';
+  frames.system.visible = key === 'system' || key === 'body';
   frames.galaxy.visible = key === 'galaxy';
+  // The catalogued sky is a BACKDROP: it must sit just inside whatever far plane this rung uses, at any
+  // scale, because unresolved stars have no distance to respect here (this file has no parallaxes).
+  if (window.__fieldStars) window.__fieldStars.fitTo(cam.far * 0.82 / (CORE.kmPerUnit('system') / CORE.kmPerUnit(key)));
   window.__dfRung = key;
   if (window.__onRungChange) try { window.__onRungChange(key); } catch(e){}
 }
@@ -194,3 +210,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-galaxy.js?v=1"></script>
 <!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
 <script src="/dreamfield/field-sun.js?v=8"></script>
+<!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
+<script src="/dreamfield/field-stars.js?v=2"></script>
+<!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
+<script src="/dreamfield/field-planets.js?v=3"></script>
