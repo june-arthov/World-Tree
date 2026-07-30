@@ -88,7 +88,7 @@
 <div id="ladder"></div>
 <div id="focus"></div>
 <div id="time"></div>
-<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button></div>
+<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button><button id="btn-chase" title="watch the jelbean fly, from behind">🎥 CHASE</button><button id="btn-seat" title="open the door and sit in the seat">🪑 SEAT</button></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -185,9 +185,12 @@ function setRung(key){
   frames.system.visible = key === 'system' || key === 'body';
   frames.galaxy.visible = key === 'galaxy';
   frames.local.visible  = key === 'local';   // a planet's own neighbourhood, alone and at true scale
-  // The catalogued sky is a BACKDROP: it must sit just inside whatever far plane this rung uses, at any
-  // scale, because unresolved stars have no distance to respect here (this file has no parallaxes).
-  if (window.__fieldStars) window.__fieldStars.fitTo(cam.far * 0.82 / (CORE.kmPerUnit('system') / CORE.kmPerUnit(key)));
+  // The catalogued sky is a BACKDROP and belongs on EVERY rung — it was parented to the system frame alone,
+  // which left the moons rung a black void (obvious the moment you sit in a cockpit and look out at nothing).
+  // It moves to the active frame and is refitted just inside that rung's far plane.
+  if (window.__fieldStars && window.__fieldStars.attachTo) {
+    window.__fieldStars.attachTo(frames[key] || frames.system, cam.far * 0.82);
+  }
   window.__dfRung = key;
   const fp = document.getElementById('focus');
   if (fp) { buildFocusPicker(); fp.classList.toggle('on', key === 'local'); }
@@ -419,7 +422,13 @@ function loop(){
     const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
     if (h) orbit.target.copy(h.position);
   }
-  if (flyMode) {
+  // A MODULE MAY DRIVE THE CAMERA. The seat and chase views need the camera locked to the ship's own frame so
+  // they roll with every bank, which neither the orbit rig nor WASD can express. If a driver is installed and
+  // takes the frame, the page's own camera logic stands aside.
+  let driven = false;
+  if (window.__dfCamDriver) { try { driven = !!window.__dfCamDriver(dt, now); } catch(e){ driven = false; } }
+  if (driven) { /* the module owns the camera this frame */ }
+  else if (flyMode) {
     flyStep(dt);
   } else {
     const cp = Math.cos(orbit.pitch);
@@ -489,6 +498,16 @@ function startAtEarth(){
 }
 (function tryStart(n){ if (startAtEarth() || n > 40) return; setTimeout(function(){ tryStart(n+1); }, 300); })(0);
 
+function jelbeanView(mode, btn){
+  if (!window.__fieldJelbean || !window.__fieldJelbean.model()) return;
+  const cur = window.__fieldJelbean.viewMode();
+  const next = (cur === mode) ? 'off' : mode;
+  window.__fieldJelbean.view(next);
+  ['btn-chase','btn-seat'].forEach(id => document.getElementById(id).classList.remove('on'));
+  if (next !== 'off') btn.classList.add('on');
+}
+document.getElementById('btn-chase').onclick = function(){ jelbeanView('chase', this); };
+document.getElementById('btn-seat').onclick  = function(){ jelbeanView('seat', this); };
 document.getElementById('btn-jelbean').onclick = function(){
   const b = this;
   if (!window.__fieldJelbean) return;
@@ -526,7 +545,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
 <script src="/dreamfield/field-sun.js?v=12"></script>
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
-<script src="/dreamfield/field-stars.js?v=3"></script>
+<script src="/dreamfield/field-stars.js?v=4"></script>
 <!-- ✧ THE SOLAR NEIGHBOURHOOD in true 3D: 26 catalogued stars, colour from temperature, distances
      cross-checked against their own distance modulus -->
 <script src="/dreamfield/field-nearstars.js?v=1"></script>
@@ -534,7 +553,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/dreamfield/field-jelbean.js?v=8"></script>
+<script src="/dreamfield/field-jelbean.js?v=11"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->

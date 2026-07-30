@@ -136,6 +136,30 @@
     return Math.max(0.18, Math.min(1, 0.5 + g.y * 0.85));
   }
 
+  // ── THE DOOR ────────────────────────────────────────────────────────────────────────────────
+  // A hatch does not snap. It accelerates off the seal, swings, and eases into the stop, so the angle is
+  // eased rather than linear — smootherstep, which has zero first AND second derivative at both ends, so
+  // there is no visible jerk at either the seal or the stop.
+  function doorEase(u) {
+    var t = Math.max(0, Math.min(1, u));
+    return t * t * t * (t * (t * 6 - 15) + 10);
+  }
+  function doorAngle(u, maxRad) {
+    return doorEase(u) * (maxRad == null ? 1.35 : maxRad);
+  }
+  // ── THE SEAT AND THE CHASE ──────────────────────────────────────────────────────────────────
+  // Offsets in the SHIP's own frame, so both views inherit its attitude and roll with the bank — which is the
+  // whole point: from the seat a loop should feel like a loop, and from the chase you should see the craft
+  // bank away from you.
+  function seatOffset(span) {
+    // just outside the face glass, so the hull is behind the eye rather than in front of it
+    return { x: 0, y: span * 0.02, z: span * 0.09 };
+  }
+  function chaseOffset(span) {
+    // behind and above, the classic third-person rig
+    return { x: 0, y: span * 0.55, z: -span * 1.9 };
+  }
+
   if (typeof window === 'undefined' && typeof module !== 'undefined' && require.main === module) {
     var ok = true, A = function (c, m) { if (!c) { ok = false; console.error('FAIL', m); } };
     A(isSceneryNode('earth sphre.001'), "the file's own Earth is recognised as scenery");
@@ -211,10 +235,30 @@
     A(minTh >= 0.18, 'an engine at idle still burns — the floor holds');
     A(maxTh <= 1.0, 'and it never exceeds full throttle');
     A(maxTh - minTh > 0.3, 'the throttle genuinely varies round the circuit rather than sitting still');
+    // ── THE DOOR ──
+    A(doorEase(0) === 0 && doorEase(1) === 1, 'the door starts shut and ends fully open');
+    A(Math.abs(doorEase(0.5) - 0.5) < 1e-12, 'and is halfway at halfway');
+    // smootherstep must be flat at BOTH ends — that is what removes the jerk
+    A(doorEase(0.02) < 0.0001, 'it eases off the seal rather than snapping');
+    A(doorEase(0.98) > 0.9999, 'and eases into the stop');
+    var mono = true, prev2 = -1;
+    for (var u = 0; u <= 1.0001; u += 0.01) { var e2 = doorEase(u); if (e2 < prev2) mono = false; prev2 = e2; }
+    A(mono, 'the door never travels backwards on its way open');
+    A(Math.abs(doorAngle(1, 1.35) - 1.35) < 1e-12, 'fully open is the stated 1.35 rad (77°)');
+    A(doorAngle(0, 1.35) === 0, 'and closed is exactly zero');
+    A(doorEase(-5) === 0 && doorEase(9) === 1, 'the ease clamps outside 0..1');
+    // ── SEAT AND CHASE ──
+    var so = seatOffset(1), co = chaseOffset(1);
+    A(so.z > 0 && co.z < 0, 'the seat looks forward from inside; the chase sits behind');
+    A(co.y > so.y, 'and the chase rides higher, so the craft is seen against space');
+    A(Math.abs(so.x) < 1e-12 && Math.abs(co.x) < 1e-12, 'both are centred on the ship\'s axis');
+    A(Math.hypot(co.x, co.y, co.z) > Math.hypot(so.x, so.y, so.z) * 5,
+      'the chase is far enough out to show the whole craft');
     console.log(ok ? '🟢 field-jelbean core PASS' : '🔴 field-jelbean core FAIL');
     if (typeof module !== 'undefined') module.exports = { isSceneryNode: isSceneryNode, fitFactor: fitFactor,
       supportedExtensions: supportedExtensions, NOT_THE_SHIP: NOT_THE_SHIP, isScenerySize: isScenerySize, median: median, isInCluster: isInCluster,
-      loopPosition: loopPosition, loopTangent: loopTangent, bankAngle: bankAngle, throttleAt: throttleAt };
+      loopPosition: loopPosition, loopTangent: loopTangent, bankAngle: bankAngle, throttleAt: throttleAt,
+      doorEase: doorEase, doorAngle: doorAngle, seatOffset: seatOffset, chaseOffset: chaseOffset };
     if (!ok) process.exit(1);
     return;
   }
@@ -223,6 +267,7 @@
   var T = null, built = false, tries = 0, model = null, parts = {}, setAside = [];
   var flying = false, flyStart = 0, loopSeconds = 12, loopRadius = 1;
   var plumes = [], trail = null, trailPos = null, trailHead = 0, trailFilled = 0, systemMode = false;
+  var doorHinge = null, doorU = 0, doorTarget = 0, doorMoving = false, camMode = 'off';
   var TRAIL_N = 240;
   var status = { loaded: false, loading: false, error: null, shipParts: 0, sceneryHidden: 0,
     triangles: 0, sizeMB: 17.8, fitFactor: 0, ignoredExtensions: [] };
@@ -270,6 +315,17 @@
           }
           box.union(c.box);
           parts[c.mesh.name] = c.mesh;
+          // ALSO REGISTER THE NAMED ANCESTOR. Four of master's parts are multi-material — DOOR (2
+          // primitives), SEAT (2), SOCKETS (2) and tophead (3) — and three.js splits those into a GROUP
+          // carrying the node name with children named after the glTF mesh. Recording only meshes therefore
+          // lost exactly the parts I most needed: part('door') and part('seat') both returned null while
+          // Mesh055 and Mesh092 sat there unnamed. The node name is the one master typed in Blender, so it
+          // is the one that has to be reachable.
+          var anc = c.mesh.parent;
+          while (anc && anc !== scene) {
+            if (anc.name && !parts[anc.name]) parts[anc.name] = anc;
+            anc = anc.parent;
+          }
           var g = c.mesh.geometry;
           if (g.index) tri += g.index.count / 3;
           else if (g.attributes.position) tri += g.attributes.position.count / 3;
@@ -427,6 +483,15 @@
       var ux = _up.x * cb - _side.x * sb, uy = _up.y * cb - _side.y * sb, uz = _up.z * cb - _side.z * sb;
       _m4.makeBasis(new T.Vector3(sx, sy, sz), new T.Vector3(ux, uy, uz), _fwd);
       model.quaternion.setFromRotationMatrix(_m4);
+      // THE DOOR, eased open or shut over about a second
+      if (doorMoving && doorHinge) {
+        var step = dt / 1.1;
+        doorU += (doorTarget > doorU) ? step : -step;
+        if (doorU >= 1) { doorU = 1; doorMoving = doorTarget !== 1; }
+        if (doorU <= 0) { doorU = 0; doorMoving = doorTarget !== 0; }
+        if (doorU === doorTarget) doorMoving = false;
+        doorHinge.rotation.y = doorAngle(doorU, 1.35);
+      }
       // THRUSTERS: the throttle comes from the climb, so they flare going up and ease over the top
       var th = throttleAt(t, loopRadius);
       for (var pi = 0; pi < plumes.length; pi++) {
@@ -456,7 +521,9 @@
         + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0)
         + '° · throttle ' + (th * 100).toFixed(0) + '% (from the climb rate) · ' + plumes.length + ' thrusters'
         + (systemMode ? ' · beside Earth, drawn ×' + status.systemExaggeration + ' to be visible at 1 AU per unit'
-                      : ' · TRUE scale');
+                      : ' · TRUE scale')
+        + (camMode !== 'off' ? ' · ' + camMode.toUpperCase() + ' view' : '')
+        + (doorU > 0.01 ? ' · door ' + (doorU * 100).toFixed(0) + '% open' : '');
     };
 
     root.__fieldJelbean = {
@@ -492,6 +559,81 @@
           return status;
         });
       },
+      // ── THE DOOR ──────────────────────────────────────────────────────────────────────────────
+      // Hinged on its own edge, not spun about its centre: a door pivoted through the middle scissors
+      // through the hull. The hinge is placed at the edge of the DOOR part's own bounding box, so it comes
+      // from the geometry master modelled rather than from a guess.
+      openDoor: function (open) {
+        var d = this.part('DOOR');
+        if (!d) return null;
+        if (!doorHinge) {
+          d.updateMatrixWorld(true);
+          var bb = new T.Box3().setFromObject(d), sz = new T.Vector3(), c = new T.Vector3();
+          bb.getSize(sz); bb.getCenter(c);
+          doorHinge = new T.Group();
+          doorHinge.name = 'door-hinge';
+          // hinge on the −X edge, which is where this door meets the shell
+          doorHinge.position.set(c.x - sz.x * 0.5, c.y, c.z);
+          d.parent.add(doorHinge);
+          d.position.sub(doorHinge.position);
+          doorHinge.add(d);
+        }
+        doorTarget = (open === false) ? 0 : 1;
+        doorMoving = true;
+        return doorTarget === 1;
+      },
+      doorOpen: function () { return doorU > 0.5; },
+      doorProgress: function () { return +doorU.toFixed(3); },
+
+      // ── THE VIEWS ─────────────────────────────────────────────────────────────────────────────
+      // 'seat'  — inside, looking out through the face glass, rolling with every bank
+      // 'chase' — behind and above, so master can WATCH the jelbean fly against space
+      // 'off'   — hand the camera back to the page's own orbit and WASD
+      view: function (mode) {
+        var self = this;
+        camMode = (mode === 'seat' || mode === 'chase') ? mode : 'off';
+        if (camMode === 'off') { root.__dfCamDriver = null; return camMode; }
+        // opening the door for the seat view is the honest thing: you cannot sit in a sealed craft
+        if (camMode === 'seat') self.openDoor(true);
+        root.__dfCamDriver = function () {
+          if (!model || !model.visible) return false;
+          var span = status.drawnSpan || 0.4;
+          var o = (camMode === 'seat') ? seatOffset(span) : chaseOffset(span);
+          // WHERE THE EYE GOES. Measured the ship's own frame first: GLASFACE, SCREENFACE, EYES and mouth all
+          // sit at POSITIVE z (0.017-0.030) while BACKBOOSTER, the wings and backheadfin sit at NEGATIVE z —
+          // so the face is +Z and the flight, which uses +Z as forward, has the jelbean travelling face-first.
+          // That was worth checking rather than assuming; it could as easily have been flying backwards.
+          // The SEAT itself is at (0, −0.019, −0.004): below and just behind centre, INSIDE an opaque shell.
+          // Sitting the camera exactly there showed the inside of the hull, which is honest but useless — so
+          // the eye is placed at the FACE GLASS and looks out through it. That is the view the pilot in that
+          // seat actually has, and it is what master asked for.
+          var base = new T.Vector3();
+          if (camMode === 'seat') {
+            var glass = self.part('GLASFACE') || self.part('SEAT');
+            if (glass) {
+              glass.updateMatrixWorld(true);
+              new T.Box3().setFromObject(glass).getCenter(base);
+            } else base.copy(model.position);
+          } else {
+            base.copy(model.position);
+          }
+          // the offset is in the SHIP's frame, so both views bank with it
+          var off = new T.Vector3(o.x, o.y, o.z).applyQuaternion(model.quaternion);
+          var eye = base.clone().add(off);
+          var look = (camMode === 'seat')
+            ? eye.clone().add(new T.Vector3(0, 0, 1).applyQuaternion(model.quaternion).multiplyScalar(span * 6))
+            : model.position.clone();
+          var camUp = new T.Vector3(0, 1, 0).applyQuaternion(model.quaternion);
+          var cam = root.__dfCam;
+          cam.position.copy(eye);
+          cam.up.copy(camUp);
+          cam.lookAt(look);
+          return true;
+        };
+        return camMode;
+      },
+      viewMode: function () { return camMode; },
+
       // ── FLY THE LOOP ──────────────────────────────────────────────────────────────────────────
       // The ship is driven along the parametrised path with its attitude built from the tangent, so the nose
       // leads and the craft banks into each turn. `secondsPerLoop` is real seconds, and the readout says it.

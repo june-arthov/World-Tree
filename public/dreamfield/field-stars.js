@@ -187,6 +187,18 @@
           // the camera every frame puts it unmistakably beyond everything. Depth testing stays on, so the
           // planets still occlude it correctly.
           follow: function (cam) { if (points && cam) points.position.copy(cam.position); },
+          // ── THE SKY BELONGS ON EVERY RUNG ────────────────────────────────────────────────────
+          // It was parented to the system frame alone, so the moons rung was a black VOID — and that showed
+          // the moment master sat in the jelbean's seat and looked out at nothing. From Earth orbit you see
+          // stars; a rung with no sky is simply wrong. Because this dome is camera-locked and carries no real
+          // distance (this catalogue has no parallaxes), it can be re-parented freely and refitted to whatever
+          // far plane the rung uses. attachTo() moves it; the ladder calls this on every rung change.
+          attachTo: function (frame, radiusUnits) {
+            if (!points || !frame) return null;
+            if (points.parent !== frame) frame.add(points);
+            if (radiusUnits > 0) this.fitTo(radiusUnits);
+            return frame.name || null;
+          },
           // decode any star back to the sky, so a claim can always be checked
           raDecOf: function (i) {
             if (!points) return null;
