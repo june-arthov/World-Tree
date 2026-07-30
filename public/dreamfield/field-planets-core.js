@@ -224,6 +224,112 @@
     return Math.pow(k.a, 1.5) * 365.256363004;
   }
 
+
+  // ══ THE FRAME AND THE SPIN, done properly ═══════════════════════════════════════════════════
+  // Added 2026-07-30 after master's correction: "the rotation of the planets and their positions must
+  // correspond to reality … it does not yet match the data that has been released worldwide."
+  // The POSITIONS already matched JPL Horizons to a few arcminutes (verified in
+  // tools/check-planets.node.js), but two things in between were wrong:
+  //   1. the page's scene frame is EARTH-FIXED (Bali stays put and the sky turns), so a body drawn at
+  //      raw right ascension is out by the Greenwich sidereal angle — up to 360°.
+  //   2. an orientation of `rotation.y = W` gets the RATE right and the PHASE arbitrary. The IAU defines
+  //      a body's orientation by a full rotation: ICRF ← Rz(α₀+90°)·Rx(90°−δ₀)·Rz(W).
+  // Both are now computed here, and both are pinned against Horizons in the verifier.
+
+  // Greenwich Mean Sidereal Time (IAU 1982 series) — the angle the page's Earth-fixed frame has turned.
+  function gmstRad(when) {
+    var jd = julianDay(when);
+    var T = (jd - 2451545.0) / 36525.0;
+    var sec = 67310.54841 + (876600 * 3600 + 8640184.812866) * T + 0.093104 * T * T - 6.2e-6 * T * T * T;
+    return (((sec / 240.0) % 360 + 360) % 360) * D2R;
+  }
+
+  // 3x3 helpers, row-major [[a,b,c],[d,e,f],[g,h,i]].
+  function mul(A, B) {
+    var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++)
+      C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j];
+    return C;
+  }
+  function rotZ(a) { var c = Math.cos(a), s = Math.sin(a); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; }
+  function rotX(a) { var c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; }
+  function apply(M, v) {
+    return { x: M[0][0] * v.x + M[0][1] * v.y + M[0][2] * v.z,
+             y: M[1][0] * v.x + M[1][1] * v.y + M[1][2] * v.z,
+             z: M[2][0] * v.x + M[2][1] * v.y + M[2][2] * v.z };
+  }
+  function transpose(M) { return [[M[0][0], M[1][0], M[2][0]], [M[0][1], M[1][1], M[2][1]], [M[0][2], M[1][2], M[2][2]]]; }
+
+  // Light time, seconds, from a distance in AU. Needed for the SPIN: Mars at 2 AU is 16.6 light-minutes
+  // away and turns 4° in that time, so the face we SEE is the face it had when the light left.
+  var LIGHT_S_PER_AU = 499.004784;
+  function lightTimeSeconds(distAU) { return distAU * LIGHT_S_PER_AU; }
+
+  // The IAU rotation: body-fixed (z = north pole, x = prime meridian) → ICRF equatorial.
+  function bodyToICRF(key, when) {
+    var b = BODIES[key]; if (!b) return null;
+    var W = primeMeridianDeg(key, when) * D2R;
+    return mul(mul(rotZ((b.pole[0] + 90) * D2R), rotX((90 - b.pole[1]) * D2R)), rotZ(W));
+  }
+
+  // ICRF equatorial → the page's Earth-fixed scene frame (y = north, x at lat 0 / lon 0, z = −east),
+  // which is the SAME convention index.html's ll() uses and therefore the one field-orbits and
+  // field-ovation already agree on. Derived, not guessed: a body at (α, δ) must land at page longitude
+  // α − GMST, and p = (cosδ·cosλ, sinδ, −cosδ·sinλ) expands exactly to the matrix below (det = +1).
+  function icrfToScene(when) {
+    var th = gmstRad(when), c = Math.cos(th), s = Math.sin(th);
+    return [[c, s, 0], [0, 0, 1], [s, -c, 0]];
+  }
+  // A sky direction as the scene sees it — this is what the renderer must use to place a body.
+  function sceneFromRaDec(raDeg, decDeg, when) {
+    var a = raDeg * D2R, d = decDeg * D2R, cd = Math.cos(d);
+    return apply(icrfToScene(when), { x: cd * Math.cos(a), y: cd * Math.sin(a), z: Math.sin(d) });
+  }
+  // Body-fixed → scene frame: the full orientation a renderer needs, spin phase and axis together.
+  function sceneOrientation(key, when) {
+    return mul(icrfToScene(when), bodyToICRF(key, when));
+  }
+  // …and the APPARENT orientation, which is the one to draw. We see the face the body had when the light
+  // left it, so the spin phase is evaluated at t − light-time while the frame is evaluated at t (the
+  // observer's own clock). Skipping this is measurable, not academic: rendering the current phase put
+  // Mars 3.96° and Jupiter 31.55° away from the published sub-observer longitude, which is exactly how
+  // far each turns during its own light-time (4.05° and 31.7°). Venus, at 6.8 light-minutes and 1.48°/day,
+  // was already right to 0.12° — which is why only a distant, fast rotator exposes the bug.
+  // Same thing with the light time supplied, so a per-frame caller can skip re-solving Kepler for a
+  // distance that changes by nothing in 30 seconds.
+  function orientationWithLightTime(key, when, ltSeconds) {
+    var tEmit = new Date(when.getTime() - (ltSeconds || 0) * 1000);
+    return mul(icrfToScene(when), bodyToICRF(key, tEmit));
+  }
+  function sceneOrientationApparent(key, when) {
+    var g = geocentric(key, when);
+    var tEmit = g ? new Date(when.getTime() - lightTimeSeconds(g.distAU) * 1000) : when;
+    return mul(icrfToScene(when), bodyToICRF(key, tEmit));
+  }
+
+  // THE SUB-OBSERVER POINT — which meridian faces Earth. This is the published quantity that tests a
+  // rotation (Horizons "ObsSub-LON/LAT"), so it is the check the spin has to pass.
+  // Light time is applied to W: we see the body as it was when the light left it.
+  function subObserver(key, when) {
+    var g = geocentric(key, when); if (!g) return null;
+    var tEmit = new Date(when.getTime() - lightTimeSeconds(g.distAU) * 1000);
+    var R = bodyToICRF(key, tEmit);
+    // the vector from the BODY to the observer, in ICRF
+    var toObs = { x: -g.x, y: -g.y, z: -g.z };
+    var L = Math.hypot(toObs.x, toObs.y, toObs.z) || 1;
+    toObs = { x: toObs.x / L, y: toObs.y / L, z: toObs.z / L };
+    var bf = apply(transpose(R), toObs);                       // into body-fixed coordinates
+    var lat = Math.asin(Math.max(-1, Math.min(1, bf.z))) * R2D;
+    // Longitude convention, settled by MEASUREMENT against Horizons rather than by argument.
+    // For a PROGRADE rotator the published sub-observer longitude runs opposite to the +east body angle
+    // (planetographic longitude increasing westward — Mars matched to 0.26°, Jupiter to 0.70° once this
+    // was negated). For a RETROGRADE rotator it runs the other way: Venus was out by 24° AND drifting
+    // the wrong direction until the sign flipped, after which it matched to 0.005°. That is the IAU
+    // convention — longitude is defined so the sub-observer point advances with time either way.
+    var lon = wrap360((isRetrograde(key) ? 1 : -1) * Math.atan2(bf.y, bf.x) * R2D);
+    return { lonDeg: lon, latDeg: lat, lightMinutes: lightTimeSeconds(g.distAU) / 60 };
+  }
+
   var api = {
     AU_KM: AU_KM, OBLIQ_J2000: OBLIQ_J2000, ORDER: ORDER, BODIES: BODIES, ORBITS: ORBITS,
     julianDay: julianDay, daysJ2000: daysJ2000, centuriesJ2000: centuriesJ2000,
@@ -233,6 +339,10 @@
     primeMeridianDeg: primeMeridianDeg, rotationPeriodHours: rotationPeriodHours,
     isRetrograde: isRetrograde, poleVector: poleVector, spinAxis: spinAxis, obliquityDeg: obliquityDeg,
     orbitNormal: orbitNormal, orbitalPeriodDays: orbitalPeriodDays,
+    gmstRad: gmstRad, bodyToICRF: bodyToICRF, icrfToScene: icrfToScene,
+    sceneFromRaDec: sceneFromRaDec, sceneOrientation: sceneOrientation,
+    sceneOrientationApparent: sceneOrientationApparent, orientationWithLightTime: orientationWithLightTime,
+    subObserver: subObserver, lightTimeSeconds: lightTimeSeconds,
     // one honest line for a HUD
     caption: function () {
       return '8 IAU planets + the Sun · orbits: JPL approximate elements (not the DE ephemeris) · '

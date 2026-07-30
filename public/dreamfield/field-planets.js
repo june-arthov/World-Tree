@@ -128,11 +128,15 @@
     return bodies[key] = { key: key, holder: holder, pivot: pivot, mesh: mesh, mat: mat, label: lab };
   }
 
-  // RA/Dec (equatorial, degrees) → the page's Y-up scene frame, the same convention field-orbits and
-  // field-ovation use so all three agree about where a direction is.
-  function dirFromRaDec(raDeg, decDeg) {
-    var ra = raDeg * Math.PI / 180, dec = decDeg * Math.PI / 180, cd = Math.cos(dec);
-    return new T.Vector3(cd * Math.cos(ra), Math.sin(dec), -cd * Math.sin(ra));
+  // RA/Dec → the page's frame. THIS WAS WRONG (master, 2026-07-30: "the positions must correspond to
+  // reality"): it used raw right ascension, but the page's frame is EARTH-FIXED — Bali stays put and the
+  // sky turns — so a body drawn at its RA is out by the Greenwich sidereal angle, up to 360°, and drifts
+  // instead of tracking. The core now supplies the conversion (RA − GMST, then the same ll() convention
+  // index.html uses), pinned in tools/check-planets.node.js check 15, including a check that the Sun's
+  // scene direction agrees with the terminator axis field-suntrack already uses.
+  function dirFromRaDec(raDeg, decDeg, when) {
+    var v = core.sceneFromRaDec(raDeg, decDeg, when);
+    return new T.Vector3(v.x, v.y, v.z);
   }
 
   function now() {
@@ -147,7 +151,7 @@
       var o = bodies[key], g = core.geocentric(key, when);
       if (!g) { o.holder.visible = false; return; }          // Earth: no geocentric position
       o.holder.visible = true;
-      var dir = dirFromRaDec(g.raDeg, g.decDeg);
+      var dir = dirFromRaDec(g.raDeg, g.decDeg, when);
       o.holder.position.copy(dir.multiplyScalar(SHELL_R));
 
       // true apparent size on the shell; magnify is 1 unless the user reaches for the telescope
@@ -169,11 +173,22 @@
       }
       o.mat.uniforms.uSunDir.value.copy(sunAtBody);
 
-      // the spin axis: the IAU pole, right-hand corrected — Venus and Uranus differ for real reasons
-      var ax = core.spinAxis(key);
-      var axis = new T.Vector3(ax.x, ax.y, -ax.z).normalize();
-      o.pivot.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis);
+      // ORIENTATION: the full IAU rotation, not an axis plus a spin angle. Previously the pivot aimed a
+      // guessed axis and the mesh span `rotation.y = W`, which gets the RATE right and the PHASE
+      // arbitrary — the planet turned at the correct speed showing the wrong face. Now the body's basis
+      // comes from Rz(α₀+90°)·Rx(90°−δ₀)·Rz(W) carried into the scene frame, so the axis tilt, the
+      // direction of turn and the meridian facing us are all the published ones. Verified against
+      // Horizons' ObsSub-LON: Mars 0.26°, Jupiter 0.70°, Venus 0.005°.
+      var M = core.sceneOrientationApparent(key, when);
+      var col = function (i) { return new T.Vector3(M[0][i], M[1][i], M[2][i]); };
+      var xb = col(0);                      // prime meridian (body +x)
+      var yb = col(2);                      // north pole (body +z) → the mesh's up axis
+      var zb = new T.Vector3().crossVectors(xb, yb);   // right-handed, so three.js gets a rotation
+      var basis = new T.Matrix4().makeBasis(xb, yb, zb);
+      o.pivot.quaternion.setFromRotationMatrix(basis);
       o.data = g;
+      o.ra = g.raDeg; o.dec = g.decDeg;                 // cached for the per-frame frame update
+      o.lt = core.lightTimeSeconds(g.distAU);
       placed++;
     });
     // keep the markers on the bodies
@@ -192,15 +207,36 @@
   }
 
   // ── the spin: every frame, from the published prime meridian ─────────────────────────────────
+  // EVERY FRAME. Two things move, and only one of them is the planet.
+  // Now that bodies are placed in the page's EARTH-FIXED frame, the whole sky sweeps past at 15°/hour, so
+  // a position computed every 30 s is up to 0.125° stale — measured as a uniform 7.5 arcmin error on all
+  // eight bodies, which is what gave this away (a real astronomy error would not be identical for
+  // Mercury and Neptune). The slow part (heliocentric geometry, Kepler, light time) still runs on the
+  // 30 s tick; the frame rotation and the spin phase are rebuilt here from the cached sky coordinates.
   function spin() {
     var when = now();
     Object.keys(bodies).forEach(function (key) {
       var o = bodies[key];
-      if (!o.holder.visible) return;
-      // W is measured from the body's node on the ICRF equator; as an absolute angle about its own
-      // axis it gives the correct RATE and the correct DIRECTION, which is what a viewer can see.
-      o.mesh.rotation.y = core.primeMeridianDeg(key, when) * Math.PI / 180;
+      if (!o.holder.visible || o.ra == null) return;
+      var d = core.sceneFromRaDec(o.ra, o.dec, when);
+      var r = o.holder.position.length() || SHELL_R;
+      o.holder.position.set(d.x * r, d.y * r, d.z * r);
+      var M = core.orientationWithLightTime(key, when, o.lt);
+      var col = function (i) { return new T.Vector3(M[0][i], M[1][i], M[2][i]); };
+      var xb = col(0), yb = col(2);
+      var zb = new T.Vector3().crossVectors(xb, yb);
+      o.pivot.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(xb, yb, zb));
+      o.mesh.rotation.y = 0;                     // the basis owns the phase now
     });
+    // the markers ride with them
+    if (markers) {
+      var pa = markers.geometry.attributes.position;
+      markerKeys.forEach(function (k, i) {
+        var h = bodies[k] && bodies[k].holder;
+        if (h && h.visible) pa.setXYZ(i, h.position.x, h.position.y, h.position.z);
+      });
+      pa.needsUpdate = true;
+    }
   }
 
   function boot() {

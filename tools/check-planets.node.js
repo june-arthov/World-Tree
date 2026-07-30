@@ -189,6 +189,133 @@ const v2 = C.primeMeridianDeg('venus', D(2026, 7, 31));
 ok(((v1 - v2) + 360) % 360 > 0 && ((v1 - v2) + 360) % 360 < 60, 'Venus W decreases with time (retrograde)',
   (((v1 - v2) + 360) % 360).toFixed(2), '0..60');
 
+
+// ── 13. AGAINST THE PUBLISHED EPHEMERIS — JPL HORIZONS ────────────────────────────────────────
+// Master's correction (2026-07-30): "the rotation of the planets and their positions must correspond to
+// reality … it does not yet match the data that has been released worldwide." Checks 1-12 pin PHYSICS
+// (periods, tilts, ranges, Kepler III) but nothing pinned an actual POSITION or an actual ORIENTATION
+// against the world's reference. These do. Values fetched live from the JPL Horizons API and frozen here
+// so the test stays offline and deterministic; the exact query is recorded for anyone re-fetching:
+//
+//   https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND='<id>'&MAKE_EPHEM=YES
+//     &EPHEM_TYPE=OBSERVER&CENTER='500@399'&START_TIME='2026-07-30'&STOP_TIME='2026-07-31'
+//     &STEP_SIZE='1 d'&QUANTITIES='1'   (astrometric RA/Dec)  and  QUANTITIES='14' (ObsSub-LON/LAT)
+//
+// Tolerances are the DOCUMENTED accuracy of the source, not whatever happened to pass: JPL states the
+// approximate elements are good to ~10 arcmin for the inner planets over 1800-2050, and Saturn is the
+// worst case here at 4.8 arcmin. Anything better than 6 arcmin means the frame and elements are right.
+console.log('13. positions vs JPL Horizons (2026-07-30 00:00 UTC, geocentric astrometric)');
+const HORIZONS_RADEC = {            // [RA°, Dec°]
+  mercury: [108.8594, 19.6136], venus: [172.3473, 3.4665], mars: [80.5753, 23.2193],
+  jupiter: [128.6531, 19.1919], saturn: [14.1997, 3.3413], uranus: [62.6379, 20.8981],
+  neptune: [4.1376, 0.2754], sun: [128.8948, 18.6435]
+};
+const TH = D(2026, 7, 30, 0);
+let worstSep = 0, worstBody = '';
+Object.keys(HORIZONS_RADEC).forEach(k => {
+  const [hRA, hDec] = HORIZONS_RADEC[k], g = C.geocentric(k, TH);
+  const r = Math.PI / 180;
+  const sep = Math.acos(Math.min(1, Math.sin(hDec * r) * Math.sin(g.decDeg * r)
+    + Math.cos(hDec * r) * Math.cos(g.decDeg * r) * Math.cos((hRA - g.raDeg) * r))) / r * 60;
+  if (sep > worstSep) { worstSep = sep; worstBody = k; }
+  ok(sep < 6, k + ' within 6 arcmin of Horizons', sep.toFixed(2) + "'", "< 6'");
+});
+console.log('    worst: ' + worstBody + ' ' + worstSep.toFixed(2) + " arcmin");
+
+// ── 14. ROTATION vs THE PUBLISHED SUB-OBSERVER POINT ──────────────────────────────────────────
+// This is the check that actually tests a SPIN: which meridian faces Earth, and how it advances. It
+// catches everything a period alone cannot — the pole orientation, the W phase, the direction of turn,
+// the light-time delay, and the longitude convention.
+console.log('14. sub-observer longitude/latitude vs Horizons ObsSub-LON/LAT');
+const HORIZONS_SUBOBS = {           // key: [[lon,lat] at 00:00, [lon,lat] at 06:00]
+  mars: [[286.362284, -0.742999], [13.934421, -0.668946]],
+  jupiter: [[243.730021, 0.790570], [101.308579, 0.788081]],
+  venus: [[167.762269, 0.819488], [168.393938, 0.843578]]
+};
+const angDiff = (a, b) => { let d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); };
+Object.keys(HORIZONS_SUBOBS).forEach(k => {
+  [[0, D(2026, 7, 30, 0)], [1, D(2026, 7, 30, 6)]].forEach(([i, t]) => {
+    const want = HORIZONS_SUBOBS[k][i], got = C.subObserver(k, t);
+    ok(angDiff(got.lonDeg, want[0]) < 1.5, k + ' sub-observer longitude at +' + (i * 6) + 'h',
+      got.lonDeg.toFixed(3), want[0].toFixed(3), '1.5°');
+    ok(Math.abs(got.latDeg - want[1]) < 0.3, k + ' sub-observer latitude at +' + (i * 6) + 'h',
+      got.latDeg.toFixed(3), want[1].toFixed(3), '0.3°');
+  });
+});
+// The sub-observer point must ADVANCE, and at the body's own rate — the sign of the spin, tested.
+['mars', 'jupiter'].forEach(k => {
+  const a = C.subObserver(k, D(2026, 7, 30, 0)), b = C.subObserver(k, D(2026, 7, 30, 6));
+  const adv = ((b.lonDeg - a.lonDeg) % 360 + 360) % 360;
+  const expect = Math.abs(C.BODIES[k].wDot) / 4;                     // degrees per 6 h
+  ok(Math.abs(adv - (expect % 360)) < 2, k + ' sub-observer advances at its rotation rate',
+    adv.toFixed(2) + '°/6h', (expect % 360).toFixed(2) + '°/6h', '2°');
+});
+ok(C.subObserver('mars', TH).lightMinutes > 10 && C.subObserver('mars', TH).lightMinutes < 25,
+  'Mars light time 10-25 min (the face we SEE is the face it had when the light left)',
+  C.subObserver('mars', TH).lightMinutes.toFixed(1) + ' min');
+
+// ── 14b. THE ORIENTATION A RENDERER DRAWS must imply the published sub-observer longitude ──────
+// Closes the loop: check 14 tests the maths, this tests the MATRIX the renderer actually applies, by
+// recovering the sub-observer longitude back out of it. Light time is the whole point — using the
+// instantaneous phase put Mars 3.96° and Jupiter 31.55° out, exactly their own light-time rotation.
+console.log('14b. apparent orientation matrix → sub-observer longitude');
+['mars', 'jupiter', 'venus', 'saturn'].forEach(k => {
+  const t = D(2026, 7, 30, 0);
+  const M = C.sceneOrientationApparent(k, t);                 // body-fixed → scene
+  const g = C.geocentric(k, t);
+  // the observer's direction in the scene frame, then back into body coordinates via Mᵀ
+  const s = C.sceneFromRaDec(g.raDeg, g.decDeg, t);
+  const toObs = { x: -s.x, y: -s.y, z: -s.z };
+  const Mt = [[M[0][0], M[1][0], M[2][0]], [M[0][1], M[1][1], M[2][1]], [M[0][2], M[1][2], M[2][2]]];
+  const bf = { x: Mt[0][0]*toObs.x + Mt[0][1]*toObs.y + Mt[0][2]*toObs.z,
+               y: Mt[1][0]*toObs.x + Mt[1][1]*toObs.y + Mt[1][2]*toObs.z,
+               z: Mt[2][0]*toObs.x + Mt[2][1]*toObs.y + Mt[2][2]*toObs.z };
+  const sign = C.isRetrograde(k) ? 1 : -1;
+  const lon = ((sign * Math.atan2(bf.y, bf.x) * 180 / Math.PI) % 360 + 360) % 360;
+  const ref = C.subObserver(k, t);
+  const d = Math.abs(((lon - ref.lonDeg) % 360 + 540) % 360 - 180);
+  ok(d < 0.05, k + ' the drawn matrix reproduces the sub-observer longitude', lon.toFixed(3), ref.lonDeg.toFixed(3), '0.05°');
+  const latM = Math.asin(Math.max(-1, Math.min(1, bf.z))) * 180 / Math.PI;
+  ok(Math.abs(latM - ref.latDeg) < 0.05, k + ' …and the sub-observer latitude', latM.toFixed(3), ref.latDeg.toFixed(3), '0.05°');
+});
+
+// ── 15. THE SCENE FRAME — Earth-fixed, not inertial ───────────────────────────────────────────
+// The page's frame turns with the Earth (Bali stays put, the sky moves), so a body drawn at raw right
+// ascension is out by the sidereal angle — up to 360°. These pin the conversion.
+console.log('15. the Earth-fixed scene frame');
+{
+  const t = D(2026, 7, 30, 0);
+  const gm = C.gmstRad(t) * 180 / Math.PI;
+  ok(gm >= 0 && gm < 360, 'GMST in range', gm.toFixed(3));
+  // a body ON the Greenwich meridian (RA = GMST) must land at scene longitude 0 → the +x axis
+  const v = C.sceneFromRaDec(gm, 0, t);
+  near(v.x, 1, 1e-9, 'RA = GMST, Dec = 0 lands on +x (lon 0, the ll() convention)');
+  near(v.y, 0, 1e-9, '  …with no y');
+  near(v.z, 0, 1e-9, '  …and no z');
+  // 90° of RA later must be a quarter turn WEST in the page frame: −z (ll() uses lo = −lon)
+  const q = C.sceneFromRaDec(gm + 90, 0, t);
+  near(q.z, -1, 1e-9, 'RA + 90° lands on −z, matching index.html ll()');
+  // the north celestial pole must be +y whatever the time
+  const np = C.sceneFromRaDec(0, 90, t);
+  near(np.y, 1, 1e-12, 'Dec +90° is +y (the spin axis) at any hour');
+  // the frame is a proper rotation: it must preserve angles between two bodies
+  const A = C.geocentric('mars', t), B = C.geocentric('jupiter', t);
+  const sa = C.sceneFromRaDec(A.raDeg, A.decDeg, t), sb = C.sceneFromRaDec(B.raDeg, B.decDeg, t);
+  const dotScene = sa.x * sb.x + sa.y * sb.y + sa.z * sb.z;
+  const r2 = Math.PI / 180;
+  const dotSky = Math.sin(A.decDeg * r2) * Math.sin(B.decDeg * r2)
+    + Math.cos(A.decDeg * r2) * Math.cos(B.decDeg * r2) * Math.cos((A.raDeg - B.raDeg) * r2);
+  near(dotScene, dotSky, 1e-9, 'the frame preserves the Mars-Jupiter angle (a proper rotation)');
+  // and the SUN's scene direction must agree with the verified subsolar direction (field-suntrack's
+  // terminator axis), or the lit face and the Sun's disc would disagree on screen
+  const sunScene = C.sceneFromRaDec(C.geocentric('sun', t).raDeg, C.geocentric('sun', t).decDeg, t);
+  const O = require('../public/dreamfield/field-orbits-core.js');
+  const sub = O.subsolarDir(t);
+  const d = sunScene.x * sub.x + sunScene.y * sub.y + sunScene.z * sub.z;
+  ok(d > 0.9995, "the Sun's scene direction agrees with field-suntrack's subsolar axis",
+    d.toFixed(6), '> 0.9995');
+}
+
 console.log('');
 console.log(checks + ' checks, ' + fails + ' failed');
 if (fails === 0) console.log('ALL-CHECKS-OK');
