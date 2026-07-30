@@ -134,6 +134,7 @@
   function buildDisc() {
     var gen = rng(20260730);                       // the date of the rebuild: one fixed galaxy
     var pos = new Float32Array(STARS * 3), col = new Float32Array(STARS * 3), siz = new Float32Array(STARS);
+    var spin = new Float32Array(STARS * 3);
     var pitch = C.GALAXY.pitchDeg, arms = C.ARMS.filter(function (a) { return !a.spur; });
     var n = 0;
     while (n < STARS) {
@@ -150,6 +151,7 @@
       var th = theta * Math.PI / 180;
       var u = pcToU(rPc), i3 = n * 3;
       pos[i3] = u * Math.cos(th); pos[i3 + 1] = pcToU(zPc); pos[i3 + 2] = u * Math.sin(th);
+      spin[i3] = u; spin[i3 + 1] = th; spin[i3 + 2] = pcToU(zPc);   // radius, angle, height
 
       // COLOUR BY POPULATION. Hot blue stars are short-lived, so they are still in the arm that made
       // them; everywhere else the light is dominated by cool dwarfs and old giants. So temperature is
@@ -167,6 +169,7 @@
     geo.setAttribute('position', new T.BufferAttribute(pos, 3));
     geo.setAttribute('color', new T.BufferAttribute(col, 3));
     geo.setAttribute('aSize', new T.BufferAttribute(siz, 1));
+    geo.setAttribute('aSpin', new T.BufferAttribute(spin, 3));
     return geo;
   }
 
@@ -196,17 +199,36 @@
     geo.setAttribute('position', new T.BufferAttribute(pos, 3));
     geo.setAttribute('color', new T.BufferAttribute(col, 3));
     geo.setAttribute('aSize', new T.BufferAttribute(siz, 1));
+    geo.setAttribute('aSpin', new T.BufferAttribute(new Float32Array(BULGE_STARS * 3), 3));
     return geo;
   }
 
-  function starMaterial(scale) {
+  function starMaterial(scale, spinning) {
     return new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true,
-      uniforms: { uScale: { value: scale } },
+      uniforms: { uScale: { value: scale }, uMyr: { value: 0 }, uSpin: { value: spinning ? 1 : 0 } },
       vertexShader: [
-        'attribute float aSize; uniform float uScale; varying vec3 vC;',
+        'attribute float aSize; uniform float uScale; uniform float uMyr; uniform float uSpin;',
+        '#ifdef USE_SPIN',
+        '#endif',
+        'attribute vec3 aSpin; varying vec3 vC;',
         'void main(){ vC = color;',
-        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        // ── THE GALAXY TURNS, AND IT SHEARS ────────────────────────────────────────────────────
+        // A real galaxy does NOT rotate as a solid body. Its rotation curve is FLAT — about 229 km/s at
+        // every radius — so angular speed is v/r and the inner disc laps the outer, winding the arms up.
+        // That differential shear is why spiral arms are density waves rather than fixed structures, and
+        // rotating the whole group rigidly would have thrown that away. One galactic year is 225 Myr at
+        // the Sun's radius, so the clock is in millions of years.
+        '  vec3 P = position;',
+        '  if (uSpin > 0.5) {',
+        '    float r = aSpin.x;',                                  // radius in 100-ly units
+        '    float rLy = max(1.0, r) * 100.0;',
+        // v = 229 km/s → radians per Myr: (229 km/s * 3.156e13 s/Myr) / (rLy * 9.461e12 km/ly)
+        '    float omega = (229.0 * 3.156e13) / (rLy * 9.461e12);',
+        '    float ang = aSpin.y + omega * uMyr;',
+        '    P = vec3(r * cos(ang), aSpin.z, r * sin(ang));',
+        '  }',
+        '  vec4 mv = modelViewMatrix * vec4(P, 1.0);',
         // real perspective on point size: a star cluster far away must actually look smaller
         '  gl_PointSize = clamp(aSize * uScale / max(0.001, -mv.z), 0.7, 7.0);',
         '  gl_Position = projectionMatrix * mv; }'
@@ -234,11 +256,11 @@
 
     group = new T.Group(); group.name = 'milky-way';
 
-    disc = new T.Points(buildDisc(), starMaterial(220));
+    disc = new T.Points(buildDisc(), starMaterial(220, true));
     disc.name = 'galaxy-disc'; disc.frustumCulled = false;
     group.add(disc);
 
-    bulge = new T.Points(buildBulge(), starMaterial(200));
+    bulge = new T.Points(buildBulge(), starMaterial(200, false));
     bulge.name = 'galaxy-bulge'; bulge.frustumCulled = false;
     group.add(bulge);
 
@@ -269,9 +291,36 @@
     status.sunUnits = +Math.hypot(pcToU(s.x), pcToU(s.y)).toFixed(2);
     status.discRadiusUnits = +pcToU(DISC_MAX_PC).toFixed(1);
 
-    // the galaxy turns, but honestly: one revolution is ~225 Myr, so at 1 Myr per second it takes
-    // nearly four minutes to move visibly. Left un-animated rather than spun at a made-up rate.
+    // THE CLOCK. A galactic year is 225 Myr, so the rate is stated in millions of years per second and
+    // the readout says it. At 2 Myr/s the Sun takes just under two minutes to go once around, and the arms
+    // visibly wind because the shear is real.
+    // ANCHORED to the wall clock, not accumulated from frame deltas. Accumulating dt dilates time whenever
+    // the frame rate drops — the page caps dt at 0.05 s — and it caught me twice: the galaxy advanced 0.9 Myr
+    // where 8 were due, exactly as the planets once turned a third of their due angle. Anchoring is exact at
+    // any frame rate, which matters most here because this rung draws 116,000 stars.
+    var myrPerSecond = 2.0, anchorMyr = 0, anchorMs = Date.now();
+    function elapsedMyr() { return anchorMyr + (Date.now() - anchorMs) / 1000 * myrPerSecond; }
+    var prevTick = root.__dfTick;
+    root.__dfTick = function (dt, nowMs) {
+      if (prevTick) prevTick(dt, nowMs);
+      if (!group.visible) return;
+      var myr = elapsedMyr();
+      disc.material.uniforms.uMyr.value = myr;
+      // only the ACTIVE rung gets to write the readout, or whichever module ticks last wins the line
+      if (root.__dfRung === 'galaxy') {
+        root.__dfRungNote = C.GALAXY.name + ' · ' + myrPerSecond.toFixed(1) + ' Myr/s · '
+          + myr.toFixed(0) + ' Myr elapsed (' + (myr / 225).toFixed(2) + ' galactic years) · flat rotation '
+          + 'curve at ' + C.GALAXY.vCircKmS + ' km/s, so the arms shear';
+      }
+    };
     root.__fieldGalaxy = {
+      setMyrPerSecond: function (v) {
+        anchorMyr = elapsedMyr(); anchorMs = Date.now();     // re-anchor, or the past gets rewritten
+        myrPerSecond = Math.max(0, Math.min(400, +v || 0));
+        return myrPerSecond;
+      },
+      myrPerSecond: function () { return myrPerSecond; },
+      elapsedMyr: elapsedMyr,
       group: group, disc: disc, bulge: bulge,
       status: function () { return JSON.parse(JSON.stringify(status)); },
       sunPositionUnits: function () { return sunMark.position.clone(); },

@@ -373,7 +373,7 @@
       // honest consequence of a 243-day day, not a bug.
       place();
       var d = now();
-      root.__dfRungNote = '8 planets · axes from the IAU pole · ×' + magnify + ' size (positions true) · '
+      if (root.__dfRung === 'system' || root.__dfRung === undefined) root.__dfRungNote = '8 planets · axes from the IAU pole · ×' + magnify + ' size (positions true) · '
         + d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC · ' + hoursPerSecond + ' h/s';
     };
 

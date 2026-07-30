@@ -259,7 +259,7 @@
     status.equatorPeriodDays = C.rotationPeriodDays(0);
 
     // the readout says what you are looking at, in the terms a star is described in
-    root.__dfRungNote = C.SUN.designation + ' ' + C.SUN.spectralType + ' · ' + C.SUN.teffK + ' K · '
+    if (root.__dfRung === 'body' || root.__dfRung === undefined) root.__dfRungNote = C.SUN.designation + ' ' + C.SUN.spectralType + ' · ' + C.SUN.teffK + ' K · '
       + 'equator turns in ' + C.rotationPeriodDays(0).toFixed(2) + ' d';
 
     var prevTick = root.__dfTick;
@@ -273,7 +273,7 @@
       if (corona && root.__dfCam) corona.quaternion.copy(root.__dfCam.quaternion);
       mat.uniforms.uTime.value = now / 1000;
       coronaMat.uniforms.uTime.value = now / 1000;
-      root.__dfRungNote = C.SUN.designation + ' ' + C.SUN.spectralType + ' · ' + C.SUN.teffK + ' K · '
+      if (root.__dfRung === 'body' || root.__dfRung === undefined) root.__dfRungNote = C.SUN.designation + ' ' + C.SUN.spectralType + ' · ' + C.SUN.teffK + ' K · '
         + 'day ' + days.toFixed(1) + ' · equator ' + C.rotationPeriodDays(0).toFixed(2)
         + ' d, lat 60° ' + C.rotationPeriodDays(60).toFixed(2) + ' d';
     };

@@ -144,6 +144,7 @@
   function buildBelt() {
     var gen = rng(20260731);
     var pos = new Float32Array(BELT_COUNT * 3), col = new Float32Array(BELT_COUNT * 3), siz = new Float32Array(BELT_COUNT);
+    var orb = new Float32Array(BELT_COUNT * 3);        // a, initial angle, inclination
     var n = 0, guard = 0;
     while (n < BELT_COUNT && guard++ < BELT_COUNT * 60) {
       var a = 2.06 + gen() * (3.28 - 2.06);
@@ -156,6 +157,8 @@
       var x = r * Math.cos(phase + node), y = r * Math.sin(phase + node);
       var i3 = n * 3;
       pos[i3] = x; pos[i3 + 1] = y * Math.sin(inc); pos[i3 + 2] = -y * Math.cos(inc);
+      // the orbit itself, handed to the shader so 9,000 rocks can move without touching the CPU
+      orb[i3] = a; orb[i3 + 1] = phase + node; orb[i3 + 2] = inc;
       var g = 0.45 + gen() * 0.35;
       col[i3] = g * 1.0; col[i3 + 1] = g * 0.93; col[i3 + 2] = g * 0.82;
       siz[n] = 0.9 + gen() * 1.4;
@@ -166,11 +169,22 @@
     geo.setAttribute('position', new T.BufferAttribute(pos.subarray(0, n * 3), 3));
     geo.setAttribute('color', new T.BufferAttribute(col.subarray(0, n * 3), 3));
     geo.setAttribute('aSize', new T.BufferAttribute(siz.subarray(0, n), 1));
+    geo.setAttribute('aOrbit', new T.BufferAttribute(orb.subarray(0, n * 3), 3));
     var mat = new T.ShaderMaterial({
       transparent: true, depthWrite: false, vertexColors: true,
-      uniforms: {},
-      vertexShader: ['attribute float aSize; varying vec3 vC;',
-        'void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.0);',
+      uniforms: { uYears: { value: 0 } },
+      vertexShader: ['attribute float aSize; attribute vec3 aOrbit; uniform float uYears; varying vec3 vC;',
+        'void main(){ vC = color;',
+        // KEPLER, PER ROCK. a³ = T² in AU and years, so each asteroid carries its own period and the belt
+        // shears: the inner edge laps the outer one. That differential motion is the belt's real behaviour
+        // and it is what makes it look alive rather than painted on.
+        '  float a = aOrbit.x;',
+        '  float period = pow(a, 1.5);',
+        '  float ang = aOrbit.y + 6.28318530718 * (uYears / period);',
+        '  float inc = aOrbit.z;',
+        '  float r = length(position);',
+        '  vec3 P = vec3(r * cos(ang), r * sin(ang) * sin(inc), -r * sin(ang) * cos(inc));',
+        '  vec4 mv = modelViewMatrix * vec4(P, 1.0);',
         // An asteroid is a few hundred km across at best — from 1 AU that is a thousandth of a pixel, so
         // these are MARKERS and the honest thing is to keep them marker-sized. At 26/distance they grew to
         // 9 px when the camera sat inside the belt and the screen filled with what looked like snow.
@@ -288,6 +302,8 @@
     root.__dfTick = function (dt, nowMs) {
       if (prev) prev(dt, nowMs);
       var when = root.__fieldPlanets.placedTime();
+      // drive the belt from the same clock the planets use, in years since J2000
+      if (belt) belt.material.uniforms.uYears.value = (when.getTime() - 946728000000) / (365.25 * 86400000);
       // shooting stars happen at a PLANET, so they are anchored on Earth
       var earth = root.__fieldPlanets.group.getObjectByName('planet-earth');
       stepMeteors(dt, when, earth ? earth.position : new T.Vector3(), 0.06);

@@ -278,7 +278,7 @@
     status.focus = parent; status.moons = MOONS[parent].length;
     // ask the ladder to re-frame: these systems differ by two orders of magnitude in reach
     try { if (root.__dfRung === 'local' && root.__dfReframe) root.__dfReframe(); } catch (e) {}
-    root.__dfRungNote = C.BODIES[parent].name + ' + ' + MOONS[parent].length + ' moons · TRUE scale, '
+    if (root.__dfRung === 'local' || root.__dfRung === undefined) root.__dfRungNote = C.BODIES[parent].name + ' + ' + MOONS[parent].length + ' moons · TRUE scale, '
       + 'magnification 1 · ' + hoursPerSecond + ' h/s';
     return parent;
   }

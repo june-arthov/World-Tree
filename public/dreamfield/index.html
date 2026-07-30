@@ -49,6 +49,12 @@
     background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:8px 10px;
     min-height:36px;cursor:pointer}
   #focus button.on{color:#04121a;background:#9fd7c4;border-color:#9fd7c4}
+  #time{position:fixed;top:calc(64px + env(safe-area-inset-top,0px));right:16px;z-index:10;
+    display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+  #time button{font:inherit;font-size:9.5px;letter-spacing:.1em;color:var(--dim);
+    background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:7px 10px;
+    min-width:76px;min-height:34px;cursor:pointer;text-align:right}
+  #time button.on{color:#04121a;background:#cfe3ea;border-color:#cfe3ea}
   #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10}
   #extras button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);
     background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;padding:9px 12px;
@@ -67,6 +73,7 @@
 <div id="scale">reading the galaxy…</div>
 <div id="ladder"></div>
 <div id="focus"></div>
+<div id="time"></div>
 <div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
@@ -233,7 +240,8 @@ function readout(){
   else if (distKm > CORE.AU_KM * 0.05) dist = (distKm / CORE.AU_KM).toFixed(2) + ' AU';
   else dist = Math.round(distKm).toLocaleString() + ' km';
   const extra = window.__dfRungNote ? ' · ' + window.__dfRungNote : '';
-  const mode = flyMode ? ' · <b>FREE</b> WASD+QE, F to orbit' : (rung === 'system' ? ' · click a planet · F to fly' : ' · F to fly');
+  const mode = flyMode ? ' · <b>FLYING</b> WASD+QE · shift fast · F to orbit'
+    : (rung === 'system' ? ' · click a planet · WASD to fly' : ' · WASD to fly');
   const sel = window.__dfSelected ? ' · [' + window.__dfSelected + ']' : '';
   scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + mode + sel + extra;
 }
@@ -250,8 +258,14 @@ const flyVel = new THREE.Vector3();
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
-  if (k === 'f') { flyMode = !flyMode; if (flyMode) { flyLook.yaw = orbit.yaw + Math.PI; flyLook.pitch = -orbit.pitch; flyPos.copy(cam.position); } }
-  if (k === 'escape') flyMode = false;
+  // WASD MOVES YOU, with no toggle to find first. Master asked for "free camera movement using WASD" and
+  // I had put it behind an F key that nobody was told about; pressing a movement key now enters free flight
+  // by itself, seeded from wherever the orbit camera was looking.
+  if (!flyMode && ['w','a','s','d','q','e'].indexOf(k) >= 0) {
+    flyMode = true;
+    flyLook.yaw = orbit.yaw + Math.PI; flyLook.pitch = -orbit.pitch; flyPos.copy(cam.position);
+  }
+  if (k === 'f' || k === 'escape') flyMode = false;      // F or Esc hands the camera back to orbiting
   if (['w','a','s','d','q','e',' '].indexOf(k) >= 0) e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -345,6 +359,39 @@ addEventListener('resize', () => {
   cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
   ren.setSize(innerWidth, innerHeight);
 });
+// ── THE CLOCK, made visible ─────────────────────────────────────────────────────────────────────
+// The scene was accurate and lifeless, and the reason was the rate: at 1 hour per second Earth moves 2.5°
+// in a minute and the belt looks painted on. Nothing here changes the physics — only how fast the same
+// equations are evaluated — and each setting says what it means in real time.
+const RATES = [
+  { label: 'PAUSE',  hps: 0,      note: 'frozen' },
+  { label: '1 h/s',  hps: 1,      note: 'Earth turns in 24 s' },
+  { label: '6 h/s',  hps: 6,      note: 'Earth turns in 4 s' },
+  { label: '1 d/s',  hps: 24,     note: 'Mercury orbits in 88 s' },
+  { label: '1 wk/s', hps: 168,    note: 'Earth orbits in 52 s' },
+  { label: '1 mo/s', hps: 730,    note: 'Jupiter orbits in 2.4 min' }
+];
+let rateIndex = 3;                        // 1 day per second: orbits you can actually watch
+function applyRate(){
+  const r = RATES[rateIndex];
+  try { if (window.__fieldPlanets) window.__fieldPlanets.setHoursPerSecond(r.hps); } catch(e){}
+  try { if (window.__fieldMoons) window.__fieldMoons.setHoursPerSecond(r.hps * 2); } catch(e){}
+  try { if (window.__fieldGalaxy) window.__fieldGalaxy.setMyrPerSecond(r.hps === 0 ? 0 : 2 * (r.hps / 24)); } catch(e){}
+  [...document.querySelectorAll('#time button')].forEach((b,i)=>b.classList.toggle('on', i === rateIndex));
+}
+RATES.forEach((r,i)=>{
+  const b = document.createElement('button');
+  b.textContent = r.label; b.title = r.note;
+  b.onclick = () => { rateIndex = i; applyRate(); };
+  document.getElementById('time').appendChild(b);
+});
+addEventListener('keydown', e => {
+  if (e.key === '.') { rateIndex = Math.min(RATES.length-1, rateIndex+1); applyRate(); }
+  if (e.key === ',') { rateIndex = Math.max(0, rateIndex-1); applyRate(); }
+});
+setTimeout(applyRate, 2500);              // once the modules have booted
+setTimeout(applyRate, 6000);
+
 document.getElementById('btn-hole').onclick = function(){
   if (!window.__fieldBlackHole) return;
   const on = !window.__fieldBlackHole.visible();
@@ -363,16 +410,16 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 </script>
 
 <!-- ★ THE GALAXY: real structure — GRAVITY's R₀, Vallée's pitch angle, four arms plus the Orion spur -->
-<script src="/dreamfield/field-galaxy.js?v=1"></script>
+<script src="/dreamfield/field-galaxy.js?v=3"></script>
 <!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
-<script src="/dreamfield/field-sun.js?v=10"></script>
+<script src="/dreamfield/field-sun.js?v=11"></script>
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
 <script src="/dreamfield/field-stars.js?v=2"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=6"></script>
+<script src="/dreamfield/field-planets.js?v=7"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
-<script src="/dreamfield/field-moons.js?v=4"></script>
+<script src="/dreamfield/field-moons.js?v=5"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
-<script src="/dreamfield/field-smallbodies.js?v=2"></script>
+<script src="/dreamfield/field-smallbodies.js?v=3"></script>
 <!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
 <script src="/dreamfield/field-blackhole.js?v=2"></script>
