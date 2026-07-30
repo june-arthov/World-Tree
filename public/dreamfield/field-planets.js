@@ -231,6 +231,23 @@
   var ATMOS_EXAGGERATION = 2.5;
 
   function atmosphereShell(key, rAU) {
+    // ── BRUNETON FIRST, where the published parameters exist ──────────────────────────────────
+    // Master pointed at ETEngine and asked for its atmospheric scattering. field-atmosphere.js is that model
+    // — coefficients DERIVED from the λ⁻⁴ and Ångström laws, a layered ozone profile, and Bruneton's 256×64
+    // transmittance table — so Earth and Mars now use it instead of the shell I hand-tuned three times.
+    // The remaining planets keep the proxy until their coefficients can be derived rather than invented;
+    // that boundary is where the honest line falls, and atmosphere() reports which one a body is using.
+    if (root.__fieldAtmosphere) {
+      var m = root.__fieldAtmosphere.materialFor(key);
+      if (m) {
+        var pp = root.__fieldAtmosphere.parameters(key);
+        var frac = (pp.topRadiusM - pp.bottomRadiusM) / pp.bottomRadiusM;
+        var shellB = new T.Mesh(new T.SphereGeometry(rAU * (1 + frac * ATMOS_EXAGGERATION), 96, 64), m);
+        shellB.name = 'atmosphere-' + key;
+        shellB.userData.atmos = { model: 'bruneton', scaleHeightKm: 8.5, visibleFraction: frac };
+        return shellB;
+      }
+    }
     var a = ATMOS[key]; if (!a) return null;
     var b = C.BODIES[key];
     // thickness as a FRACTION of the radius, from the real numbers
@@ -573,7 +590,9 @@
       atmosphere: function (k) {
         var a = ATMOS[k];
         if (!a) return { body: C.BODIES[k].name, atmosphere: 'none (exosphere only — nothing is drawn)' };
-        return { body: C.BODIES[k].name, scaleHeightKm: a.scaleHeightKm,
+        var usingBruneton = !!(root.__fieldAtmosphere && root.__fieldAtmosphere.parameters(k));
+        return { body: C.BODIES[k].name, model: usingBruneton ? 'Bruneton (single scattering + ozone)' : 'proxy shell',
+          scaleHeightKm: a.scaleHeightKm,
           trueBandKm: +(a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS).toFixed(1),
           drawnExaggeration: ATMOS_EXAGGERATION,
           fractionOfRadius: +((a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS * ATMOS_EXAGGERATION) / C.BODIES[k].radiusKm).toFixed(5),

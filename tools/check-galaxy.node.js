@@ -19,7 +19,8 @@ const SUITES = [
   ['field-smallbodies.js', 'Kirkwood gaps derived from Jupiter resonances, shower radiants and rates by date'],
   ['field-blackhole.js',   "Sgr A*: Rs from mass, shadow at 2.598 Rs = the EHT's 52 μas, Doppler beaming"],
   ['field-nearstars.js',   '26 neighbours: every distance cross-checked against its own distance modulus'],
-  ['field-visitor.js',     'surface geometry and the view angles that place a visitor under the camera']
+  ['field-visitor.js',     'surface geometry and the view angles that place a visitor under the camera'],
+  ['field-atmosphere.js',  "Bruneton scattering: derived coefficients, airmass, phase normalisation, the sunset"]
 ];
 
 let failed = 0;

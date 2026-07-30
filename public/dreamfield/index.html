@@ -511,8 +511,12 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-nearstars.js?v=1"></script>
 <!-- ⌖ YOU: the camera swings to the visitor's own location (server-side, /24 prefix only) -->
 <script src="/dreamfield/field-visitor.js?v=1"></script>
+<!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
+     λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
+     ask it for a material. -->
+<script src="/dreamfield/field-atmosphere.js?v=4"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=13"></script>
+<script src="/dreamfield/field-planets.js?v=14"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
 <script src="/dreamfield/field-moons.js?v=5"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
