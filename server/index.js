@@ -297,11 +297,15 @@ require('./services/wake')(app);   // POST /api/wake — auth-gated fixed-prompt
 require('./services/rnd-log')(app);   // /api/rnd/{log,board,state} — shared crew R&D coordination feed (exposes app.locals.rndStatePack)
 require('./services/kimi')(app);   // POST /api/kimi/ask — Kimi (Moonshot AI) collaborator agent, alongside Hermes/DeepSeek
 require('./services/orbits')(app);   // GET /api/dreamfield/orbits — CelesTrak 2h cache: the rigging (rnd/SPLAT-EARTH-RESEARCH.md)
+require('./services/earthskin')(app);   // GET /api/dreamfield/earthskin — GIBS daily skin cache (the living Earth; rnd/SPLAT-EARTH-RESEARCH.md)
+require('./services/visitor-place')(app);   // GET /api/dreamfield/where — coarse visitor location from the /24 prefix only (never the full IP)
+require('./services/perceive')(app);   // POST /api/dreamfield/perceive — the perceiving eye (pen-overlay P1)
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
 require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
 require('./services/forge-media')(app, WORKSPACE_DIR);  // Content Browser media list (Forge Assets panel)
+require('./services/library')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 📦 Inventory tab — shared any-file upload/download
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
@@ -532,6 +536,13 @@ require("./services/scenes")(app);   // /api/scenes — published-GLB scene list
 require("./services/foldergraph")(app, DATA_DIR);  // /api/foldergraph — Folder-VR OS unified graph (plan 45 L1)
 require("./services/quests")(app, DATA_DIR);       // /api/quests — tester quest board (Mark + June eyes-pass, gamified)
 require("./services/alethia-triage")(app);         // /api/alethia — Alethia's Loom: perceive → judge → route wishes to agents/humans/quests
+require('./services/alethia-rite')(app);   // /api/alethia/rite + /set-down — The Sifting of Threads
+require('./services/ship-fork')(app);
+require('./services/field-trails')(app);
+require('./services/field-wish')(app);
+require('./services/field-presence')(app);
+require('./services/field-mark')(app);
+require('./services/field-shippose')(app);   // /api/dreamfield/ship-pose — shared ship location (Phase D)   // /api/dreamfield/mark — pin-to-commons (Phase A)   // /api/dreamfield/presence — live crew (Phase C)   // /api/wish/* — the wordless wishes (Phase H)   // /api/dreamfield/trail — async ghost flight-paths (Phase C)   // /api/dreamfield/ship-fork — non-destructive Drydock forks
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });

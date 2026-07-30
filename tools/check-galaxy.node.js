@@ -17,7 +17,9 @@ const SUITES = [
   ['field-stars.js',       'the BSC5P frame by naming Sirius/Canopus/Arcturus, magnitudes, sizes, colours'],
   ['field-moons.js',       "22 moons: every (a,T) against Kepler with the parent's GM, locking, libration"],
   ['field-smallbodies.js', 'Kirkwood gaps derived from Jupiter resonances, shower radiants and rates by date'],
-  ['field-blackhole.js',   "Sgr A*: Rs from mass, shadow at 2.598 Rs = the EHT's 52 μas, Doppler beaming"]
+  ['field-blackhole.js',   "Sgr A*: Rs from mass, shadow at 2.598 Rs = the EHT's 52 μas, Doppler beaming"],
+  ['field-nearstars.js',   '26 neighbours: every distance cross-checked against its own distance modulus'],
+  ['field-visitor.js',     'surface geometry and the view angles that place a visitor under the camera']
 ];
 
 let failed = 0;

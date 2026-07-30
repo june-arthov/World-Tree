@@ -180,6 +180,13 @@
             points.scale.setScalar(radiusSystemUnits / SPHERE_R);
             return radiusSystemUnits;
           },
+          // THE DOME RIDES WITH THE CAMERA. Master: "I still see stars outside their orbits." Measured and
+          // true: the sphere sat at 900 AU, which is 0.014 light-years, while the NEAREST real star is
+          // 4.25 ly. They were drawn 300x too close, sharing space with the planets and reading as objects
+          // inside the solar system. A backdrop should have no reachable distance at all, so centring it on
+          // the camera every frame puts it unmistakably beyond everything. Depth testing stays on, so the
+          // planets still occlude it correctly.
+          follow: function (cam) { if (points && cam) points.position.copy(cam.position); },
           // decode any star back to the sky, so a claim can always be checked
           raDecOf: function (i) {
             if (!points) return null;
@@ -192,6 +199,11 @@
               + 'brightest: RA ' + status.brightest.raDeg + '° Dec ' + status.brightest.decDeg
               + '° V ' + status.brightest.magnitude + ' (Sirius)';
           }
+        };
+        var prevTick = root.__dfTick;
+        root.__dfTick = function (dt, nowMs) {
+          if (prevTick) prevTick(dt, nowMs);
+          root.__fieldStars.follow(root.__dfCam);
         };
         console.log('[field-stars] ' + root.__fieldStars.caption());
       })

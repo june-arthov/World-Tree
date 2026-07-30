@@ -125,6 +125,13 @@ window.__dfCore = CORE;
 // system and the moons fall outside the view. Measured exactly that before this existed.
 window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbit.dist; };
 // aim the orbit camera at an arbitrary point — used by anything that wants to be looked at
+// let a module aim the orbit camera's ANGLES — used by field-visitor to swing the view around to the
+// visitor's own longitude without disturbing the follow or the planet's true rotation
+window.__dfSetView = function(yaw, pitch){
+  if (isFinite(yaw)) orbit.yaw = yaw;
+  if (isFinite(pitch)) orbit.pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  flyMode = false;
+};
 window.__dfSetTarget = function(vec3, dist){ following = null; orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
 
 // ── the ladder: which rung is the camera on ─────────────────────────────────────────────────────
@@ -463,7 +470,12 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
 <script src="/dreamfield/field-sun.js?v=12"></script>
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
-<script src="/dreamfield/field-stars.js?v=2"></script>
+<script src="/dreamfield/field-stars.js?v=3"></script>
+<!-- ✧ THE SOLAR NEIGHBOURHOOD in true 3D: 26 catalogued stars, colour from temperature, distances
+     cross-checked against their own distance modulus -->
+<script src="/dreamfield/field-nearstars.js?v=1"></script>
+<!-- ⌖ YOU: the camera swings to the visitor's own location (server-side, /24 prefix only) -->
+<script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
 <script src="/dreamfield/field-planets.js?v=13"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
