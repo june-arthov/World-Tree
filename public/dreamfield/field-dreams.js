@@ -369,9 +369,22 @@
 
     // ── THE 108-MILE GATE — golden ring above the North Pole ──
     var gateR = RR * (1 + GATE_ALT_KM / 6371);
-    var gate = new T.Mesh(new T.TorusGeometry(RR * 0.16, RR * 0.008, 10, 64),
-      new T.MeshBasicMaterial({ color: 0xffd77e, transparent: true, opacity: 0.9, blending: T.AdditiveBlending }));
+    // Master read this as "a white ellipse at the pole" — a fair reading, because ADDITIVE blending at
+    // 0.9 opacity over the bright polar ice saturates all three channels and a gold ring comes out hard
+    // white, with a 10-segment tube giving it a faceted, wireframe-ish edge. It is not an artifact, it
+    // is the Gate, so it is made to LOOK like one: a warmer gold that survives being added to a bright
+    // background, half the opacity, a round 24-segment tube, and a second wider ring as a soft halo.
+    // Named, so the next audit can identify it in one line instead of raycasting for it.
+    var gateMat = new T.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.45,
+      blending: T.AdditiveBlending, depthWrite: false });
+    var gate = new T.Mesh(new T.TorusGeometry(RR * 0.16, RR * 0.0055, 24, 128), gateMat);
+    gate.name = 'the-108-mile-gate';
     gate.position.set(0, gateR, 0); gate.rotation.x = Math.PI / 2; sc.add(gate);
+    var gateHalo = new T.Mesh(new T.TorusGeometry(RR * 0.16, RR * 0.022, 16, 96),
+      new T.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.10,
+        blending: T.AdditiveBlending, depthWrite: false }));
+    gateHalo.name = 'the-108-mile-gate-halo';
+    gateHalo.position.copy(gate.position); gateHalo.rotation.x = Math.PI / 2; sc.add(gateHalo);
 
     // ── DREAMBALLS — the launched dreams, visible at last ──
     var group = new T.Group(); group.name = 'field-dreams'; sc.add(group);
