@@ -73,7 +73,14 @@
 
   // ── browser ─────────────────────────────────────────────────────────────────────────────────
   var T = null, C = null, GC = null, built = false, tries = 0;
-  var group = null, bodies = {}, magnify = 600, hoursPerSecond = 1;
+  // ONE MAGNIFICATION, AND THE SUN OBEYS IT. Master asked why the Sun looks so small, and the answer was
+  // an inconsistency of exactly the same kind as the Mercury floor: the planets were drawn ×600 while the
+  // Sun was never scaled at all, so Jupiter rendered 62× LARGER than the Sun when the truth is that the Sun
+  // is 9.73× larger than Jupiter. A 600× lie about the most obvious relationship in the solar system.
+  // The factor is now shared — and that forces it down, because at ×600 the Sun's radius would be 2.79 AU
+  // and would swallow Mercury's whole orbit. At ×50 the Sun is 0.23 AU, comfortably inside Mercury's
+  // 0.387 AU orbit, Jupiter is still visible, and every ratio on screen is the real one.
+  var group = null, bodies = {}, magnify = 50, hoursPerSecond = 1;
   // THE CLOCK, anchored rather than accumulated. It used to add `dt * warp` every frame, and the page
   // caps dt at 0.05 s — so whenever the frame rate fell below 20 fps the simulated clock silently ran
   // SLOW. Measured: every planet turned exactly a third of its due angle in a headless run at ~7 fps,
@@ -97,6 +104,72 @@
   // magnification Mercury is 0.0098 AU, which is plainly visible from a few AU anyway.
   // It stays available as an explicit option, and sizeAudit() reports whenever it is doing anything.
   var RADIUS_FLOOR_AU = 0;
+
+  // ── ATMOSPHERES, from published data ────────────────────────────────────────────────────────
+  // An aura is not a glow you add for looks — it is an atmosphere seen edge-on, and its thickness is a
+  // measured quantity: the SCALE HEIGHT H, the altitude over which pressure falls by e. The visible limb
+  // is roughly five scale heights, so Earth's air is a band 42 km on a 6,371 km ball — 0.7% of the radius.
+  // That is why astronaut photographs show a THIN bright line and not a halo, and it is what is drawn here.
+  // Mercury deliberately has none: its exosphere is so tenuous there is nothing to see, and inventing a
+  // haze for it would be exactly the artificial effect master asked to avoid.
+  // Colours are the real scattering colours: Earth's Rayleigh blue, Mars's suspended-dust butterscotch,
+  // Venus's sulphuric cloud cream, the giants' ammonia and methane tints (methane absorbs red, which is
+  // why Uranus and Neptune are blue).
+  var ATMOS = {
+    mercury: null,
+    venus:   { scaleHeightKm: 15.9, colour: [0.98, 0.94, 0.78], density: 1.35 },
+    earth:   { scaleHeightKm: 8.5,  colour: [0.38, 0.62, 1.00], density: 1.0 },
+    mars:    { scaleHeightKm: 11.1, colour: [0.86, 0.66, 0.46], density: 0.35 },
+    jupiter: { scaleHeightKm: 27.0, colour: [0.94, 0.86, 0.74], density: 0.9 },
+    saturn:  { scaleHeightKm: 59.5, colour: [0.96, 0.91, 0.76], density: 0.85 },
+    uranus:  { scaleHeightKm: 27.7, colour: [0.60, 0.90, 0.94], density: 0.8 },
+    neptune: { scaleHeightKm: 19.7, colour: [0.48, 0.64, 1.00], density: 0.8 }
+  };
+  var VISIBLE_SCALE_HEIGHTS = 5;      // the limb fades out around five e-foldings
+
+  function atmosphereShell(key, rAU) {
+    var a = ATMOS[key]; if (!a) return null;
+    var b = C.BODIES[key];
+    // thickness as a FRACTION of the radius, from the real numbers
+    var frac = (a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS) / b.radiusKm;
+    var mat = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+      uniforms: {
+        uColour: { value: new T.Color(a.colour[0], a.colour[1], a.colour[2]) },
+        uSunDir: { value: new T.Vector3(1, 0, 0) },
+        uFrac: { value: frac },
+        uDensity: { value: a.density }
+      },
+      vertexShader: [
+        'varying vec3 vN; varying vec3 vW;',
+        'void main(){ vN = normalize(mat3(modelMatrix) * normal);',
+        '  vW = (modelMatrix * vec4(position,1.0)).xyz;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColour; uniform vec3 uSunDir; uniform float uFrac; uniform float uDensity;',
+        'varying vec3 vN; varying vec3 vW;',
+        'void main(){',
+        '  vec3 V = normalize(cameraPosition - vW);',
+        '  vec3 N = normalize(vN);',
+        // the LIMB: how much air the line of sight passes through. Grazing rays cross far more of it,
+        // which is the whole reason the edge of a planet glows and the middle does not.
+        '  float mu = max(0.0, dot(N, V));',
+        '  float path = 1.0 / max(0.08, mu);',
+        '  float rim = pow(1.0 - mu, 3.0);',
+        // and only the LIT side scatters: an atmosphere is not a light source
+        '  float lit = max(0.0, dot(N, normalize(uSunDir)));',
+        '  float a = rim * path * uDensity * 0.55 * (0.12 + 0.88 * lit);',
+        '  a = clamp(a, 0.0, 1.0);',
+        '  gl_FragColor = vec4(uColour * a, a);',
+        '}'
+      ].join('\n')
+    });
+    var shell = new T.Mesh(new T.SphereGeometry(rAU * (1 + frac), 64, 44), mat);
+    shell.name = 'atmosphere-' + key;
+    shell.userData.atmos = { scaleHeightKm: a.scaleHeightKm, visibleFraction: frac };
+    return shell;
+  }
 
   function bodyMaterial(colour) {
     return new T.ShaderMaterial({
@@ -206,6 +279,10 @@
     furn.name = 'axis-' + key;
     pivot.add(furn);
     if (key === 'saturn') pivot.add(saturnRings(rAU));
+    // The atmosphere is NOT a child of the pivot: air does not rotate with the prime meridian at this
+    // scale, and hanging it off the spinning frame would drag the limb glow around with the surface.
+    var atmo = atmosphereShell(key, rAU);
+    if (atmo) holder.add(atmo);
     holder.add(pivot);
 
     var tilt = C.obliquitySystemDeg(key, new Date());
@@ -226,10 +303,21 @@
     if (showOrbits) group.add(orbitLine(key, b.colour));
 
     return bodies[key] = { key: key, holder: holder, pivot: pivot, mesh: mesh, mat: mat,
-      furniture: furn, label: lab, rAU: rAU, tiltDeg: tilt };
+      furniture: furn, label: lab, rAU: rAU, tiltDeg: tilt, atmo: atmo };
   }
 
   function now() { return new Date(simNowMs()); }
+
+  // The Sun lives in the BODY frame at true size (that rung must stay honest), so it is scaled only while
+  // the SYSTEM rung is showing — the one place where a shared magnification is what keeps the sizes
+  // comparable. Called on every magnification change and every rung change.
+  function applySunMagnification() {
+    try {
+      var sun = root.__fieldSun && root.__fieldSun.group;
+      if (!sun) return;
+      sun.scale.setScalar(root.__dfRung === 'system' ? magnify : 1);
+    } catch (e) {}
+  }
 
   // The instant the scene is CURRENTLY SHOWING. The sim clock advances continuously but the bodies only
   // move on a frame, so "now" and "what is drawn" differ by up to one frame — 5% of a 3-second
@@ -246,6 +334,7 @@
       // sunward direction for the phase: the Sun is at the origin of this frame
       var l = Math.hypot(p.x, p.y, p.z) || 1;
       o.mat.uniforms.uSunDir.value.set(-p.x / l, -p.y / l, -p.z / l);
+      if (o.atmo) o.atmo.material.uniforms.uSunDir.value.set(-p.x / l, -p.y / l, -p.z / l);
       // ORIENTATION: the published pole and prime meridian, together
       var M = C.orientationSystem(key, when);
       var col = function (i) { return new T.Vector3(M[0][i], M[1][i], M[2][i]); };
@@ -269,6 +358,9 @@
     C.ORDER.forEach(function (k) { make(k); });
     frames.system.add(group);
     place();
+    applySunMagnification();
+    var prevRung = root.__onRungChange;
+    root.__onRungChange = function (key) { if (prevRung) prevRung(key); applySunMagnification(); };
 
     var prevTick = root.__dfTick;
     root.__dfTick = function (dt, nowMs) {
@@ -286,6 +378,7 @@
       group: group,
       setMagnify: function (m) {
         magnify = Math.max(1, Math.min(20000, +m || 1));
+        applySunMagnification();
         Object.keys(bodies).forEach(function (k) {
           var o = bodies[k], r = drawnRadiusAU(C.BODIES[k].radiusKm, C.AU_KM, magnify, RADIUS_FLOOR_AU);
           o.rAU = r;
@@ -326,6 +419,16 @@
         return hoursPerSecond;
       },
       simTime: function () { return new Date(simNowMs()); },
+      applySunMagnification: applySunMagnification,
+      // the aura, reported with the data behind it
+      atmosphere: function (k) {
+        var a = ATMOS[k];
+        if (!a) return { body: C.BODIES[k].name, atmosphere: 'none (exosphere only — nothing is drawn)' };
+        return { body: C.BODIES[k].name, scaleHeightKm: a.scaleHeightKm,
+          visibleBandKm: +(a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS).toFixed(1),
+          fractionOfRadius: +((a.scaleHeightKm * VISIBLE_SCALE_HEIGHTS) / C.BODIES[k].radiusKm).toFixed(5),
+          colour: a.colour };
+      },
       placedTime: function () { return new Date(placedMs); },     // the instant currently on screen
       hoursPerSecond: function () { return hoursPerSecond; },
       setAxes: function (v) { showAxes = !!v; place(); return showAxes; },

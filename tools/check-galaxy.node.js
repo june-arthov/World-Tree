@@ -15,7 +15,9 @@ const SUITES = [
   ['field-sun.js',         'differential rotation, the shear, granulation scale, limb darkening'],
   ['field-planets.js',     'drawn size vs true size, screen rotation periods, retrograde direction'],
   ['field-stars.js',       'the BSC5P frame by naming Sirius/Canopus/Arcturus, magnitudes, sizes, colours'],
-  ['field-moons.js',       "22 moons: every (a,T) against Kepler with the parent's GM, locking, libration"]
+  ['field-moons.js',       "22 moons: every (a,T) against Kepler with the parent's GM, locking, libration"],
+  ['field-smallbodies.js', 'Kirkwood gaps derived from Jupiter resonances, shower radiants and rates by date'],
+  ['field-blackhole.js',   "Sgr A*: Rs from mass, shadow at 2.598 Rs = the EHT's 52 μas, Doppler beaming"]
 ];
 
 let failed = 0;

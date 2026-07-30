@@ -49,6 +49,11 @@
     background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:8px 10px;
     min-height:36px;cursor:pointer}
   #focus button.on{color:#04121a;background:#9fd7c4;border-color:#9fd7c4}
+  #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10}
+  #extras button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);
+    background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;padding:9px 12px;
+    min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
+  #extras button.on{color:#04121a;background:#e6dcff;border-color:#e6dcff}
   #credit{position:fixed;bottom:2px;right:8px;z-index:10;color:#24333d;font-size:8px}
   #credit a{color:#2f4552;text-decoration:none}
   @media (max-width:560px){
@@ -62,6 +67,7 @@
 <div id="scale">reading the galaxy…</div>
 <div id="ladder"></div>
 <div id="focus"></div>
+<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -97,6 +103,8 @@ window.__dfCore = CORE;
 // Earth (Moon at 384,000 km) to Jupiter (Callisto at 1.9 million) leaves the camera framed for the wrong
 // system and the moons fall outside the view. Measured exactly that before this existed.
 window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbit.dist; };
+// aim the orbit camera at an arbitrary point — used by anything that wants to be looked at
+window.__dfSetTarget = function(vec3, dist){ orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
 
 // ── the ladder: which rung is the camera on ─────────────────────────────────────────────────────
 let rung = 'body';                                   // master asked for the Sun first, so we start on it
@@ -184,8 +192,14 @@ ren.domElement.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointermove', e => {
   if (!drag) return;
-  orbit.yaw   -= (e.clientX - drag.x) * 0.005;
-  orbit.pitch = Math.max(-1.45, Math.min(1.45, orbit.pitch + (e.clientY - drag.y) * 0.005));
+  const dx = (e.clientX - drag.x), dy = (e.clientY - drag.y);
+  if (flyMode) {
+    flyLook.yaw   -= dx * 0.004;
+    flyLook.pitch = Math.max(-1.5, Math.min(1.5, flyLook.pitch - dy * 0.004));
+  } else {
+    orbit.yaw   -= dx * 0.005;
+    orbit.pitch = Math.max(-1.45, Math.min(1.45, orbit.pitch + dy * 0.005));
+  }
   drag = { x:e.clientX, y:e.clientY };
 });
 addEventListener('wheel', e => {
@@ -219,19 +233,103 @@ function readout(){
   else if (distKm > CORE.AU_KM * 0.05) dist = (distKm / CORE.AU_KM).toFixed(2) + ' AU';
   else dist = Math.round(distKm).toLocaleString() + ' km';
   const extra = window.__dfRungNote ? ' · ' + window.__dfRungNote : '';
-  scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + extra;
+  const mode = flyMode ? ' · <b>FREE</b> WASD+QE, F to orbit' : (rung === 'system' ? ' · click a planet · F to fly' : ' · F to fly');
+  const sel = window.__dfSelected ? ' · [' + window.__dfSelected + ']' : '';
+  scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + mode + sel + extra;
 }
+
+// ── WASD FREE FLIGHT ────────────────────────────────────────────────────────────────────────────
+// Two camera modes, and the readout says which. ORBIT is the default: it circles whatever is targeted,
+// which is what you want for looking AT something. FREE is WASD + QE, moving in the camera's own frame,
+// which is what you want for going somewhere. Speed scales with the rung's unit, so W means "forward at a
+// sensible fraction of what this rung measures in" rather than a fixed number of units that would be a
+// crawl among the stars and a rocket inside a planet.
+const keys = {};
+let flyMode = false;
+const flyVel = new THREE.Vector3();
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (k === 'f') { flyMode = !flyMode; if (flyMode) { flyLook.yaw = orbit.yaw + Math.PI; flyLook.pitch = -orbit.pitch; flyPos.copy(cam.position); } }
+  if (k === 'escape') flyMode = false;
+  if (['w','a','s','d','q','e',' '].indexOf(k) >= 0) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+const flyPos = new THREE.Vector3(), flyLook = { yaw: 0, pitch: 0 };
+function flyStep(dt){
+  // look with the same drag the orbit mode uses, so the hands do not have to relearn anything
+  const speedUnitsPerSec = rungDefaultDist(rung) * (keys['shift'] ? 1.6 : 0.42);
+  const fwd = new THREE.Vector3(
+    Math.cos(flyLook.pitch) * Math.sin(flyLook.yaw),
+    Math.sin(flyLook.pitch),
+    Math.cos(flyLook.pitch) * Math.cos(flyLook.yaw));
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), fwd).normalize().negate();
+  const up = new THREE.Vector3(0,1,0);
+  const move = new THREE.Vector3();
+  if (keys['w']) move.add(fwd);
+  if (keys['s']) move.sub(fwd);
+  if (keys['d']) move.add(right);
+  if (keys['a']) move.sub(right);
+  if (keys['e'] || keys[' ']) move.add(up);
+  if (keys['q']) move.sub(up);
+  if (move.lengthSq() > 0) move.normalize().multiplyScalar(speedUnitsPerSec * dt);
+  // a little inertia, because a camera that stops dead in vacuum reads wrong
+  flyVel.lerp(move, 0.25);
+  flyPos.add(flyVel);
+  cam.position.copy(flyPos);
+  cam.lookAt(flyPos.clone().add(fwd));
+}
+
+// ── CLICK A PLANET ──────────────────────────────────────────────────────────────────────────────
+// A raycast against the bodies themselves, not against invisible proxies — so what you can click is
+// exactly what you can see. A hit targets the orbit camera on that body and pulls in to a distance set by
+// the body's own radius, which is why clicking Jupiter and clicking Mercury both frame the planet well.
+const ray = new THREE.Raycaster();
+let downAt = null;
+ren.domElement.addEventListener('pointerdown', e => { downAt = { x:e.clientX, y:e.clientY, t:performance.now() }; });
+ren.domElement.addEventListener('pointerup', e => {
+  if (!downAt) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  const held = performance.now() - downAt.t;
+  downAt = null;
+  if (moved > 6 || held > 400) return;                      // that was a drag, not a click
+  if (!window.__fieldPlanets || rung !== 'system') return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1), cam);
+  const hits = ray.intersectObjects(window.__fieldPlanets.group.children, true);
+  for (const h of hits) {
+    let o = h.object, key = null;
+    while (o && !key) { if (o.name && o.name.indexOf('planet-') === 0) key = o.name.slice(7); o = o.parent; }
+    if (key) { focusBody(key); break; }
+  }
+});
+function focusBody(key){
+  const b = window.__fieldPlanets.body(key);
+  const holder = window.__fieldPlanets.group.getObjectByName('planet-' + key);
+  if (!holder) return;
+  flyMode = false;
+  orbit.target.copy(holder.position);
+  orbit.dist = Math.max(b.drawnRadiusAU * 4.5, 0.02);
+  window.__dfSelected = key;
+  window.__dfPick = b;
+  console.log('[dreamfield] ' + b.name + ' · ' + b.obliquityDeg + '° tilt · ' + b.rotationHours + ' h rotation · '
+    + b.distanceAU + ' AU from the Sun' + (b.retrograde ? ' · retrograde' : ''));
+}
+window.__dfFocusBody = focusBody;
 
 // ── the loop ────────────────────────────────────────────────────────────────────────────────────
 let t0 = performance.now();
 function loop(){
   const now = performance.now(), dt = Math.min(0.05, (now - t0)/1000); t0 = now;
-  const cp = Math.cos(orbit.pitch);
-  cam.position.set(
-    orbit.target.x + orbit.dist * cp * Math.sin(orbit.yaw),
-    orbit.target.y + orbit.dist * Math.sin(orbit.pitch),
-    orbit.target.z + orbit.dist * cp * Math.cos(orbit.yaw));
-  cam.lookAt(orbit.target);
+  if (flyMode) {
+    flyStep(dt);
+  } else {
+    const cp = Math.cos(orbit.pitch);
+    cam.position.set(
+      orbit.target.x + orbit.dist * cp * Math.sin(orbit.yaw),
+      orbit.target.y + orbit.dist * Math.sin(orbit.pitch),
+      orbit.target.z + orbit.dist * cp * Math.cos(orbit.yaw));
+    cam.lookAt(orbit.target);
+  }
   if (window.__dfTick) try { window.__dfTick(dt, now); } catch(e){}
   readout();
   ren.render(scene, cam);
@@ -241,6 +339,19 @@ addEventListener('resize', () => {
   cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
   ren.setSize(innerWidth, innerHeight);
 });
+document.getElementById('btn-hole').onclick = function(){
+  if (!window.__fieldBlackHole) return;
+  const on = !window.__fieldBlackHole.visible();
+  if (on) setRung('body');
+  window.__fieldBlackHole.show(on);
+  this.classList.toggle('on', on);
+  const d = window.__fieldBlackHole.data();
+  window.__dfRungNote = on
+    ? ('Sgr A* · ' + (d.massSolar/1e6).toFixed(3) + 'e6 M☉ · Rs ' + (d.schwarzschildKm/1e6).toFixed(2)
+       + ' Mkm · shadow 2.598 Rs = ' + d.shadowMicroArcsec + ' μas (EHT: ' + d.ehtMeasuredMicroArcsec
+       + ') · disk from the ISCO, beaming ×' + d.beamingRatioAtIsco)
+    : null;
+};
 setRung('body');
 console.log('[dreamfield] rebuilt — ' + CORE.caption());
 </script>
@@ -252,6 +363,10 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
 <script src="/dreamfield/field-stars.js?v=2"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=4"></script>
+<script src="/dreamfield/field-planets.js?v=5"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
-<script src="/dreamfield/field-moons.js?v=3"></script>
+<script src="/dreamfield/field-moons.js?v=4"></script>
+<!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
+<script src="/dreamfield/field-smallbodies.js?v=1"></script>
+<!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
+<script src="/dreamfield/field-blackhole.js?v=2"></script>

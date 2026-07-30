@@ -203,6 +203,12 @@
   }
   function simDaysElapsed() { return (Date.now() - anchorReal) * hoursPerSecond * 3600 / 86400000; }
 
+  // Textures. Solar System Scope's set includes a real lunar map (CC BY 4.0, NASA-derived) and nothing
+  // for the other twenty-one, so our Moon gets photography and the rest keep their published COLOURS —
+  // stated rather than substituted with something invented. Titan's orange, Enceladus's white, Io's
+  // sulphur yellow and Callisto's dark grey are real colours; they are simply not maps.
+  var MOON_MAPS = { Moon: '/assets/planets/2k_moon.jpg' };
+
   function sphere(radiusUnits, colour, name) {
     var m = new T.Mesh(new T.SphereGeometry(radiusUnits, 40, 28),
       new T.MeshStandardMaterial({ color: colour, roughness: 0.92, metalness: 0.0 }));
@@ -231,6 +237,13 @@
     list.forEach(function (m) {
       var holder = new T.Group(); holder.name = 'moon-' + m.name;
       var body = sphere(Math.max(m.radiusKm / 1000, 0.02), m.colour, 'body-' + m.name);
+      if (MOON_MAPS[m.name]) {
+        new T.TextureLoader().load(MOON_MAPS[m.name], function (tx) {
+          tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping;
+          tx.minFilter = T.LinearFilter; tx.magFilter = T.LinearFilter;
+          body.material.map = tx; body.material.color.set(0xffffff); body.material.needsUpdate = true;
+        }, undefined, function () { /* the published colour stands */ });
+      }
       holder.add(body);
       var lab = labelSprite(m.name, (m.aKm / 1000).toFixed(0) + 'k km · ' + m.periodDays.toFixed(2) + ' d'
         + (m.sync ? ' · locked' : ' · free'));
@@ -322,7 +335,8 @@
         return { moons: rows.length, worstKeplerResidualPct: +(worst * 100).toFixed(2), rows: rows };
       },
       caption: function () {
-        return '☾ ' + countMoons() + ' moons over 6 planets · radii, orbits and periods all published, '
+        return '☾ ' + countMoons() + ' moons over 6 planets · our Moon photographic (Solar System Scope, '
+          + 'CC BY 4.0), the other 21 in their published colours · radii, orbits and periods all published, '
           + 'drawn at TRUE scale (1 unit = 1000 km, magnification 1) · every (a, T) pair checked against '
           + "Kepler's third law with the parent's GM · tidal locking rendered, not assumed";
       }
