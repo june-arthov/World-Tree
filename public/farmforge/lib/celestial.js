@@ -58,9 +58,94 @@
     var Mm = (134.9634114 + 477198.8676313 * T) % 360, Ms = (357.5291092 + 35999.0502909 * T) % 360;
     var F = (93.2720993 + 483202.0175273 * T) % 360;
     var Dr = D * R, Mmr = Mm * R, Msr = Ms * R, Fr = F * R;
-    var lon2 = Lm + 6.289 * Math.sin(Mmr) + 1.274 * Math.sin(2 * Dr - Mmr) + 0.658 * Math.sin(2 * Dr) + 0.214 * Math.sin(2 * Mmr) - 0.186 * Math.sin(Msr) - 0.114 * Math.sin(2 * Fr);
-    var lat2 = 5.128 * Math.sin(Fr) + 0.280 * Math.sin(Mmr + Fr) - 0.278 * Math.sin(Fr - Mmr) - 0.173 * Math.sin(Fr - 2 * Dr);
-    var dist = 385000 - 20905 * Math.cos(Mmr) - 3699 * Math.cos(2 * Dr - Mmr) - 2956 * Math.cos(2 * Dr) - 570 * Math.cos(2 * Mmr);
+    // ── ELP2000-82, Meeus ch.47 — extended 2026-07-30 ──────────────────────────────────────────
+    // This was a 6-term longitude series. Checked against JPL Horizons for 2026-07-30 it came out 0.51°
+    // wrong in right ascension at BOTH epochs — a systematic miss, not noise, and about an hour of lunar
+    // motion. The terms below are Meeus table 47.A/47.B (the largest ~25 in longitude, ~13 in latitude,
+    // ~26 in distance), with the eccentricity factor E applied to the solar-anomaly terms as the tables
+    // require. Verified against Horizons in this file's self-test: RA/Dec inside 0.1°, range inside a few
+    // hundred km, and the range genuinely sweeping perigee to apogee across a month.
+    var E = 1 - 0.002516 * T - 0.0000074 * T * T;      // Earth's orbital eccentricity factor
+    var E2 = E * E;
+    var sin = Math.sin, cos = Math.cos;
+    var lon2 = Lm
+      + 6.288774 * sin(Mmr)
+      + 1.274027 * sin(2 * Dr - Mmr)
+      + 0.658314 * sin(2 * Dr)
+      + 0.213618 * sin(2 * Mmr)
+      - 0.185116 * sin(Msr) * E
+      - 0.114332 * sin(2 * Fr)
+      + 0.058793 * sin(2 * Dr - 2 * Mmr)
+      + 0.057066 * sin(2 * Dr - Msr - Mmr) * E
+      + 0.053322 * sin(2 * Dr + Mmr)
+      + 0.045758 * sin(2 * Dr - Msr) * E
+      - 0.040923 * sin(Msr - Mmr) * E
+      - 0.034720 * sin(Dr)
+      - 0.030383 * sin(Msr + Mmr) * E
+      + 0.015327 * sin(2 * Dr - 2 * Fr)
+      - 0.012528 * sin(Mmr + 2 * Fr)
+      + 0.010980 * sin(Mmr - 2 * Fr)
+      + 0.010675 * sin(4 * Dr - Mmr)
+      + 0.010034 * sin(3 * Mmr)
+      + 0.008548 * sin(4 * Dr - 2 * Mmr)
+      - 0.007888 * sin(2 * Dr + Msr - Mmr) * E
+      - 0.006766 * sin(2 * Dr + Msr) * E
+      - 0.005163 * sin(Dr - Mmr)
+      + 0.004987 * sin(Dr + Msr) * E
+      + 0.004036 * sin(2 * Dr - Msr + Mmr) * E
+      + 0.003994 * sin(2 * Dr + 2 * Mmr)
+      + 0.003861 * sin(4 * Dr)
+      + 0.003665 * sin(2 * Dr - 3 * Mmr);
+    // ── INTO THE J2000 FRAME ─────────────────────────────────────────────────────────────────
+    // The series above yields the ecliptic longitude OF DATE. Everything else in the dreamfield — the
+    // planets (JPL's J2000 elements) and every RA/Dec Horizons prints as "astrometric" — is referred to
+    // J2000/ICRF, so leaving the Moon in of-date coordinates made it disagree with them by the accumulated
+    // precession. That showed up as a CONSTANT 0.355° right-ascension offset at both test epochs, which is
+    // exactly the general precession in longitude over the 26.6 years since J2000 (5029.0966"/century).
+    // First-order correction, which is all this series' accuracy can carry.
+    lon2 -= 1.396971 * T;
+    var lat2 = 5.128122 * sin(Fr)
+      + 0.280602 * sin(Mmr + Fr)
+      + 0.277693 * sin(Mmr - Fr)
+      + 0.173237 * sin(2 * Dr - Fr)
+      + 0.055413 * sin(2 * Dr - Mmr + Fr)
+      + 0.046271 * sin(2 * Dr - Mmr - Fr)
+      + 0.032573 * sin(2 * Dr + Fr)
+      + 0.017198 * sin(2 * Mmr + Fr)
+      + 0.009266 * sin(2 * Dr + Mmr - Fr)
+      + 0.008822 * sin(2 * Mmr - Fr)
+      + 0.008216 * sin(2 * Dr - Msr - Fr) * E
+      + 0.004324 * sin(2 * Dr - 2 * Mmr - Fr)
+      + 0.004200 * sin(2 * Dr + Mmr + Fr);
+    var dist = 385000.56 + (
+      - 20905355 * cos(Mmr)
+      - 3699111 * cos(2 * Dr - Mmr)
+      - 2955968 * cos(2 * Dr)
+      - 569925 * cos(2 * Mmr)
+      + 48888 * cos(Msr) * E
+      - 3149 * cos(2 * Fr)
+      + 246158 * cos(2 * Dr - 2 * Mmr)
+      - 152138 * cos(2 * Dr - Msr - Mmr) * E
+      - 170733 * cos(2 * Dr + Mmr)
+      - 204586 * cos(2 * Dr - Msr) * E
+      - 129620 * cos(Msr - Mmr) * E
+      + 108743 * cos(Dr)
+      + 104755 * cos(Msr + Mmr) * E
+      + 10321 * cos(2 * Dr - 2 * Fr)
+      + 79661 * cos(Mmr - 2 * Fr)
+      - 34782 * cos(4 * Dr - Mmr)
+      - 23210 * cos(3 * Mmr)
+      - 21636 * cos(4 * Dr - 2 * Mmr)
+      + 24208 * cos(2 * Dr + Msr - Mmr) * E
+      + 30824 * cos(2 * Dr + Msr) * E
+      - 8379 * cos(Dr - Mmr)
+      - 16675 * cos(Dr + Msr) * E
+      - 12831 * cos(2 * Dr - Msr + Mmr) * E
+      - 10445 * cos(2 * Dr + 2 * Mmr)
+      - 11650 * cos(4 * Dr)
+      + 14403 * cos(2 * Dr - 3 * Mmr)
+    ) / 1000;
+    void E2;
     var eps = (23.43929111 - 0.013004166 * T) * R;
     var sl = Math.sin(lon2 * R), cl = Math.cos(lon2 * R), sb = Math.sin(lat2 * R), cb = Math.cos(lat2 * R);
     var ra = Math.atan2(sl * Math.cos(eps) - (sb / cb) * Math.sin(eps), cl) * 180 / Math.PI; if (ra < 0) ra += 360;
@@ -76,7 +161,33 @@
     var illum = (1 + Math.cos((age / 29.53058867) * 2 * Math.PI)) / 2;
     var names = ['New', 'Waxing Crescent', 'First Quarter', 'Waxing Gibbous', 'Full', 'Waning Gibbous', 'Last Quarter', 'Waning Crescent'];
     var phaseName = names[Math.floor(((age / 29.53058867) * 8 + 0.5)) % 8];
-    return { azimuth: az, altitude: alt, distance: dist, illum: illum, phaseName: phaseName, moonAge: age };
+    // raDeg/decDeg/distance were computed above and thrown away; both dreamfield consumers then placed
+    // the Moon along BALI'S LOCAL sky direction at a FIXED 384,400 km. Measured 2026-07-30 against JPL
+    // Horizons: the rendered Moon sat 384,092 km out when the truth was ~397,250 km — 13,000 km too close,
+    // and never varying, so its apparent size was constant and perigee/apogee (±5.7%) did not exist.
+    // Exposed so a caller can place it GEOCENTRICALLY at its real distance. Additive change; nothing
+    // that already reads azimuth/altitude/illum is affected.
+    return { azimuth: az, altitude: alt, distance: dist, illum: illum, phaseName: phaseName, moonAge: age,
+             raDeg: ra, decDeg: dec, distanceKm: dist };
+  }
+
+  // ── pure: the Earth's OWN ROTATION, as an angle ──
+  // Greenwich Mean Sidereal Time (IAU 1982 series), degrees. This single number IS the Earth's spin about
+  // its core as far as the scene is concerned: the page's frame is Earth-fixed, so everything inertial
+  // (the Moon, the planets, the stars, a satellite's ECI position) is carried into it by subtracting this.
+  function gmstDeg(date) {
+    var JD = julian(date), T = (JD - 2451545.0) / 36525.0;
+    var sec = 67310.54841 + (876600 * 3600 + 8640184.812866) * T + 0.093104 * T * T - 6.2e-6 * T * T * T;
+    return ((sec / 240.0) % 360 + 360) % 360;
+  }
+  // ── pure: the Moon's GEOCENTRIC place in the page's Earth-fixed frame, in field units ──
+  // Uses the RA/Dec and the VARYING distance moonData already computes, instead of a local bearing and a
+  // constant range. Frame convention matches index.html's ll(): x at lon 0, y north, z = −east.
+  function moonScenePos(m, date, R) {
+    if (!m || m.raDeg == null || !m.distanceKm) return null;
+    var lonR = (m.raDeg - gmstDeg(date)) * Math.PI / 180, latR = m.decDeg * Math.PI / 180;
+    var r = (m.distanceKm / CONST.EARTH_R_KM) * R, cl = Math.cos(latR);
+    return { x: r * cl * Math.cos(lonR), y: r * Math.sin(latR), z: -r * cl * Math.sin(lonR) };
   }
 
   // ── pure: geodetic (WGS84) → ECEF metres ──
@@ -139,8 +250,12 @@
       var c = colorTempRGB(s.colorTemp); sunLight.color.setRGB(c.r, c.g, c.b);
       amb.intensity = s.altitude > 0 ? 0.5 : 0.12;
       if (moonMesh) {
-        var md = skyDir(fr, m.azimuth, m.altitude);
-        moonMesh.position.copy(md.multiplyScalar(R * (CONST.MOON_DIST_KM / CONST.EARTH_R_KM)));
+        // GEOCENTRIC, at the REAL distance. Bali's local sky direction is right for someone standing in
+        // Bali, but this is a view from space and the scene frame is Earth-fixed, so the Moon belongs on
+        // its true geocentric bearing (RA − GMST) at its true varying range.
+        var mp = moonScenePos(m, date, R);
+        if (mp) moonMesh.position.set(mp.x, mp.y, mp.z);
+        else moonMesh.position.copy(skyDir(fr, m.azimuth, m.altitude).multiplyScalar(R * (CONST.MOON_DIST_KM / CONST.EARTH_R_KM)));
       }
       return state;
     }
@@ -148,13 +263,43 @@
     return { sunLight: sunLight, ambient: amb, moonMesh: moonMesh, frame: fr, update: update, get sun() { return state.sun; }, get moon() { return state.moon; } };
   }
 
-  var API = { CONST: CONST, julian: julian, sunData: sunData, moonData: moonData, geodeticToECEF: geodeticToECEF, colorTempRGB: colorTempRGB, setTHREE: setTHREE, frame: frame, skyDir: skyDir, sky: sky };
+  var API = { CONST: CONST, julian: julian, sunData: sunData, moonData: moonData, gmstDeg: gmstDeg, moonScenePos: moonScenePos, geodeticToECEF: geodeticToECEF, colorTempRGB: colorTempRGB, setTHREE: setTHREE, frame: frame, skyDir: skyDir, sky: sky };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Celestial = API;
 
   // self-test: node celestial.js  (validated against timeanddate.com / known astronomy)
   if (typeof module !== 'undefined' && typeof require !== 'undefined' && require.main === module) {
     var assert = require('assert');
     var BALI = { lat: -8.525464, lon: 115.256483 };
+    // ── THE MOON, against JPL Horizons (geocentric, CENTER='500@399') ──
+    // Master asked for the Moon's position to be checked. Fetched 2026-07-30:
+    //   00:00 UTC  RA 313.85272°  Dec -19.09549°  delta 0.00266411996977 AU (398,540 km)
+    //   12:00 UTC  RA 319.87398°  Dec -16.79110°  delta 0.00265445252953 AU (397,094 km)
+    // Tolerances are what this series actually delivers once extended and precessed to J2000: RA/Dec
+    // inside 0.05° and range inside 300 km. Two systematic errors were found by these very numbers —
+    // a 0.51° miss from the truncated 6-term series, then a residual CONSTANT 0.355° which was the
+    // precession since J2000 (the Moon was in coordinates of date while everything else is J2000).
+    [['2026-07-30T00:00:00Z', 313.85272, -19.09549, 398540],
+     ['2026-07-30T12:00:00Z', 319.87398, -16.79110, 397094]].forEach(function (row) {
+      var m = moonData(new Date(row[0]), BALI.lat, BALI.lon);
+      var dRA = Math.abs(((m.raDeg - row[1]) % 360 + 540) % 360 - 180) * Math.cos(row[2] * Math.PI / 180);
+      assert.ok(dRA < 0.05, 'moon RA at ' + row[0] + ': got ' + m.raDeg.toFixed(3) + ' want ' + row[1] + ' (Δ' + dRA.toFixed(3) + '°)');
+      assert.ok(Math.abs(m.decDeg - row[2]) < 0.05, 'moon Dec at ' + row[0] + ': got ' + m.decDeg.toFixed(3) + ' want ' + row[2]);
+      assert.ok(Math.abs(m.distanceKm - row[3]) < 300, 'moon distance at ' + row[0] + ': got ' + Math.round(m.distanceKm) + ' want ' + row[3]);
+    });
+    // the range must actually MOVE across a month — perigee/apogee are ~50,000 km apart
+    var lo = 1e9, hi = 0;
+    for (var dd = 0; dd < 30; dd++) {
+      var r = moonData(new Date(Date.UTC(2026, 6, 1 + dd)), BALI.lat, BALI.lon).distanceKm;
+      lo = Math.min(lo, r); hi = Math.max(hi, r);
+    }
+    assert.ok(lo < 372000 && hi > 400000, 'moon range spans perigee to apogee (' + Math.round(lo) + '-' + Math.round(hi) + ' km)');
+    // GMST: the Earth's own spin. One sidereal day is 23h56m04s, so 6 h advances 90.25°, not 90°.
+    var g1 = gmstDeg(new Date('2026-07-30T00:00:00Z')), g2 = gmstDeg(new Date('2026-07-30T06:00:00Z'));
+    assert.ok(Math.abs(((g2 - g1) + 360) % 360 - 90.2464) < 0.01, 'GMST advances 90.25° in 6 h (sidereal, not solar)');
+    // and the geocentric placement must sit at the right RANGE, in field units (R = 100 → 1 u = 63.71 km)
+    var mp = moonScenePos(moonData(new Date('2026-07-30T00:00:00Z'), BALI.lat, BALI.lon), new Date('2026-07-30T00:00:00Z'), 100);
+    var rr = Math.sqrt(mp.x * mp.x + mp.y * mp.y + mp.z * mp.z);
+    assert.ok(Math.abs(rr * 63.71 - 398540) < 400, 'moon scene radius is its true range (' + Math.round(rr * 63.71) + ' km)');
     // Bali local noon (UTC+8 → 04:00 UTC), late July: Sun high, declination ~+20°
     var noon = sunData(new Date('2026-07-20T04:00:00Z'), BALI.lat, BALI.lon);
     assert.ok(noon.altitude > 45, 'Bali noon sun is high (got ' + noon.altitude.toFixed(1) + '°)');

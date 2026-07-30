@@ -118,6 +118,8 @@
     holder.add(lab);
     group.add(holder);
 
+    if (key === 'saturn') addRings(pivot, mat);
+
     if (MAPS[key]) {
       new T.TextureLoader().load(TEX + MAPS[key], function (tx) {
         tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping;
@@ -126,6 +128,59 @@
       }, undefined, function () { /* keep the real colour — never a blank sphere */ });
     }
     return bodies[key] = { key: key, holder: holder, pivot: pivot, mesh: mesh, mat: mat, label: lab };
+  }
+
+  // ── SATURN'S RINGS ──────────────────────────────────────────────────────────────────────────
+  // The ring plane IS the equatorial plane, so the rings are a child of the pivot that already carries
+  // the IAU orientation: they inherit the pole and therefore the opening angle for free, and no separate
+  // tilt has to be invented. Radii are the real edges — the C ring's inner edge at 74,658 km and the A
+  // ring's outer edge at 136,775 km, i.e. 1.239 and 2.269 Saturn equatorial radii (60,268 km).
+  // Which matters right now: the rings are ~9° open in mid-2026 (the March 2025 plane crossing is past),
+  // and the verifier pins that against Horizons rather than trusting the model.
+  var RING_INNER = 1.239, RING_OUTER = 2.269;
+  var ringMat = null;
+  function addRings(pivot) {
+    var geo = new T.RingGeometry(RING_INNER, RING_OUTER, 256, 1);
+    // RADIAL uvs: three.js maps a ring's uv across a square, but a ring texture is a radial PROFILE
+    // (one pixel row from the inner edge to the outer). Rewrite u = normalised radius.
+    var pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (var i = 0; i < pos.count; i++) {
+      var r = Math.hypot(pos.getX(i), pos.getY(i));
+      uv.setXY(i, (r - RING_INNER) / (RING_OUTER - RING_INNER), 0.5);
+    }
+    uv.needsUpdate = true;
+    geo.rotateX(-Math.PI / 2);                 // XY plane → the body's equatorial (XZ) plane
+    ringMat = new T.ShaderMaterial({
+      transparent: true, side: T.DoubleSide, depthWrite: false,
+      uniforms: { uMap: { value: null }, uHasMap: { value: 0 }, uSunDir: { value: new T.Vector3(1, 0, 0) },
+                  uTint: { value: new T.Color(0xd9cba8) } },
+      vertexShader:
+        'varying vec2 vUv; varying vec3 vN;\n' +
+        'void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));\n' +
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader:
+        'uniform sampler2D uMap; uniform float uHasMap; uniform vec3 uSunDir; uniform vec3 uTint;\n' +
+        'varying vec2 vUv; varying vec3 vN;\n' +
+        'void main(){\n' +
+        '  vec4 t = uHasMap > 0.5 ? texture2D(uMap, vUv) : vec4(uTint, 0.55);\n' +
+        // the rings are ice: bright, and lit from whichever face the Sun is on, so abs() not max()
+        '  float l = 0.22 + 0.78 * abs(dot(normalize(vN), normalize(uSunDir)));\n' +
+        '  if (t.a < 0.02) discard;\n' +
+        '  gl_FragColor = vec4(pow(t.rgb, vec3(2.2)) * l, t.a);\n' +
+        '  gl_FragColor.rgb = pow(gl_FragColor.rgb, vec3(1.0/2.2));\n' +
+        '}'
+    });
+    var ring = new T.Mesh(geo, ringMat);
+    ring.name = 'saturn-rings';
+    ring.userData.realismKeep = true;
+    ring.frustumCulled = false;
+    ring.renderOrder = 1;
+    pivot.add(ring);
+    new T.TextureLoader().load(TEX + '2k_saturn_ring_alpha.png', function (tx) {
+      tx.wrapS = T.ClampToEdgeWrapping; tx.wrapT = T.ClampToEdgeWrapping;
+      tx.minFilter = T.LinearFilter; tx.magFilter = T.LinearFilter; tx.generateMipmaps = false;
+      ringMat.uniforms.uMap.value = tx; ringMat.uniforms.uHasMap.value = 1;
+    }, undefined, function () { /* the tint fallback stays — a ringless Saturn would be a lie */ });
   }
 
   // RA/Dec → the page's frame. THIS WAS WRONG (master, 2026-07-30: "the positions must correspond to
@@ -172,6 +227,7 @@
         sunAtBody = new T.Vector3(eq.x / l, eq.y / l, -eq.z / l);
       }
       o.mat.uniforms.uSunDir.value.copy(sunAtBody);
+      if (key === 'saturn' && ringMat) ringMat.uniforms.uSunDir.value.copy(sunAtBody);
 
       // ORIENTATION: the full IAU rotation, not an axis plus a spin angle. Previously the pivot aimed a
       // guessed axis and the mesh span `rotation.y = W`, which gets the RATE right and the PHASE

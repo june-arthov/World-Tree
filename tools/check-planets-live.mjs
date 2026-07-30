@@ -33,6 +33,38 @@ const r = await p.evaluate(()=>{
              row.subObsLatErr=+Math.abs(lat-ref.latDeg).toFixed(2); }
     out.bodies[k]=row;
   });
+  // ── SATURN'S RINGS: the plane must BE the equator, and open by the published angle ──
+  const sat=P.group.getObjectByName('planet-saturn');
+  const ring=sat&&sat.getObjectByName('saturn-rings');
+  if (ring) {
+    ring.updateMatrixWorld(true);
+    const n=new THREE.Vector3(0,1,0).applyMatrix4(new THREE.Matrix4().extractRotation(ring.matrixWorld)).normalize();
+    const spin=C.spinAxis('saturn');
+    const sceneAxis=C.sceneFromRaDec(
+      Math.atan2(spin.y,spin.x)*180/Math.PI,
+      Math.asin(spin.z)*180/Math.PI, when);
+    const axDot=Math.abs(n.x*sceneAxis.x+n.y*sceneAxis.y+n.z*sceneAxis.z);
+    // opening angle as seen from Earth = 90° − angle(normal, direction to observer)
+    const toObs=sat.getWorldPosition(new THREE.Vector3()).negate().normalize();
+    const openDeg=90-Math.acos(Math.min(1,Math.abs(n.dot(toObs))))*180/Math.PI;
+    out.rings={ planeIsEquator:+axDot.toFixed(4),
+      openingDeg:+(90-Math.acos(Math.min(1,Math.abs(n.dot(toObs))))*180/Math.PI).toFixed(2),
+      expectedOpeningDeg:+Math.abs(C.subObserver('saturn',when).latCentricDeg).toFixed(2),
+      innerOuter:[ring.geometry.parameters.innerRadius, ring.geometry.parameters.outerRadius],
+      textured:ring.material.uniforms.uHasMap.value>0.5 };
+    void openDeg;
+  }
+  // ── THE MOON: geocentric direction and TRUE range ──
+  const mm=window.__orreryRefs&&window.__orreryRefs.moonMesh;
+  if (mm) {
+    const wp=mm.getWorldPosition(new THREE.Vector3());
+    const md=window.Celestial.moonData(when,-8.525464,115.256483);
+    const wantDir=C.sceneFromRaDec(md.raDeg,md.decDeg,when);
+    const dir=wp.clone().normalize();
+    out.moon={ dirDeg:+(Math.acos(Math.min(1,dir.x*wantDir.x+dir.y*wantDir.y+dir.z*wantDir.z))*180/Math.PI).toFixed(3),
+      renderedKm:Math.round(wp.length()*63.71), ephemerisKm:Math.round(md.distanceKm),
+      errKm:Math.round(wp.length()*63.71-md.distanceKm) };
+  }
   // the Sun's disc must lie on the terminator axis the globe shader uses
   const sun=P.group.getObjectByName('planet-sun').getWorldPosition(new THREE.Vector3()).normalize();
   const sd=O.subsolarDir(when);
@@ -49,6 +81,12 @@ for (const [k,v] of Object.entries(r.bodies)) {
 console.log(`\nsun disc · terminator axis: ${r.sunDiscDotTerminator}`);
 console.log(`worst placement ${worstPlace.toFixed(2)}'   worst sub-observer longitude ${worstLon.toFixed(2)}°`);
 console.log('page errors:', errs.length?errs.slice(0,3):'none');
-const pass = worstPlace < 1 && worstLon < 0.5 && r.sunDiscDotTerminator > 0.9999 && errs.length===0;
+if (r.rings) console.log('\nSaturn rings: plane·spin-axis ' + r.rings.planeIsEquator + '  opening ' + r.rings.openingDeg
+  + '° (expected ' + r.rings.expectedOpeningDeg + '°)  radii ' + r.rings.innerOuter.join('–') + ' R  textured ' + r.rings.textured);
+if (r.moon) console.log('Moon: direction Δ ' + r.moon.dirDeg + '°  range ' + r.moon.renderedKm + ' km vs ephemeris '
+  + r.moon.ephemerisKm + ' km (Δ' + r.moon.errKm + ' km)');
+const ringsOK = !r.rings || (r.rings.planeIsEquator > 0.999 && Math.abs(r.rings.openingDeg - r.rings.expectedOpeningDeg) < 0.5);
+const moonOK = !r.moon || (r.moon.dirDeg < 0.2 && Math.abs(r.moon.errKm) < 500);
+const pass = worstPlace < 1 && worstLon < 0.5 && r.sunDiscDotTerminator > 0.9999 && errs.length===0 && ringsOK && moonOK;
 console.log(pass ? 'LIVE-PLANETS-OK' : 'LIVE-PLANETS-MISMATCH');
 await b.close();

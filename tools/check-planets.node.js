@@ -232,6 +232,21 @@ const HORIZONS_SUBOBS = {           // key: [[lon,lat] at 00:00, [lon,lat] at 06
   jupiter: [[243.730021, 0.790570], [101.308579, 0.788081]],
   venus: [[167.762269, 0.819488], [168.393938, 0.843578]]
 };
+// Saturn, at 00:00 and 12:00 — the latitude here IS the ring opening angle, and its 9.8% oblateness makes
+// the planetographic/planetocentric distinction worth 2 degrees.
+const HORIZONS_SATURN = [[304.999696, -11.167512], [350.434302, -11.163431]];
+[[0, D(2026, 7, 30, 0)], [1, D(2026, 7, 30, 12)]].forEach(([i, t]) => {
+  const got = C.subObserver('saturn', t), want = HORIZONS_SATURN[i];
+  ok(Math.abs(((got.lonDeg - want[0]) % 360 + 540) % 360 - 180) < 1.5, 'saturn sub-observer longitude at +' + (i * 12) + 'h',
+    got.lonDeg.toFixed(3), want[0].toFixed(3), '1.5°');
+  ok(Math.abs(got.latDeg - want[1]) < 0.15, 'saturn PLANETOGRAPHIC latitude (the published one) at +' + (i * 12) + 'h',
+    got.latDeg.toFixed(3), want[1].toFixed(3), '0.15°');
+  // the geometric tilt the RING is drawn at is the planetocentric one — smaller, and it must be
+  ok(Math.abs(got.latCentricDeg) < Math.abs(got.latDeg), 'saturn planetocentric tilt is shallower than the planetographic one',
+    got.latCentricDeg.toFixed(3), got.latDeg.toFixed(3));
+  ok(got.latCentricDeg < -6 && got.latCentricDeg > -12, "saturn's rings are open, not edge-on, in mid-2026",
+    got.latCentricDeg.toFixed(2) + '°', '-6..-12°');
+});
 const angDiff = (a, b) => { let d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); };
 Object.keys(HORIZONS_SUBOBS).forEach(k => {
   [[0, D(2026, 7, 30, 0)], [1, D(2026, 7, 30, 6)]].forEach(([i, t]) => {
@@ -275,8 +290,12 @@ console.log('14b. apparent orientation matrix → sub-observer longitude');
   const ref = C.subObserver(k, t);
   const d = Math.abs(((lon - ref.lonDeg) % 360 + 540) % 360 - 180);
   ok(d < 0.05, k + ' the drawn matrix reproduces the sub-observer longitude', lon.toFixed(3), ref.lonDeg.toFixed(3), '0.05°');
+  // Compare like with like: the matrix yields the PLANETOCENTRIC latitude (an angle at the centre), so it
+  // is checked against latCentricDeg. Comparing it to the planetographic value failed by 2° on Saturn —
+  // correctly, because the two genuinely differ on a 9.8%-oblate body.
   const latM = Math.asin(Math.max(-1, Math.min(1, bf.z))) * 180 / Math.PI;
-  ok(Math.abs(latM - ref.latDeg) < 0.05, k + ' …and the sub-observer latitude', latM.toFixed(3), ref.latDeg.toFixed(3), '0.05°');
+  ok(Math.abs(latM - ref.latCentricDeg) < 0.05, k + ' …and the planetocentric sub-observer latitude',
+    latM.toFixed(3), ref.latCentricDeg.toFixed(3), '0.05°');
 });
 
 // ── 15. THE SCENE FRAME — Earth-fixed, not inertial ───────────────────────────────────────────

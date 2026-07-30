@@ -319,7 +319,15 @@
     var L = Math.hypot(toObs.x, toObs.y, toObs.z) || 1;
     toObs = { x: toObs.x / L, y: toObs.y / L, z: toObs.z / L };
     var bf = apply(transpose(R), toObs);                       // into body-fixed coordinates
-    var lat = Math.asin(Math.max(-1, Math.min(1, bf.z))) * R2D;
+    // PLANETOCENTRIC latitude — the angle at the body's centre. This is the geometric quantity, and it is
+    // what a ring plane's opening angle is measured from.
+    var latC = Math.asin(Math.max(-1, Math.min(1, bf.z))) * R2D;
+    // PLANETOGRAPHIC latitude — the surface-normal one, which is what Horizons prints and what an
+    // almanac means by "sub-observer latitude". On a flattened body the two differ by a lot: Saturn is
+    // 9.8% oblate, and this was the entire 2.0° gap against the published value (−9.16 vs −11.17).
+    // tan(φ_graphic) = tan(φ_centric) / (1 − f)²
+    var f = BODIES[key].f || 0;
+    var latG = Math.atan2(Math.tan(latC * D2R), (1 - f) * (1 - f)) * R2D;
     // Longitude convention, settled by MEASUREMENT against Horizons rather than by argument.
     // For a PROGRADE rotator the published sub-observer longitude runs opposite to the +east body angle
     // (planetographic longitude increasing westward — Mars matched to 0.26°, Jupiter to 0.70° once this
@@ -327,7 +335,12 @@
     // the wrong direction until the sign flipped, after which it matched to 0.005°. That is the IAU
     // convention — longitude is defined so the sub-observer point advances with time either way.
     var lon = wrap360((isRetrograde(key) ? 1 : -1) * Math.atan2(bf.y, bf.x) * R2D);
-    return { lonDeg: lon, latDeg: lat, lightMinutes: lightTimeSeconds(g.distAU) / 60 };
+    return {
+      lonDeg: lon,
+      latDeg: latG,                  // planetographic: comparable with Horizons / an almanac
+      latCentricDeg: latC,           // planetocentric: the geometric tilt, e.g. a ring's opening angle
+      lightMinutes: lightTimeSeconds(g.distAU) / 60
+    };
   }
 
   var api = {

@@ -95,8 +95,20 @@
       if (root.__sun) place(root.__sun, sd, refs.SUN_DIST);
       if (root.__sunCorona) place(root.__sunCorona, sd, refs.SUN_DIST);
       root.__sunDir = sd;
-      // moon rides its true direction; phase is automatic (MeshStandard lit by the sun light)
-      place(refs.moonMesh, md, refs.MOON_DIST);
+      // THE MOON — geocentric, at its TRUE range. This line used to read
+      //   place(refs.moonMesh, md, refs.MOON_DIST)
+      // i.e. Bali's LOCAL sky bearing from Bali's surface point, at a CONSTANT 384,400 km, rewritten every
+      // frame — which is why it also silently overrode a correct placement made elsewhere. Measured
+      // 2026-07-30 against JPL Horizons: 384,395 km rendered against 397,259 km true (12,900 km too close,
+      // never varying, so no perigee/apogee and a constant apparent size) and 0.95° off in direction,
+      // because a topocentric bearing was being used as a scene direction. Celestial.moonScenePos supplies
+      // the Earth-fixed position from the RA/Dec and varying range celestial.js computes — now verified
+      // against Horizons to 0.001° and 11 km. The local bearing is still right for the eclipse test below,
+      // which is a Bali-observer question.
+      var mgeo = null;
+      try { mgeo = Cel.moonScenePos ? Cel.moonScenePos(moon, when, refs.R) : null; } catch (e) { mgeo = null; }
+      if (mgeo) refs.moonMesh.position.set(mgeo.x, mgeo.y, mgeo.z);
+      else place(refs.moonMesh, md, refs.MOON_DIST);
       // the sidereal sky turns (GMST) — same formula as field-dreams
       var sky = getSky();
       if (sky) { var JD = warped / 86400000 + 2440587.5; var gmst = (((280.46061837 + 360.98564736629 * (JD - 2451545.0)) % 360) + 360) % 360; sky.rotation.y = -gmst * Math.PI / 180; }
