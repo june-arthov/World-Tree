@@ -72,6 +72,30 @@
     }
   }
 
+  // Attach EVERY track (audio + video). The old code took getVideoTracks()[0] only,
+  // which is why the microphone never reached anyone. Idempotent: if senders are
+  // already in place the tracks are replaced rather than added again, so toggling
+  // the camera or mic mid-call does not renegotiate from scratch.
+  function attachTracks(e, stream) {
+    if (!e || !stream) return;
+    var tracks = stream.getTracks ? stream.getTracks() : [];
+    if (e.senders && e.senders.length) {
+      tracks.forEach(function (t) {
+        var match = null;
+        e.senders.forEach(function (sn) { if (sn && sn.track && sn.track.kind === t.kind) match = sn; });
+        if (match) { try { match.replaceTrack(t); } catch (x) {} }
+        else { try { e.senders.push(e.pc.addTrack(t, stream)); } catch (x) {} }
+      });
+      return;
+    }
+    tracks.forEach(function (t) { try { e.senders.push(e.pc.addTrack(t, stream)); } catch (x) {} });
+  }
+  function detachTracks(e) {
+    if (!e || !e.senders) return;
+    e.senders.forEach(function (sn) { try { e.pc.removeTrack(sn); } catch (x) {} });
+    e.senders = [];
+  }
+
   function wireDC(pid, dc) {
     var e = pcs[pid]; if (!e) return; e.dc = dc;
     dc.onmessage = function (ev) { var o; try { o = JSON.parse(ev.data); } catch (x) { return; } try { API.onData && API.onData(pid, o); } catch (x) {} };
@@ -79,7 +103,7 @@
   function makePeer(pid, initiate) {
     if (pcs[pid]) return pcs[pid];
     var pc = new RTCPeerConnection(ICE);
-    var e = pcs[pid] = { pc: pc, makingOffer: false, ignoreOffer: false, sender: null, dc: null, polite: (myId < pid) };
+    var e = pcs[pid] = { pc: pc, makingOffer: false, ignoreOffer: false, senders: [], dc: null, polite: (myId < pid) };
     // a control data channel — the joiner opens it (establishes the pc on join, before any video);
     // the existing peer receives it. Carries realtime control events (e.g. synced music play/pause).
     if (initiate) { try { wireDC(pid, pc.createDataChannel('ctrl')); } catch (x) {} }
@@ -93,7 +117,7 @@
         .catch(function () {}).then(function () { e.makingOffer = false; });
     };
     pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropPeer(pid); };
-    if (wantPublish) { try { e.sender = pc.addTrack(wantPublish.getVideoTracks()[0], wantPublish); } catch (x) {} }   // fires onnegotiationneeded → offer
+    if (wantPublish) attachTracks(e, wantPublish);   // fires onnegotiationneeded → offer
     firePeers();
     return e;
   }
@@ -104,7 +128,7 @@
     if (e.ignoreOffer) return;
     var chain = collision ? pc.setLocalDescription({ type: 'rollback' }).catch(function () {}) : Promise.resolve();
     chain.then(function () { return pc.setRemoteDescription(sdp); })
-      .then(function () { if (wantPublish && !e.sender) { try { e.sender = pc.addTrack(wantPublish.getVideoTracks()[0], wantPublish); } catch (x) {} } return pc.createAnswer(); })
+      .then(function () { if (wantPublish && !(e.senders && e.senders.length)) attachTracks(e, wantPublish); return pc.createAnswer(); })
       .then(function (a) { return pc.setLocalDescription(a); })
       .then(function () { send({ type: 'answer', targetPeerId: pid, sdp: pc.localDescription }); })
       .catch(function () {});
@@ -114,17 +138,16 @@
 
   var API = {
     start: start,
+    // Accepts audio-only, video-only or both. The old version required a video
+    // track and dropped audio entirely, so mic-only calls could not exist.
     publish: function (stream) {
-      if (!stream || !stream.getVideoTracks || !stream.getVideoTracks()[0]) return;
+      if (!stream || !stream.getTracks || !stream.getTracks().length) return;
       wantPublish = stream;
-      Object.keys(pcs).forEach(function (pid) {
-        var e = pcs[pid], t = stream.getVideoTracks()[0];
-        try { if (e.sender) e.sender.replaceTrack(t); else e.sender = e.pc.addTrack(t, stream); } catch (x) {}
-      });
+      Object.keys(pcs).forEach(function (pid) { attachTracks(pcs[pid], stream); });
     },
     unpublish: function () {
       wantPublish = null;
-      Object.keys(pcs).forEach(function (pid) { var e = pcs[pid]; if (e.sender) { try { e.pc.removeTrack(e.sender); } catch (x) {} e.sender = null; } });
+      Object.keys(pcs).forEach(function (pid) { detachTracks(pcs[pid]); });
     },
     sendData: function (obj) {   // broadcast a realtime control event to every peer (best-effort)
       var s; try { s = JSON.stringify(obj); } catch (x) { return; }
