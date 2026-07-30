@@ -310,6 +310,10 @@
       focus: function () { return focus; },
       setHoursPerSecond: function (h) { hoursPerSecond = Math.max(0, Math.min(2400, +h || 0)); return hoursPerSecond; },
       status: function () { return JSON.parse(JSON.stringify(status)); },
+      // so another subject can borrow this rung — the jelbean ship does, since a 7 cm craft and a
+      // 12,742 km planet cannot share a frame
+      setVisible: function (v) { if (group) group.visible = v !== false; return !!(group && group.visible); },
+      isVisible: function () { return !!(group && group.visible); },
       // how far out the focused planet's moon system reaches, in 1000-km units — the ladder frames itself
       // from this rather than from a guessed distance, so Mars (23,000 km) and Neptune (5.5 million) both fit
       systemRadiusUnits: function () {

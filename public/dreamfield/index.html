@@ -88,10 +88,13 @@
 <div id="ladder"></div>
 <div id="focus"></div>
 <div id="time"></div>
-<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button></div>
+<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- glTF loading, for master's Blender exports. Vendored r128 builds, the same pair the rest of the box uses. -->
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
 <script src="/dreamfield/field-galaxy-core.js?v=2"></script>
 <script src="/dreamfield/field-planets-core.js?v=7"></script>
 
@@ -483,6 +486,21 @@ function startAtEarth(){
 }
 (function tryStart(n){ if (startAtEarth() || n > 40) return; setTimeout(function(){ tryStart(n+1); }, 300); })(0);
 
+document.getElementById('btn-jelbean').onclick = function(){
+  const b = this;
+  if (!window.__fieldJelbean) return;
+  const st = window.__fieldJelbean.status();
+  if (st.loaded && b.classList.contains('on')) { window.__fieldJelbean.hide(); b.classList.remove('on'); return; }
+  b.textContent = '🫘 …';                          // 17.8 MB: say something while it comes down
+  setRung('local');
+  window.__fieldJelbean.show().then(s => {
+    b.textContent = '🫘 JELBEAN'; b.classList.toggle('on', !!s.loaded);
+    window.__dfRungNote = s.loaded
+      ? (s.shipParts + ' ship parts · ' + s.triangles.toLocaleString() + ' triangles · ' + s.sceneryHidden
+         + ' scenery nodes set aside (the file brings its own Earth and Moon; the dreamfield keeps its verified ones)')
+      : ('jelbean ship failed to load: ' + s.error);
+  });
+};
 document.getElementById('btn-hole').onclick = function(){
   if (!window.__fieldBlackHole) return;
   const on = !window.__fieldBlackHole.visible();
@@ -511,6 +529,9 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-nearstars.js?v=1"></script>
 <!-- ⌖ YOU: the camera swings to the visitor's own location (server-side, /24 prefix only) -->
 <script src="/dreamfield/field-visitor.js?v=1"></script>
+<!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
+     starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
+<script src="/dreamfield/field-jelbean.js?v=6"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->
@@ -518,7 +539,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
 <script src="/dreamfield/field-planets.js?v=14"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
-<script src="/dreamfield/field-moons.js?v=5"></script>
+<script src="/dreamfield/field-moons.js?v=6"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
 <script src="/dreamfield/field-smallbodies.js?v=3"></script>
 <!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
