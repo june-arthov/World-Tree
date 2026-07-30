@@ -1,0 +1,358 @@
+# Retire xibudojo.com → dreamballz.com, but EXEMPT /api/ paths: WebSocket/relay clients
+# (the BLEEVR Blender addon, bots, the mcp-ws relay) connect directly without loading a page
+# first, and a WebSocket handshake does NOT follow a 301 — so redirecting them silently kills
+# the connection. Browsers loading a page still get redirected (the doc request follows the 301).
+map "$host$request_uri" $retire_xibudojo {
+    default 0;
+    "~*^(www\.)?xibudojo\.com/api/" 0;
+    "~*^(www\.)?xibudojo\.com"       1;
+}
+
+server {
+    if ($host = www.dreamballz.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    if ($host = dreamballz.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    listen 80;
+    server_name xibudojo.com www.xibudojo.com dreamballz.com www.dreamballz.com;
+    return 301 https://$host$request_uri;
+
+
+
+
+}
+server {
+    listen 443 ssl;
+    client_max_body_size 200m;
+    http2 on;
+    server_name xibudojo.com www.xibudojo.com dreamballz.com www.dreamballz.com;
+    ssl_certificate /etc/letsencrypt/live/xibudojo.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/xibudojo.com/privkey.pem; # managed by Certbot
+
+    # Retire xibudojo.com -> dreamballz.com (all traffic EXCEPT /api/ — see the $retire_xibudojo map
+    # at the top of this file; WS/relay clients on the old domain must not be 301'd).
+    if ($retire_xibudojo) { return 301 https://dreamballz.com$request_uri; }
+    # Hide non-Mark surfaces on dreamballz (portal SPA / command center / theater)
+    location = /index.html { return 302 /gateway/; }
+    location /command/ { return 302 /gateway/; }
+    location /theater/ { return 302 /gateway/; }
+
+    # Code Graph (Territory-lite) — force-directed graph of dashboard_v3's own
+    # wiring. metacoding-viz pm2 app on :3199. Trailing slash on proxy_pass strips
+    # the /codegraph prefix so the app's relative assets (./app.js, ./worker.js,
+    # ./style.css) and /api/* resolve correctly under the subpath.
+    location = /codegraph { return 301 /codegraph/; }
+    location /codegraph/ {
+        proxy_pass http://127.0.0.1:3199/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_http_version 1.1;
+    }
+
+    # Theater (standalone) — clean WS presence server, isolated from dashboard
+    location /theater/ws {
+        proxy_pass http://127.0.0.1:3010;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 86400;
+    }
+
+    # dingdong-cabinet assets (models/hdri/roms). The dingdong 3D app hardcodes ABSOLUTE
+    # root URLs (e.g. THREE.js loads /hdri/planet-atmosphere.png), so these must live at the
+    # root even though the app is served under /dingdong/. Historically the dingdong Vite dev
+    # server on :5173 answered them (pm2 app now dead - retired, see atlas/apps.md). We cannot
+    # alias the files directly: they live under /root/dashboard_v3 (mode 0700) which www-data
+    # cannot traverse. So reuse the SINGLE source the dashboard already serves under /dingdong/
+    # by rewriting into that prefix and proxying to node on :3000. Fixed 2026-07-23.
+    location /models/ {
+        rewrite ^/models/(.*)$ /dingdong/models/$1 break;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "public, max-age=3600";
+    }
+    location /hdri/ {
+        rewrite ^/hdri/(.*)$ /dingdong/hdri/$1 break;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "public, max-age=3600";
+    }
+    location /roms/ {
+        rewrite ^/roms/(.*)$ /dingdong/roms/$1 break;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "public, max-age=3600";
+    }
+    location /video/  { alias /root/dashboard_v3/public/dingdong/video/; }  # dingdong loading.mp4 (was dead :5173)
+
+    location /dingdong/ {
+        # Serve the already-deployed static SvelteKit build (public/dingdong/) via the dashboard on :3000.
+        # Was proxied to a dead Vite dev server on :5173 (the 502). No trailing slash → preserves /dingdong/.
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_http_version 1.1;
+    
+    # WebXR cross-origin isolation (required for immersive-vr)
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cross-Origin-Embedder-Policy "require-corp" always;
+    add_header Permissions-Policy "xr-spatial-tracking=(self)" always;
+}
+
+    location = /dingdong { return 301 /dingdong/; }
+
+    # Dev console (ttyd) — re-added (was dropped when nginx config got rewritten)
+    location /devterm/ {
+        proxy_pass http://127.0.0.1:7681;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "Basic ZGV2OlVsTHpBTnpydHVZbjVlU0E=";
+        proxy_read_timeout 86400;
+
+        # Inject the mobile paste/keys helper bar into the ttyd page.
+        # Accept-Encoding "" stops ttyd gzipping so sub_filter can match the body.
+        proxy_set_header Accept-Encoding "";
+        sub_filter_once on;
+        # ttyd ships no viewport meta; without it a phone lays out at ~980px
+        # and the compositor's CAM / SCREEN / share-to-room controls are
+        # rendered too small to tap.
+        sub_filter '<head>' '<head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">';
+        sub_filter '</body>' '<script src="/devterm-clipboard.js?v=2"></script><script src="/devterm-mobile.js?v=22"></script><script src="/devterm-bleevr.js?v=7"></script><script src="/devterm-palettes.js?v=1"></script><script src="/devterm-tabs.js?v=1"></script><script src="/devterm-teamchat.js?v=1"></script><script src="/devterm-bridge.js?v=7"></script><script src="/devterm-layers.js?v=4"></script><script src="/devterm-voice.js?v=4"></script><script src="/devterm-heartbeat.js?v=1"></script><script src="/devterm-layout.js?v=2"></script><script src="/devterm-council.js?v=2"></script><script src="/devterm-ingest.js?v=8"></script><script src="/devterm-stream.js?v=2"></script><script src="/devterm-compositor.js?v=14"></script></body>';
+    }
+    location = /devterm { return 301 /devterm/; }
+
+    location /devterm2/ {
+        proxy_pass http://127.0.0.1:7682;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "Basic ZGV2OlVsTHpBTnpydHVZbjVlU0E=";
+        proxy_read_timeout 86400;
+
+        # Inject the mobile paste/keys helper bar into the ttyd page.
+        # Accept-Encoding "" stops ttyd gzipping so sub_filter can match the body.
+        proxy_set_header Accept-Encoding "";
+        sub_filter_once on;
+        # ttyd ships no viewport meta; without it a phone lays out at ~980px
+        # and the compositor's CAM / SCREEN / share-to-room controls are
+        # rendered too small to tap.
+        sub_filter '<head>' '<head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">';
+        sub_filter '</body>' '<style>body{background:#060906!important}.xterm .xterm-rows{text-shadow:0 0 4px rgba(57,255,106,.35)}body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;background:repeating-linear-gradient(0deg,rgba(57,255,106,.05) 0 1px,transparent 1px 3px)}</style><script src="/devterm2-hacker.js?v=3"></script><script src="/devterm-clipboard.js?v=2"></script><script src="/devterm-mobile.js?v=22"></script><script src="/devterm-bleevr.js?v=7"></script><script src="/devterm-palettes.js?v=1"></script><script src="/devterm-tabs.js?v=1"></script><script src="/devterm-teamchat.js?v=1"></script><script src="/devterm-bridge.js?v=7"></script><script src="/devterm-layers.js?v=4"></script><script src="/devterm-voice.js?v=4"></script><script src="/devterm-heartbeat.js?v=1"></script><script src="/devterm-layout.js?v=2"></script><script src="/devterm-council.js?v=2"></script><script src="/devterm-ingest.js?v=8"></script><script src="/devterm-stream.js?v=2"></script><script src="/devterm-compositor.js?v=14"></script></body>';
+    }
+    location = /devterm2 { return 301 /devterm2/; }
+
+location /devterm3/ {
+        proxy_pass http://127.0.0.1:7683;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "Basic ZGV2MzptdXBhNWtyeFRQNEFmazB6dFZSTA==";
+        proxy_read_timeout 86400;
+
+        # Inject the mobile paste/keys helper bar into the ttyd page.
+        # Accept-Encoding "" stops ttyd gzipping so sub_filter can match the body.
+        proxy_set_header Accept-Encoding "";
+        sub_filter_once on;
+        # ttyd ships no viewport meta; without it a phone lays out at ~980px
+        # and the compositor's CAM / SCREEN / share-to-room controls are
+        # rendered too small to tap.
+        sub_filter '<head>' '<head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">';
+        sub_filter '</body>' '<style>body{background:#060906!important}.xterm .xterm-rows{text-shadow:0 0 4px rgba(57,255,106,.35)}body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9998;background:repeating-linear-gradient(0deg,rgba(57,255,106,.05) 0 1px,transparent 1px 3px)}</style><script src="/devterm2-hacker.js?v=3"></script><script src="/devterm-clipboard.js?v=2"></script><script src="/devterm-mobile.js?v=22"></script><script src="/devterm-bleevr.js?v=7"></script><script src="/devterm-palettes.js?v=1"></script><script src="/devterm-tabs.js?v=1"></script><script src="/devterm-teamchat.js?v=1"></script><script src="/devterm-bridge.js?v=7"></script><script src="/devterm-layers.js?v=4"></script><script src="/devterm-voice.js?v=4"></script><script src="/devterm-heartbeat.js?v=1"></script><script src="/devterm-layout.js?v=2"></script><script src="/devterm-council.js?v=2"></script><script src="/devterm-ingest.js?v=8"></script><script src="/devterm-stream.js?v=2"></script><script src="/devterm-compositor.js?v=14"></script></body>';
+    }
+    location = /devterm3 { return 301 /devterm3/; }
+
+    # short paths for the Noda Eggshell (browser-first node space)
+    location = /egg  { return 301 /noda/egg/; }
+    location = /egg/ { return 301 /noda/egg/; }
+    # shareable front door
+    location = /start { return 301 /start/; }
+
+    # World-Tree OS "next" stack — SvelteKit + embedded Elysia (vite dev :5180).
+    # No trailing slash on proxy_pass: preserves the /app base path the app serves under.
+    location /app/ {
+        proxy_pass http://127.0.0.1:5180;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+    }
+    location = /app { return 301 /app/; }
+
+    location /worlds/ { proxy_pass http://127.0.0.1:3000; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; }
+
+    location /schemas/ { alias /var/www/schemas/; add_header Access-Control-Allow-Origin "*"; add_header Content-Type application/json; }
+
+    location /scenes/ {
+        alias /var/www/scenes/;
+        add_header Access-Control-Allow-Origin "*";
+        add_header Cache-Control "public, max-age=3600";
+    }
+
+        location /colyseus/ {
+        proxy_pass http://127.0.0.1:2567/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+    }
+
+    location /blenderz/ {
+        add_header X-Blenderz "YES" always;
+        proxy_pass http://127.0.0.1:3181;
+    }
+    location = /blenderz { return 301 /blenderz/; }
+    # Forge Workshop — 3D scene editor. Now served by NODE from /root/dashboard_v3/public/forge
+    # (the Blender-mirror editor, self-hosted three, no CDN). Was aliased to /var/www/forge/ (Merlin's
+    # old SPA) — that alias was the split-brain that made edits here never reach the public site; the
+    # old copy is preserved at /var/www/forge/index.html.merlin-bak-20260710. Single source now.
+    # WebRTC signaling WebSocket (NET-001)
+    location /webrtc/ws {
+        proxy_pass http://127.0.0.1:3190/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 86400s;
+    }
+
+    location /epinoiaball/ {
+        alias /var/www/aepinoia/;
+        index ui/index.html;
+        try_files $uri $uri/ =404;
+        add_header Cross-Origin-Opener-Policy same-origin always;
+    }
+
+    location /forge/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Accept-Encoding "";   # let sub_filter match (no upstream gzip)
+        add_header Cross-Origin-Embedder-Policy "unsafe-none" always;
+        add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+        # 🌈 channel swirl + summon — injected (devterm pattern); module served by node from public/
+        sub_filter_once on;
+        sub_filter '</body>' '<script src="/forge-channel.js?v=2"></script></body>';
+    }
+    location = /forge { return 301 /forge/; }
+
+    # Blenderz Gallery — scene browser
+    location /blenderz/gallery/ {
+        alias /var/www/blenderz-gallery/;
+        try_files $uri $uri/ /blenderz/gallery/index.html;
+    }
+    location = /blenderz/gallery { return 301 /blenderz/gallery/; }
+
+
+        location /api/wishlist {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        add_header Access-Control-Allow-Origin "*";
+    }
+
+    location /api/percy {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        add_header Access-Control-Allow-Origin "*";
+    }
+
+    location /api/scenes {
+        proxy_pass http://127.0.0.1:3181;
+        proxy_set_header Host $host;
+        add_header Access-Control-Allow-Origin "*";
+    }
+
+
+    location /api/bleevr/mcp-ws {
+        proxy_pass http://127.0.0.1:3181;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 86400s;
+    }
+
+
+    # Rate-limit the unauth AI endpoint so a stranger can't burn the Anthropic key.
+    location = /api/merlin/ask {
+        limit_req zone=merlinask burst=4 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+    }
+
+    # SuperSplat - 3D Gaussian Splat Editor (aetherpunk108/supersplat)
+    location /supersplat/ {
+        alias /var/www/supersplat/;
+        index index.html;
+        try_files $uri $uri/ =404;
+        add_header Cross-Origin-Embedder-Policy require-corp;
+        add_header Cross-Origin-Opener-Policy same-origin;
+    }
+
+    location = / {
+        if ($http_upgrade = "") { return 302 /gateway/; }
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 86400;
+        proxy_set_header Accept-Encoding "";
+        sub_filter_once on;
+        sub_filter '</body>' '<script src="/no-login.js?v=1"></script></body>';
+    }
+
+    location = /login { return 302 /; }
+    location = /agent { return 302 /; }
+    location /agent/ { return 302 /; }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+        proxy_set_header Accept-Encoding "";
+        sub_filter_once on;
+        sub_filter '</body>' '<script src="/no-login.js?v=1"></script></body>';
+    }
+
+
+
+
+}
