@@ -12,7 +12,9 @@ const path = require('path');
 const SUITES = [
   ['field-galaxy-core.js', 'units, the scale ladder, Milky Way structure, the Sun\'s constants, blackbody colour'],
   ['field-galaxy.js',      'disc sampling against the exponential-disc law, spiral geometry, arm membership'],
-  ['field-sun.js',         'differential rotation, the shear, granulation scale, limb darkening']
+  ['field-sun.js',         'differential rotation, the shear, granulation scale, limb darkening'],
+  ['field-planets.js',     'drawn size vs true size, screen rotation periods, retrograde direction'],
+  ['field-stars.js',       'the BSC5P frame by naming Sirius/Canopus/Arcturus, magnitudes, sizes, colours']
 ];
 
 let failed = 0;
