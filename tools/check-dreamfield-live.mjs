@@ -168,6 +168,42 @@ if (st.ok) console.log('\nstars: ' + st.stars.toLocaleString() + ' catalogued ·
   + st.brightest.raDeg + '° Dec ' + st.brightest.decDeg + '° V ' + st.brightest.magnitude
   + '  (Sirius: 101.287, −16.716, −1.46)');
 
+// ══ THE SIZE AUDIT — master's question, answered by the scene itself ═══════════════════════════
+const audit = await p.evaluate(()=>window.__fieldPlanets.sizeAudit());
+console.log('\nsize audit at ×' + audit.magnify + ' (floor ' + audit.radiusFloorAU + ' AU):');
+audit.rows.forEach(r=>console.log('  '+r.body.padEnd(9)+String(r.radiusKm).padStart(10)+' km   proportional '
+  +r.proportionalAU.toFixed(5)+'   drawn '+r.drawnAU.toFixed(5)+'   ×'+r.ratio.toFixed(3)));
+console.log('  worst departure ' + (audit.worstDeparture*100).toFixed(3) + '% — ' + audit.note);
+
+// ══ THE MOONS: true scale, Kepler-consistent, and a locked face that really faces ══════════════
+await p.evaluate(()=>{ [...document.querySelectorAll('#ladder button')].find(b=>b.dataset.rung==='local').click(); });
+await new Promise(r=>setTimeout(r,1200));
+const mo = await p.evaluate(()=>{
+  const M=window.__fieldMoons; if(!M) return {ok:false};
+  const a=M.audit();
+  // the locked face must POINT at the parent, not merely keep a constant angle
+  const g=window.__dfFrames.local.getObjectByName('moonsystem-'+M.focus());
+  const rows=[];
+  (a.rows.filter(r=>r.parent===M.focus())).forEach(r=>{
+    const h=g.getObjectByName('moon-'+r.name); if(!h) return;
+    h.updateMatrixWorld(true);
+    const body=h.getObjectByName('body-'+r.name);
+    const toParent=h.position.clone().negate().normalize();
+    const face=new THREE.Vector3(1,0,0).applyQuaternion(body.quaternion).normalize();
+    const off=Math.acos(Math.max(-1,Math.min(1,face.dot(toParent))))*180/Math.PI;
+    // drawn radius must be the published radius in 1000-km units — no magnification on this rung
+    const drawn=body.geometry.parameters.radius;
+    rows.push({name:r.name, faceOffsetDeg:+off.toFixed(2), locked:r.locked,
+      drawnUnits:+drawn.toFixed(4), trueUnits:+(r.radiusKm/1000).toFixed(4),
+      sizeExact: Math.abs(drawn-r.radiusKm/1000) < 0.021});
+  });
+  return {ok:true, focus:M.focus(), total:a.moons, worstKepler:a.worstKeplerResidualPct, rows:rows};
+});
+if (mo.ok) {
+  console.log('\nmoons: ' + mo.total + ' total · worst Kepler residual ' + mo.worstKepler + '% · focus ' + mo.focus);
+  mo.rows.forEach(r=>console.log('  '+r.name.padEnd(10)+'drawn '+r.drawnUnits+' vs true '+r.trueUnits
+    +' (1000 km)   '+(r.sizeExact?'exact':'MISMATCH')+'   sub-planet face off by '+r.faceOffsetDeg+'°'));
+}
 console.log('errors:', errs.length?errs.slice(0,4):'none');
 // the measured galaxy must match the law it was sampled from, and the Sun its published numbers
 const m=r.measured||{};
@@ -181,6 +217,9 @@ const pass = r.core && r.sun && r.galaxy && errs.length===0
   && pl.ok && pl.rows.every(r=>r.axisDot > 0.9999 && r.posErrAU < 0.001 && r.hasAxisLine)
   && spinWorst < 0.5
   && st.ok && st.stars > 9000
-  && Math.abs(st.brightest.raDeg-101.287) < 0.02 && Math.abs(st.brightest.decDeg+16.716) < 0.02;
+  && Math.abs(st.brightest.raDeg-101.287) < 0.02 && Math.abs(st.brightest.decDeg+16.716) < 0.02
+  && audit.consistent && audit.worstDeparture < 0.001
+  && mo.ok && mo.total === 22 && mo.worstKepler < 0.5
+  && mo.rows.every(r=>r.sizeExact && (!r.locked || r.faceOffsetDeg < 13));
 console.log(pass?'DREAMFIELD-OK':'DREAMFIELD-MISMATCH');
 await b.close();

@@ -14,7 +14,8 @@ const SUITES = [
   ['field-galaxy.js',      'disc sampling against the exponential-disc law, spiral geometry, arm membership'],
   ['field-sun.js',         'differential rotation, the shear, granulation scale, limb darkening'],
   ['field-planets.js',     'drawn size vs true size, screen rotation periods, retrograde direction'],
-  ['field-stars.js',       'the BSC5P frame by naming Sirius/Canopus/Arcturus, magnitudes, sizes, colours']
+  ['field-stars.js',       'the BSC5P frame by naming Sirius/Canopus/Arcturus, magnitudes, sizes, colours'],
+  ['field-moons.js',       "22 moons: every (a,T) against Kepler with the parent's GM, locking, libration"]
 ];
 
 let failed = 0;

@@ -42,6 +42,13 @@
     padding:9px 13px;min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
   #ladder button.on{color:#04121a;background:var(--warm);border-color:var(--warm)}
   #ladder button:hover{color:var(--ink);border-color:#3d5665}
+  #focus{position:fixed;bottom:calc(62px + env(safe-area-inset-bottom,0px));left:50%;
+    transform:translateX(-50%);z-index:10;display:none;gap:5px}
+  #focus.on{display:flex}
+  #focus button{font:inherit;font-size:9.5px;letter-spacing:.1em;color:var(--dim);
+    background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:8px 10px;
+    min-height:36px;cursor:pointer}
+  #focus button.on{color:#04121a;background:#9fd7c4;border-color:#9fd7c4}
   #credit{position:fixed;bottom:2px;right:8px;z-index:10;color:#24333d;font-size:8px}
   #credit a{color:#2f4552;text-decoration:none}
   @media (max-width:560px){
@@ -54,10 +61,11 @@
 <div id="wordmark">THE DREAMFIELD<small>MILKY WAY · REBUILT FROM THE GALAXY DOWN</small></div>
 <div id="scale">reading the galaxy…</div>
 <div id="ladder"></div>
+<div id="focus"></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/dreamfield/field-galaxy-core.js?v=1"></script>
+<script src="/dreamfield/field-galaxy-core.js?v=2"></script>
 <script src="/dreamfield/field-planets-core.js?v=7"></script>
 
 <script>
@@ -74,7 +82,10 @@ document.body.appendChild(ren.domElement);
 const scene = new THREE.Scene();
 // A frame per rung of the ladder. Only one is ever the camera's home, but all can be visible: the
 // galaxy stays drawn while you stand on the Sun, just at its own scale.
-const frames = { galaxy:new THREE.Group(), system:new THREE.Group(), body:new THREE.Group() };
+// A fourth rung for a planet and its moons. It shares the BODY unit (1 unit = 1000 km) because that is
+// the only scale at which a planet's radius and its moons' orbits are both the published numbers — see
+// the note at the top of field-moons.js.
+const frames = { galaxy:new THREE.Group(), system:new THREE.Group(), body:new THREE.Group(), local:new THREE.Group() };
 Object.keys(frames).forEach(k => { frames[k].name = 'frame-' + k; scene.add(frames[k]); });
 
 // near/far are per-frame: 1e-3..1e5 covers each rung without wrecking depth precision
@@ -82,11 +93,16 @@ const cam = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.001, 20000
 scene.add(cam);
 window.__dfScene = scene; window.__dfCam = cam; window.__dfRen = ren; window.__dfFrames = frames;
 window.__dfCore = CORE;
+// Modules that change what a rung CONTAINS must be able to ask for a re-frame — otherwise switching from
+// Earth (Moon at 384,000 km) to Jupiter (Callisto at 1.9 million) leaves the camera framed for the wrong
+// system and the moons fall outside the view. Measured exactly that before this existed.
+window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbit.dist; };
 
 // ── the ladder: which rung is the camera on ─────────────────────────────────────────────────────
 let rung = 'body';                                   // master asked for the Sun first, so we start on it
 const RUNGS = [
   { key:'body',   label:'SUN',    dist: 3.2 },       // in units of the Sun's radius
+  { key:'local',  label:'MOONS',  dist: 600 },       // 1000-km units, around the focused planet
   { key:'system', label:'SYSTEM', dist: 3.0 },       // AU
   { key:'galaxy', label:'GALAXY', dist: 420 }        // 100-ly units → 42,000 ly out
 ];
@@ -94,6 +110,8 @@ const orbit = { yaw: 0.6, pitch: 0.22, dist: 1, target: new THREE.Vector3() };
 
 function rungDefaultDist(key){
   if (key === 'body')   return CORE.toUnits(CORE.SUN.radiusKm, 'body') * 3.2;
+  // far enough out to hold the focused planet's whole moon system, computed from its outermost orbit
+  if (key === 'local')  return (window.__fieldMoons ? window.__fieldMoons.systemRadiusUnits() * 1.9 : 600);
   if (key === 'system') return 3.0;
   return 420;
 }
@@ -105,8 +123,8 @@ function setRung(key){
   // by contrast, reads best from near its equator.
   if (key === 'galaxy') { orbit.pitch = 1.02; orbit.yaw = 0.35; }
   else if (orbit.pitch > 0.9) { orbit.pitch = 0.22; }
-  cam.near = key === 'galaxy' ? 0.05 : (key === 'system' ? 0.002 : 0.5);
-  cam.far  = key === 'galaxy' ? 200000 : (key === 'system' ? 4000 : 400000);
+  cam.near = key === 'galaxy' ? 0.05 : (key === 'system' ? 0.002 : (key === 'local' ? 0.2 : 0.5));
+  cam.far  = key === 'galaxy' ? 200000 : (key === 'system' ? 4000 : (key === 'local' ? 2.4e7 : 400000));
   cam.updateProjectionMatrix();
   [...document.querySelectorAll('#ladder button')].forEach(b =>
     b.classList.toggle('on', b.dataset.rung === key));
@@ -126,11 +144,32 @@ function setRung(key){
   frames.body.visible   = key === 'body' || key === 'system';
   frames.system.visible = key === 'system' || key === 'body';
   frames.galaxy.visible = key === 'galaxy';
+  frames.local.visible  = key === 'local';   // a planet's own neighbourhood, alone and at true scale
   // The catalogued sky is a BACKDROP: it must sit just inside whatever far plane this rung uses, at any
   // scale, because unresolved stars have no distance to respect here (this file has no parallaxes).
   if (window.__fieldStars) window.__fieldStars.fitTo(cam.far * 0.82 / (CORE.kmPerUnit('system') / CORE.kmPerUnit(key)));
   window.__dfRung = key;
+  const fp = document.getElementById('focus');
+  if (fp) { buildFocusPicker(); fp.classList.toggle('on', key === 'local'); }
   if (window.__onRungChange) try { window.__onRungChange(key); } catch(e){}
+}
+// the moon rung needs to know WHICH planet you are standing at
+function buildFocusPicker(){
+  const host = document.getElementById('focus');
+  if (!window.__fieldMoons || host.childElementCount) return;
+  window.__fieldMoons.parents().forEach(p => {
+    const b = document.createElement('button');
+    b.textContent = p.toUpperCase().slice(0,4); b.dataset.parent = p;
+    b.title = p;
+    b.onclick = () => {
+      window.__fieldMoons.setFocus(p);
+      orbit.dist = rungDefaultDist('local');
+      [...host.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x.dataset.parent === p));
+    };
+    host.appendChild(b);
+  });
+  const cur = window.__fieldMoons.focus();
+  [...host.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x.dataset.parent === cur));
 }
 RUNGS.forEach(r => {
   const b = document.createElement('button');
@@ -213,4 +252,6 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
 <script src="/dreamfield/field-stars.js?v=2"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=3"></script>
+<script src="/dreamfield/field-planets.js?v=4"></script>
+<!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
+<script src="/dreamfield/field-moons.js?v=3"></script>

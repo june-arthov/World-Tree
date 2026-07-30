@@ -285,6 +285,10 @@
     console.log('[field-galaxy] ' + root.__fieldGalaxy.caption());
   }
 
+  // Only mount in a browser. Making the self-test main-only (so node tools could require this file) left
+  // the BROWSER path running under node, which threw on `document` — a module has to be safely importable
+  // or the tooling cannot check it.
+  if (typeof document === 'undefined') return;
   if (document.readyState === 'complete') boot();
   else root.addEventListener('load', boot);
 })(typeof window !== 'undefined' ? window : globalThis);

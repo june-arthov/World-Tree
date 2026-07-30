@@ -90,7 +90,13 @@
     jupiter: TEX + '2k_jupiter.jpg', saturn: TEX + '2k_saturn.jpg',
     uranus: TEX + '2k_uranus.jpg', neptune: TEX + '2k_neptune.jpg'
   };
-  var RADIUS_FLOOR_AU = 0.012;        // so Mercury is findable at a glance; stated in the readout
+  // NO SIZE FLOOR by default. It used to be 0.012 AU "so Mercury is findable", and master asked whether
+  // the sizes are consistent with the data — they were not: at ×600 Mercury's proportional radius is
+  // 0.00979 AU, so the floor was INFLATING IT BY 22.6% while every other planet was exact. A floor that
+  // silently breaks the one relationship a size is for is worse than a small planet. At the default
+  // magnification Mercury is 0.0098 AU, which is plainly visible from a few AU anyway.
+  // It stays available as an explicit option, and sizeAudit() reports whenever it is doing anything.
+  var RADIUS_FLOOR_AU = 0;
 
   function bodyMaterial(colour) {
     return new T.ShaderMaterial({
@@ -292,6 +298,27 @@
         return magnify;
       },
       magnify: function () { return magnify; },
+      setRadiusFloor: function (au) { RADIUS_FLOOR_AU = Math.max(0, +au || 0); this.setMagnify(magnify); return RADIUS_FLOOR_AU; },
+      // THE ANSWER TO "are the sizes consistent with the data", computable at any moment rather than
+      // asserted. Reports each body's published radius, its proportional size at the current
+      // magnification, what is actually drawn, and the ratio — so any departure is visible immediately.
+      sizeAudit: function () {
+        var rows = [], worst = 0;
+        C.ORDER.forEach(function (k) {
+          var b = C.BODIES[k];
+          var prop = (b.radiusKm / C.AU_KM) * magnify;
+          var drawn = bodies[k] ? bodies[k].rAU : prop;
+          var ratio = prop > 0 ? drawn / prop : 1;
+          worst = Math.max(worst, Math.abs(ratio - 1));
+          rows.push({ body: b.name, radiusKm: b.radiusKm, proportionalAU: +prop.toFixed(6),
+            drawnAU: +drawn.toFixed(6), ratio: +ratio.toFixed(4) });
+        });
+        return { magnify: magnify, radiusFloorAU: RADIUS_FLOOR_AU, rows: rows,
+          worstDeparture: +worst.toFixed(4),
+          consistent: worst < 0.001,
+          note: worst < 0.001 ? 'every drawn size is the published radius scaled by the same factor'
+                              : 'a floor is inflating the smallest bodies — sizes are NOT proportional' };
+      },
       setHoursPerSecond: function (h) {
         // re-anchor first, or changing the warp would retroactively rewrite where the planets have been
         anchorSimMs = simNowMs(); anchorRealMs = Date.now();
@@ -340,6 +367,10 @@
     });
   }
 
+  // Only mount in a browser. Making the self-test main-only (so node tools could require this file) left
+  // the BROWSER path running under node, which threw on `document` — a module has to be safely importable
+  // or the tooling cannot check it.
+  if (typeof document === 'undefined') return;
   if (document.readyState === 'complete') boot();
   else root.addEventListener('load', boot);
 })(typeof window !== 'undefined' ? window : globalThis);

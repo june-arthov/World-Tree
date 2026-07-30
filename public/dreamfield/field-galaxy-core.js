@@ -60,7 +60,10 @@
   var FRAMES = {
     galaxy: { kmPerUnit: 100 * LY_KM, label: '1 unit = 100 ly' },
     system: { kmPerUnit: AU_KM,       label: '1 unit = 1 AU' },
-    body:   { kmPerUnit: 1000,        label: '1 unit = 1000 km' }
+    body:   { kmPerUnit: 1000,        label: '1 unit = 1000 km' },
+    // The moon rung shares the body unit deliberately: 1000 km is the only scale at which a planet's
+    // radius AND its moons' orbits are both the published numbers, so nothing there is magnified.
+    local:  { kmPerUnit: 1000,        label: '1 unit = 1000 km · TRUE scale, no magnification' }
   };
   function kmPerUnit(frame) { var f = FRAMES[frame]; return f ? f.kmPerUnit : 1; }
   function toUnits(km, frame) { return km / kmPerUnit(frame); }
@@ -213,6 +216,8 @@
     A(Math.abs(toUnits(AU_KM, 'system') - 1) < 1e-12, '1 AU is 1 system unit');
     A(Math.abs(toUnits(SUN.radiusKm, 'body') - 695.7) < 1e-9, "the Sun's radius is 695.7 body units");
     A(Math.abs(convert(1, 'galaxy', 'system') - LY_KM * 100 / AU_KM) < 1, 'frames convert exactly');
+    A(kmPerUnit('local') === kmPerUnit('body'), 'the moon rung shares the body unit exactly');
+    A(FRAMES.local.label.indexOf('TRUE scale') > 0, "…and says so, since it is the one rung that is not magnified");
     A(frameForDistanceKm(1e6) === 'body' && frameForDistanceKm(1e9) === 'system'
       && frameForDistanceKm(1e15) === 'galaxy', 'the ladder picks a frame by distance');
     A(Math.abs(rotationPeriodDays(0) - 24.47) < 0.05, 'the solar equator turns in 24.5 d');
