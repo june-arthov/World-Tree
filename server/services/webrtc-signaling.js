@@ -13,6 +13,12 @@
 const WebSocket = require('ws');
 const http = require('http');
 const crypto = require('crypto');
+// Time-limited HMAC coturn credentials, same helper the scape WS uses for forge
+// (server/ws/handler.js sends them as init.ice). This relay is a separate pm2
+// process and was handing out nothing, leaving every peer on STUN only.
+let turnIceServers;
+try { ({ turnIceServers } = require('../auth')); }
+catch (e) { turnIceServers = () => [{ urls: 'stun:stun.l.google.com:19302' }]; }
 
 // ── Configuration ──
 const PORT = process.env.WEBRTC_SIGNAL_PORT || 3190;
@@ -116,7 +122,9 @@ const wss = new WebSocket.Server({ server: httpServer });
 wss.on('connection', (ws, req) => {
   const peerId = uid();
   peers.set(peerId, { ws, roomId: null, metadata: {}, lastSeen: Date.now() });
-  send(ws, 'welcome', { peerId });
+  // ice rides the welcome: it is the first message a peer gets, so the creds are
+  // in hand before any RTCPeerConnection is constructed
+  send(ws, 'welcome', { peerId, ice: turnIceServers() });
 
   ws.on('message', (raw) => {
     let msg;

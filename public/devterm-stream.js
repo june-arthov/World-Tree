@@ -21,7 +21,18 @@
   if (typeof window === 'undefined' || !window.RTCPeerConnection) { root.DevtermStream = { start: function () {}, publish: function () {}, unpublish: function () {}, unsupported: true }; return; }
 
   var ROOM = 'devterm-comp';
+  // STUN alone cannot punch through symmetric NAT, which is what every mobile
+  // carrier does - so a phone could never join. The relay now mints time-limited
+  // coturn creds and sends them in 'welcome'; applyIce installs them before any
+  // peer connection exists. Falls back to plain STUN if none arrive.
   var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  function applyIce(list) {
+    if (Object.prototype.toString.call(list) === '[object Array]' && list.length) {
+      ICE = { iceServers: list };
+      var relay = list.some(function (e) { return /^turns?:/.test(String(e.urls)); });
+      try { console.log('[devterm-stream] ICE set,', list.length, 'servers, TURN relay:', relay); } catch (e) {}
+    }
+  }
   var ws = null, myId = null, joined = false, wantPublish = null, retry = 0;
   var pcs = {};   // peerId → { pc, makingOffer, ignoreOffer, sender }
 
@@ -42,7 +53,7 @@
   }
   function handle(m) {
     switch (m.type) {
-      case 'welcome': myId = m.peerId; retry = 0; send({ type: 'join-room', roomId: ROOM, metadata: { app: 'devterm-comp' } }); break;
+      case 'welcome': myId = m.peerId; retry = 0; applyIce(m.ice); send({ type: 'join-room', roomId: ROOM, metadata: { app: 'devterm-comp' } }); break;
       case 'error':
         if (m.code === 'ROOM_NOT_FOUND') send({ type: 'create-room', roomId: ROOM, metadata: { app: 'devterm-comp' } });
         break;

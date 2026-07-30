@@ -1,8 +1,39 @@
 const crypto = require('crypto');
 
 // TURN (coturn) shared secret
-const TURN_SECRET = process.env.TURN_SECRET || '';
-const TURN_HOST = process.env.TURN_HOST || 'dreamballz.com';
+// ─── .env fallback (2026-07-30) ─────────────────────────────────────────────
+// These used to read process.env alone. Nothing on this box loads .env into the
+// environment: dotenv is not installed, and ecosystem.config.js only forwarded
+// `process.env.TURN_SECRET` from whichever shell launched pm2. After the
+// 2026-07-29 reboot pm2 resurrected without it, so TURN_SECRET became '' and
+// turnIceServers() silently degraded to STUN-only for the WHOLE platform - forge
+// voice included, not just the devterm mesh. STUN cannot traverse symmetric NAT,
+// which is what every mobile carrier does, so no phone could ever connect.
+//
+// Fixed HERE rather than per-service because auth.js is the single reader of these
+// values. Services started outside ecosystem.config.js (webrtc-signal is one) get
+// it too, and it survives reboots and ad-hoc `pm2 start`.
+//
+// The real environment still wins, so an explicit export overrides .env.
+// Verified before writing this: the secret in .env has the same sha256 as coturn's
+// static-auth-secret, and coturn is listening on 3478.
+function __dotEnv() {
+  const out = {};
+  try {
+    const fs = require('fs'), path = require('path');
+    const raw = fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8');
+    raw.split('\n').forEach((line) => {
+      if (/^\s*#/.test(line)) return;
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+      if (m) out[m[1]] = m[2].trim().replace(/^["']|["']$/g, '');
+    });
+  } catch (e) { /* absent .env is survivable - callers degrade to STUN */ }
+  return out;
+}
+const __ENV = __dotEnv();
+
+const TURN_SECRET = process.env.TURN_SECRET || __ENV.TURN_SECRET || '';
+const TURN_HOST = process.env.TURN_HOST || __ENV.TURN_HOST || 'dreamballz.com';
 const TURN_TTL_SEC = 3600;
 
 // (Supabase JWT verification lived here — removed. See the decommission note below.)
