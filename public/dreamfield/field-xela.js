@@ -312,6 +312,10 @@
     if (!system) return XELA_LENGTH_M / 1e6;                       // true scale, 1000-km units
     var eb = root.__fieldPlanets && root.__fieldPlanets.body('earth');
     var eR = eb ? eb.drawnRadiusAU : 0.00213;
+    // THE SHARED CRAFT SCALE, not this module's own. Sizing each craft independently drew a 46 m ship at
+    // 1.40× a 24 m one instead of 1.92×; harmless 120° apart, wrong the moment they park together.
+    var GC = root.FieldGalaxyCore;
+    if (GC && GC.craftDrawnSpanAU) return GC.craftDrawnSpanAU(XELA_LENGTH_M, eR);
     return eR * SYSTEM_FRACTION_OF_EARTH;                          // AU
   }
 
@@ -381,6 +385,7 @@
       },
       hide: function () {
         if (model) model.visible = false;
+        root.__dfNote('xela', null); root.__dfNote('xela-aboard', null);
         if (root.__dfFollowObject) root.__dfFollowObject(null);
         return status;
       },
@@ -469,20 +474,21 @@
           // driver runs after every tick, so a note written here survives.
           var ab = root.__fieldXela.aboardState();
           if (ab) {
-            root.__dfRungNote = '🛳 <b>ABOARD XELA</b> at her ' + ab.deck + ' · eye <b>' + ab.eyeHeightMetres
+            root.__dfNote('xela-aboard', '🛳 <b>ABOARD XELA</b> at her ' + ab.deck + ' · eye <b>' + ab.eyeHeightMetres
               + ' m</b> above the deck, <b>' + ab.fromHerCentreMetres + ' m</b> from her centre · walked '
               + ab.walkedMetres + ' m · <b>WASD</b> walk <b>shift</b> run <b>arrows</b> look '
-              + '<b>E</b> disembark · <b>FORGE</b> edits her live';
+              + '<b>E</b> disembark · <b>FORGE</b> edits her live', 10);
           }
           return true;
         };
-        root.__dfRungNote = '🛳 <b>ABOARD XELA</b> at her ' + aboard.deck
-          + ' · <b>WASD</b> walk her deck · <b>arrows</b> look · <b>E</b> disembark · <b>FORGE</b> to edit her';
+        root.__dfNote('xela-aboard', '🛳 <b>ABOARD XELA</b> at her ' + aboard.deck
+          + ' · <b>WASD</b> walk her deck · <b>arrows</b> look · <b>E</b> disembark · <b>FORGE</b> to edit her', 10);
         return { aboard: true, deck: aboard.deck };
       },
       disembark: function () {
         if (!aboard) return null;
         aboard = null;
+        root.__dfNote('xela-aboard', null);
         root.__dfCamDriver = null;
         var cam = root.__dfCam;
         if (savedClip && cam) { cam.near = savedClip.near; cam.far = savedClip.far; cam.updateProjectionMatrix(); }
@@ -602,13 +608,14 @@
       var st = station();
       if (st && st.update) { try { st.update(); } catch (e) { /* the wiring is not load-bearing */ } }
       if (aboard) return;          // the aboard readout is written by the camera driver, which runs last
-      root.__dfRungNote = systemMode
+      root.__dfNote('xela-aboard', null);
+      root.__dfNote('xela', systemMode
         ? ('🛳 XELA <b>orbiting the Sun</b> at the Earth-Sun <b>L5</b> point — 60° BEHIND Earth, the mirror '
            + 'of the jelbean’s L4, so both share Earth’s orbit and period and stay 120° apart · '
            + status.triangles.toLocaleString() + ' triangles · drawn ×'
            + (status.systemExaggeration || 0).toLocaleString() + '; the craft is <b>' + XELA_LENGTH_M + ' m</b>')
         : ('🛳 XELA in a <b>400 km orbit</b> at TRUE scale — <b>' + XELA_LENGTH_M + ' m</b>, '
-           + status.triangles.toLocaleString() + ' triangles, bridge and all');
+           + status.triangles.toLocaleString() + ' triangles, bridge and all'), 5);
     };
 
     // KEYS. Only listened to while aboard, so the page's own WASD free-fly is never stolen. E toggles,

@@ -151,6 +151,22 @@
   // the same tension the moons rung exists to escape, and it is named here rather than glossed over.
   var SYSTEM_FRACTION_OF_EARTH = 0.30;
 
+  // ── FORMATION GEOMETRY: A CIRCUIT THAT CANNOT FLY THROUGH THE OTHER SHIP ──────────────────────
+  // Parking the jelbean 120 m off XELA's beam looked right in a screenshot and was wrong: the jelbean flies
+  // a CIRCUIT of radius 4.2 of its own spans, which is 2.19 of XELA's, while the standoff is only 2.61 and
+  // their hulls account for 0.76 between them. Clearance: MINUS 0.34 spans — the circuit passed straight
+  // through her. A single frame happened to show them apart, which is exactly why this is computed.
+  // The station distance is therefore DERIVED from the geometry: whatever is asked for, it is widened until
+  // the whole circuit clears both hulls plus a margin, and the widening is reported rather than hidden.
+  function formationClearance(standoff, loopRadius, ownSpan, otherSpan) {
+    return standoff - loopRadius - (ownSpan * 0.5 + otherSpan * 0.5);
+  }
+  function safeStandoff(wanted, loopRadius, ownSpan, otherSpan, marginSpans) {
+    var need = loopRadius + ownSpan * 0.5 + otherSpan * 0.5
+      + (marginSpans == null ? 0.5 : marginSpans) * otherSpan;
+    return Math.max(wanted, need);
+  }
+
   function fitFactor(measuredMax, targetMax) {
     if (!(measuredMax > 0) || !(targetMax > 0)) return 1;
     return targetMax / measuredMax;
@@ -260,6 +276,31 @@
     A(!isInCluster(29753244) && !isInCluster(384400000),
       'the orbit ring a third of the way to the Moon is not, and neither is the Moon');
     A(Math.abs(fitFactor(4.0, 0.4) - 0.1) < 1e-12, 'a 4 m model fitted to 0.4 units scales by 0.1');
+    // ── THE FORMATION MUST NOT INTERSECT ────────────────────────────────────────────────────────
+    // XELA's drawn span is the unit here; the jelbean's is 24/46 of it, and its circuit is 4.2 of its own.
+    var XS = 1, JS = 24 / 46, LOOP = JS * 4.2;
+    A(Math.abs(LOOP - 2.1913) < 1e-3, 'the circuit is 2.19 XELA-spans across its radius');
+    // the 120 m standoff that looked fine
+    var S120 = 120 / 46;
+    A(Math.abs(S120 - 2.6087) < 1e-3, '120 m is 2.61 XELA-spans');
+    A(formationClearance(S120, LOOP, JS, XS) < 0,
+      'and at that distance the clearance is NEGATIVE — the circuit flies through her hull');
+    // the derived distance must always clear
+    var safe = safeStandoff(S120, LOOP, JS, XS, 0.5);
+    A(safe > S120, 'so the station distance is widened');
+    A(formationClearance(safe, LOOP, JS, XS) > 0, 'and the clearance becomes positive');
+    A(Math.abs(formationClearance(safe, LOOP, JS, XS) - 0.5) < 1e-9,
+      'landing exactly on the requested half-span margin, not somewhere arbitrary');
+    // a request that is ALREADY generous must be left alone
+    var big = safeStandoff(20, LOOP, JS, XS, 0.5);
+    A(big === 20, 'a standoff that already clears everything is not moved');
+    // and it must respond to the pieces
+    A(safeStandoff(0, LOOP * 2, JS, XS, 0.5) > safeStandoff(0, LOOP, JS, XS, 0.5),
+      'a wider circuit needs a wider station');
+    A(safeStandoff(0, LOOP, JS, XS, 2) > safeStandoff(0, LOOP, JS, XS, 0.5),
+      'and a bigger margin needs more room');
+    A(formationClearance(10, 0, 0, 0) === 10, 'with no hulls and no circuit the clearance is the distance');
+
     // ── THE HELIOCENTRIC PARKING PLACE ──────────────────────────────────────────────────────────
     var e1 = { x: 1, y: 0, z: 0 }, l4 = lagrangeL4(e1);
     A(Math.abs(Math.sqrt(l4.x * l4.x + l4.y * l4.y + l4.z * l4.z) - 1) < 1e-12,
@@ -413,6 +454,8 @@
   var landed = null, autoland = false, lastContact = null, gravityOn = true, lastTickMs = 0;
   var TRAIL_N = 240;
   var SHIP_LENGTH_M = 24;        // the craft's real length, in metres — stated, and settable
+  var STANDOFF_METRES = 120;     // how far off XELA's beam the jelbean holds station — stated, settable
+  var nearXela = false, stationInfo = null;
   var status = { loaded: false, loading: false, error: null, shipParts: 0, sceneryHidden: 0,
     triangles: 0, sizeMB: 17.8, fitFactor: 0, ignoredExtensions: [] };
 
@@ -641,7 +684,35 @@
       if (!system) return SHIP_LENGTH_M / 1e6;                         // true scale, 1000-km units
       var eb = root.__fieldPlanets && root.__fieldPlanets.body('earth');
       var eR = eb ? eb.drawnRadiusAU : 0.00213;
+      // THE SHARED CRAFT SCALE. This module used 0.30 of Earth's drawn radius and XELA used 0.42, so a 46 m
+      // ship was drawn 1.40× a 24 m one when it is really 1.92× — 27% wrong, and invisible only while they
+      // were 120° apart. Master wants them together, so one scale owns both.
+      var GC = root.FieldGalaxyCore;
+      if (GC && GC.craftDrawnSpanAU) return GC.craftDrawnSpanAU(SHIP_LENGTH_M, eR);
       return eR * SYSTEM_FRACTION_OF_EARTH;                            // AU
+    }
+
+    // WHERE THE JELBEAN HOLDS STATION relative to XELA — derived so its whole circuit clears her hull.
+    // Returns null when she is not up, because there is then nothing to be near.
+    function xelaStation() {
+      var X = root.__fieldXela;
+      if (!X || !X.visible || !X.visible() || !X.model()) return null;
+      var xm = X.model();
+      var xs = (X.status && X.status().drawnSpan) || 0;
+      var own = status.drawnSpan || 0;
+      var GC = root.FieldGalaxyCore;
+      var eb = root.__fieldPlanets && root.__fieldPlanets.body('earth');
+      var wanted = (GC && GC.craftStandoffAU)
+        ? GC.craftStandoffAU(STANDOFF_METRES, eb ? eb.drawnRadiusAU : 0.00213)
+        : own * 2.6;
+      var gap = safeStandoff(wanted, loopRadius, own, xs, 0.5);
+      var widened = gap > wanted * 1.0000001;
+      // off her beam, in HER frame, so the formation holds however she is oriented
+      var beam = new T.Vector3(1, 0.22, 0).normalize().applyQuaternion(xm.quaternion);
+      return { pos: xm.position.clone().addScaledVector(beam, gap),
+        gap: gap, wanted: wanted, widened: widened,
+        clearance: formationClearance(gap, loopRadius, own, xs),
+        metres: (own > 0 ? gap * SHIP_LENGTH_M / own : 0) };
     }
 
     function nearestBody() {
@@ -729,11 +800,11 @@
             var latD = Math.atan2(lp.y, lh) * 180 / Math.PI;
             var lonD = Math.atan2(lp.z, lp.x) * 180 / Math.PI;
             // the essentials FIRST, because this line is clipped rather than wrapped
-            root.__dfRungNote = 'LANDED on <b>' + landed.body + '</b> '
+            root.__dfNote('jelbean', 'LANDED on <b>' + landed.body + '</b> '
               + Math.abs(latD).toFixed(2) + '°' + (latD >= -1e-6 ? 'N' : 'S') + ' '
               + Math.abs(lonD).toFixed(2) + '°' + (lonD >= 0 ? 'E' : 'W')
               + ' · <b>W</b> to lift off · gravity <b>' + landed.gravity.toFixed(2) + ' m/s²</b>'
-              + ' · touchdown ' + landed.impactMps.toFixed(2) + ' m/s · carried by the turning ground';
+              + ' · touchdown ' + landed.impactMps.toFixed(2) + ' m/s · carried by the turning ground', 9);
             return;
           }
         }
@@ -810,13 +881,13 @@
           // and kill the sideways drift, or the craft lands while sliding
           var lateral = vel.clone().sub(downW.clone().multiplyScalar(vel.dot(downW)));
           vel.sub(lateral.multiplyScalar(Math.min(1, dt * 0.9)));
-          root.__dfRungNote = 'AUTOLAND on ' + tgt.name + ' · alt <b>'
+          root.__dfNote('jelbean', 'AUTOLAND on ' + tgt.name + ' · alt <b>'
             + (altM > 2000 ? (altM / 1000).toFixed(1) + ' km' : altM.toFixed(0) + ' m')
             + '</b> · descending <b>' + closing.toFixed(1) + ' m/s</b> (target ' + want.toFixed(1) + ')'
             + ' · throttle <b>' + (th * 100).toFixed(0) + '%</b> · gravity ' + gMps2.toFixed(2) + ' m/s²'
             + (etaS ? ' · touchdown in ~' + (etaS > 90 ? (etaS / 60).toFixed(1) + ' min'
                 : etaS.toFixed(0) + ' s') : '')
-            + ' · P66 rate law, capped by what the thrust can still stop';
+            + ' · P66 rate law, capped by what the thrust can still stop', 9);
         }
 
         // ── TOUCHDOWN ─────────────────────────────────────────────────────────────────────────
@@ -855,10 +926,10 @@
         recordTrail(Math.max(0.25, throttleManual));
         // the autoland readout must survive: it is set above and this generic line ran after it, so the
         // descent reported "PILOTING" the whole way down and the guidance looked like it never engaged
-        if (!autoland) root.__dfRungNote = 'PILOTING the jelbean · <b>' + (vel.length() * 1e6).toFixed(1) + ' m/s</b> · '
+        if (!autoland) root.__dfNote('jelbean', 'PILOTING the jelbean · <b>' + (vel.length() * 1e6).toFixed(1) + ' m/s</b> · '
           + SHIP_LENGTH_M + ' m craft at true scale · <b>W</b> thrust <b>S</b> retro <b>A/D</b> yaw '
           + '<b>R/F</b> pitch <b>Q/E</b> roll <b>shift</b> boost <b>space</b> all-stop'
-          + ' · vacuum has no drag, so you coast until you thrust back';
+          + ' · vacuum has no drag, so you coast until you thrust back', 9);
         return;
       }
       if (!flying || !model || !model.visible) return;
@@ -884,13 +955,25 @@
         }
       }
       if (systemMode && root.__fieldPlanets) {
-        // ORBITING THE SUN. The circuit used to be pinned 2.6 Earth-radii to one SIDE of the planet, which
-        // made the craft look like Earth's accessory. It is now flown about the Earth-Sun L4 point, so the
-        // ship goes round the SUN on Earth's own orbit, 60° ahead of it.
-        var eh = root.__fieldPlanets.group.getObjectByName('planet-earth');
-        if (eh) {
-          var l4p = lagrangeL4({ x: eh.position.x, y: eh.position.y, z: eh.position.z });
-          ox = l4p.x; oy = l4p.y; oz = l4p.z;
+        // ── STATION-KEEPING BESIDE XELA ─────────────────────────────────────────────────────────
+        // Master: "i want jelbean to be near XELASHIP". She holds the Earth-Sun L5 point, so the jelbean
+        // leaves L4 and takes station off her beam at a stated 120 m — a plausible distance for a tender
+        // beside a 46 m ship, drawn at the SAME exaggeration as the hulls so the gap-to-hull ratio on
+        // screen is the true one (2.61 of her spans) even though both are magnified.
+        // If she is not loaded there is nothing to be near, so it falls back to L4 and says so.
+        var stn = xelaStation();
+        if (stn) {
+          ox = stn.pos.x; oy = stn.pos.y; oz = stn.pos.z;
+          nearXela = true;
+          stationInfo = stn;
+        }
+        if (!stn) {
+          nearXela = false;
+          var eh = root.__fieldPlanets.group.getObjectByName('planet-earth');
+          if (eh) {
+            var l4p = lagrangeL4({ x: eh.position.x, y: eh.position.y, z: eh.position.z });
+            ox = l4p.x; oy = l4p.y; oz = l4p.z;
+          }
         }
       }
       // when re-anchored, subtract the path's value AT THE HANDBACK so position is continuous
@@ -939,20 +1022,31 @@
       }
       loopPrev.copy(model.position);
       recordTrail(th);
-      if (systemMode) {
-        root.__dfRungNote = 'jelbean <b>orbiting the Sun</b> at the Earth-Sun <b>L4</b> point — 60° ahead of '
+      if (systemMode && nearXela) {
+        var si = stationInfo;
+        root.__dfNote('jelbean', 'jelbean <b>on station beside XELA</b> — <b>'
+          + (si ? Math.round(si.metres) : STANDOFF_METRES) + ' m</b> off her beam at the Earth-Sun <b>L5</b> '
+          + 'point, both orbiting the Sun on Earth\u2019s own orbit at Earth\u2019s period'
+          + (si && si.widened ? ' (asked for ' + STANDOFF_METRES + ' m and widened so the circuit clears her '
+              + 'hull — at ' + STANDOFF_METRES + ' m it flew through her)' : '')
+          + ' · both craft drawn at ONE shared ×' + (status.systemExaggeration || 0).toLocaleString()
+          + ', so she is exactly <b>1.92×</b> the jelbean on screen as she is in life · jelbean <b>'
+          + SHIP_LENGTH_M + ' m</b>, XELA <b>46 m</b>', 6);
+      } else if (systemMode) {
+        root.__dfNote('jelbean', 'jelbean <b>orbiting the Sun</b> at the Earth-Sun <b>L4</b> point — 60° ahead of '
           + 'Earth on Earth\u2019s own orbit, so its year IS Earth\u2019s (Earth\u2019s trojan 2010 TK7 '
-          + 'librates there) · drawn ×' + (status.systemExaggeration || 0).toLocaleString()
-          + ' for visibility beside a ×50 planet; the craft is <b>' + SHIP_LENGTH_M + ' m</b> · MOONS rung '
-          + 'shows it at TRUE scale, and is where it lands';
+          + 'librates there) · press <b>🛳 XELA</b> and it takes station beside her instead · drawn ×'
+          + (status.systemExaggeration || 0).toLocaleString()
+          + '; the craft is <b>' + SHIP_LENGTH_M + ' m</b>', 6);
       } else
-      root.__dfRungNote = 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
+      // this branch is the MOONS rung only — the two system-rung cases are handled above — so the old
+      // "beside Earth" clause here could never fire and has been dropped rather than left reading falsely
+      root.__dfNote('jelbean', 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
         + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0)
         + '° · throttle ' + (th * 100).toFixed(0) + '% (from the climb rate) · ' + plumes.length + ' thrusters'
-        + (systemMode ? ' · beside Earth, drawn ×' + status.systemExaggeration + ' to be visible at 1 AU per unit'
-                      : ' · TRUE scale')
+        + ' · TRUE scale, ' + SHIP_LENGTH_M + ' m'
         + (camMode !== 'off' ? ' · ' + camMode.toUpperCase() + ' view' : '')
-        + (doorU > 0.01 ? ' · door ' + (doorU * 100).toFixed(0) + '% open' : '');
+        + (doorU > 0.01 ? ' · door ' + (doorU * 100).toFixed(0) + '% open' : ''), 6);
     };
 
     root.__fieldJelbean = {
@@ -989,11 +1083,20 @@
           self.attachTo(root.__dfRung || 'system');
           if (model) {
             if (systemMode && root.__fieldPlanets) {
-              // ORBITING THE SUN: the Earth-Sun L4 point, 60° ahead of Earth on Earth's own orbit
-              var eh0 = root.__fieldPlanets.group.getObjectByName('planet-earth');
-              if (eh0) {
-                var l4 = lagrangeL4({ x: eh0.position.x, y: eh0.position.y, z: eh0.position.z });
-                model.position.set(l4.x, l4.y, l4.z);
+              // BESIDE XELA if she is up — master wants them together — otherwise the Earth-Sun L4 point,
+              // 60° ahead of Earth on Earth's own orbit. The flight tick re-evaluates this every frame, so
+              // if she is loaded later the jelbean closes on her by itself.
+              var stn0 = xelaStation();
+              if (stn0) {
+                model.position.copy(stn0.pos);
+                nearXela = true; stationInfo = stn0;
+              }
+              if (!stn0) {
+                var eh0 = root.__fieldPlanets.group.getObjectByName('planet-earth');
+                if (eh0) {
+                  var l4 = lagrangeL4({ x: eh0.position.x, y: eh0.position.y, z: eh0.position.z });
+                  model.position.set(l4.x, l4.y, l4.z);
+                }
               }
             } else {
               var pc0 = parentCentreAndRadius();     // on the moons rung, a 400 km orbit — the ISS's altitude
@@ -1202,6 +1305,19 @@
       },
       isPiloting: function () { return piloting; },
       isAutopilot: function () { return !!flying && !piloting; },
+      nearXela: function () { return nearXela; },
+      station: function () {
+        if (!stationInfo) return null;
+        var own = status.drawnSpan || 1;
+        return { metres: +stationInfo.metres.toFixed(1),
+          askedForMetres: STANDOFF_METRES, widened: stationInfo.widened,
+          clearanceInOwnSpans: +(stationInfo.clearance / own).toFixed(3),
+          circuitRadiusInOwnSpans: +(loopRadius / own).toFixed(2) };
+      },
+      standoffMetres: function (m) {
+        if (m > 0) STANDOFF_METRES = Math.max(20, Math.min(100000, +m));
+        return STANDOFF_METRES;
+      },
 
       // ── LANDING, the public controls ─────────────────────────────────────────────────────────
       // land() runs the guided descent; landing MANUALLY is equally possible, because gravity is on
@@ -1335,6 +1451,7 @@
         return ((Date.now() - flyStart) / 1000 / loopSeconds) % 1;
       },
       hide: function () {
+        if (root.__dfNote) root.__dfNote('jelbean', null);
         if (root.__dfFollowObject) root.__dfFollowObject(null);      // stop following a hidden ship
         if (model) model.visible = false;
         try { if (root.__fieldMoons) root.__fieldMoons.setVisible(true); } catch (e) {}   // give the rung back

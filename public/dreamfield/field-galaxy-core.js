@@ -202,6 +202,29 @@
   // ── which frame should the camera be in? ─────────────────────────────────────────────────────
   // The ladder is chosen by what you are looking at, not by taste: below a few solar radii you are
   // in the BODY frame, out to a few thousand AU the SYSTEM frame, beyond that the GALAXY.
+  // ── ONE SCALE FOR ALL CRAFT ON THE SYSTEM RUNG ──────────────────────────────────────────────
+  // A 24 m craft is 1.6e-10 AU and cannot be drawn honestly beside a planet already magnified ×50, so craft
+  // are exaggerated. The trap is exaggerating each one SEPARATELY: the jelbean was sized to 0.30 of Earth's
+  // drawn radius and XELA to 0.42, which drew a 46 m ship at 1.40× a 24 m one instead of 1.92× — 27% wrong.
+  // Apart at L4 and L5 nobody could tell. Parked together it is the first thing you see, and it is the same
+  // fault that once drew the Sun 62× too small beside Jupiter: a magnification applied to one subject and
+  // not to its neighbour.
+  // So there is ONE reference. A craft of CRAFT_REFERENCE_METRES is drawn at CRAFT_REFERENCE_FRACTION of
+  // Earth's drawn radius, and every other craft scales LINEARLY from it — so their relative sizes are
+  // exactly their real relative sizes, whatever the shared exaggeration happens to be.
+  var CRAFT_REFERENCE_METRES = 46;         // XELA, the larger of the two, sets the reference
+  var CRAFT_REFERENCE_FRACTION = 0.42;     // of Earth's DRAWN radius on the system rung
+  function craftDrawnSpanAU(lengthMetres, earthDrawnRadiusAU) {
+    var eR = earthDrawnRadiusAU > 0 ? earthDrawnRadiusAU : 0.00213;
+    if (!(lengthMetres > 0)) return 0;
+    return eR * CRAFT_REFERENCE_FRACTION * (lengthMetres / CRAFT_REFERENCE_METRES);
+  }
+  // A real separation between two craft, drawn at that SAME exaggeration — the gap and the hulls magnified
+  // together, so the formation's proportions stay true even though its absolute size does not.
+  function craftStandoffAU(metres, earthDrawnRadiusAU) {
+    return craftDrawnSpanAU(metres, earthDrawnRadiusAU);
+  }
+
   function frameForDistanceKm(distKm) {
     if (distKm < 50 * SUN.radiusKm) return 'body';
     if (distKm < 5000 * AU_KM) return 'system';
@@ -249,12 +272,35 @@
     A(warm.b < 0.25 && warm.r === 1, 'a 3000 K star is deep orange (blue almost gone)');
     A(hot.b === 1 && hot.r < 0.85, 'a 9000 K star is blue-white');
     A(blackbodyRGB(3000).x > blackbodyRGB(9000).x, 'cooler is redder along the locus');
+    // ── THE SHARED CRAFT SCALE ──────────────────────────────────────────────────────────────────
+    // The single property that matters: relative drawn size must equal relative REAL size, exactly.
+    var eR = 0.00213;
+    var jb = craftDrawnSpanAU(24, eR), xl = craftDrawnSpanAU(46, eR);
+    A(Math.abs((xl / jb) - (46 / 24)) < 1e-12,
+      'a 46 m ship is drawn exactly 1.9167× a 24 m one — their real ratio, not 1.40×');
+    A(Math.abs(xl - eR * 0.42) < 1e-15, 'the reference craft sits at 0.42 of Earth’s drawn radius');
+    // the exaggeration must be IDENTICAL for both, which is what "one scale" means
+    var exJ = jb * 149597870.7 * 1000 / 24, exX = xl * 149597870.7 * 1000 / 46;
+    A(Math.abs(exJ - exX) / exX < 1e-12, 'both craft carry the same magnification factor');
+    A(craftDrawnSpanAU(0, eR) === 0 && craftDrawnSpanAU(-5, eR) === 0,
+      'a zero or negative length draws nothing rather than something absurd');
+    A(craftDrawnSpanAU(46, 0) === 0.00213 * 0.42,
+      'with no Earth radius supplied it falls back to the published drawn radius');
+    // linearity, so a third craft added later is automatically in proportion with both
+    A(Math.abs(craftDrawnSpanAU(92, eR) - 2 * xl) < 1e-15, 'twice the length is twice the drawn span');
+    // a standoff is magnified with the hulls, so gap-to-hull is a true ratio
+    A(Math.abs(craftStandoffAU(46, eR) / xl - 1) < 1e-12,
+      'a standoff of one ship-length draws as exactly one ship-span');
+    A(Math.abs(craftStandoffAU(120, eR) / xl - 120 / 46) < 1e-12,
+      'and 120 m draws as 2.61 XELA-spans — the true ratio of gap to hull');
     console.log(ok ? '🟢 field-galaxy-core PASS' : '🔴 field-galaxy-core FAIL');
     if (!ok) process.exit(1);
   }
 
   return {
     AU_KM: AU_KM, LY_KM: LY_KM, PC_KM: PC_KM, PC_LY: PC_LY, PC_AU: PC_AU,
+    craftDrawnSpanAU: craftDrawnSpanAU, craftStandoffAU: craftStandoffAU,
+    CRAFT_REFERENCE_METRES: CRAFT_REFERENCE_METRES,
     FRAMES: FRAMES, kmPerUnit: kmPerUnit, toUnits: toUnits, toKm: toKm, convert: convert,
     frameForDistanceKm: frameForDistanceKm,
     GALAXY: GALAXY, ARMS: ARMS, armRadiusPc: armRadiusPc,
