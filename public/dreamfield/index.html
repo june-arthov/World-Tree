@@ -39,7 +39,7 @@
      and a check in tools/check-dreamfield-live.mjs fails if they ever touch again. */
   #scale{position:fixed;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:16px;right:16px;z-index:10;
     color:var(--dim);font-size:10.5px;letter-spacing:.06em;text-shadow:0 0 14px #000;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    white-space:normal;overflow:hidden;line-height:1.6}
   #scale b{color:var(--warm);font-weight:600}
   #ladder{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;
     transform:translateX(-50%);z-index:10;display:flex;gap:6px}
@@ -65,7 +65,10 @@
     background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:6px 9px;
     min-height:32px;cursor:pointer}
   #time button.on{color:#04121a;background:#cfe3ea;border-color:#cfe3ea}
-  #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10}
+  #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10;
+    display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+  #extras .xg{display:flex;gap:4px}
+  #extras .xlabel{font-size:7.5px;letter-spacing:.18em;color:var(--dim);opacity:.55;text-align:right;padding-right:2px}
   #extras button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);
     background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;padding:9px 12px;
     min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
@@ -74,21 +77,24 @@
      CC BY 4.0) and must stay legible, so nothing is allowed to sit on it. The ladder was doing exactly
      that — found by the chrome check, not by eye. */
   #credit{position:fixed;bottom:2px;left:16px;right:16px;z-index:10;color:#2b3a44;font-size:8px;
-    text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+    text-align:right;white-space:normal;overflow:hidden;line-height:1.6;pointer-events:none}
   #credit a{color:#2f4552;text-decoration:none}
   @media (max-width:560px){
     #wordmark{font-size:10px;left:10px}
     #scale{left:10px;right:10px;font-size:9.5px}
     #ladder button{padding:10px 11px}
   }
+#focus-hint{position:fixed;bottom:calc(98px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:9;display:none;font-size:8px;letter-spacing:.15em;color:var(--dim);opacity:.45;pointer-events:none}
+#focus-hint.on{display:block}
 </style>
 
 <div id="wordmark">THE DREAMFIELD<small>MILKY WAY · REBUILT FROM THE GALAXY DOWN</small></div>
 <div id="scale">reading the galaxy…</div>
 <div id="ladder"></div>
+<div id="focus-hint">▲ SUB-VIEW</div>
 <div id="focus"></div>
 <div id="time"></div>
-<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button><button id="btn-chase" title="watch the jelbean fly, from behind">🎥 CHASE</button><button id="btn-seat" title="open the door and sit in the seat">🪑 SEAT</button></div>
+<div id="extras"><div class="xlabel">DESTINATIONS</div><div class="xg"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button></div><div class="xlabel">VIEWS</div><div class="xg"><button id="btn-chase" title="watch the jelbean fly, from behind">🎥 CHASE</button><button id="btn-seat" title="open the door and sit in the seat">🪑 SEAT</button><button id="btn-land" title="guided descent to the nearest body — Apollo P66's rate-of-descent law, real gravity from published GM">🛬 LAND</button></div></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -195,7 +201,7 @@ function setRung(key){
   }
   window.__dfRung = key;
   const fp = document.getElementById('focus');
-  if (fp) { buildFocusPicker(); fp.classList.toggle('on', key === 'local'); }
+  if (fp) { buildFocusPicker(); fp.classList.toggle('on', key === 'local'); document.getElementById('focus-hint').classList.toggle('on', key === 'local'); }
   // the jelbean follows the rung: true scale beside its own frame, exaggerated beside Earth on the system
   // rung — master pressed SYSTEM and saw nothing, because it was both hidden AND 800× smaller than the Earth
   try { if (window.__fieldJelbean && window.__fieldJelbean.model()) window.__fieldJelbean.attachTo(key); } catch(e){}
@@ -520,6 +526,17 @@ function jelbeanView(mode, btn){
 }
 document.getElementById('btn-chase').onclick = function(){ jelbeanView('chase', this); };
 document.getElementById('btn-seat').onclick  = function(){ jelbeanView('seat', this); };
+// LAND / LIFT OFF — the same button both ways, because that is the pair of things you ever want here.
+document.getElementById('btn-land').onclick = function(){
+  const J = window.__fieldJelbean;
+  if (!J || !J.model()) return;
+  if (J.isLanded()) { J.launch(); this.textContent = '🛬 LAND'; this.classList.remove('on'); return; }
+  if (J.isLanding()) { J.land(false); this.textContent = '🛬 LAND'; this.classList.remove('on'); return; }
+  // a descent needs a view of it: chase if no camera view is up
+  if (J.viewMode() === 'off') jelbeanView('chase', document.getElementById('btn-chase'));
+  J.land(true);
+  this.textContent = '🛬 …'; this.classList.add('on');
+};
 document.getElementById('btn-jelbean').onclick = function(){
   const b = this;
   if (!window.__fieldJelbean) return;
@@ -535,6 +552,16 @@ document.getElementById('btn-jelbean').onclick = function(){
       : ('jelbean ship failed to load: ' + s.error);
   });
 };
+// The LAND button follows the SHIP's state, not the last click: a descent ends by ITSELF on touchdown, so a
+// label written at click time was still reading "LAND" while the craft sat on the ground. My first attempt put
+// this in setRung(), which only fires on a rung CHANGE — so it never ran at the one moment that mattered.
+setInterval(function(){
+  const lb = document.getElementById('btn-land'), J = window.__fieldJelbean;
+  if (!lb || !J || !J.isLanded) return;
+  const want = J.isLanded() ? '🚀 LIFT OFF' : (J.isLanding() ? '🛬 …' : '🛬 LAND');
+  if (lb.textContent !== want) lb.textContent = want;
+  lb.classList.toggle('on', J.isLanded() || J.isLanding());
+}, 400);
 document.getElementById('btn-hole').onclick = function(){
   if (!window.__fieldBlackHole) return;
   const on = !window.__fieldBlackHole.visible();
@@ -565,7 +592,8 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/dreamfield/field-jelbean.js?v=12"></script>
+<script src="/dreamfield/field-jelbean.js?v=16"></script>
+<script src="/dreamfield/field-jelbean-tour.js?v=1"></script>  <!-- additive: 3rd camera mode (ORBIT) + auto orbit tour; rides __dfCamDriver, touches no existing file -->
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->
