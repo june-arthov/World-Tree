@@ -146,19 +146,17 @@
         window.dtCopyUrl(); return false;
       }
       // Ctrl/Cmd+C — copy de-wrapped selection, else let SIGINT through.
-      if (mod && !e.shiftKey && (e.key === 'c' || e.key === 'C')) {
-        if (term.hasSelection && term.hasSelection()) {
-          // xterm's own selection is the source of truth. The de-wrapped variant is
-          // only an improvement when it says the same thing with the wrap-newlines
-          // removed; if it disagrees it read the wrong rows and must be discarded.
-          var plain = term.getSelection();
-          var dew = dewrappedSelection(term);
-          var sel = (dew != null && sameInk(dew, plain)) ? dew : plain;
-          writeClipboard(sel);
-          return false;
-        }
-        return true;
-      }
+      // Ctrl/Cmd+C — HANDS OFF. xterm's own copy is what every other terminal does and
+      // it is correct by construction. This used to rebuild the selection from the
+      // buffer to strip the newlines tmux injects at each wrap, but
+      // dewrappedSelection() mixed VIEWPORT rows with ABSOLUTE buffer rows, so it
+      // could return a NEIGHBOURING line - an ssh-ed25519 key was selected and a
+      // github URL landed in the clipboard instead. A convenience that silently
+      // substitutes different text is not worth having, least of all around keys.
+      // The ask was plain: copy/paste should behave normally. So it does.
+      // The de-wrapper survives as an explicit opt-in on Ctrl+Shift+U, where asking
+      // for "the last URL" makes a wrong answer obvious rather than invisible.
+      if (mod && !e.shiftKey && (e.key === 'c' || e.key === 'C')) return true;
       // Ctrl/Cmd+V — LET IT THROUGH. native paste is the reliable path: it is
       // user-initiated so it needs no clipboard permission, the browser fires its own
       // paste event, and xterm.js handles that with bracketed paste - which is what a
