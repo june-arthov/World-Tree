@@ -1,0 +1,14 @@
+[Unit]
+Description=ttyd web terminal (Claude dev console)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/dashboard_v3
+ExecStart=/usr/bin/ttyd -i 127.0.0.1 -p 7681 -b /devterm -W -t copyOnSelect=true -t enableZmodem=false -c dev:UlLzANzrtuYn5eSA tmux new-session -A -s main /root/dashboard_v3/devclaude.sh
+Restart=always
+RestartSec=2
+User=root
+
+[Install]
+WantedBy=multi-user.target
