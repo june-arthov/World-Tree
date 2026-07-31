@@ -147,7 +147,13 @@ window.__dfSetView = function(yaw, pitch){
   if (isFinite(pitch)) orbit.pitch = Math.max(-1.45, Math.min(1.45, pitch));
   flyMode = false;
 };
-window.__dfSetTarget = function(vec3, dist){ following = null; orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
+window.__dfSetTarget = function(vec3, dist){ following = null; followObject = null; orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
+// Follow a moving OBJECT (the jelbean) rather than a planet key. Pass null to stop.
+window.__dfFollowObject = function(obj, dist){
+  followObject = obj || null; following = null; flyMode = false;
+  if (dist > 0) orbit.dist = dist;
+  return !!followObject;
+};
 
 // ── the ladder: which rung is the camera on ─────────────────────────────────────────────────────
 let rung = 'body';                                   // master asked for the Sun first, so we start on it
@@ -168,6 +174,7 @@ function rungDefaultDist(key){
 }
 function setRung(key){
   if (key !== 'system') following = null;      // the follow only means something among the planets
+  followObject = null;                         // and a followed craft belongs to the rung it was shown on
   rung = key;
   orbit.dist = rungDefaultDist(key);
   // Each rung gets the vantage its subject actually reads from. Seen edge-on the galaxy is a lens-shaped
@@ -414,6 +421,8 @@ ren.domElement.addEventListener('pointerup', e => {
 // simulated day, so at one day per second it was 0.18 AU adrift within seconds — a 1.4° speck with the Sun
 // filling the frame. The camera now tracks whatever it follows, every frame.
 let following = null;
+// A MOVING SUBJECT the orbit rig should stay pointed at — a craft, not a planet. Set through __dfFollowObject.
+let followObject = null;
 function focusBody(key){
   const b = window.__fieldPlanets.body(key);
   const holder = window.__fieldPlanets.group.getObjectByName('planet-' + key);
@@ -434,16 +443,6 @@ window.__dfFocusBody = focusBody;
 let t0 = performance.now();
 function loop(){
   const now = performance.now(), dt = Math.min(0.05, (now - t0)/1000); t0 = now;
-  // keep the orbit target on the body being followed, since the body is in motion
-  if (following && !flyMode && window.__fieldPlanets) {
-    const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
-    if (h) orbit.target.copy(h.position);
-  }
-  // keep the orbit target ON the body being followed, since the body is in motion
-  if (following && !flyMode && window.__fieldPlanets) {
-    const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
-    if (h) orbit.target.copy(h.position);
-  }
   // ── MOVE THE WORLD FIRST, THEN THE CAMERA THAT FOLLOWS IT ─────────────────────────────────────
   // The module tick used to run AFTER the camera driver, so a chase camera was placed from the PREVIOUS
   // frame's subject position. In flight, at a few m/s, that lag is under a millimetre and invisible. On the
@@ -454,6 +453,19 @@ function loop(){
   // A MODULE MAY DRIVE THE CAMERA. The seat and chase views need the camera locked to the ship's own frame so
   // they roll with every bank, which neither the orbit rig nor WASD can express. If a driver is installed and
   // takes the frame, the page's own camera logic stands aside.
+  // KEEP THE TARGET ON WHAT IS BEING FOLLOWED, and do it AFTER the tick that moved it. There were two
+  // identical copies of this block, both running BEFORE the tick, so the target trailed by a frame. And a
+  // target set once by copy() is a SNAPSHOT: the jelbean flies a circuit wider than the camera's distance
+  // and L4 walks 0.0175 AU a day with Earth, so a snapshot left the craft off-screen within seconds. The
+  // same mistake as focusBody's, in a second place.
+  if (!flyMode) {
+    if (followObject && followObject.parent) {
+      followObject.getWorldPosition(orbit.target);
+    } else if (following && window.__fieldPlanets) {
+      const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
+      if (h) orbit.target.copy(h.position);
+    }
+  }
   let driven = false;
   if (window.__dfCamDriver) { try { driven = !!window.__dfCamDriver(dt, now); } catch(e){ driven = false; } }
   if (driven) { /* the module owns the camera this frame */ }
@@ -564,7 +576,11 @@ document.getElementById('btn-jelbean').onclick = function(){
   const st = window.__fieldJelbean.status();
   if (st.loaded && b.classList.contains('on')) { window.__fieldJelbean.hide(); b.classList.remove('on'); return; }
   b.textContent = '🫘 …';                          // 17.8 MB: say something while it comes down
-  setRung('local');
+  // ── BACK WHERE IT BEGAN: ORBITING THE SUN ───────────────────────────────────────────────────────
+  // master asked for the original arrangement back. The ship arrives on the SYSTEM rung — the heliocentric
+  // one, Sun at the origin — parked at the Earth-Sun L4 point, so it goes round the SUN rather than sitting
+  // in a 400 km Earth orbit. The MOONS rung is still where it lands, and switching rungs still moves it.
+  setRung('system');
   window.__fieldJelbean.show().then(s => {
     b.textContent = '🫘 JELBEAN'; b.classList.toggle('on', !!s.loaded);
     window.__dfRungNote = s.loaded
@@ -620,7 +636,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/dreamfield/field-jelbean.js?v=20"></script>
+<script src="/dreamfield/field-jelbean.js?v=24"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->

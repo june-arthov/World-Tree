@@ -125,6 +125,32 @@
     return Math.atan2(y, h);
   }
 
+  // ── WHERE A SHIP PARKS WHEN IT ORBITS THE SUN ──────────────────────────────────────────────────
+  // Master: put it back where it began, ORBITING THE SUN. Sixty degrees ahead of Earth on Earth's own orbit
+  // is the Earth-Sun L4 Lagrange point — a real parking place, not a decorative one: Earth's first known
+  // trojan, 2010 TK7, librates around L4. Taking the position by ROTATING Earth's own heliocentric position
+  // by 60° means the craft inherits Earth's real distance and real phase, eccentricity included, and its
+  // period is Earth's exactly, which is what co-orbital means. Kepler agrees: a = 1 AU gives 1.0000
+  // sidereal years against the Sun's published GM.
+  var L4_LEAD_DEG = 60;
+  function rotateAboutEclipticNormal(pos, deg) {
+    // the system frame lays the ecliptic in the XZ plane, so its normal is Y
+    var a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+    return { x: pos.x * c - pos.z * sn, y: pos.y, z: pos.x * sn + pos.z * c };
+  }
+  function lagrangeL4(earthSystemPos) {
+    if (!earthSystemPos) return null;
+    return rotateAboutEclipticNormal(earthSystemPos, L4_LEAD_DEG);
+  }
+
+  // ── HOW BIG IT IS DRAWN, PER RUNG, EACH STATED ─────────────────────────────────────────────────
+  // On the local rung the craft is TRUE scale: 24 m, magnification 1, as master asked for. On the SYSTEM
+  // rung that is 1.6e-10 AU and there is no honest size available at all — the planets there are themselves
+  // drawn ×50, and a 24 m ship beside a magnified Earth cannot be both visible and proportional. So on that
+  // rung it is drawn at a stated fraction of Earth's OWN drawn radius and the factor is REPORTED. This is
+  // the same tension the moons rung exists to escape, and it is named here rather than glossed over.
+  var SYSTEM_FRACTION_OF_EARTH = 0.30;
+
   function fitFactor(measuredMax, targetMax) {
     if (!(measuredMax > 0) || !(targetMax > 0)) return 1;
     return targetMax / measuredMax;
@@ -234,6 +260,19 @@
     A(!isInCluster(29753244) && !isInCluster(384400000),
       'the orbit ring a third of the way to the Moon is not, and neither is the Moon');
     A(Math.abs(fitFactor(4.0, 0.4) - 0.1) < 1e-12, 'a 4 m model fitted to 0.4 units scales by 0.1');
+    // ── THE HELIOCENTRIC PARKING PLACE ──────────────────────────────────────────────────────────
+    var e1 = { x: 1, y: 0, z: 0 }, l4 = lagrangeL4(e1);
+    A(Math.abs(Math.sqrt(l4.x * l4.x + l4.y * l4.y + l4.z * l4.z) - 1) < 1e-12,
+      'L4 sits at the SAME distance from the Sun as Earth — same orbit, same period');
+    var dot = (l4.x * e1.x + l4.y * e1.y + l4.z * e1.z);
+    A(Math.abs(Math.acos(dot) * 180 / Math.PI - 60) < 1e-9, 'and exactly 60° away from Earth along it');
+    A(l4.y === 0, 'it stays in the ecliptic, because Earth-Sun L4 does');
+    // the rotation must be a rotation: an arbitrary vector keeps its length and its Y
+    var v = { x: 0.3, y: -0.7, z: 1.1 }, r = rotateAboutEclipticNormal(v, 137);
+    A(Math.abs(Math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z)
+      - Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)) < 1e-12, 'the L4 rotation preserves length');
+    A(r.y === v.y, 'and preserves the out-of-plane component');
+    A(lagrangeL4(null) === null, 'with no Earth position there is no L4 to offer');
     // ── LANDING PHYSICS ─────────────────────────────────────────────────────────────────────────
     // The unit conversion is the part most likely to be silently wrong — a 10^9 slip here would give
     // Earth a gravity of 9.8 metres per second per second times a billion — so it is pinned to the
@@ -598,6 +637,13 @@
       return null;
     }
 
+    function sizeForRung(system) {
+      if (!system) return SHIP_LENGTH_M / 1e6;                         // true scale, 1000-km units
+      var eb = root.__fieldPlanets && root.__fieldPlanets.body('earth');
+      var eR = eb ? eb.drawnRadiusAU : 0.00213;
+      return eR * SYSTEM_FRACTION_OF_EARTH;                            // AU
+    }
+
     function nearestBody() {
       if (!model || !root.__fieldMoons || !root.__fieldMoons.landables) return null;
       var list;
@@ -838,10 +884,13 @@
         }
       }
       if (systemMode && root.__fieldPlanets) {
+        // ORBITING THE SUN. The circuit used to be pinned 2.6 Earth-radii to one SIDE of the planet, which
+        // made the craft look like Earth's accessory. It is now flown about the Earth-Sun L4 point, so the
+        // ship goes round the SUN on Earth's own orbit, 60° ahead of it.
         var eh = root.__fieldPlanets.group.getObjectByName('planet-earth');
         if (eh) {
-          var eR2 = root.__fieldPlanets.body('earth').drawnRadiusAU;
-          ox = eh.position.x + eR2 * 2.6; oy = eh.position.y; oz = eh.position.z;
+          var l4p = lagrangeL4({ x: eh.position.x, y: eh.position.y, z: eh.position.z });
+          ox = l4p.x; oy = l4p.y; oz = l4p.z;
         }
       }
       // when re-anchored, subtract the path's value AT THE HANDBACK so position is continuous
@@ -890,6 +939,13 @@
       }
       loopPrev.copy(model.position);
       recordTrail(th);
+      if (systemMode) {
+        root.__dfRungNote = 'jelbean <b>orbiting the Sun</b> at the Earth-Sun <b>L4</b> point — 60° ahead of '
+          + 'Earth on Earth\u2019s own orbit, so its year IS Earth\u2019s (Earth\u2019s trojan 2010 TK7 '
+          + 'librates there) · drawn ×' + (status.systemExaggeration || 0).toLocaleString()
+          + ' for visibility beside a ×50 planet; the craft is <b>' + SHIP_LENGTH_M + ' m</b> · MOONS rung '
+          + 'shows it at TRUE scale, and is where it lands';
+      } else
       root.__dfRungNote = 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
         + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0)
         + '° · throttle ' + (th * 100).toFixed(0) + '% (from the climb rate) · ' + plumes.length + ' thrusters'
@@ -925,14 +981,47 @@
           // children, so re-measuring here pulled in the hidden 13,298 km Earth and put the camera 5.3
           // billion units out. I documented this exact trap on the XELA ship (its COLLISION proxy) and then
           // walked into it again — hence using the box that was already computed from the cluster.
-          // the loop is a radius across, so frame for the CIRCUIT rather than for the parked ship
-          loopRadius = status.drawnSpan * 2.2;
-          // put it in orbit rather than at the centre of the world
-          var pc0 = parentCentreAndRadius();
-          if (pc0 && model) {
-            model.position.set(pc0.centre.x, pc0.centre.y, pc0.centre.z + pc0.radiusUnits + 0.400);
+          // ── WHERE IT ARRIVES, AND HOW THE CAMERA FRAMES IT ────────────────────────────────────
+          // master asked for the original arrangement back: orbiting the SUN, with the camera where it was
+          // when the ship was first created. This block used to hardcode the LOCAL rung — a 400 km Earth
+          // orbit — and point the camera at the frame ORIGIN rather than at the craft.
+          // attachTo() now decides both the drawn size and the circuit for whichever rung is current.
+          self.attachTo(root.__dfRung || 'system');
+          if (model) {
+            if (systemMode && root.__fieldPlanets) {
+              // ORBITING THE SUN: the Earth-Sun L4 point, 60° ahead of Earth on Earth's own orbit
+              var eh0 = root.__fieldPlanets.group.getObjectByName('planet-earth');
+              if (eh0) {
+                var l4 = lagrangeL4({ x: eh0.position.x, y: eh0.position.y, z: eh0.position.z });
+                model.position.set(l4.x, l4.y, l4.z);
+              }
+            } else {
+              var pc0 = parentCentreAndRadius();     // on the moons rung, a 400 km orbit — the ISS's altitude
+              if (pc0) model.position.set(pc0.centre.x, pc0.centre.y, pc0.centre.z + pc0.radiusUnits + 0.400);
+            }
           }
-          if (root.__dfSetTarget) root.__dfSetTarget(new T.Vector3(0, loopRadius * 0.5, 0), loopRadius * 4.2);
+          // THE CAMERA AS IT WAS WHEN THE SHIP WAS FIRST CREATED: the page's own orbit rig, targeting the
+          // CRAFT at 2.4 of its spans. No camera driver is imposed — CHASE and SEAT are there when wanted.
+          // Any driver left from a previous showing is released first, along with the near/far planes it
+          // borrowed, or the rig would inherit a 0.48 m near plane and a wrecked depth range.
+          self.view('off');
+          // FOLLOW the craft rather than snapshotting where it happens to be: it is flying, and its circuit
+          // is wider than this distance. Framed at 2.4 spans, which is the distance the camera was given
+          // when the ship was first created.
+          // 2.4 SPANS, OR THE NEAREST DISTANCE THIS RUNG CAN ACTUALLY RENDER — whichever is further.
+          // The system rung sets near = 0.002 AU (299,000 km) to hold depth precision across 30 AU, and
+          // 2.4 spans of this craft is 229,423 km. The ship sat INSIDE the near plane and was clipped away
+          // entirely: dead centre on screen, 2.4 spans out, and completely invisible. Framing something
+          // closer than the rung can draw is not framing it, so the distance is floored by the clip.
+          var wantDist = status.drawnSpan * 2.4;
+          var camNear = root.__dfCam ? root.__dfCam.near : 0;
+          if (camNear > 0 && wantDist < camNear * 1.6) wantDist = camNear * 1.6;
+          status.framedAtSpans = +(wantDist / status.drawnSpan).toFixed(2);
+          if (root.__dfFollowObject && model) {
+            root.__dfFollowObject(model, wantDist);
+          } else if (root.__dfSetTarget && model) {
+            root.__dfSetTarget(model.position, wantDist);
+          }
           self.fly(true, 12);
           console.log('[field-jelbean] ' + self.caption());
           return status;
@@ -1216,15 +1305,25 @@
         if (model.parent !== target) target.add(model);
         if (trail && trail.parent !== target) target.add(trail);
         systemMode = (rung === 'system');
+        // THE SHIP ITSELF IS RESIZED, not merely its circuit. This was the gap: attachTo set the loop radius
+        // per rung but left the model at its local-rung 24 m, which on the system rung is 1.6e-10 AU — a
+        // craft too small to occupy a single pixel, invisible beside a magnified Earth.
+        var want = sizeForRung(systemMode);
+        if (status.measuredMetres > 0) {
+          var k = fitFactor(status.measuredMetres, want);
+          model.scale.setScalar(k);
+          status.fitFactor = k;
+          status.drawnSpan = want;
+        }
         if (systemMode) {
-          // sized to a fraction of the drawn Earth so both read in one frame — the exaggeration is enormous
-          // and is therefore reported rather than implied
-          var eR = root.__fieldPlanets ? root.__fieldPlanets.body('earth').drawnRadiusAU : 0.002;
-          loopRadius = eR * 1.7;
-          status.systemExaggeration = Math.round(loopRadius / (0.4 * 1000 / 149597870.7));
+          loopRadius = want * 4.2;
+          // the exaggeration, stated: how many times its true 24 m the craft is being drawn
+          status.systemExaggeration = Math.round(want * 149597870.7 * 1000 / SHIP_LENGTH_M);
+          status.trueScale = false;
         } else {
-          loopRadius = status.drawnSpan * 2.2;
+          loopRadius = want * 2.2;
           status.systemExaggeration = 1;
+          status.trueScale = true;
         }
         return rung;
       },
@@ -1236,6 +1335,7 @@
         return ((Date.now() - flyStart) / 1000 / loopSeconds) % 1;
       },
       hide: function () {
+        if (root.__dfFollowObject) root.__dfFollowObject(null);      // stop following a hidden ship
         if (model) model.visible = false;
         try { if (root.__fieldMoons) root.__fieldMoons.setVisible(true); } catch (e) {}   // give the rung back
         return false;
@@ -1267,7 +1367,9 @@
           + ' triangles · ' + status.sceneryHidden + ' scenery nodes set aside (the file carries its own Earth, '
           + 'Moon and starmap; the dreamfield\'s are Horizons-verified, so those are hidden not used) · '
           + 'measured ' + status.measuredMetres + ' m in the file, flown as a ' + SHIP_LENGTH_M
-          + ' m craft at TRUE scale (' + (SHIP_LENGTH_M / 1e6).toExponential(1) + ' units on this rung)'
+          + ' m craft — TRUE scale on the moons rung (' + (SHIP_LENGTH_M / 1e6).toExponential(1)
+          + ' units), drawn ×' + (status.systemExaggeration || 1).toLocaleString()
+          + ' on the system rung where a 24 m craft cannot be seen beside a ×50 planet'
           + (status.ignoredExtensions.length ? ' · r128 ignores ' + status.ignoredExtensions.length
               + ' material extensions (' + status.ignoredExtensions.map(function (e) {
                   return e.replace('KHR_materials_', ''); }).join(', ') + ')' : '');
