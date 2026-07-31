@@ -96,6 +96,42 @@
     return want;
   }
 
+  // ── GOING ABOARD — following /field/'s own boardXela(), which is the established pattern ──────
+  // public/field/index.html:601 finds an anchor by matching /interior|podium|floor/i, lifts it 1.2 m for
+  // eye height, saves the camera to restore on disembark, walks with WASD and toggles on E. That is what is
+  // followed here rather than invented, including the key.
+  var DECK_RE = /interior|podium|floor/i;
+  function isDeckAnchor(name) { return DECK_RE.test(String(name || '')); }
+  // THE SCALE BRIDGE, which /field/ did not need and this page cannot do without. There the ship sat in a
+  // scene whose units were metres, so 1.2 simply meant 1.2 m. Here the moons rung is 1 unit = 1000 km, so a
+  // hard-coded 1.2 would put the eye 1,200 km up — 26,087 ship-lengths above her deck. Every interior length
+  // is therefore given in METRES and converted through the drawn span, which makes it correct on any rung
+  // without caring what that rung's unit happens to be.
+  function metresToUnits(metres, drawnSpan, lengthMetres) {
+    if (!(drawnSpan > 0) || !(lengthMetres > 0)) return 0;
+    return metres * (drawnSpan / lengthMetres);
+  }
+  function eyeHeightUnits(drawnSpan, lengthMetres) {
+    return metresToUnits(1.2, drawnSpan, lengthMetres);      // /field/'s own eye height above her deck
+  }
+  // Walking speed, also in real metres per second, so it feels the same at either rung's scale.
+  function walkSpeedUnits(drawnSpan, lengthMetres, running) {
+    return metresToUnits(running ? 4.4 : 1.5, drawnSpan, lengthMetres);
+  }
+  // Keep the walker on her deck: a bubble around the boarding anchor, in metres.
+  function clampToDeck(local, anchor, radiusUnits) {
+    var dx = local.x - anchor.x, dy = local.y - anchor.y, dz = local.z - anchor.z;
+    var d = Math.sqrt(dx * dx + dz * dz);
+    if (d <= radiusUnits || d === 0) return { x: local.x, y: local.y, z: local.z, clamped: false };
+    var k = radiusUnits / d;
+    return { x: anchor.x + dx * k, y: local.y, z: anchor.z + dz * k, clamped: true };
+  }
+  // The forge, overlaid — /field/index.html:657 exactly: embed=1 is the flag that skips the forge's intro
+  // gate when it is opened inside another scape, which forge/index.html:382 documents as being for this.
+  function forgeEmbedUrl(sceneId) {
+    return '/forge/?scene=' + encodeURIComponent(sceneId || '') + '&embed=1';
+  }
+
   // ── node self-test ────────────────────────────────────────────────────────────────────────────
   if (typeof window === 'undefined') {
     var fails = 0;
@@ -143,10 +179,56 @@
       'inside the clip it is pushed out to 1.6 near-planes — otherwise nothing renders at all');
     A(Math.abs(framingDistance(0.01, 0.002) - 0.026) < 1e-15, 'well outside the clip, 2.6 spans stands');
     A(framingDistance(0.01, 0.002) > 0.002, 'and the result is always beyond the near plane');
+    // ── ABOARD ──────────────────────────────────────────────────────────────────────────────────
+    A(isDeckAnchor('interior') && isDeckAnchor('podium') && isDeckAnchor('floor.001'),
+      "the three names /field/ boards by are all present in this asset");
+    A(!isDeckAnchor('ext body') && !isDeckAnchor('COLLISION') && !isDeckAnchor(''),
+      'the hull, the proxy and an empty name are not deck anchors');
+    // THE SCALE BRIDGE is the whole reason this is not a copy of /field/. 1.2 m must mean 1.2 m at BOTH
+    // rungs. (I first asserted the two spans differ by a factor of a billion; they differ by 19.45, because
+    // the rungs use DIFFERENT UNITS — 1 AU against 1000 km — and the span numbers are not comparable as
+    // bare figures. The test caught the claim, so the claim was corrected to the measurement.)
+    var LOCAL = 46 / 1e6;                 // true scale on the moons rung: 4.6e-5 units of 1000 km
+    var SYS = 0.00213 * 0.42;             // the system rung's drawn span, in AU
+    A(Math.abs(metresToUnits(46, LOCAL, 46) - LOCAL) < 1e-18,
+      'her own length in metres converts back to exactly her drawn span');
+    A(Math.abs(metresToUnits(46, SYS, 46) - SYS) < 1e-18, 'and does so at the other rung too');
+    A(Math.abs(eyeHeightUnits(LOCAL, 46) - 1.2 * LOCAL / 46) < 1e-21, 'eye height is 1.2 m of her length');
+    // what the conversion is actually FOR: on the moons rung 1.2 m is 1.2e-6 units, and a bare 1.2 would be
+    // 1,200 km — 26,087 ship-lengths above her deck. That is the failure being prevented.
+    A(Math.abs(eyeHeightUnits(LOCAL, 46) * 1e6 - 1.2) < 1e-9,
+      'on the moons rung the eye lands 1.20 m above the deck, in real metres');
+    A(1.2 / eyeHeightUnits(LOCAL, 46) > 1e5,
+      'whereas a hard-coded 1.2 would be over 100,000 times too high — the bug this converts away');
+    A(Math.abs(eyeHeightUnits(SYS, 46) / eyeHeightUnits(LOCAL, 46) - SYS / LOCAL) < 1e-9,
+      'the eye height scales with the drawn span and nothing else');
+    A(metresToUnits(1.2, 0, 46) === 0 && metresToUnits(1.2, LOCAL, 0) === 0,
+      'a zero span or zero length never divides by zero');
+    A(walkSpeedUnits(LOCAL, 46, true) > walkSpeedUnits(LOCAL, 46, false), 'running beats walking');
+    A(Math.abs(walkSpeedUnits(LOCAL, 46, false) / metresToUnits(1, LOCAL, 46) - 1.5) < 1e-9,
+      'a walk is 1.5 m/s in her own scale, not in scene units');
+    // the deck bubble
+    var anc = { x: 0, y: 0, z: 0 };
+    var inside = clampToDeck({ x: 1, y: 5, z: 0 }, anc, 10);
+    A(!inside.clamped && inside.x === 1, 'inside the bubble nothing moves');
+    A(inside.y === 5, 'and height is never touched — the deck constrains where you stand, not how tall you are');
+    var out = clampToDeck({ x: 30, y: 2, z: 40 }, anc, 10);
+    A(out.clamped && Math.abs(Math.hypot(out.x, out.z) - 10) < 1e-12,
+      'outside it, you are pulled back to the rim, keeping your bearing');
+    A(out.y === 2, 'still without changing height');
+    A(clampToDeck({ x: 0, y: 0, z: 0 }, anc, 10).clamped === false,
+      'standing exactly on the anchor does not divide by zero');
+    // the forge embed
+    A(forgeEmbedUrl('02a467c3') === '/forge/?scene=02a467c3&embed=1',
+      'the forge opens on HER scene with the gate-skip flag /field/ uses');
+    A(forgeEmbedUrl('').indexOf('embed=1') > 0, 'and embed=1 survives an empty scene id');
+    A(forgeEmbedUrl('a b&c=1').indexOf('a%20b%26c%3D1') > 0, 'a scene id is encoded, not concatenated raw');
     console.log(fails ? '🔴 field-xela core FAIL' : '🟢 field-xela core PASS');
     if (typeof module !== 'undefined' && module.exports) {
       module.exports = { isCollisionProxy: isCollisionProxy, laneOf: laneOf, fitFactor: fitFactor,
-        lagrangeL5: lagrangeL5, framingDistance: framingDistance };
+        lagrangeL5: lagrangeL5, framingDistance: framingDistance, isDeckAnchor: isDeckAnchor,
+        metresToUnits: metresToUnits, eyeHeightUnits: eyeHeightUnits, walkSpeedUnits: walkSpeedUnits,
+        clampToDeck: clampToDeck, forgeEmbedUrl: forgeEmbedUrl };
     }
     if (fails) process.exitCode = 1;
     return;
@@ -154,6 +236,7 @@
 
   // ── browser ──────────────────────────────────────────────────────────────────────────────────
   var T = null, model = null, loading = null, systemMode = false, tries = 0;
+  var aboard = null, keys = {}, forgeFrame = null, savedClip = null;
   var status = {
     loaded: false, error: null, bytes: 2099020, triangles: 0, nodes: 0,
     measuredUnits: 0, lengthMetres: XELA_LENGTH_M, drawnSpan: 0, fitFactor: 1,
@@ -335,6 +418,130 @@
         applyRungSize();
         return XELA_LENGTH_M;
       },
+      // ── ABOARD HER ───────────────────────────────────────────────────────────────────────────
+      // Following /field/'s boardXela(): the anchor is a DECK node in her own local frame, lifted by an eye
+      // height. Local, not world — that is what makes the camera ride her, and she moves 0.0175 AU a day at
+      // L5, so a world-space anchor would be left behind within seconds (the mistake the jelbean's camera
+      // target already made twice on this page).
+      board: function () {
+        if (!model || !model.visible || aboard) return null;
+        var deck = null;
+        model.traverse(function (o) { if (!deck && isDeckAnchor(o.name)) deck = o; });
+        var local = new T.Vector3();
+        if (deck) {
+          deck.updateMatrixWorld(true);
+          new T.Box3().setFromObject(deck).getCenter(local);
+          model.worldToLocal(local);
+        }
+        var span = status.drawnSpan || 4.6e-5;
+        local.y += eyeHeightUnits(span, XELA_LENGTH_M) / (model.scale.x || 1);
+        // whoever else was driving the camera lets go — only one module may own it
+        try { if (root.__fieldJelbean && root.__fieldJelbean.view) root.__fieldJelbean.view('off'); } catch (e) {}
+        if (root.__dfFollowObject) root.__dfFollowObject(null);
+        var cam = root.__dfCam;
+        savedClip = cam ? { near: cam.near, far: cam.far } : null;
+        aboard = { local: local, yaw: 0, pitch: 0, walked: 0,
+          anchor: local.clone(), deck: deck ? (deck.name || '?') : 'her centre' };
+        root.__dfCamDriver = function () {
+          if (!model || !model.visible || !aboard) return false;
+          var c = root.__dfCam;
+          var sp = status.drawnSpan || 4.6e-5;
+          // A NEAR PLANE FOR A ROOM, not for a solar system. The moons rung clips at 0.2 units = 200 KM;
+          // standing on a 46 m deck inside that plane renders nothing whatsoever, which is exactly how the
+          // jelbean's seat view came out black. 5 cm, in her scale.
+          var wantNear = metresToUnits(0.05, sp, XELA_LENGTH_M);
+          if (wantNear > 0 && Math.abs(c.near - wantNear) > wantNear * 0.1) {
+            c.near = wantNear; c.updateProjectionMatrix();
+          }
+          model.localToWorld(c.position.copy(aboard.local));
+          // look where you are looking, in HER frame, so the deck stays level as she rides her orbit
+          var dir = new T.Vector3(
+            Math.sin(aboard.yaw) * Math.cos(aboard.pitch),
+            Math.sin(aboard.pitch),
+            Math.cos(aboard.yaw) * Math.cos(aboard.pitch));
+          var look = model.localToWorld(aboard.local.clone().add(dir.multiplyScalar(10)));
+          var up = model.localToWorld(aboard.local.clone().add(new T.Vector3(0, 1, 0))).sub(c.position);
+          c.up.copy(up.normalize());
+          c.lookAt(look);
+          // THE READOUT BELONGS HERE, not in the tick. Modules loaded after this one WRAP its tick and set
+          // __dfRungNote after it returns, so the aboard line was overwritten by the system-rung text every
+          // frame — the first screenshot from her bridge still said "8 planets · ×50 size". The camera
+          // driver runs after every tick, so a note written here survives.
+          var ab = root.__fieldXela.aboardState();
+          if (ab) {
+            root.__dfRungNote = '🛳 <b>ABOARD XELA</b> at her ' + ab.deck + ' · eye <b>' + ab.eyeHeightMetres
+              + ' m</b> above the deck, <b>' + ab.fromHerCentreMetres + ' m</b> from her centre · walked '
+              + ab.walkedMetres + ' m · <b>WASD</b> walk <b>shift</b> run <b>arrows</b> look '
+              + '<b>E</b> disembark · <b>FORGE</b> edits her live';
+          }
+          return true;
+        };
+        root.__dfRungNote = '🛳 <b>ABOARD XELA</b> at her ' + aboard.deck
+          + ' · <b>WASD</b> walk her deck · <b>arrows</b> look · <b>E</b> disembark · <b>FORGE</b> to edit her';
+        return { aboard: true, deck: aboard.deck };
+      },
+      disembark: function () {
+        if (!aboard) return null;
+        aboard = null;
+        root.__dfCamDriver = null;
+        var cam = root.__dfCam;
+        if (savedClip && cam) { cam.near = savedClip.near; cam.far = savedClip.far; cam.updateProjectionMatrix(); }
+        if (root.__dfRestoreClip) root.__dfRestoreClip();
+        if (model && root.__dfFollowObject) {
+          root.__dfFollowObject(model, framingDistance(status.drawnSpan, cam ? cam.near : 0));
+        }
+        return { aboard: false };
+      },
+      isAboard: function () { return !!aboard; },
+      aboardState: function () {
+        if (!aboard) return null;
+        var sp = status.drawnSpan || 4.6e-5;
+        // back to real metres: the inverse of metresToUnits, which is all it needs to be
+        var toM = function (u) { return sp > 0 ? u * XELA_LENGTH_M / sp : 0; };
+        var scaled = aboard.local.length() * (model.scale.x || 1);
+        return { deck: aboard.deck,
+          eyeHeightMetres: +toM(eyeHeightUnits(sp, XELA_LENGTH_M)).toFixed(2),
+          fromHerCentreMetres: +toM(scaled).toFixed(2),
+          walkedMetres: +toM(aboard.walked || 0).toFixed(2),
+          yawDeg: +(aboard.yaw * 180 / Math.PI).toFixed(1),
+          pitchDeg: +(aboard.pitch * 180 / Math.PI).toFixed(1),
+          camNearMetres: +toM(root.__dfCam ? root.__dfCam.near : 0).toFixed(3) };
+      },
+
+      // ── THE FORGE, OVERLAID — /field/index.html:657, the same iframe and the same embed=1 ────
+      // embed=1 is documented at forge/index.html:382 as being for exactly this: "opened inside another
+      // scape (the field's XELA)". So it is used, not re-invented, and the forge is opened on HER scene.
+      openForge: function () {
+        if (forgeFrame) return { open: true };
+        var sceneId = URL_GLB.split('/')[2] || '';
+        var w = document.createElement('div');
+        forgeFrame = w;
+        w.id = 'xela-forge';
+        w.style.cssText = 'position:fixed;inset:5vh 4vw;z-index:60;background:rgba(5,7,14,.97);'
+          + 'border:1px solid rgba(111,216,255,.5);border-radius:14px;overflow:hidden;'
+          + 'box-shadow:0 30px 80px rgba(0,0,0,.7)';
+        var bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 10px;'
+          + 'background:rgba(10,16,32,.9);border-bottom:1px solid rgba(111,216,255,.25);'
+          + 'font:10px ui-monospace,monospace;color:#66e0ff;letter-spacing:.14em';
+        bar.innerHTML = '⚒ THE FORGE — editing XELA (scene ' + sceneId + ')<span style="flex:1"></span>'
+          + '<span id="xf-x" style="cursor:pointer;color:#7286a8;font-size:13px">✕</span>';
+        var fr = document.createElement('iframe');
+        fr.src = forgeEmbedUrl(sceneId);
+        fr.style.cssText = 'width:100%;height:calc(100% - 30px);border:none';
+        w.appendChild(bar); w.appendChild(fr);
+        bar.querySelector('#xf-x').onclick = function () { root.__fieldXela.closeForge(); };
+        document.body.appendChild(w);
+        return { open: true, url: fr.src };
+      },
+      closeForge: function () {
+        if (forgeFrame) { forgeFrame.remove(); forgeFrame = null; }
+        var b = document.getElementById('btn-xforge');
+        if (b) b.classList.remove('on');
+        return { open: false };
+      },
+      forgeOpen: function () { return !!forgeFrame; },
+
       caption: function () {
         var lanes = Object.keys(status.lanes).map(function (k) {
           return status.lanes[k] + ' ' + k;
@@ -363,8 +570,38 @@
           model.position.set(p.x, p.y, p.z);
         }
       }
+      // ── WALKING HER DECK ────────────────────────────────────────────────────────────────────
+      if (aboard) {
+        var sp = status.drawnSpan || 4.6e-5;
+        var mscale = model.scale.x || 1;
+        // speed is metres per second in HER scale, then divided by her model scale because the walk happens
+        // in model-LOCAL coordinates where one unit is one file unit, not one scene unit
+        var v = walkSpeedUnits(sp, XELA_LENGTH_M, !!keys['shift']) * dt / mscale;
+        var fwd = { x: Math.sin(aboard.yaw), z: Math.cos(aboard.yaw) };
+        var rgt = { x: Math.cos(aboard.yaw), z: -Math.sin(aboard.yaw) };
+        var mx = 0, mz = 0;
+        if (keys['w']) { mx += fwd.x; mz += fwd.z; }
+        if (keys['s']) { mx -= fwd.x; mz -= fwd.z; }
+        if (keys['d']) { mx += rgt.x; mz += rgt.z; }
+        if (keys['a']) { mx -= rgt.x; mz -= rgt.z; }
+        if (mx || mz) {
+          var len = Math.sqrt(mx * mx + mz * mz);
+          var nx = aboard.local.x + mx / len * v, nz = aboard.local.z + mz / len * v;
+          // stay on her deck: a 30 m bubble around where you boarded, in her own metres
+          var lim = metresToUnits(30, sp, XELA_LENGTH_M) / mscale;
+          var c2 = clampToDeck({ x: nx, y: aboard.local.y, z: nz }, aboard.anchor, lim);
+          aboard.walked += Math.hypot(c2.x - aboard.local.x, c2.z - aboard.local.z) * mscale;
+          aboard.local.x = c2.x; aboard.local.z = c2.z;
+        }
+        var look = 1.5 * dt;
+        if (keys['arrowleft']) aboard.yaw += look;
+        if (keys['arrowright']) aboard.yaw -= look;
+        if (keys['arrowup']) aboard.pitch = Math.min(1.45, aboard.pitch + look);
+        if (keys['arrowdown']) aboard.pitch = Math.max(-1.45, aboard.pitch - look);
+      }
       var st = station();
       if (st && st.update) { try { st.update(); } catch (e) { /* the wiring is not load-bearing */ } }
+      if (aboard) return;          // the aboard readout is written by the camera driver, which runs last
       root.__dfRungNote = systemMode
         ? ('🛳 XELA <b>orbiting the Sun</b> at the Earth-Sun <b>L5</b> point — 60° BEHIND Earth, the mirror '
            + 'of the jelbean’s L4, so both share Earth’s orbit and period and stay 120° apart · '
@@ -373,6 +610,23 @@
         : ('🛳 XELA in a <b>400 km orbit</b> at TRUE scale — <b>' + XELA_LENGTH_M + ' m</b>, '
            + status.triangles.toLocaleString() + ' triangles, bridge and all');
     };
+
+    // KEYS. Only listened to while aboard, so the page's own WASD free-fly is never stolen. E toggles,
+    // which is /field/index.html:650's own binding — the same key does the same thing in both places.
+    root.addEventListener('keydown', function (e) {
+      var k = (e.key || '').toLowerCase();
+      if (k === 'e' && !e.repeat && model && model.visible) {
+        if (aboard) root.__fieldXela.disembark(); else root.__fieldXela.board();
+        e.preventDefault();
+        return;
+      }
+      if (!aboard) return;
+      keys[k] = true;
+      if (['w', 'a', 's', 'd', 'shift', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].indexOf(k) >= 0) {
+        e.preventDefault();
+      }
+    });
+    root.addEventListener('keyup', function (e) { keys[(e.key || '').toLowerCase()] = false; });
 
     console.log('[field-xela] ready — press XELA to fetch 2.0 MB');
   }
