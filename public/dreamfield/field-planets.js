@@ -492,7 +492,13 @@
       var zb = new T.Vector3().crossVectors(xb, yb);
       o.pivot.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(xb, yb, zb));
       o.label.position.set(0, o.rAU * 2.4, 0);
-      o.label.scale.set(o.rAU * 5.5, o.rAU * 1.4, 1);
+      // LABEL SIZE FOLLOWS THE SCREEN'S ASPECT. A sprite has a fixed world width, so what fraction of the
+      // view it covers depends on the camera's HORIZONTAL fov — 68.8° on a desktop, 41.0° on a portrait
+      // phone. Master's phone showed "Earth" spanning the whole width with the tilt line cut off at both
+      // edges. Referenced to the desktop framing, so a desktop is unchanged.
+      var lk = (GC && GC.labelScaleForCamera && root.__dfCam)
+        ? GC.labelScaleForCamera(root.__dfCam.fov, root.innerWidth, root.innerHeight) : 1;
+      o.label.scale.set(o.rAU * 5.5 * lk, o.rAU * 1.4 * lk, 1);
       o.furniture.visible = showAxes;
     });
   }

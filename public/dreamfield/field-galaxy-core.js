@@ -212,6 +212,23 @@
   // So there is ONE reference. A craft of CRAFT_REFERENCE_METRES is drawn at CRAFT_REFERENCE_FRACTION of
   // Earth's drawn radius, and every other craft scales LINEARLY from it — so their relative sizes are
   // exactly their real relative sizes, whatever the shared exaggeration happens to be.
+  // ── LABELS MUST NOT SWALLOW A NARROW SCREEN ─────────────────────────────────────────────────
+  // A label sprite has a fixed WORLD width, so how much of the screen it covers depends entirely on the
+  // camera's HORIZONTAL field of view — and that is the number nobody checks. On a 1000×760 desktop the
+  // horizontal fov is 68.8°; on a 390×844 phone it is 41.0°, so the identical label fills 1.68× more of the
+  // screen. Labels are 5.5 wide by 1.4 tall, so it is the horizontal axis that dominates, which is exactly
+  // the axis a portrait phone is short of. On master's own phone "Earth" spanned the entire width and the
+  // tilt line was cut off at both edges, sitting on top of the wordmark.
+  // This returns the factor that keeps a label subtending the SAME fraction of the screen at any aspect,
+  // referenced to the desktop framing it was designed against. It is not a phone special-case: a narrow
+  // desktop window gets the same correction, and a wide one is left alone (capped at 1).
+  var LABEL_REFERENCE_HFOV_DEG = 68.8;
+  function labelScaleForCamera(vfovDeg, viewportW, viewportH) {
+    if (!(vfovDeg > 0) || !(viewportW > 0) || !(viewportH > 0)) return 1;
+    var h = 2 * Math.atan(Math.tan(vfovDeg * Math.PI / 360) * (viewportW / viewportH)) * 180 / Math.PI;
+    return Math.min(1, h / LABEL_REFERENCE_HFOV_DEG);
+  }
+
   var CRAFT_REFERENCE_METRES = 46;         // XELA, the larger of the two, sets the reference
   var CRAFT_REFERENCE_FRACTION = 0.42;     // of Earth's DRAWN radius on the system rung
   function craftDrawnSpanAU(lengthMetres, earthDrawnRadiusAU) {
@@ -272,6 +289,23 @@
     A(warm.b < 0.25 && warm.r === 1, 'a 3000 K star is deep orange (blue almost gone)');
     A(hot.b === 1 && hot.r < 0.85, 'a 9000 K star is blue-white');
     A(blackbodyRGB(3000).x > blackbodyRGB(9000).x, 'cooler is redder along the locus');
+    // ── LABEL SCALE vs SCREEN ASPECT ────────────────────────────────────────────────────────────
+    // the fault, reproduced: the same label on a phone against a desktop
+    var deskK = labelScaleForCamera(55, 1000, 760);
+    var phoneK = labelScaleForCamera(78, 390, 844);
+    A(Math.abs(deskK - 1) < 1e-9, 'the desktop framing is the reference, so it is left exactly alone');
+    A(phoneK < 1, 'and a portrait phone shrinks its labels');
+    A(Math.abs(deskK / phoneK - 1.68) < 0.02,
+      'by the measured 1.68× — the factor by which a phone label was overflowing');
+    A(labelScaleForCamera(55, 2560, 1440) === 1,
+      'a very WIDE screen is capped at 1, so labels never grow beyond their design size');
+    A(labelScaleForCamera(55, 500, 900) < labelScaleForCamera(55, 900, 500),
+      'portrait shrinks more than landscape at the same fov — the aspect is what matters, not the device');
+    A(labelScaleForCamera(78, 390, 844) > labelScaleForCamera(55, 390, 844),
+      'a wider fov shows more, so the same label may be drawn larger again');
+    A(labelScaleForCamera(0, 390, 844) === 1 && labelScaleForCamera(55, 390, 0) === 1,
+      'a degenerate camera or viewport returns 1 rather than collapsing every label to nothing');
+
     // ── THE SHARED CRAFT SCALE ──────────────────────────────────────────────────────────────────
     // The single property that matters: relative drawn size must equal relative REAL size, exactly.
     var eR = 0.00213;
@@ -300,6 +334,7 @@
   return {
     AU_KM: AU_KM, LY_KM: LY_KM, PC_KM: PC_KM, PC_LY: PC_LY, PC_AU: PC_AU,
     craftDrawnSpanAU: craftDrawnSpanAU, craftStandoffAU: craftStandoffAU,
+    labelScaleForCamera: labelScaleForCamera, LABEL_REFERENCE_HFOV_DEG: LABEL_REFERENCE_HFOV_DEG,
     CRAFT_REFERENCE_METRES: CRAFT_REFERENCE_METRES,
     FRAMES: FRAMES, kmPerUnit: kmPerUnit, toUnits: toUnits, toKm: toKm, convert: convert,
     frameForDistanceKm: frameForDistanceKm,

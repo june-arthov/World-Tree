@@ -344,7 +344,11 @@
       var lab = labelSprite(m.name, (m.aKm / 1000).toFixed(0) + 'k km · ' + m.periodDays.toFixed(2) + ' d'
         + (m.sync ? ' · locked' : ' · free'));
       lab.position.set(0, Math.max(m.radiusKm / 1000, 0.02) * 3.2 + 0.6, 0);
-      lab.scale.set(9, 1.9, 1);
+      // same aspect correction as the planets: a fixed-world-width sprite covers 1.68× more of a portrait
+      // phone than of the desktop it was sized against
+      var mk = (GC && GC.labelScaleForCamera && root.__dfCam)
+        ? GC.labelScaleForCamera(root.__dfCam.fov, root.innerWidth, root.innerHeight) : 1;
+      lab.scale.set(9 * mk, 1.9 * mk, 1);
       holder.add(lab);
       // the orbit, drawn from the same ellipse the motion uses
       var pts = [];
