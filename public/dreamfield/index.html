@@ -98,7 +98,7 @@
 <div id="focus-hint">▲ SUB-VIEW</div>
 <div id="focus"></div>
 <div id="time"></div>
-<div id="extras"><div class="xlabel">DESTINATIONS</div><div class="xg"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button></div><div class="xlabel">VIEWS</div><div class="xg"><button id="btn-chase" title="CAMERA only — watch the jelbean from behind. Does not touch who is flying.">🎥 CHASE</button><button id="btn-seat" title="CAMERA only — open the door and sit at the face glass. Does not touch who is flying.">🪑 SEAT</button><button id="btn-pilot" title="CONTROLS — take the stick mid-flight (keeps the speed it was already carrying), or hand it back to the autopilot. W thrust · S retro · A/D yaw · R/F pitch · Q/E roll · shift boost · space all-stop">🕹 PILOT</button><button id="btn-land" title="guided descent to the nearest body — Apollo P66 rate-of-descent law, real gravity from published GM, and it needs the stick so it takes it">🛬 LAND</button></div></div>
+<div id="extras"><div class="xlabel">DESTINATIONS</div><div class="xg"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button><button id="btn-xela" title="the XELA — the sealed DreamBall scene 02a467c3, 153,024 triangles with a working bridge. Parks at the Earth-Sun L5 point. 2.0 MB, fetched on demand.">🛳 XELA</button></div><div class="xlabel">VIEWS</div><div class="xg"><button id="btn-chase" title="CAMERA only — watch the jelbean from behind. Does not touch who is flying.">🎥 CHASE</button><button id="btn-seat" title="CAMERA only — open the door and sit at the face glass. Does not touch who is flying.">🪑 SEAT</button><button id="btn-pilot" title="CONTROLS — take the stick mid-flight (keeps the speed it was already carrying), or hand it back to the autopilot. W thrust · S retro · A/D yaw · R/F pitch · Q/E roll · shift boost · space all-stop">🕹 PILOT</button><button id="btn-land" title="guided descent to the nearest body — Apollo P66 rate-of-descent law, real gravity from published GM, and it needs the stick so it takes it">🛬 LAND</button></div></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -570,6 +570,17 @@ document.getElementById('btn-land').onclick = function(){
   if (J.viewMode() === 'off') jelbeanView('chase', document.getElementById('btn-chase'));
   J.land(true);
 };
+document.getElementById('btn-xela').onclick = function(){
+  const b = this, X = window.__fieldXela;
+  if (!X) return;
+  if (X.visible()) { X.hide(); b.classList.remove('on'); b.textContent = '🛳 XELA'; return; }
+  b.textContent = '🛳 …';                          // 2.0 MB: say something while it comes down
+  setRung('system');
+  X.show().then(s => {
+    b.textContent = '🛳 XELA'; b.classList.toggle('on', !!s.loaded);
+    if (!s.loaded) window.__dfRungNote = 'XELA failed to load: ' + s.error;
+  });
+};
 document.getElementById('btn-jelbean').onclick = function(){
   const b = this;
   if (!window.__fieldJelbean) return;
@@ -636,6 +647,8 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
+<script src="/farmforge/lib/xela-ship.js?v=1"></script>
+<script src="/dreamfield/field-xela.js?v=1"></script>
 <script src="/dreamfield/field-jelbean.js?v=24"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
