@@ -50,6 +50,14 @@
   }
 
   // Rebuild the current selection from the buffer, stripping wrap-newlines.
+  // Same visible characters, ignoring the whitespace and newlines that wrapping
+  // itself introduces. This is the guard that decides whether the de-wrapped text
+  // may be trusted over xterm's own selection.
+  function sameInk(a, b) {
+    var ink = function (t) { return String(t == null ? '' : t).replace(/\s+/g, ''); };
+    return ink(a) === ink(b);
+  }
+
   function dewrappedSelection(term) {
     var pos = term.getSelectionPosition && term.getSelectionPosition();
     if (!pos) return null;
@@ -140,8 +148,12 @@
       // Ctrl/Cmd+C — copy de-wrapped selection, else let SIGINT through.
       if (mod && !e.shiftKey && (e.key === 'c' || e.key === 'C')) {
         if (term.hasSelection && term.hasSelection()) {
-          var sel = dewrappedSelection(term);
-          if (sel == null) sel = term.getSelection();
+          // xterm's own selection is the source of truth. The de-wrapped variant is
+          // only an improvement when it says the same thing with the wrap-newlines
+          // removed; if it disagrees it read the wrong rows and must be discarded.
+          var plain = term.getSelection();
+          var dew = dewrappedSelection(term);
+          var sel = (dew != null && sameInk(dew, plain)) ? dew : plain;
           writeClipboard(sel);
           return false;
         }
