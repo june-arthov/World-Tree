@@ -86,6 +86,33 @@
   function periodFromAxis(aKm, gmKm3s2) {
     return 2 * Math.PI * Math.sqrt(Math.pow(aKm, 3) / gmKm3s2) / 86400;   // days
   }
+
+  // ── WHAT A LANDER NEEDS TO KNOW, published values only ─────────────────────────────────────────
+  // GM in km³/s², from JPL SSD. Gravity is GM/r², so this one number per body is all a descent needs —
+  // and it is CHECKABLE: GM/R² must reproduce the independently published surface gravity, which the
+  // self-test asserts for eight of them. A body with no published GM is simply not offered as a target;
+  // there is no invented mass anywhere in this file.
+  var MOON_GM = {
+    Moon: 4902.800118,
+    Phobos: 7.087e-4, Deimos: 9.615e-5,
+    Io: 5959.916, Europa: 3202.739, Ganymede: 9887.834, Callisto: 7179.289,
+    Mimas: 2.5026, Enceladus: 7.2027, Tethys: 41.2067, Dione: 73.1146,
+    Rhea: 153.9426, Titan: 8978.1382, Iapetus: 120.5117,
+    Miranda: 4.4, Ariel: 86.4, Umbriel: 81.5, Titania: 228.2, Oberon: 192.4,
+    Proteus: 3.4, Triton: 1427.6, Nereid: 2.06
+  };
+  // Surface gravity in m/s² from GM (km³/s²) and radius (km): GM/R², times 1000 for the unit change.
+  function surfaceGravity(gmKm3, radiusKm) {
+    if (!(gmKm3 > 0) || !(radiusKm > 0)) return 0;
+    return gmKm3 / (radiusKm * radiusKm) * 1000;
+  }
+  // The radius of an OBLATE surface at a given planetocentric latitude. A lander that assumes a sphere
+  // touches down 21 km UNDERGROUND at Earth's poles, so the ellipsoid is not optional here.
+  function ellipsoidRadiusKm(equatorialKm, flattening, latRad) {
+    var b = equatorialKm * (1 - (flattening || 0));
+    var c = Math.cos(latRad), sn = Math.sin(latRad);
+    return (equatorialKm * b) / Math.sqrt(b * b * c * c + equatorialKm * equatorialKm * sn * sn);
+  }
   // Position on an inclined ellipse at time t. Real eccentricity, real inclination, real period — the
   // node is fixed (there is no published epoch in this table), so phases are arbitrary but MOTION is not.
   function moonPositionKm(moon, days) {
@@ -180,6 +207,31 @@
     A(librationAmplitudeDeg(ner) === 0, 'an unlocked moon has no libration to speak of');
     // radii sanity against a couple of famous values
     A(MOONS.earth[0].radiusKm === 1737.4, "the Moon's radius is 1737.4 km");
+    // ── GM/R² MUST REPRODUCE THE PUBLISHED SURFACE GRAVITY ──────────────────────────────────────
+    // The whole descent rests on these numbers, so they are checked against independently published
+    // surface gravities rather than against themselves. A typo in a GM would show up here as a body
+    // with the wrong weight, which is precisely the kind of error a lander would hide.
+    [['Moon', 1737.4, 1.62], ['Europa', 1560.8, 1.314], ['Titan', 2574.7, 1.352],
+     ['Ganymede', 2631.2, 1.428], ['Io', 1821.6, 1.796], ['Callisto', 2410.3, 1.235],
+     ['Enceladus', 252.1, 0.113], ['Triton', 1353.4, 0.779]].forEach(function (r) {
+      var g = surfaceGravity(MOON_GM[r[0]], r[1]);
+      A(Math.abs(g - r[2]) < 0.02, r[0] + ' surface gravity from GM/R² = ' + g.toFixed(3)
+        + ' m/s², published ' + r[2]);
+    });
+    A(Math.abs(surfaceGravity(398600.4418, 6378.137) - 9.798) < 0.01,
+      "Earth's equatorial gravity from GM/R² = 9.798 m/s² (9.780 measured; the difference is centrifugal)");
+    // THE ELLIPSOID: a sphere is wrong by 21 km at Earth's poles, which is 21 km underground for a lander.
+    A(Math.abs(ellipsoidRadiusKm(6378.137, 1 / 298.257223563, 0) - 6378.137) < 1e-9,
+      'at the equator the ellipsoid radius IS the equatorial radius');
+    A(Math.abs(ellipsoidRadiusKm(6378.137, 1 / 298.257223563, Math.PI / 2) - 6356.752) < 0.001,
+      'at the pole it is 6356.752 km — the published polar radius, 21.385 km smaller');
+    // At 45° the answer depends on WHICH 45° you mean, and the first value I asserted here (6367.490 km)
+    // was the GEODETIC one — the same planetographic-vs-planetocentric trap that already cost 2° on
+    // Saturn. This function takes PLANETOCENTRIC latitude, whose 45° radius is 6367.418 km.
+    A(Math.abs(ellipsoidRadiusKm(6378.137, 1 / 298.257223563, 45 * Math.PI / 180) - 6367.418) < 0.01,
+      'at PLANETOCENTRIC 45° it is 6367.418 km, between the two (geodetic 45° would be 6367.490)');
+    A(Math.abs(ellipsoidRadiusKm(1737.4, 0, 1.2) - 1737.4) < 1e-9,
+      'a sphere (f=0) gives the same radius at every latitude');
     A(MOONS.jupiter[2].radiusKm === 2631.2, 'Ganymede is 2631.2 km — larger than Mercury');
     A(MOONS.jupiter[2].radiusKm > 2439.7, '…and that comparison holds against the planet itself');
     A(MOONS.saturn[5].radiusKm === 2574.7, 'Titan is 2574.7 km');
@@ -202,12 +254,22 @@
       + (Date.now() - anchorReal) * hoursPerSecond * 3600 / 86400000 * 0;   // days of simulated time
   }
   function simDaysElapsed() { return (Date.now() - anchorReal) * hoursPerSecond * 3600 / 86400000; }
+  // The simulated instant, for the rotational elements — the same anchored clock the moons already move on,
+  // so the parent's meridian and its moons' positions cannot drift apart.
+  function simDate() { return new Date(anchorSim + (Date.now() - anchorReal) * hoursPerSecond * 3600); }
 
   // Textures. Solar System Scope's set includes a real lunar map (CC BY 4.0, NASA-derived) and nothing
   // for the other twenty-one, so our Moon gets photography and the rest keep their published COLOURS —
   // stated rather than substituted with something invented. Titan's orange, Enceladus's white, Io's
   // sulphur yellow and Callisto's dark grey are real colours; they are simply not maps.
+
   var MOON_MAPS = { Moon: '/assets/planets/2k_moon.jpg' };
+  // the parents' maps — the same Solar System Scope set (CC BY 4.0, NASA-derived) the rest of the field uses
+  var PARENT_MAPS = {
+    earth: '/assets/planets/2k_earth_daymap.jpg', mars: '/assets/planets/2k_mars.jpg',
+    jupiter: '/assets/planets/2k_jupiter.jpg', saturn: '/assets/planets/2k_saturn.jpg',
+    uranus: '/assets/planets/2k_uranus.jpg', neptune: '/assets/planets/2k_neptune.jpg'
+  };
 
   function sphere(radiusUnits, colour, name) {
     var m = new T.Mesh(new T.SphereGeometry(radiusUnits, 40, 28),
@@ -226,12 +288,46 @@
       depthWrite: false, depthTest: false }));
   }
 
+  var parentPivot = null, parentBody = null, sunLight = null;
+  // Aim a light along the true direction from the parent TO the Sun. The local frame IS the parent's frame
+  // (the pivot carries the body's own rotation), so the scene-frame heliocentric position, negated, is it.
+  function aimSun(parent, light) {
+    var pos = C.systemPositionAU(parent, simDate());
+    if (!pos) { light.position.set(1e6, 2e5, 0); return null; }
+    var d = Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z) || 1;
+    light.position.set(-pos.x / d * 1e6, -pos.y / d * 1e6, -pos.z / d * 1e6);
+    return { x: -pos.x / d, y: -pos.y / d, z: -pos.z / d };
+  }
   function buildFocus(parent) {
     var g = new T.Group(); g.name = 'moonsystem-' + parent;
     var pr = C.BODIES[parent].radiusKm / 1000;                 // TRUE radius, in 1000-km units
     var planet = sphere(pr, C.BODIES[parent].colour, 'parent-' + parent);
     planet.scale.set(1, 1 - C.BODIES[parent].f, 1);            // real oblateness
-    g.add(planet);
+    // ── THE SURFACE YOU LAND ON HAS TO BE A SURFACE ────────────────────────────────────────────
+    // This globe was a FLAT COLOUR, which was tolerable while it was scenery a long way off and
+    // indefensible the moment a 24 m craft could sit on it: the first landing screenshot was a craft
+    // on a blown-out white blob. It gets the same published map every other globe in the field uses.
+    if (PARENT_MAPS[parent]) {
+      new T.TextureLoader().load(PARENT_MAPS[parent], function (tx) {
+        tx.wrapS = T.RepeatWrapping; tx.wrapT = T.ClampToEdgeWrapping;
+        tx.minFilter = T.LinearMipMapLinearFilter; tx.magFilter = T.LinearFilter;
+        tx.anisotropy = 8;                          // it is viewed at a GRAZING angle from the ground
+        planet.material.map = tx;
+        planet.material.color.set(0xffffff);
+        planet.material.needsUpdate = true;
+      }, undefined, function () { /* the published colour stands */ });
+    }
+    // ── THE PARENT TURNS ────────────────────────────────────────────────────────────────────────
+    // It used to be a STATIC ball, which only became indefensible once a ship could land on it: a landed
+    // craft has to be carried around by the ground under it, and there was no ground going anywhere. It now
+    // turns on exactly the same footing as every other globe in the field — the IAU/IAG pole and the
+    // W = W0 + Wdot*d prime meridian out of orientationSystem() — so the surface a lander touches is the
+    // real surface, at the real sidereal rate, with the real meridian facing where it should.
+    var pivot = new T.Group(); pivot.name = 'parent-pivot-' + parent;
+    pivot.add(planet);
+    g.add(pivot);
+    parentPivot = pivot;
+    parentBody = planet;
     g.add(labelSprite(C.BODIES[parent].name, pr.toFixed(0) + ' × 1000 km radius · true scale'));
     var list = MOONS[parent] || [];
     list.forEach(function (m) {
@@ -262,10 +358,17 @@
       g.add(line); g.add(holder);
       built3[m.name] = { moon: m, holder: holder, body: body, label: lab };
     });
-    var light = new T.PointLight(0xffffff, 2.2, 0, 2);
-    light.position.set(1e6, 2e5, 0);      // the Sun, far off in the parent's frame
+    // SUNLIGHT, not a lamp — and pointed the RIGHT WAY. A PointLight at 2.2 was fine for a globe seen whole
+    // and saturated the ground to white once the camera sat 24 m above it. Worse, it sat at a made-up
+    // direction (1e6, 2e5, 0), so which face of the planet was in daylight was arbitrary. Sunlight at this
+    // distance is parallel, so a DirectionalLight is the correct model; its direction now comes from the
+    // parent's real heliocentric position, which makes the TERMINATOR real: land at a given longitude at a
+    // given moment and it is day or night there because it actually is.
+    var light = new T.DirectionalLight(0xffffff, 1.0);
+    sunLight = light;
+    aimSun(parent, light);
     g.add(light);
-    g.add(new T.AmbientLight(0xffffff, 0.06));
+    g.add(new T.AmbientLight(0xffffff, 0.10));   // a little skylight, so the night side is not pure black
     return g;
   }
 
@@ -292,7 +395,20 @@
       // TIDAL LOCKING, rendered: the spin angle equals the orbital angle, so the same face stays inward.
       e.body.rotation.y = synchronousSpinRad(e.moon, days);
     });
+    // THE SUN MOVES TOO: the parent walks round its orbit, so the direction to the Sun changes and the
+    // terminator has to follow it. Cheap, and it is the difference between a real day/night line and a
+    // fixed one.
+    if (sunLight && focus) aimSun(focus, sunLight);
+    // THE PARENT'S OWN ROTATION, from the published rotational elements rather than a made-up rate.
+    if (parentPivot && focus) {
+      var M = C.orientationSystem(focus, simDate());
+      var col = function (i) { return new T.Vector3(M[0][i], M[1][i], M[2][i]); };
+      var xb = col(0), yb = col(2);                    // body x = prime meridian, body z = north pole
+      var zb = new T.Vector3().crossVectors(xb, yb);
+      parentPivot.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(xb, yb, zb));
+    }
   }
+
 
   function boot() {
     if (built) return;
@@ -313,6 +429,38 @@
       // so another subject can borrow this rung — the jelbean ship does, since a 7 cm craft and a
       // 12,742 km planet cannot share a frame
       setVisible: function (v) { if (group) group.visible = v !== false; return !!(group && group.visible); },
+      // ── WHAT A LANDER ASKS FOR ────────────────────────────────────────────────────────────────
+      // Every body currently on this rung, with the numbers a descent actually needs: the node that carries
+      // it (so a landed craft can be parented to the turning ground), its true radius, its flattening and
+      // its GM. Published values, no invented ones — a body with no published GM is simply not offered.
+      landables: function () {
+        if (!group || !focus) return [];
+        var out = [];
+        var B = C.BODIES[focus];
+        if (parentPivot && GM[focus]) {
+          out.push({ name: B.name, key: focus, node: parentPivot, body: parentBody,
+            radiusKm: B.radiusKm, flattening: B.f || 0, gmKm3: GM[focus],
+            surfaceGravity: surfaceGravity(GM[focus], B.radiusKm), isParent: true });
+        }
+        Object.keys(built3).forEach(function (n) {
+          var e = built3[n];
+          if (!MOON_GM[n]) return;
+          out.push({ name: n, key: n.toLowerCase(), node: e.body, body: e.body,
+            radiusKm: e.moon.radiusKm, flattening: 0, gmKm3: MOON_GM[n],
+            surfaceGravity: surfaceGravity(MOON_GM[n], e.moon.radiusKm), isParent: false });
+        });
+        return out;
+      },
+      // the unit vector from the parent toward the Sun, in scene coordinates — this is the terminator
+      sunDirection: function () {
+        if (!focus) return null;
+        var pos = C.systemPositionAU(focus, simDate());
+        if (!pos) return null;
+        var d = Math.sqrt(pos.x * pos.x + pos.y * pos.y + pos.z * pos.z) || 1;
+        return { x: -pos.x / d, y: -pos.y / d, z: -pos.z / d };
+      },
+      surfaceGravity: surfaceGravity,
+      ellipsoidRadiusKm: ellipsoidRadiusKm,
       isVisible: function () { return !!(group && group.visible); },
       // how far out the focused planet's moon system reaches, in 1000-km units — the ladder frames itself
       // from this rather than from a guessed distance, so Mars (23,000 km) and Neptune (5.5 million) both fit

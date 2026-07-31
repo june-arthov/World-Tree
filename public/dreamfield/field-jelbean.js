@@ -75,6 +75,56 @@
     return distanceFromMedian <= CLUSTER_RADIUS_METRES;
   }
   // Normalise a model of measured size to a target size, and report the factor honestly.
+  // ── LANDING, the pure parts ────────────────────────────────────────────────────────────────────
+  // Gravity in the rung's units. GM is published in km³/s² and this rung is 1 unit = 1000 km, so
+  // GM_units = GM_km / 1000³. At Earth's surface that must come out at 9.8 m/s²; the self-test checks it.
+  function gravityUnits(gmKm3) { return gmKm3 / 1e9; }
+  function gravityAccel(gmKm3, rUnits) {
+    if (!(rUnits > 0)) return 0;
+    return gravityUnits(gmKm3) / (rUnits * rUnits);        // units/s²
+  }
+  // TOUCHDOWN SPEED. Real landers touch down slowly: Apollo's LM at 0.5-1.0 m/s, Curiosity at 0.75,
+  // Chang'e-4 under 4. Above the limit the craft does not vanish — it BOUNCES, which is what actually
+  // happens (Philae bounced twice off a comet and flew for two hours), losing energy to the impact.
+  var TOUCHDOWN_LIMIT_MPS = 5;
+  function isSoftLanding(speedMps) { return speedMps <= TOUCHDOWN_LIMIT_MPS; }
+  function restitution(speedMps) {
+    // faster impacts lose proportionally more: a 5 m/s graze keeps a third, a 50 m/s slam keeps almost none
+    return Math.max(0.02, 0.34 * Math.exp(-(speedMps - TOUCHDOWN_LIMIT_MPS) / 26));
+  }
+  // APOLLO P66's rate-of-descent law, which is why a guided landing is possible at all: hold a descent
+  // rate PROPORTIONAL to altitude, so the craft slows as it closes and arrives at nearly zero.
+  //
+  // The ceiling on that rate is NOT a taste value. A craft may only fall as fast as its own thrust can
+  // still stop it: braking from v needs v²/(2·a_net) of altitude, so the feasible rate is
+  //     v <= sqrt(2 · a_net · h)      with a_net = a_max − g
+  // which is the same suicide-burn bound a real landing burn is planned against. 0.7 of it leaves margin.
+  // My first version capped at a made-up 220 m/s and the test showed the consequence plainly: the throttle
+  // read 0% the whole way down, because a number pulled from the air has no idea what the craft can do.
+  // Above the knee this bound governs and the descent is as fast as the engines allow; below it the
+  // proportional term governs and the craft settles. The two cross by themselves.
+  function targetDescentMps(altitudeMetres, maxAccelMps2, gravityMps2) {
+    if (!(altitudeMetres > 0)) return 0;
+    var proportional = altitudeMetres * 0.08;
+    var net = (maxAccelMps2 || 0) - (gravityMps2 || 0);
+    var stoppable = net > 0 ? 0.7 * Math.sqrt(2 * net * altitudeMetres) : Infinity;
+    return Math.max(0.6, Math.min(proportional, stoppable));
+  }
+  // The throttle that holds that rate. Positive when falling too fast, zero when already slower than target.
+  function descentThrottle(speedMps, targetMps, maxAccelMps2, gravityMps2, dt) {
+    if (!(maxAccelMps2 > 0)) return 0;
+    var excess = speedMps - targetMps;
+    if (excess <= 0) return 0;
+    // the burn must cancel the excess over the coming second AND hold up against gravity meanwhile
+    var need = excess / Math.max(dt, 0.05) * 0.35 + gravityMps2;
+    return Math.max(0, Math.min(1, need / maxAccelMps2));
+  }
+  // Planetocentric latitude of a point, for the ellipsoid radius under it.
+  function latitudeOf(x, y, z) {
+    var h = Math.sqrt(x * x + z * z);
+    return Math.atan2(y, h);
+  }
+
   function fitFactor(measuredMax, targetMax) {
     if (!(measuredMax > 0) || !(targetMax > 0)) return 1;
     return targetMax / measuredMax;
@@ -184,6 +234,57 @@
     A(!isInCluster(29753244) && !isInCluster(384400000),
       'the orbit ring a third of the way to the Moon is not, and neither is the Moon');
     A(Math.abs(fitFactor(4.0, 0.4) - 0.1) < 1e-12, 'a 4 m model fitted to 0.4 units scales by 0.1');
+    // ── LANDING PHYSICS ─────────────────────────────────────────────────────────────────────────
+    // The unit conversion is the part most likely to be silently wrong — a 10^9 slip here would give
+    // Earth a gravity of 9.8 metres per second per second times a billion — so it is pinned to the
+    // published surface gravity of three very different bodies.
+    var gE = gravityAccel(398600.4418, 6.378137) * 1e6;     // units/s² → m/s²
+    A(Math.abs(gE - 9.798) < 0.01, "Earth's surface gravity comes out at " + gE.toFixed(3) + ' m/s²');
+    var gM = gravityAccel(4902.800118, 1.7374) * 1e6;
+    A(Math.abs(gM - 1.624) < 0.01, "the Moon's comes out at " + gM.toFixed(3) + ' m/s² (published 1.62)');
+    var gT = gravityAccel(8978.1382, 2.5747) * 1e6;
+    A(Math.abs(gT - 1.354) < 0.01, "Titan's comes out at " + gT.toFixed(3) + ' m/s² (published 1.352)');
+    // gravity falls as 1/r²: at two radii it must be a quarter
+    A(Math.abs(gravityAccel(398600.4418, 12.756274) / gravityAccel(398600.4418, 6.378137) - 0.25) < 1e-12,
+      'at twice the radius gravity is exactly a quarter — the inverse square, not an approximation');
+    A(gravityAccel(398600.4418, 0) === 0, 'gravity at r=0 never divides by zero');
+    // touchdown gate
+    A(isSoftLanding(0.75) && isSoftLanding(5), "Curiosity's 0.75 m/s and the 5 m/s limit are both soft");
+    A(!isSoftLanding(5.01) && !isSoftLanding(80), 'above the limit is a bounce, not a landing');
+    A(restitution(6) > restitution(40) && restitution(1e4) >= 0.02,
+      'a faster impact keeps less of its speed, and the floor never goes negative');
+    A(restitution(40) < 0.34, 'a hard slam keeps well under a third');
+    // the descent law
+    // the descent law, with the jelbean's real numbers: 124.8 m/s² of thrust against Earth's 9.8
+    var AM = 124.8, GE = 9.8, NET = AM - GE;
+    var TD = function (h) { return targetDescentMps(h, AM, GE); };
+    A(TD(0) === 0, 'on the ground the target rate is zero');
+    A(Math.abs(TD(1000) - 80) < 1e-9, 'at 1 km up the proportional term governs: 80 m/s');
+    A(Math.abs(TD(100) - 8) < 1e-9, 'at 100 m it aims for 8 m/s');
+    A(Math.abs(TD(5) - 0.6) < 1e-9, 'at 5 m it aims for the 0.6 m/s floor — a real touchdown');
+    A(TD(1e6) < 1e6 * 0.08, 'from 1000 km the THRUST BOUND governs, not the proportional term');
+    A(Math.abs(TD(1e6) - 0.7 * Math.sqrt(2 * NET * 1e6)) < 1e-6,
+      'and it is exactly 0.7·sqrt(2·a_net·h) — the bound a real landing burn is planned against');
+    // THE BOUND MUST ACTUALLY BE STOPPABLE: the braking distance at the target rate cannot exceed the
+    // altitude available, or the craft is committed to an impact it cannot avoid.
+    [10, 100, 1e3, 1e4, 1e5, 4e5].forEach(function (h) {
+      var v = TD(h), needed = v * v / (2 * NET);
+      A(needed <= h, 'at ' + h + ' m the target ' + v.toFixed(1) + ' m/s needs '
+        + needed.toFixed(1) + ' m to stop, and ' + h + ' m is available');
+    });
+    A(TD(400) > TD(40), 'the target rate falls MONOTONICALLY with altitude — the whole point of P66');
+    A(targetDescentMps(1000, 0, 9.8) === 80,
+      'a craft with no thrust figure falls back to the proportional term rather than to Infinity');
+    A(descentThrottle(2, 10, 4, 1.6, 0.1) === 0, 'already slower than target: no burn, which saves fuel');
+    A(descentThrottle(100, 6, 4, 1.6, 0.1) === 1, 'far too fast: full throttle');
+    var mid = descentThrottle(8, 6, 40, 1.6, 0.1);
+    A(mid > 0 && mid < 1, 'a small excess gives a partial burn (' + mid.toFixed(3) + '), not all-or-nothing');
+    A(descentThrottle(8, 6, 0, 1.6, 0.1) === 0, 'a craft with no thrust cannot pretend to brake');
+    // latitude, for the ellipsoid under the touchdown point
+    A(Math.abs(latitudeOf(1, 0, 0)) < 1e-12, 'a point on the equator is at latitude 0');
+    A(Math.abs(latitudeOf(0, 1, 0) - Math.PI / 2) < 1e-12, 'straight up the axis is the north pole');
+    A(Math.abs(latitudeOf(0, -1, 0) + Math.PI / 2) < 1e-12, 'and straight down is the south pole');
+    A(Math.abs(latitudeOf(1, 1, 0) - Math.PI / 4) < 1e-12, 'equal parts up and out is 45°');
     A(fitFactor(0, 1) === 1 && fitFactor(1, 0) === 1, 'a degenerate size never divides by zero');
     var ext = supportedExtensions(['KHR_materials_clearcoat', 'KHR_materials_transmission',
       'KHR_materials_emissive_strength', 'KHR_materials_specular', 'KHR_materials_anisotropy', 'KHR_materials_ior']);
@@ -269,6 +370,8 @@
   var plumes = [], trail = null, trailPos = null, trailHead = 0, trailFilled = 0, systemMode = false;
   var doorHinge = null, doorU = 0, doorTarget = 0, doorMoving = false, camMode = 'off';
   var piloting = false, vel = null, angVel = null, throttleManual = 0, keys = {};
+  var loopVel = null, loopPrev = null, loopAnchor = null, loopAnchorBase = null;
+  var landed = null, autoland = false, lastContact = null, gravityOn = true, lastTickMs = 0;
   var TRAIL_N = 240;
   var SHIP_LENGTH_M = 24;        // the craft's real length, in metres — stated, and settable
   var status = { loaded: false, loading: false, error: null, shipParts: 0, sceneryHidden: 0,
@@ -477,7 +580,72 @@
       trail.geometry.setDrawRange(0, trailFilled);
     }
 
+    // ── THE NEAREST LANDABLE BODY ──────────────────────────────────────────────────────────────
+    // Asked of the moons module, which owns the bodies and their published GM. Nearest by SURFACE
+    // distance rather than centre distance, so a 1737 km Moon 30 units away beats a 6378 km Earth
+    // whose centre happens to be marginally closer.
+    // Where the parent globe is and how big it is, in this rung's units.
+    function parentCentreAndRadius() {
+      if (!root.__fieldMoons || !root.__fieldMoons.landables) return null;
+      var list;
+      try { list = root.__fieldMoons.landables(); } catch (e) { return null; }
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].isParent && list[i].node && list[i].node.parent) {
+          return { centre: list[i].node.getWorldPosition(new T.Vector3()),
+            radiusUnits: list[i].radiusKm / 1000 };
+        }
+      }
+      return null;
+    }
+
+    function nearestBody() {
+      if (!model || !root.__fieldMoons || !root.__fieldMoons.landables) return null;
+      var list;
+      try { list = root.__fieldMoons.landables(); } catch (e) { return null; }
+      var best = null, bestD = Infinity;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i];
+        if (!b.node || !b.node.parent) continue;
+        var centre = b.node.getWorldPosition(new T.Vector3());
+        var d = centre.distanceTo(model.position) - b.radiusKm / 1000;
+        if (d < bestD) { bestD = d; best = { name: b.name, key: b.key, node: b.node, centre: centre,
+          radiusKm: b.radiusKm, flattening: b.flattening, gmKm3: b.gmKm3,
+          surfaceGravity: b.surfaceGravity, altitudeUnits: d }; }
+      }
+      return best;
+    }
+
+    // ── TOUCHDOWN: the ground now carries the ship ──────────────────────────────────────────────
+    // A landed craft is not a craft at a fixed point in space — it is a craft attached to a TURNING
+    // surface, and Earth's equator carries it eastward at 465 m/s whether it likes it or not. So the
+    // ship is re-parented into the body's own rotating node and its position recorded THERE. It then
+    // stays on its patch of ground for free, and the sunrise arrives on time.
+    function touchDown(tgt, downW, impactMps) {
+      var q = tgt.node.getWorldQuaternion(new T.Quaternion());
+      var localPos = model.position.clone().sub(tgt.centre).applyQuaternion(q.clone().invert());
+      var localQuat = q.clone().invert().multiply(model.quaternion);
+      // stand it up: -Z (the thrusters) toward the centre, so it rests on its engines like a real lander
+      var upLocal = localPos.clone().normalize();
+      var m = new T.Matrix4();
+      // THE ENGINES GO DOWN. Every thruster exhausts along -Z (measured: all five plumes sit at z = -0.030
+      // to -0.041), so resting on them puts -Z on the ground and +Z — the face — at the sky. I had it the
+      // other way round and planted the jelbean face-first in the dirt with its engines in the air, which
+      // every numeric check happily called a successful landing.
+      var zAxis = upLocal.clone();                              // ship forward (+Z, the face) = up
+      var xHint = Math.abs(upLocal.y) > 0.99 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
+      var xAxis = new T.Vector3().crossVectors(xHint, zAxis).normalize();
+      var yAxis = new T.Vector3().crossVectors(zAxis, xAxis).normalize();
+      m.makeBasis(xAxis, yAxis, zAxis);
+      localQuat.setFromRotationMatrix(m);
+      landed = { body: tgt.name, key: tgt.key, node: tgt.node, localPos: localPos, localQuat: localQuat,
+        gravity: tgt.surfaceGravity, impactMps: +impactMps.toFixed(2), at: nowMsRef() };
+      vel.set(0, 0, 0); angVel.set(0, 0, 0); autoland = false; throttleManual = 0;
+      lastContact = { body: tgt.name, impactMps: +impactMps.toFixed(2), soft: true, at: nowMsRef() };
+    }
+    function nowMsRef() { return lastTickMs; }
+
     vel = new T.Vector3(); angVel = new T.Vector3();
+    loopVel = new T.Vector3(); loopPrev = new T.Vector3();
     // the controls only listen while piloting, so they never steal keys from the page's own WASD
     root.addEventListener('keydown', function (e) {
       if (!piloting) return;
@@ -494,6 +662,35 @@
       // ── PILOTED FLIGHT ────────────────────────────────────────────────────────────────────
       if (piloting && model && model.visible) {
         var span2 = status.drawnSpan || 2.4e-5;
+        lastTickMs = nowMs;
+        // ── ON THE GROUND ───────────────────────────────────────────────────────────────────────
+        // Position and attitude come from the BODY's frame, re-derived every frame, so the ship is
+        // carried by the rotating surface instead of hanging in space while the planet slides past.
+        if (landed) {
+          var qb = landed.node.getWorldQuaternion(new T.Quaternion());
+          var cb = landed.node.getWorldPosition(new T.Vector3());
+          model.position.copy(landed.localPos.clone().applyQuaternion(qb).add(cb));
+          model.quaternion.copy(qb.clone().multiply(landed.localQuat));
+          // holding W lifts off: a launch is a real burn against a real weight
+          if (keys['w'] || keys['shift']) {
+            self.launch();
+          } else {
+            for (var li = 0; li < plumes.length; li++) {
+              plumes[li].material.uniforms.uThrottle.value = 0.06;
+              plumes[li].scale.set(1, 0.18, 1);
+            }
+            var lp = landed.localPos, lh = Math.sqrt(lp.x * lp.x + lp.z * lp.z);
+            var latD = Math.atan2(lp.y, lh) * 180 / Math.PI;
+            var lonD = Math.atan2(lp.z, lp.x) * 180 / Math.PI;
+            // the essentials FIRST, because this line is clipped rather than wrapped
+            root.__dfRungNote = 'LANDED on <b>' + landed.body + '</b> '
+              + Math.abs(latD).toFixed(2) + '°' + (latD >= -1e-6 ? 'N' : 'S') + ' '
+              + Math.abs(lonD).toFixed(2) + '°' + (lonD >= 0 ? 'E' : 'W')
+              + ' · <b>W</b> to lift off · gravity <b>' + landed.gravity.toFixed(2) + ' m/s²</b>'
+              + ' · touchdown ' + landed.impactMps.toFixed(2) + ' m/s · carried by the turning ground';
+            return;
+          }
+        }
         // rates scaled to the ship's own length, so a 24 m craft and a 240 m one both handle sensibly
         var thrust = span2 * (keys['shift'] ? 5.2 : 1.6);      // per second per second
         var turn = keys['shift'] ? 1.5 : 0.9;                  // radians per second per second
@@ -510,6 +707,94 @@
         if (keys['f']) angVel.x -= turn * dt;
         if (keys['q']) angVel.z += turn * dt;
         if (keys['e']) angVel.z -= turn * dt;
+        // ── GRAVITY, from the nearest body's published GM ──────────────────────────────────────
+        var tgt = nearestBody();
+        var gMps2 = 0, altM = Infinity, surfUnits = 0, downW = null;
+        if (tgt) {
+          var toCentre = new T.Vector3().subVectors(tgt.centre, model.position);
+          var r = toCentre.length();
+          downW = toCentre.clone().normalize();
+          // the surface under THIS point, on the ellipsoid rather than a sphere — 21 km matters
+          var local = model.position.clone().sub(tgt.centre).applyQuaternion(
+            tgt.node.getWorldQuaternion(new T.Quaternion()).invert());
+          var lat = latitudeOf(local.x, local.y, local.z);
+          surfUnits = (root.__fieldMoons && root.__fieldMoons.ellipsoidRadiusKm
+            ? root.__fieldMoons.ellipsoidRadiusKm(tgt.radiusKm, tgt.flattening, lat) : tgt.radiusKm) / 1000;
+          altM = (r - surfUnits - span2 * 0.5) * 1e6;
+          var a = gravityAccel(tgt.gmKm3, r);
+          gMps2 = a * 1e6;
+          if (gravityOn && !landed) vel.addScaledVector(downW, a * dt);
+        }
+
+        // ── GUIDED DESCENT: Apollo P66's rate-of-descent law ──────────────────────────────────
+        // Landing a craft manually inside 5 m/s from orbit is genuinely hard, so LAND flies the real
+        // law: hold a descent rate proportional to altitude and it arrives at nearly zero.
+        if (autoland && tgt && !landed && downW) {
+          // point the thrusters at the ground: they exhaust along -Z, so -Z must face down
+          var wantFwd = downW.clone().negate();
+          var curFwd = new T.Vector3(0, 0, 1).applyQuaternion(model.quaternion);
+          var axis = new T.Vector3().crossVectors(curFwd, wantFwd);
+          var ang = Math.acos(Math.max(-1, Math.min(1, curFwd.dot(wantFwd))));
+          if (axis.lengthSq() > 1e-18 && ang > 1e-4) {
+            axis.normalize();
+            model.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(
+              axis, Math.min(ang, dt * 1.6)));
+          }
+          var closing = vel.dot(downW) * 1e6;                    // m/s toward the surface, positive falling
+          var maxA = span2 * 5.2 * 1e6;                          // full boost, in m/s²
+          var want = targetDescentMps(Math.max(0, altM), maxA, gMps2);
+          var th = descentThrottle(closing, want, maxA, gMps2, dt);
+          if (th > 0) {
+            vel.addScaledVector(downW, -(th * maxA / 1e6) * dt);          // brake
+          } else if (altM > 400 && closing < want * 0.92) {
+            // ── DESCEND UNDER POWER ─────────────────────────────────────────────────────────
+            // Otherwise the craft FREE-FALLS until gravity alone brings it up to the target rate, which
+            // from a 400 km orbit is thirteen minutes of nothing happening — the test showed the throttle
+            // at 0% for the entire descent. A craft with 12.7 g of thrust does not wait for gravity; it
+            // burns toward the surface, holds the rate the stoppability bound allows, then flips and
+            // brakes. Both phases use the same law and the same bound, so it can always still stop.
+            var push = Math.min(1, (want - closing) / Math.max(want, 1) * 3.2);
+            vel.addScaledVector(downW, (push * maxA / 1e6) * dt);
+            th = push;
+          }
+          throttleManual = Math.max(throttleManual, th);
+          // TIME TO TOUCHDOWN, so a long descent is legible rather than looking frozen. Integrating the
+          // profile properly is not worth it; at the rate it is actually holding is honest and close.
+          var etaS = closing > 0.3 ? altM / closing : null;
+          // and kill the sideways drift, or the craft lands while sliding
+          var lateral = vel.clone().sub(downW.clone().multiplyScalar(vel.dot(downW)));
+          vel.sub(lateral.multiplyScalar(Math.min(1, dt * 0.9)));
+          root.__dfRungNote = 'AUTOLAND on ' + tgt.name + ' · alt <b>'
+            + (altM > 2000 ? (altM / 1000).toFixed(1) + ' km' : altM.toFixed(0) + ' m')
+            + '</b> · descending <b>' + closing.toFixed(1) + ' m/s</b> (target ' + want.toFixed(1) + ')'
+            + ' · throttle <b>' + (th * 100).toFixed(0) + '%</b> · gravity ' + gMps2.toFixed(2) + ' m/s²'
+            + (etaS ? ' · touchdown in ~' + (etaS > 90 ? (etaS / 60).toFixed(1) + ' min'
+                : etaS.toFixed(0) + ' s') : '')
+            + ' · P66 rate law, capped by what the thrust can still stop';
+        }
+
+        // ── TOUCHDOWN ─────────────────────────────────────────────────────────────────────────
+        if (tgt && !landed && altM <= 0 && downW) {
+          // SIGN, and it mattered: downW points from the ship TOWARD the centre, so a falling craft has
+          // vel·downW POSITIVE. I had written -vel·downW, which is negative while falling, was clamped to
+          // zero, and made EVERY arrival soft at any speed — the bounce could never fire. A 60 m/s slam
+          // reported "touched down at 0.00 m/s" and the numbers all looked healthy.
+          var impact = vel.dot(downW) * 1e6;                     // closing speed, m/s, positive falling
+          if (impact < 0) impact = 0;                            // rising through the surface is not an impact
+          if (isSoftLanding(impact)) {
+            touchDown(tgt, downW, impact);
+          } else {
+            // BOUNCE, because that is what happens: reflect the normal component and lose energy to it
+            var e = restitution(impact);
+            var vn = downW.clone().multiplyScalar(vel.dot(downW));
+            vel.sub(vn.multiplyScalar(1 + e));
+            // and lift clear of the surface so the next frame does not re-collide inside the ground
+            model.position.copy(tgt.centre).addScaledVector(
+              downW.clone().negate(), surfUnits + span2 * 0.5 + 1e-9);
+            lastContact = { body: tgt.name, impactMps: +impact.toFixed(2), soft: false,
+              restitution: +e.toFixed(3), at: nowMs };
+          }
+        }
         // reaction wheels trim the rotation; NOTHING damps the velocity, because a vacuum has no drag
         angVel.multiplyScalar(Math.max(0, 1 - dt * 1.7));
         var dq = new T.Quaternion().setFromEuler(new T.Euler(angVel.x * dt, angVel.y * dt, angVel.z * dt, 'XYZ'));
@@ -522,7 +807,9 @@
           plumes[qi].scale.set(1, 0.3 + throttleManual * 1.7, 1);
         }
         recordTrail(Math.max(0.25, throttleManual));
-        root.__dfRungNote = 'PILOTING the jelbean · <b>' + (vel.length() * 1e6).toFixed(1) + ' m/s</b> · '
+        // the autoland readout must survive: it is set above and this generic line ran after it, so the
+        // descent reported "PILOTING" the whole way down and the guidance looked like it never engaged
+        if (!autoland) root.__dfRungNote = 'PILOTING the jelbean · <b>' + (vel.length() * 1e6).toFixed(1) + ' m/s</b> · '
           + SHIP_LENGTH_M + ' m craft at true scale · <b>W</b> thrust <b>S</b> retro <b>A/D</b> yaw '
           + '<b>R/F</b> pitch <b>Q/E</b> roll <b>shift</b> boost <b>space</b> all-stop'
           + ' · vacuum has no drag, so you coast until you thrust back';
@@ -536,6 +823,20 @@
       // on the system rung the loop is flown BESIDE EARTH, and Earth is moving 0.0175 AU a day — so the
       // circuit is offset to wherever the planet is now, or the ship would be left behind within seconds
       var ox = 0, oy = 0, oz = 0;
+      // ── AND NOT INSIDE THE PLANET ────────────────────────────────────────────────────────────
+      // On this rung the origin IS the parent's centre, so a loop flown about the origin was flown
+      // through the inside of the Earth. It went unnoticed only because the globe was hidden; the first
+      // thing a landing test reported was an altitude of MINUS 6,378 km. The circuit is now flown at
+      // 400 km — the ISS's altitude, a real number rather than a comfortable one.
+      if (!systemMode) {
+        // handing control back mid-course must not TELEPORT the ship to the old circuit, so the loop is
+        // re-centred on wherever the pilot left it
+        if (loopAnchor) { ox = loopAnchor.x; oy = loopAnchor.y; oz = loopAnchor.z; }
+        else {
+          var pc = parentCentreAndRadius();
+          if (pc) { ox = pc.centre.x; oy = pc.centre.y; oz = pc.centre.z + pc.radiusUnits + 0.400; }
+        }
+      }
       if (systemMode && root.__fieldPlanets) {
         var eh = root.__fieldPlanets.group.getObjectByName('planet-earth');
         if (eh) {
@@ -543,7 +844,14 @@
           ox = eh.position.x + eR2 * 2.6; oy = eh.position.y; oz = eh.position.z;
         }
       }
-      model.position.set(ox + p.x, oy + p.y, oz + p.z);
+      // when re-anchored, subtract the path's value AT THE HANDBACK so position is continuous
+      if (loopAnchor && !loopAnchorBase) loopAnchorBase = { x: p.x, y: p.y, z: p.z };
+      if (loopAnchor && loopAnchorBase) {
+        model.position.set(ox + p.x - loopAnchorBase.x, oy + p.y - loopAnchorBase.y,
+          oz + p.z - loopAnchorBase.z);
+      } else {
+        model.position.set(ox + p.x, oy + p.y, oz + p.z);
+      }
       // ATTITUDE FROM THE TANGENT: forward along the velocity, then roll about it by the bank angle. Built
       // as an orthonormal basis rather than as Euler angles, because Euler angles gimbal-lock at the top of
       // a loop — which is precisely where this path spends its time.
@@ -575,6 +883,12 @@
         plumes[pi].material.uniforms.uTime.value = nowMs / 1000;
         plumes[pi].scale.set(1, 0.35 + th * 1.5, 1);
       }
+      // THE AUTOPILOT'S REAL VELOCITY, measured rather than derived from the path formula — this is what a
+      // manual takeover inherits, so the craft carries on at the speed it was actually doing.
+      if (loopPrev && dt > 1e-6) {
+        loopVel.subVectors(model.position, loopPrev).divideScalar(dt);
+      }
+      loopPrev.copy(model.position);
       recordTrail(th);
       root.__dfRungNote = 'jelbean flying a loop · ' + (t * 100).toFixed(0) + '% round · '
         + loopSeconds + ' s per circuit · nose on the velocity, banking ' + (bank * 57.3).toFixed(0)
@@ -602,13 +916,22 @@
           // true scale" were written straight across the ship. A 7 cm craft and a 12,742 km planet have no
           // business sharing a frame, so the moon system stands down while the ship is up and returns when
           // it is dismissed. Nothing is destroyed; the rung is simply given to one subject at a time.
-          try { if (root.__fieldMoons) root.__fieldMoons.setVisible(false); } catch (e) {}
+          // THE MOON SYSTEM STAYS UP. It used to be stood down here to give the ship a clear rung, which
+          // was defensible when the ship was 400 km wide and dominated the view — and indefensible the
+          // moment it could LAND, because a lander with no world under it has nowhere to go. At 24 m it
+          // obscures nothing anyway, and the parent globe is the landing site.
+          try { if (root.__fieldMoons) root.__fieldMoons.setVisible(true); } catch (e) {}
           // FRAMED FROM THE SHIP-ONLY SPAN, recorded during the load. Box3.setFromObject includes INVISIBLE
           // children, so re-measuring here pulled in the hidden 13,298 km Earth and put the camera 5.3
           // billion units out. I documented this exact trap on the XELA ship (its COLLISION proxy) and then
           // walked into it again — hence using the box that was already computed from the cluster.
           // the loop is a radius across, so frame for the CIRCUIT rather than for the parked ship
           loopRadius = status.drawnSpan * 2.2;
+          // put it in orbit rather than at the centre of the world
+          var pc0 = parentCentreAndRadius();
+          if (pc0 && model) {
+            model.position.set(pc0.centre.x, pc0.centre.y, pc0.centre.z + pc0.radiusUnits + 0.400);
+          }
           if (root.__dfSetTarget) root.__dfSetTarget(new T.Vector3(0, loopRadius * 0.5, 0), loopRadius * 4.2);
           self.fly(true, 12);
           console.log('[field-jelbean] ' + self.caption());
@@ -660,9 +983,11 @@
         }
         // opening the door for the seat view is the honest thing: you cannot sit in a sealed craft
         if (camMode === 'seat') self.openDoor(true);
-        // CHASE HANDS OVER THE STICK, because master asked for it and because a chase camera with no controls
-        // is just a camera. SEAT flies it too — same ship, different eye.
-        self.pilot(true);
+        // ── A CAMERA BUTTON DOES NOT TOUCH THE FLIGHT MODE ────────────────────────────────────
+        // CHASE used to call pilot(true) here, so a button labelled "watch the jelbean fly, from behind"
+        // silently killed the autopilot and seized the stick — master checked and found exactly this: the
+        // buttons did not do what they said. Camera and control are separate concerns and now separate
+        // buttons. CHASE and SEAT are eyes; PILOT is hands. You can watch the loop from the seat.
         root.__dfCamDriver = function () {
           if (!model || !model.visible) return false;
           var span = status.drawnSpan || 0.4;
@@ -688,14 +1013,58 @@
           // the offset is in the SHIP's frame, so both views bank with it
           var off = new T.Vector3(o.x, o.y, o.z).applyQuaternion(model.quaternion);
           var eye = base.clone().add(off);
+          // ── ON THE GROUND, CHASE FROM THE SURFACE FRAME ─────────────────────────────────────
+          // A ship's-frame offset is right in flight and wrong once landed: the craft rests on its engines
+          // with +Z at the sky, so "behind" is straight DOWN into the planet. Clamping the eye up to the
+          // surface then left it 2.4 m above the ship's centre — INSIDE the hull, which rendered as a black
+          // mass with the ship nominally dead-centre on screen. A landed chase camera belongs in the
+          // SURFACE frame: up a little, back a little, looking at the craft on its ground.
+          if (camMode === 'chase' && landed) {
+            var gUp = new T.Vector3().subVectors(model.position, landed.node.getWorldPosition(
+              new T.Vector3())).normalize();
+            // any stable tangent will do; the world Y axis unless we are standing at a pole
+            var hint = Math.abs(gUp.y) > 0.98 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
+            var tangent = new T.Vector3().crossVectors(gUp, hint).normalize();
+            eye.copy(model.position)
+              .addScaledVector(gUp, span * 1.1)         // above the craft
+              .addScaledVector(tangent, span * 2.4);    // and off to one side, clear of the hull
+          }
           var look = (camMode === 'seat')
             ? eye.clone().add(new T.Vector3(0, 0, 1).applyQuaternion(model.quaternion).multiplyScalar(span * 6))
             : model.position.clone();
           var camUp = new T.Vector3(0, 1, 0).applyQuaternion(model.quaternion);
+          // ON THE GROUND, UP IS THE SURFACE NORMAL. Taking "up" from the ship's own Y is right in flight —
+          // it is what makes the view roll with a bank — and wrong once landed, because a craft resting on
+          // its engines has its Y lying TANGENTIAL to the ground. The result was a HORIZON RUNNING
+          // VERTICALLY down the screen: correct geometry, camera rolled 90°, and obviously wrong on sight.
+          if (landed) {
+            camUp.subVectors(model.position, landed.node.getWorldPosition(new T.Vector3())).normalize();
+          }
           var cam = root.__dfCam;
           // A 24 m CRAFT NEEDS A NEAR PLANE TO MATCH. The moons rung sets near = 0.2 units = 200 KM, so at
           // true scale the entire ship sits inside it and vanishes. Clipping is a property of what you are
           // looking at, not of the rung alone, so the driver sets it and hands it back on release.
+          // ── THE CAMERA MUST NOT GO UNDERGROUND ────────────────────────────────────────────────
+          // The chase eye sits behind the ship along its own -Z. A LANDED jelbean rests on its engines with
+          // +Z at the sky, so "behind" points straight into the planet — and the first landing screenshot
+          // was 100% black because the camera was 42 m under Earth's surface with the back faces culled.
+          // Any chase camera near a surface needs this; it is not specific to landing.
+          var gb = nearestBody();
+          if (gb) {
+            var upC = new T.Vector3().subVectors(eye, gb.centre);
+            var rC = upC.length();
+            if (rC > 1e-12) {
+              upC.divideScalar(rC);
+              var localC = eye.clone().sub(gb.centre).applyQuaternion(
+                gb.node.getWorldQuaternion(new T.Quaternion()).invert());
+              var surfC = (root.__fieldMoons && root.__fieldMoons.ellipsoidRadiusKm
+                ? root.__fieldMoons.ellipsoidRadiusKm(gb.radiusKm, gb.flattening,
+                    latitudeOf(localC.x, localC.y, localC.z))
+                : gb.radiusKm) / 1000;
+              var floorR = surfC + span * 0.6;                 // a little clearance, not the surface itself
+              if (rC < floorR) eye.copy(gb.centre).addScaledVector(upC, floorR);
+            }
+          }
           var wantNear = Math.max(1e-7, span * 0.02);
           if (Math.abs(cam.near - wantNear) > wantNear * 0.1) {
             cam.near = wantNear;
@@ -719,15 +1088,85 @@
       //   W / S   thrust forward / retro-brake        A / D   yaw
       //   R / F   pitch up / down                     Q / E   roll
       //   shift   boost                               space   all-stop (kill the velocity)
+      // ── TAKE THE STICK, OR GIVE IT BACK ──────────────────────────────────────────────────────
+      // Master: "while the jelbean is travelling I want to use a manual travel feature". So the handover
+      // happens IN FLIGHT and has to be seamless. Zeroing the velocity here — which is what it used to do —
+      // would stop a moving craft dead the instant you took over, which is not a handover, it is a
+      // handbrake. The craft keeps the momentum the autopilot had built: the loop's own measured velocity,
+      // and its current attitude. You take over mid-course and simply carry on.
       pilot: function (on) {
-        piloting = (on !== false);
-        if (piloting) {
-          flying = false;                            // the autopilot lets go of the stick
-          vel.set(0, 0, 0); angVel.set(0, 0, 0);
+        var want = (on !== false);
+        if (want && !piloting) {
+          vel.copy(loopVel);                         // inherit the speed it was already carrying
+          angVel.set(0, 0, 0);
+          flying = false;                            // the autopilot lets go
+        } else if (!want && piloting) {
+          autoland = false;
+          landed = null;                             // handing back to the autopilot means leaving the ground
+          flying = true;                             // and the loop resumes from where the ship now is
+          flyStart = lastTickMs;
+          loopAnchor = model ? model.position.clone() : null;
+          loopAnchorBase = null;                     // recomputed on the first autopilot frame
         }
+        piloting = want;
         return piloting;
       },
       isPiloting: function () { return piloting; },
+      isAutopilot: function () { return !!flying && !piloting; },
+
+      // ── LANDING, the public controls ─────────────────────────────────────────────────────────
+      // land() runs the guided descent; landing MANUALLY is equally possible, because gravity is on
+      // whenever the ship is piloted near a body and the touchdown gate does not care who flew it.
+      land: function (on) {
+        autoland = (on !== false);
+        if (autoland) { piloting = true; flying = false; }
+        return autoland;
+      },
+      isLanding: function () { return autoland; },
+      // launch() is a real burn: it must beat the local weight to leave, so it goes to full boost and
+      // lifts along the LOCAL VERTICAL — which on a rotating body is not the same direction twice.
+      launch: function () {
+        if (!landed || !model) return null;
+        var qb = landed.node.getWorldQuaternion(new T.Quaternion());
+        var upW = landed.localPos.clone().applyQuaternion(qb).normalize();
+        var was = landed.body;
+        landed = null; autoland = false;
+        var span3 = status.drawnSpan || 2.4e-5;
+        vel.copy(upW.multiplyScalar(span3 * 2.4));               // a shove clear of the ground
+        model.position.addScaledVector(upW.clone().normalize(), span3 * 0.35);
+        throttleManual = 1;
+        return { launchedFrom: was };
+      },
+      isLanded: function () { return !!landed; },
+      landedOn: function () {
+        if (!landed) return null;
+        var lp = landed.localPos, lh = Math.sqrt(lp.x * lp.x + lp.z * lp.z);
+        return { body: landed.body, gravityMps2: +landed.gravity.toFixed(3),
+          touchdownMps: landed.impactMps,
+          latDeg: +(Math.atan2(lp.y, lh) * 180 / Math.PI).toFixed(3),
+          lonDeg: +(Math.atan2(lp.z, lp.x) * 180 / Math.PI).toFixed(3) };
+      },
+      lastContact: function () { return lastContact ? JSON.parse(JSON.stringify(lastContact)) : null; },
+      // every body currently within reach, with the weight it would give the ship
+      targets: function () {
+        if (!root.__fieldMoons || !root.__fieldMoons.landables) return [];
+        var m = model;
+        return root.__fieldMoons.landables().map(function (b) {
+          var d = b.node && b.node.parent && m
+            ? b.node.getWorldPosition(new T.Vector3()).distanceTo(m.position) - b.radiusKm / 1000 : null;
+          return { name: b.name, radiusKm: b.radiusKm, gravityMps2: +b.surfaceGravity.toFixed(3),
+            altitudeKm: d === null ? null : +(d * 1000).toFixed(0) };
+        }).sort(function (a, c) { return (a.altitudeKm || 0) - (c.altitudeKm || 0); });
+      },
+      setGravity: function (on) { gravityOn = (on !== false); return gravityOn; },
+      touchdownLimitMps: function () { return TOUCHDOWN_LIMIT_MPS; },
+      // the craft's velocity, in m/s, settable — this is how a hard arrival gets exercised for real
+      // rather than only in the unit test for restitution()
+      velocityMps: function (set) {
+        if (!vel) return null;
+        if (set && isFinite(set.x)) vel.set(set.x / 1e6, set.y / 1e6, set.z / 1e6);
+        return { x: vel.x * 1e6, y: vel.y * 1e6, z: vel.z * 1e6, speed: vel.length() * 1e6 };
+      },
       shipState: function () {
         return { speedMetresPerSec: +(vel.length() * 1e6).toFixed(2),
           lengthMetres: SHIP_LENGTH_M, piloting: piloting,
@@ -739,7 +1178,7 @@
           var k2 = fitFactor(status.measuredMetres, SHIP_LENGTH_M / 1e6);
           model.scale.setScalar(k2);
           status.fitFactor = k2;
-          status.drawnSpan = status.measuredMetres * k2;
+          if (!status.drawnSpan) status.drawnSpan = status.measuredMetres * k2;
           status.lengthMetres = SHIP_LENGTH_M;
         }
         return SHIP_LENGTH_M;

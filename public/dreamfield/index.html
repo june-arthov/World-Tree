@@ -39,7 +39,11 @@
      and a check in tools/check-dreamfield-live.mjs fails if they ever touch again. */
   #scale{position:fixed;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:16px;right:16px;z-index:10;
     color:var(--dim);font-size:10.5px;letter-spacing:.06em;text-shadow:0 0 14px #000;
-    white-space:normal;overflow:hidden;line-height:1.6}
+    /* ONE LINE, ALWAYS. The readout sits in a reserved band above the rung row; letting it WRAP meant any
+       long note pushed a second line down into the planet buttons — which is the button-over-text collision
+       master already called out once. The landed readout is long enough to do it, so the band is now
+       structurally safe for any note: one line, clipped with an ellipsis rather than reflowing the page. */
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6}
   #scale b{color:var(--warm);font-weight:600}
   #ladder{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;
     transform:translateX(-50%);z-index:10;display:flex;gap:6px}
@@ -94,7 +98,7 @@
 <div id="focus-hint">▲ SUB-VIEW</div>
 <div id="focus"></div>
 <div id="time"></div>
-<div id="extras"><div class="xlabel">DESTINATIONS</div><div class="xg"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button></div><div class="xlabel">VIEWS</div><div class="xg"><button id="btn-chase" title="watch the jelbean fly, from behind">🎥 CHASE</button><button id="btn-seat" title="open the door and sit in the seat">🪑 SEAT</button><button id="btn-land" title="guided descent to the nearest body — Apollo P66's rate-of-descent law, real gravity from published GM">🛬 LAND</button></div></div>
+<div id="extras"><div class="xlabel">DESTINATIONS</div><div class="xg"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button></div><div class="xlabel">VIEWS</div><div class="xg"><button id="btn-chase" title="CAMERA only — watch the jelbean from behind. Does not touch who is flying.">🎥 CHASE</button><button id="btn-seat" title="CAMERA only — open the door and sit at the face glass. Does not touch who is flying.">🪑 SEAT</button><button id="btn-pilot" title="CONTROLS — take the stick mid-flight (keeps the speed it was already carrying), or hand it back to the autopilot. W thrust · S retro · A/D yaw · R/F pitch · Q/E roll · shift boost · space all-stop">🕹 PILOT</button><button id="btn-land" title="guided descent to the nearest body — Apollo P66 rate-of-descent law, real gravity from published GM, and it needs the stick so it takes it">🛬 LAND</button></div></div>
 <div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -440,6 +444,13 @@ function loop(){
     const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
     if (h) orbit.target.copy(h.position);
   }
+  // ── MOVE THE WORLD FIRST, THEN THE CAMERA THAT FOLLOWS IT ─────────────────────────────────────
+  // The module tick used to run AFTER the camera driver, so a chase camera was placed from the PREVIOUS
+  // frame's subject position. In flight, at a few m/s, that lag is under a millimetre and invisible. On the
+  // ground it is not: Earth's equator carries a landed craft at 465 m/s, so the camera trailed it by
+  // HUNDREDS OF METRES and the ship left the frame — the landing shot came out pure black, and the ship
+  // measured 424 m off-centre when its offset is 47.5 m. Physics before camera is the general rule.
+  if (window.__dfTick) try { window.__dfTick(dt, now); } catch(e){}
   // A MODULE MAY DRIVE THE CAMERA. The seat and chase views need the camera locked to the ship's own frame so
   // they roll with every bank, which neither the orbit rig nor WASD can express. If a driver is installed and
   // takes the frame, the page's own camera logic stands aside.
@@ -456,7 +467,6 @@ function loop(){
       orbit.target.z + orbit.dist * cp * Math.cos(orbit.yaw));
     cam.lookAt(orbit.target);
   }
-  if (window.__dfTick) try { window.__dfTick(dt, now); } catch(e){}
   readout();
   ren.render(scene, cam);
 }
@@ -526,16 +536,27 @@ function jelbeanView(mode, btn){
 }
 document.getElementById('btn-chase').onclick = function(){ jelbeanView('chase', this); };
 document.getElementById('btn-seat').onclick  = function(){ jelbeanView('seat', this); };
+// ── ONE BUTTON, ONE CONCERN ─────────────────────────────────────────────────────────────────────────
+// master checked and found the buttons did not match their functions, and they did not: CHASE was labelled
+// "watch it fly" while it silently seized the controls and stopped the autopilot. Camera and control are
+// separate things, so they are separate buttons. CHASE/SEAT are eyes. PILOT is hands.
+document.getElementById('btn-pilot').onclick = function(){
+  const J = window.__fieldJelbean;
+  if (!J || !J.model()) return;
+  const taking = !J.isPiloting();
+  J.pilot(taking);
+  // taking the stick with no view of the ship is useless, so give it one — but only if none is up
+  if (taking && J.viewMode() === 'off') jelbeanView('chase', document.getElementById('btn-chase'));
+};
 // LAND / LIFT OFF — the same button both ways, because that is the pair of things you ever want here.
+// A descent genuinely NEEDS the controls, so this one does take them, and says so in its tooltip.
 document.getElementById('btn-land').onclick = function(){
   const J = window.__fieldJelbean;
   if (!J || !J.model()) return;
-  if (J.isLanded()) { J.launch(); this.textContent = '🛬 LAND'; this.classList.remove('on'); return; }
-  if (J.isLanding()) { J.land(false); this.textContent = '🛬 LAND'; this.classList.remove('on'); return; }
-  // a descent needs a view of it: chase if no camera view is up
+  if (J.isLanded()) { J.launch(); return; }
+  if (J.isLanding()) { J.land(false); return; }
   if (J.viewMode() === 'off') jelbeanView('chase', document.getElementById('btn-chase'));
   J.land(true);
-  this.textContent = '🛬 …'; this.classList.add('on');
 };
 document.getElementById('btn-jelbean').onclick = function(){
   const b = this;
@@ -555,13 +576,20 @@ document.getElementById('btn-jelbean').onclick = function(){
 // The LAND button follows the SHIP's state, not the last click: a descent ends by ITSELF on touchdown, so a
 // label written at click time was still reading "LAND" while the craft sat on the ground. My first attempt put
 // this in setRung(), which only fires on a rung CHANGE — so it never ran at the one moment that mattered.
+// Every jelbean button shows the SHIP's real state rather than the last click, because these states change
+// on their own: a descent ends by itself at touchdown, and LAND takes the stick, which must show on PILOT.
 setInterval(function(){
-  const lb = document.getElementById('btn-land'), J = window.__fieldJelbean;
-  if (!lb || !J || !J.isLanded) return;
-  const want = J.isLanded() ? '🚀 LIFT OFF' : (J.isLanding() ? '🛬 …' : '🛬 LAND');
-  if (lb.textContent !== want) lb.textContent = want;
-  lb.classList.toggle('on', J.isLanded() || J.isLanding());
-}, 400);
+  const J = window.__fieldJelbean;
+  const lb = document.getElementById('btn-land'), pb = document.getElementById('btn-pilot');
+  if (!J || !J.isLanded || !lb || !pb) return;
+  const landed = J.isLanded(), landing = J.isLanding();
+  const lw = landed ? '🚀 LIFT OFF' : (landing ? '🛬 …' : '🛬 LAND');
+  if (lb.textContent !== lw) lb.textContent = lw;
+  lb.classList.toggle('on', landed || landing);
+  const pw = J.isPiloting() ? '🕹 YOU FLY' : '🕹 PILOT';
+  if (pb.textContent !== pw) pb.textContent = pw;
+  pb.classList.toggle('on', J.isPiloting());
+}, 300);
 document.getElementById('btn-hole').onclick = function(){
   if (!window.__fieldBlackHole) return;
   const on = !window.__fieldBlackHole.visible();
@@ -592,7 +620,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/dreamfield/field-jelbean.js?v=16"></script>
+<script src="/dreamfield/field-jelbean.js?v=20"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->
