@@ -140,11 +140,50 @@
     0%,100%{ box-shadow:0 0 0 0 var(--glow-soft) }
     50%    { box-shadow:0 0 16px 2px var(--glow) }
   }
+  /* ── MORE ANIMATION, beyond the buttons ──────────────────────────────────────────────────────────
+     master asked for more visual animation in the dreamfield. Same rule as before: TRANSFORM, OPACITY and
+     BACKGROUND-POSITION only, so all of it is compositor work and the render loop pays nothing. Each one is
+     tied to something REAL happening rather than being decoration for its own sake. */
+
+  /* THE WORDMARK breathes light across itself — a slow sweep, 9 s, so it reads as a living instrument
+     rather than a flashing sign. background-position animates on the compositor. */
+  #wordmark{background:linear-gradient(100deg,var(--ink) 30%,#dffffb 48%,var(--ink) 66%);
+    background-size:280% 100%;-webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;animation:wm-sheen 9s ease-in-out infinite}
+  #wordmark small{-webkit-text-fill-color:var(--dim)}
+  @keyframes wm-sheen{ 0%{background-position:120% 0} 50%{background-position:-20% 0}
+                     100%{background-position:120% 0} }
+
+  /* THE READOUT FLASHES WHEN IT CHANGES, because a number that updates silently is a number you miss.
+     Driven by a class the page adds only on an actual change — no per-frame work. */
+  #scale.df-changed{animation:rd-flash .5s ease-out}
+  @keyframes rd-flash{ 0%{color:#dffffb;text-shadow:0 0 16px var(--glow)}
+                     100%{color:var(--dim);text-shadow:0 0 14px #000} }
+
+  /* CHANGING RUNG is the biggest thing that happens on this page, so the chrome acknowledges it. */
+  body.df-rung #scale, body.df-rung #focus, body.df-rung #credit{animation:rung-in .5s cubic-bezier(.2,.9,.3,1)}
+  @keyframes rung-in{ from{opacity:0;transform:translateY(7px)} to{opacity:1;transform:none} }
+
+  /* A FETCH IN PROGRESS SHIMMERS. The jelbean is 17.8 MB and XELA 2.0 MB; a button that just says "…"
+     looks stalled, and this is the one place an animation carries real information. */
+  #extras button.df-loading, #df-sheet button.df-loading{
+    background-image:linear-gradient(100deg,transparent 20%,var(--glow) 50%,transparent 80%);
+    background-size:220% 100%;animation:ld-shimmer 1.1s linear infinite}
+  @keyframes ld-shimmer{ from{background-position:120% 0} to{background-position:-120% 0} }
+
+  /* THE FOCUS HINT pulses gently while it is offering something. */
+  #focus-hint.on{animation:fh-pulse 2.4s ease-in-out infinite}
+  @keyframes fh-pulse{ 0%,100%{opacity:.30} 50%{opacity:.62} }
+
   /* MOTION IS A PREFERENCE, not a decision I get to make for someone with vestibular sensitivity. */
   @media (prefers-reduced-motion: reduce){
     #ladder button, #focus button, #time button, #extras button{ animation:none; transition:none }
     #ladder button.on, #focus button.on, #time button.on, #extras button.on{ animation:none }
     #ladder button:hover, #focus button:hover, #time button:hover, #extras button:hover{ transform:none }
+    #wordmark{animation:none}
+    #scale.df-changed, body.df-rung #scale, body.df-rung #focus, body.df-rung #credit{ animation:none }
+    #extras button.df-loading, #df-sheet button.df-loading{ animation:none; background-image:none }
+    #focus-hint.on{ animation:none; opacity:.45 }
   }
   /* the attribution line gets the last row to itself: it is a LICENCE CONDITION (Solar System Scope,
      CC BY 4.0) and must stay legible, so nothing is allowed to sit on it. The ladder was doing exactly
@@ -174,7 +213,7 @@
 <!-- glTF loading, for master's Blender exports. Vendored r128 builds, the same pair the rest of the box uses. -->
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
-<script src="/dreamfield/field-galaxy-core.js?v=3"></script>
+<script src="/dreamfield/field-galaxy-core.js?v=4"></script>
 <script src="/dreamfield/field-planets-core.js?v=7"></script>
 
 <script>
@@ -201,6 +240,10 @@ Object.keys(frames).forEach(k => { frames[k].name = 'frame-' + k; scene.add(fram
 const cam = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.001, 200000);
 scene.add(cam);
 window.__dfScene = scene; window.__dfCam = cam; window.__dfRen = ren; window.__dfFrames = frames;
+// the renderer was already exposed as __dfRen; this alias exists only because the phone model reaches for
+// the conventional name to cap the pixel ratio. Adding it on the line above commented out __dfFrames, which
+// every module depends on — hence its own line.
+window.__dfRenderer = ren;
 window.__dfCore = CORE;
 // Modules that change what a rung CONTAINS must be able to ask for a re-frame — otherwise switching from
 // Earth (Moon at 384,000 km) to Jupiter (Callisto at 1.9 million) leaves the camera framed for the wrong
@@ -251,6 +294,10 @@ function rungDefaultDist(key){
   return 420;
 }
 function setRung(key){
+  // the chrome acknowledges a rung change — the biggest thing that happens on this page
+  document.body.classList.remove('df-rung');
+  void document.body.offsetWidth;
+  document.body.classList.add('df-rung');
   if (key !== 'system') following = null;      // the follow only means something among the planets
   followObject = null;                         // and a followed craft belongs to the rung it was shown on
   rung = key;
@@ -384,6 +431,14 @@ function readout(){
   }
   if (!bestText && window.__dfRungNote) bestText = window.__dfRungNote;
   if (bestText) extra = ' · ' + bestText;
+  // FLASH ONLY ON A REAL CHANGE. Re-adding the class every frame would restart the animation every frame,
+  // which is both invisible and wasteful; comparing the text first means it fires when something happened.
+  if (bestText !== lastNoteText) {
+    lastNoteText = bestText;
+    scaleEl.classList.remove('df-changed');
+    void scaleEl.offsetWidth;               // one reflow to restart the animation, on change only
+    scaleEl.classList.add('df-changed');
+  }
   let flySpeedNote = '';
   if (flyMode) {
     // STATE THE SPEED, including the awkward part. Distances here are true, so any usable navigation speed
@@ -397,7 +452,11 @@ function readout(){
       : ' at <b>' + Math.round(kmPerSec).toLocaleString() + ' km/s</b>';
   }
   const mode = flyMode ? ' · <b>FLYING</b>' + flySpeedNote + ' · WASD+QE · shift fast · F to orbit'
-    : (rung === 'system' ? ' · click a planet · WASD to fly' : ' · WASD to fly');
+    // A PHONE HAS NO WASD. On master's own screen this line clipped at "WA…" — advice for a keyboard that
+    // is not there, occupying the one row of readout a 390 px screen can spare. Touch gets touch words.
+    : (document.body.classList.contains('df-phone')
+        ? (rung === 'system' ? ' · tap a planet · drag to look' : ' · drag to look · pinch to zoom')
+        : (rung === 'system' ? ' · click a planet · WASD to fly' : ' · WASD to fly'));
   const sel = window.__dfSelected ? ' · [' + window.__dfSelected + ']' : '';
   // WHEN A MODULE OWNS THE CAMERA, THE RIG'S NUMBERS ARE FICTION. The orbit distance reads 0 km because the
   // rig is not where the camera is, and "WASD to fly" is a lie because those keys now fly the SHIP. Say what
@@ -515,6 +574,7 @@ ren.domElement.addEventListener('pointerup', e => {
 // simulated day, so at one day per second it was 0.18 AU adrift within seconds — a 1.4° speck with the Sun
 // filling the frame. The camera now tracks whatever it follows, every frame.
 let following = null;
+let lastNoteText = '';        // so the readout flash fires on change, not on every frame
 // A MOVING SUBJECT the orbit rig should stay pointed at — a craft, not a planet. Set through __dfFollowObject.
 let followObject = null;
 function focusBody(key){
@@ -689,10 +749,10 @@ document.getElementById('btn-xela').onclick = function(){
   const b = this, X = window.__fieldXela;
   if (!X) return;
   if (X.visible()) { X.hide(); b.classList.remove('on'); b.textContent = '🛳 XELA'; return; }
-  b.textContent = '🛳 …';                          // 2.0 MB: say something while it comes down
+  b.textContent = '🛳 …'; b.classList.add('df-loading');   // 2.0 MB: shimmer while it comes down
   setRung('system');
   X.show().then(s => {
-    b.textContent = '🛳 XELA'; b.classList.toggle('on', !!s.loaded);
+    b.textContent = '🛳 XELA'; b.classList.remove('df-loading'); b.classList.toggle('on', !!s.loaded);
     if (!s.loaded) window.__dfRungNote = 'XELA failed to load: ' + s.error;
   });
 };
@@ -701,14 +761,14 @@ document.getElementById('btn-jelbean').onclick = function(){
   if (!window.__fieldJelbean) return;
   const st = window.__fieldJelbean.status();
   if (st.loaded && b.classList.contains('on')) { window.__fieldJelbean.hide(); b.classList.remove('on'); return; }
-  b.textContent = '🫘 …';                          // 17.8 MB: say something while it comes down
+  b.textContent = '🫘 …'; b.classList.add('df-loading');   // 17.8 MB: shimmer while it comes down
   // ── BACK WHERE IT BEGAN: ORBITING THE SUN ───────────────────────────────────────────────────────
   // master asked for the original arrangement back. The ship arrives on the SYSTEM rung — the heliocentric
   // one, Sun at the origin — parked at the Earth-Sun L4 point, so it goes round the SUN rather than sitting
   // in a 400 km Earth orbit. The MOONS rung is still where it lands, and switching rungs still moves it.
   setRung('system');
   window.__fieldJelbean.show().then(s => {
-    b.textContent = '🫘 JELBEAN'; b.classList.toggle('on', !!s.loaded);
+    b.textContent = '🫘 JELBEAN'; b.classList.remove('df-loading'); b.classList.toggle('on', !!s.loaded);
     window.__dfRungNote = s.loaded
       ? (s.shipParts + ' ship parts · ' + s.triangles.toLocaleString() + ' triangles · ' + s.sceneryHidden
          + ' scenery nodes set aside (the file brings its own Earth and Moon; the dreamfield keeps its verified ones)')
@@ -765,6 +825,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
      cross-checked against their own distance modulus -->
 <script src="/dreamfield/field-nearstars.js?v=1"></script>
 <!-- ⌖ YOU: the camera swings to the visitor's own location (server-side, /24 prefix only) -->
+<script src="/dreamfield/field-mobile.js?v=1"></script>
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
@@ -776,9 +837,9 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
      ask it for a material. -->
 <script src="/dreamfield/field-atmosphere.js?v=4"></script>
 <!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
-<script src="/dreamfield/field-planets.js?v=14"></script>
+<script src="/dreamfield/field-planets.js?v=15"></script>
 <!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
-<script src="/dreamfield/field-moons.js?v=6"></script>
+<script src="/dreamfield/field-moons.js?v=7"></script>
 <!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
 <script src="/dreamfield/field-smallbodies.js?v=3"></script>
 <!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
