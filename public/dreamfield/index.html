@@ -22,7 +22,18 @@
   ══════════════════════════════════════════════════════════════════════════════════════════════
 -->
 <style>
-  :root{ --ink:#cfe3ea; --dim:#7f97a3; --hair:#22303a; --warm:#ffd9a8; }
+  /* ── TURQUOISE ─────────────────────────────────────────────────────────────────────────────────
+     master asked for the font colour to be turquoise blue. The values were MEASURED against the space
+     background (#050a0e) for WCAG contrast rather than picked by eye, because this text sits on black and
+     legibility is the whole job of a readout:
+       --ink #5ee6d8  13.05:1  AAA   (was #cfe3ea, 14.99:1)
+       --dim #62b3bb   8.22:1  AAA   (was #7f97a3,  6.49:1 — so the secondary text got MORE legible)
+     --glow is the same hue at low alpha, used only for the button animations.
+     --warm is kept as the single non-turquoise accent so emphasis still reads as emphasis; if everything
+     is one hue, nothing is emphasised. The .on fills moved to turquoise so they look deliberate rather
+     than left over. */
+  :root{ --ink:#5ee6d8; --dim:#62b3bb; --hair:#1d3a3e; --warm:#9ef7ec;
+         --glow:rgba(94,230,216,.34); --glow-soft:rgba(94,230,216,.14); }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
   body{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);
@@ -50,7 +61,7 @@
   #ladder button{font:inherit;font-size:10px;letter-spacing:.14em;color:var(--dim);
     background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;
     padding:9px 13px;min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
-  #ladder button.on{color:#04121a;background:var(--warm);border-color:var(--warm)}
+  #ladder button.on{color:#04121a;background:var(--ink);border-color:var(--ink)}
   #ladder button:hover{color:var(--ink);border-color:#3d5665}
   #focus{position:fixed;bottom:calc(98px + env(safe-area-inset-bottom,0px));left:50%;
     transform:translateX(-50%);z-index:10;display:none;gap:5px}
@@ -58,7 +69,7 @@
   #focus button{font:inherit;font-size:9.5px;letter-spacing:.1em;color:var(--dim);
     background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:8px 10px;
     min-height:36px;cursor:pointer}
-  #focus button.on{color:#04121a;background:#9fd7c4;border-color:#9fd7c4}
+  #focus button.on{color:#04121a;background:var(--ink);border-color:var(--ink)}
   /* The rate strip moved from the right edge to under the wordmark on the LEFT. On the right it sat on top
      of the readout's full-width row — the same overlap master called out for the ladder, which I had then
      recreated with a different control. The chrome check in tools/check-dreamfield-live.mjs now covers all
@@ -68,7 +79,7 @@
   #time button{font:inherit;font-size:9.5px;letter-spacing:.08em;color:var(--dim);
     background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:6px 9px;
     min-height:32px;cursor:pointer}
-  #time button.on{color:#04121a;background:#cfe3ea;border-color:#cfe3ea}
+  #time button.on{color:#04121a;background:var(--ink);border-color:var(--ink)}
   #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10;
     display:flex;flex-direction:column;gap:4px;align-items:flex-end}
   #extras .xg{display:flex;gap:4px}
@@ -76,7 +87,65 @@
   #extras button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);
     background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;padding:9px 12px;
     min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
-  #extras button.on{color:#04121a;background:#e6dcff;border-color:#e6dcff}
+  #extras button.on{color:#04121a;background:var(--ink);border-color:var(--ink)}
+
+  /* ── BUTTON ANIMATION ────────────────────────────────────────────────────────────────────────────
+     master asked for visual animation on the buttons. Every one of these is TRANSFORM, OPACITY or
+     BOX-SHADOW only, so it runs on the compositor and costs the render loop nothing — CLAUDE.md's rule 5
+     is not to spam the main loop, and an animation driven from JS per frame would do exactly that on a page
+     already carrying 150k triangles of ship interior. Nothing here changes an element's layout box either,
+     so the chrome-overlap check keeps measuring the same rectangles.
+     A settle-in on load, a lift on hover, a real press, and a slow breath on whatever is active. */
+  #ladder button, #focus button, #time button, #extras button{
+    transition:transform .16s cubic-bezier(.2,.8,.3,1), color .16s ease, border-color .16s ease,
+               background-color .16s ease, box-shadow .3s ease;
+    will-change:transform;
+    /* FILL MODE `backwards`, NOT `both`. With `both` the finished animation keeps asserting its final
+       keyframe forever, and a CSS animation outranks a normal declaration — so `:hover{transform:...}`
+       could never win and the lift silently did nothing while the glow worked. Measured, not assumed.
+       `backwards` applies the FROM state during the delay (so nothing flashes in at full opacity first)
+       and then lets go once the animation ends, which is exactly the window hover needs. */
+    animation:btn-settle .42s cubic-bezier(.2,.9,.3,1) backwards;
+  }
+  @keyframes btn-settle{ from{opacity:0;transform:translateY(6px) scale(.97)}
+                           to{opacity:1;transform:none} }
+  /* the groups arrive in sequence rather than all at once — reading order, left to right */
+  #ladder button:nth-child(2){animation-delay:.05s} #ladder button:nth-child(3){animation-delay:.1s}
+  #ladder button:nth-child(4){animation-delay:.15s}
+  #extras .xg button:nth-child(2){animation-delay:.05s} #extras .xg button:nth-child(3){animation-delay:.1s}
+  #extras .xg button:nth-child(4){animation-delay:.15s} #extras .xg button:nth-child(5){animation-delay:.2s}
+  #extras .xg button:nth-child(6){animation-delay:.25s}
+
+  #ladder button:hover, #focus button:hover, #time button:hover, #extras button:hover{
+    transform:translateY(-2px);
+    border-color:var(--ink);
+    box-shadow:0 4px 18px var(--glow-soft), 0 0 0 1px var(--glow-soft);
+  }
+  /* a real press: it goes DOWN, which is the one piece of feedback a touch target must have */
+  #ladder button:active, #focus button:active, #time button:active, #extras button:active{
+    transform:translateY(0) scale(.96);
+    box-shadow:0 0 12px var(--glow) inset;
+    transition-duration:.06s;
+  }
+  #ladder button:focus-visible, #focus button:focus-visible,
+  #time button:focus-visible, #extras button:focus-visible{
+    outline:none; box-shadow:0 0 0 2px var(--ink), 0 4px 18px var(--glow-soft);
+  }
+  /* WHAT IS ACTIVE BREATHES. Box-shadow only, so it never moves anything, and slow enough (2.8 s) to read
+     as "this is live" instead of as a flashing light. */
+  #ladder button.on, #focus button.on, #time button.on, #extras button.on{
+    animation:btn-breathe 2.8s ease-in-out infinite;
+  }
+  @keyframes btn-breathe{
+    0%,100%{ box-shadow:0 0 0 0 var(--glow-soft) }
+    50%    { box-shadow:0 0 16px 2px var(--glow) }
+  }
+  /* MOTION IS A PREFERENCE, not a decision I get to make for someone with vestibular sensitivity. */
+  @media (prefers-reduced-motion: reduce){
+    #ladder button, #focus button, #time button, #extras button{ animation:none; transition:none }
+    #ladder button.on, #focus button.on, #time button.on, #extras button.on{ animation:none }
+    #ladder button:hover, #focus button:hover, #time button:hover, #extras button:hover{ transform:none }
+  }
   /* the attribution line gets the last row to itself: it is a LICENCE CONDITION (Solar System Scope,
      CC BY 4.0) and must stay legible, so nothing is allowed to sit on it. The ladder was doing exactly
      that — found by the chrome check, not by eye. */
@@ -105,7 +174,7 @@
 <!-- glTF loading, for master's Blender exports. Vendored r128 builds, the same pair the rest of the box uses. -->
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
-<script src="/dreamfield/field-galaxy-core.js?v=2"></script>
+<script src="/dreamfield/field-galaxy-core.js?v=3"></script>
 <script src="/dreamfield/field-planets-core.js?v=7"></script>
 
 <script>
@@ -142,6 +211,15 @@ window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbi
 // visitor's own longitude without disturbing the follow or the planet's true rotation
 // a module that changes the near/far planes for its own subject must be able to hand them back
 window.__dfRestoreClip = function(){ setRung(rung); };
+// A KEYED, PRIORITISED readout note. Pass null (or '') as the text to withdraw yours. Higher wins.
+//   10 inside a craft · 9 an active operation (landing, piloting) · 6 a craft's station · 3 ambient sky
+window.__dfNotes = {};
+window.__dfNote = function(key, text, prio){
+  if (!key) return null;
+  if (!text) { delete window.__dfNotes[key]; return null; }
+  window.__dfNotes[key] = { text: text, prio: (prio == null ? 5 : prio) };
+  return key;
+};
 window.__dfSetView = function(yaw, pitch){
   if (isFinite(yaw)) orbit.yaw = yaw;
   if (isFinite(pitch)) orbit.pitch = Math.max(-1.45, Math.min(1.45, pitch));
@@ -289,7 +367,23 @@ function readout(){
   if (distKm > CORE.LY_KM) dist = (distKm / CORE.LY_KM).toLocaleString(undefined,{maximumFractionDigits:0}) + ' ly';
   else if (distKm > CORE.AU_KM * 0.05) dist = (distKm / CORE.AU_KM).toFixed(2) + ' AU';
   else dist = Math.round(distKm).toLocaleString() + ' km';
-  const extra = window.__dfRungNote ? ' · ' + window.__dfRungNote : '';
+  // ── WHOSE NOTE WINS ────────────────────────────────────────────────────────────────────────────
+  // Four modules write the readout, and the winner used to be whichever <script> tag came LAST — which is
+  // not a decision, it is an accident of load order, and it silently swallowed three different notes: the
+  // jelbean's station line, XELA's aboard line, and the piloting line, each overwritten by field-planets.js
+  // simply because it loads at line 685. Notes are now KEYED and PRIORITISED, so the most specific state
+  // wins on purpose: standing inside a ship beats flying one, which beats an ambient description of the sky.
+  // The legacy __dfRungNote still works and sits at priority 0, so nothing had to be rewritten to keep up.
+  let extra = '';
+  let bestPrio = -1, bestText = '';
+  const notes = window.__dfNotes || {};
+  for (const k in notes) {
+    const n = notes[k];
+    if (!n || !n.text) continue;
+    if (n.prio > bestPrio) { bestPrio = n.prio; bestText = n.text; }
+  }
+  if (!bestText && window.__dfRungNote) bestText = window.__dfRungNote;
+  if (bestText) extra = ' · ' + bestText;
   let flySpeedNote = '';
   if (flyMode) {
     // STATE THE SPEED, including the awkward part. Distances here are true, so any usable navigation speed
@@ -675,8 +769,8 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
 <script src="/farmforge/lib/xela-ship.js?v=1"></script>
-<script src="/dreamfield/field-xela.js?v=3"></script>
-<script src="/dreamfield/field-jelbean.js?v=24"></script>
+<script src="/dreamfield/field-xela.js?v=5"></script>
+<script src="/dreamfield/field-jelbean.js?v=27"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
      ask it for a material. -->
