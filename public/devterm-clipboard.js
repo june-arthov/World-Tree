@@ -145,27 +145,22 @@
       if (mod && e.shiftKey && (e.key === 'u' || e.key === 'U' || e.code === 'KeyU')) {
         window.dtCopyUrl(); return false;
       }
-      // Ctrl/Cmd+C — copy de-wrapped selection, else let SIGINT through.
-      // Ctrl/Cmd+C — HANDS OFF. xterm's own copy is what every other terminal does and
-      // it is correct by construction. This used to rebuild the selection from the
-      // buffer to strip the newlines tmux injects at each wrap, but
-      // dewrappedSelection() mixed VIEWPORT rows with ABSOLUTE buffer rows, so it
-      // could return a NEIGHBOURING line - an ssh-ed25519 key was selected and a
-      // github URL landed in the clipboard instead. A convenience that silently
-      // substitutes different text is not worth having, least of all around keys.
-      // The ask was plain: copy/paste should behave normally. So it does.
-      // The de-wrapper survives as an explicit opt-in on Ctrl+Shift+U, where asking
-      // for "the last URL" makes a wrong answer obvious rather than invisible.
-      if (mod && !e.shiftKey && (e.key === 'c' || e.key === 'C')) return true;
-      // Ctrl/Cmd+V — LET IT THROUGH. native paste is the reliable path: it is
-      // user-initiated so it needs no clipboard permission, the browser fires its own
-      // paste event, and xterm.js handles that with bracketed paste - which is what a
-      // TUI like the Claude CLI needs to take multi-line text as a single block.
-      // This used to call pasteClipboard() and return false, which suppressed the
-      // native event and left paste depending on navigator.clipboard.readText():
-      // permission-gated, absent in Firefox, and its rejection swallowed - so paste
-      // silently did nothing. Returning true is the fix.
-      if (mod && !e.shiftKey && (e.key === 'v' || e.key === 'V')) return true;
+      // Ctrl/Cmd+C - copy the selection; SIGINT when nothing is selected.
+      // MUST be intercepted: Ctrl+C is the interrupt in a terminal and xterm.js
+      // binds no copy to it, so passing it through removes copying altogether -
+      // I shipped that once. Text is term.getSelection() and only that; the old
+      // buffer rebuild mixed viewport with absolute rows and returned the wrong line.
+      if (mod && !e.shiftKey && (e.key === 'c' || e.key === 'C')) {
+        if (term.hasSelection && term.hasSelection()) {
+          writeClipboard(term.getSelection());
+          return false;
+        }
+        return true;                    // nothing selected: let SIGINT through
+      }
+      // Ctrl/Cmd+V - paste. Also intercepted: xterm.js has no Ctrl+V of its own.
+      if (mod && !e.shiftKey && (e.key === 'v' || e.key === 'V')) {
+        pasteClipboard(term); return false;
+      }
       // Shift+Insert — no native equivalent, so read the clipboard explicitly here.
       if (e.shiftKey && e.key === 'Insert') { pasteClipboard(term); return false; }
 
