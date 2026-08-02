@@ -37,10 +37,18 @@
   var MIN_TAP_PX = 44;                 // Apple HIG · WCAG 2.5.5 Target Size (Minimum)
   var PHONE_MAX_PX = 560;              // the width below which the phone model takes over
 
-  // Is this a phone-shaped viewport? Width AND touch, because a narrow desktop window is not a phone and
-  // should not lose its hover affordances.
-  function isPhone(width, hasTouch) {
-    return width <= PHONE_MAX_PX && !!hasTouch;
+  // Is this a phone-shaped viewport?
+  //
+  // The first version tested WIDTH, and that was wrong in a way only rotating a phone reveals: a landscape
+  // iPhone is 844 px wide, sails past a 560 px width gate, and the phone model switched ITSELF OFF —
+  // handing a 390 px-TALL screen the full desktop chrome. Measured consequence: all 20 buttons back under
+  // 44 px (smallest 32), and chrome covering 51% of the screen height.
+  // A rotated phone is still a phone. What actually characterises one is that its SHORT edge is small, so
+  // that is what is tested. This still excludes a tablet (iPad landscape is 1024×768, short edge 768) and
+  // still requires touch, so a narrow desktop window keeps its hover affordances.
+  function isPhone(width, height, hasTouch) {
+    var shortEdge = Math.min(width, height);
+    return shortEdge <= PHONE_MAX_PX && !!hasTouch;
   }
   function isPortrait(width, height) { return height >= width; }
 
@@ -89,11 +97,17 @@
   if (typeof window === 'undefined') {
     var bad = 0;
     var A = function (ok, m) { if (!ok) { console.log('FAIL ' + m); bad++; } };
-    // the phone test needs BOTH conditions
-    A(isPhone(390, true), 'a 390 px touch screen is a phone');
-    A(!isPhone(390, false), 'a narrow DESKTOP window is not — it keeps hover');
-    A(!isPhone(1200, true), 'a wide touch screen (a tablet in landscape) is not treated as a phone');
-    A(isPhone(560, true) && !isPhone(561, true), 'the boundary is 560 px inclusive');
+    // ── THE GATE MUST SURVIVE ROTATION ────────────────────────────────────────────────────────
+    A(isPhone(390, 844, true), 'a phone in PORTRAIT is a phone');
+    A(isPhone(844, 390, true),
+      'and the SAME phone in LANDSCAPE is still a phone — the width-only gate got this wrong and dropped '
+      + 'the entire mobile model on rotation');
+    A(isPhone(932, 430, true), 'a Pro Max in landscape too (932×430, short edge 430)');
+    A(!isPhone(1024, 768, true), 'an iPad in landscape is NOT a phone (short edge 768)');
+    A(!isPhone(768, 1024, true), 'nor an iPad in portrait — the short edge is what decides, not orientation');
+    A(!isPhone(390, 844, false), 'a narrow DESKTOP window is not a phone — it keeps hover');
+    A(isPhone(560, 900, true) && !isPhone(561, 900, true), 'the boundary is 560 px inclusive');
+    A(isPhone(900, 560, true) && !isPhone(900, 561, true), 'and it is symmetric under rotation');
     A(isPortrait(390, 844) && !isPortrait(844, 390), 'portrait and landscape are told apart');
     A(isPortrait(500, 500), 'a square viewport counts as portrait, not landscape');
 
@@ -156,7 +170,8 @@
 
   // ── browser ──────────────────────────────────────────────────────────────────────────────────
   var on = false, sheetOpen = false, styleEl = null, tries = 0;
-  var state = { phone: false, fov: null, hfov: null, pullBack: 1, pixelRatio: null, sheet: false };
+  var state = { phone: false, landscape: false, fov: null, hfov: null, pullBack: 1,
+    pixelRatio: null, sheet: false };
 
   // The stylesheet is injected rather than added to index.html so the phone model is one file that can be
   // removed whole, and so the desktop CSS is never touched by it.
@@ -214,6 +229,29 @@
       '  transform:none;flex-wrap:wrap;justify-content:center}',
       'body.df-phone #focus button{min-height:38px;min-width:52px}',
       'body.df-phone #focus-hint{display:none!important}',
+
+      /* ── LANDSCAPE ─────────────────────────────────────────────────────────────────────────────
+         Rotating the phone does not just swap the numbers: the constraint INVERTS. Portrait is short of
+         width, landscape is short of HEIGHT — 390 px of it — and the portrait layout spends height freely
+         because it had plenty. Measured on 844×390 with the desktop chrome, 51% of the screen height was
+         chrome. So landscape gets its own proportions rather than the portrait ones rotated.
+         Width is now abundant (844 px), so the ladder stops stretching edge to edge and sits compact and
+         centred, and the sheet uses the width it has instead of scrolling a single column. */
+      'body.df-phone.df-land #ladder{left:auto;right:auto;left:50%;transform:translateX(-50%);',
+      '  bottom:calc(env(safe-area-inset-bottom,0px) + 30px);gap:5px}',
+      'body.df-phone.df-land #ladder button{flex:0 0 auto;padding:12px 16px;font-size:9.5px}',
+      /* the two text bands tighten up, because height is the scarce axis here */
+      'body.df-phone.df-land #scale{bottom:calc(env(safe-area-inset-bottom,0px) + 80px);font-size:8.5px}',
+      'body.df-phone.df-land #credit{bottom:calc(env(safe-area-inset-bottom,0px) + 3px);font-size:7px;',
+      '  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      /* the wordmark gives up its own line: in landscape the top-left corner is the scarcest real estate */
+      'body.df-phone.df-land #wordmark{font-size:8.5px;letter-spacing:.16em}',
+      /* the sheet cannot be 64vh of 390 px and still show anything, so it takes more of the screen and
+         lays its rows out across the width it now has */
+      'body.df-phone.df-land #df-sheet{max-height:86vh;padding:10px 14px calc(env(safe-area-inset-bottom,0px) + 10px)}',
+      'body.df-phone.df-land #df-sheet .df-lab{margin:8px 2px 4px}',
+      'body.df-phone.df-land #df-sheet .df-grip{margin:0 auto 7px}',
+      'body.df-phone.df-land #focus{bottom:calc(env(safe-area-inset-bottom,0px) + 82px)}',
 
       /* HOVER IS A LIE ON TOUCH: a tapped button keeps its hover state until you tap elsewhere, so the
          lift is disabled here and the press is what gives feedback instead. */
@@ -291,11 +329,19 @@
     try { r.setPixelRatio(pr); } catch (e) { /* leave it as it was */ }
   }
 
+  function applyOrientation() {
+    var land = !isPortrait(innerWidth, innerHeight);
+    document.body.classList.toggle('df-land', land);
+    state.landscape = land;
+    return land;
+  }
+
   function enable() {
     if (on) return state;
     ensureStyle();
     buildSheet();
     document.body.classList.add('df-phone');
+    applyOrientation();
     on = true; state.phone = true;
     applyCamera();
     applyRenderer();
@@ -304,7 +350,7 @@
 
   function disable() {
     if (!on) return state;
-    document.body.classList.remove('df-phone', 'df-sheet');
+    document.body.classList.remove('df-phone', 'df-sheet', 'df-land');
     // put every moved control back where it came from, in order, so the desktop chrome is intact
     moved.forEach(function (m) { if (m.from && m.el) m.from.appendChild(m.el); });
     moved = [];
@@ -317,10 +363,11 @@
   }
 
   function evaluate() {
-    var phone = isPhone(innerWidth, ('ontouchstart' in root) || navigator.maxTouchPoints > 0);
+    var phone = isPhone(innerWidth, innerHeight,
+      ('ontouchstart' in root) || navigator.maxTouchPoints > 0);
     if (phone && !on) enable();
     else if (!phone && on) disable();
-    else if (on) { applyCamera(); applyRenderer(); }
+    else if (on) { applyOrientation(); applyCamera(); applyRenderer(); }
     return state;
   }
 
