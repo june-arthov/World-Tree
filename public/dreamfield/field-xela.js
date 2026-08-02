@@ -132,6 +132,47 @@
     return '/forge/?scene=' + encodeURIComponent(sceneId || '') + '&embed=1';
   }
 
+  // ── HER BRIDGE SCREEN ─────────────────────────────────────────────────────────────────────────
+  // xela-ship.js gives two functions that were clearly built for each other and never joined up:
+  //     screensBind(name, source)   binds any THREE.Texture to a named screen mesh
+  //     eyesBind(name, camera)      parents a camera to a named eye at z = 0.06
+  // So the intended thing is a camera in her eye, rendered to a target, shown on her wall — a live external
+  // view from her own hull, visible while standing on her deck. That is what this does.
+  //
+  // NOT the forge itself. A WebGL texture cannot sample a live cross-document iframe — there is no browser
+  // API for it, and re-rasterising the DOM every frame would be exactly the main-loop spam CLAUDE.md's rule 5
+  // forbids. I offered that and it was wrong; this is the thing that can actually be done.
+  //
+  // A SECOND SCENE RENDER IS THE WHOLE COST. This page already carries 150k triangles of her interior; a
+  // naive per-frame render target would roughly double the work. So the feed is CAPPED in frequency and
+  // gated on being visible, and the cap is a stated number rather than a hope.
+  var FEED_FPS = 12;                      // her screen is a screen, not the main view
+  var FEED_SIZE = 512;                    // square, because her main screen is nearly square in UV
+
+  // Should the feed render on this frame? Time-based, so it holds 12 fps whether the page runs at 8 or 120.
+  function feedShouldRender(nowMs, lastMs, fps) {
+    if (!(fps > 0)) return false;
+    return (nowMs - lastMs) >= (1000 / fps);
+  }
+  // The feed is only worth rendering when it can be SEEN: she must be up, and you must be aboard.
+  // Rendering a screen nobody is looking at is pure cost.
+  function feedIsWorthRendering(shipVisible, aboardHer) {
+    return !!shipVisible && !!aboardHer;
+  }
+  // AND IT MUST YIELD WHEN THE DEVICE CANNOT AFFORD IT. A frequency cap alone is not enough, and measuring
+  // proved it: capped at 12 fps on a page already running at 2.67, the cap NEVER BINDS — every single frame
+  // becomes eligible and pays for a second full scene render. Measured cost: frame rate fell 2.67 → 0.50,
+  // an 81% loss, for a screen on a wall.
+  // So the feed also asks whether there is headroom. If the page's own frame time is already worse than
+  // MIN_HOST_FPS, the feed is a luxury the device cannot pay for and it renders nothing at all. On a real
+  // GPU at 60 fps there is ample headroom and it runs; on a struggling phone it silently stands down.
+  var MIN_HOST_FPS = 20;
+  function feedHasHeadroom(dtSeconds, minHostFps) {
+    var floor = minHostFps == null ? MIN_HOST_FPS : minHostFps;
+    if (!(dtSeconds > 0) || !(floor > 0)) return false;
+    return dtSeconds <= (1 / floor);
+  }
+
   // ── node self-test ────────────────────────────────────────────────────────────────────────────
   if (typeof window === 'undefined') {
     var fails = 0;
@@ -179,6 +220,33 @@
       'inside the clip it is pushed out to 1.6 near-planes — otherwise nothing renders at all');
     A(Math.abs(framingDistance(0.01, 0.002) - 0.026) < 1e-15, 'well outside the clip, 2.6 spans stands');
     A(framingDistance(0.01, 0.002) > 0.002, 'and the result is always beyond the near plane');
+    // ── HER BRIDGE SCREEN ───────────────────────────────────────────────────────────────────────
+    // the frequency cap must hold regardless of how fast the page runs
+    A(feedShouldRender(1000, 0, 12), 'a full second has passed, so the feed renders');
+    A(!feedShouldRender(1000, 950, 12), 'but 50 ms after the last one it does not — 12 fps needs 83.3 ms');
+    A(feedShouldRender(1000, 916, 12), 'and 84 ms later it does');
+    A(!feedShouldRender(1000, 1000, 12), 'zero elapsed never renders twice in a frame');
+    A(!feedShouldRender(1000, 0, 0), 'a zero fps disables the feed rather than dividing by zero');
+    // the cap must be genuinely cheaper than the main loop
+    A(1000 / FEED_FPS > 1000 / 60,
+      'the feed interval is longer than a 60 fps frame, so it cannot cost a render every frame');
+    A(FEED_FPS < 60, 'her screen updates slower than the main view, which is the entire point');
+    // and it must only run when it can be seen
+    A(feedIsWorthRendering(true, true), 'aboard a visible ship: render it');
+    A(!feedIsWorthRendering(true, false), 'she is up but you are outside — nobody can read her wall');
+    A(!feedIsWorthRendering(false, true), 'and a hidden ship renders nothing at all');
+    A(!feedIsWorthRendering(false, false), 'neither condition, no cost');
+    // THE HEADROOM GATE — the fix for a measured 81% frame-rate loss
+    A(feedHasHeadroom(1 / 60), 'at 60 fps there is plenty of headroom, so the feed runs');
+    A(feedHasHeadroom(1 / 20), 'exactly at the 20 fps floor it still runs');
+    A(!feedHasHeadroom(1 / 19), 'just below the floor it stands down');
+    A(!feedHasHeadroom(0.375),
+      'at the 2.67 fps this page actually managed under software GL, the feed refuses to add a second render');
+    A(!feedHasHeadroom(0) && !feedHasHeadroom(-1), 'a zero or negative dt never enables it');
+    A(feedHasHeadroom(0.05, 20) && !feedHasHeadroom(0.05, 21),
+      'the floor is a parameter, and the boundary behaves');
+    A(!feedHasHeadroom(1 / 60, 0), 'a zero floor disables rather than dividing by zero');
+
     // ── ABOARD ──────────────────────────────────────────────────────────────────────────────────
     A(isDeckAnchor('interior') && isDeckAnchor('podium') && isDeckAnchor('floor.001'),
       "the three names /field/ boards by are all present in this asset");
@@ -228,7 +296,9 @@
       module.exports = { isCollisionProxy: isCollisionProxy, laneOf: laneOf, fitFactor: fitFactor,
         lagrangeL5: lagrangeL5, framingDistance: framingDistance, isDeckAnchor: isDeckAnchor,
         metresToUnits: metresToUnits, eyeHeightUnits: eyeHeightUnits, walkSpeedUnits: walkSpeedUnits,
-        clampToDeck: clampToDeck, forgeEmbedUrl: forgeEmbedUrl };
+        clampToDeck: clampToDeck, forgeEmbedUrl: forgeEmbedUrl,
+        feedShouldRender: feedShouldRender, feedIsWorthRendering: feedIsWorthRendering,
+        feedHasHeadroom: feedHasHeadroom, FEED_FPS: FEED_FPS, MIN_HOST_FPS: MIN_HOST_FPS };
     }
     if (fails) process.exitCode = 1;
     return;
@@ -237,6 +307,7 @@
   // ── browser ──────────────────────────────────────────────────────────────────────────────────
   var T = null, model = null, loading = null, systemMode = false, tries = 0;
   var aboard = null, keys = {}, forgeFrame = null, savedClip = null;
+  var feed = null;      // { target, cam, screen, lastMs, frames, boundTo } — her bridge-screen feed
   var status = {
     loaded: false, error: null, bytes: 2099020, triangles: 0, nodes: 0,
     measuredUnits: 0, lengthMetres: XELA_LENGTH_M, drawnSpan: 0, fitFactor: 1,
@@ -300,12 +371,139 @@
             status.station = root.__xela ? Object.keys(root.__xela) : null;
           }
         } catch (e) { status.station = 'wiring failed: ' + e.message; }
+        try { var fd = wireScreen(); status.screenFeed = fd
+          ? { screen: fd.screenName, cameraIn: fd.boundTo, fps: FEED_FPS, size: FEED_SIZE }
+          : 'no screen mesh found'; } catch (e2) { status.screenFeed = 'failed: ' + e2.message; }
         resolve(m);
       }, undefined, function (e) {
         reject(new Error('load failed' + (e && e.message ? ': ' + e.message : '')));
       });
     }).catch(function (e) { status.error = e.message; loading = null; throw e; });
     return loading;
+  }
+
+  // ── WIRE HER BRIDGE SCREEN ──────────────────────────────────────────────────────────────────────
+  // A camera in her eye, rendered to a target, bound to her main screen — a live external view from her own
+  // hull, readable while standing on her deck.
+  //
+  // FEEDBACK IS THE TRAP. If the eye camera can see the screen it feeds, you get an infinite corridor of
+  // screens. "It looks outward so it should not be in view" is an ASSUMPTION; layers are a guarantee. So the
+  // screen lives ONLY on its own layer, the page's camera is told to include that layer, and the eye camera
+  // is restricted to layer 0 — where the screen no longer is. It cannot photograph itself.
+  var FEED_LAYER = 7;
+
+  function wireScreen() {
+    if (feed || !model || !T) return null;
+    var ren = root.__dfRenderer || root.__dfRen;
+    if (!ren) return null;
+
+    var screen = null;
+    model.traverse(function (o) {
+      if (!screen && o.isMesh && /LARG|MAIN/i.test(o.name || '')) screen = o;
+    });
+    if (!screen) {                       // fall back to the biggest screen-lane mesh
+      var best = 0;
+      model.traverse(function (o) {
+        if (!o.isMesh || laneOf(o.name) !== 'screen' || !o.geometry) return;
+        o.geometry.computeBoundingSphere();
+        var r = o.geometry.boundingSphere ? o.geometry.boundingSphere.radius : 0;
+        if (r > best) { best = r; screen = o; }
+      });
+    }
+    if (!screen) return null;
+
+    var target = new T.WebGLRenderTarget(FEED_SIZE, FEED_SIZE,
+      { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat });
+    var cam = new T.PerspectiveCamera(62, 1, 1e-7, 1e7);
+
+    var bound = null;
+    try {
+      // eyesBind builds `new RegExp(name,'i')`, and three.js SANITISED the glTF name from
+      // "left inner eye ball" to `left_inner_eye_ball` — so a spaced name could never match and the camera
+      // silently ended up parented to the hull instead. Dots match either form.
+      if (root.__xela && root.__xela.eyes && root.__xela.eyes.bind('left.inner.eye.ball', cam)) {
+        bound = 'left_inner_eye_ball';
+      }
+    } catch (e) { /* fall through */ }
+    if (!bound) { model.add(cam); bound = 'her hull (no eye node accepted the camera)'; }
+    // ── POINT IT OUT OF HER HULL, and do it PARENT-RELATIVE ─────────────────────────────────────
+    // cam.lookAt() works in WORLD space, and this camera is a CHILD of the eye node — so the eye's own
+    // transform is applied on top of whatever lookAt decided, and the result is arbitrary. Measured: the
+    // camera ended up looking INWARD, dot −0.959 against the outward direction, rendering the inside of her
+    // hull from within a wall. That is what put a white wash on her screen.
+    // The honest construction: take the outward direction in world space, express it in the EYE's local
+    // frame, and rotate the camera's own −Z (which is where a three.js camera looks) onto it.
+    model.updateMatrixWorld(true);
+    var eyeNode = cam.parent || model;
+    var outWorld = new T.Vector3().subVectors(
+      eyeNode.getWorldPosition(new T.Vector3()),
+      model.getWorldPosition(new T.Vector3()));
+    if (outWorld.lengthSq() < 1e-20) outWorld.set(0, 0, 1);       // an eye exactly at her centre
+    outWorld.normalize();
+    var outLocal = outWorld.clone().applyQuaternion(
+      eyeNode.getWorldQuaternion(new T.Quaternion()).invert()).normalize();
+    cam.quaternion.setFromUnitVectors(new T.Vector3(0, 0, -1), outLocal);
+    cam.position.addScaledVector(outLocal, 0.02);                 // just clear of the hull skin
+
+    // THE LAYER GUARANTEE: the screen is on FEED_LAYER only; the page camera is told to include it; the eye
+    // camera is restricted to layer 0, where the screen is not.
+    screen.layers.set(FEED_LAYER);
+    if (root.__dfCam) root.__dfCam.layers.enable(FEED_LAYER);
+    cam.layers.set(0);
+
+    var okBind = false;
+    try {
+      if (root.__xela && root.__xela.screens) okBind = root.__xela.screens.bind('LARG|MAIN', target.texture);
+    } catch (e) { okBind = false; }
+    // her screens are MeshStandard with transmission, so a diffuse map alone can read as unlit. A screen
+    // EMITS; it does not wait to be lit. So the same texture also drives the emissive channel.
+    // HER MAIN SCREEN IS THREE MESHES, not one: the glTF node is multi-material, so three.js split it into
+    // LARG_MAIN_SCREEN, _1 and _2. Binding only the first showed the feed on a third of the panel.
+    var panel = [];
+    model.traverse(function (o) { if (o.isMesh && /LARG.*MAIN/i.test(o.name || '')) panel.push(o); });
+    if (!panel.length) panel = [screen];
+    panel.forEach(function (mz) {
+      if (!mz.material) return;
+      mz.material.map = target.texture;
+      if ('emissiveMap' in mz.material) {
+        mz.material.emissiveMap = target.texture;
+        if (mz.material.emissive) mz.material.emissive.setRGB(1, 1, 1);
+        if ('emissiveIntensity' in mz.material) mz.material.emissiveIntensity = 1.0;
+      }
+      if ('transmission' in mz.material) mz.material.transmission = 0;
+      mz.material.needsUpdate = true;
+      mz.layers.set(FEED_LAYER);          // the whole panel is hidden from the eye, not just one third
+    });
+
+    feed = { target: target, cam: cam, screen: screen, lastMs: 0, lastWall: 0, hostFps: null,
+      frames: 0, skipped: 0, boundTo: bound,
+      screenName: screen.name || '(unnamed)', panelMeshes: panel.length,
+      viaXelaShip: okBind, layer: FEED_LAYER, outwardLocal: outLocal.toArray().map(function (v) {
+        return +v.toFixed(3); }) };
+    return feed;
+  }
+
+  function renderFeed(nowMs, dt) {
+    if (!feed) return false;
+    // THE HOST'S REAL FRAME TIME, measured here rather than taken from dt. index.html clamps dt with
+    // Math.min(0.05, …) so physics stays stable — which means dt is ALWAYS <= 1/20 and can never reveal a
+    // slow frame. Passing it to the headroom gate made the gate unconditionally true, and the measurement
+    // showed it: 0 frames skipped and a 73% frame-rate loss anyway. Wall-clock deltas are the honest signal.
+    var wall = (feed.lastWall > 0) ? (nowMs - feed.lastWall) / 1000 : 1 / 60;
+    feed.lastWall = nowMs;
+    feed.hostFps = wall > 0 ? +(1 / wall).toFixed(1) : null;
+    if (!feedIsWorthRendering(model && model.visible, !!aboard)) return false;
+    if (!feedShouldRender(nowMs, feed.lastMs, FEED_FPS)) return false;
+    if (!feedHasHeadroom(wall)) { feed.skipped++; return false; }  // the device cannot afford a second render
+    var ren = root.__dfRenderer || root.__dfRen, scene = root.__dfScene;
+    if (!ren || !scene) return false;
+    feed.lastMs = nowMs;
+    feed.frames++;
+    var prev = ren.getRenderTarget();
+    ren.setRenderTarget(feed.target);
+    ren.render(scene, feed.cam);
+    ren.setRenderTarget(prev);
+    return true;
   }
 
   function sizeForRung(system) {
@@ -403,6 +601,52 @@
       status: function () { return JSON.parse(JSON.stringify(status)); },
       // the station lanes XelaShip found — this module does not own them, it reports them
       station: station,
+      // The headroom floor, settable. A real GPU sails past 20 fps and the feed runs; a struggling device
+      // stands it down. It is exposed because a slow host (this VPS's software GL manages 0.7 fps inside her)
+      // otherwise makes the feature impossible to LOOK at, and "the numbers say it works" is not proof.
+      setMinHostFps: function (v) {
+        MIN_HOST_FPS = Math.max(0, Math.min(240, +v || 0));
+        return MIN_HOST_FPS;
+      },
+      minHostFps: function () { return MIN_HOST_FPS; },
+      // READ WHAT HER EYE ACTUALLY CAPTURED. Looking at a screenshot could not settle it: her front glass
+      // shows real stars and her screen shows a feed OF stars, and by eye those are the same picture. So the
+      // render target is sampled directly — if the eye is seeing space we get a dark field with bright
+      // specks; a uniform frame would mean it captured nothing at all.
+      screenFeedSample: function () {
+        var ren = root.__dfRenderer || root.__dfRen;
+        if (!feed || !ren || !ren.readRenderTargetPixels) return null;
+        var n = 64;
+        var buf = new Uint8Array(n * n * 4);
+        try {
+          ren.readRenderTargetPixels(feed.target, 0, 0, n, n, buf);
+        } catch (e) { return { error: e.message }; }
+        var sum = 0, min = 255, max = 0, bright = 0, count = n * n;
+        for (var i = 0; i < buf.length; i += 4) {
+          var l = (buf[i] + buf[i + 1] + buf[i + 2]) / 3;
+          sum += l; if (l < min) min = l; if (l > max) max = l;
+          if (l > 40) bright++;
+        }
+        var mean = sum / count;
+        var varSum = 0;
+        for (var j = 0; j < buf.length; j += 4) {
+          var l2 = (buf[j] + buf[j + 1] + buf[j + 2]) / 3;
+          varSum += (l2 - mean) * (l2 - mean);
+        }
+        return { meanLuma: +mean.toFixed(2), min: min, max: max,
+          stdDev: +Math.sqrt(varSum / count).toFixed(2),
+          brightPixelPct: +(bright / count * 100).toFixed(1),
+          uniform: (max - min) < 2,
+          framesRendered: feed.frames };
+      },
+      screenFeed: function () {
+        if (!feed) return null;
+        return { screen: feed.screenName, cameraIn: feed.boundTo, boundViaXelaShip: feed.viaXelaShip,
+          fps: FEED_FPS, size: FEED_SIZE, framesRendered: feed.frames, skippedNoHeadroom: feed.skipped,
+          panelMeshes: feed.panelMeshes, layer: feed.layer, minHostFps: MIN_HOST_FPS,
+          measuredHostFps: feed.hostFps, outwardLocal: feed.outwardLocal,
+          renderingNow: feedIsWorthRendering(model && model.visible, !!aboard) };
+      },
       part: function (name) {
         if (!model) return null;
         var hit = null, want = String(name || '').toLowerCase();
@@ -499,6 +743,22 @@
         return { aboard: false };
       },
       isAboard: function () { return !!aboard; },
+      // Turn the standing view toward her main screen. Useful on its own — "look at the screen" is a thing
+      // you want aboard a ship — and it is how the bridge feed was finally SEEN rather than inferred from a
+      // dot product. Angles are computed in HER frame, which is the frame the aboard view looks in.
+      faceScreen: function () {
+        if (!aboard || !model || !feed || !feed.screen) return null;
+        model.updateMatrixWorld(true);
+        var sw = feed.screen.getWorldPosition(new T.Vector3());
+        var local = model.worldToLocal(sw.clone());
+        var d = local.clone().sub(aboard.local);
+        var h = Math.sqrt(d.x * d.x + d.z * d.z);
+        aboard.yaw = Math.atan2(d.x, d.z);
+        aboard.pitch = Math.atan2(d.y, h);
+        return { yawDeg: +(aboard.yaw * 180 / Math.PI).toFixed(1),
+          pitchDeg: +(aboard.pitch * 180 / Math.PI).toFixed(1),
+          screen: feed.screenName };
+      },
       aboardState: function () {
         if (!aboard) return null;
         var sp = status.drawnSpan || 4.6e-5;
@@ -605,6 +865,7 @@
         if (keys['arrowup']) aboard.pitch = Math.min(1.45, aboard.pitch + look);
         if (keys['arrowdown']) aboard.pitch = Math.max(-1.45, aboard.pitch - look);
       }
+      renderFeed(nowMs, dt);
       var st = station();
       if (st && st.update) { try { st.update(); } catch (e) { /* the wiring is not load-bearing */ } }
       if (aboard) return;          // the aboard readout is written by the camera driver, which runs last
