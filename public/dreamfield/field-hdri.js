@@ -96,6 +96,46 @@
     usable.sort(function (a, b) { return score(b) - score(a) || (b.at || 0) - (a.at || 0); });
     return usable.concat(rest).slice(0, max || PICKER_MAX);
   }
+  // ── ZOOM, AND WHAT IT DOES TO PIXELS ──────────────────────────────────────────────────────────
+  // Master: "zoom in and out on the HDRI so I can adjust the scale and pixel size."
+  // scene.background cannot do this: r128 renders it through a fixed equirect shader with no UV control. So
+  // the image goes on a real inverted SKYDOME whose texture wrapping IS controllable, and zoom becomes
+  // texture.repeat — magnify by showing LESS of the image across the same sphere.
+  //
+  // "Pixel size" is the honest half of the request. An HDRI has a fixed resolution; magnifying it cannot
+  // invent detail, so zooming in makes its TEXELS bigger. That is not a defect to hide — it is the thing
+  // being asked for — so the panel reports the texel size in degrees at the current zoom, and offers the
+  // filter choice that decides whether those texels are blurred together or shown as crisp squares.
+  function clampZoom(z) {
+    var n = +z;
+    if (!isFinite(n) || n <= 0) return 1;
+    return Math.max(0.25, Math.min(16, n));
+  }
+  // repeat = 1/zoom: at zoom 2 only half the image wraps the sphere, so everything is twice the size.
+  function repeatForZoom(zoom) { return 1 / clampZoom(zoom); }
+  // Keep the magnified window CENTRED on the chosen pan point rather than anchored at a corner, or zooming
+  // appears to slide the sky sideways.
+  function offsetForZoom(zoom, panU, panV) {
+    var r = repeatForZoom(zoom);
+    return { u: (panU == null ? 0.5 : panU) - r / 2, v: (panV == null ? 0.5 : panV) - r / 2 };
+  }
+  // How big one texel of the source image is on the sky, in DEGREES, at this zoom.
+  // I first wrote 360/(width·zoom), which is backwards, and the self-test caught it: at zoom 2 only HALF the
+  // image wraps the full 360°, so each texel covers MORE sky, not less. The visible texel count is
+  // width/zoom, so the degrees per texel is 360·zoom/width. The wrong form happened to agree at zoom 1,
+  // which is exactly how a sign error survives a casual check.
+  function texelDegrees(sourceWidth, zoom) {
+    if (!(sourceWidth > 0)) return null;
+    return 360 * clampZoom(zoom) / sourceWidth;
+  }
+  // Whether magnification has passed the point where texels read as squares. This page is ~69° horizontal
+  // across ~1000 px, so a screen pixel is ~0.069°; a texel wider than about two of those shows as a block.
+  var TEXEL_VISIBLE_DEG = 0.14;
+  function texelsVisible(sourceWidth, zoom) {
+    var d = texelDegrees(sourceWidth, zoom);
+    return d != null && d > TEXEL_VISIBLE_DEG;
+  }
+
   function prettyBytes(n) {
     if (!(n > 0)) return '';
     if (n < 1024) return n + ' B';
@@ -161,6 +201,48 @@
     A(rankEnvItems(null, 5).length === 0 && rankEnvItems([], 5).length === 0, 'no items, no rows');
     A(rankEnvItems([{ name: 'x.hdr' }], 5).length === 0, 'a row with no url is not offerable');
 
+    // ── ZOOM ────────────────────────────────────────────────────────────────────────────────────
+    A(clampZoom(1) === 1 && clampZoom(4) === 4, 'a sane zoom passes through');
+    A(clampZoom(0.01) === 0.25 && clampZoom(999) === 16, 'and is clamped at both ends');
+    A(clampZoom(0) === 1 && clampZoom(-2) === 1 && clampZoom('x') === 1,
+      'zero, negative and garbage fall back to 1 rather than dividing by zero downstream');
+    A(repeatForZoom(1) === 1, 'at zoom 1 the whole image wraps the sphere exactly once');
+    A(repeatForZoom(2) === 0.5, 'at zoom 2 only half of it does — that IS the magnification');
+    A(repeatForZoom(4) === 0.25 && repeatForZoom(0.5) === 2,
+      'and zooming out past 1 tiles the image rather than leaving a gap');
+    // the window must stay CENTRED, or zooming slides the sky sideways
+    var o1 = offsetForZoom(2, 0.5, 0.5);
+    A(Math.abs(o1.u - 0.25) < 1e-12 && Math.abs(o1.v - 0.25) < 1e-12,
+      'at zoom 2 the half-size window is centred at 0.25, not anchored at 0');
+    A(Math.abs(offsetForZoom(1, 0.5, 0.5).u) < 1e-12, 'at zoom 1 there is nothing to offset');
+    var o2 = offsetForZoom(4, 0.75, 0.25);
+    A(Math.abs(o2.u - (0.75 - 0.125)) < 1e-12 && Math.abs(o2.v - (0.25 - 0.125)) < 1e-12,
+      'and panning moves the centre of the window, not its edge');
+    A(offsetForZoom(2).u === 0.25, 'a missing pan defaults to the middle of the image');
+    // TEXEL SIZE — the honest consequence of magnifying a fixed-resolution image
+    A(Math.abs(texelDegrees(2048, 1) - 0.17578125) < 1e-9,
+      'a 2048-wide HDRI has 0.176° texels at zoom 1 (360/2048)');
+    // THE DIRECTION, which I had inverted: magnifying makes each texel cover MORE sky
+    A(texelDegrees(2048, 4) > texelDegrees(2048, 1),
+      'zooming IN makes texels BIGGER — the whole point of the request, and the thing I first got backwards');
+    A(Math.abs(texelDegrees(2048, 4) / texelDegrees(2048, 1) - 4) < 1e-12,
+      'and exactly proportionally: zoom 4 gives texels four times wider');
+    A(texelDegrees(2048, 0.5) < texelDegrees(2048, 1), 'zooming out makes them smaller again');
+    A(texelDegrees(4096, 1) < texelDegrees(2048, 1), 'a bigger source has smaller texels, as it must');
+    A(texelDegrees(0, 1) === null && texelDegrees(-5, 1) === null,
+      'an unknown source width reports nothing rather than a made-up number');
+    A(!texelsVisible(4096, 1), 'a 4K sky at zoom 1 does not show its pixels — 0.088°, about one screen pixel');
+    // AND A 2K ONE ALREADY DOES, which I did not expect and which is worth knowing: 2048 texels across 360°
+    // is only 5.7 per degree, so each is 0.176° — roughly 2.5 screen pixels — before any zoom at all. The
+    // number said so and the assumption was corrected to it, not the other way round.
+    A(texelsVisible(2048, 1),
+      'a 2K sky is ALREADY blocky at zoom 1 (0.176°, ~2.5 screen px) — resolution matters more than zoom does');
+    A(texelsVisible(2048, 4), 'and magnified four times it is unmistakable (0.70°)');
+    A(!texelsVisible(4096, 1) && texelsVisible(4096, 2),
+      'so 4K is the first resolution that survives zoom 1, and even it shows by zoom 2');
+    A(texelsVisible(64, 1), 'and the 64-wide test file shows them at any zoom');
+    A(!texelsVisible(0, 4), 'with no source width, no claim is made');
+
     A(prettyBytes(512) === '512 B' && prettyBytes(2048) === '2 KB' && prettyBytes(3145728) === '3.0 MB',
       'sizes read as sizes');
     A(prettyBytes(0) === '' && prettyBytes(-1) === '', 'and nothing is printed for nothing');
@@ -169,7 +251,9 @@
     if (typeof module !== 'undefined' && module.exports) {
       module.exports = { envKindOf: envKindOf, kindOfItem: kindOfItem, canDecode: canDecode, whyNot: whyNot,
         base64Bytes: base64Bytes, withinCap: withinCap, clampIntensity: clampIntensity,
-        rankEnvItems: rankEnvItems, prettyBytes: prettyBytes, MAX_UPLOAD: MAX_UPLOAD };
+        rankEnvItems: rankEnvItems, prettyBytes: prettyBytes, MAX_UPLOAD: MAX_UPLOAD,
+        clampZoom: clampZoom, repeatForZoom: repeatForZoom, offsetForZoom: offsetForZoom,
+        texelDegrees: texelDegrees, texelsVisible: texelsVisible };
     }
     if (bad) process.exitCode = 1;
     return;
@@ -178,8 +262,10 @@
   // ── browser ──────────────────────────────────────────────────────────────────────────────────
   var T = null, tries = 0, panel = null, loaderReady = false;
   var state = { applied: null, kind: null, lighting: true, asSky: false, intensity: 1,
-    pmremMs: null, sourceSize: null, error: null };
-  var current = { pmrem: null, raw: null };
+    zoom: 1, panU: 0.5, panV: 0.5, crisp: false,
+    pmremMs: null, sourceSize: null, sourceW: null, sourceH: null, error: null };
+  var current = { pmrem: null, raw: null, dome: null, domeTex: null };
+  var DOME_R = 900;                    // the same reference radius the star dome uses, refitted per rung
 
   function saved() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; }
@@ -187,6 +273,7 @@
   function save() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({ url: state.applied, kind: state.kind,
+        zoom: state.zoom, panU: state.panU, panV: state.panV, crisp: state.crisp,
         lighting: state.lighting, asSky: state.asSky, intensity: state.intensity }));
     } catch (e) { /* private mode: the choice simply does not persist */ }
   }
@@ -253,13 +340,89 @@
     });
   }
 
+  // ── THE SKYDOME ─────────────────────────────────────────────────────────────────────────────────
+  // scene.background renders an equirect through a FIXED shader in r128 — no UV control, so no zoom. The
+  // image therefore goes on a real inverted sphere, where texture.repeat and .offset are ordinary properties
+  // and zoom is just arithmetic. It also gets us pan and the filter choice for free.
+  // Built on the star dome's own pattern (field-stars.js): a reference radius, refitted to whatever far plane
+  // the rung uses, and re-centred on the camera every frame so it has no reachable distance.
+  function ensureDome() {
+    if (current.dome) return current.dome;
+    var geo = new T.SphereGeometry(DOME_R, 60, 40);
+    var mat = new T.MeshBasicMaterial({ side: T.BackSide, depthWrite: false, depthTest: false });
+    var mesh = new T.Mesh(geo, mat);
+    mesh.name = 'hdri-skydome';
+    mesh.renderOrder = -1000;          // behind everything, including the star dome
+    mesh.frustumCulled = false;
+    current.dome = mesh;
+    return mesh;
+  }
+
+  // A SEPARATE texture for the dome. The PMREM one drives LIGHTING and must not be re-wrapped; wrapping the
+  // lighting map would tile the light itself, which is not what zoom means.
+  function domeTexture() {
+    if (!current.raw) return null;
+    if (current.domeTex && current.domeTex.__srcUrl === state.applied) return current.domeTex;
+    if (current.domeTex) { try { current.domeTex.dispose(); } catch (e) {} }
+    var src = current.raw;
+    var tex = src.clone();
+    tex.__srcUrl = state.applied;
+    tex.mapping = T.UVMapping;         // it is a plain texture on a mesh now, not an env map
+    tex.wrapS = T.RepeatWrapping;
+    tex.wrapT = T.ClampToEdgeWrapping; // repeating vertically would mirror the sky at the poles
+    tex.needsUpdate = true;
+    current.domeTex = tex;
+    // remember the source resolution, because the texel-size readout is meaningless without it
+    if (src.image) { state.sourceW = src.image.width || null; state.sourceH = src.image.height || null; }
+    return tex;
+  }
+
+  function applyZoom() {
+    var tex = current.domeTex;
+    if (!tex) return null;
+    var r = repeatForZoom(state.zoom);
+    var o = offsetForZoom(state.zoom, state.panU, state.panV);
+    tex.repeat.set(r, r);
+    tex.offset.set(o.u, o.v);
+    // THE FILTER IS THE "PIXEL SIZE" CONTROL. Linear blends texels into a smooth gradient; Nearest shows
+    // them as the hard squares they are. Magnifying cannot add detail, so this decides how the shortfall
+    // LOOKS — blurred or blocky — and blocky is a legitimate choice, not a failure.
+    tex.magFilter = state.crisp ? T.NearestFilter : T.LinearFilter;
+    tex.minFilter = state.crisp ? T.NearestFilter : T.LinearFilter;
+    tex.generateMipmaps = !state.crisp;
+    tex.needsUpdate = true;
+    return { repeat: r, offset: o };
+  }
+
+  function fitDome() {
+    var cam = root.__dfCam, frames = root.__dfFrames;
+    if (!current.dome || !cam || !frames) return;
+    var rung = root.__dfRung || 'system';
+    var frame = frames[rung] || frames.system;
+    if (current.dome.parent !== frame) frame.add(current.dome);
+    // just inside this rung's far plane, exactly as the star dome does it
+    var want = cam.far * 0.80;
+    current.dome.scale.setScalar(want / DOME_R);
+  }
+
   function mount() {
     var scene = root.__dfScene;
     if (!scene) return;
     scene.environment = (state.lighting && current.pmrem) ? current.pmrem.texture : null;
     // THE SKY IS A REAL STAR CATALOGUE. Replacing it is opt-in, and when it is on the catalogue is stood
     // down rather than left fighting the backdrop for the same pixels.
-    scene.background = (state.asSky && current.pmrem) ? current.pmrem.texture : null;
+    // The backdrop is the DOME, not scene.background, because only the dome can be zoomed.
+    scene.background = null;
+    if (state.asSky && current.raw) {
+      var dome = ensureDome();
+      var tex = domeTexture();
+      if (tex) { dome.material.map = tex; dome.material.needsUpdate = true; }
+      dome.visible = true;
+      fitDome();
+      applyZoom();
+    } else if (current.dome) {
+      current.dome.visible = false;
+    }
     try {
       if (root.__fieldStars && root.__fieldStars.points) {
         var pts = root.__fieldStars.points();
@@ -295,7 +458,9 @@
     } catch (e) {}
     if (current.pmrem) { try { current.pmrem.dispose(); } catch (e) {} current.pmrem = null; }
     if (current.raw) { try { current.raw.dispose(); } catch (e) {} current.raw = null; }
-    state.applied = null; state.kind = null; state.error = null;
+    if (current.domeTex) { try { current.domeTex.dispose(); } catch (e) {} current.domeTex = null; }
+    if (current.dome) { current.dome.visible = false; current.dome.material.map = null; }
+    state.applied = null; state.kind = null; state.error = null; state.sourceW = null;
     save(); render();
   }
 
@@ -370,6 +535,18 @@
       + '#df-hdri .df-note{color:var(--dim);opacity:.8;line-height:1.55;padding:4px 2px}';
   }
 
+  // The readout that makes the trade visible: how big a source texel is on the sky right now, and whether
+  // that is past the point of showing as squares. Without the source width there is no honest number, so it
+  // says so instead of inventing one.
+  function zoomLabel() {
+    var z = clampZoom(state.zoom);
+    var d = texelDegrees(state.sourceW, z);
+    var base = 'zoom ' + z.toFixed(2) + '×';
+    if (!state.sourceW) return base + ' · source size unknown until one is applied';
+    return base + ' · ' + state.sourceW + '×' + (state.sourceH || '?') + ' source · texel '
+      + d.toFixed(3) + '°' + (texelsVisible(state.sourceW, z) ? ' — pixels show' : ' — smooth');
+  }
+
   function render() {
     if (!panel) return;
     var rows = library.map(function (i) {
@@ -397,9 +574,21 @@
       + '<span>image-based lighting <span class="df-tag">PBR hulls</span></span></label>'
       + '<label><input type="checkbox" id="df-hdri-sky"' + (state.asSky ? ' checked' : '') + '>'
       + '<span>replace the sky <span class="df-tag">hides 9,096 real stars</span></span></label>'
-      + '<div class="df-note">intensity ' + clampIntensity(state.intensity).toFixed(2) + '</div>'
+      + '<div class="df-note" id="df-hdri-intlab">intensity ' + clampIntensity(state.intensity).toFixed(2) + '</div>'
       + '<input type="range" id="df-hdri-int" min="0" max="4" step="0.05" value="'
       + clampIntensity(state.intensity) + '">'
+      // ── ZOOM ──────────────────────────────────────────────────────────────────────────────────
+      + '<h4 style="margin-top:12px">ZOOM &amp; PIXEL SIZE</h4>'
+      + '<div class="df-note" id="df-hdri-zlab">' + zoomLabel() + '</div>'
+      + '<input type="range" id="df-hdri-zoom" min="0.25" max="16" step="0.05" value="'
+      + clampZoom(state.zoom) + '">'
+      + '<div class="df-note">pan across ' + Math.round(state.panU * 100) + '% · up '
+      + Math.round(state.panV * 100) + '%</div>'
+      + '<input type="range" id="df-hdri-panu" min="0" max="1" step="0.005" value="' + state.panU + '">'
+      + '<input type="range" id="df-hdri-panv" min="0" max="1" step="0.005" value="' + state.panV + '">'
+      + '<label><input type="checkbox" id="df-hdri-crisp"' + (state.crisp ? ' checked' : '') + '>'
+      + '<span>crisp pixels <span class="df-tag">nearest, not blurred</span></span></label>'
+      + '<div class="df-row" id="df-hdri-zreset" style="justify-content:center">⟲ reset zoom</div>'
       + (state.applied
           ? '<div class="df-note">on: ' + String(state.applied).split('/').pop().replace(/[<>&]/g, '')
             + (state.pmremMs != null ? ' · PMREM ' + state.pmremMs + ' ms' : '') + '</div>'
@@ -420,6 +609,24 @@
       state.intensity = clampIntensity(this.value); applyIntensity();
       var n = panel.querySelector('.df-note'); if (n) n.textContent = 'intensity ' + state.intensity.toFixed(2);
       save();
+    };
+    var zs = panel.querySelector('#df-hdri-zoom');
+    if (zs) zs.oninput = function () {
+      state.zoom = clampZoom(this.value); applyZoom(); save();
+      var l = panel.querySelector('#df-hdri-zlab'); if (l) l.textContent = zoomLabel();
+    };
+    var pu = panel.querySelector('#df-hdri-panu');
+    if (pu) pu.oninput = function () { state.panU = +this.value; applyZoom(); save(); };
+    var pv = panel.querySelector('#df-hdri-panv');
+    if (pv) pv.oninput = function () { state.panV = +this.value; applyZoom(); save(); };
+    var cr = panel.querySelector('#df-hdri-crisp');
+    if (cr) cr.onchange = function () {
+      state.crisp = this.checked; applyZoom(); save();
+      var l = panel.querySelector('#df-hdri-zlab'); if (l) l.textContent = zoomLabel();
+    };
+    var zr = panel.querySelector('#df-hdri-zreset');
+    if (zr) zr.onclick = function () {
+      state.zoom = 1; state.panU = 0.5; state.panV = 0.5; applyZoom(); save(); render();
     };
     var cl = panel.querySelector('#df-hdri-clear');
     if (cl) cl.onclick = clear;
@@ -476,6 +683,33 @@
       refresh: refreshLibrary,
       setLighting: function (v) { state.lighting = v !== false; mount(); save(); return state.lighting; },
       setAsSky: function (v) { state.asSky = !!v; mount(); save(); return state.asSky; },
+      setZoom: function (v) {
+        state.zoom = clampZoom(v);
+        applyZoom(); save(); render();
+        return { zoom: state.zoom, repeat: repeatForZoom(state.zoom),
+          texelDeg: texelDegrees(state.sourceW, state.zoom),
+          pixelsShow: texelsVisible(state.sourceW, state.zoom) };
+      },
+      setPan: function (u, v) {
+        if (u != null) state.panU = Math.max(0, Math.min(1, +u));
+        if (v != null) state.panV = Math.max(0, Math.min(1, +v));
+        applyZoom(); save(); render();
+        return { panU: state.panU, panV: state.panV };
+      },
+      setCrisp: function (v) { state.crisp = !!v; applyZoom(); save(); render(); return state.crisp; },
+      // everything the zoom does, measured from the LIVE texture rather than from the state object
+      zoomReport: function () {
+        var t = current.domeTex;
+        return { zoom: clampZoom(state.zoom), crisp: state.crisp,
+          sourceW: state.sourceW, sourceH: state.sourceH,
+          texelDeg: state.sourceW ? +texelDegrees(state.sourceW, state.zoom).toFixed(4) : null,
+          pixelsShow: texelsVisible(state.sourceW, state.zoom),
+          liveRepeat: t ? [+t.repeat.x.toFixed(4), +t.repeat.y.toFixed(4)] : null,
+          liveOffset: t ? [+t.offset.x.toFixed(4), +t.offset.y.toFixed(4)] : null,
+          liveMagFilter: t ? (t.magFilter === T.NearestFilter ? 'Nearest' : 'Linear') : null,
+          domeVisible: !!(current.dome && current.dome.visible),
+          domeRadiusUnits: current.dome ? +(DOME_R * current.dome.scale.x).toFixed(1) : null };
+      },
       setIntensity: function (v) {
         state.intensity = clampIntensity(v); applyIntensity(); save(); render();
         return state.intensity;
@@ -492,6 +726,19 @@
           })(),
           libraryCount: library.length };
       }
+    };
+
+    // THE DOME RIDES THE CAMERA, so it has no reachable distance — the star dome's own reasoning. Cheap:
+    // one position copy and, on a rung change, a refit. No per-frame texture work.
+    var prevTick = root.__dfTick;
+    var lastRung = null;
+    root.__dfTick = function (dt, nowMs) {
+      if (prevTick) prevTick(dt, nowMs);
+      if (!current.dome || !current.dome.visible) return;
+      var cam = root.__dfCam;
+      if (cam) current.dome.position.copy(cam.position);
+      var r = root.__dfRung || 'system';
+      if (r !== lastRung) { lastRung = r; fitDome(); }
     };
 
     // restore the last choice, so a sky survives a reload
