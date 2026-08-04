@@ -57,10 +57,37 @@
   // without either loading a second three.js (two THREE instances, silent breakage) or re-exporting r128's own
   // symbols to it. The second was done — see vendor/three-r128-shim.module.js — so .exr now works.
   // Video is still listed by the server and still not wired here.
-  function canDecode(kind) { return kind === 'hdr' || kind === 'exr' || kind === 'image'; }
-  function whyNot(kind) {
-    if (kind === 'video') return 'video skies are not wired here';
-    return null;
+  function canDecode(kind) {
+    return kind === 'hdr' || kind === 'exr' || kind === 'image' || kind === 'video';
+  }
+  function whyNot(kind) { return canDecode(kind) ? null : 'not an environment this page can show'; }
+  // ── VIDEO IS SKY-ONLY, AND THAT IS A LIMIT WITH A REASON ──────────────────────────────────────
+  // Image-based lighting needs a PMREM, and generating one is measured at ~1.3 SECONDS. A moving sky would
+  // need that every frame, which is not a tuning problem, it is three orders of magnitude out. So a video
+  // drives the DOME and does not touch scene.environment; a still is what lights the craft.
+  // And because a video is only visible on the dome, applying one has to switch the sky ON, or the action
+  // does nothing at all and looks broken.
+  function videoIsSkyOnly(kind) { return kind === 'video'; }
+  function videoNeedsSkyOn(kind) { return kind === 'video'; }
+  // A video texture uploads a frame to the GPU on every render, so it must not play when nothing can see it:
+  // not with the sky off, and not in a hidden tab.
+  function videoShouldPlay(kind, skyOn, docVisible) {
+    return kind === 'video' && !!skyOn && docVisible !== false;
+  }
+  // A .webm OR .mp4 MAY CARRY NO VIDEO TRACK. The server's env-library lists anything with a video extension,
+  // and this box has audio recordings saved as .webm — "mix-2026-07-22.webm" is opus audio and nothing else.
+  // Handed to a sky, it produces a silently BLANK dome. videoWidth is 0 once metadata has arrived when there
+  // is no picture, so that is the test, and it is a refusal with a reason rather than an empty sky.
+  function videoHasPicture(videoWidth, videoHeight) {
+    return videoWidth > 0 && videoHeight > 0;
+  }
+  // An equirectangular sky expects 2:1. Anything else is stretched onto the sphere — which is the source's
+  // shape, not a defect, so it is REPORTED rather than corrected or refused.
+  function equirectAspectNote(w, h) {
+    if (!videoHasPicture(w, h)) return null;
+    var a = w / h;
+    if (Math.abs(a - 2) < 0.08) return null;
+    return w + '×' + h + ' is ' + a.toFixed(2) + ':1, not the 2:1 an equirect sky expects — it will stretch';
   }
   // Decoded byte length of a base64 payload, so an oversized file is refused before it is sent.
   function base64Bytes(b64) {
@@ -158,9 +185,35 @@
     A(envKindOf('/uploads/1785791383034-test-env.hdr') === 'hdr', 'a full URL works too');
     A(canDecode('hdr') && canDecode('image'), 'hdr and stills can be decoded here');
     A(canDecode('exr'), 'EXR can be decoded now that a loader is vendored with an r128 shim');
-    A(!canDecode('video'), 'video still cannot, and the picker must say so');
-    A(whyNot('video') && whyNot('hdr') === null && whyNot('exr') === null,
-      'video has a stated reason; hdr and exr have none because they work');
+    A(canDecode('video'), 'and video now too');
+    A(whyNot('hdr') === null && whyNot('exr') === null && whyNot('video') === null,
+      'nothing the server offers is refused any more');
+    A(whyNot('zip') !== null, 'but something genuinely unsupported still gets a reason');
+    // ── VIDEO: SKY ONLY, AND ONLY WHEN VISIBLE ─────────────────────────────────────────────────
+    A(videoIsSkyOnly('video'), 'a video drives the sky');
+    A(!videoIsSkyOnly('hdr') && !videoIsSkyOnly('exr') && !videoIsSkyOnly('image'),
+      'stills can also light the craft, so they are not sky-only');
+    A(videoNeedsSkyOn('video'), 'applying a video must switch the sky on');
+    A(!videoNeedsSkyOn('hdr'), 'applying an HDR must not — it may be wanted for lighting alone');
+    A(videoShouldPlay('video', true, true), 'sky on and tab visible: play');
+    A(!videoShouldPlay('video', false, true), 'sky OFF: nothing can see it, so do not decode frames');
+    A(!videoShouldPlay('video', true, false), 'tab hidden: same');
+    A(!videoShouldPlay('hdr', true, true), 'a still never needs playing');
+    A(videoShouldPlay('video', true, undefined),
+      'an unknown visibility is treated as visible rather than silently freezing the sky');
+    // THE AUDIO-ONLY TRAP, found by a real file on this box
+    A(videoHasPicture(1920, 960), 'a real video has a picture');
+    A(!videoHasPicture(0, 0),
+      'an audio-only .webm reports 0×0 — this box has one named "mix-…webm" that is opus and nothing else, '
+      + 'and as a sky it produced a silently blank dome');
+    A(!videoHasPicture(1920, 0) && !videoHasPicture(undefined, undefined),
+      'a half-known or unknown size is not a picture either');
+    A(equirectAspectNote(2048, 1024) === null, 'a 2:1 source needs no warning');
+    A(equirectAspectNote(1920, 960) === null, 'nor any other exact 2:1');
+    A(equirectAspectNote(360, 360) !== null,
+      'but a square video is 1:1 and WILL stretch on a sphere, so it says so');
+    A(/1\.00:1/.test(equirectAspectNote(360, 360)), 'and it states the actual ratio');
+    A(equirectAspectNote(0, 0) === null, 'with no picture there is no aspect to comment on');
 
     // the size guard, which must agree with real base64
     var payload = Buffer.from('hello world, this is a test payload').toString('base64');
@@ -263,6 +316,9 @@
       module.exports = { envKindOf: envKindOf, kindOfItem: kindOfItem, canDecode: canDecode, whyNot: whyNot,
         base64Bytes: base64Bytes, withinCap: withinCap, clampIntensity: clampIntensity,
         rankEnvItems: rankEnvItems, prettyBytes: prettyBytes, MAX_UPLOAD: MAX_UPLOAD,
+        videoIsSkyOnly: videoIsSkyOnly, videoNeedsSkyOn: videoNeedsSkyOn,
+        videoShouldPlay: videoShouldPlay, videoHasPicture: videoHasPicture,
+        equirectAspectNote: equirectAspectNote,
         clampZoom: clampZoom, repeatForZoom: repeatForZoom, offsetForZoom: offsetForZoom,
         texelDegrees: texelDegrees, texelsVisible: texelsVisible };
     }
@@ -275,7 +331,7 @@
   var state = { applied: null, kind: null, lighting: true, asSky: false, intensity: 1,
     zoom: 1, panU: 0.5, panV: 0.5, crisp: false,
     pmremMs: null, sourceSize: null, sourceW: null, sourceH: null, error: null };
-  var current = { pmrem: null, raw: null, dome: null, domeTex: null };
+  var current = { pmrem: null, raw: null, dome: null, domeTex: null, video: null };
   var DOME_R = 900;                    // the same reference radius the star dome uses, refitted per rung
 
   function saved() {
@@ -345,6 +401,44 @@
           tex.mapping = T.EquirectangularReflectionMapping;
           return tex;
         })
+      : (kind === 'video')
+      ? new Promise(function (res, rej) {
+          // FOLLOWING farmforge/lib/env-layers.js:93, which already had the recipe that satisfies browser
+          // autoplay policy: MUTED and playsInline are what make an unprompted play() legal, loop is what
+          // makes it a sky rather than a clip, and crossOrigin keeps the texture readable.
+          var v = document.createElement('video');
+          v.src = url; v.loop = true; v.muted = true; v.crossOrigin = 'anonymous';
+          v.playsInline = true; v.setAttribute('playsinline', '');
+          v.preload = 'auto';
+          var settled = false;
+          var done = function () {
+            if (settled) return;
+            if (!videoHasPicture(v.videoWidth, v.videoHeight)) {
+              settled = true;
+              try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
+              rej(new Error('that file has no video track — it is audio only, and would be a blank sky'));
+              return;
+            }
+            settled = true;
+            if (current.video && current.video !== v) {
+              try { current.video.pause(); current.video.src = ''; } catch (e) {}
+            }
+            current.video = v;
+            var vt = new T.VideoTexture(v);
+            vt.minFilter = T.LinearFilter; vt.magFilter = T.LinearFilter;
+            vt.generateMipmaps = false;              // a video frame changes every tick; mipmaps are waste
+            res(vt);
+          };
+          v.addEventListener('loadeddata', done);
+          v.addEventListener('error', function () {
+            if (!settled) { settled = true; rej(new Error('the video could not be decoded')); }
+          });
+          v.play().catch(function () { /* policy may defer it; the tick retries once the sky is on */ });
+          setTimeout(function () {
+            if (!settled && v.readyState >= 2) done();
+            else if (!settled) { settled = true; rej(new Error('the video did not become ready')); }
+          }, 12000);
+        })
       : new Promise(function (res, rej) {
           new T.TextureLoader().load(url, function (tx) {
             tx.mapping = T.EquirectangularReflectionMapping;
@@ -353,23 +447,35 @@
         });
 
     return loadIt.then(function (tex) {
-      var t0 = (root.performance && root.performance.now) ? root.performance.now() : 0;
-      var pm = new T.PMREMGenerator(ren);
-      pm.compileEquirectangularShader();
-      var rt = pm.fromEquirectangular(tex);
-      pm.dispose();
-      var t1 = (root.performance && root.performance.now) ? root.performance.now() : 0;
+      // NO PMREM FOR A VIDEO. It costs ~1.3 s to build; a moving sky would need one per frame. So a video
+      // becomes the dome only, and whatever was lighting the scene is released rather than left stale.
+      var skyOnly = videoIsSkyOnly(kind);
+      var rt = null, t0 = 0, t1 = 0;
+      if (!skyOnly) {
+        t0 = (root.performance && root.performance.now) ? root.performance.now() : 0;
+        var pm = new T.PMREMGenerator(ren);
+        pm.compileEquirectangularShader();
+        rt = pm.fromEquirectangular(tex);
+        pm.dispose();
+        t1 = (root.performance && root.performance.now) ? root.performance.now() : 0;
+      }
       // release whatever was mounted before, or every choice leaks a render target
       if (current.pmrem) { try { current.pmrem.dispose(); } catch (e) {} }
       if (current.raw) { try { current.raw.dispose(); } catch (e) {} }
       current.pmrem = rt; current.raw = tex;
+      // applying a video with the sky off would do nothing visible at all, so it turns the sky on
+      if (videoNeedsSkyOn(kind)) state.asSky = true;
       state.applied = url; state.kind = kind;
-      state.pmremMs = +(t1 - t0).toFixed(1);
+      state.pmremMs = skyOnly ? null : +(t1 - t0).toFixed(1);
       // THE SOURCE RESOLUTION IS RECORDED HERE, at load. It used to be captured inside domeTexture(), which
       // only runs when the sky is switched on — so with an image applied for LIGHTING only, the zoom panel
       // said "source size unknown" while a 4096×2048 file sat right there. The texel readout is the honest
       // part of the zoom feature and it should never be blank when the answer is known.
-      if (tex.image) { state.sourceW = tex.image.width || null; state.sourceH = tex.image.height || null; }
+      // a VideoTexture's "image" is the <video>, whose intrinsic size is videoWidth/videoHeight
+      if (tex.image) {
+        state.sourceW = tex.image.videoWidth || tex.image.width || null;
+        state.sourceH = tex.image.videoHeight || tex.image.height || null;
+      }
       mount();
       save(); render();
       return true;
@@ -405,7 +511,10 @@
     if (current.domeTex && current.domeTex.__srcUrl === state.applied) return current.domeTex;
     if (current.domeTex) { try { current.domeTex.dispose(); } catch (e) {} }
     var src = current.raw;
-    var tex = src.clone();
+    // A VIDEOTEXTURE MUST NOT BE CLONED. The clone keeps the same <video> but three.js only auto-updates the
+    // texture it created, so a cloned video texture shows frame one forever. The original is used directly,
+    // which is safe here because a video is sky-only and nothing else is sampling it.
+    var tex = (state.kind === 'video') ? src : src.clone();
     tex.__srcUrl = state.applied;
     tex.mapping = T.UVMapping;         // it is a plain texture on a mesh now, not an env map
     tex.wrapS = T.RepeatWrapping;
@@ -470,6 +579,21 @@
       }
     } catch (e) { /* the dome is not load-bearing here */ }
     applyIntensity();
+    syncVideo();
+  }
+
+  // A VIDEO TEXTURE COSTS A GPU UPLOAD EVERY RENDER, so it plays only when something can see it. Not with the
+  // sky off, and not in a hidden tab — a background tab decoding a 4K sky for nobody is exactly the kind of
+  // waste CLAUDE.md's rule 5 is about.
+  function syncVideo() {
+    var v = current.video;
+    if (!v) return null;
+    var want = videoShouldPlay(state.kind, state.asSky, !document.hidden);
+    try {
+      if (want && v.paused) v.play().catch(function () {});
+      else if (!want && !v.paused) v.pause();
+    } catch (e) { /* a detached element is not worth throwing over */ }
+    return want;
   }
 
   // envMapIntensity is per-material in r128 — there is no scene-wide exposure for the environment — so the
@@ -499,6 +623,11 @@
     if (current.pmrem) { try { current.pmrem.dispose(); } catch (e) {} current.pmrem = null; }
     if (current.raw) { try { current.raw.dispose(); } catch (e) {} current.raw = null; }
     if (current.domeTex) { try { current.domeTex.dispose(); } catch (e) {} current.domeTex = null; }
+    // a paused video still holds its decoder; clearing the source is what actually releases it
+    if (current.video) {
+      try { current.video.pause(); current.video.removeAttribute('src'); current.video.load(); } catch (e) {}
+      current.video = null;
+    }
     if (current.dome) { current.dome.visible = false; current.dome.material.map = null; }
     state.applied = null; state.kind = null; state.error = null; state.sourceW = null;
     save(); render();
@@ -604,14 +733,21 @@
       '<h4>ENVIRONMENT · HDRI</h4>'
       + '<div class="df-drop" id="df-hdri-drop">'
       + (state.uploading ? 'uploading ' + state.uploading + '…'
-          : 'drop a <b>.hdr</b> or <b>.exr</b> here, or tap to choose<br><span class="df-tag">up to '
+          : 'drop a <b>.hdr</b>, <b>.exr</b> or <b>video</b> here, or tap to choose<br><span class="df-tag">up to '
             + prettyBytes(MAX_UPLOAD) + '</span>')
       + '</div>'
-      + '<input type="file" id="df-hdri-file" accept=".hdr,.exr,.jpg,.jpeg,.png,.webp" style="display:none">'
+      + '<input type="file" id="df-hdri-file" accept=".hdr,.exr,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov" style="display:none">'
       + (state.error ? '<div class="df-err">⚠ ' + String(state.error).replace(/[<>&]/g, '') + '</div>' : '')
+      + (state.kind === 'video' && state.sourceW
+          ? (function () { var n = equirectAspectNote(state.sourceW, state.sourceH);
+              return n ? '<div class="df-note">⚠ ' + n + '</div>' : ''; })()
+          : '')
       + '<h4 style="margin-top:12px">LIGHT THE CRAFT WITH IT</h4>'
-      + '<label><input type="checkbox" id="df-hdri-ibl"' + (state.lighting ? ' checked' : '') + '>'
-      + '<span>image-based lighting <span class="df-tag">PBR hulls</span></span></label>'
+      + (state.kind === 'video'
+          ? '<div class="df-note">a video drives the SKY only — lighting needs a still, because a PMREM '
+            + 'costs ~1.3 s and a moving sky would need one per frame</div>'
+          : '<label><input type="checkbox" id="df-hdri-ibl"' + (state.lighting ? ' checked' : '') + '>'
+            + '<span>image-based lighting <span class="df-tag">PBR hulls</span></span></label>')
       + '<label><input type="checkbox" id="df-hdri-sky"' + (state.asSky ? ' checked' : '') + '>'
       + '<span>replace the sky <span class="df-tag">hides 9,096 real stars</span></span></label>'
       + '<div class="df-note" id="df-hdri-intlab">intensity ' + clampIntensity(state.intensity).toFixed(2) + '</div>'
@@ -639,9 +775,8 @@
     var f = panel.querySelector('#df-hdri-file');
     panel.querySelector('#df-hdri-drop').onclick = function () { f.click(); };
     f.onchange = function () { if (f.files && f.files[0]) upload(f.files[0]); };
-    panel.querySelector('#df-hdri-ibl').onchange = function () {
-      state.lighting = this.checked; mount(); save();
-    };
+    var ibl = panel.querySelector('#df-hdri-ibl');
+    if (ibl) ibl.onchange = function () { state.lighting = this.checked; mount(); save(); };
     panel.querySelector('#df-hdri-sky').onchange = function () {
       state.asSky = this.checked; mount(); save();
     };
@@ -738,6 +873,23 @@
       },
       setCrisp: function (v) { state.crisp = !!v; applyZoom(); save(); render(); return state.crisp; },
       // everything the zoom does, measured from the LIVE texture rather than from the state object
+      videoReport: function () {
+        var v = current.video;
+        if (!v) return null;
+        // read the intrinsic size from the LIVE element: videoWidth is only populated once metadata has
+        // arrived, so a value cached at load time can be null when the answer is known moments later
+        if (state.kind === 'video' && v.videoWidth > 0) {
+          state.sourceW = v.videoWidth; state.sourceH = v.videoHeight;
+        }
+        return { src: (v.currentSrc || v.src || '').split('/').pop(),
+          paused: v.paused, readyState: v.readyState, muted: v.muted, loop: v.loop,
+          size: [v.videoWidth || null, v.videoHeight || null],
+          currentTime: +(v.currentTime || 0).toFixed(2),
+          shouldPlay: videoShouldPlay(state.kind, state.asSky, !document.hidden),
+          hasPicture: videoHasPicture(v.videoWidth, v.videoHeight),
+          aspectNote: equirectAspectNote(v.videoWidth, v.videoHeight),
+          drivesLightingToo: !videoIsSkyOnly(state.kind) };
+      },
       zoomReport: function () {
         var t = current.domeTex;
         return { zoom: clampZoom(state.zoom), crisp: state.crisp,
@@ -767,6 +919,8 @@
           libraryCount: library.length };
       }
     };
+
+    document.addEventListener('visibilitychange', syncVideo);
 
     // THE DOME RIDES THE CAMERA, so it has no reachable distance — the star dome's own reasoning. Cheap:
     // one position copy and, on a rung change, a refit. No per-frame texture work.
