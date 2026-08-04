@@ -319,6 +319,13 @@ gaps (no CID, no provenance chain, no listing) shown as gaps rather than hidden.
 
 ## §NEXT — the plan to discuss
 
+> **See also [[FOUNDATIONS-BUILD-PHASES]]** — written after this document, it inventories the ten primitives
+> this project has already PROVED (nested frames with declared units · independent-source verification · 475
+> self-test assertions · stated exaggeration · shown gaps · instrument scepticism · declared ownership ·
+> composition by embedding · append-only history · content addressing before delivery) and re-orders the
+> phases below around which foundations already stand. The ordering here and there agree; that document says
+> why.
+
 Ordered by *what unblocks the most while touching no forbidden ground*:
 
 1. **Name the separation.** A `registry` v0 over the 50 forge scenes + 61 sealed GLBs, JSON-file-backed,
