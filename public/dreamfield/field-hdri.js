@@ -52,11 +52,13 @@
     if (/\.(mp4|webm|mov)$/.test(n)) return 'video';
     return null;
   }
-  // What THIS page can actually decode. .exr and video are listed by the server but cannot be turned into
-  // an environment here, and saying so up front is better than a dead row.
-  function canDecode(kind) { return kind === 'hdr' || kind === 'image'; }
+  // What THIS page can decode. EXR joined the list once a loader was vendored: the only copy on the box is an
+  // ES module importing the bare specifier 'three', which cannot be satisfied by the page's r128 GLOBAL build
+  // without either loading a second three.js (two THREE instances, silent breakage) or re-exporting r128's own
+  // symbols to it. The second was done — see vendor/three-r128-shim.module.js — so .exr now works.
+  // Video is still listed by the server and still not wired here.
+  function canDecode(kind) { return kind === 'hdr' || kind === 'exr' || kind === 'image'; }
   function whyNot(kind) {
-    if (kind === 'exr') return 'EXR needs a loader this page does not carry';
     if (kind === 'video') return 'video skies are not wired here';
     return null;
   }
@@ -155,8 +157,10 @@
       'anything else is not an environment');
     A(envKindOf('/uploads/1785791383034-test-env.hdr') === 'hdr', 'a full URL works too');
     A(canDecode('hdr') && canDecode('image'), 'hdr and stills can be decoded here');
-    A(!canDecode('exr') && !canDecode('video'), 'exr and video cannot, and the picker must say so');
-    A(whyNot('exr') && whyNot('video') && whyNot('hdr') === null, 'and each refusal has a reason');
+    A(canDecode('exr'), 'EXR can be decoded now that a loader is vendored with an r128 shim');
+    A(!canDecode('video'), 'video still cannot, and the picker must say so');
+    A(whyNot('video') && whyNot('hdr') === null && whyNot('exr') === null,
+      'video has a stated reason; hdr and exr have none because they work');
 
     // the size guard, which must agree with real base64
     var payload = Buffer.from('hello world, this is a test payload').toString('base64');
@@ -194,9 +198,16 @@
     A(ranked.length === 4, 'the .txt is dropped entirely, the other four remain');
     A(ranked[0].name === 'Nebula 2k', 'a curated HDR sorts first');
     A(ranked[1].name === 'mine.hdr', 'then an uploaded HDR, ahead of a jpg');
-    A(ranked[2].name === 'old.jpg', 'then the still');
-    A(ranked[3].name === 'broken.exr',
-      'and the one that cannot be decoded sinks to the bottom rather than being hidden or leading');
+    // EXR IS NOW A FIRST-CLASS OPTION, so it joins the usable list and sorts by recency among the
+    // non-HDR entries — which puts the newer .exr (at 9) ahead of the older .jpg (at 1). Before the loader
+    // was vendored it sank to the bottom as undecodable; that assertion was correct then and is stale now.
+    A(ranked[2].name === 'broken.exr', 'the newer EXR sorts ahead of the older still');
+    A(ranked[3].name === 'old.jpg', 'and the older still comes last');
+    A(canDecode(kindOfItem({ name: 'broken.exr', url: '/u/b.exr' })),
+      'and nothing in the picker dims it any more');
+    A(rankEnvItems([{ name: 'a.exr', url: '/u/a.exr', at: 1 },
+                    { name: 'b.hdr', url: '/u/b.hdr', at: 0 }], 5)[0].name === 'b.hdr',
+      'a true HDR still outranks an EXR regardless of age — HDR is the format this field was built on');
     A(rankEnvItems(items, 2).length === 2, 'the cap is honoured — 105 uploads is not a chooser');
     A(rankEnvItems(null, 5).length === 0 && rankEnvItems([], 5).length === 0, 'no items, no rows');
     A(rankEnvItems([{ name: 'x.hdr' }], 5).length === 0, 'a row with no url is not offerable');
@@ -278,8 +289,8 @@
     } catch (e) { /* private mode: the choice simply does not persist */ }
   }
 
-  // The vendored loader is a plain global script, fetched only when an HDR is actually chosen — no reason
-  // to spend it on every page load.
+  // The vendored RGBE loader is a plain global script, fetched only when an HDR is actually chosen — no
+  // reason to spend it on every page load.
   function ensureLoader() {
     if (loaderReady || root.THREE.RGBELoader) { loaderReady = true; return Promise.resolve(true); }
     return new Promise(function (res) {
@@ -288,6 +299,19 @@
       s.onload = function () { loaderReady = !!root.THREE.RGBELoader; res(loaderReady); };
       s.onerror = function () { res(false); };
       document.head.appendChild(s);
+    });
+  }
+
+  // ── THE EXR LOADER ────────────────────────────────────────────────────────────────────────────
+  // It is an ES MODULE, and this file is a classic script — so it is brought in with a dynamic import(),
+  // which is available to classic scripts and returns the module's exports. Fetched on first EXR only:
+  // EXRLoader is 86 KB and fflate another 89 KB, and an HDR-only session should not pay for them.
+  var exrCtor = null;
+  function ensureExrLoader() {
+    if (exrCtor) return Promise.resolve(exrCtor);
+    return import('/dreamfield/vendor/EXRLoader.module.js?v=1').then(function (m) {
+      exrCtor = m.EXRLoader;
+      return exrCtor;
     });
   }
 
@@ -310,6 +334,17 @@
           if (!ok) throw new Error('RGBELoader failed to load');
           return new Promise(function (res, rej) { new T.RGBELoader().load(url, res, undefined, rej); });
         })
+      : (kind === 'exr')
+      ? ensureExrLoader().then(function (Ctor) {
+          if (!Ctor) throw new Error('EXRLoader failed to load');
+          return new Promise(function (res, rej) { new Ctor().load(url, res, undefined, rej); });
+        }).then(function (tex) {
+          // r128 reads texture.ENCODING, not the .colorSpace the newer loader sets. EXR data is linear, so
+          // it is declared linear — without this r128 treats it as sRGB and the sky comes out washed.
+          if (T.LinearEncoding !== undefined) tex.encoding = T.LinearEncoding;
+          tex.mapping = T.EquirectangularReflectionMapping;
+          return tex;
+        })
       : new Promise(function (res, rej) {
           new T.TextureLoader().load(url, function (tx) {
             tx.mapping = T.EquirectangularReflectionMapping;
@@ -330,6 +365,11 @@
       current.pmrem = rt; current.raw = tex;
       state.applied = url; state.kind = kind;
       state.pmremMs = +(t1 - t0).toFixed(1);
+      // THE SOURCE RESOLUTION IS RECORDED HERE, at load. It used to be captured inside domeTexture(), which
+      // only runs when the sky is switched on — so with an image applied for LIGHTING only, the zoom panel
+      // said "source size unknown" while a 4096×2048 file sat right there. The texel readout is the honest
+      // part of the zoom feature and it should never be blank when the answer is known.
+      if (tex.image) { state.sourceW = tex.image.width || null; state.sourceH = tex.image.height || null; }
       mount();
       save(); render();
       return true;
@@ -564,7 +604,7 @@
       '<h4>ENVIRONMENT · HDRI</h4>'
       + '<div class="df-drop" id="df-hdri-drop">'
       + (state.uploading ? 'uploading ' + state.uploading + '…'
-          : 'drop a <b>.hdr</b> here, or tap to choose<br><span class="df-tag">up to '
+          : 'drop a <b>.hdr</b> or <b>.exr</b> here, or tap to choose<br><span class="df-tag">up to '
             + prettyBytes(MAX_UPLOAD) + '</span>')
       + '</div>'
       + '<input type="file" id="df-hdri-file" accept=".hdr,.exr,.jpg,.jpeg,.png,.webp" style="display:none">'
