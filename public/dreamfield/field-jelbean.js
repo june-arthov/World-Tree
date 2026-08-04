@@ -801,6 +801,7 @@
     loopVel = new T.Vector3(); loopPrev = new T.Vector3();
     // the controls only listen while piloting, so they never steal keys from the page's own WASD
     root.addEventListener('keydown', function (e) {
+      if (root.__dfTextFieldFocused && root.__dfTextFieldFocused()) return;   // typing is not flying
       if (!piloting) return;
       keys[e.key.toLowerCase()] = true;
       if (['w','a','s','d','q','e','r','f',' ','shift'].indexOf(e.key.toLowerCase()) >= 0) e.preventDefault();

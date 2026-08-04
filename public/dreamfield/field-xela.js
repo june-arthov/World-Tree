@@ -882,6 +882,7 @@
     // KEYS. Only listened to while aboard, so the page's own WASD free-fly is never stolen. E toggles,
     // which is /field/index.html:650's own binding — the same key does the same thing in both places.
     root.addEventListener('keydown', function (e) {
+      if (root.__dfTextFieldFocused && root.__dfTextFieldFocused()) return;   // typing is not flying
       var k = (e.key || '').toLowerCase();
       if (k === 'e' && !e.repeat && model && model.visible) {
         if (aboard) root.__fieldXela.disembark(); else root.__fieldXela.board();

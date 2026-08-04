@@ -494,6 +494,7 @@
         if (open && root.__fieldMobile && root.__fieldMobile.isPhone()) {
           try { root.__fieldMobile.toggleSheet(false); } catch (e) {}
           try { if (root.__fieldHdri) root.__fieldHdri.open(false); } catch (e) {}
+          try { if (root.__fieldComms) root.__fieldComms.open(false); } catch (e) {}
         }
         var b = document.getElementById('btn-cockpit');
         if (b) b.classList.toggle('on', open);
