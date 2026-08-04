@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>INVENTORY v0 · DREAMBALLS Asset OS</title>
+<!--
+  ══════════════════════════════════════════════════════════════════════════════════════════════
+  /inventoryv0 — the DREAMBALLS Asset OS blueprint, reconciled against what is actually on this box.
+
+  Master ingested the v0.4.0 blueprint (rnd/DREAMBALLS-ASSET-OS.md) and asked for this URL.
+
+  WHY THIS PAGE EXISTS, and what it deliberately is NOT:
+  It is not a mockup and it is not a marketplace. It reads FOUR LIVE ENDPOINTS and shows the blueprint's
+  single non-negotiable rule made visible —
+
+        Dreamball DEFINITION = what an asset is        (identity never changes)
+        Inventory INSTANCE   = who owns a copy         (state changes, transfers)
+
+  — with the parts that DO NOT EXIST YET shown as explicit gaps rather than quietly omitted. A dashboard that
+  hides what is missing is worse than no dashboard, because it makes a plan look finished.
+
+  THE BOUNDARY: the blueprint's Phase 1 is "deploy PostgreSQL + run migrations" against a Drizzle monorepo.
+  That is /root/dashboard_v3/web/ — human-owned, and CLAUDE.md forbids touching it. So this page is
+  public/** only: it reads existing services and states honestly where the database would go.
+  See rnd/DREAMBALLS-ASSET-OS.md §R for the full reconciliation and §NEXT for the ordered plan.
+  ══════════════════════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+  /* the dreamfield's own palette, measured for WCAG AAA against this background */
+  :root{ --ink:#5ee6d8; --dim:#62b3bb; --hair:#1d3a3e; --warm:#9ef7ec; --bg:#050a0e;
+         --gap:#ffb38a; --glow:rgba(94,230,216,.30); }
+  *{box-sizing:border-box}
+  /* ── NOTHING MAY EXCEED THE VIEWPORT ───────────────────────────────────────────────────────────
+     Measured on a 390 px phone: clientWidth was correctly 390 but innerWidth was 511, meaning the browser
+     had ZOOMED THE PAGE OUT to 76% to shrink-fit content wider than the viewport. The tell is that
+     scrollWidth (511) equalled innerWidth (511), so an ordinary "is there horizontal scroll?" check saw
+     nothing wrong — the page simply rendered a quarter too small on a phone, silently.
+     Rather than keep bisecting which descendant did it, the constraint is stated structurally: no container
+     may be wider than its parent, and flex/grid children may shrink below their content. */
+  html,body{margin:0;max-width:100%;overflow-x:hidden;background:var(--bg);color:var(--ink);
+    font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-font-smoothing:antialiased}
+  header,main,footer,.cols,.panel,.list,.gaps,.gapcard,.rule,.boundary{max-width:100%;min-width:0}
+  a{color:var(--warm)}
+  header{padding:22px 20px 14px;border-bottom:1px solid var(--hair)}
+  h1{margin:0;font-size:15px;letter-spacing:.28em;font-weight:400}
+  h1 small{display:block;margin-top:6px;font-size:9.5px;letter-spacing:.14em;color:var(--dim)}
+  .status{margin-top:12px;font-size:10px;color:var(--dim);line-height:1.7}
+  .status b{color:var(--warm)}
+  main{padding:18px 20px 60px;max-width:1400px;margin:0 auto}
+  h2{font-size:10px;letter-spacing:.22em;color:var(--dim);font-weight:400;margin:26px 0 10px;
+     padding-bottom:6px;border-bottom:1px solid var(--hair)}
+  .rule{background:rgba(94,230,216,.06);border:1px solid var(--hair);border-radius:10px;
+        padding:14px 16px;margin:16px 0;font-size:11.5px;line-height:1.75}
+  .rule code{color:var(--warm)}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:820px){ .cols{grid-template-columns:1fr} }
+  .panel{border:1px solid var(--hair);border-radius:10px;padding:14px}
+  .panel h3{margin:0 0 4px;font-size:11px;letter-spacing:.16em;font-weight:400}
+  .panel .sub{font-size:9.5px;color:var(--dim);margin-bottom:12px;line-height:1.6}
+  .count{font-size:26px;color:var(--warm);letter-spacing:.04em}
+  .row{display:flex;gap:9px;align-items:center;padding:9px 8px;border-radius:7px;min-height:44px;
+       font-size:10.5px;border:1px solid transparent}
+  .row:nth-child(odd){background:rgba(255,255,255,.022)}
+  .row .id{color:var(--dim);flex:0 0 auto;font-size:9.5px}
+  /* min-width:0 IS LOAD-BEARING. A flex item defaults to min-width:auto — which resolves to MIN-CONTENT —
+     and overflow:hidden does not reset it. So a long asset name ("25a21913…_2000x2000.webp") forced the row
+     wide, which forced the panel wide, which set the page's layout width to 511 px and made a 390 px phone
+     zoom the whole document out to 76%. Measured as innerWidth 511 instead of 390, with NO horizontal scroll
+     to hint at it — the page just silently rendered a quarter too small. */
+  .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .tag{flex:0 0 auto;font-size:8.5px;letter-spacing:.1em;color:var(--dim)}
+  .list{max-height:340px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .gap{color:var(--gap)}
+  /* minmax(min(220px,100%),1fr), NOT minmax(220px,1fr). With the bare 220px an auto-fit grid demands two
+     220 px columns plus a 12 px gap plus main's 40 px of padding = EXACTLY 511 px, which became the layout
+     width and made the browser zoom the whole page out to 76% on a 390 px phone — measured as innerWidth 511
+     instead of 390. The min() lets a column shrink to the container, so one column is a legal answer. */
+  .gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;margin-top:8px}
+  .gapcard{border:1px dashed rgba(255,179,138,.42);border-radius:9px;padding:12px 13px;font-size:10px;
+           line-height:1.65}
+  .gapcard b{color:var(--gap);letter-spacing:.1em;font-size:9.5px;display:block;margin-bottom:5px}
+  .plan{counter-reset:s}
+  .plan li{margin:10px 0;font-size:11px;line-height:1.7}
+  .plan li b{color:var(--warm)}
+  .boundary{border:1px solid rgba(255,179,138,.5);background:rgba(255,179,138,.05);
+            border-radius:10px;padding:14px 16px;margin:18px 0;font-size:11px;line-height:1.75}
+  .boundary b{color:var(--gap)}
+  footer{padding:20px;border-top:1px solid var(--hair);font-size:9.5px;color:var(--dim);line-height:1.8}
+  .err{color:#ff9f9f;font-size:10px}
+  button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);min-height:44px;
+    background:rgba(10,14,18,.6);border:1px solid var(--hair);border-radius:7px;padding:10px 14px;
+    cursor:pointer;transition:transform .16s,border-color .16s,color .16s}
+  button:hover{color:var(--ink);border-color:var(--ink);transform:translateY(-2px)}
+  button:active{transform:translateY(0) scale(.97)}
+  @media (prefers-reduced-motion:reduce){ button{transition:none} button:hover{transform:none} }
+</style>
+
+<header>
+  <h1>INVENTORY v0
+    <small>DREAMBALLS · UNIVERSAL ASSET OPERATING SYSTEM · BLUEPRINT v0.4.0, RECONCILED</small>
+  </h1>
+  <div class="status" id="status">reading live services…</div>
+</header>
+
+<main>
+  <div class="rule">
+    <b>The one rule the blueprint says must never be broken:</b><br>
+    <code>Dreamball Definition</code> = <b>what</b> an asset is — canonical, identity never changes.<br>
+    <code>Inventory Instance</code> = <b>who owns a copy</b> — state changes, transfers, equips.<br>
+    They are never merged. This page is laid out to make that separation impossible to miss, because on this
+    box it currently holds only <i>by accident of design</i> rather than by name.
+  </div>
+
+  <h2>DEFINITIONS — what exists to be owned</h2>
+  <div class="cols">
+    <div class="panel">
+      <h3>FORGE SCENES</h3>
+      <div class="sub">Compositions the Forge produces. The blueprint's <code>dreamball_definitions</code>,
+        before they have that name. Served by <code>/api/forge/scenes</code>.</div>
+      <div class="count" id="c-scenes">–</div>
+      <div class="list" id="l-scenes"></div>
+    </div>
+    <div class="panel">
+      <h3>DREAMBALLS</h3>
+      <div class="sub">Already carrying a lifecycle — <code>wish → formed → done</code> — which is the
+        blueprint's provenance in embryo. Served by <code>/api/dreamball/list</code>.</div>
+      <div class="count" id="c-balls">–</div>
+      <div class="list" id="l-balls"></div>
+    </div>
+    <div class="panel">
+      <h3>ENVIRONMENT ASSETS</h3>
+      <div class="sub">HDRI, EXR, stills and video — curated on-box plus uploads. Content the dreamfield can
+        already mount. Served by <code>/api/public/env-library</code>.</div>
+      <div class="count" id="c-env">–</div>
+      <div class="list" id="l-env"></div>
+    </div>
+    <div class="panel">
+      <h3>INSTANCES — who owns what</h3>
+      <div class="sub">The other side of the rule. <code>/api/inventory</code> is deliberately thin today:
+        it counts dreamers and balls and does not yet model ownership, equip state or transfer.</div>
+      <div class="count" id="c-inv">–</div>
+      <div class="list" id="l-inv"></div>
+    </div>
+  </div>
+
+  <h2>WHAT IS NOT HERE — shown, not hidden</h2>
+  <div class="sub" style="font-size:10px;color:var(--dim);margin-bottom:4px">
+    Each of these was checked against all 104 services in <code>server/services/</code>. No match found.
+    They are the blueprint's substance, and pretending otherwise would make this page a decoration.
+  </div>
+  <div class="gaps" id="gaps"></div>
+
+  <div class="boundary">
+    <b>⛔ THE BOUNDARY — the database half is not mine to build.</b><br>
+    The blueprint's Phase 1 is <i>"deploy PostgreSQL + run migrations"</i> against a TypeScript monorepo with
+    Drizzle ORM. That is <code>/root/dashboard_v3/web/</code> — SvelteKit + embedded Elysia + Postgres,
+    human-owned, served at <code>/app</code>, with <code>drizzle/</code> already in place. CLAUDE.md forbids
+    editing, migrating or restarting any of it.<br><br>
+    So this page and everything proposed below live in <code>server/**</code> and <code>public/**</code>.
+    The v0 services use the blueprint's <i>exact field names</i> and keep the definition/instance split, so
+    that when the human is ready to own the Postgres side, the migration is a copy rather than a redesign.
+  </div>
+
+  <h2>THE PLAN — ordered by what unblocks most while touching nothing forbidden</h2>
+  <ol class="plan">
+    <li><b>Name the separation.</b> A <code>registry</code> v0 over the forge scenes and sealed GLBs,
+      JSON-file-backed, using the blueprint's field names. No database. Turns an accidental separation into
+      an explicit one, today.</li>
+    <li><b>Provenance events, append-only.</b> A JSONL log of
+      <code>forged · transferred · placed · listed · derived_from</code>. The cheapest possible §8 — and the
+      one item that becomes <i>worthless if started late</i>, because history cannot be back-filled. This is
+      why it is second and not fifth.</li>
+    <li><b>CIDs without IPFS.</b> We already fingerprint and verify content
+      (<code>/api/forge/dreamball/:fp/verify</code>). Recording a real CIDv1 alongside makes the eventual pin
+      a no-op. Content addressing is free; pinning is the part that costs money.</li>
+    <li><b>The constellation view.</b> §13's most distinctive idea — 3D orbs arranged by relationship — and
+      pure <code>public/**</code> work, because the composition graph is already served.</li>
+    <li><b>Then, with the human: Postgres in <code>web/</code>.</b> Everything above stops scaling there, and
+      nothing above needs it first.</li>
+  </ol>
+  <div class="rule" style="border-color:rgba(255,179,138,.4)">
+    <b>Deliberately NOT next:</b> marketplace money — §11 levels 2–4 are regulated financial activity and need
+    legal sign-off, not code. Blockchain — the blueprint itself says optional, <code>NoopAdapter</code> by
+    default. Value scoring — §10 needs a history that does not exist yet, which is exactly why the event log
+    is item 2.
+  </div>
+
+  <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap">
+    <button onclick="load()">⟲ RE-READ SERVICES</button>
+    <button onclick="location.href='/dreamfield/'">↗ THE DREAMFIELD</button>
+    <button onclick="location.href='/forge/'">⚒ THE FORGE</button>
+    <button onclick="location.href='/inventory/'">↗ INVENTORY (existing)</button>
+  </div>
+</main>
+
+<footer>
+  Canonical spec: <code>rnd/DREAMBALLS-ASSET-OS.md</code> — §R reconciliation · §NEXT plan.
+  Prior art: <code>rnd/DREAMBALLS-MASTER.md</code> · <code>rnd/DREAMBALL-ENCAPSULATION-RND.md</code> ·
+  <code>rnd/DREAMBALL-FORGE-BRIDGE.md</code>.<br>
+  Every count on this page is read live from a service on this box. Nothing here is sample data.
+</footer>
+
+<script>
+// ── READ THE REAL SERVICES ─────────────────────────────────────────────────────────────────────
+// Four endpoints, each already running. A failure is REPORTED rather than replaced with a placeholder —
+// a dashboard that invents numbers when a service is down is worse than one that says the service is down.
+const GAPS = [
+  ['IPFS PINNING & CIDs', 'No service stores a CID. We fingerprint content already (<code>:fp</code>) and can verify it, so this is pinning plus recording — not a new identity model. §6'],
+  ['PROVENANCE EVENT LOG', 'The composition graph exists at <code>/api/forge/dreamball/:fp/composition</code>. The append-only <i>event</i> log and lineage graph do not. §8'],
+  ['MARKETPLACE', 'No listings, offers, transactions, royalties or escrow anywhere in 104 services. §5, §11'],
+  ['VALUE PERCEPTION', 'No scoring of any kind. Needs the history that the event log would create. §10'],
+  ['TRIBUTE / CREATOR ECONOMY', 'Recursive tribute with generational decay (100/50/25/10%). Nothing implements it. §9'],
+  ['POSTGIS SPATIAL TABLES', 'The dreamfield is client-side geometry with exact unit conversion — genuinely strong — but placements do not persist and proximity is not computed. §12, and see the boundary above.'],
+  ['BLOCKCHAIN ADAPTER', 'By the blueprint\'s own rule this stays <code>NoopAdapter</code>, so it is correctly last, not missing. §7']
+];
+
+function el(t){ const d=document.createElement('div'); d.className='row'; d.innerHTML=t; return d; }
+function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+
+async function grab(url){
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return { __err: r.status + ' ' + r.statusText };
+    return await r.json();
+  } catch (e) { return { __err: String(e.message || e) }; }
+}
+
+async function load(){
+  document.getElementById('status').textContent = 'reading live services…';
+  const [scenes, balls, env, inv] = await Promise.all([
+    grab('/api/forge/scenes'), grab('/api/dreamball/list'),
+    grab('/api/public/env-library'), grab('/api/inventory')
+  ]);
+
+  // FORGE SCENES — definitions
+  const sList = (scenes && (scenes.scenes || scenes.items)) || [];
+  document.getElementById('c-scenes').textContent = scenes.__err ? '—' : sList.length;
+  const ls = document.getElementById('l-scenes'); ls.innerHTML = '';
+  if (scenes.__err) ls.innerHTML = '<div class="err">/api/forge/scenes → ' + esc(scenes.__err) + '</div>';
+  else sList.slice(0, 60).forEach(s => ls.appendChild(el(
+    '<span class="id">' + esc(s.id || '?') + '</span><span class="nm">' + esc(s.name || 'scene')
+    + '</span><span class="tag gap">no CID · no provenance</span>')));
+
+  // DREAMBALLS — definitions with a lifecycle
+  const bList = (balls && balls.dreamballs) || [];
+  document.getElementById('c-balls').textContent = balls.__err ? '—' : bList.length;
+  const lb = document.getElementById('l-balls'); lb.innerHTML = '';
+  if (balls.__err) lb.innerHTML = '<div class="err">/api/dreamball/list → ' + esc(balls.__err) + '</div>';
+  else bList.forEach(b => lb.appendChild(el(
+    '<span class="id">' + esc((b.id || '').replace('dreamball-', '')) + '</span>'
+    + '<span class="nm">' + esc(b.name || '—') + '</span>'
+    + '<span class="tag">' + esc(b.status || '?') + '</span>')));
+
+  // ENVIRONMENT ASSETS
+  const eList = (env && env.items) || [];
+  document.getElementById('c-env').textContent = env.__err ? '—'
+    : eList.length + (env.curated != null ? ' (' + env.curated + '+' + env.uploads + ')' : '');
+  const le = document.getElementById('l-env'); le.innerHTML = '';
+  if (env.__err) le.innerHTML = '<div class="err">/api/public/env-library → ' + esc(env.__err) + '</div>';
+  else eList.slice(0, 60).forEach(i => le.appendChild(el(
+    '<span class="id">' + esc((i.kind || '?').toUpperCase()) + '</span>'
+    + '<span class="nm">' + esc(i.name || i.url) + '</span>'
+    + '<span class="tag">' + esc(i.source || '') + '</span>')));
+
+  // INSTANCES
+  const li = document.getElementById('l-inv'); li.innerHTML = '';
+  if (inv.__err) {
+    document.getElementById('c-inv').textContent = '—';
+    li.innerHTML = '<div class="err">/api/inventory → ' + esc(inv.__err) + '</div>';
+  } else {
+    document.getElementById('c-inv').textContent = (inv.balls != null ? inv.balls : '?');
+    li.appendChild(el('<span class="id">DREAMERS</span><span class="nm">'
+      + esc(inv.dreamers != null ? inv.dreamers : '?') + '</span><span class="tag">accounts</span>'));
+    li.appendChild(el('<span class="id">BALLS</span><span class="nm">'
+      + esc(inv.balls != null ? inv.balls : '?') + '</span><span class="tag">held</span>'));
+    li.appendChild(el('<span class="id gap">MISSING</span><span class="nm gap">'
+      + 'owner identity · equip slot · transfer history · trade lock</span>'
+      + '<span class="tag gap">§4</span>'));
+  }
+
+  // the gaps
+  const g = document.getElementById('gaps');
+  g.innerHTML = GAPS.map(([t, d]) => '<div class="gapcard"><b>' + t + '</b>' + d + '</div>').join('');
+
+  const errs = [scenes, balls, env, inv].filter(x => x.__err).length;
+  document.getElementById('status').innerHTML =
+    'Read <b>' + (4 - errs) + '/4</b> live services · <b>' + sList.length + '</b> forge scenes · <b>'
+    + bList.length + '</b> dreamballs · <b>' + eList.length + '</b> environment assets · <b>'
+    + GAPS.length + '</b> named gaps'
+    + (errs ? ' · <span class="err">' + errs + ' service(s) unreachable — reported, not faked</span>' : '')
+    + '<br>Definitions and instances are shown apart on purpose. The database half is the human\'s to own — '
+    + 'see the boundary below.';
+}
+load();
+</script>
