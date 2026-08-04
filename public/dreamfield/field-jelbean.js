@@ -158,6 +158,25 @@
   // through her. A single frame happened to show them apart, which is exactly why this is computed.
   // The station distance is therefore DERIVED from the geometry: whatever is asked for, it is widened until
   // the whole circuit clears both hulls plus a margin, and the widening is reported rather than hidden.
+  // ── A BODY IN ANOTHER FRAME IS NOT NEARBY ─────────────────────────────────────────────────────
+  // The ladder gives each rung its own unit and SCALES the frames against each other. On the system rung
+  // frames.local is scaled by 6.68e-6, so a local-frame body's world position is not comparable to a
+  // system-frame ship's as a distance. Measured consequence: targets() reported Earth at altitude
+  // MINUS 5,362 km while the jelbean sat happily at L4 — and a negative altitude is what the touchdown
+  // test looks for, so it could register a landing in interplanetary space.
+  // This is the same class as the "-6,378 km" bug fixed earlier, resurfacing ACROSS rungs instead of within
+  // one. The fix is to compare frames before comparing positions.
+  function frameRootOf(obj, scene) {
+    if (!obj) return null;
+    var n = obj;
+    while (n && n.parent && n.parent !== scene) n = n.parent;
+    return n || null;
+  }
+  function inSameFrame(a, b, scene) {
+    var ra = frameRootOf(a, scene), rb = frameRootOf(b, scene);
+    return !!ra && !!rb && ra === rb;
+  }
+
   function formationClearance(standoff, loopRadius, ownSpan, otherSpan) {
     return standoff - loopRadius - (ownSpan * 0.5 + otherSpan * 0.5);
   }
@@ -276,6 +295,21 @@
     A(!isInCluster(29753244) && !isInCluster(384400000),
       'the orbit ring a third of the way to the Moon is not, and neither is the Moon');
     A(Math.abs(fitFactor(4.0, 0.4) - 0.1) < 1e-12, 'a 4 m model fitted to 0.4 units scales by 0.1');
+    // ── FRAME IDENTITY, before any distance is trusted ──────────────────────────────────────────
+    var scene = { n: 'scene' };
+    var fA = { n: 'frame-system', parent: scene }, fB = { n: 'frame-local', parent: scene };
+    var shipInA = { n: 'ship', parent: fA }, deepInA = { n: 'deep', parent: { n: 'mid', parent: fA } };
+    var bodyInB = { n: 'earth', parent: fB };
+    A(frameRootOf(shipInA, scene) === fA, 'a direct child resolves to its frame');
+    A(frameRootOf(deepInA, scene) === fA, 'and so does something nested several levels down');
+    A(frameRootOf(null, scene) === null, 'nothing has no frame');
+    A(inSameFrame(shipInA, deepInA, scene), 'two objects under the same frame ARE comparable');
+    A(!inSameFrame(shipInA, bodyInB, scene),
+      'a system-frame ship and a local-frame Earth are NOT — this is the check that stops an altitude of '
+      + 'minus 5,362 km being read as a landing');
+    A(!inSameFrame(shipInA, null, scene) && !inSameFrame(null, null, scene),
+      'a missing object is never in the same frame as anything');
+
     // ── THE FORMATION MUST NOT INTERSECT ────────────────────────────────────────────────────────
     // XELA's drawn span is the unit here; the jelbean's is 24/46 of it, and its circuit is 4.2 of its own.
     var XS = 1, JS = 24 / 46, LOOP = JS * 4.2;
@@ -723,6 +757,8 @@
       for (var i = 0; i < list.length; i++) {
         var b = list[i];
         if (!b.node || !b.node.parent) continue;
+        // SAME FRAME OR NOT NEARBY. Across rungs the scales differ by up to 1e6 and a distance is meaningless.
+        if (!inSameFrame(b.node, model, root.__dfScene)) continue;
         var centre = b.node.getWorldPosition(new T.Vector3());
         var d = centre.distanceTo(model.position) - b.radiusKm / 1000;
         if (d < bestD) { bestD = d; best = { name: b.name, key: b.key, node: b.node, centre: centre,
@@ -1356,7 +1392,10 @@
       targets: function () {
         if (!root.__fieldMoons || !root.__fieldMoons.landables) return [];
         var m = model;
-        return root.__fieldMoons.landables().map(function (b) {
+        return root.__fieldMoons.landables().filter(function (b) {
+          // only bodies in the ship's OWN frame can have a meaningful altitude — see inSameFrame
+          return b.node && b.node.parent && m && inSameFrame(b.node, m, root.__dfScene);
+        }).map(function (b) {
           var d = b.node && b.node.parent && m
             ? b.node.getWorldPosition(new T.Vector3()).distanceTo(m.position) - b.radiusKm / 1000 : null;
           return { name: b.name, radiusKm: b.radiusKm, gravityMps2: +b.surfaceGravity.toFixed(3),

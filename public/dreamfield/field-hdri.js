@@ -874,6 +874,11 @@
         if (on && root.__fieldMobile && root.__fieldMobile.isPhone()) {
           try { root.__fieldMobile.toggleSheet(false); } catch (e) {}
         }
+        // and the cockpit, which is also bottom-anchored — guarded here as well as there, so neither
+        // module depends on the other having been polite
+        if (on && root.__fieldCockpit && root.__fieldCockpit.isOpen && root.__fieldCockpit.isOpen()) {
+          try { root.__fieldCockpit.open(false); } catch (e) {}
+        }
         panel.classList.toggle('on', on);
         if (on) refreshLibrary();
         var b = document.getElementById('btn-hdri');
