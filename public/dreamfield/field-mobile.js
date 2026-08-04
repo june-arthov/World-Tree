@@ -382,6 +382,11 @@
       evaluate: evaluate,
       toggleSheet: function (want) {
         sheetOpen = (want == null) ? !sheetOpen : !!want;
+        // the reverse of field-hdri's own guard: two bottom-anchored overlays on a 390 px screen cover each
+        // other, so opening this closes the HDRI panel
+        if (sheetOpen && root.__fieldHdri && root.__fieldHdri.isOpen && root.__fieldHdri.isOpen()) {
+          try { root.__fieldHdri.open(false); } catch (e) {}
+        }
         document.body.classList.toggle('df-sheet', sheetOpen);
         state.sheet = sheetOpen;
         var b = document.getElementById('df-sheet-btn');

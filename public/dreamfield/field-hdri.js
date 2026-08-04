@@ -701,7 +701,27 @@
       + '  min-height:36px}'
       + '#df-hdri input[type=range]{width:100%;accent-color:var(--ink)}'
       + '#df-hdri .df-err{color:#ff9f9f;padding:6px 2px;line-height:1.5}'
-      + '#df-hdri .df-note{color:var(--dim);opacity:.8;line-height:1.55;padding:4px 2px}';
+      + '#df-hdri .df-note{color:var(--dim);opacity:.8;line-height:1.55;padding:4px 2px}'
+
+      /* ── TOUCH TARGETS ───────────────────────────────────────────────────────────────────────────
+         The phone model forces 44 px on BUTTON elements. This panel is built from divs, labels and inputs,
+         which that rule never covered — so on a phone 51 of its 52 controls measured under 44 px: range
+         sliders at SIXTEEN, checkboxes at 13, rows at 38. My own rule, broken by my own markup, and only
+         found by measuring the panel rather than the page.
+         44 px is the Apple HIG floor and WCAG 2.5.5. A checkbox may stay visually small because its LABEL is
+         the target and wraps it — tapping anywhere in the row toggles it — but a slider genuinely needs a
+         grabbable track, so those get real height and a bigger thumb. */
+      + 'body.df-phone #df-hdri .df-row{min-height:44px}'
+      + 'body.df-phone #df-hdri label{min-height:44px;padding:10px 4px}'
+      + 'body.df-phone #df-hdri input[type=checkbox]{width:22px;height:22px;flex:0 0 auto}'
+      + 'body.df-phone #df-hdri input[type=range]{height:44px;margin:0}'
+      + 'body.df-phone #df-hdri input[type=range]::-webkit-slider-thumb{width:26px;height:26px}'
+      + 'body.df-phone #df-hdri input[type=range]::-webkit-slider-runnable-track{height:6px}'
+      + 'body.df-phone #df-hdri .df-drop{padding:20px 10px;min-height:64px}'
+      /* landscape has 828 px of width and only 390 of height, so the two pan sliders share a row rather
+         than each costing 44 px of the scarce axis */
+      + 'body.df-phone.df-land #df-hdri .df-pans{display:flex;gap:8px}'
+      + 'body.df-phone.df-land #df-hdri .df-pans input[type=range]{flex:1}';
   }
 
   // The readout that makes the trade visible: how big a source texel is on the sky right now, and whether
@@ -760,8 +780,10 @@
       + clampZoom(state.zoom) + '">'
       + '<div class="df-note">pan across ' + Math.round(state.panU * 100) + '% · up '
       + Math.round(state.panV * 100) + '%</div>'
+      + '<div class="df-pans">'
       + '<input type="range" id="df-hdri-panu" min="0" max="1" step="0.005" value="' + state.panU + '">'
       + '<input type="range" id="df-hdri-panv" min="0" max="1" step="0.005" value="' + state.panV + '">'
+      + '</div>'
       + '<label><input type="checkbox" id="df-hdri-crisp"' + (state.crisp ? ' checked' : '') + '>'
       + '<span>crisp pixels <span class="df-tag">nearest, not blurred</span></span></label>'
       + '<div class="df-row" id="df-hdri-zreset" style="justify-content:center">⟲ reset zoom</div>'
@@ -844,6 +866,14 @@
     root.__fieldHdri = {
       open: function (want) {
         var on = (want == null) ? !panel.classList.contains('on') : !!want;
+        // ── ONE BOTTOM OVERLAY AT A TIME ON A PHONE ──────────────────────────────────────────
+        // Master's own screenshot showed the fault my audit missed: the sheet and this panel were both open,
+        // both anchored to the bottom of a 390 px screen, and the panel covered the sheet's rate row with
+        // "1 wk/s" poking out at the edge. Each measured as fitting, because each fits on its own — the
+        // collision only exists between them. So on a phone, opening this closes the sheet.
+        if (on && root.__fieldMobile && root.__fieldMobile.isPhone()) {
+          try { root.__fieldMobile.toggleSheet(false); } catch (e) {}
+        }
         panel.classList.toggle('on', on);
         if (on) refreshLibrary();
         var b = document.getElementById('btn-hdri');
