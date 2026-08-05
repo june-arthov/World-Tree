@@ -87,6 +87,48 @@ practice over time, volume of shadow material actively worked (not just logged),
 alliance actions taken. Needs pinning down once Phase 0 content exists — it will likely fall out
 of whatever taxonomy is chosen rather than being designed independently.
 
+## Reconciliation with Shae's Hyper Sigil / North Star Academy brief (2026-08-05)
+
+Full brief preserved at `rnd/HYPER-SIGIL-BRIEF.md` — Shae's pre-developed pathworking framework,
+now the canonical content source for Phase 0 (`bd dashboard_v3-y0vo.1`), superseding a from-scratch
+taxonomy. It maps onto this codebase far better than it conflicts with it:
+
+| Shae's term | Maps onto (already shipped) | Status |
+|---|---|---|
+| Identikey (the Seal) | `server/services/identikey.js` — sovereign Ed25519 keypair, name-from-pubkey | Exists, lighter-weight than specced (see conflict 2 below) |
+| The Compass (public) | `passport.js` hero card (belt/title/portrait/stats) | Exists, needs the 10-metric score expansion + Sigil emblem/glyph |
+| The Mirror (private) | `passport.js`'s `hidden` field / private-only concept | Exists as a binary flag only — needs the real journal/shadow-map data model (Phase 2) |
+| The MyScape | `public/js/myscape-sanctuary.js` (gate 03, Tron-sphere + kiosks) | **Already shipped** — extend, do not rebuild |
+| The Dream Field | Room/WS multiplayer system (`server/ws/handler.js`, rooms) | **Already shipped** as the base layer — Sigil visibility/ally-matching/trading are new on top |
+| The Dream Forge | The existing scene editor ("forge", see `FORGE-RULES.md`) | **Already shipped** — reuse, don't rebuild |
+| Treasure Chest | Not the same as the in-flight "Inventory" (shared file library) WIP already sitting in this branch's working tree — that's community file sharing, this is personal earned items. Don't conflate. | Genuinely new (personal earned-items store) |
+| Aletheia (the oracle daimon) | `server/services/merlin.js` — real Claude API wiring already exists | New **persona/system-prompt**, not new infra — reuse the Anthropic SDK wiring, don't stand up PsychBERT/HuggingFace inference |
+| Archetype/shadow classification | — | Recommend: prompt Claude for this (already-wired API) rather than deploying separate ML models — much less infra for likely better quality |
+| The 9-domain Unconcealing questionnaire | — | Genuinely new — this is Phase 0's content, now supplied by Shae in full |
+| Ren/Bija/Tonal/Telos data structure | — | Genuinely new — Phase 4's mapping-engine target shape |
+| 10-metric score system (XP/MP/Comms/Focus/Will/Joy/Service/Eros/Ground/Flow) | Loosely related to existing `passport.js` stats (`wishesPlanted`/`ringsGranted`/`questsWalked`/`skillsCast`) | Needs a real decision: replace, or map old stats into a subset of the new 10 |
+
+### Two open conflicts — need master's call before Phases 1-4 can be designed
+
+**Conflict A — privacy tier.** Master's decision this session (2026-08-05, earlier in this doc):
+raw reflections visible to alliance members, derived traits public. Shae's ethics section
+(`HYPER-SIGIL-BRIEF.md` §10.3): *"Shadow profile is ZERO-KNOWLEDGE to other players. Other
+players see Compass, never Mirror"* — no alliance exception stated. These are opposite defaults.
+Needs resolving before Phase 2 (privacy data model) can be built — building either one first and
+retrofitting the other is real rework, not a small change.
+
+**Conflict B — crypto stack.** Shae specs W3C DIDs, Verifiable Credentials, Zero-Knowledge
+Proofs, Ceramic Network, and Lit Protocol (§7, §11) — none of which exist in this codebase, all of
+which are meaningful new external dependencies for a solo-beginner-coder production app.
+`identikey.js` already delivers the core sovereignty property Shae wants ("player holds the key,
+server can't impersonate them") with zero dependencies, via plain Ed25519 signing. The one real
+gap: today's signed data is *authenticated* but not *encrypted* — the server sees Mirror content
+in plaintext, which doesn't satisfy §10.1/§10.3's "server cannot decrypt without the player."
+Recommendation: skip the DID/Ceramic/Lit stack, add real client-side encryption (a symmetric key
+derived from the IdentiKey keypair, encrypt-before-send for Mirror-tier content only) as the
+minimal addition that actually satisfies the stated ethics. This is a recommendation, not a
+decision made — master should confirm before Phase 2 locks in the approach.
+
 ## Non-goals / guardrails
 
 - Do not touch `web/` (per `CLAUDE.md` boundary).
