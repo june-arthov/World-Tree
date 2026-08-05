@@ -109,7 +109,7 @@ better than it conflicts with it:
 | The Dream Field | Room/WS multiplayer system (`server/ws/handler.js`, rooms) | **Already shipped** as the base layer — Sigil visibility/ally-matching/trading are new on top |
 | The Dream Forge | The existing scene editor ("forge", see `FORGE-RULES.md`) | **Already shipped** — reuse, don't rebuild |
 | Treasure Chest | Not the same as the in-flight "Inventory" (shared file library) WIP already sitting in this branch's working tree — that's community file sharing, this is personal earned items. Don't conflate. | Genuinely new (personal earned-items store) |
-| Aletheia (the oracle daimon) | `server/services/merlin.js` — real Claude API wiring already exists | New **persona/system-prompt**, not new infra — reuse the Anthropic SDK wiring, don't stand up PsychBERT/HuggingFace inference. **⚠ naming collision**: `server/services/alethia-triage.js` + `game-workspace/council/alethia/` already have a DIFFERENT agent named **Alethia** (near-identical spelling, same "sees truth clearly" etymology) — she's the wish→doer triage judge, unrelated function. Keep the personal oracle's name spelled distinctly (`Aletheia`, Mark's spelling) and never let the two share code/docs/endpoints, or pick a wholly different name — see upgrades below. |
+| Aletheia (the oracle daimon) | **Confirmed 2026-08-05: this IS the existing Alethia** (`server/services/alethia-triage.js`, `/api/brain {persona:'alethia'}` in `server/services/brain.js:24`) — DeepSeek's transcription just varied the spelling, not a different character. Not a collision, a genuine extension of her mandate. | She already has a live LLM-calling pattern (`call('POST','/api/brain',{persona:'alethia',text,maxTokens})`) — the Mirror/shadow-work ability is a new task-specific call through the same mechanism her `judge()` triage function already uses, not new AI infra. One real design rule: her PUBLIC triage activity (routing wishes, `/api/tree/leaf` rites) must stay data-architecturally walled off from PRIVATE Mirror content — same name, same underlying brain call, but the shadow-work data never touches the wish-board code path. |
 | Archetype/shadow classification | — | Recommend: prompt Claude for this (already-wired API) rather than deploying separate ML models — much less infra for likely better quality |
 | The 9-domain Unconcealing questionnaire | — | Genuinely new — this is Phase 0's content, now supplied by Shae in full |
 | Ren/Bija/Tonal/Telos data structure | — | Genuinely new — Phase 4's mapping-engine target shape |
@@ -136,13 +136,11 @@ if that's not what was meant.
 
 Concrete, buildable improvements grounded in what this codebase actually has — not hype-additions:
 
-1. **Fix the Aletheia/Alethia naming collision before any code exists.** Two options: (a) keep
-   Mark's spelling (`Aletheia`) strictly for the personal oracle and never let it near
-   `alethia-triage.js`'s code/docs/endpoints, or (b) rename the personal oracle entirely to avoid
-   any chance of confusion (candidates already sitting in project lore as unused flavor:
-   `rnd/xibu-molt-persona.md`'s Council of 7 — "Orakle" (connection) or "Luna Moth"
-   (illumination) both fit a mirror-holder role without touching an existing character). Pick one
-   before Phase 3 names any endpoint.
+1. **~~Naming collision~~ → CONFIRMED same character (2026-08-05): it's the existing Alethia,
+   DeepSeek transcription variance, not two agents.** She gains a second mandate — personal
+   mirror-holder alongside project wish-triage judge — through the same `/api/brain` call pattern
+   she already uses. The one rule to hold firm through Phase 3/4: her public triage code path and
+   the private Mirror data must never share a data store or endpoint, even though it's one name.
 2. **Don't front-load all 9 Unconcealing domains — reuse this project's own proven onboarding
    law.** The shipped 7-gate sequence (`dreamball-onboarding-plan` memory) runs on "time-to-magic
    <3min" and "ceremony on top, 2 fields below." A 9-domain intake violates both. Fix: a fast
