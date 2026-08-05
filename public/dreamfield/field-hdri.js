@@ -879,6 +879,12 @@
         if (on && root.__fieldCockpit && root.__fieldCockpit.isOpen && root.__fieldCockpit.isOpen()) {
           try { root.__fieldCockpit.open(false); } catch (e) {}
         }
+        // AND COMMS. The guard was one-directional: comms closed this panel but this panel never closed
+        // comms, so opening HDRI last left BOTH open and overlapping. Measured as two panels carrying the
+        // 'on' class at once. Every pair now guards in both directions.
+        if (on && root.__fieldComms && root.__fieldComms.isOpen && root.__fieldComms.isOpen()) {
+          try { root.__fieldComms.open(false); } catch (e) {}
+        }
         panel.classList.toggle('on', on);
         if (on) refreshLibrary();
         var b = document.getElementById('btn-hdri');

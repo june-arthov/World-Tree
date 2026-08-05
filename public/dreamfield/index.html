@@ -1,6 +1,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>THE DREAMFIELD · Milky Way</title>
+<!-- an inline favicon: the page was taking a 404 on /favicon.ico on every single load. Harmless, but noise in
+     every console and one wasted request per visitor. A data URI costs no request at all. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23050a0e'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%235ee6d8'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='4.5' fill='none' stroke='%2362b3bb' stroke-width='1.4'/%3E%3C/svg%3E">
 <!--
   ══════════════════════════════════════════════════════════════════════════════════════════════
   THE DREAMFIELD, REBUILT — 2026-07-30, on master's instruction:
@@ -840,9 +843,9 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
      cross-checked against their own distance modulus -->
 <script src="/dreamfield/field-nearstars.js?v=1"></script>
 <!-- ⌖ YOU: the camera swings to the visitor's own location (server-side, /24 prefix only) -->
-<script src="/dreamfield/field-comms.js?v=5"></script>
+<script src="/dreamfield/field-comms.js?v=8"></script>
 <script src="/dreamfield/field-cockpit.js?v=3"></script>
-<script src="/dreamfield/field-hdri.js?v=10"></script>
+<script src="/dreamfield/field-hdri.js?v=11"></script>
 <script src="/dreamfield/field-mobile.js?v=3"></script>
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
