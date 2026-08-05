@@ -121,12 +121,41 @@ to "fixing" working code:
 | tap-target audit passed | it only measured `button`, and the panel is divs and inputs |
 | "no horizontal scroll" passed | the browser had zoomed out; `scrollWidth == innerWidth` after zoom |
 | chrome-rect audit found nothing | `offsetParent` is `null` for `position:fixed` |
+| `fits: true` on the comms panel | the panel's rect fitted; the chat **input** sat at y 352–396 in a 390 px viewport |
 
 **The primitive:** *when a measurement disagrees with the product, suspect the measurement first — and when
 a check passes, ask what it is structurally blind to.*
 
-**What it becomes:** possibly the most valuable line in this document. Every phase gate must state what it
-does **not** cover. `check-field-buttons` passed while 51 controls were untappable, because it checks buttons.
+### P6.1 · A GREEN GATE IS NOT A WORKING FEATURE — the container/use distinction
+
+Three times in one session a gate reported green while the feature was unusable, and all three failed the
+**same way**: the check measured the *container* and never the *use*.
+
+| the gate said | what was actually true | what the gate never asked |
+|---|---|---|
+| `check-field-buttons` → BUTTONS-OK | 51 of 52 controls were untappable (sliders at 16 px) | "are the things a **finger** must hit big enough?" — it only knew `button` elements |
+| "no horizontal scroll" → clean | the browser had zoomed the page out to **76%** on a phone | "is the layout viewport the one I asked for?" — `scrollWidth == innerWidth` *after* a zoom |
+| `fits: true`, `under44: 0` | the chat **input and SEND were off the bottom of the screen** | "is the primary action reachable?" — a scrolling container places its last child past the bottom quite legally |
+
+In every case the assertion was **truthful** and the conclusion was **wrong**. That is worse than a failing
+test, because a red gate stops you and a green one sends you on.
+
+**The rule:** *a gate must assert the USE, not the container that holds it.* Concretely, for any surface:
+
+1. Name the **primary action** (the input, the buy button, the confirm). Assert it is on screen and reachable
+   **without scrolling** — not merely that its parent's rectangle fits.
+2. Assert against the **layout viewport** (`documentElement.clientWidth`), never only `innerWidth` — the two
+   differ exactly when the browser has silently rescaled the page.
+3. Enumerate targets by what a **finger hits** (`button, input, select, label, [role=button], .row`), not by
+   one tag name the check happened to be written around.
+4. State, in the gate itself, **what it does not cover.** A check that cannot name its blind spot has not
+   been thought about.
+5. When a screenshot and a green gate disagree, **the screenshot wins** — and the gate gains an assertion.
+   Every row in both tables above was found by a photograph, most of them master's own.
+
+**What it becomes:** the acceptance test for phase gates themselves. Before a phase's gate is trusted, it
+answers: *what would still be broken if I passed?* `inputOnScreen` and `sendOnScreen` exist in the dreamfield
+audit now for exactly that reason — they are the questions the earlier version could not ask.
 
 ---
 
@@ -217,7 +246,7 @@ Before a phase is called done, it answers all six:
 2. Is every claim checked against something that did not produce it? *(P2)*
 3. Is every exaggeration, magnification and approximation displayed? *(P4)*
 4. Does its surface show what is still missing? *(P5)*
-5. Does its gate state what it is blind to? *(P6)*
+5. Does its gate assert the USE — the primary action, reachable — and state what it is blind to? *(P6, P6.1)*
 6. Is its history append-only? *(P9)*
 
 A phase that cannot answer these is not finished; it is merely running.
