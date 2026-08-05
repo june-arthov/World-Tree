@@ -1,9 +1,10 @@
 # Hyper Sigil — North Star Academy: Sovereign Hero Onboarding
 
-> Source: Shae, 2026-08-05. Preserved verbatim as the canonical content brief for
-> `bd dashboard_v3-y0vo` ("The Mirror"). See `rnd/MIRROR-PATHWORKING-PLAN.md` for the
-> reconciliation of this brief against what's already shipped in dashboard_v3, and the open
-> decisions it raises.
+> Source: Mark, developed in discussion with DeepSeek, 2026-08-05 (corrected attribution — not
+> Shae, who has not yet contributed material; Shae's actual pathworking process is still pending).
+> Preserved verbatim as the canonical content brief for `bd dashboard_v3-y0vo` ("The Mirror"). See
+> `rnd/MIRROR-PATHWORKING-PLAN.md` for the reconciliation of this brief against what's already
+> shipped in dashboard_v3, and the decisions/upgrades layered onto it since.
 
 "Forge your Sigil. Follow your Telos. Find your North."
 

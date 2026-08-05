@@ -43,15 +43,20 @@ This is not a green-field feature. It lands on real seams already in the codebas
 2. **Ongoing practice, not one-shot onboarding.** Users return over time; the map accumulates
    and evolves (versioned entries), and the hero card can shift as a result — not a single form
    filled once at signup.
-3. **Three-tier visibility, not the existing binary `hidden` flag:**
-   - **Private** — raw reflection entries, visible only to the author.
-   - **Alliance-visible** — raw reflections visible to a user's confirmed allies (real
-     vulnerability-sharing between trusted parties).
-   - **Public (derived only)** — everyone sees the *mapped output* (title/medallion/belt-tint),
-     never the raw entries.
-4. **Alliances are therefore a prerequisite, not a follow-on.** The privacy model is meaningless
-   without a real "who is allied with whom" primitive. Build order must put this before or
-   alongside the psychological-map privacy work.
+3. **~~Three-tier visibility~~ → SUPERSEDED 2026-08-05: two-tier, binary.** Master's final call
+   after reviewing Mark/DeepSeek's brief (`HYPER-SIGIL-BRIEF.md`): *"one side visible — potential
+   of becoming, superhero self; other is internal, private to self, a mirror map of how to
+   become."* No alliance-data-access tier. Concretely:
+   - **Public** — the derived "becoming"/superhero card (title/medallion/belt-tint, the Compass).
+     Everyone sees this, same as `passport.js`'s public fields today.
+   - **Private** — the raw reflection/shadow-work entries (the Mirror). Visible to the author
+     only, full stop — no exception for allies. This matches Mark's brief's own §10.3 ethics
+     clause exactly (Conflict A below is now resolved in favor of that clause).
+4. **Alliances are a social/matching feature on PUBLIC data, not a privacy tier.** Since raw
+   reflections are never shared even with allies, an alliance primitive (Phase 1) is still needed
+   for the "Sigils meet, trade, quest together" mechanic and Telos-based ally matching — but it
+   gates *collaboration features*, not *data access*. This simplifies Phase 1/2 relative to the
+   original three-tier plan.
 
 ## Phased build order
 
@@ -87,13 +92,15 @@ practice over time, volume of shadow material actively worked (not just logged),
 alliance actions taken. Needs pinning down once Phase 0 content exists — it will likely fall out
 of whatever taxonomy is chosen rather than being designed independently.
 
-## Reconciliation with Shae's Hyper Sigil / North Star Academy brief (2026-08-05)
+## Reconciliation with Mark/DeepSeek's Hyper Sigil / North Star Academy brief (2026-08-05)
 
-Full brief preserved at `rnd/HYPER-SIGIL-BRIEF.md` — Shae's pre-developed pathworking framework,
-now the canonical content source for Phase 0 (`bd dashboard_v3-y0vo.1`), superseding a from-scratch
-taxonomy. It maps onto this codebase far better than it conflicts with it:
+Full brief preserved at `rnd/HYPER-SIGIL-BRIEF.md` — supplied by Mark (developed with DeepSeek),
+now the canonical content source for Phase 0 (`bd dashboard_v3-y0vo.1`), superseding a
+from-scratch taxonomy. Shae's own pathworking process has not yet arrived and remains a separate,
+pending input — this brief is not attributed to Shae. Mark's brief maps onto this codebase far
+better than it conflicts with it:
 
-| Shae's term | Maps onto (already shipped) | Status |
+| Mark's term | Maps onto (already shipped) | Status |
 |---|---|---|
 | Identikey (the Seal) | `server/services/identikey.js` — sovereign Ed25519 keypair, name-from-pubkey | Exists, lighter-weight than specced (see conflict 2 below) |
 | The Compass (public) | `passport.js` hero card (belt/title/portrait/stats) | Exists, needs the 10-metric score expansion + Sigil emblem/glyph |
@@ -102,32 +109,79 @@ taxonomy. It maps onto this codebase far better than it conflicts with it:
 | The Dream Field | Room/WS multiplayer system (`server/ws/handler.js`, rooms) | **Already shipped** as the base layer — Sigil visibility/ally-matching/trading are new on top |
 | The Dream Forge | The existing scene editor ("forge", see `FORGE-RULES.md`) | **Already shipped** — reuse, don't rebuild |
 | Treasure Chest | Not the same as the in-flight "Inventory" (shared file library) WIP already sitting in this branch's working tree — that's community file sharing, this is personal earned items. Don't conflate. | Genuinely new (personal earned-items store) |
-| Aletheia (the oracle daimon) | `server/services/merlin.js` — real Claude API wiring already exists | New **persona/system-prompt**, not new infra — reuse the Anthropic SDK wiring, don't stand up PsychBERT/HuggingFace inference |
+| Aletheia (the oracle daimon) | `server/services/merlin.js` — real Claude API wiring already exists | New **persona/system-prompt**, not new infra — reuse the Anthropic SDK wiring, don't stand up PsychBERT/HuggingFace inference. **⚠ naming collision**: `server/services/alethia-triage.js` + `game-workspace/council/alethia/` already have a DIFFERENT agent named **Alethia** (near-identical spelling, same "sees truth clearly" etymology) — she's the wish→doer triage judge, unrelated function. Keep the personal oracle's name spelled distinctly (`Aletheia`, Mark's spelling) and never let the two share code/docs/endpoints, or pick a wholly different name — see upgrades below. |
 | Archetype/shadow classification | — | Recommend: prompt Claude for this (already-wired API) rather than deploying separate ML models — much less infra for likely better quality |
 | The 9-domain Unconcealing questionnaire | — | Genuinely new — this is Phase 0's content, now supplied by Shae in full |
 | Ren/Bija/Tonal/Telos data structure | — | Genuinely new — Phase 4's mapping-engine target shape |
 | 10-metric score system (XP/MP/Comms/Focus/Will/Joy/Service/Eros/Ground/Flow) | Loosely related to existing `passport.js` stats (`wishesPlanted`/`ringsGranted`/`questsWalked`/`skillsCast`) | Needs a real decision: replace, or map old stats into a subset of the new 10 |
 
-### Two open conflicts — need master's call before Phases 1-4 can be designed
+### Two conflicts — RESOLVED 2026-08-05
 
-**Conflict A — privacy tier.** Master's decision this session (2026-08-05, earlier in this doc):
-raw reflections visible to alliance members, derived traits public. Shae's ethics section
-(`HYPER-SIGIL-BRIEF.md` §10.3): *"Shadow profile is ZERO-KNOWLEDGE to other players. Other
-players see Compass, never Mirror"* — no alliance exception stated. These are opposite defaults.
-Needs resolving before Phase 2 (privacy data model) can be built — building either one first and
-retrofitting the other is real rework, not a small change.
+**Conflict A — privacy tier. RESOLVED: binary, in favor of Mark's §10.3 clause.** See Decision 3
+above — no alliance exception, ever. Simpler than the original three-tier design.
 
-**Conflict B — crypto stack.** Shae specs W3C DIDs, Verifiable Credentials, Zero-Knowledge
-Proofs, Ceramic Network, and Lit Protocol (§7, §11) — none of which exist in this codebase, all of
-which are meaningful new external dependencies for a solo-beginner-coder production app.
-`identikey.js` already delivers the core sovereignty property Shae wants ("player holds the key,
-server can't impersonate them") with zero dependencies, via plain Ed25519 signing. The one real
-gap: today's signed data is *authenticated* but not *encrypted* — the server sees Mirror content
-in plaintext, which doesn't satisfy §10.1/§10.3's "server cannot decrypt without the player."
-Recommendation: skip the DID/Ceramic/Lit stack, add real client-side encryption (a symmetric key
-derived from the IdentiKey keypair, encrypt-before-send for Mirror-tier content only) as the
-minimal addition that actually satisfies the stated ethics. This is a recommendation, not a
-decision made — master should confirm before Phase 2 locks in the approach.
+**Conflict B — crypto stack. RESOLVED: keep sovereignty as a property, not the specific Web3
+stack.** Master: *"keep sovereignty aspects."* Read as: preserve the FUNCTIONAL guarantees (player
+controls their own data, true unrecoverable deletion, cannot be deplatformed from their own
+Sigil) — not a mandate to adopt DIDs/Ceramic/Lit Protocol specifically. `identikey.js` already
+delivers "player holds the key, server can't impersonate them" with zero external dependencies via
+plain Ed25519 signing. The one real gap: today's signed data is *authenticated* but not
+*encrypted* — the server sees Mirror content in plaintext, which doesn't satisfy §10.1/§10.3's
+"server cannot decrypt without the player." **Plan: add real client-side encryption (a symmetric
+key derived from the IdentiKey keypair, encrypt-before-send for Mirror-tier content only) instead
+of the DID/Ceramic/Lit stack.** This is the interpretation being built against — flag immediately
+if that's not what was meant.
+
+## Upgrades layered onto Mark/DeepSeek's brief (2026-08-05, x10 pass)
+
+Concrete, buildable improvements grounded in what this codebase actually has — not hype-additions:
+
+1. **Fix the Aletheia/Alethia naming collision before any code exists.** Two options: (a) keep
+   Mark's spelling (`Aletheia`) strictly for the personal oracle and never let it near
+   `alethia-triage.js`'s code/docs/endpoints, or (b) rename the personal oracle entirely to avoid
+   any chance of confusion (candidates already sitting in project lore as unused flavor:
+   `rnd/xibu-molt-persona.md`'s Council of 7 — "Orakle" (connection) or "Luna Moth"
+   (illumination) both fit a mirror-holder role without touching an existing character). Pick one
+   before Phase 3 names any endpoint.
+2. **Don't front-load all 9 Unconcealing domains — reuse this project's own proven onboarding
+   law.** The shipped 7-gate sequence (`dreamball-onboarding-plan` memory) runs on "time-to-magic
+   <3min" and "ceremony on top, 2 fields below." A 9-domain intake violates both. Fix: a fast
+   first pass (Telos + one Shadow prompt + one Origin prompt → enough to crystallize a starter
+   Sigil and drop the player into their card/MyScape quickly), then deepen Origin/Polarities/
+   Vessel/Flow/Fire/Values/Capabilities across the *already-designed* 7-day loop instead of a
+   wall of questions before any payoff.
+3. **Ground the 10-metric score system in real ledgers, not pure self-report.** `passport.js`
+   already derives stats from real behavior (`wishesPlanted`/`ringsGranted`/`questsWalked`/
+   `skillsCast` — sourced from `wishlist.js`/`quests.js`/the skills library, not user-entered
+   numbers). Map a subset of Mark's 10 metrics onto these existing ledgers (e.g. Will/XP from
+   quest completion, Fire from wishlist activity, Capabilities/MP from skills cast) instead of
+   starting everyone at a self-reported 0. Self-report-only gamified scores are exactly where
+   SuperBetter/Habitica-style systems drift from reality — evidence-based scoring is the fix,
+   and the ledgers already exist here.
+4. **Replace "Telos calibration vs. calendar/bank" with in-game behavior — the bank/calendar
+   integration Mark specs is a real financial-data privacy/regulatory problem, not a small
+   feature.** Substitute: compare stated Telos/Values against tracked in-game behavior (actual
+   quest choices, room visits, build activity, wishlist priorities) — same "say vs. do" insight
+   Mark wants, zero new privacy surface, and it's data the platform already has.
+5. **Generate the Sigil glyph deterministically from the IdentiKey public key**, not as arbitrary
+   art. `identikey.js`'s `nameFromPub()` already derives a name from the raw pubkey bytes — extend
+   the same pattern to derive a visual glyph (procedural, seeded, reproducible, zero storage).
+   Ties the crypto identity directly to the visual mythology instead of treating them as separate
+   systems.
+6. **"Return to the Void" (true deletion) falls out of Decision/Conflict-B's encryption plan for
+   free.** If the Mirror-tier symmetric key is derived from the IdentiKey private key and never
+   leaves the client, a user who discards their key makes their server-side ciphertext blob
+   permanently unreadable — cryptographic shredding, no special delete path needed for
+   confidentiality. Still physically delete the blob too, for GDPR right-to-erasure completeness
+   and to not carry dead ciphertext forever.
+7. **Ally-matching should reuse the proven skills-registry pattern, not a new ML system.**
+   `alethia-triage.js`'s `DOERS` table (regex-scored skill/interest matching, keyless, instant) is
+   exactly the mechanism Telos-based ally matching needs — extend the same scoring pattern to
+   match user-to-user on public Telos/Compass data instead of inventing a new matching engine.
+8. **Alliance/Compass visibility in the actual multiplayer room depends on `bd dashboard_v3-cijd`**
+   (filed last session) — peers currently broadcast zero IdentiKey info over WS, so "see another
+   Sigil's Compass in the Dream Field" needs that WS protocol change regardless of this program's
+   own phases. Sequence Phase 1 (alliances) alongside or after bd-cijd, not blind to it.
 
 ## Non-goals / guardrails
 
