@@ -54,7 +54,7 @@ This is not a green-field feature. It lands on real seams already in the codebas
      clause exactly (Conflict A below is now resolved in favor of that clause).
 4. **Alliances are a social/matching feature on PUBLIC data, not a privacy tier.** Since raw
    reflections are never shared even with allies, an alliance primitive (Phase 1) is still needed
-   for the "Sigils meet, trade, quest together" mechanic and Telos-based ally matching — but it
+   for the "Hypersigils meet, trade, quest together" mechanic and Telos-based ally matching — but it
    gates *collaboration features*, not *data access*. This simplifies Phase 1/2 relative to the
    original three-tier plan.
 
@@ -103,10 +103,10 @@ better than it conflicts with it:
 | Mark's term | Maps onto (already shipped) | Status |
 |---|---|---|
 | Identikey (the Seal) | `server/services/identikey.js` — sovereign Ed25519 keypair, name-from-pubkey | Exists, lighter-weight than specced (see conflict 2 below) |
-| The Compass (public) | `passport.js` hero card (belt/title/portrait/stats) | Exists, needs the 10-metric score expansion + Sigil emblem/glyph |
+| The Compass (public) | `passport.js` hero card (belt/title/portrait/stats) | Exists, needs the 10-metric score expansion + Hypersigil emblem/glyph |
 | The Mirror (private) | `passport.js`'s `hidden` field / private-only concept | Exists as a binary flag only — needs the real journal/shadow-map data model (Phase 2) |
 | The MyScape | `public/js/myscape-sanctuary.js` (gate 03, Tron-sphere + kiosks) | **Already shipped** — extend, do not rebuild |
-| The Dream Field | Room/WS multiplayer system (`server/ws/handler.js`, rooms) | **Already shipped** as the base layer — Sigil visibility/ally-matching/trading are new on top |
+| The Dream Field | Room/WS multiplayer system (`server/ws/handler.js`, rooms) | **Already shipped** as the base layer — Hypersigil visibility/ally-matching/trading are new on top |
 | The Dream Forge | The existing scene editor ("forge", see `FORGE-RULES.md`) | **Already shipped** — reuse, don't rebuild |
 | Treasure Chest | Not the same as the in-flight "Inventory" (shared file library) WIP already sitting in this branch's working tree — that's community file sharing, this is personal earned items. Don't conflate. | Genuinely new (personal earned-items store) |
 | Aletheia (the oracle daimon) | **Confirmed 2026-08-05: this IS the existing Alethia** (`server/services/alethia-triage.js`, `/api/brain {persona:'alethia'}` in `server/services/brain.js:24`) — DeepSeek's transcription just varied the spelling, not a different character. Not a collision, a genuine extension of her mandate. | She already has a live LLM-calling pattern (`call('POST','/api/brain',{persona:'alethia',text,maxTokens})`) — the Mirror/shadow-work ability is a new task-specific call through the same mechanism her `judge()` triage function already uses, not new AI infra. One real design rule: her PUBLIC triage activity (routing wishes, `/api/tree/leaf` rites) must stay data-architecturally walled off from PRIVATE Mirror content — same name, same underlying brain call, but the shadow-work data never touches the wish-board code path. |
@@ -123,7 +123,7 @@ above — no alliance exception, ever. Simpler than the original three-tier desi
 **Conflict B — crypto stack. RESOLVED: keep sovereignty as a property, not the specific Web3
 stack.** Master: *"keep sovereignty aspects."* Read as: preserve the FUNCTIONAL guarantees (player
 controls their own data, true unrecoverable deletion, cannot be deplatformed from their own
-Sigil) — not a mandate to adopt DIDs/Ceramic/Lit Protocol specifically. `identikey.js` already
+Hypersigil) — not a mandate to adopt DIDs/Ceramic/Lit Protocol specifically. `identikey.js` already
 delivers "player holds the key, server can't impersonate them" with zero external dependencies via
 plain Ed25519 signing. The one real gap: today's signed data is *authenticated* but not
 *encrypted* — the server sees Mirror content in plaintext, which doesn't satisfy §10.1/§10.3's
@@ -131,6 +131,43 @@ plain Ed25519 signing. The one real gap: today's signed data is *authenticated* 
 key derived from the IdentiKey keypair, encrypt-before-send for Mirror-tier content only) instead
 of the DID/Ceramic/Lit stack.** This is the interpretation being built against — flag immediately
 if that's not what was meant.
+
+## Terminology + brand asset (2026-08-05)
+
+Master: call it **Hypersigil**, not just "Sigil," and use the logo at
+`game-workspace/incoming/HYPERSIGILLOGOcolors.png` (also already tracked, identical file, at
+`game-workspace/uploads/1784043181783-hypersigil_logo__colors.png`) in development. Two things
+found while checking this in — one compatible, one a real naming collision to resolve:
+
+**Compatible — reuse, don't rebuild.** `public/js/hyper-sigil.js` is gate 00 of the *already
+shipped* Awakening Sequence: a generic, pre-login, no-personal-data clickable pendant on the
+landing hero ("Step through") that's the door into Identikey Initiation. It's not personal, so it
+doesn't collide with a per-user Hypersigil — if anything it's a natural visual seed for the new
+Forging ceremony (gate B): the same portal motif, but *becoming yours* once you've announced an
+IdentiKey, instead of a generic doorway.
+
+**A real collision — needs resolving, unlike the Alethia false-alarm.** `server/services/sigil.js`
++ `public/sigil/` already implement "Hyper-sigil" to mean something different: a **project/guild
+emblem** (DREAM.ball Phase II from `dreamball-spec`) — name, glyph, mythos, instructions, a
+classified media set, with its own planned external backend
+(`git@github.com:aetherpunk108/hypersigil-store-backend.git`, not yet built). Shipped, linked from
+`index.html`, but **zero real adoption** — `game-workspace/sigils/` is empty except a `.gitignore`.
+
+Proposed resolution (not yet confirmed by master): keep **"Sigil"** (unqualified) for
+project/guild/alliance emblems, reserve **"Hypersigil"** for the personal identity container this
+program builds. Better still — Phase 1 (alliances) needs exactly a shared group emblem, and the
+dormant project-sigil system already has precisely that shape (name/glyph/mythos/media). Rather
+than building a new alliance-emblem mechanism, **repurpose the existing, unused
+`server/services/sigil.js` as the Alliance's shared symbol** — extend it with a members list
+instead of writing something new. Zero real data exists there yet, so this costs nothing to
+reroute.
+
+**Real brand palette, replacing the inferred one used in the first artifact draft** — extracted
+from the actual logo, not guessed: deep navy-indigo ground, bright cyan-teal water/ink-splash
+motif, crimson red + coral-orange accents (the left-side glyph), pale gold and lavender four-point
+sparkle accents, amber-gold eye. Richer and more painterly than the "dream-violet/DreamSeed-gold/
+lattice-teal" text description in the `dreamball-onboarding-plan` memory — the real asset takes
+precedence over that description going forward for anything Hypersigil-specific.
 
 ## Upgrades layered onto Mark/DeepSeek's brief (2026-08-05, x10 pass)
 
@@ -145,7 +182,7 @@ Concrete, buildable improvements grounded in what this codebase actually has —
    law.** The shipped 7-gate sequence (`dreamball-onboarding-plan` memory) runs on "time-to-magic
    <3min" and "ceremony on top, 2 fields below." A 9-domain intake violates both. Fix: a fast
    first pass (Telos + one Shadow prompt + one Origin prompt → enough to crystallize a starter
-   Sigil and drop the player into their card/MyScape quickly), then deepen Origin/Polarities/
+   Hypersigil and drop the player into their card/MyScape quickly), then deepen Origin/Polarities/
    Vessel/Flow/Fire/Values/Capabilities across the *already-designed* 7-day loop instead of a
    wall of questions before any payoff.
 3. **Ground the 10-metric score system in real ledgers, not pure self-report.** `passport.js`
@@ -161,7 +198,7 @@ Concrete, buildable improvements grounded in what this codebase actually has —
    feature.** Substitute: compare stated Telos/Values against tracked in-game behavior (actual
    quest choices, room visits, build activity, wishlist priorities) — same "say vs. do" insight
    Mark wants, zero new privacy surface, and it's data the platform already has.
-5. **Generate the Sigil glyph deterministically from the IdentiKey public key**, not as arbitrary
+5. **Generate the Hypersigil glyph deterministically from the IdentiKey public key**, not as arbitrary
    art. `identikey.js`'s `nameFromPub()` already derives a name from the raw pubkey bytes — extend
    the same pattern to derive a visual glyph (procedural, seeded, reproducible, zero storage).
    Ties the crypto identity directly to the visual mythology instead of treating them as separate
@@ -178,7 +215,7 @@ Concrete, buildable improvements grounded in what this codebase actually has —
    match user-to-user on public Telos/Compass data instead of inventing a new matching engine.
 8. **Alliance/Compass visibility in the actual multiplayer room depends on `bd dashboard_v3-cijd`**
    (filed last session) — peers currently broadcast zero IdentiKey info over WS, so "see another
-   Sigil's Compass in the Dream Field" needs that WS protocol change regardless of this program's
+   Hypersigil's Compass in the Dream Field" needs that WS protocol change regardless of this program's
    own phases. Sequence Phase 1 (alliances) alongside or after bd-cijd, not blind to it.
 
 ## Non-goals / guardrails

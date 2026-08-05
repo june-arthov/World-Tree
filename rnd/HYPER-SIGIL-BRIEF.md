@@ -2,9 +2,14 @@
 
 > Source: Mark, developed in discussion with DeepSeek, 2026-08-05 (corrected attribution — not
 > Shae, who has not yet contributed material; Shae's actual pathworking process is still pending).
-> Preserved verbatim as the canonical content brief for `bd dashboard_v3-y0vo` ("The Mirror"). See
-> `rnd/MIRROR-PATHWORKING-PLAN.md` for the reconciliation of this brief against what's already
-> shipped in dashboard_v3, and the decisions/upgrades layered onto it since.
+> Preserved verbatim below as Mark/DeepSeek originally wrote it (including their "Hyper Sigil,"
+> two words) — as the canonical content brief for `bd dashboard_v3-y0vo` ("The Mirror"). **Naming
+> note (2026-08-05):** master's settled term going forward is **Hypersigil**, one word, matching
+> the actual logo wordmark at `game-workspace/uploads/1784043181783-hypersigil_logo__colors.png` —
+> use that spelling in all NEW docs/code; this brief's own text is left as originally written. See
+> `rnd/MIRROR-PATHWORKING-PLAN.md` for the reconciliation against what's already shipped
+> (including a real naming collision with an existing, different, unused "Hyper-sigil" feature —
+> `server/services/sigil.js`), and the decisions/upgrades layered onto it since.
 
 "Forge your Sigil. Follow your Telos. Find your North."
 
