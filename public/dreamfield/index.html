@@ -865,3 +865,21 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-smallbodies.js?v=3"></script>
 <!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
 <script src="/dreamfield/field-blackhole.js?v=2"></script>
+
+<!-- ══ V02 SWITCH — the 30 Jul archive, restored side by side at /dreamfield2/ ══ -->
+<style>
+#df-v02link{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:9000;
+  padding:0 10px;min-height:26px;display:flex;align-items:center;gap:6px;border-radius:999px;
+  border:1px solid #2c5a5a;background:rgba(6,18,20,.82);-webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);font:11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;
+  color:#62b3bb;text-decoration:none;opacity:.55;transition:opacity .2s}
+#df-v02link:hover,#df-v02link:focus{opacity:1;color:#5ee6d8;border-color:#5ee6d8}
+#df-v02link b{color:#e3c86a;font-weight:700}
+@media (max-width:600px){#df-v02link{top:4px;font-size:10px;min-height:26px;padding:0 8px}}
+#df-v02link{position:relative}
+/* the pill sits 4px from the top, so a CENTRED 44px hit box would hang off-screen —
+   extend it DOWNWARD from the pill's own top edge instead, where there is room */
+#df-v02link::after{content:'';position:absolute;left:-10px;right:-10px;top:0;height:44px}
+
+</style>
+<a id="df-v02link" href="/dreamfield2/" title="the 30 Jul archive, side by side">&larr; <b>V02</b> archive</a>

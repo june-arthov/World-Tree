@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LEGACY · 🜨 THE DREAMFIELD — real sky, real Earth, halfway to the Moon</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9C%A8%3C/text%3E%3C/svg%3E"><!-- 🜨 favicon, self-contained — kills the /favicon.ico 404 -->
+
+<style>
+  *{margin:0;box-sizing:border-box} body{background:#000;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5}
+  #hud{position:fixed;top:14px;left:16px;z-index:5;pointer-events:none}
+  #hud b{color:#58e6ff;letter-spacing:.1em;font-size:14px} #hud div{color:#3a6a7a;font-size:10px;margin-top:3px}
+  #sky{position:fixed;top:14px;right:16px;z-index:5;text-align:right;line-height:1.8;background:rgba(0,0,20,.5);padding:9px 13px;border-radius:10px;border:1px solid #1f3350}
+  #sky b{color:#ffd86a} #sky .m{color:#8ab4d8}
+  #stats{position:fixed;bottom:12px;left:16px;z-index:5;color:#3a6a7a;font-size:10px;line-height:1.7;pointer-events:none}
+  #stats b{color:#58e6ff}
+  #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px}
+  a{color:#58e6ff}
+  /* ══ LAYOUT CHARTER (2026-07-22 UI audit) — every floating panel gets ONE slot.
+     Zones: top-left = identity/crew · top-center = guide · top-right = sky data/mic ·
+     bottom-left = agent dock + console · bottom-right = flight pad + VR button.
+     Z tiers: 3-7 overlays · 8-15 HUD · 40-49 controls · 50 dock · 60+ modals. */
+  #hud{max-width:320px;pointer-events:auto}                                        /* stop the subtitle running under the guide btn */
+  /* Positions below are DEFAULTS only (no !important on top/left/right/bottom) so EVERY panel stays
+     draggable — HUDL writes the drag position inline and must win. The tidy arrangement is applied
+     by tidyField() in the load-script (also inline, non-important); the ⊞ button re-tidies.
+     !important is kept only where it isn't a position: the voice pill's width (never a nav bar) and
+     a couple of z-index tames. */
+  #fld-mic{width:fit-content !important;max-width:max-content !important}          /* voice pill — content width, never edge-to-edge */
+  #sky{max-width:340px;font-size:10px;pointer-events:auto}
+  #ff-pad{right:14px;bottom:14px}                                                  /* field-flight thrust pad */
+  .aic-wrap{z-index:50 !important;bottom:14px;left:14px}                           /* agent dock — z tamed from 999990 */
+  #fcon-gear{left:340px;bottom:14px}
+  #viewcam-badge{z-index:48 !important}
+  #stats{bottom:78px;max-width:300px;pointer-events:auto}                          /* toast line above the dock */
+  #attrib{bottom:2px !important}
+  #fd-const{right:160px;bottom:70px}
+  #orrery{bottom:150px}                                                            /* 🌗 timewarp strip — bottom-center */
+  #cockpit{bottom:196px}                                                          /* ⬢ cockpit console — bottom-center, stacked above the timewarp strip */
+  /* HUDL: tiny tool buttons don’t need minimise/wishlist crowding */
+  #fd-const.hudl-panel .hudl-minbtn,#fd-const.hudl-panel .hudl-wishbtn,
+  #fld-mic.hudl-panel .hudl-minbtn,#fld-mic.hudl-panel .hudl-wishbtn,
+  #fcon-gear.hudl-panel .hudl-minbtn,#fcon-gear.hudl-panel .hudl-wishbtn,
+  #viewcam-badge.hudl-panel .hudl-minbtn,#viewcam-badge.hudl-panel .hudl-wishbtn,
+  #ff-assist.hudl-panel .hudl-minbtn,#ff-assist.hudl-panel .hudl-wishbtn,
+  #ff-gp.hudl-panel .hudl-minbtn,#ff-gp.hudl-panel .hudl-wishbtn{display:none!important}
+</style>
+<link rel="stylesheet" href="/dreamfield2/hudl-kit.css?v=1">
+</head><body>
+<div id="hud" class="hudl-panel"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · drag to look · WASD or thrust pad to fly · 🥽 for VR</div></div>
+<div id="sky" class="hudl-panel">reading the heavens…</div>
+<div id="stats" class="hudl-panel" data-hudl-tech="1">loading the blue marble…</div>
+
+<div id="attrib">earth: NASA GIBS · sky: NOAA solar + ELP-2000 lunar · anchor: Bali -8.525°,115.256° · proofs not tracks · planet maps <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener" style="color:#8fb6c6">Solar System Scope</a> CC BY 4.0 (NASA-derived)</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
+<!-- 🛳 XELA needs a GLB loader: the sealed ship is meshopt-compressed (EXT_meshopt_compression is in
+     its extensionsRequired), so the decoder is not optional. Vendored r128 builds, same pair the main
+     app uses (public/js/app.js:5232-5234) and glb.js wires. -->
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
+<script src="/farmforge/lib/xela-ship.js?v=1"></script>
+<script src="/farmforge/lib/celestial.js?v=2"></script>
+<script src="/farmforge/lib/gpucheck.js?v=1"></script>
+<script src="/farmforge/lib/viewcam.js?v=1"></script>
+<script>
+// ═══ CELESTIAL ENGINE (NOAA solar + truncated ELP-2000 lunar — Mark's research, made real) ═══
+function getSunData(date, lat, lon){
+  const y=date.getUTCFullYear(), mo=date.getUTCMonth()+1;
+  const d=date.getUTCDate()+date.getUTCHours()/24+date.getUTCMinutes()/1440+date.getUTCSeconds()/86400;
+  let year=y,month=mo; if(month<=2){year-=1;month+=12;}
+  const A=Math.floor(year/100), B=2-A+Math.floor(A/4);
+  const JD=Math.floor(365.25*(year+4716))+Math.floor(30.6001*(month+1))+d+B-1524.5;
+  const T=(JD-2451545.0)/36525.0;
+  const M=(357.52911+35999.05029*T-0.0001537*T*T)%360, Mr=M*Math.PI/180;
+  const C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(Mr)+(0.019993-0.000101*T)*Math.sin(2*Mr)+0.000289*Math.sin(3*Mr);
+  const lam=(M+C+180+102.9372)%360, lamR=lam*Math.PI/180;
+  const eps=(23.43929111-0.013004166*T)*Math.PI/180;
+  let ra=Math.atan2(Math.cos(eps)*Math.sin(lamR),Math.cos(lamR))*180/Math.PI; if(ra<0)ra+=360;
+  const dec=Math.asin(Math.sin(eps)*Math.sin(lamR))*180/Math.PI;
+  const dist=1.00014-0.01671*Math.cos(Mr)-0.00014*Math.cos(2*Mr);
+  let LST=(280.46061837+360.98564736629*(JD-2451545.0)+lon)%360; if(LST<0)LST+=360;
+  let HA=LST-ra; if(HA<-180)HA+=360; if(HA>180)HA-=360;
+  const har=HA*Math.PI/180, dr=dec*Math.PI/180, lr=lat*Math.PI/180;
+  const sinAlt=Math.sin(dr)*Math.sin(lr)+Math.cos(dr)*Math.cos(lr)*Math.cos(har);
+  const alt=Math.asin(sinAlt)*180/Math.PI;
+  const sinAz=-Math.cos(dr)*Math.sin(har)/Math.cos(alt*Math.PI/180);
+  const cosAz=(Math.sin(dr)-Math.sin(lr)*sinAlt)/(Math.cos(lr)*Math.cos(alt*Math.PI/180));
+  let az=Math.atan2(sinAz,cosAz)*180/Math.PI; if(az<0)az+=360;
+  const colorTemp=alt>10?5500+(alt-10)*20:2000+Math.max(alt,0)*350;
+  return {azimuth:az,altitude:alt,distance_au:dist,isDaytime:alt>-0.833,colorTemp,ra,dec};
+}
+function getMoonData(date, lat, lon){
+  const y=date.getUTCFullYear(), mo=date.getUTCMonth()+1;
+  const d=date.getUTCDate()+date.getUTCHours()/24+date.getUTCMinutes()/1440+date.getUTCSeconds()/86400;
+  let year=y,month=mo; if(month<=2){year-=1;month+=12;}
+  const A=Math.floor(year/100), B=2-A+Math.floor(A/4);
+  const JD=Math.floor(365.25*(year+4716))+Math.floor(30.6001*(month+1))+d+B-1524.5;
+  const T=(JD-2451545.0)/36525.0, R=Math.PI/180;
+  const Lm=(218.3164477+481267.88123421*T)%360, D=(297.8501921+445267.1114034*T)%360;
+  const Mm=(134.9634114+477198.8676313*T)%360, Ms=(357.5291092+35999.0502909*T)%360;
+  const F=(93.2720993+483202.0175273*T)%360;
+  const Dr=D*R, Mmr=Mm*R, Msr=Ms*R, Fr=F*R;
+  const lon2=Lm+6.289*Math.sin(Mmr)+1.274*Math.sin(2*Dr-Mmr)+0.658*Math.sin(2*Dr)+0.214*Math.sin(2*Mmr)-0.186*Math.sin(Msr)-0.114*Math.sin(2*Fr);
+  const lat2=5.128*Math.sin(Fr)+0.280*Math.sin(Mmr+Fr)-0.278*Math.sin(Fr-Mmr)-0.173*Math.sin(Fr-2*Dr);
+  const dist=385000-20905*Math.cos(Mmr)-3699*Math.cos(2*Dr-Mmr)-2956*Math.cos(2*Dr)-570*Math.cos(2*Mmr);
+  const eps=(23.43929111-0.013004166*T)*R;
+  const sl=Math.sin(lon2*R), cl=Math.cos(lon2*R), sb=Math.sin(lat2*R), cb=Math.cos(lat2*R);
+  let ra=Math.atan2(sl*Math.cos(eps)-(sb/cb)*Math.sin(eps),cl)*180/Math.PI; if(ra<0)ra+=360;
+  const dec=Math.asin(sb*Math.cos(eps)+cb*Math.sin(eps)*sl)*180/Math.PI;
+  let LST=(280.46061837+360.98564736629*(JD-2451545.0)+lon)%360; if(LST<0)LST+=360;
+  let HA=LST-ra; if(HA<-180)HA+=360; if(HA>180)HA-=360;
+  const har=HA*R, dr=dec*R, lr=lat*R;
+  const sinAlt=Math.sin(dr)*Math.sin(lr)+Math.cos(dr)*Math.cos(lr)*Math.cos(har);
+  const alt=Math.asin(sinAlt)*180/Math.PI, cosAlt=Math.cos(Math.asin(sinAlt));
+  const sinAz=-Math.cos(dr)*Math.sin(har)/cosAlt, cosAz=(Math.sin(dr)-Math.sin(lr)*sinAlt)/(Math.cos(lr)*cosAlt);
+  let az=Math.atan2(sinAz,cosAz)*180/Math.PI; if(az<0)az+=360;
+  const moonAge=((JD-2451550.1)%29.53058867+29.53058867)%29.53058867;
+  const illum=(1+Math.cos((moonAge/29.53058867)*2*Math.PI))/2;
+  const names=["New","Waxing Crescent","First Quarter","Waxing Gibbous","Full","Waning Gibbous","Last Quarter","Waning Crescent"];
+  const phaseName=names[Math.floor(((moonAge/29.53058867)*8+0.5))%8];
+  return {azimuth:az,altitude:alt,distance:dist,illum,phaseName,moonAge};
+}
+// az/alt → a direction in the LOCAL sky (Bali's tangent frame): x=East, y=Up, z=North
+function azAlt(azDeg,altDeg){ const a=azDeg*Math.PI/180, e=altDeg*Math.PI/180;
+  return new THREE.Vector3(Math.cos(e)*Math.sin(a), Math.sin(e), Math.cos(e)*Math.cos(a)); }
+
+// ═══ SCENE ═══
+const BALI={lat:-8.525464, lon:115.256483};
+const NOW=new Date();   // the real moment (server-rendered date passed from context: 2026-07-20)
+const sun=(window.Celestial?Celestial.sunData:getSunData)(NOW,BALI.lat,BALI.lon), moon=(window.Celestial?Celestial.moonData:getMoonData)(NOW,BALI.lat,BALI.lon);
+
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.01,50000);
+const ren=new THREE.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
+ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.35;   // domes tonemap-exempt → lifts only the planet (percy photo audit)
+document.body.appendChild(ren.domElement); window.__ren=ren;
+ren.xr.enabled=true;   // VR shell
+const dfDolly=new THREE.Group(); scene.add(dfDolly); dfDolly.add(cam); window.__dfDolly=dfDolly; window.__dfCam=cam; window.__dfScene=scene;
+// free-flight translate hook — a pure dolly move (target + cam together so the loop's lerp is satisfied);
+// field-flight.js calls this each frame with a camera-relative, scale-adaptive thrust vector.
+window.__dfFly=function(v){ try{ target.pos.add(v); target.look.add(v); cam.position.add(v); }catch(e){} };
+ren.xr.addEventListener('sessionstart',()=>{ try{ cam.getWorldPosition(dfDolly.position); dfDolly.position.y-=1.6; if(window.FlyMode && !window.__dfFlyMode) window.__dfFlyMode=FlyMode.mount(THREE,{renderer:ren, camera:cam, dolly:dfDolly}); }catch(e){} });
+// 🎥 the forge's camera system — device-adaptive FOV/near/pixel-ratio + VR foveation + a viewer
+// PROPERTIES popover (field-of-view, look-sensitivity, quality) and a 🥽-ready indicator.
+if(window.ViewCam){ try{ ViewCam.mount(THREE,{renderer:ren, camera:cam, controls:{}, label:'dreamfield'}); cam.updateProjectionMatrix(); }catch(e){} }
+
+// ✨ HDR BLOOM (bloom-r128.js) — threshold bloom so only the true emissives glow: the Sun (emissive
+// >1) + its corona, bright stars, the aurora curtains, the golden gate, the dream souls. The lit Earth
+// stays crisp (its tone-mapped values sit below the threshold). Space-game doctrine: fixed exposure +
+// selective-by-threshold bloom. Guarded so a missing addon degrades to the plain renderer.
+let composer=null, _bloom=null;
+try {
+  if (THREE.EffectComposer && THREE.UnrealBloomPass) {
+    composer=new THREE.EffectComposer(ren);
+    composer.addPass(new THREE.RenderPass(scene,cam));
+    _bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.7, 0.55, 0.75);  // strength, radius, threshold
+    composer.addPass(_bloom);
+  }
+} catch(e){ composer=null; } window.__bloom=_bloom;
+
+// ⚙ CAPABILITIES auto-tune (dev-layer bridge P6, ported from /field/) — one detected GPU profile
+// so a weak/software device isn't crushed by the sky dome + 9k stars + volumetrics + bloom: low tier
+// drops the pixel ratio to 1 + kills bloom (composer falls back to plain render). window.__caps for libs.
+window.__caps = { tier:'mid', gpu:null, mem:navigator.deviceMemory||4, xr:false };
+if (window.GPUCheck) GPUCheck.probe().then(info=>{
+  const soft = info.webgl && info.webgl.software;
+  const tier = soft ? 'low' : (info.recommend==='webgpu' || (navigator.deviceMemory||4)>=8) ? 'high' : 'mid';
+  Object.assign(window.__caps, { gpu:info, tier });
+  if (tier==='low'){ ren.setPixelRatio(1); if(_bloom) _bloom.strength=0; window.__lowGfx=true; }   // honest degrade on software GPUs
+  try{ const el=document.getElementById('attrib'); if(el && GPUCheck.badge) el.textContent = GPUCheck.badge(info)+' · '+el.textContent; }catch(e){}
+}).catch(()=>{});
+if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok=>{ window.__caps.xr=ok; }).catch(()=>{});
+
+const R=100;                       // Earth radius in scene units
+const MOON_DIST=R*(384400/6371);   // true Earth-Moon distance, to scale (~6034 units)
+const MOON_R=R*(1737/6371);        // true Moon radius, to scale
+const HALFWAY=MOON_DIST*0.5;       // XELA's vantage — 192,200 km up
+
+// starfield
+{ const n=5000,p=new Float32Array(n*3),c=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const th=Math.random()*6.283,ph=Math.acos(2*Math.random()-1),rr=14000+Math.random()*20000;
+    p.set([Math.sin(ph)*Math.cos(th)*rr,Math.cos(ph)*rr,Math.sin(ph)*Math.sin(th)*rr],i*3);
+    const w=.7+Math.random()*.4;c.set([w,w,Math.min(1,w+.1)],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.85}))); }
+
+// the Earth — the true blue marble (NASA GIBS from our own cache)
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,96,96), new THREE.MeshStandardMaterial({color:0x0d1a2e,roughness:.95,metalness:0}));
+scene.add(earth);
+new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', t=>{ t.colorSpace=THREE.SRGBColorSpace; earth.material.map=t; earth.material.color.set(0xffffff); earth.material.needsUpdate=true; note('earth','NASA Blue Marble ✓'); });   // cloudless base — live clouds are their own layer
+// atmosphere
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.025,64,64), new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,depthWrite:false,
+  vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vN;void main(){float a=pow(1.0-abs(vN.z),2.4);gl_FragColor=vec4(0.35,0.65,1.0,a*0.6);}'})));
+
+// lat/lon → point on the globe (Bali's tangent frame is built at this point)
+function ll(lat,lon,r){const la=lat*Math.PI/180,lo=-lon*Math.PI/180;
+  return new THREE.Vector3(r*Math.cos(la)*Math.cos(lo),r*Math.sin(la),r*Math.cos(la)*Math.sin(lo));}
+const baliPos=ll(BALI.lat,BALI.lon,R);
+// Bali's local frame: up = surface normal, and East/North from az/alt
+const up=baliPos.clone().normalize();
+const north=new THREE.Vector3(0,1,0).sub(up.clone().multiplyScalar(up.y)).normalize();
+const east=new THREE.Vector3().crossVectors(north,up).normalize();
+function skyDir(azDeg,altDeg){ const a=azDeg*Math.PI/180,e=altDeg*Math.PI/180;
+  return east.clone().multiplyScalar(Math.cos(e)*Math.sin(a)).add(north.clone().multiplyScalar(Math.cos(e)*Math.cos(a))).add(up.clone().multiplyScalar(Math.sin(e))).normalize(); }
+
+// 🏝 Bali hearth — amber pillar of light from the real coordinate
+{ const top=baliPos.clone().add(up.clone().multiplyScalar(R*0.14));
+  const g=new THREE.BufferGeometry().setFromPoints([baliPos,top]);
+  scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffb56a})));
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(R*0.012,12,12),new THREE.MeshBasicMaterial({color:0xffb56a}));
+  tip.position.copy(top); scene.add(tip);
+  const bl=new THREE.PointLight(0xffb56a,.5,R*0.7); bl.position.copy(top); scene.add(bl); }
+
+// ☀️ the Sun — at its TRUE direction in Bali's sky, driving the light
+const sunDir=skyDir(sun.azimuth,sun.altitude);
+const sunLight=new THREE.DirectionalLight(0xffffff, sun.altitude>0?2.4:0.05);
+const st=sun.colorTemp/1000; sunLight.color.setRGB(1, st<=6.6?Math.min(1,0.39+0.095*(st-2)):0.83, st<=6.6?Math.max(0,0.15+0.13*(st-2)):0.95);
+sunLight.position.copy(baliPos.clone().add(sunDir.clone().multiplyScalar(R*40))); scene.add(sunLight);
+window.__sunDir=sunDir;   // → field-sky-env: the HDRI sun lobe rides the SAME astronomical direction
+scene.add(new THREE.AmbientLight(0x3a4e6e, sun.altitude>0?0.5:0.32));   // night = EARTHSHINE fill (moon+starlight) — dark blue, never void (percy audit)
+// ☀️ THE SUN — true direction, TRUE ANGULAR SIZE. Real scale is vast: 1 AU = 149.6M km = 23,481
+// Earth-radii (R·23481 ≈ 2.35M units) — 390× the Moon's distance — and the Sun's radius is 109× Earth's
+// (R·109 ≈ 10,900 units). Rendering it at a literal 1 AU shatters the depth buffer, so we use the
+// planetarium convention: place it on the celestial sphere (just inside the star dome, beyond the Moon)
+// sized to its correct 0.53° angular DIAMETER as seen from Earth — radius = distance·tan(0.2665°). The
+// Sun and Moon share ~0.53°, the coincidence that makes total eclipses fit exactly. True numbers in HUD.
+const SUN_DIST = R*104;                          // inside the star dome (R·110), well beyond the Moon (R·60)
+const SUN_R = SUN_DIST*Math.tan(0.2665*Math.PI/180);   // → a true 0.53° disc
+const sunWorld = baliPos.clone().add(sunDir.clone().multiplyScalar(SUN_DIST));
+{ // the photosphere — a limb-darkened warm-white disc (5778 K; blinding-white core, warmer edge)
+  const disc=new THREE.Mesh(new THREE.SphereGeometry(SUN_R,48,48), new THREE.ShaderMaterial({
+    depthWrite:false,
+    vertexShader:'varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'varying vec3 vN; void main(){ float limb=pow(max(0.0,vN.z),0.5);\n'   // center bright, edge dim (real limb darkening)
+      +'  vec3 col=mix(vec3(1.0,0.62,0.28), vec3(1.0,0.97,0.92), limb);\n'                // warm limb → white core
+      +'  gl_FragColor=vec4(col*1.4, 1.0); }'                                             // >1 so it blooms when the composer lands
+  }));
+  disc.position.copy(sunWorld); disc.renderOrder=-1; scene.add(disc); window.__sun=disc;
+  // corona — an additive halo a few solar radii wide (the real Sun's outer glow), sized OFF the disc
+  const coronaTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');const gr=x.createRadialGradient(128,128,0,128,128,128);gr.addColorStop(0,'rgba(255,252,240,0.85)');gr.addColorStop(0.10,'rgba(255,244,210,0.45)');gr.addColorStop(0.35,'rgba(255,215,150,0.12)');gr.addColorStop(1,'rgba(255,190,110,0)');x.fillStyle=gr;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(cv);})();
+  const corona=new THREE.Sprite(new THREE.SpriteMaterial({map:coronaTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+  corona.scale.setScalar(SUN_R*16); corona.position.copy(sunWorld); scene.add(corona); window.__sunCorona=corona; }
+
+// 🌕 the Moon — at its TRUE position + distance + phase, from Bali
+const moonDir=skyDir(moon.azimuth,moon.altitude);   // Bali's local bearing — still used for XELA's waypoint
+// THE MOON, PLACED GEOCENTRICALLY AT ITS TRUE RANGE. It used to sit at baliPos + Bali's local sky
+// direction × a CONSTANT 384,400 km. Measured against JPL Horizons on 2026-07-30: 384,302 km rendered
+// against 397,261 km true — 12,959 km too close, never varying (so no perigee/apogee, and a constant
+// apparent size), and 0.95° off in direction because a topocentric bearing was being used as a scene
+// direction. Celestial.moonScenePos returns the Earth-fixed position from the RA/Dec and the VARYING
+// range that celestial.js already computes (now verified against Horizons to 0.001°/11 km).
+function moonScenePosOrLocal(when){
+  // No silent catch: a swallowed error here is exactly how the old fixed-distance placement survived a
+  // "fix" unnoticed — the fallback quietly answered 384,400 km while everything looked wired up.
+  try{ var md=Celestial.moonData(when,BALI.lat,BALI.lon), p=Celestial.moonScenePos(md,when,R);
+       if(p) return new THREE.Vector3(p.x,p.y,p.z);
+       window.__moonWhy='moonScenePos returned null'; }
+  catch(e){ window.__moonWhy=(e&&e.message)||'threw'; }
+  return baliPos.clone().add(skyDir(moon.azimuth,moon.altitude).clone().multiplyScalar(MOON_DIST));
+}
+const moonPos=moonScenePosOrLocal(NOW);
+const moonMesh=new THREE.Mesh(new THREE.SphereGeometry(MOON_R,48,48), new THREE.MeshStandardMaterial({color:0xd8d8d8,roughness:.9,emissive:0x0a0a0a}));
+moonMesh.position.copy(moonPos); scene.add(moonMesh);
+new THREE.TextureLoader().load('https://threejs.org/examples/textures/planets/moon_1024.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;moonMesh.material.map=t;moonMesh.material.color.set(0xffffff);moonMesh.material.needsUpdate=true;},undefined,()=>{});
+// 🌗 LIVING ORRERY (bd 2nt) — expose the celestial handles so field-orrery.js can drive them on a
+// warped clock (sun arcs, moon cycles phases, eclipses become witnessable). skyDir + BALI let the lib
+// recompute az/alt → scene direction exactly as the page did. Celestial engine = window.Celestial.
+window.__orreryRefs = { sunLight, moonMesh, baliPos, MOON_DIST, SUN_DIST, R };
+window.__skyDir = skyDir; window.__bali = BALI;
+
+// 🚀 XELA's vantage — the golden waypoint HALFWAY to the Moon, above Bali's sky
+const halfwayPos=baliPos.clone().add(moonDir.clone().multiplyScalar(HALFWAY));
+{ // 🛳 XELA — the actual ship, waiting at the waypoint (sealed DreamBall FjuB4N…, crew of 4)
+  const ship=new THREE.Group(); ship.position.copy(halfwayPos);
+  const hull=new THREE.Mesh(new THREE.SphereGeometry(R*1.4,20,16),new THREE.MeshStandardMaterial({color:0xf2eae0,metalness:.35,roughness:.35,emissive:0x2a4a6a,emissiveIntensity:.4}));
+  hull.scale.set(1,.55,1.5); ship.add(hull);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(R*0.62,16,12),new THREE.MeshStandardMaterial({color:0xaee6ff,transparent:true,opacity:.5,emissive:0x58e6ff,emissiveIntensity:.7}));
+  dome.position.set(0,R*.45,R*.7); ship.add(dome);
+  const engine=new THREE.Mesh(new THREE.CylinderGeometry(R*.4,R*.5,R*.5,12),new THREE.MeshBasicMaterial({color:0xbc8cff,transparent:true,opacity:.9,blending:THREE.AdditiveBlending}));
+  engine.rotation.x=Math.PI/2; engine.position.set(0,0,-R*1.4); ship.add(engine);
+  ship.add(new THREE.PointLight(0xbc8cff,1.2,R*8));
+  const halo=new THREE.Mesh(new THREE.TorusGeometry(R*2.4,R*0.08,12,48),new THREE.MeshBasicMaterial({color:0xffd77e,transparent:true,opacity:.85,blending:THREE.AdditiveBlending}));
+  halo.rotation.x=Math.PI/2.4; ship.add(halo);
+  ship.lookAt(baliPos); scene.add(ship);
+  window.__xelaRing=halo; window.__xelaShip=ship;
+  // the tether line: Bali → halfway → Moon (the flight path)
+  const path=new THREE.BufferGeometry().setFromPoints([baliPos,halfwayPos,moonPos]);
+  scene.add(new THREE.Line(path,new THREE.LineBasicMaterial({color:0x3a6a4a,transparent:true,opacity:.4}))); }
+
+// 🎥 ONE CAMERA — free-roam flight + mouse look. field-flight.js (loaded below) provides the thrust
+// pad, WASD, gamepad, and the 🥽 VR button. This script just aims the camera where you drag.
+const target={pos:new THREE.Vector3(),look:new THREE.Vector3()}; window.__dfTarget=target;
+// start over Bali, looking toward the hearth
+target.pos.copy(baliPos.clone().add(up.clone().multiplyScalar(R*1.4)).add(east.clone().multiplyScalar(R*1.6)));
+target.look.copy(baliPos);
+cam.position.copy(target.pos);
+let lookOffset=target.look.clone().sub(cam.position).normalize().multiplyScalar(1000);
+function refreshLook(){ target.look.copy(cam.position).add(lookOffset); }
+
+let drag=false,lx=0,ly=0;
+addEventListener('pointerdown',e=>{ if(ren.xr.isPresenting)return;
+  // don't rotate the camera when the press starts on a HUD panel/control — let it drag/click freely
+  if(e.target.closest && e.target.closest('.hudl-panel,.scape-ui,#hudl-field,#hudl-master,#hudl-reveal,#orrery,button,input,select,textarea,a')) return;
+  drag=true; lx=e.clientX; ly=e.clientY; });
+addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{
+  if(!drag||ren.xr.isPresenting)return;
+  const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+  lookOffset.applyAxisAngle(new THREE.Vector3(0,1,0), -dx*0.005);
+  const right=new THREE.Vector3().crossVectors(lookOffset, new THREE.Vector3(0,1,0)).normalize();
+  if(right.lengthSq()>0.001) lookOffset.applyAxisAngle(right, -dy*0.005);
+  refreshLook();
+});
+
+// HUD
+function skyState(){
+  document.getElementById('sky').innerHTML=
+    '<div>☀️ Sun <b>'+sun.altitude.toFixed(1)+'°</b> alt · '+sun.azimuth.toFixed(0)+'° az · '+(sun.isDaytime?'day':'night')+'</div>'+
+    '<div style="color:#8a7a4a;font-size:9px">☀ 1 AU = 149.6M km · 390× the Moon · radius 109× Earth · 0.53° disc (same as the Moon → eclipses fit)</div>'+
+    '<div>🌕 Moon <b>'+moon.altitude.toFixed(1)+'°</b> alt · <span class="m">'+moon.phaseName+'</span> '+(moon.illum*100).toFixed(0)+'%</div>'+
+    '<div style="color:#ffd77e;margin-top:4px">🛳 XELA waits at the waypoint · crew of 4 · signed DreamBall</div>'+'<div style="color:#3a6a7a">'+NOW.toISOString().slice(0,16).replace('T',' ')+' UTC · over Bali</div>';
+}
+skyState();
+const S={};
+function note(k,v){S[k]=v;document.getElementById('stats').innerHTML=
+  '<b>earth</b> '+(S.earth||'…')+' &nbsp; <b>moon</b> '+moon.distance.toFixed(0)+' km ('+moon.phaseName+') &nbsp; <b>XELA waypoint</b> '+(HALFWAY/R*6371/1000).toFixed(0)+'k km up &nbsp; <b>controls</b> WASD / pad / 🥽 VR';}
+note('earth','loading…');
+
+let t0=Date.now();
+let _lt=Date.now();
+function loop(){
+  try{ if(window.Inkline&&Inkline.xrTick)Inkline.xrTick(); }catch(e){}   // ✍ VR brush: pinch/trigger paints gaussian ribbons (pen-overlay P3-VR)
+  const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now();
+  earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
+  if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;}
+  // the Moon walks 0.5°/hour and its range breathes 50,000 km a month — re-place it every 2 s from the
+  // ephemeris (cheap), honouring the orrery's timewarp clock when one is running
+  if(!window.__moonT || t-window.__moonT > 2){ window.__moonT=t;
+    try{ var _mw=(window.__fieldOrrery&&window.__fieldOrrery.now)?window.__fieldOrrery.now():new Date();
+         moonMesh.position.copy(moonScenePosOrLocal(_mw)); }catch(e){} }
+  if(window.__xelaShip && !(window.__xelaRemote && Date.now()-window.__xelaRemote<3000)){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}   // remote pilot (ship-pose) overrides the idle bob
+  if(window.FieldOnionLayer) window.FieldOnionLayer.update(dt, performance.now());
+  if(ren.xr.isPresenting){
+    // VR: dolphin-glide thumbstick locomotion via the same FlyMode the Forge uses
+    if(window.__dfFlyMode) try{ window.__dfFlyMode.update(dt); }catch(e){}
+    ren.render(scene,cam);   // composer is incompatible inside an XR session
+  } else {
+    if(!window.__onionCamOverride){
+      cam.position.lerp(target.pos,0.06);
+      cam.lookAt(target.look);
+    }
+    if(composer) composer.render(); else ren.render(scene,cam);
+  }
+}
+ren.setAnimationLoop(loop);   // WebXR-compatible loop
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
+</script>
+<script src="/farmforge/lib/aicollab.js?v=2"></script>
+<script src="/dreamfield2/legacy/field-dreams.js?v=10"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
+<script src="/dreamfield2/legacy/field-shells.js?v=3"></script>  <!-- THE ONION: ionosphere→lunar shells at true altitude (Fable, harvest from onion-planet cockpit) -->
+<script src="/dreamfield2/legacy/field-volumetrics.js?v=5"></script>  <!-- Kordylewski L4/L5 dust splats + airglow + aurora (rnd/VOLUMETRICS.md) -->
+<script src="/dreamfield2/legacy/field-nebula.js?v=1"></script>  <!-- HIGH-tier nebula veil (fbm gas along the galactic band) -->
+<script src="/farmforge/lib/vendor/satellite.min.js?v=1"></script>  <!-- SGP4 (MIT) — two lines of text bloom into moving bodies -->
+<!-- ⚠ MISSING MODULES (disabled 2026-07-29): the 11 field-*.js below were referenced by
+     commits bbbd388 / e6b60b3 but the .js files were never committed and exist nowhere on the
+     box (no worktree, stash, branch, or backup) — uncommitted work lost from another agent's
+     session. They 404'd, the SPA fallback returned index.html, and the browser then threw 11
+     "MIME type (text/html) is not executable" errors on every page load.
+     type="text/plain" means the browser neither fetches nor executes them, so the tags + their
+     design comments (which cite rnd/SPLAT-EARTH-RESEARCH.md, rnd/DRYDOCK-CONCEPT.md) survive as
+     the record. TO RESTORE: re-add the file, then delete type="text/plain" data-missing-module="1".
+     bd issue filed; bridged to Fable. -->
+<script src="/dreamfield2/field-orbits-core.js?v=1"></script>  <!-- pure orbital maths; verified by tools/check-orbits.node.js -->
+<script src="/dreamfield2/legacy/field-orbits.js?v=4"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield2/legacy/field-ovation.js?v=4"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield2/legacy/field-earthskin.js?v=7"></script>
+<script src="/dreamfield2/field-planets-core.js?v=5"></script>
+<script src="/dreamfield2/legacy/field-planets.js?v=7"></script>  <!-- 🪐 the 8 IAU planets + the Sun: real RA/Dec, real apparent size, IAU spin -->
+<script src="/dreamfield2/legacy/field-suntrack.js?v=5"></script>
+<script src="/dreamfield2/legacy/field-cockpit.js?v=7"></script>
+<script src="/dreamfield2/legacy/field-mobile.js?v=6"></script>  <!-- 📱 PHONE: panels stay fixed (hudl-mobile reflows them into flow), thumb-sized targets, cockpit as a bottom sheet, portrait fov -->  <!-- ⬢ COCKPIT: bottom-centre slot above #orrery, z46 (charter) -->  <!-- true geocentric terminator: the globe was riding Bali's local sun vector and went black at Bali night -->  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield2/legacy/field-lens.js?v=1"></script>  <!-- ⚙ THE FIELD LENS E1: organ registry + observing outliner, bottom-left cog (panels = Kimi lane, wish planted) -->
+<script src="/farmforge/lib/avatar.js?v=1"></script>
+<script src="/farmforge/lib/forge-presence.js?v=2"></script>
+<script src="/farmforge/lib/field-beacons.js?v=1"></script>
+<script src="/farmforge/lib/voice.js?v=1"></script>
+<script src="/farmforge/lib/field-roster.js?v=1"></script>
+<script src="/farmforge/lib/field-console.js?v=1"></script>
+<script src="/farmforge/lib/xrmode.js?v=1"></script>
+<script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/flymode.js?v=1"></script>
+<script src="/farmforge/lib/field-flight.js?v=2"></script>
+<script src="/farmforge/lib/field-fui.js?v=2"></script>
+<script src="/farmforge/lib/firstrun.js?v=1"></script>      <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
+<script src="/farmforge/lib/field-invite.js?v=1"></script>  <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
+<script src="/farmforge/lib/field-warp.js?v=2"></script>    <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast (rnd/SPACE-GAME-UPGRADES.md) -->
+<script src="/farmforge/lib/field-sky-env.js?v=2"></script> <!-- ∞ self-lit NASA star sphere (camera-locked) + sun-direction HDRI (PMREM IBL) -->
+<script src="/farmforge/lib/audiobus.js?v=1"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
+<script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
+<script src="/farmforge/lib/field-orrery.js?v=2"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
+<script src="/dreamfield2/legacy/field-crew.js?v=13"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-ship.js?v=1"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-board.js?v=12"></script>
+<script src="/dreamfield2/legacy/field-xela.js?v=4"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-shipsys.js?v=5"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-designtree.js?v=2"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-trails.js?v=2"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield2/legacy/field-wish.js?v=1"></script>  <!-- 🕯 wordless wishes (Phase H) -->  <!-- 👻 async ghost trails (Phase C) -->  <!-- ⊞ design tree (Kimi H1) -->  <!-- ⚙ ship systems submenu (Forge bridge) -->  <!-- the XELA sigil: 3 lenses + mythic transitions -->  <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->  <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
+<script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
+<script src="/dreamfield2/legacy/field-onion-layer.js?v=10"></script>
+<script src="/dreamfield2/legacy/field-voyage.js?v=4"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
+<script>window.AICollab&&AICollab.mount({});</script>
+<!-- HUDL dev-layer — portable HUD toolkit (skill: council/skills/SKILL-hudl.md) -->
+<script src="/dreamfield2/hudl-kit.js?v=1"></script>
+<script src="/dreamfield2/legacy/field-realism.js?v=4"></script>  <!-- photographic-by-default: black space, no cage. window.__realism.set(false) restores the instrument view -->
+<script>
+window.addEventListener("load",function(){
+  setTimeout(function(){
+    try{
+      if(window.HUDL) HUDL.mount({
+        panels: ".hudl-panel",
+        techSelector: '.hudl-panel[data-hudl-tech="1"]',
+        prefix: "df-hudl",
+        glass: false,
+        font: false,
+        reveal: true,
+        field: true
+      });
+    }
+    catch(e){ console.warn("HUDL mount skipped:", e); }
+    try{
+      if(window.FieldOnionLayer) FieldOnionLayer.mount({
+        scene: scene, camera: cam, renderer: ren, R: R,
+        getPlayer: function(){ return cam.position; },
+        getSunDir: function(){ return window.__sunDir; },
+        onCamOverride: function(on){ window.__onionCamOverride = on; }
+      });
+    }
+    catch(e){ console.warn("FieldOnionLayer mount skipped:", e); }
+
+    // The onion panels (Current Shell, Radar, Layers, Radio, Camera, Sat Atlas, Telemetry) are
+    // created by FieldOnionLayer.mount ABOVE — AFTER the first HUDL.mount — so they never got drag
+    // handlers. Re-mount: HUDL skips already-mounted panels (dataset flag), so this only wires drag
+    // onto the new panels → every panel becomes draggable.
+    try{ if(window.HUDL) HUDL.mount({ panels: ".hudl-panel", techSelector: '.hudl-panel[data-hudl-tech="1"]', prefix: "df-hudl", glass:false, font:false, reveal:true, field:true }); }catch(e){}
+
+    // ⊞ FIELD ARRANGE + default layout. A real anchored-column engine: it MEASURES each panel and
+    // lays it out in edge columns with a constant gap — no overlap, at any viewport size, whatever
+    // panels are shown. Positions are written as LEFT/TOP inline WITHOUT !important, which does two
+    // things a front-end HUD needs: (1) it matches HUDL's drag model (drag writes left/top), so a
+    // later manual drag simply wins and EVERY panel stays draggable; (2) the ⊞ button re-runs this
+    // to re-dock everything. Runs on load (default is tidy), on resize, and on ⊞.
+    try{
+      var M = 16, GAP = 12;
+      function _vis(el){ if(!el) return false; var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && el.offsetHeight > 0; }   /* NOT offsetParent — null for every position:fixed panel */
+      // place by LEFT/TOP (never left+right → no edge-to-edge stretch; matches HUDL drag → draggable)
+      function _put(el, left, top){
+        el.style.position = 'fixed';
+        el.style.left = Math.round(Math.max(4, left)) + 'px';
+        el.style.top  = Math.round(Math.max(4, top)) + 'px';
+        // 'auto', NOT '' — clearing the INLINE value leaves the STYLESHEET's bottom/right in force, and a
+        // fixed box with BOTH top and bottom has its height FORCED to the gap between them. The charter
+        // sets #orrery{bottom:150px} / #cockpit{bottom:196px} as pre-tidy defaults, so at top:778 in an
+        // 820px viewport the height resolved to 820−778−196 < 0 → clamped to 0, leaving a 2px sliver of
+        // border and the panel's content spilling off the bottom of the screen. Measured 2026-07-29:
+        // #cockpit 2px (content 244), #orrery 12px (content 31).
+        el.style.right = 'auto'; el.style.bottom = 'auto'; el.style.opacity = '1';
+        // A panel centred with `left:50%; transform:translateX(-50%)` renders 50% of its own width to
+        // the LEFT of the left we just wrote — the 🌗 orrery had inline left:334px and rendered at x=28
+        // (613/2 = 306 px adrift), and the dash needed the same hand-patch. Drop the centring translate
+        // for every panel, but KEEP a user's HUDL scale (the grip stores it in dataset.hudlScale).
+        var _sc = parseFloat(el.dataset.hudlScale || '');
+        el.style.transform = (isFinite(_sc) && _sc && Math.abs(_sc - 1) > 0.001) ? 'scale(' + _sc + ')' : 'none';
+
+      }
+      // bottom-anchored placement — for a panel whose CONTENT GROWS (the toast line went 53px → 235px
+      // after boot messages arrived and swallowed everything beneath it). Anchored at the bottom it
+      // grows upward into empty sky instead.
+      function _putB(el, left, bottomGap){
+        el.style.position = 'fixed';
+        el.style.left = Math.round(Math.max(4, left)) + 'px';
+        el.style.bottom = Math.round(Math.max(4, bottomGap)) + 'px';
+        el.style.top = 'auto'; el.style.right = 'auto'; el.style.opacity = '1';   // same trap, mirrored
+        // A panel centred with `left:50%; transform:translateX(-50%)` renders 50% of its own width to
+        // the LEFT of the left we just wrote — the 🌗 orrery had inline left:334px and rendered at x=28
+        // (613/2 = 306 px adrift), and the dash needed the same hand-patch. Drop the centring translate
+        // for every panel, but KEEP a user's HUDL scale (the grip stores it in dataset.hudlScale).
+        var _sc = parseFloat(el.dataset.hudlScale || '');
+        el.style.transform = (isFinite(_sc) && _sc && Math.abs(_sc - 1) > 0.001) ? 'scale(' + _sc + ')' : 'none';
+
+      }
+      // column from the left edge; returns next free y
+      function _colL(ids, x, startY){ var y = startY; ids.forEach(function(id){ var el = document.getElementById(id); if(!_vis(el)) return; _put(el, x, y); y += el.offsetHeight + GAP; }); return y; }
+      // column pinned to the right edge (left computed from measured width); returns next free y
+      function _colR(ids, marginR, startY){ var y = startY; ids.forEach(function(id){ var el = document.getElementById(id); if(!_vis(el)) return; _put(el, innerWidth - el.offsetWidth - marginR, y); y += el.offsetHeight + GAP; }); return y; }
+      // horizontal rail: lay elements left→right from x, all sharing a baseline y. Returns next free x.
+      function _row(els, x, y){ var cx = x; els.forEach(function(el){ if(!_vis(el)) return; _put(el, cx, y); cx += el.offsetWidth + 8; }); return cx; }
+      // horizontal rail growing LEFTWARD from the right edge (corner button clusters)
+      function _rowR(els, right, y){ var cx = right; els.forEach(function(el){ if(!_vis(el)) return; cx -= el.offsetWidth; _put(el, cx, y); cx -= 8; }); return cx; }
+      function _byId(ids){ return ids.map(function(i){ return document.getElementById(i); }).filter(_vis); }
+      function _w(el){ return _vis(el) ? el.offsetWidth : 0; }
+      function _h(el){ return _vis(el) ? el.offsetHeight : 0; }
+
+      // Free horizontal span across a given row range: how much room is genuinely left between the
+      // things that share those rows. Lane WIDTHS are the wrong measure — the Onion Layers lane ends
+      // above the dash yet was cutting it from 940px to 353px (measured).
+      function _band(top, bottom, self){
+        var L = M, Rl = innerWidth - M;
+        document.querySelectorAll('body > *').forEach(function(e){
+          if(!(e instanceof HTMLElement) || e === self || !_vis(e)) return;
+          var cs = getComputedStyle(e); if(cs.position !== 'fixed' && cs.position !== 'absolute') return;
+          var q = e.getBoundingClientRect();
+          if(q.width < 24 || q.height < 18) return;
+          if(q.width > innerWidth * 0.92 && q.height > innerHeight * 0.92) return;      // the canvas host
+          if(q.bottom <= top || q.top >= bottom) return;                                // not in these rows
+          if(q.left + q.width / 2 < innerWidth / 2) L = Math.max(L, q.right); else Rl = Math.min(Rl, q.left);
+        });
+        return { l: L + GAP, r: Rl - GAP };
+      }
+      window.tidyField = function(){ _arrange(); _arrange(); };        // pass 2 uses settled heights
+      function _arrange(){
+        // clear HUDL's saved drag/auto positions so nothing drifts back over the tidy layout
+        try{ Object.keys(localStorage).forEach(function(k){ if(/pos_|hudl/i.test(k)) localStorage.removeItem(k); }); }catch(e){}
+
+        // ══ THE DOCK PLAN (2026-07-29 tidy — master: "organize all the buttons, not messy") ══
+        // Measured before this rewrite: 25 visible panels/buttons, 16 OVERLAPPING PAIRS. The old
+        // version placed the named panels well but let a generic overlap-sweep scatter everything
+        // else into spill columns, and small buttons piled on the agent dock in the bottom-left.
+        // This version reserves bands instead: four edge lanes + explicit BUTTON RAILS, and the
+        // centre dash is measured to fit the gap the lanes leave. Bar: tools/check-field-layout.mjs
+        // reports overlaps 0 / offscreen 0 (LAYOUT-OK) at 1280×820, 1440×900 and 1920×1080.
+        var BTN = 8;                                            // rail gap — tighter than panel GAP
+
+        // ── TOP-RIGHT corner cluster: the HUDL buttons + the voice pill, right→left ─────────────
+        _rowR(_byId(['hudl-master','hudl-field','fld-mic']), innerWidth - M, 14);
+
+        // ── TOP-CENTRE: the guide strip + inline buttons on one centred rail, helm beneath ──────
+        var topRail = _byId(['hudl-reveal','fi-btn']);
+        var trW = topRail.reduce(function(a,e){ return a + _w(e) + BTN; }, -BTN);
+        _row(topRail, Math.max(M, (innerWidth - trW) / 2), 14);
+        var helm = document.getElementById('voyage-helm');
+        if(_vis(helm)) _put(helm, (innerWidth - _w(helm)) / 2, 14 + 32 + GAP);
+
+        // ── LEFT lane: identity → crew → shell → radar → coma radio ────────────────────────────
+        var laneA = ['hud','field-roster','df-onion-shell','df-onion-radar','df-onion-radio'];
+        // Reserve the bottom-left stack's rows (dock + button rail + badge + toast ≈ 210px) so the lane
+        // stops above them; whatever will not fit spills into lane B. At 1100×720 the coma radio used to
+        // run straight down into the view badge.
+        var aFloor = innerHeight - 210, spill = [], ay = 14;
+        laneA = laneA.filter(function(id){ var e = document.getElementById(id); if(!_vis(e)) return false;
+          if(ay + e.offsetHeight > aFloor){ spill.push(id); return false; }
+          ay += e.offsetHeight + GAP; return true; });
+        _colL(laneA, M, 14);
+        var aR = laneA.reduce(function(a,id){ return Math.max(a, _w(document.getElementById(id))); }, 0) + M;
+
+        // ── SECOND lane: the tall Onion Layers list + sat atlas, clear of the helm above ────────
+        var laneB = ['df-onion-layers','df-onion-satlas'].concat(spill);
+        var bY = 14 + 32 + GAP + _h(helm) + GAP;
+        _colL(laneB, aR + GAP, bY);
+        var lay = document.getElementById('df-onion-layers');
+        if(_vis(lay)){ lay.style.maxHeight = Math.max(200, innerHeight - bY - 260) + 'px'; lay.style.overflow = 'auto'; }
+        var bR = aR + GAP + laneB.reduce(function(a,id){ return Math.max(a, _w(document.getElementById(id))); }, 0);
+
+        // ── RIGHT lane: sky data → telemetry → camera, below the corner cluster ────────────────
+        var laneC = ['sky','fd-kp','fd-skycredit','df-onion-tele','df-onion-cam'];
+        _colR(laneC, M, 14 + 40 + GAP);
+        var cL = innerWidth - M - laneC.reduce(function(a,id){ return Math.max(a, _w(document.getElementById(id))); }, 0);
+
+        // ── BOTTOM-RIGHT: flight pad, with its small buttons railed to its LEFT, same baseline ──
+        var pad = document.getElementById('ff-pad');
+        var padTop = innerHeight - _h(pad) - M, padL = innerWidth - _w(pad) - M;
+        if(_vis(pad)) _put(pad, padL, padTop);
+        var brRail = _byId(['fd-const','ff-assist','ff-gp']);
+        var brBase = innerHeight - M - brRail.reduce(function(a,e){ return Math.max(a, _h(e)); }, 0);
+        var brLeft = _rowR(brRail, (_vis(pad) ? padL - BTN : innerWidth - M), brBase);
+
+        // ── BOTTOM-LEFT stack, bottom-up: agent dock → BUTTON RAIL → view badge → toast line ───
+        // Every small square button on the page that nothing else claims goes on the rail, in DOM
+        // order. That is what stops the pile-up: new modules drop a 34px button on document.body
+        // and it used to land on top of the dock. Now it simply extends the rail.
+        var dock = document.querySelector('.aic-wrap');
+        var y = innerHeight - M;
+        if(_vis(dock)){ y -= _h(dock); _put(dock, M, y); y -= GAP; }
+        var CLAIMED = {};
+        ['hudl-master','hudl-field','fld-mic','hudl-reveal','fi-btn','voyage-helm','ff-pad','fd-const',
+         'ff-assist','ff-gp','orrery','cockpit','stats','viewcam-badge','viewcam-pop']
+          .concat(laneA, laneB, laneC).forEach(function(id){ CLAIMED[id] = 1; });
+        var loose = [];
+        document.querySelectorAll('body > *').forEach(function(e){
+          if(!(e instanceof HTMLElement) || CLAIMED[e.id] || e === dock || (dock && dock.contains(e))) return;
+          var cs = getComputedStyle(e);
+          if((cs.position !== 'fixed' && cs.position !== 'absolute') || !_vis(e)) return;
+          if(e.offsetWidth > 72 || e.offsetHeight > 72 || e.offsetWidth < 20) return;   // buttons only
+          loose.push(e);
+        });
+        if(loose.length){ var rh = loose.reduce(function(a,e){ return Math.max(a, _h(e)); }, 0);
+          y -= rh; _row(loose, M, y); y -= BTN; }
+        var badge = document.getElementById('viewcam-badge');
+        if(_vis(badge)){ y -= _h(badge); _put(badge, M, y); y -= GAP; }
+        var blRight = M + Math.max(_w(dock), _w(badge),
+          loose.reduce(function(a,e){ return a + _w(e) + BTN; }, -BTN));
+
+        // ── BOTTOM-CENTRE: 🌗 timewarp strip, with the ⬢ COCKPIT dash stacked above it ──────────
+        // The dash is SIZED to the gap the lanes leave, then measured, then placed — so it can never
+        // be the thing that overlaps. Its grid re-flows to 2 rows when the window is narrow.
+        var orr = document.getElementById('orrery');
+        var oBot = innerHeight - M;
+        if(_vis(orr)){
+          // The strip is 613px wide and the bottom row's free span can be narrower than that (at
+          // 1100×720 it was 598px, so centring still ran it under the flight pad). Step UP a row at a
+          // time until the strip actually fits, rather than overlapping in place.
+          var oh = _h(orr), oTry = oBot, ob = _band(oTry - oh, oTry, orr);
+          for(var t = 0; t < 3 && (ob.r - ob.l) < _w(orr); t++){ oTry -= oh + GAP; ob = _band(oTry - oh, oTry, orr); }
+          _put(orr, Math.min(Math.max(ob.l, ob.l + (ob.r - ob.l - _w(orr)) / 2), Math.max(ob.l, ob.r - _w(orr))), oTry - oh);
+          oBot = oTry - oh - GAP;
+        }
+        var ck = document.getElementById('cockpit');
+        if(_vis(ck)){
+          // Scan for the real free width in the dash's own rows. Lane widths are the wrong measure:
+          // the Onion Layers lane ends 25px ABOVE the dash yet was cutting it from 940 to 353.
+          function band(hEst){ return _band(oBot - hEst, oBot, ck); }
+          var bd = band(180);
+          var tooTight = (bd.r - bd.l) < 420 || innerHeight < 760;
+          // Through the owner's API, not the class: setting ck-shut directly leaves field-cockpit's own
+          // `open` flag out of step, and the next tap toggles the wrong way (measured on the phone).
+          var wantShut = tooTight && !ck.dataset.userOpened;
+          if(window.__fieldCockpit && window.__fieldCockpit.open) window.__fieldCockpit.open(!wantShut);
+          else ck.classList.toggle('ck-shut', wantShut);
+          bd = band(tooTight ? 40 : 180);
+          ck.style.width = Math.max(300, Math.min(940, bd.r - bd.l)) + 'px';
+          bd = band(ck.offsetHeight);                          // re-scan with the height the width gave us
+          ck.style.width = Math.max(300, Math.min(940, bd.r - bd.l)) + 'px';
+          _put(ck, bd.l + Math.max(0, (bd.r - bd.l - ck.offsetWidth) / 2), oBot - ck.offsetHeight);
+          // The toast line rides above the dash at its RIGHT end: centred, it sat under the Onion
+          // Layers lane (measured overlap). Capped + bottom-anchored so a burst of messages grows it
+          // upward into empty sky instead of over its neighbours.
+          var toast = document.getElementById('stats');
+          if(_vis(toast)){ toast.style.maxHeight = '92px'; toast.style.overflow = 'hidden';
+            var tTop = oBot - ck.offsetHeight - GAP - _h(toast), tb = _band(tTop, tTop + _h(toast), toast);
+            _putB(toast, Math.max(tb.l, tb.r - _w(toast)), innerHeight - tTop - _h(toast)); }
+        }
+
+        try{ if(window.HUDL && HUDL.toast) HUDL.toast('⊞ FIELD ARRANGED', '#00ffff'); }catch(e){}
+      };
+      // ── SELF-HEALING: a panel that RESIZES after placement used to leave a permanent overlap ──
+      // Measured causes: #sky grew 185→199px when its readout filled in, #orrery went 1224→613px wide
+      // as its strip laid out, #stats grows with every toast. A tidy pass can only be as good as the
+      // sizes it measured, so watch the managed panels and re-run, debounced.
+      try{
+        var _rot = null, _roPasses = 0, _roWin = 0;
+        var ro = new ResizeObserver(function(){
+          clearTimeout(_rot); _rot = setTimeout(function(){
+            var t = performance.now();
+            if(t - _roWin > 5000){ _roWin = t; _roPasses = 0; }   // new burst
+            if(++_roPasses > 8) return;                           // backstop against oscillation only
+            window.tidyField();
+          }, 350);
+        });
+        var _obs = function(){ document.querySelectorAll('.hudl-panel, .aic-wrap').forEach(function(e){
+          if(e.dataset.roWatched) return; e.dataset.roWatched = '1'; ro.observe(e); }); };
+        _obs(); setTimeout(_obs, 3000); setTimeout(_obs, 12000); setTimeout(_obs, 25000);   // late modules
+      }catch(e){ console.warn('layout ResizeObserver skipped:', e); }
+      if(window.HUDL) HUDL.arrange = window.tidyField;
+      // re-bind the ⊞ button: clone to strip hudl-kit's autoArrange listener, attach tidyField
+      var _fb = document.getElementById('hudl-field');
+      if(_fb){ var _nb = _fb.cloneNode(true); _fb.parentNode.replaceChild(_nb, _fb); _nb.addEventListener('click', window.tidyField); }
+      // tidy on load — twice, so a late HUDL position-restore can't leave it scrambled — plus on resize
+      window.tidyField();
+      setTimeout(window.tidyField, 900);
+      var _rt; window.addEventListener('resize', function(){ clearTimeout(_rt); _rt = setTimeout(window.tidyField, 200); });
+    }
+    catch(e){ console.warn("tidyField rebind skipped:", e); }
+  }, 1800);
+});
+</script>
+</body></html>

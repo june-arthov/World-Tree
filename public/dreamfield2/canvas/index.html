@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🖊 SplatCanvas — Corel-style brush studio</title>
+<style>
+  *{margin:0;box-sizing:border-box} html,body{height:100%;overflow:hidden;background:#06080f;color:#a8c4ff;font:11px ui-monospace,Menlo,Consolas,monospace}
+  canvas#gl{display:block;position:fixed;inset:0}
+  .panel{position:fixed;z-index:6;background:rgba(6,10,20,.84);backdrop-filter:blur(9px);border:1px solid rgba(90,130,190,.22);border-radius:12px;padding:10px 12px}
+  .panel h4{font-size:10px;letter-spacing:.15em;color:#8fb4ff;margin:2px 0 6px;text-transform:uppercase;font-weight:600}
+  label{display:block;font-size:9px;letter-spacing:.06em;opacity:.72;margin:5px 0 1px}
+  input[type=range]{width:100%;accent-color:#7fb0ff;height:13px}
+  .seg{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}
+  button{background:rgba(10,18,34,.9);border:1px solid #33557755;border-radius:7px;color:#a8c4ff;padding:6px 9px;cursor:pointer;font:9px ui-monospace,monospace;letter-spacing:.04em}
+  .seg button{flex:1 0 auto} button:hover{border-color:#8fb4ff} button.on{border-color:#7ee787;color:#aef3c9;background:#12261a}
+  #tools{top:12px;left:12px;width:150px} #brush{top:12px;right:12px;width:176px} #fx{bottom:12px;right:12px;width:176px} #tip{bottom:12px;left:12px;width:190px}
+  #hud{top:12px;left:50%;transform:translateX(-50%);text-align:center;padding:7px 15px}
+  #hud b{color:#8fb4ff;letter-spacing:.13em}
+  #s{position:fixed;bottom:150px;left:12px;z-index:6;width:190px;font-size:9px;opacity:.85;background:rgba(6,10,20,.7);border:1px solid #1b2a3d;border-radius:9px;padding:6px 10px}
+  #s.err{color:#ff6b78;border-color:#5a2630}
+  #sw{width:22px;height:22px;border-radius:6px;border:1px solid #fff5;cursor:pointer;background:#7fd0ff;flex:none}
+  #thumbs{display:flex;gap:3px;flex-wrap:wrap;margin-top:4px} #thumbs canvas{width:30px;height:30px;border:1px solid #33557755;border-radius:4px;cursor:pointer;background:#000}
+  #thumbs canvas.on{border-color:#7ee787}
+  a{color:#5f7699;text-decoration:none} a:hover{color:#8fb4ff}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" class="panel"><b>🖊 SplatCanvas Studio</b> · <span id="h-mode">draw</span> · <span id="h-n">0</span> marks · <span id="h-fps">—</span>fps · <a href="/dreamfield2/lab/">lab →</a></div>
+
+<div id="tools" class="panel">
+  <h4>✦ Tool</h4>
+  <div class="seg"><button data-tool="splat" class="on">☁ splat</button><button data-tool="hose">🌿 hose</button></div>
+  <div class="seg"><button data-tool="spray">✷ spray</button><button data-tool="smudge">👆 smudge</button></div>
+  <div class="seg"><button id="draw" class="on">✏ draw</button><button id="orbit">🔄 orbit</button></div>
+  <div class="seg" style="margin-top:6px"><button id="clr">🌑 clear</button></div>
+  <label>DEPTH <span id="v-depth"></span></label><input id="depth" type="range" min="1" max="30" step="0.1" value="8">
+</div>
+
+<div id="brush" class="panel">
+  <h4>🖌 Brush</h4>
+  <div class="seg" style="align-items:center;gap:7px"><div id="sw"></div><button id="rain" class="on" style="flex:1">🌈 auto-hue</button></div>
+  <label>SIZE <span id="v-size"></span></label><input id="size" type="range" min="0.02" max="2.5" step="0.01" value="0.35">
+  <label>OPACITY <span id="v-op"></span></label><input id="op" type="range" min="0.02" max="1" step="0.01" value="0.8">
+  <label>SCATTER <span id="v-scat"></span></label><input id="scat" type="range" min="0" max="1.5" step="0.01" value="0">
+  <label>STRETCH — hair <span id="v-stretch"></span></label><input id="stretch" type="range" min="1" max="6" step="0.05" value="1">
+  <h4 style="margin-top:8px">〜 Stroke feel</h4>
+  <label>FOLLOW — align to curve <span id="v-follow"></span></label><input id="follow" type="range" min="0" max="1" step="0.01" value="0.6">
+  <label>LOOK-AHEAD <span id="v-lookahead"></span></label><input id="lookahead" type="range" min="0" max="1" step="0.01" value="0.3">
+  <label>STEADY — stabilizer <span id="v-steady"></span></label><input id="steady" type="range" min="0" max="1" step="0.01" value="0">
+</div>
+
+<div id="fx" class="panel">
+  <h4>🎨 Natural media</h4>
+  <label>PAPER GRAIN <span id="v-grain"></span></label><input id="grain" type="range" min="0" max="1" step="0.01" value="0">
+  <label>BRISTLES <span id="v-bristles"></span></label><input id="bristles" type="range" min="1" max="24" step="1" value="1">
+  <label>BRISTLE SPREAD <span id="v-spread"></span></label><input id="spread" type="range" min="0" max="2" step="0.01" value="0.6">
+  <label>GLOW <span id="v-glow"></span></label><input id="glow" type="range" min="0.2" max="3" step="0.01" value="1.1">
+  <label>TAU (4D) <span id="v-tau"></span></label><input id="tau" type="range" min="0" max="1" step="0.001" value="0.5">
+</div>
+
+<div id="tip" class="panel">
+  <h4>🖼 Brush tips (load PNGs)</h4>
+  <div class="seg"><button id="loadtip">📥 load PNG tip</button></div>
+  <div class="seg"><button id="mask" class="on">tint by color</button><button id="image">image color</button></div>
+  <div class="seg"><button id="gauss" class="on">● round dab</button></div>
+  <div id="thumbs"></div>
+  <div style="opacity:.5;margin-top:4px">or drag a PNG onto the canvas</div>
+</div>
+
+<div id="s" class="panel">warming the studio…</div>
+<script type="module">
+const S=id=>document.getElementById(id), say=(t,e)=>{S('s').textContent=t;S('s').classList.toggle('err',!!e);};
+try{
+  const THREE=await import('three');
+  const { OrbitControls }=await import('three/addons/controls/OrbitControls.js');
+  const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js?v=7');   // bump on engine change to bust cache
+
+  const ren=new THREE.WebGLRenderer({canvas:S('gl'),antialias:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); ren.setSize(innerWidth,innerHeight);
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x080c16);
+  const cam=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.01,500); cam.position.set(0,2,10);
+  const ctl=new OrbitControls(cam,ren.domElement); ctl.enableDamping=true; ctl.target.set(0,2,0); ctl.enableRotate=false;
+  scene.add(new THREE.GridHelper(20,20,0x24406a,0x162236));
+
+  const paint=new SplatCanvas(THREE,{maxSplats:180000});
+  scene.add(paint.object3d);
+  paint.brush.tip=-1;   // start on the round gaussian dab
+
+  let drawMode=true, painting=false, depth=8;
+  const bindNum=(id,fn)=>{const el=S(id),out=S('v-'+id);const set=()=>{const v=parseFloat(el.value);if(out)out.textContent=v.toFixed(id==='bristles'?0:2);fn(v);};el.addEventListener('input',set);set();};
+  bindNum('depth',v=>depth=v); bindNum('size',v=>paint.brush.size=v); bindNum('op',v=>paint.brush.op=v);
+  bindNum('scat',v=>paint.brush.scat=v); bindNum('stretch',v=>paint.brush.stretch=v);
+  bindNum('follow',v=>paint.brush.follow=v); bindNum('lookahead',v=>paint.brush.lookahead=v); bindNum('steady',v=>paint.brush.steady=v);
+  bindNum('grain',v=>paint.setGrain(v)); bindNum('bristles',v=>paint.brush.bristles=v); bindNum('spread',v=>paint.brush.spread=v);
+  bindNum('glow',v=>paint.setGlow(v)); bindNum('tau',v=>paint.setTau(v));
+
+  document.querySelectorAll('[data-tool]').forEach(btn=>btn.onclick=()=>{document.querySelectorAll('[data-tool]').forEach(b=>b.classList.remove('on'));btn.classList.add('on');paint.setTool(btn.dataset.tool);drawMode=true;S('draw').classList.add('on');S('orbit').classList.remove('on');ctl.enableRotate=false;S('h-mode').textContent='draw · '+btn.dataset.tool;});
+  S('draw').onclick=()=>{drawMode=true;S('draw').classList.add('on');S('orbit').classList.remove('on');ctl.enableRotate=false;S('h-mode').textContent='draw';};
+  S('orbit').onclick=()=>{drawMode=false;S('orbit').classList.add('on');S('draw').classList.remove('on');ctl.enableRotate=true;S('h-mode').textContent='orbit';};
+  S('clr').onclick=()=>{paint.clear();say('cleared');};
+  S('sw').onclick=()=>{const i=document.createElement('input');i.type='color';i.value='#7fd0ff';i.oninput=e=>{paint.setColor(e.target.value);S('sw').style.background=e.target.value;S('rain').classList.remove('on');};i.click();};
+  S('rain').onclick=()=>{paint.brush.rainbow=!paint.brush.rainbow;S('rain').classList.toggle('on',paint.brush.rainbow);};
+  // tip color mode + round-dab
+  const tipMode=(mask)=>{paint.brush.stampColor=mask?'mask':'image';S('mask').classList.toggle('on',mask);S('image').classList.toggle('on',!mask);};
+  S('mask').onclick=()=>tipMode(true); S('image').onclick=()=>tipMode(false);
+  S('gauss').onclick=()=>{paint.brush.tip=-1;refreshThumbs();say('round gaussian dab');};
+
+  function refreshThumbs(){ const box=S('thumbs'); box.innerHTML='';
+    const g=paint.tipGrid, cs=paint.tipCanvas.width/g;
+    for(let i=0;i<paint.tipCount;i++){ const c=document.createElement('canvas'); c.width=c.height=30; const x=c.getContext('2d');
+      x.drawImage(paint.tipCanvas,(i%g)*cs,Math.floor(i/g)*cs,cs,cs,0,0,30,30);
+      if(paint.brush.tip===i&&paint.brush.tip>=0) c.classList.add('on');
+      c.onclick=()=>{paint.brush.tip=i;S('gauss').classList.remove('on');refreshThumbs();say('tip '+i+' selected — paint with it');}; box.appendChild(c); }
+  }
+  async function loadTipFile(f){ try{ const idx=await paint.loadTip(f); S('gauss').classList.remove('on'); refreshThumbs(); say('🖼 loaded tip '+idx+' — now painting with your PNG'); }catch(e){ say('could not load that image',1);} }
+  S('loadtip').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/png,image/*';i.onchange=e=>{const f=e.target.files[0];if(f)loadTipFile(f);};i.click();};
+  addEventListener('dragover',e=>e.preventDefault());
+  addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))loadTipFile(f);});
+
+  ren.domElement.addEventListener('pointerdown',e=>{if(drawMode&&e.button===0){painting=true;paint.paintFromPointer(e,cam,depth);}});
+  addEventListener('pointerup',()=>{if(painting){painting=false;paint.strokeEnd();}});
+  ren.domElement.addEventListener('pointermove',e=>{if(painting&&drawMode)paint.paintFromPointer(e,cam,depth);});
+  addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);});
+
+  let fc=0,lt=performance.now();
+  ren.setAnimationLoop(()=>{const now=performance.now();fc++;if(now-lt>500){S('h-fps').textContent=(fc/((now-lt)/1000)).toFixed(0);S('h-n').textContent=paint.n.toLocaleString();fc=0;lt=now;}
+    paint.update(now*0.001); if(!painting)ctl.update(); ren.render(scene,cam);});
+  say('studio ready — pick a tool, drag to paint. load a PNG tip, try hose/smudge, grain, bristles, steady stroke.');
+  console.log('🖊 SplatCanvas Studio ready');
+}catch(err){ say('studio failed: '+(err&&err.message||err),1); console.error(err); }
+</script>
+</body>
+</html>

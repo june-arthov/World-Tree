@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🜨 The Dreamfield — Spark splats · Node 1</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(120% 90% at 50% 12%,#0a1730 0%,#05070d 60%,#03040a 100%);
+    font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#cfe0f0;}
+  canvas{display:block;position:fixed;inset:0;}
+  #hud{position:fixed;left:18px;top:16px;z-index:5;pointer-events:none;}
+  #hud h1{margin:0 0 2px;font-size:.92rem;letter-spacing:.14em;text-transform:uppercase;color:#8fbfff;text-shadow:0 0 14px rgba(120,180,255,.4);}
+  #hud .s{color:#6a8099;font-size:.76rem;}
+  #status{position:fixed;left:18px;bottom:16px;z-index:5;font-size:.78rem;color:#7fd6ff;
+    background:rgba(6,10,18,.6);border:1px solid #1b2a3d;border-radius:8px;padding:6px 11px;}
+  #status.warm{color:#3ef2a1;border-color:#1c3a2c;}
+  #status.err{color:#ff5d6c;border-color:#3a1c22;}
+  #hint{position:fixed;right:18px;bottom:16px;z-index:5;color:#556884;font-size:.72rem;}
+  a.back{position:fixed;right:18px;top:16px;z-index:5;color:#6a8099;text-decoration:none;font-size:.76rem;}
+  a.back:hover{color:#7fd6ff;}
+</style>
+<!-- Spark's own documented import map (v1: CDN; self-hosting is the sovereignty hardening step) -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.1.0/spark.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">
+  <h1>🜨 The Dreamfield</h1>
+  <div class="s">Spark gaussian splats · Node 1 of the Daily Convergence</div>
+</div>
+<a class="back" href="/convergence/">← convergence</a>
+<div id="status">summoning the splat…</div>
+<div id="hint">drag to orbit · scroll to zoom</div>
+<script type="module">
+  const status = document.getElementById('status');
+  const say = (t, cls) => { status.textContent = t; status.className = cls || ''; };
+  try {
+    const THREE = await import('three');
+    const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+    const { SparkRenderer, SplatMesh } = await import('@sparkjsdev/spark');
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 1000);
+    camera.position.set(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });  // alpha → CSS sky shows through
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.target.set(0, 0, -3);
+
+    const spark = new SparkRenderer({ renderer });
+    scene.add(spark);
+
+    // the first inhabitant of the Dreamfield: a gaussian-splat butterfly (World Labs sample)
+    const butterfly = new SplatMesh({ url: 'https://sparkjs.dev/assets/splats/butterfly.spz' });
+    butterfly.quaternion.set(1, 0, 0, 0);
+    butterfly.position.set(0, 0, -3);
+    scene.add(butterfly);
+
+    let announced = false;
+    renderer.setAnimationLoop(() => {
+      controls.update();
+      butterfly.rotation.y += 0.003;
+      renderer.render(scene, camera);
+      if (!announced) { announced = true; say('🟢 warm — the Dreamfield breathes (splats live)', 'warm'); }
+    });
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+    renderer.domElement.addEventListener('webglcontextlost', () => say('⚠ WebGL context lost — reload the tab', 'err'));
+  } catch (e) {
+    say('error: ' + (e && e.message ? e.message : e), 'err');
+    console.error('[dreamfield/spark]', e);
+  }
+</script>
+</body>
+</html>

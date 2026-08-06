@@ -1,0 +1,599 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%23050a0e'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ffd970'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='4.5' fill='none' stroke='%23e3c86a' stroke-width='1.4'/%3E%3C/svg%3E">
+<title>V02 · THE DREAMFIELD · Milky Way</title>
+<!--
+  ══════════════════════════════════════════════════════════════════════════════════════════════
+  THE DREAMFIELD, REBUILT — 2026-07-30, on master's instruction:
+  "clear everything in Dreamfield · recreate the galaxy · create the sun first."
+
+  This page is deliberately almost empty. The previous version had grown to 679 lines and 50 script
+  tags, and every scene module mounted its own panel; the whole of it now lives at /dreamfield2/legacy/
+  (unchanged, still working, nothing deleted — it is all in git besides). What remains here is a
+  renderer, a camera, the SCALE LADDER, and the two things asked for: the galaxy, and the Sun.
+
+  THE LADDER is the one architectural idea. A galaxy is 9.5e17 km across and the Sun is 1.4e6 km —
+  a range of 7e11, where float32 depth gives up around 1e7. So there are three nested frames, each
+  with its own unit (field-galaxy-core.js: GALAXY 1u = 100 ly · SYSTEM 1u = 1 AU · BODY 1u = 1000 km),
+  and the camera is handed between them by distance. Nothing is faked: every frame declares its unit
+  and positions convert between them exactly.
+
+  WHAT GOES IN HERE: nothing but wiring. Bodies, structure and physics belong in modules, with their
+  constants published and their claims pinned in tools/check-galaxy.node.js.
+  ══════════════════════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+  :root{ --ink:#cfe3ea; --dim:#7f97a3; --hair:#22303a; --warm:#ffd9a8; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+  body{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);
+       -webkit-font-smoothing:antialiased}
+  canvas{position:fixed;inset:0;display:block}
+  /* ── the only chrome: a scale readout, a frame ladder, and a title. Everything else earns its place. */
+  #wordmark{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:16px;z-index:10;
+    letter-spacing:.34em;font-size:11px;color:var(--ink);text-shadow:0 0 18px #000}
+  #wordmark small{display:block;letter-spacing:.12em;font-size:9.5px;color:var(--dim);margin-top:4px}
+  /* THE READOUT GETS ITS OWN ROW. Master: "the button's position is covering the information text" — and it
+     was, measurably: the line spanned 984 px across the bottom while the ladder sat in the middle of it, so
+     the text ran underneath the buttons. Fixed the way the legacy field's layout charter did it: reserved
+     bands that never overlap. The readout is a full-width row ABOVE the ladder, the ladder owns the bottom,
+     and a check in tools/check-dreamfield-live.mjs fails if they ever touch again. */
+  #scale{position:fixed;bottom:calc(66px + env(safe-area-inset-bottom,0px));left:16px;right:16px;z-index:10;
+    color:var(--dim);font-size:10.5px;letter-spacing:.06em;text-shadow:0 0 14px #000;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #scale b{color:var(--warm);font-weight:600}
+  #ladder{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;
+    transform:translateX(-50%);z-index:10;display:flex;gap:6px}
+  #ladder button{font:inherit;font-size:10px;letter-spacing:.14em;color:var(--dim);
+    background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;
+    padding:9px 13px;min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
+  #ladder button.on{color:#04121a;background:var(--warm);border-color:var(--warm)}
+  #ladder button:hover{color:var(--ink);border-color:#3d5665}
+  #focus{position:fixed;bottom:calc(98px + env(safe-area-inset-bottom,0px));left:50%;
+    transform:translateX(-50%);z-index:10;display:none;gap:5px}
+  #focus.on{display:flex}
+  #focus button{font:inherit;font-size:9.5px;letter-spacing:.1em;color:var(--dim);
+    background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:8px 10px;
+    min-height:36px;cursor:pointer}
+  #focus button.on{color:#04121a;background:#9fd7c4;border-color:#9fd7c4}
+  /* The rate strip moved from the right edge to under the wordmark on the LEFT. On the right it sat on top
+     of the readout's full-width row — the same overlap master called out for the ladder, which I had then
+     recreated with a different control. The chrome check in tools/check-dreamfield-live.mjs now covers all
+     seven regions, so this class of mistake fails a gate instead of reaching master. */
+  #time{position:fixed;top:calc(74px + env(safe-area-inset-top,0px));left:16px;z-index:10;
+    display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;max-width:44vw}
+  #time button{font:inherit;font-size:9.5px;letter-spacing:.08em;color:var(--dim);
+    background:rgba(10,14,18,.5);border:1px solid var(--hair);border-radius:5px;padding:6px 9px;
+    min-height:32px;cursor:pointer}
+  #time button.on{color:#04121a;background:#cfe3ea;border-color:#cfe3ea}
+  #extras{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:16px;z-index:10}
+  #extras button{font:inherit;font-size:10px;letter-spacing:.12em;color:var(--dim);
+    background:rgba(10,14,18,.55);border:1px solid var(--hair);border-radius:6px;padding:9px 12px;
+    min-height:40px;cursor:pointer;backdrop-filter:blur(6px)}
+  #extras button.on{color:#04121a;background:#e6dcff;border-color:#e6dcff}
+  /* the attribution line gets the last row to itself: it is a LICENCE CONDITION (Solar System Scope,
+     CC BY 4.0) and must stay legible, so nothing is allowed to sit on it. The ladder was doing exactly
+     that — found by the chrome check, not by eye. */
+  #credit{position:fixed;bottom:2px;left:16px;right:16px;z-index:10;color:#2b3a44;font-size:8px;
+    text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  #credit a{color:#2f4552;text-decoration:none}
+  @media (max-width:560px){
+    #wordmark{font-size:10px;left:10px}
+    #scale{left:10px;right:10px;font-size:9.5px}
+    #ladder button{padding:10px 11px}
+  }
+</style>
+
+<div id="wordmark">THE DREAMFIELD<small>MILKY WAY · REBUILT FROM THE GALAXY DOWN</small></div>
+<div id="scale">reading the galaxy…</div>
+<div id="ladder"></div>
+<div id="focus"></div>
+<div id="time"></div>
+<div id="extras"><button id="btn-hole" title="Sagittarius A* — 4.297 million solar masses">● SGR A*</button><button id="btn-jelbean" title="master's Blender export — 17.8 MB, fetched on demand">🫘 JELBEAN</button><button id="btn-chase" title="watch the jelbean fly, from behind">🎥 CHASE</button><button id="btn-seat" title="open the door and sit in the seat">🪑 SEAT</button></div>
+<div id="credit">Sun map <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> CC BY 4.0 (NASA-derived) · structure: GRAVITY 2019, Vallée 2015, IAU 2015</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- glTF loading, for master's Blender exports. Vendored r128 builds, the same pair the rest of the box uses. -->
+<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
+<script src="/dreamfield2/field-galaxy-core.js?v=2"></script>
+<script src="/dreamfield2/field-planets-core.js?v=7"></script>
+
+<script>
+// ── renderer ────────────────────────────────────────────────────────────────────────────────────
+const CORE = window.FieldGalaxyCore;
+const ren = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.setSize(innerWidth, innerHeight);
+ren.outputEncoding = THREE.sRGBEncoding;
+ren.toneMapping = THREE.ACESFilmicToneMapping;      // real luminances need a real tone curve
+ren.toneMappingExposure = 1.0;
+document.body.appendChild(ren.domElement);
+
+const scene = new THREE.Scene();
+// A frame per rung of the ladder. Only one is ever the camera's home, but all can be visible: the
+// galaxy stays drawn while you stand on the Sun, just at its own scale.
+// A fourth rung for a planet and its moons. It shares the BODY unit (1 unit = 1000 km) because that is
+// the only scale at which a planet's radius and its moons' orbits are both the published numbers — see
+// the note at the top of field-moons.js.
+const frames = { galaxy:new THREE.Group(), system:new THREE.Group(), body:new THREE.Group(), local:new THREE.Group() };
+Object.keys(frames).forEach(k => { frames[k].name = 'frame-' + k; scene.add(frames[k]); });
+
+// near/far are per-frame: 1e-3..1e5 covers each rung without wrecking depth precision
+const cam = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.001, 200000);
+scene.add(cam);
+window.__dfScene = scene; window.__dfCam = cam; window.__dfRen = ren; window.__dfFrames = frames;
+window.__dfCore = CORE;
+// Modules that change what a rung CONTAINS must be able to ask for a re-frame — otherwise switching from
+// Earth (Moon at 384,000 km) to Jupiter (Callisto at 1.9 million) leaves the camera framed for the wrong
+// system and the moons fall outside the view. Measured exactly that before this existed.
+window.__dfReframe = function(){ orbit.dist = rungDefaultDist(rung); return orbit.dist; };
+// aim the orbit camera at an arbitrary point — used by anything that wants to be looked at
+// let a module aim the orbit camera's ANGLES — used by field-visitor to swing the view around to the
+// visitor's own longitude without disturbing the follow or the planet's true rotation
+// a module that changes the near/far planes for its own subject must be able to hand them back
+window.__dfRestoreClip = function(){ setRung(rung); };
+window.__dfSetView = function(yaw, pitch){
+  if (isFinite(yaw)) orbit.yaw = yaw;
+  if (isFinite(pitch)) orbit.pitch = Math.max(-1.45, Math.min(1.45, pitch));
+  flyMode = false;
+};
+window.__dfSetTarget = function(vec3, dist){ following = null; orbit.target.copy(vec3); if (dist > 0) orbit.dist = dist; flyMode = false; };
+
+// ── the ladder: which rung is the camera on ─────────────────────────────────────────────────────
+let rung = 'body';                                   // master asked for the Sun first, so we start on it
+const RUNGS = [
+  { key:'body',   label:'SUN',    dist: 3.2 },       // in units of the Sun's radius
+  { key:'local',  label:'MOONS',  dist: 600 },       // 1000-km units, around the focused planet
+  { key:'system', label:'SYSTEM', dist: 3.0 },       // AU
+  { key:'galaxy', label:'GALAXY', dist: 420 }        // 100-ly units → 42,000 ly out
+];
+const orbit = { yaw: 0.6, pitch: 0.22, dist: 1, target: new THREE.Vector3() };
+
+function rungDefaultDist(key){
+  if (key === 'body')   return CORE.toUnits(CORE.SUN.radiusKm, 'body') * 3.2;
+  // far enough out to hold the focused planet's whole moon system, computed from its outermost orbit
+  if (key === 'local')  return (window.__fieldMoons ? window.__fieldMoons.systemRadiusUnits() * 1.9 : 600);
+  if (key === 'system') return 3.0;
+  return 420;
+}
+function setRung(key){
+  if (key !== 'system') following = null;      // the follow only means something among the planets
+  rung = key;
+  orbit.dist = rungDefaultDist(key);
+  // Each rung gets the vantage its subject actually reads from. Seen edge-on the galaxy is a lens-shaped
+  // haze and the four arms are invisible; from well above the plane the spiral is the whole point. A star,
+  // by contrast, reads best from near its equator.
+  if (key === 'galaxy') { orbit.pitch = 1.02; orbit.yaw = 0.35; }
+  else if (orbit.pitch > 0.9) { orbit.pitch = 0.22; }
+  cam.near = key === 'galaxy' ? 0.05 : (key === 'system' ? 0.002 : (key === 'local' ? 0.2 : 0.5));
+  cam.far  = key === 'galaxy' ? 200000 : (key === 'system' ? 4000 : (key === 'local' ? 2.4e7 : 400000));
+  cam.updateProjectionMatrix();
+  [...document.querySelectorAll('#ladder button')].forEach(b =>
+    b.classList.toggle('on', b.dataset.rung === key));
+  // each rung shows its own scale, and the ones far above it are hidden rather than z-fighting
+  // ── SCALE-LINK THE FRAMES ────────────────────────────────────────────────────────────────────
+  // Each frame holds its contents in ITS OWN unit, so to draw two rungs at once the inactive one must be
+  // scaled into the active one's unit. Without this the ladder was three unrelated scenes sharing a
+  // camera: the Sun, 695.7 units wide in the BODY frame, was 695.7 AU wide on the system rung — the
+  // camera sat inside it and saw nothing at all, saved from an all-white screen only by back-face culling.
+  // The factor is just the ratio of the two units, which is exact.
+  Object.keys(frames).forEach(f => {
+    const k = CORE.kmPerUnit(f) / CORE.kmPerUnit(key);
+    frames[f].scale.setScalar(k);
+  });
+  // The Sun is the centre of the system as well as a body, so it is drawn on both of those rungs; the
+  // galaxy is only legible on its own.
+  frames.body.visible   = key === 'body' || key === 'system';
+  frames.system.visible = key === 'system' || key === 'body';
+  frames.galaxy.visible = key === 'galaxy';
+  frames.local.visible  = key === 'local';   // a planet's own neighbourhood, alone and at true scale
+  // The catalogued sky is a BACKDROP and belongs on EVERY rung — it was parented to the system frame alone,
+  // which left the moons rung a black void (obvious the moment you sit in a cockpit and look out at nothing).
+  // It moves to the active frame and is refitted just inside that rung's far plane.
+  if (window.__fieldStars && window.__fieldStars.attachTo) {
+    window.__fieldStars.attachTo(frames[key] || frames.system, cam.far * 0.82);
+  }
+  window.__dfRung = key;
+  const fp = document.getElementById('focus');
+  if (fp) { buildFocusPicker(); fp.classList.toggle('on', key === 'local'); }
+  // the jelbean follows the rung: true scale beside its own frame, exaggerated beside Earth on the system
+  // rung — master pressed SYSTEM and saw nothing, because it was both hidden AND 800× smaller than the Earth
+  try { if (window.__fieldJelbean && window.__fieldJelbean.model()) window.__fieldJelbean.attachTo(key); } catch(e){}
+  if (window.__onRungChange) try { window.__onRungChange(key); } catch(e){}
+}
+// the moon rung needs to know WHICH planet you are standing at
+function buildFocusPicker(){
+  const host = document.getElementById('focus');
+  if (!window.__fieldMoons || host.childElementCount) return;
+  window.__fieldMoons.parents().forEach(p => {
+    const b = document.createElement('button');
+    b.textContent = p.toUpperCase().slice(0,4); b.dataset.parent = p;
+    b.title = p;
+    b.onclick = () => {
+      window.__fieldMoons.setFocus(p);
+      orbit.dist = rungDefaultDist('local');
+      [...host.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x.dataset.parent === p));
+    };
+    host.appendChild(b);
+  });
+  const cur = window.__fieldMoons.focus();
+  [...host.querySelectorAll('button')].forEach(x => x.classList.toggle('on', x.dataset.parent === cur));
+}
+RUNGS.forEach(r => {
+  const b = document.createElement('button');
+  b.textContent = r.label; b.dataset.rung = r.key;
+  b.onclick = () => setRung(r.key);
+  document.getElementById('ladder').appendChild(b);
+});
+
+// ── look around: drag to orbit, wheel/pinch to close in ─────────────────────────────────────────
+let drag = null;
+ren.domElement.addEventListener('pointerdown', e => { drag = { x:e.clientX, y:e.clientY }; });
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = (e.clientX - drag.x), dy = (e.clientY - drag.y);
+  if (flyMode) {
+    flyLook.yaw   -= dx * 0.004;
+    flyLook.pitch = Math.max(-1.5, Math.min(1.5, flyLook.pitch - dy * 0.004));
+  } else {
+    orbit.yaw   -= dx * 0.005;
+    orbit.pitch = Math.max(-1.45, Math.min(1.45, orbit.pitch + dy * 0.005));
+  }
+  drag = { x:e.clientX, y:e.clientY };
+});
+addEventListener('wheel', e => {
+  orbit.dist *= (1 + Math.sign(e.deltaY) * 0.09);
+  const min = rung === 'body' ? CORE.toUnits(CORE.SUN.radiusKm,'body') * 1.05 : 0.02;
+  orbit.dist = Math.max(min, Math.min(rungDefaultDist(rung) * 60, orbit.dist));
+}, { passive:true });
+let pinch = null;
+ren.domElement.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) pinch = Math.hypot(
+    e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+}, { passive:true });
+ren.domElement.addEventListener('touchmove', e => {
+  if (e.touches.length !== 2 || !pinch) return;
+  const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX,
+                       e.touches[0].clientY - e.touches[1].clientY);
+  orbit.dist *= pinch / Math.max(1, d);
+  pinch = d;
+  const min = rung === 'body' ? CORE.toUnits(CORE.SUN.radiusKm,'body') * 1.05 : 0.02;
+  orbit.dist = Math.max(min, Math.min(rungDefaultDist(rung) * 60, orbit.dist));
+}, { passive:true });
+ren.domElement.addEventListener('touchend', () => { pinch = null; }, { passive:true });
+
+// ── the readout: it states the scale rather than implying one ───────────────────────────────────
+const scaleEl = document.getElementById('scale');
+function readout(){
+  const kmPer = CORE.kmPerUnit(rung);
+  const distKm = orbit.dist * kmPer;
+  let dist;
+  if (distKm > CORE.LY_KM) dist = (distKm / CORE.LY_KM).toLocaleString(undefined,{maximumFractionDigits:0}) + ' ly';
+  else if (distKm > CORE.AU_KM * 0.05) dist = (distKm / CORE.AU_KM).toFixed(2) + ' AU';
+  else dist = Math.round(distKm).toLocaleString() + ' km';
+  const extra = window.__dfRungNote ? ' · ' + window.__dfRungNote : '';
+  let flySpeedNote = '';
+  if (flyMode) {
+    // STATE THE SPEED, including the awkward part. Distances here are true, so any usable navigation speed
+    // in a solar system is superluminal: light itself takes 8.3 minutes to cross one AU, and a viewer who
+    // wants to travel between planets in seconds must exceed c. That is a property of a viewer, not a claim
+    // about physics, so it is shown as a multiple of light speed rather than buried in a big number.
+    const kmPerSec = flySpeedUnitsPerSec() * CORE.kmPerUnit(rung);
+    const C_KMS = 299792.458;
+    flySpeedNote = kmPerSec > C_KMS
+      ? ' at <b>' + (kmPerSec / C_KMS >= 1000 ? (kmPerSec / C_KMS).toExponential(1) : (kmPerSec / C_KMS).toFixed(1)) + '× light</b>'
+      : ' at <b>' + Math.round(kmPerSec).toLocaleString() + ' km/s</b>';
+  }
+  const mode = flyMode ? ' · <b>FLYING</b>' + flySpeedNote + ' · WASD+QE · shift fast · F to orbit'
+    : (rung === 'system' ? ' · click a planet · WASD to fly' : ' · WASD to fly');
+  const sel = window.__dfSelected ? ' · [' + window.__dfSelected + ']' : '';
+  // WHEN A MODULE OWNS THE CAMERA, THE RIG'S NUMBERS ARE FICTION. The orbit distance reads 0 km because the
+  // rig is not where the camera is, and "WASD to fly" is a lie because those keys now fly the SHIP. Say what
+  // is actually true instead: the module's own note is the whole readout.
+  if (window.__dfCamDriver) {
+    scaleEl.innerHTML = CORE.FRAMES[rung].label + sel + extra;
+  } else {
+    scaleEl.innerHTML = CORE.FRAMES[rung].label + ' · camera <b>' + dist + '</b> out' + mode + sel + extra;
+  }
+}
+
+// ── WASD FREE FLIGHT ────────────────────────────────────────────────────────────────────────────
+// Two camera modes, and the readout says which. ORBIT is the default: it circles whatever is targeted,
+// which is what you want for looking AT something. FREE is WASD + QE, moving in the camera's own frame,
+// which is what you want for going somewhere. Speed scales with the rung's unit, so W means "forward at a
+// sensible fraction of what this rung measures in" rather than a fixed number of units that would be a
+// crawl among the stars and a rocket inside a planet.
+const keys = {};
+let flyMode = false;
+const flyVel = new THREE.Vector3();
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  // WASD MOVES YOU, with no toggle to find first. Master asked for "free camera movement using WASD" and
+  // I had put it behind an F key that nobody was told about; pressing a movement key now enters free flight
+  // by itself, seeded from wherever the orbit camera was looking.
+  // while a module drives the camera, WASD belongs to IT — the jelbean takes the stick in CHASE, and the
+  // page must not also fly its own camera with the same keys
+  if (window.__dfCamDriver) return;
+  if (!flyMode && ['w','a','s','d','q','e'].indexOf(k) >= 0) {
+    flyMode = true;
+    flyLook.yaw = orbit.yaw + Math.PI; flyLook.pitch = -orbit.pitch; flyPos.copy(cam.position);
+  }
+  if (k === 'f' || k === 'escape') flyMode = false;      // F or Esc hands the camera back to orbiting
+  if (['w','a','s','d','q','e',' '].indexOf(k) >= 0) e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+const flyPos = new THREE.Vector3(), flyLook = { yaw: 0, pitch: 0 };
+// ── HOW FAST IS "FORWARD"? ───────────────────────────────────────────────────────────────────────
+// Master: "WASD movement is too fast, it needs to be slowed down." Measured, and it was absurd: the speed
+// was a fixed fraction of the RUNG's default distance, which on the system rung came to 1.26 AU per second —
+// 188 million km/s, or 629 times the speed of light. Worse than fast, it was the wrong MODEL: a constant
+// speed cannot suit both hanging beside Earth and crossing to Neptune.
+// So the speed is now proportional to how far you are from the NEAREST body. That is scale-invariant: close
+// in you creep, far out you cover ground, and the pace feels the same at every zoom. The factor is chosen so
+// that holding W for about twelve seconds halves your distance to whatever you are approaching — which is a
+// pace you can steer rather than one you fight.
+function flyReferenceDistance(){
+  let best = cam.position.length();                       // the Sun sits at the origin of the system rung
+  const P = window.__fieldPlanets;
+  if (rung === 'system' && P) {
+    P.group.children.forEach(h => {
+      if (h.name && h.name.indexOf('planet-') === 0) best = Math.min(best, cam.position.distanceTo(h.position));
+    });
+  }
+  if (rung === 'body') best = Math.max(best - CORE.toUnits(CORE.SUN.radiusKm, 'body'), best * 0.02);
+  return Math.max(best, 1e-7);
+}
+function flySpeedUnitsPerSec(){
+  return flyReferenceDistance() * (keys['shift'] ? 0.42 : 0.085);
+}
+function flyStep(dt){
+  // look with the same drag the orbit mode uses, so the hands do not have to relearn anything
+  const speedUnitsPerSec = flySpeedUnitsPerSec();
+  const fwd = new THREE.Vector3(
+    Math.cos(flyLook.pitch) * Math.sin(flyLook.yaw),
+    Math.sin(flyLook.pitch),
+    Math.cos(flyLook.pitch) * Math.cos(flyLook.yaw));
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), fwd).normalize().negate();
+  const up = new THREE.Vector3(0,1,0);
+  const move = new THREE.Vector3();
+  if (keys['w']) move.add(fwd);
+  if (keys['s']) move.sub(fwd);
+  if (keys['d']) move.add(right);
+  if (keys['a']) move.sub(right);
+  if (keys['e'] || keys[' ']) move.add(up);
+  if (keys['q']) move.sub(up);
+  if (move.lengthSq() > 0) move.normalize().multiplyScalar(speedUnitsPerSec * dt);
+  // a little inertia, because a camera that stops dead in vacuum reads wrong
+  flyVel.lerp(move, 0.25);
+  flyPos.add(flyVel);
+  cam.position.copy(flyPos);
+  cam.lookAt(flyPos.clone().add(fwd));
+}
+
+// ── CLICK A PLANET ──────────────────────────────────────────────────────────────────────────────
+// A raycast against the bodies themselves, not against invisible proxies — so what you can click is
+// exactly what you can see. A hit targets the orbit camera on that body and pulls in to a distance set by
+// the body's own radius, which is why clicking Jupiter and clicking Mercury both frame the planet well.
+const ray = new THREE.Raycaster();
+let downAt = null;
+ren.domElement.addEventListener('pointerdown', e => { downAt = { x:e.clientX, y:e.clientY, t:performance.now() }; });
+ren.domElement.addEventListener('pointerup', e => {
+  if (!downAt) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  const held = performance.now() - downAt.t;
+  downAt = null;
+  if (moved > 6 || held > 400) return;                      // that was a drag, not a click
+  if (!window.__fieldPlanets || rung !== 'system') return;
+  ray.setFromCamera(new THREE.Vector2((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1), cam);
+  // ONLY the body meshes. Raycasting the whole group let labels, orbit lines and atmosphere shells answer
+  // for a planet they merely stand near — a click aimed at Jupiter selected Earth, whose label was in the
+  // way. The bodies are named body-<key>, so that is exactly what is offered to the ray.
+  const targets = [];
+  window.__fieldPlanets.group.traverse(o => { if (o.isMesh && o.name && o.name.indexOf('body-') === 0) targets.push(o); });
+  const hits = ray.intersectObjects(targets, false);
+  for (const h of hits) {
+    let o = h.object, key = null;
+    while (o && !key) { if (o.name && o.name.indexOf('planet-') === 0) key = o.name.slice(7); o = o.parent; }
+    if (key) { focusBody(key); break; }
+  }
+});
+// FOLLOW, don't snapshot. Copying a planet's position ONCE is why "position the camera on Earth" looked
+// like it did nothing: the target was set correctly and then EARTH WALKED AWAY. It moves 0.0175 AU per
+// simulated day, so at one day per second it was 0.18 AU adrift within seconds — a 1.4° speck with the Sun
+// filling the frame. The camera now tracks whatever it follows, every frame.
+let following = null;
+function focusBody(key){
+  const b = window.__fieldPlanets.body(key);
+  const holder = window.__fieldPlanets.group.getObjectByName('planet-' + key);
+  if (!holder) return;
+  flyMode = false;
+  following = key;
+  orbit.target.copy(holder.position);
+  // never inside the planet: 3.2 radii is close enough to fill the frame and outside its own surface
+  orbit.dist = Math.max(b.drawnRadiusAU * 3.2, b.drawnRadiusAU * 1.3);
+  window.__dfSelected = key;
+  window.__dfPick = b;
+  console.log('[dreamfield] ' + b.name + ' · ' + b.obliquityDeg + '° tilt · ' + b.rotationHours + ' h rotation · '
+    + b.distanceAU + ' AU from the Sun' + (b.retrograde ? ' · retrograde' : ''));
+}
+window.__dfFocusBody = focusBody;
+
+// ── the loop ────────────────────────────────────────────────────────────────────────────────────
+let t0 = performance.now();
+function loop(){
+  const now = performance.now(), dt = Math.min(0.05, (now - t0)/1000); t0 = now;
+  // keep the orbit target on the body being followed, since the body is in motion
+  if (following && !flyMode && window.__fieldPlanets) {
+    const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
+    if (h) orbit.target.copy(h.position);
+  }
+  // keep the orbit target ON the body being followed, since the body is in motion
+  if (following && !flyMode && window.__fieldPlanets) {
+    const h = window.__fieldPlanets.group.getObjectByName('planet-' + following);
+    if (h) orbit.target.copy(h.position);
+  }
+  // A MODULE MAY DRIVE THE CAMERA. The seat and chase views need the camera locked to the ship's own frame so
+  // they roll with every bank, which neither the orbit rig nor WASD can express. If a driver is installed and
+  // takes the frame, the page's own camera logic stands aside.
+  let driven = false;
+  if (window.__dfCamDriver) { try { driven = !!window.__dfCamDriver(dt, now); } catch(e){ driven = false; } }
+  if (driven) { /* the module owns the camera this frame */ }
+  else if (flyMode) {
+    flyStep(dt);
+  } else {
+    const cp = Math.cos(orbit.pitch);
+    cam.position.set(
+      orbit.target.x + orbit.dist * cp * Math.sin(orbit.yaw),
+      orbit.target.y + orbit.dist * Math.sin(orbit.pitch),
+      orbit.target.z + orbit.dist * cp * Math.cos(orbit.yaw));
+    cam.lookAt(orbit.target);
+  }
+  if (window.__dfTick) try { window.__dfTick(dt, now); } catch(e){}
+  readout();
+  ren.render(scene, cam);
+}
+ren.setAnimationLoop(loop);
+addEventListener('resize', () => {
+  cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
+  ren.setSize(innerWidth, innerHeight);
+});
+// ── THE CLOCK, made visible ─────────────────────────────────────────────────────────────────────
+// The scene was accurate and lifeless, and the reason was the rate: at 1 hour per second Earth moves 2.5°
+// in a minute and the belt looks painted on. Nothing here changes the physics — only how fast the same
+// equations are evaluated — and each setting says what it means in real time.
+// REAL TIME leads, because master asked for the rotation to follow the clock: at 1 second per second Earth
+// turns 15° an hour, which is both correct for the moment and calm to look at. The faster rates remain for
+// watching orbits, and the readout always says which one is running — a rate is a claim about time and has
+// to be visible.
+const RATES = [
+  { label: 'REAL',   hps: 1/3600, note: 'the actual moment · Earth turns 15° an hour' },
+  { label: 'PAUSE',  hps: 0,      note: 'frozen' },
+  { label: '1 min/s',hps: 1/60,   note: 'a minute a second · Earth turns in 24 min' },
+  { label: '1 h/s',  hps: 1,      note: 'Earth turns in 24 s' },
+  { label: '6 h/s',  hps: 6,      note: 'Earth turns in 4 s' },
+  { label: '1 d/s',  hps: 24,     note: 'Mercury orbits in 88 s' },
+  { label: '1 wk/s', hps: 168,    note: 'Earth orbits in 52 s' }
+];
+let rateIndex = 0;                        // real time: the rotation matches the clock
+function applyRate(){
+  const r = RATES[rateIndex];
+  try { if (window.__fieldPlanets) window.__fieldPlanets.setHoursPerSecond(r.hps); } catch(e){}
+  try { if (window.__fieldMoons) window.__fieldMoons.setHoursPerSecond(r.hps * 2); } catch(e){}
+  try { if (window.__fieldGalaxy) window.__fieldGalaxy.setMyrPerSecond(r.hps === 0 ? 0 : 2 * (r.hps / 24)); } catch(e){}
+  [...document.querySelectorAll('#time button')].forEach((b,i)=>b.classList.toggle('on', i === rateIndex));
+}
+RATES.forEach((r,i)=>{
+  const b = document.createElement('button');
+  b.textContent = r.label; b.title = r.note;
+  b.onclick = () => { rateIndex = i; applyRate(); };
+  document.getElementById('time').appendChild(b);
+});
+addEventListener('keydown', e => {
+  if (e.key === '.') { rateIndex = Math.min(RATES.length-1, rateIndex+1); applyRate(); }
+  if (e.key === ',') { rateIndex = Math.max(0, rateIndex-1); applyRate(); }
+});
+setTimeout(applyRate, 2500);              // once the modules have booted
+setTimeout(applyRate, 6000);
+
+// ── ARRIVE AT EARTH ─────────────────────────────────────────────────────────────────────────────
+// Master: "Position the camera on Earth, not on the Sun again." The page opened on the SUN rung because the
+// Sun was the first body built and I never revisited that once the planets existed. Home is Earth.
+function startAtEarth(){
+  if (!window.__fieldPlanets) return false;
+  const h = window.__fieldPlanets.group.getObjectByName('planet-earth');
+  if (!h) return false;
+  setRung('system');
+  focusBody('earth');
+  return true;
+}
+(function tryStart(n){ if (startAtEarth() || n > 40) return; setTimeout(function(){ tryStart(n+1); }, 300); })(0);
+
+function jelbeanView(mode, btn){
+  if (!window.__fieldJelbean || !window.__fieldJelbean.model()) return;
+  const cur = window.__fieldJelbean.viewMode();
+  const next = (cur === mode) ? 'off' : mode;
+  window.__fieldJelbean.view(next);
+  ['btn-chase','btn-seat'].forEach(id => document.getElementById(id).classList.remove('on'));
+  if (next !== 'off') btn.classList.add('on');
+}
+document.getElementById('btn-chase').onclick = function(){ jelbeanView('chase', this); };
+document.getElementById('btn-seat').onclick  = function(){ jelbeanView('seat', this); };
+document.getElementById('btn-jelbean').onclick = function(){
+  const b = this;
+  if (!window.__fieldJelbean) return;
+  const st = window.__fieldJelbean.status();
+  if (st.loaded && b.classList.contains('on')) { window.__fieldJelbean.hide(); b.classList.remove('on'); return; }
+  b.textContent = '🫘 …';                          // 17.8 MB: say something while it comes down
+  setRung('local');
+  window.__fieldJelbean.show().then(s => {
+    b.textContent = '🫘 JELBEAN'; b.classList.toggle('on', !!s.loaded);
+    window.__dfRungNote = s.loaded
+      ? (s.shipParts + ' ship parts · ' + s.triangles.toLocaleString() + ' triangles · ' + s.sceneryHidden
+         + ' scenery nodes set aside (the file brings its own Earth and Moon; the dreamfield keeps its verified ones)')
+      : ('jelbean ship failed to load: ' + s.error);
+  });
+};
+document.getElementById('btn-hole').onclick = function(){
+  if (!window.__fieldBlackHole) return;
+  const on = !window.__fieldBlackHole.visible();
+  if (on) setRung('body');
+  window.__fieldBlackHole.show(on);
+  this.classList.toggle('on', on);
+  const d = window.__fieldBlackHole.data();
+  window.__dfRungNote = on
+    ? ('Sgr A* · ' + (d.massSolar/1e6).toFixed(3) + 'e6 M☉ · Rs ' + (d.schwarzschildKm/1e6).toFixed(2)
+       + ' Mkm · shadow 2.598 Rs = ' + d.shadowMicroArcsec + ' μas (EHT: ' + d.ehtMeasuredMicroArcsec
+       + ') · disk from the ISCO, beaming ×' + d.beamingRatioAtIsco)
+    : null;
+};
+setRung('body');
+console.log('[dreamfield] rebuilt — ' + CORE.caption());
+</script>
+
+<!-- ★ THE GALAXY: real structure — GRAVITY's R₀, Vallée's pitch angle, four arms plus the Orion spur -->
+<script src="/dreamfield2/field-galaxy.js?v=3"></script>
+<!-- ☉ THE SUN, first body: IAU 2015 nominal values, real limb darkening, real differential rotation -->
+<script src="/dreamfield2/field-sun.js?v=12"></script>
+<!-- ✦ THE REAL SKY: Yale BSC5P, 9,096 catalogued stars — frame verified by naming Sirius/Canopus/Vega -->
+<script src="/dreamfield2/field-stars.js?v=4"></script>
+<!-- ✧ THE SOLAR NEIGHBOURHOOD in true 3D: 26 catalogued stars, colour from temperature, distances
+     cross-checked against their own distance modulus -->
+<script src="/dreamfield2/field-nearstars.js?v=1"></script>
+<!-- ⌖ YOU: the camera swings to the visitor's own location (server-side, /24 prefix only) -->
+<script src="/dreamfield2/field-visitor.js?v=1"></script>
+<!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
+     starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
+<script src="/dreamfield2/field-jelbean.js?v=12"></script>
+<!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
+     λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can
+     ask it for a material. -->
+<script src="/dreamfield2/field-atmosphere.js?v=4"></script>
+<!-- ☿♀⊕♂♃♄♅♆ ALL EIGHT PLANETS: axes from the IAU pole, spins from W = W₀ + Ẇ·d, drawn and labelled -->
+<script src="/dreamfield2/field-planets.js?v=14"></script>
+<!-- ☾ 22 MOONS at TRUE scale: every (a,T) pair checked against Kepler with the parent's GM, locking rendered -->
+<script src="/dreamfield2/field-moons.js?v=6"></script>
+<!-- ☄ THE BELT (real Kirkwood gaps, derived from Jupiter resonances) + SHOOTING STARS (real radiants/ZHR) -->
+<script src="/dreamfield2/field-smallbodies.js?v=3"></script>
+<!-- ● SGR A*: Rs from the measured mass, shadow at √27/2 Rs = 52 μas as the EHT published, real beaming -->
+<script src="/dreamfield2/field-blackhole.js?v=2"></script>
+
+<!-- ══ V02 ARCHIVE BADGE — added on restore; NOT part of the 30 Jul snapshot ══════════════════════ -->
+<style>
+#df2-badge{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:9000;display:flex;gap:8px;
+  align-items:center;padding:6px 10px;border:1px solid #7a6a3a;border-radius:999px;
+  background:rgba(28,22,8,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  font:11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#e3c86a}
+#df2-badge b{font-weight:700;color:#ffd970}
+#df2-badge a{color:#9fe6dc;text-decoration:none;border-bottom:1px solid #9fe6dc55;
+  min-height:24px;display:flex;align-items:center;padding:0 2px}
+#df2-badge a:hover{color:#c9fff7;border-bottom-color:#c9fff7}
+@media (max-width:600px){#df2-badge{top:4px;font-size:10px;padding:5px 8px;gap:6px}}
+#df2-badge a{position:relative}
+#df2-badge a::after{content:'';position:absolute;left:-10px;right:-10px;top:50%;
+  transform:translateY(-50%);height:44px}
+
+</style>
+<div id="df2-badge"><b>V02</b><span>archive · 30 Jul</span><a href="/dreamfield/">current &rarr;</a></div>
