@@ -582,7 +582,7 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 
 <!-- ══ V02 ARCHIVE BADGE — added on restore; NOT part of the 30 Jul snapshot ══════════════════════ -->
 <style>
-#df2-badge{position:fixed;left:50%;transform:translateX(-50%);top:6px;z-index:9000;display:flex;gap:8px;
+#df2-badge{position:fixed;right:8px;top:50%;transform:translateY(-50%);z-index:9000;display:flex;gap:8px;
   align-items:center;padding:6px 10px;border:1px solid #7a6a3a;border-radius:999px;
   background:rgba(28,22,8,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   font:11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#e3c86a}
@@ -590,7 +590,18 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 #df2-badge a{color:#9fe6dc;text-decoration:none;border-bottom:1px solid #9fe6dc55;
   min-height:24px;display:flex;align-items:center;padding:0 2px}
 #df2-badge a:hover{color:#c9fff7;border-bottom-color:#c9fff7}
-@media (max-width:600px){#df2-badge{top:4px;font-size:10px;padding:5px 8px;gap:6px}}
+/* the badge must never be able to steal a tap from the field beneath it: only the LINK is live */
+#df2-badge{pointer-events:none}
+#df2-badge a{pointer-events:auto}
+/* v02 predates the phone model, so on a narrow screen its button row spans the FULL width at y 14-54
+   and top-centre is the worst place a badge could sit — measured, it covered btn-jelbean and btn-chase.
+   Drop it into the clear band below that row, right of the #time panel (which ends at x 188). */
+/* Placement was MEASURED, not guessed. A 230x40 probe at six anchors across 1440x900, 768x1024,
+   390x844 and 844x390 found top-centre blocked on 3 of 4 (wordmark, btn-hole), top-left blocked on
+   ALL 4, and top/bottom-right blocked in portrait. Mid-right was the only anchor free everywhere,
+   so it needs no breakpoints — chasing this one viewport at a time is what produced three
+   successive wrong media queries. */
+@media (max-width:600px),(max-height:500px){#df2-badge{font-size:10px;padding:5px 8px;gap:6px}}
 #df2-badge a{position:relative}
 #df2-badge a::after{content:'';position:absolute;left:-10px;right:-10px;top:50%;
   transform:translateY(-50%);height:44px}
