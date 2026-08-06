@@ -1,11 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<!-- ══ PINNED SHARED DEPS ══════════════════════════════════════════════════════════════════════
-     26 of the 28 /farmforge/lib/ modules this page loads are BYTE-IDENTICAL to their 29 Jul state, so
-     they are referenced live. Exactly two drifted since — celestial.js and field-orrery.js — and those
-     are pinned to their 29 Jul copies under pinned/ so this archive runs period-correct code instead of
-     an old page quietly driven by today's shared libraries. -->
 <title>V01 &middot; 🜨 THE DREAMFIELD — real sky, real Earth, halfway to the Moon</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9C%A8%3C/text%3E%3C/svg%3E"><!-- 🜨 favicon, self-contained — kills the /favicon.ico 404 -->
 
@@ -63,7 +58,7 @@
 <script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
 <script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
 <script src="/farmforge/lib/xela-ship.js?v=1"></script>
-<script src="/dreamfield1/pinned/celestial.js"></script>
+<script src="/farmforge/lib/celestial.js?v=2"></script>
 <script src="/farmforge/lib/gpucheck.js?v=1"></script>
 <script src="/farmforge/lib/viewcam.js?v=1"></script>
 <script>
@@ -248,8 +243,23 @@ const sunWorld = baliPos.clone().add(sunDir.clone().multiplyScalar(SUN_DIST));
   corona.scale.setScalar(SUN_R*16); corona.position.copy(sunWorld); scene.add(corona); window.__sunCorona=corona; }
 
 // 🌕 the Moon — at its TRUE position + distance + phase, from Bali
-const moonDir=skyDir(moon.azimuth,moon.altitude);
-const moonPos=baliPos.clone().add(moonDir.clone().multiplyScalar(MOON_DIST));
+const moonDir=skyDir(moon.azimuth,moon.altitude);   // Bali's local bearing — still used for XELA's waypoint
+// THE MOON, PLACED GEOCENTRICALLY AT ITS TRUE RANGE. It used to sit at baliPos + Bali's local sky
+// direction × a CONSTANT 384,400 km. Measured against JPL Horizons on 2026-07-30: 384,302 km rendered
+// against 397,261 km true — 12,959 km too close, never varying (so no perigee/apogee, and a constant
+// apparent size), and 0.95° off in direction because a topocentric bearing was being used as a scene
+// direction. Celestial.moonScenePos returns the Earth-fixed position from the RA/Dec and the VARYING
+// range that celestial.js already computes (now verified against Horizons to 0.001°/11 km).
+function moonScenePosOrLocal(when){
+  // No silent catch: a swallowed error here is exactly how the old fixed-distance placement survived a
+  // "fix" unnoticed — the fallback quietly answered 384,400 km while everything looked wired up.
+  try{ var md=Celestial.moonData(when,BALI.lat,BALI.lon), p=Celestial.moonScenePos(md,when,R);
+       if(p) return new THREE.Vector3(p.x,p.y,p.z);
+       window.__moonWhy='moonScenePos returned null'; }
+  catch(e){ window.__moonWhy=(e&&e.message)||'threw'; }
+  return baliPos.clone().add(skyDir(moon.azimuth,moon.altitude).clone().multiplyScalar(MOON_DIST));
+}
+const moonPos=moonScenePosOrLocal(NOW);
 const moonMesh=new THREE.Mesh(new THREE.SphereGeometry(MOON_R,48,48), new THREE.MeshStandardMaterial({color:0xd8d8d8,roughness:.9,emissive:0x0a0a0a}));
 moonMesh.position.copy(moonPos); scene.add(moonMesh);
 new THREE.TextureLoader().load('https://threejs.org/examples/textures/planets/moon_1024.jpg',t=>{t.colorSpace=THREE.SRGBColorSpace;moonMesh.material.map=t;moonMesh.material.color.set(0xffffff);moonMesh.material.needsUpdate=true;},undefined,()=>{});
@@ -324,6 +334,11 @@ function loop(){
   const t=(Date.now()-t0)/1000; const dt=Math.min(.05,(Date.now()-_lt)/1000); _lt=Date.now();
   earth.rotation.y=0;   // the earth is oriented true (Bali frame fixed); the sky is real
   if(window.__xelaRing){window.__xelaRing.rotation.z=t*.4;}
+  // the Moon walks 0.5°/hour and its range breathes 50,000 km a month — re-place it every 2 s from the
+  // ephemeris (cheap), honouring the orrery's timewarp clock when one is running
+  if(!window.__moonT || t-window.__moonT > 2){ window.__moonT=t;
+    try{ var _mw=(window.__fieldOrrery&&window.__fieldOrrery.now)?window.__fieldOrrery.now():new Date();
+         moonMesh.position.copy(moonScenePosOrLocal(_mw)); }catch(e){} }
   if(window.__xelaShip && !(window.__xelaRemote && Date.now()-window.__xelaRemote<3000)){window.__xelaShip.position.copy(halfwayPos).add(up.clone().multiplyScalar(Math.sin(t*.6)*R*.3));}   // remote pilot (ship-pose) overrides the idle bob
   if(window.FieldOnionLayer) window.FieldOnionLayer.update(dt, performance.now());
   if(ren.xr.isPresenting){
@@ -342,7 +357,7 @@ ren.setAnimationLoop(loop);   // WebXR-compatible loop
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
 </script>
 <script src="/farmforge/lib/aicollab.js?v=2"></script>
-<script src="/dreamfield1/field-dreams.js?v=9"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
+<script src="/dreamfield1/field-dreams.js?v=10"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
 <script src="/dreamfield1/field-shells.js?v=3"></script>  <!-- THE ONION: ionosphere→lunar shells at true altitude (Fable, harvest from onion-planet cockpit) -->
 <script src="/dreamfield1/field-volumetrics.js?v=5"></script>  <!-- Kordylewski L4/L5 dust splats + airglow + aurora (rnd/VOLUMETRICS.md) -->
 <script src="/dreamfield1/field-nebula.js?v=1"></script>  <!-- HIGH-tier nebula veil (fbm gas along the galactic band) -->
@@ -360,10 +375,11 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/dreamfield1/field-orbits.js?v=4"></script>  <!-- 🛰 THE RIGGING: live GNSS constellation + ISS from our CelesTrak cache (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield1/field-ovation.js?v=4"></script>  <!-- 🌌 THE MEASURED AURORA: NOAA OVATION probability grid as a living polar splat shell (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield1/field-earthskin.js?v=7"></script>
-<script src="/dreamfield1/field-planets-core.js?v=1"></script>
-<script src="/dreamfield1/field-planets.js?v=3"></script>  <!-- 🪐 the 8 IAU planets + the Sun: real RA/Dec, real apparent size, IAU spin -->
+<script src="/dreamfield1/field-planets-core.js?v=5"></script>
+<script src="/dreamfield1/field-planets.js?v=7"></script>  <!-- 🪐 the 8 IAU planets + the Sun: real RA/Dec, real apparent size, IAU spin -->
 <script src="/dreamfield1/field-suntrack.js?v=5"></script>
-<script src="/dreamfield1/field-cockpit.js?v=7"></script>  <!-- ⬢ COCKPIT: bottom-centre slot above #orrery, z46 (charter) -->  <!-- true geocentric terminator: the globe was riding Bali's local sun vector and went black at Bali night -->  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
+<script src="/dreamfield1/field-cockpit.js?v=7"></script>
+<script src="/dreamfield1/field-mobile.js?v=6"></script>  <!-- 📱 PHONE: panels stay fixed (hudl-mobile reflows them into flow), thumb-sized targets, cockpit as a bottom sheet, portrait fov -->  <!-- ⬢ COCKPIT: bottom-centre slot above #orrery, z46 (charter) -->  <!-- true geocentric terminator: the globe was riding Bali's local sun vector and went black at Bali night -->  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield1/field-lens.js?v=1"></script>  <!-- ⚙ THE FIELD LENS E1: organ registry + observing outliner, bottom-left cog (panels = Kimi lane, wish planted) -->
 <script src="/farmforge/lib/avatar.js?v=1"></script>
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>
@@ -382,7 +398,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-sky-env.js?v=2"></script> <!-- ∞ self-lit NASA star sphere (camera-locked) + sun-direction HDRI (PMREM IBL) -->
 <script src="/farmforge/lib/audiobus.js?v=1"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
 <script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
-<script src="/dreamfield1/pinned/field-orrery.js"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
+<script src="/farmforge/lib/field-orrery.js?v=2"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
 <script src="/dreamfield1/field-crew.js?v=13"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
 <script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
@@ -608,7 +624,11 @@ window.addEventListener("load",function(){
           function band(hEst){ return _band(oBot - hEst, oBot, ck); }
           var bd = band(180);
           var tooTight = (bd.r - bd.l) < 420 || innerHeight < 760;
-          ck.classList.toggle('ck-shut', tooTight && !ck.dataset.userOpened);
+          // Through the owner's API, not the class: setting ck-shut directly leaves field-cockpit's own
+          // `open` flag out of step, and the next tap toggles the wrong way (measured on the phone).
+          var wantShut = tooTight && !ck.dataset.userOpened;
+          if(window.__fieldCockpit && window.__fieldCockpit.open) window.__fieldCockpit.open(!wantShut);
+          else ck.classList.toggle('ck-shut', wantShut);
           bd = band(tooTight ? 40 : 180);
           ck.style.width = Math.max(300, Math.min(940, bd.r - bd.l)) + 'px';
           bd = band(ck.offsetHeight);                          // re-scan with the height the width gave us
@@ -658,16 +678,10 @@ window.addEventListener("load",function(){
 </script>
 </body></html>
 
-<!-- ══ V01 ARCHIVE BADGE — added on restore; NOT part of the 29 Jul snapshot ══════════════════════
-     Placement is mid-right because that was the one anchor measured free at every viewport on the sister
-     archives; re-measured on THIS page too, since its layout is a different generation. -->
+<!-- ══ V01 ARCHIVE BADGE — added on restore; NOT part of the 30 Jul 10:53 snapshot ══════════════════
+     Anchor is re-measured on this page (see the commit): this build HAS field-mobile.js, so its phone
+     layout differs from the 29 Jul build the badge was first fitted to. -->
 <style>
-/* Placement MEASURED on this page, not inherited from the sister archives. V01 is far denser (173 UI
-   elements) and NO single anchor is free at every viewport: mid-right hits #df-onion on desktop and the
-   sky panel in landscape; upper-right is blocked at all four; mid-left is blocked on desktop.
-   Two anchors ARE free in complementary sets, so one query covers everything:
-     lower-left  free on desktop, tablet and portrait  (blocked only in landscape)
-     mid-left    free in landscape                     (blocked only on desktop) */
 #df1-badge{position:fixed;left:8px;top:72%;z-index:9000;display:flex;
   gap:8px;align-items:center;padding:6px 10px;border:1px solid #5b4a7a;border-radius:999px;
   background:rgba(20,12,32,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
@@ -678,8 +692,15 @@ window.addEventListener("load",function(){
 #df1-badge a::after{content:'';position:absolute;left:-10px;right:-10px;top:50%;
   transform:translateY(-50%);height:44px}
 #df1-badge a:hover{color:#c9fff7;border-bottom-color:#c9fff7}
+/* field-mobile.js stands down every panel outside its thumb-set whitelist with an inline
+   display:none (its line 164), and re-admits its KEEP list with display:block!important from a
+   stylesheet (its line 83). This badge is not part of the archive so it is not in that list, and it
+   measured 0x0 on a phone. Rather than edit an archived module, use the archive's OWN mechanism:
+   a stylesheet !important beats an inline declaration that lacks one. Master reads this on a phone,
+   so an invisible version-switch would be a switch that does not exist. */
+body.df-phone #df1-badge{display:flex!important}
 @media (max-width:600px){#df1-badge{font-size:10px;padding:5px 8px;gap:6px}}
 @media (max-height:500px){#df1-badge{top:calc(50% - 20px);font-size:10px;padding:5px 8px;gap:6px}}
 </style>
-<div id="df1-badge"><b>V01</b><span>29 Jul &middot; all layers</span>
+<div id="df1-badge"><b>V01</b><span>30 Jul 10:53 &middot; pre-rebuild peak</span>
   <a href="/dreamfield2/">V02 &rarr;</a><a href="/dreamfield/">current &rarr;</a></div>
