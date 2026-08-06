@@ -1,0 +1,16 @@
+{
+  "slug": "haltonarp-catalogueofdiscordantredshiftassociations",
+  "title": "Catalogue of Discordant Redshift Associations",
+  "author": "Halton C. Arp",
+  "pages": 239,
+  "words": 46375,
+  "thinPages": 38,
+  "pdfSha256": "1d3b25dd6bf822577b518150fb21d19d2b18836eaf13a8abb86ef35e680edcde",
+  "bytes": 3343525,
+  "source": "game-workspace/incoming/HaltonArp-CatalogueofDiscordantRedshiftAssociations.pdf",
+  "creator": "PScript5.dll Version 5.2",
+  "pdfDate": "Fri Oct 24 20:43:16 2003 UTC",
+  "ingestedAt": "2026-08-06T07:52:01.246Z",
+  "extractor": "pdftotext -layout 25.03.0",
+  "digest": null
+}

@@ -1,0 +1,16 @@
+{
+  "slug": "haltonarpthe-atlas-of-peculiar-galaxies",
+  "title": "ARP Atlas of Peculiar Galaxies",
+  "author": null,
+  "pages": 190,
+  "words": 7897,
+  "thinPages": 0,
+  "pdfSha256": "32ce3ca77b90347103b4e57b3ed9cb29d77c3c1c08b08b3d462a3563f89f096d",
+  "bytes": 16526849,
+  "source": "game-workspace/incoming/HaltonArpThe-Atlas-of-Peculiar-Galaxies.pdf",
+  "creator": null,
+  "pdfDate": "Mon Oct 27 16:52:08 2003 UTC",
+  "ingestedAt": "2026-08-06T07:52:17.766Z",
+  "extractor": "pdftotext -layout 25.03.0",
+  "digest": null
+}

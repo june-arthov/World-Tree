@@ -63,3 +63,8 @@ game-workspace/tasks.json
 game-workspace/ingest-log.json
 /.secrets/
 tools/book-skill-venv/
+.worktrees/
+
+# book ingestion: keep digests + provenance in git, keep the bulk extracted text out
+# (it is reproducible from the PDF with tools/book-ingest.mjs, and the sha256 in meta.json proves which PDF)
+rnd/dreamfield1/library/*/text/
