@@ -139,7 +139,8 @@
           '<p style="font-size:0.85rem; line-height:1.6; margin:0 0 12px;">Four short questions. Here is exactly what happens to each answer, before you write a word:</p>' +
           '<div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:10px;"><span style="font-size:1rem;">🧭</span><p style="margin:0; font-size:0.8rem; color:var(--text-muted);"><b style="color:var(--text-primary);">Your name and your North Star are public.</b> They become your Hypersigil — the card other people see, like a title.</p></div>' +
           '<div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:16px;"><span style="font-size:1rem;">🔒</span><p style="margin:0; font-size:0.8rem; color:var(--text-muted);"><b style="color:var(--text-primary);">Your shadow and your origin are private.</b> They\'re encrypted in your own browser before they\'re ever sent — not even our server can read them.</p></div>' +
-          '<p style="font-size:0.75rem; color:var(--text-muted); margin:0;">Nothing here is graded. Answer honestly, or leave the private ones blank if you\'re not ready — you can always come back.</p>';
+          '<p style="font-size:0.75rem; color:var(--text-muted); margin:0 0 14px;">Nothing here is graded. Answer honestly, or leave the private ones blank if you\'re not ready — you can always come back.</p>' +
+          '<p style="font-size:0.68rem; color:var(--text-muted); opacity:0.75; border-top:1px solid var(--border-color); padding-top:10px; margin:0;">This is self-reflection, not therapy, diagnosis, or professional advice. If anything here brings up more than you want to sit with alone, a real person is worth talking to — a friend, or a counselor.</p>';
         footer([
           { label: 'Not yet', onClick: function () { modal.remove(); } },
           { label: 'Begin →', primary: true, onClick: function () { state.step = 1; render(); } }
