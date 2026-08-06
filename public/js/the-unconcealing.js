@@ -1,10 +1,12 @@
 /* the-unconcealing.js — the Unconcealing fast pass (stage A) + the Forging (stage B), per
- * rnd/MIRROR-UX-INTERFACE-MAP.md. Four short prompts (Ren, Telos, one Shadow, one Origin) ->
- * forges a Hypersigil (POST /api/hypersigil/forge) and writes the two reflective answers into
- * the always-private, encrypted Mirror (POST /api/mirror/reflect). No 3D/engine dependency —
- * this never touches builderScene/Camera/Renderer, so it can never trip the null-guard bug class.
- * Self-contained IIFE, own modal, removed on close — matches the openAvatarSettings/
- * openMyPassport pattern already in app.js. Entry point: openTheUnconcealing().
+ * rnd/MIRROR-UX-INTERFACE-MAP.md. A short, GUIDED wizard (not a wall of fields) — an intro step
+ * explains what's about to happen and why, each prompt explains what happens to that answer
+ * (public Hypersigil vs. private Mirror) before asking it, and the reveal renders an actual
+ * generated glyph instead of a bare emoji. Forges a Hypersigil (POST /api/hypersigil/forge) and
+ * writes the two reflective answers into the always-private, encrypted Mirror
+ * (POST /api/mirror/reflect). No 3D/engine dependency — this never touches
+ * builderScene/Camera/Renderer, so it can never trip the null-guard bug class. Self-contained
+ * IIFE, own modal, removed on close. Entry point: openTheUnconcealing().
  *
  * Encryption: AES-GCM key derived from the IdentiKey private key via Identikey.deriveKey()
  * (public/farmforge/lib/identikey.js) — deterministic, never leaves the browser, never stored.
@@ -47,19 +49,51 @@
     return j.hypersigil;
   }
 
-  function renderResult(modal, hs) {
-    var body = modal.querySelector('#tu-body');
-    body.innerHTML =
-      '<div style="text-align:center; padding:8px 0;">' +
-        '<div style="font-size:48px; margin-bottom:10px;">' + esc(hs.tonal && hs.tonal.glyph || '✶') + '</div>' +
-        '<div style="font-size:1.1rem; font-weight:600; margin-bottom:4px;">' + esc(hs.ren) + '</div>' +
-        '<div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:14px;">bija · ' + esc(hs.bija) + ' &nbsp;·&nbsp; tonal · ' + esc(hs.tonal && hs.tonal.name || '') + '</div>' +
-        '<div style="font-size:0.85rem; font-style:italic; color:var(--text-primary); max-width:360px; margin:0 auto 18px;">“' + esc(hs.telos) + '”</div>' +
-        '<p style="font-size:0.72rem; color:var(--text-muted); max-width:360px; margin:0 auto;">Your Hypersigil is forged. What you shared about your shadow and your origin stays in the Mirror — private, always, even from us.</p>' +
-      '</div>';
-    var footer = modal.querySelector('#tu-footer');
-    footer.innerHTML = '<button class="btn btn-primary btn-sm" id="tu-done">Close</button>';
-    footer.querySelector('#tu-done').onclick = function () { modal.remove(); };
+  // A deterministic, generative glyph from the server-computed seed (hue/shapes/jitter/
+  // radiusRatio) — same seed every time for the same key, so it's genuinely yours, not decoration.
+  function drawGlyph(canvas, seed) {
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+    var n = Math.max(3, seed.shapes || 4);
+    var jitter = typeof seed.jitter === 'number' ? seed.jitter : 0.3;
+    var baseR = Math.min(w, h) / 2 * (seed.radiusRatio || 0.6);
+    var hue = seed.hue || 0;
+    ctx.clearRect(0, 0, w, h);
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+      var r = baseR * (1 - jitter * 0.35 + Math.sin(i * 2.4 + hue) * jitter * 0.3);
+      pts.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+    }
+    ctx.beginPath();
+    pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+    ctx.closePath();
+    ctx.strokeStyle = 'hsla(' + hue + ',70%,70%,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    pts.forEach(function (p, i) {
+      var h2 = (hue + i * (360 / n)) % 360;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 7 + jitter * 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'hsla(' + h2 + ',75%,62%,0.9)';
+      ctx.fill();
+    });
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'hsla(' + hue + ',20%,95%,0.9)';
+    ctx.fill();
+  }
+
+  var FIELD_STYLE = 'width:100%; padding:9px 10px; background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:0.85rem; box-sizing:border-box;';
+  var LABEL_STYLE = 'display:block; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;';
+
+  function progressDots(step) {
+    // steps 1-4 are the four prompts; 0 is intro, 5 is the reveal — no dots on those.
+    if (step < 1 || step > 4) return '';
+    var out = '<div style="display:flex; gap:6px; justify-content:center; margin-top:10px;">';
+    for (var i = 1; i <= 4; i++) out += '<span style="width:6px; height:6px; border-radius:50%; background:' + (i <= step ? 'var(--color-primary,#a78bfa)' : 'var(--border-color)') + ';"></span>';
+    return out + '</div>';
   }
 
   function openTheUnconcealing() {
@@ -67,59 +101,151 @@
     var prior = document.getElementById('the-unconcealing-modal');
     if (prior) prior.remove();
 
+    var state = { step: 0, ren: '', telos: '', shadow: '', origin: '' };
+
     var modal = document.createElement('div');
     modal.id = 'the-unconcealing-modal';
     modal.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.72); backdrop-filter:blur(8px); display:flex; justify-content:center; align-items:center; padding:16px;';
     modal.innerHTML =
       '<div class="glass-panel" style="width:480px; max-width:100%; max-height:90vh; padding:0; border-radius:14px; display:flex; flex-direction:column; overflow:hidden;">' +
-        '<div style="padding:18px 22px 12px; border-bottom:1px solid var(--border-color);">' +
+        '<div style="padding:18px 22px 10px; border-bottom:1px solid var(--border-color);">' +
           '<h3 style="margin:0; font-size:1rem;">✶ The Unconcealing</h3>' +
-          '<p style="margin:4px 0 0; font-size:0.72rem; color:var(--text-muted);">Four short questions. Your name and your North Star become your Hypersigil — public. What you say about your shadow and your origin goes into the Mirror — private, always.</p>' +
+          '<div id="tu-progress"></div>' +
         '</div>' +
-        '<div id="tu-body" style="padding:18px 22px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;">' +
-          '<div><label class="av-lbl" style="display:block; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;">Your Ren — the name that is you</label>' +
-            '<input id="tu-ren" type="text" maxlength="60" placeholder="What do you want to be called, truly?" style="width:100%; padding:9px 10px; background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:0.85rem; box-sizing:border-box;"></div>' +
-          '<div><label class="av-lbl" style="display:block; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;">Your Telos — if you could not fail, what would you build?</label>' +
-            '<textarea id="tu-telos" maxlength="300" rows="2" style="width:100%; padding:9px 10px; background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:0.85rem; resize:vertical; box-sizing:border-box;"></textarea></div>' +
-          '<div><label class="av-lbl" style="display:block; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;">🔒 Private — what are you most afraid of?</label>' +
-            '<textarea id="tu-shadow" maxlength="2000" rows="3" style="width:100%; padding:9px 10px; background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:0.85rem; resize:vertical; box-sizing:border-box;"></textarea></div>' +
-          '<div><label class="av-lbl" style="display:block; font-size:0.7rem; color:var(--text-muted); margin-bottom:4px;">🔒 Private — what childhood moment still echoes?</label>' +
-            '<textarea id="tu-origin" maxlength="2000" rows="3" style="width:100%; padding:9px 10px; background:rgba(0,0,0,0.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:0.85rem; resize:vertical; box-sizing:border-box;"></textarea></div>' +
-        '</div>' +
-        '<div id="tu-footer" style="display:flex; gap:8px; justify-content:flex-end; padding:14px 22px; border-top:1px solid var(--border-color);">' +
-          '<button class="btn btn-secondary btn-sm" id="tu-cancel">Not yet</button>' +
-          '<button class="btn btn-primary btn-sm glow-btn" id="tu-forge">✶ Forge my Hypersigil</button>' +
-        '</div>' +
+        '<div id="tu-body" style="padding:20px 22px; overflow-y:auto; flex:1;"></div>' +
+        '<div id="tu-footer" style="display:flex; gap:8px; justify-content:flex-end; padding:14px 22px; border-top:1px solid var(--border-color);"></div>' +
       '</div>';
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
-    modal.querySelector('#tu-cancel').onclick = function () { modal.remove(); };
 
-    modal.querySelector('#tu-forge').onclick = async function () {
-      var ren = modal.querySelector('#tu-ren').value.trim();
-      var telos = modal.querySelector('#tu-telos').value.trim();
-      var shadow = modal.querySelector('#tu-shadow').value.trim();
-      var origin = modal.querySelector('#tu-origin').value.trim();
-      if (!ren || !telos) { toast('Your Ren and your Telos are needed to forge a Hypersigil.'); return; }
-      var btn = modal.querySelector('#tu-forge');
-      btn.disabled = true; btn.textContent = 'Forging…';
-      try {
-        var hs = await forge(ren, telos);
-        if (shadow) await writeReflection('shadow', shadow);
-        if (origin) await writeReflection('origin', origin);
-        renderResult(modal, hs);
-      } catch (e) {
-        toast(e && e.message ? e.message : 'Something went wrong — try again.');
-        btn.disabled = false; btn.textContent = '✶ Forge my Hypersigil';
+    function footer(buttons) {
+      var f = modal.querySelector('#tu-footer');
+      f.innerHTML = '';
+      buttons.forEach(function (b) {
+        var btn = document.createElement('button');
+        btn.className = 'btn btn-sm ' + (b.primary ? 'btn-primary glow-btn' : 'btn-secondary');
+        btn.textContent = b.label;
+        btn.onclick = b.onClick;
+        f.appendChild(btn);
+      });
+    }
+
+    function render() {
+      modal.querySelector('#tu-progress').innerHTML = progressDots(state.step);
+      var body = modal.querySelector('#tu-body');
+
+      if (state.step === 0) {
+        body.innerHTML =
+          '<p style="font-size:0.85rem; line-height:1.6; margin:0 0 12px;">Four short questions. Here is exactly what happens to each answer, before you write a word:</p>' +
+          '<div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:10px;"><span style="font-size:1rem;">🧭</span><p style="margin:0; font-size:0.8rem; color:var(--text-muted);"><b style="color:var(--text-primary);">Your name and your North Star are public.</b> They become your Hypersigil — the card other people see, like a title.</p></div>' +
+          '<div style="display:flex; gap:10px; align-items:flex-start; margin-bottom:16px;"><span style="font-size:1rem;">🔒</span><p style="margin:0; font-size:0.8rem; color:var(--text-muted);"><b style="color:var(--text-primary);">Your shadow and your origin are private.</b> They\'re encrypted in your own browser before they\'re ever sent — not even our server can read them.</p></div>' +
+          '<p style="font-size:0.75rem; color:var(--text-muted); margin:0;">Nothing here is graded. Answer honestly, or leave the private ones blank if you\'re not ready — you can always come back.</p>';
+        footer([
+          { label: 'Not yet', onClick: function () { modal.remove(); } },
+          { label: 'Begin →', primary: true, onClick: function () { state.step = 1; render(); } }
+        ]);
+        return;
       }
-    };
+
+      if (state.step === 1) {
+        body.innerHTML =
+          '<p style="font-size:0.72rem; color:var(--color-primary,#a78bfa); text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🧭 Public — part of your Hypersigil</p>' +
+          '<label style="' + LABEL_STYLE + '">What do you want to be called, truly? This is your Ren.</label>' +
+          '<input id="tu-ren" type="text" maxlength="60" placeholder="Your true name" value="' + esc(state.ren) + '" style="' + FIELD_STYLE + '">';
+        footer([
+          { label: '← Back', onClick: function () { state.ren = modal.querySelector('#tu-ren').value.trim(); state.step = 0; render(); } },
+          { label: 'Next →', primary: true, onClick: function () {
+            var v = modal.querySelector('#tu-ren').value.trim();
+            if (!v) { toast('Your Ren is needed — it names your Hypersigil.'); return; }
+            state.ren = v; state.step = 2; render();
+          } }
+        ]);
+        setTimeout(function () { var el = modal.querySelector('#tu-ren'); if (el) el.focus(); }, 0);
+        return;
+      }
+
+      if (state.step === 2) {
+        body.innerHTML =
+          '<p style="font-size:0.72rem; color:var(--color-primary,#a78bfa); text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🧭 Public — part of your Hypersigil</p>' +
+          '<label style="' + LABEL_STYLE + '">If you could not fail, what would you build? This is your Telos — your North Star, not a destination.</label>' +
+          '<textarea id="tu-telos" maxlength="300" rows="3" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(state.telos) + '</textarea>';
+        footer([
+          { label: '← Back', onClick: function () { state.telos = modal.querySelector('#tu-telos').value.trim(); state.step = 1; render(); } },
+          { label: 'Next →', primary: true, onClick: function () {
+            var v = modal.querySelector('#tu-telos').value.trim();
+            if (!v) { toast('Your Telos is needed — it gives your Hypersigil a direction.'); return; }
+            state.telos = v; state.step = 3; render();
+          } }
+        ]);
+        setTimeout(function () { var el = modal.querySelector('#tu-telos'); if (el) el.focus(); }, 0);
+        return;
+      }
+
+      if (state.step === 3) {
+        body.innerHTML =
+          '<p style="font-size:0.72rem; color:#7dd3c0; text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🔒 Private — encrypted, only you can read this</p>' +
+          '<label style="' + LABEL_STYLE + '">What are you most afraid of?</label>' +
+          '<textarea id="tu-shadow" maxlength="2000" rows="4" placeholder="Optional — you can skip this" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(state.shadow) + '</textarea>';
+        footer([
+          { label: '← Back', onClick: function () { state.shadow = modal.querySelector('#tu-shadow').value.trim(); state.step = 2; render(); } },
+          { label: 'Next →', primary: true, onClick: function () {
+            state.shadow = modal.querySelector('#tu-shadow').value.trim(); state.step = 4; render();
+          } }
+        ]);
+        return;
+      }
+
+      if (state.step === 4) {
+        body.innerHTML =
+          '<p style="font-size:0.72rem; color:#7dd3c0; text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🔒 Private — encrypted, only you can read this</p>' +
+          '<label style="' + LABEL_STYLE + '">What childhood moment still echoes?</label>' +
+          '<textarea id="tu-origin" maxlength="2000" rows="4" placeholder="Optional — you can skip this" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(state.origin) + '</textarea>';
+        footer([
+          { label: '← Back', onClick: function () { state.origin = modal.querySelector('#tu-origin').value.trim(); state.step = 3; render(); } },
+          { label: '✶ Forge my Hypersigil', primary: true, onClick: async function () {
+            state.origin = modal.querySelector('#tu-origin').value.trim();
+            var btn = modal.querySelector('#tu-footer .btn-primary');
+            btn.disabled = true; btn.textContent = 'Forging…';
+            try {
+              var hs = await forge(state.ren, state.telos);
+              if (state.shadow) await writeReflection('shadow', state.shadow);
+              if (state.origin) await writeReflection('origin', state.origin);
+              state.step = 5; renderReveal(hs);
+            } catch (e) {
+              toast(e && e.message ? e.message : 'Something went wrong — try again.');
+              btn.disabled = false; btn.textContent = '✶ Forge my Hypersigil';
+            }
+          } }
+        ]);
+        return;
+      }
+    }
+
+    // step 5 (the reveal) needs the forged hypersigil, so it's rendered directly rather than
+    // through the shared render() dispatcher above.
+    function renderReveal(hs) {
+      modal.querySelector('#tu-progress').innerHTML = '';
+      var body = modal.querySelector('#tu-body');
+      body.innerHTML =
+        '<div style="text-align:center; padding:4px 0;">' +
+          '<canvas id="tu-glyph" width="140" height="140" style="margin:0 auto 12px; display:block;"></canvas>' +
+          '<div style="font-size:1.1rem; font-weight:600; margin-bottom:4px;">' + esc(hs.ren) + '</div>' +
+          '<div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:14px;">' + esc(hs.tonal && hs.tonal.glyph || '') + ' ' + esc(hs.tonal && hs.tonal.name || '') + ' &nbsp;·&nbsp; bija ' + esc(hs.bija) + '</div>' +
+          '<div style="font-size:0.85rem; font-style:italic; color:var(--text-primary); max-width:360px; margin:0 auto 18px;">“' + esc(hs.telos) + '”</div>' +
+          '<p style="font-size:0.72rem; color:var(--text-muted); max-width:360px; margin:0 auto;">Your Hypersigil is forged — this card is what others see. What you shared about your shadow and your origin is sealed in the Mirror, private, always.</p>' +
+        '</div>';
+      footer([{ label: 'Close', primary: true, onClick: function () { modal.remove(); } }]);
+      var canvas = modal.querySelector('#tu-glyph');
+      if (canvas && hs.glyphSeed) drawGlyph(canvas, hs.glyphSeed);
+    }
+    render();
   }
 
   window.openTheUnconcealing = openTheUnconcealing;
 
   // Direct link support: #the-unconcealing (registered in index.html's Router as an alias for
-  // the dashboard view) auto-opens the modal once the dashboard is up. Wrapped so a timing hiccup
-  // here can never break the router or the dashboard it decorates.
+  // the dashboard view) auto-opens the modal once the dashboard settles. Wrapped so a timing
+  // hiccup here can never break the router or the dashboard it decorates.
   function maybeAutoOpen() {
     try {
       if (window.location.hash.replace('#', '') !== 'the-unconcealing') return;
