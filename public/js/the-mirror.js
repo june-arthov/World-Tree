@@ -54,7 +54,7 @@
     var prior = document.getElementById('the-mirror-modal');
     if (prior) prior.remove();
 
-    var state = { view: 'loading', domain: null, entries: [] };   // entries: [{domain, text, createdAt}] decrypted, this session only — never persisted in the clear
+    var state = { view: 'loading', domain: null, entries: [], coherence: null };   // entries: [{domain, text, createdAt}] decrypted, this session only — never persisted in the clear
 
     var modal = document.createElement('div');
     modal.id = 'the-mirror-modal';
@@ -102,6 +102,15 @@
       state.entries = out;
       state.view = 'domains';
       renderDomains();
+
+      // Phase 5's "diminish entropy" score — private, self-facing only, never public. Fetched
+      // after the main list so a slow/failed call can't block reading your own entries.
+      try {
+        var csigned = await window.Identikey.sign('coherence');
+        var cr = await fetch('/api/mirror/coherence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(csigned) });
+        var cj = await cr.json();
+        if (cj && cj.success) { state.coherence = cj.coherence; if (state.view === 'domains') renderDomains(); }
+      } catch (e) { /* coherence is a nice-to-have header, never worth breaking the Mirror over */ }
     }
 
     function countFor(domainKey) { return state.entries.filter(function (e) { return e.domain === domainKey; }).length; }
@@ -113,7 +122,15 @@
         footer([{ label: 'Close', onClick: function () { modal.remove(); } }]);
         return;
       }
-      body.innerHTML = '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
+      var coherenceHtml = '';
+      if (state.coherence) {
+        var c = state.coherence;
+        coherenceHtml = '<div style="margin-bottom:14px; padding:10px 12px; border:1px solid var(--border-color); border-radius:8px; display:flex; align-items:center; justify-content:space-between;">' +
+          '<div><div style="font-size:0.85rem; font-weight:600;">' + esc(c.label) + '</div>' +
+          '<div style="font-size:0.62rem; color:var(--text-muted);">Yours alone — never shown to anyone else.</div></div>' +
+          '<div style="font-size:1.3rem; font-weight:700;">' + c.score + '%</div></div>';
+      }
+      body.innerHTML = coherenceHtml + '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
         DOMAINS.map(function (d) {
           var n = countFor(d.key);
           return '<button class="btn btn-secondary btn-sm tm-domain-btn" data-domain="' + d.key + '" style="display:flex; align-items:center; justify-content:space-between; text-align:left;">' +

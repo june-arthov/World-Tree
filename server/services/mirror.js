@@ -16,10 +16,15 @@
 //        versioned entries" decision.
 //   POST /api/mirror/list     { pub, name, statement, ts, sig }  statement = "list-mirror"
 //        -> the caller's own entries (still ciphertext; only the owner's client can decrypt)
+//   POST /api/mirror/coherence  { pub, name, statement, ts, sig }  statement = "coherence"
+//        -> Phase 5's honest, PRIVATE, self-facing "diminish entropy" score (never public — it's
+//        derived from your own Mirror cadence, which nobody but you can even ask about). See
+//        public/farmforge/lib/coherence.js for the pure scoring function.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const identikey = require('./identikey');
+const coherence = require('../../public/farmforge/lib/coherence.js');
 
 const DOMAINS = ['origin', 'shadow', 'polarities', 'vessel', 'flow', 'fire', 'values', 'capabilities', 'telos'];
 const MAX_CIPHERTEXT_B64 = 40000;   // ~30KB raw — generous for a journal entry, bounded against abuse
@@ -70,6 +75,24 @@ module.exports = function mount(app, DATA_DIR) {
     if (!v.ok) return res.status(v.status).json({ error: v.why });
     const mine = entries.filter((e) => e.wt1 === v.name).map(projected);
     res.json({ success: true, count: mine.length, entries: mine });
+  });
+
+  app.post('/api/mirror/coherence', async (req, res) => {
+    const b = req.body || {};
+    const v = await verified(b);
+    if (!v.ok) return res.status(v.status).json({ error: v.why });
+    const cutoff = Date.now() - 28 * 24 * 60 * 60 * 1000;
+    const days = new Set();
+    entries.filter((e) => e.wt1 === v.name).forEach((e) => {
+      const t = new Date(e.createdAt).getTime();
+      if (t >= cutoff) days.add(new Date(e.createdAt).toISOString().slice(0, 10));   // one calendar day, however many entries that day
+    });
+    let alliances = [];
+    try { alliances = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'alliances.json'), 'utf8')); } catch (e) { alliances = []; }
+    const mineAlliances = alliances.filter((a) => a.members.indexOf(v.name) !== -1);
+    const active = mineAlliances.filter((a) => a.status === 'active').length;
+    const dissolved = mineAlliances.filter((a) => a.status === 'dissolved').length;
+    res.json({ success: true, coherence: coherence.coherenceFor({ daysActive28: days.size, alliancesActive: active, alliancesDissolved: dissolved }) });
   });
 
   console.log('[mirror] /api/mirror ready — ' + entries.length + ' reflection(s), all private');
@@ -150,8 +173,25 @@ if (require.main === module) {
     r = await request('GET', '/api/mirror/' + alice.name);
     assert.strictEqual(r.status, 404, 'no such GET route exists — mirror has no public read path');
 
+    // 8. coherence — alice has 2 entries but both TODAY -> 1 distinct day, no alliances yet
+    r = await request('POST', '/api/mirror/coherence', await alice.sign('coherence'));
+    assert.strictEqual(r.status, 200, 'coherence ok');
+    assert.strictEqual(r.body.coherence.breakdown.allianceHealth, null, 'no alliances -> health is null');
+    assert.strictEqual(r.body.coherence.score, Math.round((1 / 28) * 100), '1 distinct day of 28, no alliance component');
+
+    // 9. bob has never written -> 0
+    r = await request('POST', '/api/mirror/coherence', await bob.sign('coherence'));
+    assert.strictEqual(r.body.coherence.score, 0, 'no activity at all -> 0');
+
+    // 10. once an active alliance exists, the blend kicks in — write it directly (alliance.js's
+    // own store, not mounted in this isolated test) to prove mirror.js reads the SAME file shape
+    fs.writeFileSync(path.join(DATA_DIR, 'alliances.json'), JSON.stringify([{ id: 'al_1', members: [alice.name, bob.name], status: 'active' }]));
+    r = await request('POST', '/api/mirror/coherence', await alice.sign('coherence'));
+    assert.strictEqual(r.body.coherence.breakdown.allianceHealth, 1, 'one alliance, all active -> health 1.0');
+    assert.strictEqual(r.body.coherence.score, Math.round(((1 / 28) * 0.6 + 1 * 0.4) * 100), 'blended score once an alliance exists');
+
     server.close();
     fs.rmSync(DATA_DIR, { recursive: true, force: true });
-    console.log('mirror self-test: 7/7 OK');
+    console.log('mirror self-test: 10/10 OK');
   })().catch((e) => { console.error('FAIL', e); process.exit(1); });
 }
