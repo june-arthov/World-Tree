@@ -110,3 +110,9 @@ module.exports = function (app, DATA_DIR) {
 
   console.log('[quests] /api/quests ready (' + QUESTS.length + ' quests)');
 };
+
+// the static realm catalog, exposed for passport.js's medallionsFor(quests, doneIds) — mirrors
+// identikey.js's pattern of attaching named exports to the mount function. Dynamically-added
+// "extra" test quests are deliberately excluded (medallions are earned from the mainline realm
+// catalog, not ad-hoc test quests).
+module.exports.QUESTS = QUESTS;

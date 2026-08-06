@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const identikey = require('./identikey');
 const ranks = require('../../public/farmforge/lib/ranks.js');
+const questsCatalog = require('./quests.js');   // .QUESTS only — never re-mount, quests.js is already mounted once in index.js
 
 function readJSON(p, fb) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } }
 
@@ -36,6 +37,15 @@ module.exports = function mount(app, DATA_DIR) {
     let n = 0;
     for (const qid in st) { const v = st[qid][handle]; const s = (v && typeof v === 'object') ? v.state : v; if (s === 'done') n++; }
     return n;
+  }
+  // same shape as questsWalked() above, but the ids themselves — ranks.medallionsFor() needs
+  // "which quests", not just "how many", to know which realms are fully complete.
+  function doneQuestIds(handle) {
+    if (!handle) return [];
+    const st = readJSON(QUESTS, { statuses: {} }).statuses || {};
+    const ids = [];
+    for (const qid in st) { const v = st[qid][handle]; const s = (v && typeof v === 'object') ? v.state : v; if (s === 'done') ids.push(qid); }
+    return ids;
   }
   // stats projected from the ledgers, keyed by the person's display handle / `by`
   function stats(handle) {
@@ -61,13 +71,18 @@ module.exports = function mount(app, DATA_DIR) {
     const handle = c.handle || c.displayName || null;
     const st = stats(handle);
     const rank = ranks.rankFor(st.questsWalked);
+    // closes the previously-empty medallions gap (bd dashboard_v3-y0vo.5) — same public
+    // quest-completion data rank is already derived from, not gated by `hidden` (achievement
+    // data, not personal text, same treatment as rank/stats below). Deliberately NOT derived
+    // from Mirror content — reflections stay unconditionally private, no exception, ever.
+    const medallions = ranks.medallionsFor(questsCatalog.QUESTS, doneQuestIds(handle));
     // AV6: `hidden` = the key-holder chose privacy — the public projection keeps only the
     // display name + rank; bio/portrait/handle/avatar-composition are withheld.
     const hid = !!c.hidden;
     return {
       name: name, short: 'wt1' + name.replace(/^wt1/, '').slice(0, 9), pub: idk.pub,
       firstSeen: idk.firstSeen, lastSeen: idk.lastSeen, presences: idk.count || 0,
-      hidden: hid,
+      hidden: hid, medallions: medallions,
       profile: hid ? { displayName: c.displayName || null, role: null, bio: null, portrait: null, handle: null }
                    : { displayName: c.displayName || null, role: c.role || null, bio: c.bio || null, portrait: c.portrait || null, handle: handle },
       avatar: hid ? null : (c.avatar || null),   // AV6: the saved avatar/property composition (face, aura, model, layers…)
