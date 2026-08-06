@@ -218,6 +218,56 @@ Concrete, buildable improvements grounded in what this codebase actually has —
    Hypersigil's Compass in the Dream Field" needs that WS protocol change regardless of this program's
    own phases. Sequence Phase 1 (alliances) alongside or after bd-cijd, not blind to it.
 
+## Unblocking Phase 0, and the concrete architecture to build now (2026-08-06)
+
+Master: forget waiting on Shae's content — use Mark/DeepSeek's brief (`HYPER-SIGIL-BRIEF.md`) as
+the working Phase 0 content now, and continue building real architecture + initial UX/UI.
+Shae's material, if/when it arrives, gets reconciled into whatever taxonomy is live at that point
+— it does not block building.
+
+**Simplification this unlocks:** Phase 2's privacy model doesn't need a "tier" field at all.
+Reflections are unconditionally private (Decision 3, resolved 2026-08-05) — there is no
+alliance-visible or public case for raw entries, ever. So `ReflectionEntry` has no visibility
+field; it's just always-encrypted, always-owner-only.
+
+**The encryption mechanism, made concrete** (was "a symmetric key derived from the IdentiKey
+keypair," now an actual algorithm): `Identikey.sign()` (`public/farmforge/lib/identikey.js`)
+always appends the current `ts` to what it signs, so it can't produce a stable value call to
+call — can't be reused directly to derive a repeatable key. Fix: one new function added to
+`identikey.js` itself (extend, don't build parallel crypto):
+
+```
+deriveKey(purpose) → sign a FIXED string ("mirror-key:" + purpose, no timestamp) with the same
+Ed25519 private key → SHA-256 hash the raw signature bytes → import as a non-extractable
+AES-GCM CryptoKey.
+```
+EdDSA signatures are deterministic (RFC 8032) — same private key + same fixed message always
+yields the same signature, so this reliably reproduces the same AES key on demand, forever, with
+zero new key storage/management UX. The server never sees this key (only the public key +
+message signatures, same as today). `ciphertext` on the wire = `base64(12-byte random IV ++
+AES-GCM output)` — one field, IV prepended, sliced off on decrypt. A `keyVersion` field on each
+`ReflectionEntry` names which purpose string to re-derive with, so the scheme can version forward
+without breaking old entries.
+
+**Hypersigil v1, kept deliberately simple** (no AI/LLM involvement — that's Phase 4's mapping
+engine, later): `{ren, bija, tonal, telos, glyphSeed, forgedAt}`. `ren`/`telos` are the user's own
+text from the Unconcealing fast pass. `bija` is a short deterministic code (hash of
+ren+telos+pubkey). `tonal` is picked deterministically from a small fixed table keyed by a hash of
+the pubkey — same pattern as `ranks.js`'s `BELTS` table, not a new mechanism. `glyphSeed` is
+deterministic visual parameters derived from the pubkey (hue/shape/jitter) for the client to
+render — generation logic lives in `server/services/hypersigil.js` (dual CJS/browser, node-testable,
+same shape as `ranks.js`); actual canvas rendering is a client concern.
+
+**Scoped next slice** (this is what "architecture + initial UX/UI" means concretely right now):
+1. `server/services/hypersigil.js` — forge/read Hypersigil, signed writes via `identikey.verifySig`.
+2. `server/services/mirror.js` — store/list `ReflectionEntry`, signed writes, always-private,
+   server only ever sees ciphertext.
+3. `identikey.js` client — add `deriveKey(purpose)`.
+4. One client UI screen wiring stages A+B+first-Mirror-write together (`public/js/the-unconcealing.js`
+   or similar) — the fast pass (Telos + one Shadow + one Origin prompt), forging the Hypersigil,
+   and writing the two reflection answers into the encrypted Mirror. This is the smallest slice that
+   proves the whole architecture end to end, not the full 9-domain questionnaire yet.
+
 ## Non-goals / guardrails
 
 - Do not touch `web/` (per `CLAUDE.md` boundary).
