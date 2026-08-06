@@ -883,8 +883,13 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
    that, and the click gate caught it: 6 controls "covered by #df-v02link".
    The pill sits 4px from the top, so a CENTRED 44px hit box would hang off-screen — extend it
    DOWNWARD from the pill's own top edge instead, where there is room. */
-#df-v02link::after{content:'';position:absolute;left:-10px;right:-10px;top:50%;
+#df-v02link{gap:8px;pointer-events:none}
+#df-v02link a{color:inherit;text-decoration:none;position:relative;pointer-events:auto;
+  display:flex;align-items:center;padding:0 3px;border-bottom:1px solid #2c5a5a}
+#df-v02link a:hover{color:#5ee6d8;border-bottom-color:#5ee6d8}
+/* each link carries its own 44px hit box; the wrapper itself is tap-transparent */
+#df-v02link a::after{content:'';position:absolute;left:-8px;right:-8px;top:50%;
   transform:translateY(-50%);height:44px}
 
 </style>
-<a id="df-v02link" href="/dreamfield2/" title="the 30 Jul archive, side by side">&larr; <b>V02</b> archive</a>
+<div id="df-v02link" title="the archives, side by side"><a href="/dreamfield1/"><b>V01</b></a><a href="/dreamfield2/"><b>V02</b></a></div>
