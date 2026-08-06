@@ -1,0 +1,30 @@
+# shared dependency manifest for /dreamfield1/ — generated 2026-08-06T05:35:37Z
+# format: <sha1> <path>    (git blob hashes at the moment V01 became a dev line)
+d7a879c1cadee0221484cf0fd4c250b693f58934 farmforge/lib/aicollab.js
+9560f9b84b0e4d316e6245fc5bc34fb8a76bda14 farmforge/lib/audiobus.js
+7f96442b94f800ef6c555649dcd9dae55cc21edd farmforge/lib/avatar.js
+fb6b442551c95882eff946a3b805a65a9e99757e farmforge/lib/celestial.js
+abf017801fda9c6ba09005617280618835b81c78 farmforge/lib/field-audio.js
+297ce62cd7954f26be5a3c083bd2562a22c64aa4 farmforge/lib/field-beacons.js
+190ad5e91e650ab70cba68522716bd4c393cb137 farmforge/lib/field-console.js
+7b5e89f0516f58431aff46003320cf62f04e03b5 farmforge/lib/field-flight.js
+e1ed1fcfcaa3442276b53ae366b74131b9551fa5 farmforge/lib/field-fui.js
+873ef6cf2477a5432aeb609280371e4d4a924836 farmforge/lib/field-invite.js
+9e56c5fb72bf0091f838e37e9eb319057b5cae0f farmforge/lib/field-orrery.js
+0bfd39c7e7476627d1ac9c2517c9f2317ad1de51 farmforge/lib/field-roster.js
+e2f146b16b7852460f7ebcbf9e8662eb4d43f2a3 farmforge/lib/field-sky-env.js
+7e04d30ba66903b73fdce0bf7079ba127429d304 farmforge/lib/field-warp.js
+8b594c78b1a2d28a51b1e522cedbf1abfd894750 farmforge/lib/firstrun.js
+b10283ee22122e2b0553aa0e5d58afe8e03e441a farmforge/lib/flymode.js
+adfe2119d050945859aa023d945c7820909aa0fb farmforge/lib/forge-presence.js
+3ba03b74cfc46ab8beca5fab269cd627fd97ba3a farmforge/lib/gpucheck.js
+42a08bec4a8ca2f7b05d62998d3738cc12e2a38d farmforge/lib/inkline.js
+611c755c70387374383b80eb65dcdcf3855c8c04 farmforge/lib/spectralhands.js
+246a8e2db6359b97bbfb704e63a2d2b44a31cbb0 farmforge/lib/vendor/bloom-r128.js
+cfa518ede1b0893f1da14347d78fcd19355f3686 farmforge/lib/vendor/GLTFLoader.js
+ce5c53ceb4005f77254014549fcb1f5d9ab6d45c farmforge/lib/vendor/meshopt_decoder.js
+54ffbfb67f6e60f2d4e666d8cd4ab6decea53f3d farmforge/lib/vendor/satellite.min.js
+a5957d2bb312ad800d4f754d10aee33762b04220 farmforge/lib/viewcam.js
+dc3a2480120a8c44923edf055738d32285c4db0e farmforge/lib/voice.js
+8fd5892c9b3958b619514e6df96921a87529d5bf farmforge/lib/xela-ship.js
+6419d7bc5dd15afa61853b0a14780da6bb94aa0b farmforge/lib/xrmode.js

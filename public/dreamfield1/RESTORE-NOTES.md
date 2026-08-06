@@ -1,5 +1,11 @@
 # V01 — the dreamfield at its pre-rebuild peak (30 Jul 10:53)
 
+> **This is no longer a frozen archive.** As of 2026-08-06 `/dreamfield1/` is a live development line running
+> in parallel with `/dreamfield/`. This file remains the *provenance* record — what was restored and what was
+> deliberately changed on the way in. The line's charter, boundaries and rnd system live in
+> **`rnd/dreamfield1/README.md`**. Everything below describes the starting state, not a promise that the
+> files still match it.
+
 Restored from `e710f84` *"Saturn's rings, and the Moon put where it actually is"* — **the last commit before
 the major change**.
 
