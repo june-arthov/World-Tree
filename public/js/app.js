@@ -13010,6 +13010,10 @@ function _avStudioSectionProfile(c) {
         <button onclick="openMyPassport()" class="btn btn-secondary btn-sm">🪪 View / Edit My Passport Card</button>
         <p style="margin:6px 0 0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Your signed, cross-device profile — role, portrait, rank, stats, and privacy — synced to your IdentiKey.</p>
       </div>
+      <div style="border-top:1px solid var(--border-color); padding-top:12px; margin-top:2px;">
+        <button onclick="openTheUnconcealing()" class="btn btn-secondary btn-sm">✶ Begin the Unconcealing</button>
+        <p style="margin:6px 0 0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Forge your Hypersigil — your true name and North Star, public. Your shadow and origin stay in the Mirror, private, always.</p>
+      </div>
     </div></div>`;
 }
 function _avStudioSectionWish() {
