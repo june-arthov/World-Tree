@@ -154,6 +154,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
   if (req.path.startsWith("/api/passport")) return next();
   if (req.path.startsWith("/api/alliance")) return next();  // 🤝 Mirror Phase 1: writes verify their OWN signature (request/accept/dissolve); reads are public membership state only
+  if (req.path.startsWith("/api/hypersigil")) return next();  // ✶ Mirror: forge verifies its OWN signature; reads are public (Ren/Bija/Tonal/Telos, no secrets)
+  if (req.path.startsWith("/api/mirror")) return next();  // 🪞 Mirror: reflect/list BOTH verify their OWN signature — there is no public read path at all (ciphertext only, owner-gated)
   if (req.path.startsWith("/api/inventory")) return next(); // 🔮 DB1: reads public; writes verify their OWN IdentiKey signature (owner-only catalogue)   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
@@ -328,6 +330,8 @@ require('./services/identity-link')(app, DATA_DIR); // SL2b 981 — signed self-
 require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1 — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
+require('./services/hypersigil')(app, DATA_DIR);   // ✶ Mirror — Ren/Bija/Tonal/Telos, forged from the Unconcealing fast pass (bd dashboard_v3-y0vo.7)
+require('./services/mirror')(app, DATA_DIR);   // 🪞 Mirror — always-private ReflectionEntry journal, server never sees plaintext (bd dashboard_v3-y0vo.7)
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
 require('./services/skygraph')(app, DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);

@@ -102,6 +102,20 @@
     return { pub: b64(_key.pub), name: _key.name, statement: statement, ts: ts, sig: b64(sig) };
   }
 
+  // The Mirror's encryption key (rnd/MIRROR-PATHWORKING-PLAN.md) — deterministic, zero new key
+  // management: sign a FIXED string (no timestamp, unlike sign() above) with the SAME Ed25519
+  // private key. EdDSA signatures are deterministic (RFC 8032), so the same key + same purpose
+  // always reproduces the same signature -> the same AES-GCM key, forever, without storing it.
+  // The server never sees this — deriveKey() never leaves the browser.
+  async function deriveKey(purpose) {
+    await mine(); if (!_key) return null;
+    var s = subtle();
+    var msg = new TextEncoder().encode('mirror-key:' + String(purpose || 'v1'));
+    var sig = new Uint8Array(await s.sign({ name: 'Ed25519' }, _key.priv, msg));
+    var hash = await s.digest('SHA-256', sig);
+    return s.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  }
+
   async function announce(statement) {
     var s = await sign(statement || 'I am here'); if (!s) return null;
     try {
@@ -111,7 +125,7 @@
   }
   function forget() { _key = null; try { localStorage.removeItem(LS); } catch (e) {} }
 
-  API.mine = mine; API.sign = sign; API.announce = announce; API.forget = forget;
+  API.mine = mine; API.sign = sign; API.announce = announce; API.forget = forget; API.deriveKey = deriveKey;
   root.Identikey = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
