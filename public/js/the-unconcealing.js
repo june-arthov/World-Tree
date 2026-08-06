@@ -116,4 +116,17 @@
   }
 
   window.openTheUnconcealing = openTheUnconcealing;
+
+  // Direct link support: #the-unconcealing (registered in index.html's Router as an alias for
+  // the dashboard view) auto-opens the modal once the dashboard is up. Wrapped so a timing hiccup
+  // here can never break the router or the dashboard it decorates.
+  function maybeAutoOpen() {
+    try {
+      if (window.location.hash.replace('#', '') !== 'the-unconcealing') return;
+      setTimeout(function () { try { openTheUnconcealing(); } catch (e) {} }, 400);
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybeAutoOpen);
+  else maybeAutoOpen();
+  window.addEventListener('hashchange', maybeAutoOpen);
 })();
