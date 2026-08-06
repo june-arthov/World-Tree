@@ -52,7 +52,7 @@
         '<div id="fc-card" role="dialog" aria-modal="true" aria-label="First contact with Merlin">' +
         '<p id="fc-eyebrow">Gate 02 &middot; First Contact</p>' +
         '<h2 id="fc-q">What do you want to make real?</h2>' +
-        '<p id="fc-sub">Merlin, Supreme Architect, is listening. Your answer becomes your first DreamSeed.</p>' +
+        '<p id="fc-sub">Xibu\'s bell led you here. Now Merlin, the dojo\'s Mythos Holder, is listening — your answer becomes your first DreamSeed.</p>' +
         '<textarea id="fc-input" placeholder="A place where my friends and I can…"></textarea>' +
         '<div id="fc-reply"></div><div id="fc-seed"></div>' +
         '<div class="fc-row">' +
