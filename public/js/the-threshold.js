@@ -107,8 +107,29 @@
         'display:flex; align-items:center; justify-content:center; line-height:1;';
       btn.addEventListener('click', function () {
         state.active = a.key;
-        blurb.innerHTML = '<b style="color:var(--text-primary);">' + a.glyph + ' ' + esc(a.label) + '</b> — ' + esc(a.blurb);
+        blurb.innerHTML = '<b style="color:var(--text-primary);">' + a.glyph + ' ' + esc(a.label) + '</b> — ' + esc(a.blurb) +
+          '<br><button type="button" id="tt-guide" style="margin-top:8px; background:none; border:1px solid var(--border-color); border-radius:999px; padding:4px 12px; font-size:0.68rem; color:#57E2CE; cursor:pointer;">🔮 Ask the Guide</button>' +
+          '<div id="tt-guide-reply" style="margin-top:8px; font-style:italic; color:var(--text-primary); display:none;"></div>';
         drawLattice(canvas, positions, state.active);
+        var guideBtn = blurb.querySelector('#tt-guide');
+        var guideReply = blurb.querySelector('#tt-guide-reply');
+        guideBtn.addEventListener('click', function () {
+          guideBtn.disabled = true; guideBtn.textContent = 'listening…';
+          var prompt = 'A traveler is standing before the "' + a.label + '" aspect of their own Mirror, described as: "' + a.blurb + '". ' +
+            'As the Threshold\'s guide, offer ONE short, warm invitation or reflective question (max 2 sentences) to help them enter this aspect. Do not diagnose or lecture.';
+          fetch('/api/merlin/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: prompt }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              guideReply.textContent = '🔮 ' + ((j && j.text) || 'The guide is quiet for now — try again shortly.');
+              guideReply.style.display = 'block';
+              guideBtn.style.display = 'none';
+            })
+            .catch(function () {
+              guideReply.textContent = '🔮 The guide is quiet for now — try again shortly.';
+              guideReply.style.display = 'block';
+              guideBtn.style.display = 'none';
+            });
+        });
       });
       nodesLayer.appendChild(btn);
     });
