@@ -127,6 +127,7 @@
     _pivot.add(_mesh);
     _scene.add(_pivot);
     API.update(opts.when || new Date());
+    if (opts.sites !== false) API.mountSites();
     return API;
   };
 
@@ -173,6 +174,47 @@
     _last = jd;
     return _status;
   };
+
+  // ── CATALOGUED SITES — phase 4 ────────────────────────────────────────────────────────────────
+  // Small markers at real selenographic coordinates, each carrying a Corliss code and data rating.
+  // They ride INSIDE the mesh, so the libration rocking applies to them exactly as it does to the
+  // surface: a site near the limb slides in and out of view on its own, which is the 59% effect made
+  // visible rather than described.
+  var _sites = null, _siteGroup = null;
+
+  API.mountSites = function () {
+    var S = root.FieldMoonSites;
+    if (!S || !_mesh) return null;
+    if (_siteGroup) return _siteGroup;
+    _siteGroup = new T.Group();
+    _siteGroup.name = 'moon-sites';
+    var rUnits = drawnRadiusUnits(_core.MOON_RADIUS_KM);
+    _sites = S.SITES.map(function (site) {
+      var v = S.siteVector(site.lat, site.lon);
+      // data rating drives the mark: rating 1 (almost certainly real) is brightest
+      var alpha = site.data === 1 ? 0.95 : site.data === 2 ? 0.6 : 0.35;
+      var col = site.data === 1 ? 0xffd970 : site.data === 2 ? 0x84e0d0 : 0x63708c;
+      var g = new T.SphereGeometry(rUnits * 0.035, 10, 8);
+      var m = new T.Mesh(g, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: alpha }));
+      m.position.set(v.x * rUnits * 1.01, v.y * rUnits * 1.01, v.z * rUnits * 1.01);
+      m.name = 'site:' + site.id;
+      m.userData.site = site;
+      _siteGroup.add(m);
+      return { site: site, mesh: m };
+    });
+    _mesh.add(_siteGroup);
+    return _siteGroup;
+  };
+
+  // Which catalogued sites can actually be seen right now, given the current libration.
+  API.visibleSites = function () {
+    var S = root.FieldMoonSites;
+    if (!S || !_status) return [];
+    return S.SITES.filter(function (site) {
+      return S.visibleWithLibration(site.lon, site.lat, _status.librationLonDeg, _status.librationLatDeg);
+    }).map(function (site) { return site.id; });
+  };
+  API.sites = function () { return _sites ? _sites.map(function (x) { return x.site; }) : []; };
 
   API.status = function () { return _status; };
   API.object = function () { return _pivot; };
