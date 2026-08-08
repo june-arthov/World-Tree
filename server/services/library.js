@@ -16,7 +16,17 @@
  *                                -> { success, filename, url, kind, size }
  *   GET  /api/public/library/media[?kind=model|image|audio|video|archive|document|other]
  *                                -> { items:[{name,url,kind,ext,size,at}], counts:{...} }
+ *   POST /api/public/library/remove   { name }  -> { success, trashed }
  *   GET  /library-files/<name>   -> the bytes, always as an attachment (never inline)
+ *
+ * REMOVE IS A SOFT DELETE, ON PURPOSE. With no login wall there is no way to prove
+ * server-side who uploaded what, so a hard delete would let any visitor wipe the pool.
+ * Instead the file moves into library-uploads/.trash/ — it leaves the listing immediately
+ * but the bytes survive, so griefing is a one-line `mv` to undo instead of data loss.
+ * The UI only offers ✕ on uploads made from that browser (tracked in localStorage); that
+ * is a courtesy, NOT enforcement — the endpoint itself accepts any name in the pool.
+ * Harden by moving this route off the /api/public lane if the pool ever holds anything
+ * whose loss would matter.
  */
 const path = require('path');
 const fs = require('fs');
@@ -47,10 +57,12 @@ function safeFilename(name) {
 
 module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
   const LIBRARY_DIR = path.join(WORKSPACE_DIR, 'library-uploads');
+  const TRASH_DIR = path.join(LIBRARY_DIR, '.trash');
   if (!fs.existsSync(LIBRARY_DIR)) fs.mkdirSync(LIBRARY_DIR, { recursive: true });
 
   // Force-download static route — the security property that makes "any file type" safe.
   app.use('/library-files', express.static(LIBRARY_DIR, {
+    dotfiles: 'deny',   // keeps .trash/ (and any dotfile) unreachable over HTTP
     setHeaders: (res, filePath) => {
       res.setHeader('Content-Disposition', 'attachment; filename="' + path.basename(filePath) + '"');
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -61,7 +73,8 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     const { name, dataBase64 } = req.body || {};
     if (!dataBase64) return res.status(400).json({ error: 'dataBase64 required' });
     try {
-      const existing = fs.readdirSync(LIBRARY_DIR).length;
+      // count real pool files only — .trash/ must not push the pool over its cap
+      const existing = fs.readdirSync(LIBRARY_DIR).filter((f) => !f.startsWith('.')).length;
       if (existing >= MAX_FILES) return res.status(507).json({ error: 'library is full (max ' + MAX_FILES + ' files) — ask the owner to clear space' });
       const buf = Buffer.from(dataBase64, 'base64');
       if (buf.length > MAX_UPLOAD) return res.status(413).json({ error: 'too big (max 80MB)' });
@@ -69,6 +82,22 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
       fs.writeFileSync(path.join(LIBRARY_DIR, safe), buf);
       res.json({ success: true, filename: safe, url: '/library-files/' + safe, kind: kindOf(safe), size: buf.length });
     } catch (e) { res.status(500).json({ error: 'write failed' }); }
+  });
+
+  app.post('/api/public/library/remove', maxBodySize(4096), uploadLimiter, (req, res) => {
+    const raw = String((req.body || {}).name || '');
+    // basename() alone is the traversal guard; the extra test rejects anything that tried.
+    const name = path.basename(raw);
+    if (!name || name !== raw || name.startsWith('.')) return res.status(400).json({ error: 'bad name' });
+    const src = path.join(LIBRARY_DIR, name);
+    try {
+      if (!fs.existsSync(src) || !fs.statSync(src).isFile()) return res.status(404).json({ error: 'not in the pool' });
+      if (!fs.existsSync(TRASH_DIR)) fs.mkdirSync(TRASH_DIR, { recursive: true });
+      let dest = path.join(TRASH_DIR, name);
+      if (fs.existsSync(dest)) dest = path.join(TRASH_DIR, Date.now() + '-' + name);
+      fs.renameSync(src, dest);
+      res.json({ success: true, trashed: name });
+    } catch (e) { res.status(500).json({ error: 'remove failed' }); }
   });
 
   app.get('/api/public/library/media', (req, res) => {

@@ -62,6 +62,14 @@
     color:var(--primary); font-weight:600;
   }
   .dl:hover{background:rgba(0,242,254,.2)}
+  .rowbtns{display:flex;gap:6px}
+  .rowbtns .dl{flex:1}
+  .rm{
+    text-decoration:none;font-size:.72rem;padding:6px 9px;border-radius:6px;cursor:pointer;
+    background:rgba(248,81,73,.09);border:1px solid rgba(248,81,73,.32);color:#f85149;font-weight:600;
+  }
+  .rm:hover{background:rgba(248,81,73,.2)}
+  .mine{font-size:.6rem;color:var(--muted);opacity:.75}
   .empty{grid-column:1/-1; text-align:center; padding:50px 20px; color:var(--muted); font-size:.85rem}
   #toast{
     position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
@@ -120,6 +128,18 @@
   function bytes(n){ return n > 1e6 ? (n/1048576).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; }
   function pretty(name){ return String(name).replace(/^\d+-/, ''); }
 
+  /* "Mine" is remembered in this browser only — there is no login, so the server cannot
+   * prove who uploaded what. This just decides who gets shown a ✕; removal is a soft
+   * delete server-side (the file moves to .trash/), so a mistake is recoverable. */
+  var MINE_KEY = 'inventory_mine_v1';
+  function mine(){ try { return JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); } catch(e){ return []; } }
+  function remember(name){
+    try { var m = mine(); if (m.indexOf(name) < 0){ m.push(name); localStorage.setItem(MINE_KEY, JSON.stringify(m.slice(-300))); } } catch(e){}
+  }
+  function forget(name){
+    try { localStorage.setItem(MINE_KEY, JSON.stringify(mine().filter(function(n){ return n !== name; }))); } catch(e){}
+  }
+
   function renderTabs(counts){
     var total = 0;
     for (var k in counts) total += counts[k];
@@ -166,7 +186,20 @@
       dl.setAttribute('download', pretty(it.name));
       dl.textContent = '⬇ Download';
 
-      card.appendChild(th); card.appendChild(nm); card.appendChild(meta); card.appendChild(dl);
+      card.appendChild(th); card.appendChild(nm); card.appendChild(meta);
+
+      if (mine().indexOf(it.name) >= 0){
+        meta.innerHTML += ' <span class="mine">· yours</span>';
+        var row = document.createElement('div');
+        row.className = 'rowbtns';
+        var rm = document.createElement('button');
+        rm.className = 'rm'; rm.textContent = '✕'; rm.title = 'Remove from the pool (recoverable)';
+        rm.onclick = function(){ removeFile(it.name); };
+        row.appendChild(dl); row.appendChild(rm);
+        card.appendChild(row);
+      } else {
+        card.appendChild(dl);
+      }
       grid.appendChild(card);
     });
   }
@@ -180,6 +213,20 @@
         renderGrid(items.filter(function(it){ return filter === 'all' || it.kind === filter; }));
       })
       .catch(function(){ grid.innerHTML = '<div class="empty">inventory unreachable — try a reload</div>'; });
+  }
+
+  function removeFile(name){
+    if (!confirm('Remove ' + pretty(name) + ' from the shared pool?\n\nIt is moved to a trash folder on the server, not destroyed — the owner can restore it.')) return;
+    fetch(API + '/remove', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j && j.success){ forget(name); toast('✓ removed — recoverable from trash'); load(); }
+      else toast('✗ ' + ((j && j.error) || 'remove failed'));
+    })
+    .catch(function(){ toast('✗ network error'); });
   }
 
   function upload(list){
@@ -199,6 +246,7 @@
         .then(function(r){ return r.json(); })
         .then(function(j){
           if (!j || !j.success){ failed++; toast('✗ ' + f.name + ' — ' + ((j && j.error) || 'failed')); }
+          else remember(j.filename);   // so this browser gets a ✕ on what it contributed
           finish();
         })
         .catch(function(){ failed++; toast('✗ ' + f.name + ' — network error'); finish(); });

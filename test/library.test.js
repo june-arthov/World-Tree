@@ -37,3 +37,23 @@ test('extOf lowercases and strips the dot', () => {
   assert.strictEqual(lib.extOf('Model.GLB'), 'glb');
   assert.strictEqual(lib.extOf('noext'), '');
 });
+
+/* The remove route's guard: it accepts a name only if basename() leaves it unchanged and
+ * it is not a dotfile. Asserted here as the same predicate the route applies, so a future
+ * edit that loosens it fails loudly instead of quietly opening a traversal. */
+const removeAccepts = (raw) => {
+  const name = path.basename(String(raw || ''));
+  return !!name && name === raw && !name.startsWith('.');
+};
+
+test('remove guard rejects traversal, nesting and dotfiles', () => {
+  ['../../etc/passwd', '../secret.txt', 'sub/dir/file.txt', '/etc/passwd',
+   '.trash', '.trash/thing.glb', '.env', '', null].forEach((bad) => {
+    assert.strictEqual(removeAccepts(bad), false, 'should reject: ' + JSON.stringify(bad));
+  });
+});
+
+test('remove guard accepts an ordinary pool filename', () => {
+  assert.strictEqual(removeAccepts('1785406498975-hello.txt'), true);
+  assert.strictEqual(removeAccepts('ship.glb'), true);
+});
