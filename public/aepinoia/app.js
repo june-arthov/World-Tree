@@ -68,8 +68,14 @@
     });
   }
 
+  // env-layers.js blends IN-SHADER and can therefore do all five Hydra modes. This page uses
+  // MeshBasicMaterial domes, and THREE has no 'difference' blending constant — so 'difference' is
+  // accepted, round-trips losslessly, and DRAWS as normal here with the row saying so. Silently
+  // rendering it as normal while the label claims difference is the version of this that lies.
   var BLEND = { normal: THREE.NormalBlending, add: THREE.AdditiveBlending,
-    multiply: THREE.MultiplyBlending, screen: THREE.AdditiveBlending };
+    multiply: THREE.MultiplyBlending, screen: THREE.AdditiveBlending,
+    difference: THREE.NormalBlending };
+  var UNRENDERABLE = { difference: 'shader-only — env-layers.js draws this, this page cannot' };
 
   function domeFor(L, radius) {
     var geo = new THREE.SphereGeometry(radius, 48, 32);
@@ -344,6 +350,7 @@
           return '<option value="' + b + '"' + (b === L.blend ? ' selected' : '') + '>' + b + '</option>';
         }).join('') + '</select></div>'
         + '<div class="rr">r ' + Math.round(c.radius)
+        + (UNRENDERABLE[L.blend] ? ' · ' + L.blend + ': ' + UNRENDERABLE[L.blend] : '')
         + (c.occludedBy ? ' · hidden behind ' + esc(c.occludedBy) : '')
         + (f ? ' · ' + esc(f) : '') + '</div>'
         + ((L.placements && L.placements.length) ? '<div class="plist">' + L.placements.map(function (P) {

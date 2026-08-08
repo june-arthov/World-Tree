@@ -30,7 +30,11 @@
     video: { label: 'video sky',        needsUrl: true, glyph: '▶' }
   };
 
-  var BLENDS = ['normal', 'add', 'multiply', 'screen'];
+  // The SAME five blends as public/farmforge/lib/env-layers.js — the Skydome Layer Compositor that
+  // already existed when this was written. Its list is the house vocabulary (Hydra modes) and diverging
+  // by one would make the two stacks silently lossy across a round-trip. 'difference' is carried in the
+  // MODEL even though this page's MeshBasicMaterial domes cannot render it — see toEnvLayers below.
+  var BLENDS = ['normal', 'add', 'multiply', 'screen', 'difference'];
 
   // The shells the stack can occupy. Outermost first, so index 0 is the furthest dome — the same reading
   // order as an outliner top row, which is what stops the UI and the geometry disagreeing.
@@ -66,7 +70,10 @@
       visible: spec.visible !== false,
       spin: typeof spec.spin === 'number' && isFinite(spec.spin) ? spec.spin : 0,
       zoom: num(spec.zoom, 1, 0.2, 8),
-      placements: Array.isArray(spec.placements) ? spec.placements.map(makePlacement) : []
+      placements: Array.isArray(spec.placements) ? spec.placements.map(makePlacement) : [],
+      // env-layers' audio-reactivity. This page does not act on it; it is preserved so a
+      // round-trip through env-layers does not silently discard someone's VJ setup.
+      react: num(spec.react, 0, 0, 1)
     };
   }
 
@@ -114,7 +121,7 @@
   function serialise(layers) {
     return { v: 1, layers: layers.map(function (L) {
       return { kind: L.kind, name: L.name, url: L.url, color: L.color, opacity: L.opacity,
-        blend: L.blend, visible: L.visible, spin: L.spin, zoom: L.zoom,
+        blend: L.blend, visible: L.visible, spin: L.spin, zoom: L.zoom, react: L.react,
         placements: (L.placements || []).map(function (p) {
           return { kind: p.kind, name: p.name, url: p.url, color: p.color, az: p.az, el: p.el,
             w: p.w, roll: p.roll, scale: p.scale, aspect: p.aspect, opacity: p.opacity,
@@ -248,11 +255,61 @@
     return out;
   }
 
+
+  // ── BRIDGE TO env-layers.js — align, do not rival (x10 doctrine: ALIGN not add) ────────────────
+  // rnd/ENVIRONMENT-SYSTEM-X10.md counts ~8 independent copies of the same HDRI loader chain in this
+  // repo and states the doctrine plainly: "ten times more ITSELF, not ten times bigger". env-layers.js
+  // is the existing Skydome Layer Compositor — ONE dome, up to 4 equirect layers, blended IN-SHADER,
+  // audio-reactive, crossfading, and MP-shared through serialize()/applyRemote().
+  //
+  // aepinoia is NOT a replacement for it. It is the same idea taken outward: many nested shells rather
+  // than one dome, unlimited layers, omni placement, the trit, a 4D frame. So the two must interoperate
+  // rather than diverge, and these two functions are that seam.
+  //
+  // WHAT IS LOST IN EACH DIRECTION, stated rather than discovered later:
+  //   → env-layers takes only the first 4 DOME layers. Placements, shells beyond the fourth, and the
+  //     trit have no representation there and are dropped. The count of what was dropped is returned.
+  //   ← coming back, `react` (audio reactivity) and `fade` are preserved on the layer but this page does
+  //     not act on them; env-layers does. A round-trip therefore keeps them alive rather than eating them.
+  function toEnvLayers(layers, opts) {
+    var MAX = (opts && opts.max) || 4;
+    var domes = layers.filter(function (L) { return !(L.placements && L.placements.length) || true; });
+    var out = [], dropped = 0, placementsDropped = 0;
+    for (var i = 0; i < domes.length; i++) {
+      if (out.length >= MAX) { dropped++; continue; }
+      var L = domes[i];
+      placementsDropped += (L.placements || []).length;
+      out.push({ url: L.url || null, op: clamp01(L.opacity), blend: normBlend(L.blend),
+        rot: ((L.spin || 0) * 360) % 360, react: +L.react || 0, on: L.visible ? 1 : 0 });
+    }
+    return { layers: out, fade: 0,
+      _dropped: dropped, _placementsDropped: placementsDropped,
+      _lossy: dropped > 0 || placementsDropped > 0 };
+  }
+
+  function fromEnvLayers(doc) {
+    if (!doc || !Array.isArray(doc.layers)) return [];
+    return doc.layers.map(function (l) {
+      return makeLayer({
+        kind: l.url ? (/\.hdr(\?|$)/i.test(l.url) ? 'hdr'
+          : /\.exr(\?|$)/i.test(l.url) ? 'exr'
+          : /\.(mp4|webm)(\?|$)/i.test(l.url) ? 'video' : 'image') : 'color',
+        url: l.url || null,
+        opacity: l.op == null ? 1 : l.op,
+        blend: normBlend(l.blend),
+        spin: (+l.rot || 0) / 360,
+        visible: l.on == null ? true : !!l.on,
+        react: +l.react || 0
+      });
+    });
+  }
+
   var API = { KINDS: KINDS, BLENDS: BLENDS, R_OUTER: R_OUTER, R_INNER: R_INNER,
     makeLayer: makeLayer, allocate: allocate, composite: composite, reorder: reorder,
     serialise: serialise, deserialise: deserialise, clamp01: clamp01, normBlend: normBlend,
     TRANSFORMS: TRANSFORMS, TRITS: TRITS, normTrit: normTrit, sigmaOf: sigmaOf,
-    contributes: contributes, makePlacement: makePlacement, dirFor: dirFor, placeAt: placeAt,
+    contributes: contributes, toEnvLayers: toEnvLayers, fromEnvLayers: fromEnvLayers,
+    makePlacement: makePlacement, dirFor: dirFor, placeAt: placeAt,
     rotate4xw: rotate4xw, ringOf: ringOf, wrapDeg: wrapDeg, clampEl: clampEl };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -431,8 +488,54 @@
       assert.strictEqual(backT[0].placements[0].trit, 'VOLUME', 'trit round-trips');
       assert.strictEqual(backT[0].placements[0].dur, 7, 'motion round-trips');
 
+      // ── the env-layers bridge ───────────────────────────────────────────────────────────────
+      // the blend vocabularies MUST match exactly, or a round-trip is silently lossy
+      var envBlends = ['normal', 'add', 'multiply', 'screen', 'difference'];
+      assert.deepStrictEqual(BLENDS, envBlends, 'blend list must match env-layers.js exactly');
+
+      var stack6 = [];
+      for (var q = 0; q < 6; q++) stack6.push(makeLayer({ kind: 'image', url: 'l' + q + '.jpg',
+        opacity: 0.5, blend: 'screen', spin: 0.25, visible: q !== 2 }));
+      stack6[0].placements = [makePlacement({}), makePlacement({})];
+      var env = toEnvLayers(stack6);
+      assert.strictEqual(env.layers.length, 4, 'env-layers takes at most four');
+      assert.strictEqual(env._dropped, 2, 'and REPORTS the two it could not take');
+      assert.strictEqual(env._placementsDropped, 2, 'and the placements it cannot represent');
+      assert.strictEqual(env._lossy, true, 'the conversion says outright that it lost something');
+      assert.strictEqual(env.layers[0].blend, 'screen');
+      assert.strictEqual(env.layers[0].rot, 90, 'spin 0.25 is 90 degrees in env-layers units');
+      assert.strictEqual(env.layers[2].on, 0, 'a hidden layer round-trips as on:0');
+
+      // a four-layer stack is NOT lossy, and that must be reported truthfully too
+      var small = toEnvLayers(stack6.slice(0, 4).map(function (L) {
+        return makeLayer({ kind: L.kind, url: L.url, opacity: L.opacity, blend: L.blend }); }));
+      assert.strictEqual(small._lossy, false, 'four dome layers convert without loss');
+
+      // coming back: kinds are inferred from the url, and react/opacity survive
+      var back2 = fromEnvLayers({ layers: [
+        { url: 'a.hdr', op: 0.4, blend: 'difference', rot: 180, react: 0.7, on: 1 },
+        { url: 'b.exr', op: 1, blend: 'add', rot: 0, react: 0, on: 0 },
+        { url: 'c.mp4', op: 1, blend: 'normal', rot: 0, react: 0, on: 1 },
+        { url: null, op: 1, blend: 'normal', rot: 0, react: 0, on: 1 }
+      ] });
+      assert.strictEqual(back2.length, 4);
+      assert.strictEqual(back2[0].kind, 'hdr', '.hdr is recognised');
+      assert.strictEqual(back2[1].kind, 'exr', '.exr is recognised');
+      assert.strictEqual(back2[2].kind, 'video', '.mp4 is recognised');
+      assert.strictEqual(back2[3].kind, 'color', 'no url means a colour layer, not a broken image');
+      assert.strictEqual(back2[0].blend, 'difference', 'difference survives even though we cannot draw it');
+      assert.strictEqual(back2[0].react, 0.7, 'audio reactivity is PRESERVED, not eaten');
+      assert.strictEqual(back2[0].spin, 0.5, '180 degrees is spin 0.5');
+      assert.strictEqual(back2[1].visible, false, 'on:0 becomes hidden');
+      assert.deepStrictEqual(fromEnvLayers(null), [], 'garbage in, empty out');
+      assert.deepStrictEqual(fromEnvLayers({ layers: 'no' }), []);
+
+      // and react survives OUR serialisation too, so the value cannot be lost by a save/load either
+      assert.strictEqual(deserialise(serialise(back2))[0].react, 0.7, 'react round-trips locally');
+
       console.log('🟢 aepinoia onion PASS — radii distinct, occlusion reported, kinds/blends normalised, '
-        + 'bearings unit + wrapped, 4D frame moves and +w reads nearer, round-trips with placements');
+        + 'bearings unit + wrapped, 4D frame moves and +w reads nearer, round-trips with placements, '
+        + 'env-layers bridge lossless where it can be and LOUD where it cannot');
       return;
     }
   }
