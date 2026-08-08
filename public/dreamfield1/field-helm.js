@@ -1,0 +1,431 @@
+/* field-helm.js — THE HELM. One panel where the camera enters space.
+
+   Master's ask: the voyage helmet, the cockpit camera readout, the shell radar and the current shell all
+   compose into ONE layer classification, as the entry point of camera into space — and the node you spawn
+   at is recorded against your IdentiKey.
+
+   This CONSOLIDATES rather than adds. field-onion-layer.js already mounts seven separate panels
+   (df-onion-shell / radar / tele / cam / radio / layers / satlas) and field-voyage.js mounts #voyage-helm
+   on top of them. That sprawl is exactly what CLAUDE.md's roadmap item D names as the problem: "~33 modules
+   each mount their own panel". The Helm is one surface reading the others' public APIs — it does not
+   reimplement a radar, a camera or a shell table, and it does not scrape anyone's DOM. Where an API was
+   missing (the current shell) the owning module got a proper getter instead.
+
+   FOUR FACES, one panel, because they are four views of a single question — where is the camera:
+     HELM    bearing, pitch, range, mode, and the shell you are inside
+     RADAR   the shell stack seen edge-on, with your position in it
+     VOYAGE  what field-voyage.js is doing, if anything
+     MARK    your spawn node, recorded against the IdentiKey — see below
+
+   THE SPAWN MARK is real and local. On first entry the Helm records where you came in: shell, bearing,
+   pitch, range, and the wt1 name derived from your sovereign key. It is written to localStorage under the
+   key's own name, so two identities on one browser do not overwrite each other, and it is NOT sent
+   anywhere — there is no endpoint for it yet and inventing one would be a lie about where your data lives.
+
+   VR: the panel reports whether this browser can offer an immersive session (navigator.xr), and says so
+   plainly either way. It does NOT claim to be a stereo HUD — a DOM panel is monoscopic by nature. Making
+   the helm render in-world for dual-binocular VR is a separate build, and the readout says which is which.
+
+   Node self-test: `node public/dreamfield1/field-helm.js` */
+(function (root) {
+  'use strict';
+
+  // ── pure helpers, testable without a browser ──────────────────────────────────────────────────
+
+  function degOf(rad) { var d = (rad || 0) * 180 / Math.PI; d %= 360; return d < 0 ? d + 360 : d; }
+
+  // Compass letters from a bearing. 16 points, so a reading is legible rather than merely numeric.
+  var POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
+    'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  function pointOf(deg) {
+    var d = ((+deg || 0) % 360 + 360) % 360;
+    return POINTS[Math.round(d / 22.5) % 16];
+  }
+
+  var MODES = ['ORBIT', 'CHASE', 'FREE'];
+  function modeName(m) { return MODES[m] || ('MODE' + m); }
+
+  // A spawn mark is only valid if it knows WHO and WHERE. A mark without an identity is not a mark,
+  // it is a guess, and it must not be written as though someone chose it.
+  function makeMark(spec) {
+    spec = spec || {};
+    if (!spec.wt1) return null;
+    var n = function (v, d) { return typeof v === 'number' && isFinite(v) ? v : d; };
+    return {
+      wt1: String(spec.wt1),
+      shell: spec.shell == null ? null : String(spec.shell),
+      shellIndex: n(spec.shellIndex, -1),
+      bearing: Math.round(((n(spec.bearing, 0) % 360) + 360) % 360),
+      pitch: Math.round(n(spec.pitch, 0)),
+      range: Math.round(n(spec.range, 0)),
+      at: spec.at || null
+    };
+  }
+
+  function markKey(wt1) { return 'df1-helm-mark:' + String(wt1 || 'anon'); }
+
+  var API = { degOf: degOf, pointOf: pointOf, modeName: modeName, makeMark: makeMark,
+    markKey: markKey, POINTS: POINTS, MODES: MODES };
+
+  // ── self-test ─────────────────────────────────────────────────────────────────────────────────
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = API;
+    if (require.main === module) {
+      var assert = require('assert');
+
+      // bearings wrap and never go negative
+      assert.strictEqual(Math.round(degOf(Math.PI)), 180);
+      assert.ok(degOf(-Math.PI / 2) > 0, 'a negative angle still reads as a positive bearing');
+      assert.ok(degOf(9 * Math.PI) >= 0 && degOf(9 * Math.PI) < 360, 'many turns still land in range');
+
+      // the compass points: cardinals exact, and the wrap at 360 lands back on N rather than crashing
+      assert.strictEqual(pointOf(0), 'N');
+      assert.strictEqual(pointOf(90), 'E');
+      assert.strictEqual(pointOf(180), 'S');
+      assert.strictEqual(pointOf(270), 'W');
+      assert.strictEqual(pointOf(359.9), 'N', '359.9 rounds to N, not off the end of the array');
+      assert.strictEqual(pointOf(360), 'N');
+      assert.strictEqual(pointOf(-45), 'NW', 'negative bearings still name a point');
+      for (var d = 0; d < 720; d += 3.7) {
+        assert.ok(POINTS.indexOf(pointOf(d)) >= 0, 'every bearing names a real point: ' + d);
+      }
+
+      assert.strictEqual(modeName(0), 'ORBIT');
+      assert.strictEqual(modeName(2), 'FREE');
+      assert.ok(/MODE9/.test(modeName(9)), 'an unknown mode is named, not undefined');
+
+      // THE MARK RULE: no identity, no mark.
+      assert.strictEqual(makeMark({ shell: 'D LAYER' }), null, 'a mark without a wt1 is not a mark');
+      assert.strictEqual(makeMark(null), null);
+      assert.strictEqual(makeMark({}), null);
+      var m = makeMark({ wt1: 'wt1abc', shell: 'F2 LAYER', shellIndex: 3,
+        bearing: 725, pitch: 12.7, range: 180.4, at: '2026-08-08T00:00:00Z' });
+      assert.strictEqual(m.bearing, 5, 'bearing wraps into 0..359');
+      assert.strictEqual(m.pitch, 13, 'pitch rounds');
+      assert.strictEqual(m.range, 180);
+      assert.strictEqual(m.shellIndex, 3);
+      var bad = makeMark({ wt1: 'w', bearing: NaN, pitch: 'x', range: Infinity });
+      assert.strictEqual(bad.bearing, 0, 'NaN bearing reads 0, never NaN');
+      assert.strictEqual(bad.pitch, 0);
+      assert.strictEqual(bad.range, 0, 'Infinity range reads 0');
+      assert.strictEqual(makeMark({ wt1: 'w' }).shell, null, 'an unknown shell is null, not "undefined"');
+
+      // two identities on one browser must not collide
+      assert.notStrictEqual(markKey('wt1aaa'), markKey('wt1bbb'), 'marks are keyed per identity');
+      assert.ok(/wt1aaa/.test(markKey('wt1aaa')));
+
+      console.log('🟢 field-helm core PASS — bearings wrap and always name a point, '
+        + 'a mark without an identity is refused, marks keyed per wt1');
+      return;
+    }
+  }
+
+  if (typeof window === 'undefined') return;
+  root.FieldHelm = API;
+
+  // ── browser ───────────────────────────────────────────────────────────────────────────────────
+  var $ = function (id) { return document.getElementById(id); };
+  var face = 'helm', panel = null, timer = 0, mark = null, me = null, mounted = false;
+
+  function css() {
+    if ($('df1-helm-css')) return;
+    var s = document.createElement('style');
+    s.id = 'df1-helm-css';
+    s.textContent = [
+      '#df1-helm{position:fixed;left:12px;bottom:150px;z-index:46;width:min(84vw,268px);',
+      '  background:rgba(6,10,18,.88);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);',
+      '  border:1px solid #1d2740;border-radius:12px;color:#8fdccd;',
+      '  font:11px/1.5 ui-monospace,Menlo,monospace;overflow:hidden}',
+      '#df1-helm .hd{display:flex;gap:2px;padding:4px;border-bottom:1px solid #1d2740}',
+      '#df1-helm .hd button{flex:1;min-height:38px!important;height:38px;background:none;',
+'  border:1px solid transparent;',
+      '  border-radius:8px;color:#5e6b8a;font:inherit;font-size:9px;letter-spacing:.12em;cursor:pointer}',
+      '#df1-helm .hd button.on{color:#06101a;background:#8fdccd;border-color:#8fdccd}',
+      /* Another module repositions floating panels with INLINE top/left (measured: this panel asked for
+         left:12 bottom:150 and was placed at left 104, top-anchored, so opening it grew DOWNWARD to
+         y=970 in a 900px viewport). Fighting for coordinates against an auto-arranger is a fight you
+         lose on the next layout pass, so the panel is instead made to FIT WHEREVER IT IS PUT: capped
+         to the viewport and scrolled internally. Placement-independent beats placement-correct. */
+      '#df1-helm{max-height:calc(100vh - 24px);display:flex;flex-direction:column}',
+      '#df1-helm .bd{padding:8px 10px;min-height:96px;overflow-y:auto;flex:1 1 auto;min-height:0}',
+      '#df1-helm.shut .bd{display:none}',
+      '#df1-helm.shut{width:auto}',
+      '#df1-helm.shut .hd button[data-face]{display:none}',
+      '#df1-helm #df1-helm-toggle{flex:0 0 auto;min-width:44px;font-size:15px;color:#ffd970}',
+      /* field-mobile.js stands down every panel outside its thumb-set whitelist with an inline
+         display:none, which collapsed this header row to ZERO height on a phone while its computed
+         min-height still read 38px — the rect was 0 and the computed style looked fine. Re-admitted
+         with the archive's own mechanism: a stylesheet !important beats an inline declaration. */
+      'body.df-phone #df1-helm,body.df-phone #df1-helm .hd{display:flex!important}',
+      'body.df-phone #df1-helm .hd button{display:block!important}',
+      'body.df-phone #df1-helm.shut .hd button[data-face]{display:none!important}',
+      'body.df-phone #df1-helm .bd{display:block!important}',
+      'body.df-phone #df1-helm.shut .bd{display:none!important}',
+      '#df1-helm .kv{display:flex;justify-content:space-between;gap:8px;line-height:1.85}',
+      '#df1-helm .kv b{color:#5e6b8a;font-weight:400;letter-spacing:.08em}',
+      '#df1-helm .kv span{color:#c9f5ea;font-variant-numeric:tabular-nums}',
+      '#df1-helm .big{font-size:19px;color:#ffd970;letter-spacing:.1em;margin:2px 0 5px}',
+      '#df1-helm .note{color:#5e6b8a;font-size:9.5px;line-height:1.65;margin-top:6px}',
+      '#df1-helm canvas{display:block;margin:2px auto 4px;border-radius:8px}',
+      '#df1-helm .warn{color:#ffb37a}',
+      '@media (max-width:600px){#df1-helm{left:8px;right:8px;width:auto;bottom:96px;',
+'  max-height:calc(100vh - 120px)}',
+'  @media (max-width:600px){#df1-helm.shut{right:auto;width:auto;max-width:64px}}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function build() {
+    css();
+    panel = document.createElement('div');
+    panel.id = 'df1-helm';
+    panel.className = 'scape-ui';          // the repo's room-UI class, so the gate hides it outside a room
+    panel.innerHTML = '<div class="hd">'
+      + '<button id="df1-helm-toggle" title="open / close the Helm (H)">⎈</button>'
+      + ['helm', 'radar', 'voyage', 'mark'].map(function (f) {
+        return '<button data-face="' + f + '"' + (f === face ? ' class="on"' : '') + '>'
+          + f.toUpperCase() + '</button>';
+      }).join('') + '</div><div class="bd" id="df1-helm-bd"></div>';
+    document.body.appendChild(panel);
+    panel.dataset.open = '0';
+    panel.classList.add('shut');
+    addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '')) return;
+      if (e.key === 'h' || e.key === 'H') API.open();
+    });
+    panel.querySelector('.hd').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.id === 'df1-helm-toggle') { API.open(); return; }
+      face = b.getAttribute('data-face');
+      panel.querySelectorAll('.hd button').forEach(function (x) {
+        x.classList.toggle('on', x.getAttribute('data-face') === face); });
+      draw();
+    });
+  }
+
+  // The camera API is window.__fieldCam, NOT FieldOnionLayer. field-onion-layer.js exports two
+  // different objects: FieldOnionLayer is {mount,unmount,update,goTo,setCamMode,CAM_MODES} while the
+  // live camera state — and the shell getter added for this panel — live on __fieldCam. Reading the
+  // wrong one returned no state at all and the helm reported "not mounted yet" forever, which looked
+  // like a timing problem and was not.
+  function onion() { return root.__fieldCam || null; }
+
+  function kv(k, v, cls) {
+    return '<div class="kv"><b>' + k + '</b><span' + (cls ? ' class="' + cls + '"' : '') + '>'
+      + v + '</span></div>';
+  }
+
+  function drawRadar(sh, shells, st) {
+    var c = $('df1-helm-radar');
+    if (!c) return;
+    var g = c.getContext('2d'); if (!g) return;
+    var W = c.width, H = c.height, cx = W / 2, cy = H / 2;
+    g.clearRect(0, 0, W, H);
+    if (!shells || !shells.length) return;
+    var maxR = shells[shells.length - 1].r || 1;
+    shells.forEach(function (S) {
+      var rr = (S.r / maxR) * (Math.min(W, H) / 2 - 6);
+      g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2);
+      var on = sh && S.index === sh.index;
+      g.strokeStyle = '#' + ('000000' + (S.color >>> 0).toString(16)).slice(-6);
+      g.globalAlpha = on ? 0.95 : 0.22;
+      g.lineWidth = on ? 2 : 1;
+      g.stroke();
+    });
+    g.globalAlpha = 1;
+    // where the camera is: bearing from the onion's own yaw, radius from its range
+    if (st) {
+      var a = (st.yaw || 0);
+      var rr2 = Math.min(Math.min(W, H) / 2 - 6, ((st.dist || 0) / (maxR * 12)) * (Math.min(W, H) / 2 - 6));
+      var px = cx + Math.sin(a) * rr2, py = cy - Math.cos(a) * rr2;
+      g.beginPath(); g.arc(px, py, 3.2, 0, Math.PI * 2);
+      g.fillStyle = '#ffd970'; g.fill();
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(px, py);
+      g.strokeStyle = '#ffd97055'; g.lineWidth = 1; g.stroke();
+    }
+  }
+
+  function draw() {
+    var bd = $('df1-helm-bd'); if (!bd) return;
+    var O = onion();
+    var st = O && O.state ? O.state() : null;
+    var sh = O && O.shell ? O.shell() : null;
+
+    if (face === 'helm') {
+      if (!st) { bd.innerHTML = '<div class="note">the onion layer has not mounted yet — no camera to report</div>'; return; }
+      var bearing = degOf(st.yaw);
+      bd.innerHTML = '<div class="big">' + pointOf(bearing) + ' ' + bearing.toFixed(0) + '°</div>'
+        + kv('pitch', (st.pitch * 180 / Math.PI).toFixed(1) + '°')
+        + kv('range', Math.round(st.dist))
+        + kv('mode', modeName(st.mode))
+        + kv('shell', sh ? sh.name : '—')
+        + (sh ? kv('tone', sh.note + ' · ' + sh.freq + ' Hz') : '')
+        + (sh && sh.deep ? '<div class="note">beyond Earth — a deep shell</div>' : '');
+    } else if (face === 'radar') {
+      if (!bd.querySelector('canvas')) {
+        bd.innerHTML = '<canvas id="df1-helm-radar" width="150" height="150"></canvas>'
+          + '<div class="kv"><b>shell</b><span id="df1-helm-rs">—</span></div>'
+          + '<div class="kv"><b>of</b><span id="df1-helm-rn">—</span></div>';
+      }
+      drawRadar(sh, O && O.shells ? O.shells() : [], st);
+      var a = $('df1-helm-rs'), b = $('df1-helm-rn');
+      if (a) a.textContent = sh ? sh.name : '—';
+      if (b) b.textContent = sh ? (sh.index + 1) + ' / ' + sh.count : '—';
+    } else if (face === 'voyage') {
+      var V = root.Voyage;
+      if (!V) { bd.innerHTML = '<div class="note">field-voyage.js is not loaded on this page</div>'; return; }
+      var pos = null;
+      try { pos = V.pos && V.pos(); } catch (e) { pos = null; }
+      var helm = document.getElementById('voyage-helm');
+      bd.innerHTML = kv('module', 'Voyage')
+        + kv('helm panel', helm ? 'mounted' : 'not mounted')
+        + (pos && typeof pos === 'object'
+          ? kv('position', [pos.x, pos.y, pos.z].map(function (v) {
+            return typeof v === 'number' ? v.toFixed(1) : '—'; }).join(', '))
+          : kv('position', pos == null ? 'idle' : String(pos).slice(0, 22)))
+        + '<div class="note">The voyage helmet keeps its own panel. This face reports it rather than '
+        + 'replacing it — consolidating a surface should not delete a working one.</div>';
+    } else {
+      // MARK
+      var xr = (navigator.xr && typeof navigator.xr.isSessionSupported === 'function');
+      bd.innerHTML = (mark
+        ? kv('wt1', mark.wt1.slice(0, 16) + '…')
+          + kv('spawned in', mark.shell || '—')
+          + kv('bearing', mark.bearing + '° ' + pointOf(mark.bearing))
+          + kv('pitch', mark.pitch + '°')
+          + kv('range', mark.range)
+          + kv('at', (mark.at || '').replace('T', ' ').slice(0, 16))
+        : '<div class="note">No spawn mark yet. It is written once the sovereign key and the shell '
+          + 'stack are both available — a mark without an identity is a guess, not a mark.</div>')
+        + '<div class="note">' + (xr ? 'This browser can offer an immersive session (navigator.xr). '
+          : 'No navigator.xr here — no immersive session available. ')
+        + 'This panel is DOM, therefore monoscopic; a dual-binocular helm has to be drawn in-world, '
+        + 'which is a separate build.</div>'
+        + '<div class="note warn">Stored locally under your key only. Nothing is sent — there is no '
+        + 'endpoint for spawn marks yet.</div>';
+    }
+  }
+
+  // Record where this identity entered space. Once per key: a mark is the FIRST entry, and overwriting
+  // it on every reload would turn a memory into a live position readout, which is what HELM already is.
+  async function stamp() {
+    if (mark) return mark;
+    var O = onion(); if (!O || !O.shell) return null;
+    var sh = O.shell(); var st = O.state ? O.state() : null;
+    if (!sh || !st) return null;                       // not mounted yet — try again on the next tick
+    if (!me) {
+      var ik = root.Identikey;
+      if (!ik || !ik.mine) return null;
+      try { me = await ik.mine(); } catch (e) { me = null; }
+      if (!me || !me.name) return null;                // no key, no mark. Never a placeholder identity.
+    }
+    var key = markKey(me.name);
+    try {
+      var saved = JSON.parse(localStorage.getItem(key) || 'null');
+      if (saved && saved.wt1) { mark = saved; draw(); return mark; }
+    } catch (e) { /* unreadable stored mark — fall through and write a fresh one */ }
+    mark = makeMark({ wt1: me.name, shell: sh.name, shellIndex: sh.index,
+      bearing: degOf(st.yaw), pitch: st.pitch * 180 / Math.PI, range: st.dist,
+      at: new Date().toISOString() });
+    if (mark) { try { localStorage.setItem(key, JSON.stringify(mark)); } catch (e) { /* private mode */ } }
+    draw();
+    return mark;
+  }
+
+  // ── CONSOLIDATION — the part that makes this a Helm rather than a 27th panel ──────────────────
+  // Measured on desktop: every candidate seat for a 268x170 panel is already occupied — left-upper by
+  // df-onion-shell/df-note/df-onion-radar, left-mid by df-onion-radio/df-cr-freq, bottom-centre by the
+  // cockpit and orrery, right-lower by cockpit/ff-pad/ff-assist. There is no free space, and adding a
+  // floating panel to a page whose problem IS floating panels was the wrong move.
+  // So the Helm STANDS DOWN the panels it consolidates while it is open, and restores them exactly when
+  // it closes. Consolidation, reversible, losing no feature — which is what roadmap D asks for.
+  var CONSOLIDATES = ['df-onion-shell', 'df-onion-radar', 'df-onion-tele', 'df-onion-radio'];
+  var stood = [];
+
+  function standDown() {
+    if (stood.length) return;
+    CONSOLIDATES.forEach(function (id) {
+      var el = $(id);
+      if (!el) return;                                   // absent is fine — never assume a panel exists
+      var cs = getComputedStyle(el);
+      if (cs.display === 'none') return;                 // already hidden by someone else; leave it be
+      stood.push({ el: el, prev: el.style.display || '' });
+      el.style.display = 'none';
+    });
+  }
+  function standUp() {
+    stood.forEach(function (r) { r.el.style.display = r.prev; });
+    stood = [];
+  }
+  API.consolidated = function () { return stood.length; };
+
+  // The auto-arranger owns placement, so the Helm does not argue with it — it accepts the seat and then
+  // CLAMPS itself into view if opening would push it off an edge. Measured: placed at top 768 in a 900px
+  // viewport, opening grew the panel to 970 and the bottom 70px were unreachable. Clamping after the
+  // layout settles is the only point at which the real height is known.
+  function clampIntoView() {
+    if (!panel) return;
+    var r = panel.getBoundingClientRect();
+    var M = 8;
+    if (r.height > 0 && r.bottom > innerHeight - M) {
+      var top = Math.max(M, innerHeight - M - r.height);
+      panel.style.top = top + 'px';
+      panel.style.bottom = 'auto';
+    }
+    r = panel.getBoundingClientRect();
+    if (r.right > innerWidth - M) {
+      panel.style.left = Math.max(M, innerWidth - M - r.width) + 'px';
+      panel.style.right = 'auto';
+    }
+    if (r.left < 0) { panel.style.left = M + 'px'; panel.style.right = 'auto'; }
+    if (panel.getBoundingClientRect().top < 0) { panel.style.top = M + 'px'; panel.style.bottom = 'auto'; }
+  }
+  API.clampIntoView = clampIntoView;
+
+  API.open = function (on) {
+    if (!panel) return API;
+    var want = on === undefined ? panel.dataset.open !== '1' : !!on;
+    panel.dataset.open = want ? '1' : '0';
+    panel.classList.toggle('shut', !want);
+    if (want) standDown(); else standUp();
+    // after the body is shown the height is real; clamp on the next frame, not before
+    requestAnimationFrame(function () { requestAnimationFrame(clampIntoView); });
+    var t = $('df1-helm-toggle'); if (t) t.textContent = want ? '⎈' : '⎈';
+    if (t) t.title = want ? 'close the Helm and restore the separate panels (H)'
+      : 'open the Helm — the panels it replaces stand down (H)';
+    draw();
+    return API;
+  };
+
+  API.mount = function () {
+    if (mounted) return API;
+    mounted = true;
+    build();
+    draw();
+    // The arranger re-applies its inline top AFTER open, so a one-shot clamp gets overwritten —
+    // measured: clamped to bottom 892, and the panel was back at bottom 970 a moment later. Clamping
+    // in the tick means whoever moves it last, the panel still ends up reachable.
+    timer = setInterval(function () {
+      draw();
+      if (!mark) stamp();
+      if (panel && panel.dataset.open === '1') clampIntoView();
+    }, 500);
+    addEventListener('resize', clampIntoView, { passive: true });
+    stamp();
+    return API;
+  };
+  API.unmount = function () {
+    clearInterval(timer); timer = 0;
+    if (panel && panel.parentNode) panel.parentNode.removeChild(panel);
+    panel = null; mounted = false;
+  };
+  API.face = function (f) { if (f) { face = f; draw(); } return face; };
+  API.mark = function () { return mark; };
+  API.stamp = stamp;
+  API.isMounted = function () { return mounted; };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { API.mount(); });
+  } else { API.mount(); }
+})(typeof window !== 'undefined' ? window : globalThis);

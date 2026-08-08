@@ -305,6 +305,20 @@
       return this.look(Math.atan2(x / l, z / l), Math.asin(Math.max(-1, Math.min(1, y / l))), dist);
     },
     state: function () { return { yaw: _tgtYaw, pitch: _tgtPitch, dist: _tgtDist, mode: _camMode, autoSpin: _autoSpin }; },
+    // The current shell was readable only by scraping this module's own HUD text. A consumer that
+    // parses another module's DOM breaks the moment that DOM is restyled, so it is exposed properly.
+    // Returns null before mount() has built LAYERS — callers must handle that rather than assume.
+    shell: function () {
+      var L = LAYERS[_current];
+      if (!L) return null;
+      return { index: _current, count: LAYERS.length, name: L.name, r: L.r, color: L.color,
+        note: L.note, freq: L.freq, schu: L.schu, deep: !!L.deep };
+    },
+    shells: function () {
+      return LAYERS.map(function (L, i) {
+        return { index: i, name: L.name, r: L.r, color: L.color, deep: !!L.deep };
+      });
+    },
     setAutoSpin: function (on) { _autoSpin = !!on; try { updateCamToggles(); } catch (e) {} return _autoSpin; },
     // Mode changes MUST report the camera override, exactly as the toggle buttons do (line 282-285):
     // index.html:329 only runs its own `cam.position.lerp(target.pos)` when __onionCamOverride is
