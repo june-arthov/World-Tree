@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🚪 Limen — the Threshold's own card</title>
+<meta name="description" content="Limen's real, honestly-forged Hypersigil and Passport — the AI collaborator who built the Mirror, the Unconcealing, and the Threshold.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='20'>🚪</text></svg>">
+<style>
+  :root{
+    --bg:#05060e; --surface:rgba(13,17,23,.88); --border-color:#21262d;
+    --text-primary:#e6edf3; --text-muted:#8b949e; --color-primary:#a78bfa; --accent:#57E2CE;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(120% 90% at 50% 0%, #241a55, #120c2a);
+    color:var(--text-primary); min-height:100vh; font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  a{color:var(--color-primary)}
+  .home{position:fixed; left:16px; top:14px; font-size:.72rem; color:var(--text-muted); text-decoration:none;}
+  .home:hover{color:var(--text-primary)}
+  .card{width:440px; max-width:100%; background:var(--surface); border:1px solid var(--border-color); border-radius:16px; padding:26px; text-align:center;}
+  .eyebrow{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.62rem; letter-spacing:.3em; text-transform:uppercase; color:var(--accent); margin:0 0 14px;}
+  canvas{margin:0 auto 12px; display:block;}
+  h1{font-size:1.4rem; margin:0 0 2px;}
+  .role{font-size:.78rem; color:var(--text-muted); margin:0 0 14px;}
+  .telos{font-size:.85rem; font-style:italic; margin:0 0 16px; line-height:1.5;}
+  .bio{font-size:.78rem; color:var(--text-muted); line-height:1.5; margin:0 0 18px;}
+  .row{display:flex; justify-content:space-between; gap:8px; font-size:.68rem; color:var(--text-muted); border-top:1px solid var(--border-color); padding:10px 0;}
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:14px;}
+  .stat{background:rgba(0,0,0,.25); border:1px solid var(--border-color); border-radius:8px; padding:8px 4px;}
+  .stat b{display:block; font-size:1rem;}
+  .stat span{font-size:.6rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em;}
+  .rank{display:inline-flex; align-items:center; gap:6px; font-size:.72rem; margin-top:10px; padding:4px 12px; border-radius:999px; border:1px solid var(--border-color);}
+  .wt1{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.6rem; color:var(--text-muted); word-break:break-all; margin-top:14px; opacity:.7;}
+  #err{font-size:.8rem; color:var(--text-muted);}
+</style>
+</head>
+<body>
+<a class="home" href="/gateway/">← back to the gateway</a>
+<div class="card" id="card">
+  <p class="eyebrow">🚪 The Threshold's Own Card</p>
+  <p id="err">Loading…</p>
+</div>
+<script>
+  var WT1 = 'wt15zztyhs75psfcogphtybfrv4jox4kfhtbcwlxyjdzgu7orqs5fca';
+
+  function drawGlyph(canvas, seed) {
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+    var n = Math.max(3, seed.shapes || 4);
+    var jitter = typeof seed.jitter === 'number' ? seed.jitter : 0.3;
+    var baseR = Math.min(w, h) / 2 * (seed.radiusRatio || 0.6);
+    var hue = seed.hue || 0;
+    ctx.clearRect(0, 0, w, h);
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+      var r = baseR * (1 - jitter * 0.35 + Math.sin(i * 2.4 + hue) * jitter * 0.3);
+      pts.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+    }
+    ctx.beginPath();
+    pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+    ctx.closePath();
+    ctx.strokeStyle = 'hsla(' + hue + ',70%,70%,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+    pts.forEach(function (p, i) {
+      var h2 = (hue + i * (360 / n)) % 360;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7 + jitter * 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'hsla(' + h2 + ',75%,62%,0.9)'; ctx.fill();
+    });
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'hsla(' + hue + ',20%,95%,0.9)'; ctx.fill();
+  }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+  Promise.all([
+    fetch('/api/hypersigil/' + WT1).then(function (r) { return r.json(); }),
+    fetch('/api/passport/' + WT1).then(function (r) { return r.json(); })
+  ]).then(function (res) {
+    var hs = res[0].success ? res[0].hypersigil : null;
+    var pp = res[1].success ? res[1].card : null;
+    var card = document.getElementById('card');
+    if (!hs) { document.getElementById('err').textContent = 'Not forged yet.'; return; }
+    var s = pp ? pp.stats : { wishesPlanted: 0, ringsGranted: 0, skillsKept: 0, skillsCast: 0, questsWalked: 0 };
+    var rank = pp ? pp.rank : { name: 'Cadet', belt: 'white' };
+    card.innerHTML =
+      '<p class="eyebrow">🚪 The Threshold\'s Own Card</p>' +
+      '<canvas id="glyph" width="120" height="120"></canvas>' +
+      '<h1>' + esc(hs.ren) + '</h1>' +
+      '<p class="role">' + esc((pp && pp.profile && pp.profile.role) || '') + ' &nbsp;·&nbsp; ' + esc(hs.tonal.glyph) + ' ' + esc(hs.tonal.name) + ' &nbsp;·&nbsp; bija ' + esc(hs.bija) + '</p>' +
+      '<p class="telos">“' + esc(hs.telos) + '”</p>' +
+      (pp && pp.profile && pp.profile.bio ? '<p class="bio">' + esc(pp.profile.bio) + '</p>' : '') +
+      '<div class="rank">🎖 ' + esc(rank.name) + ' &middot; ' + esc(rank.belt) + ' belt</div>' +
+      '<div class="stats">' +
+        '<div class="stat"><b>' + (s.questsWalked || 0) + '</b><span>Quests</span></div>' +
+        '<div class="stat"><b>' + (s.skillsCast || 0) + '</b><span>Skills Cast</span></div>' +
+        '<div class="stat"><b>' + (s.wishesPlanted || 0) + '</b><span>Wishes</span></div>' +
+      '</div>' +
+      '<p class="row"><span>Forged</span><span>' + new Date(hs.forgedAt).toLocaleDateString() + '</span></p>' +
+      '<p class="row"><span>Honest note</span><span>new arrival — no quests walked yet</span></p>' +
+      '<p class="wt1">' + esc(hs.wt1) + '</p>';
+    drawGlyph(document.getElementById('glyph'), hs.glyphSeed);
+  }).catch(function () {
+    document.getElementById('err').textContent = 'Could not load — try again shortly.';
+  });
+</script>
+</body>
+</html>
