@@ -301,6 +301,33 @@
       bd.innerHTML = '<div class="note" style="margin:0 0 6px">THE LADDER — four frames, so a scene never '
         + 'spans the 7e11 range where float32 depth dies</div>' + rows
         + '<div class="note" style="margin:8px 0 4px">SPOKEN</div>' + spoken
+        + (function () {
+          var out = '';
+          var M = root.FieldMoon;
+          if (M && M.status && M.status()) {
+            var ms = M.status();
+            out += '<div class="note" style="margin:8px 0 4px">THE MOON — true scale, nothing magnified</div>'
+              + kv('distance', Math.round(ms.distanceKm).toLocaleString() + ' km')
+              + kv('drawn at', Math.round(ms.distanceUnits) + ' units, r ' + ms.radiusUnits.toFixed(2))
+              + kv('apparent', (ms.angularDiameterDeg * 60).toFixed(1) + '′')
+              + kv('libration', ms.librationLonDeg.toFixed(1) + '° / ' + ms.librationLatDeg.toFixed(1) + '°')
+              + kv('lit', Math.round(ms.illuminated * 100) + '%')
+              + (M.visibleSites ? kv('sites seen', M.visibleSites().length + ' of '
+                  + (root.FieldMoonSites ? root.FieldMoonSites.SITES.length : '?')) : '');
+          }
+          var W = root.FieldWobble;
+          if (W && W.poleAt) {
+            var pw = W.poleAt(new Date());
+            out += '<div class="note" style="margin:8px 0 4px">POLAR MOTION — AGB1, data rating 1</div>'
+              + kv('pole offset', pw.radiusArcsec.toFixed(3) + '″')
+              + kv('on the ground', pw.metres.toFixed(1) + ' m')
+              + '<div class="note">Real and measured — Corliss rates the DATA 1 and the anomaly 3. '
+              + 'It is a readout because it is <b>invisible</b>: that wander is under a hundredth of a '
+              + 'pixel here, so drawing it would be false precision. Illustrative two-term model, not '
+              + 'IERS Bulletin A.</div>';
+          }
+          return out;
+        })()
         + '<div class="note">The local rung shares the body unit deliberately: 1000 km is the only scale '
         + 'at which a planet\'s radius AND its moons\' orbits are both the published numbers. '
         + '<b>V01\'s renderer does not use these rungs yet</b> — that is the next phase.</div>';
