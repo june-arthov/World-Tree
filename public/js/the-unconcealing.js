@@ -235,7 +235,10 @@
           '<div style="font-size:0.85rem; font-style:italic; color:var(--text-primary); max-width:360px; margin:0 auto 18px;">“' + esc(hs.telos) + '”</div>' +
           '<p style="font-size:0.72rem; color:var(--text-muted); max-width:360px; margin:0 auto;">Your Hypersigil is forged — this card is what others see. What you shared about your shadow and your origin is sealed in the Mirror, private, always.</p>' +
         '</div>';
-      footer([{ label: 'Close', primary: true, onClick: function () { modal.remove(); } }]);
+      footer([
+        { label: 'Close', onClick: function () { modal.remove(); } },
+        { label: '🚀 Enter your ship →', primary: true, onClick: function () { window.location.href = '/dreamfield1/'; } }
+      ]);
       var canvas = modal.querySelector('#tu-glyph');
       if (canvas && hs.glyphSeed) drawGlyph(canvas, hs.glyphSeed);
     }
