@@ -279,8 +279,14 @@
       if (out.length >= MAX) { dropped++; continue; }
       var L = domes[i];
       placementsDropped += (L.placements || []).length;
+      // `kind` is an EXTRA field env-layers does not read and will ignore. Without it a procedural
+      // sky or a wire shell round-trips as a flat colour, because the env-layers row carries only a
+      // url — and a null url can only be guessed as 'color'. Verified in a two-browser test: A's
+      // sky,color,wire,color arrived as color,color,color,color. Adding one ignored field makes the
+      // trip lossless between aepinoia peers while staying readable by anything speaking env-layers.
       out.push({ url: L.url || null, op: clamp01(L.opacity), blend: normBlend(L.blend),
-        rot: ((L.spin || 0) * 360) % 360, react: +L.react || 0, on: L.visible ? 1 : 0 });
+        rot: ((L.spin || 0) * 360) % 360, react: +L.react || 0, on: L.visible ? 1 : 0,
+        kind: L.kind, name: L.name });
     }
     return { layers: out, fade: 0,
       _dropped: dropped, _placementsDropped: placementsDropped,
@@ -291,9 +297,13 @@
     if (!doc || !Array.isArray(doc.layers)) return [];
     return doc.layers.map(function (l) {
       return makeLayer({
-        kind: l.url ? (/\.hdr(\?|$)/i.test(l.url) ? 'hdr'
+        // prefer an explicit kind when the sender provided one; fall back to inferring from the url,
+        // which is all a genuine env-layers document can offer
+        kind: l.kind ? kindOf(l.kind)
+          : l.url ? (/\.hdr(\?|$)/i.test(l.url) ? 'hdr'
           : /\.exr(\?|$)/i.test(l.url) ? 'exr'
           : /\.(mp4|webm)(\?|$)/i.test(l.url) ? 'video' : 'image') : 'color',
+        name: l.name || undefined,
         url: l.url || null,
         opacity: l.op == null ? 1 : l.op,
         blend: normBlend(l.blend),
@@ -529,6 +539,18 @@
       assert.strictEqual(back2[1].visible, false, 'on:0 becomes hidden');
       assert.deepStrictEqual(fromEnvLayers(null), [], 'garbage in, empty out');
       assert.deepStrictEqual(fromEnvLayers({ layers: 'no' }), []);
+
+      // kinds that are not url-backed must survive an aepinoia→aepinoia trip
+      var kinded = [makeLayer({ kind: 'sky', name: 'horizon' }), makeLayer({ kind: 'wire' }),
+        makeLayer({ kind: 'color' })];
+      var kb = fromEnvLayers(toEnvLayers(kinded));
+      assert.deepStrictEqual(kb.map(function (l) { return l.kind; }), ['sky', 'wire', 'color'],
+        'sky and wire must not degrade to colour across the wire');
+      assert.strictEqual(kb[0].name, 'horizon', 'the name travels too');
+      // but a GENUINE env-layers doc, with no kind field, still infers correctly
+      var inferred = fromEnvLayers({ layers: [{ url: 'a.hdr', on: 1 }, { url: null, on: 1 }] });
+      assert.strictEqual(inferred[0].kind, 'hdr');
+      assert.strictEqual(inferred[1].kind, 'color', 'no kind and no url is still a colour layer');
 
       // and react survives OUR serialisation too, so the value cannot be lost by a save/load either
       assert.strictEqual(deserialise(serialise(back2))[0].react, 0.7, 'react round-trips locally');

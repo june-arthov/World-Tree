@@ -143,6 +143,7 @@
     rebuildBoards();
     scene.add(group);
     paint();
+    if (root.__aePush) root.__aePush();
   }
 
 
@@ -476,6 +477,37 @@
       layers = []; failed = {}; sel = null; rebuild(); msg('stack cleared', 1800);
     });
     $('btn-demo').addEventListener('click', demo);
+    // ── SHARE: publish this mix to the room in env-layers' own format, over Loom ────────────────
+    var sharing = false;
+    $('btn-share').addEventListener('click', function () {
+      var S = root.AeShare;
+      if (!S) { msg('share.js did not load'); return; }
+      sharing = !sharing;
+      this.classList.toggle('active', sharing);
+      if (!sharing) { msg('stopped sharing — your mix stays local', 3000); return; }
+      S.connect({ onApply: function (mix) {
+        // a peer's mix arrives in env-layers shape; convert through the same bridge, never a second path
+        var got = O.fromEnvLayers(mix);
+        if (!got.length) return;
+        layers = got; failed = {}; sel = null; rebuild();
+        var un = mix.layers.filter(function (l) { return l.unresolved; }).length;
+        msg('received a mix of ' + got.length + ' layer(s)'
+          + (un ? ' — ' + un + ' had local-only media that cannot travel' : '')
+          + (mix.rejected ? ' · ' + mix.rejected + ' refused' : ''), 5200);
+      } });
+      msg('sharing to the room — last publish wins, there is no authority', 5000);
+      pushShare();
+    });
+    function pushShare() {
+      if (!sharing || !root.AeShare) return;
+      var doc = O.toEnvLayers(layers);
+      var ok = root.AeShare.publish(doc);
+      if (ok && doc._lossy) {
+        msg('shared, but env-layers holds four dome layers: ' + doc._dropped + ' layer(s) and '
+          + doc._placementsDropped + ' placement(s) could not travel', 6000);
+      }
+    }
+    root.__aePush = pushShare;
     O.TRANSFORMS.forEach(function (m) {
       var b = $('btn-' + m); if (!b) return;
       b.addEventListener('click', function () {
@@ -520,7 +552,8 @@
     addEventListener('keydown', function (e) {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName)) return;
       var k = e.key.toLowerCase();
-      if (k === 'g') $('btn-position').click();
+      if (k === 'k') $('btn-share').click();
+      else if (k === 'g') $('btn-position').click();
       else if (k === 'r') $('btn-rotate').click();
       else if (k === 'c') $('btn-cinema').click();
       else if (k === 'p') $('btn-spin').click();
