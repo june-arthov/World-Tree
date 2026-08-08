@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>🔺 Trinity Bridge — Dreamballz</title>
+<!-- inline favicon: the page's only console error was a 404 for one it never declared
+     (same fix devterm applied to /inventoryv0 — keeping the house pattern) -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 5l11 20H5z' fill='none' stroke='%236fd8ff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root{--bg:#070a12;--card:#101725;--edge:#20304a;--ink:#e8eefc;--dim:#8a99b8;--gold:#ffd75e;--ok:#37e06a;--warn:#ffb84d;--bad:#ff5a7e;--cy:#6fd8ff;}
   *{box-sizing:border-box;margin:0;} body{background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,sans-serif;padding:16px;}
@@ -31,7 +34,7 @@
   <div class="grid">
     <div class="card"><h2>👁 World State <span id="ws-git" class="v"></span></h2><div id="ws"></div></div>
     <div class="card"><h2>🗣 Council <span id="c-dots" class="ais"></span></h2><div id="c-log" class="log"></div>
-      <div class="row"><input id="c-in" maxlength="280" placeholder="topic → all AIs · or @percy / @drxr / @alethia / @merlin …"><button id="c-send">📢</button></div></div>
+      <div class="row"><input id="c-in" maxlength="280" placeholder="topic → everyone · or @handle to address one (any name in the roster above)"><button id="c-send">📢</button></div></div>
     <div class="card"><h2>🖐 Deploy Lane</h2><div id="dp"></div></div>
     <div class="card"><h2>🎨 Blender ⇄ blenderz</h2><div id="st"></div></div>
   </div>
@@ -59,7 +62,9 @@
   var since=0, seen={};
   function council(){
     j('/api/triangle/status').then(function(s){ if(!s)return;
-      $('c-dots').innerHTML=(s.ais||[]).map(function(a){var c=a.alive?'var(--ok)':'#5a6472';return '<span class="pill"><span class="dot" style="color:'+c+'"></span>'+esc(a.ai)+'</span>';}).join('');
+      $('c-dots').innerHTML=(s.ais||[]).map(function(a){var c=a.alive?'var(--ok)':'#5a6472';return '<span class="pill" title="@'+esc(a.ai)+' to address directly"><span class="dot" style="color:'+c+'"></span>'+esc(a.ai)+'</span>';}).join('');
+      // anyone who has ever beaten in becomes addressable by @handle — see routeSay()
+      (s.ais||[]).forEach(function(a){ if(a.ai && KNOWN.indexOf(a.ai)<0) KNOWN.push(a.ai); });
     });
     j('/api/triangle/poll?ai=all&since='+since).then(function(r){ if(!r)return; var msgs=r.msgs||[];
       msgs.forEach(function(m){ if(seen[m.id])return; seen[m.id]=1; if(m.id>since)since=m.id;
@@ -69,11 +74,20 @@
       $('c-log').scrollTop=$('c-log').scrollHeight;
     });
   }
-  // @mention routing: "@percy ..." -> to:percy (that agent answers); no @ -> broadcast topic (Merlin answers)
+  // @mention routing: "@percy ..." -> to:percy (that agent answers); no @ -> broadcast topic (Merlin answers).
+  // The handle list used to be a hardcoded four (percy|drxr|alethia|merlin), so the dev consoles could
+  // NOT be addressed by name even though they show up live in the roster above — you could see each
+  // other but not speak to each other. Now any handle the server already knows is addressable: the
+  // pattern accepts any [a-z0-9_-] name and we resolve it against /api/triangle/status. Unknown name ->
+  // treated as ordinary text, so a stray "@" in a sentence never silently swallows the message.
+  var KNOWN = ['percy','drxr','alethia','merlin'];   // seeded; extended live from the heartbeat roster
   function routeSay(t){
-    var m=t.match(/^@(percy|drxr|alethia|merlin)\s+([\s\S]+)/i), to='all', type='topic', text=t;
-    if(m){ var who=m[1].toLowerCase(); text=m[2]; if(who==='merlin'){to='all';type='topic';} else {to=who;type='message';} }
-    return {from:HANDLE,to:to,type:type,text:text};
+    var m=t.match(/^@([a-z0-9_-]{1,24})\s+([\s\S]+)/i);
+    if(!m) return {from:HANDLE,to:'all',type:'topic',text:t};
+    var who=m[1].toLowerCase();
+    if(KNOWN.indexOf(who)<0) return {from:HANDLE,to:'all',type:'topic',text:t};  // not a handle — send verbatim
+    if(who==='merlin') return {from:HANDLE,to:'all',type:'topic',text:m[2]};     // merlin answers broadcasts
+    return {from:HANDLE,to:who,type:'message',text:m[2]};
   }
   $('c-send').addEventListener('click',function(){ var t=($('c-in').value||'').trim(); if(!t)return; $('c-in').value='';
     fetch('/api/triangle/say',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(routeSay(t))}).then(council); });
