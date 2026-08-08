@@ -134,8 +134,97 @@
       group.add(m);
       applyMedia(L, m);
     }
+    rebuildBoards();
     scene.add(group);
     paint();
+  }
+
+
+  // ── OMNI PLACEMENT rendering: billboards on the shell, turning in the 4D frame ─────────────────
+  var frameAngle = 0, boards = {};   // placement id → sprite
+
+  function boardFor(P, L) {
+    var mat = new THREE.SpriteMaterial({
+      color: P.kind === 'color' ? P.color : 0xffffff,
+      transparent: true, depthWrite: false, depthTest: false
+    });
+    var sp = new THREE.Sprite(mat);
+    sp.name = 'board:' + P.id;
+    // A Sprite always faces the camera — which IS what a billboard means. Roll is applied through the
+    // material rotation rather than the object, because a Sprite's own quaternion is overwritten each
+    // frame by the billboarding and any rotation set there is silently discarded.
+    mat.rotation = (P.roll || 0) * Math.PI / 180;
+    if (O.KINDS[P.kind].needsUrl && P.url) {
+      var fn = P.kind === 'hdr' ? loadHDR : P.kind === 'exr' ? loadEXR
+        : P.kind === 'video' ? loadVideo : loadImage;
+      fn(P.url).then(function (tex) {
+        if (!sp.material) return;
+        tex.mapping = THREE.UVMapping;      // a billboard is flat, not an environment
+        sp.material.map = tex; sp.material.needsUpdate = true;
+        delete failed[P.id]; paint();
+      }).catch(function (e) {
+        failed[P.id] = e && e.message ? e.message : 'load failed';
+        msg('placement "' + P.name + '" — ' + failed[P.id]); paint();
+      });
+    }
+    return sp;
+  }
+
+  function rebuildBoards() {
+    boards = {};
+    layers.forEach(function (L, i) {
+      var r = O.composite(layers)[i].radius;
+      (L.placements || []).forEach(function (P) {
+        var sp = boardFor(P, L);
+        boards[P.id] = { sprite: sp, p: P, radius: r, layer: L };
+        group.add(sp);
+      });
+    });
+  }
+
+  function tickBoards(dt) {
+    frameAngle += (spin ? dt * 0.22 : 0);
+    for (var id in boards) {
+      if (!Object.prototype.hasOwnProperty.call(boards, id)) continue;
+      var b = boards[id], P = b.p, L = b.layer;
+      var pos = O.placeAt(P, b.radius, frameAngle);
+      b.sprite.position.set(pos.x, pos.y, pos.z);
+      var h = pos.size, w = h * (P.aspect || 1.7778);
+      b.sprite.scale.set(w, h, 1);
+      var layerEff = O.composite(layers).filter(function (c) { return c.id === L.id; })[0];
+      var vis = P.visible && L.visible && layerEff && layerEff.effective > 0.001;
+      b.sprite.visible = !!vis;
+      b.sprite.material.opacity = vis ? Math.min(1, pos.fade * (layerEff ? layerEff.effective : 1)) : 0;
+    }
+  }
+
+  function selectedPlacement() {
+    if (!sel) return null;
+    for (var i = 0; i < layers.length; i++) {
+      var ps = layers[i].placements || [];
+      for (var j = 0; j < ps.length; j++) if (ps[j].id === sel) return { p: ps[j], L: layers[i] };
+    }
+    return null;
+  }
+
+  // The forge's transform triad, applied to the selected placement. position moves it around the
+  // sphere (az/el), rotate rolls it in its own plane, scale resizes it. Drag on the canvas.
+  var xform = 'position';
+  function applyDrag(dx, dy) {
+    var s = selectedPlacement(); if (!s) return false;
+    var P = s.p;
+    if (xform === 'position') { P.az = O.wrapDeg(P.az + dx * 0.35); P.el = O.clampEl(P.el - dy * 0.3); }
+    else if (xform === 'rotate') { P.roll = O.wrapDeg(P.roll + dx * 0.6); if (boards[P.id]) boards[P.id].sprite.material.rotation = P.roll * Math.PI / 180; }
+    else { P.scale = Math.max(0.05, Math.min(6, P.scale * (1 - dy * 0.006))); }
+    paint();
+    return true;
+  }
+
+  function addPlacementsTo(L, n, kind) {
+    var made = O.ringOf(n, { kind: kind || 'color', color: '#20304a' });
+    L.placements = (L.placements || []).concat(made);
+    rebuild();
+    msg(n + ' screens placed around the horizon on "' + L.name + '" — select one, then use ⊹ ↻ ⤡', 5200);
   }
 
   function esc(s) {
@@ -175,7 +264,17 @@
         }).join('') + '</select></div>'
         + '<div class="rr">r ' + Math.round(c.radius)
         + (c.occludedBy ? ' · hidden behind ' + esc(c.occludedBy) : '')
-        + (f ? ' · ' + esc(f) : '') + '</div>';
+        + (f ? ' · ' + esc(f) : '') + '</div>'
+        + ((L.placements && L.placements.length) ? '<div class="plist">' + L.placements.map(function (P) {
+          return '<div class="pl' + (sel === P.id ? ' sel' : '') + '">'
+            + '<button class="pv" data-pvis="' + P.id + '" title="show / hide">'
+            + (P.visible ? '◉' : '○') + '</button>'
+            + '<button data-psel="' + P.id + '">' + O.KINDS[P.kind].glyph + ' ' + esc(P.name)
+            + (failed[P.id] ? ' — FAILED' : '') + '</button>'
+            + '<span class="pd">az ' + Math.round(P.az) + '° el ' + Math.round(P.el)
+            + '° w ' + (P.w || 0).toFixed(2) + ' ×' + P.scale.toFixed(2) + '</span>'
+            + '<button class="pv" data-pdel="' + P.id + '" title="remove">✕</button></div>';
+        }).join('') + '</div>' : '');
       host.appendChild(row);
     });
     var cn = $('cnt'); if (cn) cn.textContent = layers.length;
@@ -215,6 +314,21 @@
     var host = $('rows');
     host.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
+      // placement rows first — they live inside a layer row, so the layer handler would swallow them
+      var pid = t.getAttribute('data-psel') || t.getAttribute('data-pvis') || t.getAttribute('data-pdel');
+      if (pid) {
+        for (var li = 0; li < layers.length; li++) {
+          var ps = layers[li].placements || [];
+          for (var pj = 0; pj < ps.length; pj++) {
+            if (ps[pj].id !== pid) continue;
+            if (t.hasAttribute('data-psel')) { sel = pid; paint(); }
+            else if (t.hasAttribute('data-pvis')) { ps[pj].visible = !ps[pj].visible; paint(); }
+            else { ps.splice(pj, 1); delete failed[pid]; if (sel === pid) sel = null; rebuild(); }
+            return;
+          }
+        }
+        return;
+      }
       var id = t.getAttribute('data-vis') || t.getAttribute('data-sel') || t.getAttribute('data-up')
         || t.getAttribute('data-down') || t.getAttribute('data-del');
       var i = find(id); if (i < 0) return;
@@ -266,6 +380,23 @@
       layers = []; failed = {}; sel = null; rebuild(); msg('stack cleared', 1800);
     });
     $('btn-demo').addEventListener('click', demo);
+    O.TRANSFORMS.forEach(function (m) {
+      var b = $('btn-' + m); if (!b) return;
+      b.addEventListener('click', function () {
+        xform = m;
+        O.TRANSFORMS.forEach(function (k) {
+          var e2 = $('btn-' + k); if (e2) e2.classList.toggle('active', k === m); });
+        msg('transform: ' + m + (selectedPlacement() ? ' — drag the view' : ' — select a screen first'), 3000);
+      });
+    });
+    $('btn-cinema').addEventListener('click', function () {
+      var L = null, i = find(sel);
+      if (i >= 0) L = layers[i];
+      if (!L) { var s2 = selectedPlacement(); if (s2) L = s2.L; }
+      if (!L) L = layers[layers.length - 1];
+      if (!L) { msg('add a layer first — screens are placed ON a layer\'s shell'); return; }
+      addPlacementsTo(L, 6, 'color');
+    });
     $('btn-save').addEventListener('click', function () {
       var blob = new Blob([JSON.stringify(O.serialise(layers), null, 1)], { type: 'application/json' });
       var a = document.createElement('a');
@@ -293,9 +424,12 @@
     addEventListener('keydown', function (e) {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName)) return;
       var k = e.key.toLowerCase();
-      if (k === 'p') $('btn-spin').click();
+      if (k === 'g') $('btn-position').click();
+      else if (k === 'r') $('btn-rotate').click();
+      else if (k === 'c') $('btn-cinema').click();
+      else if (k === 'p') $('btn-spin').click();
       else if (k === 'o') $('btn-orbit').click();
-      else if (k === 's') $('btn-save').click();
+      else if (k === 's') { if (selectedPlacement()) $('btn-scale').click(); else $('btn-save').click(); }
       else if (k === 'l') $('btn-load').click();
       else if (k === 'd') $('btn-demo').click();
       else if (e.key === 'Delete') $('btn-wipe').click();
@@ -310,8 +444,12 @@
     });
     cv.addEventListener('pointermove', function (e) {
       if (!down) return;
-      yaw -= (e.clientX - lx) * 0.005; pitch += (e.clientY - ly) * 0.004;
-      pitch = Math.max(-1.45, Math.min(1.45, pitch));
+      var dx = e.clientX - lx, dy = e.clientY - ly;
+      // a selected screen takes the drag; otherwise the drag orbits the view
+      if (!applyDrag(dx, dy)) {
+        yaw -= dx * 0.005; pitch += dy * 0.004;
+        pitch = Math.max(-1.45, Math.min(1.45, pitch));
+      }
       lx = e.clientX; ly = e.clientY;
     });
     cv.addEventListener('pointerup', function (e) {
@@ -337,6 +475,7 @@
     if (!t0) t0 = ts;
     var t = (ts - t0) / 1000;
     if (spin && group) group.rotation.y = t * 0.02;
+    tickBoards(frame._last ? (t - frame._last) : 0); frame._last = t;
     if (group) {
       group.children.forEach(function (m) {
         if (m.material && m.material.uniforms && m.material.uniforms.uT) m.material.uniforms.uT.value = t;
@@ -380,7 +519,13 @@
     composite: function () { return O.composite(layers); },
     add: addLayer, rebuild: rebuild, failed: function () { return Object.assign({}, failed); },
     demo: demo, meshCount: function () { return group ? group.children.length : 0; },
-    spin: function () { return spin; }
+    spin: function () { return spin; },
+    boards: function () { return Object.keys(boards).length; },
+    cinema: function (n) { var L = layers[layers.length - 1]; if (L) addPlacementsTo(L, n || 6, 'color'); },
+    select: function (id) { sel = id; paint(); },
+    xform: function (m) { if (m) xform = m; return xform; },
+    drag: function (dx, dy) { return applyDrag(dx, dy); },
+    placements: function () { return layers.reduce(function (a, L) { return a.concat(L.placements || []); }, []); }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

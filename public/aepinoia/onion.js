@@ -42,6 +42,15 @@
 
   function kindOf(k) { return Object.prototype.hasOwnProperty.call(KINDS, k) ? k : 'color'; }
 
+  // `+v || dflt` is the falsy-zero trap: a deliberate 0 is falsy, so it silently becomes the default
+  // instead of clamping to the minimum. Found by a test asserting scale 0 clamps to 0.05 and getting 1.
+  function num(v, dflt, lo, hi) {
+    if (v == null || v === '') return dflt;
+    var n = +v;
+    if (!isFinite(n)) return dflt;
+    return Math.max(lo, Math.min(hi, n));
+  }
+
   var _seq = 0;
   function makeLayer(spec) {
     spec = spec || {};
@@ -56,7 +65,8 @@
       blend: normBlend(spec.blend),
       visible: spec.visible !== false,
       spin: typeof spec.spin === 'number' && isFinite(spec.spin) ? spec.spin : 0,
-      zoom: spec.zoom == null ? 1 : Math.max(0.2, Math.min(8, +spec.zoom || 1))
+      zoom: num(spec.zoom, 1, 0.2, 8),
+      placements: Array.isArray(spec.placements) ? spec.placements.map(makePlacement) : []
     };
   }
 
@@ -104,7 +114,11 @@
   function serialise(layers) {
     return { v: 1, layers: layers.map(function (L) {
       return { kind: L.kind, name: L.name, url: L.url, color: L.color, opacity: L.opacity,
-        blend: L.blend, visible: L.visible, spin: L.spin, zoom: L.zoom };
+        blend: L.blend, visible: L.visible, spin: L.spin, zoom: L.zoom,
+        placements: (L.placements || []).map(function (p) {
+          return { kind: p.kind, name: p.name, url: p.url, color: p.color, az: p.az, el: p.el,
+            w: p.w, roll: p.roll, scale: p.scale, aspect: p.aspect, opacity: p.opacity,
+            visible: p.visible }; }) };
     }) };
   }
   function deserialise(doc) {
@@ -112,9 +126,90 @@
     return doc.layers.map(makeLayer);
   }
 
+
+  // ── OMNI PLACEMENT — media as billboards on the shell, not only as full domes ─────────────────
+  // A layer can be a whole sky (one equirect dome) OR a set of PLACEMENTS: media panels seated at
+  // spherical coordinates on that layer's shell, each facing the viewer at the centre. That is the
+  // 360-cinema form factor — many screens around you, at chosen bearings, on chosen shells.
+  //
+  // Every placement carries a 4th coordinate `w`. It is not decoration: the frame rotates in 4D
+  // (xw/yz isoclinic, same as the Compass), so a placement's apparent size and opacity change as it
+  // turns through w. A billboard "in 4D space" means exactly this — it still faces you, but its
+  // distance along an axis you cannot see is real and affects the picture.
+
+  var TRANSFORMS = ['position', 'rotate', 'scale'];   // the forge's own triad, same order
+
+  function wrapDeg(d) { d = +d || 0; d %= 360; return d < 0 ? d + 360 : d; }
+  function clampEl(d) { d = +d || 0; return Math.max(-89, Math.min(89, d)); }
+
+  function makePlacement(spec) {
+    spec = spec || {};
+    var kind = kindOf(spec.kind);
+    return {
+      id: spec.id || ('P' + (++_seq)),
+      kind: kind,
+      name: String(spec.name || KINDS[kind].label).slice(0, 48),
+      url: spec.url ? String(spec.url) : null,
+      color: spec.color || '#20304a',
+      az: wrapDeg(spec.az == null ? 0 : spec.az),        // bearing around the horizon, degrees
+      el: clampEl(spec.el == null ? 0 : spec.el),        // elevation, clamped off the poles
+      w: typeof spec.w === 'number' && isFinite(spec.w) ? Math.max(-1, Math.min(1, spec.w)) : 0,
+      roll: wrapDeg(spec.roll || 0),
+      scale: num(spec.scale, 1, 0.05, 6),
+      aspect: num(spec.aspect, 1.7778, 0.2, 5),
+      opacity: spec.opacity == null ? 1 : clamp01(spec.opacity),
+      visible: spec.visible !== false
+    };
+  }
+
+  // Spherical bearing → unit direction. Azimuth 0 is -Z (straight ahead), rising eastward, so the
+  // numbers read like a compass rather than like whatever the maths happened to produce.
+  function dirFor(az, el) {
+    var a = (wrapDeg(az) * Math.PI) / 180, e = (clampEl(el) * Math.PI) / 180;
+    var ce = Math.cos(e);
+    return { x: Math.sin(a) * ce, y: Math.sin(e), z: -Math.cos(a) * ce };
+  }
+
+  // Where a placement actually sits, given its layer's allocated radius and the 4D frame angle.
+  // Returns the 3D seat plus the w-derived depth factor the renderer uses for size and fade.
+  function placeAt(p, radius, frameAngle) {
+    var d = dirFor(p.az, p.el);
+    var r = radius * 0.92;                                   // just inside the shell, never on it
+    var q = rotate4xw({ x: d.x * r, y: d.y * r, z: d.z * r, w: (p.w || 0) * r * 0.55 },
+      frameAngle || 0);
+    var dist = 3.2 * r;
+    var k = dist / Math.max(1e-6, dist - q.w);               // +w reads nearer
+    return { x: q.x, y: q.y, z: q.z, w: q.w, depth: k,
+      size: r * 0.22 * (p.scale || 1) * k, fade: clamp01((p.opacity == null ? 1 : p.opacity) * Math.min(1.4, k)) };
+  }
+
+  // The same isoclinic double rotation the Compass uses, kept identical on purpose: one 4D convention
+  // across the line, so a reader who learns it once has learned it everywhere.
+  function rotate4xw(p, a) {
+    var ca = Math.cos(a), sa = Math.sin(a);
+    return { x: p.x * ca - p.w * sa, y: p.y * ca - p.z * sa,
+      z: p.y * sa + p.z * ca, w: p.x * sa + p.w * ca };
+  }
+
+  // Ring of N placements evenly around the horizon — the 360-cinema default arrangement.
+  function ringOf(n, opts) {
+    opts = opts || {};
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      out.push(makePlacement({
+        kind: opts.kind || 'color', name: (opts.name || 'screen') + ' ' + (i + 1),
+        az: (360 / n) * i, el: opts.el || 0, scale: opts.scale || 1,
+        color: opts.color || '#20304a', w: opts.w || 0
+      }));
+    }
+    return out;
+  }
+
   var API = { KINDS: KINDS, BLENDS: BLENDS, R_OUTER: R_OUTER, R_INNER: R_INNER,
     makeLayer: makeLayer, allocate: allocate, composite: composite, reorder: reorder,
-    serialise: serialise, deserialise: deserialise, clamp01: clamp01, normBlend: normBlend };
+    serialise: serialise, deserialise: deserialise, clamp01: clamp01, normBlend: normBlend,
+    TRANSFORMS: TRANSFORMS, makePlacement: makePlacement, dirFor: dirFor, placeAt: placeAt,
+    rotate4xw: rotate4xw, ringOf: ringOf, wrapDeg: wrapDeg, clampEl: clampEl };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = API;
@@ -200,8 +295,69 @@
         assert.ok(KINDS[k].label && KINDS[k].glyph, k + ' needs a label and a glyph');
       });
 
-      console.log('🟢 aepinoia onion PASS — radii always distinct, occlusion reported not silent, '
-        + 'unknown kinds/blends normalised, serialisation round-trips');
+      // ── omni placement ──────────────────────────────────────────────────────────────────────
+      // bearings read like a compass: 0 straight ahead (-Z), 90 to the right (+X)
+      var d0 = dirFor(0, 0), d90 = dirFor(90, 0), d180 = dirFor(180, 0);
+      assert.ok(Math.abs(d0.z + 1) < 1e-12 && Math.abs(d0.x) < 1e-12, 'az 0 is straight ahead (-Z)');
+      assert.ok(Math.abs(d90.x - 1) < 1e-12, 'az 90 is +X, i.e. to the right');
+      assert.ok(Math.abs(d180.z - 1) < 1e-12, 'az 180 is behind');
+      [0, 37, 90, 180, 271, 359].forEach(function (a) {
+        [-89, -40, 0, 40, 89].forEach(function (e) {
+          var d = dirFor(a, e);
+          assert.ok(Math.abs(Math.hypot(d.x, d.y, d.z) - 1) < 1e-12, 'every bearing is a UNIT vector');
+        });
+      });
+      // elevation is clamped off the poles — at exactly ±90 the billboard's up-vector is undefined
+      assert.strictEqual(clampEl(90), 89, 'elevation clamps below the pole');
+      assert.strictEqual(clampEl(-2000), -89, 'and above the anti-pole');
+      // azimuth wraps rather than running away
+      assert.strictEqual(wrapDeg(370), 10);
+      assert.strictEqual(wrapDeg(-90), 270);
+      assert.strictEqual(makePlacement({ az: 725 }).az, 5, 'a placement wraps its own bearing');
+      assert.strictEqual(makePlacement({ el: 300 }).el, 89);
+      assert.strictEqual(makePlacement({ w: 9 }).w, 1, 'w clamps to the unit band');
+      assert.strictEqual(makePlacement({ w: 'x' }).w, 0, 'a non-numeric w is 0, never NaN');
+      assert.strictEqual(makePlacement({ scale: 0 }).scale, 0.05, 'scale never reaches zero');
+
+      // 4D: +w must read NEARER (larger) than -w at the same bearing — the sign is easy to invert
+      var near = placeAt(makePlacement({ az: 0, w: 0.8 }), 600, 0);
+      var far  = placeAt(makePlacement({ az: 0, w: -0.8 }), 600, 0);
+      assert.ok(near.depth > far.depth, '+w is nearer');
+      assert.ok(near.size > far.size, 'and therefore larger');
+      // and the frame rotation must MOVE things — a 4D frame that does nothing is the classic silent bug
+      var atZero = placeAt(makePlacement({ az: 45, w: 0.5 }), 600, 0);
+      var atQtr  = placeAt(makePlacement({ az: 45, w: 0.5 }), 600, Math.PI / 2);
+      assert.ok(Math.hypot(atZero.x - atQtr.x, atZero.y - atQtr.y, atZero.z - atQtr.z) > 1,
+        'rotating the 4D frame must actually move a placement');
+      // nothing may produce NaN at any angle
+      for (var fa = 0; fa < 6.5; fa += 0.31) {
+        var pp = placeAt(makePlacement({ az: 200, el: -30, w: -0.4 }), 500, fa);
+        assert.ok(isFinite(pp.x) && isFinite(pp.y) && isFinite(pp.z) && isFinite(pp.size) && pp.size > 0,
+          'placement stays finite and visible through the whole turn');
+      }
+
+      // a 360-cinema ring: evenly spaced, no two on the same bearing, all distinct directions
+      var ring = ringOf(8, { kind: 'color' });
+      assert.strictEqual(ring.length, 8);
+      var az = {};
+      ring.forEach(function (p) { assert.ok(!az[p.az], 'no two screens share a bearing'); az[p.az] = 1; });
+      assert.strictEqual(ring[2].az, 90, 'eight screens put the third at 90 degrees');
+      assert.strictEqual(ringOf(0).length, 0, 'a ring of none is empty, not a crash');
+
+      // placements survive a serialisation round-trip, including the 4th coordinate
+      var withP = [makeLayer({ kind: 'wire', placements: [
+        { kind: 'video', url: 'a.mp4', az: 123, el: -20, w: 0.6, scale: 2.5, aspect: 2.35, roll: 15 }] })];
+      var backP = deserialise(serialise(withP));
+      assert.strictEqual(backP[0].placements.length, 1, 'placements survive');
+      ['kind', 'url', 'az', 'el', 'w', 'scale', 'aspect', 'roll'].forEach(function (f) {
+        assert.deepStrictEqual(backP[0].placements[0][f], withP[0].placements[0][f], 'round-trip ' + f);
+      });
+      assert.deepStrictEqual(makeLayer({}).placements, [], 'a layer with no placements has an array');
+      assert.deepStrictEqual(makeLayer({ placements: 'nope' }).placements, [], 'malformed placements');
+      assert.deepStrictEqual(TRANSFORMS, ['position', 'rotate', 'scale'], 'the forge triad, same order');
+
+      console.log('🟢 aepinoia onion PASS — radii distinct, occlusion reported, kinds/blends normalised, '
+        + 'bearings unit + wrapped, 4D frame moves and +w reads nearer, round-trips with placements');
       return;
     }
   }

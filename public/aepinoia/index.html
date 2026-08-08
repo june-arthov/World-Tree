@@ -83,12 +83,26 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:13;font-size:10px;
   color:var(--amber);background:rgba(10,12,20,.9);border:1px solid var(--line);border-radius:9px;
   padding:7px 11px;display:none;max-width:min(92vw,420px);text-align:center;line-height:1.6}
+.plist{margin-top:5px;display:flex;flex-direction:column;gap:3px}
+.pl{display:flex;align-items:center;gap:5px;min-height:32px;padding:2px 4px;border-radius:7px;
+  border:1px solid transparent;font-size:10px;color:var(--dim)}
+.pl.sel{border-color:var(--amber);color:var(--amber)}
+.pl button{background:none;border:0;color:inherit;cursor:pointer;font:inherit;text-align:left;
+  flex:1;min-height:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
+.pl .pv{min-width:30px;min-height:32px;background:none;border:0;color:inherit;cursor:pointer;flex:0 0 auto}
+.pl .pd{font-size:8.5px;color:#3b465e;flex:0 0 auto}
 #pick{display:none}
 @media (max-width:640px){
-  #ol{width:calc(100vw - 20px);max-height:44vh}
-  #add{top:auto;bottom:64px;right:10px;max-width:calc(100vw - 20px);justify-content:flex-end}
-  #stat{bottom:118px}
-  #msg{bottom:118px}
+  /* ten 44px tools plus gaps need ~490px and the viewport is 390 — measured as a real overflow.
+     WRAP rather than shrink: shrinking below 44px is the exact trap already documented in
+     rnd/FOUNDATIONS-BUILD-PHASES.md P6.1, so the strip gets two rows instead of smaller buttons. */
+  #toolbar{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);
+    left:8px;right:8px;transform:none;bottom:8px}
+  #toolbar .sep{display:none}
+  #ol{width:calc(100vw - 20px);max-height:38vh}
+  #add{top:auto;bottom:124px;right:10px;max-width:calc(100vw - 20px);justify-content:flex-end}
+  #stat{bottom:124px}
+  #msg{bottom:124px}
 }
 </style>
 
@@ -116,7 +130,12 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
   <button id="btn-orbit" class="tool active" title="Orbit the view (O)">⟳</button>
   <button id="btn-spin"  class="tool" title="Auto-spin the stack (P)">◐</button>
   <span class="sep"></span>
-  <button id="btn-save"  class="tool" title="Save the stack as JSON (S)">💾</button>
+  <button id="btn-position" class="tool active" title="Position the selected screen — az/el (G)">⊹</button>
+  <button id="btn-rotate"   class="tool" title="Roll the selected screen (R)">↻</button>
+  <button id="btn-scale"    class="tool" title="Scale the selected screen (S)">⤡</button>
+  <button id="btn-cinema"   class="tool" title="Place a 360 ring of screens on the selected layer (C)">◎</button>
+  <span class="sep"></span>
+  <button id="btn-save"  class="tool" title="Save the stack as JSON (Ctrl+S)">💾</button>
   <button id="btn-load"  class="tool" title="Load a stack (L)">📂</button>
   <button id="btn-demo"  class="tool" title="Load the demo stack (D)">✧</button>
   <button id="btn-wipe"  class="tool" title="Remove every layer (Delete)">🗑</button>
