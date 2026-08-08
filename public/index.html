@@ -676,6 +676,10 @@ body:not(.room-open) #tree-btn { display: none !important; }
             <i data-lucide="globe"></i>
             <span>Rooms</span>
           </button>
+          <button class="nav-item" data-tab="library">
+            <i data-lucide="package"></i>
+            <span>Inventory</span>
+          </button>
           <button class="nav-item" data-tab="board">
             <i data-lucide="kanban"></i>
             <span>Team Kanban</span>
@@ -932,6 +936,29 @@ body:not(.room-open) #tree-btn { display: none !important; }
                 <p style="font-size: 0.85rem;">No rooms created yet</p>
                 <p style="font-size: 0.72rem; margin-top: 4px;">Click <strong>Create Room</strong> to get started</p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PANEL CONTENT: INVENTORY — shared community file upload/download -->
+        <section id="tab-library" class="tab-content">
+          <div class="library-container glass-panel">
+            <div class="library-header" style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <i data-lucide="package" style="width: 20px; height: 20px; color: var(--color-primary);"></i>
+                <h3 style="margin: 0; font-size: 0.95rem; font-weight: 600;">Inventory</h3>
+                <span style="font-size: 0.7rem; color: var(--text-muted);">shared community pool · any file type · 80MB max</span>
+              </div>
+              <div id="library-tabs" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+            </div>
+
+            <div id="library-drop" style="margin: 16px 20px 0; border: 1.5px dashed var(--border-color); border-radius: 10px; padding: 18px; text-align: center; font-size: 0.78rem; color: var(--text-muted); cursor: pointer; transition: all .15s;">
+              ⬆ drop files here, or click to choose
+              <input type="file" id="library-file-input" multiple style="display: none;">
+            </div>
+
+            <div id="library-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; padding: 20px; overflow-y: auto; max-height: calc(100vh - 260px);">
+              <div class="library-empty">loading…</div>
             </div>
           </div>
         </section>

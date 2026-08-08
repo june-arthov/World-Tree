@@ -818,6 +818,11 @@ function updateTopbarHeader(tabName) {
       topbarTitle.textContent = 'Multiplayer Rooms';
       topbarSubtitle.textContent = 'Create, browse, and join live 3D multiplayer rooms with real-time avatar sync.';
       break;
+    case 'library':
+      topbarTitle.textContent = 'Inventory — Shared Files';
+      topbarSubtitle.textContent = 'Upload any file to the shared community pool, browse by category, and download.';
+      loadLibrary();
+      break;
   }
 }
 
@@ -1076,6 +1081,107 @@ async function controlGameServer(serverId, action) {
     console.error('Server control action error:', error);
   }
 }
+
+// ==========================================================================
+// 4b. INVENTORY — shared community file upload/download
+// ==========================================================================
+
+let libraryFilter = 'all';
+const LIBRARY_CATS = [['all', '📦 All'], ['model', '🧊 3D'], ['image', '🖼 Images'], ['audio', '🔊 Audio'],
+  ['video', '🎬 Video'], ['archive', '🗜 Archives'], ['document', '📄 Docs'], ['other', '❔ Other']];
+
+async function loadLibrary() {
+  const grid = document.getElementById('library-grid');
+  const tabsEl = document.getElementById('library-tabs');
+  if (!grid || !tabsEl) return;
+  grid.innerHTML = '<div class="library-empty">loading…</div>';
+  try {
+    const res = await fetch('/api/public/library/media');
+    const data = await res.json();
+    renderLibraryTabs(tabsEl, data.counts || {});
+    renderLibraryGrid(grid, (data.items || []).filter(it => libraryFilter === 'all' || it.kind === libraryFilter));
+  } catch (e) {
+    grid.innerHTML = '<div class="library-empty">library unreachable</div>';
+  }
+}
+
+function renderLibraryTabs(tabsEl, counts) {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  tabsEl.innerHTML = '';
+  LIBRARY_CATS.forEach(([key, label]) => {
+    const n = key === 'all' ? total : (counts[key] || 0);
+    const btn = document.createElement('div');
+    btn.className = 'library-tab' + (libraryFilter === key ? ' active' : '');
+    btn.textContent = label + (n ? ' ' + n : '');
+    btn.onclick = () => { libraryFilter = key; loadLibrary(); };
+    tabsEl.appendChild(btn);
+  });
+}
+
+function formatBytes(n) { return n > 1e6 ? (n / 1048576).toFixed(1) + 'MB' : Math.round(n / 1024) + 'KB'; }
+
+function renderLibraryGrid(grid, items) {
+  if (!items.length) { grid.innerHTML = '<div class="library-empty">no files yet — drop something below ⬇</div>'; return; }
+  grid.innerHTML = '';
+  const ICON = { model: '🧊', image: '🖼', audio: '🔊', video: '🎬', archive: '🗜', document: '📄', other: '❔' };
+  items.forEach(it => {
+    const card = document.createElement('div');
+    card.className = 'library-card';
+    card.title = it.name;
+    const thumb = document.createElement('div');
+    thumb.className = 'library-thumb';
+    if (it.kind === 'image') { const img = document.createElement('img'); img.src = it.url; img.loading = 'lazy'; thumb.appendChild(img); }
+    else thumb.textContent = ICON[it.kind] || '❔';
+    const name = document.createElement('div');
+    name.className = 'library-name';
+    name.textContent = it.name.replace(/^\d+-/, '');
+    const meta = document.createElement('div');
+    meta.className = 'library-meta';
+    meta.textContent = it.kind + ' · ' + formatBytes(it.size);
+    const dl = document.createElement('a');
+    dl.className = 'btn btn-sm btn-cyber';
+    dl.href = it.url;
+    dl.setAttribute('download', '');
+    dl.textContent = '⬇ Download';
+    card.appendChild(thumb); card.appendChild(name); card.appendChild(meta); card.appendChild(dl);
+    grid.appendChild(card);
+  });
+}
+
+function uploadLibraryFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  let done = 0;
+  files.forEach(f => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = String(reader.result).split(',')[1] || '';
+      fetch('/api/public/library/upload', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: f.name, mime: f.type || '', dataBase64: b64 }),
+      }).then(r => r.json()).then(j => {
+        done++;
+        if (!j || !j.success) console.warn('[library] upload failed:', f.name, j && j.error);
+        if (done === files.length) loadLibrary();
+      }).catch(() => { done++; if (done === files.length) loadLibrary(); });
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+function libraryDropHandlers() {
+  const drop = document.getElementById('library-drop');
+  const input = document.getElementById('library-file-input');
+  if (!drop || !input || drop.dataset.wired) return;
+  drop.dataset.wired = '1';
+  drop.onclick = () => input.click();
+  input.onchange = () => { uploadLibraryFiles(input.files); input.value = ''; };
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hot'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('hot'); }));
+  drop.addEventListener('drop', e => { if (e.dataTransfer.files && e.dataTransfer.files.length) uploadLibraryFiles(e.dataTransfer.files); });
+}
+
+document.addEventListener('DOMContentLoaded', libraryDropHandlers);
 
 // ==========================================================================
 // 5. FILE MANAGER & CODE EDITOR ACTIONS
