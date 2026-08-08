@@ -30,6 +30,11 @@ const DOERS = [
     rx: /\b(perceiv\w+|percy|taste|\bux\b|\bqa\b|vision|diagnos\w+|\bscan\b|inspect|review|health|feel|watch)\b/i, tags: ['percy'] },
   { id: 'xibu', kind: 'agent', glyph: '🐕', skill: 'teaching / onboarding / lore / soul / community / quest design',
     rx: /\b(teach\w*|onboard\w*|guide|tutorial|first-?build|lore|mythos|story|soul|communit\w+|kindness|welcome|quest ?design|academy|cadet)\b/i, tags: ['xibu'] },
+  // 🚪 Limen — the identity/onboarding TECHNICAL layer specifically (IdentiKey/Hypersigil/Mirror/
+  // Passport), distinct from Xibu's teaching/lore/community sense of "onboarding" above.
+  { id: 'limen', kind: 'agent', glyph: '🚪', skill: 'IdentiKey / Hypersigil / the Mirror / the Threshold / Passport / sign-up-sign-in flow',
+    rx: /\b(identikey|hypersigil|the ?threshold|unconceal\w*|the ?mirror|passport|sign-?up|sign-?in|forg(e|ing) (a |my |your )?(identity|hypersigil)|wt1[a-z2-7]+)\b/i,
+    tags: ['limen'] },
   // HUMAN — genuinely can't/shouldn't be an AI: real-world art calls, decisions, on-device VR testing.
   { id: 'human', kind: 'human', glyph: '🧑', skill: 'art direction / taste calls / real-world decisions / on-headset VR testing',
     rx: /\b(art ?direction|aesthetic|which look|design decision|decide|choose between|headset|on ?device|real hardware|hardware test|record (a )?video|take a photo|money|payment|legal|policy)\b/i, tags: [] },
