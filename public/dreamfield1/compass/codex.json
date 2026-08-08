@@ -70,11 +70,11 @@
   "root"
  ],
  "counts": {
-  "nodes": 27,
-  "docs": 21,
+  "nodes": 28,
+  "docs": 22,
   "folders": 6,
-  "words": 19851,
-  "assigned": 14,
+  "words": 20512,
+  "assigned": 15,
   "assignedMissing": 0
  },
  "nodes": [
@@ -88,14 +88,14 @@
    "ring": 0,
    "theta": 0.8888888888888888,
    "qualities": {
-    "mass": 783,
+    "mass": 886,
     "density": 0,
-    "structure": 0.77,
-    "evidence": 3.32,
+    "structure": 0.68,
+    "evidence": 3.27,
     "doubt": 0
    },
    "excerpt": "`rnd/` holds 142 documents. Most belong to other lines — the forge, the Mirror, the economy, the agents. This is the subset the **V01 scape system** is actually accountable to: the skydome, the onion layers, omni placement, the Helm, and the Codex.",
-   "bytes": 4862
+   "bytes": 5450
   },
   {
    "id": "assigned/ANCHOR-EARTH-PLAN.md",
@@ -362,6 +362,25 @@
    },
    "excerpt": "Mark's north-star for this thread: a web **Volume Builder** (like C4D's OpenVDB volumes) that composes 3D forms with **boolean SDF operations** and flows into our **gaussian-splat** engine — and, in 4D, ingests animated `.vdb` sequences (smoke/fire, density/temperature) onto our timeline. This doc…",
    "bytes": 5549
+  },
+  {
+   "id": "assigned/WORLDSCALE.md",
+   "kind": "doc",
+   "title": "WORLDSCALE — the one scale law of World-Tree OS",
+   "path": "rnd/WORLDSCALE.md",
+   "layer": "assigned",
+   "form": "spiral",
+   "ring": 2,
+   "theta": 0.10361111111111111,
+   "qualities": {
+    "mass": 558,
+    "density": 0,
+    "structure": 0.9,
+    "evidence": 4.66,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-07-21 · born from master's goal: \"check scale relationships to mirror real-world scale to the forge exporter of dreamballs and avatars\")*",
+   "bytes": 3495
   },
   {
    "id": "library/",

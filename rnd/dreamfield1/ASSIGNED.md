@@ -16,6 +16,7 @@ is a reading relation, not ownership. Where a doc is another line's canon, that 
 
 | doc | why it binds V01 |
 |---|---|
+| `WORLDSCALE.md` | **"The one scale law of World-Tree OS."** V01's own code cites it — `field-dreams.js` carries `FIELD_UNITS_PER_METER = 100/6371000` with the comment "rnd/WORLDSCALE.md bridge". It exists because the project ran "two disjoint scale worlds with no bridge": the forge at ~1 unit = 1 m and the dreamfield at 1 unit = 63.71 km, so a 100 m dreamball and a 2 m dreamball were indistinguishable downstream. **This is the single most relevant scale document to this line and I missed it on the first pass** — it was not in any tier until the lexicon work walked into it. |
 | `SKY-LAYERS-PHOTOSHOP.md` | Opens with "reconsider how we build the world shader/HDRI module — a deep-dive refresh on layers". This is the aepinoia onion-stack question stated before I asked it. **Read before touching the layer model.** |
 | `DREAMFIELD-EARTH-ATMOSPHERE.md` | 202 lines, "fix the star-dome". The largest doc on the exact object V01 draws. |
 | `STARSKY.md` | Automated HDRI from NASA telescope captures — the source pipeline behind the skydome the HDRI panel loads. |

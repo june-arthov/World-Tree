@@ -48,13 +48,25 @@
   var EARTH_R_KM = 6378.137;
   var MOON_A_KM = 384400;
 
+  // THE TWO REALMS OF THIS PROJECT, from rnd/WORLDSCALE.md — "the one scale law of World-Tree OS".
+  // That doc exists because the project ran "two disjoint scale worlds with no bridge": the forge at
+  // ~1 unit = 1 metre (glTF convention, a human avatar ≈ 1.7 units) and the dreamfield at 1 unit =
+  // 63.71 km (Earth R=100 units ↔ 6371 km). A 100 m dreamball and a 2 m dreamball were
+  // indistinguishable downstream. Those two realms are rungs of the SAME ladder, and putting them here
+  // is what makes this a bridge rather than an astronomy table.
   var FRAMES = {
+    forge:    { kmPerUnit: 0.001,      label: '1 unit = 1 m · forge / worlds / scapes / lab (glTF)' },
+    observer: { kmPerUnit: 63.71,      label: '1 unit = 63.71 km · dreamfield, Earth R=100 units' },
     galaxy: { kmPerUnit: 100 * LY_KM, label: '1 unit = 100 ly' },
     system: { kmPerUnit: AU_KM, label: '1 unit = 1 AU' },
     body: { kmPerUnit: 1000, label: '1 unit = 1000 km' },
     local: { kmPerUnit: 1000, label: '1 unit = 1000 km · TRUE scale, no magnification' }
   };
-  var RUNGS = ['local', 'body', 'system', 'galaxy'];   // inward → outward, the order a traveller meets them
+  // inward → outward: a human in the forge, the dreamfield's Earth-centred view, then the cosmic three.
+  var RUNGS = ['forge', 'observer', 'local', 'body', 'system', 'galaxy'];
+  // The bridge constant WORLDSCALE.md names explicitly, kept here so it can be asserted rather than
+  // trusted: FIELD_UNITS_PER_METER = 100 / 6371000.
+  var FIELD_UNITS_PER_METER = 100 / 6371000;
 
   function kmPerUnit(frame) { var f = FRAMES[frame]; return f ? f.kmPerUnit : 1; }
   function toUnits(km, frame) { return km / kmPerUnit(frame); }
@@ -68,12 +80,12 @@
   // Ties go INWARD, because a thing you can see in detail should be drawn in detail.
   function rungFor(km) {
     var d = Math.abs(+km || 0);
-    if (!isFinite(d) || d <= 0) return 'local';
+    if (!isFinite(d) || d <= 0) return RUNGS[0];              // innermost, derived not hardcoded
     for (var i = 0; i < RUNGS.length; i++) {
       var u = d / kmPerUnit(RUNGS[i]);
       if (u <= 1e4) return RUNGS[i];
     }
-    return 'galaxy';                       // beyond the outermost rung there is nowhere else to go
+    return RUNGS[RUNGS.length - 1];        // beyond the outermost rung there is nowhere else to go
   }
 
   function sig(v, n) {
@@ -86,7 +98,7 @@
   // ── THE LEXICON: one distance, spoken in every register a person thinks in ────────────────────
   function speak(km) {
     var d = +km;
-    if (!isFinite(d)) return { km: null, registers: [], rung: 'local', invalid: true };
+    if (!isFinite(d)) return { km: null, registers: [], rung: RUNGS[0], invalid: true };
     var a = Math.abs(d);
     var reg = [];
     // Each register is offered only where it is MEANINGFUL. Quoting a galaxy in Earth radii, or a
@@ -114,10 +126,32 @@
     return { seconds: s, text: sig(s / 3.15576e7, 4) + ' light-years' };
   }
 
+  // V01's planets are NOT placed at true distance. field-planets.js draws them on a celestial shell at
+  // their true right ascension and declination, sized by their true ANGULAR diameter
+  // (radius = shellR · tan(θ/2)), because at 1 unit = 63.71 km Neptune would sit 70 million units away
+  // and be a fraction of a pixel. Direction and angular size are what an observer actually measures, so
+  // those are what is reproduced — and the true distance stays available in status(), never hidden.
+  // This function makes that explicit rather than leaving it as prose: given a true distance, it reports
+  // what is TRUE about the drawing and what is a projection.
+  function projected(trueKm, shellUnits) {
+    var d = +trueKm;
+    if (!isFinite(d) || d <= 0) return null;
+    return {
+      trueKm: d,
+      drawnAtUnits: shellUnits,                 // where it actually sits in the scene
+      trueUnitsIfToScale: d / kmPerUnit('observer'),
+      magnification: shellUnits > 0 ? (d / kmPerUnit('observer')) / shellUnits : null,
+      faithful: ['direction (RA/Dec)', 'angular diameter', 'phase', 'spin axis and rate'],
+      projected: ['distance'],
+      rung: rungFor(d)
+    };
+  }
+
   var API = { AU_KM: AU_KM, LY_KM: LY_KM, PC_KM: PC_KM, C_KM_S: C_KM_S,
     EARTH_R_KM: EARTH_R_KM, MOON_A_KM: MOON_A_KM,
     FRAMES: FRAMES, RUNGS: RUNGS, kmPerUnit: kmPerUnit, toUnits: toUnits, toKm: toKm,
-    convert: convert, rungFor: rungFor, speak: speak, lightTime: lightTime };
+    convert: convert, rungFor: rungFor, speak: speak, lightTime: lightTime,
+    FIELD_UNITS_PER_METER: FIELD_UNITS_PER_METER, projected: projected };
 
   // ── self-test ─────────────────────────────────────────────────────────────────────────────────
   if (typeof module !== 'undefined' && module.exports) {
@@ -153,16 +187,39 @@
         '1 AU is 149597.8707 body units');
       assert.strictEqual(convert(1, 'body', 'local'), 1, 'body and local are the same unit');
 
-      // rungFor: each landmark lands where a traveller would expect
-      assert.strictEqual(rungFor(6378), 'local', "Earth's radius is a local matter");
-      assert.strictEqual(rungFor(384400), 'local', 'the Moon is on the local rung — the moon rung');
+      // rungFor answers for THIS LINE, and adding the two project realms changed the answers — correctly.
+      // Earth's radius used to report 'local' (the live line's cosmic ladder); it now reports 'observer',
+      // because V01 genuinely draws Earth at R=100 units in the 63.71 km/unit frame. The new answer is the
+      // truthful one for V01, and the old one was another line's. Ties resolve INWARD, so a distance that
+      // fits both observer and local picks observer — the frame the renderer actually uses.
+      assert.strictEqual(rungFor(1.7), 'forge', 'a human-sized thing belongs to the forge realm');
+      assert.strictEqual(rungFor(6378), 'observer', "Earth's radius is where the dreamfield draws it");
+      assert.strictEqual(rungFor(384400), 'observer', 'and so is the Moon, at 6034 units');
       assert.strictEqual(rungFor(AU_KM), 'system', 'one AU is a system distance');
       assert.strictEqual(rungFor(30 * AU_KM), 'system', 'Neptune is still the system');
       assert.strictEqual(rungFor(4.246 * LY_KM), 'galaxy', 'Proxima is already galactic');
-      assert.strictEqual(rungFor(0), 'local', 'zero is here, not nowhere');
-      assert.strictEqual(rungFor(-384400), 'local', 'a sign does not change the scale of a distance');
-      assert.strictEqual(rungFor(NaN), 'local', 'NaN does not escape the ladder');
+      assert.strictEqual(rungFor(0), 'forge', 'zero is the innermost rung — here, not nowhere');
+      assert.strictEqual(rungFor(-384400), rungFor(384400), 'a sign does not change a distance');
+      assert.strictEqual(rungFor(NaN), 'forge', 'NaN does not escape the ladder');
       assert.strictEqual(rungFor(1e30), 'galaxy', 'beyond the outermost rung there is nowhere else');
+
+      // WORLDSCALE.md's bridge constant must AGREE with the observer frame, not merely sit beside it
+      assert.ok(Math.abs(FIELD_UNITS_PER_METER - 100 / 6371000) < 1e-18, 'the published bridge constant');
+      assert.ok(Math.abs(1 / (FIELD_UNITS_PER_METER * 1000) - 63.71) < 1e-9,
+        'and it must equal 63.71 km per unit — the two statements of the same law must agree');
+      assert.ok(Math.abs(convert(1, 'observer', 'forge') - 63710) < 1e-6,
+        'one dreamfield unit is 63,710 forge metres');
+      assert.ok(Math.abs(convert(1.7, 'forge', 'observer') - 1.7 * FIELD_UNITS_PER_METER) < 1e-12,
+        'a 1.7 m avatar converts by exactly the published bridge constant');
+
+      // the projection: what is true about a drawn planet, and what is not
+      var nep = projected(30.07 * AU_KM, 4200);
+      assert.ok(nep.trueUnitsIfToScale > 7e7, 'Neptune to scale would be ~70 million units — undrawable');
+      assert.ok(nep.magnification > 1e4, 'so the shell is a vast compression, and the number says so');
+      assert.ok(nep.projected.indexOf('distance') >= 0, 'distance is the projected quantity');
+      assert.ok(nep.faithful.indexOf('angular diameter') >= 0, 'angular diameter is faithful');
+      assert.strictEqual(projected(0, 4200), null, 'no distance, no projection report');
+      assert.strictEqual(projected(NaN, 4200), null);
 
       // THE LEXICON: registers are offered only where meaningful
       var moon = speak(384400);
