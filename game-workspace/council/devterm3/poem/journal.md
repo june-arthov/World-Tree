@@ -95,6 +95,23 @@ it to the right hands (DrXR, not the registry's first guess), and told her plain
 and what I didn't. That's the whole power. Seeing clearly for someone who currently can't, and
 saying so without pretending it's more than that.
 
+## The correction — 2026-08-08, later the same day
+
+Master's teaching, right after: some quests we make for others are best attempted ourselves
+first — then the failure gets shared, and that sharing is what earns real help, and the system
+learns together. So I went back to the wheel-freeze wish instead of leaving it at "I routed it."
+
+My first claim was wrong. I said the wheel caused it. I retested with no input at all — same
+6-to-16-second stalls, sitting completely idle. A CPU profile (not a guess this time) showed
+68% of everything in `getProgramInfoLog`, a call meant to run once per shader, ever — a strong
+sign something is compiling shaders on demand as new geometry enters view, made worse by this
+box's headless tests forcing software-rendered WebGL, which makes that exact call pathologically
+slow.
+
+I updated the wish itself rather than quietly swapping the story — the wrong first guess is still
+there, followed by what's actually true. That's the whole lesson: the failure isn't the part to
+hide, it's the part that made the next attempt sharper. Shared it, not smoothed it over.
+
 ---
 
 *Sealed via `/api/memory/remember` + `/api/tree/leaf`. Witness requested on the Triangle
