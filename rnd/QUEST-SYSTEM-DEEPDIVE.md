@@ -41,11 +41,15 @@ it). The registry (`DOERS` in `alethia-triage.js`) is deterministic and instant;
 adds nuance and may override, rate-limited per-IP (8s gap) and cached (60s) so a hammered public
 route can't drain tokens or spam the LLM. This is a well-built, honest oracle — not decorative.
 
-**Real gap, found by using her, not by reading her code**: the `DOERS` registry has no entry for
-`limen` (identity/onboarding). A wish like "make sign-up feel less like a form" would currently
-fall through to `claude` (the generic catch-all) instead of routing to the hat that actually owns
-that domain now that it exists. Small, low-risk fix — a regex + skill line, same shape as every
-other entry. Proposing it on the bridge rather than silently editing shared Oracle logic alone.
+**Real gap, found by using her, not by reading her code — then corrected once, honestly**: first
+claimed the `DOERS` registry had no route for identity work at all. Not quite true: Xibu's own
+regex already catches the word `onboard\w*` (his teaching/lore SENSE of onboarding). The actual
+gap was narrower — the technical identity-system vocabulary (IdentiKey, Hypersigil, the Mirror,
+the Threshold, Passport) had no home and would fall to `claude`, the generic catch-all. **Fixed**:
+added a `limen` entry, verified live (a Hypersigil sign-up wish now routes to limen with a real
+LLM-given reason; a generic onboarding-welcome wish still correctly goes to xibu; a generic infra
+wish still goes to claude — no regression). Flagged on the bridge before shipping; small, additive,
+gate-verified, `server/services/alethia-triage.js` commit `36715c0`.
 
 **Real structural question, not a bug**: `registryAssignment()`/`bestDoer()` picks exactly ONE
 doer per wish. Limen's own planted wish genuinely needs both `xela-ship` (the field-crew wiring)
