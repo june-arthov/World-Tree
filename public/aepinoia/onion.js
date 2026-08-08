@@ -118,7 +118,8 @@
         placements: (L.placements || []).map(function (p) {
           return { kind: p.kind, name: p.name, url: p.url, color: p.color, az: p.az, el: p.el,
             w: p.w, roll: p.roll, scale: p.scale, aspect: p.aspect, opacity: p.opacity,
-            visible: p.visible }; }) };
+            visible: p.visible, trit: p.trit, sx: p.sx, sy: p.sy, sz: p.sz,
+            t0: p.t0, dur: p.dur }; }) };
     }) };
   }
   function deserialise(doc) {
@@ -136,6 +137,44 @@
   // (xw/yz isoclinic, same as the Compass), so a placement's apparent size and opacity change as it
   // turns through w. A billboard "in 4D space" means exactly this — it still faces you, but its
   // distance along an axis you cannot see is real and affects the picture.
+
+
+  // ── TRINARY — the trit, taken from rnd/SPATIAL-FRONTIER-WATCHTOWER.md, not invented here ──────
+  // That doc defines the World-Tree Spatial Element:
+  //   WSE := { trit : EMPTY | SURFACE | VOLUME, geometry : voxel|SDF|gaussian(μ,Σ), motion : Δ(t) }
+  // and states the SVO is already ternary — every region of space answers one of three ways.
+  // A placement here IS a WSE at a bearing, so it carries the same trit and its representation follows:
+  //   EMPTY   nothing is drawn, but the seat is DECLARED and keeps its row. A hole you meant.
+  //   SURFACE a billboard — flat, facing you. The 360-cinema screen.
+  //   VOLUME  a gaussian cloud (μ at the seat, Σ from spread) — occupies space rather than facing you.
+  //
+  // ⚠ TWO DIFFERENT "4D"s ARE IN PLAY, and conflating them would be wrong:
+  //   · the WSE's 4th dimension is MOTION, Δ(t) — time, as in 4D Gaussian Splatting
+  //   · this file's `w` is a 4th SPATIAL axis, rotated isoclinically like the Compass
+  // Both are implemented and kept apart: `w` is spatial, `t0`/`dur` below are the motion field.
+  // Nothing here pretends a spatial w is 4DGS time.
+
+  var TRITS = ['EMPTY', 'SURFACE', 'VOLUME'];
+  function normTrit(t) {
+    var u = String(t || '').toUpperCase();
+    return TRITS.indexOf(u) >= 0 ? u : 'SURFACE';
+  }
+
+  // Σ for a VOLUME placement: an axis-aligned spread, so a cloud can be a sphere, a slab or a needle
+  // without carrying a full covariance matrix this prototype would not use.
+  function sigmaOf(p) {
+    var sc = p && p.scale ? p.scale : 1;
+    return { x: Math.max(0.02, (p && p.sx != null ? +p.sx : 1) * sc),
+      y: Math.max(0.02, (p && p.sy != null ? +p.sy : 1) * sc),
+      z: Math.max(0.02, (p && p.sz != null ? +p.sz : 0.6) * sc) };
+  }
+
+  // Does this placement contribute anything to the picture?
+  function contributes(p) {
+    if (!p || !p.visible) return false;
+    if (normTrit(p.trit) === 'EMPTY') return false;
+    return (p.opacity == null ? 1 : p.opacity) > 0.001;
+  }
 
   var TRANSFORMS = ['position', 'rotate', 'scale'];   // the forge's own triad, same order
 
@@ -158,7 +197,11 @@
       scale: num(spec.scale, 1, 0.05, 6),
       aspect: num(spec.aspect, 1.7778, 0.2, 5),
       opacity: spec.opacity == null ? 1 : clamp01(spec.opacity),
-      visible: spec.visible !== false
+      visible: spec.visible !== false,
+      trit: normTrit(spec.trit),
+      sx: num(spec.sx, 1, 0.02, 8), sy: num(spec.sy, 1, 0.02, 8), sz: num(spec.sz, 0.6, 0.02, 8),
+      // the WSE motion field: Δ(t). A loop start and duration in seconds; 0 duration means static.
+      t0: num(spec.t0, 0, 0, 3600), dur: num(spec.dur, 0, 0, 3600)
     };
   }
 
@@ -208,7 +251,8 @@
   var API = { KINDS: KINDS, BLENDS: BLENDS, R_OUTER: R_OUTER, R_INNER: R_INNER,
     makeLayer: makeLayer, allocate: allocate, composite: composite, reorder: reorder,
     serialise: serialise, deserialise: deserialise, clamp01: clamp01, normBlend: normBlend,
-    TRANSFORMS: TRANSFORMS, makePlacement: makePlacement, dirFor: dirFor, placeAt: placeAt,
+    TRANSFORMS: TRANSFORMS, TRITS: TRITS, normTrit: normTrit, sigmaOf: sigmaOf,
+    contributes: contributes, makePlacement: makePlacement, dirFor: dirFor, placeAt: placeAt,
     rotate4xw: rotate4xw, ringOf: ringOf, wrapDeg: wrapDeg, clampEl: clampEl };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -355,6 +399,37 @@
       assert.deepStrictEqual(makeLayer({}).placements, [], 'a layer with no placements has an array');
       assert.deepStrictEqual(makeLayer({ placements: 'nope' }).placements, [], 'malformed placements');
       assert.deepStrictEqual(TRANSFORMS, ['position', 'rotate', 'scale'], 'the forge triad, same order');
+
+      // ── the trit ────────────────────────────────────────────────────────────────────────────
+      assert.deepStrictEqual(TRITS, ['EMPTY', 'SURFACE', 'VOLUME'], 'the ternary spatial answer');
+      assert.strictEqual(makePlacement({}).trit, 'SURFACE', 'a placement defaults to a surface');
+      assert.strictEqual(makePlacement({ trit: 'volume' }).trit, 'VOLUME', 'case is normalised');
+      assert.strictEqual(makePlacement({ trit: 'banana' }).trit, 'SURFACE', 'an unknown trit falls back');
+      // EMPTY is a DECLARED hole: it keeps its seat and its row, and contributes nothing
+      var e = makePlacement({ trit: 'EMPTY', opacity: 1, visible: true });
+      assert.strictEqual(contributes(e), false, 'EMPTY draws nothing even at full opacity');
+      assert.ok(placeAt(e, 500, 0).size > 0, 'but it still HAS a seat — the hole is somewhere specific');
+      assert.strictEqual(contributes(makePlacement({ trit: 'SURFACE' })), true);
+      assert.strictEqual(contributes(makePlacement({ trit: 'VOLUME' })), true);
+      assert.strictEqual(contributes(makePlacement({ trit: 'VOLUME', visible: false })), false);
+      assert.strictEqual(contributes(makePlacement({ opacity: 0 })), false);
+      assert.strictEqual(contributes(null), false, 'a missing placement contributes nothing, not a crash');
+
+      // Σ: never zero or negative in any axis, and scale multiplies it
+      var sg = sigmaOf(makePlacement({ scale: 2, sx: 1, sy: 0.5, sz: 0.25 }));
+      assert.ok(sg.x > 0 && sg.y > 0 && sg.z > 0, 'sigma is positive on every axis');
+      assert.ok(sg.x > sg.y && sg.y > sg.z, 'anisotropy survives — a needle stays a needle');
+      assert.ok(sigmaOf(makePlacement({ sx: 0 })).x >= 0.02, 'a zero axis clamps, never collapses');
+      assert.ok(sigmaOf(null).x > 0, 'sigma of nothing is still valid');
+
+      // motion Δ(t) is a SEPARATE field from the spatial w — the two 4Ds must not be conflated
+      var mv = makePlacement({ w: 0.5, t0: 3, dur: 12 });
+      assert.strictEqual(mv.w, 0.5, 'w is spatial');
+      assert.strictEqual(mv.dur, 12, 'dur is time');
+      assert.strictEqual(makePlacement({ dur: 0 }).dur, 0, 'zero duration means static, not default');
+      var backT = deserialise(serialise([makeLayer({ placements: [{ trit: 'VOLUME', sx: 3, dur: 7 }] })]));
+      assert.strictEqual(backT[0].placements[0].trit, 'VOLUME', 'trit round-trips');
+      assert.strictEqual(backT[0].placements[0].dur, 7, 'motion round-trips');
 
       console.log('🟢 aepinoia onion PASS — radii distinct, occlusion reported, kinds/blends normalised, '
         + 'bearings unit + wrapped, 4D frame moves and +w reads nearer, round-trips with placements');

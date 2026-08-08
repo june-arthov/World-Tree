@@ -170,14 +170,72 @@
     return sp;
   }
 
+  // A VOLUME placement is a gaussian cloud, not a panel: μ at the seat, Σ from the placement's spread.
+  // Box-Muller, so it is a real gaussian rather than a uniform blob wearing the name.
+  function gaussPair() {
+    var u = Math.max(1e-9, Math.random()), v = Math.random();
+    var r = Math.sqrt(-2 * Math.log(u));
+    return [r * Math.cos(2 * Math.PI * v), r * Math.sin(2 * Math.PI * v)];
+  }
+  var _gtex = null;
+  function gaussSprite() {
+    if (_gtex) return _gtex;
+    var c = document.createElement('canvas'); c.width = c.height = 48;
+    var g = c.getContext('2d'); if (!g) return null;
+    var grd = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+    for (var i = 0; i <= 8; i++) {
+      var x = i / 8;
+      grd.addColorStop(x, 'rgba(255,255,255,' + Math.exp(-(x * 2.1) * (x * 2.1) / 2).toFixed(4) + ')');
+    }
+    g.fillStyle = grd; g.fillRect(0, 0, 48, 48);
+    _gtex = new THREE.Texture(c); _gtex.needsUpdate = true; return _gtex;
+  }
+
+  function volumeFor(P) {
+    var N = 260, sg = O.sigmaOf(P);
+    var pos = new Float32Array(N * 3), base = [];
+    for (var i = 0; i < N; i++) {
+      var a = gaussPair(), b2 = gaussPair();
+      base.push({ x: a[0] * sg.x, y: a[1] * sg.y, z: b2[0] * sg.z });
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: P.color, size: 0.055, map: gaussSprite(), transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true }));
+    pts.name = 'vol:' + P.id;
+    pts.userData.base = base;
+    return pts;
+  }
+
+  // EMPTY declares a hole. It draws a thin open ring so the seat is VISIBLE as deliberate — an
+  // invisible nothing and a hole you meant look identical, and only one of them is a decision.
+  function emptyFor(P) {
+    var seg = 40, arr = [];
+    for (var i = 0; i <= seg; i++) {
+      var a = (i / seg) * Math.PI * 2;
+      arr.push(Math.cos(a), Math.sin(a), 0);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    var ln = new THREE.Line(g, new THREE.LineDashedMaterial({
+      color: 0x63708c, transparent: true, opacity: 0.5, dashSize: 0.5, gapSize: 0.35 }));
+    ln.computeLineDistances();
+    ln.name = 'empty:' + P.id;
+    return ln;
+  }
+
   function rebuildBoards() {
     boards = {};
     layers.forEach(function (L, i) {
       var r = O.composite(layers)[i].radius;
       (L.placements || []).forEach(function (P) {
-        var sp = boardFor(P, L);
-        boards[P.id] = { sprite: sp, p: P, radius: r, layer: L };
-        group.add(sp);
+        var trit = O.normTrit(P.trit), obj;
+        if (trit === 'VOLUME') obj = volumeFor(P);
+        else if (trit === 'EMPTY') obj = emptyFor(P);
+        else obj = boardFor(P, L);
+        boards[P.id] = { sprite: obj, p: P, radius: r, layer: L, trit: trit };
+        group.add(obj);
       });
     });
   }
@@ -189,12 +247,35 @@
       var b = boards[id], P = b.p, L = b.layer;
       var pos = O.placeAt(P, b.radius, frameAngle);
       b.sprite.position.set(pos.x, pos.y, pos.z);
-      var h = pos.size, w = h * (P.aspect || 1.7778);
-      b.sprite.scale.set(w, h, 1);
       var layerEff = O.composite(layers).filter(function (c) { return c.id === L.id; })[0];
-      var vis = P.visible && L.visible && layerEff && layerEff.effective > 0.001;
-      b.sprite.visible = !!vis;
-      b.sprite.material.opacity = vis ? Math.min(1, pos.fade * (layerEff ? layerEff.effective : 1)) : 0;
+      var layerOn = L.visible && layerEff && layerEff.effective > 0.001;
+
+      if (b.trit === 'VOLUME') {
+        // μ is the seat; the cloud is rebuilt around it each frame at the current scale, and its
+        // MOTION field Δ(t) — which is TIME, distinct from the spatial w — breathes the spread.
+        var arr = b.sprite.geometry.attributes.position.array, base = b.sprite.userData.base;
+        var beat = P.dur > 0 ? (0.85 + 0.3 * Math.sin(((frameAngle * 2) + (P.t0 || 0)) * (Math.PI * 2 / P.dur))) : 1;
+        var k = pos.size * 4.2 * beat;
+        for (var j = 0; j < base.length; j++) {
+          arr[j * 3] = base[j].x * k; arr[j * 3 + 1] = base[j].y * k; arr[j * 3 + 2] = base[j].z * k;
+        }
+        b.sprite.geometry.attributes.position.needsUpdate = true;
+        b.sprite.visible = !!(layerOn && O.contributes(P));
+        b.sprite.material.opacity = b.sprite.visible ? Math.min(1, pos.fade * layerEff.effective) : 0;
+      } else if (b.trit === 'EMPTY') {
+        var er = pos.size * 0.8;
+        b.sprite.scale.set(er, er, er);
+        b.sprite.lookAt(0, 0, 0);
+        // a declared hole stays visible while its LAYER is on, because the point of it is to be seen
+        b.sprite.visible = !!(layerOn && P.visible);
+        b.sprite.material.opacity = b.sprite.visible ? 0.5 : 0;
+      } else {
+        var h = pos.size, w2 = h * (P.aspect || 1.7778);
+        b.sprite.scale.set(w2, h, 1);
+        var vis = layerOn && O.contributes(P);
+        b.sprite.visible = !!vis;
+        b.sprite.material.opacity = vis ? Math.min(1, pos.fade * layerEff.effective) : 0;
+      }
     }
   }
 
@@ -271,7 +352,9 @@
             + (P.visible ? '◉' : '○') + '</button>'
             + '<button data-psel="' + P.id + '">' + O.KINDS[P.kind].glyph + ' ' + esc(P.name)
             + (failed[P.id] ? ' — FAILED' : '') + '</button>'
-            + '<span class="pd">az ' + Math.round(P.az) + '° el ' + Math.round(P.el)
+            + '<button class="pv" data-ptrit="' + P.id + '" title="cycle trit: EMPTY / SURFACE / VOLUME">'
+            + (O.normTrit(P.trit) === 'EMPTY' ? '○' : O.normTrit(P.trit) === 'VOLUME' ? '❋' : '▭') + '</button>'
+            + '<span class="pd">' + O.normTrit(P.trit).slice(0, 4).toLowerCase() + ' az ' + Math.round(P.az) + '° el ' + Math.round(P.el)
             + '° w ' + (P.w || 0).toFixed(2) + ' ×' + P.scale.toFixed(2) + '</span>'
             + '<button class="pv" data-pdel="' + P.id + '" title="remove">✕</button></div>';
         }).join('') + '</div>' : '');
@@ -315,13 +398,19 @@
     host.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
       // placement rows first — they live inside a layer row, so the layer handler would swallow them
-      var pid = t.getAttribute('data-psel') || t.getAttribute('data-pvis') || t.getAttribute('data-pdel');
+      var pid = t.getAttribute('data-psel') || t.getAttribute('data-pvis') || t.getAttribute('data-pdel')
+        || t.getAttribute('data-ptrit');
       if (pid) {
         for (var li = 0; li < layers.length; li++) {
           var ps = layers[li].placements || [];
           for (var pj = 0; pj < ps.length; pj++) {
             if (ps[pj].id !== pid) continue;
             if (t.hasAttribute('data-psel')) { sel = pid; paint(); }
+            else if (t.hasAttribute('data-ptrit')) {
+              var cur = O.TRITS.indexOf(O.normTrit(ps[pj].trit));
+              ps[pj].trit = O.TRITS[(cur + 1) % O.TRITS.length];
+              rebuild();
+            }
             else if (t.hasAttribute('data-pvis')) { ps[pj].visible = !ps[pj].visible; paint(); }
             else { ps.splice(pj, 1); delete failed[pid]; if (sel === pid) sel = null; rebuild(); }
             return;
@@ -525,6 +614,8 @@
     select: function (id) { sel = id; paint(); },
     xform: function (m) { if (m) xform = m; return xform; },
     drag: function (dx, dy) { return applyDrag(dx, dy); },
+    setTrit: function (id, tr) { var ps = layers.reduce(function (a, L) { return a.concat(L.placements || []); }, []);
+      for (var i = 0; i < ps.length; i++) if (ps[i].id === id) { ps[i].trit = O.normTrit(tr); rebuild(); return true; } return false; },
     placements: function () { return layers.reduce(function (a, L) { return a.concat(L.placements || []); }, []); }
   };
 
