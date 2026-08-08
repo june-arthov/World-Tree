@@ -94,6 +94,37 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
   background:rgba(8,11,22,.78);border:1px solid var(--line);border-radius:11px;padding:9px 13px;
   pointer-events:auto}
 #note b{color:var(--amber);font-weight:400}
+
+#toolbar{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;z-index:26;display:flex;
+  gap:5px;align-items:center;padding:5px 7px;opacity:0;pointer-events:none;transition:opacity .8s ease .4s}
+#toolbar.on{opacity:1;pointer-events:auto}
+.tool{min-width:44px;min-height:44px;display:grid;place-items:center;font-size:16px;line-height:1;
+  background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:10px;cursor:pointer;
+  padding:0;transition:color .15s,border-color .15s,background .15s}
+.tool:hover,.tool:focus-visible{color:var(--ink);border-color:var(--ink)}
+.tool.active{color:var(--void);background:var(--ink);border-color:var(--ink)}
+#toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 3px}
+#modehint{position:fixed;left:50%;transform:translateX(-50%);bottom:106px;z-index:26;font-size:10px;
+  letter-spacing:.12em;color:var(--dim);pointer-events:none;opacity:0;transition:opacity .5s}
+#modehint.on{opacity:1}
+#nodeinfo{display:none;position:fixed;right:12px;bottom:106px;z-index:27;max-width:min(88vw,360px);
+  pointer-events:auto}
+.ni-t{color:var(--lav);font-size:12px;letter-spacing:.06em;margin-bottom:4px;line-height:1.4}
+.ni-p{color:#3f4a6b;font-size:9px;word-break:break-all;margin-bottom:7px}
+.ni-q{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px}
+.ni-q span{font-size:9.5px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:2px 7px}
+.ni-q b{color:var(--ink);font-weight:400}
+.ni-x{font-size:10px;line-height:1.65;color:var(--dim);max-height:140px;overflow-y:auto}
+@media (max-width:600px){
+  /* the toolbar is centred and ~250px wide, which on a 390px screen runs straight into the back link
+     at bottom-left — measured as a real overlap, not guessed. Move BACK to the free top-right band
+     under the state badge, where nothing else sits on a phone. */
+  #back{left:auto;right:12px;bottom:auto;top:62px}
+  #toolbar{bottom:48px} #modehint{bottom:100px;font-size:9px}
+  #nodeinfo{right:8px;left:8px;max-width:none;bottom:100px}
+  .ni-x{max-height:96px}
+}
+@media (max-height:460px){ #modehint{display:none} #nodeinfo{max-width:min(52vw,300px);bottom:56px} }
 @media (max-width:600px){
   #who{max-width:min(70vw,260px)} #who .ren{font-size:13px}
   .ax{font-size:9.5px;min-height:30px;padding:3px 7px}
@@ -117,6 +148,20 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
   <p id="gatesub">ten bearings · one sigil · your own key</p>
 </div>
 
+
+<!-- ══ TOOLBAR — mirrors public/forge/index.html's #toolbar model: a strip of single-glyph buttons,
+     each id="btn-<verb>" with title="Name (KEY)", switched by setMode() and marked .active.
+     FORGE-RULES.md was read first; the forge itself is not touched by this page. ══ -->
+<div id="toolbar" class="panel">
+  <button id="btn-compass" class="tool active" title="Compass — the ten bearings (C)">⊕</button>
+  <button id="btn-codex"   class="tool" title="Codex — archetypal nodes over the real rnd files (X)">◇</button>
+  <button id="btn-brush"   class="tool" title="Brush — paint gaussian points in 4-space (B)">✦</button>
+  <span class="sep"></span>
+  <button id="btn-flat"    class="tool" title="Flatten to 2D / lift to 3D (V)">◱</button>
+  <button id="btn-clear"   class="tool" title="Clear the brush (Delete)">🗑</button>
+</div>
+<div id="nodeinfo" class="panel"></div>
+
 <div id="hud">
   <div class="panel" id="who">
     <div class="ren" id="ren">—</div>
@@ -129,9 +174,11 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
   <div id="note"></div>
   <a class="panel" id="back" href="/dreamfield1/">&larr; FIELD</a>
   <div id="legend"></div>
+  <div id="modehint"></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/hypersigil.js?v=1"></script>
-<script src="/dreamfield1/compass/compass.js?v=1"></script>
+<script src="/dreamfield1/compass/codex.js?v=1"></script>
+<script src="/dreamfield1/compass/compass.js?v=2"></script>

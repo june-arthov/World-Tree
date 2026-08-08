@@ -236,7 +236,8 @@
       var reach = 0.12 + (scores[AXES[b.a].key] / 100) * 1.0;
       var p = rotate4({ x: b.x * b.u * reach, y: b.y * b.u * reach, z: b.z, w: b.w }, ang);
       var q = project4(p);
-      arr[i * 3] = q.x; arr[i * 3 + 1] = q.y; arr[i * 3 + 2] = q.z;
+      arr[i * 3] = q.x; arr[i * 3 + 1] = q.y;
+      arr[i * 3 + 2] = field.userData.flat ? 0 : q.z;
     }
     field.geometry.attributes.position.needsUpdate = true;
     field.rotation.z = spin;
@@ -353,6 +354,15 @@
     setTimeout(function () { if (g) g.style.display = 'none'; }, 950);
     if (build()) raf = requestAnimationFrame(frame);
     identify();
+    var cx = root.__codex;
+    if (cx && cx.load) {
+      cx.load(scene).then(function () {
+        wireTools();
+        cx.setMode('compass');
+        var tb = $('toolbar'); if (tb) tb.classList.add('on');
+        var mh = $('modehint'); if (mh) mh.classList.add('on');
+      });
+    }
   }
 
   function ready() {
@@ -367,6 +377,85 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready);
   else ready();
+
+  // ── hooks the Codex layer calls ───────────────────────────────────────────────────────────────
+  API.field = function () { return field; };
+  API.scene = function () { return scene; };
+  API.setFieldVisible = function (v) {
+    if (field) field.visible = !!v;
+    if (spokes) spokes.visible = !!v;
+    if (ring) ring.visible = !!v;
+    var lg = $('legend'); if (lg) lg.style.display = v ? 'flex' : 'none';
+  };
+
+  // pointer → world, on the z=0 plane the rose lives on. A raycast is overkill for a flat plane and
+  // would need a mesh to hit; this is the same answer with no invisible geometry to keep in sync.
+  function toWorld(ev) {
+    if (!cam) return null;
+    var r = rend.domElement.getBoundingClientRect();
+    var x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+    var y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+    var v = new THREE.Vector3(x, y, 0.5).unproject(cam);
+    var dir = v.sub(cam.position).normalize();
+    if (Math.abs(dir.z) < 1e-6) return null;
+    var t = -cam.position.z / dir.z;
+    return { x: cam.position.x + dir.x * t, y: cam.position.y + dir.y * t };
+  }
+
+  function nearestNode(w) {
+    var cx = root.__codex; if (!cx || !cx.index || !cx.index()) return null;
+    var best = null, bd = 0.13;                       // a real hit radius, not "closest at any distance"
+    cx.index().nodes.forEach(function (n) {
+      var s = cx.seat(n), d = Math.hypot(s.x - w.x, s.y - w.y);
+      if (d < bd) { bd = d; best = n; }
+    });
+    return best;
+  }
+
+  function wireTools() {
+    var cx = root.__codex; if (!cx) return;
+    ['compass', 'codex', 'brush'].forEach(function (m) {
+      var b = $('btn-' + m);
+      if (b) b.addEventListener('click', function () { cx.setMode(m); });
+    });
+    var fb = $('btn-flat');
+    if (fb) fb.addEventListener('click', function () {
+      cx.setFlat(!cx.flat());
+      // flatten = drop the rose to a plane; the 4D turn keeps running, it just has no z to show
+      if (field) field.userData.flat = cx.flat();
+      var g = cx.group(); if (g) g.scale.z = cx.flat() ? 0.001 : 1;
+    });
+    var cb = $('btn-clear');
+    if (cb) cb.addEventListener('click', function () { cx.clearBrush(scene); });
+
+    var cv = $('cv'); if (!cv) return;
+    var painting = false;
+    function paint(ev) {
+      if (cx.mode() !== 'brush') return;
+      var w = toWorld(ev); if (!w) return;
+      cx.addBrush(cx.brushAt(w.x, w.y, 0.06, 14), scene);
+    }
+    cv.addEventListener('pointerdown', function (ev) {
+      var w = toWorld(ev); if (!w) return;
+      if (cx.mode() === 'codex') { var n = nearestNode(w); if (n) cx.showNode(n); return; }
+      if (cx.mode() === 'brush') { painting = true; cv.setPointerCapture(ev.pointerId); paint(ev); }
+    });
+    cv.addEventListener('pointermove', function (ev) { if (painting) paint(ev); });
+    cv.addEventListener('pointerup', function (ev) {
+      painting = false;
+      try { cv.releasePointerCapture(ev.pointerId); } catch (e) { /* capture may already be gone */ }
+    });
+
+    addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      var k = e.key.toLowerCase();
+      if (k === 'c') cx.setMode('compass');
+      else if (k === 'x') cx.setMode('codex');
+      else if (k === 'b') cx.setMode('brush');
+      else if (k === 'v') { var fb2 = $('btn-flat'); if (fb2) fb2.click(); }
+      else if (e.key === 'Delete' || e.key === 'Backspace') cx.clearBrush(scene);
+    });
+  }
 
   API.begin = begin;
   API.state = function () {

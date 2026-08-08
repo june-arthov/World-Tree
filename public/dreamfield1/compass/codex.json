@@ -1,0 +1,307 @@
+{
+ "generatedBy": "tools/build-codex-index.mjs",
+ "root": "rnd/dreamfield1",
+ "note": "A SNAPSHOT. Qualities are measured from the files at build time; edit a doc without rebuilding and the Compass shows the previous shape. Forms are FNV-1a of the path — stable, and carrying no claim about meaning.",
+ "forms": [
+  {
+   "key": "point",
+   "sides": 1,
+   "label": "Point"
+  },
+  {
+   "key": "line",
+   "sides": 2,
+   "label": "Line"
+  },
+  {
+   "key": "triangle",
+   "sides": 3,
+   "label": "Triangle"
+  },
+  {
+   "key": "square",
+   "sides": 4,
+   "label": "Square"
+  },
+  {
+   "key": "pentad",
+   "sides": 5,
+   "label": "Pentad"
+  },
+  {
+   "key": "hexad",
+   "sides": 6,
+   "label": "Hexad"
+  },
+  {
+   "key": "heptad",
+   "sides": 7,
+   "label": "Heptad"
+  },
+  {
+   "key": "octad",
+   "sides": 8,
+   "label": "Octad"
+  },
+  {
+   "key": "ennead",
+   "sides": 9,
+   "label": "Ennead"
+  },
+  {
+   "key": "decad",
+   "sides": 10,
+   "label": "Decad"
+  },
+  {
+   "key": "vesica",
+   "sides": 2,
+   "label": "Vesica"
+  },
+  {
+   "key": "spiral",
+   "sides": 0,
+   "label": "Spiral"
+  }
+ ],
+ "layers": [
+  "library",
+  "root"
+ ],
+ "counts": {
+  "nodes": 12,
+  "docs": 6,
+  "folders": 6,
+  "words": 5025
+ },
+ "nodes": [
+  {
+   "id": "library/",
+   "kind": "folder",
+   "title": "library",
+   "path": "rnd/dreamfield1/library",
+   "layer": "root",
+   "form": "decad",
+   "ring": 0,
+   "theta": 0.8730555555555556,
+   "qualities": {
+    "mass": 0,
+    "density": 0,
+    "structure": 0,
+    "evidence": 0,
+    "doubt": 0
+   },
+   "children": 5,
+   "bytes": 0
+  },
+  {
+   "id": "library/halton-arp-seeing-red-red-shift-cosmology-and-academic-science/",
+   "kind": "folder",
+   "title": "halton-arp-seeing-red-red-shift-cosmology-and-academic-science",
+   "path": "rnd/dreamfield1/library/halton-arp-seeing-red-red-shift-cosmology-and-academic-science",
+   "layer": "library",
+   "form": "spiral",
+   "ring": 0,
+   "theta": 0.28305555555555556,
+   "qualities": {
+    "mass": 0,
+    "density": 0,
+    "structure": 0,
+    "evidence": 0,
+    "doubt": 0
+   },
+   "children": 1,
+   "bytes": 0
+  },
+  {
+   "id": "library/halton-arp-seeing-red-red-shift-cosmology-and-academic-science/DIGEST.md",
+   "kind": "doc",
+   "title": "Arp — Seeing Red: Redshift, Cosmology and Academic Science (1998)",
+   "path": "rnd/dreamfield1/library/halton-arp-seeing-red-red-shift-cosmology-and-academic-science/DIGEST.md",
+   "layer": "library",
+   "form": "point",
+   "ring": 0,
+   "theta": 0.9594444444444444,
+   "qualities": {
+    "mass": 736,
+    "density": 0,
+    "structure": 0.68,
+    "evidence": 0.95,
+    "doubt": 0.14
+   },
+   "excerpt": "Halton Arp, Apeiron, Montreal. 319 pp, 115,863 words — the largest text in this library. 17 pages under 15 words (plates). Citations to `text/pNNNN.txt`.",
+   "bytes": 4586
+  },
+  {
+   "id": "library/haltonarp-catalogueofdiscordantredshiftassociations/",
+   "kind": "folder",
+   "title": "haltonarp-catalogueofdiscordantredshiftassociations",
+   "path": "rnd/dreamfield1/library/haltonarp-catalogueofdiscordantredshiftassociations",
+   "layer": "library",
+   "form": "point",
+   "ring": 0,
+   "theta": 0.8491666666666666,
+   "qualities": {
+    "mass": 0,
+    "density": 0,
+    "structure": 0,
+    "evidence": 0,
+    "doubt": 0
+   },
+   "children": 1,
+   "bytes": 0
+  },
+  {
+   "id": "library/haltonarp-catalogueofdiscordantredshiftassociations/DIGEST.md",
+   "kind": "doc",
+   "title": "Arp — Catalogue of Discordant Redshift Associations",
+   "path": "rnd/dreamfield1/library/haltonarp-catalogueofdiscordantredshiftassociations/DIGEST.md",
+   "layer": "library",
+   "form": "decad",
+   "ring": 0,
+   "theta": 0.4975,
+   "qualities": {
+    "mass": 740,
+    "density": 0,
+    "structure": 0.68,
+    "evidence": 0.95,
+    "doubt": 0.41
+   },
+   "excerpt": "Halton Arp. 239 pp, 46,375 words; 38 pages under 15 words (figure plates — this book is largely images with captions, so check a plate page before citing it as text). Citations to `text/pNNNN.txt`.",
+   "bytes": 4612
+  },
+  {
+   "id": "library/haltonarpthe-atlas-of-peculiar-galaxies/",
+   "kind": "folder",
+   "title": "haltonarpthe-atlas-of-peculiar-galaxies",
+   "path": "rnd/dreamfield1/library/haltonarpthe-atlas-of-peculiar-galaxies",
+   "layer": "library",
+   "form": "square",
+   "ring": 0,
+   "theta": 0.9108333333333334,
+   "qualities": {
+    "mass": 0,
+    "density": 0,
+    "structure": 0,
+    "evidence": 0,
+    "doubt": 0
+   },
+   "children": 1,
+   "bytes": 0
+  },
+  {
+   "id": "library/haltonarpthe-atlas-of-peculiar-galaxies/DIGEST.md",
+   "kind": "doc",
+   "title": "Arp — Atlas of Peculiar Galaxies (1966)",
+   "path": "rnd/dreamfield1/library/haltonarpthe-atlas-of-peculiar-galaxies/DIGEST.md",
+   "layer": "library",
+   "form": "heptad",
+   "ring": 2,
+   "theta": 0.2544444444444444,
+   "qualities": {
+    "mass": 631,
+    "density": 0,
+    "structure": 0.79,
+    "evidence": 0.95,
+    "doubt": 0.16
+   },
+   "excerpt": "Halton Arp, Caltech / Palomar 200-inch. 190 pp, 7,897 words of text — the book is overwhelmingly **plates**, so the word count is low by design, not by extraction failure. Page citations below are to `text/pNNNN.txt`.",
+   "bytes": 4000
+  },
+  {
+   "id": "library/observations-contradict-galaxy-size-and-surface-brightness-predi/",
+   "kind": "folder",
+   "title": "observations-contradict-galaxy-size-and-surface-brightness-predi",
+   "path": "rnd/dreamfield1/library/observations-contradict-galaxy-size-and-surface-brightness-predi",
+   "layer": "library",
+   "form": "square",
+   "ring": 0,
+   "theta": 0.7163888888888889,
+   "qualities": {
+    "mass": 0,
+    "density": 0,
+    "structure": 0,
+    "evidence": 0,
+    "doubt": 0
+   },
+   "children": 1,
+   "bytes": 0
+  },
+  {
+   "id": "library/observations-contradict-galaxy-size-and-surface-brightness-predi/DIGEST.md",
+   "kind": "doc",
+   "title": "Lerner (2018) — Observations contradict galaxy size and surface brightness pre",
+   "path": "rnd/dreamfield1/library/observations-contradict-galaxy-size-and-surface-brightness-predi/DIGEST.md",
+   "layer": "library",
+   "form": "point",
+   "ring": 0,
+   "theta": 0.5641666666666667,
+   "qualities": {
+    "mass": 812,
+    "density": 0,
+    "structure": 0.74,
+    "evidence": 1.11,
+    "doubt": 0.12
+   },
+   "excerpt": "Eric J. Lerner, LPPFusion Inc. **MNRAS 477, 3185–3196 (2018)**, doi:10.1093/mnras/sty728. Received 2017 August 13, accepted 2018 March 15. 12 pp, 10,134 words. Citations to `text/pNNNN.txt`.",
+   "bytes": 5155
+  },
+  {
+   "id": "library/the-moon-and-the-planets-a-catalog-of-astronomical-corliss-willi/",
+   "kind": "folder",
+   "title": "the-moon-and-the-planets-a-catalog-of-astronomical-corliss-willi",
+   "path": "rnd/dreamfield1/library/the-moon-and-the-planets-a-catalog-of-astronomical-corliss-willi",
+   "layer": "library",
+   "form": "pentad",
+   "ring": 0,
+   "theta": 0.7463888888888889,
+   "qualities": {
+    "mass": 0,
+    "density": 0,
+    "structure": 0,
+    "evidence": 0,
+    "doubt": 0
+   },
+   "children": 1,
+   "bytes": 0
+  },
+  {
+   "id": "library/the-moon-and-the-planets-a-catalog-of-astronomical-corliss-willi/DIGEST.md",
+   "kind": "doc",
+   "title": "Corliss — The Moon and the Planets: A Catalog of Astronomical Anomalies (1985)",
+   "path": "rnd/dreamfield1/library/the-moon-and-the-planets-a-catalog-of-astronomical-corliss-willi/DIGEST.md",
+   "layer": "library",
+   "form": "square",
+   "ring": 2,
+   "theta": 0.9925,
+   "qualities": {
+    "mass": 1412,
+    "density": 0,
+    "structure": 0.57,
+    "evidence": 2.05,
+    "doubt": 0.14
+   },
+   "excerpt": "William R. Corliss, The Sourcebook Project. ISBN 0-915554-19-4. **Volume five** of the *Catalog of Anomalies*. 392 pp, 185,682 words — larger than every other text in this library combined. Citations to `text/pNNNN.txt`.",
+   "bytes": 8582
+  },
+  {
+   "id": "README.md",
+   "kind": "doc",
+   "title": "DREAMFIELD V01 — a second development line",
+   "path": "rnd/dreamfield1/README.md",
+   "layer": "root",
+   "form": "vesica",
+   "ring": 0,
+   "theta": 0.3516666666666667,
+   "qualities": {
+    "mass": 694,
+    "density": 0,
+    "structure": 1.01,
+    "evidence": 7.2,
+    "doubt": 0
+   },
+   "excerpt": "`/dreamfield1/` stopped being an archive on 2026-08-06. It is now a **live development line**, developed in parallel with `/dreamfield/`, which continues under its own owner.",
+   "bytes": 4748
+  }
+ ]
+}
