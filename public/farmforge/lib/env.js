@@ -118,7 +118,25 @@
         new THREE.TextureLoader().load(url, function(t){ t.mapping = THREE.EquirectangularReflectionMapping; apply(t); done(url); toast('🌐 sky image loaded'); },
           undefined, function(){ done(url); toast('image load failed'); });
       } else if (ext === 'exr'){
-        done(url); toast('EXR needs EXRLoader — use .hdr or an equirect .jpg/.png');
+        // EXR used to be refused here ("EXR needs EXRLoader"). The loader exists on this box — an
+        // ES-module EXRLoader shimmed against the page's r128 globals, already proven in
+        // public/dreamfield/field-hdri.js and in /aepinoia/. rnd/ENVIRONMENT-SYSTEM-X10.md counts this
+        // file as one of ~8 divergent copies of the same chain, and refusing a format the repo can
+        // already read is exactly the divergence it names. Same shape as the branches above:
+        // load -> mapping -> apply -> done -> toast, with a real failure path.
+        // The import is dynamic and awaited, so if the module cannot be fetched the ORIGINAL message
+        // is shown rather than the sky silently staying unchanged.
+        import('/dreamfield/vendor/EXRLoader.module.js?v=1').then(function (m) {
+          var L = m && m.EXRLoader;
+          if (!L) { done(url); toast('EXR loader unavailable — use .hdr or an equirect .jpg/.png'); return; }
+          var el = new L();
+          if (el.setDataType) el.setDataType(THREE.HalfFloatType);   // match the HDR path's IBL handling
+          el.load(url, function (t) {
+            t.mapping = THREE.EquirectangularReflectionMapping; apply(t); done(url); toast('🌐 EXR sky loaded');
+          }, undefined, function () { done(url); toast('EXR load failed'); });
+        }).catch(function () {
+          done(url); toast('EXR loader unavailable — use .hdr or an equirect .jpg/.png');
+        });
       } else { done(url); toast('unsupported sky format: .' + ext); }
     }
     function loadFile(file){

@@ -82,6 +82,30 @@ Both items originally listed here are now **done**, and both were done by reusin
   Deliberately **not** duplicated: env-layers' `listenMic`. Asking for a microphone should be one decision
   made once, not two modules racing to request it. aepinoia taps the master output instead.
 
+### env.js now reads EXR — one of the ~8 copies aligned
+
+`ENVIRONMENT-SYSTEM-X10.md` describes `public/farmforge/lib/env.js` as "most complete module… **refuses
+`.exr`**". It refused in two lines — `toast('EXR needs EXRLoader — use .hdr or an equirect .jpg/.png')` —
+while the loader has existed on this box the whole time: the ES-module EXRLoader shimmed against r128, proven
+in `field-hdri.js` and again in `/aepinoia/`. Refusing a format the repo can already read is exactly the
+divergence that document names.
+
+It now loads EXR through the same shimmed module, in the same shape as its sibling branches, with a real
+failure path. Verified live on `/roundtable/` against a genuine 552 KB `.exr`:
+
+| call | result |
+|---|---|
+| real `.exr` | `🌐 EXR sky loaded` |
+| `.tiff` | `unsupported sky format: .tiff` — the fallback still refuses, unbroken |
+| missing `.exr` | `EXR load failed` — reported, not a silent hang |
+| module unfetchable | falls back to the original "use .hdr" message rather than doing nothing |
+
+Blast radius checked before touching it: `env.js` is loaded by `public/roundtable/index.html` only, and is
+**not** in V01's shared-dep manifest, so neither dreamfield line is affected. `env` self-test still 10/10.
+
 Still open, and larger than this note:
-- **The other ~7 loader copies** listed in `ENVIRONMENT-SYSTEM-X10.md` remain unaligned. That doc's original
-  point stands and this note does not resolve it; it only stops aepinoia from being the ninth.
+- **The other ~6 loader copies** listed in `ENVIRONMENT-SYSTEM-X10.md` remain unaligned — the forge's own
+  `applyHDRIFromUrl`/`loadCustomHDRI`, `app.js`'s three, `upload-tool.js`, `scapeenv.js`, and the ad-hoc flat
+  `scene.background` colours. That doc's original point stands.
+- **The forge's EXR stub** (`"EXR not yet supported — re-export as .hdr"`) is the same two-line fix, but the
+  forge is under FORGE-RULES: it wants a reviewed patch, not an autonomous edit.
