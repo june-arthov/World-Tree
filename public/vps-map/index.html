@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🗺 VPS Content Structure — srv1711558</title>
+<meta name="description" content="Clickable content-structure map of every instance on the box: domains → nginx → app instances → content roots.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='20'>🗺</text></svg>">
+<style>
+  :root{
+    --bg:#05060e; --panel:rgba(13,17,23,.9); --panel2:rgba(22,27,34,.72); --border:#21262d;
+    --text:#e6edf3; --muted:#8b949e; --dim:#6e7681;
+    --cyan:#00f2fe; --amber:#f5792a; --green:#3fb950; --red:#f85149; --purple:#a855f7; --blue:#58a6ff;
+    --mono:'JetBrains Mono','Fira Code',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;padding-bottom:60px}
+  a{color:var(--cyan)}
+  header{
+    position:sticky;top:0;z-index:30;background:rgba(5,6,14,.95);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  header h1{font-size:1rem;font-weight:600}
+  header .host{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+  header .right{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:.72rem}
+  .stamp{color:var(--dim);font-family:var(--mono);font-size:.65rem}
+  .wrap{max-width:1360px;margin:0 auto;padding:20px}
+  h2{font-size:.8rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);
+     margin:32px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--border)}
+  h2:first-of-type{margin-top:4px}
+  h2 .hint{text-transform:none;letter-spacing:0;font-size:.68rem;color:var(--dim);margin-left:8px}
+
+  /* ── diagram ── */
+  .tier{margin-bottom:6px}
+  .tier-label{font-family:var(--mono);font-size:.6rem;letter-spacing:.14em;color:var(--dim);
+    text-transform:uppercase;margin-bottom:6px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .node{
+    background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:8px 11px;
+    cursor:pointer;transition:transform .11s,border-color .13s,box-shadow .13s;position:relative;
+  }
+  .node:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 5px 16px rgba(0,0,0,.45)}
+  .node:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  .node.sel{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset}
+  .node .t{font-size:.78rem;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .node .d{font-size:.65rem;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+  .node.wide{flex:1 1 280px}
+  .node::after{
+    content:'›';position:absolute;right:7px;top:6px;color:var(--dim);font-size:.85rem;opacity:0;transition:opacity .13s;
+  }
+  .node:hover::after{opacity:1}
+  .edge-down{height:15px;margin:0 auto;width:2px;
+    background:linear-gradient(180deg,rgba(0,242,254,.55),rgba(0,242,254,.1))}
+  .n-net{border-color:rgba(88,166,255,.42);background:rgba(88,166,255,.07)}
+  .n-proxy{border-color:rgba(0,242,254,.48);background:rgba(0,242,254,.08)}
+  .n-app{border-color:rgba(63,185,80,.38)}
+  .n-app.dead{border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.06)}
+  .n-store{border-color:rgba(168,85,247,.36);background:rgba(168,85,247,.06)}
+  .n-docker{border-color:rgba(245,121,42,.38);background:rgba(245,121,42,.06)}
+
+  .port{font-family:var(--mono);font-size:.62rem;padding:1px 5px;border-radius:4px;
+    background:rgba(0,242,254,.13);color:var(--cyan);border:1px solid rgba(0,242,254,.28)}
+  .port.none{background:rgba(110,118,129,.14);color:var(--dim);border-color:rgba(110,118,129,.28)}
+  .port.pub{background:rgba(245,121,42,.15);color:var(--amber);border-color:rgba(245,121,42,.36)}
+  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+  .dot.up{background:var(--green);box-shadow:0 0 7px var(--green)}
+  .dot.down{background:var(--red);box-shadow:0 0 7px var(--red)}
+  .sz{font-family:var(--mono);font-size:.62rem;color:var(--purple)}
+
+  /* ── drawer ── */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;opacity:0;pointer-events:none;transition:opacity .18s}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .drawer{
+    position:fixed;top:0;right:0;bottom:0;width:min(660px,100vw);z-index:41;
+    background:#0a0d16;border-left:1px solid var(--border);
+    transform:translateX(100%);transition:transform .22s cubic-bezier(.3,.8,.4,1);
+    display:flex;flex-direction:column;
+  }
+  .drawer.on{transform:translateX(0)}
+  .dhead{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:10px}
+  .dhead h3{font-size:.95rem;font-weight:600;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .dhead .sub{font-family:var(--mono);font-size:.67rem;color:var(--muted);margin-top:4px;word-break:break-all}
+  .dclose{margin-left:auto;background:none;border:1px solid var(--border);color:var(--muted);
+    border-radius:6px;width:28px;height:28px;cursor:pointer;font-size:1rem;flex:none;line-height:1}
+  .dclose:hover{color:var(--text);border-color:var(--cyan)}
+  .dbody{padding:16px 18px;overflow-y:auto;flex:1}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:.74rem;margin-bottom:16px}
+  .kv dt{color:var(--dim);font-size:.68rem;white-space:nowrap}
+  .kv dd{font-family:var(--mono);font-size:.7rem;word-break:break-all}
+  .blurb{font-size:.76rem;color:var(--muted);line-height:1.55;margin-bottom:16px;
+    padding:10px 12px;background:var(--panel2);border-radius:8px;border-left:2px solid var(--cyan)}
+  .sec{font-size:.63rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+    margin:16px 0 8px;padding-bottom:5px;border-bottom:1px solid var(--border)}
+
+  /* ── tree ── */
+  .tree{font-family:var(--mono);font-size:.7rem;line-height:1.75}
+  .tree ul{list-style:none;margin:0;padding-left:15px;border-left:1px solid rgba(33,38,45,.9)}
+  .tree > ul{padding-left:0;border-left:none}
+  .tree li{position:relative}
+  .tw{display:flex;align-items:baseline;gap:6px;padding:1px 4px;border-radius:4px}
+  .tw:hover{background:rgba(255,255,255,.035)}
+  .tw.dir{cursor:pointer}
+  .tw .ar{color:var(--dim);width:9px;flex:none;font-size:.6rem}
+  .tw .nm{word-break:break-all}
+  .tw.dir .nm{color:var(--blue)}
+  .tw.file .nm{color:var(--text);opacity:.85}
+  .tw .s{color:var(--purple);font-size:.62rem;margin-left:auto;flex:none;padding-left:8px}
+  .tw .tag{color:var(--dim);font-size:.61rem;font-style:italic}
+  li.shut > ul{display:none}
+  .opaque{color:var(--amber);font-size:.66rem;font-style:italic;padding:2px 4px}
+
+  /* ── tables ── */
+  .tbl-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:.73rem;min-width:600px}
+  th{text-align:left;padding:9px 12px;font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--dim);border-bottom:1px solid var(--border);white-space:nowrap;background:rgba(0,0,0,.25)}
+  td{padding:7px 12px;border-bottom:1px solid rgba(33,38,45,.6);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  tr.click{cursor:pointer}
+  tr.click:hover{background:rgba(0,242,254,.05)}
+  td.m,th.m{font-family:var(--mono);font-size:.68rem;white-space:nowrap}
+  .badge{font-family:var(--mono);font-size:.61rem;padding:1px 6px;border-radius:4px;white-space:nowrap}
+  .b-200{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+  .b-err{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.32)}
+  .b-redir{background:rgba(88,166,255,.14);color:var(--blue);border:1px solid rgba(88,166,255,.28)}
+  .b-403{background:rgba(245,121,42,.14);color:var(--amber);border:1px solid rgba(245,121,42,.3)}
+
+  .find{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--border);border-left-width:3px;border-radius:9px;padding:12px 14px}
+  .card.warn{border-left-color:var(--amber)} .card.bad{border-left-color:var(--red)} .card.info{border-left-color:var(--blue)}
+  .card h3{font-size:.75rem;font-weight:600;margin-bottom:5px}
+  .card p{font-size:.7rem;color:var(--muted);line-height:1.5}
+  code{font-family:var(--mono);font-size:.66rem;color:var(--text);background:rgba(0,0,0,.35);padding:1px 4px;border-radius:3px}
+  .legend{display:flex;gap:13px;flex-wrap:wrap;font-size:.66rem;color:var(--muted);margin-bottom:13px}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .swatch{width:11px;height:11px;border-radius:3px;border:1px solid}
+  footer{max-width:1360px;margin:32px auto 0;padding:0 20px;font-size:.67rem;color:var(--dim);line-height:1.6}
+  .loading{padding:50px;text-align:center;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🗺 VPS Content Structure</h1>
+  <span class="host" id="hosthdr">loading…</span>
+  <span class="right">
+    <span class="stamp" id="stamp"></span>
+    <a href="/gateway/">← dreamballz</a>
+  </span>
+</header>
+
+<div class="wrap" id="wrap"><div class="loading">measuring…</div></div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+  <div class="dhead">
+    <div>
+      <h3 id="dtitle">—</h3>
+      <div class="sub" id="dsub"></div>
+    </div>
+    <button class="dclose" id="dclose" aria-label="Close">✕</button>
+  </div>
+  <div class="dbody" id="dbody"></div>
+</aside>
+
+<footer id="foot"></footer>
+
+<script>
+/* Renders public/vps-map/data.json — produced by tools/vps-map-gen.mjs, which measures the
+ * box (pm2 jlist / ss -ltnp / docker ps / du / the nginx config / an HTTPS probe of every
+ * route) and bakes a CURATED tree. There is no live filesystem endpoint behind this page:
+ * secrets are excluded at generation time, never sent and never redacted client-side. */
+(function(){
+  'use strict';
+  var D = null;
+  var el = function(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; };
+  var esc = function(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+
+  fetch('data.json').then(function(r){ return r.json(); })
+    .then(function(d){ D = d; render(); })
+    .catch(function(){
+      document.getElementById('wrap').innerHTML =
+        '<div class="loading">could not load <code>data.json</code> — regenerate with '
+        + '<code>node tools/vps-map-gen.mjs</code></div>';
+    });
+
+  /* ── drawer ── */
+  var drawer = document.getElementById('drawer'), scrim = document.getElementById('scrim');
+  var lastFocus = null;
+  function openDrawer(title, sub, build){
+    document.getElementById('dtitle').innerHTML = title;
+    document.getElementById('dsub').innerHTML = sub || '';
+    var body = document.getElementById('dbody');
+    body.innerHTML = ''; build(body);
+    body.scrollTop = 0;
+    drawer.classList.add('on'); scrim.classList.add('on');
+    lastFocus = document.activeElement;
+    document.getElementById('dclose').focus();
+  }
+  function closeDrawer(){
+    drawer.classList.remove('on'); scrim.classList.remove('on');
+    document.querySelectorAll('.node.sel').forEach(function(n){ n.classList.remove('sel'); });
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  document.getElementById('dclose').onclick = closeDrawer;
+  scrim.onclick = closeDrawer;
+  document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeDrawer(); });
+
+  function kv(pairs){
+    var d = el('dl','kv');
+    pairs.forEach(function(p){
+      if (p[1] == null || p[1] === '') return;
+      d.appendChild(el('dt',null,esc(p[0])));
+      d.appendChild(el('dd',null,p[2] ? p[1] : esc(p[1])));
+    });
+    return d;
+  }
+
+  /* ── collapsible tree ── */
+  function treeEl(node, depth){
+    var li = el('li');
+    if (depth >= 1) li.className = 'shut';           // deep levels start collapsed
+    var isDir = node.kind === 'dir';
+    var kids = node.kids || [];
+    var w = el('div','tw ' + (isDir ? 'dir' : 'file'));
+    var caret = isDir && kids.length ? (li.className==='shut' ? '▸' : '▾') : '';
+    w.innerHTML = '<span class="ar">' + caret + '</span>'
+      + '<span class="nm">' + esc(node.n) + (isDir ? '/' : '') + '</span>'
+      + (node.truncated ? '<span class="tag">' + node.truncated + ' entries not walked</span>' : '')
+      + (node.more ? '<span class="tag">+' + node.more + ' more</span>' : '')
+      + '<span class="s">' + esc(node.sz || '') + '</span>';
+    li.appendChild(w);
+
+    if (node.opaque){
+      li.appendChild(el('div','opaque','🔒 ' + esc(node.note || 'contents withheld')));
+      return li;
+    }
+    if (isDir && kids.length){
+      var ul = el('ul');
+      kids.forEach(function(k){ ul.appendChild(treeEl(k, depth + 1)); });
+      li.appendChild(ul);
+      w.onclick = function(ev){
+        ev.stopPropagation();
+        li.classList.toggle('shut');
+        w.querySelector('.ar').textContent = li.classList.contains('shut') ? '▸' : '▾';
+      };
+    }
+    return li;
+  }
+  function treeWrap(root){
+    var t = el('div','tree'); var ul = el('ul');
+    ul.appendChild(treeEl(root, 0)); t.appendChild(ul); return t;
+  }
+
+  /* ── detail builders ── */
+  function portsFor(app){ return D.ports.filter(function(p){ return p.app === app; }); }
+  function routesFor(port){
+    return D.routes.filter(function(r){ return r.target && r.target.indexOf(':' + port) !== -1; });
+  }
+  function storeFor(p){ return D.stores.find(function(s){ return s.path === p; }); }
+
+  /* Resolve which walked content roots belong to an app. An app's cwd is often a PARENT of
+   * the walked roots (dashboard's cwd is /root/dashboard_v3, but we walk its public/, server/,
+   * … separately), and the shared workers all sit at cwd=/root — too broad to be meaningful,
+   * so for those we fall back to the directory its script actually lives in. */
+  function storesForApp(a){
+    var exact = storeFor(a.cwd);
+    if (exact) return [exact];
+    if (a.cwd && a.cwd !== '/root'){
+      var kids = D.stores.filter(function(s){ return s.path.indexOf(a.cwd + '/') === 0; });
+      if (kids.length) return kids;
+    }
+    // derive from the script path: dashboard_v3/server/services/x.js -> /root/dashboard_v3/server
+    var abs = '/root/' + String(a.script || '').replace(/^\/root\//,'');
+    var best = null;
+    D.stores.forEach(function(s){
+      if (abs.indexOf(s.path + '/') === 0 && (!best || s.path.length > best.path.length)) best = s;
+    });
+    return best ? [best] : [];
+  }
+
+  function showApp(a){
+    var ps = portsFor(a.name);
+    var rs = [].concat.apply([], ps.map(function(p){ return routesFor(p.port); }));
+    openDrawer('<i class="dot up"></i> ' + esc(a.name),
+      esc(a.cwd) + ' · ' + esc(a.script), function(body){
+      body.appendChild(kv([
+        ['status', a.status], ['pid', a.pid], ['memory', a.mem + ' MB'], ['cpu', a.cpu + '%'],
+        ['restarts', a.restarts], ['uptime', a.uptimeH != null ? a.uptimeH + ' h' : '—'],
+        ['listening', ps.length ? ps.map(function(p){
+          return '<span class="port' + (p.public?' pub':'') + '">' + p.bind + ':' + p.port + '</span>'; }).join(' ')
+          : '<span class="port none">no socket</span>', true],
+        ['args', a.args],
+      ]));
+      if (rs.length){
+        body.appendChild(el('div','sec','Public routes served'));
+        var t = el('div','tree');
+        rs.forEach(function(r){
+          t.appendChild(el('div','tw file','<span class="nm">' + esc(r.path)
+            + '</span><span class="tag">→ ' + esc(r.target) + '</span>'));
+        });
+        body.appendChild(t);
+      }
+      var sts = storesForApp(a);
+      if (sts.length){
+        body.appendChild(el('div','sec', sts.length > 1
+          ? 'Contents — ' + sts.length + ' roots under ' + esc(a.cwd) + ' · click folders to expand'
+          : 'Contents — ' + esc(sts[0].path) + ' (' + esc(sts[0].sz) + ') · click folders to expand'));
+        sts.forEach(function(st){
+          if (!st.tree) return;
+          if (sts.length > 1){
+            var cap = el('div','tw dir');
+            cap.style.marginTop = '6px';
+            cap.innerHTML = '<span class="nm" style="color:var(--purple)">' + esc(st.path) + '</span>'
+              + '<span class="s">' + esc(st.sz) + '</span>';
+            body.appendChild(cap);
+          }
+          body.appendChild(treeWrap(st.tree));
+        });
+      } else {
+        body.appendChild(el('div','sec','Code dir'));
+        body.appendChild(el('div','blurb','No walked content root matches <code>' + esc(a.cwd)
+          + '</code>. Add it to <code>ROOTS</code> in <code>tools/vps-map-gen.mjs</code> to browse it here.'));
+      }
+    });
+  }
+
+  function showStore(s){
+    openDrawer('📁 ' + esc(s.path.split('/').pop() || s.path), esc(s.path) + ' · ' + esc(s.sz), function(body){
+      body.appendChild(el('div','blurb', esc(s.what)));
+      var users = D.pm2.filter(function(a){ return a.cwd === s.path; });
+      body.appendChild(kv([
+        ['size', s.sz], ['path', s.path],
+        ['used by', users.length ? users.map(function(u){ return u.name; }).join(', ') : '—'],
+      ]));
+      body.appendChild(el('div','sec','Contents' + (s.tree && s.tree.opaque ? '' : ' — click folders to expand')));
+      if (s.tree) body.appendChild(treeWrap(s.tree));
+      else body.appendChild(el('div','opaque','not walked'));
+    });
+  }
+
+  function showPortNode(p){
+    var app = D.pm2.find(function(a){ return a.name === p.app; });
+    if (app) return showApp(app);
+    openDrawer('<i class="dot up"></i> ' + esc(p.proc || 'port ' + p.port),
+      esc(p.bind) + ':' + p.port, function(body){
+      body.appendChild(kv([['bind', p.bind], ['port', p.port], ['pid', p.pid],
+        ['process', p.proc], ['pm2 app', p.app || 'not pm2-managed'],
+        ['reachable', p.public ? 'PUBLIC — bypasses nginx' : 'localhost only']]));
+      var rs = routesFor(p.port);
+      if (rs.length){
+        body.appendChild(el('div','sec','Routes pointing here'));
+        var t = el('div','tree');
+        rs.forEach(function(r){ t.appendChild(el('div','tw file','<span class="nm">' + esc(r.path)
+          + '</span><span class="tag">→ ' + esc(r.target) + '</span>')); });
+        body.appendChild(t);
+      }
+    });
+  }
+
+  function showDead(g){
+    openDrawer('<i class="dot down"></i> ' + esc(g.name) + ' <span class="port none">:' + g.port + '</span>',
+      'not running', function(body){
+      body.appendChild(el('div','blurb','This app is <b>not running</b>, but nginx still routes to it — '
+        + '<code>' + esc(g.route) + '</code> returns <b>' + (D.probes[g.route] || 502) + '</b> to real visitors. '
+        + 'Either bring the app back or delete the location block.'));
+      body.appendChild(kv([['expected port', g.port], ['route', g.route],
+        ['live probe', String(D.probes[g.route] || 502)], ['was', g.role]]));
+    });
+  }
+
+  function showDocker(c){
+    openDrawer('🐳 ' + esc(c.name), esc(c.image), function(body){
+      body.appendChild(kv([['image', c.image], ['ports', c.ports], ['status', c.status]]));
+      if (/0\.0\.0\.0/.test(c.ports)) body.appendChild(el('div','blurb',
+        '⚠ Published on <code>0.0.0.0</code> — reachable from the internet without passing through '
+        + 'nginx, so no TLS termination and none of the proxy\'s rate limits apply.'));
+    });
+  }
+
+  function showNginx(){
+    openDrawer('⚡ nginx', '/etc/nginx/sites-enabled/xibudojo.com', function(body){
+      body.appendChild(el('div','blurb','One server config carries all four hostnames — the filename is '
+        + 'legacy (never renamed after the move to dreamballz.com). ' + D.routes.length
+        + ' location blocks. TLS via certbot.'));
+      body.appendChild(el('div','sec','All ' + D.routes.length + ' location blocks'));
+      var t = el('div','tree');
+      D.routes.forEach(function(r){
+        var code = D.probes[r.path.replace(/^=\s*/,'')];
+        t.appendChild(el('div','tw file','<span class="nm">' + esc(r.path) + '</span>'
+          + '<span class="tag">' + esc(r.target) + '</span>'
+          + (code ? '<span class="s">' + code + '</span>' : '')));
+      });
+      body.appendChild(t);
+    });
+  }
+
+  /* ── render ── */
+  function render(){
+    var h = D.host;
+    document.getElementById('hosthdr').textContent =
+      h.name + ' · ' + h.os + ' · ' + h.ip + ' · disk ' + h.disk.used + '/' + h.disk.total + ' (' + h.disk.pct + ')';
+    document.getElementById('stamp').textContent = 'measured ' + h.measuredAt.slice(0,16).replace('T',' ') + 'Z';
+
+    var live = D.pm2.filter(function(a){ return a.status === 'online'; });
+    var listening = D.pm2.filter(function(a){ return portsFor(a.name).length; });
+    var bg = D.pm2.filter(function(a){ return !portsFor(a.name).length; });
+
+    // routes whose backend port has no live listener → dead
+    var livePorts = {}; D.ports.forEach(function(p){ livePorts[p.port] = true; });
+    var dead = [];
+    D.routes.forEach(function(r){
+      var m = (r.target || '').match(/127\.0\.0\.1:(\d+)/);
+      if (m && !livePorts[+m[1]]) {
+        var known = {3010:['theater','Standalone WS presence + WebRTC voice signaling.'],
+                     2567:['colyseus','Colyseus multiplayer room server.']};
+        var k = known[+m[1]] || ['unknown', 'No pm2 app owns this port.'];
+        if (!dead.some(function(d){ return d.port === +m[1]; }))
+          dead.push({ name:k[0], port:+m[1], route:r.path, role:k[1] });
+      }
+    });
+
+    var wrap = document.getElementById('wrap');
+    wrap.innerHTML = '';
+
+    // heading + legend
+    wrap.appendChild(el('h2', null, 'Request path — domains to disk'
+      + '<span class="hint">click any box to open its contents</span>'));
+    wrap.appendChild(el('div','legend',
+      '<span><i class="swatch" style="border-color:rgba(88,166,255,.6);background:rgba(88,166,255,.14)"></i>network</span>'
+      + '<span><i class="swatch" style="border-color:rgba(0,242,254,.6);background:rgba(0,242,254,.14)"></i>proxy</span>'
+      + '<span><i class="swatch" style="border-color:rgba(63,185,80,.5)"></i>app instance</span>'
+      + '<span><i class="swatch" style="border-color:rgba(168,85,247,.5);background:rgba(168,85,247,.1)"></i>content root</span>'
+      + '<span><i class="swatch" style="border-color:rgba(245,121,42,.5);background:rgba(245,121,42,.1)"></i>container</span>'
+      + '<span><i class="dot up"></i>listening</span><span><i class="dot down"></i>no backend</span>'));
+
+    var dia = el('div');
+    wrap.appendChild(dia);
+    function tier(label, items, cls, wide){
+      var t = el('div','tier');
+      t.appendChild(el('div','tier-label',label));
+      var r = el('div','row');
+      items.forEach(function(it){
+        var box = el('div','node ' + cls + (it.dead ? ' dead' : '') + (wide ? ' wide' : ''));
+        box.tabIndex = 0;
+        box.appendChild(el('div','t',it.title));
+        if (it.sub) box.appendChild(el('div','d',esc(it.sub)));
+        function act(){
+          document.querySelectorAll('.node.sel').forEach(function(n){ n.classList.remove('sel'); });
+          box.classList.add('sel'); it.on();
+        }
+        box.onclick = act;
+        box.onkeydown = function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); act(); } };
+        r.appendChild(box);
+      });
+      t.appendChild(r); dia.appendChild(r ? t : t);
+    }
+    function wire(){ dia.appendChild(el('div','edge-down')); }
+
+    tier('tier 0 · network', [
+      { title:'🌐 dreamballz.com', sub:'current front · www → 301',
+        on:function(){ openDrawer('🌐 dreamballz.com','the current front door',function(b){
+          b.appendChild(el('div','blurb','All four hostnames land on one nginx server block. '
+            + '<code>/</code> and <code>/index.html</code> 302 to <code>/gateway/</code> — the portal SPA '
+            + 'is deliberately hidden from the public (owner\'s call, 2026-07-16), and <code>no-login.js</code> '
+            + 'is injected to strip the login view.'));
+          b.appendChild(kv([['ip', D.host.ip], ['tls','certbot / letsencrypt'],
+            ['location blocks', D.routes.length], ['front page','/gateway/']]));
+        }); } },
+      { title:'🌐 xibudojo.com', sub:'retiring · 301 → dreamballz (except /api/)',
+        on:function(){ openDrawer('🌐 xibudojo.com','retiring',function(b){
+          b.appendChild(el('div','blurb','301s to dreamballz.com for browser traffic, but <code>/api/</code> '
+            + 'is deliberately exempt: WebSocket and relay clients (the BLEEVR Blender addon, bots, the mcp-ws '
+            + 'relay) connect without loading a page first, and a WS handshake does not follow a 301 — '
+            + 'redirecting them would silently kill the connection.'));
+        }); } },
+      { title:'📡 coturn', sub:D.host.ip + ':3478 · TURN/STUN',
+        on:function(){ openDrawer('📡 coturn', D.host.ip + ':3478', function(b){
+          b.appendChild(el('div','blurb','TURN/STUN relay for WebRTC — used by voice and by BLEEVR P2P '
+            + 'signaling. Bound to the public IP by necessity (clients must reach it directly).'));
+        }); } }
+    ],'n-net');
+    wire();
+
+    tier('tier 1 · proxy', [
+      { title:'⚡ nginx <span class="port pub">:80</span> <span class="port pub">:443</span>',
+        sub:'one config, 4 hostnames · ' + D.routes.length + ' location blocks · TLS via certbot',
+        on:showNginx }
+    ],'n-proxy',true);
+    wire();
+
+    tier('tier 2 · app instances (listening)',
+      listening.map(function(a){
+        var ps = portsFor(a.name);
+        return { title:'<i class="dot up"></i>' + esc(a.name) + ' ' + ps.map(function(p){
+            return '<span class="port' + (p.public?' pub':'') + '">:' + p.port + '</span>'; }).join(''),
+          sub:a.cwd, on:function(){ showApp(a); } };
+      }).concat(dead.map(function(g){
+        return { title:'<i class="dot down"></i>' + esc(g.name) + ' <span class="port none">:' + g.port + '</span>',
+          sub:'route ' + g.route + ' → ' + (D.probes[g.route]||502), dead:true, on:function(){ showDead(g); } };
+      })),'n-app');
+
+    tier('tier 2b · background workers (no socket)',
+      bg.map(function(a){
+        return { title:'<i class="dot up"></i>' + esc(a.name) + ' <span class="port none">no port</span>',
+          sub:a.script, on:function(){ showApp(a); } };
+      }),'n-app');
+    wire();
+
+    tier('tier 3 · content roots  ·  ' + D.stores.length + ' walked',
+      D.stores.map(function(s){
+        return { title:'📁 ' + esc(s.path.replace(/^\/root\/dashboard_v3/,'…/dashboard_v3'))
+            + ' <span class="sz">' + esc(s.sz) + '</span>',
+          on:function(){ showStore(s); } };
+      }),'n-store');
+    wire();
+
+    tier('sidecar · containers',
+      D.docker.map(function(c){
+        return { title:'🐳 ' + esc(c.name), sub:c.ports, on:function(){ showDocker(c); } };
+      }),'n-docker');
+
+    /* ── tables ── */
+    wrap.appendChild(el('h2',null,'App instances — pm2 (' + live.length + ' online)'
+      + '<span class="hint">click a row for detail + code-dir contents</span>'));
+    var at = el('table');
+    at.innerHTML = '<thead><tr><th>App</th><th class="m">Ports</th><th class="m">Code dir</th>'
+      + '<th class="m">Mem</th><th class="m">CPU</th><th class="m">↻</th><th class="m">Up</th></tr></thead>';
+    var ab = el('tbody');
+    D.pm2.forEach(function(a){
+      var ps = portsFor(a.name);
+      var tr = el('tr','click');
+      tr.innerHTML = '<td><i class="dot up"></i> <b>' + esc(a.name) + '</b></td>'
+        + '<td class="m">' + (ps.length ? ps.map(function(p){
+            return '<span class="port' + (p.public?' pub':'') + '">:' + p.port + '</span>'; }).join(' ')
+            : '<span class="port none">—</span>') + '</td>'
+        + '<td class="m">' + esc(a.cwd) + '</td><td class="m">' + a.mem + 'M</td>'
+        + '<td class="m">' + a.cpu + '%</td><td class="m">' + a.restarts + '</td>'
+        + '<td class="m">' + (a.uptimeH != null ? a.uptimeH + 'h' : '—') + '</td>';
+      tr.onclick = function(){ showApp(a); };
+      ab.appendChild(tr);
+    });
+    dead.forEach(function(g){
+      var tr = el('tr','click'); tr.style.opacity = '.72';
+      tr.innerHTML = '<td><i class="dot down"></i> <b>' + esc(g.name) + '</b></td>'
+        + '<td class="m"><span class="port none">:' + g.port + '</span></td>'
+        + '<td class="m" colspan="5" style="color:var(--red)">not running — route ' + esc(g.route)
+        + ' returns ' + (D.probes[g.route]||502) + '</td>';
+      tr.onclick = function(){ showDead(g); };
+      ab.appendChild(tr);
+    });
+    at.appendChild(ab);
+    wrap.appendChild(el('div','tbl-scroll')).appendChild(at);
+
+    wrap.appendChild(el('h2',null,'Public routes — ' + Object.keys(D.probes).length + ' probed live'));
+    var rt = el('table');
+    rt.innerHTML = '<thead><tr><th class="m">Path</th><th class="m">Backend</th><th class="m">Live</th></tr></thead>';
+    var rb = el('tbody');
+    D.routes.forEach(function(r){
+      var key = r.path.replace(/^=\s*/,'').trim();
+      var code = D.probes[key];
+      var cls = code===200?'b-200':(code&&code>=500?'b-err':(code===403?'b-403':'b-redir'));
+      var tr = el('tr');
+      tr.innerHTML = '<td class="m">' + esc(r.path) + '</td><td class="m">' + esc(r.target) + '</td>'
+        + '<td class="m">' + (code ? '<span class="badge ' + cls + '">' + code + '</span>' : '<span class="port none">—</span>') + '</td>';
+      rb.appendChild(tr);
+    });
+    rt.appendChild(rb);
+    wrap.appendChild(el('div','tbl-scroll')).appendChild(rt);
+
+    wrap.appendChild(el('h2',null,'Listening sockets — ' + D.ports.length));
+    var pt = el('table');
+    pt.innerHTML = '<thead><tr><th class="m">Bind</th><th class="m">Port</th><th>Process</th>'
+      + '<th>pm2 app</th><th class="m">Reach</th></tr></thead>';
+    var pb = el('tbody');
+    D.ports.forEach(function(p){
+      var tr = el('tr','click');
+      tr.innerHTML = '<td class="m">' + esc(p.bind) + '</td>'
+        + '<td class="m"><span class="port' + (p.public?' pub':'') + '">' + p.port + '</span></td>'
+        + '<td class="m">' + esc(p.proc) + '</td><td>' + esc(p.app || '—') + '</td>'
+        + '<td class="m">' + (p.public
+            ? '<span class="badge b-403">public</span>' : '<span class="badge b-200">local</span>') + '</td>';
+      tr.onclick = function(){ showPortNode(p); };
+      pb.appendChild(tr);
+    });
+    pt.appendChild(pb);
+    wrap.appendChild(el('div','tbl-scroll')).appendChild(pt);
+
+    /* ── findings, computed from the measured data ── */
+    var finds = [];
+    if (dead.length) finds.push({k:'bad', h:dead.length + ' nginx route' + (dead.length>1?'s':'') + ' point at apps that are gone',
+      b: dead.map(function(g){ return '<code>' + esc(g.route) + '</code> → :' + g.port
+        + ' (<b>' + (D.probes[g.route]||502) + '</b>)'; }).join(', ')
+        + '. The pm2 apps no longer exist but the location blocks survived — live 5xx on a public domain.'});
+    var pub = D.ports.filter(function(p){ return p.public && p.port !== 80 && p.port !== 443 && p.port !== 22 && p.port !== 3478; });
+    if (pub.length) finds.push({k:'warn', h:pub.length + ' socket' + (pub.length>1?'s':'') + ' bypass nginx on 0.0.0.0',
+      b: pub.map(function(p){ return '<code>' + p.bind + ':' + p.port + '</code> (' + esc(p.proc) + ')'; }).join(', ')
+        + ' — reachable from the internet with no TLS and none of the proxy\'s rate limits. Everything else is bound to localhost.'});
+    finds.push({k:'info', h:'Contents are a baked snapshot, not live',
+      b:'Measured ' + h.measuredAt.slice(0,16).replace('T',' ') + 'Z by <code>tools/vps-map-gen.mjs</code>. '
+        + 'There is deliberately <b>no live filesystem API</b> behind this page — re-run the generator after a deploy to refresh.'});
+    finds.push({k:'warn', h:'This page publishes internal topology',
+      b:'Ports, code paths and container names are recon material. Secrets are excluded at generation time '
+        + '(<code>.env</code>, keys, credentials, token files are never read), and <code>data/</code> + <code>web/</code> '
+        + 'ship as counts only — but if you want this owner-only it belongs behind the <code>/devterm/</code> basic-auth lane.'});
+
+    wrap.appendChild(el('h2',null,'Findings — computed from the measurement'));
+    var fw = el('div','find');
+    finds.forEach(function(f){
+      var c = el('div','card ' + f.k);
+      c.appendChild(el('h3',null,(f.k==='bad'?'🔴 ':f.k==='warn'?'🟠 ':'🔵 ') + f.h));
+      c.appendChild(el('p',null,f.b));
+      fw.appendChild(c);
+    });
+    wrap.appendChild(fw);
+
+    document.getElementById('foot').innerHTML =
+      'Generated by <code>tools/vps-map-gen.mjs</code> from <code>pm2 jlist</code>, <code>ss -ltnp</code>, '
+      + '<code>docker ps</code>, <code>du -sb</code>, the live nginx config, and an HTTPS probe of every route. '
+      + 'Trees are depth-limited (2) and capped (40 entries/dir); <code>.env</code>, keys, credentials and token '
+      + 'files are excluded at generation time so they never enter the artifact. Re-measure: '
+      + '<code>node tools/vps-map-gen.mjs</code>.';
+  }
+})();
+</script>
+</body>
+</html>

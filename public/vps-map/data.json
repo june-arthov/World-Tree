@@ -1,0 +1,7022 @@
+{
+ "host": {
+  "name": "srv1711558",
+  "os": "Debian GNU/Linux 13 (trixie)",
+  "ip": "72.62.121.139",
+  "kernel": "6.12.96+deb13-amd64",
+  "uptime": "up 1 week, 1 day, 6 hours, 58 minutes",
+  "disk": {
+   "total": "98.2G",
+   "used": "63.5G",
+   "pct": "68%"
+  },
+  "measuredAt": "2026-08-06T12:36:33.077Z"
+ },
+ "pm2": [
+  {
+   "name": "dashboard",
+   "pid": 1510022,
+   "mem": 203,
+   "cpu": 2,
+   "restarts": 12,
+   "uptimeH": 7.2,
+   "status": "online",
+   "cwd": "/root/dashboard_v3",
+   "script": "dashboard_v3/server/index.js",
+   "args": ""
+  },
+  {
+   "name": "scene-watcher",
+   "pid": 1262,
+   "mem": 33,
+   "cpu": 0,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root",
+   "script": "dashboard_v3/server/services/scene-watcher.js",
+   "args": ""
+  },
+  {
+   "name": "thumbnail-gen",
+   "pid": 1289,
+   "mem": 31,
+   "cpu": 0,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root/dashboard_v3",
+   "script": "dashboard_v3/server/services/thumbnail-gen.js",
+   "args": ""
+  },
+  {
+   "name": "percy-bridge",
+   "pid": 1302,
+   "mem": 40,
+   "cpu": 0.3,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root",
+   "script": "dashboard_v3/server/services/percy-bridge.js",
+   "args": ""
+  },
+  {
+   "name": "blenderz",
+   "pid": 1332,
+   "mem": 58,
+   "cpu": 0.3,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root/blenderz",
+   "script": "blenderz/server.js",
+   "args": ""
+  },
+  {
+   "name": "mesh-dashboard",
+   "pid": 1353,
+   "mem": 0,
+   "cpu": 0,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root",
+   "script": "/usr/local/bin/mjolnir-hello",
+   "args": "--bind 127.0.0.1:3099"
+  },
+  {
+   "name": "webrtc-signal",
+   "pid": 853316,
+   "mem": 47,
+   "cpu": 0.7,
+   "restarts": 2,
+   "uptimeH": 169.4,
+   "status": "online",
+   "cwd": "/root/dashboard_v3",
+   "script": "dashboard_v3/server/services/webrtc-signaling.js",
+   "args": ""
+  },
+  {
+   "name": "jelly-server",
+   "pid": 1446,
+   "mem": 23,
+   "cpu": 0,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root/Dreamball",
+   "script": "/usr/bin/bash",
+   "args": "-c bun run jelly-server/src/index.ts"
+  },
+  {
+   "name": "consistency-monitor",
+   "pid": 1489,
+   "mem": 44,
+   "cpu": 0.7,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root",
+   "script": "dashboard_v3/server/services/consistency-monitor.js",
+   "args": ""
+  },
+  {
+   "name": "metacoding-viz",
+   "pid": 1490,
+   "mem": 24,
+   "cpu": 1,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root/metacoding-viz/viz",
+   "script": "metacoding-viz/viz/server.ts",
+   "args": ""
+  },
+  {
+   "name": "web",
+   "pid": 1567,
+   "mem": 21,
+   "cpu": 0,
+   "restarts": 0,
+   "uptimeH": 199,
+   "status": "online",
+   "cwd": "/root/dashboard_v3/web",
+   "script": ".bun/bin/bun",
+   "args": "build/index.js"
+  }
+ ],
+ "ports": [
+  {
+   "bind": "0.0.0.0",
+   "port": 22,
+   "pid": 790,
+   "proc": "sshd",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "[::]",
+   "port": 22,
+   "pid": 790,
+   "proc": "sshd",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 25,
+   "pid": 1073,
+   "proc": "exim4",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "[::1]",
+   "port": 25,
+   "pid": 1073,
+   "proc": "exim4",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "127.0.0.54",
+   "port": 53,
+   "pid": 336,
+   "proc": "systemd-resolve",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "127.0.0.53%lo",
+   "port": 53,
+   "pid": 336,
+   "proc": "systemd-resolve",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 80,
+   "pid": 1864673,
+   "proc": "nginx",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 443,
+   "pid": 1864673,
+   "proc": "nginx",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 2223,
+   "pid": 2058,
+   "proc": "AMP_Linux_x86_6",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 2224,
+   "pid": 3730,
+   "proc": "AMP_Linux_x86_6",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3000,
+   "pid": 1510022,
+   "proc": "node /root/dash",
+   "app": "dashboard",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3001,
+   "pid": 1822,
+   "proc": "docker-proxy",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3099,
+   "pid": 1353,
+   "proc": "mjolnir-hello",
+   "app": "mesh-dashboard",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3181,
+   "pid": 1332,
+   "proc": "node /root/blen",
+   "app": "blenderz",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3190,
+   "pid": 853316,
+   "proc": "node /root/dash",
+   "app": "webrtc-signal",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3192,
+   "pid": 1489,
+   "proc": "node /root/dash",
+   "app": "consistency-monitor",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 3199,
+   "pid": 1490,
+   "proc": "bun",
+   "app": "metacoding-viz",
+   "public": false
+  },
+  {
+   "bind": "72.62.121.139",
+   "port": 3478,
+   "pid": 684,
+   "proc": "turnserver",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "72.62.121.139",
+   "port": 3478,
+   "pid": 684,
+   "proc": "turnserver",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 5180,
+   "pid": 1567,
+   "proc": "bun",
+   "app": "web",
+   "public": false
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 5355,
+   "pid": 336,
+   "proc": "systemd-resolve",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "[::]",
+   "port": 5355,
+   "pid": 336,
+   "proc": "systemd-resolve",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 5432,
+   "pid": 1808,
+   "proc": "docker-proxy",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 7681,
+   "pid": 3970121,
+   "proc": "ttyd",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 7682,
+   "pid": 1748667,
+   "proc": "ttyd",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 7683,
+   "pid": 541314,
+   "proc": "ttyd",
+   "app": null,
+   "public": false
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 8080,
+   "pid": 2058,
+   "proc": "AMP_Linux_x86_6",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "0.0.0.0",
+   "port": 8081,
+   "pid": 3730,
+   "proc": "AMP_Linux_x86_6",
+   "app": null,
+   "public": true
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 9808,
+   "pid": 1446,
+   "proc": "bun",
+   "app": "jelly-server",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 9878,
+   "pid": 1302,
+   "proc": "node /root/dash",
+   "app": "percy-bridge",
+   "public": false
+  },
+  {
+   "bind": "127.0.0.1",
+   "port": 38475,
+   "pid": 829,
+   "proc": "containerd",
+   "app": null,
+   "public": false
+  }
+ ],
+ "docker": [
+  {
+   "name": "AMP_World-Tree01",
+   "image": "cubecoders/ampbase:debian",
+   "ports": "(none published)",
+   "status": "Up 8 days"
+  },
+  {
+   "name": "wt-postgres",
+   "image": "postgres:17",
+   "ports": "127.0.0.1:5432->5432/tcp",
+   "status": "Up 8 days"
+  },
+  {
+   "name": "blender",
+   "image": "lscr.io/linuxserver/blender:latest",
+   "ports": "3001/tcp, 127.0.0.1:3001->3000/tcp",
+   "status": "Up 8 days"
+  }
+ ],
+ "routes": [
+  {
+   "path": "= /index.html",
+   "target": "302 → /gateway/"
+  },
+  {
+   "path": "/command/",
+   "target": "302 → /gateway/"
+  },
+  {
+   "path": "/theater/",
+   "target": "302 → /gateway/"
+  },
+  {
+   "path": "= /codegraph",
+   "target": "301 → /codegraph/"
+  },
+  {
+   "path": "/codegraph/",
+   "target": "http://127.0.0.1:3199/"
+  },
+  {
+   "path": "/theater/ws",
+   "target": "http://127.0.0.1:3010"
+  },
+  {
+   "path": "/models/",
+   "target": "rewrite → /dingdong/models/$1"
+  },
+  {
+   "path": "/hdri/",
+   "target": "rewrite → /dingdong/hdri/$1"
+  },
+  {
+   "path": "/roms/",
+   "target": "rewrite → /dingdong/roms/$1"
+  },
+  {
+   "path": "/video/",
+   "target": "alias /root/dashboard_v3/public/dingdong/video/"
+  },
+  {
+   "path": "/dingdong/",
+   "target": "http://127.0.0.1:3000"
+  },
+  {
+   "path": "= /dingdong",
+   "target": "301 → /dingdong/"
+  },
+  {
+   "path": "/devterm/",
+   "target": "http://127.0.0.1:7681"
+  },
+  {
+   "path": "= /devterm",
+   "target": "301 → /devterm/"
+  },
+  {
+   "path": "/devterm2/",
+   "target": "http://127.0.0.1:7682"
+  },
+  {
+   "path": "= /devterm2",
+   "target": "301 → /devterm2/"
+  },
+  {
+   "path": "/devterm3/",
+   "target": "http://127.0.0.1:7683"
+  },
+  {
+   "path": "= /devterm3",
+   "target": "301 → /devterm3/"
+  },
+  {
+   "path": "= /egg",
+   "target": "301 → /noda/egg/"
+  },
+  {
+   "path": "= /egg/",
+   "target": "301 → /noda/egg/"
+  },
+  {
+   "path": "= /start",
+   "target": "301 → /start/"
+  },
+  {
+   "path": "/app/",
+   "target": "http://127.0.0.1:5180"
+  },
+  {
+   "path": "= /app",
+   "target": "301 → /app/"
+  },
+  {
+   "path": "/worlds/",
+   "target": "http://127.0.0.1:3000"
+  },
+  {
+   "path": "/schemas/",
+   "target": "alias /var/www/schemas/"
+  },
+  {
+   "path": "/scenes/",
+   "target": "alias /var/www/scenes/"
+  },
+  {
+   "path": "/colyseus/",
+   "target": "http://127.0.0.1:2567/"
+  },
+  {
+   "path": "/blenderz/",
+   "target": "http://127.0.0.1:3181"
+  },
+  {
+   "path": "= /blenderz",
+   "target": "301 → /blenderz/"
+  },
+  {
+   "path": "/webrtc/ws",
+   "target": "http://127.0.0.1:3190/"
+  },
+  {
+   "path": "/epinoiaball/",
+   "target": "alias /var/www/aepinoia/"
+  },
+  {
+   "path": "/forge/",
+   "target": "http://127.0.0.1:3000"
+  },
+  {
+   "path": "= /forge",
+   "target": "301 → /forge/"
+  },
+  {
+   "path": "/blenderz/gallery/",
+   "target": "alias /var/www/blenderz-gallery/"
+  },
+  {
+   "path": "= /blenderz/gallery",
+   "target": "301 → /blenderz/gallery/"
+  },
+  {
+   "path": "/api/wishlist",
+   "target": "http://127.0.0.1:3000"
+  },
+  {
+   "path": "/api/percy",
+   "target": "http://127.0.0.1:3000"
+  },
+  {
+   "path": "/api/scenes",
+   "target": "http://127.0.0.1:3181"
+  },
+  {
+   "path": "/api/bleevr/mcp-ws",
+   "target": "http://127.0.0.1:3181"
+  },
+  {
+   "path": "= /api/merlin/ask",
+   "target": "http://127.0.0.1:3000"
+  },
+  {
+   "path": "/supersplat/",
+   "target": "alias /var/www/supersplat/"
+  },
+  {
+   "path": "= /",
+   "target": "302 → /gateway/"
+  },
+  {
+   "path": "= /login",
+   "target": "302 → /"
+  },
+  {
+   "path": "= /agent",
+   "target": "302 → /"
+  },
+  {
+   "path": "/agent/",
+   "target": "302 → /"
+  },
+  {
+   "path": "/",
+   "target": "http://127.0.0.1:3000"
+  }
+ ],
+ "probes": {
+  "/command/": 302,
+  "/theater/": 302,
+  "/codegraph/": 200,
+  "/theater/ws": 502,
+  "/models/": 200,
+  "/hdri/": 200,
+  "/roms/": 200,
+  "/video/": 403,
+  "/dingdong/": 200,
+  "/devterm/": 200,
+  "/devterm2/": 200,
+  "/devterm3/": 200,
+  "/app/": 200,
+  "/worlds/": 200,
+  "/schemas/": 403,
+  "/scenes/": 403,
+  "/colyseus/": 502,
+  "/blenderz/": 200,
+  "/webrtc/ws": 404,
+  "/epinoiaball/": 200,
+  "/forge/": 200,
+  "/blenderz/gallery/": 200,
+  "/api/wishlist": 200,
+  "/api/percy": 404,
+  "/api/scenes": 200,
+  "/api/bleevr/mcp-ws": 404,
+  "/supersplat/": 200,
+  "/agent/": 302
+ },
+ "stores": [
+  {
+   "path": "/root/dashboard_v3/game-workspace",
+   "bytes": 1188508273,
+   "sz": "1.1G",
+   "what": "Mutable heart: room data, uploads, council/agent state, percy patrols.",
+   "tree": {
+    "n": "game-workspace",
+    "kind": "dir",
+    "sz": "1.1G",
+    "kids": [
+     {
+      "n": "agents",
+      "kind": "dir",
+      "sz": "3K",
+      "kids": [
+       {
+        "n": "merlin.json",
+        "kind": "file",
+        "size": 1006,
+        "sz": "1006B"
+       },
+       {
+        "n": "star.json",
+        "kind": "file",
+        "size": 988,
+        "sz": "988B"
+       },
+       {
+        "n": "xela.json",
+        "kind": "file",
+        "size": 1495,
+        "sz": "1K"
+       }
+      ]
+     },
+     {
+      "n": "assets",
+      "kind": "dir",
+      "sz": "198M",
+      "kids": [
+       {
+        "n": "alexela_v3____1_7_-mqiboe384aws.glb",
+        "kind": "file",
+        "size": 38356556,
+        "sz": "37M"
+       },
+       {
+        "n": "alexela_v3____1_7_.glb",
+        "kind": "file",
+        "size": 37043292,
+        "sz": "35M"
+       },
+       {
+        "n": "dreamball.blend",
+        "kind": "file",
+        "size": 5148090,
+        "sz": "5M"
+       },
+       {
+        "n": "dreamseed.gltf",
+        "kind": "file",
+        "size": 47072,
+        "sz": "46K"
+       },
+       {
+        "n": "dreamseed_templates_01.fbx",
+        "kind": "file",
+        "size": 2502956,
+        "sz": "2M"
+       },
+       {
+        "n": "free_game_character_-_ancient.glb",
+        "kind": "file",
+        "size": 25125692,
+        "sz": "24M"
+       },
+       {
+        "n": "gate-mqiitue2e2oe.glb",
+        "kind": "file",
+        "size": 9757080,
+        "sz": "9M"
+       },
+       {
+        "n": "hdr_blue_nebulae-1.hdr",
+        "kind": "file",
+        "size": 6709467,
+        "sz": "6M"
+       },
+       {
+        "n": "hdr_blue_nebulae-1.hdr.orig-8k-backup",
+        "kind": "file",
+        "size": 62208386,
+        "sz": "59M"
+       },
+       {
+        "n": "hypersigil_logo_3d_with_arows-mqjhtvkolfg7.glb",
+        "kind": "file",
+        "size": 1117756,
+        "sz": "1M"
+       },
+       {
+        "n": "hypersigil_logo_4_blues_arows-mqiiozghlcb4.glb",
+        "kind": "file",
+        "size": 638356,
+        "sz": "623K"
+       },
+       {
+        "n": "meshnetwork_pcb.stl",
+        "kind": "file",
+        "size": 9987584,
+        "sz": "10M"
+       },
+       {
+        "n": "mosy-birts-sm-2--mqjhxe1a9454.glb",
+        "kind": "file",
+        "size": 1242032,
+        "sz": "1M"
+       },
+       {
+        "n": "posts-mqiispn3jase.glb",
+        "kind": "file",
+        "size": 5250420,
+        "sz": "5M"
+       },
+       {
+        "n": "sovrians_box.stl",
+        "kind": "file",
+        "size": 2809684,
+        "sz": "3M"
+       }
+      ]
+     },
+     {
+      "n": "avatars",
+      "kind": "dir",
+      "sz": "58M",
+      "kids": [
+       {
+        "n": "chair__.fbx",
+        "kind": "file",
+        "size": 4131788,
+        "sz": "4M"
+       },
+       {
+        "n": "free_game_character_-_ancient.glb",
+        "kind": "file",
+        "size": 25125692,
+        "sz": "24M"
+       },
+       {
+        "n": "percy_1.fbx",
+        "kind": "file",
+        "size": 21881792,
+        "sz": "21M"
+       },
+       {
+        "n": "percy_1.fbxkey",
+        "kind": "file",
+        "size": 8118343,
+        "sz": "8M"
+       },
+       {
+        "n": "percy_1.json",
+        "kind": "file",
+        "size": 178979,
+        "sz": "175K"
+       },
+       {
+        "n": "star-tamagotchi.glb",
+        "kind": "file",
+        "size": 1047560,
+        "sz": "1023K"
+       }
+      ]
+     },
+     {
+      "n": "backups",
+      "kind": "dir",
+      "sz": "31M",
+      "kids": [
+       {
+        "n": "backup-2026-06-03T17-35-13-677Z.json",
+        "kind": "file",
+        "size": 685,
+        "sz": "685B"
+       },
+       {
+        "n": "wt-backup-20260731-030001.tar.gz",
+        "kind": "file",
+        "size": 4700987,
+        "sz": "4M"
+       },
+       {
+        "n": "wt-backup-20260801-030001.tar.gz",
+        "kind": "file",
+        "size": 4710692,
+        "sz": "4M"
+       },
+       {
+        "n": "wt-backup-20260802-030001.tar.gz",
+        "kind": "file",
+        "size": 4712173,
+        "sz": "4M"
+       },
+       {
+        "n": "wt-backup-20260803-030001.tar.gz",
+        "kind": "file",
+        "size": 4714365,
+        "sz": "4M"
+       },
+       {
+        "n": "wt-backup-20260804-030001.tar.gz",
+        "kind": "file",
+        "size": 4716425,
+        "sz": "4M"
+       },
+       {
+        "n": "wt-backup-20260805-030002.tar.gz",
+        "kind": "file",
+        "size": 4720832,
+        "sz": "5M"
+       },
+       {
+        "n": "wt-backup-20260806-030001.tar.gz",
+        "kind": "file",
+        "size": 4567853,
+        "sz": "4M"
+       }
+      ]
+     },
+     {
+      "n": "boop",
+      "kind": "dir",
+      "sz": "115K",
+      "kids": [
+       {
+        "n": ".gitignore",
+        "kind": "file",
+        "size": 148,
+        "sz": "148B"
+       },
+       {
+        "n": "README.md",
+        "kind": "file",
+        "size": 695,
+        "sz": "695B"
+       },
+       {
+        "n": "boop-cycle.txt",
+        "kind": "file",
+        "size": 2,
+        "sz": "2B"
+       },
+       {
+        "n": "boop-log.md",
+        "kind": "file",
+        "size": 11230,
+        "sz": "11K"
+       },
+       {
+        "n": "boop-prev.json",
+        "kind": "file",
+        "size": 53309,
+        "sz": "52K"
+       },
+       {
+        "n": "boop-until.txt",
+        "kind": "file",
+        "size": 13,
+        "sz": "13B"
+       },
+       {
+        "n": "boop.js",
+        "kind": "file",
+        "size": 11240,
+        "sz": "11K"
+       },
+       {
+        "n": "cron.log",
+        "kind": "file",
+        "size": 840,
+        "sz": "840B"
+       },
+       {
+        "n": "quest-board.json",
+        "kind": "file",
+        "size": 1559,
+        "sz": "2K"
+       },
+       {
+        "n": "quest-board.md",
+        "kind": "file",
+        "size": 38727,
+        "sz": "38K"
+       },
+       {
+        "n": "wish-deploy-idx.txt",
+        "kind": "file",
+        "size": 1,
+        "sz": "1B"
+       }
+      ]
+     },
+     {
+      "n": "bridge",
+      "kind": "dir",
+      "sz": "156K",
+      "kids": [
+       {
+        "n": "__pycache__",
+        "kind": "dir",
+        "sz": "23K",
+        "truncated": 3
+       },
+       {
+        "n": "to-merlin",
+        "kind": "dir",
+        "sz": "35K",
+        "truncated": 6
+       },
+       {
+        "n": "BLEEVR-DESKTOP-FLOW.md",
+        "kind": "file",
+        "size": 3106,
+        "sz": "3K"
+       },
+       {
+        "n": "BUILD-BOARD.md",
+        "kind": "file",
+        "size": 2936,
+        "sz": "3K"
+       },
+       {
+        "n": "DESKTOP-AI-BRIDGE.md",
+        "kind": "file",
+        "size": 3798,
+        "sz": "4K"
+       },
+       {
+        "n": "DINGDONG-BALLROOM-WHITEOUT.md",
+        "kind": "file",
+        "size": 1611,
+        "sz": "2K"
+       },
+       {
+        "n": "MERLIN-COMMS-UPGRADE.md",
+        "kind": "file",
+        "size": 5454,
+        "sz": "5K"
+       },
+       {
+        "n": "PROTOCOL.md",
+        "kind": "file",
+        "size": 2147,
+        "sz": "2K"
+       },
+       {
+        "n": "WHATS-NEXT.md",
+        "kind": "file",
+        "size": 2168,
+        "sz": "2K"
+       },
+       {
+        "n": "blender-send.py",
+        "kind": "file",
+        "size": 5633,
+        "sz": "6K"
+       },
+       {
+        "n": "forge-route-change.md",
+        "kind": "file",
+        "size": 2010,
+        "sz": "2K"
+       },
+       {
+        "n": "media-sync-consistency-plan.md",
+        "kind": "file",
+        "size": 3918,
+        "sz": "4K"
+       },
+       {
+        "n": "merlin_identikey_client.py",
+        "kind": "file",
+        "size": 5442,
+        "sz": "5K"
+       },
+       {
+        "n": "to-desktop-crew-VR-FX.md",
+        "kind": "file",
+        "size": 2499,
+        "sz": "2K"
+       },
+       {
+        "n": "to-desktop-crew.md",
+        "kind": "file",
+        "size": 6667,
+        "sz": "7K"
+       },
+       {
+        "n": "to-duke.md",
+        "kind": "file",
+        "size": 5744,
+        "sz": "6K"
+       },
+       {
+        "n": "to-fable.md",
+        "kind": "file",
+        "size": 19999,
+        "sz": "20K"
+       },
+       {
+        "n": "to-local-claude.md",
+        "kind": "file",
+        "size": 1579,
+        "sz": "2K"
+       },
+       {
+        "n": "to-merlin.md",
+        "kind": "file",
+        "size": 22019,
+        "sz": "22K"
+       },
+       {
+        "n": "triangulate_client.py",
+        "kind": "file",
+        "size": 3338,
+        "sz": "3K"
+       }
+      ]
+     },
+     {
+      "n": "council",
+      "kind": "dir",
+      "sz": "67K",
+      "kids": [
+       {
+        "n": "alethia",
+        "kind": "dir",
+        "sz": "3K",
+        "truncated": 3
+       },
+       {
+        "n": "archimedes",
+        "kind": "dir",
+        "sz": "1017B",
+        "truncated": 2
+       },
+       {
+        "n": "drxr",
+        "kind": "dir",
+        "sz": "5K",
+        "truncated": 3
+       },
+       {
+        "n": "hermes",
+        "kind": "dir",
+        "sz": "1K",
+        "truncated": 2
+       },
+       {
+        "n": "kimi",
+        "kind": "dir",
+        "sz": "9K",
+        "truncated": 3
+       },
+       {
+        "n": "merlin",
+        "kind": "dir",
+        "sz": "1021B",
+        "truncated": 2
+       },
+       {
+        "n": "percy",
+        "kind": "dir",
+        "sz": "4K",
+        "truncated": 3
+       },
+       {
+        "n": "skills",
+        "kind": "dir",
+        "sz": "6K",
+        "truncated": 4
+       },
+       {
+        "n": "xela",
+        "kind": "dir",
+        "sz": "5K",
+        "truncated": 3
+       },
+       {
+        "n": "xibu",
+        "kind": "dir",
+        "sz": "15K",
+        "truncated": 4
+       },
+       {
+        "n": "COLLAB-SYSTEM.md",
+        "kind": "file",
+        "size": 7524,
+        "sz": "7K"
+       },
+       {
+        "n": "INDEX.md",
+        "kind": "file",
+        "size": 3419,
+        "sz": "3K"
+       },
+       {
+        "n": "PROCESS.md",
+        "kind": "file",
+        "size": 2199,
+        "sz": "2K"
+       },
+       {
+        "n": "SOVRIANS-BOX.md",
+        "kind": "file",
+        "size": 3781,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "epinoia",
+      "kind": "dir",
+      "sz": "3K",
+      "kids": [
+       {
+        "n": "rnd",
+        "kind": "dir",
+        "sz": "3K",
+        "truncated": 1
+       }
+      ]
+     },
+     {
+      "n": "farmforge",
+      "kind": "dir",
+      "sz": "712K",
+      "kids": [
+       {
+        "n": "compositions",
+        "kind": "dir",
+        "sz": "363B",
+        "truncated": 1
+       },
+       {
+        "n": "rnd",
+        "kind": "dir",
+        "sz": "36K",
+        "truncated": 9
+       },
+       {
+        "n": "spec",
+        "kind": "dir",
+        "sz": "6K",
+        "truncated": 2
+       },
+       {
+        "n": "tiles",
+        "kind": "dir",
+        "sz": "580K",
+        "truncated": 5
+       },
+       {
+        "n": "farm-data.json",
+        "kind": "file",
+        "size": 3514,
+        "sz": "3K"
+       },
+       {
+        "n": "location.json",
+        "kind": "file",
+        "size": 962,
+        "sz": "962B"
+       },
+       {
+        "n": "sections.json",
+        "kind": "file",
+        "size": 9552,
+        "sz": "9K"
+       },
+       {
+        "n": "soil-summary.json",
+        "kind": "file",
+        "size": 1021,
+        "sz": "1021B"
+       },
+       {
+        "n": "streams.json",
+        "kind": "file",
+        "size": 73064,
+        "sz": "71K"
+       },
+       {
+        "n": "water-summary.json",
+        "kind": "file",
+        "size": 690,
+        "sz": "690B"
+       },
+       {
+        "n": "watershed.json",
+        "kind": "file",
+        "size": 3995,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "incoming",
+      "kind": "dir",
+      "sz": "61M",
+      "kids": [
+       {
+        "n": "HYPERSIGILLOGOcolors.png",
+        "kind": "file",
+        "size": 1321406,
+        "sz": "1M"
+       },
+       {
+        "n": "HaltonArp-CatalogueofDiscordantRedshiftAssociations.pdf",
+        "kind": "file",
+        "size": 3343525,
+        "sz": "3M"
+       },
+       {
+        "n": "HaltonArpThe-Atlas-of-Peculiar-Galaxies.pdf",
+        "kind": "file",
+        "size": 16526849,
+        "sz": "16M"
+       },
+       {
+        "n": "Halton_Arp_Seeing_Red_Red_Shift_Cosmology_and_Academic_Science.pdf",
+        "kind": "file",
+        "size": 7056316,
+        "sz": "7M"
+       },
+       {
+        "n": "How_Do_We_Know_What_Is_Real_Thomas_Joseph_Brown_working_final.pdf",
+        "kind": "file",
+        "size": 19640496,
+        "sz": "19M"
+       },
+       {
+        "n": "Observations_contradict_galaxy_size_and_surface_brightness_predictions.pdf",
+        "kind": "file",
+        "size": 1260949,
+        "sz": "1M"
+       },
+       {
+        "n": "SomeMysteriesOfTheUniverse-Corliss.pdf",
+        "kind": "file",
+        "size": 11248922,
+        "sz": "11M"
+       },
+       {
+        "n": "TARS-Install-Guide.pdf",
+        "kind": "file",
+        "size": 380301,
+        "sz": "371K"
+       },
+       {
+        "n": "WinningtheStoryWars_WhyThoseWhoTe-SachsJonah.pdf",
+        "kind": "file",
+        "size": 2699997,
+        "sz": "3M"
+       },
+       {
+        "n": "probe-book.pdf",
+        "kind": "file",
+        "size": 28,
+        "sz": "28B"
+       }
+      ]
+     },
+     {
+      "n": "library-uploads",
+      "kind": "dir",
+      "sz": "17M",
+      "kids": [
+       {
+        "n": "1785406498975-hello-from-master.txt",
+        "kind": "file",
+        "size": 33,
+        "sz": "33B"
+       },
+       {
+        "n": "1785435987961-jelbean_ship.glb",
+        "kind": "file",
+        "size": 17784532,
+        "sz": "17M"
+       }
+      ]
+     },
+     {
+      "n": "models",
+      "kind": "dir",
+      "sz": "24M",
+      "kids": [
+       {
+        "n": "free_game_character_-_ancient.glb",
+        "kind": "file",
+        "size": 25125692,
+        "sz": "24M"
+       }
+      ]
+     },
+     {
+      "n": "percy",
+      "kind": "dir",
+      "sz": "6M",
+      "kids": [
+       {
+        "n": "field-patrol",
+        "kind": "dir",
+        "sz": "6M",
+        "truncated": 14
+       },
+       {
+        "n": "patrol-cron.log",
+        "kind": "file",
+        "size": 13291,
+        "sz": "13K"
+       }
+      ]
+     },
+     {
+      "n": "proposals",
+      "kind": "dir",
+      "sz": "4K",
+      "kids": [
+       {
+        "n": "skygraph-live-bind",
+        "kind": "dir",
+        "sz": "1K",
+        "truncated": 2
+       },
+       {
+        "n": "skygraph-realtime-sync",
+        "kind": "dir",
+        "sz": "3K",
+        "truncated": 2
+       }
+      ]
+     },
+     {
+      "n": "retro",
+      "kind": "dir",
+      "sz": "2K",
+      "kids": [
+       {
+        "n": "harness-retro.md",
+        "kind": "file",
+        "size": 1198,
+        "sz": "1K"
+       },
+       {
+        "n": "percy.md",
+        "kind": "file",
+        "size": 493,
+        "sz": "493B"
+       }
+      ]
+     },
+     {
+      "n": "rnd",
+      "kind": "dir",
+      "sz": "20K",
+      "kids": [
+       {
+        "n": "TSL-NODE-EDITOR-PLAN.md",
+        "kind": "file",
+        "size": 20059,
+        "sz": "20K"
+       }
+      ]
+     },
+     {
+      "n": "rooms",
+      "kind": "dir",
+      "sz": "7M",
+      "kids": [
+       {
+        "n": "02a467c3",
+        "kind": "dir",
+        "sz": "675B",
+        "truncated": 2
+       },
+       {
+        "n": "ab4c0da9",
+        "kind": "dir",
+        "sz": "678B",
+        "truncated": 2
+       },
+       {
+        "n": "ad1f3f84",
+        "kind": "dir",
+        "sz": "241B",
+        "truncated": 1
+       },
+       {
+        "n": "devroom",
+        "kind": "dir",
+        "sz": "2K",
+        "truncated": 2
+       },
+       {
+        "n": "devterm",
+        "kind": "dir",
+        "sz": "569K",
+        "truncated": 1
+       },
+       {
+        "n": "my-awsome-room",
+        "kind": "dir",
+        "sz": "54K",
+        "truncated": 2
+       },
+       {
+        "n": "sovrians-box-room",
+        "kind": "dir",
+        "sz": "146K",
+        "truncated": 4
+       },
+       {
+        "n": "theater",
+        "kind": "dir",
+        "sz": "357B",
+        "truncated": 2
+       },
+       {
+        "n": "world",
+        "kind": "dir",
+        "sz": "228B",
+        "truncated": 1
+       },
+       {
+        "n": "world-tree-dojo",
+        "kind": "dir",
+        "sz": "897K",
+        "truncated": 5
+       },
+       {
+        "n": "world-tree-field",
+        "kind": "dir",
+        "sz": "347K",
+        "truncated": 3
+       },
+       {
+        "n": "world-tree-forge",
+        "kind": "dir",
+        "sz": "5M",
+        "truncated": 4
+       },
+       {
+        "n": "world-tree-worlds",
+        "kind": "dir",
+        "sz": "45K",
+        "truncated": 4
+       },
+       {
+        "n": "xela-ship",
+        "kind": "dir",
+        "sz": "853B",
+        "truncated": 3
+       }
+      ]
+     },
+     {
+      "n": "sandbox",
+      "kind": "dir",
+      "sz": "19B",
+      "kids": [
+       {
+        "n": "d2",
+        "kind": "dir",
+        "sz": "19B",
+        "truncated": 2
+       }
+      ]
+     },
+     {
+      "n": "scenes",
+      "kind": "dir",
+      "sz": "4K",
+      "kids": [
+       {
+        "n": "main_scene.json",
+        "kind": "file",
+        "size": 4588,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "scripts",
+      "kind": "dir",
+      "sz": "911B",
+      "kids": [
+       {
+        "n": "config.json",
+        "kind": "file",
+        "size": 211,
+        "sz": "211B"
+       },
+       {
+        "n": "init_game.lua",
+        "kind": "file",
+        "size": 433,
+        "sz": "433B"
+       },
+       {
+        "n": "physics_module.lua",
+        "kind": "file",
+        "size": 267,
+        "sz": "267B"
+       }
+      ]
+     },
+     {
+      "n": "sigils",
+      "kind": "dir",
+      "sz": "19B",
+      "kids": [
+       {
+        "n": ".gitignore",
+        "kind": "file",
+        "size": 19,
+        "sz": "19B"
+       }
+      ]
+     },
+     {
+      "n": "uploads",
+      "kind": "dir",
+      "sz": "730M",
+      "kids": [
+       {
+        "n": "1782307763112-test.png",
+        "kind": "file",
+        "size": 69,
+        "sz": "69B"
+       },
+       {
+        "n": "1782363302358-unnamed.png",
+        "kind": "file",
+        "size": 106414,
+        "sz": "104K"
+       },
+       {
+        "n": "1782376482904-unnamed.png",
+        "kind": "file",
+        "size": 106414,
+        "sz": "104K"
+       },
+       {
+        "n": "1782376511204-unnamed.png",
+        "kind": "file",
+        "size": 106414,
+        "sz": "104K"
+       },
+       {
+        "n": "1782468580099-com.oculus.vrshell-20260606-084029.jpg",
+        "kind": "file",
+        "size": 341695,
+        "sz": "334K"
+       },
+       {
+        "n": "1782526953942-1000208388.jpg",
+        "kind": "file",
+        "size": 125416,
+        "sz": "122K"
+       },
+       {
+        "n": "1782526998206-1000208388.jpg",
+        "kind": "file",
+        "size": 125416,
+        "sz": "122K"
+       },
+       {
+        "n": "1782561795074-com.gravitysketch.gravitysketch-20260522-013548.jpg",
+        "kind": "file",
+        "size": 37488,
+        "sz": "37K"
+       },
+       {
+        "n": "1782630924257-icon.svg",
+        "kind": "file",
+        "size": 995,
+        "sz": "995B"
+       },
+       {
+        "n": "1782805934527-com.oculus.vrshell-20260606-084029.jpg",
+        "kind": "file",
+        "size": 341695,
+        "sz": "334K"
+       },
+       {
+        "n": "1782982033954-somnio8_icon_button.png",
+        "kind": "file",
+        "size": 96893,
+        "sz": "95K"
+       },
+       {
+        "n": "1782982109682-percy_face.png",
+        "kind": "file",
+        "size": 105148,
+        "sz": "103K"
+       },
+       {
+        "n": "1783105281001-percy_face.png",
+        "kind": "file",
+        "size": 105148,
+        "sz": "103K"
+       },
+       {
+        "n": "1783105445819-percy_face_icon.png",
+        "kind": "file",
+        "size": 137122,
+        "sz": "134K"
+       },
+       {
+        "n": "1783106900083-rainbow.png",
+        "kind": "file",
+        "size": 22215,
+        "sz": "22K"
+       },
+       {
+        "n": "1783111761751-ad23d76f588df473db35792bf3e8d325fw.avif",
+        "kind": "file",
+        "size": 16640,
+        "sz": "16K"
+       },
+       {
+        "n": "1783186050130-img_0512.jpeg",
+        "kind": "file",
+        "size": 35122,
+        "sz": "34K"
+       },
+       {
+        "n": "1783277802903-screenshot_2026-07-06_025557.png",
+        "kind": "file",
+        "size": 203677,
+        "sz": "199K"
+       },
+       {
+        "n": "1783278079779-screenshot_2026-07-06_025557.png",
+        "kind": "file",
+        "size": 203677,
+        "sz": "199K"
+       },
+       {
+        "n": "1783278455882-ad23d76f588df473db35792bf3e8d325fw.avif",
+        "kind": "file",
+        "size": 16640,
+        "sz": "16K"
+       },
+       {
+        "n": "1783281338880-beeraider-radial-keyboard-718x523.jpg",
+        "kind": "file",
+        "size": 65794,
+        "sz": "64K"
+       },
+       {
+        "n": "1783281396426-beeraider-radial-keyboard-718x523.jpg",
+        "kind": "file",
+        "size": 65794,
+        "sz": "64K"
+       },
+       {
+        "n": "1783282439752-25a21913347ee6a6c27c2a7ae1b9d4c49a761b1d_2000x2000.webp",
+        "kind": "file",
+        "size": 112042,
+        "sz": "109K"
+       },
+       {
+        "n": "1783282461834-earth_background_01_4.jpg",
+        "kind": "file",
+        "size": 292429,
+        "sz": "286K"
+       },
+       {
+        "n": "1783282471123-earth_background_01_4.jpg",
+        "kind": "file",
+        "size": 292429,
+        "sz": "286K"
+       },
+       {
+        "n": "1783284152471-ddz_34.mkv0110.jpg",
+        "kind": "file",
+        "size": 207587,
+        "sz": "203K"
+       },
+       {
+        "n": "1783284250406-humngbird_berry_land.jpg",
+        "kind": "file",
+        "size": 13829692,
+        "sz": "13M"
+       },
+       {
+        "n": "1783315923585-com.oculus.browser-20260701-230940.jpg",
+        "kind": "file",
+        "size": 492474,
+        "sz": "481K"
+       },
+       {
+        "n": "1783315965048-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783317130778-com.oculus.vrshell-20260703-115437.jpg",
+        "kind": "file",
+        "size": 334180,
+        "sz": "326K"
+       },
+       {
+        "n": "1783317193803-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783317650465-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783317670839-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783318463907-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783347465762-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783405164718-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783405207660-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       },
+       {
+        "n": "1783443014244-loop-2026-07-07-16-50-14.webm",
+        "kind": "file",
+        "size": 64052,
+        "sz": "63K"
+       },
+       {
+        "n": "1783443023298-mix-2026-07-07-16-50-23.webm",
+        "kind": "file",
+        "size": 64052,
+        "sz": "63K"
+       },
+       {
+        "n": "1783587689139-com.oculus.browser-20260606-091030.jpg",
+        "kind": "file",
+        "size": 90686,
+        "sz": "89K"
+       }
+      ],
+      "more": 97
+     },
+     {
+      "n": "DREAMFIELD-STATE.md",
+      "kind": "file",
+      "size": 4216,
+      "sz": "4K"
+     },
+     {
+      "n": "NIGHT-LOG-2026-07-22.md",
+      "kind": "file",
+      "size": 3583,
+      "sz": "3K"
+     },
+     {
+      "n": "QUEST-TESTING.md",
+      "kind": "file",
+      "size": 4545,
+      "sz": "4K"
+     },
+     {
+      "n": "compositor.json",
+      "kind": "file",
+      "size": 544,
+      "sz": "544B"
+     },
+     {
+      "n": "ingest-log.json",
+      "kind": "file",
+      "size": 99655,
+      "sz": "97K"
+     },
+     {
+      "n": "merlin-state.json",
+      "kind": "file",
+      "size": 3143,
+      "sz": "3K"
+     },
+     {
+      "n": "rnd-log.jsonl",
+      "kind": "file",
+      "size": 30833,
+      "sz": "30K"
+     },
+     {
+      "n": "server.cfg",
+      "kind": "file",
+      "size": 264,
+      "sz": "264B"
+     },
+     {
+      "n": "server.properties",
+      "kind": "file",
+      "size": 281,
+      "sz": "281B"
+     },
+     {
+      "n": "skills-library.json",
+      "kind": "file",
+      "size": 2212,
+      "sz": "2K"
+     },
+     {
+      "n": "tasks.json",
+      "kind": "file",
+      "size": 3,
+      "sz": "3B"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/var/www/scenes",
+   "bytes": 1038199522,
+   "sz": "990M",
+   "what": "Published GLB scenes + thumbnails + manifest. Served at /scenes/, watched by scene-watcher.",
+   "tree": {
+    "n": "scenes",
+    "kind": "dir",
+    "sz": "990M",
+    "kids": [
+     {
+      "n": "02a467c3",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 2099020,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "05a312f1",
+      "kind": "dir",
+      "sz": "2M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 4
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 278605,
+        "sz": "272K"
+       }
+      ]
+     },
+     {
+      "n": "082dcc58",
+      "kind": "dir",
+      "sz": "14M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 7245876,
+        "sz": "7M"
+       }
+      ]
+     },
+     {
+      "n": "08fb94fe",
+      "kind": "dir",
+      "sz": "14M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 7242568,
+        "sz": "7M"
+       }
+      ]
+     },
+     {
+      "n": "0eea3cea",
+      "kind": "dir",
+      "sz": "338K",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "186K",
+        "truncated": 3
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 155624,
+        "sz": "152K"
+       }
+      ]
+     },
+     {
+      "n": "149710a7",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 2009100,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "15b25852",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 2009136,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "185f07a3",
+      "kind": "dir",
+      "sz": "25M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "13M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 13151356,
+        "sz": "13M"
+       }
+      ]
+     },
+     {
+      "n": "1a8c6bc4",
+      "kind": "dir",
+      "sz": "43M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "20M",
+        "truncated": 11
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 107869,
+        "sz": "105K"
+       },
+       {
+        "n": "scene.forge",
+        "kind": "file",
+        "size": 19924626,
+        "sz": "19M"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 1863768,
+        "sz": "2M"
+       },
+       {
+        "n": "scene.glb.pre-meshopt",
+        "kind": "file",
+        "size": 1030476,
+        "sz": "1006K"
+       }
+      ]
+     },
+     {
+      "n": "1c50b7bf",
+      "kind": "dir",
+      "sz": "73M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "49M",
+        "truncated": 2
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 25483360,
+        "sz": "24M"
+       }
+      ]
+     },
+     {
+      "n": "2fcfbe95",
+      "kind": "dir",
+      "sz": "13M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 7056832,
+        "sz": "7M"
+       }
+      ]
+     },
+     {
+      "n": "329bce03",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "547K",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 560380,
+        "sz": "547K"
+       }
+      ]
+     },
+     {
+      "n": "3a91d708",
+      "kind": "dir",
+      "sz": "31M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "15M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 16134736,
+        "sz": "15M"
+       }
+      ]
+     },
+     {
+      "n": "3b6a3e9c",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 2009136,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "3c172275",
+      "kind": "dir",
+      "sz": "90M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "44M",
+        "truncated": 11
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 104485,
+        "sz": "102K"
+       },
+       {
+        "n": "scene.forge",
+        "kind": "file",
+        "size": 19933731,
+        "sz": "19M"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 1865604,
+        "sz": "2M"
+       },
+       {
+        "n": "scene.glb.orig-24mb",
+        "kind": "file",
+        "size": 25769268,
+        "sz": "25M"
+       },
+       {
+        "n": "scene.glb.pre-meshopt",
+        "kind": "file",
+        "size": 1119500,
+        "sz": "1M"
+       }
+      ]
+     },
+     {
+      "n": "3db02883",
+      "kind": "dir",
+      "sz": "2M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "1M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 1247156,
+        "sz": "1M"
+       }
+      ]
+     },
+     {
+      "n": "4d0613c3",
+      "kind": "dir",
+      "sz": "14M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 7242568,
+        "sz": "7M"
+       }
+      ]
+     },
+     {
+      "n": "4f87b9d0",
+      "kind": "dir",
+      "sz": "31M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "15M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 16134736,
+        "sz": "15M"
+       }
+      ]
+     },
+     {
+      "n": "5066f416",
+      "kind": "dir",
+      "sz": "42M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "21M",
+        "truncated": 11
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 107870,
+        "sz": "105K"
+       },
+       {
+        "n": "scene.forge",
+        "kind": "file",
+        "size": 19927541,
+        "sz": "19M"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 1854260,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "5f33d87f",
+      "kind": "dir",
+      "sz": "70K",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "46K",
+        "truncated": 2
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 25157,
+        "sz": "25K"
+       }
+      ]
+     },
+     {
+      "n": "62f2681f",
+      "kind": "dir",
+      "sz": "35M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "18M",
+        "truncated": 2
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 113325,
+        "sz": "111K"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 18413848,
+        "sz": "18M"
+       }
+      ]
+     },
+     {
+      "n": "695acad9",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 2009100,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "6ee508e5",
+      "kind": "dir",
+      "sz": "73M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "49M",
+        "truncated": 2
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 25483360,
+        "sz": "24M"
+       }
+      ]
+     },
+     {
+      "n": "769d081b",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "9M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 9404116,
+        "sz": "9M"
+       }
+      ]
+     },
+     {
+      "n": "8513a609",
+      "kind": "dir",
+      "sz": "2M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 4
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 284364,
+        "sz": "278K"
+       }
+      ]
+     },
+     {
+      "n": "86d8c051",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "547K",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 560400,
+        "sz": "547K"
+       }
+      ]
+     },
+     {
+      "n": "8860cddf",
+      "kind": "dir",
+      "sz": "972K",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "486K",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 497416,
+        "sz": "486K"
+       }
+      ]
+     },
+     {
+      "n": "8c6595de",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 2
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 10439,
+        "sz": "10K"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 1861036,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "8da75b0d",
+      "kind": "dir",
+      "sz": "35M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "18M",
+        "truncated": 2
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 113325,
+        "sz": "111K"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 18413848,
+        "sz": "18M"
+       }
+      ]
+     },
+     {
+      "n": "95ea6181",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "9M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 9262008,
+        "sz": "9M"
+       }
+      ]
+     },
+     {
+      "n": "99d4bd99",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "547K",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 560408,
+        "sz": "547K"
+       }
+      ]
+     },
+     {
+      "n": "9d2b2d2c",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "9M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 9404392,
+        "sz": "9M"
+       }
+      ]
+     },
+     {
+      "n": "9e0ea7e5",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 2
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 10439,
+        "sz": "10K"
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 1910440,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "9e552012",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "9M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 9404392,
+        "sz": "9M"
+       }
+      ]
+     },
+     {
+      "n": "9e68549b",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 2009100,
+        "sz": "2M"
+       }
+      ]
+     },
+     {
+      "n": "9fb41263",
+      "kind": "dir",
+      "sz": "73M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "49M",
+        "truncated": 2
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 25483360,
+        "sz": "24M"
+       }
+      ]
+     },
+     {
+      "n": "aa6190e7",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "9M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 9404116,
+        "sz": "9M"
+       }
+      ]
+     },
+     {
+      "n": "ab4c0da9",
+      "kind": "dir",
+      "sz": "13M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 7051228,
+        "sz": "7M"
+       }
+      ]
+     },
+     {
+      "n": "ad1f3f84",
+      "kind": "dir",
+      "sz": "13M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 7046136,
+        "sz": "7M"
+       }
+      ]
+     },
+     {
+      "n": "addf1c89",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "v1",
+        "kind": "dir",
+        "sz": "547K",
+        "truncated": 1
+       },
+       {
+        "n": "scene.glb",
+        "kind": "file",
+        "size": 560396,
+        "sz": "547K"
+       }
+      ]
+     }
+    ],
+    "more": 20
+   }
+  },
+  {
+   "path": "/root/dashboard_v3/public",
+   "bytes": 697439117,
+   "sz": "665M",
+   "what": "Client code + vendored three.js + all served assets. ~100 JS feature modules.",
+   "tree": {
+    "n": "public",
+    "kind": "dir",
+    "sz": "665M",
+    "kids": [
+     {
+      "n": "TARS1",
+      "kind": "dir",
+      "sz": "9K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 8824,
+        "sz": "9K"
+       }
+      ]
+     },
+     {
+      "n": "assets",
+      "kind": "dir",
+      "sz": "33M",
+      "kids": [
+       {
+        "n": "percy-shots",
+        "kind": "dir",
+        "sz": "26M",
+        "truncated": 17
+       },
+       {
+        "n": "planets",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 15
+       }
+      ]
+     },
+     {
+      "n": "atlas",
+      "kind": "dir",
+      "sz": "7K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 7636,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "atrium",
+      "kind": "dir",
+      "sz": "7K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 7263,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "audit",
+      "kind": "dir",
+      "sz": "5K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 4935,
+        "sz": "5K"
+       }
+      ]
+     },
+     {
+      "n": "ballroom",
+      "kind": "dir",
+      "sz": "38K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 39074,
+        "sz": "38K"
+       }
+      ]
+     },
+     {
+      "n": "ballroomdevterm",
+      "kind": "dir",
+      "sz": "33K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 33673,
+        "sz": "33K"
+       }
+      ]
+     },
+     {
+      "n": "beans",
+      "kind": "dir",
+      "sz": "18K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 18691,
+        "sz": "18K"
+       }
+      ]
+     },
+     {
+      "n": "blenderz",
+      "kind": "dir",
+      "sz": "30K",
+      "kids": [
+       {
+        "n": "gallery",
+        "kind": "dir",
+        "sz": "15K",
+        "truncated": 1
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 13955,
+        "sz": "14K"
+       },
+       {
+        "n": "scene_manifest.json",
+        "kind": "file",
+        "size": 1293,
+        "sz": "1K"
+       }
+      ]
+     },
+     {
+      "n": "blocks",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": ".github",
+        "kind": "dir",
+        "sz": "6K",
+        "truncated": 3
+       },
+       {
+        "n": ".vscode",
+        "kind": "dir",
+        "sz": "1K",
+        "truncated": 3
+       },
+       {
+        "n": "assets",
+        "kind": "dir",
+        "sz": "869K",
+        "truncated": 31
+       },
+       {
+        "n": "build",
+        "kind": "dir",
+        "sz": "154K",
+        "truncated": 4
+       },
+       {
+        "n": "css",
+        "kind": "dir",
+        "sz": "362K",
+        "truncated": 11
+       },
+       {
+        "n": "dist",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 1
+       },
+       {
+        "n": "font",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 13
+       },
+       {
+        "n": "icons",
+        "kind": "dir",
+        "sz": "235K",
+        "truncated": 3
+       },
+       {
+        "n": "js",
+        "kind": "dir",
+        "sz": "4M",
+        "truncated": 34
+       },
+       {
+        "n": "keymaps",
+        "kind": "dir",
+        "sz": "23K",
+        "truncated": 3
+       },
+       {
+        "n": "lang",
+        "kind": "dir",
+        "sz": "3M",
+        "truncated": 19
+       },
+       {
+        "n": "lib",
+        "kind": "dir",
+        "sz": "16K",
+        "truncated": 1
+       },
+       {
+        "n": "themes",
+        "kind": "dir",
+        "sz": "4K",
+        "truncated": 3
+       },
+       {
+        "n": ".gitattributes",
+        "kind": "file",
+        "size": 11,
+        "sz": "11B"
+       },
+       {
+        "n": ".gitignore",
+        "kind": "file",
+        "size": 129,
+        "sz": "129B"
+       },
+       {
+        "n": ".travis.yml",
+        "kind": "file",
+        "size": 320,
+        "sz": "320B"
+       },
+       {
+        "n": "CNAME",
+        "kind": "file",
+        "size": 18,
+        "sz": "18B"
+       },
+       {
+        "n": "CODE_OF_CONDUCT.MD",
+        "kind": "file",
+        "size": 5528,
+        "sz": "5K"
+       },
+       {
+        "n": "CONTRIBUTING.md",
+        "kind": "file",
+        "size": 2324,
+        "sz": "2K"
+       },
+       {
+        "n": "LICENSE.MD",
+        "kind": "file",
+        "size": 35148,
+        "sz": "34K"
+       },
+       {
+        "n": "README.md",
+        "kind": "file",
+        "size": 2484,
+        "sz": "2K"
+       },
+       {
+        "n": "build.js",
+        "kind": "file",
+        "size": 4029,
+        "sz": "4K"
+       },
+       {
+        "n": "favicon.png",
+        "kind": "file",
+        "size": 11382,
+        "sz": "11K"
+       },
+       {
+        "n": "icon.png",
+        "kind": "file",
+        "size": 136798,
+        "sz": "134K"
+       },
+       {
+        "n": "icon_full.png",
+        "kind": "file",
+        "size": 28359,
+        "sz": "28K"
+       },
+       {
+        "n": "icon_maskable.png",
+        "kind": "file",
+        "size": 23828,
+        "sz": "23K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 10082,
+        "sz": "10K"
+       },
+       {
+        "n": "manifest-beta.webmanifest",
+        "kind": "file",
+        "size": 821,
+        "sz": "821B"
+       },
+       {
+        "n": "manifest.webmanifest",
+        "kind": "file",
+        "size": 797,
+        "sz": "797B"
+       },
+       {
+        "n": "package-lock.json",
+        "kind": "file",
+        "size": 379886,
+        "sz": "371K"
+       },
+       {
+        "n": "package.json",
+        "kind": "file",
+        "size": 5275,
+        "sz": "5K"
+       },
+       {
+        "n": "tsconfig.json",
+        "kind": "file",
+        "size": 627,
+        "sz": "627B"
+       },
+       {
+        "n": "typedoc.css",
+        "kind": "file",
+        "size": 2452,
+        "sz": "2K"
+       },
+       {
+        "n": "typedoc.json",
+        "kind": "file",
+        "size": 462,
+        "sz": "462B"
+       }
+      ]
+     },
+     {
+      "n": "boop",
+      "kind": "dir",
+      "sz": "4K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 4040,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "bridge",
+      "kind": "dir",
+      "sz": "8K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 8071,
+        "sz": "8K"
+       }
+      ]
+     },
+     {
+      "n": "changelog",
+      "kind": "dir",
+      "sz": "2K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 1876,
+        "sz": "2K"
+       }
+      ]
+     },
+     {
+      "n": "command",
+      "kind": "dir",
+      "sz": "5M",
+      "kids": [
+       {
+        "n": "thumbs",
+        "kind": "dir",
+        "sz": "5M",
+        "truncated": 32
+       },
+       {
+        "n": "files.html",
+        "kind": "file",
+        "size": 8475,
+        "sz": "8K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 34167,
+        "sz": "33K"
+       }
+      ]
+     },
+     {
+      "n": "compass",
+      "kind": "dir",
+      "sz": "35K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 12789,
+        "sz": "12K"
+       }
+      ]
+     },
+     {
+      "n": "convergence",
+      "kind": "dir",
+      "sz": "6K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 5993,
+        "sz": "6K"
+       }
+      ]
+     },
+     {
+      "n": "css",
+      "kind": "dir",
+      "sz": "101K",
+      "kids": [
+       {
+        "n": "style.css",
+        "kind": "file",
+        "size": 103795,
+        "sz": "101K"
+       }
+      ]
+     },
+     {
+      "n": "dev",
+      "kind": "dir",
+      "sz": "673K",
+      "kids": [
+       {
+        "n": "bleevr-bridge-4.1.0.zip",
+        "kind": "file",
+        "size": 73137,
+        "sz": "71K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.0.zip",
+        "kind": "file",
+        "size": 74430,
+        "sz": "73K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.1.zip",
+        "kind": "file",
+        "size": 74483,
+        "sz": "73K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.2.zip",
+        "kind": "file",
+        "size": 75855,
+        "sz": "74K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.3.zip",
+        "kind": "file",
+        "size": 76509,
+        "sz": "75K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.4.zip",
+        "kind": "file",
+        "size": 76737,
+        "sz": "75K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.5.zip",
+        "kind": "file",
+        "size": 76918,
+        "sz": "75K"
+       },
+       {
+        "n": "bleevr-bridge-4.3.6.zip",
+        "kind": "file",
+        "size": 77458,
+        "sz": "76K"
+       },
+       {
+        "n": "bleevr-bridge-4.5.0.zip",
+        "kind": "file",
+        "size": 78661,
+        "sz": "77K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 5138,
+        "sz": "5K"
+       }
+      ]
+     },
+     {
+      "n": "devfield",
+      "kind": "dir",
+      "sz": "14K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 14840,
+        "sz": "14K"
+       }
+      ]
+     },
+     {
+      "n": "dingdong",
+      "kind": "dir",
+      "sz": "175M",
+      "kids": [
+       {
+        "n": "_app",
+        "kind": "dir",
+        "sz": "4M",
+        "truncated": 2
+       },
+       {
+        "n": "arcade",
+        "kind": "dir",
+        "sz": "481K",
+        "truncated": 8
+       },
+       {
+        "n": "atelier",
+        "kind": "dir",
+        "sz": "8K",
+        "truncated": 1
+       },
+       {
+        "n": "hdri",
+        "kind": "dir",
+        "sz": "12M",
+        "truncated": 1
+       },
+       {
+        "n": "icons",
+        "kind": "dir",
+        "sz": "312K",
+        "truncated": 21
+       },
+       {
+        "n": "models",
+        "kind": "dir",
+        "sz": "161K",
+        "truncated": 1
+       },
+       {
+        "n": "percy-art",
+        "kind": "dir",
+        "sz": "24M",
+        "truncated": 14
+       },
+       {
+        "n": "poem",
+        "kind": "dir",
+        "sz": "187K",
+        "truncated": 15
+       },
+       {
+        "n": "roms",
+        "kind": "dir",
+        "sz": "3M",
+        "truncated": 1
+       },
+       {
+        "n": "video",
+        "kind": "dir",
+        "sz": "38M",
+        "truncated": 2
+       },
+       {
+        "n": "wtm-scene",
+        "kind": "dir",
+        "sz": "93M",
+        "truncated": 2
+       },
+       {
+        "n": "PERCY FACE ICON.png",
+        "kind": "file",
+        "size": 137122,
+        "sz": "134K"
+       },
+       {
+        "n": "arcade.html",
+        "kind": "file",
+        "size": 8480,
+        "sz": "8K"
+       },
+       {
+        "n": "archive.html",
+        "kind": "file",
+        "size": 10753,
+        "sz": "11K"
+       },
+       {
+        "n": "atelier.html",
+        "kind": "file",
+        "size": 11340,
+        "sz": "11K"
+       },
+       {
+        "n": "ballroom.html",
+        "kind": "file",
+        "size": 6594,
+        "sz": "6K"
+       },
+       {
+        "n": "ballroomxr.html",
+        "kind": "file",
+        "size": 3510,
+        "sz": "3K"
+       },
+       {
+        "n": "bridge.html",
+        "kind": "file",
+        "size": 9198,
+        "sz": "9K"
+       },
+       {
+        "n": "dingaverse-scene.html",
+        "kind": "file",
+        "size": 28938,
+        "sz": "28K"
+       },
+       {
+        "n": "dongiverse-scene.html",
+        "kind": "file",
+        "size": 32055,
+        "sz": "31K"
+       },
+       {
+        "n": "dreamer01.html",
+        "kind": "file",
+        "size": 34767,
+        "sz": "34K"
+       },
+       {
+        "n": "drxr.html",
+        "kind": "file",
+        "size": 8526,
+        "sz": "8K"
+       },
+       {
+        "n": "editmode.png",
+        "kind": "file",
+        "size": 2215,
+        "sz": "2K"
+       },
+       {
+        "n": "favicon.ico",
+        "kind": "file",
+        "size": 2132,
+        "sz": "2K"
+       },
+       {
+        "n": "forge.html",
+        "kind": "file",
+        "size": 9142,
+        "sz": "9K"
+       },
+       {
+        "n": "genesis.html",
+        "kind": "file",
+        "size": 10998,
+        "sz": "11K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 2697,
+        "sz": "3K"
+       },
+       {
+        "n": "nadz.html",
+        "kind": "file",
+        "size": 6380,
+        "sz": "6K"
+       },
+       {
+        "n": "poem.html",
+        "kind": "file",
+        "size": 7295,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "dojo",
+      "kind": "dir",
+      "sz": "27K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 27961,
+        "sz": "27K"
+       }
+      ]
+     },
+     {
+      "n": "door",
+      "kind": "dir",
+      "sz": "7K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 6958,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "doormap",
+      "kind": "dir",
+      "sz": "7K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 7038,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "dreamballforge",
+      "kind": "dir",
+      "sz": "38K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 38687,
+        "sz": "38K"
+       }
+      ]
+     },
+     {
+      "n": "dreamballs",
+      "kind": "dir",
+      "sz": "7K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 7487,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "dreamfield",
+      "kind": "dir",
+      "sz": "8M",
+      "kids": [
+       {
+        "n": "canvas",
+        "kind": "dir",
+        "sz": "11K",
+        "truncated": 1
+       },
+       {
+        "n": "lab",
+        "kind": "dir",
+        "sz": "37K",
+        "truncated": 1
+       },
+       {
+        "n": "legacy",
+        "kind": "dir",
+        "sz": "318K",
+        "truncated": 18
+       },
+       {
+        "n": "skrolls",
+        "kind": "dir",
+        "sz": "7M",
+        "truncated": 2
+       },
+       {
+        "n": "spark",
+        "kind": "dir",
+        "sz": "4K",
+        "truncated": 1
+       },
+       {
+        "n": "vendor",
+        "kind": "dir",
+        "sz": "173K",
+        "truncated": 3
+       },
+       {
+        "n": "field-atmosphere.js",
+        "kind": "file",
+        "size": 30334,
+        "sz": "30K"
+       },
+       {
+        "n": "field-blackhole.js",
+        "kind": "file",
+        "size": 15684,
+        "sz": "15K"
+       },
+       {
+        "n": "field-cockpit.js",
+        "kind": "file",
+        "size": 32096,
+        "sz": "31K"
+       },
+       {
+        "n": "field-comms.js",
+        "kind": "file",
+        "size": 40309,
+        "sz": "39K"
+       },
+       {
+        "n": "field-galaxy-core.js",
+        "kind": "file",
+        "size": 23606,
+        "sz": "23K"
+       },
+       {
+        "n": "field-galaxy.js",
+        "kind": "file",
+        "size": 20337,
+        "sz": "20K"
+       },
+       {
+        "n": "field-hdri.js",
+        "kind": "file",
+        "size": 60205,
+        "sz": "59K"
+       },
+       {
+        "n": "field-jelbean.js",
+        "kind": "file",
+        "size": 102320,
+        "sz": "100K"
+       },
+       {
+        "n": "field-mobile.js",
+        "kind": "file",
+        "size": 25044,
+        "sz": "24K"
+       },
+       {
+        "n": "field-moons.js",
+        "kind": "file",
+        "size": 33700,
+        "sz": "33K"
+       },
+       {
+        "n": "field-nearstars.js",
+        "kind": "file",
+        "size": 14468,
+        "sz": "14K"
+       },
+       {
+        "n": "field-orbits-core.js",
+        "kind": "file",
+        "size": 9970,
+        "sz": "10K"
+       },
+       {
+        "n": "field-planets-core.js",
+        "kind": "file",
+        "size": 26449,
+        "sz": "26K"
+       },
+       {
+        "n": "field-planets.js",
+        "kind": "file",
+        "size": 40667,
+        "sz": "40K"
+       },
+       {
+        "n": "field-smallbodies.js",
+        "kind": "file",
+        "size": 21177,
+        "sz": "21K"
+       },
+       {
+        "n": "field-stars.js",
+        "kind": "file",
+        "size": 14384,
+        "sz": "14K"
+       },
+       {
+        "n": "field-sun.js",
+        "kind": "file",
+        "size": 19692,
+        "sz": "19K"
+       },
+       {
+        "n": "field-visitor.js",
+        "kind": "file",
+        "size": 7723,
+        "sz": "8K"
+       },
+       {
+        "n": "field-xela.js",
+        "kind": "file",
+        "size": 55029,
+        "sz": "54K"
+       },
+       {
+        "n": "hudl-kit.css",
+        "kind": "file",
+        "size": 8023,
+        "sz": "8K"
+       },
+       {
+        "n": "hudl-kit.js",
+        "kind": "file",
+        "size": 13706,
+        "sz": "13K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 61322,
+        "sz": "60K"
+       },
+       {
+        "n": "onion-planet.html",
+        "kind": "file",
+        "size": 61257,
+        "sz": "60K"
+       }
+      ]
+     },
+     {
+      "n": "dreamfield1",
+      "kind": "dir",
+      "sz": "510K",
+      "kids": [
+       {
+        "n": "canvas",
+        "kind": "dir",
+        "sz": "11K",
+        "truncated": 1
+       },
+       {
+        "n": "lab",
+        "kind": "dir",
+        "sz": "37K",
+        "truncated": 1
+       },
+       {
+        "n": "skrolls",
+        "kind": "dir",
+        "sz": "19K",
+        "truncated": 1
+       },
+       {
+        "n": "spark",
+        "kind": "dir",
+        "sz": "4K",
+        "truncated": 1
+       },
+       {
+        "n": "RESTORE-NOTES.md",
+        "kind": "file",
+        "size": 5093,
+        "sz": "5K"
+       },
+       {
+        "n": "field-cockpit.js",
+        "kind": "file",
+        "size": 19100,
+        "sz": "19K"
+       },
+       {
+        "n": "field-crew.js",
+        "kind": "file",
+        "size": 12923,
+        "sz": "13K"
+       },
+       {
+        "n": "field-dreams.js",
+        "kind": "file",
+        "size": 30307,
+        "sz": "30K"
+       },
+       {
+        "n": "field-earthskin.js",
+        "kind": "file",
+        "size": 20719,
+        "sz": "20K"
+       },
+       {
+        "n": "field-lens.js",
+        "kind": "file",
+        "size": 3614,
+        "sz": "4K"
+       },
+       {
+        "n": "field-mobile.js",
+        "kind": "file",
+        "size": 20520,
+        "sz": "20K"
+       },
+       {
+        "n": "field-nebula.js",
+        "kind": "file",
+        "size": 5175,
+        "sz": "5K"
+       },
+       {
+        "n": "field-onion-layer.js",
+        "kind": "file",
+        "size": 47924,
+        "sz": "47K"
+       },
+       {
+        "n": "field-orbits-core.js",
+        "kind": "file",
+        "size": 9970,
+        "sz": "10K"
+       },
+       {
+        "n": "field-orbits.js",
+        "kind": "file",
+        "size": 9276,
+        "sz": "9K"
+       },
+       {
+        "n": "field-ovation.js",
+        "kind": "file",
+        "size": 14246,
+        "sz": "14K"
+       },
+       {
+        "n": "field-planets-core.js",
+        "kind": "file",
+        "size": 23225,
+        "sz": "23K"
+       },
+       {
+        "n": "field-planets.js",
+        "kind": "file",
+        "size": 21308,
+        "sz": "21K"
+       },
+       {
+        "n": "field-realism.js",
+        "kind": "file",
+        "size": 8435,
+        "sz": "8K"
+       },
+       {
+        "n": "field-shells.js",
+        "kind": "file",
+        "size": 6472,
+        "sz": "6K"
+       },
+       {
+        "n": "field-suntrack.js",
+        "kind": "file",
+        "size": 8854,
+        "sz": "9K"
+       },
+       {
+        "n": "field-volumetrics.js",
+        "kind": "file",
+        "size": 17731,
+        "sz": "17K"
+       },
+       {
+        "n": "field-voyage.js",
+        "kind": "file",
+        "size": 13362,
+        "sz": "13K"
+       },
+       {
+        "n": "field-xela.js",
+        "kind": "file",
+        "size": 12162,
+        "sz": "12K"
+       },
+       {
+        "n": "hudl-kit.css",
+        "kind": "file",
+        "size": 8023,
+        "sz": "8K"
+       },
+       {
+        "n": "hudl-kit.js",
+        "kind": "file",
+        "size": 13706,
+        "sz": "13K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 55848,
+        "sz": "55K"
+       },
+       {
+        "n": "onion-planet.html",
+        "kind": "file",
+        "size": 61257,
+        "sz": "60K"
+       }
+      ]
+     },
+     {
+      "n": "dreamfield2",
+      "kind": "dir",
+      "sz": "815K",
+      "kids": [
+       {
+        "n": "canvas",
+        "kind": "dir",
+        "sz": "11K",
+        "truncated": 1
+       },
+       {
+        "n": "lab",
+        "kind": "dir",
+        "sz": "37K",
+        "truncated": 1
+       },
+       {
+        "n": "legacy",
+        "kind": "dir",
+        "sz": "318K",
+        "truncated": 18
+       },
+       {
+        "n": "skrolls",
+        "kind": "dir",
+        "sz": "19K",
+        "truncated": 1
+       },
+       {
+        "n": "spark",
+        "kind": "dir",
+        "sz": "4K",
+        "truncated": 1
+       },
+       {
+        "n": "field-atmosphere.js",
+        "kind": "file",
+        "size": 30335,
+        "sz": "30K"
+       },
+       {
+        "n": "field-blackhole.js",
+        "kind": "file",
+        "size": 15685,
+        "sz": "15K"
+       },
+       {
+        "n": "field-galaxy-core.js",
+        "kind": "file",
+        "size": 16967,
+        "sz": "17K"
+       },
+       {
+        "n": "field-galaxy.js",
+        "kind": "file",
+        "size": 20338,
+        "sz": "20K"
+       },
+       {
+        "n": "field-jelbean.js",
+        "kind": "file",
+        "size": 53072,
+        "sz": "52K"
+       },
+       {
+        "n": "field-moons.js",
+        "kind": "file",
+        "size": 22883,
+        "sz": "22K"
+       },
+       {
+        "n": "field-nearstars.js",
+        "kind": "file",
+        "size": 14469,
+        "sz": "14K"
+       },
+       {
+        "n": "field-orbits-core.js",
+        "kind": "file",
+        "size": 9970,
+        "sz": "10K"
+       },
+       {
+        "n": "field-planets-core.js",
+        "kind": "file",
+        "size": 26450,
+        "sz": "26K"
+       },
+       {
+        "n": "field-planets.js",
+        "kind": "file",
+        "size": 40105,
+        "sz": "39K"
+       },
+       {
+        "n": "field-smallbodies.js",
+        "kind": "file",
+        "size": 21178,
+        "sz": "21K"
+       },
+       {
+        "n": "field-stars.js",
+        "kind": "file",
+        "size": 14385,
+        "sz": "14K"
+       },
+       {
+        "n": "field-sun.js",
+        "kind": "file",
+        "size": 19693,
+        "sz": "19K"
+       },
+       {
+        "n": "field-visitor.js",
+        "kind": "file",
+        "size": 7724,
+        "sz": "8K"
+       },
+       {
+        "n": "hudl-kit.css",
+        "kind": "file",
+        "size": 8023,
+        "sz": "8K"
+       },
+       {
+        "n": "hudl-kit.js",
+        "kind": "file",
+        "size": 13706,
+        "sz": "13K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 39686,
+        "sz": "39K"
+       },
+       {
+        "n": "onion-planet.html",
+        "kind": "file",
+        "size": 61257,
+        "sz": "60K"
+       }
+      ]
+     },
+     {
+      "n": "dropzone",
+      "kind": "dir",
+      "sz": "173M",
+      "kids": [
+       {
+        "n": "Mysterious_universe_a_handbook_of_astronomical_anomalies_Cor-0bz2",
+        "kind": "dir",
+        "sz": "44M",
+        "truncated": 1
+       },
+       {
+        "n": "Mysterious_universe_a_handbook_of_astronomical_anomalies_Cor-y0ur",
+        "kind": "dir",
+        "sz": "44M",
+        "truncated": 1
+       },
+       {
+        "n": "TARS-Mission-Agent-xc0u",
+        "kind": "dir",
+        "sz": "791K",
+        "truncated": 1
+       },
+       {
+        "n": "The_moon_and_the_planets_a_catalog_of_astronomical_Corliss_W-8l7q",
+        "kind": "dir",
+        "sz": "37M",
+        "truncated": 1
+       },
+       {
+        "n": "The_moon_and_the_planets_a_catalog_of_astronomical_Corliss_W-w7wt",
+        "kind": "dir",
+        "sz": "37M",
+        "truncated": 1
+       },
+       {
+        "n": "app-developer-v1.0.2-e7u9",
+        "kind": "dir",
+        "sz": "56K",
+        "truncated": 8
+       },
+       {
+        "n": "converter-pack-v1.1.0-e7w4",
+        "kind": "dir",
+        "sz": "58K",
+        "truncated": 11
+       },
+       {
+        "n": "designer-pack-v1.1.0-e7w9",
+        "kind": "dir",
+        "sz": "90K",
+        "truncated": 10
+       },
+       {
+        "n": "handwritten-collaboration-loop-v1.0.0-e7ws",
+        "kind": "dir",
+        "sz": "103K",
+        "truncated": 15
+       },
+       {
+        "n": "mypka-scaffold-latest-eb88",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 135
+       },
+       {
+        "n": "mypka-scaffold-latest-eo90",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 135
+       },
+       {
+        "n": "mypka-scaffold-latest-f2x8",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 135
+       },
+       {
+        "n": "mypka-scaffold-latest-jdtc",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 135
+       },
+       {
+        "n": "mypka-scaffold-latest-r451",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 135
+       },
+       {
+        "n": "mypka-scaffold-latest-sxdd",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 135
+       },
+       {
+        "n": "slack-v1.0.4-e7th",
+        "kind": "dir",
+        "sz": "71K",
+        "truncated": 10
+       },
+       {
+        "n": "workbook-designer-eec1",
+        "kind": "dir",
+        "sz": "84K",
+        "truncated": 6
+       },
+       {
+        "n": "test-tone.wav",
+        "kind": "file",
+        "size": 44144,
+        "sz": "43K"
+       }
+      ]
+     },
+     {
+      "n": "editor",
+      "kind": "dir",
+      "sz": "32M",
+      "kids": [
+       {
+        "n": "build",
+        "kind": "dir",
+        "sz": "10M",
+        "truncated": 11
+       },
+       {
+        "n": "css",
+        "kind": "dir",
+        "sz": "14K",
+        "truncated": 1
+       },
+       {
+        "n": "docs",
+        "kind": "dir",
+        "sz": "7K",
+        "truncated": 2
+       },
+       {
+        "n": "examples",
+        "kind": "dir",
+        "sz": "19M",
+        "truncated": 7
+       },
+       {
+        "n": "files",
+        "kind": "dir",
+        "sz": "1M",
+        "truncated": 17
+       },
+       {
+        "n": "images",
+        "kind": "dir",
+        "sz": "35K",
+        "truncated": 5
+       },
+       {
+        "n": "js",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 76
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 7637,
+        "sz": "7K"
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 242,
+        "sz": "242B"
+       },
+       {
+        "n": "sw.js",
+        "kind": "file",
+        "size": 528,
+        "sz": "528B"
+       },
+       {
+        "n": "sw.js.disabled",
+        "kind": "file",
+        "size": 270,
+        "sz": "270B"
+       }
+      ]
+     },
+     {
+      "n": "farmforge",
+      "kind": "dir",
+      "sz": "2M",
+      "kids": [
+       {
+        "n": "lib",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 164
+       },
+       {
+        "n": "descent.html",
+        "kind": "file",
+        "size": 10404,
+        "sz": "10K"
+       },
+       {
+        "n": "earth.html",
+        "kind": "file",
+        "size": 13220,
+        "sz": "13K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 60524,
+        "sz": "59K"
+       }
+      ]
+     },
+     {
+      "n": "fidelity",
+      "kind": "dir",
+      "sz": "9K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 9454,
+        "sz": "9K"
+       }
+      ]
+     },
+     {
+      "n": "field",
+      "kind": "dir",
+      "sz": "162K",
+      "kids": [
+       {
+        "n": "lab",
+        "kind": "dir",
+        "sz": "76K",
+        "truncated": 1
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 76533,
+        "sz": "75K"
+       }
+      ]
+     },
+     {
+      "n": "forge",
+      "kind": "dir",
+      "sz": "37M",
+      "kids": [
+       {
+        "n": "lib",
+        "kind": "dir",
+        "sz": "33K",
+        "truncated": 3
+       },
+       {
+        "n": "npc",
+        "kind": "dir",
+        "sz": "27M",
+        "truncated": 6
+       },
+       {
+        "n": "vendor",
+        "kind": "dir",
+        "sz": "3K",
+        "truncated": 1
+       },
+       {
+        "n": "icon-192.png",
+        "kind": "file",
+        "size": 18656,
+        "sz": "18K"
+       },
+       {
+        "n": "icon-512.png",
+        "kind": "file",
+        "size": 86959,
+        "sz": "85K"
+       },
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 635669,
+        "sz": "621K"
+       },
+       {
+        "n": "manifest.json",
+        "kind": "file",
+        "size": 527,
+        "sz": "527B"
+       },
+       {
+        "n": "sw.js",
+        "kind": "file",
+        "size": 1768,
+        "sz": "2K"
+       }
+      ]
+     },
+     {
+      "n": "forge-webgpu-spike",
+      "kind": "dir",
+      "sz": "6K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 5877,
+        "sz": "6K"
+       }
+      ]
+     },
+     {
+      "n": "foundry",
+      "kind": "dir",
+      "sz": "24K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 12568,
+        "sz": "12K"
+       }
+      ]
+     },
+     {
+      "n": "gallery",
+      "kind": "dir",
+      "sz": "4K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 3800,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "gateway",
+      "kind": "dir",
+      "sz": "39K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 13415,
+        "sz": "13K"
+       }
+      ]
+     },
+     {
+      "n": "guide",
+      "kind": "dir",
+      "sz": "8K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 8439,
+        "sz": "8K"
+       }
+      ]
+     },
+     {
+      "n": "hermterm",
+      "kind": "dir",
+      "sz": "25K",
+      "kids": [
+       {
+        "n": "index.html",
+        "kind": "file",
+        "size": 25376,
+        "sz": "25K"
+       }
+      ]
+     }
+    ],
+    "more": 68
+   }
+  },
+  {
+   "path": "/root/Dreamball",
+   "bytes": 86065422,
+   "sz": "82M",
+   "what": "DreamBall envelope store + jelly.wasm (pm2 jelly-server).",
+   "tree": {
+    "n": "Dreamball",
+    "kind": "dir",
+    "sz": "82M",
+    "kids": [
+     {
+      "n": ".github",
+      "kind": "dir",
+      "sz": "4K",
+      "kids": [
+       {
+        "n": "workflows",
+        "kind": "dir",
+        "sz": "4K",
+        "truncated": 1
+       }
+      ]
+     },
+     {
+      "n": ".omc",
+      "kind": "dir",
+      "sz": "12K",
+      "kids": [
+       {
+        "n": "state",
+        "kind": "dir",
+        "sz": "2K",
+        "truncated": 4
+       },
+       {
+        "n": "project-memory.json",
+        "kind": "file",
+        "size": 10377,
+        "sz": "10K"
+       }
+      ]
+     },
+     {
+      "n": ".playwright-mcp",
+      "kind": "dir",
+      "sz": "117K",
+      "kids": [
+       {
+        "n": "console-2026-05-11T03-25-24-745Z.log",
+        "kind": "file",
+        "size": 494,
+        "sz": "494B"
+       },
+       {
+        "n": "console-2026-05-11T03-26-13-344Z.log",
+        "kind": "file",
+        "size": 988,
+        "sz": "988B"
+       },
+       {
+        "n": "console-2026-05-11T03-38-41-996Z.log",
+        "kind": "file",
+        "size": 494,
+        "sz": "494B"
+       },
+       {
+        "n": "console-2026-05-11T03-38-57-922Z.log",
+        "kind": "file",
+        "size": 1783,
+        "sz": "2K"
+       },
+       {
+        "n": "page-2026-05-10T03-15-02-588Z.yml",
+        "kind": "file",
+        "size": 8526,
+        "sz": "8K"
+       },
+       {
+        "n": "page-2026-05-10T03-15-39-923Z.yml",
+        "kind": "file",
+        "size": 10413,
+        "sz": "10K"
+       },
+       {
+        "n": "page-2026-05-11T03-25-26-674Z.yml",
+        "kind": "file",
+        "size": 0,
+        "sz": "0B"
+       },
+       {
+        "n": "page-2026-05-11T03-26-13-904Z.yml",
+        "kind": "file",
+        "size": 8372,
+        "sz": "8K"
+       },
+       {
+        "n": "page-2026-05-11T03-27-08-889Z.yml",
+        "kind": "file",
+        "size": 9602,
+        "sz": "9K"
+       },
+       {
+        "n": "page-2026-05-11T03-38-44-544Z.yml",
+        "kind": "file",
+        "size": 0,
+        "sz": "0B"
+       },
+       {
+        "n": "page-2026-05-11T03-38-58-047Z.yml",
+        "kind": "file",
+        "size": 10179,
+        "sz": "10K"
+       },
+       {
+        "n": "page-2026-05-11T03-39-48-521Z.yml",
+        "kind": "file",
+        "size": 11459,
+        "sz": "11K"
+       },
+       {
+        "n": "page-2026-05-11T03-40-05-758Z.yml",
+        "kind": "file",
+        "size": 14577,
+        "sz": "14K"
+       },
+       {
+        "n": "page-2026-05-11T03-40-38-429Z.yml",
+        "kind": "file",
+        "size": 12915,
+        "sz": "13K"
+       },
+       {
+        "n": "page-2026-05-11T03-40-59-531Z.yml",
+        "kind": "file",
+        "size": 10528,
+        "sz": "10K"
+       },
+       {
+        "n": "page-2026-05-11T03-42-09-426Z.yml",
+        "kind": "file",
+        "size": 0,
+        "sz": "0B"
+       },
+       {
+        "n": "page-2026-05-11T03-42-16-922Z.yml",
+        "kind": "file",
+        "size": 10829,
+        "sz": "11K"
+       },
+       {
+        "n": "page-2026-05-11T03-42-39-081Z.yml",
+        "kind": "file",
+        "size": 8844,
+        "sz": "9K"
+       }
+      ]
+     },
+     {
+      "n": ".storybook",
+      "kind": "dir",
+      "sz": "843B",
+      "kids": [
+       {
+        "n": "main.ts",
+        "kind": "file",
+        "size": 418,
+        "sz": "418B"
+       },
+       {
+        "n": "preview.ts",
+        "kind": "file",
+        "size": 425,
+        "sz": "425B"
+       }
+      ]
+     },
+     {
+      "n": ".svelte-kit",
+      "kind": "dir",
+      "sz": "23M",
+      "kids": [
+       {
+        "n": "generated",
+        "kind": "dir",
+        "sz": "14K",
+        "truncated": 5
+       },
+       {
+        "n": "output",
+        "kind": "dir",
+        "sz": "23M",
+        "truncated": 2
+       },
+       {
+        "n": "types",
+        "kind": "dir",
+        "sz": "27K",
+        "truncated": 2
+       },
+       {
+        "n": "ambient.d.ts",
+        "kind": "file",
+        "size": 12374,
+        "sz": "12K"
+       },
+       {
+        "n": "non-ambient.d.ts",
+        "kind": "file",
+        "size": 2829,
+        "sz": "3K"
+       },
+       {
+        "n": "tsconfig.json",
+        "kind": "file",
+        "size": 1024,
+        "sz": "1024B"
+       }
+      ]
+     },
+     {
+      "n": ".vscode",
+      "kind": "dir",
+      "sz": "101B",
+      "kids": [
+       {
+        "n": "extensions.json",
+        "kind": "file",
+        "size": 101,
+        "sz": "101B"
+       }
+      ]
+     },
+     {
+      "n": ".zig-cache",
+      "kind": "dir",
+      "sz": "29M",
+      "kids": [
+       {
+        "n": "c",
+        "kind": "dir",
+        "sz": "32B",
+        "truncated": 1
+       },
+       {
+        "n": "h",
+        "kind": "dir",
+        "sz": "165K",
+        "truncated": 29
+       },
+       {
+        "n": "o",
+        "kind": "dir",
+        "sz": "26M",
+        "truncated": 24
+       },
+       {
+        "n": "z",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 53
+       }
+      ]
+     },
+     {
+      "n": "docs",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "decisions",
+        "kind": "dir",
+        "sz": "149K",
+        "truncated": 23
+       },
+       {
+        "n": "memory-palace",
+        "kind": "dir",
+        "sz": "26K",
+        "truncated": 1
+       },
+       {
+        "n": "percy",
+        "kind": "dir",
+        "sz": "0B",
+        "truncated": 0
+       },
+       {
+        "n": "products",
+        "kind": "dir",
+        "sz": "202K",
+        "truncated": 6
+       },
+       {
+        "n": "research",
+        "kind": "dir",
+        "sz": "166K",
+        "truncated": 4
+       },
+       {
+        "n": "skills",
+        "kind": "dir",
+        "sz": "6K",
+        "truncated": 1
+       },
+       {
+        "n": "sprints",
+        "kind": "dir",
+        "sz": "572K",
+        "truncated": 2
+       },
+       {
+        "n": "transcriptions",
+        "kind": "dir",
+        "sz": "3K",
+        "truncated": 1
+       },
+       {
+        "n": "4dgs-render-lens.md",
+        "kind": "file",
+        "size": 3377,
+        "sz": "3K"
+       },
+       {
+        "n": "ARCHITECTURE.md",
+        "kind": "file",
+        "size": 21164,
+        "sz": "21K"
+       },
+       {
+        "n": "AXIOHM.md",
+        "kind": "file",
+        "size": 23428,
+        "sz": "23K"
+       },
+       {
+        "n": "DESIGN-OPENSKY.md",
+        "kind": "file",
+        "size": 9175,
+        "sz": "9K"
+       },
+       {
+        "n": "PROTOCOL.md",
+        "kind": "file",
+        "size": 63053,
+        "sz": "62K"
+       },
+       {
+        "n": "VISION.md",
+        "kind": "file",
+        "size": 45710,
+        "sz": "45K"
+       },
+       {
+        "n": "bff-bffz-isomorphism.md",
+        "kind": "file",
+        "size": 7711,
+        "sz": "8K"
+       },
+       {
+        "n": "known-gaps.md",
+        "kind": "file",
+        "size": 27615,
+        "sz": "27K"
+       },
+       {
+        "n": "percy-sensor-hub-spec.md",
+        "kind": "file",
+        "size": 15539,
+        "sz": "15K"
+       },
+       {
+        "n": "pinballz.md",
+        "kind": "file",
+        "size": 5589,
+        "sz": "5K"
+       },
+       {
+        "n": "prd-rendering-engines.md",
+        "kind": "file",
+        "size": 17286,
+        "sz": "17K"
+       },
+       {
+        "n": "sovereignty-x10-upgrade.md",
+        "kind": "file",
+        "size": 17574,
+        "sz": "17K"
+       },
+       {
+        "n": "world-tree-network-mvp.md",
+        "kind": "file",
+        "size": 3520,
+        "sz": "3K"
+       },
+       {
+        "n": "xibu-ecosystem-bridge.md",
+        "kind": "file",
+        "size": 4832,
+        "sz": "5K"
+       }
+      ]
+     },
+     {
+      "n": "fixtures",
+      "kind": "dir",
+      "sz": "16K",
+      "kids": [
+       {
+        "n": "envelope_golden",
+        "kind": "dir",
+        "sz": "2K",
+        "truncated": 9
+       },
+       {
+        "n": "ml_dsa_87_golden.json",
+        "kind": "file",
+        "size": 14552,
+        "sz": "14K"
+       }
+      ]
+     },
+     {
+      "n": "frontend",
+      "kind": "dir",
+      "sz": "14K",
+      "kids": [
+       {
+        "n": "src",
+        "kind": "dir",
+        "sz": "14K",
+        "truncated": 1
+       }
+      ]
+     },
+     {
+      "n": "jelly-server",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "data",
+        "kind": "dir",
+        "sz": "1M",
+        "truncated": 2
+       },
+       {
+        "n": "src",
+        "kind": "dir",
+        "sz": "205K",
+        "truncated": 13
+       },
+       {
+        "n": "bun.lock",
+        "kind": "file",
+        "size": 25616,
+        "sz": "25K"
+       },
+       {
+        "n": "package.json",
+        "kind": "file",
+        "size": 475,
+        "sz": "475B"
+       },
+       {
+        "n": "tsconfig.json",
+        "kind": "file",
+        "size": 388,
+        "sz": "388B"
+       }
+      ]
+     },
+     {
+      "n": "output",
+      "kind": "dir",
+      "sz": "0B",
+      "kids": []
+     },
+     {
+      "n": "references",
+      "kind": "dir",
+      "sz": "48K",
+      "kids": [
+       {
+        "n": "4dgs-bootstrap.sh",
+        "kind": "file",
+        "size": 3933,
+        "sz": "4K"
+       },
+       {
+        "n": "4dgs-phd-research-prompt.md",
+        "kind": "file",
+        "size": 15707,
+        "sz": "15K"
+       },
+       {
+        "n": "percy-plugin-template.js",
+        "kind": "file",
+        "size": 1270,
+        "sz": "1K"
+       },
+       {
+        "n": "phase-plan-claude-terminal.md",
+        "kind": "file",
+        "size": 4839,
+        "sz": "5K"
+       },
+       {
+        "n": "pinballz.html",
+        "kind": "file",
+        "size": 23482,
+        "sz": "23K"
+       }
+      ]
+     },
+     {
+      "n": "scripts",
+      "kind": "dir",
+      "sz": "62K",
+      "kids": [
+       {
+        "n": "perf",
+        "kind": "dir",
+        "sz": "5K",
+        "truncated": 2
+       },
+       {
+        "n": "bootstrap-kuzu-wasm.ts",
+        "kind": "file",
+        "size": 3081,
+        "sz": "3K"
+       },
+       {
+        "n": "cli-smoke.sh",
+        "kind": "file",
+        "size": 24339,
+        "sz": "24K"
+       },
+       {
+        "n": "gate-check.sh",
+        "kind": "file",
+        "size": 1698,
+        "sz": "2K"
+       },
+       {
+        "n": "knn-smoke.ts",
+        "kind": "file",
+        "size": 2945,
+        "sz": "3K"
+       },
+       {
+        "n": "publish-tree.ts",
+        "kind": "file",
+        "size": 4324,
+        "sz": "4K"
+       },
+       {
+        "n": "server-smoke.sh",
+        "kind": "file",
+        "size": 15459,
+        "sz": "15K"
+       },
+       {
+        "n": "spike-wasm-env.ts",
+        "kind": "file",
+        "size": 2170,
+        "sz": "2K"
+       },
+       {
+        "n": "store-smoke.ts",
+        "kind": "file",
+        "size": 4350,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "src",
+      "kind": "dir",
+      "sz": "3M",
+      "kids": [
+       {
+        "n": "cli",
+        "kind": "dir",
+        "sz": "269K",
+        "truncated": 25
+       },
+       {
+        "n": "lib",
+        "kind": "dir",
+        "sz": "1M",
+        "truncated": 26
+       },
+       {
+        "n": "memory-palace",
+        "kind": "dir",
+        "sz": "505K",
+        "truncated": 33
+       },
+       {
+        "n": "routes",
+        "kind": "dir",
+        "sz": "85K",
+        "truncated": 8
+       },
+       {
+        "n": "stories",
+        "kind": "dir",
+        "sz": "801K",
+        "truncated": 16
+       },
+       {
+        "n": "app.d.ts",
+        "kind": "file",
+        "size": 274,
+        "sz": "274B"
+       },
+       {
+        "n": "app.html",
+        "kind": "file",
+        "size": 391,
+        "sz": "391B"
+       },
+       {
+        "n": "base58.zig",
+        "kind": "file",
+        "size": 4798,
+        "sz": "5K"
+       },
+       {
+        "n": "dcbor.zig",
+        "kind": "file",
+        "size": 32865,
+        "sz": "32K"
+       },
+       {
+        "n": "envelope.zig",
+        "kind": "file",
+        "size": 51055,
+        "sz": "50K"
+       },
+       {
+        "n": "envelope_v2.zig",
+        "kind": "file",
+        "size": 115359,
+        "sz": "113K"
+       },
+       {
+        "n": "fingerprint.zig",
+        "kind": "file",
+        "size": 965,
+        "sz": "965B"
+       },
+       {
+        "n": "golden.zig",
+        "kind": "file",
+        "size": 22697,
+        "sz": "22K"
+       },
+       {
+        "n": "graph.zig",
+        "kind": "file",
+        "size": 6486,
+        "sz": "6K"
+       },
+       {
+        "n": "identity_envelope.zig",
+        "kind": "file",
+        "size": 38181,
+        "sz": "37K"
+       },
+       {
+        "n": "io.zig",
+        "kind": "file",
+        "size": 1191,
+        "sz": "1K"
+       },
+       {
+        "n": "json.zig",
+        "kind": "file",
+        "size": 32383,
+        "sz": "32K"
+       },
+       {
+        "n": "key_file.zig",
+        "kind": "file",
+        "size": 8511,
+        "sz": "8K"
+       },
+       {
+        "n": "kuzu-wasm.d.ts",
+        "kind": "file",
+        "size": 2347,
+        "sz": "2K"
+       },
+       {
+        "n": "main.zig",
+        "kind": "file",
+        "size": 1225,
+        "sz": "1K"
+       },
+       {
+        "n": "ml_dsa.zig",
+        "kind": "file",
+        "size": 7646,
+        "sz": "7K"
+       },
+       {
+        "n": "presence.zig",
+        "kind": "file",
+        "size": 23624,
+        "sz": "23K"
+       },
+       {
+        "n": "protocol.zig",
+        "kind": "file",
+        "size": 11373,
+        "sz": "11K"
+       },
+       {
+        "n": "protocol_v2.zig",
+        "kind": "file",
+        "size": 26341,
+        "sz": "26K"
+       },
+       {
+        "n": "recrypt-identity-fixtures",
+        "kind": "file",
+        "size": 35,
+        "sz": "35B"
+       },
+       {
+        "n": "root.zig",
+        "kind": "file",
+        "size": 1637,
+        "sz": "2K"
+       },
+       {
+        "n": "sealing.zig",
+        "kind": "file",
+        "size": 5740,
+        "sz": "6K"
+       },
+       {
+        "n": "signer.zig",
+        "kind": "file",
+        "size": 10957,
+        "sz": "11K"
+       },
+       {
+        "n": "wasm_main.zig",
+        "kind": "file",
+        "size": 22637,
+        "sz": "22K"
+       }
+      ]
+     },
+     {
+      "n": "static",
+      "kind": "dir",
+      "sz": "18M",
+      "kids": [
+       {
+        "n": "ballroom",
+        "kind": "dir",
+        "sz": "3M",
+        "truncated": 2
+       },
+       {
+        "n": "favicon.svg",
+        "kind": "file",
+        "size": 1569,
+        "sz": "2K"
+       },
+       {
+        "n": "kuzu_wasm_worker.js",
+        "kind": "file",
+        "size": 15541599,
+        "sz": "15M"
+       }
+      ]
+     },
+     {
+      "n": "test-results",
+      "kind": "dir",
+      "sz": "48B",
+      "kids": [
+       {
+        "n": ".last-run.json",
+        "kind": "file",
+        "size": 48,
+        "sz": "48B"
+       }
+      ]
+     },
+     {
+      "n": "tests",
+      "kind": "dir",
+      "sz": "305K",
+      "kids": [
+       {
+        "n": "fixtures",
+        "kind": "dir",
+        "sz": "8K",
+        "truncated": 7
+       },
+       {
+        "n": "parity-fixture",
+        "kind": "dir",
+        "sz": "268K",
+        "truncated": 2
+       },
+       {
+        "n": "store-fixture",
+        "kind": "dir",
+        "sz": "7K",
+        "truncated": 1
+       },
+       {
+        "n": "e2e-cryptography.sh",
+        "kind": "file",
+        "size": 4185,
+        "sz": "4K"
+       },
+       {
+        "n": "parity-browser.e2e.ts",
+        "kind": "file",
+        "size": 9687,
+        "sz": "9K"
+       },
+       {
+        "n": "store-browser.e2e.ts",
+        "kind": "file",
+        "size": 8459,
+        "sz": "8K"
+       }
+      ]
+     },
+     {
+      "n": "tools",
+      "kind": "dir",
+      "sz": "110K",
+      "kids": [
+       {
+        "n": "export-envelope-fixtures",
+        "kind": "dir",
+        "sz": "8K",
+        "truncated": 1
+       },
+       {
+        "n": "export-mldsa-fixture",
+        "kind": "dir",
+        "sz": "7K",
+        "truncated": 2
+       },
+       {
+        "n": "mcp-server",
+        "kind": "dir",
+        "sz": "19K",
+        "truncated": 1
+       },
+       {
+        "n": "schema-gen",
+        "kind": "dir",
+        "sz": "59K",
+        "truncated": 2
+       },
+       {
+        "n": "forge-to-look.mjs",
+        "kind": "file",
+        "size": 8909,
+        "sz": "9K"
+       },
+       {
+        "n": "jelly-verify.mjs",
+        "kind": "file",
+        "size": 4650,
+        "sz": "5K"
+       },
+       {
+        "n": "mint-scene.mjs",
+        "kind": "file",
+        "size": 3641,
+        "sz": "4K"
+       }
+      ]
+     },
+     {
+      "n": "vendor",
+      "kind": "dir",
+      "sz": "273K",
+      "kids": [
+       {
+        "n": "liboqs",
+        "kind": "dir",
+        "sz": "251K",
+        "truncated": 5
+       },
+       {
+        "n": "recrypt-identity-fixtures",
+        "kind": "dir",
+        "sz": "22K",
+        "truncated": 8
+       }
+      ]
+     },
+     {
+      "n": "zig-pkg",
+      "kind": "dir",
+      "sz": "223K",
+      "kids": [
+       {
+        "n": "zbor-0.21.0-kr-CoMd7AwAj1t5CJoR8CoYr9CLQCNwBTNZEYYE9SBk0",
+        "kind": "dir",
+        "sz": "223K",
+        "truncated": 7
+       }
+      ]
+     },
+     {
+      "n": ".gitattributes",
+      "kind": "file",
+      "size": 294,
+      "sz": "294B"
+     },
+     {
+      "n": ".gitignore",
+      "kind": "file",
+      "size": 963,
+      "sz": "963B"
+     },
+     {
+      "n": ".mcp.json",
+      "kind": "file",
+      "size": 210,
+      "sz": "210B"
+     },
+     {
+      "n": ".npmrc",
+      "kind": "file",
+      "size": 19,
+      "sz": "19B"
+     },
+     {
+      "n": ".prettierignore",
+      "kind": "file",
+      "size": 107,
+      "sz": "107B"
+     },
+     {
+      "n": ".prettierrc",
+      "kind": "file",
+      "size": 225,
+      "sz": "225B"
+     },
+     {
+      "n": "CLAUDE.md",
+      "kind": "file",
+      "size": 9495,
+      "sz": "9K"
+     },
+     {
+      "n": "README.md",
+      "kind": "file",
+      "size": 7720,
+      "sz": "8K"
+     },
+     {
+      "n": "build.zig",
+      "kind": "file",
+      "size": 14436,
+      "sz": "14K"
+     },
+     {
+      "n": "build.zig.zon",
+      "kind": "file",
+      "size": 483,
+      "sz": "483B"
+     },
+     {
+      "n": "bun.lock",
+      "kind": "file",
+      "size": 223381,
+      "sz": "218K"
+     },
+     {
+      "n": "eslint.config.js",
+      "kind": "file",
+      "size": 1522,
+      "sz": "1K"
+     },
+     {
+      "n": "index.typescript.scip",
+      "kind": "file",
+      "size": 4942529,
+      "sz": "5M"
+     },
+     {
+      "n": "package-lock.json",
+      "kind": "file",
+      "size": 251549,
+      "sz": "246K"
+     },
+     {
+      "n": "package.json",
+      "kind": "file",
+      "size": 3333,
+      "sz": "3K"
+     },
+     {
+      "n": "playwright.config.ts",
+      "kind": "file",
+      "size": 5123,
+      "sz": "5K"
+     },
+     {
+      "n": "svelte.config.js",
+      "kind": "file",
+      "size": 679,
+      "sz": "679B"
+     },
+     {
+      "n": "tsconfig.json",
+      "kind": "file",
+      "size": 346,
+      "sz": "346B"
+     },
+     {
+      "n": "vite.config.ts",
+      "kind": "file",
+      "size": 2665,
+      "sz": "3K"
+     }
+    ],
+    "more": 1
+   }
+  },
+  {
+   "path": "/root/dashboard_v3/tools",
+   "bytes": 57032804,
+   "sz": "54M",
+   "what": "Operational scripts: checks, generators, patrols, this map generator.",
+   "tree": {
+    "n": "tools",
+    "kind": "dir",
+    "sz": "54M",
+    "kids": [
+     {
+      "n": "backup",
+      "kind": "dir",
+      "sz": "16K",
+      "kids": [
+       {
+        "n": "README.md",
+        "kind": "file",
+        "size": 3251,
+        "sz": "3K"
+       },
+       {
+        "n": "mimir-filelevel.sh",
+        "kind": "file",
+        "size": 6734,
+        "sz": "7K"
+       },
+       {
+        "n": "vps-backup-full.sh",
+        "kind": "file",
+        "size": 6313,
+        "sz": "6K"
+       }
+      ]
+     },
+     {
+      "n": "book-skill-venv",
+      "kind": "dir",
+      "sz": "54M",
+      "kids": [
+       {
+        "n": "bin",
+        "kind": "dir",
+        "sz": "70K",
+        "truncated": 16
+       },
+       {
+        "n": "include",
+        "kind": "dir",
+        "sz": "0B",
+        "truncated": 1
+       },
+       {
+        "n": "lib",
+        "kind": "dir",
+        "sz": "54M",
+        "truncated": 1
+       },
+       {
+        "n": ".gitignore",
+        "kind": "file",
+        "size": 69,
+        "sz": "69B"
+       },
+       {
+        "n": "pyvenv.cfg",
+        "kind": "file",
+        "size": 179,
+        "sz": "179B"
+       }
+      ]
+     },
+     {
+      "n": "README-normalmap.md",
+      "kind": "file",
+      "size": 2449,
+      "sz": "2K"
+     },
+     {
+      "n": "_ball.mjs",
+      "kind": "file",
+      "size": 2962,
+      "sz": "3K"
+     },
+     {
+      "n": "_db3.mjs",
+      "kind": "file",
+      "size": 2691,
+      "sz": "3K"
+     },
+     {
+      "n": "_probe.tmp.mjs",
+      "kind": "file",
+      "size": 1116,
+      "sz": "1K"
+     },
+     {
+      "n": "audiohashcheck.mjs",
+      "kind": "file",
+      "size": 5786,
+      "sz": "6K"
+     },
+     {
+      "n": "audiotombstonecheck.mjs",
+      "kind": "file",
+      "size": 3798,
+      "sz": "4K"
+     },
+     {
+      "n": "book-ingest.mjs",
+      "kind": "file",
+      "size": 5939,
+      "sz": "6K"
+     },
+     {
+      "n": "boop-cycle.sh",
+      "kind": "file",
+      "size": 4767,
+      "sz": "5K"
+     },
+     {
+      "n": "bot-check.mjs",
+      "kind": "file",
+      "size": 9545,
+      "sz": "9K"
+     },
+     {
+      "n": "bridge-check.cjs",
+      "kind": "file",
+      "size": 6280,
+      "sz": "6K"
+     },
+     {
+      "n": "bridge-check.mjs",
+      "kind": "file",
+      "size": 3413,
+      "sz": "3K"
+     },
+     {
+      "n": "browser.mjs",
+      "kind": "file",
+      "size": 4050,
+      "sz": "4K"
+     },
+     {
+      "n": "caveman-stats.mjs",
+      "kind": "file",
+      "size": 9761,
+      "sz": "10K"
+     },
+     {
+      "n": "caveman-statusline.sh",
+      "kind": "file",
+      "size": 2084,
+      "sz": "2K"
+     },
+     {
+      "n": "check-dreamfield-live.mjs",
+      "kind": "file",
+      "size": 17292,
+      "sz": "17K"
+     },
+     {
+      "n": "check-dreamfield1-deps.mjs",
+      "kind": "file",
+      "size": 4771,
+      "sz": "5K"
+     },
+     {
+      "n": "check-field-buttons.mjs",
+      "kind": "file",
+      "size": 9777,
+      "sz": "10K"
+     },
+     {
+      "n": "check-field-layout.mjs",
+      "kind": "file",
+      "size": 3221,
+      "sz": "3K"
+     },
+     {
+      "n": "check-galaxy.node.js",
+      "kind": "file",
+      "size": 2763,
+      "sz": "3K"
+     },
+     {
+      "n": "check-orbits.node.js",
+      "kind": "file",
+      "size": 9451,
+      "sz": "9K"
+     },
+     {
+      "n": "check-planets-live.mjs",
+      "kind": "file",
+      "size": 6113,
+      "sz": "6K"
+     },
+     {
+      "n": "check-planets.node.js",
+      "kind": "file",
+      "size": 22513,
+      "sz": "22K"
+     },
+     {
+      "n": "comm-tests.js",
+      "kind": "file",
+      "size": 5924,
+      "sz": "6K"
+     },
+     {
+      "n": "cornerstones.sh",
+      "kind": "file",
+      "size": 1338,
+      "sz": "1K"
+     },
+     {
+      "n": "devteam.mjs",
+      "kind": "file",
+      "size": 2155,
+      "sz": "2K"
+     },
+     {
+      "n": "devterm2-shell.sh",
+      "kind": "file",
+      "size": 1265,
+      "sz": "1K"
+     },
+     {
+      "n": "dreamfield-screenshot.mjs",
+      "kind": "file",
+      "size": 747,
+      "sz": "747B"
+     },
+     {
+      "n": "dreamfield-shader-check.mjs",
+      "kind": "file",
+      "size": 1749,
+      "sz": "2K"
+     },
+     {
+      "n": "eyecheck.mjs",
+      "kind": "file",
+      "size": 9954,
+      "sz": "10K"
+     },
+     {
+      "n": "facecheck.mjs",
+      "kind": "file",
+      "size": 7618,
+      "sz": "7K"
+     },
+     {
+      "n": "feelcheck.mjs",
+      "kind": "file",
+      "size": 9188,
+      "sz": "9K"
+     },
+     {
+      "n": "forge-404-initiator.mjs",
+      "kind": "file",
+      "size": 886,
+      "sz": "886B"
+     },
+     {
+      "n": "forge-enter-screenshot.mjs",
+      "kind": "file",
+      "size": 1498,
+      "sz": "1K"
+     },
+     {
+      "n": "forge-join-diag.mjs",
+      "kind": "file",
+      "size": 2888,
+      "sz": "3K"
+     },
+     {
+      "n": "forge-screenshot.mjs",
+      "kind": "file",
+      "size": 1161,
+      "sz": "1K"
+     },
+     {
+      "n": "forgecheck.mjs",
+      "kind": "file",
+      "size": 4140,
+      "sz": "4K"
+     },
+     {
+      "n": "framecheck.mjs",
+      "kind": "file",
+      "size": 8183,
+      "sz": "8K"
+     },
+     {
+      "n": "fxnode-check.mjs",
+      "kind": "file",
+      "size": 5529,
+      "sz": "5K"
+     }
+    ],
+    "more": 39
+   }
+  },
+  {
+   "path": "/root/metacoding-viz",
+   "bytes": 30587239,
+   "sz": "29M",
+   "what": "Code-graph viewer served at /codegraph/.",
+   "tree": {
+    "n": "metacoding-viz",
+    "kind": "dir",
+    "sz": "29M",
+    "kids": [
+     {
+      "n": ".metacoding",
+      "kind": "dir",
+      "sz": "4M",
+      "kids": [
+       {
+        "n": "ctkr",
+        "kind": "dir",
+        "sz": "3M",
+        "truncated": 1
+       },
+       {
+        "n": "viz-layout.json",
+        "kind": "file",
+        "size": 199308,
+        "sz": "195K"
+       }
+      ]
+     },
+     {
+      "n": "store",
+      "kind": "dir",
+      "sz": "26M",
+      "kids": [
+       {
+        "n": "graph.lbug",
+        "kind": "file",
+        "size": 6148096,
+        "sz": "6M"
+       }
+      ]
+     },
+     {
+      "n": "viz",
+      "kind": "dir",
+      "sz": "39K",
+      "kids": [
+       {
+        "n": "bun.lock",
+        "kind": "file",
+        "size": 4809,
+        "sz": "5K"
+       },
+       {
+        "n": "frontend.tsx",
+        "kind": "file",
+        "size": 14173,
+        "sz": "14K"
+       },
+       {
+        "n": "package.json",
+        "kind": "file",
+        "size": 643,
+        "sz": "643B"
+       },
+       {
+        "n": "server.ts",
+        "kind": "file",
+        "size": 6772,
+        "sz": "7K"
+       },
+       {
+        "n": "style.css",
+        "kind": "file",
+        "size": 9479,
+        "sz": "9K"
+       },
+       {
+        "n": "tsconfig.json",
+        "kind": "file",
+        "size": 237,
+        "sz": "237B"
+       },
+       {
+        "n": "worker.ts",
+        "kind": "file",
+        "size": 3341,
+        "sz": "3K"
+       }
+      ]
+     },
+     {
+      "n": "codegraph.nginx",
+      "kind": "file",
+      "size": 581,
+      "sz": "581B"
+     },
+     {
+      "n": "insert_codegraph.py",
+      "kind": "file",
+      "size": 432,
+      "sz": "432B"
+     },
+     {
+      "n": "link_gateway.py",
+      "kind": "file",
+      "size": 574,
+      "sz": "574B"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/var/www/supersplat",
+   "bytes": 24268930,
+   "sz": "23M",
+   "what": "Static Gaussian-splat editor build.",
+   "tree": {
+    "n": "supersplat",
+    "kind": "dir",
+    "sz": "23M",
+    "kids": [
+     {
+      "n": "static",
+      "kind": "dir",
+      "sz": "3M",
+      "kids": [
+       {
+        "n": "env",
+        "kind": "dir",
+        "sz": "149K",
+        "truncated": 1
+       },
+       {
+        "n": "icons",
+        "kind": "dir",
+        "sz": "45K",
+        "truncated": 2
+       },
+       {
+        "n": "images",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 3
+       },
+       {
+        "n": "lib",
+        "kind": "dir",
+        "sz": "439K",
+        "truncated": 2
+       },
+       {
+        "n": "locales",
+        "kind": "dir",
+        "sz": "144K",
+        "truncated": 9
+       }
+      ]
+     },
+     {
+      "n": "index.css",
+      "kind": "file",
+      "size": 120140,
+      "sz": "117K"
+     },
+     {
+      "n": "index.html",
+      "kind": "file",
+      "size": 1036,
+      "sz": "1K"
+     },
+     {
+      "n": "index.js",
+      "kind": "file",
+      "size": 5564827,
+      "sz": "5M"
+     },
+     {
+      "n": "index.js.map",
+      "kind": "file",
+      "size": 11868180,
+      "sz": "11M"
+     },
+     {
+      "n": "manifest.json",
+      "kind": "file",
+      "size": 1170,
+      "sz": "1K"
+     },
+     {
+      "n": "node-ponyfill-C-pVJllX.js",
+      "kind": "file",
+      "size": 322,
+      "sz": "322B"
+     },
+     {
+      "n": "node-ponyfill-C-pVJllX.js.map",
+      "kind": "file",
+      "size": 1283,
+      "sz": "1K"
+     },
+     {
+      "n": "spz-Vf7157fI-84REFz7c.js",
+      "kind": "file",
+      "size": 948344,
+      "sz": "926K"
+     },
+     {
+      "n": "spz-Vf7157fI-84REFz7c.js.map",
+      "kind": "file",
+      "size": 2446896,
+      "sz": "2M"
+     },
+     {
+      "n": "sw.js",
+      "kind": "file",
+      "size": 1465,
+      "sz": "1K"
+     },
+     {
+      "n": "sw.js.map",
+      "kind": "file",
+      "size": 2878,
+      "sz": "3K"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/root/dashboard_v3/server",
+   "bytes": 10786857,
+   "sz": "10M",
+   "what": "Express services — the /api surface, WS handler, and every mounted module.",
+   "tree": {
+    "n": "server",
+    "kind": "dir",
+    "sz": "10M",
+    "kids": [
+     {
+      "n": "lib",
+      "kind": "dir",
+      "sz": "25K",
+      "kids": [
+       {
+        "n": "classify.js",
+        "kind": "file",
+        "size": 6353,
+        "sz": "6K"
+       },
+       {
+        "n": "quality-bridge.js",
+        "kind": "file",
+        "size": 8852,
+        "sz": "9K"
+       },
+       {
+        "n": "schema-check.js",
+        "kind": "file",
+        "size": 4057,
+        "sz": "4K"
+       },
+       {
+        "n": "treelens.js",
+        "kind": "file",
+        "size": 6701,
+        "sz": "7K"
+       }
+      ]
+     },
+     {
+      "n": "services",
+      "kind": "dir",
+      "sz": "1M",
+      "kids": [
+       {
+        "n": "agent-brain.js",
+        "kind": "file",
+        "size": 39832,
+        "sz": "39K"
+       },
+       {
+        "n": "agent-config.js",
+        "kind": "file",
+        "size": 5372,
+        "sz": "5K"
+       },
+       {
+        "n": "agent-directory.js",
+        "kind": "file",
+        "size": 2560,
+        "sz": "3K"
+       },
+       {
+        "n": "agent-forge.js",
+        "kind": "file",
+        "size": 7462,
+        "sz": "7K"
+       },
+       {
+        "n": "agent-memory.js",
+        "kind": "file",
+        "size": 7318,
+        "sz": "7K"
+       },
+       {
+        "n": "agent-room.js",
+        "kind": "file",
+        "size": 6473,
+        "sz": "6K"
+       },
+       {
+        "n": "agent-runtime.js",
+        "kind": "file",
+        "size": 13437,
+        "sz": "13K"
+       },
+       {
+        "n": "ai.js",
+        "kind": "file",
+        "size": 18362,
+        "sz": "18K"
+       },
+       {
+        "n": "alethia-rite.js",
+        "kind": "file",
+        "size": 5923,
+        "sz": "6K"
+       },
+       {
+        "n": "alethia-triage.js",
+        "kind": "file",
+        "size": 14888,
+        "sz": "15K"
+       },
+       {
+        "n": "alliance.js",
+        "kind": "file",
+        "size": 10506,
+        "sz": "10K"
+       },
+       {
+        "n": "ambient-agent.js",
+        "kind": "file",
+        "size": 3724,
+        "sz": "4K"
+       },
+       {
+        "n": "assets.js",
+        "kind": "file",
+        "size": 10844,
+        "sz": "11K"
+       },
+       {
+        "n": "bleevr-bridge.js",
+        "kind": "file",
+        "size": 14800,
+        "sz": "14K"
+       },
+       {
+        "n": "blender-live.js",
+        "kind": "file",
+        "size": 6878,
+        "sz": "7K"
+       },
+       {
+        "n": "brain.js",
+        "kind": "file",
+        "size": 19804,
+        "sz": "19K"
+       },
+       {
+        "n": "brainmap.js",
+        "kind": "file",
+        "size": 6813,
+        "sz": "7K"
+       },
+       {
+        "n": "consistency-monitor.js",
+        "kind": "file",
+        "size": 2500,
+        "sz": "2K"
+       },
+       {
+        "n": "convergence.js",
+        "kind": "file",
+        "size": 4437,
+        "sz": "4K"
+       },
+       {
+        "n": "council-agents.js",
+        "kind": "file",
+        "size": 5015,
+        "sz": "5K"
+       },
+       {
+        "n": "council-engineer.js",
+        "kind": "file",
+        "size": 12699,
+        "sz": "12K"
+       },
+       {
+        "n": "council-merlin.js",
+        "kind": "file",
+        "size": 5607,
+        "sz": "5K"
+       },
+       {
+        "n": "deploy.js",
+        "kind": "file",
+        "size": 21251,
+        "sz": "21K"
+       },
+       {
+        "n": "diode-backend.js",
+        "kind": "file",
+        "size": 9581,
+        "sz": "9K"
+       },
+       {
+        "n": "door-registry.js",
+        "kind": "file",
+        "size": 6974,
+        "sz": "7K"
+       },
+       {
+        "n": "dreamball.js",
+        "kind": "file",
+        "size": 9548,
+        "sz": "9K"
+       },
+       {
+        "n": "dreamfield.js",
+        "kind": "file",
+        "size": 11713,
+        "sz": "11K"
+       },
+       {
+        "n": "earthskin.js",
+        "kind": "file",
+        "size": 3108,
+        "sz": "3K"
+       },
+       {
+        "n": "eevee-bridge.js",
+        "kind": "file",
+        "size": 6965,
+        "sz": "7K"
+       },
+       {
+        "n": "endpoints.js",
+        "kind": "file",
+        "size": 2969,
+        "sz": "3K"
+       },
+       {
+        "n": "field-mark.js",
+        "kind": "file",
+        "size": 1757,
+        "sz": "2K"
+       },
+       {
+        "n": "field-presence.js",
+        "kind": "file",
+        "size": 1434,
+        "sz": "1K"
+       },
+       {
+        "n": "field-shippose.js",
+        "kind": "file",
+        "size": 1942,
+        "sz": "2K"
+       },
+       {
+        "n": "field-trails.js",
+        "kind": "file",
+        "size": 1960,
+        "sz": "2K"
+       },
+       {
+        "n": "field-wish.js",
+        "kind": "file",
+        "size": 2538,
+        "sz": "2K"
+       },
+       {
+        "n": "field.js",
+        "kind": "file",
+        "size": 23579,
+        "sz": "23K"
+       },
+       {
+        "n": "files.js",
+        "kind": "file",
+        "size": 4229,
+        "sz": "4K"
+       },
+       {
+        "n": "foldergraph.js",
+        "kind": "file",
+        "size": 4593,
+        "sz": "4K"
+       },
+       {
+        "n": "forge-ai.js",
+        "kind": "file",
+        "size": 17043,
+        "sz": "17K"
+       },
+       {
+        "n": "forge-channel.js",
+        "kind": "file",
+        "size": 5434,
+        "sz": "5K"
+       }
+      ],
+      "more": 68
+     },
+     {
+      "n": "ws",
+      "kind": "dir",
+      "sz": "246K",
+      "kids": [
+       {
+        "n": "devteam-store.js",
+        "kind": "file",
+        "size": 3599,
+        "sz": "4K"
+       },
+       {
+        "n": "eventlog.js",
+        "kind": "file",
+        "size": 5287,
+        "sz": "5K"
+       },
+       {
+        "n": "handler.js",
+        "kind": "file",
+        "size": 38177,
+        "sz": "37K"
+       },
+       {
+        "n": "handler.js.bak.persist",
+        "kind": "file",
+        "size": 15445,
+        "sz": "15K"
+       },
+       {
+        "n": "handler.js.bak.vravatars",
+        "kind": "file",
+        "size": 17554,
+        "sz": "17K"
+       },
+       {
+        "n": "kinded-store.js",
+        "kind": "file",
+        "size": 7541,
+        "sz": "7K"
+       },
+       {
+        "n": "transfer-store.js",
+        "kind": "file",
+        "size": 2977,
+        "sz": "3K"
+       }
+      ]
+     },
+     {
+      "n": "auth.js",
+      "kind": "file",
+      "size": 5419,
+      "sz": "5K"
+     },
+     {
+      "n": "config.js",
+      "kind": "file",
+      "size": 6438,
+      "sz": "6K"
+     },
+     {
+      "n": "crew-inbox.json",
+      "kind": "file",
+      "size": 214,
+      "sz": "214B"
+     },
+     {
+      "n": "field-balls.json",
+      "kind": "file",
+      "size": 753,
+      "sz": "753B"
+     },
+     {
+      "n": "field-clouds.jpg",
+      "kind": "file",
+      "size": 829367,
+      "sz": "810K"
+     },
+     {
+      "n": "field-constellations.jpg",
+      "kind": "file",
+      "size": 382705,
+      "sz": "374K"
+     },
+     {
+      "n": "field-earth-4k.jpg",
+      "kind": "file",
+      "size": 696838,
+      "sz": "681K"
+     },
+     {
+      "n": "field-earth-bm.jpg",
+      "kind": "file",
+      "size": 2308798,
+      "sz": "2M"
+     },
+     {
+      "n": "field-earth-night.jpg",
+      "kind": "file",
+      "size": 463765,
+      "sz": "453K"
+     },
+     {
+      "n": "field-earth-night.jpg.blank-bak",
+      "kind": "file",
+      "size": 49436,
+      "sz": "48K"
+     },
+     {
+      "n": "field-earth-normal.png",
+      "kind": "file",
+      "size": 1259116,
+      "sz": "1M"
+     },
+     {
+      "n": "field-earth.jpg",
+      "kind": "file",
+      "size": 209456,
+      "sz": "205K"
+     },
+     {
+      "n": "field-landwater.png",
+      "kind": "file",
+      "size": 104799,
+      "sz": "102K"
+     },
+     {
+      "n": "field-pins.json",
+      "kind": "file",
+      "size": 418,
+      "sz": "418B"
+     },
+     {
+      "n": "field-relief.jpg",
+      "kind": "file",
+      "size": 213215,
+      "sz": "208K"
+     },
+     {
+      "n": "field-starsky.jpg",
+      "kind": "file",
+      "size": 2012475,
+      "sz": "2M"
+     },
+     {
+      "n": "index.js",
+      "kind": "file",
+      "size": 42647,
+      "sz": "42K"
+     },
+     {
+      "n": "ship-log.jsonl",
+      "kind": "file",
+      "size": 25125,
+      "sz": "25K"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/root/dashboard_v3/data",
+   "bytes": 9033714,
+   "sz": "9M",
+   "what": "JSON state: wishlist, identikeys, passports, personas. Production data lives here, not Postgres.",
+   "tree": {
+    "n": "data",
+    "kind": "dir",
+    "sz": "9M",
+    "opaque": true,
+    "note": "44 entries — contents withheld (may carry key material)"
+   }
+  },
+  {
+   "path": "/root/dashboard_v3/rnd",
+   "bytes": 6503337,
+   "sz": "6M",
+   "what": "The research scrolls — specs, grimoires and plans that drive the build.",
+   "tree": {
+    "n": "rnd",
+    "kind": "dir",
+    "sz": "6M",
+    "kids": [
+     {
+      "n": "dreamfield1",
+      "kind": "dir",
+      "sz": "5M",
+      "kids": [
+       {
+        "n": "library",
+        "kind": "dir",
+        "sz": "5M",
+        "truncated": 5
+       },
+       {
+        "n": "README.md",
+        "kind": "file",
+        "size": 4748,
+        "sz": "5K"
+       },
+       {
+        "n": "rnd-log.jsonl",
+        "kind": "file",
+        "size": 6596,
+        "sz": "6K"
+       },
+       {
+        "n": "shared-deps.manifest",
+        "kind": "file",
+        "size": 2123,
+        "sz": "2K"
+       }
+      ]
+     },
+     {
+      "n": "source-vault",
+      "kind": "dir",
+      "sz": "3K",
+      "kids": [
+       {
+        "n": "README.md",
+        "kind": "file",
+        "size": 2752,
+        "sz": "3K"
+       }
+      ]
+     },
+     {
+      "n": "4DGS-RND-PLAN.md",
+      "kind": "file",
+      "size": 6461,
+      "sz": "6K"
+     },
+     {
+      "n": "AMBER.md",
+      "kind": "file",
+      "size": 7479,
+      "sz": "7K"
+     },
+     {
+      "n": "ANCHOR-EARTH-PLAN.md",
+      "kind": "file",
+      "size": 6671,
+      "sz": "7K"
+     },
+     {
+      "n": "AVATAR-UX-RESEARCH.md",
+      "kind": "file",
+      "size": 11665,
+      "sz": "11K"
+     },
+     {
+      "n": "AVATAR-X10-PLAN.md",
+      "kind": "file",
+      "size": 9684,
+      "sz": "9K"
+     },
+     {
+      "n": "BLEEVR-BRIDGE.md",
+      "kind": "file",
+      "size": 6389,
+      "sz": "6K"
+     },
+     {
+      "n": "BLENDER-BRIDGE-RND.md",
+      "kind": "file",
+      "size": 8152,
+      "sz": "8K"
+     },
+     {
+      "n": "BLENDER-COMPONENTS-INGEST.md",
+      "kind": "file",
+      "size": 7859,
+      "sz": "8K"
+     },
+     {
+      "n": "BLENDERZ-WEB-LOADER.md",
+      "kind": "file",
+      "size": 4466,
+      "sz": "4K"
+     },
+     {
+      "n": "COMPOSABLE-UI-XHARDWARE.md",
+      "kind": "file",
+      "size": 9441,
+      "sz": "9K"
+     },
+     {
+      "n": "DEPLOY-COORDINATION.md",
+      "kind": "file",
+      "size": 1444,
+      "sz": "1K"
+     },
+     {
+      "n": "DEV-LAYER-BRIDGE.md",
+      "kind": "file",
+      "size": 3597,
+      "sz": "4K"
+     },
+     {
+      "n": "DEVFIELD-NODE-DEVTERM.md",
+      "kind": "file",
+      "size": 15342,
+      "sz": "15K"
+     },
+     {
+      "n": "DINGDONG-DIAGNOSIS.md",
+      "kind": "file",
+      "size": 3158,
+      "sz": "3K"
+     },
+     {
+      "n": "DREAM-ECONOMY-TRIBUTARIES.md",
+      "kind": "file",
+      "size": 5653,
+      "sz": "6K"
+     },
+     {
+      "n": "DREAMBALL-ENCAPSULATION-RND.md",
+      "kind": "file",
+      "size": 13531,
+      "sz": "13K"
+     },
+     {
+      "n": "DREAMBALL-FORGE-BRIDGE.md",
+      "kind": "file",
+      "size": 7660,
+      "sz": "7K"
+     },
+     {
+      "n": "DREAMBALLS-ASSET-OS.md",
+      "kind": "file",
+      "size": 18378,
+      "sz": "18K"
+     },
+     {
+      "n": "DREAMBALLS-MASTER.md",
+      "kind": "file",
+      "size": 9229,
+      "sz": "9K"
+     },
+     {
+      "n": "DREAMFIELD-ADDRESS.md",
+      "kind": "file",
+      "size": 3726,
+      "sz": "4K"
+     },
+     {
+      "n": "DREAMFIELD-EARTH-ATMOSPHERE.md",
+      "kind": "file",
+      "size": 12251,
+      "sz": "12K"
+     },
+     {
+      "n": "DREAMFIELD-GRIMOIRE.md",
+      "kind": "file",
+      "size": 3862,
+      "sz": "4K"
+     },
+     {
+      "n": "DREAMFIELD-LAB-PHASES.md",
+      "kind": "file",
+      "size": 3678,
+      "sz": "4K"
+     },
+     {
+      "n": "DREAMFIELD-LEDGER.md",
+      "kind": "file",
+      "size": 3454,
+      "sz": "3K"
+     },
+     {
+      "n": "DRYDOCK-CONCEPT.md",
+      "kind": "file",
+      "size": 14883,
+      "sz": "15K"
+     },
+     {
+      "n": "ECC-INGEST.md",
+      "kind": "file",
+      "size": 3411,
+      "sz": "3K"
+     },
+     {
+      "n": "ENVIRONMENT-SYSTEM-X10.md",
+      "kind": "file",
+      "size": 9045,
+      "sz": "9K"
+     },
+     {
+      "n": "EUCLIDEON-UNLIMITED-DETAIL.md",
+      "kind": "file",
+      "size": 4358,
+      "sz": "4K"
+     },
+     {
+      "n": "FABLE-TO-OPUS-URGENT.md",
+      "kind": "file",
+      "size": 2009,
+      "sz": "2K"
+     },
+     {
+      "n": "FABLE-TO-XELA.md",
+      "kind": "file",
+      "size": 2314,
+      "sz": "2K"
+     },
+     {
+      "n": "FIRMAMENT.md",
+      "kind": "file",
+      "size": 9349,
+      "sz": "9K"
+     },
+     {
+      "n": "FORGE-COPILOT-HARNESS.md",
+      "kind": "file",
+      "size": 6482,
+      "sz": "6K"
+     },
+     {
+      "n": "FORGE-COPILOT-XR-AUDIO.md",
+      "kind": "file",
+      "size": 5097,
+      "sz": "5K"
+     },
+     {
+      "n": "FORGE-FIDELITY-UPGRADES.md",
+      "kind": "file",
+      "size": 2127,
+      "sz": "2K"
+     },
+     {
+      "n": "FORGE-PIVOT-AXIS.md",
+      "kind": "file",
+      "size": 3069,
+      "sz": "3K"
+     },
+     {
+      "n": "FORGE-RENDER-FIDELITY.md",
+      "kind": "file",
+      "size": 4529,
+      "sz": "4K"
+     },
+     {
+      "n": "FORGE-UI-2031.md",
+      "kind": "file",
+      "size": 10674,
+      "sz": "10K"
+     },
+     {
+      "n": "FORGE-UX-PLAN.md",
+      "kind": "file",
+      "size": 9328,
+      "sz": "9K"
+     }
+    ],
+    "more": 103
+   }
+  },
+  {
+   "path": "/var/www/instalme",
+   "bytes": 6435039,
+   "sz": "6M",
+   "what": "Static install / onboarding surface.",
+   "tree": {
+    "n": "instalme",
+    "kind": "dir",
+    "sz": "6M",
+    "kids": [
+     {
+      "n": "assets",
+      "kind": "dir",
+      "sz": "6M",
+      "kids": [
+       {
+        "n": "8BIT.png",
+        "kind": "file",
+        "size": 86337,
+        "sz": "84K"
+       },
+       {
+        "n": "nebula_2k.hdr",
+        "kind": "file",
+        "size": 6182321,
+        "sz": "6M"
+       },
+       {
+        "n": "nebula_bg.jpg",
+        "kind": "file",
+        "size": 137853,
+        "sz": "135K"
+       }
+      ]
+     },
+     {
+      "n": "icon.svg",
+      "kind": "file",
+      "size": 806,
+      "sz": "806B"
+     },
+     {
+      "n": "index.html",
+      "kind": "file",
+      "size": 26180,
+      "sz": "26K"
+     },
+     {
+      "n": "manifest.json",
+      "kind": "file",
+      "size": 475,
+      "sz": "475B"
+     },
+     {
+      "n": "service-worker.js",
+      "kind": "file",
+      "size": 1067,
+      "sz": "1K"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/root/dashboard_v3/web",
+   "bytes": 3331189,
+   "sz": "3M",
+   "what": "The \"next\" stack (SvelteKit + Elysia). Human-owned — agents must not touch it.",
+   "tree": {
+    "n": "web",
+    "kind": "dir",
+    "sz": "3M",
+    "opaque": true,
+    "note": "17 entries — contents withheld (may carry key material)"
+   }
+  },
+  {
+   "path": "/root/blenderz",
+   "bytes": 3330241,
+   "sz": "3M",
+   "what": "Blender bridge app (pm2 blenderz).",
+   "tree": {
+    "n": "blenderz",
+    "kind": "dir",
+    "sz": "3M",
+    "kids": [
+     {
+      "n": "build",
+      "kind": "dir",
+      "sz": "3M",
+      "kids": [
+       {
+        "n": "client",
+        "kind": "dir",
+        "sz": "2M",
+        "truncated": 1
+       },
+       {
+        "n": "server",
+        "kind": "dir",
+        "sz": "1M",
+        "truncated": 1
+       },
+       {
+        "n": "env.js",
+        "kind": "file",
+        "size": 1926,
+        "sz": "2K"
+       },
+       {
+        "n": "env.js.map",
+        "kind": "file",
+        "size": 4177,
+        "sz": "4K"
+       },
+       {
+        "n": "handler.js",
+        "kind": "file",
+        "size": 949,
+        "sz": "949B"
+       },
+       {
+        "n": "handler.js.map",
+        "kind": "file",
+        "size": 114,
+        "sz": "114B"
+       },
+       {
+        "n": "index.js",
+        "kind": "file",
+        "size": 4859,
+        "sz": "5K"
+       },
+       {
+        "n": "index.js.map",
+        "kind": "file",
+        "size": 7521,
+        "sz": "7K"
+       },
+       {
+        "n": "shims.js",
+        "kind": "file",
+        "size": 760,
+        "sz": "760B"
+       },
+       {
+        "n": "shims.js.map",
+        "kind": "file",
+        "size": 1547,
+        "sz": "2K"
+       }
+      ]
+     },
+     {
+      "n": "static",
+      "kind": "dir",
+      "sz": "0B",
+      "kids": [
+       {
+        "n": "scenes",
+        "kind": "dir",
+        "sz": "0B",
+        "truncated": 0
+       }
+      ]
+     },
+     {
+      "n": "ecosystem.config.cjs",
+      "kind": "file",
+      "size": 315,
+      "sz": "315B"
+     },
+     {
+      "n": "package-lock.json",
+      "kind": "file",
+      "size": 86246,
+      "sz": "84K"
+     },
+     {
+      "n": "package.json",
+      "kind": "file",
+      "size": 740,
+      "sz": "740B"
+     },
+     {
+      "n": "server.js",
+      "kind": "file",
+      "size": 6567,
+      "sz": "6K"
+     },
+     {
+      "n": "server.js.auth-plan42",
+      "kind": "file",
+      "size": 5534,
+      "sz": "5K"
+     },
+     {
+      "n": "tsconfig.json",
+      "kind": "file",
+      "size": 2,
+      "sz": "2B"
+     }
+    ]
+   }
+  },
+  {
+   "path": "/root/atlas",
+   "bytes": 76979,
+   "sz": "75K",
+   "what": "Self-documentation of this box — the docs this page cross-checks against.",
+   "tree": {
+    "n": "atlas",
+    "kind": "dir",
+    "sz": "75K",
+    "kids": [
+     {
+      "n": "README.md",
+      "kind": "file",
+      "size": 954,
+      "sz": "954B"
+     },
+     {
+      "n": "agent-jobs.md",
+      "kind": "file",
+      "size": 5115,
+      "sz": "5K"
+     },
+     {
+      "n": "apps.md",
+      "kind": "file",
+      "size": 5180,
+      "sz": "5K"
+     },
+     {
+      "n": "code-map.md",
+      "kind": "file",
+      "size": 4277,
+      "sz": "4K"
+     },
+     {
+      "n": "codegraph.md",
+      "kind": "file",
+      "size": 3811,
+      "sz": "4K"
+     },
+     {
+      "n": "docker.md",
+      "kind": "file",
+      "size": 1385,
+      "sz": "1K"
+     },
+     {
+      "n": "infra.md",
+      "kind": "file",
+      "size": 2782,
+      "sz": "3K"
+     },
+     {
+      "n": "metacoding.md",
+      "kind": "file",
+      "size": 8739,
+      "sz": "9K"
+     },
+     {
+      "n": "nginx.md",
+      "kind": "file",
+      "size": 4678,
+      "sz": "5K"
+     },
+     {
+      "n": "position-sync.md",
+      "kind": "file",
+      "size": 19190,
+      "sz": "19K"
+     },
+     {
+      "n": "security-notes.md",
+      "kind": "file",
+      "size": 5627,
+      "sz": "5K"
+     },
+     {
+      "n": "usage-audit.md",
+      "kind": "file",
+      "size": 5538,
+      "sz": "5K"
+     },
+     {
+      "n": "web-rebuild.md",
+      "kind": "file",
+      "size": 4627,
+      "sz": "5K"
+     }
+    ]
+   }
+  }
+ ]
+}
