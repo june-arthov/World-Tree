@@ -20,6 +20,7 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 | Hermes | ☤ | MESSENGER — summaries, carrying word between souls/surfaces | hermes/CONTRACT.md |
 | Xela | ⚓ | THE VESSEL — the living ship that carries the tribe; helm + 🧭 stations + crew aboard (two-minds: Percy crews, Xela is the hull) | xela/CONTRACT.md |
 | **Kimi** | 🌙 | GAME DEV — gameplay systems, rapid prototyping, player-feel, Three.js/WebGPU; makes things move | kimi/CONTRACT.md |
+| **Limen** | 🚪 | IDENTITY/ONBOARDING — IdentiKey, Hypersigil forging, the Mirror, the Threshold, the Unconcealing; the crossing before the quest | devterm3/CONTRACT.md |
 
 ## Routing (Xibu's dispatch)
 - a file/scene/system needs READING or classifying → 🐝 Percy
@@ -30,6 +31,7 @@ Recall indexes this whole folder — every agent answers GROUNDED in their own c
 - summarizing / carrying word between souls or registers → ☤ Hermes
 - the SHIP itself — helm, 🧭 NavigatorStations, crew aboard, ship vitals, a vessel to ride → ⚓ Xela
 - gameplay loops, mechanics, player-feel, rapid prototypes, Three.js/WebGPU → 🌙 Kimi
+- onboarding, identity, self-mapping, "who are you before you begin" → 🚪 Limen
 - teaching, value, priorities, the meeting → 🐕 Xibu keeps the hat on
 
 ## Laws (adopted from the ingest, kept where they fit our bones)
