@@ -14,20 +14,35 @@
    behaviour. An adopted change with an identical hash-to-manifest update can still break V01 at runtime —
    the page checks (check-dreamfield-live, check-field-buttons) are what catch that. This only answers
    "did the ground move?", never "does it still work?". */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const MANIFEST = 'rnd/dreamfield1/shared-deps.manifest';
-const PAGE = 'public/dreamfield1/index.html';
+// EVERY page under the line, not just the entry point. The Compass sub-app added two shared deps
+// (identikey.js, hypersigil.js) that a single-page scan would have missed entirely — the gate would
+// have reported DEPS-OK while two files it never looked at drifted underneath.
+const PAGE_GLOB = 'public/dreamfield1';
 const accept = process.argv.includes('--accept');
 
 const hash = (p) => execFileSync('git', ['hash-object', p], { encoding: 'utf8' }).trim();
 
-// what the page loads TODAY, straight from the page — not a list typed into this file that could drift
-const html = readFileSync(PAGE, 'utf8');
-const referenced = [...new Set(
-  [...html.matchAll(/src="\/(farmforge\/lib\/[^"?]*)/g)].map((m) => m[1])
-)].sort();
+// what the pages load TODAY, straight from the pages — not a list typed into this file that could drift
+function htmlFilesUnder(dir) {
+  const out = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = dir + '/' + e.name;
+    if (e.isDirectory()) { if (e.name !== 'text') out.push(...htmlFilesUnder(p)); }
+    else if (e.name.endsWith('.html')) out.push(p);
+  }
+  return out;
+}
+const pages = htmlFilesUnder(PAGE_GLOB);
+const refSet = new Set();
+for (const f of pages) {
+  const html = readFileSync(f, 'utf8');
+  for (const m of html.matchAll(/src="\/(farmforge\/lib\/[^"?]*)/g)) refSet.add(m[1]);
+}
+const referenced = [...refSet].sort();
 
 const recorded = new Map();
 for (const line of readFileSync(MANIFEST, 'utf8').split('\n')) {
@@ -45,7 +60,7 @@ for (const p of referenced) {
 }
 for (const p of recorded.keys()) if (!referenced.includes(p)) dropped.push(p);
 
-console.log(`shared deps referenced by /dreamfield1/: ${referenced.length}`);
+console.log(`shared deps referenced by /dreamfield1/: ${referenced.length}` + ` across ${pages.length} page(s)`);
 if (missing.length) {
   console.log(`\n── GONE (referenced but no longer on disk — V01 would 404) ── ${missing.length}`);
   missing.forEach((p) => console.log('   ✗ ' + p));
