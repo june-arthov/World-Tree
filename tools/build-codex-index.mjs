@@ -90,6 +90,29 @@ function walk(dir, acc) {
 if (!existsSync(ROOT)) { console.error('no ' + ROOT); process.exit(2); }
 const found = walk(ROOT, { files: [], dirs: [] });
 
+// ── ASSIGNED docs — rnd/ files this line is accountable to but does not own ────────────────────
+// Read from rnd/dreamfield1/ASSIGNED.md's tables rather than a list typed in here, so the doc IS the
+// assignment and the two cannot drift apart. A named file that does not exist is REPORTED and skipped:
+// a reading list that quietly loses an entry is worse than one that complains.
+const assigned = [];
+const missingAssigned = [];
+const ASSIGNED_DOC = join(ROOT, 'ASSIGNED.md');
+if (existsSync(ASSIGNED_DOC)) {
+  const txt = readFileSync(ASSIGNED_DOC, 'utf8');
+  // only the tables above "Deliberately NOT assigned" count — the exclusions are named there too
+  const cut = txt.indexOf('## Deliberately NOT assigned');
+  const scope = cut > 0 ? txt.slice(0, cut) : txt;
+  const seen = new Set();
+  for (const m of scope.matchAll(/`([A-Za-z0-9._-]+\.md)`/g)) {
+    const name = m[1];
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const p2 = join('rnd', name);
+    if (existsSync(p2)) assigned.push(p2);
+    else missingAssigned.push(name);
+  }
+}
+
 const nodes = [];
 for (const f of found.files) {
   const rel = relative(ROOT, f);
@@ -124,6 +147,27 @@ for (const f of found.files) {
     bytes: statSync(f).size
   });
 }
+for (const f of assigned) {
+  const text = readFileSync(f, 'utf8');
+  const q = measure(text);
+  const rel = 'assigned/' + f.replace(/^rnd\//, '');
+  const h = fnv1a(rel);
+  const first = (text.match(/^#\s+(.+)$/m) || [])[1] || f.split('/').pop().replace(/\.md$/, '');
+  const prose = text.replace(/^---[\s\S]*?---/m, '').replace(/^#{1,6}\s+.*$/gm, '')
+    .replace(/^>\s?/gm, '').replace(/\|.*\|/g, '').replace(/```[\s\S]*?```/g, '')
+    .split(/\n\s*\n/).map((s2) => s2.trim().replace(/\s+/g, ' '))
+    .find((s2) => s2.length > 120) || '';
+  nodes.push({
+    id: rel, kind: 'doc', title: first.replace(/[*`_]/g, '').slice(0, 78), path: f,
+    layer: 'assigned',                       // its own classification — read, not owned
+    form: FORMS[h % FORMS.length].key,
+    ring: (h >>> 8) % 3, theta: ((h >>> 12) % 3600) / 3600,
+    qualities: q,
+    excerpt: prose.length > 300 ? prose.slice(0, 300).replace(/\s+\S*$/, '') + '…' : prose,
+    bytes: statSync(f).size
+  });
+}
+
 for (const d of found.dirs) {
   const rel = relative(ROOT, d);
   const kids = nodes.filter((n) => n.id.startsWith(rel + '/')).length;
@@ -156,7 +200,8 @@ const index = {
   layers,
   counts: { nodes: nodes.length, docs: nodes.filter((n) => n.kind === 'doc').length,
     folders: nodes.filter((n) => n.kind === 'folder').length,
-    words: nodes.reduce((s, n) => s + (n.qualities.mass || 0), 0) },
+    words: nodes.reduce((s, n) => s + (n.qualities.mass || 0), 0),
+    assigned: assigned.length, assignedMissing: missingAssigned.length },
   nodes
 };
 
@@ -173,6 +218,10 @@ if (process.argv.includes('--check')) {
 }
 
 writeFileSync(OUT, json);
+if (missingAssigned.length) {
+  console.log(`\n⚠ ASSIGNED.md names ${missingAssigned.length} file(s) that do not exist — skipped, not faked:`);
+  missingAssigned.forEach((n) => console.log('   ✗ rnd/' + n));
+}
 console.log(`${OUT}\n  ${index.counts.nodes} nodes — ${index.counts.docs} docs, ${index.counts.folders} folders`
   + `\n  ${index.counts.words.toLocaleString()} words measured across ${layers.length} layer(s): ${layers.join(', ')}`);
 console.log('CODEX-BUILT');

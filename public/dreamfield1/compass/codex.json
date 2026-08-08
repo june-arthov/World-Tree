@@ -65,16 +65,304 @@
   }
  ],
  "layers": [
+  "assigned",
   "library",
   "root"
  ],
  "counts": {
-  "nodes": 12,
-  "docs": 6,
+  "nodes": 27,
+  "docs": 21,
   "folders": 6,
-  "words": 5025
+  "words": 19851,
+  "assigned": 14,
+  "assignedMissing": 0
  },
  "nodes": [
+  {
+   "id": "ASSIGNED.md",
+   "kind": "doc",
+   "title": "R&D assigned to the V01 scape system",
+   "path": "rnd/dreamfield1/ASSIGNED.md",
+   "layer": "root",
+   "form": "point",
+   "ring": 0,
+   "theta": 0.8888888888888888,
+   "qualities": {
+    "mass": 783,
+    "density": 0,
+    "structure": 0.77,
+    "evidence": 3.32,
+    "doubt": 0
+   },
+   "excerpt": "`rnd/` holds 142 documents. Most belong to other lines — the forge, the Mirror, the economy, the agents. This is the subset the **V01 scape system** is actually accountable to: the skydome, the onion layers, omni placement, the Helm, and the Codex.",
+   "bytes": 4862
+  },
+  {
+   "id": "assigned/ANCHOR-EARTH-PLAN.md",
+   "kind": "doc",
+   "title": "🌍 OPERATION ANCHOR-EARTH — THE DREAMFIELD PLAN v1",
+   "path": "rnd/ANCHOR-EARTH-PLAN.md",
+   "layer": "assigned",
+   "form": "hexad",
+   "ring": 0,
+   "theta": 0.34055555555555556,
+   "qualities": {
+    "mass": 999,
+    "density": 0,
+    "structure": 0.7,
+    "evidence": 0.3,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable × XIBU × XELA · 2026-07-19 · study of DREAMFIELD-os + dream-field-editor + this week's Forge builds — the plan to anchor the biggest scene of all to the blue marble)*",
+   "bytes": 6671
+  },
+  {
+   "id": "assigned/DREAMBALL-ENCAPSULATION-RND.md",
+   "kind": "doc",
+   "title": "R&D (open-ended) — Dream Balls as encapsulated dev-sandboxes: MyScape · Dreamf",
+   "path": "rnd/DREAMBALL-ENCAPSULATION-RND.md",
+   "layer": "assigned",
+   "form": "spiral",
+   "ring": 0,
+   "theta": 0.6058333333333333,
+   "qualities": {
+    "mass": 2053,
+    "density": 0.58,
+    "structure": 0.78,
+    "evidence": 1.41,
+    "doubt": 0.05
+   },
+   "excerpt": "Exploration with Juna/Mark 2026-07-05. Experience-design vision: encapsulate complex multiplayer scenes as saveable **project dev-sandboxes** (Dream Seeds → Dream Balls), with layers of time / milestones / finance, personal inner-space UX + outward sharing, a Dreamfield GPS bridge to the real world…",
+   "bytes": 13531
+  },
+  {
+   "id": "assigned/DREAMFIELD-ADDRESS.md",
+   "kind": "doc",
+   "title": "THE DREAMFIELD ADDRESS — v1",
+   "path": "rnd/DREAMFIELD-ADDRESS.md",
+   "layer": "assigned",
+   "form": "line",
+   "ring": 1,
+   "theta": 0.7416666666666667,
+   "qualities": {
+    "mass": 576,
+    "density": 0,
+    "structure": 0.69,
+    "evidence": 6.42,
+    "doubt": 0.52
+   },
+   "excerpt": "*(Stone 1 of the Four Pillars · 2026-07-19 · XIBU × Fable · one page, boring and sacred. This is the WHERE half of everything; the IdentiKey is the WHO half. Bible: /poems/bible/ · Codex: /poems/seed/)*",
+   "bytes": 3726
+  },
+  {
+   "id": "assigned/DREAMFIELD-EARTH-ATMOSPHERE.md",
+   "kind": "doc",
+   "title": "🌍 DREAMFIELD EARTH / ATMOSPHERE R&D",
+   "path": "rnd/DREAMFIELD-EARTH-ATMOSPHERE.md",
+   "layer": "assigned",
+   "form": "ennead",
+   "ring": 2,
+   "theta": 0.075,
+   "qualities": {
+    "mass": 1903,
+    "density": 0,
+    "structure": 1.16,
+    "evidence": 3,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-07-22 · from the public-demo polish thread: fix the star-dome overdraw, then evolve the blue marble toward game-dev planet rendering.)*",
+   "bytes": 12251
+  },
+  {
+   "id": "assigned/DREAMFIELD-GRIMOIRE.md",
+   "kind": "doc",
+   "title": "The Dreamfield Grimoire — a Reality Engine of Fields & Splats",
+   "path": "rnd/DREAMFIELD-GRIMOIRE.md",
+   "layer": "assigned",
+   "form": "spiral",
+   "ring": 2,
+   "theta": 0.9511111111111111,
+   "qualities": {
+    "mass": 582,
+    "density": 0,
+    "structure": 1.2,
+    "evidence": 2.58,
+    "doubt": 0
+   },
+   "excerpt": "\"In the void between silence and sound, we build worlds.\" The Dreamfield gives form to the formless: every substance is a **volumetric field**, and every field becomes **4D gaussian splats**.",
+   "bytes": 3862
+  },
+  {
+   "id": "assigned/DREAMFIELD-LAB-PHASES.md",
+   "kind": "doc",
+   "title": "The Dreamfield Lab / SplatCanvas — R&D Phases",
+   "path": "rnd/DREAMFIELD-LAB-PHASES.md",
+   "layer": "assigned",
+   "form": "octad",
+   "ring": 2,
+   "theta": 0.3858333333333333,
+   "qualities": {
+    "mass": 554,
+    "density": 0,
+    "structure": 1.26,
+    "evidence": 3.97,
+    "doubt": 0
+   },
+   "excerpt": "The vision: one **paint studio** — pen + VR, pressure + tilt, gaussian splats + PBR polygons, natural media — that **encapsulates into a reusable `SplatCanvas` palette** droppable into the Forge to paint, sketch, and make spatial notes; and one **scene compositor** where many rendering systems…",
+   "bytes": 3678
+  },
+  {
+   "id": "assigned/DREAMFIELD-LEDGER.md",
+   "kind": "doc",
+   "title": "🌍 DREAMFIELD R&D LEDGER — the crew's single source of truth",
+   "path": "rnd/DREAMFIELD-LEDGER.md",
+   "layer": "assigned",
+   "form": "triangle",
+   "ring": 2,
+   "theta": 0.11861111111111111,
+   "qualities": {
+    "mass": 463,
+    "density": 0,
+    "structure": 2.38,
+    "evidence": 5.83,
+    "doubt": 0
+   },
+   "excerpt": "_Born 2026-07-22 after the xela-pilot × space-game UI collision — two dev contexts built in parallel with no shared awareness, found only by git forensics. This ledger + the `/api/rnd` feed are the cure. **Read this before touching the dreamfield. Update it after.**_",
+   "bytes": 3454
+  },
+  {
+   "id": "assigned/EPINOIA-FORGE-MERGE-STUDY.md",
+   "kind": "doc",
+   "title": "Epinoia → Forge: skydome and onion-layer merge study",
+   "path": "rnd/EPINOIA-FORGE-MERGE-STUDY.md",
+   "layer": "assigned",
+   "form": "square",
+   "ring": 1,
+   "theta": 0.5144444444444445,
+   "qualities": {
+    "mass": 2005,
+    "density": 0,
+    "structure": 0.7,
+    "evidence": 4.14,
+    "doubt": 0.2
+   },
+   "excerpt": "Master's ask: study the skydome / sky-sphere system in `git@github.com:aetherpunk108/epinoia.git`, which also carries an onion-layer system for composing media with layers and outliners, and explore what could merge into the forge.",
+   "bytes": 12803
+  },
+  {
+   "id": "assigned/myscape-doctrine-v0.3.md",
+   "kind": "doc",
+   "title": "Myscape Doctrine v0.3 — Maker Class, Reality Arcs, Atomic Dream Ball",
+   "path": "rnd/myscape-doctrine-v0.3.md",
+   "layer": "assigned",
+   "form": "vesica",
+   "ring": 1,
+   "theta": 0.6938888888888889,
+   "qualities": {
+    "mass": 544,
+    "density": 0,
+    "structure": 2.02,
+    "evidence": 0.18,
+    "doubt": 0
+   },
+   "excerpt": "Canon-candidate (R&D library). Distilled faithfully from Fred's packet. Status: fiction-first canon + product architecture; physical layer = Mark/Duke's hands.",
+   "bytes": 3776
+  },
+  {
+   "id": "assigned/SKY-LAYERS-PHOTOSHOP.md",
+   "kind": "doc",
+   "title": "Sky-dome as a Photoshop layer system — deep-dive refresh (2026-07-11)",
+   "path": "rnd/SKY-LAYERS-PHOTOSHOP.md",
+   "layer": "assigned",
+   "form": "pentad",
+   "ring": 0,
+   "theta": 0.050833333333333335,
+   "qualities": {
+    "mass": 939,
+    "density": 0.32,
+    "structure": 0.64,
+    "evidence": 5.11,
+    "doubt": 0.11
+   },
+   "excerpt": "Juna: \"reconsider how we build the world shader/HDRI module — a deep-dive refresh on layers, layer blend effects, order of layers, hide/unhide, selected-to-affect-properties (rotation, type of layer blending), maybe like a Photoshop layering system for the sky dome / HDRI. And loading videos would…",
+   "bytes": 6873
+  },
+  {
+   "id": "assigned/SPLAT-EARTH-RESEARCH.md",
+   "kind": "doc",
+   "title": "🌍 SPLAT-EARTH RESEARCH — NMS · open sky-data · the splat Earth race · 2036",
+   "path": "rnd/SPLAT-EARTH-RESEARCH.md",
+   "layer": "assigned",
+   "form": "vesica",
+   "ring": 2,
+   "theta": 0.89,
+   "qualities": {
+    "mass": 1416,
+    "density": 0,
+    "structure": 0.71,
+    "evidence": 0.42,
+    "doubt": 0.21
+   },
+   "excerpt": "*(Fable deep-research engine · 2026-07-23 · 107 agents · 25 sources fetched · 123 claims extracted · top 25 adversarially verified by 3-vote panels: 23 confirmed, 2 refuted. For Mark's question: NMS lessons, GPS/satellite datasets we can visualize, Google Earth's evolution, and the 10-year…",
+   "bytes": 9738
+  },
+  {
+   "id": "assigned/SPLAT-LAYER-PLAN.md",
+   "kind": "doc",
+   "title": "Splat-Layer — phased implementation map (the council's unanimous next stone)",
+   "path": "rnd/SPLAT-LAYER-PLAN.md",
+   "layer": "assigned",
+   "form": "hexad",
+   "ring": 0,
+   "theta": 0.4802777777777778,
+   "qualities": {
+    "mass": 608,
+    "density": 0,
+    "structure": 1.48,
+    "evidence": 3.45,
+    "doubt": 0
+   },
+   "excerpt": "**Goal:** *scan your room → walk in it with friends.* Phone capture → `.ply/.splat` → upload to the forge → a walkable splat backdrop everyone sees, synced + persisted like any media object. **Testing loop:** master + friends + devteam test each phase live while the next phase builds.",
+   "bytes": 4229
+  },
+  {
+   "id": "assigned/STARSKY.md",
+   "kind": "doc",
+   "title": "STARSKY — the real sky over the Dreamfield",
+   "path": "rnd/STARSKY.md",
+   "layer": "assigned",
+   "form": "vesica",
+   "ring": 1,
+   "theta": 0.2838888888888889,
+   "qualities": {
+    "mass": 643,
+    "density": 0,
+    "structure": 0.93,
+    "evidence": 5.13,
+    "doubt": 0.31
+   },
+   "excerpt": "*(Fable · 2026-07-21 · from master's goal: automated HDRI from NASA telescope captures + astronomical data + space-game rendering research → x50. Three deep-research sweeps distilled here.)*",
+   "bytes": 4879
+  },
+  {
+   "id": "assigned/VOLUME-SDF-VDB.md",
+   "kind": "doc",
+   "title": "Volumes, SDFs & OpenVDB → Gaussian Splats — R&D",
+   "path": "rnd/VOLUME-SDF-VDB.md",
+   "layer": "assigned",
+   "form": "heptad",
+   "ring": 1,
+   "theta": 0.3252777777777778,
+   "qualities": {
+    "mass": 758,
+    "density": 0,
+    "structure": 1.58,
+    "evidence": 2.24,
+    "doubt": 0
+   },
+   "excerpt": "Mark's north-star for this thread: a web **Volume Builder** (like C4D's OpenVDB volumes) that composes 3D forms with **boolean SDF operations** and flows into our **gaussian-splat** engine — and, in 4D, ingests animated `.vdb` sequences (smoke/fire, density/temperature) onto our timeline. This doc…",
+   "bytes": 5549
+  },
   {
    "id": "library/",
    "kind": "folder",
