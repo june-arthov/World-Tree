@@ -93,11 +93,18 @@
             var first = !localStorage.getItem('wt_rank_sefue');
             try { localStorage.setItem('wt_rank_sefue', '1'); } catch (e) {}
             show('◈ Forked → <b>' + finalSlug + '</b><br><a href="#" id="fork-open">enter the fork ↗</a>' +
-                 (first ? '<br><span style="color:#F5BE4F">You are now a Sefue.</span>' : ''), true);
+                 (first ? '<br><span style="color:#F5BE4F">You are now a Sefue.</span>' +
+                  '<br><a href="#" id="fork-boon" style="font-size:0.85em;">what do you bring back? →</a>' : ''), true);
             var openLink = document.getElementById('fork-open');
             if (openLink) openLink.addEventListener('click', function (ev) {
               ev.preventDefault();
               try { if (typeof window.joinRoom === 'function') window.joinRoom(finalSlug, null); } catch (e) {}
+              toast.classList.remove('show');
+            });
+            var boonLink = document.getElementById('fork-boon');
+            if (boonLink) boonLink.addEventListener('click', function (ev) {
+              ev.preventDefault();
+              try { if (typeof window.openTheMirror === 'function') window.openTheMirror(); } catch (e) {}
               toast.classList.remove('show');
             });
             hideLater(12000);

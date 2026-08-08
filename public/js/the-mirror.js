@@ -127,7 +127,7 @@
         var c = state.coherence;
         coherenceHtml = '<div style="margin-bottom:14px; padding:10px 12px; border:1px solid var(--border-color); border-radius:8px; display:flex; align-items:center; justify-content:space-between;">' +
           '<div><div style="font-size:0.85rem; font-weight:600;">' + esc(c.label) + '</div>' +
-          '<div style="font-size:0.62rem; color:var(--text-muted);">Yours alone — never shown to anyone else.</div></div>' +
+          '<div style="font-size:0.62rem; color:var(--text-muted);">Yours alone — never shown to anyone else. What you bring back to the world, though, shows up in every quest you walk.</div></div>' +
           '<div style="font-size:1.3rem; font-weight:700;">' + c.score + '%</div></div>';
       }
       body.innerHTML = coherenceHtml + '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
