@@ -25,6 +25,67 @@ access boundary, not a missing repo. It is the same boundary that has blocked th
 
 Making it public briefly, or dropping a zip into `public/dropzone/`, works equally well.
 
+## What the folder listing alone already tells us (2026-08-08)
+
+Master supplied the directory listing of `C:\Users\XIBU\work\aepinoia\`. The listing is not the code, so
+everything here is **inference from structure**, flagged as such — but one inference matters a lot and one
+item is a real defect.
+
+```
+.venv  assets  config  core  data  docs  lab  memory  public  scripts  server  src  ui
+.env.example  .gitignore  .python-version  CLAUDE.md  pyproject.toml  README.md  uv.lock  .git  .omc
+CUsersXIBU.claudeclaude-notify-signalsnotification
+CUsersXIBU.claudeclaude-notify-signalsstop
+```
+
+**It is a Python project, managed by `uv`** — `.python-version`, `pyproject.toml`, `uv.lock`, `.venv`. That
+is the inference that changes the merge story: this study previously assumed a JS/three.js app like the forge,
+and it is not one. The forge is a single 7,873-line static HTML file with CDN globals; aepinoia has a
+**`server/` and a `src/` and a `ui/` and a `public/`**, which is a built or served application with a backend.
+
+So "merge aspects into the forge" almost certainly means porting **ideas and client-side code** out of `ui/`
+and `public/`, not the server. Two things follow:
+
+- The skydome and layer code is most likely in `ui/` or `public/` or `src/`. Those are the folders worth
+  reading first, and `.venv`, `data/` and `assets/` are almost certainly not.
+- If any of the layer logic lives on the **Python side**, it is not portable to the forge at all — it would
+  have to be reimplemented, and that is a very different piece of work from lifting a module. Worth
+  establishing early rather than discovering halfway.
+
+Other structure worth noting: `memory/` and `CLAUDE.md` mean it is also a Claude-Code-driven project, so its
+docs may already explain the layer model in prose — `docs/` and `README.md` could be the fastest route in.
+`lab/` suggests experiments that may not represent the shipped design. `.omc` is unrecognised.
+
+### A real defect visible in the listing
+
+```
+CUsersXIBU.claudeclaude-notify-signalsnotification
+CUsersXIBU.claudeclaude-notify-signalsstop
+```
+
+These are `C:\Users\XIBU\.claude\claude-notify-signals\notification` and `…\stop` with **every path
+separator stripped**, written as literal filenames into the project root. Something — almost certainly a
+notification hook — is building a path by concatenation without separators, or is passing a Windows path
+through something that strips backslashes. They are litter, they will keep reappearing, and they are safe to
+delete once the hook is fixed. Worth mentioning because it is invisible until someone lists the folder, and
+master just did.
+
+## Getting it here — the fastest route
+
+The library endpoint accepts a **zip up to 80 MB** and `public/dropzone/` is already in use. From PowerShell,
+this takes the folders that matter and leaves out the ones that would blow the limit:
+
+```powershell
+cd C:\Users\XIBU\work\aepinoia
+Compress-Archive -Path ui,public,src,core,docs,server,README.md,CLAUDE.md,pyproject.toml `
+                 -DestinationPath $env:TEMP\aepinoia-code.zip -Force
+```
+
+`.venv` (huge), `.git`, `data` and `assets` are deliberately excluded. If that still exceeds 80 MB, `ui`,
+`public` and `docs` alone are enough to answer every question in this study.
+
+A read-only deploy key on the repo remains the cleaner option — it stays current, whereas a zip is a snapshot.
+
 **Everything below is therefore about the MERGE TARGET — what already exists here, verified by reading it.**
 The epinoia column is a list of questions to ask the code, not findings about it. Nothing here describes
 epinoia; when it arrives, this doc gets a second half.
