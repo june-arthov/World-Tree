@@ -346,6 +346,8 @@
         + '<input type="range" min="0" max="100" value="' + Math.round(L.opacity * 100)
         + '" data-op="' + L.id + '" aria-label="opacity">'
         + '<span class="rop">' + Math.round(L.opacity * 100) + '%</span>'
+        + '<input type="range" class="rx" min="0" max="100" value="' + Math.round((L.react || 0) * 100)
+        + '" data-rx="' + L.id + '" aria-label="audio reactivity" title="react to the bass">'
         + '<select data-bl="' + L.id + '" aria-label="blend">'
         + O.BLENDS.map(function (b) {
           return '<option value="' + b + '"' + (b === L.blend ? ' selected' : '') + '>' + b + '</option>';
@@ -437,7 +439,7 @@
     });
     host.addEventListener('input', function (e) {
       var el = e.target;
-      var id = el.getAttribute('data-op') || el.getAttribute('data-bl');
+      var id = el.getAttribute('data-op') || el.getAttribute('data-bl') || el.getAttribute('data-rx');
       var i = find(id); if (i < 0) return;
       if (el.hasAttribute('data-op')) {
         layers[i].opacity = O.clamp01(+el.value / 100);
@@ -445,6 +447,9 @@
         if (m) { m.material.opacity = c.effective; m.visible = c.effective > 0.001; }
         var lbl = el.parentNode.querySelector('.rop'); if (lbl) lbl.textContent = el.value + '%';
         var st = $('stat'); if (st) paintStatOnly();
+      } else if (el.hasAttribute('data-rx')) {
+        layers[i].react = Math.max(0, Math.min(1, (+el.value || 0) / 100));
+        if (root.__aePush) root.__aePush();          // reactivity is part of the shared mix
       } else {
         layers[i].blend = O.normBlend(el.value); rebuild();
       }
@@ -477,6 +482,20 @@
       layers = []; failed = {}; sel = null; rebuild(); msg('stack cleared', 1800);
     });
     $('btn-demo').addEventListener('click', demo);
+    $('btn-react').addEventListener('click', function () {
+      var R = root.AeReact;
+      if (!R) { msg('react.js did not load'); return; }
+      if (R.enabled()) { R.disable(); this.classList.remove('active'); msg('reactivity off', 2500); return; }
+      if (!R.enable()) {
+        msg('no audio to react to — ' + (R.why() || 'nothing is playing') + '. audiobus taps the master '
+          + 'output, so add a video layer or start some audio first.', 6000);
+        return;
+      }
+      this.classList.add('active');
+      var anyReactive = layers.some(function (L) { return (L.react || 0) > 0; });
+      msg('reactivity on — ' + (anyReactive ? 'reactive layers will pulse to the bass'
+        : 'now raise a layer\'s ♬ slider; every layer is at 0 so nothing will move yet'), 6000);
+    });
     // ── SHARE: publish this mix to the room in env-layers' own format, over Loom ────────────────
     var sharing = false;
     $('btn-share').addEventListener('click', function () {
@@ -552,7 +571,8 @@
     addEventListener('keydown', function (e) {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement && document.activeElement.tagName)) return;
       var k = e.key.toLowerCase();
-      if (k === 'k') $('btn-share').click();
+      if (k === 'a') $('btn-react').click();
+      else if (k === 'k') $('btn-share').click();
       else if (k === 'g') $('btn-position').click();
       else if (k === 'r') $('btn-rotate').click();
       else if (k === 'c') $('btn-cinema').click();
@@ -603,7 +623,22 @@
     if (!rend || !scene || !cam) return;
     if (!t0) t0 = ts;
     var t = (ts - t0) / 1000;
+    var R = root.AeReact;
+    var beat = R ? R.tick() : 0;
     if (spin && group) group.rotation.y = t * 0.02;
+    // reactive layers pulse: opacity toward their own maximum, rotation nudged forward
+    if (group && R && R.enabled()) {
+      var dtR = frame._lastR ? Math.min(0.25, t - frame._lastR) : 0; frame._lastR = t;
+      var comp2 = O.composite(layers);
+      for (var ri = 0; ri < layers.length; ri++) {
+        var LR = layers[ri]; if (!(LR.react > 0)) continue;
+        var m2 = meshes[LR.id]; if (!m2 || !m2.material) continue;
+        var eff = comp2[ri].effective;
+        m2.material.opacity = R.opacityFor(eff, LR.react, beat);
+        if (m2.material.uniforms && m2.material.uniforms.uO) m2.material.uniforms.uO.value = m2.material.opacity;
+        m2.rotation.y = R.spinFor(m2.rotation.y, LR.react, beat, dtR);
+      }
+    }
     tickBoards(frame._last ? (t - frame._last) : 0); frame._last = t;
     if (group) {
       group.children.forEach(function (m) {
@@ -649,6 +684,8 @@
     add: addLayer, rebuild: rebuild, failed: function () { return Object.assign({}, failed); },
     demo: demo, meshCount: function () { return group ? group.children.length : 0; },
     spin: function () { return spin; },
+    beat: function () { return root.AeReact ? root.AeReact.beat() : 0; },
+    setReact: function (i, v) { if (layers[i]) { layers[i].react = v; paint(); } },
     boards: function () { return Object.keys(boards).length; },
     cinema: function (n) { var L = layers[layers.length - 1]; if (L) addPlacementsTo(L, n || 6, 'color'); },
     select: function (id) { sel = id; paint(); },

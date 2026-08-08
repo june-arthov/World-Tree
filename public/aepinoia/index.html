@@ -59,6 +59,7 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 .rbtn:hover{color:var(--ink);border-color:var(--ink)}
 .rmid{display:flex;align-items:center;gap:7px;margin-top:5px}
 .rmid input[type=range]{flex:1;min-height:32px;accent-color:var(--ink)}
+.rmid .rx{flex:0 0 54px;min-height:32px;accent-color:var(--amber)}
 .rmid select{min-height:32px;background:var(--void);color:var(--dim);border:1px solid var(--line);
   border-radius:7px;font:inherit;font-size:10px;padding:0 4px}
 .rop{font-size:9.5px;color:var(--dim);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
@@ -145,6 +146,7 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
   <button id="btn-save"  class="tool" title="Save the stack as JSON (Ctrl+S)">💾</button>
   <button id="btn-load"  class="tool" title="Load a stack (L)">📂</button>
   <button id="btn-demo"  class="tool" title="Load the demo stack (D)">✧</button>
+  <button id="btn-react" class="tool" title="Audio reactivity — pulse reactive layers to the bass (A)">♬</button>
   <button id="btn-share" class="tool" title="Share this mix with the room — env-layers format over Loom (K)">🛰</button>
   <button id="btn-wipe"  class="tool" title="Remove every layer (Delete)">🗑</button>
 </div>
@@ -152,7 +154,10 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/vendor/RGBELoader.js?v=1"></script>
+<script src="/farmforge/lib/audiobus.js?v=1"></script>
+<script src="/farmforge/lib/env-layers.js?v=1"></script>
 <script src="/farmforge/lib/loom.js?v=1"></script>
+<script src="/aepinoia/react.js?v=1"></script>
 <script src="/aepinoia/onion.js?v=3"></script>
 <script src="/aepinoia/share.js?v=3"></script>
-<script src="/aepinoia/app.js?v=2"></script>
+<script src="/aepinoia/app.js?v=3"></script>

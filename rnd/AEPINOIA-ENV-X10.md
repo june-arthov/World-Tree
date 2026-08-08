@@ -64,9 +64,24 @@ placed spatially.
 
 ## What alignment is still owed
 
-- **Audio reactivity** is the strongest thing env-layers has that aepinoia lacks, and it is what makes a dome
-  mix feel alive. Porting `react` from a field to a behaviour is the obvious next x10 step.
-- **`serialize()/applyRemote()` over the wire** — aepinoia saves to a local file. Sharing a stack the way
-  env-layers shares a dome mix would make the 360-cinema multiplayer, which is what a cinema is for.
+Both items originally listed here are now **done**, and both were done by reusing rather than rebuilding:
+
+- ~~**`serialize()/applyRemote()` over the wire**~~ — shipped. Loom already routed named live channels over
+  the existing WS `object-sync`, and `GUEST_OBJECT_KINDS` already contained `env`, so it needed **no new
+  message type and no server change**. Three bugs only a two-browser test could find: Loom's `send` takes
+  *(action, objectData)* and a one-arg sender silently put the string `"update"` on the wire; the channel
+  name doubles as the object kind so `dome` was dropped by the guest gate; and my own sanitiser stripped the
+  `kind` field, so every shared procedural sky arrived as a flat colour — **the model was lossless and the
+  transport was not**.
+- ~~**Audio reactivity**~~ — shipped, writing no audio code at all. `audiobus.js` is "THE ONE audio tree
+  (plan 63 E1)", built after an audit found ~20 separate AudioContexts, and its `tap()` exists explicitly
+  "for every audio-reactive visual". `EnvLayers.bassOf()` is exported, so both stacks read the same number
+  from the same spectrum. The smoothing constant is env-layers' own (`beat*0.6 + bass*0.4`) so a mix shared
+  between them pulses identically — a different constant would make the same `react` value look different
+  in each, which is the subtle version of divergence this whole document is against.
+  Deliberately **not** duplicated: env-layers' `listenMic`. Asking for a microphone should be one decision
+  made once, not two modules racing to request it. aepinoia taps the master output instead.
+
+Still open, and larger than this note:
 - **The other ~7 loader copies** listed in `ENVIRONMENT-SYSTEM-X10.md` remain unaligned. That doc's original
   point stands and this note does not resolve it; it only stops aepinoia from being the ninth.
