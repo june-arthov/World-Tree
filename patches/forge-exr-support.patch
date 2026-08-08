@@ -1,0 +1,48 @@
+--- a/public/forge/index.html	2026-07-28 11:01:55.006332941 +0000
++++ b/public/forge/index.html	2026-08-08 17:47:47.633638052 +0000
+@@ -1100,6 +1100,7 @@
+ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
++import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+ import { Sky } from 'three/addons/objects/Sky.js';
+ import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js';
+ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+@@ -1696,20 +1697,23 @@
+ }
+ // load a HDRI equirect from a URL (a blob: url for a fresh local file, or a persisted /uploads/ url
+ // replayed from the shared scene). Builds the PMREM env + sets it as environment AND background.
+-// load an equirect environment from a URL — HDR (.hdr, RGBELoader) OR a plain image (.jpg/.png/.webp,
+-// TextureLoader). Both → PMREM → scene.environment + background. EXR is honestly deferred (EN3):
+-// forge's vendored addons have no EXRLoader, so an .exr says so instead of silently failing.
++// load an equirect environment from a URL — HDR (.hdr, RGBELoader), EXR (.exr, EXRLoader) OR a plain
++// image (.jpg/.png/.webp, TextureLoader). All → PMREM → scene.environment + background.
++// EXR was deferred (EN3) because the vendored addons had no EXRLoader — true when written. The loader
++// is now vendored at /vendor/three168/addons/loaders/EXRLoader.js (checked: r0.168 exports all nine
++// symbols it imports, and addons/libs/fflate.module.js was already present), so the deferral is retired.
+ // (Kept the name applyHDRIFromUrl — every caller + the forgeworld replay path use it.)
+ function applyHDRIFromUrl(url, announce){ if(!url)return;
+-  if(/\.exr(\?|$)/i.test(url)){ if(announce)toast('EXR not yet supported here — re-export as .hdr (EN3)'); return; }
++  const isExr=/\.exr(\?|$)/i.test(url);
+   const isImg=/\.(jpg|jpeg|png|webp)(\?|$)/i.test(url);
+-  if(announce)toast(isImg?'🌄 loading sky…':'🌄 loading HDRI…');
++  if(announce)toast(isImg?'🌄 loading sky…':isExr?'🌄 loading EXR…':'🌄 loading HDRI…');
+   const onTex=(tex)=>{ tex.mapping=THREE.EquirectangularReflectionMapping; if(isImg&&'colorSpace'in tex)tex.colorSpace=THREE.SRGBColorSpace;
+     if(_hdriEnv)try{_hdriEnv.dispose();}catch(_){}
+     _hdriEnv=pmrem.fromEquirectangular(tex).texture; tex.dispose(); scene.environment=_hdriEnv; scene.background=_hdriEnv;
+     const es=document.getElementById('wd-env'); if(es)es.value='hdri'; if(announce)toast('🌄 lit by the image'); };
+   const onErr=()=>{ if(announce)toast('failed to load — bad file or url'); };
+   if(isImg) new THREE.TextureLoader().load(url,onTex,undefined,onErr);
++  else if(isExr) new EXRLoader().load(url,onTex,undefined,onErr);
+   else new RGBELoader().load(url,onTex,undefined,onErr); }
+ // HDRI uploader (Percy/devterm wish): drop your own .hdr → it lights the scene FOR EVERYONE. Applies
+ // locally at once (blob → PMREM), then uploads the file to /api/public/upload for a persistent URL
+@@ -4512,7 +4516,7 @@
+   // apply. Applying rides the SAME _customHdriUrl + broadcastWorld path the uploader uses, so a picked
+   // sky is shared to everyone in the scene + persists, exactly like an upload (verified this session).
+   if(g('wd-sky-lib')&&g('wd-sky-grid')){ let _skyLoaded=false;
+-    const applySky=(url,kind)=>{ if(kind==='exr'){ toast('EXR not yet supported — re-export as .hdr (EN3)'); return; }
++    const applySky=(url,kind)=>{
+       _customHdriUrl=url; applyHDRIFromUrl(url,true); broadcastWorld(); };
+     const paint=(items)=>{ const grid=g('wd-sky-grid'); grid.innerHTML='';
+       if(!items.length){ grid.innerHTML='<div style="grid-column:1/-1;color:#484f58;font-size:10px;padding:4px">no skies yet — upload one</div>'; return; }
