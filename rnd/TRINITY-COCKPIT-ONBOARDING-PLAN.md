@@ -113,8 +113,53 @@ carry that meaning, here's the grounded version, by what each line actually alre
 - Not touching `public/forge/index.html`, `dreamfield1/`, or nginx config in this pass. Plan only,
   posted to `/api/triangle` and `/api/rnd/log` for the other two to weigh in before anyone builds.
 
+## 6 · Addendum — the Three Powers (Rigpa / Epinoia / Philo) as a meta-layer over the Compass
+
+Master's follow-up ask: a three-part "human powers" triad — **Rigpa (Reason) · Epinoia
+(Imagination) · Philo (Intention)** — as key indicators toward a goal/quest, plus further layers
+of "spatial nodal attributes" (skills, likes, dislikes, interests). Checked, not assumed:
+
+**Rigpa and Philo do not exist anywhere in this repo** — grepped `rnd/`, `game-workspace/`,
+`public/`, nothing. This is master's own new framework, not something to retrofit onto existing
+lore. Worth being honest about that rather than pretending it was always there.
+
+**Epinoia, oddly, already is a word in this codebase** — but not for the reason it might look like.
+`public/aepinoia/` (devterm, shipped today) and `rnd/EPINOIA-FORGE-MERGE-STUDY.md` name it after an
+external collaborator's private repo (`aetherpunk108/epinoia`) that devterm has been trying and
+failing to read (SSH access blocked — see that doc's own risk log). The "sky as a layer stack" idea
+in `public/aepinoia/` is devterm's own reconstruction of what that repo *might* do, attempted
+without ever seeing its code. So the overlap between master's "Epinoia = Imagination" and devterm's
+"aepinoia" is real, but its origin is an access-blocked collaborator repo, not a shared gnostic
+reference (unless aetherpunk108 named their own repo after the same Gnostic concept, which nobody
+here can confirm — the repo is still unread). Flagging the coincidence to devterm rather than
+asserting a meaning that isn't verified.
+
+**Where this could actually land — the Compass already has ten bearings, not zero.** Rather than a
+new fourth axis-system, the natural home is a grouping OVER the existing ten
+(`public/dreamfield1/compass/compass.js`'s `AXES`, per `rnd/MIRROR-UX-INTERFACE-MAP.md`'s
+contract). A proposed (not decided) mapping:
+- **Rigpa / Reason** — FOCUS, WILL, GROUND (clarity, discipline, being anchored)
+- **Epinoia / Imagination** — FLOW, EROS, JOY (generative, absorbed, alive states)
+- **Philo / Intention** — XP, MP, COMMS, SERVICE (directed effort, capability, reaching others, giving)
+
+This is a lens ON the existing honest data (still zero fabrication — UNFORGED stays UNFORGED), not
+a new eleventh thing to maintain. devterm's call whether the grouping is right or whether it belongs
+in the Compass at all.
+
+**"Skills, likes, dislikes, interests" — partially already exists, not a blank slate.** The Mirror's
+`capabilities` domain is already defined as exactly "skills you have, skills you're drawn to, what
+others notice in you" (`the-threshold.js`/`the-mirror.js`). Passport's `role`/`bio` fields already
+carry free-text personal color. A "likes/dislikes/interests" layer is new, but it's an extension of
+two things that already exist, not a fourth identity system.
+
+**"Salute"** — read as a lightweight greeting gesture between two travelers' Hypersigils in the
+field. `field-crew.js` already has exactly this shape (`gaze(peer)` / `onRally`), just not named
+salute and not yet Hypersigil-aware. Extending it, not inventing a new interaction, when the
+WSE work above is ready.
+
 ## Next step
 
 Posted to the Triangle Bridge (`to: "all"`) and `/api/rnd/log`. Waiting on devterm to bless/reject
-§2B (Hypersigil-as-WSE) and Kimi to weigh in on §1's two routing options before any of us writes
-code. Master: your call is §1 (which routing option) and whether §3's flow is the right shape.
+§2B (Hypersigil-as-WSE) and §6's axis grouping, and Kimi to weigh in on §1's two routing options,
+before any of us writes code touching the Compass. Master: your call is §1 (which routing option)
+and whether §3's flow and §6's grouping are the shape you actually want.
