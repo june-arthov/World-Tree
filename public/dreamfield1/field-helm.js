@@ -166,6 +166,7 @@
       '#df1-helm .kv span{color:#c9f5ea;font-variant-numeric:tabular-nums}',
       '#df1-helm .big{font-size:19px;color:#ffd970;letter-spacing:.1em;margin:2px 0 5px}',
       '#df1-helm .note{color:#5e6b8a;font-size:9.5px;line-height:1.65;margin-top:6px}',
+      '#df1-helm .rr2{font-size:8.5px;color:#3b465e;margin:-2px 0 4px;text-align:right}',
       '#df1-helm canvas{display:block;margin:2px auto 4px;border-radius:8px}',
       '#df1-helm .warn{color:#ffb37a}',
       '@media (max-width:600px){#df1-helm{left:8px;right:8px;width:auto;bottom:96px;',
@@ -182,7 +183,7 @@
     panel.className = 'scape-ui';          // the repo's room-UI class, so the gate hides it outside a room
     panel.innerHTML = '<div class="hd">'
       + '<button id="df1-helm-toggle" title="open / close the Helm (H)">⎈</button>'
-      + ['helm', 'radar', 'voyage', 'mark'].map(function (f) {
+      + ['helm', 'radar', 'scale', 'voyage', 'mark'].map(function (f) {
         return '<button data-face="' + f + '"' + (f === face ? ' class="on"' : '') + '>'
           + f.toUpperCase() + '</button>';
       }).join('') + '</div><div class="bd" id="df1-helm-bd"></div>';
@@ -272,6 +273,37 @@
       var a = $('df1-helm-rs'), b = $('df1-helm-rn');
       if (a) a.textContent = sh ? sh.name : '—';
       if (b) b.textContent = sh ? (sh.index + 1) + ' / ' + sh.count : '—';
+    } else if (face === 'scale') {
+      // THE LEXICON COMPASS. Master: "space scale is the language of the universe… a bridge system to
+      // the earth and cosmos." This face shows the ladder and speaks landmarks in every register that
+      // is meaningful for them. It does NOT pretend the renderer uses the rungs yet — that is phase 2,
+      // and claiming otherwise would make the readout a decoration.
+      var LX = root.FieldLexicon;
+      if (!LX) { bd.innerHTML = '<div class="note">field-lexicon.js is not loaded</div>'; return; }
+      var marks = [
+        ['Earth radius', LX.EARTH_R_KM],
+        ['the Moon', LX.MOON_A_KM],
+        ['the Sun', LX.AU_KM],
+        ['Neptune', 30.07 * LX.AU_KM],
+        ['Proxima', 4.246 * LX.LY_KM]
+      ];
+      var rows = LX.RUNGS.map(function (rg) {
+        return kv(rg, LX.FRAMES[rg].label.replace('1 unit = ', ''),
+          rg === 'local' ? 'big' : '');
+      }).join('');
+      var spoken = marks.map(function (m) {
+        var sp = LX.speak(m[1]);
+        var best = sp.registers[sp.registers.length - 1];
+        return '<div class="kv"><b>' + m[0] + '</b><span>' + (best ? best.text : '—')
+          + ' · ' + sp.light.text + '</span></div>'
+          + '<div class="rr2">rung: ' + sp.rung + '</div>';
+      }).join('');
+      bd.innerHTML = '<div class="note" style="margin:0 0 6px">THE LADDER — four frames, so a scene never '
+        + 'spans the 7e11 range where float32 depth dies</div>' + rows
+        + '<div class="note" style="margin:8px 0 4px">SPOKEN</div>' + spoken
+        + '<div class="note">The local rung shares the body unit deliberately: 1000 km is the only scale '
+        + 'at which a planet\'s radius AND its moons\' orbits are both the published numbers. '
+        + '<b>V01\'s renderer does not use these rungs yet</b> — that is the next phase.</div>';
     } else if (face === 'voyage') {
       var V = root.Voyage;
       if (!V) { bd.innerHTML = '<div class="note">field-voyage.js is not loaded on this page</div>'; return; }
