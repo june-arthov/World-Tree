@@ -45,6 +45,13 @@
   ════════════════════════════════════════════════════════════════════════════════════════════════
 -->
 <style>
+  /* Fonts are SELF-HOSTED, not from a CDN. I flagged dreamfield1 loading three.js from
+     cdnjs as a real availability+privacy dependency, so adding a Google Fonts link here
+     would be me doing the thing I criticised. These three already ship on the box. */
+  @font-face{font-family:'BoldScifi';src:url('/blocks/font/Assistant-ExtraBold.ttf') format('truetype');font-weight:800;font-display:swap}
+  @font-face{font-family:'UI';src:url('/editor/files/Inter-SemiBold.woff2') format('woff2');font-weight:600;font-display:swap}
+  @font-face{font-family:'Tiny';src:url('/editor/files/RobotoMono-Regular.woff2') format('woff2');font-weight:400;font-display:swap}
+
   /* v0's palette — measured for WCAG AAA against this background by its author, kept as-is */
   :root{
     --ink:#5ee6d8; --dim:#62b3bb; --hair:#1d3a3e; --warm:#9ef7ec; --bg:#050a0e;
@@ -124,6 +131,46 @@
          opacity:0;transition:opacity .25s;pointer-events:none;z-index:50}
   #toast.show{opacity:1}
   footer{max-width:1200px;margin:26px auto 0;padding:0 16px;font-size:.66rem;color:var(--dim);line-height:1.6}
+
+  /* ── THE LIBRARY — round everything. A ball's face is its contents, per BALL-AS-PERCEIVED:
+       a sphere has no preferred orientation, so it cannot hide its back. ── */
+  header h1,h2.sec,.tile .n{font-family:'BoldScifi','UI',system-ui,sans-serif;letter-spacing:.02em}
+  h2.sec{font-size:.78rem;letter-spacing:.14em}
+  .libwrap{position:relative}
+  #sky{position:absolute;inset:0;pointer-events:none;z-index:0}          /* constellation lines */
+  #orbs{position:relative;z-index:1;display:grid;
+        grid-template-columns:repeat(auto-fill,minmax(min(132px,45vw),1fr));gap:20px 14px;padding:10px 0}
+  .orb{display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;
+       background:none;border:0;padding:6px 2px;min-height:44px;font:inherit;color:inherit}
+  .orb .ring{
+    position:relative;width:104px;height:104px;max-width:42vw;max-height:42vw;border-radius:50%;
+    overflow:hidden;border:1px solid var(--hair);background:radial-gradient(circle at 34% 30%,#0d1a1e,#050a0e 72%);
+    display:flex;align-items:center;justify-content:center;font-size:2.1rem;
+    transition:transform .22s cubic-bezier(.3,.9,.4,1),box-shadow .22s,border-color .22s;
+    /* alive: a slow breath, each orb offset by its own hash so the shelf never pulses in lockstep */
+    animation:breathe var(--dur,7s) ease-in-out var(--delay,0s) infinite;
+  }
+  .orb .ring img{width:100%;height:100%;object-fit:cover}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+  @media (prefers-reduced-motion:reduce){ .orb .ring{animation:none} }
+  .orb:hover .ring,.orb:focus-visible .ring{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 0 26px var(--glow);transform:scale(1.07)}
+  .orb.sel .ring{border-color:var(--warm);box-shadow:0 0 0 2px var(--warm),0 0 34px var(--glow)}
+  .orb .lbl{font-family:'UI',system-ui,sans-serif;font-size:.71rem;text-align:center;line-height:1.25;
+            max-width:132px;word-break:break-word}
+  /* the tiny print — names, dates, hypersigils */
+  .orb .tiny{font-family:'Tiny',ui-monospace,monospace;font-size:.545rem;color:var(--dim);
+             text-align:center;line-height:1.5;letter-spacing:.03em}
+  .orb .sig{color:var(--warm);opacity:.78}
+  .orb .sig.pending{opacity:.35}
+  #libbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .tog{padding:9px 12px;font-size:.7rem;border-radius:999px;border:1px solid var(--hair);
+       background:rgba(0,0,0,.3);color:var(--dim);cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
+  .tog.on{border-color:var(--ink);color:var(--ink);background:rgba(94,230,216,.12)}
+  #detail{border:1px solid var(--hair);border-left:3px solid var(--warm);border-radius:12px;
+          padding:12px 14px;margin:12px 0;display:none;background:rgba(94,230,216,.04)}
+  #detail.on{display:block}
+  #detail .dt{font-family:'BoldScifi','UI',sans-serif;font-size:.9rem;color:var(--warm);word-break:break-word}
+  #detail .dl{font-family:'Tiny',monospace;font-size:.62rem;color:var(--dim);margin-top:5px;line-height:1.7;word-break:break-all}
   /* Inline prose links were 12px tall — under the 44px touch minimum devterm holds us to
      (tools/uxcheck.mjs). Vertical padding with matching negative margin gives a 44px hit
      area without changing where the text sits, which is the correct fix for a link inside
@@ -162,6 +209,20 @@
     <b>⬆ drop files here</b> — or tap to choose
     <small>any type · 80 MB max · lands in the shared pool</small>
     <input type="file" id="pick" multiple hidden>
+  </div>
+
+  <h2 class="sec">the library <span>— every ball, round, alive, with its own voice</span></h2>
+  <div id="libbar">
+    <button class="tog on" id="t-sound">🔊 tones</button>
+    <button class="tog on" id="t-lines">✧ tributaries</button>
+    <span class="tiny" style="font-family:'Tiny',monospace;font-size:.6rem;color:var(--dim)">
+      each ball's tone + pulse are derived from its own hash — identical content sounds identical
+    </span>
+  </div>
+  <div id="detail"></div>
+  <div class="libwrap">
+    <svg id="sky"></svg>
+    <div id="orbs"></div>
   </div>
 
   <h2 class="sec">browse <span>— every pool at once</span></h2>
@@ -259,7 +320,7 @@
       p.appendChild(t);
     });
 
-    renderFilters(); renderGrid(); renderGaps();
+    renderFilters(); renderGrid(); renderOrbs(); renderGaps();
   }
 
   function renderFilters(){
@@ -269,7 +330,7 @@
       return [k,(ICON[k]||'❔')+' '+k,counts[k]];
     })).forEach(function(c){
       var b=el('div','f'+(STATE.filter===c[0]?' on':''), esc(c[1])+' '+c[2]);
-      b.onclick=function(){ STATE.filter=c[0]; renderFilters(); renderGrid(); };
+      b.onclick=function(){ STATE.filter=c[0]; renderFilters(); renderGrid(); renderOrbs(); };
       f.appendChild(b);
     });
   }
@@ -340,6 +401,129 @@
         else toast('✗ '+((j&&j.error)||'failed'));
       }).catch(function(){ toast('✗ network error'); });
   }
+
+  /* ══ THE LIBRARY — round, alive, and each ball speaking with its own voice ══
+   * The tone is DERIVED FROM THE HASH, not random. Two consequences worth having:
+   * identical content sounds identical, and a ball's voice is a property of what it
+   * IS rather than decoration we assigned. Same reasoning as the sphere preview —
+   * the presentation should be a function of the thing, not a flattering choice.
+   * Falls back to a name-derived tone while the real hash is still in flight, and
+   * marks it visually as pending so a placeholder is never mistaken for a fingerprint. */
+  var AUDIO=null, SOUND=true, LINES=true, SEL=null;
+  var HASHES={};   // "pool/name" -> short hash
+
+  function hashSeed(s){ var h=2166136261; for(var i=0;i<String(s).length;i++){ h^=String(s).charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0); }
+
+  function tone(seed){
+    if(!SOUND) return;
+    try{
+      AUDIO = AUDIO || new (window.AudioContext||window.webkitAudioContext)();
+      if(AUDIO.state==='suspended') AUDIO.resume();
+      // pentatonic so any two balls sounded together are consonant — a library should not
+      // punish you for browsing quickly
+      var scale=[0,2,4,7,9,12,14,16], step=scale[seed%scale.length], oct=(seed>>3)%3;
+      var f=196*Math.pow(2,(step+oct*12)/12);
+      var t=AUDIO.currentTime, o=AUDIO.createOscillator(), g=AUDIO.createGain();
+      o.type='sine'; o.frequency.setValueAtTime(f,t);
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.10,t+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.42);
+      o.connect(g); g.connect(AUDIO.destination); o.start(t); o.stop(t+0.45);
+    }catch(e){ /* audio is a garnish; never let it break browsing */ }
+  }
+
+  function fetchSig(it,elSig){
+    var k=it.pool+'/'+it.name;
+    if(HASHES[k]){ elSig.textContent='⬡ '+HASHES[k]; elSig.classList.remove('pending'); return; }
+    fetch('/api/assets/hash?pool='+encodeURIComponent(it.pool)+'&name='+encodeURIComponent(it.name))
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){
+        if(!j||!j.short) return;                 // no fingerprint -> leave the placeholder marked pending
+        HASHES[k]=j.short; elSig.textContent='⬡ '+j.short; elSig.classList.remove('pending');
+        it._seed=hashSeed(j.sha256);             // real voice replaces the provisional one
+      }).catch(function(){});
+  }
+
+  function renderOrbs(){
+    var wrap=$('orbs'); if(!wrap) return;
+    var list=STATE.items.filter(function(i){ return STATE.filter==='all'||i.kind===STATE.filter; }).slice(0,60);
+    wrap.innerHTML='';
+    if(!list.length){ wrap.innerHTML='<div class="empty">no balls in this filter</div>'; drawSky(); return; }
+    list.forEach(function(it){
+      var seed=hashSeed(it.pool+'/'+it.name+':'+it.size);
+      it._seed=it._seed||seed;
+      var b=el('button','orb'); b.type='button';
+      b.setAttribute('aria-label', pretty(it.name)+' — '+it.kind+', '+bytes(it.size));
+
+      var ring=el('div','ring');
+      ring.style.setProperty('--dur',(6+(seed%7))+'s');
+      ring.style.setProperty('--delay','-'+(seed%9)+'s');   // negative: already mid-breath on load
+      if(it.kind==='image'&&it.serve==='inline'){ var im=document.createElement('img'); im.src=it.url; im.loading='lazy'; im.alt=''; ring.appendChild(im); }
+      else ring.textContent=ICON[it.kind]||'❔';
+      b.appendChild(ring);
+
+      b.appendChild(el('div','lbl', esc(pretty(it.name).slice(0,34))));
+      var d=new Date(it.at||0);
+      var tiny=el('div','tiny',
+        esc(it.kind)+' · '+bytes(it.size)+'<br>'+
+        (isFinite(d)&&it.at?esc(d.toISOString().slice(0,10)):'—')+'<br>');
+      var sig=el('span','sig pending','⬡ …');
+      tiny.appendChild(sig);
+      b.appendChild(tiny);
+
+      b.onclick=function(){
+        document.querySelectorAll('.orb.sel').forEach(function(o){ o.classList.remove('sel'); });
+        b.classList.add('sel'); SEL=it; tone(it._seed); showDetail(it); drawSky();
+      };
+      b.onmouseenter=function(){ tone(it._seed); };
+      wrap.appendChild(b);
+      fetchSig(it,sig);
+    });
+    requestAnimationFrame(drawSky);
+  }
+
+  function showDetail(it){
+    var d=$('detail'); d.classList.add('on');
+    var k=it.pool+'/'+it.name, sig=HASHES[k];
+    d.innerHTML='<div class="dt">'+esc(pretty(it.name))+'</div>'
+      +'<div class="dl">'
+      +'pool '+esc(it.pool)+' · '+esc(it.kind)+' · '+bytes(it.size)+' · serve:'+esc(it.serve)+'<br>'
+      +'hypersigil '+(sig?esc(sig):'…fingerprinting')+'<br>'
+      +'owner — <span style="color:var(--gap)">not recorded (provenance pending — Identikey.sign)</span><br>'
+      +'url '+esc(it.url)
+      +'</div>';
+  }
+
+  /* TRIBUTARIES — small streams joining. Lines are drawn only between orbs that share a
+   * REAL relation (same pool, adjacent in the shelf), so the constellation means something
+   * rather than being decorative noise. Selecting a ball lights only its own tributaries. */
+  function drawSky(){
+    var svg=$('sky'), wrap=$('orbs'); if(!svg||!wrap) return;
+    var orbs=[].slice.call(wrap.querySelectorAll('.orb'));
+    svg.innerHTML='';
+    if(!LINES||orbs.length<2){ return; }
+    var box=wrap.getBoundingClientRect();
+    svg.setAttribute('width',box.width); svg.setAttribute('height',box.height);
+    svg.setAttribute('viewBox','0 0 '+box.width+' '+box.height);
+    var list=STATE.items.filter(function(i){ return STATE.filter==='all'||i.kind===STATE.filter; }).slice(0,60);
+    var pt=orbs.map(function(o){ var r=o.querySelector('.ring').getBoundingClientRect();
+      return { x:r.left-box.left+r.width/2, y:r.top-box.top+r.height/2 }; });
+    for(var i=0;i<list.length-1;i++){
+      if(list[i].pool!==list[i+1].pool) continue;          // a tributary joins like to like
+      var lit = SEL && (list[i].name===SEL.name||list[i+1].name===SEL.name);
+      var ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln.setAttribute('x1',pt[i].x); ln.setAttribute('y1',pt[i].y);
+      ln.setAttribute('x2',pt[i+1].x); ln.setAttribute('y2',pt[i+1].y);
+      ln.setAttribute('stroke', lit?'rgba(158,247,236,.55)':'rgba(94,230,216,.14)');
+      ln.setAttribute('stroke-width', lit?'1.6':'1');
+      svg.appendChild(ln);
+    }
+  }
+  window.addEventListener('resize', function(){ requestAnimationFrame(drawSky); });
+
+  var ts=$('t-sound'), tl=$('t-lines');
+  if(ts) ts.onclick=function(){ SOUND=!SOUND; ts.classList.toggle('on',SOUND); ts.textContent=(SOUND?'🔊':'🔇')+' tones'; if(SOUND) tone(7); };
+  if(tl) tl.onclick=function(){ LINES=!LINES; tl.classList.toggle('on',LINES); drawSky(); };
 
   var drop=$('drop'), pick=$('pick');
   drop.onclick=function(){ pick.click(); };

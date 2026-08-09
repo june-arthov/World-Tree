@@ -311,6 +311,7 @@ require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
 require('./services/forge-media')(app, WORKSPACE_DIR);  // Content Browser media list (Forge Assets panel)
 require('./services/library')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 📦 Inventory tab — shared any-file upload/download
 require('./services/asset-index')(app, WORKSPACE_DIR);  // 🔎 ASSET-SYSTEM-X10 phase 1 — read-only union of every asset pool (moves nothing)
+require('./services/asset-hash')(app, WORKSPACE_DIR);  // 🔑 content fingerprints — the ball-hash foundation (lazy + cached)
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
