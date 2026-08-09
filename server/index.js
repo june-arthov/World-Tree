@@ -130,7 +130,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/wake')) return next();          // wake trigger — gated by its OWN X-Wake-Key pre-shared key (wake.js), not the session auth
   if (req.path.startsWith('/api/kimi')) return next();          // Kimi collaborator agent — data-only ask (key stays server-side)
   if (req.path.startsWith('/api/rnd')) return next();           // R&D coordination feed — crew log/board/state, data-only bounded
-  if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center — 3D graph + waiting room
+  if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center
+  if (req.path.startsWith("/api/compass")) return next();    // 🧭 North Star Compass — dreamballz node registry + telemetry
   if (req.path.startsWith("/api/latch")) return next();       // LATCH portal door — PWA install + hardware detect
   if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
   if (req.method === "POST" && req.path === "/api/forge/upload") {
@@ -309,6 +310,7 @@ const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomP
 require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
 require('./services/forge-media')(app, WORKSPACE_DIR);  // Content Browser media list (Forge Assets panel)
 require('./services/library')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 📦 Inventory tab — shared any-file upload/download
+require('./services/asset-index')(app, WORKSPACE_DIR);  // 🔎 ASSET-SYSTEM-X10 phase 1 — read-only union of every asset pool (moves nothing)
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
@@ -327,7 +329,8 @@ require('./services/tree')(app);       // 🌳 plan 66 — THE WHOLE TREE: anato
 require('./services/loom')(app);       // 🕸 SL9 — the System Loom: the whole connectome as ONE read-only projection (rnd/SYSTEM-LOOM.md)
 require('./services/identity-map')(app);
 require('./services/identity-link')(app, DATA_DIR); // SL2b 981 — signed self-attestation write half (off behind IDENTITY_LINK) // 🔑 SL2 — read-only identity resolver: proven (signed wt1) vs asserted (free-text handle)
-require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1 — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
+require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1
+require('./services/compass')(app);           // 🧭 North Star Compass API (dreamballz node registry) — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
 require('./services/hypersigil')(app, DATA_DIR);   // ✶ Mirror — Ren/Bija/Tonal/Telos, forged from the Unconcealing fast pass (bd dashboard_v3-y0vo.7)
