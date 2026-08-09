@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🔑 Keycol — the collaborator airlock</title>
+<meta name="description" content="Six real binds, one sovereign key — the airlock for a co-creator joining the tribe. P1: no server writes yet.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='20'>🔑</text></svg>">
+<style>
+  :root{
+    --bg:#05060e; --surface:rgba(13,17,23,.88); --border-color:#21262d;
+    --text-primary:#e6edf3; --text-muted:#8b949e; --color-primary:#a78bfa; --accent:#57E2CE;
+  }
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(120% 90% at 50% 0%, #241a55, #120c2a);
+    color:var(--text-primary); min-height:100vh; font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  a{color:var(--color-primary)}
+  .home{position:fixed; left:16px; top:14px; font-size:.72rem; color:var(--text-muted); text-decoration:none;}
+  .home:hover{color:var(--text-primary)}
+  .card{width:460px; max-width:100%; background:var(--surface); border:1px solid var(--border-color); border-radius:16px; padding:26px; text-align:center;}
+  .eyebrow{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.6rem; letter-spacing:.28em; text-transform:uppercase; color:var(--accent); margin:0 0 12px;}
+  h1{font-size:1.3rem; margin:0 0 8px;}
+  .sub{font-size:.78rem; color:var(--text-muted); line-height:1.5; margin:0 0 18px;}
+  #kc-rose{margin:0 auto 16px; display:block;}
+  .binds{text-align:left; margin-bottom:16px;}
+  .bind{border-top:1px solid var(--border-color); padding:12px 2px;}
+  .bind:first-child{border-top:none;}
+  .bind label{display:block; font-size:.68rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:5px;}
+  .bind .why{font-size:.68rem; color:var(--text-muted); opacity:.8; margin-top:4px;}
+  input[type=text], textarea{width:100%; padding:8px 10px; background:rgba(0,0,0,.3); border:1px solid var(--border-color); border-radius:6px; color:var(--text-primary); font-size:.85rem; box-sizing:border-box; font-family:inherit;}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:600; font-size:.85rem; padding:10px 20px; border-radius:8px; cursor:pointer; border:1px solid transparent;}
+  .btn-sm{padding:6px 14px; font-size:.78rem; border-radius:6px;}
+  .btn-primary{background:#2e2e33; color:var(--text-primary); border-color:#4a4a50;}
+  .btn-primary:disabled{opacity:.4; cursor:default;}
+  .glow-btn:not(:disabled):hover{box-shadow:0 0 20px rgba(167,139,250,.35);}
+  #kc-glyph-row{display:flex; align-items:center; justify-content:center; gap:8px; font-size:.78rem; color:var(--text-muted); margin:10px 0;}
+  .p1-note{font-size:.66rem; color:var(--text-muted); opacity:.75; border-top:1px solid var(--border-color); padding-top:12px; margin-top:6px;}
+</style>
+</head>
+<body>
+<a class="home" href="/gateway/">← back to the gateway</a>
+<div class="card">
+  <p class="eyebrow">🔑 The Airlock &middot; Phase 1</p>
+  <h1>Six binds. One sovereign key.</h1>
+  <p class="sub">Not a form — an assembly. Each bind below is a real fragment of the sigil taking shape as you fill it. Nothing here is sent anywhere yet.</p>
+  <canvas id="kc-rose" width="180" height="180"></canvas>
+  <div id="kc-glyph-row" style="display:none;"></div>
+  <div class="binds">
+    <div class="bind"><label>Name — your chosen handle</label><input type="text" id="kc-name" maxlength="60" placeholder="What you want to be called"></div>
+    <div class="bind"><label>Craft — what you make</label><input type="text" id="kc-craft" maxlength="120" placeholder="3D design, manufacturing, code…"></div>
+    <div class="bind"><label>Mark — your org or site</label><input type="text" id="kc-mark" maxlength="120" placeholder="Your team, project, or site"></div>
+    <div class="bind"><label>Port — how your system speaks</label><input type="text" id="kc-port" maxlength="120" placeholder="File export, spreadsheet, API…"></div>
+    <div class="bind"><label>Key — generated in your browser, never sent</label><button class="btn btn-sm btn-primary" id="kc-genkey" type="button">Generate my key</button> <span id="kc-key-status" style="font-size:.7rem; color:var(--text-muted);"></span></div>
+    <div class="bind"><label>Place — your chosen spot at EML-1</label><textarea id="kc-place" rows="2" maxlength="200" placeholder="A word or two — where you'd want to stand, once the outpost opens"></textarea></div>
+  </div>
+  <button class="btn btn-primary glow-btn" id="kc-next" disabled>Announce my key → (Phase 2, not yet built)</button>
+  <p class="p1-note">Phase 1 only: everything above lives in this browser tab. Your public key isn't announced, no Hypersigil is forged, and no address is minted until Phases 2–4 land. The tonal and glyph shown once you generate a key are real — computed from your actual public key, not decoration.</p>
+</div>
+<script src="/farmforge/lib/identikey.js?v=1"></script>
+<script src="/farmforge/lib/hypersigil.js?v=1"></script>
+<script>
+  var BINDS = ['kc-name', 'kc-craft', 'kc-mark', 'kc-port', 'kc-key', 'kc-place'];
+  var state = { keyed: false, place: false };
+
+  function drawRose(canvas, filled) {
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = w * 0.36, n = 6;
+    ctx.clearRect(0, 0, w, h);
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2 - Math.PI / 2;
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+    }
+    ctx.strokeStyle = 'rgba(167,139,250,0.25)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+    ctx.closePath(); ctx.stroke();
+    pts.forEach(function (p, i) {
+      var on = !!filled[i];
+      ctx.beginPath(); ctx.arc(p.x, p.y, on ? 9 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = on ? 'rgba(87,226,206,0.8)' : 'rgba(167,139,250,0.35)';
+      ctx.fill();
+      ctx.strokeStyle = on ? '#57E2CE' : 'rgba(236,230,255,0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+    });
+    ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = filled.every(Boolean) ? '#F5BE4F' : 'rgba(245,190,79,0.5)'; ctx.fill();
+  }
+
+  function filledState() {
+    return [
+      !!document.getElementById('kc-name').value.trim(),
+      !!document.getElementById('kc-craft').value.trim(),
+      !!document.getElementById('kc-mark').value.trim(),
+      !!document.getElementById('kc-port').value.trim(),
+      state.keyed,
+      !!document.getElementById('kc-place').value.trim()
+    ];
+  }
+  function refresh() {
+    var f = filledState();
+    drawRose(document.getElementById('kc-rose'), f);
+    document.getElementById('kc-next').disabled = !f.every(Boolean);
+  }
+  ['kc-name', 'kc-craft', 'kc-mark', 'kc-port', 'kc-place'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', refresh);
+  });
+
+  document.getElementById('kc-genkey').addEventListener('click', async function () {
+    var btn = this;
+    btn.disabled = true; btn.textContent = 'Generating…';
+    try {
+      var mine = await window.Identikey.mine();
+      if (!mine || !mine.pub) throw new Error('keygen failed');
+      state.keyed = true;
+      var pubRaw = Uint8Array.from(atob(mine.pub), function (c) { return c.charCodeAt(0); });
+      var tonal = window.Hypersigil.tonalFor(pubRaw);
+      var row = document.getElementById('kc-glyph-row');
+      row.style.display = 'flex';
+      row.innerHTML = '<span>' + tonal.glyph + ' ' + tonal.name + '</span><span style="opacity:.6;">·</span><span style="font-family:ui-monospace,monospace; font-size:.68rem;">' + mine.short + '</span>';
+      document.getElementById('kc-key-status').textContent = '✓ generated, kept in this browser only';
+      btn.textContent = 'Key generated';
+      refresh();
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Generate my key';
+      document.getElementById('kc-key-status').textContent = 'Could not generate — try again.';
+    }
+  });
+
+  refresh();
+</script>
+</body>
+</html>
