@@ -183,7 +183,7 @@
     panel.className = 'scape-ui';          // the repo's room-UI class, so the gate hides it outside a room
     panel.innerHTML = '<div class="hd">'
       + '<button id="df1-helm-toggle" title="open / close the Helm (H)">⎈</button>'
-      + ['helm', 'radar', 'scale', 'voyage', 'mark'].map(function (f) {
+      + ['helm', 'radar', 'shells', 'scale', 'voyage', 'mark'].map(function (f) {
         return '<button data-face="' + f + '"' + (f === face ? ' class="on"' : '') + '>'
           + f.toUpperCase() + '</button>';
       }).join('') + '</div><div class="bd" id="df1-helm-bd"></div>';
@@ -211,6 +211,9 @@
   // wrong one returned no state at all and the helm reported "not mounted yet" forever, which looked
   // like a timing problem and was not.
   function onion() { return root.__fieldCam || null; }
+
+  function esc(x) { return String(x == null ? '' : x)
+    .replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function kv(k, v, cls) {
     return '<div class="kv"><b>' + k + '</b><span' + (cls ? ' class="' + cls + '"' : '') + '>'
@@ -273,6 +276,21 @@
       var a = $('df1-helm-rs'), b = $('df1-helm-rn');
       if (a) a.textContent = sh ? sh.name : '—';
       if (b) b.textContent = sh ? (sh.index + 1) + ' / ' + sh.count : '—';
+    } else if (face === 'shells') {
+      // Replaces df-onion-layers. The Helm may only stand a panel down if it OFFERS that panel's
+      // function — consolidating something whose job nothing else does is removing a feature, which
+      // roadmap D explicitly forbids. This face is what earns the right to hide the layers panel.
+      var sh2 = O && O.shells ? O.shells() : [];
+      if (!sh2.length) { bd.innerHTML = '<div class="note">the shell stack has not mounted yet</div>'; return; }
+      var cur = O && O.shell ? O.shell() : null;
+      bd.innerHTML = sh2.map(function (L) {
+        var on = cur && L.index === cur.index;
+        return '<div class="kv"' + (on ? ' style="color:#ffd970"' : '') + '><b>'
+          + (on ? '▸ ' : '&nbsp;&nbsp;') + esc(L.name) + '</b><span>'
+          + Math.round(L.r) + (L.deep ? ' · deep' : '') + '</span></div>';
+      }).join('')
+        + '<div class="note">' + sh2.length + ' shells, innermost first. Highlighted is the one the '
+        + 'camera is inside. Radii are in scene units.</div>';
     } else if (face === 'scale') {
       // THE LEXICON COMPASS. Master: "space scale is the language of the universe… a bridge system to
       // the earth and cosmos." This face shows the ladder and speaks landmarks in every register that
@@ -399,7 +417,16 @@
   // floating panel to a page whose problem IS floating panels was the wrong move.
   // So the Helm STANDS DOWN the panels it consolidates while it is open, and restores them exactly when
   // it closes. Consolidation, reversible, losing no feature — which is what roadmap D asks for.
-  var CONSOLIDATES = ['df-onion-shell', 'df-onion-radar', 'df-onion-tele', 'df-onion-radio'];
+  // Only panels whose function the Helm ACTUALLY OFFERS. Consolidating a panel whose job nothing
+  // else does is removing a feature, not tidying — roadmap D says tidy "without removing features".
+  //   shell/radar/tele → the HELM and RADAR faces
+  //   radio            → telemetry, folded into HELM
+  //   layers           → the SHELLS face, added for exactly this reason
+  //   cam              → the HELM face already reports mode, bearing, pitch and range
+  // NOT consolidated: df-onion-satlas (the satellite atlas — the Helm offers nothing equivalent, so
+  // hiding it would cost a feature) and df-onion-flash (transient, not a panel).
+  var CONSOLIDATES = ['df-onion-shell', 'df-onion-radar', 'df-onion-tele', 'df-onion-radio',
+    'df-onion-layers', 'df-onion-cam'];
   var stood = [];
 
   function standDown() {
