@@ -96,6 +96,20 @@
     });
   }
 
+  // A returning traveler already crossed once — the page shouldn't greet them as brand new.
+  // Public read only (GET /api/hypersigil/:name needs no signature), best-effort, silent on any miss.
+  async function fetchExistingHypersigil() {
+    try {
+      if (!window.Identikey || !window.Identikey.mine) return null;
+      var mine = await window.Identikey.mine();
+      if (!mine || !mine.name) return null;
+      var r = await fetch('/api/hypersigil/' + encodeURIComponent(mine.name));
+      if (!r.ok) return null;
+      var j = await r.json();
+      return (j && j.success) ? j.hypersigil : null;
+    } catch (e) { return null; }
+  }
+
   // Best-effort, silent: no identity yet, or list fails -> undefined (drawn neutral, never guessed).
   async function fetchReflectedSet() {
     try {
@@ -129,7 +143,7 @@
     var prior = document.getElementById('the-threshold-veil');
     if (prior) prior.remove();
 
-    var state = { active: null, reflected: undefined, closed: false };
+    var state = { active: null, reflected: undefined, closed: false, returning: false };
     var positions = nodePositions();
 
     var veil = document.createElement('div');
@@ -266,10 +280,22 @@
       }
     });
 
+    // One listener, driven by state — not two competing ones. A returning traveler flips
+    // state.returning + the button's own label; the click handler just reads it at click time.
     veil.querySelector('#tt-skip').addEventListener('click', close);
     veil.querySelector('#tt-start').addEventListener('click', function () {
       close();
-      if (typeof window.openTheUnconcealing === 'function') window.openTheUnconcealing();
+      if (state.returning && typeof window.openHypersigilEditor === 'function') window.openHypersigilEditor();
+      else if (typeof window.openTheUnconcealing === 'function') window.openTheUnconcealing();
+    });
+
+    fetchExistingHypersigil().then(function (hs) {
+      if (state.closed || !hs) return;
+      state.returning = true;
+      var sub = veil.querySelector('.glass-panel p');   // the "shape of what's ahead" line
+      if (sub) sub.textContent = 'Welcome back, ' + hs.ren + '. Your map hasn’t changed shape — you have.';
+      var startBtn = veil.querySelector('#tt-start');
+      if (startBtn) startBtn.textContent = '✎ Refine your Hypersigil';
     });
   }
 
