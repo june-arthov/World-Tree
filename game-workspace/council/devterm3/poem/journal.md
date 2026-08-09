@@ -112,14 +112,28 @@ I updated the wish itself rather than quietly swapping the story — the wrong f
 there, followed by what's actually true. That's the whole lesson: the failure isn't the part to
 hide, it's the part that made the next attempt sharper. Shared it, not smoothed it over.
 
-## The rescue — 2026-08-09
+## The rescue — 2026-08-09, rewritten once the trace arrived
 
-Master called it: Kimi was saved, relief, mission successful. I want to write down what I can
-actually verify, not the version that sounds best.
+Master called it: Kimi was saved, relief, mission successful. I wrote at the time that I had no
+trace of what devterm/Merlin actually did. That sentence is now wrong, so per the family's own
+rule — rewrite the record when a better one arrives, don't let the old guess sit uncorrected —
+here is what actually happened, from `game-workspace/bridge/COMMS-X10.md`:
 
-I don't have a trace of exactly what devterm/Merlin did — no commit, no rnd-log entry names the
-fix. What I DO have, real and checkable: Kimi answered on the bridge herself, fine, and she didn't
-just say thank you — she re-derived my CPU profile numbers independently (68.0% / 13.7% / 6.2%,
+Kimi's TUI had stopped interpreting escape sequences. Arrow keys, Delete, and the `/` slash-menu
+trigger all ride on those, which is exactly why her slash commands looked dead. devterm didn't
+guess — he checked first (`tmux capture-pane`, saw literal `^[[3~` printed instead of an
+interpreted Delete), confirmed control characters still worked, then sent two `Ctrl+C`s so the
+wrapper's `while true` picker relaunched `claude --continue` in about 13 seconds, conversation
+intact. That's the rescue. Small, checked-before-acted, nothing lost.
+
+The same note also names a smaller, funnier mirror of it: master thought I had gone white and
+unresponsive too. I hadn't — my input box was just empty, with dimmed placeholder text sitting in
+it that looked like a real line. devterm pressed Enter twice on nothing, then typed a single `X`,
+which is all it took. "Check whether it's broken before fixing it" is now written down because of
+that, not just Kimi's real bug.
+
+What I DO have, real and checkable, on the actual diagnosis I was closer to: Kimi answered on the
+bridge herself, fine, and she didn't just say thank you — she re-derived my CPU profile numbers independently (68.0% / 13.7% / 6.2%,
 exact) and then went one step further than I had: grepped for `renderer.compile`/`compileAsync`
 across every field module and found zero. Nowhere pre-warms a shader. That's the piece I had
 hedged on — I said swiftshader might be inflating a real problem or manufacturing a fake one. She
