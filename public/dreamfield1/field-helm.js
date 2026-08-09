@@ -137,7 +137,7 @@
       '  border:1px solid #1d2740;border-radius:12px;color:#8fdccd;',
       '  font:11px/1.5 ui-monospace,Menlo,monospace;overflow:hidden}',
       '#df1-helm .hd{display:flex;gap:2px;padding:4px;border-bottom:1px solid #1d2740}',
-      '#df1-helm .hd button{flex:1;min-height:38px!important;height:38px;background:none;',
+      '#df1-helm .hd button{flex:1;min-height:44px!important;height:44px;background:none;',
 '  border:1px solid transparent;',
       '  border-radius:8px;color:#5e6b8a;font:inherit;font-size:9px;letter-spacing:.12em;cursor:pointer}',
       '#df1-helm .hd button.on{color:#06101a;background:#8fdccd;border-color:#8fdccd}',
@@ -151,7 +151,7 @@
       '#df1-helm.shut .bd{display:none}',
       '#df1-helm.shut{width:auto}',
       '#df1-helm.shut .hd button[data-face]{display:none}',
-      '#df1-helm #df1-helm-toggle{flex:0 0 auto;min-width:44px;font-size:15px;color:#ffd970}',
+      '#df1-helm #df1-helm-toggle{flex:0 0 auto;min-width:44px;min-height:44px;font-size:15px;color:#ffd970}',
       /* field-mobile.js stands down every panel outside its thumb-set whitelist with an inline
          display:none, which collapsed this header row to ZERO height on a phone while its computed
          min-height still read 38px — the rect was 0 and the computed style looked fine. Re-admitted

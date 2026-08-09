@@ -101,6 +101,131 @@ export function analyze({ w, h, detections }) {
   return { panels: panels.length, overlays, meshes: detections.filter(d => d.kind === 'mesh').length, zones, overlaps, offscreen, coverage, findings };
 }
 
+// ── SV3: THE TOUCH PASS ───────────────────────────────────────────────────────────────────────
+// Added 2026-08-09. SV1/SV2 above analyse zones and overlap at ONE desktop viewport (1280x800), which
+// is how three real defects reached master's phone with every gate green:
+//   · 51 of 52 controls in a panel were under 44px — the checker enumerated `button` and the panel was
+//     built from divs, labels and inputs
+//   · a page silently zoomed itself to 76% to fit, and "no horizontal scroll" was TRUE afterwards
+//   · a chat input sat below the visible edge while its panel's rect fitted perfectly
+// Each assertion was truthful and each conclusion was wrong, because it measured the container and not
+// the use (rnd/FOUNDATIONS-BUILD-PHASES.md P6.1). This pass asks the three questions a finger asks.
+//
+// It reports; it does not fail the run. Zone/overlap findings and touch findings are different kinds of
+// problem and squashing them into one exit code would make both easier to ignore.
+const MIN_TAP = 44;                       // Apple HIG · WCAG 2.5.5 Target Size (Minimum)
+const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
+const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 '
+  + '(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+function touchProbe(min) {
+  const vis = (e) => {
+    const c = getComputedStyle(e);
+    if (c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') return false;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  // enumerate by WHAT A FINGER HITS, not by one tag the checker happened to be written around
+  const all = [...document.querySelectorAll(
+    'button,[role="button"],a[href],input,select,textarea,label,summary,[onclick],[tabindex]')]
+    .filter(vis)
+    // a checkbox inside a big enough label is covered by the LABEL's target area
+    .filter((e) => { if (e.type !== 'checkbox' && e.type !== 'radio') return true;
+      const l = e.closest('label'); return !(l && l.getBoundingClientRect().height >= min); });
+
+  // A rect smaller than 44px is NOT automatically a violation: a control can carry an expanded hit
+  // area (a transparent ::after, or padding on a wrapper) so a finger still lands on it. Measuring the
+  // element's own box and calling that the target is the same container-not-use error this pass exists
+  // to catch — so probe what elementFromPoint actually returns at finger distance, and only report the
+  // ones where nothing catches the touch.
+  const hits = (e, dx, dy) => {
+    const r = e.getBoundingClientRect();
+    const t = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy);
+    return !!t && (t === e || e.contains(t) || t.contains(e));
+  };
+  const effectiveTarget = (e) => {
+    const r = e.getBoundingClientRect();
+    const reach = min / 2 - 2;                       // just inside the 44px box, so edges are honest
+    const vert = (hits(e, 0, -reach) ? 1 : 0) + (hits(e, 0, reach) ? 1 : 0);
+    const horz = (hits(e, -reach, 0) ? 1 : 0) + (hits(e, reach, 0) ? 1 : 0);
+    return {
+      h: r.height >= min ? r.height : (vert === 2 ? min : r.height),
+      w: r.width >= min ? r.width : (horz === 2 ? min : r.width),
+      expanded: (r.height < min && vert === 2) || (r.width < min && horz === 2)
+    };
+  };
+
+  const small = all.filter((e) => {
+    const r = e.getBoundingClientRect();
+    if (r.height >= min && r.width >= min) return false;
+    const eff = effectiveTarget(e);
+    return eff.h < min || eff.w < min;               // still short AFTER accounting for the hit area
+  }).map((e) => ({
+    tag: e.tagName.toLowerCase(),
+    id: e.id || null,
+    label: (e.textContent || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 24),
+    w: Math.round(e.getBoundingClientRect().width),
+    h: Math.round(e.getBoundingClientRect().height),
+    owner: ((e.closest('[id]') || {}).id) || null
+  }));
+
+  // Anything interactive a finger genuinely CANNOT reach. Being outside the viewport is not enough:
+  // an item in a scrollable list is off-screen and perfectly reachable — you scroll to it. Flagging
+  // those would make the tool cry wolf, and a gate that cries wolf is one people learn to ignore.
+  // So: off-screen AND with no scrollable ancestor that could bring it into view.
+  const scrollableAncestor = (e) => {
+    for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+      const c = getComputedStyle(n);
+      const canY = /(auto|scroll)/.test(c.overflowY) && n.scrollHeight > n.clientHeight + 2;
+      const canX = /(auto|scroll)/.test(c.overflowX) && n.scrollWidth > n.clientWidth + 2;
+      if (canY || canX) return true;
+    }
+    return false;
+  };
+  const offscreen = all.filter((e) => {
+    const r = e.getBoundingClientRect();
+    const out = r.bottom > innerHeight + 1 || r.top < -1 || r.right > innerWidth + 1 || r.left < -1;
+    return out && !scrollableAncestor(e);
+  }).map((e) => ({ tag: e.tagName.toLowerCase(), id: e.id || null,
+    label: (e.textContent || '').trim().slice(0, 24),
+    owner: ((e.closest('[id]') || {}).id) || null }));
+
+  // THE ZOOM TELL: the layout viewport and the visual viewport agree unless the browser has rescaled
+  // the page to fit something wider than the screen. After that rescale, scrollWidth === innerWidth and
+  // a "no horizontal overflow" check reads clean while the whole page is shrunk.
+  const layoutW = document.documentElement.clientWidth;
+  const zoomed = layoutW !== innerWidth;
+
+  const expanded = all.filter((e) => {
+    const r = e.getBoundingClientRect();
+    if (r.height >= min && r.width >= min) return false;
+    return !effectiveTarget(e).h || effectiveTarget(e).expanded;
+  }).length;
+
+  return { interactive: all.length, small, offscreen, expanded, layoutW, visualW: innerWidth, zoomed,
+    scrollW: document.documentElement.scrollWidth };
+}
+
+async function runTouch(browser, p) {
+  const url = `${BASE}/${p}${p && !p.endsWith('/') ? '/' : ''}`;
+  const page = await browser.newPage();
+  try {
+    await page.setViewport(PHONE);
+    await page.setUserAgent(PHONE_UA);
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(e.message.split('\n')[0].slice(0, 80)));
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.evaluate(() => { const b = document.getElementById('start')
+      || Array.from(document.querySelectorAll('button')).find((x) => /start|begin|enter/i.test(x.textContent || ''));
+      if (b) b.click(); });
+    await new Promise((r) => setTimeout(r, 6000));
+    const t = await page.evaluate(touchProbe, MIN_TAP);
+    return { path: p || '(landing)', ...t, pageErrors: errs.length };
+  } catch (e) {
+    return { path: p || '(landing)', error: e.message.split('\n')[0].slice(0, 90) };
+  } finally { try { await page.close(); } catch (e) {} }
+}
+
 async function run(browser, p) {
   const url = `${BASE}/${p}${p && !p.endsWith('/') ? '/' : ''}`;
   const page = await browser.newPage();
@@ -149,8 +274,44 @@ if (argv.includes('--selftest')) {
       if (hot) console.log(`     zones  ${hot}`);
       if (!r.findings.length) console.log('     ✓ no zone/overlap findings — layout clean');
       for (const f of r.findings) {
-        if (FILE) { const ok = await fileWish(p, f); if (ok) filed++; console.log(`     ${ok ? '✦ filed' : '✗'}: ${f}`); }
+        if (FILE) { const ok = await fileWish(p, f); if (ok) filed++; console.log(`     ${ok ? '✦ filed' : '✦'} ${f}`); }
         else console.log(`     ✦ ${f}`);
+      }
+
+      // ── SV3 touch pass, same page on a phone ────────────────────────────────────────────────
+      const t = await runTouch(browser, p);
+      if (t.error) { console.log(`     ✗ touch pass: ${t.error}`); continue; }
+      console.log(`     📱 390x844 — ${t.interactive} interactive · ${t.small.length} under ${MIN_TAP}px`
+        + (t.expanded ? ` (${t.expanded} small but hit-expanded — not counted)` : '')
+        + ` · ${t.offscreen.length} unreachable${t.pageErrors ? ' · ' + t.pageErrors + ' page errors' : ''}`);
+      if (t.zoomed) {
+        const f = `page RESCALED on a phone: layout ${t.layoutW}px vs visual ${t.visualW}px `
+          + `(scrollWidth ${t.scrollW}) — something is wider than the screen, and a "no horizontal `
+          + `overflow" check reads CLEAN after the browser shrinks to fit`;
+        if (FILE) { const ok = await fileWish(p, f); if (ok) filed++; }
+        console.log(`     ✦ ${f}`);
+      }
+      if (t.small.length) {
+        // group by owning panel — "13 under 44px in #df-hdri" is actionable, thirteen lines are not
+        const by = {};
+        for (const x of t.small) { const k = x.owner || '(no id)'; (by[k] = by[k] || []).push(x); }
+        for (const owner of Object.keys(by).sort((a, b) => by[b].length - by[a].length)) {
+          const list = by[owner];
+          const worst = list.slice().sort((a, b) => (a.h * a.w) - (b.h * b.w))[0];
+          const f = `${list.length} touch target(s) under ${MIN_TAP}px in ${owner} `
+            + `— smallest ${worst.tag}${worst.label ? ' "' + worst.label + '"' : ''} at ${worst.w}x${worst.h}px`;
+          if (FILE) { const ok = await fileWish(p, f); if (ok) filed++; }
+          console.log(`     ✦ ${f}`);
+        }
+      }
+      if (t.offscreen.length) {
+        const f = `${t.offscreen.length} interactive element(s) outside the phone viewport — `
+          + t.offscreen.slice(0, 3).map((x) => x.owner || x.tag).join(', ');
+        if (FILE) { const ok = await fileWish(p, f); if (ok) filed++; }
+        console.log(`     ✦ ${f}`);
+      }
+      if (!t.small.length && !t.offscreen.length && !t.zoomed) {
+        console.log('     ✓ touch clean — every target reachable at 44px, no rescale');
       }
     }
   } finally { await browser.close(); }

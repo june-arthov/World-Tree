@@ -36,7 +36,11 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 .pnl{position:fixed;z-index:10;background:rgba(10,12,20,.86);-webkit-backdrop-filter:blur(10px);
   backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px}
 
-/* ── the outliner: sky layers as ROWS, which is the whole point ─────────────────────────── */
+/* ── the outliner: sky layers as ROWS, which is the whole point ───────────────────────────
+   Every control here is 44px, not 32. It was 32 until tools/uxcheck.mjs grew a touch pass and
+   reported 32 targets under the floor on one screen. My own test had asserted `under32 === 0` —
+   a threshold I set myself, twelve pixels below the standard, so it passed while every row was
+   too small to hit. Test against the STANDARD, never against your own build. */
 #ol{top:10px;left:10px;width:min(92vw,330px);max-height:calc(100vh - 150px);display:flex;
   flex-direction:column;overflow:hidden}
 #ol h2{margin:0;padding:9px 11px;font-size:10px;letter-spacing:.22em;color:var(--dim);font-weight:400;
@@ -46,21 +50,21 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 .row{background:var(--row);border:1px solid var(--line);border-radius:9px;padding:6px 7px}
 .row.sel{border-color:var(--ink)}
 .row.occl{opacity:.5}
-.rtop{display:flex;align-items:center;gap:6px;min-height:32px}
-.vis{min-width:32px;min-height:32px;display:grid;place-items:center;background:none;border:0;
+.rtop{display:flex;align-items:center;gap:6px;min-height:44px}
+.vis{min-width:44px;min-height:44px;display:grid;place-items:center;background:none;border:0;
   color:var(--ink);cursor:pointer;font-size:13px;border-radius:7px;padding:0}
 .vis[aria-pressed="false"]{color:#3b465e}
 .rname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;
-  color:var(--ink);cursor:pointer;background:none;border:0;text-align:left;padding:0;min-height:32px}
+  color:var(--ink);cursor:pointer;background:none;border:0;text-align:left;padding:0;min-height:44px}
 .rk{font-size:8.5px;letter-spacing:.1em;color:var(--dim);border:1px solid var(--line);
   border-radius:999px;padding:2px 6px;flex:0 0 auto}
-.rbtn{min-width:32px;min-height:32px;display:grid;place-items:center;background:none;
+.rbtn{min-width:44px;min-height:44px;display:grid;place-items:center;background:none;
   border:1px solid var(--line);border-radius:7px;color:var(--dim);cursor:pointer;font-size:11px;padding:0}
 .rbtn:hover{color:var(--ink);border-color:var(--ink)}
 .rmid{display:flex;align-items:center;gap:7px;margin-top:5px}
-.rmid input[type=range]{flex:1;min-height:32px;accent-color:var(--ink)}
-.rmid .rx{flex:0 0 54px;min-height:32px;accent-color:var(--amber)}
-.rmid select{min-height:32px;background:var(--void);color:var(--dim);border:1px solid var(--line);
+.rmid input[type=range]{flex:1;min-height:44px;accent-color:var(--ink)}
+.rmid .rx{flex:0 0 54px;min-height:44px;accent-color:var(--amber)}
+.rmid select{min-height:44px;background:var(--void);color:var(--dim);border:1px solid var(--line);
   border-radius:7px;font:inherit;font-size:10px;padding:0 4px}
 .rop{font-size:9.5px;color:var(--dim);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
 .rr{font-size:8.5px;color:#3b465e;margin-top:3px}
@@ -90,12 +94,12 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
   color:var(--amber);background:rgba(10,12,20,.9);border:1px solid var(--line);border-radius:9px;
   padding:7px 11px;display:none;max-width:min(92vw,420px);text-align:center;line-height:1.6}
 .plist{margin-top:5px;display:flex;flex-direction:column;gap:3px}
-.pl{display:flex;align-items:center;gap:5px;min-height:32px;padding:2px 4px;border-radius:7px;
+.pl{display:flex;align-items:center;gap:5px;min-height:44px;padding:2px 4px;border-radius:7px;
   border:1px solid transparent;font-size:10px;color:var(--dim)}
 .pl.sel{border-color:var(--amber);color:var(--amber)}
 .pl button{background:none;border:0;color:inherit;cursor:pointer;font:inherit;text-align:left;
-  flex:1;min-height:32px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
-.pl .pv{min-width:30px;min-height:32px;background:none;border:0;color:inherit;cursor:pointer;flex:0 0 auto}
+  flex:1;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0}
+.pl .pv{min-width:44px;min-height:44px;background:none;border:0;color:inherit;cursor:pointer;flex:0 0 auto}
 .pl .pd{font-size:8.5px;color:#3b465e;flex:0 0 auto}
 #pick{display:none}
 @media (max-width:640px){
