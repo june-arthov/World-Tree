@@ -26,6 +26,36 @@ const crypto = require('crypto');
 
 const MAX_HASH_BYTES = 200 * 1024 * 1024;   // refuse absurd files rather than stall the loop
 
+/* LEARNED FROM forge-dreamball.js (2026-08-09). The gallery has been fingerprinting
+ * scenes since July with sha256Base58Stream() — the SAME sha256 this file computes,
+ * only base58-encoded, which is where a scene's `dreamball_id` comes from. Proven on
+ * the jellybean: my hex b2897fdb4ae2… and its base58 D1wBB4GLvSE2… are one number in
+ * two alphabets. Two subsystems were computing the same identity and not recognising
+ * each other, so every response now carries BOTH encodings and they can finally speak.
+ *
+ * Their implementation was also better than mine and I have taken it: they STREAM,
+ * where I called readFileSync — which loaded up to 200MB into memory to produce 32
+ * bytes. On a box already at 68% disk with 1.4GB of assets, that is a real defect and
+ * not a style preference. */
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function base58(buf) {
+  let n = BigInt('0x' + Buffer.from(buf).toString('hex'));
+  let out = '';
+  while (n > 0n) { out = B58[Number(n % 58n)] + out; n /= 58n; }
+  for (const b of buf) { if (b === 0) out = '1' + out; else break; }   // leading zero bytes -> '1'
+  return out;
+}
+
+function sha256Stream(abs) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    const s = fs.createReadStream(abs);
+    s.on('data', (c) => h.update(c));
+    s.on('error', reject);
+    s.on('end', () => resolve(h.digest()));
+  });
+}
+
 module.exports = function (app, WORKSPACE_DIR) {
   const POOLS = {
     library: path.join(WORKSPACE_DIR, 'library-uploads'),
@@ -70,14 +100,23 @@ module.exports = function (app, WORKSPACE_DIR) {
     if (st.size > MAX_HASH_BYTES) return res.status(413).json({ error: 'too large to fingerprint' });
 
     const key = pool + '/' + name + ':' + st.size + ':' + Math.round(st.mtimeMs);
-    if (cache[key]) {
-      return res.json({ sha256: cache[key], short: cache[key].slice(0, 12), size: st.size, cached: true });
-    }
+    const reply = (hex, cached) => res.json({
+      sha256: hex,
+      short: hex.slice(0, 12),
+      // the SAME 256 bits the gallery calls a dreamball_id — emitted so the forge,
+      // the gallery and the inventory can recognise one asset as one thing
+      dreamball_id: base58(Buffer.from(hex, 'hex')),
+      size: st.size, cached,
+    });
 
-    try {
-      const h = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
-      cache[key] = h; dirty = true;
-      res.json({ sha256: h, short: h.slice(0, 12), size: st.size, cached: false });
-    } catch (e) { res.status(500).json({ error: 'hash failed' }); }
+    if (cache[key]) return reply(cache[key], true);
+
+    sha256Stream(abs)
+      .then((digest) => {
+        const hex = digest.toString('hex');
+        cache[key] = hex; dirty = true;
+        reply(hex, false);
+      })
+      .catch(() => res.status(500).json({ error: 'hash failed' }));
   });
 };
