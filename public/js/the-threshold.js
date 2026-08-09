@@ -233,7 +233,12 @@
           fetch('/api/merlin/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: prompt }) })
             .then(function (r) { return r.json(); })
             .then(function (j) {
-              guideReply.textContent = '🔮 ' + ((j && j.text) || 'The guide is quiet for now — try again shortly.');
+              // Unlike the chat tab, this asked for something SPECIFIC — a reflective question about the
+              // aspect the traveler is standing in. Merlin's stored fallback is a generic capability blurb;
+              // it does not answer this prompt at all, so labelling it would still put a non-answer in the
+              // guide's mouth. When the live model is gone, the honest output is the quiet one.
+              var quiet = 'The guide is quiet for now — try again shortly.';
+              guideReply.textContent = '🔮 ' + ((j && !j.fallback && j.text) || quiet);
               guideReply.style.display = 'block';
               guideBtn.style.display = 'none';
             })

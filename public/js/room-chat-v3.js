@@ -208,9 +208,14 @@
         xhr.open('POST', '/api/merlin/ask', true);
         xhr.setRequestHeader('Content-Type', 'application/json');
         xhr.onload = function() {
-          var reply = '[MERLIN unavailable]';
-          try { var r = JSON.parse(xhr.responseText); reply = r.text || r.error || reply; } catch(e) {}
-          addMessage('merlin', 'MERLIN', reply);
+          var reply = '[MERLIN unavailable]', canned = false;
+          try { var r = JSON.parse(xhr.responseText); reply = r.text || r.error || reply;
+            canned = !!r.fallback; } catch(e) {}
+      // The server has ALWAYS declared fallback:true when the live model is unreachable. Every client
+      // discarded it, so a stored blurb rendered exactly like a thought — Merlin looked alive while the
+      // API was returning 'credit balance is too low'. Say which one it is. Honest beats impressive.
+          addMessage('merlin', 'MERLIN',
+            canned ? reply + '\n\n— stored reply · the live Merlin is offline' : reply);
           if (window.TaskBar && window.TaskBar.done) window.TaskBar.done();
         };
         xhr.onerror = function() { addMessage('merlin', 'MERLIN', '[MERLIN connection failed]'); };

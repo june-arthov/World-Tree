@@ -85,6 +85,9 @@
           body: JSON.stringify({ text: prompt, username: userName() })
         }).then(function (r) { return r.json(); }).then(function (d) {
           var txt = (d && (d.text || d.reply || d.message)) || 'Welcome, traveler. The lattice remembers you.';
+          // This is somebody's FIRST contact with Merlin. Presenting a stored line as a living greeting
+          // is the one place the lie costs most, so it is marked here too — quietly, but marked.
+          if (d && d.fallback) txt += '\n\n— stored greeting · the live Merlin is offline';
           var name = (txt.match(/DREAMSEED:\s*(.+)$/im) || [])[1] || vision.slice(0, 32);
           txt = txt.replace(/DREAMSEED:\s*.+$/im, '').trim();
           reply.textContent = txt; reply.style.display = 'block';
