@@ -14,6 +14,17 @@
 'use strict';
 const http = require('http');
 const classify = require('../lib/classify');
+const { defineSignature } = require('../lib/signature');
+
+// The declared contract for the routing call below — was a hand-rolled "DOER: ...\nWHY: ..."
+// prompt string parsed by two one-off regexes (server/lib/signature.js's own header explains why
+// that's worth formalizing once instead of leaving every future LLM call to reinvent it).
+const ROUTE_SIG = defineSignature({
+  name: 'route-wish',
+  inputs: [{ name: 'roster', desc: 'the skills roster, one doer per line' }, { name: 'wish', desc: 'the wish text plus its auto-classified realm and registry suggestion' }],
+  outputs: [{ name: 'doer', desc: 'one id from the roster' }, { name: 'why', desc: 'one short sentence' }],
+  instructions: 'Route this wish to exactly ONE doer.',
+});
 
 // ── THE SKILLS REGISTRY — who does what. The "how to assign" knowledge, as data. ──
 // Ordered most-specific → general; scoring picks the strongest match, ties break by order.
@@ -136,11 +147,13 @@ module.exports = function (app) {
     // Alethia may confirm or override the doer + gives the reason (parsed leniently; registry is the floor)
     const roster = DOERS.map(d => d.id + ' — ' + d.skill).join('\n');
     const reply = throttled(req) ? null : await askAlethia(   // a8r — per-IP LLM throttle; falls back to registry
-      'Route this wish to exactly ONE doer. The roster:\n' + roster +
-      '\n\nWish: "' + (wish.text || wish.title || '').slice(0, 300) + '"\n(auto-classified realm: ' + assignment.realm + '; registry suggests: ' + assignment.doer + ')\n\n' +
-      'Reply in this shape ONLY: DOER: <one id from the roster>\\nWHY: <one short sentence>.', 120);
+      ROUTE_SIG.prompt({
+        roster,
+        wish: (wish.text || wish.title || '').slice(0, 300) + ' (auto-classified realm: ' + assignment.realm + '; registry suggests: ' + assignment.doer + ')',
+      }), 120);
     if (reply) {
-      const m = reply.match(/DOER:\s*([a-z]+)/i); const picked = m && byId(m[1].toLowerCase());
+      const parsed = ROUTE_SIG.parse(reply);
+      const picked = parsed.fields.doer && byId(String(parsed.fields.doer).toLowerCase());
       if (picked) { assignment.doer = picked.id; assignment.kind = picked.kind; assignment.glyph = picked.glyph; assignment.skill = picked.skill; assignment.tags = picked.tags.slice(); assignment.source = 'alethia';
         if ((picked.kind === 'human' || picked.kind === 'quest') && !assignment.quest) {
           assignment.quest = { realm: assignment.realm, title: (wish.title || wish.text || 'a wish').slice(0, 90),
@@ -149,7 +162,9 @@ module.exports = function (app) {
             target: picked.kind === 'human' ? 'tribe' : undefined, minRank: picked.kind === 'human' ? 'Scout' : undefined };
         }
       }
-      const why = reply.match(/WHY:\s*(.+)/i); assignment.reason = (why ? why[1] : reply).trim().slice(0, 200);
+      // a field the model dropped is reported, not silently swallowed — visible on the wire for
+      // whoever's debugging a bad route, instead of disappearing into a "why: <the whole reply>" guess.
+      assignment.reason = parsed.fields.why || (parsed.missing.length ? '(alethia omitted: ' + parsed.missing.join(', ') + ') ' + reply.slice(0, 160) : reply.slice(0, 200));
     } else assignment.reason = 'registry match on: ' + assignment.skill;
     res.json({ ok: true, assignment });
   });
