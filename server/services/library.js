@@ -31,6 +31,7 @@
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
+const identikey = require('./identikey');
 
 const MAX_UPLOAD = 80 * 1024 * 1024;   // 80MB/file, matches assets.js convention
 const MAX_FILES = 2000;                // soft cap on the shared pool (no auto-eviction in v1)
@@ -60,6 +61,15 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
   const TRASH_DIR = path.join(LIBRARY_DIR, '.trash');
   if (!fs.existsSync(LIBRARY_DIR)) fs.mkdirSync(LIBRARY_DIR, { recursive: true });
 
+  // Provenance (Phase 4, ASSET-SYSTEM-X10 — Limen's lane, per Kimi's own doc). Optional, additive:
+  // this pool is deliberately anonymous (2026-07-16 no-login decision), so an unsigned upload must
+  // keep working exactly as before. A signed one reuses the SAME Identikey primitive Hypersigil/
+  // Passport/Mirror/Alliance already share — no new identity system. Past uploads (before this
+  // shipped) have no owner recorded anywhere and stay honestly unknown forever; never backfilled.
+  const PROVENANCE_FILE = path.join(LIBRARY_DIR, '.provenance.json');
+  function loadProvenance() { try { return JSON.parse(fs.readFileSync(PROVENANCE_FILE, 'utf8')); } catch (e) { return {}; } }
+  function saveProvenance(p) { try { fs.writeFileSync(PROVENANCE_FILE, JSON.stringify(p, null, 2)); } catch (e) {} }
+
   // Force-download static route — the security property that makes "any file type" safe.
   app.use('/library-files', express.static(LIBRARY_DIR, {
     dotfiles: 'deny',   // keeps .trash/ (and any dotfile) unreachable over HTTP
@@ -69,9 +79,18 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     },
   }));
 
-  app.post('/api/public/library/upload', maxBodySize(Math.ceil(MAX_UPLOAD * 1.4)), uploadLimiter, (req, res) => {
-    const { name, dataBase64 } = req.body || {};
+  app.post('/api/public/library/upload', maxBodySize(Math.ceil(MAX_UPLOAD * 1.4)), uploadLimiter, async (req, res) => {
+    const { name, dataBase64, signed } = req.body || {};
     if (!dataBase64) return res.status(400).json({ error: 'dataBase64 required' });
+    // Optional provenance: a signed statement over the upload, same Identikey.sign() shape used
+    // everywhere else. No signature -> owner stays null, same as before this existed.
+    let owner = null;
+    if (signed && signed.pub && signed.sig && typeof signed.ts === 'number') {
+      try {
+        const v = await identikey.verifySig(signed.pub, signed.statement, signed.ts, signed.sig);
+        if (v.ok && (!signed.name || signed.name === v.name)) owner = v.name;
+      } catch (e) { /* an unverifiable signature is the same as no signature — never blocks the upload */ }
+    }
     try {
       // count real pool files only — .trash/ must not push the pool over its cap
       const existing = fs.readdirSync(LIBRARY_DIR).filter((f) => !f.startsWith('.')).length;
@@ -80,7 +99,8 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
       if (buf.length > MAX_UPLOAD) return res.status(413).json({ error: 'too big (max 80MB)' });
       const safe = safeFilename(name);
       fs.writeFileSync(path.join(LIBRARY_DIR, safe), buf);
-      res.json({ success: true, filename: safe, url: '/library-files/' + safe, kind: kindOf(safe), size: buf.length });
+      if (owner) { const prov = loadProvenance(); prov[safe] = { owner, uploadedAt: new Date().toISOString() }; saveProvenance(prov); }
+      res.json({ success: true, filename: safe, url: '/library-files/' + safe, kind: kindOf(safe), size: buf.length, owner });
     } catch (e) { res.status(500).json({ error: 'write failed' }); }
   });
 
@@ -103,7 +123,8 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
   app.get('/api/public/library/media', (req, res) => {
     try {
       const filterKind = req.query.kind;
-      const files = fs.readdirSync(LIBRARY_DIR);
+      const files = fs.readdirSync(LIBRARY_DIR).filter((f) => !f.startsWith('.'));   // .trash/, .provenance.json
+      const provenance = loadProvenance();
       const items = [];
       const counts = {};
       for (const f of files) {
@@ -112,7 +133,9 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
         const kind = kindOf(f);
         counts[kind] = (counts[kind] || 0) + 1;
         if (filterKind && filterKind !== 'all' && filterKind !== kind) continue;
-        items.push({ name: f, url: '/library-files/' + encodeURIComponent(f), kind, ext: extOf(f), size: st.size, at: st.mtimeMs });
+        // owner is null for anything uploaded before provenance existed, or without a signature —
+        // shown honestly as unknown, never guessed (see the file header on why this can't be backfilled).
+        items.push({ name: f, url: '/library-files/' + encodeURIComponent(f), kind, ext: extOf(f), size: st.size, at: st.mtimeMs, owner: (provenance[f] && provenance[f].owner) || null });
       }
       items.sort((a, b) => b.at - a.at);
       res.json({ items, counts });
