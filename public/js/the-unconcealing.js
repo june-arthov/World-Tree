@@ -247,6 +247,74 @@
 
   window.openTheUnconcealing = openTheUnconcealing;
 
+  // Editing an ALREADY-forged Hypersigil — a real, checked-first gap: forge() already upserts
+  // (server/services/hypersigil.js keeps forgedAt, refreshes everything else), but there was no
+  // UI path back to it after the first Unconcealing. A returning traveler doesn't need the
+  // 5-step educational wizard again — they know what public/private means; they just want to
+  // change their Ren or Telos. One screen, same forge()/drawGlyph() the wizard already uses.
+  async function openHypersigilEditor(onSaved) {
+    if (!window.Identikey || !window.Identikey.mine) { toast('Still loading — try again in a moment.'); return; }
+    var prior = document.getElementById('the-unconcealing-modal');
+    if (prior) prior.remove();
+    var mine = await window.Identikey.mine();
+    if (!mine || !mine.name) { toast('No IdentiKey yet — announce yourself first.'); return; }
+    var r = await fetch('/api/hypersigil/' + encodeURIComponent(mine.name));
+    var j = await r.json();
+    if (!j || !j.success) { toast('Nothing forged yet — begin the Unconcealing first.'); return; }
+    var hs = j.hypersigil;
+
+    var modal = document.createElement('div');
+    modal.id = 'the-unconcealing-modal';
+    modal.style.cssText = 'position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,0.72); backdrop-filter:blur(8px); display:flex; justify-content:center; align-items:center; padding:16px;';
+    modal.innerHTML =
+      '<div class="glass-panel" style="width:440px; max-width:100%; max-height:90vh; padding:0; border-radius:14px; display:flex; flex-direction:column; overflow:hidden;">' +
+        '<div style="padding:18px 22px 10px; border-bottom:1px solid var(--border-color); display:flex; align-items:center; gap:12px;">' +
+          '<canvas id="tue-glyph" width="46" height="46" style="flex:none;"></canvas>' +
+          '<div><h3 style="margin:0; font-size:1rem;">✎ Edit your Hypersigil</h3>' +
+          '<div style="font-size:0.7rem; color:var(--text-muted);">' + esc(hs.tonal && hs.tonal.glyph || '') + ' ' + esc(hs.tonal && hs.tonal.name || '') + ' &nbsp;·&nbsp; bija ' + esc(hs.bija) + '</div></div>' +
+        '</div>' +
+        '<div style="padding:20px 22px; overflow-y:auto; flex:1;">' +
+          '<p style="font-size:0.72rem; color:var(--color-primary,#a78bfa); text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🧭 Public — part of your Hypersigil</p>' +
+          '<label style="' + LABEL_STYLE + '">Your Ren — what you want to be called, truly.</label>' +
+          '<input id="tue-ren" type="text" maxlength="60" value="' + esc(hs.ren) + '" style="' + FIELD_STYLE + ' margin-bottom:14px;">' +
+          '<label style="' + LABEL_STYLE + '">Your Telos — your North Star, not a destination.</label>' +
+          '<textarea id="tue-telos" maxlength="300" rows="3" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(hs.telos) + '</textarea>' +
+          '<p style="font-size:0.68rem; color:var(--text-muted); margin:10px 0 0;">Your Bija and Tonal stay yours — they come from your key, never from a form. Your shadow and origin live in the Mirror, untouched by this.</p>' +
+        '</div>' +
+        '<div id="tue-footer" style="display:flex; gap:8px; justify-content:flex-end; padding:14px 22px; border-top:1px solid var(--border-color);"></div>' +
+      '</div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    var glyphCanvas = modal.querySelector('#tue-glyph');
+    if (glyphCanvas && hs.glyphSeed) drawGlyph(glyphCanvas, hs.glyphSeed);
+
+    var footerEl = modal.querySelector('#tue-footer');
+    var saveBtn = document.createElement('button');
+    saveBtn.className = 'btn btn-sm btn-primary glow-btn';
+    saveBtn.textContent = 'Save changes';
+    saveBtn.onclick = async function () {
+      var ren = modal.querySelector('#tue-ren').value.trim();
+      var telos = modal.querySelector('#tue-telos').value.trim();
+      if (!ren || !telos) { toast('Ren and Telos are both needed.'); return; }
+      saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+      try {
+        var updated = await forge(ren, telos);
+        toast('Hypersigil updated.');
+        modal.remove();
+        if (typeof onSaved === 'function') onSaved(updated);
+      } catch (e) {
+        toast(e && e.message ? e.message : 'Could not save — try again.');
+        saveBtn.disabled = false; saveBtn.textContent = 'Save changes';
+      }
+    };
+    var closeBtn = document.createElement('button');
+    closeBtn.className = 'btn btn-sm btn-secondary';
+    closeBtn.textContent = 'Cancel';
+    closeBtn.onclick = function () { modal.remove(); };
+    footerEl.appendChild(closeBtn); footerEl.appendChild(saveBtn);
+  }
+  window.openHypersigilEditor = openHypersigilEditor;
+
   // Direct link support: #the-unconcealing (registered in index.html's Router as an alias for
   // the dashboard view) auto-opens the modal once the dashboard settles. Wrapped so a timing
   // hiccup here can never break the router or the dashboard it decorates.

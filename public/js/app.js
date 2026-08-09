@@ -13124,6 +13124,10 @@ function _avStudioSectionProfile(c) {
         <button onclick="openTheMirror()" class="btn btn-secondary btn-sm">🪞 Open My Mirror</button>
         <p style="margin:6px 0 0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Read and add to your private reflections, across all 9 domains. Only you can ever decrypt them.</p>
       </div>
+      <div style="border-top:1px solid var(--border-color); padding-top:12px; margin-top:2px;">
+        <button onclick="openHypersigilEditor && openHypersigilEditor()" class="btn btn-secondary btn-sm">✎ Edit My Hypersigil</button>
+        <p style="margin:6px 0 0; font-size:0.62rem; color:var(--text-muted); opacity:0.8;">Already forged? Change your Ren or Telos here — no need to redo the Unconcealing.</p>
+      </div>
     </div></div>`;
 }
 function _avStudioSectionWish() {
