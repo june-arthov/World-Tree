@@ -68,6 +68,20 @@
   // trusted: FIELD_UNITS_PER_METER = 100 / 6371000.
   var FIELD_UNITS_PER_METER = 100 / 6371000;
 
+  // ── GBD / Gen-Built bridge (G1, rnd/GBD-BRIDGE-RND.md) ───────────────────────────────────────
+  // Casey's catalogue is sized in feet on an 8-ft module: 1V 8ft, 2V 16ft … 13V 104ft. Our ladder's
+  // innermost rung is forge = 1 m, one step BELOW his smallest cube in the same dimension, so the two
+  // ladders join end to end. This is the whole of the bridge: a real building becomes a distance the
+  // lexicon can speak, and a distance becomes a size he can build.
+  var M_PER_FT = 0.3048;              // exact, by international definition since 1959
+  var CUBE_FT_PER_V = 8;              // Gen-Cubes: V is a LENGTH module
+
+  // ⚠ V MEANS TWO DIFFERENT THINGS and must not be unified. For Gen-Cubes it is a length (×8 ft). For
+  // Gen-Domes it is GEODESIC FREQUENCY — a subdivision count — and his own published sizes prove a
+  // single formula cannot cover both: 2V=12ft (6 ft/V), 4V=44ft (11 ft/V), 15V=120ft (8 ft/V). A dome's
+  // diameter is a separate spec, not derivable from its frequency. So vForCube() exists and
+  // vForDome() deliberately does NOT. The self-test asserts that refusal, so nobody "completes" it.
+
   function kmPerUnit(frame) { var f = FRAMES[frame]; return f ? f.kmPerUnit : 1; }
   function toUnits(km, frame) { return km / kmPerUnit(frame); }
   function toKm(units, frame) { return units * kmPerUnit(frame); }
@@ -105,6 +119,14 @@
     // continent in light-years, is technically correct and useless — a lexicon that says everything
     // in every unit is a conversion table, not a language.
     if (a < 1) reg.push({ unit: 'm', value: d * 1000, text: sig(d * 1000, 3) + ' m' });
+    // BUILD register — the rung a person stands in. Offered only from a metre to a city block, because
+    // quoting an AU in feet is the conversion-table failure this function exists to avoid.
+    if (a >= 1e-3 && a < 1) {
+      var ft = (d * 1000) / M_PER_FT;
+      reg.push({ unit: 'ft', value: ft, text: sig(ft, 4) + ' ft' });
+      if (ft >= CUBE_FT_PER_V) reg.push({ unit: 'V', value: ft / CUBE_FT_PER_V, family: 'cube',
+        text: sig(ft / CUBE_FT_PER_V, 3) + 'V (Gen-Cube)' });
+    }
     if (a >= 1 && a < 1e7) reg.push({ unit: 'km', value: d, text: sig(d, 4) + ' km' });
     if (a >= 1e3 && a < 1e7) reg.push({ unit: 'R⊕', value: d / EARTH_R_KM, text: sig(d / EARTH_R_KM, 3) + ' Earth radii' });
     if (a >= 1e5 && a < 1e8) reg.push({ unit: 'LD', value: d / MOON_A_KM, text: sig(d / MOON_A_KM, 3) + ' lunar distances' });
@@ -147,11 +169,25 @@
     };
   }
 
+  function feet(km) { var d = +km; return isFinite(d) ? (d * 1000) / M_PER_FT : null; }
+  function kmFromFeet(ft) { var f = +ft; return isFinite(f) ? (f * M_PER_FT) / 1000 : null; }
+
+  // Gen-Cubes only. Returns the V-number and whether it lands exactly on the 8-ft module.
+  function vForCube(km) {
+    var ft = feet(km); if (ft === null || ft <= 0) return null;
+    var v = ft / CUBE_FT_PER_V;
+    return { v: v, feet: ft, exact: Math.abs(v - Math.round(v)) < 1e-9, family: 'cube' };
+  }
+  // Gen-Cube V-number → the distance our lexicon speaks.
+  function cubeV(v) { var n = +v; return isFinite(n) ? kmFromFeet(n * CUBE_FT_PER_V) : null; }
+
   var API = { AU_KM: AU_KM, LY_KM: LY_KM, PC_KM: PC_KM, C_KM_S: C_KM_S,
     EARTH_R_KM: EARTH_R_KM, MOON_A_KM: MOON_A_KM,
     FRAMES: FRAMES, RUNGS: RUNGS, kmPerUnit: kmPerUnit, toUnits: toUnits, toKm: toKm,
     convert: convert, rungFor: rungFor, speak: speak, lightTime: lightTime,
-    FIELD_UNITS_PER_METER: FIELD_UNITS_PER_METER, projected: projected };
+    FIELD_UNITS_PER_METER: FIELD_UNITS_PER_METER, projected: projected,
+    M_PER_FT: M_PER_FT, CUBE_FT_PER_V: CUBE_FT_PER_V,
+    feet: feet, kmFromFeet: kmFromFeet, vForCube: vForCube, cubeV: cubeV };
 
   // ── self-test ─────────────────────────────────────────────────────────────────────────────────
   if (typeof module !== 'undefined' && module.exports) {
@@ -204,6 +240,38 @@
       assert.strictEqual(rungFor(1e30), 'galaxy', 'beyond the outermost rung there is nowhere else');
 
       // WORLDSCALE.md's bridge constant must AGREE with the observer frame, not merely sit beside it
+      // ── G1 · the GBD bridge (rnd/GBD-BRIDGE-RND.md) ────────────────────────────────────────
+      assert.strictEqual(M_PER_FT, 0.3048, 'the foot is exactly 0.3048 m by definition, not a fit');
+
+      // Casey's whole cube catalogue must land on exact 8-ft modules, both ways, losslessly.
+      for (var v = 1; v <= 13; v++) {
+        var km = cubeV(v);
+        var back = vForCube(km);
+        assert.ok(Math.abs(back.feet - v * 8) < 1e-9, v + 'V is exactly ' + (v * 8) + ' ft, got ' + back.feet);
+        assert.ok(back.exact, v + 'V lands exactly on the 8-ft module');
+        assert.ok(Math.abs(back.v - v) < 1e-9, 'V → km → V round-trips losslessly, got ' + back.v);
+      }
+      assert.ok(Math.abs(cubeV(13) * 1000 - 104 * 0.3048) < 1e-9, '13V is 104 ft = 31.6992 m');
+
+      // THE REFUSAL, asserted. Casey's published DOME sizes do not fit the cube rule, because for domes
+      // V is geodesic frequency and not a length. If someone later "completes the set" with a vForDome()
+      // derived from diameter, this test tells them exactly why it cannot exist.
+      var DOMES = [[2, 12], [4, 44], [15, 120]];               // observed on gen-built.com
+      var fitsCubeRule = DOMES.filter(function (d) { return Math.abs(d[1] - d[0] * 8) < 1e-9; });
+      assert.ok(fitsCubeRule.length < DOMES.length,
+        'dome V is NOT the cube module — 2V=12ft and 4V=44ft break it, so a single V formula is wrong');
+      assert.strictEqual(typeof API.vForDome, 'undefined',
+        'there is deliberately no vForDome(): a dome diameter is not derivable from its frequency');
+
+      // and the BUILD register must appear at building scale and vanish at cosmic scale
+      var shed = speak(cubeV(2));                               // a 2V cube, 16 ft
+      var units = shed.registers.map(function (r) { return r.unit; });
+      assert.ok(units.indexOf('ft') >= 0, 'a 16-ft building speaks feet, got ' + units.join(','));
+      assert.ok(units.indexOf('V') >= 0, 'and speaks its Gen-Cube V-number');
+      assert.ok(speak(AU_KM).registers.every(function (r) { return r.unit !== 'ft'; }),
+        'but an AU is never quoted in feet — that is a conversion table, not a lexicon');
+      assert.strictEqual(speak(cubeV(2)).rung, 'forge', 'a building sits on the forge rung');
+
       assert.ok(Math.abs(FIELD_UNITS_PER_METER - 100 / 6371000) < 1e-18, 'the published bridge constant');
       assert.ok(Math.abs(1 / (FIELD_UNITS_PER_METER * 1000) - 63.71) < 1e-9,
         'and it must equal 63.71 km per unit — the two statements of the same law must agree');
