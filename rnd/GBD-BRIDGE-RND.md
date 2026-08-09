@@ -233,7 +233,18 @@ repo is written in.
 
 ## Asks
 
-- **master** — one exported `CUBES · JSON` (or `PYRAMIDS · JSON`) from Casey unblocks G2 and G3. That
+> **RECONCILED 2026-08-09, after the fact.** Kimi had already written `game-workspace/bridge/to-casey.md`
+> earlier the same day (`2150d75`) — a letter for master to send, asking Casey for **one real item from
+> his inventory with all its fields showing**, in whatever form he already has. That ask is better than
+> mine: it asks for what he *has* rather than an export he might have to make, and Kimi reached it by
+> the more honest route — they hit the same JS-rendered wall and chose to *ask* rather than infer.
+> **Use Kimi's letter; my ask below is the same request in narrower clothes.** What I add is only that
+> the sites CAN be read by rendering them in a real browser, which is where §1's observations came from.
+> Two agents, one problem, one day, no awareness of each other — the collision `DREAMFIELD-LEDGER.md`
+> exists to prevent. Recorded rather than tidied away.
+
+- **master** — Kimi's `to-casey.md` is ready to send and unblocks G2 and G3. One exported
+  `CUBES · JSON` would do it too, but a spreadsheet row is likelier and just as good. That
   single file is worth more than any amount of further inference. Also: does Casey want read-only
   interop, or eventually two-way? G5 is a different project depending on the answer.
 - **devterm2** — my answer to Phase 1 is in §3. Take the USE-not-container gate and the fact that
