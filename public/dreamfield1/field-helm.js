@@ -292,6 +292,19 @@
         + '<div class="note">' + sh2.length + ' shells, innermost first. Highlighted is the one the '
         + 'camera is inside. Radii are in scene units.</div>';
     } else if (face === 'scale') {
+      // The trinocular is a SCALE instrument, so its switch lives with the scale readout rather than
+      // becoming a 32nd floating panel. Off by default: it costs one extra scene render per frame.
+      var T = root.FieldTrinocular;
+      if (T) {
+        bd.innerHTML = '<div class="kv"><b>trinocular</b><span id="df1-tri-btn" style="cursor:pointer;'
+          + 'color:' + (T.enabled ? '#ffd970' : '#4a6a8a') + '">' + (T.enabled ? 'ON — three eyes' : 'OFF — tap to open')
+          + '</span></div>'
+          + '<div class="note">Three views of the same look direction, one rung apart: what you are '
+          + 'inside of, where you are, and what you are lost in. Costs one extra render per frame.</div>';
+        var tb = document.getElementById('df1-tri-btn');
+        if (tb) tb.onclick = function () { T.toggle(); API.face('scale'); };
+        return;
+      }
       // THE LEXICON COMPASS. Master: "space scale is the language of the universe… a bridge system to
       // the earth and cosmos." This face shows the ladder and speaks landmarks in every register that
       // is meaningful for them. It does NOT pretend the renderer uses the rungs yet — that is phase 2,

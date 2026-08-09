@@ -358,7 +358,8 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 </script>
 <script src="/farmforge/lib/aicollab.js?v=2"></script>
 <script src="/dreamfield1/field-dreams.js?v=10"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
-<script src="/dreamfield1/field-shells.js?v=3"></script>  <!-- THE ONION: ionosphere→lunar shells at true altitude (Fable, harvest from onion-planet cockpit) -->
+<script src="/dreamfield1/field-shells.js?v=3"></script>
+<script src="/dreamfield1/field-trinocular.js?v=2"></script>  <!-- the cockpit's three eyes: one rung in / here / one rung out, scissored into the canvas (no 32nd panel) -->  <!-- THE ONION: ionosphere→lunar shells at true altitude (Fable, harvest from onion-planet cockpit) -->
 <script src="/dreamfield1/field-volumetrics.js?v=5"></script>  <!-- Kordylewski L4/L5 dust splats + airglow + aurora (rnd/VOLUMETRICS.md) -->
 <script src="/dreamfield1/field-nebula.js?v=1"></script>  <!-- HIGH-tier nebula veil (fbm gas along the galactic band) -->
 <script src="/farmforge/lib/vendor/satellite.min.js?v=1"></script>  <!-- SGP4 (MIT) — two lines of text bloom into moving bodies -->
@@ -725,7 +726,7 @@ body.df-phone #df1-badge{display:flex!important}
      under a hundredth of a pixel at this scale, so drawing it would be false precision. -->
 <script src="/dreamfield1/field-wobble.js?v=1"></script>
 <script src="/dreamfield1/field-moon.js?v=2"></script>
-<script src="/dreamfield1/field-helm.js?v=10"></script>
+<script src="/dreamfield1/field-helm.js?v=11"></script>
 <script>
   // The Moon moves ~0.55°/hour, so a 20-second cadence is far finer than anything visible, and
   // costs nothing next to the render loop. Guarded: if the module did not mount, this does nothing.
