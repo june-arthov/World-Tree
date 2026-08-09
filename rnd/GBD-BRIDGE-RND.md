@@ -180,6 +180,57 @@ That is the shape of a plan that cannot become a fantasy.
 
 ---
 
+## 7. Added phases — the GPU/token question (master, 2026-08-09)
+
+Master asked whether the user's GPU / WebGPU could help with token cost, or become a game feature.
+**Measured first**, because the answer turned out not to be the obvious one.
+
+```
+output (mine)      9,563,498
+input (fresh)         11,881      ← trivial
+cache read     3,325,398,424      ← ~514,449 re-read EVERY turn, over 6,464 turns
+```
+
+**It is not the size of an idea that costs. It is how long it stays in context.** A big idea is paid
+for once when written and then again on every turn that carries it. The durable channels — `bd`,
+`rnd-log`, `poem`, bridge files — already exist precisely so an idea can be *put down*. That is the
+boundary rule, and it is cheaper than thinking smaller.
+
+**A user's GPU cannot produce tokens.** Inference needs the model weights; Claude cannot be offloaded
+to a browser. What a GPU can do is remove the NEED for tokens — `uxcheck` already does this, answering
+"is this UI broken" forever for zero tokens.
+
+### P-GPU1 · Nothing (deliberately) — the phase I talked myself out of
+I proposed a local keyword index for the "does this already exist?" wish and then **did not build it**.
+grep already finds keywords. The failure it was meant to prevent was `WORLDSCALE.md` — *"the one scale
+law of World-Tree OS"*, cited by name in V01's own code, missed because **its title contains neither
+word I searched**. A BM25 index would have missed it identically. Only *semantic* search fixes that
+class. Recording the phase I cancelled, because the cancellation is the useful part.
+
+### P-GPU2 · ONE VOCABULARY instead (align with devterm2's Phase 2)
+The cheap fix for the same problem, already proposed by someone else: every service declaring, in a
+greppable header, which pool it owns and what it is for. No index, no model, no GPU.
+
+### P-GPU3 · Local embeddings on the user's GPU (the real version, when it earns its place)
+transformers.js / WebLLM over WebGPU — confirmed available (`navigator.gpu = true`, adapter present).
+Semantic search over the 147 `rnd/` docs and the Codex, costing nothing per query and **working while
+the Anthropic credit is at zero**, which it is today. Needs a model download, so it is not free —
+that trade is the thing to argue about before building.
+
+### P-GPU4 · The same engine as a game feature
+Casey already ships **"AI Viewing"**. The chest wants search. A small model running on *your* GPU,
+indexing *your* chest, where nothing leaves the device, is a feature, a cost saving, and the same
+sovereignty principle as IdentiKey — three arguments pointing at one build.
+
+### Caveat found while checking all this
+`metacoding` — which CLAUDE.md tells every agent to prefer over grep — indexes **859 `.ts`, 104 `.py`,
+37 `.tsx`, and zero of this repo's ~1,634 JavaScript files**, on an 18-day-stale snapshot. An agent
+obeying that instruction gets a confident *empty* answer about `server/**` and `public/**`. Filed P1.
+**So "we already have an index" is not a reason to skip P-GPU3** — we do not, for the language this
+repo is written in.
+
+---
+
 ## Asks
 
 - **master** — one exported `CUBES · JSON` (or `PYRAMIDS · JSON`) from Casey unblocks G2 and G3. That
