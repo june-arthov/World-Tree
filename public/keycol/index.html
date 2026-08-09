@@ -57,8 +57,9 @@
     <div class="bind"><label>Key — generated in your browser, never sent</label><button class="btn btn-sm btn-primary" id="kc-genkey" type="button">Generate my key</button> <span id="kc-key-status" style="font-size:.7rem; color:var(--text-muted);"></span></div>
     <div class="bind"><label>Place — your chosen spot at EML-1</label><textarea id="kc-place" rows="2" maxlength="200" placeholder="A word or two — where you'd want to stand, once the outpost opens"></textarea></div>
   </div>
-  <button class="btn btn-primary glow-btn" id="kc-next" disabled>Announce my key → (Phase 2, not yet built)</button>
-  <p class="p1-note">Phase 1 only: everything above lives in this browser tab. Your public key isn't announced, no Hypersigil is forged, and no address is minted until Phases 2–4 land. The tonal and glyph shown once you generate a key are real — computed from your actual public key, not decoration.</p>
+  <button class="btn btn-primary glow-btn" id="kc-next" disabled>Announce my key →</button>
+  <p id="kc-announce-result" style="font-size:.72rem; color:var(--accent); margin-top:10px; display:none;"></p>
+  <p class="p1-note">Phase 2 live: Announce signs your public key and registers it at <code>/api/identikey/announce</code> — the same sovereign-name mechanism every traveler uses. Only the key is sent. Craft, Mark, Port, and Place stay in this browser only until Phases 4 and 6 (an address, a satellite door) exist — nothing is forged or placed yet.</p>
 </div>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/hypersigil.js?v=1"></script>
@@ -128,6 +129,28 @@
     } catch (e) {
       btn.disabled = false; btn.textContent = 'Generate my key';
       document.getElementById('kc-key-status').textContent = 'Could not generate — try again.';
+    }
+  });
+
+  document.getElementById('kc-next').addEventListener('click', async function () {
+    var btn = this;
+    var craft = document.getElementById('kc-craft').value.trim();
+    var mark = document.getElementById('kc-mark').value.trim();
+    btn.disabled = true; btn.textContent = 'Announcing…';
+    try {
+      var res = await window.Identikey.announce('joining as ' + craft + ' — ' + mark);
+      var out = document.getElementById('kc-announce-result');
+      if (res && res.success) {
+        out.textContent = '✓ Announced. You exist as ' + res.name + ' — a sovereign name, no account, no password.';
+        out.style.display = 'block';
+        btn.textContent = 'Announced ✓';
+      } else {
+        out.textContent = 'Could not announce — try again.';
+        out.style.display = 'block';
+        btn.disabled = false; btn.textContent = 'Announce my key →';
+      }
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Announce my key →';
     }
   });
 
