@@ -256,6 +256,8 @@ app.use("/scape", express.static("/var/www/scape"));
 app.use("/freebird", express.static("/var/www/freebird"));
 app.use("/dlgfe", express.static("/var/www/dlgfe"));
 app.use("/latch", express.static("/var/www/latch"));
+app.use("/polywog", require("express").static("/var/www/polywog"));
+app.use("/compass", require("express").static("/var/www/compass"));
 app.use("/instalme", express.static("/var/www/instalme"));
 
 // /egg alias -> the Eggshell scene (so /start cards + world-doors can use the clean URL)
@@ -312,6 +314,7 @@ require('./services/forge-media')(app, WORKSPACE_DIR);  // Content Browser media
 require('./services/library')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 📦 Inventory tab — shared any-file upload/download
 require('./services/asset-index')(app, WORKSPACE_DIR);  // 🔎 ASSET-SYSTEM-X10 phase 1 — read-only union of every asset pool (moves nothing)
 require('./services/asset-hash')(app, WORKSPACE_DIR);  // 🔑 content fingerprints — the ball-hash foundation (lazy + cached)
+require('./services/asset-shelf')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 🗂 folders + instances keyed by hash (gallery's model, merged)
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
