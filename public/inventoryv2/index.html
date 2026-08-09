@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>📦 Inventory v2 — definitions, instances, and every pool</title>
+<meta name="description" content="One surface over every asset on the box: what a thing IS, who holds a COPY, and where the bytes actually live.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='11' width='22' height='16' rx='2' fill='none' stroke='%235ee6d8' stroke-width='2'/%3E%3Cpath d='M5 16h22M16 11v16' stroke='%235ee6d8' stroke-width='1.6'/%3E%3Cpath d='M9 11l7-6 7 6' fill='none' stroke='%2362b3bb' stroke-width='2'/%3E%3C/svg%3E">
+<!--
+  ════════════════════════════════════════════════════════════════════════════════════════════════
+  /inventoryv2 — the synthesis master asked for: "get the best parts and fork".
+
+  IT IS A FORK OF IDEAS, NOT A REPLACEMENT. /inventoryv0 and /inventory both stay exactly as they
+  are. Nothing here deletes, deprecates or edits either one.
+
+  WHAT CAME FROM WHERE, credited because taking someone's thinking silently is how a tribe stops
+  telling each other things:
+
+  FROM /inventoryv0 (devterm/Merlin, 2026-08-05) — the two ideas that make this coherent at all:
+    1. DEFINITION vs INSTANCE. "Dreamball DEFINITION = what an asset IS (identity never changes);
+       Inventory INSTANCE = who owns a COPY (state changes, transfers)." My v1 had no such concept —
+       a file was just a file, which is precisely why it could never model ownership or transfer.
+       This is the better architecture and it is not mine.
+    2. SHOW THE GAPS. "A dashboard that hides what is missing is worse than no dashboard, because it
+       makes a plan look finished." Kept verbatim as a rule below.
+    Its palette is kept too — measured for WCAG AAA against this background by its author.
+
+  FROM /inventory (me, 2026-08-08) — the working half: real upload / download / soft-delete, and the
+    security posture that makes arbitrary file types safe (attachment + nosniff on every read).
+
+  FROM /api/assets/index (me, 2026-08-09, ASSET-SYSTEM-X10 phase 1) — the cross-pool union: 248
+    assets across four filesystem pools that no single page could previously see.
+
+  WHY A THIRD PAGE IS NOT MORE SPRAWL: v0 reads four endpoints (dreamball/list, forge/scenes,
+  inventory, env-library) that v1 never touched; v1 reads a pool v0 never saw; asset-index reads
+  four filesystem pools neither saw. Each covered a different slice and NONE covered all — that is
+  the sprawl, and one surface over all of it is the cure, not another instance of the disease.
+  ASSET-SYSTEM-X10 phase 5 says reconciling the front doors is the owner's call: v0 is Merlin's, so
+  this is offered for their judgement and is one `rm` away from never having happened.
+
+  PROVENANCE (the "who") is deliberately NOT invented here. Limen shaped it on 2026-08-09: reuse
+  Identikey.sign()/verifySig, keep it OPTIONAL because unsigned upload must keep working under the
+  no-login decision, and past uploads stay owner:null FOREVER rather than being backfilled. Until
+  that ships, this page shows owner as an explicit gap — never a guess.
+  ════════════════════════════════════════════════════════════════════════════════════════════════
+-->
+<style>
+  /* v0's palette — measured for WCAG AAA against this background by its author, kept as-is */
+  :root{
+    --ink:#5ee6d8; --dim:#62b3bb; --hair:#1d3a3e; --warm:#9ef7ec; --bg:#050a0e;
+    --gap:#ffb38a; --glow:rgba(94,230,216,.30); --txt:#dff7f4; --bad:#ff8f8f;
+    --mono:'JetBrains Mono','Fira Code',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,sans-serif;padding-bottom:60px;
+       -webkit-text-size-adjust:100%}
+  a{color:var(--ink)}
+  header{position:sticky;top:0;z-index:20;background:rgba(5,10,14,.95);backdrop-filter:blur(10px);
+         border-bottom:1px solid var(--hair);padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{font-size:1rem;font-weight:600;color:var(--warm)}
+  header .sub{font-size:.68rem;color:var(--dim);font-family:var(--mono)}
+  header .home{margin-left:auto;font-size:.74rem;text-decoration:none;min-height:44px;display:flex;align-items:center}
+  .wrap{max-width:1200px;margin:0 auto;padding:16px}
+
+  /* the rule — v0's non-negotiable, made visible */
+  .rule{border:1px solid var(--hair);border-left:3px solid var(--ink);border-radius:9px;
+        padding:12px 14px;margin-bottom:16px;background:rgba(94,230,216,.045)}
+  .rule h2{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:7px}
+  .rule .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px}
+  .rule .half{font-size:.78rem;line-height:1.5}
+  .rule b{color:var(--warm)}
+  .rule .sm{font-size:.68rem;color:var(--dim);display:block;margin-top:2px}
+
+  h2.sec{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+         margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--hair)}
+  h2.sec span{text-transform:none;letter-spacing:0;color:var(--dim);opacity:.75;font-size:.68rem;margin-left:8px}
+
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+  .tile{border:1px solid var(--hair);border-radius:9px;padding:11px 12px;background:rgba(255,255,255,.015)}
+  .tile .n{font-family:var(--mono);font-size:1.35rem;color:var(--warm)}
+  .tile .l{font-size:.68rem;color:var(--dim);margin-top:2px}
+  .tile .s{font-size:.62rem;color:var(--dim);opacity:.7;margin-top:4px;font-family:var(--mono)}
+  .tile.isgap .n{color:var(--gap)}
+
+  #drop{border:1.5px dashed var(--hair);border-radius:10px;padding:20px;text-align:center;
+        font-size:.82rem;color:var(--dim);cursor:pointer;transition:all .15s;margin:14px 0;min-height:44px}
+  #drop:hover,#drop.hot{border-color:var(--ink);background:rgba(94,230,216,.06);color:var(--txt)}
+  #drop b{color:var(--ink)}
+  #drop small{display:block;margin-top:5px;font-size:.68rem;opacity:.75}
+
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .f{padding:8px 11px;font-size:.72rem;border-radius:7px;cursor:pointer;background:rgba(0,0,0,.3);
+     border:1px solid var(--hair);color:var(--dim);user-select:none;min-height:44px;display:flex;align-items:center}
+  .f.on{background:rgba(94,230,216,.13);border-color:var(--ink);color:var(--ink)}
+
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(168px,100%),1fr));gap:12px}
+  .card{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;
+        background:rgba(255,255,255,.015);border:1px solid var(--hair)}
+  .card:hover{border-color:var(--glow)}
+  .thumb{height:88px;display:flex;align-items:center;justify-content:center;font-size:2rem;
+         background:rgba(0,0,0,.3);border-radius:6px;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  .nm{font-size:.74rem;word-break:break-word;line-height:1.3}
+  .meta{font-size:.63rem;color:var(--dim);font-family:var(--mono)}
+  .pool{font-size:.58rem;padding:1px 5px;border-radius:4px;border:1px solid var(--hair);color:var(--dim)}
+  .who{font-size:.62rem;color:var(--gap)}
+  .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:.72rem;
+       padding:9px;border-radius:6px;border:1px solid rgba(94,230,216,.35);color:var(--ink);
+       background:rgba(94,230,216,.09);font-weight:600;min-height:44px;cursor:pointer}
+  .btn:hover{background:rgba(94,230,216,.18)}
+  .btn.rm{border-color:rgba(255,143,143,.35);color:var(--bad);background:rgba(255,143,143,.08);flex:0 0 46px}
+  .row{display:flex;gap:6px}
+  .row .btn:first-child{flex:1}
+  .empty{grid-column:1/-1;text-align:center;padding:36px 16px;color:var(--dim);font-size:.82rem}
+
+  /* v0's rule kept: gaps are shown, never omitted */
+  .gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+  .gapcard{border:1px solid var(--hair);border-left:3px solid var(--gap);border-radius:9px;padding:11px 12px}
+  .gapcard h3{font-size:.74rem;color:var(--gap);margin-bottom:4px}
+  .gapcard p{font-size:.68rem;color:var(--dim);line-height:1.5}
+  code{font-family:var(--mono);font-size:.66rem;background:rgba(0,0,0,.4);padding:1px 4px;border-radius:3px;color:var(--txt)}
+  #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0b1418;
+         border:1px solid var(--hair);border-radius:8px;padding:10px 16px;font-size:.76rem;
+         opacity:0;transition:opacity .25s;pointer-events:none;z-index:50}
+  #toast.show{opacity:1}
+  footer{max-width:1200px;margin:26px auto 0;padding:0 16px;font-size:.66rem;color:var(--dim);line-height:1.6}
+  /* Inline prose links were 12px tall — under the 44px touch minimum devterm holds us to
+     (tools/uxcheck.mjs). Vertical padding with matching negative margin gives a 44px hit
+     area without changing where the text sits, which is the correct fix for a link inside
+     a sentence: making it a block button would wreck the prose to satisfy a number. */
+  footer a{display:inline-block;padding:15px 3px;margin:-15px 0;min-height:44px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 Inventory v2</h1>
+  <span class="sub" id="hdr">reading every pool…</span>
+  <a class="home" href="/gateway/">← dreamballz</a>
+</header>
+
+<div class="wrap">
+
+  <!-- v0's non-negotiable rule, kept because it is the thing that makes the rest coherent -->
+  <div class="rule">
+    <h2>the rule this is built on <span style="text-transform:none;letter-spacing:0">— from /inventoryv0</span></h2>
+    <div class="pair">
+      <div class="half"><b>DEFINITION</b> — what an asset <i>is</i>.
+        <span class="sm">identity never changes. a dreamball, a scene, a material.</span></div>
+      <div class="half"><b>INSTANCE</b> — who holds a <i>copy</i>.
+        <span class="sm">state changes, transfers, can be many per definition.</span></div>
+    </div>
+  </div>
+
+  <h2 class="sec">definitions <span>— what exists, across every source</span></h2>
+  <div class="tiles" id="defs"></div>
+
+  <h2 class="sec">the bytes <span>— where files actually live (4 filesystem pools)</span></h2>
+  <div class="tiles" id="pools"></div>
+
+  <div id="drop">
+    <b>⬆ drop files here</b> — or tap to choose
+    <small>any type · 80 MB max · lands in the shared pool</small>
+    <input type="file" id="pick" multiple hidden>
+  </div>
+
+  <h2 class="sec">browse <span>— every pool at once</span></h2>
+  <div class="filters" id="filters"></div>
+  <div id="grid"><div class="empty">loading…</div></div>
+
+  <h2 class="sec">gaps <span>— shown, not hidden</span></h2>
+  <div class="gaps" id="gaps"></div>
+
+</div>
+
+<div id="toast"></div>
+<footer id="foot"></footer>
+
+<script>
+/* v2 = v0's model (definition vs instance, gaps shown) + v1's working file ops + the
+ * cross-pool union from /api/assets/index. Reads only; the sole write is upload/remove
+ * against the endpoints v1 already shipped and verified. */
+(function(){
+  'use strict';
+  var LIB = '/api/public/library';
+  var $ = function(id){ return document.getElementById(id); };
+  var el = function(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; };
+  var esc = function(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  var bytes = function(n){ return n>1073741824?(n/1073741824).toFixed(1)+' GB'
+    : n>1048576?(n/1048576).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; };
+  var pretty = function(n){ return String(n).replace(/^\d+-/,''); };
+  var ICON = {model:'🧊',image:'🖼',audio:'🔊',video:'🎬',archive:'🗜',document:'📄',env:'🌄',splat:'☁️',other:'❔'};
+
+  var toastT=null;
+  function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(function(){ t.classList.remove('show'); },2600); }
+
+  /* "mine" is browser-local — there is no login, so the server cannot prove who uploaded
+   * what. It decides who is offered a ✕; removal is a soft delete server-side. */
+  var MK='inventory_mine_v1';
+  function mine(){ try{ return JSON.parse(localStorage.getItem(MK)||'[]'); }catch(e){ return []; } }
+  function remember(n){ try{ var m=mine(); if(m.indexOf(n)<0){ m.push(n); localStorage.setItem(MK,JSON.stringify(m.slice(-300))); } }catch(e){} }
+  function forget(n){ try{ localStorage.setItem(MK,JSON.stringify(mine().filter(function(x){return x!==n;}))); }catch(e){} }
+
+  var STATE = { items:[], pools:[], filter:'all', defs:{} };
+
+  function jget(u){ return fetch(u).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; }); }
+
+  function load(){
+    Promise.all([
+      jget('/api/assets/index'),        // the union — bytes across 4 filesystem pools
+      jget('/api/dreamball/list'),      // v0's sources: definitions
+      jget('/api/forge/scenes'),
+      jget('/api/inventory'),
+      jget('/api/public/env-library')
+    ]).then(function(r){
+      var idx=r[0]||{}, balls=r[1]||{}, scenes=r[2]||{}, inv=r[3]||{}, env=r[4]||{};
+      STATE.items = idx.items||[];
+      STATE.pools = idx.pools||[];
+      STATE.defs = {
+        dreamballs: (balls.dreamballs||[]).length,
+        scenes: (scenes.scenes||[]).length,
+        catalogues: inv.dreamers,      // may be undefined -> shown as a gap, never as 0
+        balls: inv.balls,
+        envs: (env.items||[]).length
+      };
+      render(idx);
+    });
+  }
+
+  function render(idx){
+    var tot = (idx.totals)||{items:0,bytes:0};
+    $('hdr').textContent = tot.items + ' files · ' + bytes(tot.bytes) + ' · ' + STATE.pools.length + ' pools';
+
+    // definitions — what exists conceptually
+    var d = STATE.defs, defs = $('defs'); defs.innerHTML='';
+    [['dreamballs',d.dreamballs,'signed containers','/api/dreamball/list'],
+     ['scenes',d.scenes,'published GLB worlds','/api/forge/scenes'],
+     ['catalogues',d.catalogues,'dreamers with a shelf','/api/inventory'],
+     ['balls held',d.balls,'instances in catalogues','/api/inventory'],
+     ['environments',d.envs,'skies / HDRIs','/api/public/env-library']
+    ].forEach(function(x){
+      var known = typeof x[1]==='number';
+      var t=el('div','tile'+(known?'':' isgap'));
+      t.appendChild(el('div','n', known?x[1]:'—'));
+      t.appendChild(el('div','l', esc(x[0])));
+      t.appendChild(el('div','s', known?esc(x[2]):'not reported by '+esc(x[3])));
+      defs.appendChild(t);
+    });
+
+    // the bytes — filesystem pools
+    var p=$('pools'); p.innerHTML='';
+    STATE.pools.forEach(function(x){
+      var t=el('div','tile');
+      t.appendChild(el('div','n', x.count));
+      t.appendChild(el('div','l', esc(x.id)+' · '+bytes(x.bytes||0)));
+      t.appendChild(el('div','s', 'serve:'+esc(x.serve)+' → '+esc(x.reaches||'')));
+      p.appendChild(t);
+    });
+
+    renderFilters(); renderGrid(); renderGaps();
+  }
+
+  function renderFilters(){
+    var counts={}; STATE.items.forEach(function(i){ counts[i.kind]=(counts[i.kind]||0)+1; });
+    var f=$('filters'); f.innerHTML='';
+    [['all','📦 all',STATE.items.length]].concat(Object.keys(counts).sort().map(function(k){
+      return [k,(ICON[k]||'❔')+' '+k,counts[k]];
+    })).forEach(function(c){
+      var b=el('div','f'+(STATE.filter===c[0]?' on':''), esc(c[1])+' '+c[2]);
+      b.onclick=function(){ STATE.filter=c[0]; renderFilters(); renderGrid(); };
+      f.appendChild(b);
+    });
+  }
+
+  function renderGrid(){
+    var g=$('grid'), list=STATE.items.filter(function(i){ return STATE.filter==='all'||i.kind===STATE.filter; });
+    if(!list.length){ g.innerHTML='<div class="empty">nothing here yet — drop a file above ⬆</div>'; return; }
+    g.innerHTML='';
+    list.slice(0,400).forEach(function(it){
+      var c=el('div','card'); c.title=pretty(it.name);
+      var th=el('div','thumb');
+      if(it.kind==='image'&&it.serve==='inline'){ var im=document.createElement('img'); im.src=it.url; im.loading='lazy'; im.alt=''; th.appendChild(im); }
+      else th.textContent=ICON[it.kind]||'❔';
+      c.appendChild(th);
+      c.appendChild(el('div','nm', esc(pretty(it.name))));
+      c.appendChild(el('div','meta', '<span class="pool">'+esc(it.pool)+'</span> '+bytes(it.size)));
+      // provenance is not invented — until Limen's signing ships, owner is an honest gap
+      c.appendChild(el('div','who','owner: —'));
+      var dl=el('a','btn','⬇'); dl.href=it.url; dl.setAttribute('download',pretty(it.name));
+      if(it.pool==='library'&&mine().indexOf(it.name)>=0){
+        var row=el('div','row'); var rm=el('button','btn rm','✕');
+        rm.title='remove (recoverable)'; rm.onclick=function(){ removeFile(it.name); };
+        row.appendChild(dl); row.appendChild(rm); c.appendChild(row);
+      } else c.appendChild(dl);
+      g.appendChild(c);
+    });
+    if(list.length>400) g.appendChild(el('div','empty','showing first 400 of '+list.length));
+  }
+
+  /* v0's rule, kept verbatim: a dashboard that hides what is missing is worse than no
+   * dashboard, because it makes a plan look finished. */
+  function renderGaps(){
+    var gaps=[
+      ['provenance — who uploaded what','No pool records an uploader. Limen shaped the fix on 2026-08-09: reuse <code>Identikey.sign()/verifySig</code>, optional so unsigned upload keeps working, and past uploads stay <code>owner:null</code> forever rather than being backfilled. Until it ships, every card above reads <code>owner: —</code> rather than guessing.'],
+      ['crossing between pools','A file in the shared pool cannot become forge-usable without a human re-uploading it. Deliberately manual: <code>/uploads/</code> serves inline for GLTFLoader, <code>/library-files/</code> forces attachment, and silently copying between them would be a security regression. ASSET-SYSTEM-X10 phase 3.'],
+      ['definition ↔ instance link','The rule above is shown but not yet enforced: nothing connects a dreamball DEFINITION to the file INSTANCES that realise it. That link is the actual work behind this page.'],
+      ['satellites','An outside collaborator (Casey/GBD) has no pool here at all. SATELLITE-FEDERATION-X10 P0 is one real artifact from him — not started, and not guessable.']
+    ];
+    var w=$('gaps'); w.innerHTML='';
+    gaps.forEach(function(g){ var c=el('div','gapcard');
+      c.appendChild(el('h3',null,'▲ '+esc(g[0]))); c.appendChild(el('p',null,g[1])); w.appendChild(c); });
+  }
+
+  function upload(list){
+    var files=Array.prototype.slice.call(list||[]); if(!files.length) return;
+    toast('⬆ uploading '+files.length+'…');
+    var done=0,bad=0;
+    files.forEach(function(f){
+      var rd=new FileReader();
+      rd.onload=function(){
+        fetch(LIB+'/upload',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({name:f.name,mime:f.type||'',dataBase64:String(rd.result).split(',')[1]||''})})
+        .then(function(r){return r.json();}).then(function(j){
+          if(j&&j.success) remember(j.filename); else { bad++; toast('✗ '+f.name+' — '+((j&&j.error)||'failed')); }
+          if(++done===files.length){ if(!bad) toast('✓ uploaded'); load(); }
+        }).catch(function(){ bad++; if(++done===files.length) load(); });
+      };
+      rd.onerror=function(){ bad++; if(++done===files.length) load(); };
+      rd.readAsDataURL(f);
+    });
+  }
+
+  function removeFile(name){
+    if(!confirm('Remove '+pretty(name)+' from the shared pool?\n\nIt moves to a trash folder on the server, not destroyed.')) return;
+    fetch(LIB+'/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name})})
+      .then(function(r){return r.json();}).then(function(j){
+        if(j&&j.success){ forget(name); toast('✓ removed — recoverable'); load(); }
+        else toast('✗ '+((j&&j.error)||'failed'));
+      }).catch(function(){ toast('✗ network error'); });
+  }
+
+  var drop=$('drop'), pick=$('pick');
+  drop.onclick=function(){ pick.click(); };
+  pick.onchange=function(){ upload(pick.files); pick.value=''; };
+  ['dragenter','dragover'].forEach(function(e){ drop.addEventListener(e,function(ev){ ev.preventDefault(); drop.classList.add('hot'); }); });
+  ['dragleave','drop'].forEach(function(e){ drop.addEventListener(e,function(ev){ ev.preventDefault(); drop.classList.remove('hot'); }); });
+  drop.addEventListener('drop',function(ev){ if(ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files.length) upload(ev.dataTransfer.files); });
+
+  $('foot').innerHTML='A fork of IDEAS, not a replacement — <a href="/inventoryv0/">/inventoryv0</a> '
+    + '(definition vs instance, and the rule that gaps are shown) and <a href="/inventory/">/inventory</a> '
+    + '(the working upload/download/delete) both remain untouched. Union from <code>/api/assets/index</code>. '
+    + 'Offered for the owners\' judgement per ASSET-SYSTEM-X10 phase 5.';
+
+  load();
+})();
+</script>
+</body>
+</html>
