@@ -32,7 +32,18 @@ function validateBall(ball) {
   for (let i = 0; i < objs.length; i++) {
     const o = objs[i];
     if (!o || typeof o !== 'object') return { ok: false, why: 'object ' + i + ' invalid' };
-    if (!PRIMS[o.prim]) return { ok: false, why: 'object ' + i + ' unknown prim: ' + o.prim };
+    // P2 (rnd/DREAMFORGE-LAYERS-X10.md): a ball may contain other balls. This is ONE new
+    // noun in the vocabulary, not a new capability — extending .ball means adding nouns,
+    // and the moment a field meant "run this" the format would change category.
+    // The ref must be a full sha256 (from /api/assets/hash). Validation here is per-ball
+    // and shallow BY DESIGN: depth, cycles and expansion are properties of the GRAPH, not
+    // of one document, so they are enforced when the tree is walked — see ball-resolve.js,
+    // shipped in this same commit because nesting without those limits is a DoS.
+    if (o.prim === 'ball') {
+      if (!/^[a-f0-9]{64}$/i.test(String(o.ref || ''))) return { ok: false, why: 'object ' + i + ' ball ref must be a sha256 hash' };
+    } else if (!PRIMS[o.prim]) {
+      return { ok: false, why: 'object ' + i + ' unknown prim: ' + o.prim };
+    }
     for (const k of ['p', 'r', 's']) if (o[k] != null && (!Array.isArray(o[k]) || o[k].length !== 3 || o[k].some((v) => typeof v !== 'number' || !isFinite(v)))) return { ok: false, why: 'object ' + i + ' bad ' + k };
   }
   if (JSON.stringify(ball).length > MAX_BALL_BYTES) return { ok: false, why: 'ball too large (256KB cap)' };
