@@ -20,6 +20,9 @@
 
   // RFC4648 base32 (lowercase, no padding) — DNS/hostname-safe, deterministic
   var B32 = 'abcdefghijklmnopqrstuvwxyz234567';
+  // Up here with the other constants rather than beside the recovery code: the node self-test runs
+  // before the API object is assembled, so a `var` declared later reads as undefined down there.
+  var RECOVERY_V = 'identikey-recovery/v1';
   function base32(bytes) {
     var out = '', bits = 0, val = 0;
     for (var i = 0; i < bytes.length; i++) {
@@ -59,7 +62,27 @@
       assert.ok(/^[a-z2-7]+$/.test(n.slice(3)), 'DNS-safe base32 body');
       assert.strictEqual(shortName(n).length, 12, 'short handle is wt1 + 9');
       assert.strictEqual(base32([0]), 'aa', 'base32 sanity');
-      console.log('identikey self-test: 7/7 OK');
+      // ── recovery blob validation — node-testable because it is PURE, and it is the gate that stands
+      // between a user and a silently-wrong identity. Every rejection path is exercised on purpose.
+      var CK = checkRecovery;   // hoisted function declaration — API is assembled later
+      var good = { v: RECOVERY_V, pub: 'AAAA', priv: { kty: 'OKP', crv: 'Ed25519', d: 'x', x: 'y' } };
+      assert.ok(CK(good).ok, 'a well-formed recovery blob is accepted');
+      assert.ok(!CK(null).ok, 'null is rejected');
+      assert.ok(!CK({}).ok, 'an empty object is rejected');
+      assert.ok(!CK(Object.assign({}, good, { v: 'identikey-recovery/v9' })).ok, 'an unknown version is rejected');
+      assert.ok(!CK(Object.assign({}, good, { priv: { kty: 'RSA', crv: 'Ed25519', d: 'x' } })).ok, 'a non-OKP key is rejected');
+      assert.ok(!CK(Object.assign({}, good, { priv: { kty: 'OKP', crv: 'P-256', d: 'x' } })).ok, 'a non-Ed25519 curve is rejected');
+      // THE ONE THAT MATTERS MOST: a blob carrying only the PUBLIC half would restore an identity that
+      // cannot sign — looking fine until the first save silently fails.
+      assert.ok(!CK(Object.assign({}, good, { priv: { kty: 'OKP', crv: 'Ed25519', x: 'y' } })).ok,
+        'a public-only blob is rejected — it could not sign, and would fail silently');
+      assert.ok(!CK(Object.assign({}, good, { pub: '' })).ok, 'a missing public key is rejected');
+
+      // The count used to be hard-coded as "7/7" and had gone stale the moment anyone added an
+      // assertion — a self-test reporting a number it never computed. assert throws on failure, so
+      // reaching this line IS the result; say that instead of a figure that can drift.
+      console.log('identikey self-test: PASS — names derive deterministically, and every recovery-blob '
+        + 'rejection path (null, empty, bad version, non-OKP, wrong curve, public-only, no pubkey) holds');
     }
     return;
   }
@@ -125,6 +148,79 @@
   }
   function forget() { _key = null; try { localStorage.removeItem(LS); } catch (e) {} }
 
+  // ── RECOVERY ────────────────────────────────────────────────────────────────────────────────────
+  // WHY THIS EXISTS. Until now an identity lived in exactly one place: an extractable JWK in this
+  // origin's localStorage. Clear your browser data and the key is gone — and with it, permanently,
+  // everything in the inventory that key owns. server/services/library.js already records that items
+  // without an owner "stay honestly unknown forever; never backfilled". So the loss is not recoverable
+  // by us, by design, and that is precisely why the user must be able to carry the key themselves.
+  //
+  // WHY IT IS DANGEROUS, STATED PLAINLY. This is the only path by which a private key can leave the
+  // device. That it was previously impossible was a real security property, given up deliberately here
+  // in exchange for the user not losing their work. Therefore:
+  //   · export() is EXPLICIT — it returns the blob to the caller and does nothing else. It never
+  //     writes to the network, never logs, never auto-downloads, and is never called on page load.
+  //   · A recovery blob IS the identity. Anyone holding it can sign as you. It is a key, not a
+  //     password: there is no server that can revoke it or notice it was stolen.
+  //   · restore() REPLACES the local identity. It refuses to run silently — the caller must pass
+  //     confirm:true, so a stray link or an injected script cannot swap someone's identity out from
+  //     under them. Import-flows are the classic phishing target for exactly this reason.
+  async function exportKey() {
+    var s = subtle(); if (!s) return null;
+    await mine();                                   // ensure a key exists to export
+    var saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
+    if (!saved || !saved.priv || !saved.pub) return null;
+    return { v: RECOVERY_V, priv: saved.priv, pub: saved.pub,
+      name: nameFromPub(Uint8Array.from(atob(saved.pub), function (c) { return c.charCodeAt(0); })),
+      exported: new Date().toISOString(),
+      warning: 'THIS FILE IS YOUR IDENTITY. Anyone who has it can sign as you. Store it like a key, '
+        + 'not like a password. Nobody can revoke it for you.' };
+  }
+
+  // Validates BEFORE touching stored state, so a malformed blob cannot destroy a working identity.
+  function checkRecovery(blob) {
+    if (!blob || typeof blob !== 'object') return { ok: false, why: 'not an object' };
+    if (blob.v !== RECOVERY_V) return { ok: false, why: 'unrecognised format: ' + String(blob.v).slice(0, 40) };
+    if (!blob.priv || typeof blob.priv !== 'object') return { ok: false, why: 'no private key' };
+    if (blob.priv.kty !== 'OKP' || blob.priv.crv !== 'Ed25519') return { ok: false, why: 'not an Ed25519 key' };
+    if (!blob.priv.d) return { ok: false, why: 'public half only — this cannot sign' };
+    if (typeof blob.pub !== 'string' || !blob.pub) return { ok: false, why: 'no public key' };
+    return { ok: true };
+  }
+
+  async function restore(blob, opts) {
+    var chk = checkRecovery(blob);
+    if (!chk.ok) return { ok: false, why: chk.why };
+    if (!opts || opts.confirm !== true) {
+      return { ok: false, why: 'restore() replaces your current identity and must be called with '
+        + '{confirm:true} from a deliberate user action' };
+    }
+    var s = subtle(); if (!s) return { ok: false, why: 'no WebCrypto' };
+    var priv, pubRaw;
+    try {
+      priv = await s.importKey('jwk', blob.priv, { name: 'Ed25519' }, false, ['sign']);
+      pubRaw = Uint8Array.from(atob(blob.pub), function (c) { return c.charCodeAt(0); });
+    } catch (e) { return { ok: false, why: 'key rejected by WebCrypto: ' + (e.message || e.name) }; }
+
+    // The pair must actually agree. A blob whose private key does not match its public key would give
+    // you a working-looking identity that signs as somebody else's name — silently wrong, the worst
+    // kind. Prove it by signing and verifying before anything is persisted.
+    try {
+      var probe = new TextEncoder().encode('identikey-restore-probe');
+      var sig = new Uint8Array(await s.sign({ name: 'Ed25519' }, priv, probe));
+      var pubKey = await s.importKey('raw', pubRaw, { name: 'Ed25519' }, false, ['verify']);
+      var good = await s.verify({ name: 'Ed25519' }, pubKey, sig, probe);
+      if (!good) return { ok: false, why: 'the private and public halves do not match' };
+    } catch (e) { return { ok: false, why: 'could not verify the pair: ' + (e.message || e.name) }; }
+
+    try { localStorage.setItem(LS, JSON.stringify({ priv: blob.priv, pub: blob.pub })); } catch (e) {}
+    var name = nameFromPub(pubRaw);
+    _key = { priv: priv, pub: pubRaw, name: name, short: shortName(name) };
+    return { ok: true, pub: blob.pub, name: name, short: _key.short };
+  }
+
+  API.RECOVERY_V = RECOVERY_V; API.exportKey = exportKey; API.restore = restore;
+  API.checkRecovery = checkRecovery;
   API.mine = mine; API.sign = sign; API.announce = announce; API.forget = forget; API.deriveKey = deriveKey;
   root.Identikey = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
