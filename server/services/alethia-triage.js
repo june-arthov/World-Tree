@@ -26,6 +26,20 @@ const ROUTE_SIG = defineSignature({
   instructions: 'Route this wish to exactly ONE doer.',
 });
 
+// Additive, not a replacement: perceive()'s free-prose counsel stays exactly as it was (humans
+// read it as-is). This just also asks for a machine-readable trailer so a future tool (a
+// quest-auto-promoter, a dashboard) can act on her judgment without an LLM re-parsing prose.
+// If she drops the trailer, PERCEIVE_SIG.parse() reports it missing and the caller gets null,
+// not a guess.
+const PERCEIVE_SIG = defineSignature({
+  name: 'perceive-counsel',
+  outputs: [
+    { name: 'now', desc: 'comma-separated wish numbers to promote to quests now, or none' },
+    { name: 'wait', desc: 'comma-separated wish numbers to leave pending, or none' },
+    { name: 'merge', desc: 'wish numbers that are the same thread, groups separated by ; e.g. 4+13+14, or none' },
+  ],
+});
+
 // ── THE SKILLS REGISTRY — who does what. The "how to assign" knowledge, as data. ──
 // Ordered most-specific → general; scoring picks the strongest match, ties break by order.
 const DOERS = [
@@ -131,9 +145,28 @@ module.exports = function (app) {
     const list = top.map((w, i) => (i + 1) + '. [' + registryAssignment(w).realm + '] ' + (w.title || w.text || '').slice(0, 80)).join('\n');
     const counsel = await askAlethia(
       'You are perceiving the wishing tree. Here are the top pending wishes by heat:\n' + list +
-      '\n\nCounsel the field in 4-6 short lines: which 2-3 should become quests NOW, which should WAIT, and any that should MERGE (name the numbers). Advise, do not command.', 280);
-    res.json({ ok: true, counsel: counsel || '(no brain wired — showing registry routing only)', pending: wishes.length, routed });
-    _perceiveCache = { at: now, body: { ok: true, counsel: counsel || '(no brain wired)', pending: wishes.length, routed } };
+      '\n\nCounsel the field in 4-6 short lines: which 2-3 should become quests NOW, which should WAIT, and any that should MERGE (name the numbers). Advise, do not command.' +
+      '\n\nThen, on new lines at the very end, ALSO give a machine-readable summary in exactly this shape:\n' +
+      'NOW: <comma-separated numbers, or none>\nWAIT: <comma-separated numbers, or none>\nMERGE: <numbers, groups joined with +, groups separated by ;, or none>', 320);
+    // The numbers in her trailer are positions in `top` (1-indexed, matching the numbered `list`
+    // above) — map them back to real wish ids so a caller never has to renumber anything itself.
+    function idsFor(numStr) {
+      if (!numStr || /^none$/i.test(numStr.trim())) return [];
+      return numStr.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => n >= 1 && n <= top.length).map((n) => top[n - 1].id);
+    }
+    let counselStructured = null;
+    if (counsel) {
+      const parsed = PERCEIVE_SIG.parse(counsel);
+      if (parsed.ok) {
+        counselStructured = {
+          now: idsFor(parsed.fields.now),
+          wait: idsFor(parsed.fields.wait),
+          merge: String(parsed.fields.merge || '').split(';').map((g) => idsFor(g.replace(/\+/g, ','))).filter((g) => g.length > 1),
+        };
+      }
+    }
+    res.json({ ok: true, counsel: counsel || '(no brain wired — showing registry routing only)', counselStructured, pending: wishes.length, routed });
+    _perceiveCache = { at: now, body: { ok: true, counsel: counsel || '(no brain wired)', counselStructured, pending: wishes.length, routed } };
   });
 
   // ── POST /api/alethia/triage {id} | {text} — one wish → a structured assignment ──
