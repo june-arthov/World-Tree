@@ -392,6 +392,11 @@ Rules (AGENTS.md): minimal correct changes; measure, do not guess; never invent 
 Reply with STRICT JSON ONLY, no prose, no markdown fence:
 {"engineer": true|false, "kind": "fix"|"build", "task": "<one clear self-contained instruction naming the concrete code change, file(s) if known>", "reason": "<one dry DrXR-voice line>"}
 Set engineer=false for: vague ideas, questions, discussion, design/product calls, anything needing an owner decision first, or anything too large/risky for one bounded patch. When false, still fill task:"" and give the reason.
+WIRE, DON'T BUILD — the single strongest predictor of success, measured from this loop's own record (tools/triage-eval.mjs, 8 graded dispatches):
+  DISPATCH when the task CONNECTS THINGS THAT ALREADY EXIST and can be named — "call the existing buildNaniteLOD() in the GLTFLoader onLoad path", "apply .slice(0,200) to the wishes array", "rework the existing #drxr-menubar", "add a button that only CALLS existing functions". Every one of these produced a real patch (14-150 lines).
+  SET engineer=false when the task requires INVENTING NEW MACHINERY, or spans MULTIPLE STEPS across subsystems — "build a THREE.LOD with SimplifyModifier at 50%/20% tris", "(STEP 1) ... (STEP 2) wire WebRTC into screen-share". Both produced EMPTY patches: the agent could not finish and delivered nothing.
+  The same feature proves it both ways: "BUILD a THREE.LOD" returned 0 lines; the retry "CALL the existing buildNaniteLOD()" returned 27. Same goal, different framing, opposite outcome.
+  So: if you cannot name the existing function, element id, or handler the change hooks into, it is not yet a bounded patch. Prefer engineer=false with a reason that says WHICH PIECE MUST EXIST FIRST — that is more useful than a dispatch that returns nothing.
 Context: Mark (human frontend builder) works live in the devterm on this same repo — prefer tasks that respect and extend his existing patterns/conventions; flag (engineer=false) anything that would clobber in-flight work.`;
 
   app.post('/api/agent/engineer-triage', async (req, res) => {
