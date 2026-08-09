@@ -64,10 +64,19 @@ module.exports = function (app, WORKSPACE_DIR) {
       serve: 'inline', owner: 'forge-dreamball.js + scene-watcher', reaches: 'gallery, /worlds/' },
   ];
 
+  // A generic convention, not a library-specific one: any pool MAY keep a `.provenance.json`
+  // sidecar ({filename: {owner, uploadedAt}}) — library.js's Phase 4 (ASSET-SYSTEM-X10) is the
+  // first pool to use it, but readPool() doesn't special-case it by id, so a future pool adopting
+  // the same sidecar file needs zero changes here.
+  function readProvenance(dir) {
+    try { return JSON.parse(fs.readFileSync(path.join(dir, '.provenance.json'), 'utf8')); } catch (e) { return {}; }
+  }
+
   function readPool(p, deep) {
     const out = [];
     let bytes = 0;
     let entries = [];
+    const provenance = readProvenance(p.dir);
     try { entries = fs.readdirSync(p.dir, { withFileTypes: true }); } catch (e) { return { items: out, bytes, missing: true }; }
     for (const e of entries) {
       if (e.name.startsWith('.')) continue;               // .trash and friends stay private
@@ -84,15 +93,18 @@ module.exports = function (app, WORKSPACE_DIR) {
           bytes += st.size;
           out.push({ name: e.name + '/' + f.name, pool: p.id, kind: kindOf(f.name), ext: extOf(f.name),
             size: st.size, at: st.mtimeMs, url: p.url + encodeURIComponent(e.name) + '/' + encodeURIComponent(f.name),
-            serve: p.serve });
+            serve: p.serve, owner: (provenance[e.name + '/' + f.name] && provenance[e.name + '/' + f.name].owner) || null });
         }
         continue;
       }
       if (!e.isFile()) continue;
       let st; try { st = fs.statSync(abs); } catch (_) { continue; }
       bytes += st.size;
+      // owner is null (never guessed) for anything uploaded before provenance existed, or without
+      // a signature — same absent-stays-absent rule as the Compass and the Threshold.
       out.push({ name: e.name, pool: p.id, kind: kindOf(e.name), ext: extOf(e.name),
-        size: st.size, at: st.mtimeMs, url: p.url + encodeURIComponent(e.name), serve: p.serve });
+        size: st.size, at: st.mtimeMs, url: p.url + encodeURIComponent(e.name), serve: p.serve,
+        owner: (provenance[e.name] && provenance[e.name].owner) || null });
     }
     return { items: out, bytes, missing: false };
   }
