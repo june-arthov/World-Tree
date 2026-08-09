@@ -166,6 +166,27 @@
   .tog{padding:9px 12px;font-size:.7rem;border-radius:999px;border:1px solid var(--hair);
        background:rgba(0,0,0,.3);color:var(--dim);cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
   .tog.on{border-color:var(--ink);color:var(--ink);background:rgba(94,230,216,.12)}
+  /* folders — the gallery's model, adopted whole. A folder you can find by eye. */
+  #folders{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .fchip{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;cursor:pointer;
+         border:1px solid var(--hair);background:rgba(0,0,0,.3);color:var(--dim);font-size:.72rem;
+         min-height:44px;font-family:'UI',system-ui,sans-serif}
+  .fchip .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .fchip.on{color:var(--txt);border-color:currentColor}
+  .fchip.new{border-style:dashed}
+  /* the gumball handle */
+  .take{border:1px solid rgba(158,247,236,.4);background:rgba(158,247,236,.1);color:var(--warm);
+        border-radius:999px;padding:7px 11px;font-size:.66rem;cursor:pointer;min-height:44px;
+        font-family:'UI',system-ui,sans-serif;display:flex;align-items:center;gap:5px}
+  .take:hover{background:rgba(158,247,236,.22)}
+  .take.held{border-color:var(--hair);color:var(--dim);background:transparent}
+  #held{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .heldpill{display:flex;align-items:center;gap:7px;padding:7px 11px;border-radius:999px;
+            border:1px solid var(--hair);background:rgba(255,255,255,.02);font-size:.68rem;
+            font-family:'Tiny',monospace;min-height:44px}
+  /* 44px, not 32 — devterm's standard, and I set 32 out of habit on the first pass */
+  .heldpill button{background:none;border:0;color:var(--bad);cursor:pointer;font-size:.8rem;
+                   padding:6px;min-height:44px;min-width:44px}
   #detail{border:1px solid var(--hair);border-left:3px solid var(--warm);border-radius:12px;
           padding:12px 14px;margin:12px 0;display:none;background:rgba(94,230,216,.04)}
   #detail.on{display:block}
@@ -219,11 +240,15 @@
       each ball's tone + pulse are derived from its own hash — identical content sounds identical
     </span>
   </div>
+  <div id="folders"></div>
   <div id="detail"></div>
   <div class="libwrap">
     <svg id="sky"></svg>
     <div id="orbs"></div>
   </div>
+
+  <h2 class="sec">what you hold <span>— instances, not copies: taking costs no bytes</span></h2>
+  <div id="held"></div>
 
   <h2 class="sec">browse <span>— every pool at once</span></h2>
   <div class="filters" id="filters"></div>
@@ -269,6 +294,7 @@
   function jget(u){ return fetch(u).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; }); }
 
   function load(){
+    loadShelf();
     Promise.all([
       jget('/api/assets/index'),        // the union — bytes across 4 filesystem pools
       jget('/api/dreamball/list'),      // v0's sources: definitions
@@ -320,7 +346,7 @@
       p.appendChild(t);
     });
 
-    renderFilters(); renderGrid(); renderOrbs(); renderGaps();
+    renderFilters(); renderGrid(); renderFolders(); renderOrbs(); renderHeld(); renderGaps();
   }
 
   function renderFilters(){
@@ -410,9 +436,29 @@
    * Falls back to a name-derived tone while the real hash is still in flight, and
    * marks it visually as pending so a placeholder is never mistaken for a fingerprint. */
   var AUDIO=null, SOUND=true, LINES=true, SEL=null;
-  var HASHES={};   // "pool/name" -> short hash
+  var HASHES={};      // "pool/name" -> short hash (display)
+  var FULLHASH={};    // "pool/name" -> full sha256 (the shelf's key)
+  var SHELF={folders:[],assign:{},instances:[]};
+  var FOLDER='all';   // active folder filter
+
+  var SHELF_API='/api/public/assets/shelf';
+  function loadShelf(){
+    return fetch(SHELF_API).then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){ if(j) SHELF=j; }).catch(function(){});
+  }
+  function shelfPost(body){
+    return fetch(SHELF_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if(j&&j.success){ SHELF.folders=j.folders; SHELF.assign=j.assign; SHELF.instances=j.instances; } return j; });
+  }
 
   function hashSeed(s){ var h=2166136261; for(var i=0;i<String(s).length;i++){ h^=String(s).charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0); }
+  /* ONE IDENTITY, BOTH SENSES. The gallery's hueOf() derives a COLOUR from the
+   * dreamball_id; my tone() derives a VOICE from the hash. Two of us reached the same
+   * law independently — presentation should be a function of identity, not a flattering
+   * choice — so the same seed now drives both. A ball's colour and its voice are the
+   * same fact expressed in two senses, and identical content looks AND sounds identical. */
+  function hueOf(seed){ return seed % 360; }
 
   function tone(seed){
     if(!SOUND) return;
@@ -439,14 +485,66 @@
       .then(function(r){ return r.ok?r.json():null; })
       .then(function(j){
         if(!j||!j.short) return;                 // no fingerprint -> leave the placeholder marked pending
-        HASHES[k]=j.short; elSig.textContent='⬡ '+j.short; elSig.classList.remove('pending');
-        it._seed=hashSeed(j.sha256);             // real voice replaces the provisional one
+        HASHES[k]=j.short; FULLHASH[k]=j.sha256;
+        elSig.textContent='⬡ '+j.short; elSig.classList.remove('pending');
+        it._seed=hashSeed(j.sha256);             // real voice AND colour replace the provisional
+        applyIdentity(it);
       }).catch(function(){});
+  }
+
+  /* A ball's ring takes its hue from the same seed as its tone — see hueOf(). */
+  function applyIdentity(it){
+    if(!it||!it._el) return;
+    var ring=it._el.querySelector('.ring');
+    if(ring) ring.style.borderColor='hsla('+hueOf(it._seed)+',65%,60%,.55)';
+  }
+
+  function renderFolders(){
+    var w=$('folders'); if(!w) return;
+    w.innerHTML='';
+    var mk=function(id,label,color,on){
+      var c=el('div','fchip'+(on?' on':''));
+      if(color) c.innerHTML='<span class="dot" style="background:'+color+'"></span>';
+      c.appendChild(document.createTextNode(label));
+      if(color) c.style.color=on?color:'';
+      c.onclick=function(){ FOLDER=id; renderFolders(); renderOrbs(); };
+      return c;
+    };
+    w.appendChild(mk('all','all',null,FOLDER==='all'));
+    (SHELF.folders||[]).forEach(function(f){
+      var n=Object.keys(SHELF.assign||{}).filter(function(h){ return SHELF.assign[h]===f.id; }).length;
+      w.appendChild(mk(f.id, f.name+(n?' '+n:''), f.color, FOLDER===f.id));
+    });
+    var add=el('div','fchip new','＋ folder');
+    add.onclick=function(){
+      var name=prompt('Folder name'); if(!name) return;
+      shelfPost({action:'folder-create',name:name}).then(function(){ renderFolders(); });
+    };
+    w.appendChild(add);
+  }
+
+  function renderHeld(){
+    var w=$('held'); if(!w) return;
+    var list=SHELF.instances||[];
+    if(!list.length){ w.innerHTML='<div class="tiny" style="font-family:Tiny,monospace;font-size:.66rem;color:var(--dim)">nothing taken yet — pull a handle below to hold an instance</div>'; return; }
+    w.innerHTML='';
+    list.slice(-24).reverse().forEach(function(i){
+      var pill=el('div','heldpill');
+      pill.innerHTML='<span style="color:hsl('+hueOf(hashSeed(i.hash))+',65%,65%)">●</span>'
+        +esc((i.name||i.hash.slice(0,12)))+' <span style="color:var(--dim)">⬡'+esc(i.hash.slice(0,8))+'</span>';
+      var x=document.createElement('button'); x.textContent='✕'; x.title='drop this instance';
+      x.onclick=function(){ shelfPost({action:'drop',id:i.id}).then(renderHeld); };
+      pill.appendChild(x); w.appendChild(pill);
+    });
   }
 
   function renderOrbs(){
     var wrap=$('orbs'); if(!wrap) return;
-    var list=STATE.items.filter(function(i){ return STATE.filter==='all'||i.kind===STATE.filter; }).slice(0,60);
+    var list=STATE.items.filter(function(i){
+      if(STATE.filter!=='all'&&i.kind!==STATE.filter) return false;
+      if(FOLDER!=='all'){ var h=FULLHASH[i.pool+'/'+i.name]; if(!h||SHELF.assign[h]!==FOLDER) return false; }
+      return true;
+    }).slice(0,60);
     wrap.innerHTML='';
     if(!list.length){ wrap.innerHTML='<div class="empty">no balls in this filter</div>'; drawSky(); return; }
     list.forEach(function(it){
@@ -471,6 +569,7 @@
       tiny.appendChild(sig);
       b.appendChild(tiny);
 
+      it._el=b; applyIdentity(it);
       b.onclick=function(){
         document.querySelectorAll('.orb.sel').forEach(function(o){ o.classList.remove('sel'); });
         b.classList.add('sel'); SEL=it; tone(it._seed); showDetail(it); drawSky();
@@ -492,6 +591,36 @@
       +'owner — <span style="color:var(--gap)">not recorded (provenance pending — Identikey.sign)</span><br>'
       +'url '+esc(it.url)
       +'</div>';
+
+    var full=FULLHASH[k];
+    var row=el('div'); row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
+    if(!full){
+      row.appendChild(el('div','tiny','fingerprinting… the handle needs an identity first'));
+    } else {
+      // THE HANDLE. Taking costs no bytes — an instance is a record that you hold a copy.
+      var held=(SHELF.instances||[]).filter(function(i){ return i.hash===full; }).length;
+      var take=el('button','take'+(held?' held':''), held?('✓ held ×'+held+' — take another'):'⟳ take one');
+      take.onclick=function(){
+        shelfPost({action:'take',hash:full,name:pretty(it.name)}).then(function(){
+          tone(it._seed); renderHeld(); showDetail(it);
+        });
+      };
+      row.appendChild(take);
+      // assign to a folder
+      (SHELF.folders||[]).forEach(function(f){
+        var on=SHELF.assign[full]===f.id;
+        var c=el('button','fchip'+(on?' on':''));
+        c.innerHTML='<span class="dot" style="background:'+f.color+'"></span>'+esc(f.name);
+        if(on) c.style.color=f.color;
+        c.onclick=function(){
+          shelfPost({action:'assign',hash:full,folder:on?null:f.id}).then(function(){
+            renderFolders(); showDetail(it); renderOrbs();
+          });
+        };
+        row.appendChild(c);
+      });
+    }
+    d.appendChild(row);
   }
 
   /* TRIBUTARIES — small streams joining. Lines are drawn only between orbs that share a
