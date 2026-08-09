@@ -266,6 +266,15 @@
         + kv('shell', sh ? sh.name : '—')
         + (sh ? kv('tone', sh.note + ' · ' + sh.freq + ' Hz') : '')
         + (sh && sh.deep ? '<div class="note">beyond Earth — a deep shell</div>' : '');
+          // who else is in the field right now — from the presence service, not invented
+      var whoLine = '';
+      if (_hereAt && Date.now() - _hereAt < 60000) {
+        whoLine = _here.length
+          ? '<div class="kv"><b>here now</b><span>' + _here.map(function (h) {
+              return esc(h.who); }).join(', ') + '</span></div>'
+          : '<div class="kv"><b>here now</b><span style="color:#4a6a8a">only you</span></div>';
+      }
+      bd.innerHTML = whoLine + bd.innerHTML;
     } else if (face === 'radar') {
       if (!bd.querySelector('canvas')) {
         bd.innerHTML = '<canvas id="df1-helm-radar" width="150" height="150"></canvas>'
@@ -438,6 +447,30 @@
   //   cam              → the HELM face already reports mode, bearing, pitch and range
   // NOT consolidated: df-onion-satlas (the satellite atlas — the Helm offers nothing equivalent, so
   // hiding it would cost a feature) and df-onion-flash (transient, not a panel).
+  // ── WHO IS HERE ─────────────────────────────────────────────────────────────────────────────────
+  // server/services/field-presence.js has been running since Phase C with NO consumer on this page:
+  // POST {who,pos,state} heartbeat, GET ?me= returns everyone seen in the last 30s. It is ephemeral and
+  // in-memory by design — "no tracking stored, pure now". This reads it. No new panel, no second avatar
+  // system (field-crew.js already owns WS avatars); just a line on a face that already exists.
+  var _here = [], _hereAt = 0;
+  function pollPresence() {
+    if (typeof fetch !== 'function') return;
+    var me = 'df1-' + (root.__df1Me || 'viewer');
+    fetch('/api/dreamfield/presence?me=' + encodeURIComponent(me))
+      .then(function (r) { return r.json(); })
+      .then(function (j) { _here = (j && j.here) || []; _hereAt = Date.now(); })
+      .catch(function () { _here = []; });
+  }
+  function beat() {
+    if (typeof fetch !== 'function') return;
+    var c = root.__fieldCam && root.__fieldCam.state ? root.__fieldCam.state() : null;
+    var p = (c && c.pos) ? c.pos : [0, 0, 0];
+    fetch('/api/dreamfield/presence', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ who: 'df1-' + (root.__df1Me || 'viewer'), pos: p, state: 'dreamfield1' })
+    }).catch(function () {});
+  }
+
   var CONSOLIDATES = ['df-onion-shell', 'df-onion-radar', 'df-onion-tele', 'df-onion-radio',
     'df-onion-layers', 'df-onion-cam'];
   var stood = [];
@@ -505,10 +538,14 @@
     // The arranger re-applies its inline top AFTER open, so a one-shot clamp gets overwritten —
     // measured: clamped to bottom 892, and the panel was back at bottom 970 a moment later. Clamping
     // in the tick means whoever moves it last, the panel still ends up reachable.
+    var _pt = 0;
     timer = setInterval(function () {
       draw();
       if (!mark) stamp();
       if (panel && panel.dataset.open === '1') clampIntoView();
+      // Presence rides the tick that already exists rather than starting a third timer. Every 10s:
+      // TTL is 30s, so three beats cover it, and a page left open does not hammer the endpoint.
+      if (Date.now() - _pt > 10000) { _pt = Date.now(); beat(); pollPresence(); }
     }, 500);
     addEventListener('resize', clampIntoView, { passive: true });
     stamp();
