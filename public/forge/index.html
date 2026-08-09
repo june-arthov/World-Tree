@@ -859,6 +859,7 @@
   <div class="ab-head">📁 Content Browser <span class="ab-x" onclick="toggleAssets()">✕</span></div>
   <div class="ab-tabs" id="ab-tabs"></div>
   <div class="ab-grid" id="ab-grid"><div class="ab-empty">loading…</div></div>
+  <div style="padding:0 8px 6px"><input id="ab-search" type="search" placeholder="🔎 type what you need…" style="width:100%;background:#0d1117;border:1px solid #30363d;border-radius:7px;padding:7px 9px;color:#c9d1d9;font-size:11px;font-family:inherit;outline:none;min-height:32px"></div>
   <div class="ab-drop" id="ab-drop">⬆ drop media here or click to upload<br><span style="color:#6e7681;font-size:9px">3D · images · audio · video</span></div>
   <input type="file" id="ab-file" multiple accept=".glb,.gltf,.fbx,.obj,.usdz,.ply,.splat,image/*,audio/*,video/*" style="display:none">
 </div>
@@ -4312,9 +4313,9 @@ window.showMapMenu = showMapMenu;
         tabsEl=document.getElementById('ab-tabs'), drop=document.getElementById('ab-drop'),
         fileInput=document.getElementById('ab-file');
   if(!panel) return;
-  const CATS=[['all','📦 All'],['model','🧊 3D'],['splat','☁️ Splats'],['image','🖼 Images'],['audio','🔊 Audio'],['video','🎬 Video'],['env','🌄 Skies']];
-  const ICON={model:'🧊',splat:'☁️',image:'🖼',audio:'🔊',video:'🎬',env:'🌄'};
-  let filter='all', MEDIA=[];
+  const CATS=[['all','📦 All'],['model','🧊 3D'],['splat','☁️ Splats'],['image','🖼 Images'],['audio','🔊 Audio'],['video','🎬 Video'],['env','🌄 Skies'],['archive','🗜 Files'],['document','📄 Docs'],['other','❔ Other']];
+  const ICON={model:'🧊',splat:'☁️',image:'🖼',audio:'🔊',video:'🎬',env:'🌄',archive:'🗜',document:'📄',other:'❔'};
+  let filter='all', MEDIA=[], query='';
 
   window.toggleAssets=function(){ panel.classList.toggle('show'); if(panel.classList.contains('show')) loadMedia(); };
 
@@ -4327,7 +4328,20 @@ window.showMapMenu = showMapMenu;
   }
   function render(){
     renderTabs();
-    const list=MEDIA.filter(a=>filter==='all'||a.kind===filter);
+    /* SEARCH — the one thing BlenderKit does that this panel could not. Their addon is
+     * "type what you need" first and categories second; ours had category tabs and NO
+     * search box at all (measured: 0 search widgets). With 249 assets across 4 pools,
+     * tabs alone stop scaling. Matches name, kind and pool, and strips the upload
+     * timestamp prefix so typing "jelbean" finds "1785435987961-jelbean_ship.glb". */
+    const q=query.trim().toLowerCase();
+    const list=MEDIA.filter(a=>{
+      if(filter!=='all'&&a.kind!==filter) return false;
+      if(!q) return true;
+      return String(a.name||'').toLowerCase().replace(/^\d+-/,'').indexOf(q)!==-1
+          || String(a.kind||'').toLowerCase().indexOf(q)!==-1
+          || String(a.pool||'').toLowerCase().indexOf(q)!==-1;
+    });
+    if(!list.length&&q){ grid.innerHTML='<div class="ab-empty">nothing matches that search — try another word, or clear it</div>'; return; }
     if(!list.length){ grid.innerHTML='<div class="ab-empty">'+(filter==='splat'
       ? '☁️ no captures yet — scan a room with Scaniverse / Polycam / Luma (free phone apps), export .ply or .splat, and drop it below ⬇'
       : 'no '+(filter==='all'?'media':filter)+' yet — drop files below ⬇')+'</div>'; return; }
@@ -4348,9 +4362,27 @@ window.showMapMenu = showMapMenu;
       grid.appendChild(card);
     });
   }
+  /* ASSET-SYSTEM-X10 P3 — the Content Browser now reads the UNION of every pool
+   * (/api/assets/index, 249 assets across 4 pools) instead of only /api/forge/media,
+   * which saw 136 and was blind to the library pool. That blindness was measured:
+   * a 17.8MB jelbean_ship.glb uploaded through /inventory/ was invisible to the 3D
+   * editor that exists to open ship models.
+   *
+   * SAFE TO WIDEN, and this was PROVEN before shipping rather than assumed: the
+   * library pool serves Content-Disposition:attachment, and the concern was that a
+   * GLB from it might therefore be unloadable. It is not — attachment governs
+   * NAVIGATION, not subresource fetch. Fetched the jellybean from the live forge
+   * origin: 17,784,532 bytes, magic "glTF", version 2. So one pool can be both safe
+   * (no stored .html can render in our origin by navigation) and usable.
+   *
+   * Falls back to the old endpoint if the union is unavailable, so this cannot make
+   * the panel worse than it was. */
   function loadMedia(){
     grid.innerHTML='<div class="ab-empty">loading…</div>';
-    fetch('/api/forge/media').then(r=>r.json()).then(j=>{ MEDIA=(j&&j.items)||[]; render(); })
+    fetch('/api/assets/index')
+      .then(r=>{ if(!r.ok) throw new Error('index '+r.status); return r.json(); })
+      .then(j=>{ MEDIA=(j&&j.items)||[]; render(); })
+      .catch(()=>fetch('/api/forge/media').then(r=>r.json()).then(j=>{ MEDIA=(j&&j.items)||[]; render(); }))
       .catch(()=>{ grid.innerHTML='<div class="ab-empty">library unreachable</div>'; });
   }
 
@@ -4367,6 +4399,13 @@ window.showMapMenu = showMapMenu;
             if(done===arr.length){ toast('✓ media uploaded'); loadMedia(); } })
           .catch(()=>{ done++; if(done===arr.length) loadMedia(); }); };
       rd.readAsDataURL(f); });
+  }
+  const searchEl=document.getElementById('ab-search');
+  if(searchEl){
+    let t=null;
+    searchEl.addEventListener('input',()=>{ clearTimeout(t); t=setTimeout(()=>{ query=searchEl.value; render(); },140); });
+    // Esc clears rather than trapping the user in a filtered view with no visible way out
+    searchEl.addEventListener('keydown',e=>{ if(e.key==='Escape'){ searchEl.value=''; query=''; render(); } });
   }
   drop.onclick=()=>fileInput.click();
   fileInput.onchange=()=>{ uploadFiles(fileInput.files); fileInput.value=''; };
