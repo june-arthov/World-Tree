@@ -269,9 +269,21 @@
       var v = scores[AXES[i].key];
       var d = document.createElement('div');
       d.className = 'ax' + (v > 0 ? '' : ' zero');
-      d.title = AXES[i].label + ' — ' + (AXES[i].src === 'self' ? 'self-reported'
-        : AXES[i].src === 'ledger' ? 'derived from the ledger' : 'mixed source');
-      d.innerHTML = '<span>' + AXES[i].label + '</span><span class="v">' + v + '</span>';
+      // PROVENANCE, VISIBLE — not hidden in a title attribute. A tooltip does not exist on a phone,
+      // which is where master reads this, so "where did this number come from" was unanswerable on the
+      // device it matters on. Every axis now carries its source as a mark you can see:
+      //   ◆ ledger-derived — computed from recorded activity, not asserted
+      //   ○ self-reported  — you said so; nothing verified it
+      //   ◐ mixed          — partly each
+      // This is the smallest honest version of wish-1786265883123: a number shown about a person should
+      // say how it was arrived at, at the moment it is shown.
+      var mark = AXES[i].src === 'ledger' ? '◆' : AXES[i].src === 'self' ? '○' : '◐';
+      var srcWord = AXES[i].src === 'ledger' ? 'derived from the ledger'
+        : AXES[i].src === 'self' ? 'self-reported — nothing verified it' : 'mixed source';
+      d.title = AXES[i].label + ' — ' + srcWord;
+      d.setAttribute('data-src', AXES[i].src);
+      d.innerHTML = '<span class="pv" aria-label="' + srcWord + '">' + mark + '</span>'
+        + '<span>' + AXES[i].label + '</span><span class="v">' + v + '</span>';
       el.appendChild(d);
     }
   }

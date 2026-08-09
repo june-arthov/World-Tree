@@ -85,6 +85,17 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
 .ax .v{color:var(--ink);font-variant-numeric:tabular-nums}
 .ax.zero{opacity:.42}
 .ax.zero .v{color:#3f4a6b}
+/* provenance marks — ledger-derived reads confident, self-reported reads provisional, and the
+   difference is visible without hovering, because hovering does not exist on a phone. */
+.ax .pv{font-size:9px;line-height:1;opacity:.85}
+.ax[data-src="ledger"] .pv{color:var(--ink)}
+.ax[data-src="self"]   .pv{color:var(--amber)}
+.ax[data-src="mixed"]  .pv{color:var(--lav)}
+#axkey{position:fixed;left:50%;transform:translateX(-50%);bottom:44px;z-index:24;font-size:9px;
+  letter-spacing:.1em;color:var(--dim);pointer-events:none;white-space:nowrap}
+#axkey b{font-weight:400}
+#axkey .l{color:var(--ink)} #axkey .s{color:var(--amber)} #axkey .m{color:var(--lav)}
+@media (max-height:460px){#axkey{display:none}}
 #back{position:fixed;left:12px;bottom:56px;z-index:25;pointer-events:auto;min-height:44px;
   display:flex;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:999px;
   background:rgba(8,11,22,.8);color:var(--dim);text-decoration:none;font-size:10.5px;letter-spacing:.14em}
@@ -175,10 +186,11 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
   <a class="panel" id="back" href="/dreamfield1/">&larr; FIELD</a>
   <div id="legend"></div>
   <div id="modehint"></div>
+  <div id="axkey"><b><span class="l">◆</span> ledger-derived &nbsp; <span class="s">○</span> self-reported &nbsp; <span class="m">◐</span> mixed</b></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="/farmforge/lib/identikey.js?v=1"></script>
 <script src="/farmforge/lib/hypersigil.js?v=1"></script>
 <script src="/dreamfield1/compass/codex.js?v=1"></script>
-<script src="/dreamfield1/compass/compass.js?v=2"></script>
+<script src="/dreamfield1/compass/compass.js?v=3"></script>
