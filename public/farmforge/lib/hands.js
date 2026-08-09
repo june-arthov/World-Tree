@@ -68,7 +68,7 @@
       return new Promise(function (res) {
         if (root.Identikey) return res();
         var t = document.createElement('script');
-        t.src = '/farmforge/lib/identikey.js?v=1'; t.onload = res; t.onerror = res;
+        t.src = '/farmforge/lib/identikey.js?v=2'; t.onload = res; t.onerror = res;
         document.head.appendChild(t);
       });
     }

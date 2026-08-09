@@ -158,7 +158,7 @@
         }).catch(function(){ $('status').textContent='could not reach the field'; }); };
     // sign it if the device holds an IdentiKey (loaded lazily)
     if(window.Identikey&&Identikey.sign){ Identikey.sign('place-anchor').then(send).catch(function(){send(null);}); }
-    else { var t=document.createElement('script'); t.src='/farmforge/lib/identikey.js?v=1';
+    else { var t=document.createElement('script'); t.src='/farmforge/lib/identikey.js?v=2';
       t.onload=function(){ if(window.Identikey&&Identikey.sign)Identikey.sign('place-anchor').then(send).catch(function(){send(null);}); else send(null); };
       t.onerror=function(){send(null);}; document.head.appendChild(t); }
   });

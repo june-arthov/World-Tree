@@ -34,7 +34,7 @@
 
   function open() {
     toast('🪪 opening your dojo scroll…');
-    need('/farmforge/lib/identikey.js?v=1', 'Identikey')
+    need('/farmforge/lib/identikey.js?v=2', 'Identikey')
       .then(function () { return need('/farmforge/lib/passport.js?v=3', 'Passport'); })
       .then(function () {
         if (!root.Passport) { toast('🪪 card unavailable'); return; }

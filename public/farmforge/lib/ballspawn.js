@@ -179,7 +179,7 @@
     function loadList() {
       var rows = ui().querySelector('[data-rows]');
       rows.innerHTML = '<i style="color:#6e7681">opening the catalogue…</i>';
-      need('/farmforge/lib/identikey.js?v=1', 'Identikey').then(function () {
+      need('/farmforge/lib/identikey.js?v=2', 'Identikey').then(function () {
         if (!root.Identikey) { rows.innerHTML = '<i>identity unavailable</i>'; return; }
         root.Identikey.mine().then(function (me) {
           if (!me) { rows.innerHTML = '<i>no key</i>'; return; }

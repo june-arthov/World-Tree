@@ -59,6 +59,14 @@
       '.pp-stat{background:rgba(42,47,61,.9);color:#ffe9c7;border-radius:12px;padding:6px 10px;font:800 12px system-ui;text-align:center;min-width:52px;}' +
       '.pp-stat b{display:block;font-size:16px;color:#ffd23f;}' +
       '.pp-edit{margin:8px 16px 0;display:none;flex-direction:column;gap:6px;}' +
+      '.pp-keywarn{font-size:11px;line-height:1.5;color:#ffd08a;background:rgba(90,60,0,.28);'
+        + 'border:1px solid #6b4a12;border-radius:10px;padding:9px 11px;margin-bottom:8px}' +
+      '.pp-keymsg{font-size:11px;color:#9fd8ff;min-height:14px;margin-top:6px;text-align:center}' +
+      '#pp-key{display:none}' +
+      // My own new controls measured 39px on a phone — under the 44px I have been enforcing all day.
+      // WCAG 2.5.5 / Apple HIG. Caught by measuring my own work rather than assuming it complied.
+      '#pp-keytoggle,#pp-keysave,#pp-key label.pp-btn{min-height:44px;display:flex;'
+        + 'align-items:center;justify-content:center;}' +
       '.pp-edit.on{display:flex;}' +
       '.pp-edit input,.pp-edit textarea{width:100%;box-sizing:border-box;border:2px solid #caa46a;border-radius:10px;padding:7px 9px;font:600 13px system-ui;background:#fffdf5;color:#20263a;}' +
       '.pp-gal{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;}' +
@@ -110,16 +118,77 @@
               '<input id="pp-por-url" maxlength="400" placeholder="…or paste a portrait image URL" value="' + (isEmoji(portrait) ? '' : esc(portrait)) + '">' +
               '<label class="pp-btn ghost" style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input id="pp-hidden" type="checkbox"' + (card.hidden ? ' checked' : '') + '> 🔒 private (hide from the roll)</label>' +
               '<button class="pp-btn" id="pp-seal">🥋 seal it into the dojo</button>' +
+            '</div>' +
+            // ── CARRY YOUR KEY ────────────────────────────────────────────────────────────────
+            // The card is signed by your IdentiKey, and until now that key lived in exactly one
+            // browser. avatar-passport.js promises "your look travels, not just lives in one
+            // browser" — but it only travels WITHIN one key. On a new device you were a new
+            // person, and everything the old key owned in the inventory was orphaned for good.
+            // This is the missing half, in the card's own vocabulary: the key IS the scroll.
+            '<button class="pp-btn ghost" id="pp-keytoggle">🗝 carry your key to another device</button>' +
+            '<div class="pp-edit" id="pp-key">' +
+              '<div class="pp-keywarn">Your key <b>is</b> your identity — not a password. Anyone who ' +
+                'has it can seal scrolls as you, and <b>nobody can revoke it for you</b>. Save it ' +
+                'somewhere only you can reach.</div>' +
+              '<button class="pp-btn ghost" id="pp-keysave">⬇ save my key</button>' +
+              '<label class="pp-btn ghost" style="text-align:center;cursor:pointer">↩ restore a key' +
+                '<input type="file" id="pp-keyfile" accept="application/json" hidden></label>' +
+              '<div class="pp-keymsg" id="pp-keymsg"></div>' +
             '</div>'
           : '') +
         '</div>';
       v.addEventListener('click', function (e) { if (e.target === v || e.target.className === 'pp-x') v.remove(); });
       document.body.appendChild(v);
-      if (mine) wireEdit(v, card);
+      if (mine) { wireEdit(v, card); wireKey(v); }
       return v;
     }
     function stat(g, n, lbl) { return '<div class="pp-stat">' + g + '<b>' + (n || 0) + '</b>' + lbl + '</div>'; }
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+    // Owner-only. Deliberately NOT wired to anything automatic: no auto-download, no auto-restore,
+    // no network. exportKey() hands back a blob and this writes the file the user asked for;
+    // restore() runs with confirm:true only after the user picked a file themselves. identikey.js
+    // does the real validation, including sign-verifying that the two halves of the pair match.
+    function wireKey(v) {
+      var tog = v.querySelector('#pp-keytoggle'), box = v.querySelector('#pp-key');
+      var msg = v.querySelector('#pp-keymsg');
+      if (!tog || !box) return;
+      tog.onclick = function () { box.style.display = box.style.display === 'block' ? 'none' : 'block'; };
+
+      var save = v.querySelector('#pp-keysave');
+      if (save) save.onclick = async function () {
+        if (!root.Identikey || !root.Identikey.exportKey) { msg.textContent = 'no key module here'; return; }
+        var blob = await root.Identikey.exportKey();
+        if (!blob) { msg.textContent = 'no key to save yet'; return; }
+        var url = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
+        var a = document.createElement('a');
+        a.href = url; a.download = 'identikey-' + (blob.name || 'me') + '.json'; a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        msg.textContent = 'saved — keep it somewhere only you can reach';
+      };
+
+      var file = v.querySelector('#pp-keyfile');
+      if (file) file.onchange = function () {
+        var f = file.files && file.files[0]; if (!f) return;
+        var rd = new FileReader();
+        rd.onload = async function () {
+          var blob = null;
+          try { blob = JSON.parse(rd.result); } catch (e) { msg.textContent = 'that file is not a key'; return; }
+          // Validate BEFORE prompting, so nobody is asked to trade their identity for rubbish.
+          var chk = root.Identikey.checkRecovery(blob);
+          if (!chk.ok) { msg.textContent = 'not a usable key: ' + chk.why; return; }
+          var me = await root.Identikey.mine();
+          if (me && blob.name === me.name) { msg.textContent = 'that is already the key on this device'; return; }
+          var okGo = root.confirm('Replace this device\'s identity with ' + (blob.name || 'that key') + '?'
+            + '\n\nThe current one (' + (me ? me.name : '\u2014') + ') will be gone from this browser '
+            + 'unless you saved it first.');
+          if (!okGo) { msg.textContent = 'kept the key you had'; return; }
+          var r = await root.Identikey.restore(blob, { confirm: true });
+          msg.textContent = r.ok ? 'restored — you are ' + r.name + ' here now' : 'refused: ' + r.why;
+        };
+        rd.readAsText(f);
+      };
+    }
 
     function wireEdit(v, card) {
       var picked = card.profile && card.profile.portrait || '';
