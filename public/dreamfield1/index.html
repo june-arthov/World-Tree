@@ -707,6 +707,23 @@ window.addEventListener("load",function(){
    a stylesheet !important beats an inline declaration that lacks one. Master reads this on a phone,
    so an invisible version-switch would be a switch that does not exist. */
 body.df-phone #df1-badge{display:flex!important}
+  /* 🪪 THE ACCOUNT DOOR. card-button.js self-mounts bottom-right, and measuring showed two ways that
+     failed here, neither visible without checking:
+       phone   - 0x0. field-mobile.js stands down every panel outside its thumb-set whitelist with an
+                 inline display:none, and the card is not in that archived list. A JS .click() still
+                 worked, which is exactly how this hides from a naive check; a finger could not.
+       desktop - 93x40 and correctly on screen, but elementFromPoint at its centre returned #ff-pad
+                 (z=41) — the flight pad sits on top of it at z=9.
+     The LAYOUT CHARTER above says top-left = identity/crew and bottom-right = flight pad + VR. A
+     profile card is identity, so it moves to the zone it belongs in rather than fighting for the one
+     it does not. First attempt put it bottom-LEFT, which the charter gives to the agent dock (z:50) —
+     measured, and a finger landed on the dock instead. The identity zone's occupants sit at y=8-93
+     (hudl-reveal, fld-mic) and y=229+ (hudl-toast), so it goes in the gap at y=104. z=46 keeps it in
+     the charter's 40-49 controls tier rather than joining the z:99999 war CLAUDE.md warns about. This is the only route to the profile, the IdentiKey account and the carry-your-key export
+     that stops a cache clear costing someone everything they own. */
+  #__cardBtn{position:fixed!important;left:6px!important;right:auto!important;
+    top:104px!important;bottom:auto!important;z-index:46!important;min-height:44px}
+  body.df-phone #__cardBtn{display:block!important}
 @media (max-width:600px){#df1-badge{font-size:10px;padding:5px 8px;gap:6px}}
 @media (max-height:500px){#df1-badge{top:calc(50% - 20px);font-size:10px;padding:5px 8px;gap:6px}}
 </style>
@@ -715,6 +732,7 @@ body.df-phone #df1-badge{display:flex!important}
 <!-- ⎈ THE HELM — one panel where the camera enters space: bearing/shell, radar, voyage, spawn mark.
      Consolidates rather than adds; reads the other modules' public APIs, scrapes no one's DOM. -->
 <script src="/farmforge/lib/identikey.js?v=2"></script>
+<script src="/farmforge/lib/card-button.js?v=1"></script>  <!-- 🪪 profile + IdentiKey account + 🗝 carry-your-key; self-mounting, deps lazy-loaded on first press -->
 <!-- ⚖ THE LEXICON — the four-rung scale ladder, ported exactly from the live line, plus the language
      that speaks any distance in every register that is meaningful for it. -->
 <script src="/dreamfield1/field-lexicon.js?v=1"></script>
