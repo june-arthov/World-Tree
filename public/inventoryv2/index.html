@@ -273,8 +273,10 @@
   var el = function(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; };
   var esc = function(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
-  var bytes = function(n){ return n>1073741824?(n/1073741824).toFixed(1)+' GB'
-    : n>1048576?(n/1048576).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; };
+  var bytes = function(n){
+    if(n==null||!isFinite(n)) return '—';        // unknown size stays unknown, never 0 KB
+    return n>1073741824?(n/1073741824).toFixed(1)+' GB'
+      : n>1048576?(n/1048576).toFixed(1)+' MB' : Math.round(n/1024)+' KB'; };
   var pretty = function(n){ return String(n).replace(/^\d+-/,''); };
   var ICON = {model:'🧊',image:'🖼',audio:'🔊',video:'🎬',archive:'🗜',document:'📄',env:'🌄',splat:'☁️',other:'❔'};
 
@@ -303,7 +305,20 @@
       jget('/api/public/env-library')
     ]).then(function(r){
       var idx=r[0]||{}, balls=r[1]||{}, scenes=r[2]||{}, inv=r[3]||{}, env=r[4]||{};
-      STATE.items = idx.items||[];
+      /* GAP CLOSED (devterm's review): the 126 environments were counted in the
+       * DEFINITIONS row and then unreachable — a whole category present as a number and
+       * absent as a thing. They live at arbitrary paths (/dingdong/percy-art/…), outside
+       * the four filesystem pools, so /api/assets/index genuinely cannot see them; they
+       * are merged here as their own source rather than by widening a pool that does not
+       * contain them.
+       * They carry NO size and NO mtime, so those stay null and render as "—". Inventing
+       * a 0 would make an unknown look like an empty file — the same absent-stays-absent
+       * rule as owner and the Compass. */
+      var envItems = ((env.items)||[]).map(function(e){
+        return { name:e.name, url:e.url, kind:'env', ext:(e.kind||'hdr'),
+                 size:null, at:null, pool:'env-library', serve:'inline' };
+      });
+      STATE.items = (idx.items||[]).concat(envItems);
       STATE.pools = idx.pools||[];
       STATE.defs = {
         dreamballs: (balls.dreamballs||[]).length,
@@ -318,7 +333,8 @@
 
   function render(idx){
     var tot = (idx.totals)||{items:0,bytes:0};
-    $('hdr').textContent = tot.items + ' files · ' + bytes(tot.bytes) + ' · ' + STATE.pools.length + ' pools';
+    var srcs=STATE.pools.length + (STATE.items.some(function(i){return i.pool==='env-library';})?1:0);
+    $('hdr').textContent = STATE.items.length + ' assets · ' + bytes(tot.bytes) + ' · ' + srcs + ' sources';
 
     // definitions — what exists conceptually
     var d = STATE.defs, defs = $('defs'); defs.innerHTML='';
@@ -478,7 +494,17 @@
     }catch(e){ /* audio is a garnish; never let it break browsing */ }
   }
 
+  // Only the four filesystem pools can be fingerprinted — /api/assets/hash resolves a
+  // pool id to a directory. env-library items live at arbitrary paths outside all of
+  // them, so asking would 400 once per visible orb (54 failed requests, measured). An
+  // asset we cannot fingerprint says so; it does not generate a request storm to prove it.
+  var HASHABLE={library:1,uploads:1,assets:1,scenes:1};
   function fetchSig(it,elSig){
+    if(!HASHABLE[it.pool]){
+      elSig.textContent='⬡ —';
+      elSig.title='no fingerprint: this source is outside the hashable pools';
+      return;
+    }
     var k=it.pool+'/'+it.name;
     if(HASHES[k]){ elSig.textContent='⬡ '+HASHES[k]; elSig.classList.remove('pending'); return; }
     fetch('/api/assets/hash?pool='+encodeURIComponent(it.pool)+'&name='+encodeURIComponent(it.name))
@@ -561,15 +587,28 @@
       b.appendChild(ring);
 
       b.appendChild(el('div','lbl', esc(pretty(it.name).slice(0,34))));
-      var d=new Date(it.at||0);
+      var d=it.at?new Date(it.at):null;
       var tiny=el('div','tiny',
         esc(it.kind)+' · '+bytes(it.size)+'<br>'+
-        (isFinite(d)&&it.at?esc(d.toISOString().slice(0,10)):'—')+'<br>');
+        (d&&isFinite(d)?esc(d.toISOString().slice(0,10)):'—')+'<br>');
       var sig=el('span','sig pending','⬡ …');
       tiny.appendChild(sig);
       b.appendChild(tiny);
 
       it._el=b; applyIdentity(it);
+      /* soft-delete on the ORB, not only in the card grid. Same rule as /inventory/:
+       * offered only for library-pool uploads made from THIS browser (localStorage), and
+       * the server-side remove is a move to .trash/ so a mistake is recoverable. */
+      if(it.pool==='library'&&mine().indexOf(it.name)>=0){
+        var x=el('button','take'); x.textContent='✕';
+        x.title='remove from the pool (recoverable)';
+        x.style.cssText='position:absolute;top:0;right:0;padding:0;min-height:44px;min-width:44px;'
+          +'border-radius:50%;border-color:rgba(255,143,143,.35);color:var(--bad);'
+          +'background:rgba(255,143,143,.12);justify-content:center';
+        x.onclick=function(ev){ ev.stopPropagation(); removeFile(it.name); };
+        var holder=el('div'); holder.style.cssText='position:relative';
+        b.style.position='relative'; b.appendChild(x);
+      }
       b.onclick=function(){
         document.querySelectorAll('.orb.sel').forEach(function(o){ o.classList.remove('sel'); });
         b.classList.add('sel'); SEL=it; tone(it._seed); showDetail(it); drawSky();
