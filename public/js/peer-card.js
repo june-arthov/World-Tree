@@ -35,6 +35,7 @@
   function show(group, cx, cy) {
     hide();
     var cfg = group.userData.avatarCfg || {};
+    var wt1 = group.userData.wt1 || null;   // PP-peer (dashboard_v3-cijd): their real IdentiKey name, if broadcast
     var name = cfg.displayName || (String(group.name || '').replace(/^RemoteAvatar_/, '')) || 'Guest';
     var color = cfg.bodyColor || '#a78bfa';
     var links = String(cfg.links || '').split(/[\s,]+/).filter(function (u) { return /^https?:\/\//i.test(u); }).slice(0, 3);
@@ -50,9 +51,15 @@
       + '</div>'
       + '<div id="pc-x" style="margin-left:auto;cursor:pointer;color:#6e7681;font-size:14px;padding:2px 6px">✕</div></div>'
       + (cfg.bio ? '<div style="font-size:11px;color:#adbac7;line-height:1.45;max-height:76px;overflow:auto;margin-bottom:6px">' + esc(cfg.bio) + '</div>' : '<div style="font-size:10px;color:#6e7681;margin-bottom:6px">no bio yet</div>')
-      + (links.length ? '<div style="display:flex;flex-direction:column;gap:3px">' + links.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:#58a6ff;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 ' + esc(u.replace(/^https?:\/\//i, '')) + '</a>'; }).join('') + '</div>' : '');
+      + (links.length ? '<div style="display:flex;flex-direction:column;gap:3px;margin-bottom:6px">' + links.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="color:#58a6ff;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 ' + esc(u.replace(/^https?:\/\//i, '')) + '</a>'; }).join('') + '</div>' : '')
+      + (wt1 ? '<button id="pc-passport" style="width:100%;background:#1b2230;border:1px solid #333e50;color:#c9d1e0;border-radius:8px;padding:6px 0;font:11px system-ui;cursor:pointer">🪪 Full Passport</button>' : '');
     document.body.appendChild(card);
     card.querySelector('#pc-x').addEventListener('click', hide);
+    var ppBtn = card.querySelector('#pc-passport');
+    if (ppBtn) ppBtn.addEventListener('click', function () {
+      if (window.Passport && window.Passport.mount) window.Passport.mount({ toast: function (m) { if (window.showNotification) showNotification('Passport', m); } }).open(wt1);
+      hide();
+    });
   }
 
   function hide() { if (card) { try { card.remove(); } catch (e) {} card = null; } }

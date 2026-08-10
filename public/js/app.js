@@ -454,12 +454,24 @@ function initWebSocket() {
     if (currentRoomSlug) {
       setTimeout(() => {
         if (socket && socket.readyState === WebSocket.OPEN && _wsConnectionAuthed) {
-          socket.send(JSON.stringify({
-            type: 'room-rejoin',
-            slug: currentRoomSlug,
-            name: getPlayerDisplayName(),
-            avatar: avatarConfig || null
-          }));
+          const _rejoinSocket = socket, _rejoinSlug = currentRoomSlug;
+          _myIdentity().then((identity) => {
+            // Re-check EVERYTHING live, including currentRoomSlug itself — a leaveRoom() during the
+            // sign() await nulls it, and the pre-existing safety net (this used to read
+            // currentRoomSlug directly at send time, so a null slug hit the server's `data.slug`
+            // guard and got dropped) must not quietly disappear just because slug is now captured
+            // one line earlier for the closure.
+            if (_rejoinSocket !== socket || socket.readyState !== WebSocket.OPEN || !_wsConnectionAuthed || currentRoomSlug !== _rejoinSlug) return;
+            try {
+              socket.send(JSON.stringify({
+                type: 'room-rejoin',
+                slug: _rejoinSlug,
+                name: getPlayerDisplayName(),
+                avatar: avatarConfig || null,
+                identity
+              }));
+            } catch (e) { /* raced closed between the check and send */ }
+          });
         }
       }, 500);
     }
@@ -662,10 +674,11 @@ function initWebSocket() {
           // Another player updated their avatar config → respawn their mesh
           if (remoteAvatars[data.playerId]) {
             const oldPos = remoteAvatars[data.playerId].mesh.position.clone();
+            const oldWt1 = remoteAvatars[data.playerId].mesh.userData.wt1 || null;   // PP-peer: identity is stable across an avatar-only change, carry it forward
             removeRemoteAvatarMesh(data.playerId);
             delete remoteAvatars[data.playerId];
             // Re-spawn with new config
-            onRemotePlayerJoin({ id: data.playerId, name: data.avatar?.displayName || 'Guest', avatar: data.avatar, position: oldPos });
+            onRemotePlayerJoin({ id: data.playerId, name: data.avatar?.displayName || 'Guest', avatar: data.avatar, wt1: oldWt1, position: oldPos });
           }
           break;
       }
@@ -7588,14 +7601,38 @@ function joinRoom(slug, password) {
   // Initialize builder engine first (we need the 3D viewport)
   initBuilderEngine();
 
-  // Send join request
-  socket.send(JSON.stringify({
-    type: 'join-room',
-    slug,
-    playerName: getPlayerDisplayName(),
-    avatarConfig: avatarConfig,
-    password
-  }));
+  // PP-peer (dashboard_v3-cijd): attach a signed presence so peers can open our real Passport
+  // card, server-verified (identikey.verifySig) rather than trusted as claimed. Fire-and-forget —
+  // sign() resolves near-instantly when a key already exists, and joinRoom stays sync for its many
+  // callers. Re-check the socket after the await: it can close/reconnect during the (rare) mint-free
+  // sign, and this is the actual room-entry request, not one we can silently drop.
+  const _joinSlug = slug, _joinPw = password;
+  _myIdentity().then((identity) => {
+    if (!socket || socket.readyState !== WebSocket.OPEN || !_wsConnectionAuthed) { joinRoom(_joinSlug, _joinPw); return; }
+    try {
+      socket.send(JSON.stringify({
+        type: 'join-room',
+        slug: _joinSlug,
+        playerName: getPlayerDisplayName(),
+        avatarConfig: avatarConfig,
+        identity,
+        password: _joinPw
+      }));
+    } catch (e) { /* socket raced closed between the check and send — a reconnect will retry the join */ }
+  });
+}
+
+async function _myIdentity() {
+  // PP-peer (dashboard_v3-cijd): only ever SIGN, never mint — hasKey() actually attempts the import
+  // (not just a localStorage presence peek), so a visitor who never went through the IdentiKey
+  // ceremony elsewhere — or whose stored key is corrupted — stays anonymous here instead of getting
+  // one silently minted as a side effect of joining a room. Server verifies the signature itself
+  // (identikey.verifySig) rather than trusting a claimed name.
+  if (!window.Identikey || !window.Identikey.hasKey || !window.Identikey.sign) return null;
+  try {
+    if (!(await window.Identikey.hasKey())) return null;
+    return await window.Identikey.sign('room-presence');
+  } catch (e) { return null; }
 }
 
 function onRoomJoined(data) {
@@ -7859,6 +7896,7 @@ function onRemotePlayerJoin(player) {
   avatarGroup.userData.isRemoteAvatar = true;
   avatarGroup.userData.playerId = player.id;
   avatarGroup.userData.avatarCfg = player.avatar || {};   // AV7: peer info card (peer-card.js) reads profile from here
+  avatarGroup.userData.wt1 = player.wt1 || null;   // PP-peer: their real IdentiKey name, if they have one
 
   // Floating Name Label (billboard sprite)
   const nameCanvas = document.createElement('canvas');

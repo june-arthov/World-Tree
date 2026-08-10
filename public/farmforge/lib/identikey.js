@@ -92,6 +92,24 @@
 
   function subtle() { return (root.crypto && root.crypto.subtle) || null; }
 
+  // PP-peer (dashboard_v3-cijd): a non-minting check — true only if a key was ALREADY created by
+  // some prior deliberate ceremony (mine()/announce() elsewhere) AND actually imports. A presence
+  // peek (just checking localStorage has priv/pub fields) is not enough: a corrupted/incompatible
+  // stored blob would pass that peek, then sign()'s call into mine() would hit the SAME import
+  // failure mine() already handles by minting a fresh key — exactly the silent-mint this exists to
+  // prevent, just one layer down. So this does the real import (read-only, never writes/mints) and
+  // only returns true if it actually succeeds. Callers that want to broadcast an identity as a side
+  // effect of an unrelated action (e.g. joining a room) must await this FIRST — never call
+  // mine()/sign() there on a false result, or an anonymous/corrupted-key visitor gets a sovereign
+  // key silently minted and announced to a room full of strangers.
+  async function hasKey() {
+    if (_key) return true;
+    var s = subtle(); if (!s) return false;
+    var saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return false; }
+    if (!saved || !saved.priv || !saved.pub) return false;
+    try { await s.importKey('jwk', saved.priv, { name: 'Ed25519' }, false, ['sign']); return true; } catch (e) { return false; }
+  }
+
   async function mine() {
     if (_key) return { pub: b64(_key.pub), name: _key.name, short: _key.short };
     var s = subtle(); if (!s) return null;
@@ -222,6 +240,7 @@
   API.RECOVERY_V = RECOVERY_V; API.exportKey = exportKey; API.restore = restore;
   API.checkRecovery = checkRecovery;
   API.mine = mine; API.sign = sign; API.announce = announce; API.forget = forget; API.deriveKey = deriveKey;
+  API.hasKey = hasKey;
   root.Identikey = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

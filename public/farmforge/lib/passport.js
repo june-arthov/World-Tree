@@ -80,18 +80,38 @@
 
   function isEmoji(s) { return s && s.length <= 4 && !/^https?:|^\//.test(s); }
 
+  // PP-peer (dashboard_v3-cijd): opening a peer's card from INSIDE a room (peer-card.js) is a new
+  // reachability the veil never had to survive before — it used to be dashboard-only, so leaving a
+  // room via tab-nav never tore it down. room-ui-gate.js's generic sweep only hides gated elements
+  // while `body.room-open` is absent, then UN-hides everything on the next room entry — so a stale
+  // veil (possibly some OTHER peer's identity) would resurrect over a brand-new room. One module-
+  // level veil + observer, shared by every mount() call, closes it the moment the room is left —
+  // same idiom peer-card.js already uses for its own card.
+  var _openVeil = null, _openedInRoom = false, _roomTeardownWired = false;
+  function _closeOpenVeil() { if (_openVeil) { try { _openVeil.remove(); } catch (e) {} _openVeil = null; } }
+  function _wireRoomTeardown() {
+    if (_roomTeardownWired || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+    _roomTeardownWired = true;
+    // Only auto-close on a room-open -> absent TRANSITION (leaving a room), never on an unrelated
+    // body-class change — a card opened from the dashboard (never in a room) must not be closed by
+    // some other module toggling an unrelated class on body.
+    new MutationObserver(function () { if (_openedInRoom && !document.body.classList.contains('room-open')) _closeOpenVeil(); })
+      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
   function mount(opts) {
     opts = opts || {};
     var toast = opts.toast || function () {};
     css();
 
-    function render(card, mine) {
+    function render(card, mine, openedInRoom) {
       var belt = (card.rank && card.rank.belt) || 'white';
       var meta = BELTS[belt] || BELTS.white;
       var pf = card.profile || {};
       var portrait = pf.portrait || '🥷';
       var meds = (card.medallions || []).map(function (m) { return m.glyph; }).join(' ') || '';
       var st = card.stats || {};
+      _closeOpenVeil();   // never stack two veils — also drops any stale reference before making a new one
       var v = document.createElement('div'); v.className = 'pp-veil';
       v.innerHTML =
         '<div class="pp-card">' +
@@ -137,8 +157,9 @@
             '</div>'
           : '') +
         '</div>';
-      v.addEventListener('click', function (e) { if (e.target === v || e.target.className === 'pp-x') v.remove(); });
+      v.addEventListener('click', function (e) { if (e.target === v || e.target.className === 'pp-x') { v.remove(); if (_openVeil === v) _openVeil = null; } });
       document.body.appendChild(v);
+      _openVeil = v; _openedInRoom = !!openedInRoom; _wireRoomTeardown();
       if (mine) { wireEdit(v, card); wireKey(v); }
       return v;
     }
@@ -243,11 +264,17 @@
     }
 
     function open(name) {
+      // PP-peer (dashboard_v3-cijd): capture room-open state HERE, before the async fetch/mine()
+      // chain below — not inside render() after they resolve. A user can leave the room while
+      // either is in flight; tagging the veil by state-at-invocation (not state-at-render) is what
+      // lets the room-open->absent teardown observer fire for every veil actually opened FROM a
+      // room, regardless of how slow the network/key-import was.
+      var openedInRoom = (typeof document !== 'undefined') && document.body.classList.contains('room-open');
       fetch('/api/passport/' + encodeURIComponent(name)).then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !d.card) { toast('🪪 no scroll for that ninja yet'); return; }
         var mine = false;
-        try { if (root.Identikey) { root.Identikey.mine().then(function (me) { render(d.card, me && me.name === d.card.name); }); return; } } catch (e) {}
-        render(d.card, mine);
+        try { if (root.Identikey) { root.Identikey.mine().then(function (me) { render(d.card, me && me.name === d.card.name, openedInRoom); }); return; } } catch (e) {}
+        render(d.card, mine, openedInRoom);
       }).catch(function () { toast('🪪 the dojo scroll is unreachable'); });
     }
     function openMine() {

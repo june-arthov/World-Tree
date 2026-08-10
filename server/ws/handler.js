@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const WebSocket = require('ws');
 const { verifySupabaseToken, turnIceServers } = require('../auth');
+const identikey = require('../services/identikey');   // PP-peer (dashboard_v3-cijd): verify a claimed wt1 identity, never trust it bare
 
 // ── Live object overlay persistence (collaborative VR/room builds) ──────────
 // room-object-sync edits are otherwise broadcast-only and vanish on reload.
@@ -113,6 +114,20 @@ function _nameFromWs(ws, fallback) {
     return pfx.charAt(0).toUpperCase() + pfx.slice(1);
   }
   return fallback;
+}
+
+// PP-peer (dashboard_v3-cijd): the name broadcast to peers is what a "Full Passport" click opens —
+// a bare claimed string would let anyone announce themselves AS an existing player (their real
+// portrait/bio/stats card, in front of the whole room). So the wt1 name is never trusted bare: it
+// is DERIVED from a live-verified Ed25519 signature, same contract as /api/identikey/announce and
+// library.js's upload provenance. No key on this device -> no identity attached, not a fake one.
+async function _verifiedWt1(identity) {
+  if (!identity || typeof identity.pub !== 'string' || typeof identity.statement !== 'string' || typeof identity.ts !== 'number' || typeof identity.sig !== 'string') return null;
+  if (Math.abs(Date.now() - identity.ts) > 5 * 60000) return null;   // same 5m freshness bound as announce
+  try {
+    const v = await identikey.verifySig(identity.pub, identity.statement, identity.ts, identity.sig);
+    return (v && v.ok) ? v.name : null;
+  } catch (e) { return null; }
 }
 
 module.exports = function handleConnection(ws, req, ctx) {
@@ -283,11 +298,13 @@ module.exports = function handleConnection(ws, req, ctx) {
         ws._roomSlug = slug;
         const rjName = data.name || _nameFromWs(ws, 'Explorer');
         const rjAvatar = data.avatar || (ws._playerData && ws._playerData.avatar) || null;
+        const rjWt1 = (await _verifiedWt1(data.identity)) || (ws._playerData && ws._playerData.wt1) || null;
         ws._playerData = ws._playerData || { id: ws._id, name: rjName, avatar: rjAvatar, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle' };
+        ws._playerData.wt1 = rjWt1;
         roomPlayers[slug] = roomPlayers[slug] || [];
-        if (!roomPlayers[slug].find(p => p.id === ws._id)) {
-          roomPlayers[slug].push({ id: ws._id, name: rjName, avatar: rjAvatar });
-        }
+        const rjExisting = roomPlayers[slug].find(p => p.id === ws._id);
+        if (rjExisting) rjExisting.wt1 = rjWt1;
+        else roomPlayers[slug].push({ id: ws._id, name: rjName, avatar: rjAvatar, wt1: rjWt1 });
         const peers = (roomPlayers[slug] || []).filter(p => p.id !== ws._id);
         ws.send(JSON.stringify({ type: 'room-rejoined', slug, room, players: peers, yourId: ws._id, gen: _kinded.gen(ROOMS_DIR, slug) }));   // SL-P1: refresh baseGen on reconnect
         // Re-announce as a full player-join so peers (who saw player-leave on our
@@ -304,6 +321,7 @@ module.exports = function handleConnection(ws, req, ctx) {
 
       if (data.type === 'join-room') {
         const { slug, playerName, avatarConfig, password } = data;
+        const jrWt1 = await _verifiedWt1(data.identity);
         if (ws._guest && !String(slug || '').startsWith('world-tree')) { ws.send(JSON.stringify({ type: 'room-error', message: 'Guests can enter world-tree rooms only' })); return; }
         const room = rooms[slug];
         if (!room) { ws.send(JSON.stringify({ type: 'room-error', message: 'Room not found' })); return; }
@@ -315,7 +333,7 @@ module.exports = function handleConnection(ws, req, ctx) {
           broadcastToRoom(ws._roomSlug, { type: 'player-leave', playerId: ws._id });
         }
         ws._roomSlug = slug;
-        ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle', consent: ws._consent || null };
+        ws._playerData = { id: ws._id, name: playerName || _nameFromWs(ws, 'Guest'), avatar: avatarConfig || {}, wt1: jrWt1, position: { x: 0, y: 1, z: 5 }, rotation: { x: 0, y: 0, z: 0 }, animState: 'idle', consent: ws._consent || null };
         try { _devteam.record(ws._ip, ws._playerData.name); } catch (e) {}   // awareness: who is in the scene, by IP
         if (!roomPlayers[slug]) roomPlayers[slug] = [];
         roomPlayers[slug].push(ws._playerData);

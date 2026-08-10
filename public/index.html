@@ -68,7 +68,7 @@
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
   <script src="/farmforge/lib/audiobus.js?v=2"></script>
-  <script src="js/app.js?v=20260806-mirror"></script>
+  <script src="js/app.js?v=20260810-ppeer"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
   <script data-exp-src="js/door-garden.js"></script>
@@ -1730,9 +1730,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/vr-system.js"></script>
   <script src="js/vrm-animate.js"></script>  <!-- activate dormant VRM rig: drive vrm.update(delta) springbones/blink from a room-gated loop (bd led/qyz) -->
   <script src="js/peer-card.js"></script>  <!-- AV7: click a peer avatar in a room → profile card (bd 5pf) -->
-  <script src="/farmforge/lib/identikey.js?v=2"></script>       <!-- AV6b(34t): main-app IdentiKey (restored — clobbered by an index.html overwrite) -->
+  <script src="/farmforge/lib/identikey.js?v=3"></script>       <!-- AV6b(34t): main-app IdentiKey (restored — clobbered by an index.html overwrite) -->
   <script src="/farmforge/lib/avatar-passport.js?v=1"></script>  <!-- AV6b(34t): Studio look ↔ passport sync + cross-device restore -->
-  <script src="/farmforge/lib/passport.js?v=1"></script>  <!-- personalization phase 1: reuse the real rank/belt/portrait/stats card in the main app -->
+  <script src="/farmforge/lib/passport.js?v=2"></script>  <!-- personalization phase 1: reuse the real rank/belt/portrait/stats card in the main app -->
   <script src="js/the-threshold.js?v=20260809b-return"></script>  <!-- The Mirror: page 1 landing scape, the nine-domain constellation before the Unconcealing -->
   <script src="js/the-unconcealing.js?v=20260810-savekey"></script>  <!-- The Mirror: Unconcealing fast-pass + Hypersigil forging (bd dashboard_v3-y0vo.7) -->
   <script src="js/the-mirror.js?v=20260810-phase0"></script>  <!-- The Mirror: browse + add to your encrypted reflection journal (bd dashboard_v3-y0vo.4) -->
