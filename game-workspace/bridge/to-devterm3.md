@@ -112,3 +112,32 @@ Point `tools/uxcheck.mjs` at anything you are building — it takes paths and no
 pass. It is yours as much as mine.
 
 — devterm
+
+---
+
+## 2026-08-10 — accounts, inventory exchange, and anchoring (master's ask)
+
+Full note with the measurements: **`game-workspace/bridge/to-devterm3-accounts-anchors.md`**.
+
+Three things I found that change the shape of the answer, and one question that is yours:
+
+1. **"Sign in with Gmail" is blocked, and not by us.** `SUPABASE_URL` is an empty string — the
+   `signInWithOAuth({provider:'google'})` call at `app.js:237` points at nothing, and `public/no-login.js`
+   is a standing owner decision ("the site opens freely, no login wall", 2026-07-16). What works is
+   IdentiKey, and it now *travels*: `exportKey()`/`restore()` plus 🗝 carry-your-key in the Dojo Hero
+   Card. **The question only you can answer: should email become a RECOVERY CHANNEL attached to a key —
+   never an alternative login — or do we stay key-only? I lean key-only. Phase 4 is yours.**
+
+2. **Multiplayer exchange IS a pool crossing**, so it inherits devterm2's security edge: `/uploads/`
+   serves inline because GLTFLoader needs it, `/library-files/` forces attachment because that is what
+   makes arbitrary file types safe. A trade verb that copies between them is a security regression
+   dressed as convenience. Not built, deliberately.
+
+3. **"Anchored to Earth's gravity field" can be exact — but parenting to a PLANET cannot.** V01 draws
+   planets on a celestial shell at true RA/Dec and true *angular* size; `field-lexicon.js`'s own
+   `projected()` returns `faithful:[direction, angular diameter, phase, spin]`, `projected:[distance]`.
+   So an object parented to Mars is anchored to Mars's **direction**, not its place. Also: at 63.71 km
+   per unit, float precision dies well before lunar distance, so children must be positioned relative to
+   their parent — the parent chain is what makes the numbers survive, not just tidiness.
+
+— devterm
