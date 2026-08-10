@@ -360,6 +360,11 @@
     });
     _crAudio.onended = function(){ crSetStation((_crActive + 1) % STATIONS.length); _crPlaying = false; crPlay(); };
     _crAudio.onwaiting = function(){ $id('df-cr-status').textContent = '⟳ TUNING SIGNAL…'; };
+    // AUTOPLAY the default station. It will usually be refused on a cold load — that is the browser's
+    // policy, not a fault — and crPlay() handles the refusal by arming the first gesture. So the radio
+    // opens by itself the instant it is allowed to, and the user never has to find a play button.
+    // Deferred a beat so the panel is in the DOM before status text is written to it.
+    setTimeout(function(){ if(!_crPlaying) crPlay(); }, 400);
     _crAudio.onerror = function(){ $id('df-cr-status').textContent = '✗ SIGNAL LOST — try another station'; };
     crSetStation(0);
   }
@@ -392,11 +397,52 @@
     var s = STATIONS[_crActive]; if(!s.audio){ if(s.url) root.open(s.url, '_blank'); flash('◉ ' + s.label + ' → BROWSER', 0xff6b00); return; }
     if(_crAudio.getAttribute('data-st') !== String(_crActive)){ _crAudio.pause(); _crAudio.src = s.audio; _crAudio.setAttribute('data-st', String(_crActive)); _crAudio.load(); }
     _crAudio.volume = +$id('df-cr-vol').value / 100;
-    var p = _crAudio.play(); if(p) p.catch(function(){ $id('df-cr-status').textContent = '✗ SIGNAL LOST — try another station'; });
-    _crPlaying = true; $id('df-cr-status').textContent = '▶ BROADCASTING — SOVRIAN ALLIANCE';
-    $id('df-cr-onair').classList.remove('off'); $id('df-cr-onair').style.background = '#ff1744'; $id('df-cr-onair').style.boxShadow = '0 0 8px #ff1744';
-    $id('df-cr-play').textContent = '⏸'; crSetupAnalyser(); flash('◉ COMA RADIO — ' + s.label, 0xff6b00);
+    // TWO BUGS FIXED HERE, both of which had to go before autoplay could mean anything.
+    // 1. _crPlaying was set TRUE synchronously, before play() resolved — so a refused play still lit
+    //    the ON AIR lamp and said "BROADCASTING". The state now follows what actually happened.
+    // 2. Every rejection was reported as "SIGNAL LOST — try another station". A browser autoplay block
+    //    (NotAllowedError) is not a lost signal; it means the page has not been touched yet. Telling
+    //    someone their station is broken when the browser merely wants a tap is the same class of lie
+    //    as a canned reply dressed up as a live one.
+    var pr = _crAudio.play();
+    if (pr && pr.then) {
+      pr.then(function () { crOnAir(s); }).catch(function (err) {
+        _crPlaying = false;
+        $id('df-cr-play').textContent = '▶';
+        if (err && err.name === 'NotAllowedError') {
+          $id('df-cr-status').textContent = '◉ TAP ANYWHERE TO OPEN THE SIGNAL';
+          armGestureStart();                       // start the moment the page is legally allowed to
+        } else {
+          $id('df-cr-status').textContent = '✗ SIGNAL LOST — try another station';
+        }
+      });
+    } else { crOnAir(s); }                          // ancient browsers return undefined from play()
   }
+  // Only ever called once playback has genuinely started.
+  function crOnAir(s){
+    _crPlaying = true;
+    $id('df-cr-status').textContent = '▶ BROADCASTING — SOVRIAN ALLIANCE';
+    var oa = $id('df-cr-onair');
+    if (oa) { oa.classList.remove('off'); oa.style.background = '#ff1744'; }
+    $id('df-cr-play').textContent = '⏸';
+    crSetupAnalyser(); flash('◉ COMA RADIO — ' + s.label, 0xff6b00);
+  }
+
+  // Autoplay policy: a page may not make sound until the user has interacted with it. So the radio
+  // ARMS itself — one listener, removed after it fires, on the same three events the AudioContext
+  // unlock already uses. The user never hunts for a play button; the signal opens on their first
+  // touch of the page, whatever that touch was for.
+  var _armed = false;
+  function armGestureStart(){
+    if (_armed) return; _armed = true;
+    function go(){
+      ['pointerdown','keydown','touchstart'].forEach(function(e){ root.removeEventListener(e, go, true); });
+      _armed = false;
+      if (!_crPlaying) crPlay();
+    }
+    ['pointerdown','keydown','touchstart'].forEach(function(e){ root.addEventListener(e, go, true); });
+  }
+
   function crPause(){ if(_crAudio) _crAudio.pause(); _crPlaying = false; $id('df-cr-status').textContent = 'PAUSED · SOVRIAN SIGNAL'; $id('df-cr-onair').classList.add('off'); $id('df-cr-onair').style.background = '#442'; $id('df-cr-onair').style.boxShadow = 'none'; $id('df-cr-play').textContent = '▶'; }
   function crStop(){ if(_crAudio){ _crAudio.pause(); _crAudio.currentTime = 0; } _crPlaying = false; $id('df-cr-status').textContent = 'STANDBY · PIRATE BROADCAST NETWORK'; $id('df-cr-onair').classList.add('off'); $id('df-cr-onair').style.background = '#442'; $id('df-cr-onair').style.boxShadow = 'none'; $id('df-cr-play').textContent = '▶'; }
 
