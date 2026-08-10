@@ -17,7 +17,12 @@ function post(path, obj) { return new Promise((res) => { const b = JSON.stringif
 // the pages that MUST work, and a marker that proves the page rendered (not an error stub)
 const WATCH = [
   { path: '/forge/', marker: 'gate-enter', gate: 'gate-enter' },
-  { path: '/dreamfield/', marker: 'THE DREAMFIELD', gate: 'getSunData' },
+  // gate was `getSunData` until 2026-08-10. That symbol moved to /dreamfield/legacy/ in commit
+  // 7cfd3d8 (30 Jul) when the page was rebuilt from the galaxy down, so this watch raised a false
+  // `gate-script-not-found` every 30 min from 7 Aug onward - spamming merlin-inbox and minting
+  // wishlist quests to "heal" a page that was already healthy. `tryStart` is the boot path that
+  // actually exists in the live inline script today.
+  { path: '/dreamfield/', marker: 'THE DREAMFIELD', gate: 'tryStart' },
   { path: '/foundry/', marker: 'THE', gate: null },
   { path: '/palace/', marker: 'Memory Palace', gate: 'start' },
   { path: '/field/', marker: 'DREAMFIELD', gate: null },
