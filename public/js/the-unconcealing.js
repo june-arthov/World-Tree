@@ -185,8 +185,9 @@
       if (state.step === 3) {
         body.innerHTML =
           '<p style="font-size:0.72rem; color:#7dd3c0; text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🔒 Private — encrypted, only you can read this</p>' +
-          '<label style="' + LABEL_STYLE + '">What are you most afraid of?</label>' +
-          '<textarea id="tu-shadow" maxlength="2000" rows="4" placeholder="Optional — you can skip this" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(state.shadow) + '</textarea>';
+          '<label style="' + LABEL_STYLE + '">What’s a mistake you keep making in slightly different costumes — same pattern, different situation?</label>' +
+          '<textarea id="tu-shadow" maxlength="2000" rows="4" placeholder="Optional — you can skip this" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(state.shadow) + '</textarea>' +
+          '<p style="font-size:0.66rem; color:var(--text-muted); opacity:0.75; margin:10px 0 0;">This isn’t therapy or diagnosis. If this stirs up more than you want to sit with alone, a real person — a friend, or a counselor — is worth talking to.</p>';
         footer([
           { label: '← Back', onClick: function () { state.shadow = modal.querySelector('#tu-shadow').value.trim(); state.step = 2; render(); } },
           { label: 'Next →', primary: true, onClick: function () {
@@ -199,7 +200,7 @@
       if (state.step === 4) {
         body.innerHTML =
           '<p style="font-size:0.72rem; color:#7dd3c0; text-transform:uppercase; letter-spacing:0.04em; margin:0 0 6px;">🔒 Private — encrypted, only you can read this</p>' +
-          '<label style="' + LABEL_STYLE + '">What childhood moment still echoes?</label>' +
+          '<label style="' + LABEL_STYLE + '">What did your household teach you, without ever saying it out loud, about whether the world was safe?</label>' +
           '<textarea id="tu-origin" maxlength="2000" rows="4" placeholder="Optional — you can skip this" style="' + FIELD_STYLE + ' resize:vertical;">' + esc(state.origin) + '</textarea>';
         footer([
           { label: '← Back', onClick: function () { state.origin = modal.querySelector('#tu-origin').value.trim(); state.step = 3; render(); } },
