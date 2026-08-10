@@ -16,6 +16,10 @@
   var yaw = 0.4, pitch = 0.15, dist = 0.001, raf = 0, t0 = 0, pmrem = null;
   var meshes = {};              // layer id → mesh
   var failed = {};              // layer id → why
+  // Solo is a VIEW, not a property of the composition — never saved, never shared, never written back
+  // onto the layers. See onion.js composite(): clearing solo must restore exactly what the user had,
+  // including the layers they had hidden by hand.
+  var soloId = null;
 
   function msg(t, ms) {
     var e = $('msg'); if (!e) return;
@@ -128,7 +132,7 @@
     if (group) scene.remove(group);
     group = new THREE.Group();
     meshes = {};
-    var comp = O.composite(layers);
+    var comp = O.composite(layers, { solo: soloId });
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i], c = comp[i];
       var m = domeFor(L, c.radius);
@@ -235,7 +239,7 @@
   function rebuildBoards() {
     boards = {};
     layers.forEach(function (L, i) {
-      var r = O.composite(layers)[i].radius;
+      var r = O.composite(layers, { solo: soloId })[i].radius;
       (L.placements || []).forEach(function (P) {
         var trit = O.normTrit(P.trit), obj;
         if (trit === 'VOLUME') obj = volumeFor(P);
@@ -254,7 +258,7 @@
       var b = boards[id], P = b.p, L = b.layer;
       var pos = O.placeAt(P, b.radius, frameAngle);
       b.sprite.position.set(pos.x, pos.y, pos.z);
-      var layerEff = O.composite(layers).filter(function (c) { return c.id === L.id; })[0];
+      var layerEff = O.composite(layers, { solo: soloId }).filter(function (c) { return c.id === L.id; })[0];
       var layerOn = L.visible && layerEff && layerEff.effective > 0.001;
 
       if (b.trit === 'VOLUME') {
@@ -324,7 +328,7 @@
   // is the mistake that destroyed a chat field every 500ms in an earlier build.
   function paint() {
     var host = $('rows'); if (!host) return;
-    var comp = O.composite(layers);
+    var comp = O.composite(layers, { solo: soloId });
     host.innerHTML = '';
     layers.forEach(function (L, i) {
       var c = comp[i];
@@ -335,6 +339,9 @@
         '<div class="rtop">'
         + '<button class="vis" aria-pressed="' + (L.visible ? 'true' : 'false') + '" data-vis="' + L.id
         + '" title="show / hide">' + (L.visible ? '◉' : '○') + '</button>'
+        + '<button class="solo' + (c.soloed ? ' on' : '') + '" aria-pressed="' + (c.soloed ? 'true' : 'false')
+        + '" data-solo="' + L.id + '" title="solo — show only this layer, without changing what the '
+        + 'others are set to">S</button>'
         + '<button class="rname" data-sel="' + L.id + '">' + O.KINDS[L.kind].glyph + ' ' + esc(L.name)
         + (f ? ' — FAILED' : '') + '</button>'
         + '<span class="rk">' + esc(L.kind) + '</span>'
@@ -355,6 +362,7 @@
         + '<div class="rr">r ' + Math.round(c.radius)
         + (UNRENDERABLE[L.blend] ? ' · ' + L.blend + ': ' + UNRENDERABLE[L.blend] : '')
         + (c.occludedBy ? ' · hidden behind ' + esc(c.occludedBy) : '')
+        + (c.mutedBySolo ? ' · muted by solo' : '')
         + (f ? ' · ' + esc(f) : '') + '</div>'
         + ((L.placements && L.placements.length) ? '<div class="plist">' + L.placements.map(function (P) {
           return '<div class="pl' + (sel === P.id ? ' sel' : '') + '">'
@@ -428,10 +436,12 @@
         }
         return;
       }
-      var id = t.getAttribute('data-vis') || t.getAttribute('data-sel') || t.getAttribute('data-up')
+      var id = t.getAttribute('data-vis') || t.getAttribute('data-solo') || t.getAttribute('data-sel') || t.getAttribute('data-up')
         || t.getAttribute('data-down') || t.getAttribute('data-del');
       var i = find(id); if (i < 0) return;
       if (t.hasAttribute('data-vis')) { layers[i].visible = !layers[i].visible; rebuild(); }
+      // Toggle: soloing the already-soloed layer clears it — no separate unsolo control to hunt for.
+      if (t.hasAttribute('data-solo')) { soloId = (soloId === layers[i].id) ? null : layers[i].id; rebuild(); }
       else if (t.hasAttribute('data-sel')) { sel = id; paint(); }
       else if (t.hasAttribute('data-up')) { layers = O.reorder(layers, i, Math.max(0, i - 1)); rebuild(); }
       else if (t.hasAttribute('data-down')) { layers = O.reorder(layers, i, Math.min(layers.length - 1, i + 1)); rebuild(); }
@@ -443,7 +453,7 @@
       var i = find(id); if (i < 0) return;
       if (el.hasAttribute('data-op')) {
         layers[i].opacity = O.clamp01(+el.value / 100);
-        var c = O.composite(layers)[i], m = meshes[id];
+        var c = O.composite(layers, { solo: soloId })[i], m = meshes[id];
         if (m) { m.material.opacity = c.effective; m.visible = c.effective > 0.001; }
         var lbl = el.parentNode.querySelector('.rop'); if (lbl) lbl.textContent = el.value + '%';
         var st = $('stat'); if (st) paintStatOnly();
@@ -455,7 +465,7 @@
       }
     });
     function paintStatOnly() {
-      var comp = O.composite(layers), st = $('stat');
+      var comp = O.composite(layers, { solo: soloId }), st = $('stat');
       var vis = comp.filter(function (c) { return c.effective > 0.001; }).length;
       var occ = comp.filter(function (c) { return c.occludedBy; }).length;
       st.innerHTML = '<b>' + layers.length + '</b> layers · <b>' + vis + '</b> contributing'
@@ -629,7 +639,7 @@
     // reactive layers pulse: opacity toward their own maximum, rotation nudged forward
     if (group && R && R.enabled()) {
       var dtR = frame._lastR ? Math.min(0.25, t - frame._lastR) : 0; frame._lastR = t;
-      var comp2 = O.composite(layers);
+      var comp2 = O.composite(layers, { solo: soloId });
       for (var ri = 0; ri < layers.length; ri++) {
         var LR = layers[ri]; if (!(LR.react > 0)) continue;
         var m2 = meshes[LR.id]; if (!m2 || !m2.material) continue;
@@ -647,7 +657,7 @@
           var L = layers.filter(function (x) { return 'dome:' + x.id === m.name; })[0];
           if (L) {
             var i = find(L.id);
-            if (i >= 0) m.material.uniforms.uO.value = O.composite(layers)[i].effective;
+            if (i >= 0) m.material.uniforms.uO.value = O.composite(layers, { solo: soloId })[i].effective;
           }
         }
       });
@@ -680,7 +690,7 @@
 
   root.__ae = {
     layers: function () { return layers.slice(); },
-    composite: function () { return O.composite(layers); },
+    composite: function () { return O.composite(layers, { solo: soloId }); },
     add: addLayer, rebuild: rebuild, failed: function () { return Object.assign({}, failed); },
     demo: demo, meshCount: function () { return group ? group.children.length : 0; },
     spin: function () { return spin; },

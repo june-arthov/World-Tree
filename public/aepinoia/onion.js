@@ -91,19 +91,32 @@
 
   // What actually reaches the eye. A layer inside an opaque one is occluded; the model reports that so the
   // outliner can SAY "hidden behind L2" instead of leaving a user wondering why a layer does nothing.
-  function composite(layers) {
+  // SOLO, and why it lives here rather than in the outliner. The obvious implementation is to walk the
+  // stack setting visible=false on everything else — and it destroys information: un-soloing cannot know
+  // which layers the user had already hidden by hand. So solo is a VIEW applied at composite time and
+  // never written back. Each row still reports its own `visible` untouched, plus `mutedBySolo` so the UI
+  // can say WHY a layer went dark instead of appearing to have switched itself off.
+  // Modul8's most-used live control, and the cheapest one we could add (W1, rnd/LAYER-STACK-UX-MODUL8.md).
+  function composite(layers, opts) {
+    var solo = (opts && opts.solo) || null;
+    var soloExists = solo !== null && layers.some(function (L) { return L.id === solo; });
     var radii = allocate(layers);
     var out = [], blockedBy = null;
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i];
-      var eff = L.visible ? clamp01(L.opacity) : 0;
+      // A solo naming a layer that is not in the stack is ignored rather than blanking everything —
+      // a stale id from a deleted layer should not black out the sky.
+      var muted = soloExists && L.id !== solo;
+      var eff = (L.visible && !muted) ? clamp01(L.opacity) : 0;
       var occluded = blockedBy !== null;
       out.push({
         id: L.id, kind: L.kind, name: L.name, radius: radii[i], effective: occluded ? 0 : eff,
-        blend: normBlend(L.blend), occludedBy: occluded ? blockedBy : null, visible: !!L.visible
+        blend: normBlend(L.blend), occludedBy: occluded ? blockedBy : null, visible: !!L.visible,
+        mutedBySolo: muted, soloed: soloExists && L.id === solo
       });
-      // an opaque, visible, non-additive layer hides everything inside it
-      if (!occluded && eff >= 0.999 && L.visible && L.blend === 'normal' && L.kind !== 'wire') {
+      // an opaque, visible, non-additive layer hides everything inside it. A muted layer cannot occlude
+      // — it is not on screen, so pretending it blocks the view would report a hiding that is not real.
+      if (!occluded && !muted && eff >= 0.999 && L.visible && L.blend === 'normal' && L.kind !== 'wire') {
         blockedBy = L.id;
       }
     }
@@ -554,6 +567,38 @@
 
       // and react survives OUR serialisation too, so the value cannot be lost by a save/load either
       assert.strictEqual(deserialise(serialise(back2))[0].react, 0.7, 'react round-trips locally');
+      // ── SOLO (W1) ────────────────────────────────────────────────────────────────────────────
+      var st = [makeLayer({ id: 'a', kind: 'color', opacity: 1, blend: 'normal' }),
+                makeLayer({ id: 'b', kind: 'color', opacity: 1, blend: 'screen' }),
+                makeLayer({ id: 'c', kind: 'color', opacity: 1, blend: 'screen', visible: false })];
+      var plain = composite(st);
+      var solo = composite(st, { solo: 'b' });
+
+      assert.ok(solo[1].effective > 0, 'the soloed layer still reaches the eye');
+      assert.strictEqual(solo[0].effective, 0, 'every other layer is muted');
+      assert.ok(solo[1].soloed && !solo[0].soloed, 'only one layer is marked soloed');
+      assert.ok(solo[0].mutedBySolo && !solo[1].mutedBySolo, 'and the others say WHY they went dark');
+
+      // THE POINT OF DOING IT AS A VIEW: solo must not consume the user's own hide flags.
+      assert.strictEqual(solo[0].visible, true, 'a layer the user left ON still reports visible:true');
+      assert.strictEqual(solo[2].visible, false, 'and one they had hidden by hand stays hidden');
+      assert.deepStrictEqual(composite(st).map(function (r) { return r.effective; }),
+        plain.map(function (r) { return r.effective; }),
+        'clearing solo restores exactly the previous picture — nothing was written back');
+
+      // a stale solo id must not black out the sky
+      var ghost = composite(st, { solo: 'deleted-layer' });
+      assert.deepStrictEqual(ghost.map(function (r) { return r.effective; }),
+        plain.map(function (r) { return r.effective; }),
+        'a solo naming a layer that no longer exists is ignored, not obeyed');
+      assert.ok(!ghost.some(function (r) { return r.mutedBySolo; }), 'and mutes nobody');
+
+      // a muted layer cannot occlude — it is not on screen
+      var occ = composite([makeLayer({ id: 'p', kind: 'color', opacity: 1, blend: 'normal' }),
+                           makeLayer({ id: 'q', kind: 'color', opacity: 1, blend: 'normal' })], { solo: 'q' });
+      assert.strictEqual(occ[1].occludedBy, null,
+        'the soloed layer is not reported as hidden behind a layer that solo just muted');
+
 
       console.log('🟢 aepinoia onion PASS — radii distinct, occlusion reported, kinds/blends normalised, '
         + 'bearings unit + wrapped, 4D frame moves and +w reads nearer, round-trips with placements, '
