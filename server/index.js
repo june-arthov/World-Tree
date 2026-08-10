@@ -91,6 +91,12 @@ const wss = new WebSocket.Server({ server });
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || "127.0.0.1";
 
+// Portrait uploads are capped at 500 KB inside services/passport.js, but that check runs AFTER
+// the global parser below has already buffered the entire body into memory - so a multi-hundred-MB
+// JSON post would be held in RAM before being refused. Mounting a strict parser for that ONE path
+// first makes express refuse it at 1 MB; the global parser then finds req.body already set and
+// skips it, so no other route's limit changes. Clients downscale to ~400 KB before sending.
+app.use('/api/passport/portrait', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '500mb' }));
 app.use(express.urlencoded({ limit: '500mb', extended: true }));
 
@@ -315,6 +321,7 @@ require('./services/library')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  
 require('./services/asset-index')(app, WORKSPACE_DIR);  // 🔎 ASSET-SYSTEM-X10 phase 1 — read-only union of every asset pool (moves nothing)
 require('./services/asset-hash')(app, WORKSPACE_DIR);  // 🔑 content fingerprints — the ball-hash foundation (lazy + cached)
 require('./services/asset-shelf')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 🗂 folders + instances keyed by hash (gallery's model, merged)
+require('./services/asset-compare')(app, WORKSPACE_DIR);  // 🔍 COMPARE — the missing verb; duplicates by content hash
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);

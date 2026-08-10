@@ -114,6 +114,15 @@ module.exports = function (app, WORKSPACE_DIR) {
     sha256Stream(abs)
       .then((digest) => {
         const hex = digest.toString('hex');
+        /* EVICT STALE KEYS FOR THIS PATH. The key is path:size:mtime, which is correct
+         * invalidation — but I never removed the previous key, so every mtime change left
+         * another entry behind. Measured: 246 cache entries for 62 distinct files, a ~4x
+         * bloat, and the cache never hit for a file whose mtime had moved. Something on
+         * this box touches uploads/ every few hours (deltas 2.3h, 2.6h, 12.4h, identical
+         * content each time), so that was not rare — it was the normal case. Reported to
+         * the team separately; the leak was mine either way. */
+        const prefix = pool + '/' + name + ':';
+        for (const k of Object.keys(cache)) { if (k.startsWith(prefix) && k !== key) delete cache[k]; }
         cache[key] = hex; dirty = true;
         reply(hex, false);
       })
