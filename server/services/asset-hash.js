@@ -88,6 +88,59 @@ module.exports = function (app, WORKSPACE_DIR) {
     return abs;
   }
 
+  /* BULK SCAN — raise fingerprint coverage so the duplicate report means something.
+   * /api/assets/duplicates can only compare what has been measured, so at 70 of 382 its
+   * "27.3MB recoverable" was a FLOOR, not a total. This walks the pools and fingerprints
+   * what is missing.
+   *
+   * BOUNDED ON PURPOSE, three ways: a per-call limit so one request cannot occupy the
+   * event loop for a minute, a per-call byte budget so a handful of 200MB files cannot
+   * do the same, and it always reports what remains. The caller drives it in slices
+   * rather than the server deciding to spend a minute of everyone's time. Streaming
+   * digests keep memory flat regardless of file size. */
+  app.get('/api/assets/scan', async (req, res) => {
+    const limit = Math.min(Math.max(parseInt(req.query.limit || '25', 10) || 25, 1), 100);
+    const BUDGET = 300 * 1024 * 1024;          // bytes hashed per call
+    let hashed = 0, skipped = 0, spent = 0, remaining = 0;
+
+    const jobs = [];
+    for (const [poolId, dir] of Object.entries(POOLS)) {
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { continue; }
+      for (const e of entries) {
+        if (e.name.startsWith('.')) continue;
+        // scenes/ is one directory per scene — one level down, matching asset-index
+        const names = e.isDirectory()
+          ? (poolId === 'scenes'
+              ? (() => { try { return fs.readdirSync(path.join(dir, e.name)).filter((f) => !f.startsWith('.')).map((f) => e.name + '/' + f); } catch (_) { return []; } })()
+              : [])
+          : [e.name];
+        for (const nm of names) jobs.push({ poolId, nm });
+      }
+    }
+
+    for (const j of jobs) {
+      const abs = resolveSafe(j.poolId, j.nm);
+      if (!abs) { skipped++; continue; }
+      let st; try { st = fs.statSync(abs); } catch (_) { skipped++; continue; }
+      if (!st.isFile() || st.size > MAX_HASH_BYTES) { skipped++; continue; }
+      const key = j.poolId + '/' + j.nm + ':' + st.size + ':' + Math.round(st.mtimeMs);
+      if (cache[key]) continue;                 // already known
+      if (hashed >= limit || spent + st.size > BUDGET) { remaining++; continue; }
+      try {
+        const hex = (await sha256Stream(abs)).toString('hex');
+        const prefix = j.poolId + '/' + j.nm + ':';
+        for (const k of Object.keys(cache)) { if (k.startsWith(prefix) && k !== key) delete cache[k]; }
+        cache[key] = hex; dirty = true;
+        hashed++; spent += st.size;
+      } catch (_) { skipped++; }
+    }
+
+    res.json({ hashed, skipped, remaining, bytesHashed: spent, total: jobs.length,
+      done: remaining === 0,
+      note: 'Bounded per call (limit + byte budget). Call again while done is false.' });
+  });
+
   app.get('/api/assets/hash', (req, res) => {
     const pool = String(req.query.pool || '');
     const name = String(req.query.name || '');

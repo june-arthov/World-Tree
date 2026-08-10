@@ -254,6 +254,13 @@
   <div class="filters" id="filters"></div>
   <div id="grid"><div class="empty">loading…</div></div>
 
+  <h2 class="sec">the same thing twice <span>— identical bytes, different names</span></h2>
+  <div id="dupbar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+    <button class="tog" id="t-scan">⟳ fingerprint the rest</button>
+    <span class="tiny" id="dupcov" style="font-family:'Tiny',monospace;font-size:.66rem;color:var(--dim)"></span>
+  </div>
+  <div id="dupes"></div>
+
   <h2 class="sec">gaps <span>— shown, not hidden</span></h2>
   <div class="gaps" id="gaps"></div>
 
@@ -362,7 +369,7 @@
       p.appendChild(t);
     });
 
-    renderFilters(); renderGrid(); renderFolders(); renderOrbs(); renderHeld(); renderGaps();
+    renderFilters(); renderGrid(); renderFolders(); renderOrbs(); renderHeld(); renderDupes(); renderGaps();
   }
 
   function renderFilters(){
@@ -404,6 +411,33 @@
 
   /* v0's rule, kept verbatim: a dashboard that hides what is missing is worse than no
    * dashboard, because it makes a plan look finished. */
+  /* COMPARE, surfaced. The value is not "how do these differ" but "which are the SAME":
+   * identical bytes under different names, invisible before content hashes existed.
+   * Coverage is printed with the number because a duplicate report over a fraction of
+   * the library reads as few-duplicates when it means few-measurements — at 70 of 382
+   * this said 27.3MB; at full coverage it says 254.9MB, nearly ten times more. */
+  function renderDupes(){
+    var w=$('dupes'); if(!w) return;
+    fetch('/api/assets/duplicates').then(function(r){ return r.ok?r.json():null; }).then(function(j){
+      if(!j){ w.innerHTML='<div class="tiny">duplicate report unavailable</div>'; return; }
+      var cov=$('dupcov');
+      if(cov) cov.textContent=j.coverage.fingerprinted+' assets fingerprinted · '
+        +j.groups.length+' groups · '+bytes(j.wastedBytes)+' recoverable';
+      if(!j.groups.length){ w.innerHTML='<div class="tiny" style="font-family:Tiny,monospace;font-size:.66rem;color:var(--dim)">no duplicates among fingerprinted assets</div>'; return; }
+      w.innerHTML='';
+      var grid=el('div'); grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px';
+      j.groups.slice(0,12).forEach(function(g){
+        var c=el('div','gapcard'); c.style.borderLeftColor='hsl('+hueOf(hashSeed(g.hash))+',65%,60%)';
+        c.appendChild(el('h3',null,'×'+g.count+' · '+bytes(g.wasted)+' recoverable'));
+        var p=el('p',null,g.files.map(function(f){ return esc(f); }).join('<br>')
+          +'<br><span style="opacity:.6">⬡'+esc(g.short)+'</span>');
+        c.appendChild(p); grid.appendChild(c);
+      });
+      w.appendChild(grid);
+      if(j.groups.length>12) w.appendChild(el('div','tiny','+'+(j.groups.length-12)+' more groups'));
+    }).catch(function(){});
+  }
+
   function renderGaps(){
     var gaps=[
       ['provenance — who uploaded what','No pool records an uploader. Limen shaped the fix on 2026-08-09: reuse <code>Identikey.sign()/verifySig</code>, optional so unsigned upload keeps working, and past uploads stay <code>owner:null</code> forever rather than being backfilled. Until it ships, every card above reads <code>owner: —</code> rather than guessing.'],
@@ -688,6 +722,19 @@
     }
   }
   window.addEventListener('resize', function(){ requestAnimationFrame(drawSky); });
+
+  var tscan=$('t-scan');
+  if(tscan) tscan.onclick=function(){
+    if(tscan.dataset.busy) return;
+    tscan.dataset.busy='1'; tscan.textContent='⟳ fingerprinting…';
+    // driven in slices so a long scan never blocks the server on one request
+    (function step(){
+      fetch('/api/assets/scan?limit=40').then(function(r){ return r.json(); }).then(function(j){
+        if(j&&!j.done){ tscan.textContent='⟳ '+j.remaining+' left…'; return step(); }
+        tscan.textContent='✓ all fingerprinted'; delete tscan.dataset.busy; renderDupes();
+      }).catch(function(){ tscan.textContent='⟳ fingerprint the rest'; delete tscan.dataset.busy; });
+    })();
+  };
 
   var ts=$('t-sound'), tl=$('t-lines');
   if(ts) ts.onclick=function(){ SOUND=!SOUND; ts.classList.toggle('on',SOUND); ts.textContent=(SOUND?'🔊':'🔇')+' tones'; if(SOUND) tone(7); };
