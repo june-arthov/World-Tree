@@ -206,6 +206,78 @@ function touchProbe(min) {
     scrollW: document.documentElement.scrollWidth };
 }
 
+// WHAT IS MAKING THE PAGE TOO WIDE — the hunt that used to be done by hand.
+//
+// The touch pass can already SAY a page has rescaled, and that was the state of things while the same
+// bug was found three times in one day by hand: /roundtable/ #tools, and the forge's #toolbar and
+// #drxr-menubar. All three were the identical shape — `position:fixed; left:50%; translateX(-50%)` on a
+// bar wider than the screen — and each time the tool reported the symptom and a human hunted the cause.
+//
+// The hunt only works with mobile emulation OFF. Under emulation the browser has already zoomed out to
+// fit, so every element measures inside the (widened) visual viewport and nothing looks too big. With
+// emulation off at the same CSS width, the offenders stick out and can be named.
+//
+// It reports only UNCLIPPED elements: a child inside an overflow:auto/hidden ancestor is contained and
+// does not extend the page, so listing it would be noise — the same cry-wolf failure the touch pass was
+// corrected for twice.
+function overflowProbe(width) {
+  const out = [];
+  const els = document.querySelectorAll('*');
+  for (const e of els) {
+    const c = getComputedStyle(e);
+    if (c.display === 'none' || c.visibility === 'hidden') continue;
+    const r = e.getBoundingClientRect();
+    if (r.height <= 0 || r.right <= width + 1) continue;
+    let clipped = false;
+    for (let n = e.parentElement; n && n !== document.body; n = n.parentElement) {
+      if (/(hidden|auto|scroll|clip)/.test(getComputedStyle(n).overflowX)) { clipped = true; break; }
+    }
+    if (clipped) continue;
+
+    // ROLL UP TO THE THING SOMEBODY CAN FIX. The widest element is usually a leaf — `div.drxr-menu`,
+    // a label inside a bar. Nobody fixes a label; they fix the bar. So walk up to the nearest
+    // positioned ancestor carrying an id and report THAT, with the leaf kept as evidence. A finding
+    // you cannot act on is half a finding.
+    let box = e, boxC = c;
+    const isControl = (el) => /^(button|a|input|select|textarea|label|summary)$/i.test(el.tagName)
+      || el.hasAttribute('onclick') || el.getAttribute('role') === 'button';
+    for (let n = e; n && n !== document.body; n = n.parentElement) {
+      const nc = getComputedStyle(n);
+      // Skip the control itself: #btn-splatpaint is positioned and has an id, but nobody fixes a
+      // button — they fix the bar it sits in. Take the first positioned, id-carrying CONTAINER.
+      if (isControl(n) || n.children.length < 2) continue;
+      if (nc.position === 'fixed' || nc.position === 'absolute' || nc.position === 'sticky') {
+        if (n.id) { box = n; boxC = nc; break; }
+      }
+    }
+    const centred = boxC.position === 'fixed' && /matrix|translate/i.test(boxC.transform || '')
+      && boxC.transform !== 'none'
+      && (boxC.left === '50%' || (parseFloat(boxC.left) > 0 && parseFloat(boxC.left) < width));
+    // If no positioned container was found above it, fall back to the nearest id-carrying ANCESTOR
+    // (excluding the element itself) so the report still points at something with a name in the CSS.
+    if (box === e && e.parentElement) {
+      const up = e.parentElement.closest('[id]');
+      if (up) { box = up; boxC = getComputedStyle(up); }
+    }
+    const name = (el) => el.id ? '#' + el.id : el.tagName.toLowerCase()
+      + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : '');
+    out.push({
+      sel: name(box), leaf: box === e ? null : name(e),
+      right: Math.round(r.right), width: Math.round(r.width), pos: boxC.position, centred,
+      owner: ((e.closest('[id]') || {}).id) || null
+    });
+  }
+  out.sort((a, b) => b.right - a.right);
+  const seen = new Set();
+  const rolled = out.filter((o) => { if (seen.has(o.sel)) return false; seen.add(o.sel); return true; });
+  out.length = 0; out.push(...rolled);      // one row per fixable container, widest first
+  // The determinant is the element whose right edge equals the page width — that is the one deciding
+  // how far the browser must zoom out.
+  const pageW = document.documentElement.scrollWidth;
+  return { pageW, viewport: width, offenders: out.slice(0, 8),
+    determinant: out.find((o) => Math.abs(o.right - pageW) < 2) || out[0] || null };
+}
+
 async function runTouch(browser, p) {
   const url = `${BASE}/${p}${p && !p.endsWith('/') ? '/' : ''}`;
   const page = await browser.newPage();
@@ -220,7 +292,23 @@ async function runTouch(browser, p) {
       if (b) b.click(); });
     await new Promise((r) => setTimeout(r, 6000));
     const t = await page.evaluate(touchProbe, MIN_TAP);
-    return { path: p || '(landing)', ...t, pageErrors: errs.length };
+
+    // Only hunt the cause when there IS one. A healthy page pays nothing for this.
+    let cause = null;
+    if (t.zoomed) {
+      const bare = await browser.newPage();
+      try {
+        await bare.setViewport({ width: PHONE.width, height: PHONE.height });   // emulation OFF, on purpose
+        await bare.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await bare.evaluate(() => { const b = document.getElementById('start')
+          || Array.from(document.querySelectorAll('button')).find((x) => /start|begin|enter/i.test(x.textContent || ''));
+          if (b) b.click(); });
+        await new Promise((r) => setTimeout(r, 6000));
+        cause = await bare.evaluate(overflowProbe, PHONE.width);
+      } catch (e) { cause = { error: e.message.split('\n')[0].slice(0, 60) }; }
+      finally { try { await bare.close(); } catch (e) {} }
+    }
+    return { path: p || '(landing)', ...t, cause, pageErrors: errs.length };
   } catch (e) {
     return { path: p || '(landing)', error: e.message.split('\n')[0].slice(0, 90) };
   } finally { try { await page.close(); } catch (e) {} }
@@ -285,6 +373,22 @@ if (argv.includes('--selftest')) {
         + (t.expanded ? ` (${t.expanded} small but hit-expanded — not counted)` : '')
         + ` · ${t.offscreen.length} unreachable${t.pageErrors ? ' · ' + t.pageErrors + ' page errors' : ''}`);
       if (t.zoomed) {
+        if (t.cause && t.cause.determinant) {
+          const d = t.cause.determinant;
+          console.log(`       ✦ WHAT IS MAKING IT WIDE: ${d.sel}`
+            + (d.leaf ? ` (via ${d.leaf})` : '') + ` reaches x=${d.right} `
+            + `— page ${t.cause.pageW}px vs screen ${t.cause.viewport}px`);
+          if (d.centred) {
+            console.log('         ↳ a CENTRED FIXED BAR (position:fixed + translate). Same shape as '
+              + '/roundtable/ #tools and forge #toolbar — fix: below the desktop width stop centring, '
+              + 'span the screen, overflow-x:auto, children flex:0 0 auto.');
+          }
+          const others = t.cause.offenders.filter((o) => o.sel !== d.sel).slice(0, 3);
+          if (others.length) {
+            console.log('         also over the edge: '
+              + others.map((o) => `${o.sel}→x=${o.right}`).join(', '));
+          }
+        }
         const f = `page RESCALED on a phone: layout ${t.layoutW}px vs visual ${t.visualW}px `
           + `(scrollWidth ${t.scrollW}) — something is wider than the screen, and a "no horizontal `
           + `overflow" check reads CLEAN after the browser shrinks to fit`;
