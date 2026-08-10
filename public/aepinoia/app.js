@@ -349,6 +349,13 @@
         + '<button class="rbtn" data-down="' + L.id + '" title="move inward">▼</button>'
         + '<button class="rbtn" data-del="' + L.id + '" title="remove">✕</button>'
         + '</div>'
+        // W3 (rnd/LAYER-STACK-UX-MODUL8.md): sub-properties collapse. Measured before doing it —
+        // every row was 225px tall, so four layers made 900px of content inside a 285px outliner and
+        // you could see about ONE row at a time. The disclosure adds NO new control: the SELECTED
+        // layer is the open one. Selection already means "the layer I am working on", and one-open-
+        // at-a-time was the behaviour we wanted anyway, so a chevron would have been a second way to
+        // say the same thing.
+        + '<div class="rdet' + (sel === L.id ? ' open' : '') + '">'
         + '<div class="rmid">'
         + '<input type="range" min="0" max="100" value="' + Math.round(L.opacity * 100)
         + '" data-op="' + L.id + '" aria-label="opacity">'
@@ -373,7 +380,7 @@
         + (UNRENDERABLE[L.blend] ? ' · ' + L.blend + ': ' + UNRENDERABLE[L.blend] : '')
         + (c.occludedBy ? ' · hidden behind ' + esc(c.occludedBy) : '')
         + (c.mutedBySolo ? ' · muted by solo' : '')
-        + (f ? ' · ' + esc(f) : '') + '</div>'
+        + (f ? ' · ' + esc(f) : '') + '</div></div>'
         + ((L.placements && L.placements.length) ? '<div class="plist">' + L.placements.map(function (P) {
           return '<div class="pl' + (sel === P.id ? ' sel' : '') + '">'
             + '<button class="pv" data-pvis="' + P.id + '" title="show / hide">'

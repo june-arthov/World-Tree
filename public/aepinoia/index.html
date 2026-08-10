@@ -70,6 +70,11 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 .chip.on{background:#0d2a3a;border-color:var(--ink);color:var(--ink)}
 .chip.dead{opacity:.55;border-style:dashed}
 .chip.dead.on{background:#3a2408;border-color:#ffb454;color:#ffb454}
+/* W3 — sub-properties collapse; the SELECTED row is the open one, so there is no extra control.
+   Rows were 225px each: four layers made 900px of content inside a 285px outliner. */
+.rdet{display:none}
+.rdet.open{display:block}
+.row .rtop{align-items:center}
 .rname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;
   color:var(--ink);cursor:pointer;background:none;border:0;text-align:left;padding:0;min-height:44px}
 .rk{font-size:8.5px;letter-spacing:.1em;color:var(--dim);border:1px solid var(--line);
@@ -180,4 +185,4 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 <script src="/aepinoia/react.js?v=1"></script>
 <script src="/aepinoia/onion.js?v=4"></script>
 <script src="/aepinoia/share.js?v=3"></script>
-<script src="/aepinoia/app.js?v=5"></script>
+<script src="/aepinoia/app.js?v=6"></script>
