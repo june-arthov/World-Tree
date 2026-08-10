@@ -235,6 +235,12 @@
           '<div style="font-size:0.78rem; color:var(--text-muted); margin-bottom:14px;">' + esc(hs.tonal && hs.tonal.glyph || '') + ' ' + esc(hs.tonal && hs.tonal.name || '') + ' &nbsp;·&nbsp; bija ' + esc(hs.bija) + '</div>' +
           '<div style="font-size:0.85rem; font-style:italic; color:var(--text-primary); max-width:360px; margin:0 auto 18px;">“' + esc(hs.telos) + '”</div>' +
           '<p style="font-size:0.72rem; color:var(--text-muted); max-width:360px; margin:0 auto;">Your Hypersigil is forged — this card is what others see. What you shared about your shadow and your origin is sealed in the Mirror, private, always.</p>' +
+          '<div style="margin:18px auto 0; max-width:360px; padding:12px 14px; border:1px solid #F5BE4F55; border-radius:10px; background:rgba(245,190,79,0.08); text-align:left;">' +
+            '<div style="font-size:0.78rem; font-weight:600; margin-bottom:4px;">🗝 Save your key now</div>' +
+            '<div style="font-size:0.68rem; color:var(--text-muted); margin-bottom:8px;">Your name, Mirror, and everything above only exist because of this key. Nobody — not us, not anyone — can recover it if this browser loses it. One file, saved once, is the only backup that exists.</div>' +
+            '<button type="button" id="tu-savekey" class="btn btn-sm btn-secondary">⬇ Download my key</button>' +
+            '<span id="tu-savekey-status" style="font-size:0.68rem; color:#57E2CE; margin-left:8px;"></span>' +
+          '</div>' +
         '</div>';
       footer([
         { label: 'Close', onClick: function () { modal.remove(); } },
@@ -242,6 +248,21 @@
       ]);
       var canvas = modal.querySelector('#tu-glyph');
       if (canvas && hs.glyphSeed) drawGlyph(canvas, hs.glyphSeed);
+      var saveBtn = modal.querySelector('#tu-savekey');
+      if (saveBtn) saveBtn.addEventListener('click', async function () {
+        try {
+          if (!window.Identikey || !window.Identikey.exportKey) throw new Error('key module not loaded');
+          var blob = await window.Identikey.exportKey();
+          if (!blob) throw new Error('nothing to export yet');
+          var url = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
+          var a = document.createElement('a');
+          a.href = url; a.download = 'identikey-' + (blob.name || 'me') + '.json'; a.click();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          modal.querySelector('#tu-savekey-status').textContent = '✓ downloaded';
+        } catch (e) {
+          modal.querySelector('#tu-savekey-status').textContent = 'could not export — try again';
+        }
+      });
     }
     render();
   }

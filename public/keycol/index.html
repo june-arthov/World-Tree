@@ -141,9 +141,24 @@
       var res = await window.Identikey.announce('joining as ' + craft + ' — ' + mark);
       var out = document.getElementById('kc-announce-result');
       if (res && res.success) {
-        out.textContent = '✓ Announced. You exist as ' + res.name + ' — a sovereign name, no account, no password.';
+        out.innerHTML = '✓ Announced. You exist as ' + res.name + ' — a sovereign name, no account, no password.' +
+          '<br><button type="button" id="kc-savekey" class="btn btn-sm btn-primary" style="margin-top:8px;">🗝 Download my key</button>' +
+          '<span id="kc-savekey-status" style="font-size:.7rem; color:var(--accent); margin-left:8px;"></span>' +
+          '<div style="font-size:.66rem; color:var(--text-muted); margin-top:4px;">Nobody — not us, not Casey, not anyone — can recover this if you lose it. Save it now.</div>';
         out.style.display = 'block';
         btn.textContent = 'Announced ✓';
+        document.getElementById('kc-savekey').addEventListener('click', async function () {
+          var sbtn = this, sstatus = document.getElementById('kc-savekey-status');
+          try {
+            var blob = await window.Identikey.exportKey();
+            if (!blob) throw new Error('nothing to export');
+            var url = URL.createObjectURL(new Blob([JSON.stringify(blob, null, 2)], { type: 'application/json' }));
+            var a = document.createElement('a');
+            a.href = url; a.download = 'identikey-' + (blob.name || 'me') + '.json'; a.click();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+            sstatus.textContent = '✓ downloaded'; sbtn.textContent = 'Downloaded';
+          } catch (e) { sstatus.textContent = 'could not export — try again'; }
+        });
       } else {
         out.textContent = 'Could not announce — try again.';
         out.style.display = 'block';
