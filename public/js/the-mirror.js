@@ -24,6 +24,22 @@
     { key: 'telos', label: 'Telos', glyph: '✶' }
   ];
 
+  // One real, cited, surface-tier candidate per domain from rnd/PHASE0-CONTENT-FOUNDATIONS.md's
+  // deep-research pass (Attachment Theory, IFS, Bem, MAIA-2, Klontz, SDT, Schwartz, VIA, Frankl —
+  // full citations there) — a suggestion above the blank box, never a required field. Was sitting
+  // unused since 2026-08-06 (bd dashboard_v3-y0vo.1); this is that swap.
+  var PROMPTS = {
+    origin: 'What did your household teach you, without ever saying it out loud, about whether the world was safe?',
+    shadow: 'What’s a mistake you keep making in slightly different costumes — same pattern, different situation?',
+    polarities: 'What’s the first thing you do in an argument — get louder, go quiet, get logical, or get out?',
+    vessel: 'Right now, without changing anything — what’s the first thing you notice in your body?',
+    flow: 'Think back to an early memory involving money. What did that moment quietly teach you money means?',
+    fire: 'Think of something you do without needing to force yourself. What makes it easy to start?',
+    values: 'Pick one value you claim and one you actually live by that compete (freedom vs. security, say). Which wins when you’re tired?',
+    capabilities: 'What’s something you can already do that people come to you for?',
+    telos: 'What’s a small, ordinary thing that reliably gives you a reason to get out of bed — not the big dream, the daily one?'
+  };
+
   function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s); }
   function fromB64(str) { var bin = atob(str); var out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
@@ -149,6 +165,10 @@
       var mine = state.entries.filter(function (e) { return e.domain === state.domain; }).slice().reverse();   // newest first
       body.innerHTML =
         '<p style="font-size:0.72rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em; margin:0 0 10px;">' + d.glyph + ' ' + esc(d.label) + '</p>' +
+        (PROMPTS[d.key] ? '<p style="font-size:0.8rem; font-style:italic; color:var(--text-primary); background:rgba(167,139,250,0.08); border-left:2px solid var(--color-primary,#a78bfa); padding:8px 10px; margin:0 0 12px;">A place to start, not a requirement — ' + esc(PROMPTS[d.key]) + '</p>' : '') +
+        // Shadow is flagged as the highest-risk domain in the research pass — its own disclaimer,
+        // not just the one-time intro on the Unconcealing (this view can be revisited any time).
+        (d.key === 'shadow' ? '<p style="font-size:0.68rem; color:var(--text-muted); opacity:0.8; margin:0 0 14px;">This isn’t therapy or diagnosis. If this stirs up more than you want to sit with alone, a real person — a friend, or a counselor — is worth talking to.</p>' : '') +
         (mine.length ? mine.map(function (e) {
           return '<div style="padding:10px 0; border-bottom:1px solid var(--border-color);">' +
             '<div style="font-size:0.65rem; color:var(--text-muted); margin-bottom:4px;">' + esc(fmtWhen(e.createdAt)) + '</div>' +
