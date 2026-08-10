@@ -355,10 +355,20 @@
         + '<span class="rop">' + Math.round(L.opacity * 100) + '%</span>'
         + '<input type="range" class="rx" min="0" max="100" value="' + Math.round((L.react || 0) * 100)
         + '" data-rx="' + L.id + '" aria-label="audio reactivity" title="react to the bass">'
-        + '<select data-bl="' + L.id + '" aria-label="blend">'
+        + '</div>'
+        // W4 (rnd/LAYER-STACK-UX-MODUL8.md): five blends, so five chips rather than a <select>. A
+        // dropdown hides which of five modes is active behind a tap, and on a phone it opens a native
+        // picker over the whole screen — the same failure as the Compass hiding provenance in a
+        // tooltip: the system knows, and the screen does not say. Chips also let a blend this page
+        // CANNOT draw say so on its own face instead of being silently chosen and quietly ignored.
+        + '<div class="blends" role="group" aria-label="blend mode">'
         + O.BLENDS.map(function (b) {
-          return '<option value="' + b + '"' + (b === L.blend ? ' selected' : '') + '>' + b + '</option>';
-        }).join('') + '</select></div>'
+          var dead = !!UNRENDERABLE[b];
+          return '<button class="chip' + (b === L.blend ? ' on' : '') + (dead ? ' dead' : '')
+            + '" data-bl="' + L.id + '" data-blv="' + b + '" aria-pressed="' + (b === L.blend ? 'true' : 'false')
+            + '"' + (dead ? ' title="' + esc(UNRENDERABLE[b]) + '"' : '') + '>' + b
+            + (dead ? ' ⚠' : '') + '</button>';
+        }).join('') + '</div>'
         + '<div class="rr">r ' + Math.round(c.radius)
         + (UNRENDERABLE[L.blend] ? ' · ' + L.blend + ': ' + UNRENDERABLE[L.blend] : '')
         + (c.occludedBy ? ' · hidden behind ' + esc(c.occludedBy) : '')
@@ -436,12 +446,13 @@
         }
         return;
       }
-      var id = t.getAttribute('data-vis') || t.getAttribute('data-solo') || t.getAttribute('data-sel') || t.getAttribute('data-up')
+      var id = t.getAttribute('data-vis') || t.getAttribute('data-bl') || t.getAttribute('data-solo') || t.getAttribute('data-sel') || t.getAttribute('data-up')
         || t.getAttribute('data-down') || t.getAttribute('data-del');
       var i = find(id); if (i < 0) return;
       if (t.hasAttribute('data-vis')) { layers[i].visible = !layers[i].visible; rebuild(); }
       // Toggle: soloing the already-soloed layer clears it — no separate unsolo control to hunt for.
       if (t.hasAttribute('data-solo')) { soloId = (soloId === layers[i].id) ? null : layers[i].id; rebuild(); }
+      if (t.hasAttribute('data-bl')) { layers[i].blend = t.getAttribute('data-blv'); rebuild(); }
       else if (t.hasAttribute('data-sel')) { sel = id; paint(); }
       else if (t.hasAttribute('data-up')) { layers = O.reorder(layers, i, Math.max(0, i - 1)); rebuild(); }
       else if (t.hasAttribute('data-down')) { layers = O.reorder(layers, i, Math.min(layers.length - 1, i + 1)); rebuild(); }
@@ -449,7 +460,7 @@
     });
     host.addEventListener('input', function (e) {
       var el = e.target;
-      var id = el.getAttribute('data-op') || el.getAttribute('data-bl') || el.getAttribute('data-rx');
+      var id = el.getAttribute('data-op') || el.getAttribute('data-rx');
       var i = find(id); if (i < 0) return;
       if (el.hasAttribute('data-op')) {
         layers[i].opacity = O.clamp01(+el.value / 100);
@@ -460,9 +471,10 @@
       } else if (el.hasAttribute('data-rx')) {
         layers[i].react = Math.max(0, Math.min(1, (+el.value || 0) / 100));
         if (root.__aePush) root.__aePush();          // reactivity is part of the shared mix
-      } else {
-        layers[i].blend = O.normBlend(el.value); rebuild();
       }
+      // The old catch-all `else` set blend from el.value — it existed for the <select> that W4 replaced
+      // with chips. Left in place it would be a trap: ANY future input added to a row would silently
+      // rewrite that layer's blend mode. Blend is click-driven now, handled with the other buttons.
     });
     function paintStatOnly() {
       var comp = O.composite(layers, { solo: soloId }), st = $('stat');

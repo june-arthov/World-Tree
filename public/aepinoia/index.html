@@ -60,6 +60,16 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
   border:1px solid #2b3450;border-radius:8px;color:#6b7a9c;font:700 12px ui-monospace,monospace;cursor:pointer}
 .solo.on{background:#3a2c08;border-color:#ffd970;color:#ffd970}
 .solo:hover{border-color:var(--ink)}
+/* Blend chips (W4). All five visible at once — a dropdown hid which of five was active behind a tap,
+   and on a phone opened a full-screen native picker. `dead` marks a blend this page cannot draw:
+   env-layers.js renders it in-shader, we do not, and the chip says so rather than being chosen and
+   quietly ignored. */
+.blends{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+.chip{min-height:44px;padding:0 10px;border:1px solid #2b3450;border-radius:9px;background:#141a2c;
+  color:#7c8cae;font:600 11px ui-monospace,monospace;cursor:pointer;letter-spacing:.04em}
+.chip.on{background:#0d2a3a;border-color:var(--ink);color:var(--ink)}
+.chip.dead{opacity:.55;border-style:dashed}
+.chip.dead.on{background:#3a2408;border-color:#ffb454;color:#ffb454}
 .rname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;
   color:var(--ink);cursor:pointer;background:none;border:0;text-align:left;padding:0;min-height:44px}
 .rk{font-size:8.5px;letter-spacing:.1em;color:var(--dim);border:1px solid var(--line);
@@ -170,4 +180,4 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 <script src="/aepinoia/react.js?v=1"></script>
 <script src="/aepinoia/onion.js?v=4"></script>
 <script src="/aepinoia/share.js?v=3"></script>
-<script src="/aepinoia/app.js?v=4"></script>
+<script src="/aepinoia/app.js?v=5"></script>
