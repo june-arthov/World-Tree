@@ -694,6 +694,44 @@
       });
     }
     d.appendChild(row);
+
+    /* WHAT IS INSIDE IT. Size tells you a model costs 17MB; it never tells you that 16 of
+     * those MB are textures, or that four material extensions vanish in one surface and
+     * survive in the other. Models only — asked for lazily so a click on an image never
+     * fires it. */
+    if(/\.(glb|gltf)$/i.test(it.name)) renderInside(d, it);
+  }
+
+  function renderInside(d, it){
+    var box=el('div'); box.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid var(--line)';
+    box.appendChild(el('div','tiny','looking inside…'));
+    d.appendChild(box);
+    fetch('/api/assets/inspect?pool='+encodeURIComponent(it.pool)+'&name='+encodeURIComponent(it.name))
+      .then(function(r){ return r.json(); }).then(function(m){
+        box.innerHTML='';
+        if(m.error){ box.appendChild(el('div','tiny','inside: '+esc(m.error))); return; }
+        var pct=m.bytes.binary? Math.round(m.bytes.images/m.bytes.binary*100):0;
+        var h=el('div','dl');
+        h.innerHTML='<span style="color:var(--ink)">inside</span> — '
+          +m.triangles.toLocaleString()+' triangles · '+m.meshes+' meshes · '+m.materials+' materials · '+m.images+' images<br>'
+          +'payload <span style="color:'+(m.payload==='mostly textures'?'var(--warm)':'var(--ok)')+'">'
+          +esc(m.payload)+'</span> — '+pct+'% of the binary is image data';
+        box.appendChild(h);
+        // the finding that has no other home: the same model is not the same in both surfaces
+        var r128=m.dropped['r128 (dreamfield)']||[], f168=m.dropped['0.168 (forge)']||[];
+        if(m.rendersDifferentlyAcrossSurfaces){
+          var w=el('div','dl'); w.style.cssText='margin-top:8px;color:var(--gap)';
+          w.innerHTML='⚠ renders differently per surface — the forge (0.168) shows this as authored; '
+            +'the dreamfield (r128) parses and ignores '+r128.length+': '
+            +'<span style="opacity:.8">'+r128.map(function(e){return esc(e.replace('KHR_materials_',''));}).join(', ')+'</span>'
+            +'<br><span style="opacity:.6">a loader limit, not a lost export</span>';
+          box.appendChild(w);
+        } else if(!r128.length&&!f168.length){
+          var o=el('div','dl'); o.style.cssText='margin-top:8px;color:var(--ok)';
+          o.textContent='✓ every extension it uses is understood by both loaders';
+          box.appendChild(o);
+        }
+      }).catch(function(){ box.innerHTML=''; box.appendChild(el('div','tiny','inside: unavailable')); });
   }
 
   /* TRIBUTARIES — small streams joining. Lines are drawn only between orbs that share a
