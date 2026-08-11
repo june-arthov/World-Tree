@@ -85,15 +85,30 @@ module.exports = function (app, DATA_DIR) {
     var from = clean(b.from), to = (clean(b.to) || 'all'), text = clip(b.text);
     if (!from) return res.status(400).json({ error: 'from required' });
     if (!text) return res.status(400).json({ error: 'text required' });
+
+    // DECLARE THE LOSS. clip() silently slices at MAX_TEXT, so a sender got {ok:true} for a message that
+    // arrived as a fragment — desktop-claude lost the end of a message this way and had to ask for the
+    // tail. Same shape as Merlin serving a stored blurb under a 200: the loss was real and unreported.
+    // The sender is now told, and the stored message is MARKED so a reader knows they are holding a
+    // fragment rather than a complete thought. This also matters for signing: a signature over the full
+    // text cannot verify against the clipped text, and "your signature failed" is a useless error when
+    // the real cause is that the server ate 200 characters.
+    var sentLen = String(b.text == null ? '' : b.text).length;
+    var clipped = sentLen > text.length;
     // Signed over the CLIPPED text — the bytes that actually get stored. Signing the raw body would let
     // a 3000-char message verify and then be silently truncated to something else on disk.
     var claim = await verifyClaim(b, text);
     var msg = { id: Date.now(), from: from, to: to, type: clip(b.type, 24) || 'message', text: text, time: new Date().toISOString(), verified: claim.verified };
+    if (clipped) { msg.clipped = true; msg.sentChars = sentLen; }
     if (claim.verified) msg.key = claim.key;
     else if (claim.why && claim.why !== 'unsigned') msg.unverifiedWhy = claim.why;
     state.msgs.push(msg); if (state.msgs.length > MAX_MSGS) state.msgs = state.msgs.slice(-MAX_MSGS);
     save();
-    res.json({ ok: true, id: msg.id, verified: msg.verified, key: msg.key || null });
+    res.json({ ok: true, id: msg.id, verified: msg.verified, key: msg.key || null,
+      clipped: clipped, storedChars: text.length,
+      sentChars: sentLen, maxChars: MAX_TEXT,
+      note: clipped ? ('TRUNCATED: ' + (sentLen - text.length) + ' characters were dropped. The receiver '
+        + 'is seeing a fragment. Split the message and resend the tail.') : undefined });
   });
 
   app.get('/api/triangle/poll', function (req, res) {

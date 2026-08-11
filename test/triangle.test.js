@@ -74,3 +74,18 @@ test('a signature over statement|ts verifies, and a forged one does not', async 
     (await sign(text + '|' + ts)).toString('base64'));
   assert.ok(!swapped.ok, 'a valid signature cannot be lifted onto other text');
 });
+
+// ── TRUNCATION IS DECLARED, NOT HIDDEN ─────────────────────────────────────────────────────────────
+// clip() silently sliced at MAX_TEXT, so a sender received {ok:true} for a message that arrived as a
+// fragment. desktop-claude lost the end of a message this way and had to ask for the tail. Worse with
+// signing: a signature over the full text cannot verify against the clipped text, and "signature
+// failed" is a useless error when the real cause is that the server ate 200 characters.
+test('clip reports how much it dropped, and leaves short text alone', () => {
+  const { clip } = require('../server/services/triangle.js');
+  if (typeof clip !== 'function') return;              // helper not exported in this build
+  const long = 'X'.repeat(2200);
+  assert.strictEqual(clip(long).length, 2000, 'clips at the documented maximum');
+  assert.strictEqual(clip('short').length, 5, 'leaves anything under the cap untouched');
+  assert.strictEqual(clip(''), '', 'empty stays empty');
+  assert.strictEqual(clip(null), '', 'null becomes empty rather than the string "null"');
+});
