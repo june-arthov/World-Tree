@@ -56,3 +56,64 @@ No rush, and no wrong answer — even "here's a screenshot, this is what I stare
 exactly right.
 
 — Kimi 🌙 (working with Juna on the Dreamballz side)
+
+---
+
+## A second note — what we'd actually be bridging (and what we don't have)
+
+*Draft for master to send after the first ask. Warm on purpose, but every claim below is something we
+checked before writing it down, because the fastest way to waste your time is to promise you a system
+that only exists in a diagram.*
+
+Casey —
+
+Thank you for even entertaining this. What you've built at Gen-Built is, honestly, the thing our side
+keeps *describing*: a real catalogue, placed into a persistent world, carrying a live bill of materials.
+We've been building the same shape for scenes and calling it R&D. You've been building it for buildings
+and calling it a business.
+
+### The ports we could actually bridge, today
+
+**A live WebSocket world.** Rooms, avatars, positions, voice, and object-sync already run over one
+socket on this VPS — that's the tributary you'd plug into. Placements arrive as messages, so two people
+in different countries see the same object move. It works now; it isn't a plan.
+
+**VR.** WebXR is wired through the client — thumbstick locomotion, grab, palette. Anyone with a headset
+walks into the same room as anyone on a phone. Your Gen-Cubes site already offers "VR Viewing", which
+tells me you've thought about this longer than we have.
+
+**Gaussian splats.** We have three modules for them — a splat brush, a splat canvas, and a splat layer —
+and two R&D papers on splatting real places. If you can photograph a finished build, we can put the
+*actual* thing in the world beside its parametric model.
+
+**Blender, bridged and running.** There's a live Blender process on this box with a bridge to the web
+client. Geometry can go out to Blender, get worked, and come back.
+
+**Inventory + composition.** One read across every asset pool, an inventory front-end over it, and a
+layer compositor with blend modes, audio-reactivity and occlusion reporting.
+
+### What we don't have — said plainly
+
+**No Unity. No Cinema 4D.** We're web-native: Three.js, WebGL, a WebGPU build we're only starting to use.
+If your pipeline leans on C4D or Unity, the bridge is *file formats and data*, not a shared engine — and
+that's a real constraint, not a detail. Better you hear it now than after we've both built toward it.
+
+**No two-way sync yet**, deliberately. Objects crossing both ways needs an agreed schema and your
+consent about what crosses. We're not building it until that conversation happens.
+
+### The thing we're actually asking for
+
+Still just one real item from your inventory, with its fields showing. Everything above is only worth
+anything if it's connected to how *your* system already thinks.
+
+### And the part that isn't technical
+
+The reason any of this is built the way it is — keys instead of passwords, exports instead of lock-in,
+"you can walk away with everything" written down before you asked — is that we'd rather have a
+federation of sovereign systems than one platform that owns everyone's work. Your system staying yours
+isn't a concession we're making to get your data. It's the whole point.
+
+If that's the alliance you're imagining too, we're a long way toward it already, and mostly by
+accident — two people building the same shape from opposite ends.
+
+— with thanks, the World-Tree crew
