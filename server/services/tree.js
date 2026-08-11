@@ -22,6 +22,34 @@ const CANOPY = [
 module.exports = function mount(app) {
   let cache = null, at = 0;
 
+  // ── IS THE LIMB ALIVE? ──────────────────────────────────────────────────────────────────────────
+  // The header calls this "the tree reporting its own body", but the canopy was a HARDCODED list: it
+  // reported which scapes are *listed*, never which ones actually answer. A tree that names a dead
+  // branch as canopy is the container-not-use failure in its purest form — and the list is the only
+  // place a scape's existence is asserted, so nothing else would catch it either.
+  //
+  // Probing runs on a TIMER, never inside the request, because a server requesting itself from within
+  // its own handler is a good way to tie a knot. Results are a plain map read by build().
+  //
+  // A 302 is HEALTHY. /egg/ redirects to /noda/egg/ and lands 200 — treating any non-200 as broken
+  // would have reported a working scape as dead, which is exactly the sort of false alarm that teaches
+  // people to ignore a check. Only 4xx/5xx and outright failures count as down.
+  const health = {};
+  function probe() {
+    CANOPY.forEach(([slug]) => {
+      const req = require('http').get({ host: '127.0.0.1', port: 3000, path: '/' + slug + '/', timeout: 6000 },
+        (r) => {
+          const code = r.statusCode || 0;
+          health[slug] = { status: code, alive: code < 400, at: Date.now() };
+          r.resume();
+        });
+      req.on('timeout', () => { req.destroy(); health[slug] = { status: 0, alive: false, why: 'timeout', at: Date.now() }; });
+      req.on('error', (e) => { health[slug] = { status: 0, alive: false, why: (e && e.code) || 'error', at: Date.now() }; });
+    });
+  }
+  setTimeout(probe, 8000).unref();                 // once the server is actually listening
+  setInterval(probe, 5 * 60000).unref();           // and every five minutes after
+
   function j(p, fb) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } }
   function count(dir, ext) { try { return fs.readdirSync(dir).filter((f) => !ext || f.endsWith(ext)).length; } catch (e) { return 0; } }
 
@@ -61,7 +89,15 @@ module.exports = function mount(app) {
           { id: 'trunk-audiobus', label: 'THE EAR — one audio tree', note: 'audiobus 7 buses' },
           { id: 'trunk-recall', label: 'Recall — sections before files', note: '/api/recall' },
         ],
-        canopy: CANOPY.map(([slug, label]) => ({ id: 'scape-' + slug, label, route: '/' + slug + '/' })),
+        // Each limb now carries whether it actually answered. `alive: null` means not yet probed —
+        // distinct from false, because "we have not looked" and "we looked and it is down" are
+        // different claims and collapsing them would overstate what the tree knows.
+        canopy: CANOPY.map(([slug, label]) => {
+          const h = health[slug];
+          return { id: 'scape-' + slug, label, route: '/' + slug + '/',
+            alive: h ? h.alive : null, status: h ? h.status : null,
+            checkedAt: h ? new Date(h.at).toISOString() : null };
+        }),
         leaves: byAnatomy.leaves, seeds: byAnatomy.seeds, rings: byAnatomy.rings,
         fruits: (byAnatomy.fruits || []).concat(fruitSkills),
         tributaries: [
@@ -73,6 +109,8 @@ module.exports = function mount(app) {
       },
       counts: {
         roots: 4, trunk: 5, canopy: CANOPY.length,
+        canopyAlive: CANOPY.filter(([slug]) => health[slug] && health[slug].alive).length,
+        canopyDown: CANOPY.filter(([slug]) => health[slug] && !health[slug].alive).map(([slug]) => slug),
         seeds: byAnatomy.seeds.length, leaves: byAnatomy.leaves.length,
         rings: byAnatomy.rings.length, fruits: (byAnatomy.fruits || []).length + fruitSkills.length,
         tributaries: 4,
