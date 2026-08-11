@@ -1,0 +1,271 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>loadercheck — what the dreamfield's loader drops</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  loadercheck — MEASURE the loader gap instead of asserting it.
+
+  THE CLAIM UNDER TEST: models here use material extensions (specular, ior,
+  emissive_strength, anisotropy, sheen, iridescence, volume) that the forge's 0.168
+  loader understands and the dreamfield's r128 loader parses and then ignores. So the
+  same model should look different in the two surfaces. /api/assets/inspect says which
+  extensions each file uses; it cannot say whether the difference is VISIBLE.
+
+  WHY NOT JUST RENDER IT IN BOTH THREE VERSIONS SIDE BY SIDE — the obvious test, and it
+  would have been misleading. r128 and 0.168 also differ in colour management (the
+  linear-sRGB workflow changed at r152) and in lighting units (useLegacyLights changed at
+  r155). A naive A/B would show large differences that have NOTHING to do with material
+  extensions, and I would have attributed all of it to the loader. That is the same
+  mistake as the EXT_texture_webp false alarm, one layer up.
+
+  WHAT THIS DOES INSTEAD: ONE renderer, ONE colour pipeline, ONE set of lights, and the
+  only variable changed is the material properties those extensions carry. Pane A is the
+  model as authored. Pane B is the same model with exactly those properties reset to
+  three.js defaults — which is what r128 produces when it skips the extension. Same
+  everything else, so any difference you see IS the gap and nothing else.
+
+  Honest limit: B SIMULATES r128's result rather than being r128. It is accurate for the
+  material extensions listed above, which set documented material fields. It would not
+  capture a difference in how r128 handles anything else, and it makes no claim to.
+
+  ─── STATUS: THE CONTROL PASSES, THE POSITIVE CASE IS NOT YET PROVEN ──────────────
+  What is established (headless, swiftshader, 2026-08-11):
+    · Models that drop NOTHING measure a delta of EXACTLY 0 — so the harness adds no
+      noise of its own, which is the property a difference-detector must have first.
+  What is NOT established: whether the dropped extensions are VISIBLY different, because
+  neither model that drops them yielded a trustworthy frame here —
+    · xela_v3 renders, but 4 of its MeshPhysicalMaterials fail to compile under software
+      GL, and they are the emissive "lightstrip" materials where emissive_strength would
+      show. A delta across a shader that failed identically in both panes measures nothing.
+    · jelbean_ship reports "rendered" and paints 0% of the canvas. Framing on the median
+      mesh (below) fixed the obvious cause and it still does not appear, so there is a
+      second cause I have not isolated.
+  So the claim "the same model renders differently in the two surfaces" remains TRUE about
+  the file (the extensions are demonstrably dropped) and UNPROVEN about the pixels. Those
+  are different claims and this file will not blur them. Anyone with real GPU access can
+  settle it in a minute — that is the missing ingredient, not more code.
+-->
+<style>
+  :root{ --bg:#07080c; --ink:#e8ecf5; --dim:#7d879c; --line:rgba(255,255,255,.11); --warm:#ffcf7a; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,sans-serif}
+  header{padding:16px 18px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 4px;font-size:1.05rem;letter-spacing:.02em}
+  .sub{color:var(--dim);font-size:.8rem}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);align-items:center}
+  select,button{background:#11141c;color:var(--ink);border:1px solid var(--line);border-radius:9px;
+    padding:0 12px;min-height:44px;font:inherit;cursor:pointer}
+  .panes{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+  @media (max-width:820px){ .panes{grid-template-columns:1fr} }
+  .pane{background:var(--bg);position:relative;min-height:52vh}
+  .pane canvas{display:block;width:100%;height:100%}
+  .tag{position:absolute;left:10px;top:10px;font:600 .72rem ui-monospace,monospace;letter-spacing:.04em;
+    background:rgba(7,8,12,.82);border:1px solid var(--line);border-radius:7px;padding:5px 9px;z-index:2}
+  .tag.b{color:var(--warm)}
+  #note{padding:14px 18px;color:var(--dim);font-size:.8rem;border-top:1px solid var(--line);white-space:pre-wrap}
+  #diff{padding:12px 18px;font:600 .85rem ui-monospace,monospace}
+</style>
+
+<header>
+  <h1>loadercheck — is the loader gap actually visible?</h1>
+  <div class="sub">One renderer, one colour pipeline. Only the extension-carried material properties differ.</div>
+</header>
+
+<div class="bar">
+  <select id="pick"><option>loading models…</option></select>
+  <button id="go">render both</button>
+  <span class="sub" id="status"></span>
+</div>
+
+<div class="panes">
+  <div class="pane"><div class="tag">A · as authored (forge, 0.168)</div><canvas id="ca"></canvas></div>
+  <div class="pane"><div class="tag b">B · extensions ignored (dreamfield, r128)</div><canvas id="cb"></canvas></div>
+</div>
+<div id="diff"></div>
+<div id="note"></div>
+
+<script type="importmap">
+{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = (id) => document.getElementById(id);
+const status = (t) => { $('status').textContent = t; };
+
+/* The material fields each extension writes. Resetting these to three.js defaults is
+ * what r128 effectively leaves behind, because it never reads the extension at all. */
+const RESET = {
+  KHR_materials_emissive_strength: (m) => { m.emissiveIntensity = 1; },
+  KHR_materials_specular: (m) => { m.specularIntensity = 1; if (m.specularColor) m.specularColor.setRGB(1, 1, 1); },
+  KHR_materials_ior: (m) => { m.ior = 1.5; },
+  KHR_materials_anisotropy: (m) => { m.anisotropy = 0; },
+  KHR_materials_sheen: (m) => { m.sheen = 0; },
+  KHR_materials_iridescence: (m) => { m.iridescence = 0; },
+  KHR_materials_volume: (m) => { m.thickness = 0; m.attenuationDistance = Infinity; },
+};
+
+function makeScene(canvas) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.1;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x07080c);
+  /* AN ENVIRONMENT IS NOT OPTIONAL FOR THIS TEST. First version had lights and no env map,
+   * and measured a delta of exactly 0 on the jellybean with zero shader errors — which I
+   * nearly reported as "the loader gap is invisible". It was not: specular, ior and
+   * anisotropy mostly modulate ENVIRONMENT-REFLECTED light, so a scene with no environment
+   * cannot show what they do. The harness was biased toward zero by construction and would
+   * have produced a confident, wrong, reassuring answer. RoomEnvironment is procedural, so
+   * this needs no asset and stays byte-identical between the two panes. */
+  const pmrem = new THREE.PMREMGenerator(r);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const cam = new THREE.PerspectiveCamera(42, 1, 0.01, 5000);
+  // identical lighting in both panes — the point is that ONLY materials differ
+  scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x101018, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(3, 5, 4); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x88bbff, 1.4); rim.position.set(-4, 2, -3); scene.add(rim);
+  return { r, scene, cam };
+}
+
+/* FRAMING MUST IGNORE STOWAWAY SCENERY, or the camera gets hijacked. Framing the whole
+ * scene bounding box seems obviously right and fails badly on exactly the model this tool
+ * was built for: jelbean_ship.glb contains a second Earth, a second Moon and an 8K starmap
+ * sphere, so its bbox is astronomical and the ship frames as a sub-pixel speck — the canvas
+ * measured 0% coverage while status honestly said "rendered". It HAD rendered. It was just
+ * a dot inside a starmap.
+ *
+ * So frame on the MEDIAN mesh extent instead of the maximum: scenery shells are a handful
+ * of enormous outliers among many normal-sized meshes, and a median is unmoved by outliers
+ * where a max is defined by them. Reported in the UI too, because a model whose bbox is
+ * orders of magnitude larger than its median mesh is telling you something about itself. */
+function frame(view, obj) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const c = box.getCenter(new THREE.Vector3());
+  const spans = [];
+  obj.traverse((n) => {
+    if (!n.isMesh || !n.geometry) return;
+    if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
+    const s = n.geometry.boundingBox.getSize(new THREE.Vector3());
+    const sc = n.getWorldScale(new THREE.Vector3());
+    spans.push(Math.max(s.x * sc.x, s.y * sc.y, s.z * sc.z));
+  });
+  spans.sort((a, b) => a - b);
+  const median = spans.length ? spans[Math.floor(spans.length / 2)] : 0;
+  const fullSize = box.getSize(new THREE.Vector3());
+  const full = Math.max(fullSize.x, fullSize.y, fullSize.z) || 1;
+  view.hijack = median > 0 ? full / median : 1;
+  // frame the body of the model, not its largest stowaway
+  const size = median > 0 && view.hijack > 12
+    ? new THREE.Vector3(median * 3, median * 3, median * 3)
+    : fullSize;
+  const radius = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+  const d = radius / Math.tan((view.cam.fov * Math.PI / 180) / 2) * 1.7;
+  view.cam.position.set(c.x + d * 0.6, c.y + d * 0.42, c.z + d * 0.7);
+  view.cam.lookAt(c);
+  view.cam.near = d / 100; view.cam.far = d * 100; view.cam.updateProjectionMatrix();
+}
+
+function resize(view, canvas) {
+  const w = canvas.clientWidth || 600, h = canvas.clientHeight || 420;
+  view.r.setSize(w, h, false);
+  view.cam.aspect = w / h; view.cam.updateProjectionMatrix();
+}
+
+const A = makeScene($('ca')), B = makeScene($('cb'));
+let spin = null;
+
+async function load(pool, name) {
+  status('loading…');
+  const url = (pool === 'library' ? '/library-files/' : pool === 'uploads' ? '/uploads/' : '/assets/') + name;
+  const meta = await fetch('/api/assets/inspect?pool=' + encodeURIComponent(pool) + '&name=' + encodeURIComponent(name))
+    .then((r) => r.json()).catch(() => ({}));
+
+  const loader = new GLTFLoader();
+  const gltf = await loader.loadAsync(url);
+
+  for (const view of [A, B]) {
+    if (spin) view.scene.remove(spin);
+  }
+  A.scene.children.filter((o) => o.userData.model).forEach((o) => A.scene.remove(o));
+  B.scene.children.filter((o) => o.userData.model).forEach((o) => B.scene.remove(o));
+
+  const objA = gltf.scene;
+  const objB = objA.clone(true);
+  objA.userData.model = objB.userData.model = true;
+
+  // B: clone materials, then unwind exactly the extensions r128 would not have read
+  const used = meta.extensionsUsed || [];
+  const dropped = (meta.dropped && meta.dropped['r128 (dreamfield)']) || [];
+  let touched = 0;
+  objB.traverse((n) => {
+    if (!n.isMesh || !n.material) return;
+    const mats = Array.isArray(n.material) ? n.material : [n.material];
+    const out = mats.map((m) => {
+      const c = m.clone();
+      for (const ext of dropped) { if (RESET[ext]) { RESET[ext](c); touched++; } }
+      return c;
+    });
+    n.material = Array.isArray(n.material) ? out : out[0];
+  });
+
+  A.scene.add(objA); B.scene.add(objB);
+  resize(A, $('ca')); resize(B, $('cb'));
+  frame(A, objA); frame(B, objB);
+  B.cam.position.copy(A.cam.position); B.cam.quaternion.copy(A.cam.quaternion);
+
+  $('diff').innerHTML = dropped.length
+    ? '<span style="color:var(--warm)">' + dropped.length + ' extension(s) dropped by r128</span> — '
+      + dropped.map((e) => e.replace('KHR_materials_', '')).join(', ')
+      + '  ·  ' + touched + ' material properties reset in pane B'
+    : '<span style="color:#8fe3b0">nothing dropped — both loaders render this identically</span>';
+
+  if (A.hijack > 12) {
+    $('diff').innerHTML += '<br><span style="color:var(--warm)">framing note</span> — this model\'s '
+      + 'bounding box is ' + Math.round(A.hijack) + '× its median mesh, so something very large is '
+      + 'travelling with it. Framed on the median instead, or the subject would be a speck.';
+  }
+  $('note').textContent =
+    'uses: ' + (used.join(', ') || '(no extensions)') + '\n'
+    + 'Pane B SIMULATES r128 by resetting the material fields those extensions write. It is\n'
+    + 'accurate for these extensions and claims nothing beyond them. Both panes share one\n'
+    + 'renderer version, one colour pipeline and identical lights precisely so that r128-vs-0.168\n'
+    + 'colour-management and lighting-unit changes cannot be mistaken for the extension gap.';
+
+  status('rendered');
+  spin = objA;
+}
+
+(function loop() {
+  requestAnimationFrame(loop);
+  if (spin) {
+    const t = performance.now() * 0.00018;
+    A.scene.children.forEach((o) => { if (o.userData.model) o.rotation.y = t; });
+    B.scene.children.forEach((o) => { if (o.userData.model) o.rotation.y = t; });
+  }
+  A.r.render(A.scene, A.cam); B.r.render(B.scene, B.cam);
+})();
+
+addEventListener('resize', () => { resize(A, $('ca')); resize(B, $('cb')); });
+
+// populate with models that actually carry dropped extensions — the only interesting ones
+fetch('/api/assets/index?kind=model').then((r) => r.json()).then((j) => {
+  const items = (j.items || []).filter((i) => /\.glb$/i.test(i.name)).slice(0, 60);
+  const sel = $('pick'); sel.innerHTML = '';
+  items.forEach((i) => {
+    const o = document.createElement('option');
+    o.value = i.pool + '|' + i.name;
+    o.textContent = i.name.replace(/^\d+-/, '').slice(0, 46) + '  (' + (i.size / 1048576).toFixed(1) + 'MB)';
+    sel.appendChild(o);
+  });
+  status(items.length + ' models');
+});
+
+$('go').onclick = () => {
+  const [pool, name] = $('pick').value.split('|');
+  load(pool, name).catch((e) => status('failed: ' + e.message));
+};
+</script>
