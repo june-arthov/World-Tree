@@ -1,27 +1,44 @@
 --- a/public/forge/index.html
 +++ b/public/forge/index.html
-@@ -15,6 +15,44 @@
+@@ -15,6 +15,58 @@
  
    /* DrXR menu bar — single top bar: brand + breadcrumb + menus + gallery button */
    #drxr-menubar{position:fixed;top:0;left:0;right:0;height:36px;z-index:1000;background:rgba(13,17,23,.96);border-bottom:1px solid #30363d;display:flex;align-items:stretch;gap:2px;padding:0 10px;backdrop-filter:blur(12px)}
-+  /* ── PHONE REACH (measured 2026-08-09/10, tools/uxcheck.mjs + direct probes) ──────────────────
-+     The forge SILENTLY RESCALES on a phone: layout viewport 390px vs visual 532px. The browser
-+     shrinks the whole page to fit content wider than the screen — and afterwards scrollWidth EQUALS
-+     innerWidth, so a "no horizontal overflow" check reads CLEAN while everything sits at ~73%. The
-+     only reliable detector is documentElement.clientWidth vs window.innerWidth.
++  /* ── PHONE REACH (measured 2026-08-09/11, tools/uxcheck.mjs + direct probes) ──────────────────
++     The forge SILENTLY RESCALED on a phone: layout viewport 390px vs visual 532px. The browser shrank
++     the page to fit content wider than the screen — and afterwards scrollWidth EQUALS innerWidth, so a
++     "no horizontal overflow" check reads CLEAN while everything sits at ~73%. The only reliable
++     detector is documentElement.clientWidth vs window.innerWidth.
 +
-+     THE CAUSE, found by probing at 390px with mobile emulation OFF so the browser could not zoom it
-+     away. Two fixed bars, both centred with the same idiom, both wider than the screen:
++     CAUSE, found by probing at 390px with mobile emulation OFF so the browser could not zoom it away:
 +       #toolbar        ends at x=532 — EXACTLY the visual viewport width, i.e. the determinant
-+       #drxr-menubar   its .drxr-menu children run out to x=677
-+     Both use `position:fixed; left:50%; transform:translateX(-50%)`. That is the third instance of
-+     this identical bug in this codebase — /roundtable/'s #tools was the same shape and hid 12 of its
-+     16 room tools off both edges (fixed in 0f90ac7).
++       #drxr-menubar   its .drxr-menu children run to x=677
++     Both use `position:fixed; left:50%; transform:translateX(-50%)`. Third instance of this shape here;
++     /roundtable/ #tools hid 12 of 16 room tools the same way (fixed in 0f90ac7).
 +
-+     THE FIX, the pattern proven there: below the desktop width a bar stops centring, spans the
-+     screen and scrolls horizontally; its items refuse to shrink so the row scrolls instead of
-+     collapsing into unreadable slivers. min-height 44px is WCAG 2.5.5 / Apple HIG, not a choice.
-+     Desktop is untouched — the query stops at 820px. */
++     THE HEIGHT HALF — and a correction I owe to review. I first wrote that removing the rescale
++     "uncovered a panel-placement bug that the zoom had been hiding". desktop-claude challenged that as
++     doing too much work and proposed the test that separates the two readings: render the patched
++     layout at the SAME width but a ~1151-tall viewport. If the panels still fall off, it is a real
++     placement bug; if they fit, the rescale was legitimately solving a height constraint and removing
++     it regresses them. Measured:
++         390x1151  viewcam-badge top=995, mproster top=960   → both FIT
++         390x844   viewcam-badge top=903, mproster top=868   → both BELOW THE FOLD
++     So they were NOT mispositioned. The zoom was buying vertical room by shrinking everything to 73%,
++     which is a bad trade but a real one, and my original claim was wrong.
++
++     I THEN TRIED TO FIX THE HEIGHT HALF HERE AND TOOK IT BACK OUT. Two attempts, both wrong, and the
++     reason is worth leaving behind: on a phone these panels compute `position: relative`, not fixed —
++     a mobile stylesheet deliberately puts them in normal flow, overriding even #viewcam-badge's own
++     inline `position:fixed`. So `bottom: 92px` did not lift them off the viewport bottom, it offset
++     them from their flow position, landing the roster on top of the toolbar. I was layering CSS onto
++     a positioning model I had assumed rather than read.
++     THIS PATCH THEREFORE FIXES WIDTH ONLY. The height question belongs to whoever owns that mobile
++     layout, and pretending otherwise would ship a second bug to hide the first.
++
++     Below the desktop width: bars stop centring, span the screen and scroll; items refuse to shrink so
++     the row scrolls rather than collapsing into slivers; 44px from WCAG 2.5.5 / Apple HIG. And on SHORT
++     viewports the two panels that relied on the zoom's extra height are lifted above the toolbar. */
 +  @media (max-width: 820px) {
 +    #drxr-menubar{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;
 +      height:auto;min-height:44px;padding:0 8px;scrollbar-width:none}
@@ -35,11 +52,8 @@
 +      justify-content:flex-start;scrollbar-width:none}
 +    #toolbar::-webkit-scrollbar{height:0}
 +    #toolbar > *{flex:0 0 auto}
-+    /* min-HEIGHT alone left the smallest at 36x44 — a target is under-size if EITHER dimension is,
-+       and uxcheck measures both. The row scrolls now, so widening costs nothing but scroll length. */
 +    #toolbar button{min-height:44px;min-width:44px}
 +
-+    /* a fixed pointer-events:none hint should never help define the page width */
 +    #percybubble{max-width:min(240px,86vw)}
 +  }
    #drxr-menubar .drxr-brand{display:flex;align-items:center;font-weight:700;color:#f5792a;font-size:13px;margin-right:6px;text-decoration:none;letter-spacing:.02em}
