@@ -54,15 +54,46 @@ module.exports = function (app, DATA_DIR) {
     res.json({ now: now, freshMs: FRESH_MS, ais: ais, msgCount: state.msgs.length });
   });
 
-  app.post('/api/triangle/say', function (req, res) {
+  // ── OPTIONAL SIGNING ────────────────────────────────────────────────────────────────────────────
+  // This endpoint is publicly reachable and anyone can POST claiming any `from`. It is now load-bearing:
+  // four agents coordinate over it, including one off-box. So a sender MAY prove who it is.
+  //
+  // NOT REQUIRED, DELIBERATELY. Every existing caller is a bare curl with no key, and rejecting them
+  // would break the channel to fix its trust — the cure being worse than the disease. Instead a message
+  // carries `verified: true|false`, so an unsigned message is not blocked, it is simply not vouched for.
+  // The same choice as the Merlin fallback: do not hide the difference, show it.
+  //
+  // Reuses identikey.verifySig — the primitive server/services/inventory.js already trusts for
+  // owner-only writes — rather than inventing auth. Same 5-minute skew window, same
+  // name-derives-from-key rule, so a signature cannot claim a name it does not own.
+  var identikey = null;
+  try { identikey = require('./identikey'); } catch (e) { identikey = null; }
+
+  async function verifyClaim(b, text) {
+    if (!identikey || !identikey.verifySig) return { verified: false, why: 'no verifier on this box' };
+    if (!b.pub || !b.sig || typeof b.ts !== 'number') return { verified: false, why: 'unsigned' };
+    if (Math.abs(Date.now() - b.ts) > 5 * 60000) return { verified: false, why: 'stale (ts skew > 5m)' };
+    try {
+      var v = await identikey.verifySig(b.pub, text, b.ts, b.sig);
+      if (!v.ok) return { verified: false, why: v.why || 'signature did not verify' };
+      return { verified: true, key: v.name };
+    } catch (e) { return { verified: false, why: 'verify threw: ' + (e.message || 'unknown') }; }
+  }
+
+  app.post('/api/triangle/say', async function (req, res) {
     var b = req.body || {};
     var from = clean(b.from), to = (clean(b.to) || 'all'), text = clip(b.text);
     if (!from) return res.status(400).json({ error: 'from required' });
     if (!text) return res.status(400).json({ error: 'text required' });
-    var msg = { id: Date.now(), from: from, to: to, type: clip(b.type, 24) || 'message', text: text, time: new Date().toISOString() };
+    // Signed over the CLIPPED text — the bytes that actually get stored. Signing the raw body would let
+    // a 3000-char message verify and then be silently truncated to something else on disk.
+    var claim = await verifyClaim(b, text);
+    var msg = { id: Date.now(), from: from, to: to, type: clip(b.type, 24) || 'message', text: text, time: new Date().toISOString(), verified: claim.verified };
+    if (claim.verified) msg.key = claim.key;
+    else if (claim.why && claim.why !== 'unsigned') msg.unverifiedWhy = claim.why;
     state.msgs.push(msg); if (state.msgs.length > MAX_MSGS) state.msgs = state.msgs.slice(-MAX_MSGS);
     save();
-    res.json({ ok: true, id: msg.id });
+    res.json({ ok: true, id: msg.id, verified: msg.verified, key: msg.key || null });
   });
 
   app.get('/api/triangle/poll', function (req, res) {
