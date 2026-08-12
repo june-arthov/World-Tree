@@ -53,6 +53,48 @@ module.exports = function mount(app) {
   function j(p, fb) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } }
   function count(dir, ext) { try { return fs.readdirSync(dir).filter((f) => !ext || f.endsWith(ext)).length; } catch (e) { return 0; } }
 
+  // ── THE CREW LIMB: what the body is DOING, not just what it is ──────────────────────────────────
+  // The tree projected every entity and knew nothing about the people working on them. Meanwhile the
+  // triangle carries a `note` on every heartbeat — literally "what I am working on" — and it goes
+  // unread, so two agents wrote to the same collaborator on the same day without knowing.
+  //
+  // THE DISTINCTION THAT MAKES THIS HONEST: a *-host beat is a CRON PING saying a tmux process is up.
+  // It is not an agent claiming work. Today the hosts read 0m old and the agents read 68 HOURS old —
+  // so a naive "who is alive" would have reported a fully-staffed crew doing nothing. Hosts and agents
+  // are reported separately, and an agent's claim carries how stale it is, because "devterm said this
+  // three days ago" and "devterm said this a minute ago" are different facts.
+  function crew() {
+    const t = j(path.join(ROOT, 'data', 'triangle.json'), { beats: {} });
+    const beats = t.beats || {};
+    const now = Date.now();
+    const rows = Object.keys(beats).map((name) => {
+      const b = beats[name] || {};
+      const ms = now - ((b.epoch || 0) * 1000);
+      return {
+        name,
+        host: /-host$/.test(name),            // a process-up ping, not a claim of work
+        doing: String(b.note || '').slice(0, 120),
+        agoMin: Math.round(ms / 60000),
+        fresh: ms <= 90000                    // the same 90s the bus itself uses
+      };
+    }).sort((a, b) => a.agoMin - b.agoMin);
+    const agents = rows.filter((r) => !r.host);
+    return {
+      agents,
+      hosts: rows.filter((r) => r.host),
+      // NAMED CAREFULLY. My first version called this `workingNow`, and it listed seven — merlin-vps,
+      // percy, drxr, alethia and other services beating on timers — while all four dev agents were
+      // hours stale. A fresh beat means "beat recently", NOT "is doing useful work", and a field named
+      // workingNow asserts the second. Same container-vs-use error this project keeps catching, so the
+      // name now says exactly what is known and no more.
+      beatingRecently: agents.filter((r) => r.fresh).map((r) => r.name),
+      quiet: agents.filter((r) => !r.fresh).map((r) => ({ name: r.name, agoMin: r.agoMin, doing: r.doing })),
+      note: 'A fresh beat means the beat is fresh. Services beat on timers; a person or agent beats when '
+        + 'they start something. Read `doing` alongside `agoMin` — a claim from three days ago is not '
+        + 'news. *-host rows are cron process-liveness pings, never a claim of work.'
+    };
+  }
+
   function build() {
     const now = Date.now();
     const wishes = j(path.join(ROOT, 'data', 'wishlist.json'), []);
@@ -92,6 +134,7 @@ module.exports = function mount(app) {
         // Each limb now carries whether it actually answered. `alive: null` means not yet probed —
         // distinct from false, because "we have not looked" and "we looked and it is down" are
         // different claims and collapsing them would overstate what the tree knows.
+        crew: crew(),
         canopy: CANOPY.map(([slug, label]) => {
           const h = health[slug];
           return { id: 'scape-' + slug, label, route: '/' + slug + '/',

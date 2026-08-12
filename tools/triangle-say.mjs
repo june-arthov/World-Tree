@@ -61,6 +61,20 @@ async function loadKey() {
 const [, , arg1, ...rest] = process.argv;
 const key = await loadKey();
 
+// --beat: say what you are working on. The bus has always carried a `note` on every heartbeat, and it
+// went unused — the tree's crew limb now reads it, so beating is how the rest of the team learns what
+// you are on. One command, because a coordination step nobody can remember is a coordination step
+// nobody performs.
+if (arg1 === '--beat') {
+  const note = rest.join(' ') || 'working';
+  const r = await fetch(`${BASE}/api/triangle/beat`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ai: WHO, note })
+  });
+  console.log(`${r.ok ? '💓' : '✗'} ${WHO} → "${note}"`);
+  process.exit(r.ok ? 0 : 1);
+}
+
 if (arg1 === '--whoami') {
   console.log(`${WHO} signs as ${nameFromPub(key.pub)}`);
   console.log(`key file: ${KEYFILE}`);
@@ -70,7 +84,7 @@ if (arg1 === '--whoami') {
 const to = arg1;
 const text = rest.join(' ');
 if (!to || !text) {
-  console.error('usage: node tools/triangle-say.mjs <to> "<text>"   |   --whoami');
+  console.error('usage: node tools/triangle-say.mjs <to> "<text>"   |   --beat "<what you are on>"   |   --whoami');
   process.exit(2);
 }
 
