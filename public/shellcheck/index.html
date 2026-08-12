@@ -1,0 +1,254 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>shellcheck — can this be inhabited?</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  shellcheck — DRAW THE RIG ON THE SHIP.
+
+  /api/assets/shell derives where the pilot sits by reading the node names the author
+  wrote in Blender. It returns numbers. Numbers are how you discover, six months later
+  and with someone already inside, that a seat is six metres behind the hull.
+
+  So this draws them: seat, eye, facing, door, canopy, on the model itself. The point is
+  that an AUTHOR finds out their ship is unrigged — or wrongly rigged — before a pilot does.
+
+  ─── IT ALSO FIXES THE BUG THAT DEFEATED /loadercheck/ ────────────────────────────
+  loadercheck reported "rendered" while painting 0% of the canvas and I could not isolate
+  why. The rig work explained it: jelbean_ship's median mesh spans 0.0115 units and its
+  largest spans 13,298,315 — a starmap sphere at astronomical scale riding inside the ship.
+  Framing on the scene bounding box aims the camera at the centre of a SOLAR SYSTEM, so the
+  ship is a sub-pixel speck somewhere off frame.
+
+  Here, meshes whose extent is more than 12x the median are HIDDEN before framing, not
+  merely excluded from the maths. They are counted and reported rather than silently
+  dropped, because "I hid 3 objects from your model" is something the author must be told.
+-->
+<style>
+  :root{ --bg:#06070b; --ink:#e9edf6; --dim:#7c869b; --line:rgba(255,255,255,.11);
+         --seat:#ffcf7a; --eye:#8fd6ff; --fwd:#8fe3b0; --bad:#ff8f8f; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,sans-serif}
+  header{padding:15px 18px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 3px;font-size:1.05rem}
+  .sub{color:var(--dim);font-size:.8rem}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;padding:11px 18px;border-bottom:1px solid var(--line);align-items:center}
+  select,button{background:#11141c;color:var(--ink);border:1px solid var(--line);border-radius:9px;
+    padding:0 12px;min-height:44px;font:inherit;cursor:pointer;max-width:100%}
+  #stage{position:relative;height:60vh;min-height:340px}
+  #stage canvas{display:block;width:100%;height:100%}
+  #verdict{padding:13px 18px;font:600 .88rem ui-monospace,monospace;border-top:1px solid var(--line)}
+  #rig{padding:0 18px 16px;color:var(--dim);font:.76rem/1.7 ui-monospace,monospace;white-space:pre-wrap}
+  .key{position:absolute;right:10px;top:10px;background:rgba(6,7,11,.85);border:1px solid var(--line);
+    border-radius:9px;padding:8px 11px;font:.68rem/1.7 ui-monospace,monospace;z-index:2}
+  .sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+</style>
+
+<header>
+  <h1>shellcheck — can this be inhabited?</h1>
+  <div class="sub">The rig the author wrote in Blender, drawn on the model that carries it.</div>
+</header>
+
+<div class="bar">
+  <select id="pick"><option>loading…</option></select>
+  <button id="go">draw the rig</button>
+  <span class="sub" id="status"></span>
+</div>
+
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div class="key">
+    <span class="sw" style="background:var(--seat)"></span>seat<br>
+    <span class="sw" style="background:var(--eye)"></span>eye<br>
+    <span class="sw" style="background:var(--fwd)"></span>facing<br>
+    <span class="sw" style="background:#c9a0ff"></span>door / canopy
+  </div>
+</div>
+<div id="verdict"></div>
+<div id="rig"></div>
+
+<script type="importmap">
+{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $('status').textContent = t; };
+
+const cv = $('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x06070b);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x0d1018, 1.2));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 4); scene.add(key);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.001, 1e9);
+
+let model = null, gizmos = null, orbit = { r: 1, y: 0.4, c: new THREE.Vector3() };
+
+function fit() {
+  const w = cv.clientWidth || 800, h = cv.clientHeight || 420;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', fit);
+
+function marker(color, size) {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(size, 16, 12),
+    new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 }));
+  m.renderOrder = 999;
+  g.add(m);
+  // a cross so the marker reads as a POINT rather than a small ball of geometry
+  for (const ax of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const pts = [new THREE.Vector3(...ax).multiplyScalar(-size * 4), new THREE.Vector3(...ax).multiplyScalar(size * 4)];
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.5 }));
+    l.renderOrder = 999; g.add(l);
+  }
+  return g;
+}
+
+async function draw(pool, name) {
+  say('loading…');
+  const url = (pool === 'library' ? '/library-files/' : pool === 'uploads' ? '/uploads/' : '/assets/') + name;
+  const rig = await fetch('/api/assets/shell?pool=' + encodeURIComponent(pool) + '&name=' + encodeURIComponent(name))
+    .then((r) => r.json()).catch(() => ({ error: 'rig unavailable' }));
+
+  const gltf = await new GLTFLoader().loadAsync(url);
+  if (model) scene.remove(model);
+  if (gizmos) scene.remove(gizmos);
+  model = gltf.scene; gizmos = new THREE.Group();
+  scene.add(model); scene.add(gizmos);
+
+  /* HIDE STOWAWAYS BEFORE FRAMING. Not excluded from the maths — actually hidden, because a
+   * 13-million-unit starmap sphere around the subject also swallows the light and the depth
+   * range. Counted and reported: telling the author "3 objects hidden" is the point. */
+  const spans = [];
+  model.traverse((n) => {
+    if (!n.isMesh || !n.geometry) return;
+    if (!n.geometry.boundingBox) n.geometry.computeBoundingBox();
+    const s = n.geometry.boundingBox.getSize(new THREE.Vector3());
+    const w = n.getWorldScale(new THREE.Vector3());
+    spans.push({ n, e: Math.max(s.x * w.x, s.y * w.y, s.z * w.z) });
+  });
+  /* SCENERY IS NOT MERELY BIG — IT IS DISCONTINUOUSLY BIG, and that distinction is the
+   * whole rule. My first cut hid anything over 12x the median. On the jellybean that was
+   * perfect: 4 meshes hidden, named earth_sphre001, EARTH002, moon_1, Plane001. On xela_v3
+   * it hid 422 OF 1,356 MESHES and left 0.1% of the canvas covered — because that ship has
+   * a broad, continuous range of part sizes and a fixed multiple treats every large part as
+   * scenery. A threshold that works on one model and guts another is not a rule, it is a
+   * coincidence.
+   *
+   * So: find the largest RATIO GAP in the sorted top tail. A starmap sphere sits ~1e9 above
+   * the ship parts, an obvious cliff. A ship with many differently-sized parts has no cliff,
+   * so nothing is hidden and the model is shown whole — which is the correct answer for it. */
+  const sorted = spans.map((s) => s.e).sort((a, b) => a - b);
+  const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 1;
+  /* TAKE THE LOWEST CLIFF, NOT THE BIGGEST — scenery comes in TIERS. Using the largest gap
+   * hid the jellybean's Earth and Moon but kept Plane001 (its 8K starmap plane), which sits
+   * below the Earth/Moon jump but still above the ship, and framing collapsed again: 0.4%
+   * of the canvas. The biggest cliff finds the most dramatic stowaway; the LOWEST cliff
+   * finds where the ship ends, which is the question actually being asked. */
+  const CLIFF = 20;
+  let cut = Infinity, gapAt = 1;
+  const tail = Math.max(1, Math.floor(sorted.length * 0.5));
+  for (let i = sorted.length - tail + 1; i < sorted.length; i++) {
+    if (i < 1 || sorted[i - 1] <= 0) continue;
+    const ratio = sorted[i] / sorted[i - 1];
+    if (ratio >= CLIFF) { gapAt = ratio; cut = sorted[i]; break; }   // first = lowest
+  }
+  let hidden = 0;
+  const hiddenNames = [];
+  if (gapAt >= CLIFF && isFinite(cut)) {
+    for (const s of spans) {
+      if (s.e >= cut) { s.n.visible = false; hidden++; if (hiddenNames.length < 6) hiddenNames.push(s.n.name || '(unnamed)'); }
+    }
+  }
+
+  // frame on what is left visible
+  const box = new THREE.Box3();
+  model.traverse((n) => { if (n.isMesh && n.visible) box.expandByObject(n); });
+  if (box.isEmpty()) box.setFromObject(model);
+  const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const radius = Math.max(size.x, size.y, size.z, 1e-6) * 0.5;
+  orbit.c.copy(c); orbit.r = radius * 3.4;
+  camera.near = radius / 200; camera.far = radius * 400; camera.updateProjectionMatrix();
+
+  // ── the rig, drawn ──
+  const S = radius * 0.045;
+  const put = (p, color) => { const m = marker(color, S); m.position.set(p[0], p[1], p[2]); gizmos.add(m); return m; };
+  if (rig.seat) put(rig.seat, 0xffcf7a);
+  if (rig.eyes) put(rig.eyes, 0x8fd6ff);
+  if (rig.door) put(rig.door, 0xc9a0ff);
+  if (rig.canopy) put(rig.canopy, 0xc9a0ff);
+  if (rig.seat && rig.eyes) {
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(
+      [new THREE.Vector3(...rig.seat), new THREE.Vector3(...rig.eyes)]),
+    new THREE.LineBasicMaterial({ color: 0x8fd6ff, depthTest: false, transparent: true, opacity: 0.7 }));
+    l.renderOrder = 999; gizmos.add(l);
+  }
+  if (rig.facing && rig.seat) {
+    const from = new THREE.Vector3(...rig.seat);
+    const dir = new THREE.Vector3(...rig.facing).normalize();
+    const arrow = new THREE.ArrowHelper(dir, from, radius * 1.6, 0x8fe3b0, radius * 0.28, radius * 0.16);
+    arrow.line.material.depthTest = false; arrow.cone.material.depthTest = false;
+    arrow.renderOrder = 999; gizmos.add(arrow);
+  }
+
+  $('verdict').innerHTML = rig.rigged
+    ? '<span style="color:var(--fwd)">✔ INHABITABLE</span> — seat authored in the model. '
+      + (rig.facing ? 'Facing inferred from face-minus-thrust.' : 'Facing UNKNOWN — no thrust/face pair to infer from.')
+    : '<span style="color:var(--bad)">✘ NOT INHABITABLE</span> — no seat node. '
+      + 'This cannot be flown until one is authored; a guessed seat puts the pilot inside the hull.';
+
+  $('rig').textContent =
+    'roles found : ' + (rig.found && rig.found.length ? rig.found.join(', ') : 'none') + '\n'
+    + 'missing     : ' + (rig.missing || []).join(', ') + '\n'
+    + 'seat        : ' + JSON.stringify(rig.seat) + '\n'
+    + 'eyes        : ' + JSON.stringify(rig.eyes) + '   (eye above seat ' + rig.eyeAboveSeat + ')\n'
+    + 'facing      : ' + JSON.stringify(rig.facing) + '\n'
+    + 'scale hint  : x' + (rig.scale && rig.scale.impliedScaleToHuman) + ' to seat a human — A HINT, never applied\n'
+    + (hidden
+      ? '\nHIDDEN BEFORE FRAMING: ' + hidden + ' mesh(es) — ' + hiddenNames.join(', ')
+        + '\nFound by a ' + Math.round(gapAt) + 'x size CLIFF in the mesh distribution, not a fixed threshold.\n'
+        + 'These are scenery travelling inside the model. Framing on them aims the camera at\n'
+        + 'the centre of a solar system, which is exactly why /loadercheck/ rendered nothing.'
+      // gapAt stays at its default when no cliff is found, so reporting it as "the largest
+      // step" would be quoting a placeholder as a measurement. Say what was actually tested.
+      : '\nNo stowaway scenery — no size step in this model reaches the ' + CLIFF + 'x cliff, so its\n'
+        + 'meshes form a continuous range of part sizes. Nothing hidden; model shown whole.');
+
+  say('drawn');
+}
+
+(function loop() {
+  requestAnimationFrame(loop);
+  const t = performance.now() * 0.00022;
+  camera.position.set(orbit.c.x + Math.cos(t) * orbit.r, orbit.c.y + orbit.r * orbit.y, orbit.c.z + Math.sin(t) * orbit.r);
+  camera.lookAt(orbit.c);
+  renderer.render(scene, camera);
+})();
+fit();
+
+fetch('/api/assets/index?kind=model').then((r) => r.json()).then((j) => {
+  const items = (j.items || []).filter((i) => /\.glb$/i.test(i.name));
+  const sel = $('pick'); sel.innerHTML = '';
+  items.forEach((i) => {
+    const o = document.createElement('option');
+    o.value = i.pool + '|' + i.name;
+    o.textContent = i.name.replace(/^\d+-/, '').slice(0, 44) + ' (' + (i.size / 1048576).toFixed(1) + 'MB)';
+    sel.appendChild(o);
+  });
+  say(items.length + ' models');
+});
+$('go').onclick = () => {
+  const [pool, name] = $('pick').value.split('|');
+  draw(pool, name).catch((e) => say('failed: ' + e.message));
+};
+</script>
