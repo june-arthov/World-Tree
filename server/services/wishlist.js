@@ -19,6 +19,25 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
   const norm = s => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
 
   // Submit wish — SMART SAVE: dedup, auto-classify (realm + meeting), compute heat/lifecycle.
+  // PRIORITY WAS BEING EATEN. This was `Number(priority) || 3`, so a caller sending "P1" — which is how
+  // bd and every human writes it — got Number("P1") = NaN, fell through to 3, and was told success:true.
+  // 15 of my own 19 wishes are sitting at the default because of it.
+  //
+  // AND THE TWO SCALES RUN OPPOSITE WAYS. In bd, P1 is the MOST urgent. Here the board sorts descending
+  // (boop.js:119), so 5 is the most urgent. A caller who writes "P1" meaning "drop everything" would,
+  // under a naive parseInt, land at 1 — the LEAST urgent slot. So "P1" is mapped deliberately to the top
+  // of this scale, and the stored value is returned to the caller so the translation is visible rather
+  // than assumed.
+  function parsePriority(p) {
+    if (p == null || p === '') return 3;
+    if (typeof p === 'number' && isFinite(p)) return Math.max(1, Math.min(5, Math.round(p)));
+    var m = String(p).trim().match(/^[Pp]?([1-5])$/);
+    if (!m) return 3;                                  // unparseable stays at the default, as before
+    var n = Number(m[1]);
+    // "P1" (bd: most urgent) → 5 here (board: most urgent). P5 → 1. Inverted on purpose.
+    return /^[Pp]/.test(String(p).trim()) ? 6 - n : Math.max(1, Math.min(5, n));
+  }
+
   app.post("/api/wishlist", (req, res) => {
     const { agent, text, title, description, priority, source, tags, context } = req.body;
     const body = text || description || title;
@@ -36,7 +55,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
       dupe.votes = (Number(dupe.votes) || 0) + 1;
       Object.assign(dupe, classify.enrich(dupe, Date.now()));
       save();
-      return res.json({ success: true, wish: dupe, deduped: true });
+      return res.json({ success: true, storedPriority: dupe.priority, wish: dupe, deduped: true });
     }
     let wish = {
       id: "wish-" + Date.now(),
@@ -47,7 +66,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
       source: source || agent || "ui",
       context: ctx || { origin: source || agent || "ui" },
       tags: Array.isArray(tags) ? tags.slice(0, 12) : [],
-      priority: Number(priority) || 3,
+      priority: parsePriority(priority),
       votes: 0,
       status: "pending",
       time: new Date().toISOString(),
@@ -63,7 +82,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     save();
     // 🌳 tributary: a planted wish is a leaf on the trunk (fire-and-forget)
     try { require('./tree-trunk').record({ who: wish.agent || null, what: { kind: 'wish-planted', ref: wish.id, note: (wish.title || wish.text || '').slice(0, 120) } }, 'wishlist'); } catch (e) {}
-    res.json({ success: true, wish });
+    res.json({ success: true, storedPriority: wish.priority, wish });
   });
 
   // List wishlist — CATEGORIZED + PRIORITIZED. ?group=realm for realm buckets; sorted by heat.
