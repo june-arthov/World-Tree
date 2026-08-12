@@ -302,7 +302,23 @@
       var spoken = (L && km > 0) ? L.speak(km) : null;
       var shell = (C.shell && C.shell()) || null;
 
-      var addr = '<div class="kv"><b>rung</b><span>' + (spoken ? esc(spoken.rung) : '—') + '</span></div>'
+      // WHAT ARE YOU FLYING WITH? On a Quest this is the difference between offering a thumbstick and
+      // offering a mouse cursor. InputCheck reads XR input sources for hands/controllers — they do NOT
+      // appear in getGamepads() inside a session — and says WHY it chose, so a wrong guess is arguable
+      // rather than mysterious.
+      var IC = root.InputCheck;
+      var sn = IC ? IC.snapshot() : null;
+      var sch = (IC && sn) ? IC.scheme(sn) : null;
+      var inputLine = sch
+        ? '<div class="kv"><b>flying with</b><span>' + esc(sch.label) + '</span></div>'
+          + '<div class="kv"><b>move</b><span>' + esc(sch.move) + '</span></div>'
+          + (sn.gamepads && !sn.gamepads.trustworthy && sn.gamepads.count === 0 && !(sn.xr && sn.xr.active)
+              ? '<div class="note">no controller seen yet — browsers hide gamepads until a button is '
+                + 'pressed, so press one and this will change</div>' : '')
+        : '';
+
+      var addr = inputLine
+        + '<div class="kv"><b>rung</b><span>' + (spoken ? esc(spoken.rung) : '—') + '</span></div>'
         + '<div class="kv"><b>range</b><span>' + (spoken && spoken.registers[0]
             ? esc(spoken.registers[0].text) : Math.round(dist) + ' units') + '</span></div>'
         + '<div class="kv"><b>inside</b><span>' + (shell ? esc(shell.name) : 'open space') + '</span></div>'
