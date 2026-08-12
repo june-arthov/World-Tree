@@ -14,7 +14,7 @@
   header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
   header .g{font-size:26px;filter:drop-shadow(0 0 14px rgba(159,224,122,.5));} header h1{font-size:1rem;letter-spacing:3px;font-weight:800;color:#dff2ff;}
   header .sp{flex:1;min-width:8px;}
-  .who{font-size:.66rem;color:#8fb0cc;} .who select{background:#0e1a2a;color:#dff2ff;border:1px solid rgba(111,216,255,.3);border-radius:7px;padding:5px 8px;font:inherit;font-size:.72rem;}
+  .who{font-size:.66rem;color:#8fb0cc;} .who select,.who input{background:#0e1a2a;color:#dff2ff;border:1px solid rgba(111,216,255,.3);border-radius:7px;padding:5px 8px;font:inherit;font-size:.72rem;}
   /* trophy shelf */
   #shelf{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px;padding:10px 12px;background:rgba(8,14,24,.6);border:1px solid rgba(111,216,255,.14);border-radius:12px;}
   #shelf .tp{font-size:1.4rem;filter:grayscale(1) opacity(.28);transition:filter .5s,transform .3s;cursor:default;}
@@ -61,7 +61,10 @@
   <header>
     <span class="g">🌳</span><h1>QUEST BOARD</h1>
     <span class="sp"></span>
-    <span class="who">you are <select id="me"><option>mark</option><option>june</option><option>fred</option><option>guest</option></select></span>
+    <span class="who">you are <input id="me" list="me-opts" size="14" value="guest"><datalist id="me-opts"><option>mark</option><option>june</option><option>fred</option><option>guest</option></datalist></span>
+    <!-- Alliance→quests: free text (not a fixed 4-name select) so a real player can type their
+         wt1 IdentiKey name here and get "do it together, credit split" with their allies —
+         see server/services/quests.js activeAlliesOf(). The 4 testers stay as datalist suggestions. -->
   </header>
   <div id="shelf"><span class="lbl">🏆 your trophy shelf</span></div>
   <div id="vine"><div id="fill"></div></div>
@@ -77,6 +80,7 @@
 <div id="cheer"></div>
 <script src="/farmforge/lib/treebells.js?v=1"></script>
 <script src="/farmforge/lib/ranks.js?v=1"></script>
+<script src="/farmforge/lib/identikey.js?v=3"></script>
 <script>
 (function(){
   'use strict';
@@ -90,12 +94,29 @@
   function tsOf(v){return (v&&typeof v==='object'&&v.ts)||null;}
   function ago(ts){if(!ts)return '';var m=Math.round((Date.now()-new Date(ts).getTime())/60000);
     return m<1?'just now':m<60?m+'m ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+'d ago';}
-  function esc(s){return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});}
+  function esc(s){return String(s==null?'':s).replace(/[<>&"']/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];});}
   function cheer(m){var e=$('cheer');e.textContent=m;e.classList.add('show');clearTimeout(e._x);e._x=setTimeout(function(){e.classList.remove('show');},2600);}
   function load(){fetch('/api/quests',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){DATA=d;render();}).catch(function(){$('prog').textContent='board unreachable';});}
+  // A typed name shaped like a real wt1 IdentiKey is a claim to a cryptographic identity whose
+  // alliance membership/rank ARE otherwise signature-backed — so pressing AS one now requires
+  // proving you hold that key, same bar as /api/alliance and /api/passport. A plain tester
+  // nickname (mark/june/fred/guest/anything else) needs no key and is unaffected.
+  function isWt1(s){return /^wt1[a-z2-7]+$/.test(String(s||''));}
+  function signedPress(u){
+    if(!isWt1(u)||!window.Identikey||!window.Identikey.sign)return Promise.resolve(null);
+    return window.Identikey.sign('quest-press').then(function(signed){
+      return (signed&&signed.name===u)?signed:null;
+    }).catch(function(){return null;});
+  }
   function setState(id,state){var u=me.value,cur=stOf((DATA.statuses[id]||{})[u]);
-    fetch('/api/quests/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,state:(cur===state?'clear':state)})})
-      .then(function(r){return r.json();}).then(function(j){if(j&&j.ok){DATA.statuses[id]=j.statuses;render();}});}
+    signedPress(u).then(function(identity){
+      if(isWt1(u)&&!identity){cheer('🔑 that name needs your matching IdentiKey to press as it');return;}
+      fetch('/api/quests/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,state:(cur===state?'clear':state),identity:identity})})
+        .then(function(r){return r.json();}).then(function(j){if(j&&j.ok){DATA.statuses[id]=j.statuses;render();
+          if(j.sharedWithAllies&&j.sharedWithAllies.length)cheer('🤝 shared with ally '+j.sharedWithAllies.join(', '));}
+          else if(j&&j.error)cheer('⚠ '+j.error);});
+    });
+  }
   function myState(id){return stOf((DATA.statuses[id]||{})[me.value]);}
   function noteIssue(q){
     var t=prompt('⚠ Issue with «'+q.title+'» — what went wrong?\n(goes to the wishing tree for the dev team)');
@@ -106,7 +127,9 @@
   function questCard(q){
     var st=DATA.statuses[q.id]||{},ms=stOf(st[me.value]),myTs=tsOf(st[me.value]);
     var peers=Object.keys(st).filter(function(p){return p!==me.value;}).map(function(p){var v=st[p],ps=stOf(v),pt=tsOf(v);
-      return '<span title="'+esc(p)+' pressed '+ps+(pt?' · '+esc(ago(pt)):'')+'"><b>'+esc(p)+'</b> '+(ps==='done'?'✓':(ps==='doing'?'…':'👀'))+(pt?' <i style="font-style:normal;color:#5f7f9a;font-size:.58rem">'+esc(ago(pt))+'</i>':'')+'</span>';}).join('');
+      var shared=(v&&typeof v==='object'&&v.via==='alliance');
+      var titleTxt=esc(p)+' pressed '+ps+(shared?' (shared by ally '+esc(v.with||'?')+')':'')+(pt?' · '+esc(ago(pt)):'');
+      return '<span title="'+titleTxt+'"><b>'+esc(p)+'</b> '+(ps==='done'?(shared?'🤝':'✓'):(ps==='doing'?'…':'👀'))+(pt?' <i style="font-style:normal;color:#5f7f9a;font-size:.58rem">'+esc(ago(pt))+'</i>':'')+'</span>';}).join('');
     var el=document.createElement('div'); el.className='q'+(ms==='done'?' done':'')+((q.target||q.minRank)?' summons':'');
     var ribbon='';
     if(q.target||q.minRank){ ribbon='<div class="summons-ribbon">'+(q.minRank?('🎖 '+esc(q.minRank)+"'s Quest"):'🎖 Summons')+(q.target?(' — the tree calls <b>'+esc(q.target)+'</b>'):'')+'</div>'; }
