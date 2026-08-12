@@ -67,11 +67,38 @@ Merge into the Helm's face model — the Cockpit becomes faces, not a second pan
 stands panels down and restores them, so the mechanism exists.
 *Verify:* panel count drops by one, every Cockpit readout still reachable, 0 page errors.
 
-### X2 · SCENE → DREAMBALL *(needs the save contract read, not guessed)*
-`POST /api/forge/dreamball` exists and there is a `/verify` beside it. **Before writing anything, read
-what the endpoint actually accepts** — whether a scene id is enough, or it wants a composition. I have
-been caught four times this week calling something without reading it first.
-*Verify:* `e806cf45` round-trips — save, then `/verify` passes, then `/composition` returns it.
+### X2 · SCENE → DREAMBALL ✅ **DONE — round-tripped 2026-08-12**
+
+The contract, **read from `forge-dreamball.js` and then exercised**, not guessed:
+
+```
+POST /api/forge/dreamball
+  { composition: { format:'dreamball/v1', name, by,
+                   layers: { scene: { objects:[…] }, world: {…} } },
+    scene_id: 'e806cf45',                       ← BODY level, not inside the composition
+    maker: { pub, ts, sig } }                   ← optional; signs 'forge-mint'|ts
+→ { success, fingerprint, type, name, objects, scene_id, maker }
+GET /api/forge/dreamball/:fp/verify        → { ok, hadEd25519 }
+GET /api/forge/dreamball/:fp/composition   → the composition back
+```
+
+Compositions are **metadata only** — transforms, materials, world — capped at 512KB, because *"meshes
+belong in the look GLB"*. And the maker binding signs **`'forge-mint'|ts`**: the *identical* contract
+`inventory.js` uses for Save Ball and that the message bus now uses for signed `say`. One signing
+primitive, three surfaces.
+
+**Result:** `DrvQHTerhBuk5jc1K23TououFuzgkiPSvewJPguQtPXY` — `objects:1`, `scene_id:e806cf45`, maker
+verified, `verify → {ok:true, hadEd25519:true}`.
+
+> **THE LESSON, AND IT IS THE SESSION'S RECURRING ONE.** My first mint returned **HTTP 200 with a
+> fingerprint and a passing `/verify`** — and `objects: 0`, `scene_id: null`. A 200 had cheerfully
+> accepted a structurally wrong composition, because I had put objects at `composition.objects`
+> instead of `composition.layers.scene.objects`, and `scene_id` inside the composition instead of on
+> the body. **Verify checked the signature, not the shape.** Reading the response *fields* rather than
+> the status code is what caught it.
+
+The ball also records what is **not** known: `rig: { rigged:false, seat:null }`, carried from Kimi's
+shell reader, so the ball states the ship has no authored seat rather than shipping a guessed one.
 
 ### X3 · DREAMBALL → DREAMFIELD1 *(needs X2)*
 V01 currently builds the ship from geometry in `index.html`. Replace with: load the dreamball, place it
