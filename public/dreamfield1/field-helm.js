@@ -166,6 +166,13 @@
       '#df1-helm .kv span{color:#c9f5ea;font-variant-numeric:tabular-nums}',
       '#df1-helm .big{font-size:19px;color:#ffd970;letter-spacing:.1em;margin:2px 0 5px}',
       '#df1-helm .note{color:#5e6b8a;font-size:9.5px;line-height:1.65;margin-top:6px}',
+      // Travel controls. 44px from WCAG 2.5.5 / Apple HIG — the rung ladder is the primary way to move
+      // through the field now, so it cannot be the smallest thing on the panel.
+      '#df1-helm .df1-goes{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}',
+      '#df1-helm .df1-go{min-height:44px;padding:0 9px;border:1px solid #24405c;border-radius:8px;'
+        + 'background:#0d1626;color:#7fa8c8;font:600 10px ui-monospace,monospace;cursor:pointer;'
+        + 'letter-spacing:.06em}',
+      '#df1-helm .df1-go.on{background:#123048;border-color:#58e6ff;color:#58e6ff}',
       '#df1-helm .rr2{font-size:8.5px;color:#3b465e;margin:-2px 0 4px;text-align:right}',
       '#df1-helm canvas{display:block;margin:2px auto 4px;border-radius:8px}',
       '#df1-helm .warn{color:#ffb37a}',
@@ -183,7 +190,7 @@
     panel.className = 'scape-ui';          // the repo's room-UI class, so the gate hides it outside a room
     panel.innerHTML = '<div class="hd">'
       + '<button id="df1-helm-toggle" title="open / close the Helm (H)">⎈</button>'
-      + ['helm', 'radar', 'shells', 'scale', 'voyage', 'mark'].map(function (f) {
+      + ['helm', 'travel', 'radar', 'shells', 'scale', 'voyage', 'mark'].map(function (f) {
         return '<button data-face="' + f + '"' + (f === face ? ' class="on"' : '') + '>'
           + f.toUpperCase() + '</button>';
       }).join('') + '</div><div class="bd" id="df1-helm-bd"></div>';
@@ -275,7 +282,75 @@
           : '<div class="kv"><b>here now</b><span style="color:#4a6a8a">only you</span></div>';
       }
       bd.innerHTML = whoLine + bd.innerHTML;
-    } else if (face === 'radar') {
+        } else if (face === 'travel') {
+      // ── WHERE AM I, AND HOW DO I LEAVE ────────────────────────────────────────────────────────
+      // This face absorbs field-cockpit.js. That panel was never a readout — it was the TRAVEL console
+      // (NIGHT frames the night side, CLOSE/WIDE set camera distance, SPIN toggles the drift), sitting
+      // as a 2nd panel on a page already carrying 31. Master's framing is the right one: translation of
+      // space, positioning, direction, and modes of travelling belong together with the address you are
+      // travelling FROM.
+      //
+      // The rung buttons are the part that only exists because field-lexicon does: the ladder is
+      // derived, so "go to the body rung" is a real destination rather than a magic number. Travelling
+      // BY SCALE is the move this project has been describing for months and never offered as a control.
+      var C = root.__fieldCam;
+      if (!C) { bd.innerHTML = '<div class="note">the camera has not mounted yet</div>'; return; }
+      var st = C.state ? C.state() : null;
+      var L = root.FieldLexicon;
+      var dist = st && st.dist ? st.dist : 0;
+      var km = L ? dist * L.kmPerUnit('observer') : 0;
+      var spoken = (L && km > 0) ? L.speak(km) : null;
+      var shell = (C.shell && C.shell()) || null;
+
+      var addr = '<div class="kv"><b>rung</b><span>' + (spoken ? esc(spoken.rung) : '—') + '</span></div>'
+        + '<div class="kv"><b>range</b><span>' + (spoken && spoken.registers[0]
+            ? esc(spoken.registers[0].text) : Math.round(dist) + ' units') + '</span></div>'
+        + '<div class="kv"><b>inside</b><span>' + (shell ? esc(shell.name) : 'open space') + '</span></div>'
+        + (spoken && spoken.light ? '<div class="kv"><b>light</b><span>' + esc(spoken.light.text)
+            + '</span></div>' : '');
+
+      // travel by rung — each button goes to a distance that actually lands on that rung
+      var rungs = L ? L.RUNGS : [];
+      var ladder = rungs.map(function (r) {
+        var on = spoken && spoken.rung === r;
+        return '<button class="df1-go' + (on ? ' on' : '') + '" data-rung="' + esc(r) + '">'
+          + esc(r) + '</button>';
+      }).join('');
+
+      bd.innerHTML = addr
+        + '<div class="note" style="margin-top:6px">travel by scale — each rung is a real place on the '
+        + 'ladder, not a zoom preset</div>'
+        + '<div class="df1-goes">' + ladder + '</div>'
+        + '<div class="df1-goes" style="margin-top:6px">'
+        + '<button class="df1-go" data-cam="close">close</button>'
+        + '<button class="df1-go" data-cam="wide">wide</button>'
+        + '<button class="df1-go" data-cam="night">night side</button>'
+        + '<button class="df1-go' + (st && st.autoSpin ? ' on' : '') + '" data-cam="spin">drift</button>'
+        + '</div>';
+
+      Array.prototype.forEach.call(bd.querySelectorAll('[data-rung]'), function (b) {
+        b.onclick = function () {
+          var r = b.getAttribute('data-rung');
+          if (!L || !C.look) return;
+          // Land in the MIDDLE of the rung rather than at its edge, so arriving does not immediately
+          // read as the next rung along.
+          var kmTarget = L.kmPerUnit(r) * 300;
+          C.look(null, null, kmTarget / L.kmPerUnit('observer'));
+          setTimeout(function () { API.face('travel'); }, 700);
+        };
+      });
+      Array.prototype.forEach.call(bd.querySelectorAll('[data-cam]'), function (b) {
+        b.onclick = function () {
+          var k = b.getAttribute('data-cam');
+          if (k === 'close' && C.look) C.look(null, null, 130);
+          if (k === 'wide' && C.look) C.look(null, null, 520);
+          if (k === 'night') { var sun = root.__fieldSuntrack; if (sun && sun.frameNightSide) sun.frameNightSide(); }
+          if (k === 'spin' && C.setAutoSpin) C.setAutoSpin(!(C.state() || {}).autoSpin);
+          setTimeout(function () { API.face('travel'); }, 400);
+        };
+      });
+      return;
+} else if (face === 'radar') {
       if (!bd.querySelector('canvas')) {
         bd.innerHTML = '<canvas id="df1-helm-radar" width="150" height="150"></canvas>'
           + '<div class="kv"><b>shell</b><span id="df1-helm-rs">—</span></div>'
@@ -472,7 +547,10 @@
   }
 
   var CONSOLIDATES = ['df-onion-shell', 'df-onion-radar', 'df-onion-tele', 'df-onion-radio',
-    'df-onion-layers', 'df-onion-cam'];
+    'df-onion-layers', 'df-onion-cam',
+    // field-cockpit.js's panel. Its travel controls (night/close/wide/spin) are the TRAVEL face now,
+    // so standing it down removes a panel without removing a capability — the rule this list follows.
+    'cockpit'];
   var stood = [];
 
   function standDown() {
