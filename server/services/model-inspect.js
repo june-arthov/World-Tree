@@ -182,5 +182,20 @@ module.exports = function (app, WORKSPACE_DIR) {
   });
 };
 
+/* Exposed so shell-rig can read node transforms without a SECOND GLB parser. Two readers
+ * of the same container is how they drift apart — the asset-hash/gallery pair computed the
+ * same sha256 in two encodings for a month without recognising each other. */
+function readJSON(abs) {
+  const fd = fs.openSync(abs, 'r');
+  try {
+    if (readChunk(fd, 0, HEAD).toString('ascii', 0, 4) !== 'glTF') return null;
+    const c0 = readChunk(fd, HEAD, 8);
+    const jsonLen = c0.readUInt32LE(0);
+    if (c0.readUInt32LE(4) !== JSON_CHUNK || jsonLen > MAX_JSON) return null;
+    return JSON.parse(readChunk(fd, HEAD + 8, jsonLen).toString('utf8'));
+  } finally { fs.closeSync(fd); }
+}
+
+module.exports.readJSON = readJSON;
 module.exports.inspectGLB = inspectGLB;
 module.exports.LOADERS = LOADERS;

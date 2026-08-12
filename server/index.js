@@ -323,6 +323,7 @@ require('./services/asset-hash')(app, WORKSPACE_DIR);  // 🔑 content fingerpri
 require('./services/asset-shelf')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 🗂 folders + instances keyed by hash (gallery's model, merged)
 require('./services/asset-compare')(app, WORKSPACE_DIR);  // 🔍 COMPARE — the missing verb; duplicates by content hash
 require('./services/model-inspect')(app, WORKSPACE_DIR);  // 🔬 look INSIDE a model, not just at its size
+require('./services/shell-rig')(app, WORKSPACE_DIR);      // 🪑 where does the pilot go?
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
