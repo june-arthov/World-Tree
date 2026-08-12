@@ -44,7 +44,39 @@
 (function (root) {
   'use strict';
 
-  var GLB = '/scenes/02a467c3/scene.glb';
+  // The BLEEVR-sealed ship stays the default. X2 minted a dreamball for the newer forge scene
+  // e806cf45 ("XELA SMOOTH ✓ (float normals)"), and master called that the latest hull — but which ship
+  // the field shows is a content decision, not a refactor, so nothing changes unless somebody asks.
+  //
+  // THE BRIDGE, made real without moving anybody's ship: ?ball=<fingerprint> reads the composition and
+  // takes its `look`, so ANY minted dreamball can drive this loader. ?scene=<id> is the blunt version.
+  // A look id is validated before it reaches a URL — it is interpolated into a path, and an unchecked
+  // one would be a traversal.
+  var DEFAULT_SCENE = '02a467c3';
+  var GLB = '/scenes/' + DEFAULT_SCENE + '/scene.glb';
+  function cleanId(x) { return (typeof x === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(x)) ? x : null; }
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var sc = cleanId(q.get('scene'));
+      if (sc) { GLB = '/scenes/' + sc + '/scene.glb'; return; }
+      var ball = cleanId(q.get('ball'));
+      if (!ball) return;
+      // Async: the loader below starts on the sealed default, and a ball simply repoints it before the
+      // fetch resolves. If the ball is unreachable the default still loads — no empty sky.
+      fetch('/api/forge/dreamball/' + ball + '/composition')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var objs = j && j.composition && j.composition.layers && j.composition.layers.scene
+            && j.composition.layers.scene.objects;
+          var look = null;
+          for (var i = 0; objs && i < objs.length; i++) if (objs[i] && objs[i].look) { look = cleanId(objs[i].look); break; }
+          if (look) { GLB = '/scenes/' + look + '/scene.glb';
+            if (root.HUDL && root.HUDL.toast) root.HUDL.toast('🛳 hull from dreamball ' + ball.slice(0, 8) + '… → ' + look, 0x7fffd4); }
+        })
+        .catch(function () { /* the sealed default is already loading */ });
+    } catch (e) { /* no URLSearchParams on an exotic browser — keep the default */ }
+  })();
   var MIN_APPARENT_U = 0.4;               // field-dreams.js:25 — the view clamp every dreamball obeys
   var SEALED = 'FjuB4N…';                 // the sealed DreamBall address (DRYDOCK-CONCEPT.md)
 
