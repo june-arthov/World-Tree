@@ -415,7 +415,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/dreamfield1/field-voyage.js?v=4"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 <!-- HUDL dev-layer — portable HUD toolkit (skill: council/skills/SKILL-hudl.md) -->
-<script src="/dreamfield1/hudl-kit.js?v=2"></script>
+<script src="/dreamfield1/hudl-kit.js?v=5"></script>
 <script src="/dreamfield1/field-realism.js?v=4"></script>  <!-- photographic-by-default: black space, no cage. window.__realism.set(false) restores the instrument view -->
 <script>
 window.addEventListener("load",function(){
@@ -438,6 +438,46 @@ window.addEventListener("load",function(){
           return play.indexOf(el.id) >= 0 ? 'play' : 'build';
         }
       });
+      // U2: three named places, not a slider. Built here rather than in a new module because a fifth
+      // panel framework is the disease this plan exists to avoid.
+      (function(){
+        // Stamp the PLAY set DIRECTLY rather than through a callback. tierOf only reached
+        // .hudl-panel elements at mount, so #df1-helm, #__cardBtn and #df1-badge — which are not
+        // hudl panels — were swept as 'build' and the "only set if unset" guard made that stick. PLAY
+        // then hid the Helm, the profile and the way out: the exact things it exists to keep. An
+        // explicit stamp has no timing to get wrong.
+        ['df1-helm','hud','field-roster','__cardBtn','df1-badge'].forEach(function(id){
+          var el = document.getElementById(id); if (el) el.dataset.tier = 'play';
+        });
+        var bar = document.createElement('div'); bar.id = 'df1-tierbar';
+        bar.setAttribute('data-tier-keep', '1');
+        var TIERS = [['cinema','🎬 CINEMA'], ['play','🎮 PLAY'], ['build','🔧 BUILD']];
+        TIERS.forEach(function(t){
+          var b = document.createElement('button');
+          b.textContent = t[1]; b.dataset.t = t[0];
+          b.onclick = function(){
+            // Panels mount late (the Helm builds after boot), so re-stamp before each switch rather
+            // than assume the set was complete at startup.
+            ['df1-helm','hud','field-roster','__cardBtn','df1-badge'].forEach(function(id){
+              var el = document.getElementById(id); if (el) el.dataset.tier = 'play';
+            });
+            var r = HUDL.tier(t[0]);
+            Array.prototype.forEach.call(bar.children, function(c){ c.classList.toggle('on', c.dataset.t === t[0]); });
+            try { localStorage.setItem('df1_tier', t[0]); } catch(e){}
+            if (window.HUDL && HUDL.toast) HUDL.toast(t[1] + ' — ' + r.shown + ' on, ' + r.hidden + ' quiet');
+          };
+          bar.appendChild(b);
+        });
+        document.body.appendChild(bar);
+        // Start where they left off; BUILD if they have never chosen, because taking tools away from
+        // someone who never asked is worse than showing too much.
+        var start = 'build';
+        try { start = localStorage.getItem('df1_tier') || 'build'; } catch(e){}
+        setTimeout(function(){
+          HUDL.tier(start);
+          Array.prototype.forEach.call(bar.children, function(c){ c.classList.toggle('on', c.dataset.t === start); });
+        }, 2500);
+      })();
     }
     catch(e){ console.warn("HUDL mount skipped:", e); }
     try{
@@ -732,6 +772,26 @@ body.df-phone #df1-badge{display:flex!important}
   #__cardBtn{position:fixed!important;left:6px!important;right:auto!important;
     top:104px!important;bottom:auto!important;z-index:46!important;min-height:44px}
   body.df-phone #__cardBtn{display:block!important}
+  /* The tier bar hits the same archived whitelist as the card and the badge: field-mobile.js stands
+     down every panel outside its thumb-set with an inline display:none, and the bar is not in that
+     list — it measured 0x0 on a phone. Stylesheet !important beats an inline declaration without one.
+     This one matters most of the three: it is the only way back from CINEMA. */
+  body.df-phone #df1-tierbar{display:flex!important}
+  body.df-phone #df1-tierbar button{display:block!important}
+  /* U1/U2 — a tier hides by ATTRIBUTE, so nothing is destroyed and returning restores exactly. */
+  [data-tier-hidden]{display:none!important}
+  /* U2 — the three-way tier control. It replaces the Dream↔Dev slider, which measured 150x16px and was
+     flagged under-44 by uxcheck. A slider asks "how much dev?"; a child cannot answer that. Three named
+     places they can point at, 44px each, and the bar itself is exempt from tiering so you can always
+     get back. */
+  #df1-tierbar{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:47;display:flex;
+    gap:6px;background:rgba(6,12,22,.82);border:1px solid #1f3350;border-radius:12px;padding:5px;
+    backdrop-filter:blur(8px)}
+  #df1-tierbar button{min-width:44px;min-height:44px;padding:0 12px;border:1px solid #24405c;
+    border-radius:9px;background:#0d1626;color:#7fa8c8;font:600 11px ui-monospace,monospace;
+    cursor:pointer;letter-spacing:.06em}
+  #df1-tierbar button.on{background:#123048;border-color:#58e6ff;color:#58e6ff}
+  @media (max-width:420px){#df1-tierbar{bottom:6px;padding:4px} #df1-tierbar button{padding:0 9px}}
 @media (max-width:600px){#df1-badge{font-size:10px;padding:5px 8px;gap:6px}}
 @media (max-height:500px){#df1-badge{top:calc(50% - 20px);font-size:10px;padding:5px 8px;gap:6px}}
 </style>

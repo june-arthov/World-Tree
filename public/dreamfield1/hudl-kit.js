@@ -128,20 +128,81 @@
   function updBadge(id){ var b = document.querySelector('.hudl-wishbtn[data-for="' + id + '"]'); if(b){ var n = lsGet(_prefix + 'wish_' + id, []).length; b.textContent = n ? ('✦' + n) : '✦'; b.style.borderColor = n ? 'rgba(57,255,20,.85)' : 'rgba(57,255,20,.5)'; } }
   // Tier order, calmest first. A panel shows when its tier is at or below the active one, so BUILD
   // shows everything and CINEMA shows only what asked to be there.
+  var _opts = {};                       // mount options, kept so applyTier can reach tierOf
   var TIERS = ['cinema', 'play', 'build'];
   function tierRank(t){ var i = TIERS.indexOf(String(t || 'build')); return i < 0 ? 2 : i; }
 
+  // Everything floating that a tier must be able to quiet — NOT just .hudl-panel. U1 governed only
+  // HUDL-mounted panels, so at CINEMA it hid all 26 and one panel was still on screen: field-mobile,
+  // plain display:none and non-hudl elements live outside its reach. A budget that silently excludes
+  // part of the screen is a mood again, so the sweep is widened here.
+  //
+  // EXEMPT, and each for a reason rather than by taste: the canvas is the world itself; the tier
+  // control must survive every tier or you cannot get back; and anything explicitly marked
+  // data-tier-keep is somebody's deliberate claim that it belongs at every tier.
+  function floatingUI(){
+    var out = [];
+    try {
+      var all = document.querySelectorAll('body *');
+      for (var i = 0; i < all.length; i++) {
+        var el = all[i];
+        if (el.id === 'df1-tierbar' || el.hasAttribute('data-tier-keep')) continue;
+        if (/^(CANVAS|SCRIPT|STYLE|LINK)$/.test(el.tagName)) continue;
+        if (el.closest && el.closest('#df1-tierbar')) continue;
+        var c = getComputedStyle(el);
+        if (c.position !== 'fixed' && c.position !== 'absolute') continue;
+        if (el.parentElement && el.parentElement !== document.body
+            && getComputedStyle(el.parentElement).position !== 'static') continue;  // children ride their parent
+        // A HIDDEN ELEMENT IS ZERO-SIZE. Skipping zero-size here is what made restore lossy: once a
+        // tier hid something it vanished from the next sweep and could never come back — governed
+        // dropped 40 → 35 and BUILD did not restore. So anything WE hid is always re-included, and
+        // only genuinely empty elements are skipped.
+        var wasOurs = el.hasAttribute('data-tier-hidden');
+        var b = el.getBoundingClientRect();
+        if (!wasOurs && (b.width <= 0 || b.height <= 0)) continue;
+        if (!wasOurs && b.width >= innerWidth * 0.98 && b.height >= innerHeight * 0.98) continue;
+        out.push(el);
+      }
+    } catch(e){}
+    return out;
+  }
+
   function applyTier(name){
     var want = tierRank(name), shown = 0, hidden = 0;
-    _mounted.forEach(function(el){
+    var seen = [];
+    function govern(el){
+      if (seen.indexOf(el) >= 0) return;
+      seen.push(el);
+      // tierOf must run over the WHOLE sweep, not just HUDL-mounted panels. It only ran at mount, so
+      // #__cardBtn and #df1-badge — which are not .hudl-panel — defaulted to 'build' and PLAY hid the
+      // very things it exists to keep: the way back to your profile and the way out of the page.
+      if (!el.dataset.tier) el.dataset.tier = (_opts.tierOf && _opts.tierOf(el)) || 'build';
       var vis = tierRank(el.dataset.tier) <= want;
-      // Marked, never destroyed — the Helm's consolidation rule: a thing may only be stood down if it
-      // can come back. data-tier-hidden lets a later tier restore it exactly as it was.
-      if(vis){ el.removeAttribute('data-tier-hidden'); shown++; }
-      else { el.setAttribute('data-tier-hidden', '1'); hidden++; }
-    });
+      // HIDE INLINE, NOT BY STYLESHEET RULE. The attribute alone lost a specificity war — and to rules
+      // written for good reasons: `body.df-phone #df1-badge{display:flex!important}` re-admits panels
+      // that an archived mobile module stands down, and an ID selector beats `[data-tier-hidden]` even
+      // when both are !important. All 14 survivors of CINEMA were correctly MARKED and still on screen.
+      // Escalating specificity would start the war CLAUDE.md already records losing once, so the tier
+      // sets display inline with priority and stashes whatever was there to restore it exactly.
+      if(vis){
+        el.removeAttribute('data-tier-hidden');
+        if(el.__tierPrev !== undefined){
+          if(el.__tierPrev) el.style.setProperty('display', el.__tierPrev);
+          else el.style.removeProperty('display');
+          delete el.__tierPrev;
+        }
+        shown++;
+      } else {
+        if(el.__tierPrev === undefined) el.__tierPrev = el.style.getPropertyValue('display') || '';
+        el.setAttribute('data-tier-hidden', '1');
+        el.style.setProperty('display', 'none', 'important');
+        hidden++;
+      }
+    }
+    _mounted.forEach(govern);
+    floatingUI().forEach(govern);      // the rest of the screen, not just what HUDL mounted
     try { document.body.dataset.uiTier = String(name || 'build'); } catch(e){}
-    return { tier: name, shown: shown, hidden: hidden };
+    return { tier: name, shown: shown, hidden: hidden, governed: seen.length };
   }
 
   function tierCensus(){
@@ -227,6 +288,7 @@
 
   // ── Mount ──
   HUDL.mount = function(opts){
+    _opts = opts || {};
     opts = opts || {};
     _prefix = opts.prefix || 'hudl';
     var els = typeof opts.panels === 'string' ? $(opts.panels, true)
