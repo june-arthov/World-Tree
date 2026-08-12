@@ -78,6 +78,29 @@ V01 currently builds the ship from geometry in `index.html`. Replace with: load 
 at the anchor. **Keep the built-in fallback** — if the dreamball fails to load, the page must still show
 a ship rather than an empty sky, and say which one it is showing.
 
+### X4 · THE ANCHOR *(the real work — and Kimi's shell reader changed it)*
+
+> **BLOCKER FOUND BEFORE IT COST US ANYTHING.** Kimi's `GET /api/assets/shell` reads the rig straight
+> out of a GLB's JSON chunk, and it reports **XELA_V3: `rigged=false`, 0 of 7 roles across 1,356
+> meshes** — no authored seat, no eye, no facing. The jellybean, by contrast, has had **7 of 7 roles
+> authored in Blender for months** and nobody had ever read them back: seat `[0, 0.0124, -0.0011]`,
+> eyes `[-0.0008, 0.0361, 0.0316]`, facing `[0.006, 0.134, 0.991]`.
+>
+> **So "parent the camera to the ship" has nothing to parent to on XELA yet.** That is a work item, not
+> a failure, and finding it in the file beats discovering it when somebody is *wearing* the ship at a
+> guessed offset. Their refusal to invent a seat is the same call as refusing `vForDome()` for Casey's
+> domes: a confident default is worse than an absence, because an absence gets fixed.
+>
+> Two of their measurements bear directly on the anchor maths:
+> · `impliedScaleToHuman 31.6` is published as **a hint, not a measurement** — the jellybean rig is
+>   2.4cm seat-to-eye, so the model is not at metre scale, and auto-applying that would silently resize
+>   every vessel in the field.
+> · the jellybean's `stowawayRatio` is **1,153,366,478×** — a starmap sphere at astronomical scale
+>   riding inside the ship. Any bounding-box framing centres on a solar system, which is why a "rendered"
+>   ship painted 0% of the canvas.
+>
+> **X4 therefore starts with authoring a seat on XELA**, not with writing camera code.
+
 ### X4 · THE ANCHOR *(the real work)*
 Store the ship as **orbital elements or altitude+lat/lon**, not scene XYZ. Derive the scene position
 each frame from the same clock `field-moon.js` uses. Parent chain: `Earth → orbit → XELA → camera`, each
