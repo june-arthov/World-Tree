@@ -214,6 +214,47 @@ function rig(json) {
    * ~0.75m seat-to-eye, clearly labelled a hint, never applied. */
   const impliedScale = eyeAboveSeat && eyeAboveSeat > 0 ? +(0.75 / eyeAboveSeat).toFixed(1) : null;
 
+  /* THREE DIFFERENT THINGS ARE CALLED A RIG, and reporting only one of them made this
+   * endpoint lie. It said xela_v3 was "0 of 7 roles, NOT INHABITABLE" — true about pilot
+   * mount points, and badly incomplete: that ship carries `cam rot` and `cam animate`
+   * empties driving 15 animations, which is a CAMERA rig. Master authored a satellite-camera
+   * system on it months ago. The jellybean is a thing you sit IN; xela's ship is a thing that
+   * SHOWS itself. Different organs, both authored, and a tool that can only see mount points
+   * reports the second one as an absence.
+   *
+   *   mount points — seat/eye/door/socket        (what a cockpit needs)
+   *   armature     — skins + joints, real limbs  (what deformable bodies need)
+   *   camera rig   — animated camera nodes       (what a presentation needs)
+   *
+   * All three are read; none is treated as the definition of "rigged". */
+  const skins = json.skins || [];
+  const armature = {
+    skins: skins.length,
+    joints: skins.reduce((n, sk) => n + ((sk.joints || []).length), 0),
+    // limb naming is checked separately from skins: hard-surface work articulates by
+    // parented empties rather than bones, so joints:0 does not mean unarticulated
+    limbNames: (json.nodes || []).map((n) => n.name).filter(Boolean)
+      .filter((n) => /\b(arm|hand|leg|foot|spine|neck|bone|joint|hip|shoulder|wrist|finger|head)\b/i.test(n))
+      .slice(0, 20),
+  };
+  const anims = json.animations || [];
+  const camNodes = (json.nodes || []).map((n, i) => ({ i, name: n.name || '' }))
+    .filter((n) => /\bcam(era)?\b/i.test(n.name) || n.name === 'cam rot' || /\bcam /i.test(n.name));
+  const animated = new Set();
+  for (const a of anims) for (const c of (a.channels || [])) {
+    const n = (json.nodes || [])[c.target && c.target.node];
+    if (n && n.name) animated.add(n.name);
+  }
+  const cameraRig = {
+    declaredCameras: (json.cameras || []).length,
+    cameraNodes: camNodes.map((c) => c.name),
+    animations: anims.length,
+    animationNames: anims.map((a) => a.name).filter(Boolean).slice(0, 20),
+    animatedNodes: [...animated].slice(0, 20),
+    // a camera node that is also animated is a camera MOVE, not just a viewpoint
+    hasAnimatedCamera: camNodes.some((c) => animated.has(c.name)),
+  };
+
   const found = Object.keys(roles);
   const missing = Object.keys(VOCAB).filter((r) => !roles[r]);
 
@@ -234,6 +275,14 @@ function rig(json) {
       impliedScaleToHuman: impliedScale,
       basis: impliedScale ? 'ratio of a seated human 0.75m seat-to-eye against this model\'s '
         + eyeAboveSeat + ' — A HINT, NOT A MEASUREMENT. Nothing applies it automatically.' : null },
+    // the other two senses of "rig", so an absence in one is not reported as unrigged
+    armature,
+    cameraRig,
+    rigKinds: [
+      seat ? 'mount-points' : null,
+      armature.joints > 0 ? 'armature' : null,
+      (cameraRig.hasAnimatedCamera || cameraRig.animations > 0) ? 'camera/animation' : null,
+    ].filter(Boolean),
     found,
     missing,
     // stated rather than implied: what a cockpit still has to be told by hand
@@ -275,11 +324,18 @@ module.exports = function (app, WORKSPACE_DIR) {
         name, pool,
         meshes: meta.meshes, triangles: meta.triangles,
         ...r,
-        note: r.rigged
-          ? 'Seat is AUTHORED — read from the model\'s own node names, not guessed.'
-          : 'No seat node found. This shell cannot be inhabited until one is authored. '
-            + 'A guessed seat is worse than none: it puts the pilot inside the hull and only '
-            + 'fails once someone is wearing it.',
+        note: (r.rigged
+          ? 'PILOT MOUNT POINTS AUTHORED — seat read from the model\'s own node names, not guessed.'
+          : 'No seat node: this cannot be FLOWN until one is authored, and a guessed seat is worse '
+            + 'than none because it puts the pilot inside the hull and only fails once someone is '
+            + 'wearing it.')
+          + (r.rigKinds.length
+            ? ' Rig kinds present: ' + r.rigKinds.join(' + ') + '.'
+            : ' No rig of any kind found — no mount points, no joints, no animation.')
+          + (!r.rigged && r.rigKinds.length
+            ? ' NOT UNRIGGED, rigged for something else: this model is authored to be SHOWN '
+              + '(camera/animation) rather than to be sat in.'
+            : ''),
       });
     } catch (e) { res.status(500).json({ error: 'rig read failed: ' + e.message }); }
   });

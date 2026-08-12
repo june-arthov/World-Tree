@@ -201,11 +201,18 @@ async function draw(pool, name) {
     arrow.renderOrder = 999; gizmos.add(arrow);
   }
 
+  /* "NOT INHABITABLE" ALONE WAS A MISLEADING VERDICT. It read as "unrigged" when xela_v3
+   * is heavily rigged — just for being SHOWN rather than sat in: cam rot, cam animate and 15
+   * animations, a satellite-camera system master authored in Blender. Absence of one kind of
+   * rig is not absence of rig, so the verdict now names which kinds are present. */
+  const kinds = rig.rigKinds || [];
   $('verdict').innerHTML = rig.rigged
-    ? '<span style="color:var(--fwd)">✔ INHABITABLE</span> — seat authored in the model. '
+    ? '<span style="color:var(--fwd)">✔ PILOTABLE</span> — seat authored in the model. '
       + (rig.facing ? 'Facing inferred from face-minus-thrust.' : 'Facing UNKNOWN — no thrust/face pair to infer from.')
-    : '<span style="color:var(--bad)">✘ NOT INHABITABLE</span> — no seat node. '
-      + 'This cannot be flown until one is authored; a guessed seat puts the pilot inside the hull.';
+    : (kinds.length
+      ? '<span style="color:var(--seat)">◐ NOT PILOTABLE — but RIGGED FOR SOMETHING ELSE</span> — no seat, so it '
+        + 'cannot be flown; it is authored to be <b>shown</b>. Rig kinds: ' + kinds.join(' + ') + '.'
+      : '<span style="color:var(--bad)">✘ NO RIG OF ANY KIND</span> — no mount points, no joints, no animation.');
 
   $('rig').textContent =
     'roles found : ' + (rig.found && rig.found.length ? rig.found.join(', ') : 'none') + '\n'
@@ -214,6 +221,17 @@ async function draw(pool, name) {
     + 'eyes        : ' + JSON.stringify(rig.eyes) + '   (eye above seat ' + rig.eyeAboveSeat + ')\n'
     + 'facing      : ' + JSON.stringify(rig.facing) + '\n'
     + 'scale hint  : x' + (rig.scale && rig.scale.impliedScaleToHuman) + ' to seat a human — A HINT, never applied\n'
+    + '\nTHE THREE SENSES OF "RIG" — an absence in one is not an absence of rig:\n'
+    + '  mount points : ' + (rig.rigged ? 'YES — ' + (rig.found || []).join(', ') : 'no seat/eye authored') + '\n'
+    + '  armature     : ' + (rig.armature && rig.armature.joints > 0
+      ? rig.armature.skins + ' skin(s), ' + rig.armature.joints + ' joints'
+      : 'none — 0 skins, 0 joints. No skeletal limbs in this model.') + '\n'
+    + '  camera/anim  : ' + (rig.cameraRig && rig.cameraRig.animations
+      ? rig.cameraRig.animations + ' animation(s)'
+        + (rig.cameraRig.cameraNodes.length ? ', camera nodes [' + rig.cameraRig.cameraNodes.join(', ') + ']' : '')
+        + (rig.cameraRig.hasAnimatedCamera ? ' — CAMERA IS ANIMATED (a move, not just a viewpoint)' : '')
+        + '\n                 ' + (rig.cameraRig.animationNames || []).slice(0, 6).join(', ')
+      : 'none') + '\n'
     + (hidden
       ? '\nHIDDEN BEFORE FRAMING: ' + hidden + ' mesh(es) — ' + hiddenNames.join(', ')
         + '\nFound by a ' + Math.round(gapAt) + 'x size CLIFF in the mesh distribution, not a fixed threshold.\n'
