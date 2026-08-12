@@ -101,8 +101,7 @@ a ship rather than an empty sky, and say which one it is showing.
 >
 > **X4 therefore starts with authoring a seat on XELA**, not with writing camera code.
 
-### X4 · THE ANCHOR *(the real work)*
-Store the ship as **orbital elements or altitude+lat/lon**, not scene XYZ. Derive the scene position
+Then, once there is a seat: store the ship as **orbital elements or altitude+lat/lon**, not scene XYZ. Derive the scene position
 each frame from the same clock `field-moon.js` uses. Parent chain: `Earth → orbit → XELA → camera`, each
 child in its parent's frame. Every anchored object carries **what is true and what is projected**,
 exactly as `projected()` already returns for planets.
