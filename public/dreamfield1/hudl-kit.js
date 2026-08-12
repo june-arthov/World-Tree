@@ -126,6 +126,31 @@
     });
   }
   function updBadge(id){ var b = document.querySelector('.hudl-wishbtn[data-for="' + id + '"]'); if(b){ var n = lsGet(_prefix + 'wish_' + id, []).length; b.textContent = n ? ('✦' + n) : '✦'; b.style.borderColor = n ? 'rgba(57,255,20,.85)' : 'rgba(57,255,20,.5)'; } }
+  // Tier order, calmest first. A panel shows when its tier is at or below the active one, so BUILD
+  // shows everything and CINEMA shows only what asked to be there.
+  var TIERS = ['cinema', 'play', 'build'];
+  function tierRank(t){ var i = TIERS.indexOf(String(t || 'build')); return i < 0 ? 2 : i; }
+
+  function applyTier(name){
+    var want = tierRank(name), shown = 0, hidden = 0;
+    _mounted.forEach(function(el){
+      var vis = tierRank(el.dataset.tier) <= want;
+      // Marked, never destroyed — the Helm's consolidation rule: a thing may only be stood down if it
+      // can come back. data-tier-hidden lets a later tier restore it exactly as it was.
+      if(vis){ el.removeAttribute('data-tier-hidden'); shown++; }
+      else { el.setAttribute('data-tier-hidden', '1'); hidden++; }
+    });
+    try { document.body.dataset.uiTier = String(name || 'build'); } catch(e){}
+    return { tier: name, shown: shown, hidden: hidden };
+  }
+
+  function tierCensus(){
+    var out = { cinema: 0, play: 0, build: 0, total: _mounted.length };
+    _mounted.forEach(function(el){ var t = el.dataset.tier || 'build';
+      if(out[t] === undefined) out[t] = 0; out[t]++; });
+    return out;
+  }
+
   function addWishButton(el){
     var id = el.id || _uid(el);
     ensurePopup();
@@ -219,6 +244,15 @@
       if(o('glass')) el.classList.add('hudl-glass');
       if(o('font'))  el.classList.add('hudl-font');
       if(techEls.indexOf(el) !== -1) el.dataset.hudlTech = '1';
+      // ── U1: TIER TAGGING (rnd/UI-TIERS-PLAN.md) ──────────────────────────────────────────────
+      // The Dream↔Dev reveal was already a two-state fade over data-hudl-tech. This promotes it to
+      // named tiers so CINEMA / PLAY / BUILD can each carry a PANEL BUDGET you can check, rather than
+      // "fewer panels", which is a mood and drifts back.
+      //
+      // DEFAULT IS 'build', NOT 'cinema'. An untagged panel is UNCLASSIFIED, not innocent — defaulting
+      // it to cinema would quietly put unreviewed junk on a child's screen. Anything that wants to be
+      // seen at a calmer tier has to say so.
+      if(!el.dataset.tier) el.dataset.tier = (opts.tierOf && opts.tierOf(el)) || 'build';
       if(o('drag'))     makeDraggable(el);
       if(o('resize'))   makeResizable(el);
       if(o('minimise') && o('minimize')) makeMinimise(el);
@@ -233,5 +267,6 @@
   };
 
   HUDL.toast = toast;
+  HUDL.tier = applyTier; HUDL.tierCensus = tierCensus; HUDL.TIERS = TIERS;
   window.HUDL = HUDL;
 })();

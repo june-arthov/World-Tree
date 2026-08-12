@@ -415,7 +415,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/dreamfield1/field-voyage.js?v=4"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 <!-- HUDL dev-layer — portable HUD toolkit (skill: council/skills/SKILL-hudl.md) -->
-<script src="/dreamfield1/hudl-kit.js?v=1"></script>
+<script src="/dreamfield1/hudl-kit.js?v=2"></script>
 <script src="/dreamfield1/field-realism.js?v=4"></script>  <!-- photographic-by-default: black space, no cage. window.__realism.set(false) restores the instrument view -->
 <script>
 window.addEventListener("load",function(){
@@ -428,7 +428,15 @@ window.addEventListener("load",function(){
         glass: false,
         font: false,
         reveal: true,
-        field: true
+        field: true,
+        // U1: which panels earn a calmer tier. Everything unlisted defaults to 'build' — see hudl-kit:
+        // an untagged panel is unclassified, not innocent. PLAY is deliberately small: address, travel,
+        // presence and the way back. CINEMA is currently empty on purpose, because nothing has yet been
+        // argued down to "must be on screen while a child just looks at the Earth".
+        tierOf: function (el) {
+          var play = ['df1-helm', 'hud', 'field-roster', '__cardBtn', 'df1-badge'];
+          return play.indexOf(el.id) >= 0 ? 'play' : 'build';
+        }
       });
     }
     catch(e){ console.warn("HUDL mount skipped:", e); }
