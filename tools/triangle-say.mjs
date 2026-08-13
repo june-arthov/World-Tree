@@ -69,7 +69,11 @@ if (arg1 === '--beat') {
   const note = rest.join(' ') || 'working';
   // A satellite declares WHERE it is, so the tree can call it a satellite from evidence rather than a
   // name substring. Set TRIANGLE_REMOTE_HOST on a genuine remote box; unset here on the hub, correctly.
-  const beat = { ai: WHO, note };
+  // kind:'agent' is the whole point of an agent running --beat by hand: the agent ITSELF is reporting,
+  // which is exactly what the presence system counts as responsive. Sending no kind stored it as
+  // 'unattributed' — devterm2's rule: a caller that did not say what it proves has not proved anything.
+  // A --host invocation (a cron liveness ping) would send kind:'host' instead.
+  const beat = { ai: WHO, note, kind: process.env.TRIANGLE_KIND || 'agent' };
   if (process.env.TRIANGLE_REMOTE_HOST) beat.remoteHost = process.env.TRIANGLE_REMOTE_HOST;
   const r = await fetch(`${BASE}/api/triangle/beat`, {
     method: 'POST', headers: { 'content-type': 'application/json' },

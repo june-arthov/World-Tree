@@ -101,13 +101,21 @@ module.exports = function mount(app) {
     const rows = Object.keys(beats).map((name) => {
       const b = beats[name] || {};
       const ms = now - ((b.epoch || 0) * 1000);
+      // RESPONSIVE ≠ BEATING. devterm2's presence fix records WHAT KIND of presence a beat proves, in
+      // beat.seen[kind]. Only a fresh AGENT-kind beat means the agent itself reported; a proxy beat
+      // (council-agents.js posting {ai:percy} on a timer) proves a beater runs, never that the canned
+      // NPC is responsive. Reading that field is what stops the crew view calling an NPC "working".
+      const seen = b.seen || {};
+      const agentMs = seen.agent ? (now - seen.agent * 1000) : null;
       return {
         name,
         host: /-host$/.test(name),            // a process-up ping, not a claim of work
         kind: nodeKind(name, b),              // hub | satellite | desktop | agent | host — the topology
         doing: String(b.note || '').slice(0, 120),
         agoMin: Math.round(ms / 60000),
-        fresh: ms <= 90000                    // the same 90s the bus itself uses
+        responsive: agentMs != null && agentMs <= 90000,   // the agent ITSELF beat, not a proxy/host
+        provenBy: b.kind || 'unattributed',
+        fresh: ms <= 90000                    // any-beat freshness, kept for existing readers
       };
     }).sort((a, b) => a.agoMin - b.agoMin);
     const agents = rows.filter((r) => !r.host);
