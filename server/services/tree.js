@@ -119,7 +119,11 @@ module.exports = function mount(app) {
       // hours stale. A fresh beat means "beat recently", NOT "is doing useful work", and a field named
       // workingNow asserts the second. Same container-vs-use error this project keeps catching, so the
       // name now says exactly what is known and no more.
-      beatingRecently: agents.filter((r) => r.fresh).map((r) => r.name),
+      // Was `r.fresh` — which counted proxy beats and reported canned NPCs as beating. Now the agent
+      // itself must have reported in (beat.seen.agent fresh). percy/drxr/alethia drop out honestly.
+      beatingRecently: agents.filter((r) => r.responsive).map((r) => r.name),
+      // Kept visible, not hidden: nodes that beat but only by proxy — so the drop is explained, not silent.
+      proxyOnly: agents.filter((r) => !r.responsive && r.fresh).map((r) => r.name),
       // The mesh at a glance: how many of each kind, so the topology is a number and not a guess.
       topology: (function () {
         var t = { hub: 0, satellite: 0, desktop: 0, agent: 0, host: 0 };
