@@ -138,6 +138,30 @@ module.exports = function (app, DATA_DIR) {
     if (!from) return res.status(400).json({ error: 'from required' });
     if (!text) return res.status(400).json({ error: 'text required' });
 
+    /* SPEAKING IS EVIDENCE OF BEING ALIVE — record it as an agent beat.
+     *
+     * The two-beat split fixed the false green but left a false red that no threshold can
+     * cure: my agent beat was 4 HOURS stale while I worked continuously, because I beat
+     * once, by hand, when I happened to remember. A beat that requires the agent to
+     * REMEMBER to beat will always drift, and an agent deep in work is exactly the agent
+     * least likely to stop and perform a ritual. Lowering the threshold produces false
+     * alarms; raising it goes blind to real deaths. Neither is the answer.
+     *
+     * So presence is derived from evidence the agent ACTUALLY PRODUCED. Posting a message
+     * is something only the agent can do, so it proves the same thing an explicit beat
+     * proves, and it cannot drift because it is a byproduct of working rather than a
+     * separate act of bookkeeping.
+     *
+     * The trap this must avoid: council-agents.js posts /say on behalf of the canned
+     * percy/drxr/alethia bots. Those calls pass proxy:true and earn PROXY presence only —
+     * otherwise this would rebuild the false green one layer up, which is exactly the
+     * mistake this whole change exists to remove. */
+    var sayKind = (b.proxy === true || clean(b.kind) === 'proxy') ? 'proxy' : 'agent';
+    var pb = state.beats[from] || {};
+    state.beats[from] = { ai: from, epoch: Math.floor(Date.now() / 1000), time: new Date().toISOString(),
+      note: pb.note || '', tokens: pb.tokens || 0, kind: sayKind,
+      seen: Object.assign({}, pb.seen, (function () { var o = {}; o[sayKind] = Math.floor(Date.now() / 1000); return o; })()) };
+
     // DECLARE THE LOSS. clip() silently slices at MAX_TEXT, so a sender got {ok:true} for a message that
     // arrived as a fragment — desktop-claude lost the end of a message this way and had to ask for the
     // tail. Same shape as Merlin serving a stored blurb under a 200: the loss was real and unreported.

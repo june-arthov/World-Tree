@@ -44,7 +44,18 @@ const DRY = process.argv.includes('--dry-run');
 
 // How long an agent may be silent before we look in. Deliberately generous: a quiet
 // agent is usually just idle, and crying wolf would teach everyone to ignore this.
-const SILENT_MS = Number(process.env.REVIVE_AFTER_MS || 45 * 60 * 1000);   // 45 min
+/* THRESHOLD RECALIBRATED, because the meaning of a beat changed under it. When a beat was
+ * a deliberate ritual, 45 minutes of silence was suspicious. Now that presence is derived
+ * from speaking (triangle.js /say records an agent beat), silence means "has not said
+ * anything", and an agent three hours deep in one task is silent AND perfectly fine. On the
+ * live board that difference is stark and not a matter of taste:
+ *     devterm   quiet 2.9h   — mid-task, mid-conversation, demonstrably working
+ *     devterm3  quiet 104.7h — genuinely gone
+ * 45 minutes would summon someone to devterm's console to interrupt them working. Six hours
+ * separates the two cases with room to spare, and a threshold that cries wolf on a working
+ * teammate would get the whole mechanism ignored — the same lesson as the 22 false texture
+ * alarms, arriving in the social layer where it costs more. */
+const SILENT_MS = Number(process.env.REVIVE_AFTER_MS || 6 * 60 * 60 * 1000);   // 6h
 // Don't re-file for the same handle inside this window.
 const RENOTICE_MS = 6 * 60 * 60 * 1000;                                     // 6 h
 
@@ -103,12 +114,24 @@ const human = (ms) => !isFinite(ms) ? 'never'
   const findings = [];
 
   for (const h of HANDLES) {
-    const hostAge = ageOf(by[h + "-host"]);
-    const agentAge = ageOf(by[h]);
-    const hostAlive = !!(by[h + "-host"] && by[h + "-host"].alive);
+    /* READ THE KIND-AWARE AGES, not the composite. The composite `ageMs` is the last beat
+     * of ANY kind, so a proxy beater ticking on someone's behalf would keep it fresh and
+     * hide a dead agent behind it — the false green, rebuilt inside the very tool meant to
+     * catch it. presence.agentAgeMs is the last time the agent ITSELF acted, which is the
+     * only thing that answers "is the mind responding". Falls back to the composite for
+     * handles beating from an older client that does not send a kind yet. */
+    const pres = (by[h] || {}).presence || {};
+    const hostPres = (by[h + "-host"] || {}).presence || {};
+    const hostAge = hostPres.hostAgeMs != null ? hostPres.hostAgeMs : ageOf(by[h + "-host"]);
+    const agentAge = pres.agentAgeMs != null ? pres.agentAgeMs : ageOf(by[h]);
+    const hostAlive = hostPres.hostFresh != null ? hostPres.hostFresh : !!(by[h + "-host"] && by[h + "-host"].alive);
     const agentQuiet = agentAge > SILENT_MS;
+    // a handle whose only presence is proxy is NOT responsive, however green it looks
+    const proxyOnly = (pres.provenBy || []).length > 0 && !pres.agentFresh && pres.proxyFresh;
 
-    const line = `  ${h.padEnd(9)} host=${hostAlive ? '🟢' : '⚪'} ${human(hostAge).padStart(6)}   agent=${agentQuiet ? '⚪' : '🟢'} ${human(agentAge).padStart(6)}`;
+    const line = `  ${h.padEnd(9)} host=${hostAlive ? '🟢' : '⚪'} ${human(hostAge).padStart(6)}`
+      + `   agent=${agentQuiet ? '⚪' : '🟢'} ${human(agentAge).padStart(6)}`
+      + (proxyOnly ? '  [proxy-only: looks green, is not]' : '');
 
     if (!hostAlive) { console.log(line + '   → console down, not a revival case'); continue; }
     if (!agentQuiet) { console.log(line + '   → working'); continue; }
