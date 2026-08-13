@@ -717,6 +717,26 @@
           +'payload <span style="color:'+(m.payload==='mostly textures'?'var(--warm)':'var(--ok)')+'">'
           +esc(m.payload)+'</span> — '+pct+'% of the binary is image data';
         box.appendChild(h);
+
+        /* THE COST TO DRAW IT, which size never predicts. The jellybean is the bigger file
+         * (17MB) and cheap to draw (37 calls); xela is geometry-heavy and costs 1,357. Two
+         * completely different problems that look identical in a file listing. */
+        var b=m.budget;
+        if(b){
+          var heavy=b.drawCallsEstimated>300;
+          var bd=el('div','dl'); bd.style.cssText='margin-top:8px';
+          bd.innerHTML='<span style="color:'+(heavy?'var(--warm)':'var(--ok)')+'">'
+            +b.drawCallsEstimated.toLocaleString()+' draw calls</span> — '+esc(b.verdict)
+            +(b.savableByMerging>0
+              ? '<br><span style="opacity:.72">'+b.savableByMerging.toLocaleString()
+                +' safe to merge by material → ~'+b.ifMergedByMaterial+' calls'
+                +(b.mustStaySeparate>0
+                  ? ' · '+b.mustStaySeparate+' must stay separate (animated — merging them would '
+                    +'fuse their transforms and break the rig)' : '')
+                +'</span>'
+              : '');
+          box.appendChild(bd);
+        }
         // the finding that has no other home: the same model is not the same in both surfaces
         var r128=m.dropped['r128 (dreamfield)']||[], f168=m.dropped['0.168 (forge)']||[];
         if(m.rendersDifferentlyAcrossSurfaces){

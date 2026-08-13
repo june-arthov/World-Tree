@@ -119,6 +119,76 @@ function inspectGLB(abs, fileSize) {
       if (img.bufferView != null && views[img.bufferView]) imageBytes += views[img.bufferView].byteLength || 0;
     }
 
+  /* DRAW CALLS — the number that decides whether a vessel is flyable, and nobody had asked.
+   * I flagged "1,356 meshes is ~1,356 draw calls unless merged or instanced" twice and never
+   * measured it. Now that these ships are about to be inhabited, guessing is not good enough.
+   *
+   * A draw call is issued per PRIMITIVE, not per mesh, and consecutive primitives sharing a
+   * material can be merged into one. So the useful pair is: what it costs now, and what it
+   * would cost merged by material. The gap between them is the win available without
+   * touching the art.
+   *
+   * Counted from the JSON chunk, so this stays a ~100KB read. It is a STRUCTURAL estimate,
+   * not a frame capture: the renderer may batch further, and skinned or transparent parts
+   * break batching in ways this cannot see. Labelled an estimate for that reason — a
+   * confident wrong number here would send someone optimising the wrong model. */
+  /* MERGING IS NOT FREE, AND SAYING "SAVABLE" WITHOUT THIS WOULD BE THE SAME LIE AGAIN.
+   * Merging meshes fuses their transforms, so anything that MOVES INDEPENDENTLY cannot be
+   * merged: animation targets, and their ancestors, must stay separate. xela_v3 carries 15
+   * animations, so a flat "1,336 savable" would have sent someone to destroy a working
+   * camera rig in pursuit of a number I printed. Animated nodes are excluded and counted
+   * separately, so the figure is what is ACTUALLY safe to merge. */
+    const animatedNodes = new Set();
+    for (const a of (json.animations || [])) {
+      for (const c of (a.channels || [])) {
+        const t = c.target && c.target.node;
+        if (t != null) animatedNodes.add(t);
+      }
+    }
+    // an ancestor of an animated node also moves it, so it cannot be merged away either
+    const parentOf = {};
+    (json.nodes || []).forEach((n, i) => (n.children || []).forEach((c) => { parentOf[c] = i; }));
+    for (const start of [...animatedNodes]) {
+      let cur = parentOf[start];
+      let guard = 0;
+      while (cur != null && guard++ < 64) { animatedNodes.add(cur); cur = parentOf[cur]; }
+    }
+
+    const byMaterial = {};
+    let drawCalls = 0, animatedDraws = 0;
+    (json.nodes || []).forEach((node, idx) => {
+      if (node.mesh == null) return;
+      const mesh = (json.meshes || [])[node.mesh];
+      const moves = animatedNodes.has(idx);
+      for (const p of ((mesh && mesh.primitives) || [])) {
+        drawCalls++;
+        if (moves) { animatedDraws++; return; }          // must stay its own draw call
+        const k = p.material == null ? 'none' : String(p.material);
+        byMaterial[k] = (byMaterial[k] || 0) + 1;
+      }
+    });
+    const distinctMaterials = Object.keys(byMaterial).length;
+    const mergeable = Object.values(byMaterial).filter((n) => n > 1)
+      .reduce((sum, n) => sum + (n - 1), 0);
+    const budget = {
+      drawCallsEstimated: drawCalls,
+      ifMergedByMaterial: distinctMaterials + animatedDraws,
+      savableByMerging: mergeable,
+      mustStaySeparate: animatedDraws,
+      distinctMaterials,
+      // the honest verdict band, from mobile-first budgets — this is a game-dev call, so it
+      // is stated rather than left for the reader to guess at
+      verdict: drawCalls <= 100 ? 'comfortable on mobile'
+        : drawCalls <= 300 ? 'workable; watch it on mobile'
+          : drawCalls <= 800 ? 'heavy — merge before shipping to a headset'
+            : 'very heavy — this will cost frames on any device',
+      basis: 'One draw call per primitive; primitives sharing a material can merge, EXCEPT '
+        + 'animated nodes and their ancestors, which move independently and are excluded from '
+        + 'the savable figure (' + animatedDraws + ' here). STRUCTURAL ESTIMATE from the glTF '
+        + 'manifest, not a frame capture — the renderer may batch further, and skinning or '
+        + 'transparency can break batching in ways this cannot see.',
+    };
+
     const used = json.extensionsUsed || [];
     // reported per loader, because "unsupported" has no meaning without saying by whom
     const droppedByR128 = used.filter((e) => !supportedBy(e, 'r128'));
@@ -138,6 +208,7 @@ function inspectGLB(abs, fileSize) {
       bytes: { total: fileSize, json: jsonLen, binary: binLen, images: imageBytes },
       // THE JELLYBEAN QUESTION, answered automatically
       payload: imageBytes > binLen * 0.5 ? 'mostly textures' : 'mostly geometry',
+      budget,
       extensionsUsed: used,
       // the same model, seen by each surface's own loader
       dropped: { 'r128 (dreamfield)': droppedByR128, '0.168 (forge)': droppedBy168 },
