@@ -406,6 +406,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-ship.js?v=1"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-board.js?v=12"></script>
 <script src="/dreamfield1/field-xela.js?v=7"></script>
+<script src="/dreamfield1/field-seat.js?v=2"></script>  <!-- X4: pilot-seat NULL + diamond-surfboard placeholder + glTF/media uploader (FBX → forge) -->
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-shipsys.js?v=5"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-designtree.js?v=2"></script>
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-trails.js?v=2"></script>
@@ -489,6 +490,14 @@ window.addEventListener("load",function(){
       });
     }
     catch(e){ console.warn("FieldOnionLayer mount skipped:", e); }
+    // X4: the pilot-seat null + its diamond-surfboard placeholder + the uploader. Mounted here so the
+    // scene exists; the null is placed at the ship if one is loaded, else at the origin.
+    try {
+      if (window.FieldSeat) {
+        window.FieldSeat.mount({ position: window.__xelaShip && window.__xelaShip.position });
+        window.FieldSeat.mountUploader();
+      }
+    } catch(e){ console.warn("FieldSeat mount skipped:", e); }
 
     // 🌙 THE MOON — mounted after the onion so it joins the same scene. It places itself at TRUE
     // distance (6034 units) and TRUE radius (27.3 units) in the observer frame, outside the 4200-unit
@@ -777,6 +786,10 @@ body.df-phone #df1-badge{display:flex!important}
      list — it measured 0x0 on a phone. Stylesheet !important beats an inline declaration without one.
      This one matters most of the three: it is the only way back from CINEMA. */
   body.df-phone #df1-tierbar{display:flex!important}
+  /* The seat uploader hits the same archived whitelist as the tier bar, card and badge — field-mobile.js
+     stands down every panel outside its thumb-set, and this button is not in that list, so it measured
+     0x0 on a phone. Stylesheet !important beats an inline display without one. */
+  body.df-phone #df1-seat-up{display:flex!important}
   body.df-phone #df1-tierbar button{display:block!important}
   /* U1/U2 — a tier hides by ATTRIBUTE, so nothing is destroyed and returning restores exactly. */
   [data-tier-hidden]{display:none!important}
