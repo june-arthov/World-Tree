@@ -68,3 +68,10 @@ tools/book-skill-venv/
 # book ingestion: keep digests + provenance in git, keep the bulk extracted text out
 # (it is reproducible from the PDF with tools/book-ingest.mjs, and the sha256 in meta.json proves which PDF)
 rnd/dreamfield1/library/*/text/
+
+# vps-mesh — key material and secrets NEVER enter the repo (added 2026-08-13)
+rnd/vps-mesh/secrets/
+rnd/vps-mesh/**/*.key
+rnd/vps-mesh/**/id_*
+rnd/vps-mesh/**/*.pem
+*.private.env
