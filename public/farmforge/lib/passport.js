@@ -65,8 +65,15 @@
       '#pp-key{display:none}' +
       // My own new controls measured 39px on a phone — under the 44px I have been enforcing all day.
       // WCAG 2.5.5 / Apple HIG. Caught by measuring my own work rather than assuming it complied.
-      '#pp-keytoggle,#pp-keysave,#pp-key label.pp-btn{min-height:44px;display:flex;'
+      '#pp-keytoggle,#pp-keysave,#pp-key label.pp-btn,.pp-ally-btn{min-height:44px;display:flex;'
         + 'align-items:center;justify-content:center;}' +
+      '.pp-ally-explain{margin:8px 16px 0;display:none;}' +
+      '.pp-ally-section{margin:10px 16px 0;padding-top:8px;border-top:2px dashed rgba(42,47,61,.25);}' +
+      '.pp-ally-label{font:800 10px system-ui;text-transform:uppercase;letter-spacing:1px;color:#7a4a12;margin-bottom:4px;}' +
+      '.pp-ally-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 12px system-ui;color:#2a2f3d;padding:6px 0;}' +
+      '.pp-ally-row .pp-ally-btn{margin:0;width:auto;padding:8px 12px;font-size:11px;}' +
+      '.pp-ally-pending{margin:10px 16px 0;text-align:center;font:700 12px system-ui;color:#7a4a12;}' +
+      '.pp-ally-hint{margin:10px 16px 0;text-align:center;font:600 11px system-ui;color:#7a4a12;opacity:.8;}' +
       '.pp-edit.on{display:flex;}' +
       '.pp-edit input,.pp-edit textarea{width:100%;box-sizing:border-box;border:2px solid #caa46a;border-radius:10px;padding:7px 9px;font:600 13px system-ui;background:#fffdf5;color:#20263a;}' +
       '.pp-gal{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;}' +
@@ -104,13 +111,14 @@
     var toast = opts.toast || function () {};
     css();
 
-    function render(card, mine, openedInRoom) {
+    function render(card, mine, openedInRoom, myName, allyInfo) {
       var belt = (card.rank && card.rank.belt) || 'white';
       var meta = BELTS[belt] || BELTS.white;
       var pf = card.profile || {};
       var portrait = pf.portrait || '🥷';
       var meds = (card.medallions || []).map(function (m) { return m.glyph; }).join(' ') || '';
       var st = card.stats || {};
+      var allyHTML = buildAllyHTML(allyInfo, myName);
       _closeOpenVeil();   // never stack two veils — also drops any stale reference before making a new one
       var v = document.createElement('div'); v.className = 'pp-veil';
       v.innerHTML =
@@ -156,15 +164,113 @@
               '<div class="pp-keymsg" id="pp-keymsg"></div>' +
             '</div>'
           : '') +
+          allyHTML +
         '</div>';
       v.addEventListener('click', function (e) { if (e.target === v || e.target.className === 'pp-x') { v.remove(); if (_openVeil === v) _openVeil = null; } });
       document.body.appendChild(v);
       _openVeil = v; _openedInRoom = !!openedInRoom; _wireRoomTeardown();
       if (mine) { wireEdit(v, card); wireKey(v); }
+      wireAlly(v, card, myName);
       return v;
     }
     function stat(g, n, lbl) { return '<div class="pp-stat">' + g + '<b>' + (n || 0) + '</b>' + lbl + '</div>'; }
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
+    // Alliance→identity UI. myName===null means the viewer has no key at all — request/accept both
+    // require signing, so there is nothing to offer but a hint. myName truthy but no rel/incoming/
+    // active means a stranger — the request button, unfired, is the ONLY case that gets an
+    // explanation panel before it can act: per [[mirror-ux-needs-guidance]], never a bare button
+    // for a relationship action, always lead with what it means first.
+    function buildAllyHTML(allyInfo, myName) {
+      if (!allyInfo) return myName ? '' : '<div class="pp-ally-hint">🔑 mint your own key to connect with others</div>';
+      if (allyInfo.mode === 'mine') {
+        var incoming = allyInfo.incoming.map(function (a) {
+          var other = a.members.find(function (m) { return m !== myName; });
+          return '<div class="pp-ally-row"><span>' + esc(shortOf(other)) + '… wants an alliance</span>'
+            + '<button class="pp-btn ghost pp-ally-btn" data-act="accept" data-id="' + esc(a.id) + '">✅ accept</button>'
+            + '<button class="pp-btn ghost pp-ally-btn" data-act="dissolve" data-id="' + esc(a.id) + '">decline</button></div>';
+        }).join('');
+        var active = allyInfo.active.map(function (a) {
+          var other = a.members.find(function (m) { return m !== myName; });
+          return '<div class="pp-ally-row"><span>🤝 allied with ' + esc(shortOf(other)) + '…</span>'
+            + '<button class="pp-btn ghost pp-ally-btn" data-act="dissolve" data-id="' + esc(a.id) + '">dissolve</button></div>';
+        }).join('');
+        if (!incoming && !active) return '';
+        return '<div class="pp-ally-section">'
+          + (incoming ? '<div class="pp-ally-label">pending requests</div>' + incoming : '')
+          + (active ? '<div class="pp-ally-label">your allies</div>' + active : '')
+          + '</div>';
+      }
+      // mode === 'other' — viewing someone else's card
+      var rel = allyInfo.rel;
+      if (!rel) {
+        return '<button class="pp-btn ghost pp-ally-btn" data-act="explain">🤝 request alliance</button>'
+          + '<div class="pp-ally-explain" id="pp-ally-explain">'
+          + '<div class="pp-keywarn">An alliance is mutual-consent — it shows on both your public profiles, '
+          + 'and either of you can dissolve it anytime. This does not create it yet; they still have to accept.</div>'
+          + '<button class="pp-btn pp-ally-btn" data-act="request">🤝 yes, send the request</button>'
+          + '</div>';
+      }
+      if (rel.status === 'active') {
+        return '<div class="pp-ally-row"><span>🤝 allied</span>'
+          + '<button class="pp-btn ghost pp-ally-btn" data-act="dissolve" data-id="' + esc(rel.id) + '">dissolve</button></div>';
+      }
+      if (rel.status === 'requested' && rel.requestedBy === myName) {
+        return '<div class="pp-ally-pending">⏳ alliance requested — waiting on them</div>'
+          + '<button class="pp-btn ghost pp-ally-btn" data-act="dissolve" data-id="' + esc(rel.id) + '">cancel request</button>';
+      }
+      return '<div class="pp-ally-row"><span>✋ they want an alliance</span>'
+        + '<button class="pp-btn ghost pp-ally-btn" data-act="accept" data-id="' + esc(rel.id) + '">✅ accept</button>'
+        + '<button class="pp-btn ghost pp-ally-btn" data-act="dissolve" data-id="' + esc(rel.id) + '">decline</button></div>';
+    }
+    function wireAlly(v, card, myName) {
+      var btns = v.querySelectorAll('.pp-ally-btn');
+      if (!btns.length) return;
+      // reload() re-opens the SAME veil's card fresh — but only if this exact veil is still the
+      // live one (`_openVeil === v`). A signed action's fetch can outlive the veil: the room-open
+      // teardown observer may have already closed it (user left the room mid-flight), or the user
+      // may have just clicked elsewhere. Reopening in either case would spawn an untracked new
+      // veil tagged with whatever room state is true NOW (not when the click happened), stuck on
+      // screen forever since nothing would ever tear it down — exactly the resurrection bug class
+      // this file's teardown observer exists to prevent, just reached through a new door.
+      var reload = function () { if (_openVeil === v) open(card.name); };
+      // Guards against a fast double-click firing two independent sign+POST cycles before the
+      // first resolves and disables the buttons — the server has its own duplicate check, but a
+      // client-side guard closes the common, non-adversarial case (impatient tap) for free.
+      var busy = false;
+      btns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var act = btn.getAttribute('data-act');
+          if (act === 'explain') {
+            var box = v.querySelector('#pp-ally-explain');
+            if (box) box.style.display = box.style.display === 'block' ? 'none' : 'block';
+            return;
+          }
+          if (act === 'dissolve' && !root.confirm('Dissolve this alliance? Either of you can re-request it later.')) return;
+          if (busy) return;
+          if (!root.Identikey || !root.Identikey.sign) { toast('🔑 no IdentiKey on this device'); return; }
+          busy = true;
+          btns.forEach(function (b) { b.disabled = true; });
+          // Only re-enable on a path that does NOT reload — a successful reload either replaces
+          // this veil (fresh buttons) or is a no-op because the veil's already gone; either way
+          // there is nothing here left to re-enable.
+          var unbusy = function () { busy = false; btns.forEach(function (b) { b.disabled = false; }); };
+          var id = btn.getAttribute('data-id');
+          var statement = (act === 'request') ? JSON.stringify({ to: card.name }) : JSON.stringify({ id: id });
+          var endpoint = '/api/alliance/' + act;
+          var okMsg = { request: '🤝 alliance requested', accept: '🤝 alliance formed', dissolve: '🤝 alliance dissolved' }[act];
+          var failMsg = { request: 'could not send the request', accept: 'could not accept', dissolve: 'could not dissolve' }[act];
+          root.Identikey.sign(statement).then(function (signed) {
+            if (!signed) { toast('🔑 sign failed'); unbusy(); return; }
+            return fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signed) }).then(function (r) { return r.json(); });
+          }).then(function (res) {
+            if (!res) return;
+            if (res.success) { toast(okMsg); reload(); }
+            else { toast('🤝 ' + (res.error || failMsg)); unbusy(); }
+          }).catch(function () { toast('🤝 the dojo is unreachable'); unbusy(); });
+        });
+      });
+    }
 
     // Owner-only. Deliberately NOT wired to anything automatic: no auto-download, no auto-restore,
     // no network. exportKey() hands back a blob and this writes the file the user asked for;
@@ -272,11 +378,44 @@
       var openedInRoom = (typeof document !== 'undefined') && document.body.classList.contains('room-open');
       fetch('/api/passport/' + encodeURIComponent(name)).then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !d.card) { toast('🪪 no scroll for that ninja yet'); return; }
-        var mine = false;
-        try { if (root.Identikey) { root.Identikey.mine().then(function (me) { render(d.card, me && me.name === d.card.name, openedInRoom); }); return; } } catch (e) {}
-        render(d.card, mine, openedInRoom);
+        try {
+          if (root.Identikey) {
+            root.Identikey.mine().then(function (me) {
+              var myName = me && me.name, isMine = myName === d.card.name;
+              fetchAllyInfo(myName, d.card.name).then(function (allyInfo) {
+                render(d.card, isMine, openedInRoom, myName, allyInfo);
+              });
+            });
+            return;
+          }
+        } catch (e) {}
+        render(d.card, false, openedInRoom, null, null);
       }).catch(function () { toast('🪪 the dojo scroll is unreachable'); });
     }
+
+    // Alliance→identity (learning to build a UX for "address a key to another user, see what
+    // they've got" — master, 2026-08-13): the server side has been live all session
+    // (/api/alliance/request|accept|dissolve, alliance.js) with ZERO UI anywhere calling it. This
+    // is the front door. Read-only, public, no signature needed — same trust bar as reading the
+    // passport card itself.
+    function fetchAllyInfo(myName, cardName) {
+      if (!myName) return Promise.resolve(null);
+      return fetch('/api/alliance/' + encodeURIComponent(myName)).then(function (r) { return r.json(); }).then(function (d) {
+        var all = (d && d.alliances) || [];
+        if (myName === cardName) {
+          // viewing MY OWN card: split into "needs my accept" vs "already allied"
+          var incoming = all.filter(function (a) { return a.status === 'requested' && a.requestedBy !== myName; });
+          var active = all.filter(function (a) { return a.status === 'active'; });
+          return { mode: 'mine', incoming: incoming, active: active };
+        }
+        // viewing SOMEONE ELSE's card: there is at most one live relationship between us
+        var rel = all.filter(function (a) { return a.status !== 'dissolved'; }).find(function (a) { return a.members.indexOf(cardName) !== -1; });
+        return { mode: 'other', rel: rel || null };
+      }).catch(function () { return null; });
+    }
+    // the short display handle — mirrors identikey.js's shortName(), kept local (pure, one line)
+    // rather than a cross-file dependency for a single string-slice.
+    function shortOf(n) { return 'wt1' + String(n || '').replace(/^wt1/, '').slice(0, 9); }
     function openMine() {
       if (!root.Identikey) { toast('🔑 no IdentiKey on this device'); return; }
       root.Identikey.mine().then(function (me) {

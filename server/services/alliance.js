@@ -32,7 +32,12 @@ module.exports = function mount(app, DATA_DIR) {
   }
   function parseStatement(raw) { try { return JSON.parse(raw); } catch (e) { return null; } }
   function pairKey(a, c) { return [a, c].sort().join('|'); }
-  function projected(a) { return { id: a.id, members: a.members, status: a.status, createdAt: a.createdAt }; }
+  // requestedBy joins the projection here (bd dashboard_v3-cijd's Alliance UI follow-up, found live
+  // 2026-08-13): it is one of the two already-public `members`, so exposing WHICH one initiated a
+  // still-pending request leaks nothing new — but a client rendering "who sent this" (waiting-on-
+  // them vs accept/decline-theirs) has no way to know without it. Omitting it doesn't make the
+  // request more private; it just makes every client guess wrong about whose turn it is.
+  function projected(a) { return { id: a.id, members: a.members, status: a.status, createdAt: a.createdAt, requestedBy: a.requestedBy || null }; }
 
   app.post('/api/alliance/request', async (req, res) => {
     const b = req.body || {};
