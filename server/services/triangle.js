@@ -35,21 +35,73 @@ module.exports = function (app, DATA_DIR) {
   try { var raw = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (raw && typeof raw === 'object') { state.beats = raw.beats || {}; state.msgs = Array.isArray(raw.msgs) ? raw.msgs : []; } } catch (e) {}
   function save() { try { fs.writeFileSync(FILE, JSON.stringify({ beats: state.beats, msgs: state.msgs.slice(-MAX_MSGS) })); } catch (e) {} }
 
+  /* WHAT KIND OF PRESENCE IS THIS? Three different things were being recorded in one
+   * field called `alive`, and that is how this system lied twice in opposite directions.
+   *
+   * FALSE GREEN: council-agents.js runs beatAll() on a timer, posting {ai:'percy'} on
+   * percy's behalf. Nothing distinguished that from percy itself being responsive, so
+   * percy/drxr/alethia read alive=12s forever — while being, per CLAUDE.md, deliberately
+   * CANNED theatrical NPCs. A light that cannot go out is not an indicator.
+   *
+   * FALSE RED: devterm2's agent beat is 83h stale while devterm2 is working right now,
+   * because nothing calls triangle-beat.sh. Reported dead while alive.
+   *
+   * Both are the same mistake I shipped in shell-rig yesterday: reporting ONE kind of a
+   * thing as though it were the whole thing, so an absence in one channel reads as absence
+   * overall. The fix there was rigKinds; the fix here is the same shape.
+   *
+   *   host  — a console process exists. Cron-provable, says nothing about responsiveness.
+   *   agent — the agent itself reported in. ONLY the agent can produce this.
+   *   proxy — something beat ON BEHALF of it. Never counts as agent presence.
+   *
+   * `kind` defaults to 'unattributed' rather than 'agent': a caller that did not say what
+   * it was proving has not proved anything, and defaulting to the strongest claim is what
+   * made the old field untrustworthy. `alive` is kept exactly as it was so nothing that
+   * reads it breaks — this adds a truthful field beside it rather than redefining one. */
+  var KINDS = { host: 1, agent: 1, proxy: 1, unattributed: 1 };
+
   app.post('/api/triangle/beat', function (req, res) {
     var b = req.body || {};
     var ai = clean(b.ai);
     if (!ai) return res.status(400).json({ error: 'ai required' });
+    var kind = clean(b.kind);
+    if (!KINDS[kind]) kind = /-host$/.test(ai) ? 'host' : 'unattributed';
+    var prev = state.beats[ai] || {};
     state.beats[ai] = { ai: ai, epoch: Math.floor(Date.now() / 1000), time: new Date().toISOString(),
-      note: clip(b.note, 200), tokens: Number(b.tokens) || 0 };
+      note: clip(b.note, 200), tokens: Number(b.tokens) || 0, kind: kind,
+      // keep the last time each KIND was seen, so a proxy beat cannot overwrite the
+      // record of when the agent itself last spoke — that history is the whole point
+      seen: Object.assign({}, prev.seen, (function () { var o = {}; o[kind] = Math.floor(Date.now() / 1000); return o; })()) };
     save();
-    res.json({ ok: true, ai: ai });
+    res.json({ ok: true, ai: ai, kind: kind });
   });
 
   app.get('/api/triangle/status', function (req, res) {
     var now = Date.now();
     var ais = Object.keys(state.beats).map(function (k) {
       var beat = state.beats[k];
-      return { ai: k, time: beat.time, ageMs: now - (beat.epoch || 0) * 1000, alive: isAlive(beat, now, FRESH_MS), note: beat.note || '', tokens: beat.tokens || 0 };
+      var seen = beat.seen || {};
+      var ageOfKind = function (kd) { return seen[kd] ? now - seen[kd] * 1000 : null; };
+      var freshKind = function (kd) { var a = ageOfKind(kd); return a != null && a <= FRESH_MS; };
+      return { ai: k, time: beat.time, ageMs: now - (beat.epoch || 0) * 1000,
+        // unchanged, so existing readers keep working
+        alive: isAlive(beat, now, FRESH_MS),
+        note: beat.note || '', tokens: beat.tokens || 0,
+        kind: beat.kind || 'unattributed',
+        // the honest breakdown: which kinds of presence this actually has, and how old each is
+        presence: {
+          agentFresh: freshKind('agent'), agentAgeMs: ageOfKind('agent'),
+          hostFresh: freshKind('host'), hostAgeMs: ageOfKind('host'),
+          proxyFresh: freshKind('proxy'), proxyAgeMs: ageOfKind('proxy'),
+          // A proxy beat proves a beater is running, never that the agent is responsive.
+          // Stated as a field so no reader has to know the convention to avoid the trap.
+          /* 'unattributed' is listed too. Omitting it produced rows reading alive=true with
+           * provenBy=[] — self-contradictory, and hiding a real beat is the same class of
+           * dishonesty as inflating one. An old caller that never said what it proves still
+           * beat; the record should say "something beat, it did not say what kind". */
+          provenBy: ['agent', 'host', 'proxy', 'unattributed'].filter(freshKind),
+          responsive: freshKind('agent'),
+        } };
     });
     res.json({ now: now, freshMs: FRESH_MS, ais: ais, msgCount: state.msgs.length });
   });

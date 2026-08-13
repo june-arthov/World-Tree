@@ -35,7 +35,7 @@ esc_note="$(printf '%s' "$NOTE" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr -d '\n' | cu
 code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
   -X POST "$API/api/triangle/beat" \
   -H 'Content-Type: application/json' \
-  -d "{\"ai\":\"$HANDLE\",\"note\":\"$esc_note\"}" 2>/dev/null)"
+  -d "{\"ai\":\"$HANDLE\",\"kind\":\"agent\",\"note\":\"$esc_note\"}" 2>/dev/null)"
 
 if [ "$code" = "200" ]; then
   echo "🟢 $HANDLE — $esc_note"

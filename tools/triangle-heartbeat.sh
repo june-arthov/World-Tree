@@ -73,6 +73,6 @@ for entry in $CONSOLES; do
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
     -X POST "$API/api/triangle/beat" \
     -H 'Content-Type: application/json' \
-    -d "{\"ai\":\"$handle-host\",\"note\":\"$note\"}" 2>/dev/null)"
+    -d "{\"ai\":\"$handle-host\",\"kind\":\"host\",\"note\":\"$note\"}" 2>/dev/null)"
   log "  $handle-host ($session): alive, beat -> HTTP ${code:-no-response}"
 done

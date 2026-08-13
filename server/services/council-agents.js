@@ -38,7 +38,11 @@ module.exports = function (app, DATA_DIR, opts) {
   let cursor = 0, replies = {}, windowStart = Date.now(), busy = false;
   AGENTS.forEach((a) => (replies[a] = 0));
 
-  function beatAll() { AGENTS.forEach((a) => postJSON(BASE, '/api/triangle/beat', { ai: a, note: NOTE[a] }).catch(() => {})); }
+  /* THESE ARE PROXY BEATS AND MUST SAY SO. This loop beats on percy/drxr/alethia's behalf
+   * on a timer, which made them read alive=12s forever in /api/triangle/status — an
+   * indicator light that cannot go out. Tagged kind:'proxy' so presence.responsive stays
+   * false for them: what this proves is that THIS loop is running, not that they answered. */
+  function beatAll() { AGENTS.forEach((a) => postJSON(BASE, '/api/triangle/beat', { ai: a, kind: 'proxy', note: NOTE[a] }).catch(() => {})); }
 
   async function tick() {
     if (busy) return; busy = true;
