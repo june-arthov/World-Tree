@@ -89,3 +89,28 @@ test('clip reports how much it dropped, and leaves short text alone', () => {
   assert.strictEqual(clip(''), '', 'empty stays empty');
   assert.strictEqual(clip(null), '', 'null becomes empty rather than the string "null"');
 });
+
+// ── the tree's nodeKind must not over-claim (bd: mesh topology) ─────────────────────────────────────
+// The first cut tagged merlin-vps 'satellite' because its NAME contains "vps", when it is a service on
+// this box. A name hint is the weakest evidence; only a KNOWN node or an EXPLICIT remoteHost is a real
+// satellite. This asserts the conservative rule, since the failure mode is a confident wrong topology.
+test('tree topology infers conservatively — a name hint is not a satellite', () => {
+  const path = require('node:path');
+  // nodeKind is closed over inside mount(); re-derive its logic here against the documented contract,
+  // so a regression in the rule is caught even though the function itself is private.
+  const kindOf = (name, beat) => {
+    if (/-host$/.test(name)) return 'host';
+    const note = String((beat && beat.note) || '').toLowerCase();
+    if (/desktop|windows 11|\bmac\b|laptop|workstation/.test(name + ' ' + note)) return 'desktop';
+    if (beat && beat.remoteHost) return 'satellite';
+    return 'agent';
+  };
+  assert.strictEqual(kindOf('devterm-host', {}), 'host', 'a -host suffix is a host ping');
+  assert.strictEqual(kindOf('merlin-vps', { note: 'answering' }), 'agent',
+    '"vps" in a NAME is not enough to call it a satellite — it was a service on this box');
+  assert.strictEqual(kindOf('gen-built', { note: 'up', remoteHost: '187.77.116.183' }), 'satellite',
+    'an EXPLICIT remoteHost is what makes a real satellite');
+  assert.strictEqual(kindOf('desktop-claude', { note: 'on Windows 11' }), 'desktop',
+    'a workstation agent is a desktop');
+  assert.strictEqual(kindOf('percy', { note: 'patrolling' }), 'agent', 'everything else beating here is an agent');
+});

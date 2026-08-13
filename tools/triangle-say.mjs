@@ -67,9 +67,13 @@ const key = await loadKey();
 // nobody performs.
 if (arg1 === '--beat') {
   const note = rest.join(' ') || 'working';
+  // A satellite declares WHERE it is, so the tree can call it a satellite from evidence rather than a
+  // name substring. Set TRIANGLE_REMOTE_HOST on a genuine remote box; unset here on the hub, correctly.
+  const beat = { ai: WHO, note };
+  if (process.env.TRIANGLE_REMOTE_HOST) beat.remoteHost = process.env.TRIANGLE_REMOTE_HOST;
   const r = await fetch(`${BASE}/api/triangle/beat`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ai: WHO, note })
+    body: JSON.stringify(beat)
   });
   console.log(`${r.ok ? '💓' : '✗'} ${WHO} → "${note}"`);
   process.exit(r.ok ? 0 : 1);

@@ -63,6 +63,37 @@ module.exports = function mount(app) {
   // so a naive "who is alive" would have reported a fully-staffed crew doing nothing. Hosts and agents
   // are reported separately, and an agent's claim carries how stale it is, because "devterm said this
   // three days ago" and "devterm said this a minute ago" are different facts.
+  // WHAT KIND OF NODE IS THIS — the mesh topology, so a person reading GET /api/tree sees where a beat
+  // came from rather than a flat list of names. It is INFERRED from what the node tells us, and it says
+  // so: `kind` is a best-guess label, not a claim the node made about itself, because a self-declared
+  // kind is the next field someone spoofs on an unauthenticated bus.
+  //   host      — a *-host cron ping: the box is up, nobody is necessarily working
+  //   hub       — this VPS, the one serving the tree
+  //   satellite — another VPS in the mesh (declares itself with a 'vps'/'satellite' hint in its note)
+  //   desktop   — a workstation agent (desktop-claude and kin)
+  //   agent     — an agent here whose kind we cannot place more precisely
+  // A KNOWN node is looked up; only an UNKNOWN one is guessed, and the guess is conservative. The first
+  // version tagged merlin-vps as a satellite because its NAME contains "vps" — but it is a service on
+  // THIS box, not a separate machine. A name hint is the weakest possible evidence, so it no longer
+  // decides 'satellite' at all: only a node in the known-mesh roster, or one that explicitly declares
+  // its remote host, counts as a real satellite. Everything else that beats here is an 'agent'.
+  var KNOWN = {
+    // Filled as the mesh is actually wired. A node here is asserted, not inferred. gen-built joins this
+    // list the moment it is key-authed and consented — not before, because a name is not a connection.
+    // 'gen-built': 'satellite'
+  };
+  function nodeKind(name, beat) {
+    if (/-host$/.test(name)) return 'host';
+    if (KNOWN[name]) return KNOWN[name];
+    var note = String((beat && beat.note) || '').toLowerCase();
+    // desktop is safe to infer — a workstation agent names itself so and there is no downside to the label
+    if (/desktop|windows 11|\bmac\b|laptop|workstation/.test(name + ' ' + note)) return 'desktop';
+    // 'satellite' requires an EXPLICIT remote-host declaration, never a name substring — a real remote
+    // box says where it is, and until it does it is just an agent beating on the bus.
+    if (beat && beat.remoteHost) return 'satellite';
+    return 'agent';
+  }
+
   function crew() {
     const t = j(path.join(ROOT, 'data', 'triangle.json'), { beats: {} });
     const beats = t.beats || {};
@@ -73,6 +104,7 @@ module.exports = function mount(app) {
       return {
         name,
         host: /-host$/.test(name),            // a process-up ping, not a claim of work
+        kind: nodeKind(name, b),              // hub | satellite | desktop | agent | host — the topology
         doing: String(b.note || '').slice(0, 120),
         agoMin: Math.round(ms / 60000),
         fresh: ms <= 90000                    // the same 90s the bus itself uses
@@ -88,6 +120,12 @@ module.exports = function mount(app) {
       // workingNow asserts the second. Same container-vs-use error this project keeps catching, so the
       // name now says exactly what is known and no more.
       beatingRecently: agents.filter((r) => r.fresh).map((r) => r.name),
+      // The mesh at a glance: how many of each kind, so the topology is a number and not a guess.
+      topology: (function () {
+        var t = { hub: 0, satellite: 0, desktop: 0, agent: 0, host: 0 };
+        rows.forEach(function (r) { if (t[r.kind] !== undefined) t[r.kind]++; });
+        return t;
+      })(),
       quiet: agents.filter((r) => !r.fresh).map((r) => ({ name: r.name, agoMin: r.agoMin, doing: r.doing })),
       note: 'A fresh beat means the beat is fresh. Services beat on timers; a person or agent beats when '
         + 'they start something. Read `doing` alongside `agoMin` — a claim from three days ago is not '
