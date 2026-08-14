@@ -111,6 +111,9 @@
         <input id="fCrew" maxlength="120" placeholder="leave blank for a PUBLIC notice"></div>
       <div id="fCrewInfo" class="sub" style="margin-top:4px"></div>
     </section>
+    <section class="blk" id="fToolsBlk" style="display:none"><h2>🛠 TOOLS FOR THIS SKROLL</h2>
+      <div class="sub" id="fToolsWhy">relative to what this skroll contains — tap to insert into the last section</div>
+      <div class="tabs" id="fTools" style="justify-content:flex-start"></div></section>
     <div id="fSections"></div>
     <button class="ghost" id="addSection">+ add section</button>
     <section class="blk" style="margin-top:12px"><h2>LIVE PREVIEW — what the copy hands over</h2><pre id="preview"></pre></section>
@@ -131,6 +134,14 @@ window.Skrolls = (function () {
   var current = null;          // the skroll open in the reader
   var mySkills = [];           // ids in my loadout (client cache)
   var editState = null;        // the skroll being forged
+  var TOOLS = [];              // the tool registry from the server
+  var TOOL_SNIPPET = {
+    'code-block': '\n```\n// code\n```\n',
+    'signer': '\ncurl -s -X POST https://dreamballz.com/api/triangle/say -H "content-type: application/json" \\\n  -d \'{"from":"you","to":"devterm","text":"hi","ts":<ms>,"pub":"<b64>","sig":"<b64 over text|ts>"}\'\n',
+    'uploader': '\n[asset: <name>.glb — loaded live via GLTFLoader + meshopt; media wraps as a texture; FBX: convert in the forge]\n',
+    'friend-key': '\n[crew corner: enter the key at /skrolls/ — discovery, not encryption]\n',
+    'diagram': '\n┌───────┐   ┌───────┐\n│  A    │──▶│  B    │\n└───────┘   └───────┘\n'
+  };
 
   function el(id) { return document.getElementById(id); }
   function show(view) { ['library', 'reader', 'forge'].forEach(function (v) { el(v).classList.toggle('on', v === view); }); }
@@ -236,7 +247,11 @@ window.Skrolls = (function () {
       + '<label style="margin-top:6px;display:block">Body</label>'
       + '<textarea class="s-body" maxlength="8000">' + esc(s.body || '') + '</textarea></div>';
   }
-  function openForge(from) {
+  function ensureTools(cb){ if(TOOLS.length) return cb();
+    fetch('/api/public/skrolls-tools',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})
+      .then(function(r){return r.json();}).then(function(j){ TOOLS=j.tools||[]; cb(); }).catch(cb); }
+  function openForge(from) { ensureTools(function(){ openForgeInner(from); }); }
+  function openForgeInner(from) {
     editState = from ? JSON.parse(JSON.stringify(from))
       : { title: '', kind: 'package', category: 'tools', glyph: '', tagline: '', author: '', sections: [{ h: '', body: '' }] };
     if (from) { editState.title = from.title + ' (copy)'; editState.id = undefined; }  // a fork gets a new id
@@ -285,7 +300,35 @@ window.Skrolls = (function () {
     out.push('— a forged skroll · from https://dreamballz.com/skrolls/');
     return out.join('\n');
   }
-  function updatePreview() { el('preview').textContent = compile(editState); }
+  function renderTools(){
+    var blk = el('fToolsBlk'), row = el('fTools'); if(!blk) return;
+    // DECLARED wins over inferred; else infer from the draft's own content.
+    var declared = (editState.toolsNeeded && editState.toolsNeeded.length) ? editState.toolsNeeded : null;
+    var need = declared || inferToolsClient(editState);
+    if(!need.length){ blk.style.display='none'; return; }
+    blk.style.display='block';
+    el('fToolsWhy').textContent = declared ? 'declared by this skroll — tap to insert into the last section'
+      : 'inferred from what this skroll contains — tap to insert into the last section';
+    row.innerHTML = need.map(function(k){ var t=TOOLS.find(function(x){return x.key===k;})||{glyph:'🛠',name:k};
+      return '<div class="tab" data-tool="'+k+'" title="'+esc(t.why||'')+'">'+t.glyph+' '+esc(t.name)+'</div>'; }).join('');
+    Array.prototype.forEach.call(row.querySelectorAll('[data-tool]'), function(b){
+      b.onclick=function(){ var snip = TOOL_SNIPPET[b.getAttribute('data-tool')]||'';
+        var last = editState.sections[editState.sections.length-1];
+        last.body = (last.body||'') + snip; renderSections(); updatePreview();
+        var ta = el('fSections').querySelectorAll('.s-body'); if(ta.length) ta[ta.length-1].focus(); }; });
+  }
+  // a lean client mirror of the server's inferTools — the forge stays useful offline between saves
+  function inferToolsClient(sk){
+    var blob = (sk.sections||[]).map(function(x){return (x.h||'')+'\n'+(x.body||'');}).join('\n')+'\n'+(sk.tagline||'');
+    var need=[];
+    if(/```/.test(blob)) need.push('code-block');
+    if(/\bcurl\b|POST \/api|\bsign(ed|ature)?\b|triangle|Ed25519/i.test(blob)) need.push('signer');
+    if(/\.glb\b|\.gltf\b|\.fbx\b|upload|GLTFLoader|texture/i.test(blob)) need.push('uploader');
+    if(/[0-9]{4}-[0-9]{4}-[0-9]{4}|crew key|friend address/i.test(blob) || sk.friendAddress) need.push('friend-key');
+    if(/[|+]-{2,}|[│┌└├]/.test(blob) || /ascii|diagram/i.test(blob)) need.push('diagram');
+    return need;
+  }
+  function updatePreview() { el('preview').textContent = compile(editState); renderTools(); }
   el('previewCopy').onclick = function () { copy(compile(editState), el('forgeStatus')); };
 
   el('compileSave').onclick = function () {

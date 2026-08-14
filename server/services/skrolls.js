@@ -43,6 +43,33 @@ const KINDS = [
 ];
 const KIND_KEYS = KINDS.map((k) => k.key);
 
+// B4 — the EDIT TOOLS a skroll needs. "Tools needed relative to skroll consideration": the forge should
+// offer exactly the helpers a skroll's content calls for and nothing else. Each tool is a quick-insert
+// the compiler surfaces. A skroll may DECLARE toolsNeeded; when it doesn't, the forge INFERS from the
+// content, so an existing skroll gets the right tools without being re-authored.
+const TOOLS = [
+  { key: 'code-block', glyph: '🧩', name: 'Code block', why: 'a fenced code section' },
+  { key: 'signer',     glyph: '📡', name: 'Signer',     why: 'a signed-bus / curl snippet' },
+  { key: 'uploader',   glyph: '📥', name: 'Uploader',   why: 'a 3D/media asset reference' },
+  { key: 'friend-key', glyph: '🔑', name: 'Crew key',   why: 'a private-corner address' },
+  { key: 'diagram',    glyph: '📐', name: 'Diagram',    why: 'a text diagram / ascii' }
+];
+const TOOL_KEYS = TOOLS.map((t) => t.key);
+
+// PURE inference — node-testable. Reads a skroll's own content and names the tools it implies.
+function inferTools(sk) {
+  sk = sk || {};
+  const blob = (sk.sections || []).map((x) => (x.h || '') + '\n' + (x.body || '')).join('\n')
+    + '\n' + (sk.tagline || '');
+  const need = new Set();
+  if (/```|^\s{4}\S/m.test(blob)) need.add('code-block');
+  if (/\bcurl\b|POST \/api|\bsign(ed|ature)?\b|triangle|Ed25519/i.test(blob)) need.add('signer');
+  if (/\.glb\b|\.gltf\b|\.fbx\b|upload|GLTFLoader|texture/i.test(blob)) need.add('uploader');
+  if (/[0-9]{4}-[0-9]{4}-[0-9]{4}|crew key|friend address/i.test(blob) || sk.friendAddress) need.add('friend-key');
+  if (/[|+]-{2,}|^\s*[│┌└├]/m.test(blob) || /ascii|diagram/i.test(blob)) need.add('diagram');
+  return TOOL_KEYS.filter((k) => need.has(k));       // stable order, from the registry
+}
+
 function clip(s, n) { return String(s == null ? '' : s).slice(0, n); }
 // A friend address is a 12-digit ADDRESS (see public/farmforge/lib/friendcode.js). The server stores and
 // filters by the NUMBER only — the KEY that derives it is never sent here, so the server cannot read a
@@ -71,6 +98,8 @@ function normSkroll(raw, opts) {
     id: clip(raw.id, 48) || slug(title),
     title, category: cat, kind,
     friendAddress: normAddr(raw.friendAddress),   // null = a PUBLIC notice, visible to everyone
+    toolsNeeded: (Array.isArray(raw.toolsNeeded) ? raw.toolsNeeded : [])
+      .map((t) => String(t).toLowerCase()).filter((t) => TOOL_KEYS.indexOf(t) >= 0).slice(0, TOOL_KEYS.length),
     glyph: clip(raw.glyph, 8) || (CATEGORIES.find((c) => c.key === cat) || {}).glyph || '📜',
     tagline: clip(raw.tagline, MAX_TAGLINE).trim(),
     sections,
@@ -124,7 +153,14 @@ module.exports = function mount(app, DATA_DIR) {
     if (sk.friendAddress && sk.friendAddress !== normAddr(req.query.addr)) {
       return res.status(403).json({ ok: false, error: 'this notice is addressed to a crew — supply the crew key' });
     }
-    res.json({ ok: true, skroll: sk, package: compile(sk) });
+    const declared = (sk.toolsNeeded && sk.toolsNeeded.length) ? sk.toolsNeeded : null;
+    res.json({ ok: true, skroll: sk, package: compile(sk),
+      tools: TOOLS, toolsEffective: declared || inferTools(sk), toolsInferred: !declared });
+  });
+
+  // the tool registry + a preview inference, so the forge can ask "what tools does THIS draft need?"
+  app.post('/api/public/skrolls-tools', json, (req, res) => {
+    res.json({ ok: true, tools: TOOLS, inferred: inferTools(req.body || {}) });
   });
 
   app.post('/api/public/skrolls', json, (req, res) => {
@@ -238,6 +274,8 @@ module.exports.normSkroll = normSkroll;
 module.exports.compile = compile;
 module.exports.CATEGORIES = CATEGORIES;
 module.exports.KINDS = KINDS;
+module.exports.TOOLS = TOOLS;
+module.exports.inferTools = inferTools;
 
 if (require.main === module) {
   const assert = require('assert');
@@ -278,6 +316,20 @@ if (require.main === module) {
     null, 'a non-address is treated as PUBLIC, never a broken private');
   assert.strictEqual(normSkroll({ title: 'T', sections: [{ h: 'a', body: 'b' }] }).friendAddress, null,
     'no address → public by default');
+
+    // TOOLS — inference names exactly the tools the content implies, and a declared list is kept
+  assert.deepStrictEqual(inferTools({ sections: [{ h: 'x', body: 'run `curl -X POST /api/triangle`' }] }), ['signer'],
+    'a curl/POST body infers the signer tool');
+  assert.deepStrictEqual(inferTools({ sections: [{ body: '```\ncode\n```' }] }), ['code-block'],
+    'a fenced block infers the code-block tool');
+  assert.ok(inferTools({ sections: [{ body: 'load a ship.glb via GLTFLoader' }] }).indexOf('uploader') >= 0,
+    'a .glb / GLTFLoader body infers the uploader');
+  assert.ok(inferTools({ friendAddress: '138114019013', sections: [{ body: 'x' }] }).indexOf('friend-key') >= 0,
+    'a friend address infers the crew-key tool');
+  assert.deepStrictEqual(inferTools({ sections: [{ body: 'plain prose, nothing special' }] }), [],
+    'plain content needs no tools — the forge stays quiet rather than offering everything');
+  assert.deepStrictEqual(normSkroll({ title: 'T', toolsNeeded: ['signer', 'bogus'], sections: [{ h: 'a', body: 'b' }] }).toolsNeeded,
+    ['signer'], 'a declared toolsNeeded is kept, unknown tools dropped');
 
     // the seed shelf is valid and non-empty
   const shelf = seed();
