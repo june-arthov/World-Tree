@@ -65,6 +65,7 @@
 <main>
   <!-- LIBRARY -->
   <div id="library" class="view on">
+    <div class="tabs" id="kinds"></div>
     <div class="tabs" id="tabs"></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -91,6 +92,7 @@
     <section class="blk">
       <div class="row" style="gap:10px">
         <div style="flex:2"><label>Title</label><input id="fTitle" maxlength="80" placeholder="The Layer Stack"></div>
+        <div style="flex:1"><label>Kind</label><select id="fKind"></select></div>
         <div style="flex:1"><label>Category</label><select id="fCat"></select></div>
         <div style="width:70px"><label>Glyph</label><input id="fGlyph" maxlength="4" placeholder="🎚"></div>
       </div>
@@ -108,6 +110,9 @@
 <script>
 window.Skrolls = (function () {
   var CATS = [];
+  var KINDS = [];
+  var activeKind = "all";
+  var activeCat = "all";
   var current = null;          // the skroll open in the reader
   var editState = null;        // the skroll being forged
 
@@ -127,14 +132,29 @@ window.Skrolls = (function () {
   }
 
   // ── LIBRARY ──────────────────────────────────────────────────────────────────────────────────────
-  function loadLibrary(cat) {
-    fetch('/api/public/skrolls' + (cat && cat !== 'all' ? '?category=' + cat : ''))
+  function loadLibrary(cat, kind) {
+    if (cat != null) activeCat = cat;
+    if (kind != null) activeKind = kind;
+    var q = [];
+    if (activeCat && activeCat !== 'all') q.push('category=' + activeCat);
+    if (activeKind && activeKind !== 'all') q.push('kind=' + activeKind);
+    fetch('/api/public/skrolls' + (q.length ? '?' + q.join('&') : ''))
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        CATS = j.categories || [];
-        renderTabs(cat || 'all');
-        renderGrid(j.skrolls || []);
+        CATS = j.categories || []; KINDS = j.kinds || [];
+        renderKinds(); renderTabs(activeCat); renderGrid(j.skrolls || []);
       }).catch(function () { el('grid').innerHTML = '<div class="sub">library unreachable</div>'; });
+  }
+  function renderKinds() {
+    var all = [{ key: 'all', glyph: '📚', name: 'Everything' }].concat(KINDS);
+    el('kinds').innerHTML = all.map(function (k) {
+      return '<div class="tab' + (k.key === activeKind ? ' on' : '') + '" data-kind="' + k.key + '" '
+        + 'style="border-color:' + (k.key === activeKind ? 'var(--amber)' : 'var(--line)') + '">'
+        + k.glyph + ' ' + esc(k.name) + '</div>';
+    }).join('');
+    Array.prototype.forEach.call(el('kinds').querySelectorAll('[data-kind]'), function (t) {
+      t.onclick = function () { loadLibrary(null, t.getAttribute('data-kind')); };
+    });
   }
   function renderTabs(active) {
     var all = [{ key: 'all', glyph: '📚', name: 'All' }].concat(CATS);
@@ -143,13 +163,13 @@ window.Skrolls = (function () {
         + c.glyph + ' ' + esc(c.name) + '</div>';
     }).join('');
     Array.prototype.forEach.call(el('tabs').querySelectorAll('[data-cat]'), function (t) {
-      t.onclick = function () { loadLibrary(t.getAttribute('data-cat')); };
+      t.onclick = function () { loadLibrary(t.getAttribute('data-cat'), null); };
     });
   }
   function renderGrid(list) {
     var cards = list.map(function (s) {
       return '<div class="card" data-id="' + esc(s.id) + '">'
-        + '<span class="ct">' + esc(s.category) + '</span>'
+        + '<span class="ct">' + esc((s.kind && s.kind !== 'package' ? s.kind + ' · ' : '') + s.category) + '</span>'
         + '<div class="glyph">' + (s.glyph || '📜') + '</div>'
         + '<h3>' + esc(s.title) + '</h3>'
         + '<div class="tl">' + esc(s.tagline || '') + '</div>'
@@ -200,8 +220,10 @@ window.Skrolls = (function () {
   }
   function openForge(from) {
     editState = from ? JSON.parse(JSON.stringify(from))
-      : { title: '', category: 'tools', glyph: '', tagline: '', author: '', sections: [{ h: '', body: '' }] };
+      : { title: '', kind: 'package', category: 'tools', glyph: '', tagline: '', author: '', sections: [{ h: '', body: '' }] };
     if (from) { editState.title = from.title + ' (copy)'; editState.id = undefined; }  // a fork gets a new id
+    el('fKind').innerHTML = KINDS.map(function (k) { return '<option value="' + k.key + '"'
+        + ((k.key === (editState.kind || 'package')) ? ' selected' : '') + '>' + esc(k.glyph + ' ' + k.name) + '</option>'; }).join('');
     el('fCat').innerHTML = catOptions(editState.category);
     el('fTitle').value = editState.title; el('fGlyph').value = editState.glyph || '';
     el('fTagline').value = editState.tagline || ''; el('fAuthor').value = editState.author || '';
@@ -227,6 +249,7 @@ window.Skrolls = (function () {
     };
   });
   el('fCat').onchange = function () { editState.category = el('fCat').value; updatePreview(); };
+  el('fKind') && (el('fKind').onchange = function () { editState.kind = el('fKind').value; updatePreview(); });
   el('addSection').onclick = function () { editState.sections.push({ h: '', body: '' }); renderSections(); updatePreview(); };
 
   // Preview is COMPILED THE SAME WAY the server compiles, so what you see is what gets shelved and copied.
@@ -240,7 +263,7 @@ window.Skrolls = (function () {
   el('previewCopy').onclick = function () { copy(compile(editState), el('forgeStatus')); };
 
   el('compileSave').onclick = function () {
-    var payload = { title: editState.title, category: editState.category, glyph: editState.glyph,
+    var payload = { title: editState.title, category: editState.category, kind: editState.kind, glyph: editState.glyph,
       tagline: editState.tagline, author: editState.author, sections: editState.sections,
       id: editState.id };
     fetch('/api/public/skrolls', { method: 'POST', headers: { 'content-type': 'application/json' },

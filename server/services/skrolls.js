@@ -33,6 +33,16 @@ const CATEGORIES = [
 ];
 const CAT_KEYS = CATEGORIES.map((c) => c.key);
 
+// A skroll's KIND — what it IS, orthogonal to its category (what it is ABOUT). B1 of
+// rnd/SKROLL-BOARD-SKILLS.md: this is the field that turns a shelf of packages into a community notice
+// board. 'package' stays the default so every existing skroll keeps its meaning.
+const KINDS = [
+  { key: 'package', glyph: '📦', name: 'Packages', verb: 'build' },
+  { key: 'notice',  glyph: '🆘', name: 'Notices',  verb: 'help / offer / share' },
+  { key: 'skill',   glyph: '✦', name: 'Skills',   verb: 'a reusable ability' }
+];
+const KIND_KEYS = KINDS.map((k) => k.key);
+
 function clip(s, n) { return String(s == null ? '' : s).slice(0, n); }
 function slug(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
@@ -51,9 +61,11 @@ function normSkroll(raw, opts) {
     .slice(0, MAX_SECTIONS)
     .map((s) => ({ h: clip(s && s.h, MAX_HEADING).trim(), body: clip(s && s.body, MAX_BODY) }))
     .filter((s) => s.h || s.body);       // a section with neither heading nor body is nothing
+  let kind = clip(raw.kind, 16).trim().toLowerCase();
+  if (KIND_KEYS.indexOf(kind) < 0) kind = 'package';   // unknown kind → package, the safe default
   return {
     id: clip(raw.id, 48) || slug(title),
-    title, category: cat,
+    title, category: cat, kind,
     glyph: clip(raw.glyph, 8) || (CATEGORIES.find((c) => c.key === cat) || {}).glyph || '📜',
     tagline: clip(raw.tagline, MAX_TAGLINE).trim(),
     sections,
@@ -84,11 +96,13 @@ module.exports = function mount(app, DATA_DIR) {
 
   app.get('/api/public/skrolls', (req, res) => {
     const cat = String(req.query.category || '').toLowerCase();
+    const kind = String(req.query.kind || '').toLowerCase();
     const list = store
-      .filter((s) => !cat || cat === 'all' || s.category === cat)
-      .map((s) => ({ id: s.id, title: s.title, category: s.category, glyph: s.glyph,
-        tagline: s.tagline, sectionCount: (s.sections || []).length, author: s.author }));
-    res.json({ ok: true, categories: CATEGORIES, count: store.length, skrolls: list });
+      .filter((s) => (!cat || cat === 'all' || s.category === cat)
+        && (!kind || kind === 'all' || (s.kind || 'package') === kind))
+      .map((s) => ({ id: s.id, title: s.title, category: s.category, kind: s.kind || 'package',
+        glyph: s.glyph, tagline: s.tagline, sectionCount: (s.sections || []).length, author: s.author }));
+    res.json({ ok: true, categories: CATEGORIES, kinds: KINDS, count: store.length, skrolls: list });
   });
 
   app.get('/api/public/skrolls/:id', (req, res) => {
@@ -158,6 +172,7 @@ function seed() {
 module.exports.normSkroll = normSkroll;
 module.exports.compile = compile;
 module.exports.CATEGORIES = CATEGORIES;
+module.exports.KINDS = KINDS;
 
 if (require.main === module) {
   const assert = require('assert');
@@ -183,7 +198,15 @@ if (require.main === module) {
   const pkg = compile(normSkroll({ title: 'Demo', tagline: 'tl', sections: [{ h: 'One', body: 'body' }] }));
   assert.ok(/# SKROLL — Demo/.test(pkg) && /## One/.test(pkg) && /body/.test(pkg), 'compile carries title + section');
 
-  // the seed shelf is valid and non-empty
+  // KIND — the field that makes it a board
+  assert.strictEqual(normSkroll({ title: 'T', kind: 'notice', sections: [{ h: 'a', body: 'b' }] }).kind, 'notice',
+    'a valid kind is kept');
+  assert.strictEqual(normSkroll({ title: 'T', kind: 'nonsense', sections: [{ h: 'a', body: 'b' }] }).kind, 'package',
+    'an unknown kind falls back to package, the safe default');
+  assert.strictEqual(normSkroll({ title: 'T', sections: [{ h: 'a', body: 'b' }] }).kind, 'package',
+    'no kind → package, so every existing skroll keeps its meaning');
+
+    // the seed shelf is valid and non-empty
   const shelf = seed();
   assert.ok(shelf.length >= 4 && shelf.every((s) => s.sections.length), 'seed shelf is populated and every skroll has content');
   assert.deepStrictEqual([...new Set(shelf.map((s) => s.category))].sort(), ['comms', 'layers', 'tools', 'uploaders'], 'seed spans four categories');
