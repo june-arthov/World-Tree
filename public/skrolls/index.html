@@ -65,6 +65,11 @@
 <main>
   <!-- LIBRARY -->
   <div id="library" class="view on">
+    <div class="bar" style="justify-content:center;margin-top:6px">
+      <input id="crewKey" placeholder="crew key — reveals your private corner" style="max-width:320px;margin:0">
+      <button class="ghost" id="crewGo">enter</button>
+      <span id="crewStatus" class="sub"></span>
+    </div>
     <div class="tabs" id="kinds"></div>
     <div class="tabs" id="tabs"></div>
     <div class="grid" id="grid"></div>
@@ -98,6 +103,9 @@
       </div>
       <div style="margin-top:8px"><label>Tagline</label><input id="fTagline" maxlength="160" placeholder="one line — what an agent gets"></div>
       <div style="margin-top:8px"><label>Your name (to edit it later)</label><input id="fAuthor" maxlength="48" placeholder="anon"></div>
+      <div style="margin-top:8px"><label>Crew key (optional — scopes this to a private corner)</label>
+        <input id="fCrew" maxlength="120" placeholder="leave blank for a PUBLIC notice"></div>
+      <div id="fCrewInfo" class="sub" style="margin-top:4px"></div>
     </section>
     <div id="fSections"></div>
     <button class="ghost" id="addSection">+ add section</button>
@@ -107,12 +115,14 @@
 
 <footer>SKROLLS · World-Tree OS · a doorway, not a merger. Speak the shapes; keep your stack.</footer>
 
+<script src="/farmforge/lib/friendcode.js?v=1"></script>
 <script>
 window.Skrolls = (function () {
   var CATS = [];
   var KINDS = [];
   var activeKind = "all";
   var activeCat = "all";
+  var crewAddr = null;   // viewer derived crew address, or null for public only
   var current = null;          // the skroll open in the reader
   var editState = null;        // the skroll being forged
 
@@ -138,6 +148,7 @@ window.Skrolls = (function () {
     var q = [];
     if (activeCat && activeCat !== 'all') q.push('category=' + activeCat);
     if (activeKind && activeKind !== 'all') q.push('kind=' + activeKind);
+    if (crewAddr) q.push('addr=' + crewAddr);
     fetch('/api/public/skrolls' + (q.length ? '?' + q.join('&') : ''))
       .then(function (r) { return r.json(); })
       .then(function (j) {
@@ -170,7 +181,7 @@ window.Skrolls = (function () {
     var cards = list.map(function (s) {
       return '<div class="card" data-id="' + esc(s.id) + '">'
         + '<span class="ct">' + esc((s.kind && s.kind !== 'package' ? s.kind + ' · ' : '') + s.category) + '</span>'
-        + '<div class="glyph">' + (s.glyph || '📜') + '</div>'
+        + '<div class="glyph">' + (s.glyph || '📜') + (s.private ? ' 🔑' : '') + '</div>'
         + '<h3>' + esc(s.title) + '</h3>'
         + '<div class="tl">' + esc(s.tagline || '') + '</div>'
         + '<div class="meta">' + s.sectionCount + ' section' + (s.sectionCount === 1 ? '' : 's')
@@ -187,7 +198,7 @@ window.Skrolls = (function () {
 
   // ── READER ───────────────────────────────────────────────────────────────────────────────────────
   function openSkroll(id) {
-    fetch('/api/public/skrolls/' + encodeURIComponent(id)).then(function (r) { return r.json(); })
+    fetch('/api/public/skrolls/' + encodeURIComponent(id) + (crewAddr ? '?addr=' + crewAddr : '')).then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j.ok) return;
         current = j.skroll;
@@ -249,6 +260,14 @@ window.Skrolls = (function () {
     };
   });
   el('fCat').onchange = function () { editState.category = el('fCat').value; updatePreview(); };
+  if (el('fCrew')) el('fCrew').oninput = function () {
+    var key = (el('fCrew').value || '').trim();
+    if (!key) { editState.friendAddress = null; el('fCrewInfo').textContent = 'public — visible to everyone'; return; }
+    var a = window.FriendCode && window.FriendCode.deriveAddress(key);
+    editState.friendAddress = a ? a.digits : null;
+    el('fCrewInfo').textContent = a ? ('corner ' + a.number + ' — only holders of this key see it. Discovery, not encryption: content is plaintext to anyone with the number.') : '';
+    el('fCrewInfo').className = 'warn';
+  };
   el('fKind') && (el('fKind').onchange = function () { editState.kind = el('fKind').value; updatePreview(); });
   el('addSection').onclick = function () { editState.sections.push({ h: '', body: '' }); renderSections(); updatePreview(); };
 
@@ -263,7 +282,8 @@ window.Skrolls = (function () {
   el('previewCopy').onclick = function () { copy(compile(editState), el('forgeStatus')); };
 
   el('compileSave').onclick = function () {
-    var payload = { title: editState.title, category: editState.category, kind: editState.kind, glyph: editState.glyph,
+    var payload = { title: editState.title, category: editState.category, kind: editState.kind,
+      friendAddress: editState.friendAddress, glyph: editState.glyph,
       tagline: editState.tagline, author: editState.author, sections: editState.sections,
       id: editState.id };
     fetch('/api/public/skrolls', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -274,6 +294,16 @@ window.Skrolls = (function () {
       }).catch(function () { el('forgeStatus').textContent = '⚠ save failed'; el('forgeStatus').className = 'warn'; });
   };
 
+  el('crewGo').onclick = function () {
+    var key = (el('crewKey').value || '').trim();
+    if (!key) { crewAddr = null; el('crewStatus').textContent = ''; loadLibrary(); return; }
+    var a = window.FriendCode && window.FriendCode.deriveAddress(key);
+    crewAddr = a ? a.digits : null;
+    el('crewStatus').textContent = a ? ('corner ' + a.number + ' — discovery, not encryption') : 'no key';
+    el('crewStatus').className = 'warn';
+    loadLibrary();
+  };
+  el('crewKey').addEventListener('keydown', function (e) { if (e.key === 'Enter') el('crewGo').click(); });
   loadLibrary('all');
   return { toLibrary: function () { show('library'); loadLibrary('all'); }, open: openSkroll };
 })();

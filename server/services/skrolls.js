@@ -44,6 +44,10 @@ const KINDS = [
 const KIND_KEYS = KINDS.map((k) => k.key);
 
 function clip(s, n) { return String(s == null ? '' : s).slice(0, n); }
+// A friend address is a 12-digit ADDRESS (see public/farmforge/lib/friendcode.js). The server stores and
+// filters by the NUMBER only — the KEY that derives it is never sent here, so the server cannot read a
+// crew's key even in principle. Any non-12-digit value is treated as no-address (public).
+function normAddr(v) { const d = String(v == null ? '' : v).replace(/[^0-9]/g, ''); return d.length === 12 ? d : null; }
 function slug(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
     || ('skroll-' + Math.abs(hash(String(s))).toString(36));
@@ -66,6 +70,7 @@ function normSkroll(raw, opts) {
   return {
     id: clip(raw.id, 48) || slug(title),
     title, category: cat, kind,
+    friendAddress: normAddr(raw.friendAddress),   // null = a PUBLIC notice, visible to everyone
     glyph: clip(raw.glyph, 8) || (CATEGORIES.find((c) => c.key === cat) || {}).glyph || '📜',
     tagline: clip(raw.tagline, MAX_TAGLINE).trim(),
     sections,
@@ -97,18 +102,28 @@ module.exports = function mount(app, DATA_DIR) {
   app.get('/api/public/skrolls', (req, res) => {
     const cat = String(req.query.category || '').toLowerCase();
     const kind = String(req.query.kind || '').toLowerCase();
+    const addr = normAddr(req.query.addr);        // the viewer's derived crew address, if they gave a key
     const list = store
+      // A friend-addressed skroll is HIDDEN unless the viewer supplies its exact address. A public one
+      // (no friendAddress) is always shown. This is the community board with private corners.
+      .filter((s) => !s.friendAddress || s.friendAddress === addr)
       .filter((s) => (!cat || cat === 'all' || s.category === cat)
         && (!kind || kind === 'all' || (s.kind || 'package') === kind))
       .map((s) => ({ id: s.id, title: s.title, category: s.category, kind: s.kind || 'package',
-        glyph: s.glyph, tagline: s.tagline, sectionCount: (s.sections || []).length, author: s.author }));
-    res.json({ ok: true, categories: CATEGORIES, kinds: KINDS, count: store.length, skrolls: list });
+        glyph: s.glyph, tagline: s.tagline, sectionCount: (s.sections || []).length, author: s.author,
+        private: !!s.friendAddress }));
+    res.json({ ok: true, categories: CATEGORIES, kinds: KINDS, count: list.length, skrolls: list });
   });
 
   app.get('/api/public/skrolls/:id', (req, res) => {
     const id = String(req.params.id || '').slice(0, 48);
     const sk = store.find((s) => s.id === id);
     if (!sk) return res.status(404).json({ ok: false, error: 'no such skroll' });
+    // A friend-addressed skroll is not readable by id alone — you must supply the address (which means
+    // you hold the key). Otherwise a private corner would be one URL-guess away from public.
+    if (sk.friendAddress && sk.friendAddress !== normAddr(req.query.addr)) {
+      return res.status(403).json({ ok: false, error: 'this notice is addressed to a crew — supply the crew key' });
+    }
     res.json({ ok: true, skroll: sk, package: compile(sk) });
   });
 
@@ -205,6 +220,14 @@ if (require.main === module) {
     'an unknown kind falls back to package, the safe default');
   assert.strictEqual(normSkroll({ title: 'T', sections: [{ h: 'a', body: 'b' }] }).kind, 'package',
     'no kind → package, so every existing skroll keeps its meaning');
+
+    // FRIEND ADDRESS — a 12-digit number is kept; anything else is public (null)
+  assert.strictEqual(normSkroll({ title: 'T', friendAddress: '4821-9037-1155', sections: [{ h: 'a', body: 'b' }] }).friendAddress,
+    '482190371155', 'a grouped address is normalised to 12 digits');
+  assert.strictEqual(normSkroll({ title: 'T', friendAddress: 'not-a-number', sections: [{ h: 'a', body: 'b' }] }).friendAddress,
+    null, 'a non-address is treated as PUBLIC, never a broken private');
+  assert.strictEqual(normSkroll({ title: 'T', sections: [{ h: 'a', body: 'b' }] }).friendAddress, null,
+    'no address → public by default');
 
     // the seed shelf is valid and non-empty
   const shelf = seed();
