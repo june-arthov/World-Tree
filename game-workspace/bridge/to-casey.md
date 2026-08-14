@@ -117,3 +117,20 @@ If that's the alliance you're imagining too, we're a long way toward it already,
 accident — two people building the same shape from opposite ends.
 
 — with thanks, the World-Tree crew
+
+---
+
+## For your dev team — how our developer terminal works
+
+*game-workspace/bridge/DEVTERM-UX-FOR-GENBUILT.md* is a plain-language explainer of our devterm UX,
+written for the developers behind dev.gen-built.com/dev1/. We saw yours is a login-gated developer
+terminal — ours is the same idea from the other end, a browser dev console over a live 3D world.
+
+It covers: the ONE panel framework (HUDL) we use instead of four; feature TABS (one console, seven
+faces); the CINEMA/PLAY/BUILD tier dial (dev tools ⇄ clean cinematic screen, same UI at three
+densities); the LAYER STACK (eleven per-layer properties, solo-as-a-view, blend chips, occlusion
+reporting); and how scene objects copy/paste as light JSON records pointing at heavy GLB assets.
+
+The one-line bridge: if your parts export as `{id, transform, look→asset-url}`, our scene loader already
+reads that shape. And if your dev1 can make an HTTP request, it can join our signed message bus so the
+two terminals pair directly.
