@@ -148,6 +148,56 @@ module.exports = function mount(app, DATA_DIR) {
     res.json({ ok: true, id: incoming.id, skroll: incoming, package: compile(incoming) });
   });
 
+  // ── B3: LOAD INTO MY SKILLS — a per-IdentiKey loadout that travels with your key ────────────────
+  // "Load" a skroll to keep it in YOUR skills, to decide to use later — the RPG equip. Stored against
+  // your IdentiKey name (wt1…), never a server account, so it follows your key to any device (the same
+  // shape the Passport uses). Writes are SIGNED: only the holder of the key can change their own loadout.
+  // A loadout is not secret, so reading it is public.
+  let identikey = null;
+  try { identikey = require('./identikey'); } catch (e) { identikey = null; }
+  const SKFILE = path.join(DATA_DIR || '.', 'skroll-skills.json');
+  let skills = {};
+  try { const r = JSON.parse(fs.readFileSync(SKFILE, 'utf8')); if (r && typeof r === 'object') skills = r; } catch (e) {}
+  function saveSkills() { try { fs.writeFileSync(SKFILE, JSON.stringify(skills, null, 2)); } catch (e) {} }
+
+  app.get('/api/public/skrolls-skills', (req, res) => {
+    const owner = String(req.query.owner || '').slice(0, 64);
+    const ids = (skills[owner] || []).slice(0, 200);
+    // hydrate to titles so "My Skills" can render without a second fetch per id
+    const items = ids.map((id) => {
+      const sk = store.find((s) => s.id === id);
+      return sk ? { id: sk.id, title: sk.title, kind: sk.kind || 'package', category: sk.category,
+        glyph: sk.glyph, tagline: sk.tagline, private: !!sk.friendAddress } : { id, missing: true };
+    });
+    res.json({ ok: true, owner, skills: items });
+  });
+
+  app.post('/api/public/skrolls-skills', json, async (req, res) => {
+    const b = req.body || {};
+    const action = b.action === 'unload' ? 'unload' : 'load';
+    const id = String(b.id || '').slice(0, 48);
+    if (!id) return res.status(400).json({ ok: false, error: 'id required' });
+    if (!identikey || !identikey.verifySig || !b.pub || !b.sig || typeof b.ts !== 'number') {
+      return res.status(401).json({ ok: false, error: 'a signed IdentiKey is required to change your loadout' });
+    }
+    if (Math.abs(Date.now() - b.ts) > 5 * 60000) return res.status(401).json({ ok: false, error: 'stale (ts skew > 5m)' });
+    // the statement binds the exact action + id, so a captured signature cannot be replayed for another
+    const statement = 'skill:' + action + ':' + id;
+    let v;
+    try { v = await identikey.verifySig(b.pub, statement, b.ts, b.sig); } catch (e) { v = { ok: false }; }
+    if (!v.ok) return res.status(401).json({ ok: false, error: 'signature did not verify' });
+    const owner = v.name;                              // the key-derived name — you can only edit YOUR loadout
+    if (store.findIndex((s) => s.id === id) < 0 && action === 'load') {
+      return res.status(404).json({ ok: false, error: 'no such skroll to load' });
+    }
+    const cur = skills[owner] || [];
+    if (action === 'load') { if (cur.indexOf(id) < 0) cur.push(id); }
+    else { const i = cur.indexOf(id); if (i >= 0) cur.splice(i, 1); }
+    skills[owner] = cur.slice(0, 200);
+    saveSkills();
+    res.json({ ok: true, owner, action, id, count: skills[owner].length });
+  });
+
   console.log('[skrolls] /api/public/skrolls ready — ' + store.length + ' in the library');
 };
 

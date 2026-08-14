@@ -72,6 +72,9 @@
     </div>
     <div class="tabs" id="kinds"></div>
     <div class="tabs" id="tabs"></div>
+    <div class="bar" style="justify-content:center"><button class="ghost" id="mySkillsBtn">✦ My Skills</button>
+      <span id="whoami" class="sub"></span></div>
+    <div id="skillsView" style="display:none"></div>
     <div class="grid" id="grid"></div>
   </div>
 
@@ -81,6 +84,7 @@
       <button class="ghost" onclick="Skrolls.toLibrary()">← library</button>
       <button id="copyPkg">📋 Copy this SKROLL</button>
       <button class="ghost" id="editThis">✎ forge a copy</button>
+      <button class="ghost" id="loadSkill">⊕ load into my skills</button>
       <span id="readStatus" class="ok"></span>
     </div>
     <div id="readBody"></div>
@@ -116,6 +120,7 @@
 <footer>SKROLLS · World-Tree OS · a doorway, not a merger. Speak the shapes; keep your stack.</footer>
 
 <script src="/farmforge/lib/friendcode.js?v=1"></script>
+<script src="/farmforge/lib/identikey.js?v=3"></script>
 <script>
 window.Skrolls = (function () {
   var CATS = [];
@@ -124,6 +129,7 @@ window.Skrolls = (function () {
   var activeCat = "all";
   var crewAddr = null;   // viewer derived crew address, or null for public only
   var current = null;          // the skroll open in the reader
+  var mySkills = [];           // ids in my loadout (client cache)
   var editState = null;        // the skroll being forged
 
   function el(id) { return document.getElementById(id); }
@@ -209,6 +215,7 @@ window.Skrolls = (function () {
             return '<section class="blk"><h2>' + esc(s.h) + '</h2><pre>' + esc(s.body) + '</pre></section>';
           }).join('');
         current._package = j.package;
+        updateLoadBtn(current.id);
         show('reader'); window.scrollTo(0, 0);
       });
   }
@@ -294,6 +301,48 @@ window.Skrolls = (function () {
       }).catch(function () { el('forgeStatus').textContent = '⚠ save failed'; el('forgeStatus').className = 'warn'; });
   };
 
+  // ── B3: my skills loadout, signed with IdentiKey ────────────────────────────────────────────
+  function b64(buf){ return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+  async function whoami(){ try{ var me = await Identikey.mine();
+    if(me) el('whoami').textContent = 'you are '+me.short; return me; }catch(e){ return null; } }
+  async function refreshSkills(){
+    var me = await whoami(); if(!me){ mySkills=[]; return; }
+    try{ var j = await (await fetch('/api/public/skrolls-skills?owner='+encodeURIComponent(me.name))).json();
+      mySkills = (j.skills||[]).map(function(x){return x.id;}); }catch(e){ mySkills=[]; }
+  }
+  async function toggleSkill(id){
+    var have = mySkills.indexOf(id) >= 0; var action = have ? 'unload' : 'load';
+    if(!window.Identikey){ el('readStatus').textContent='identity module missing'; return; }
+    var signed = await Identikey.sign('skill:'+action+':'+id);   // signs statement+'|'+ts, the server's contract
+    if(!signed){ el('readStatus').textContent='could not sign'; el('readStatus').className='warn'; return; }
+    var r = await fetch('/api/public/skrolls-skills',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({action:action,id:id,pub:signed.pub,ts:signed.ts,sig:signed.sig})});
+    var j = await r.json();
+    if(j.ok){ if(action==='load'){ if(mySkills.indexOf(id)<0) mySkills.push(id); }
+      else { var i=mySkills.indexOf(id); if(i>=0) mySkills.splice(i,1); }
+      el('readStatus').textContent = action==='load' ? '✦ loaded into your skills' : 'removed from your skills';
+      el('readStatus').className='ok'; updateLoadBtn(id);
+    } else { el('readStatus').textContent='⚠ '+(j.error||'failed'); el('readStatus').className='warn'; }
+  }
+  function updateLoadBtn(id){ var b=el('loadSkill'); if(!b) return;
+    var have = mySkills.indexOf(id)>=0; b.textContent = have ? '✦ in your skills — remove' : '⊕ load into my skills'; }
+  el('loadSkill').onclick = function(){ if(current) toggleSkill(current.id); };
+  el('mySkillsBtn').onclick = async function(){ await renderMySkills(); };
+  async function renderMySkills(){
+    await refreshSkills(); var me = await whoami();
+    var host = el('skillsView'); var lib = el('library');
+    if(!me){ host.style.display='block'; host.innerHTML='<div class="sub" style="text-align:center;margin:12px">'
+      +'no identity yet — open any skroll and load it to mint your key</div>'; return; }
+    var j = await (await fetch('/api/public/skrolls-skills?owner='+encodeURIComponent(me.name))).json();
+    var items = j.skills||[]; host.style.display='block';
+    host.innerHTML = '<div class="sub" style="text-align:center;margin:8px">✦ '+items.length+' loaded skill(s) — '
+      +'travels with your key</div><div class="grid">'+ items.map(function(s){
+        return '<div class="card" data-id="'+esc(s.id)+'"><span class="ct">'+esc(s.kind||'')+'</span>'
+          +'<div class="glyph">'+(s.glyph||'✦')+'</div><h3>'+esc(s.title||s.id)+'</h3>'
+          +'<div class="tl">'+esc(s.tagline||'')+'</div></div>'; }).join('')+'</div>';
+    Array.prototype.forEach.call(host.querySelectorAll('.card[data-id]'), function(c){
+      c.onclick=function(){ host.style.display='none'; openSkroll(c.getAttribute('data-id')); }; });
+  }
   el('crewGo').onclick = function () {
     var key = (el('crewKey').value || '').trim();
     if (!key) { crewAddr = null; el('crewStatus').textContent = ''; loadLibrary(); return; }
@@ -304,6 +353,7 @@ window.Skrolls = (function () {
     loadLibrary();
   };
   el('crewKey').addEventListener('keydown', function (e) { if (e.key === 'Enter') el('crewGo').click(); });
+  refreshSkills();
   loadLibrary('all');
   return { toLibrary: function () { show('library'); loadLibrary('all'); }, open: openSkroll };
 })();
