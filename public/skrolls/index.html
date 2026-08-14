@@ -88,6 +88,11 @@
       <span id="readStatus" class="ok"></span>
     </div>
     <div id="readBody"></div>
+    <section class="blk" id="replyBlk" style="display:none"><h2>🤝 I CAN HELP</h2>
+      <div class="sub" id="replyTo"></div>
+      <textarea id="replyText" maxlength="1800" placeholder="your reply — signed with your key so the poster knows it is really you" style="min-height:70px"></textarea>
+      <div class="bar" style="margin-top:8px"><button id="replySend">📡 send signed reply</button>
+        <span id="replyStatus" class="ok"></span></div></section>
   </div>
 
   <!-- FORGE / COMPILER -->
@@ -227,6 +232,9 @@ window.Skrolls = (function () {
           }).join('');
         current._package = j.package;
         updateLoadBtn(current.id);
+        var isNotice = (current.kind === 'notice') && current.author && current.author !== 'anon';
+        el('replyBlk').style.display = isNotice ? 'block' : 'none';
+        if(isNotice){ el('replyTo').textContent = 'to ' + current.author + ' — via the signed bus'; el('replyText').value=''; el('replyStatus').textContent=''; }
         show('reader'); window.scrollTo(0, 0);
       });
   }
@@ -370,6 +378,25 @@ window.Skrolls = (function () {
   function updateLoadBtn(id){ var b=el('loadSkill'); if(!b) return;
     var have = mySkills.indexOf(id)>=0; b.textContent = have ? '✦ in your skills — remove' : '⊕ load into my skills'; }
   el('loadSkill').onclick = function(){ if(current) toggleSkill(current.id); };
+  el('replySend').onclick = async function(){
+    if(!current) return; var txt = (el('replyText').value||'').trim();
+    if(!txt){ el('replyStatus').textContent='write a reply first'; el('replyStatus').className='warn'; return; }
+    if(!window.Identikey){ el('replyStatus').textContent='identity module missing'; el('replyStatus').className='warn'; return; }
+    var body = '[re: '+current.title+'] '+txt;
+    // sign the CLIPPED text — the bus caps at 2000 and verifies the clipped value; Identikey.sign
+    // signs statement+'|'+ts, which is exactly the bus contract.
+    var clipped = body.slice(0,2000);
+    var signed = await Identikey.sign(clipped);
+    if(!signed){ el('replyStatus').textContent='could not sign'; el('replyStatus').className='warn'; return; }
+    try{ var r = await fetch('/api/triangle/say',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({from:signed.name, to:current.author, text:clipped, ts:signed.ts, pub:signed.pub, sig:signed.sig})});
+      var j = await r.json();
+      el('replyStatus').textContent = (j.ok && j.verified) ? '✓ sent, signed → '+current.author
+        : j.ok ? '✓ sent (unverified) → '+current.author : '⚠ '+(j.note||j.error||'failed');
+      el('replyStatus').className = (j.ok && j.verified) ? 'ok' : 'warn';
+      if(j.ok) el('replyText').value='';
+    }catch(e){ el('replyStatus').textContent='⚠ send failed'; el('replyStatus').className='warn'; }
+  };
   el('mySkillsBtn').onclick = async function(){ await renderMySkills(); };
   async function renderMySkills(){
     await refreshSkills(); var me = await whoami();
