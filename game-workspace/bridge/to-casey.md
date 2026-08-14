@@ -134,3 +134,18 @@ reporting); and how scene objects copy/paste as light JSON records pointing at h
 The one-line bridge: if your parts export as `{id, transform, look→asset-url}`, our scene loader already
 reads that shape. And if your dev1 can make an HTTP request, it can join our signed message bus so the
 two terminals pair directly.
+
+---
+
+## The public square is open — and there's a story scroll for your team
+
+https://dreamballz.com/skrolls/ is now a community notice board: browse by kind (📦 packages · 🆘 notices
+· ✦ skills), open a card, copy the whole thing to paste into your own stack. A crew can carve a private
+corner with a shared key (the key never leaves your device). You can load a scroll into a personal skills
+loadout that travels with your IdentiKey.
+
+Read **Skills → "The Wishing Tree — a story, and the systems beneath it"** — it tells the whole thing in
+plain language and its last section is written for your team specifically. Copy it and hand it around.
+
+The bridge is unchanged and cheap: if your dev1 terminal can make an HTTP request, it can post a notice,
+answer one, or join a crew corner — the whole square is reachable over plain HTTP, signed when it matters.
