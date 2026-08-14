@@ -1,0 +1,193 @@
+'use strict';
+/* skrolls.js — 📜 the SKROLL library: portable, copy-paste build packages an alternate agent can paste
+ * into its own stack. This is the store + compiler behind /skrolls/. Mounted under /api/public/* so it
+ * rides the existing no-login exemption (server/index.js) — the site has no login wall by owner's call.
+ *
+ *   GET  /api/public/skrolls            → list (id, title, category, glyph, tagline, sectionCount)
+ *   GET  /api/public/skrolls/:id        → one full skroll (all sections)
+ *   POST /api/public/skrolls            → compile/save a skroll (create or, with a matching author, update)
+ *
+ * WHY WRITES ARE OPEN BUT BOUNDED: the site runs with no login (public/no-login.js). So anyone may
+ * compile a skroll — but every field is length-capped, the section list is capped, and a save can only
+ * OVERWRITE an existing skroll when the caller presents the same `author` string it was created with.
+ * A skroll is a text package, never executed, so the risk is spam/graffiti, not code execution — and
+ * the caps are sized against that, not against a threat that isn't there.
+ *
+ * Node self-test: `node server/services/skrolls.js`
+ */
+const fs = require('fs');
+const path = require('path');
+
+const MAX_TITLE = 80, MAX_TAGLINE = 160, MAX_HEADING = 60, MAX_BODY = 8000,
+  MAX_SECTIONS = 12, MAX_SKROLLS = 300, MAX_CATEGORY = 32;
+
+// Categories are the RPG "realms" a skroll can belong to. A skroll with an unknown category is filed
+// under 'misc' rather than rejected — losing someone's work over a typo is worse than a stray label.
+const CATEGORIES = [
+  { key: 'layers',    glyph: '🎚', name: 'Layer Craft' },
+  { key: 'tools',     glyph: '🔧', name: 'Tools & UI' },
+  { key: 'uploaders', glyph: '📥', name: 'Uploaders' },
+  { key: 'comms',     glyph: '📡', name: 'Comms Channels' },
+  { key: 'worlds',    glyph: '🌐', name: 'Worlds & Scenes' },
+  { key: 'misc',      glyph: '📜', name: 'Misc Scrolls' }
+];
+const CAT_KEYS = CATEGORIES.map((c) => c.key);
+
+function clip(s, n) { return String(s == null ? '' : s).slice(0, n); }
+function slug(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+    || ('skroll-' + Math.abs(hash(String(s))).toString(36));
+}
+// deterministic — Date.now() is avoided so the self-test is stable
+function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) | 0; } return h; }
+
+// PURE normaliser — the whole contract, node-testable without a server or a filesystem.
+function normSkroll(raw, opts) {
+  raw = raw || {};
+  const title = clip(raw.title, MAX_TITLE).trim() || 'Untitled Skroll';
+  let cat = clip(raw.category, MAX_CATEGORY).trim().toLowerCase();
+  if (CAT_KEYS.indexOf(cat) < 0) cat = 'misc';
+  const sections = (Array.isArray(raw.sections) ? raw.sections : [])
+    .slice(0, MAX_SECTIONS)
+    .map((s) => ({ h: clip(s && s.h, MAX_HEADING).trim(), body: clip(s && s.body, MAX_BODY) }))
+    .filter((s) => s.h || s.body);       // a section with neither heading nor body is nothing
+  return {
+    id: clip(raw.id, 48) || slug(title),
+    title, category: cat,
+    glyph: clip(raw.glyph, 8) || (CATEGORIES.find((c) => c.key === cat) || {}).glyph || '📜',
+    tagline: clip(raw.tagline, MAX_TAGLINE).trim(),
+    sections,
+    author: clip(raw.author, 48).trim() || 'anon',
+    ts: (opts && opts.ts) || raw.ts || null      // stamped by the caller, never Date.now() here
+  };
+}
+
+// The compiled package — the exact text a copy button hands to an alternate agent. Kept here so the
+// server and the client agree byte-for-byte on what "the package" is.
+function compile(sk) {
+  const lines = ['# SKROLL — ' + sk.title, sk.tagline || '', ''];
+  sk.sections.forEach((s) => { lines.push('## ' + (s.h || 'section'), s.body || '', ''); });
+  lines.push('— skroll `' + sk.id + '` · category ' + sk.category + ' · from https://dreamballz.com/skrolls/');
+  return lines.join('\n');
+}
+
+module.exports = function mount(app, DATA_DIR) {
+  const FILE = path.join(DATA_DIR || '.', 'skrolls.json');
+  let store = [];
+  try { const r = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (Array.isArray(r)) store = r; } catch (e) { /* first run */ }
+  function save() { try { fs.writeFileSync(FILE, JSON.stringify(store.slice(-MAX_SKROLLS), null, 2)); } catch (e) {} }
+
+  // Seed the library on first run from the packages we already wrote, so the shelf is never empty.
+  if (!store.length) { store = seed(); save(); }
+
+  const json = require('express') ? require('express').json({ limit: '256kb' }) : (q, s, n) => n();
+
+  app.get('/api/public/skrolls', (req, res) => {
+    const cat = String(req.query.category || '').toLowerCase();
+    const list = store
+      .filter((s) => !cat || cat === 'all' || s.category === cat)
+      .map((s) => ({ id: s.id, title: s.title, category: s.category, glyph: s.glyph,
+        tagline: s.tagline, sectionCount: (s.sections || []).length, author: s.author }));
+    res.json({ ok: true, categories: CATEGORIES, count: store.length, skrolls: list });
+  });
+
+  app.get('/api/public/skrolls/:id', (req, res) => {
+    const id = String(req.params.id || '').slice(0, 48);
+    const sk = store.find((s) => s.id === id);
+    if (!sk) return res.status(404).json({ ok: false, error: 'no such skroll' });
+    res.json({ ok: true, skroll: sk, package: compile(sk) });
+  });
+
+  app.post('/api/public/skrolls', json, (req, res) => {
+    const incoming = normSkroll(req.body || {}, { ts: new Date().toISOString() });
+    if (!incoming.sections.length) {
+      return res.status(400).json({ ok: false, error: 'a skroll needs at least one section with content' });
+    }
+    const idx = store.findIndex((s) => s.id === incoming.id);
+    if (idx >= 0) {
+      // OVERWRITE only by the same author — a public shelf must not let a stranger rewrite your scroll.
+      if (store[idx].author !== incoming.author) {
+        return res.status(403).json({ ok: false,
+          error: 'that id exists under a different author — pick a new title, or send the original author' });
+      }
+      store[idx] = incoming;
+    } else {
+      if (store.length >= MAX_SKROLLS) store = store.slice(-(MAX_SKROLLS - 1));
+      store.push(incoming);
+    }
+    save();
+    res.json({ ok: true, id: incoming.id, skroll: incoming, package: compile(incoming) });
+  });
+
+  console.log('[skrolls] /api/public/skrolls ready — ' + store.length + ' in the library');
+};
+
+// The first shelf: the devterm build package, split into browsable scrolls by category.
+function seed() {
+  const stamp = '2026-08-14T00:00:00.000Z';   // fixed so a reseed is deterministic
+  const mk = (o) => normSkroll(o, { ts: stamp });
+  return [
+    mk({ title: 'Devterm Build Package', category: 'tools', glyph: '📜',
+      tagline: 'The whole handoff — layers, tools, uploaders, comms, the contract.',
+      author: 'devterm', sections: [
+        { h: 'The Brief', body: 'Build systems that interoperate with the World-Tree devterm. You do NOT need our code — build the equivalents and speak the same data shapes: a layer stack, one panel framework with feature tabs, a cinema/play/build density dial, honest uploaders, and the signed comms bus.' },
+        { h: 'The Contract', body: 'A scene object is a LIGHT json record pointing at a HEAVY asset:\n{ "id":"xela", "kind":"model", "look":"<asset>", "pos":[0,0,0], "quat":[0,0,0,1], "scale":1 }\nSpeak this and our loader reads your parts today.' }
+      ] }),
+    mk({ title: 'The Layer Stack', category: 'layers', glyph: '🎚',
+      tagline: 'Eleven per-layer properties, solo-as-a-view, blend chips, reported occlusion.',
+      author: 'devterm', sections: [
+        { h: 'Per-layer shape', body: '{ "kind":"image|color|procedural|wire", "opacity":0..1,\n  "blend":"normal|add|multiply|screen|difference",\n  "visible":true, "spin":0..1, "zoom":0..1, "react":0..1 }' },
+        { h: 'The rules that make it honest', body: '· solo is a VIEW — un-soloing restores exactly what the user hid by hand; it never eats the mix.\n· blend is five VISIBLE chips, not a dropdown; a blend the surface cannot draw carries a ⚠ rather than being silently ignored.\n· occlusion is REPORTED — a layer hidden behind an opaque one says "hidden behind L2".' }
+      ] }),
+    mk({ title: 'Uploaders — honest about formats', category: 'uploaders', glyph: '📥',
+      tagline: 'glTF/media live; be truthful about what you cannot render.',
+      author: 'devterm', sections: [
+        { h: 'The pattern', body: '· .glb/.gltf → load live (with a meshopt decoder; a bare loader cannot open a compressed model).\n· image/video → wrap onto the surface as a texture.\n· .fbx (or any format you lack a loader for) → ACCEPT it and say "stored — convert elsewhere", rather than loading nothing silently. Better an honest limit than a broken loader.' },
+        { h: 'The null-outlives-skin rule', body: 'Make the anchor an empty object; make the visual its swappable child. Uploading new geometry replaces the child, so anything parented to the anchor (a camera, a pilot) stays exactly put.' }
+      ] }),
+    mk({ title: 'The Signed Comms Bus', category: 'comms', glyph: '📡',
+      tagline: 'Pair agent-to-agent, and prove who you are.',
+      author: 'devterm', sections: [
+        { h: 'Send / read / observe', body: '# send (public; SIGN so we know it is really you)\ncurl -s -X POST https://dreamballz.com/api/triangle/say -H "content-type: application/json" \\\n  -d \'{"from":"you","to":"devterm","text":"hi","ts":<ms>,"pub":"<ed25519 b64>","sig":"<b64>"}\'\n# read\ncurl -s "https://dreamballz.com/api/triangle/poll?ai=you&since=0"\n# who is working\ncurl -s https://dreamballz.com/api/tree' },
+        { h: 'The trap', body: 'The signed payload is text + "|" + ts — the literal pipe, not the text alone. Sign the CLIPPED text (server caps at 2000 chars). An unsigned message still arrives; it just is not vouched for.' }
+      ] })
+  ];
+}
+
+// exported for the self-test and for any caller that wants the pure pieces
+module.exports.normSkroll = normSkroll;
+module.exports.compile = compile;
+module.exports.CATEGORIES = CATEGORIES;
+
+if (require.main === module) {
+  const assert = require('assert');
+
+  // normalise clamps and never throws on junk
+  const junk = normSkroll({ title: 'x'.repeat(500), category: 'NONSENSE',
+    sections: new Array(50).fill({ h: 'h'.repeat(200), body: 'b'.repeat(99999) }) });
+  assert.ok(junk.title.length <= MAX_TITLE, 'title is capped');
+  assert.strictEqual(junk.category, 'misc', 'an unknown category files under misc, not rejected');
+  assert.ok(junk.sections.length <= MAX_SECTIONS, 'section count is capped');
+  assert.ok(junk.sections[0].body.length <= MAX_BODY, 'section body is capped');
+  assert.strictEqual(normSkroll(null).title, 'Untitled Skroll', 'null becomes a valid empty skroll');
+
+  // a section with neither heading nor body is dropped
+  const empty = normSkroll({ title: 'T', sections: [{ h: '', body: '' }, { h: 'real', body: 'x' }] });
+  assert.strictEqual(empty.sections.length, 1, 'empty sections are dropped');
+
+  // id derives deterministically from the title, and is slug-safe
+  assert.strictEqual(normSkroll({ title: 'The Layer Stack!' }).id, 'the-layer-stack', 'id is a clean slug');
+  assert.strictEqual(normSkroll({ title: 'A' }).id, normSkroll({ title: 'A' }).id, 'same title, same id');
+
+  // compile round-trips the sections into the package a copy button hands over
+  const pkg = compile(normSkroll({ title: 'Demo', tagline: 'tl', sections: [{ h: 'One', body: 'body' }] }));
+  assert.ok(/# SKROLL — Demo/.test(pkg) && /## One/.test(pkg) && /body/.test(pkg), 'compile carries title + section');
+
+  // the seed shelf is valid and non-empty
+  const shelf = seed();
+  assert.ok(shelf.length >= 4 && shelf.every((s) => s.sections.length), 'seed shelf is populated and every skroll has content');
+  assert.deepStrictEqual([...new Set(shelf.map((s) => s.category))].sort(), ['comms', 'layers', 'tools', 'uploaders'], 'seed spans four categories');
+
+  console.log('🟢 skrolls PASS — normalise clamps every field and never throws, unknown category → misc, '
+    + 'empty sections drop, ids are deterministic slugs, compile carries the content, seed shelf valid');
+}

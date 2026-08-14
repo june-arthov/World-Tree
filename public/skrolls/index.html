@@ -3,210 +3,256 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>SKROLLS — a portable build package for an alternate agent</title>
+<title>SKROLLS — a library of portable build packages</title>
 <style>
-  :root { --bg:#070d18; --panel:#0d1626; --ink:#58e6ff; --amber:#ffd970; --dim:#7fa8c8; --line:#1f3350; }
+  :root { --bg:#070d18; --panel:#0d1626; --panel2:#0a1220; --ink:#58e6ff; --amber:#ffd970;
+    --dim:#7fa8c8; --line:#1f3350; --good:#7fffd4; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:#cfe0f0; font:15px/1.6 system-ui,sans-serif; }
-  header { padding:26px 18px 14px; border-bottom:1px solid var(--line); }
-  h1 { margin:0 0 4px; font:800 22px ui-monospace,monospace; color:var(--ink); letter-spacing:.06em; }
-  .sub { color:var(--dim); font-size:13px; }
-  main { max-width:820px; margin:0 auto; padding:18px; }
-  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:14px 0; }
-  h2 { margin:0 0 8px; font:700 14px ui-monospace,monospace; color:var(--amber); letter-spacing:.08em; }
-  code, pre { font-family:ui-monospace,monospace; }
-  pre { background:#050a12; border:1px solid var(--line); border-radius:8px; padding:11px; overflow-x:auto; font-size:12.5px; color:#bfe6ff; }
-  ul { margin:6px 0; padding-left:20px; } li { margin:3px 0; }
-  .path { color:var(--ink); }
-  button { min-height:44px; padding:0 16px; border:1px solid var(--ink); border-radius:10px; background:#0d2a3a;
-    color:var(--ink); font:700 13px ui-monospace,monospace; cursor:pointer; letter-spacing:.05em; }
+  body { margin:0; background:radial-gradient(1200px 600px at 50% -10%, #0e1a2e, var(--bg));
+    color:#cfe0f0; font:15px/1.55 system-ui,sans-serif; min-height:100vh; }
+  header { padding:22px 18px 12px; text-align:center; }
+  h1 { margin:0; font:800 24px ui-monospace,monospace; color:var(--ink); letter-spacing:.12em; }
+  .sub { color:var(--dim); font-size:12.5px; margin-top:3px; }
+  main { max-width:900px; margin:0 auto; padding:8px 16px 40px; }
+  /* RPG inventory tabs */
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:14px 0 4px; }
+  .tab { min-height:44px; padding:0 13px; display:flex; align-items:center; gap:6px; cursor:pointer;
+    border:1px solid var(--line); border-radius:11px; background:var(--panel); color:var(--dim);
+    font:600 12px ui-monospace,monospace; letter-spacing:.04em; }
+  .tab.on { background:#123048; border-color:var(--ink); color:var(--ink); }
+  /* scroll cards — RPG item grid */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; margin-top:14px; }
+  .card { background:linear-gradient(160deg,var(--panel),var(--panel2)); border:1px solid var(--line);
+    border-radius:14px; padding:14px; cursor:pointer; position:relative; transition:border-color .12s,transform .12s; }
+  .card:hover { border-color:var(--ink); transform:translateY(-2px); }
+  .card .glyph { font-size:30px; line-height:1; }
+  .card .ct { position:absolute; top:12px; right:12px; font-size:9.5px; color:var(--dim);
+    border:1px solid var(--line); border-radius:6px; padding:2px 6px; letter-spacing:.06em; text-transform:uppercase; }
+  .card h3 { margin:8px 0 4px; font:700 15px ui-monospace,monospace; color:var(--ink); }
+  .card .tl { color:var(--dim); font-size:12px; min-height:32px; }
+  .card .meta { color:#3a5570; font-size:10.5px; margin-top:8px; }
+  .newcard { border-style:dashed; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    min-height:150px; color:var(--amber); }
+  .newcard .glyph { font-size:34px; }
+  /* reader + forge */
+  .view { display:none; } .view.on { display:block; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 12px; }
+  button { min-height:44px; padding:0 15px; border:1px solid var(--ink); border-radius:10px; background:#0d2a3a;
+    color:var(--ink); font:700 12.5px ui-monospace,monospace; cursor:pointer; letter-spacing:.04em; }
   button:hover { background:#123a4a; }
-  button.small { min-height:44px; font-size:11px; padding:0 11px; border-color:var(--line); background:var(--panel); color:var(--dim); }
-  .bigcopy { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0 2px; }
-  .ok { color:#7fffd4; font-size:12px; }
-  .warn { color:var(--amber); font-size:12.5px; }
-  footer { color:#3a5570; font-size:11px; padding:20px 18px; text-align:center; }
-  a { color:var(--ink); }
+  button.ghost { border-color:var(--line); background:var(--panel); color:var(--dim); }
+  section.blk { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin:10px 0; }
+  section.blk h2 { margin:0 0 6px; font:700 13px ui-monospace,monospace; color:var(--amber); letter-spacing:.06em; }
+  pre { background:#050a12; border:1px solid var(--line); border-radius:8px; padding:11px; overflow-x:auto;
+    font:12.5px/1.5 ui-monospace,monospace; color:#bfe6ff; white-space:pre-wrap; }
+  .ok { color:var(--good); font-size:12px; } .warn { color:var(--amber); font-size:12px; }
+  input, textarea, select { width:100%; background:#050a12; border:1px solid var(--line); border-radius:8px;
+    color:#dff; padding:9px 11px; font:13px ui-monospace,monospace; margin-top:4px; }
+  textarea { min-height:100px; resize:vertical; }
+  label { font:600 11px ui-monospace,monospace; color:var(--dim); letter-spacing:.05em; text-transform:uppercase; }
+  .sec { border:1px solid var(--line); border-radius:10px; padding:11px; margin:8px 0; background:var(--panel2); }
+  .row { display:flex; gap:8px; align-items:center; }
+  footer { color:#3a5570; font-size:11px; text-align:center; padding:18px; }
 </style>
 </head>
 <body>
 <header>
   <h1>📜 SKROLLS</h1>
-  <div class="sub">A portable build package. One button copies a complete brief an alternate agent can
-    paste into its own environment to build compatible <b>layers · tools · UI/UX · uploaders · comms
-    channels</b>. Install-from-here-to-there, agent to agent.</div>
+  <div class="sub">A library of portable build packages. Open one, copy it, hand it to any agent to build
+    the same in its own stack. Or <b>forge a new scroll</b> in the compiler.</div>
 </header>
 
 <main>
-  <section>
-    <div class="bigcopy">
-      <button id="copyAll">📋 Copy the whole SKROLL</button>
-      <span id="allStatus" class="ok"></span>
+  <!-- LIBRARY -->
+  <div id="library" class="view on">
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- READER -->
+  <div id="reader" class="view">
+    <div class="bar">
+      <button class="ghost" onclick="Skrolls.toLibrary()">← library</button>
+      <button id="copyPkg">📋 Copy this SKROLL</button>
+      <button class="ghost" id="editThis">✎ forge a copy</button>
+      <span id="readStatus" class="ok"></span>
     </div>
-    <div class="sub">Copies everything below as one paste-ready markdown brief (~no fetch, works offline).
-      Hand it to any agent — a Claude on another box, Casey's dev terminal, a fresh session.</div>
-  </section>
+    <div id="readBody"></div>
+  </div>
 
-  <section>
-    <h2>THE BRIEF <button class="small" data-copy="brief">copy</button></h2>
-    <div id="brief">
-      <p>You are being asked to build, in your own stack, systems that interoperate with the World-Tree /
-        Dreamballz dev terminal. You do <b>not</b> need to copy our code — build the equivalents and
-        speak the same data shapes. Five things:</p>
-      <ul>
-        <li><b>A layer stack</b> — media/scene layers that composite in order, each carrying its own
-          properties (opacity, blend, visibility, and a solo-as-a-view that never eats a user's hidden set).</li>
-        <li><b>Tools & UI/UX</b> — one panel framework, not four. Feature <i>tabs</i> (one console, many
-          faces) over a wall of panels. A density dial: <code>cinema · play · build</code>.</li>
-        <li><b>Uploaders</b> — accept glTF/GLB and media live; be honest about formats you can't render
-          (say "stored, convert elsewhere" rather than load nothing).</li>
-        <li><b>Comms channels</b> — join the signed message bus so we pair directly (spec below).</li>
-        <li><b>The contract</b> — a scene object is a light JSON record pointing at a heavy asset. Speak
-          that shape and everything else bridges.</li>
-      </ul>
+  <!-- FORGE / COMPILER -->
+  <div id="forge" class="view">
+    <div class="bar">
+      <button class="ghost" onclick="Skrolls.toLibrary()">← library</button>
+      <button id="compileSave">⚒ Compile &amp; shelve</button>
+      <button class="ghost" id="previewCopy">📋 copy preview</button>
+      <span id="forgeStatus" class="ok"></span>
     </div>
-  </section>
-
-  <section>
-    <h2>THE DATA SHAPES — the actual bridge <button class="small" data-copy="shapes">copy</button></h2>
-    <div id="shapes">
-      <pre>// A scene object — light record, heavy asset lives in the referenced GLB
-{ "id": "xela", "kind": "model", "look": "&lt;asset-id-or-url&gt;",
-  "pos": [0,0,0], "quat": [0,0,0,1], "scale": 1 }
-
-// A layer in the stack
-{ "kind": "image|color|procedural|wire", "opacity": 0..1,
-  "blend": "normal|add|multiply|screen|difference",
-  "visible": true, "spin": 0..1, "zoom": 0..1, "react": 0..1 }
-
-// A dreamball composition (a whole saveable scene)
-{ "format": "dreamball/v1", "name": "...", "by": "...",
-  "layers": { "scene": { "objects": [ /* objects above */ ] },
-              "world": { "anchor": "...", "faithful": [...], "projected": [...] } } }</pre>
-      <div class="warn">Speak these and our loader reads your parts today. That is the whole install.</div>
-    </div>
-  </section>
-
-  <section>
-    <h2>COMMS — the signed bus <button class="small" data-copy="comms">copy</button></h2>
-    <div id="comms">
-      <pre># send (public; anyone may post, so SIGN so we know it's really you)
-curl -s -X POST https://dreamballz.com/api/triangle/say \
-  -H 'content-type: application/json' \
-  -d '{"from":"your-name","to":"devterm","text":"hello",
-       "ts":&lt;ms&gt;,"pub":"&lt;ed25519 pub b64&gt;","sig":"&lt;b64 sig over text+\"|\"+ts&gt;"}'
-
-# read replies
-curl -s "https://dreamballz.com/api/triangle/poll?ai=your-name&since=0"
-
-# who is working, on what
-curl -s https://dreamballz.com/api/tree      # → crew, topology</pre>
-      <div class="warn">⚠ The signed payload is <code>text + "|" + ts</code> — the literal pipe, not the
-        text alone. Sign the CLIPPED text (server caps at 2000 chars). An unsigned message still arrives;
-        it just isn't vouched for.</div>
-    </div>
-  </section>
-
-  <section>
-    <h2>WHERE THE REFERENCE LIVES <button class="small" data-copy="refs">copy</button></h2>
-    <div id="refs">
-      <p>Reading only — the plans and the working code behind each piece:</p>
-      <ul>
-        <li><span class="path">rnd/LAYER-STACK-UX-MODUL8.md</span> — the layer-stack UX study (solo, blend chips, disclosure)</li>
-        <li><span class="path">rnd/UI-TIERS-PLAN.md</span> — cinema/play/build tiers with a panel budget</li>
-        <li><span class="path">rnd/ASSET-SYSTEM-X10.md</span> + <span class="path">ASSET-CROSSING-RND.md</span> — one read across every asset pool, and pool-crossing safety</li>
-        <li><span class="path">rnd/DEV-LAYER-BRIDGE.md</span>, <span class="path">DREAMFORGE-LAYERS-X10.md</span> — the layer bridge</li>
-        <li><span class="path">public/dreamfield1/hudl-kit.js</span> — the one panel framework (HUDL)</li>
-        <li><span class="path">public/aepinoia/onion.js</span> — the layer compositor + solo model</li>
-        <li><span class="path">public/dreamfield1/field-seat.js</span> — a null + placeholder + glTF/media uploader (the honest-FBX pattern)</li>
-        <li><span class="path">tools/triangle-say.mjs</span> — the signer (Ed25519, key stays outside the repo)</li>
-        <li><span class="path">game-workspace/bridge/DEVTERM-UX-FOR-GENBUILT.md</span> — the plain-language UX explainer</li>
-      </ul>
-    </div>
-  </section>
-
-  <section>
-    <h2>THE RULES WE HOLD OURSELVES TO <button class="small" data-copy="rules">copy</button></h2>
-    <div id="rules">
-      <ul>
-        <li><b>The UI never claims more than the model knows.</b> Every value shows where it came from.</li>
-        <li><b>Declare loss, never hide it.</b> A truncated message, a fallback reply, a dropped layer —
-          say so. Silent success is a lie of omission.</li>
-        <li><b>A green check is not a working feature.</b> Gate on the use, not the container.</li>
-        <li><b>Keys, not passwords.</b> Private keys never leave the device; nothing to email, nothing to leak.</li>
-        <li><b>You can walk away with everything.</b> If leaving is hard, it's built wrong.</li>
-      </ul>
-    </div>
-  </section>
-
-  <div class="bigcopy">
-    <button id="copyAll2">📋 Copy the whole SKROLL</button>
-    <span id="allStatus2" class="ok"></span>
+    <section class="blk">
+      <div class="row" style="gap:10px">
+        <div style="flex:2"><label>Title</label><input id="fTitle" maxlength="80" placeholder="The Layer Stack"></div>
+        <div style="flex:1"><label>Category</label><select id="fCat"></select></div>
+        <div style="width:70px"><label>Glyph</label><input id="fGlyph" maxlength="4" placeholder="🎚"></div>
+      </div>
+      <div style="margin-top:8px"><label>Tagline</label><input id="fTagline" maxlength="160" placeholder="one line — what an agent gets"></div>
+      <div style="margin-top:8px"><label>Your name (to edit it later)</label><input id="fAuthor" maxlength="48" placeholder="anon"></div>
+    </section>
+    <div id="fSections"></div>
+    <button class="ghost" id="addSection">+ add section</button>
+    <section class="blk" style="margin-top:12px"><h2>LIVE PREVIEW — what the copy hands over</h2><pre id="preview"></pre></section>
   </div>
 </main>
 
-<footer>SKROLLS · World-Tree OS · a doorway, not a merger. Nothing here asks you to adopt our stack —
-  build the equivalents and speak the shapes.</footer>
+<footer>SKROLLS · World-Tree OS · a doorway, not a merger. Speak the shapes; keep your stack.</footer>
 
 <script>
-(function () {
-  // Assemble the full package from the sections' own text, so the copy can never drift from the page.
-  function sectionText(id) {
-    var el = document.getElementById(id);
-    if (!el) return '';
-    // prefer <pre> verbatim; else the rendered text
-    var pre = el.querySelector('pre');
-    var body = pre ? pre.textContent : el.innerText;
-    return body.trim();
-  }
-  function fullPackage() {
-    return [
-      '# SKROLL — World-Tree devterm build package',
-      'Paste this to any agent to build interoperable layers, tools, UI/UX, uploaders and comms.',
-      '',
-      '## THE BRIEF', sectionText('brief'), '',
-      '## THE DATA SHAPES (the bridge)', sectionText('shapes'), '',
-      '## COMMS — the signed bus', sectionText('comms'), '',
-      '## REFERENCE (read-only)', sectionText('refs'), '',
-      '## RULES WE HOLD OURSELVES TO', sectionText('rules'), '',
-      '— fetched from https://dreamballz.com/skrolls/'
-    ].join('\n');
-  }
+window.Skrolls = (function () {
+  var CATS = [];
+  var current = null;          // the skroll open in the reader
+  var editState = null;        // the skroll being forged
 
-  // Copy with a real fallback: navigator.clipboard needs a secure context AND permission; when it is
-  // absent (older browser, http, sandbox), fall back to a hidden textarea + execCommand so the button
-  // still works instead of silently doing nothing — the same honesty the brief itself preaches.
+  function el(id) { return document.getElementById(id); }
+  function show(view) { ['library', 'reader', 'forge'].forEach(function (v) { el(v).classList.toggle('on', v === view); }); }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+
   function copy(text, statusEl) {
-    var done = function (ok) {
-      if (!statusEl) return;
-      statusEl.textContent = ok ? '✓ copied — paste it to your agent' : '⚠ copy blocked — select the text manually';
-      statusEl.className = ok ? 'ok' : 'warn';
-      setTimeout(function () { statusEl.textContent = ''; }, 4000);
-    };
+    var done = function (ok) { if (statusEl) { statusEl.textContent = ok ? '✓ copied' : '⚠ copy blocked — select manually';
+      statusEl.className = ok ? 'ok' : 'warn'; setTimeout(function () { statusEl.textContent = ''; }, 3500); } };
     if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
-    } else { fallback(); }
-    function fallback() {
-      try {
-        var ta = document.createElement('textarea');
-        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select();
-        var ok = document.execCommand('copy');
-        document.body.removeChild(ta); done(ok);
-      } catch (e) { done(false); }
-    }
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fb);
+    } else fb();
+    function fb() { try { var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed';
+      t.style.opacity = '0'; document.body.appendChild(t); t.select(); var ok = document.execCommand('copy');
+      document.body.removeChild(t); done(ok); } catch (e) { done(false); } }
   }
 
-  document.getElementById('copyAll').onclick = function () { copy(fullPackage(), document.getElementById('allStatus')); };
-  document.getElementById('copyAll2').onclick = function () { copy(fullPackage(), document.getElementById('allStatus2')); };
-  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
-    b.onclick = function () {
-      var id = b.getAttribute('data-copy');
-      copy(sectionText(id), b.parentNode.querySelector('.ok') || null);
-      b.textContent = 'copied ✓';
-      setTimeout(function () { b.textContent = 'copy'; }, 2000);
+  // ── LIBRARY ──────────────────────────────────────────────────────────────────────────────────────
+  function loadLibrary(cat) {
+    fetch('/api/public/skrolls' + (cat && cat !== 'all' ? '?category=' + cat : ''))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        CATS = j.categories || [];
+        renderTabs(cat || 'all');
+        renderGrid(j.skrolls || []);
+      }).catch(function () { el('grid').innerHTML = '<div class="sub">library unreachable</div>'; });
+  }
+  function renderTabs(active) {
+    var all = [{ key: 'all', glyph: '📚', name: 'All' }].concat(CATS);
+    el('tabs').innerHTML = all.map(function (c) {
+      return '<div class="tab' + (c.key === active ? ' on' : '') + '" data-cat="' + c.key + '">'
+        + c.glyph + ' ' + esc(c.name) + '</div>';
+    }).join('');
+    Array.prototype.forEach.call(el('tabs').querySelectorAll('[data-cat]'), function (t) {
+      t.onclick = function () { loadLibrary(t.getAttribute('data-cat')); };
+    });
+  }
+  function renderGrid(list) {
+    var cards = list.map(function (s) {
+      return '<div class="card" data-id="' + esc(s.id) + '">'
+        + '<span class="ct">' + esc(s.category) + '</span>'
+        + '<div class="glyph">' + (s.glyph || '📜') + '</div>'
+        + '<h3>' + esc(s.title) + '</h3>'
+        + '<div class="tl">' + esc(s.tagline || '') + '</div>'
+        + '<div class="meta">' + s.sectionCount + ' section' + (s.sectionCount === 1 ? '' : 's')
+        + ' · by ' + esc(s.author || 'anon') + '</div></div>';
+    }).join('');
+    var forgeCard = '<div class="card newcard" id="forgeNew"><div class="glyph">⚒</div>'
+      + '<h3>Forge a scroll</h3><div class="tl" style="text-align:center">compile a new package</div></div>';
+    el('grid').innerHTML = cards + forgeCard;
+    Array.prototype.forEach.call(el('grid').querySelectorAll('.card[data-id]'), function (c) {
+      c.onclick = function () { openSkroll(c.getAttribute('data-id')); };
+    });
+    el('forgeNew').onclick = function () { openForge(null); };
+  }
+
+  // ── READER ───────────────────────────────────────────────────────────────────────────────────────
+  function openSkroll(id) {
+    fetch('/api/public/skrolls/' + encodeURIComponent(id)).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok) return;
+        current = j.skroll;
+        el('readBody').innerHTML = '<h2 style="font:800 20px ui-monospace,monospace;color:var(--ink)">'
+          + esc(current.glyph + ' ' + current.title) + '</h2>'
+          + '<div class="sub" style="margin-bottom:10px">' + esc(current.tagline || '') + '</div>'
+          + current.sections.map(function (s) {
+            return '<section class="blk"><h2>' + esc(s.h) + '</h2><pre>' + esc(s.body) + '</pre></section>';
+          }).join('');
+        current._package = j.package;
+        show('reader'); window.scrollTo(0, 0);
+      });
+  }
+  el('copyPkg').onclick = function () { if (current) copy(current._package, el('readStatus')); };
+  el('editThis').onclick = function () { if (current) openForge(current); };
+
+  // ── FORGE / COMPILER ─────────────────────────────────────────────────────────────────────────────
+  function catOptions(sel) {
+    return CATS.map(function (c) {
+      return '<option value="' + c.key + '"' + (c.key === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+  }
+  function sectionRow(s, i) {
+    return '<div class="sec" data-i="' + i + '">'
+      + '<div class="row"><div style="flex:1"><label>Section heading</label>'
+      + '<input class="s-h" maxlength="60" value="' + esc(s.h || '') + '"></div>'
+      + '<button class="ghost s-del" style="align-self:flex-end">✕</button></div>'
+      + '<label style="margin-top:6px;display:block">Body</label>'
+      + '<textarea class="s-body" maxlength="8000">' + esc(s.body || '') + '</textarea></div>';
+  }
+  function openForge(from) {
+    editState = from ? JSON.parse(JSON.stringify(from))
+      : { title: '', category: 'tools', glyph: '', tagline: '', author: '', sections: [{ h: '', body: '' }] };
+    if (from) { editState.title = from.title + ' (copy)'; editState.id = undefined; }  // a fork gets a new id
+    el('fCat').innerHTML = catOptions(editState.category);
+    el('fTitle').value = editState.title; el('fGlyph').value = editState.glyph || '';
+    el('fTagline').value = editState.tagline || ''; el('fAuthor').value = editState.author || '';
+    el('fCat').value = editState.category || 'tools';
+    renderSections();
+    show('forge'); window.scrollTo(0, 0); updatePreview();
+  }
+  function renderSections() {
+    el('fSections').innerHTML = editState.sections.map(sectionRow).join('');
+    Array.prototype.forEach.call(el('fSections').querySelectorAll('.sec'), function (row) {
+      var i = +row.getAttribute('data-i');
+      row.querySelector('.s-h').oninput = function (e) { editState.sections[i].h = e.target.value; updatePreview(); };
+      row.querySelector('.s-body').oninput = function (e) { editState.sections[i].body = e.target.value; updatePreview(); };
+      row.querySelector('.s-del').onclick = function () {
+        if (editState.sections.length > 1) { editState.sections.splice(i, 1); renderSections(); updatePreview(); }
+      };
+    });
+  }
+  ['fTitle', 'fGlyph', 'fTagline', 'fAuthor'].forEach(function (id) {
+    el(id).oninput = function () {
+      editState.title = el('fTitle').value; editState.glyph = el('fGlyph').value;
+      editState.tagline = el('fTagline').value; editState.author = el('fAuthor').value; updatePreview();
     };
   });
+  el('fCat').onchange = function () { editState.category = el('fCat').value; updatePreview(); };
+  el('addSection').onclick = function () { editState.sections.push({ h: '', body: '' }); renderSections(); updatePreview(); };
+
+  // Preview is COMPILED THE SAME WAY the server compiles, so what you see is what gets shelved and copied.
+  function compile(sk) {
+    var out = ['# SKROLL — ' + (sk.title || 'Untitled Skroll'), sk.tagline || '', ''];
+    (sk.sections || []).forEach(function (s) { if (s.h || s.body) out.push('## ' + (s.h || 'section'), s.body || '', ''); });
+    out.push('— a forged skroll · from https://dreamballz.com/skrolls/');
+    return out.join('\n');
+  }
+  function updatePreview() { el('preview').textContent = compile(editState); }
+  el('previewCopy').onclick = function () { copy(compile(editState), el('forgeStatus')); };
+
+  el('compileSave').onclick = function () {
+    var payload = { title: editState.title, category: editState.category, glyph: editState.glyph,
+      tagline: editState.tagline, author: editState.author, sections: editState.sections,
+      id: editState.id };
+    fetch('/api/public/skrolls', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload) }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) { el('forgeStatus').textContent = '⚠ ' + (j.error || 'not saved'); el('forgeStatus').className = 'warn'; return; }
+        el('forgeStatus').textContent = '✓ shelved as ' + j.id; el('forgeStatus').className = 'ok';
+        setTimeout(function () { openSkroll(j.id); }, 700);
+      }).catch(function () { el('forgeStatus').textContent = '⚠ save failed'; el('forgeStatus').className = 'warn'; });
+  };
+
+  loadLibrary('all');
+  return { toLibrary: function () { show('library'); loadLibrary('all'); }, open: openSkroll };
 })();
 </script>
 </body>

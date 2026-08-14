@@ -356,7 +356,8 @@ const { setupSocketIO } = require('./services/socketio-bridge');
 const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
-require("./services/triangle")(app, DATA_DIR);   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
+require("./services/triangle")(app, DATA_DIR);
+require("./services/skrolls")(app, DATA_DIR);   // 📜 SKROLL library — /api/public/skrolls (portable build packages)   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
 require("./services/forge-ingest")(app);
 require("./services/mesh-proxy")(app);
 require("./services/mesh-sync")(app, "/var/www/scenes");
