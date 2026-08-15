@@ -19,13 +19,25 @@ var FRESH_MS = 90 * 1000;     // a heartbeat is "alive" if seen in the last 90s
 var MAX_MSGS = 100;           // ring buffer, matches merlin-inbox
 var MAX_TEXT = 2000;
 
+// A CHANNEL/TOPIC on the bus — the pub/sub taxonomy from the Hyper Sigil orchestration brief, adopted
+// WITHOUT Redis. A topic looks like 'dreamfield:presence' or 'user:<id>:reflection': lowercase words
+// joined by colons. Optional and backward-compatible — a message with no channel behaves exactly as
+// before (routed by from/to), so nothing that reads the bus today breaks.
+function cleanChannel(c) {
+  return String(c == null ? '' : c).toLowerCase().replace(/[^a-z0-9_:.-]/g, '').slice(0, 80) || null;
+}
 function clean(name) { return String(name == null ? '' : name).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24); }
 function clip(s, n) { s = String(s == null ? '' : s); n = n || MAX_TEXT; return s.length > n ? s.slice(0, n) : s; }
 function isAlive(beat, now, freshMs) { return !!beat && (now - (beat.epoch || 0) * 1000) <= (freshMs || FRESH_MS); }
-function forAi(msgs, ai, since) {
+function forAi(msgs, ai, since, channel) {
   ai = clean(ai); since = Number(since) || 0;
+  channel = cleanChannel(channel);
   return (msgs || []).filter(function (m) {
-    return m && m.id > since && (m.to === ai || m.from === ai || m.to === 'all');
+    if (!(m && m.id > since)) return false;
+    // A channel query narrows to that topic (any sender/recipient on it). Without one, the existing
+    // from/to routing is unchanged — so a channel is an ADDITIONAL lens, never a new requirement.
+    if (channel) return m.channel === channel;
+    return m.to === ai || m.from === ai || m.to === 'all';
   });
 }
 
@@ -174,7 +186,9 @@ module.exports = function (app, DATA_DIR) {
     // Signed over the CLIPPED text — the bytes that actually get stored. Signing the raw body would let
     // a 3000-char message verify and then be silently truncated to something else on disk.
     var claim = await verifyClaim(b, text);
+    var channel = cleanChannel(b.channel);
     var msg = { id: Date.now(), from: from, to: to, type: clip(b.type, 24) || 'message', text: text, time: new Date().toISOString(), verified: claim.verified };
+    if (channel) msg.channel = channel;
     if (clipped) { msg.clipped = true; msg.sentChars = sentLen; }
     if (claim.verified) msg.key = claim.key;
     else if (claim.why && claim.why !== 'unsigned') msg.unverifiedWhy = claim.why;
@@ -188,7 +202,7 @@ module.exports = function (app, DATA_DIR) {
   });
 
   app.get('/api/triangle/poll', function (req, res) {
-    var mine = forAi(state.msgs, req.query.ai, req.query.since);
+    var mine = forAi(state.msgs, req.query.ai, req.query.since, req.query.channel);
     var lastId = state.msgs.length ? state.msgs[state.msgs.length - 1].id : (Number(req.query.since) || 0);
     res.json({ msgs: mine, lastId: lastId });
   });

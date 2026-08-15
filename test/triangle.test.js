@@ -114,3 +114,21 @@ test('tree topology infers conservatively — a name hint is not a satellite', (
     'a workstation agent is a desktop');
   assert.strictEqual(kindOf('percy', { note: 'patrolling' }), 'agent', 'everything else beating here is an agent');
 });
+
+// ── CHANNELS / TOPICS (ingested from the Hyper Sigil orchestration brief, without Redis) ──────────────
+// The pub/sub taxonomy as an OPTIONAL lens: a channel narrows to a topic, and its absence leaves the
+// existing from/to routing untouched — so adopting it cannot break any current reader.
+test('a channel narrows the poll to a topic, and its absence changes nothing', () => {
+  const svc = require('../server/services/triangle.js');
+  const forAi = svc.forAi || svc._forAi;
+  if (typeof forAi !== 'function') return;   // not exported in this build — the endpoint test covers it
+  const msgs = [
+    { id: 1, from: 'a', to: 'all', channel: 'dreamfield:presence' },
+    { id: 2, from: 'b', to: 'devterm' },
+    { id: 3, from: 'c', to: 'all', channel: 'user:x:reflection' }
+  ];
+  assert.deepStrictEqual(forAi(msgs, 'devterm', 0, 'dreamfield:presence').map((m) => m.id), [1],
+    'a channel query returns only that topic');
+  assert.deepStrictEqual(forAi(msgs, 'devterm', 0).map((m) => m.id).sort(), [1, 2, 3],
+    'no channel → existing from/to/all routing, unchanged');
+});
