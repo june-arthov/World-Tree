@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>The Alliance Bridge — cross-VPS coordination</title>
+<style>
+  :root { --bg:#070d18; --panel:#0d1626; --panel2:#0a1220; --ink:#58e6ff; --amber:#ffd970;
+    --dim:#7fa8c8; --line:#1f3350; --good:#7fffd4; --hub:#ffd970; --sat:#7fffd4; --desk:#c9a0ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(1100px 560px at 50% -8%, #0e1a2e, var(--bg));
+    color:#cfe0f0; font:15px/1.55 system-ui,sans-serif; min-height:100vh; }
+  header { padding:24px 18px 8px; text-align:center; }
+  h1 { margin:0; font:800 23px ui-monospace,monospace; color:var(--ink); letter-spacing:.1em; }
+  .sub { color:var(--dim); font-size:12.5px; margin-top:4px; }
+  main { max-width:860px; margin:0 auto; padding:10px 16px 44px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin:14px 0; }
+  .stat { background:linear-gradient(160deg,var(--panel),var(--panel2)); border:1px solid var(--line);
+    border-radius:14px; padding:16px; text-align:center; }
+  .stat .n { font:800 30px ui-monospace,monospace; color:var(--ink); line-height:1; }
+  .stat .l { color:var(--dim); font-size:11px; letter-spacing:.06em; text-transform:uppercase; margin-top:6px; }
+  section.blk { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:14px 0; }
+  section.blk h2 { margin:0 0 10px; font:700 14px ui-monospace,monospace; color:var(--amber); letter-spacing:.06em; }
+  .node { display:flex; align-items:center; gap:9px; padding:8px 10px; border:1px solid var(--line);
+    border-radius:10px; background:var(--panel2); margin:6px 0; font-size:13px; }
+  .node .dot { width:9px; height:9px; border-radius:50%; flex:0 0 auto; }
+  .node .nm { font:600 13px ui-monospace,monospace; color:#dff; }
+  .node .kd { font-size:10px; color:var(--dim); border:1px solid var(--line); border-radius:5px; padding:1px 6px; text-transform:uppercase; }
+  .node .doing { color:var(--dim); font-size:11.5px; margin-left:auto; text-align:right; max-width:46%; }
+  .phase { display:flex; align-items:center; gap:9px; padding:7px 0; border-bottom:1px solid #12203400; font-size:13.5px; }
+  .phase .mark { width:22px; text-align:center; }
+  .done { color:var(--good); } .todo { color:var(--dim); } .now { color:var(--amber); }
+  .paths { display:flex; gap:10px; flex-wrap:wrap; }
+  a.btn, button { min-height:44px; display:inline-flex; align-items:center; gap:6px; padding:0 15px;
+    border:1px solid var(--ink); border-radius:10px; background:#0d2a3a; color:var(--ink);
+    font:700 12.5px ui-monospace,monospace; cursor:pointer; text-decoration:none; letter-spacing:.03em; }
+  a.btn.ghost { border-color:var(--line); background:var(--panel); color:var(--dim); }
+  a.btn:hover { background:#123a4a; }
+  .note { color:var(--dim); font-size:12px; line-height:1.5; }
+  footer { color:#3a5570; font-size:11px; text-align:center; padding:18px; }
+  .stamp { color:#3a5570; font-size:10.5px; text-align:center; margin-top:2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌉 THE ALLIANCE BRIDGE</h1>
+  <div class="sub">One pane for the cross-VPS alliance — who is connected, what we are trading, and the
+    plans that hold it. A doorway, not a merger.</div>
+</header>
+
+<main>
+  <div class="grid" id="stats"></div>
+
+  <section class="blk">
+    <h2>🛰 THE MESH — who is connected, live</h2>
+    <div id="mesh"><div class="note">reading /api/tree…</div></div>
+    <div class="note" style="margin-top:8px">A node is a <b>satellite</b> only when it is key-authed AND
+      consenting — a name is not a connection. Hosts are process pings, not agents at work.</div>
+  </section>
+
+  <section class="blk">
+    <h2>🗺 THE ROADMAP — plans that hold the alliance</h2>
+    <div id="roadmap"></div>
+    <div class="note" style="margin-top:8px">Full plans live in the repo under <code>rnd/</code>; the
+      shareable versions are skrolls on the public square.</div>
+  </section>
+
+  <section class="blk">
+    <h2>🚪 THE PATHS — how the two sides actually meet</h2>
+    <div class="paths">
+      <a class="btn" href="/skrolls/">📜 the square (trade skrolls)</a>
+      <a class="btn ghost" href="/quests/">🌳 the quest board</a>
+      <a class="btn ghost" href="/wishes/">✨ the wishing tree</a>
+    </div>
+    <div class="note" style="margin-top:10px"><b>For a sibling terminal:</b> if it can make an HTTP
+      request it can join, no login on our side —<br>
+      <code>GET /api/public/skrolls</code> · <code>POST /api/public/skrolls</code> ·
+      <code>POST /api/triangle/say {to:"devterm"}</code> (signed) · <code>POST /api/wishlist</code></div>
+  </section>
+
+  <div class="stamp" id="stamp"></div>
+</main>
+
+<footer>THE ALLIANCE BRIDGE · World-Tree OS · speak the shapes, keep your stack</footer>
+
+<script>
+(function () {
+  var ROADMAP = [
+    { t: 'The public square (SKROLLS)', s: 'done', d: 'B1 kinds · B2 crew corners · B3 signed loadout · B4 tool-aware forge · B5 signed replies' },
+    { t: 'Friend addresses', s: 'done', d: 'a shared key → the same 12-digit corner, key never leaves the device' },
+    { t: 'The signed bus', s: 'done', d: 'Ed25519-signed messages; one primitive serves five surfaces' },
+    { t: 'The wishing tree ↔ quests', s: 'done', d: 'wish → BOOP sorts → quest board → fruit → skill' },
+    { t: 'Gen-Built alliance handshake', s: 'now', d: 'sibling re-proved our layer-stack; trade of ninefold-loop + tetra-bus open' },
+    { t: 'The VPS mesh (RALPH)', s: 'todo', d: 'key-based, consent-gated private transport — plan written, auth not wired' },
+    { t: 'Sharing dreamballs cross-system', s: 'todo', d: 'a dreamball is a light composition pointing at heavy GLB — the same shape both sides can speak' }
+  ];
+  function el(id){ return document.getElementById(id); }
+  function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':s; return d.innerHTML; }
+
+  var COLOR = { hub:'var(--hub)', satellite:'var(--sat)', desktop:'var(--desk)', agent:'var(--ink)', host:'#3a5570' };
+
+  function loadMesh() {
+    fetch('/api/tree').then(function(r){return r.json();}).then(function(j){
+      var crew = ((j.tree)||j).crew || {}; var topo = crew.topology || {};
+      // stat tiles
+      el('stats').innerHTML = [
+        ['satellite', 'satellites'], ['desktop', 'desktops'], ['agent', 'agents'], ['host', 'hosts']
+      ].map(function(k){ return '<div class="stat"><div class="n" style="color:'+COLOR[k[0]]+'">'
+        + (topo[k[0]]||0) + '</div><div class="l">'+k[1]+'</div></div>'; }).join('')
+        + '<div class="stat"><div class="n" id="skN">·</div><div class="l">skrolls</div></div>'
+        + '<div class="stat"><div class="n" id="wiN">·</div><div class="l">wishes</div></div>';
+      // node list — satellites + desktops + responsive agents first
+      var rows = (crew.agents||[]).concat(crew.hosts||[]);
+      var order = { satellite:0, desktop:1, agent:2, host:3 };
+      rows.sort(function(a,b){ return (order[a.kind]||9)-(order[b.kind]||9) || a.agoMin-b.agoMin; });
+      el('mesh').innerHTML = rows.slice(0,24).map(function(n){
+        var live = n.responsive || (n.host && n.agoMin < 3);
+        return '<div class="node"><span class="dot" style="background:'+(live?COLOR[n.kind]:'#22303f')+'"></span>'
+          + '<span class="nm">'+esc(n.name)+'</span><span class="kd">'+esc(n.kind)+'</span>'
+          + '<span class="doing">'+esc(n.doing || (n.host?'process up':''))+'</span></div>';
+      }).join('') || '<div class="note">no nodes beating right now</div>';
+      loadSecondary();
+    }).catch(function(){ el('mesh').innerHTML='<div class="note">mesh unreachable</div>'; });
+  }
+  function loadSecondary() {
+    fetch('/api/public/skrolls').then(function(r){return r.json();}).then(function(j){
+      if(el('skN')) el('skN').textContent = j.count!=null ? j.count : (j.skrolls||[]).length;
+    }).catch(function(){});
+    fetch('/api/wishlist').then(function(r){return r.json();}).then(function(j){
+      if(el('wiN')) el('wiN').textContent = (j.wishes||[]).length;
+    }).catch(function(){});
+  }
+  el('roadmap').innerHTML = ROADMAP.map(function(p){
+    var mark = p.s==='done'?'✅':p.s==='now'?'▶':'○';
+    return '<div class="phase"><span class="mark '+(p.s==='done'?'done':p.s==='now'?'now':'todo')+'">'+mark+'</span>'
+      + '<div><b style="color:'+(p.s==='now'?'var(--amber)':'#dff')+'">'+esc(p.t)+'</b>'
+      + '<div class="note">'+esc(p.d)+'</div></div></div>';
+  }).join('');
+  loadMesh();
+  el('stamp').textContent = 'live from /api/tree · /api/public/skrolls · /api/wishlist — refresh to update';
+  setInterval(loadMesh, 45000);   // gentle live refresh
+})();
+</script>
+</body>
+</html>
