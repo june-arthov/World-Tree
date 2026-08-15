@@ -75,3 +75,8 @@ rnd/vps-mesh/**/*.key
 rnd/vps-mesh/**/id_*
 rnd/vps-mesh/**/*.pem
 *.private.env
+
+# gen-built project reference — NO credential ever enters the repo (2026-08-15)
+rnd/gen-built/secrets/
+rnd/gen-built/**/*credential*
+rnd/gen-built/**/*password*
