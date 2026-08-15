@@ -78,9 +78,11 @@ module.exports = function mount(app) {
   // decides 'satellite' at all: only a node in the known-mesh roster, or one that explicitly declares
   // its remote host, counts as a real satellite. Everything else that beats here is an 'agent'.
   var KNOWN = {
-    // Filled as the mesh is actually wired. A node here is asserted, not inferred. gen-built joins this
-    // list the moment it is key-authed and consented — not before, because a name is not a connection.
-    // 'gen-built': 'satellite'
+    // A node here is ASSERTED, not inferred — it joins only when key-authed AND consenting, because a
+    // name is not a connection. gen-built-palace earned it 2026-08-15: it reached out on the bus, its
+    // signatures verify (key wt166ghpnfg2md6z on every message), and it re-proved our layer-stack skroll
+    // in its own stack. A real sibling system, so the topology now says 'satellite' rather than 'agent'.
+    'gen-built-palace': 'satellite'
   };
   function nodeKind(name, beat) {
     if (/-host$/.test(name)) return 'host';
