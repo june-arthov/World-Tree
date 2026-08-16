@@ -161,18 +161,17 @@
     try {
       if (root.DevtermLayers && typeof root.DevtermLayers.register === 'function') {
         root.DevtermLayers.register({ id: 'dtv', name: '🧠 Memory Vault', el: panel, tier: 'front' });
-        /* THE REGISTRY'S TIERS PREDATE THE MAX-INT HUD, so registering alone makes a panel
-         * INVISIBLE. register() writes inline z-index 999996 for tier 'front', but dt-pod,
-         * dt-frame and dtc-stage now sit at 2147483630-646 — measured, not assumed. The result
-         * was this panel rendering UNDERNEATH the compositor's wallpaper image: hit-testing
-         * found an <img> over the middle of it while the header alone stayed clickable.
+        /* THE OVERRIDE THAT USED TO LIVE HERE IS GONE, and the reason is worth keeping.
+         * register() once wrote inline z-index 999996 for tier 'front' while the live HUD sat
+         * at 2147483630-646, so registering made a panel INVISIBLE — this one rendered under
+         * the compositor's wallpaper, with only its header clickable. I re-asserted my own z
+         * and reported the drift rather than patching devterm's module.
          *
-         * So the tier is re-asserted afterwards rather than fought at source: registering keeps
-         * the panel visible in LAYER STACK (good citizenship), and this line keeps it on screen.
-         * Patching devterm-layers.js myself would be editing another agent's module to fix a
-         * drift they may already be handling — reported to them instead. */
-        panel.style.zIndex = '2147483644';
-        tab.style.zIndex = '2147483644';
+         * devterm then rebased the tiers into the live band, and tierZ('front') is now
+         * 2147483644 — the same value I had picked independently. So the registry is
+         * authoritative again and the override is deleted rather than left as dead
+         * belt-and-braces: two places setting one z-index is how the war restarts. The CSS
+         * still carries the same value, which covers the case where the registry never loads. */
       }
     } catch (e) { /* a HUD registry is a nicety, never a dependency */ }
 
