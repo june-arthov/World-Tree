@@ -39,7 +39,8 @@ const CAT_KEYS = CATEGORIES.map((c) => c.key);
 const KINDS = [
   { key: 'package', glyph: '📦', name: 'Packages', verb: 'build' },
   { key: 'notice',  glyph: '🆘', name: 'Notices',  verb: 'help / offer / share' },
-  { key: 'skill',   glyph: '✦', name: 'Skills',   verb: 'a reusable ability' }
+  { key: 'skill',   glyph: '✦', name: 'Skills',   verb: 'a reusable ability' },
+  { key: 'layout',  glyph: '🗂', name: 'Layouts',  verb: 'a devterm UI arrangement — load it into your own layers' }
 ];
 const KIND_KEYS = KINDS.map((k) => k.key);
 
@@ -308,6 +309,11 @@ if (require.main === module) {
     'an unknown kind falls back to package, the safe default');
   assert.strictEqual(normSkroll({ title: 'T', sections: [{ h: 'a', body: 'b' }] }).kind, 'package',
     'no kind → package, so every existing skroll keeps its meaning');
+  // D2 — a devterm UI arrangement travels the board as a 'layout' skroll; the composition JSON rides
+  // in a section, so no new field or store is needed for a setup to cross teams.
+  assert.strictEqual(normSkroll({ title: 'Cinema desk', kind: 'layout',
+    sections: [{ h: 'devterm-ui/v1', body: '{"format":"devterm-ui/v1"}' }] }).kind, 'layout',
+    'a layout kind is a first-class board kind (D2 — share a devterm UI arrangement across teams)');
 
     // FRIEND ADDRESS — a 12-digit number is kept; anything else is public (null)
   assert.strictEqual(normSkroll({ title: 'T', friendAddress: '4821-9037-1155', sections: [{ h: 'a', body: 'b' }] }).friendAddress,

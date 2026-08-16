@@ -115,6 +115,8 @@
         + '<select id="wt-ly-pick" style="min-height:44px;background:#0a1220;border:1px solid #24405c;'
         + 'border-radius:8px;color:#7fa8c8;font:11px ui-monospace,monospace;padding:0 6px"></select>'
         + '<button id="wt-ly-load" class="wt-ly-sbtn">load</button>'
+        + '<button id="wt-ly-share" class="wt-ly-sbtn" title="share the picked setup to the board">⇧</button>'
+        + '<button id="wt-ly-pull" class="wt-ly-sbtn" title="pull shared layouts from the board">⤓</button>'
         + '<button id="wt-ly-del" class="wt-ly-sbtn">✕</button>';
       panel.appendChild(bar);
       function refreshSetups() {
@@ -132,6 +134,17 @@
       };
       bar.querySelector('#wt-ly-del').onclick = function () {
         var nm = bar.querySelector('#wt-ly-pick').value; if (nm) { deleteSetup(nm); refreshSetups(); }
+      };
+      bar.querySelector('#wt-ly-share').onclick = function () {
+        var nm = bar.querySelector('#wt-ly-pick').value; if (!nm) return;
+        var b = bar.querySelector('#wt-ly-share'); b.textContent = '…';
+        shareSetup(nm).then(function (j) { b.textContent = (j && j.ok) ? '✓' : '⚠';
+          setTimeout(function () { b.textContent = '⇧'; }, 1400); });
+      };
+      bar.querySelector('#wt-ly-pull').onclick = function () {
+        var b = bar.querySelector('#wt-ly-pull'); b.textContent = '…';
+        pullLayouts().then(function (j) { b.textContent = (j && j.ok) ? ('+' + j.added) : '⚠';
+          refreshSetups(); setTimeout(function () { b.textContent = '⤓'; }, 1600); });
       };
       refreshSetups();
     })();
@@ -290,7 +303,53 @@
   }
   function deleteSetup(name){ var m = loadSetups(); delete m[String(name||'').trim()]; saveSetups(m); return { ok:true }; }
 
+  // ── D2 (rnd/DEVTERM-UI-COMPOSITIONS.md): a setup crosses TEAMS via the skroll board ──────────────
+  // A setup is already a devterm-ui/v1 composition, so sharing it needs no new store — it rides the
+  // board as a 'layout' skroll, the composition JSON in one section. shareSetup publishes; pullLayouts
+  // reads the board's layout skrolls and COPIES them into this box's local setups (git-like: pull, then
+  // it's yours to load). Local and remote stay separate — a pulled layout is a normal local setup after.
+  var SKROLLS_API = '/api/public/skrolls';
+  function extractComposition(sk){                 // find the devterm-ui/v1 section and parse it
+    var secs = (sk && sk.sections) || [];
+    for (var i=0;i<secs.length;i++){
+      if (secs[i] && secs[i].h === 'devterm-ui/v1'){
+        try { var c = JSON.parse(secs[i].body); if (c && c.format === 'devterm-ui/v1') return c; } catch(e){}
+      }
+    }
+    return null;
+  }
+  function shareSetup(name, opts){
+    name = String(name||'').trim(); var comp = loadSetups()[name];
+    if(!comp) return Promise.resolve({ ok:false, why:'no setup named that' });
+    opts = opts || {};
+    var payload = { kind: 'layout', category: 'misc', glyph: '🗂',
+      title: name, tagline: 'a devterm UI arrangement — load it into your own layers',
+      author: opts.author || 'devterm', friendAddress: opts.friendAddress || null,
+      sections: [{ h: 'devterm-ui/v1', body: JSON.stringify(comp) }] };
+    return fetch(SKROLLS_API, { method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify(payload) }).then(function(r){ return r.json(); });
+  }
+  function pullLayouts(){                            // board layout skrolls → local setups (copy)
+    return fetch(SKROLLS_API + '?kind=layout').then(function(r){ return r.json(); }).then(function(j){
+      var list = (j && j.skrolls) || [];
+      // the list view omits section bodies, so fetch each full skroll to read its composition
+      return Promise.all(list.map(function(s){
+        return fetch(SKROLLS_API + '/' + encodeURIComponent(s.id)).then(function(r){ return r.json(); })
+          .then(function(full){ return extractComposition(full.skroll || full); }).catch(function(){ return null; });
+      })).then(function(comps){
+        var m = loadSetups(), added = 0;
+        comps.forEach(function(c, i){
+          if(!c) return;
+          var nm = (list[i] && list[i].title) || c.name || 'shared'; m[nm] = c; added++;
+        });
+        saveSetups(m);
+        return { ok:true, added: added, of: list.length };
+      });
+    }).catch(function(){ return { ok:false, why:'board unreachable' }; });
+  }
+
   root.DevtermLayers = { mount: mount, register: register, apply: apply, tierZ: tierZ,
     saveSetup: saveSetup, listSetups: listSetups, loadSetup: loadSetup, deleteSetup: deleteSetup,
+    shareSetup: shareSetup, pullLayouts: pullLayouts,
     exportComposition: exportComposition, importComposition: importComposition, clamp01: clamp01, layers: layers };
 })(typeof window !== 'undefined' ? window : globalThis);

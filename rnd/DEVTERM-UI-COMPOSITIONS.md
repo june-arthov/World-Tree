@@ -98,8 +98,14 @@ CRDT-merge patterns when B/C/D come due.
 - **D1 · EXPORT / IMPORT** ✅ *shipped* — `DevtermLayers.exportComposition/importComposition`, the arrangement
   as portable `devterm-ui/v1` JSON. Import only touches layers the receiving devterm actually has (never
   invents a panel), and live streams are never exported (a MediaStream cannot travel).
-- **D2 · AS A SKROLL** — post a UI composition to the board (kind `skill` or a new `layout`), so an
-  arrangement shares across teams the way the layer-stack skroll already did. Reuses the board; no new store.
+- **D2 · AS A SKROLL** ✅ *shipped* — a new `layout` board kind (`🗂`, server/services/skrolls.js) carries a
+  setup across teams. `DevtermLayers.shareSetup(name)` publishes the picked setup as a layout skroll (the
+  `devterm-ui/v1` composition JSON rides in one section — no new field or store); `pullLayouts()` reads the
+  board's layout skrolls and *copies* them into this box's local setups (git-like: pull, then it's yours to
+  load). The setups bar gains ⇧ share and ⤓ pull. Proven live: post → `kind=layout` filter finds it →
+  composition survives byte-for-byte (opacity/blend intact); the test skroll was cleaned off the board after.
+  Local and remote stay separate — a pulled layout is a normal local setup, and named setups plus D1's guard
+  (arrange only the layers you have) both still hold.
 - **D3 · LIVE SYNC** — a `devterm:ui` bus channel (the new channels make this a one-topic subscription) so
   two devterms watch each other's arrangement update. Last-writer-wins, like the compositor already does.
 - **D4 · CRDT** — only if D3's last-writer-wins produces real, felt conflicts. Yjs/Automerge then, measured,
