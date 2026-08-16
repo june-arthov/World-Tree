@@ -10,7 +10,20 @@
 (function (root) {
   'use strict';
 
-  function tierZ(t){ return ({ front: 999996, mid: 999993, back: 5, hidden: 0 })[t]; }   // undefined for unknown tier
+  // MEASURED against the live HUD, not guessed (devterm2 found the regression 2026-08-16). The
+  // background compositor/stage sits at 2147483630, the frame at 640, and the control bars — dt-pod
+  // (645) and dt-mobile-bar (646) — at the top. The registry used to anchor 'front' at 999996, which
+  // is ~2 BILLION z-levels BELOW the compositor, so any panel brought "to front" rendered UNDER the
+  // wallpaper: it looked half-there, not broken. The registry meant to end the z-war had been left
+  // behind when the war climbed to INT_MAX. Rebased into the live band:
+  //   front  — above the frame, BELOW the control bars, so a front panel is visible yet never covers
+  //            the pod or the mobile bar (the same slot devterm-vault's tab sensibly chose).
+  //   mid    — above the compositor/stage, below the frame.
+  //   back   — just above the wallpaper, so a "back" layer is still readable rather than buried.
+  //   hidden — genuinely out.
+  var COMPOSITOR_FLOOR = 2147483630;   // dtc-stage — anything at/below this is under the wallpaper
+  var CONTROL_BARS = 2147483645;       // dt-pod / dt-mobile-bar — a panel must stay below these
+  function tierZ(t){ return ({ front: 2147483644, mid: 2147483638, back: 2147483632, hidden: 0 })[t]; }   // undefined for unknown tier
   function clamp01(v){ v = +v; if (v !== v) return 1; return v < 0 ? 0 : (v > 1 ? 1 : v); }
 
   if (typeof document === 'undefined') {
@@ -22,8 +35,17 @@
       assert.strictEqual(tierZ('mid') > tierZ('back'), true);
       assert.strictEqual(tierZ('back') > tierZ('hidden'), true);
       assert.strictEqual(tierZ('nope'), undefined);
+      // THE REGRESSION devterm2 caught: front must sit ABOVE the background compositor, or a panel
+      // brought to front renders under the wallpaper. And front must stay BELOW the control bars, or a
+      // registered panel could cover the pod / mobile bar.
+      assert.ok(tierZ('front') > COMPOSITOR_FLOOR, 'front renders ABOVE the wallpaper, not under it');
+      assert.ok(tierZ('back') > COMPOSITOR_FLOOR, 'even back stays above the wallpaper — a back layer is readable');
+      assert.ok(tierZ('front') < CONTROL_BARS, 'front never covers the pod / mobile-bar controls');
       assert.strictEqual(clamp01(1.5), 1); assert.strictEqual(clamp01(-1), 0); assert.strictEqual(clamp01(0.5), 0.5); assert.strictEqual(clamp01('x'), 1);
-      console.log('devterm-layers self-test: 8/8 OK');
+      // Was a hard-coded '8/8' that drifted the moment an assertion was added. assert throws on
+      // failure, so reaching this line IS the result — say what it proves, not a number that lies.
+      console.log('devterm-layers self-test PASS — tiers ordered front>mid>back>hidden, front above the '
+        + 'compositor floor and below the control bars (the regression devterm2 caught cannot return)');
     }
     return;
   }
