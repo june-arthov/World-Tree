@@ -177,28 +177,69 @@ module.exports = function (app, WORKSPACE_DIR) {
     } catch (e) { res.json({ items: [] }); }
   });
 
-  app.get('/api/barehands/orb', (req, res) => res.json({ orbs: ORBS.map((o) => o.title) }));
 
-  /* THE RING IS A FACE, AND IT SHOULD NOT LIE. Upstream reads a state file that anything can
-   * write. Ours is derived from presence, which distinguishes an agent that ANSWERED from a
-   * proxy beating on its behalf — because a light that cannot go out is not an indicator.
-   * That distinction cost me a night of being dead behind a green dot; it is not decoration.
-   * See rnd/BAREHANDS-X10.md P4 and the presence work in server/services/triangle.js. */
-  app.get('/api/barehands/state', async (req, res) => {
+
+  /* THE RING IS A FACE, AND IT IS NOW THE FAMILY'S HEALTH AT A GLANCE.
+   *
+   * I had this endpoint wrong on the first pass and the mistake is worth recording: I wired
+   * presence to /state and returned plain text. /state is not the face — it is the bus
+   * between the tracker page and an OBS render page, and the render loop calls .json() on
+   * it, so my text/plain reply would have thrown there. The ring reads /ORB. It went
+   * unnoticed because the ring fails soft and just breathes, which is exactly how a wrong
+   * wiring survives a demo.
+   *
+   * Upstream reads ./state/state, a file anything can write. Ours is DERIVED from presence,
+   * and the mood channel is where the honesty lives:
+   *
+   *   green  — someone actually answered            (presence.responsive)
+   *   amber  — only proxies are beating             (looks alive, nobody home)
+   *   red    — an agent is DARK while its host is up
+   *
+   * That red is the state that had no name until it cost me a night: the box fine, the mind
+   * not answering, the board green the whole time. The ring now shows it without anyone
+   * having to open a dashboard — which is the most useful thing a face can do. */
+  app.get('/api/barehands/orb', async (req, res) => {
+    const out = { state: 'idle', mood: 'green', wave: null };
     try {
       const base = 'http://127.0.0.1:' + (process.env.PORT || 3000);
       const j = await fetch(base + '/api/triangle/status').then((r) => r.json());
-      const live = (j.ais || []).filter((a) => a.presence && a.presence.responsive);
-      const proxied = (j.ais || []).filter((a) => a.presence
-        && !a.presence.responsive && (a.presence.provenBy || []).includes('proxy'));
-      res.type('text/plain').send(
-        live.length ? 'speaking' : (proxied.length ? 'listening' : 'idle'));
-    } catch (e) { res.type('text/plain').send('idle'); }
+      const ais = j.ais || [];
+      const byName = {};
+      ais.forEach((a) => { byName[a.ai] = a; });
+
+      const responsive = ais.filter((a) => a.presence && a.presence.responsive);
+      const proxyOnly = ais.filter((a) => a.presence && !a.presence.responsive
+        && (a.presence.provenBy || []).includes('proxy'));
+      // the revival case: a console process alive while its agent has gone quiet
+      const dark = ais.filter((a) => {
+        if (/-host$/.test(a.ai)) return false;
+        const host = byName[a.ai + '-host'];
+        const hostUp = !!(host && host.presence && host.presence.hostFresh);
+        return hostUp && !(a.presence && a.presence.responsive);
+      });
+
+      out.state = responsive.length ? 'thinking' : (proxyOnly.length ? 'listening' : 'idle');
+      out.mood = dark.length ? 'red' : (responsive.length ? 'green' : 'amber');
+      out.who = { responsive: responsive.map((a) => a.ai), dark: dark.map((a) => a.ai) };
+      res.json(out);
+    } catch (e) { res.json(out); }          // fails soft: no presence, the ring just breathes
   });
 
-  // POST /state exists upstream; accepted and ignored so the stage never errors on write,
-  // but the ring's truth comes from presence and cannot be spoofed by a page.
-  app.post('/api/barehands/state', (req, res) => res.status(204).end());
+  /* /state — the tracker <-> render bus, kept as upstream designed it: the tracker POSTs its
+   * board state and receives queued commands; a render page GETs the last state. Held in
+   * memory only, because it is a live view of one browser tab and persisting it would create
+   * a second, staler answer to "what is on the board".
+   *
+   * The command queue always returns EMPTY: /cmd is not implemented (P6, needs auth). Better
+   * an empty queue than a queue nothing can fill. */
+  let boardState = Buffer.from('{}');
+  app.post('/api/barehands/state', (req, res) => {
+    try { boardState = Buffer.from(JSON.stringify(req.body || {})); } catch (e) { /* keep last */ }
+    res.json([]);
+  });
+  app.get('/api/barehands/state', (req, res) => {
+    res.type('application/json').set('Cache-Control', 'no-store').send(boardState);
+  });
 
   console.log('[barehands] /api/barehands ready — orbs: ' + ORBS.map((o) => o.title).join(', '));
 };
