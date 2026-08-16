@@ -38,6 +38,8 @@
 <script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
 <script src="/farmforge/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
 <script src="/farmforge/lib/field-roster.js?v=1"></script>     <!-- crew roster: who's here, distance, speaking, click-to-warp -->
+<script src="/farmforge/lib/identikey.js?v=3"></script>       <!-- dreamfield-comms x10: your crew's real sovereign identity, not just a display name -->
+<script src="/farmforge/lib/passport.js?v=4"></script>        <!-- opens a crewmate's real signed card from the roster — same card, same alliance UI, as everywhere else -->
 <script src="/farmforge/lib/voice.js?v=1"></script>            <!-- bridge P3: the ONE spatial-voice contract (WebRTC + HRTF) -->
 <script src="/farmforge/lib/xrmode.js?v=1"></script>           <!-- bridge P5: one entry point for VR + passthrough -->
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>    <!-- bridge P5: the spectral-blue VR hands -->
@@ -712,7 +714,7 @@ fetch('/api/forge/field/ping', { method:'POST', headers:{'Content-Type':'applica
 
 // ═══ LIVE PRESENCE (dev-layer bridge P1) — the forge's presence layer in the field: everyone appears
 // as a head billboard (+ spectral hands in VR), over a guest room ws. rnd/DEV-LAYER-BRIDGE.md.
-let __pres=null; const __names={}; let __myId=null;
+let __pres=null; const __names={}; const __wt1={}; let __myId=null;
 try {
   const pws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
   __pres = (window.ForgePresence) ? ForgePresence.mount(THREE, { scene, getCamera:()=>cam, renderer:ren,
@@ -785,9 +787,10 @@ try {
   // 🧭 crew roster — the tangible list; reuses the same rally
   if (window.FieldRoster) FieldRoster.mount(THREE, {
     getCamera: ()=>cam,
-    getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{}; for(const id in rigs){ const r=rigs[id]; if(r&&r.tp) out.push({id:id, name:__names[id]||'voyager', x:r.tp.x, y:r.tp.y, z:r.tp.z}); } }catch(e){} return out; },
+    getPeers: ()=>{ const out=[]; try{ const rigs=__pres&&__pres.rigs?__pres.rigs():{}; for(const id in rigs){ const r=rigs[id]; if(r&&r.tp) out.push({id:id, name:__names[id]||'voyager', wt1:__wt1[id]||null, x:r.tp.x, y:r.tp.y, z:r.tp.z}); } }catch(e){} return out; },
     getLevel: (id)=> (window.__voice&&__voice.level)?__voice.level(id):0,
     onRally: (peer)=>{ __rally(peer); },
+    toast: (msg)=>{ try{ document.getElementById('stats').innerHTML='<b>'+msg+'</b>'; }catch(e){} },
     unitsPerKm: 100/6371
   });
   function __rally(peer){ try{
@@ -795,15 +798,35 @@ try {
       if(window.__arrivedAt===peer.id){ window.__follow={id:peer.id, name:peer.name}; document.getElementById('stats').innerHTML='<b>🛳 following '+(peer.name||'voyager')+' — click their beacon again to stop</b>'; return; }   // click after arrival → FOLLOW
       window.__glide={x:peer.x,y:peer.y,z:peer.z,name:peer.name,id:peer.id}; ctl.target.set(peer.x, peer.y, peer.z); document.getElementById('stats').innerHTML='<b>🧭 warping to '+(peer.name||'voyager')+'… (click again on arrival to follow)</b>'; }catch(e){} }
   const rosterHUD=(n)=>{};   // superseded by the FieldRoster panel
+  // dreamfield-comms x10: the crew's REAL sovereign identity, reusing the exact same wire contract
+  // shipped for the main app's rooms (bd dashboard_v3-cijd) — this is the SAME 'world-tree-field'
+  // room, so the server side needs zero changes. Only sign if a key already exists (never mint one
+  // as a side effect of flying into the field) — a guest with no key just rides with a name, as today.
+  //
+  // join-room itself stays SYNCHRONOUS (no async gap before it) — this page has no onclose/onreconnect
+  // at all, so a join lost to a race here would strand the player with no room, no roster, no
+  // movement, until a manual reload. Identity is attached as a non-blocking FOLLOW-UP via
+  // room-rejoin once it resolves: handler.js's room-rejoin path updates ws._playerData.wt1 and
+  // re-broadcasts player-join for the SAME id, so peers just see the roster entry gain a 🪪
+  // badge — no visible leave/rejoin flicker. If the socket drops before the identity resolves,
+  // the follow-up silently never sends; the core join was never at risk.
+  function __myIdentity(){
+    if(!window.Identikey||!window.Identikey.hasKey||!window.Identikey.sign) return Promise.resolve(null);
+    return Promise.resolve(window.Identikey.hasKey()).then(function(has){ return has ? window.Identikey.sign('room-presence') : null; }).catch(function(){ return null; });
+  }
   pws.onopen=()=>pws.send(JSON.stringify({type:'auth', guest:true, password:'worldtree'}));
   pws.onmessage=(e)=>{ let d; try{d=JSON.parse(e.data)}catch(_){return;}
     if(d.type==='init'){ __myId=d.userId;
       let __nm='voyager'; try{ const av=JSON.parse(localStorage.getItem('worldtree_avatar')||'{}'); if(av.displayName&&av.displayName.trim()) __nm=av.displayName.trim().slice(0,24); }catch(e){}
-      pws.send(JSON.stringify({type:'join-room', slug:'world-tree-field', playerName:__nm, avatarConfig:{}})); }   // the field's OWN room — your Studio name rides with you
-    else if(d.type==='room-joined'){ (d.players||[]).forEach(p=>{ __names[p.id]=p.name; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation); }); rosterHUD(((d.players||[]).length)+1); }
-    else if(d.type==='player-join'){ const p=d.player; if(p&&p.id!==__myId){ __names[p.id]=p.name; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation,p.avatar&&p.avatar.face,p.xr); rosterHUD((__pres&&__pres.count?__pres.count():1)+1);} }
+      pws.send(JSON.stringify({type:'join-room', slug:'world-tree-field', playerName:__nm, avatarConfig:{}}));   // the field's OWN room — your Studio name rides with you
+      __myIdentity().then(function(identity){
+        if(!identity||pws.readyState!==1) return;   // no key, or raced closed during the (rare) key-import — either way the core join above already happened
+        pws.send(JSON.stringify({type:'room-rejoin', slug:'world-tree-field', name:__nm, avatar:{}, identity:identity}));
+      }); }
+    else if(d.type==='room-joined'){ (d.players||[]).forEach(p=>{ __names[p.id]=p.name; __wt1[p.id]=p.wt1||null; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation); }); rosterHUD(((d.players||[]).length)+1); }
+    else if(d.type==='player-join'){ const p=d.player; if(p&&p.id!==__myId){ __names[p.id]=p.name; __wt1[p.id]=p.wt1||null; if(__pres)__pres.onMove(p.id,p.name,p.position,p.rotation,p.avatar&&p.avatar.face,p.xr); rosterHUD((__pres&&__pres.count?__pres.count():1)+1);} }
     else if(d.type==='player-move'&&d.playerId!==__myId){ if(__pres)__pres.onMove(d.playerId, __names[d.playerId]||'voyager', d.position, d.rotation, d.face, d.xr); }
-    else if(d.type==='player-leave'){ if(__pres)__pres.remove(d.playerId); rosterHUD((__pres&&__pres.count?__pres.count():0)+1); }
+    else if(d.type==='player-leave'){ if(__pres)__pres.remove(d.playerId); delete __names[d.playerId]; delete __wt1[d.playerId]; rosterHUD((__pres&&__pres.count?__pres.count():0)+1); }
     else if(__voice && d.type && d.type.indexOf('voice-')===0){ __voice.handle(d); }
   };
 } catch(e){ __pres=null; }

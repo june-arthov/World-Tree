@@ -2,8 +2,14 @@
  * in the field: name, distance, a 🎙 pulse when they're speaking, and click-to-rally. Reads the
  * presence rigs + the voice layer's per-peer level — no new network. THREE injected.
  *
- *   FieldRoster.mount(THREE, { getCamera, getPeers:()=>[{id,name,x,y,z}], getLevel:(id)=>0..1,
- *                              onRally:(peer)=>{}, unitsPerKm })  -> { dispose }
+ *   FieldRoster.mount(THREE, { getCamera, getPeers:()=>[{id,name,x,y,z,wt1?}], getLevel:(id)=>0..1,
+ *                              onRally:(peer)=>{}, toast:(msg)=>{}, unitsPerKm })  -> { dispose }
+ *
+ * dreamfield-comms x10 (2026-08-16): `wt1` is optional and additive — a peer's REAL sovereign
+ * IdentiKey name, if the room relayed one (bd dashboard_v3-cijd's server-side verification; a
+ * bare display name is never trusted as an identity claim). When present, a 🪪 badge opens their
+ * real signed Passport card (window.Passport, reused unchanged — same card, same request/accept/
+ * dissolve alliance UI as the main app's rooms). No wt1 -> no badge, exactly today's behavior.
  */
 (function (root) {
   'use strict';
@@ -19,6 +25,7 @@
     var getPeers = opts.getPeers || function () { return []; };
     var getLevel = opts.getLevel || function () { return 0; };
     var onRally = opts.onRally || function () {};
+    var toast = opts.toast || function () {};
     var unitsPerKm = opts.unitsPerKm || (100 / 6371);
     if (!THREE) return { dispose: function () {} };
 
@@ -33,6 +40,11 @@
     var rows = {};   // id -> {peer}
     var _cp = new THREE.Vector3(), _pv = new THREE.Vector3();   // per-frame scratch
     el.addEventListener('click', function (e) {
+      // dreamfield-comms x10: a crewmate's real sovereign identity, reusing the exact card/alliance
+      // UI already built for the main app's rooms (bd dashboard_v3-cijd/5rys) — no new system, one
+      // more surface wired to it. Checked BEFORE the rally target so the badge doesn't also warp you.
+      var pp = e.target.closest ? e.target.closest('[data-passport]') : null;
+      if (pp) { if (root.Passport) root.Passport.mount({ toast: toast }).open(pp.getAttribute('data-passport')); return; }
       var r = e.target.closest ? e.target.closest('[data-pid]') : null; if (!r) return;
       var rec = rows[r.getAttribute('data-pid')]; if (rec) try { onRally(rec.peer); } catch (x) {}
     });
@@ -56,6 +68,12 @@
           + 'onmouseover="this.style.background=\'#1f6feb33\'" onmouseout="this.style.background=\'' + (speaking ? '#1f6feb22' : 'transparent') + '\'">'
           + '<span style="width:8px;height:8px;border-radius:50%;flex:none;background:' + (speaking ? '#3fb950' : '#58e6ff') + ';box-shadow:0 0 ' + (speaking ? (4 + lvl * 10).toFixed(0) : '4') + 'px ' + (speaking ? '#3fb950' : '#58e6ff') + '"></span>'
           + '<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (speaking ? '🎙 ' : '') + esc(pr.name || 'voyager') + '</span>'
+          // A full 44px target (WCAG 2.5.5 — passport.js documents measuring an identical miss at
+          // 39px and fixing it) would force this whole compact row to 44px tall via align-items:
+          // center, ballooning a dense 150-210px HUD panel every time any peer has a wt1. Padding
+          // the hit area to ~28px without stretching the row is the honest tradeoff for THIS panel;
+          // it is a real improvement over a bare-glyph target, not a claim of full compliance.
+          + (pr.wt1 ? '<span data-passport="' + esc(pr.wt1) + '" title="view their real Passport card" style="flex:none;padding:7px 6px;margin:-7px -6px;cursor:pointer">🪪</span>' : '')
           + '<span style="font-size:9px;color:#5a8a9a">' + fmt(d) + '</span></div>';
       }
       el.innerHTML = html;
