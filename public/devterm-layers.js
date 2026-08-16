@@ -117,6 +117,7 @@
         + '<button id="wt-ly-load" class="wt-ly-sbtn">load</button>'
         + '<button id="wt-ly-share" class="wt-ly-sbtn" title="share the picked setup to the board">⇧</button>'
         + '<button id="wt-ly-pull" class="wt-ly-sbtn" title="pull shared layouts from the board">⤓</button>'
+        + '<button id="wt-ly-live" class="wt-ly-sbtn" title="live sync this desk with other devterms (off by default)">⇄</button>'
         + '<button id="wt-ly-del" class="wt-ly-sbtn">✕</button>';
       panel.appendChild(bar);
       function refreshSetups() {
@@ -145,6 +146,11 @@
         var b = bar.querySelector('#wt-ly-pull'); b.textContent = '…';
         pullLayouts().then(function (j) { b.textContent = (j && j.ok) ? ('+' + j.added) : '⚠';
           refreshSetups(); setTimeout(function () { b.textContent = '⤓'; }, 1600); });
+      };
+      bar.querySelector('#wt-ly-live').onclick = function () {
+        var b = bar.querySelector('#wt-ly-live');
+        if (liveSyncOn()) { disableLiveSync(); b.textContent = '⇄'; b.style.color = '#7fa8c8'; b.style.borderColor = '#24405c'; }
+        else { enableLiveSync(); b.textContent = '⇄●'; b.style.color = '#58e6ff'; b.style.borderColor = '#58e6ff'; }
       };
       refreshSetups();
     })();
@@ -348,8 +354,51 @@
     }).catch(function(){ return { ok:false, why:'board unreachable' }; });
   }
 
+  // ── D3 (rnd/DEVTERM-UI-COMPOSITIONS.md): LIVE sync — two devterms watch each other's arrangement ──
+  // OFF BY DEFAULT. When on, a 3s tick polls the dedicated ui-layouts endpoint (NOT the bus — see the rnd
+  // doc: the bus clips at 2KB and would false-green a browser as a live agent) and publishes local changes.
+  // Last-writer-wins. Echo-suppressed: applying a remote arrangement records its hash so it is not bounced
+  // straight back, and a box never re-applies its own writes (filtered by `by`). Gated per CLAUDE.md — no
+  // rAF, a plain 3s interval that exists only while the toggle is on.
+  var LIVE_API = '/api/public/ui-layouts/';
+  var liveOn = false, liveRoom = 'devterm', liveTimer = null, liveVer = 0, lastSentHash = null, applyingRemote = false;
+  var ME = (function () { try { return localStorage.getItem('ff_name') || 'dreamer'; } catch (e) { return 'dreamer'; } })();
+  function compHash(c) { try { return JSON.stringify(c.layers) + '|' + (c.order || []).join(','); } catch (e) { return ''; } }
+  function liveTick() {
+    if (!liveOn) return;
+    fetch(LIVE_API + encodeURIComponent(liveRoom) + '?since=' + liveVer, { cache: 'no-store' })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.comp && j.ver > liveVer && j.by !== ME) {
+          applyingRemote = true;
+          try { importComposition(j.comp); if (typeof render === 'function') render(); } catch (e) {}
+          lastSentHash = compHash(j.comp);     // echo-suppress: don't bounce the arrangement we just took
+          applyingRemote = false;
+        }
+        if (j && typeof j.ver === 'number' && j.ver > liveVer) liveVer = j.ver;  // stay current even on our own writes
+        livePublish();
+      }).catch(function () {});
+  }
+  function livePublish() {
+    if (!liveOn || applyingRemote) return;
+    var cur = exportComposition('live'); var h = compHash(cur);
+    if (h === lastSentHash) return;                                   // nothing changed since last send
+    fetch(LIVE_API + encodeURIComponent(liveRoom), { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: ME, comp: cur }) }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) { lastSentHash = h; if (typeof j.ver === 'number') liveVer = j.ver; }
+      }).catch(function () {});
+  }
+  function enableLiveSync(room) {
+    liveRoom = room ? String(room) : liveRoom; liveOn = true; liveVer = 0; lastSentHash = null;
+    if (liveTimer) clearInterval(liveTimer);
+    liveTimer = setInterval(liveTick, 3000); liveTick();
+    return { ok: true, room: liveRoom, me: ME };
+  }
+  function disableLiveSync() { liveOn = false; if (liveTimer) { clearInterval(liveTimer); liveTimer = null; } return { ok: true }; }
+  function liveSyncOn() { return liveOn; }
+
   root.DevtermLayers = { mount: mount, register: register, apply: apply, tierZ: tierZ,
     saveSetup: saveSetup, listSetups: listSetups, loadSetup: loadSetup, deleteSetup: deleteSetup,
     shareSetup: shareSetup, pullLayouts: pullLayouts,
+    enableLiveSync: enableLiveSync, disableLiveSync: disableLiveSync, liveSyncOn: liveSyncOn,
     exportComposition: exportComposition, importComposition: importComposition, clamp01: clamp01, layers: layers };
 })(typeof window !== 'undefined' ? window : globalThis);

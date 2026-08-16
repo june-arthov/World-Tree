@@ -116,9 +116,15 @@ CRDT-merge patterns when B/C/D come due.
   `devterm-compositor.js` already uses (`POST`/poll `/api/public/compositor`, no presence beat, no 2 KB cap).
   It must NOT reuse the compositor's own key (that holds master's live media comp — an earlier test run
   polluted it), so live UI sync needs its **own** small keyed endpoint (e.g. `/api/public/ui-layouts/:room`).
-  That is new machinery and a live poll loop (main-loop-spam risk per CLAUDE.md), so it is **filed for a
-  decision, not built speculatively** — and D2's ⤓ pull already covers hand-offs, which is the realistic
-  need. Build the live loop only when co-editing (two people arranging at once) is actually wanted.
+  That is new machinery and a live poll loop (main-loop-spam risk per CLAUDE.md), so it was **built
+  deliberately gated**: `server/services/ui-layouts.js` (ephemeral, versioned, last-writer-wins, junk +
+  oversize rejected, room count bounded, **never writes a presence beat**), and a client loop in
+  `devterm-layers.js` that is **OFF by default** — a ⇄ toggle in the setups bar starts a plain 3s interval
+  (no rAF) that polls + publishes, echo-suppressed (applying a remote records its hash so it is not bounced
+  back; a box never re-applies its own writes, filtered by `by`). Proven live: alice writes → bob polls and
+  sees it (blend/opacity byte-exact) → since=current returns unchanged → junk rejected 400 → and alice does
+  **not** appear on the bus (the false-green the dedicated endpoint exists to avoid). D2's ⤓ pull still
+  covers hand-offs; ⇄ is for genuine two-people-at-once co-editing.
 - **D4 · CRDT** — only if D3's last-writer-wins produces real, felt conflicts. Yjs/Automerge then, measured,
   not before.
 

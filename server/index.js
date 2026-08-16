@@ -315,7 +315,8 @@ app.post('/api/auth/login', (req, res) => {
 // ─── Mount service modules ─────────────────────────────────────────────────
 require('./services/system')(app);
 require('./services/wake')(app);   // POST /api/wake — auth-gated fixed-prompt trigger to wake the devterm agent (COLLAB-SYSTEM.md)
-require('./services/rnd-log')(app);   // /api/rnd/{log,board,state} — shared crew R&D coordination feed (exposes app.locals.rndStatePack)
+require('./services/rnd-log')(app);   // /api/rnd/{log,board,state} — shared crew R&D coo
+require('./services/ui-layouts')(app, { maxBodySize });   // D3 — live devterm-UI arrangement sync (ephemeral, off-by-default client)rdination feed (exposes app.locals.rndStatePack)
 require('./services/kimi')(app);   // POST /api/kimi/ask — Kimi (Moonshot AI) collaborator agent, alongside Hermes/DeepSeek
 require('./services/orbits')(app);   // GET /api/dreamfield/orbits — CelesTrak 2h cache: the rigging (rnd/SPLAT-EARTH-RESEARCH.md)
 require('./services/earthskin')(app);   // GET /api/dreamfield/earthskin — GIBS daily skin cache (the living Earth; rnd/SPLAT-EARTH-RESEARCH.md)
