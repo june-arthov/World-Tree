@@ -131,6 +131,13 @@ app.use(async (req, res, next) => {
   // FOLDERGRAPH writers (node/promote/propose) require owner auth; GET /api/foldergraph is public read.
   if (/^\/api\/foldergraph\/(node|promote|propose)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
+  /* VAULT — writers require owner auth, reads are public, matching the foldergraph rule above.
+   * Gated on METHOD rather than path because /api/vault/note serves both GET and POST, and a
+   * path-only rule would leave the writer open. Reads are public because the vault holds
+   * documentation — architecture, decisions, lessons — and NOT secrets. That is a standing
+   * constraint on what may be written there, stated in VAULT-INDEX.md as well as here. */
+  if (req.method === 'POST' && req.path.startsWith('/api/vault')) return requireAuth(req, res, () => mutationLimiter(req, res, next));
+  if (req.path.startsWith('/api/vault')) return next();
   if (req.path.startsWith('/api/percy')) return next();
   if (req.path.startsWith("/api/merlin")) return next();
   if (req.path.startsWith('/api/wake')) return next();          // wake trigger — gated by its OWN X-Wake-Key pre-shared key (wake.js), not the session auth
@@ -324,6 +331,7 @@ require('./services/asset-shelf')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter
 require('./services/asset-compare')(app, WORKSPACE_DIR);  // 🔍 COMPARE — the missing verb; duplicates by content hash
 require('./services/model-inspect')(app, WORKSPACE_DIR);  // 🔬 look INSIDE a model, not just at its size
 require('./services/shell-rig')(app, WORKSPACE_DIR);      // 🪑 where does the pilot go?
+require('./services/vault')(app, WORKSPACE_DIR);          // 🧠 the memory vault as readable data
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
