@@ -106,8 +106,19 @@ CRDT-merge patterns when B/C/D come due.
   composition survives byte-for-byte (opacity/blend intact); the test skroll was cleaned off the board after.
   Local and remote stay separate — a pulled layout is a normal local setup, and named setups plus D1's guard
   (arrange only the layers you have) both still hold.
-- **D3 · LIVE SYNC** — a `devterm:ui` bus channel (the new channels make this a one-topic subscription) so
-  two devterms watch each other's arrangement update. Last-writer-wins, like the compositor already does.
+- **D3 · LIVE SYNC** — *design corrected after measurement.* The obvious idea — a `devterm:ui` **bus
+  channel** — is the **wrong transport**, proven two ways: (1) `/api/triangle/say` clips text at
+  `MAX_TEXT = 2000`, and a busy 16–20-layer desk exceeds that → the composition truncates to invalid JSON
+  and import fails; (2) every `/say` writes a presence beat (`state.beats[from]`), so a browser tab syncing
+  UI every few seconds would register as a **live "agent" on the crew tree** — the exact false-green the bus
+  was built to kill. The bus carries human-readable agent messages with presence semantics, not
+  high-frequency machine state. **The right transport is a dedicated shared-state endpoint** — the pattern
+  `devterm-compositor.js` already uses (`POST`/poll `/api/public/compositor`, no presence beat, no 2 KB cap).
+  It must NOT reuse the compositor's own key (that holds master's live media comp — an earlier test run
+  polluted it), so live UI sync needs its **own** small keyed endpoint (e.g. `/api/public/ui-layouts/:room`).
+  That is new machinery and a live poll loop (main-loop-spam risk per CLAUDE.md), so it is **filed for a
+  decision, not built speculatively** — and D2's ⤓ pull already covers hand-offs, which is the realistic
+  need. Build the live loop only when co-editing (two people arranging at once) is actually wanted.
 - **D4 · CRDT** — only if D3's last-writer-wins produces real, felt conflicts. Yjs/Automerge then, measured,
   not before.
 
