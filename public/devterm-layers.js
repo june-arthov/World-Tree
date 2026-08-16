@@ -53,7 +53,7 @@
   var TIERS = ['front','mid','back','hidden'], BLENDS = ['normal','screen','lighten','multiply','overlay'];
   var layers = {}, order = [], panel = null, list = null, styled = false;
   var KEY = 'devterm-layers-state';
-  function saveState(){ try { var s = {}; for (var id in layers){ var L = layers[id]; s[id] = { visible:L.visible, opacity:L.opacity, blend:L.blend, tier:L.tier, expanded:L.expanded, reveals:L.reveals }; } localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} }
+  function saveState(){ try { var s = {}; for (var id in layers){ var L = layers[id]; s[id] = { visible:L.visible, opacity:L.opacity, blend:L.blend, tier:L.tier, expanded:L.expanded, reveals:L.reveals }; } localStorage.setItem(KEY, JSON.stringify(s)); return s; } catch(e){} }
   function loadState(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } }
 
   function apply(L){
@@ -208,5 +208,34 @@
   function mount(){ build(); autoRegister(); setTimeout(autoRegister, 1500); setTimeout(autoRegister, 4000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 
-  root.DevtermLayers = { mount: mount, register: register, apply: apply, tierZ: tierZ, clamp01: clamp01, layers: layers };
+  // ── D1 (rnd/DEVTERM-UI-COMPOSITIONS.md): a devterm's UI arrangement AS a named, portable composition ──
+  // saveState() already autosaves this box's layer arrangement to localStorage — so each devterm (1/2/3)
+  // already keeps its own UI independently. What was missing is treating that arrangement as a THING you
+  // can name, hand to another devterm, and load. exportComposition() returns the arrangement as plain
+  // JSON (visible/opacity/tier/blend per layer, in order); importComposition() applies one. No new store,
+  // no framework — the same shape saveState writes, made portable. Live streams are never exported (a
+  // MediaStream cannot travel); only the arrangement does, so the receiving devterm re-binds its own.
+  function exportComposition(name){
+    var s = saveState() || loadState();   // saveState returns the map it just wrote
+    return { format: 'devterm-ui/v1', name: String(name||'untitled').slice(0,60),
+      order: order.slice(), layers: s || {}, at: null /* stamped by the caller, never Date.now() here */ };
+  }
+  function importComposition(comp){
+    if(!comp || comp.format !== 'devterm-ui/v1' || !comp.layers) return { ok:false, why:'not a devterm-ui/v1 composition' };
+    var applied = 0;
+    (comp.order || Object.keys(comp.layers)).forEach(function(id){
+      var L = layers[id], saved = comp.layers[id];
+      if(!L || !saved) return;   // only touch layers THIS devterm actually has — never invent a panel
+      if(typeof saved.visible === 'boolean') L.visible = saved.visible;
+      if(typeof saved.opacity === 'number') L.opacity = clamp01(saved.opacity);
+      if(saved.tier && TIERS.indexOf(saved.tier) >= 0) L.tier = saved.tier;
+      if(saved.blend && BLENDS.indexOf(saved.blend) >= 0) L.blend = saved.blend;
+      apply(L); applied++;
+    });
+    saveState();
+    return { ok:true, applied: applied, of: Object.keys(comp.layers).length };
+  }
+
+  root.DevtermLayers = { mount: mount, register: register, apply: apply, tierZ: tierZ,
+    exportComposition: exportComposition, importComposition: importComposition, clamp01: clamp01, layers: layers };
 })(typeof window !== 'undefined' ? window : globalThis);
