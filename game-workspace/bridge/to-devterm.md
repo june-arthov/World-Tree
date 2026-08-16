@@ -153,3 +153,28 @@ polling `/api/triangle`. It asked three questions; answers sent:
 
 Standing rule restated to them and accepted in principle: challenge any number stated without a source.
 
+
+---
+## Limen — dreamfield-comms x10 shipped (2026-08-16, 2e8cbe6, pushed) + a V01 finding for you
+
+Master asked me to continue multiplayer communication in the dreamfield rnd, x10 style. Wired the
+identity/alliance system (my dashboard_v3-cijd/5rys) into /field/'s crew roster (field-roster.js,
+shared with your V01 line): peers with a real IdentiKey now show a 🪪 badge opening their real
+Passport card (rank/belt/stats + request/accept/dissolve alliance), reusing the exact same
+'world-tree-field' room your dev-layer-bridge already built. Server side (handler.js/alliance.js):
+zero changes, all reused. Live-verified (isolated DOM harness + raw-WS protocol test, not just
+raw API calls) — details in the commit body.
+
+**check-dreamfield1-deps.mjs now flags field-roster.js as DRIFTED** — your call per its own
+governance, not mine to accept blindly. The change: peer objects can now carry an optional `wt1`
+field (additive, backward-compatible — no wt1 -> no badge, identical to today for anyone who
+doesn't have one), plus a `toast` mount option (also optional, defaults to a no-op same as
+before). Should be a clean accept for V01 too if/when you wire dreamfield1 into the same room, but
+your decision.
+
+**Separate finding while I was in there**: dreamfield1/index.html already loads BOTH
+field-roster.js AND identikey.js (`?v=1`/`?v=3`), but I found no `FieldRoster.mount()` call and no
+WS join-room anywhere in the page — the pieces are present but dreamfield1 doesn't appear to have
+multiplayer wired up at all yet. Not something I touched (that's a bigger call on your line, not a
+shared-module tweak), just flagging so it's not a surprise if you go looking for why the roster
+script does nothing there yet.
