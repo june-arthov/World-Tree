@@ -92,6 +92,7 @@
       '#wt-ly .qk button{cursor:pointer;flex:1;min-width:60px;font:700 10px system-ui;color:#bfefff;background:#0e2230;border:1px solid #2f4a5a;border-radius:7px;padding:6px 4px;}',
       '#wt-ly .qk button:hover{border-color:#6fd8ff;box-shadow:0 0 10px rgba(111,216,255,.4);color:#eaf3ff;}'
     ].join('');
+    css.textContent += ' #wt-ly-setups .wt-ly-sbtn{min-height:44px;padding:0 9px;border:1px solid #24405c;background:#0d1626;color:#7fa8c8;font:700 11px ui-monospace,monospace;cursor:pointer}';
     document.head.appendChild(css);
   }
 
@@ -102,6 +103,38 @@
     panel.innerHTML = '<h4>🗂 LAYERS <span><span class="g" title="graph view" style="cursor:pointer;color:#9fc0d8;margin-right:10px">◇ graph</span><span class="x" title="close">✕</span></span></h4><svg id="wt-ly-graph" style="display:none;width:100%;height:150px;background:rgba(4,12,20,.5);border:1px solid #223442;border-radius:9px;margin-bottom:8px"></svg><div id="wt-ly-list"></div>';
     document.body.appendChild(btn); document.body.appendChild(panel);
     list = panel.querySelector('#wt-ly-list');
+    // NAMED SETUPS bar — compose an arrangement, name it, save it; recall or delete any saved setup.
+    // Each devterm keeps its own setups (localStorage, per box); the live autosave is untouched by saving.
+    (function () {
+      var bar = document.createElement('div'); bar.id = 'wt-ly-setups';
+      bar.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;padding:6px 8px;border-top:1px solid #24405c';
+      bar.innerHTML = '<input id="wt-ly-name" placeholder="name this setup" '
+        + 'style="flex:1;min-width:90px;min-height:44px;background:#0a1220;border:1px solid #24405c;'
+        + 'border-radius:8px;color:#dff;padding:0 8px;font:11px ui-monospace,monospace">'
+        + '<button id="wt-ly-save" class="wt-ly-sbtn" style="border-color:#58e6ff;color:#58e6ff">save</button>'
+        + '<select id="wt-ly-pick" style="min-height:44px;background:#0a1220;border:1px solid #24405c;'
+        + 'border-radius:8px;color:#7fa8c8;font:11px ui-monospace,monospace;padding:0 6px"></select>'
+        + '<button id="wt-ly-load" class="wt-ly-sbtn">load</button>'
+        + '<button id="wt-ly-del" class="wt-ly-sbtn">✕</button>';
+      panel.appendChild(bar);
+      function refreshSetups() {
+        var pick = bar.querySelector('#wt-ly-pick'); var names = listSetups();
+        pick.innerHTML = names.length
+          ? names.map(function (n) { return '<option>' + n.replace(/[<>&]/g, '') + '</option>'; }).join('')
+          : '<option value="">no setups yet</option>';
+      }
+      bar.querySelector('#wt-ly-save').onclick = function () {
+        var nm = bar.querySelector('#wt-ly-name').value; if (!nm.trim()) return;
+        saveSetup(nm); bar.querySelector('#wt-ly-name').value = ''; refreshSetups();
+      };
+      bar.querySelector('#wt-ly-load').onclick = function () {
+        var nm = bar.querySelector('#wt-ly-pick').value; if (nm) { loadSetup(nm); render(); }
+      };
+      bar.querySelector('#wt-ly-del').onclick = function () {
+        var nm = bar.querySelector('#wt-ly-pick').value; if (nm) { deleteSetup(nm); refreshSetups(); }
+      };
+      refreshSetups();
+    })();
     btn.addEventListener('click', function(){ panel.classList.toggle('show'); if (panel.classList.contains('show')) render(); });
     panel.querySelector('.x').addEventListener('click', function(){ panel.classList.remove('show'); });
     panel.querySelector('.g').addEventListener('click', function(){ var g = panel.querySelector('#wt-ly-graph'); var on = g.style.display === 'none'; g.style.display = on ? 'block' : 'none'; this.style.color = on ? '#6fd8ff' : '#9fc0d8'; if (on) drawGraph(); });
@@ -236,6 +269,28 @@
     return { ok:true, applied: applied, of: Object.keys(comp.layers).length };
   }
 
+  // ── NAMED SETUPS: each devterm composes its OWN original arrangements and saves them, plural ─────
+  // saveState() is the single live autosave (the "current" desk). Setups are NAMED snapshots on top of
+  // it — compose an arrangement, name it, recall it later. Per box (localStorage), independent of every
+  // other devterm. Each setup IS a devterm-ui/v1 composition (D1), so a saved setup is already portable
+  // and shareable (D2) with no reformatting. The live autosave is never touched by saving a setup.
+  var SETUPS_KEY = 'devterm-ui-setups-v1';
+  function loadSetups(){ try { return JSON.parse(localStorage.getItem(SETUPS_KEY) || '{}') || {}; } catch(e){ return {}; } }
+  function saveSetups(m){ try { localStorage.setItem(SETUPS_KEY, JSON.stringify(m)); } catch(e){} }
+  function saveSetup(name){
+    name = String(name||'').trim().slice(0,60); if(!name) return { ok:false, why:'name required' };
+    var m = loadSetups(); m[name] = exportComposition(name); saveSetups(m);
+    return { ok:true, name:name, count:Object.keys(m).length };
+  }
+  function listSetups(){ return Object.keys(loadSetups()).sort(); }
+  function loadSetup(name){
+    var m = loadSetups(); var comp = m[String(name||'').trim()];
+    if(!comp) return { ok:false, why:'no setup named that' };
+    return importComposition(comp);            // arranges only the layers this devterm has (D1 guard)
+  }
+  function deleteSetup(name){ var m = loadSetups(); delete m[String(name||'').trim()]; saveSetups(m); return { ok:true }; }
+
   root.DevtermLayers = { mount: mount, register: register, apply: apply, tierZ: tierZ,
+    saveSetup: saveSetup, listSetups: listSetups, loadSetup: loadSetup, deleteSetup: deleteSetup,
     exportComposition: exportComposition, importComposition: importComposition, clamp01: clamp01, layers: layers };
 })(typeof window !== 'undefined' ? window : globalThis);
