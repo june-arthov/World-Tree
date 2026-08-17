@@ -100,10 +100,19 @@ verified, `verify → {ok:true, hadEd25519:true}`.
 The ball also records what is **not** known: `rig: { rigged:false, seat:null }`, carried from Kimi's
 shell reader, so the ball states the ship has no authored seat rather than shipping a guessed one.
 
-### X3 · DREAMBALL → DREAMFIELD1 *(needs X2)*
-V01 currently builds the ship from geometry in `index.html`. Replace with: load the dreamball, place it
-at the anchor. **Keep the built-in fallback** — if the dreamball fails to load, the page must still show
-a ship rather than an empty sky, and say which one it is showing.
+### X3 · DREAMBALL → DREAMFIELD1 ✅ **DONE — 2026-08-17 (master: "start xela ship in dreamfield1")**
+`field-xela.js` now **starts from the ship's dreamball**, not a raw scene id: `DEFAULT_BALL` =
+`DrvQHTerhBuk5jc1K23TououFuzgkiPSvewJPguQtPXY` (the X2 mint) resolves through
+`/api/forge/dreamball/:fp/composition` → `look e806cf45` → the GLB — exercising the dreamball→field chain
+rather than bypassing it. The latest hull ("XELA SMOOTH ✓ (float normals)", 8.07 MB) is what the field
+shows by default; master's ask flipped the content switch the module deliberately left off.
+**Two-stage fallback, so the sky is never blank:** dreamball hull → the sealed `02a467c3` → the primitive
+placeholder. The caption states which of the three is on screen (`source: dreamball|sealed|scene`). The
+dreamball id is `cleanId`-validated before it reaches a scene path (it is interpolated — a traversal would
+be a hole); self-test asserts the mint id passes and `../../etc/passwd` does not.
+*Verified:* parses, self-test 🟢, X3 markers served, and the composition→look→GLB chain resolves live
+(objects=1, look=e806cf45, GLB HTTP 200 8.07 MB). **The on-screen render is master's browser check** — no
+WebGL on this VPS, so I do not claim a render I cannot see.
 
 ### X4 · THE ANCHOR *(the real work — and Kimi's shell reader changed it)*
 

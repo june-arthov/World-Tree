@@ -52,16 +52,25 @@
   // takes its `look`, so ANY minted dreamball can drive this loader. ?scene=<id> is the blunt version.
   // A look id is validated before it reaches a URL — it is interpolated into a path, and an unchecked
   // one would be a traversal.
-  var DEFAULT_SCENE = '02a467c3';
-  var GLB = '/scenes/' + DEFAULT_SCENE + '/scene.glb';
+  // X3 (rnd/XELA-ANCHOR-PLAN.md), master's ask 2026-08-17 "start xela ship in dreamfield1": the field now
+  // starts from the ship's DREAMBALL (the X2 mint), not a raw scene id — exercising the dreamball→field
+  // chain rather than bypassing it. The ball resolves to look e806cf45, "XELA SMOOTH ✓ (float normals)",
+  // the latest hull master named. The sealed 02a467c3 is kept as the FALLBACK hull: dreamball → sealed →
+  // placeholder, so the sky is never blank and the caption always says which hull is on screen.
+  var DEFAULT_SCENE = '02a467c3';                 // the BLEEVR-sealed hull — now the fallback, not the default
+  var SEALED_GLB = '/scenes/' + DEFAULT_SCENE + '/scene.glb';
+  var DEFAULT_BALL = 'DrvQHTerhBuk5jc1K23TououFuzgkiPSvewJPguQtPXY';   // X2 mint, scene_id e806cf45, maker-verified
+  var GLB = SEALED_GLB;                            // starting point; the ball repoints it before apply() runs
+  var hullSource = 'sealed';                       // 'dreamball' | 'scene' | 'sealed' — what the caption reports
   function cleanId(x) { return (typeof x === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(x)) ? x : null; }
   (function () {
     try {
       var q = new URLSearchParams(location.search);
       var sc = cleanId(q.get('scene'));
-      if (sc) { GLB = '/scenes/' + sc + '/scene.glb'; return; }
+      if (sc) { GLB = '/scenes/' + sc + '/scene.glb'; hullSource = 'scene'; return; }
       var ball = cleanId(q.get('ball'));
-      if (!ball) return;
+      var explicit = !!ball;
+      if (!ball) ball = DEFAULT_BALL;              // no override → start from the minted XELA dreamball (X3)
       // Async: the loader below starts on the sealed default, and a ball simply repoints it before the
       // fetch resolves. If the ball is unreachable the default still loads — no empty sky.
       fetch('/api/forge/dreamball/' + ball + '/composition')
@@ -71,10 +80,10 @@
             && j.composition.layers.scene.objects;
           var look = null;
           for (var i = 0; objs && i < objs.length; i++) if (objs[i] && objs[i].look) { look = cleanId(objs[i].look); break; }
-          if (look) { GLB = '/scenes/' + look + '/scene.glb';
+          if (look) { GLB = '/scenes/' + look + '/scene.glb'; hullSource = 'dreamball';
             if (root.HUDL && root.HUDL.toast) root.HUDL.toast('🛳 hull from dreamball ' + ball.slice(0, 8) + '… → ' + look, 0x7fffd4); }
         })
-        .catch(function () { /* the sealed default is already loading */ });
+        .catch(function () { /* the sealed hull is the fallback — apply() falls back to it if the ball or its GLB fails */ });
     } catch (e) { /* no URLSearchParams on an exotic browser — keep the default */ }
   })();
   var MIN_APPARENT_U = 0.4;               // field-dreams.js:25 — the view clamp every dreamball obeys
@@ -110,6 +119,11 @@
     A(clampFactor(280, 120) > 1000, 'drawing it at 280 units is a >1000x view clamp — say so');
     A(clampFactor(1, 0) === 0, 'unknown true size reports 0, never a fake ratio');
     A(namedParts(['ext body', 'COLLISION', '', null, ' seats ']).join('|') === 'ext body|seats', 'named parts trim, drop blanks and the collision proxy');
+    // X3 — the default dreamball id must survive cleanId (or the field silently falls back to sealed),
+    // and a path-traversal must not (the id is interpolated into a scene URL).
+    A(cleanId(DEFAULT_BALL) === DEFAULT_BALL, 'the minted XELA dreamball id is a valid, loadable id');
+    A(cleanId('../../etc/passwd') === null, 'a traversal id is rejected before it reaches a scene path');
+    A(cleanId('e806cf45') === 'e806cf45', 'a plain scene id is accepted');
     console.log(ok ? '🟢 field-xela core PASS' : '🔴 field-xela core FAIL');
     if (typeof module !== 'undefined') module.exports = { fitScale: fitScale, unitsFromMetres: unitsFromMetres, clampFactor: clampFactor, namedParts: namedParts };
     return;
@@ -117,7 +131,7 @@
 
   // ── browser ─────────────────────────────────────────────────────────────────────────────────
   var built = false, tries = 0, T = null, ship = null, model = null;
-  var placeholder = [], status = { loading: false, applied: false, error: null, parts: [], meshes: 0, trueMetres: 0, drawnUnits: 0, clamp: 0 };
+  var placeholder = [], status = { loading: false, applied: false, error: null, parts: [], meshes: 0, trueMetres: 0, drawnUnits: 0, clamp: 0, hull: '', source: '' };
 
   function loadGLB(url) {
     return new Promise(function (resolve, reject) {
@@ -130,9 +144,10 @@
     });
   }
 
-  function apply() {
+  function apply(url) {
+    url = url || GLB;
     status.loading = true; status.error = null;
-    return loadGLB(GLB).then(function (obj) {
+    return loadGLB(url).then(function (obj) {
       if (!obj) throw new Error('empty scene');
 
       // Measure the VISIBLE hull only. Box3.setFromObject includes invisible children, and this asset
@@ -175,6 +190,7 @@
       model = holder;
 
       status.loading = false; status.applied = true;
+      status.hull = url; status.source = hullSource;                // which hull, and how it was chosen
       status.meshes = meshes; status.parts = namedParts(names);
       status.trueMetres = +srcMax.toFixed(1);                   // the asset's own size, in glTF metres
       status.drawnUnits = +(srcMax * k).toFixed(4);
@@ -225,13 +241,26 @@
       caption: function () {
         if (status.error) return 'XELA: real ship unavailable (' + status.error + ') — placeholder shown';
         if (!status.applied) return 'XELA: placeholder (real ship not loaded)';
-        return 'XELA · sealed DreamBall ' + SEALED + ' · ' + status.meshes + ' meshes, ' + status.parts.length
+        var src = status.source === 'dreamball' ? 'via dreamball → hull ' + (status.hull.match(/scenes\/([^/]+)\//) || [])[1]
+          : status.source === 'sealed' ? 'sealed hull (dreamball fallback)'
+          : status.source === 'scene' ? 'scene override ' + (status.hull.match(/scenes\/([^/]+)\//) || [])[1]
+          : 'hull';
+        return 'XELA · ' + src + ' · ' + status.meshes + ' meshes, ' + status.parts.length
           + ' named parts · ' + status.trueMetres + ' m true, drawn at ' + status.drawnUnits
           + 'u (25 km apparent — the same view clamp every dreamball gets, ~' + status.clamp + '×)';
       }
     };
 
-    apply().then(function () {
+    // X3 two-stage fallback: start from the chosen hull (the dreamball's e806cf45); if that GLB fails and
+    // it was NOT already the sealed hull, fall back to the proven sealed 02a467c3; only then the placeholder.
+    apply(GLB).catch(function (e) {
+      if (GLB !== SEALED_GLB) {
+        console.warn('[field-xela] latest hull failed (' + (e && e.message) + ') — falling back to the sealed hull');
+        hullSource = 'sealed'; GLB = SEALED_GLB;
+        return apply(SEALED_GLB);
+      }
+      throw e;
+    }).then(function () {
       // Wake the interior systems layer if it is present: lights mood, booster thrust, screens, eyes.
       try {
         if (root.XelaShip && root.XelaShip.mount && model) {
