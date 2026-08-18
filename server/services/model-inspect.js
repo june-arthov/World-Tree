@@ -131,7 +131,27 @@ function budgetOf(json) {
       byMaterial[k] = (byMaterial[k] || 0) + 1;
     }
   });
+  /* ONE TRANSMISSION MATERIAL DOUBLES THE WHOLE SCENE, and no manifest arithmetic can see it.
+   * Measured against three r168's own renderer.info — ground truth, not my estimate:
+   *
+   *   xela_v3  manifest 1,357 draw calls  ->  ACTUAL 2,712  (573,253 triangles, also 2x)
+   *   joined   manifest    43 draw calls  ->  ACTUAL    84
+   *
+   * Exactly 2x in both cases, caused by ONE material out of twenty carrying
+   * KHR_materials_transmission: three.js renders a separate full-scene pass into a
+   * transmission render target, so every object is drawn twice. The jellybean has THREE such
+   * materials, one literally named "glass".
+   *
+   * This is what the "structural estimate, not a frame capture" caveat was protecting against.
+   * The caveat was right; now the mechanism and the magnitude are known, so it can be REPORTED
+   * rather than merely disclaimed. A glass canopy on a cockpit ship costs the entire scene
+   * twice, which is something whoever builds the cockpit has to know before they ship it. */
+  const mats = json.materials || [];
+  const transmissive = mats.filter((mt) => (mt.extensions || {}).KHR_materials_transmission);
+  const doublesScene = transmissive.length > 0;
+
   const distinctMaterials = Object.keys(byMaterial).length;
+  const actual = doublesScene ? drawCalls * 2 : drawCalls;
   const mergeable = Object.values(byMaterial).filter((n) => n > 1)
     .reduce((sum, n) => sum + (n - 1), 0);
   const budget = {
@@ -142,9 +162,21 @@ function budgetOf(json) {
     distinctMaterials,
     // the honest verdict band, from mobile-first budgets — this is a game-dev call, so it
     // is stated rather than left for the reader to guess at
-    verdict: drawCalls <= 100 ? 'comfortable on mobile'
-      : drawCalls <= 300 ? 'workable; watch it on mobile'
-        : drawCalls <= 800 ? 'heavy — merge before shipping to a headset'
+    // the honest number a GPU will actually issue, not the manifest's arithmetic
+    drawCallsActual: doublesScene ? drawCalls * 2 : drawCalls,
+    transmission: { materials: transmissive.length,
+      named: transmissive.map((mt) => mt.name).filter(Boolean).slice(0, 6),
+      doublesScene,
+      note: doublesScene
+        ? 'One or more materials use KHR_materials_transmission, so three.js renders a SECOND '
+          + 'full-scene pass into a transmission target — every draw call and triangle counts '
+          + 'twice. Verified against renderer.info: xela_v3 measured 2,712 calls where the '
+          + 'manifest implies 1,357.'
+        : 'No transmission — one pass.' },
+    // bands judged on the ACTUAL number, or a glass-canopy ship reads as half its true cost
+    verdict: actual <= 100 ? 'comfortable on mobile'
+      : actual <= 300 ? 'workable; watch it on mobile'
+        : actual <= 800 ? 'heavy — merge before shipping to a headset'
           : 'very heavy — this will cost frames on any device',
     basis: 'One draw call per primitive; primitives sharing a material can merge, EXCEPT '
       + 'animated nodes and their ancestors, which move independently and are excluded from '

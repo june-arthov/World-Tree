@@ -46,6 +46,7 @@
     "ws": "^8.17.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.4.2",
     "eslint": "^9.39.4",
     "globals": "^17.7.0",
     "puppeteer-core": "^24.43.1"

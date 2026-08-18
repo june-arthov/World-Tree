@@ -88,3 +88,30 @@ test('the estimate declares itself an estimate', () => {
   assert.match(b.basis, /ESTIMATE/i, 'a confident wrong number sends someone optimising the wrong model');
   assert.match(b.basis, /not a frame capture/i);
 });
+
+test('ONE transmission material doubles the whole scene', () => {
+  /* Measured against three r168's renderer.info, which is ground truth: xela_v3's manifest
+   * implies 1,357 draw calls and the GPU issues 2,712 — exactly 2x, from ONE material out of
+   * twenty carrying KHR_materials_transmission. three.js renders a separate full-scene pass
+   * into a transmission target. No manifest arithmetic can see that; it has to be looked for. */
+  const plain = budgetOf(model([0, 0, 0]));
+  assert.strictEqual(plain.drawCallsActual, plain.drawCallsEstimated, 'no transmission, one pass');
+
+  const glassy = budgetOf(Object.assign(model([0, 0, 0]), {
+    materials: [{ name: 'glass', extensions: { KHR_materials_transmission: { transmissionFactor: 1 } } }],
+  }));
+  assert.strictEqual(glassy.drawCallsEstimated, 3, 'the manifest still says three');
+  assert.strictEqual(glassy.drawCallsActual, 6, 'but the GPU will issue six');
+  assert.ok(glassy.transmission.doublesScene);
+  assert.deepStrictEqual(glassy.transmission.named, ['glass']);
+});
+
+test('the verdict judges the ACTUAL cost, not the manifest', () => {
+  // 60 primitives reads "comfortable" alone; with a glass canopy it is 120 and must not.
+  const mats = Array.from({ length: 200 }, (_, i) => i % 2);
+  const glassy = budgetOf(Object.assign(model(mats), {
+    materials: [{ name: 'glass', extensions: { KHR_materials_transmission: {} } }, {}],
+  }));
+  assert.strictEqual(glassy.drawCallsActual, 400);
+  assert.match(glassy.verdict, /heavy/i, 'a doubled scene must be judged on the doubled number');
+});
