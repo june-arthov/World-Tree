@@ -121,3 +121,4 @@
 {"id":"int-9ec5f08c","kind":"field_change","created_at":"2026-08-10T07:31:48.279928071Z","actor":"devterm","issue_id":"dashboard_v3-cijd","extra":{"field":"status","new_value":"closed","old_value":"in_progress","reason":"Closed"}}
 {"id":"int-55e015af","kind":"field_change","created_at":"2026-08-13T19:40:15.126347156Z","actor":"devterm","issue_id":"dashboard_v3-5rys","extra":{"field":"status","new_value":"closed","old_value":"open","reason":"Closed"}}
 {"id":"int-86eb6533","kind":"field_change","created_at":"2026-08-16T10:22:12.229773173Z","actor":"devterm","issue_id":"dashboard_v3-c0qf","extra":{"field":"status","new_value":"closed","old_value":"open"}}
+{"id":"int-8dc5720e","kind":"field_change","created_at":"2026-08-16T10:51:21.788729961Z","actor":"devterm","issue_id":"dashboard_v3-7sgk","extra":{"field":"status","new_value":"closed","old_value":"open","reason":"Closed"}}
