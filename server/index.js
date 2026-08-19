@@ -336,6 +336,7 @@ require('./services/model-inspect')(app, WORKSPACE_DIR);  // 🔬 look INSIDE a 
 require('./services/shell-rig')(app, WORKSPACE_DIR);      // 🪑 where does the pilot go?
 require('./services/vault')(app, WORKSPACE_DIR);          // 🧠 the memory vault as readable data
 require('./services/barehands')(app, WORKSPACE_DIR);      // 🖐 hand-tracked stage, backed by vault+assets
+require('./services/spawn-mark')(app, WORKSPACE_DIR);     // ⎈ where an identity first entered space
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);

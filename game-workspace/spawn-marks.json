@@ -1,0 +1,46 @@
+{
+  "wt1test-3177711-once": {
+    "wt1": "wt1test-3177711-once",
+    "shell": "low-orbit",
+    "shellIndex": -1,
+    "bearing": 90,
+    "pitch": 0,
+    "range": 0,
+    "at": "2026-08-19T08:19:18.027Z",
+    "verified": false,
+    "verifyWhy": "no signature offered — key CLAIMED, not proved"
+  },
+  "wt1test-3177711-claim": {
+    "wt1": "wt1test-3177711-claim",
+    "shell": "low-orbit",
+    "shellIndex": -1,
+    "bearing": 0,
+    "pitch": 0,
+    "range": 0,
+    "at": "2026-08-19T08:19:18.101Z",
+    "verified": false,
+    "verifyWhy": "no signature offered — key CLAIMED, not proved"
+  },
+  "wt1test-3177711-badsig": {
+    "wt1": "wt1test-3177711-badsig",
+    "shell": "low-orbit",
+    "shellIndex": -1,
+    "bearing": 0,
+    "pitch": 0,
+    "range": 0,
+    "at": "2026-08-19T08:19:18.109Z",
+    "verified": false,
+    "verifyWhy": "signature REJECTED: did not verify"
+  },
+  "wt1test-3177711-brg": {
+    "wt1": "wt1test-3177711-brg",
+    "shell": null,
+    "shellIndex": -1,
+    "bearing": 57,
+    "pitch": 0,
+    "range": 0,
+    "at": "2026-08-19T08:19:18.119Z",
+    "verified": false,
+    "verifyWhy": "no signature offered — key CLAIMED, not proved"
+  }
+}
