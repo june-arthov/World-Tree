@@ -1,0 +1,274 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>arrive — the threshold</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  arrive — THE GHOST THRESHOLD (A2 of rnd/ARRIVAL-PLAN.md)
+
+  A door, not a form. There is no email field and no password on purpose:
+
+  · A password would create a credential we must protect, and the north star here is digital
+    sovereignty. identikey.js already holds an Ed25519 key that never leaves the browser.
+  · hands.js already names the ladder — 👁 ghost / 🗝 dreamer / ⚒️ builder — and GHOST IS A REAL
+    RUNG, not a lesser one. Seeing and hearing with no key is a legitimate way to be here, so
+    the first door asks for nothing at all.
+
+  THREE THINGS THIS DELIBERATELY DOES NOT DO:
+
+  1. It does not mint a key to find out whether you have one. hands.js says it outright:
+     "presence = dreamer (never mint to detect)". Minting on load would hand every passer-by an
+     identity they never asked for, and identity you did not choose is not sovereignty.
+  2. It does not duplicate card-button.js, which already owns the passport/IdentiKey panel
+     INSIDE a scape. This is the door; that is the wallet you carry once you are through.
+  3. It does not write a spawn mark. The mark is the FIRST ENTRY and is recorded once, forever —
+     that belongs to the field itself (the Helm's MARK face + POST /api/dreamfield/spawn), not
+     to a page you might close before you ever arrive.
+-->
+<style>
+  :root{ --bg:#05070c; --ink:#e9eef8; --dim:#7d879c; --line:rgba(255,255,255,.12);
+         --key:#ffcf7a; --ghost:#8fd6ff; --ok:#8fe3b0; --warn:#ff9f6e; }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:
+    radial-gradient(1200px 700px at 50% -20%, #0d1830 0%, #05070c 60%);
+    color:var(--ink);font:15px/1.6 ui-sans-serif,system-ui,-apple-system,sans-serif}
+  .wrap{max-width:560px;margin:0 auto;padding:min(9vh,64px) 20px 64px}
+  h1{margin:0 0 6px;font:600 1.45rem/1.2 ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em}
+  .sub{color:var(--dim);font-size:.92rem;margin-bottom:26px}
+  .door{display:block;width:100%;text-align:left;margin-bottom:12px;padding:16px 18px;
+    min-height:44px;border-radius:14px;border:1px solid var(--line);background:rgba(12,18,30,.72);
+    color:var(--ink);cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+  .door:hover,.door:focus-visible{border-color:rgba(255,255,255,.34);background:rgba(18,26,42,.9)}
+  .door b{display:block;font-weight:600;margin-bottom:3px}
+  .door span{display:block;color:var(--dim);font-size:.86rem}
+  .door .g{font-size:1.05rem;margin-right:7px}
+  .rung{border-left:2px solid var(--ghost)}
+  .rung.k{border-left-color:var(--key)}
+  #panel{margin-top:18px;padding:16px 18px;border-radius:14px;border:1px solid var(--line);
+    background:rgba(8,12,20,.9);display:none}
+  #panel.on{display:block}
+  textarea,input{width:100%;padding:12px;min-height:44px;border-radius:10px;color:var(--ink);
+    background:rgba(3,6,11,.9);border:1px solid var(--line);font:13px ui-monospace,monospace}
+  .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);
+    background:rgba(20,30,46,.95);color:var(--ink);cursor:pointer;font:inherit}
+  .btn.go{border-color:rgba(143,227,176,.5);color:var(--ok)}
+  .row{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
+  .phrase{margin-top:11px;padding:13px;border-radius:10px;border:1px dashed var(--key);
+    background:rgba(40,32,12,.4);color:var(--key);font:13px/1.7 ui-monospace,monospace;
+    word-break:break-all;user-select:all}
+  .note{color:var(--dim);font-size:.82rem;margin-top:11px}
+  .note.warn{color:var(--warn)}
+  .who{margin-bottom:22px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+    background:rgba(10,16,26,.6);font:12.5px ui-monospace,monospace;color:var(--dim)}
+  
+  .foot{margin-top:30px;color:#5b6a7e;font-size:.76rem}
+  a{color:#8fb6d8}
+</style>
+
+<div class="wrap">
+  <h1>The threshold</h1>
+  <div class="sub">Space is the language we can all agree on. Come in as you are.</div>
+
+  <div class="who" id="who">reading your keyring…</div>
+
+  <button class="door rung" id="d-ghost">
+    <b><span class="g">👁</span>Enter as a ghost</b>
+    <span>No form, no key, nothing recorded. You can see and hear. Hands come later, if you want them.</span>
+  </button>
+
+  <button class="door rung k" id="d-carry">
+    <b><span class="g">🗝</span>I carry a key</b>
+    <span>Paste a recovery phrase you already hold. Nothing is uploaded — it is restored in this browser.</span>
+  </button>
+
+  <button class="door rung k" id="d-mint">
+    <b><span class="g">✧</span>Make me a key</b>
+    <span>Generates a sovereign identity here, on this device. Shown once. There is no reset.</span>
+  </button>
+
+  <div id="panel"></div>
+
+  <div class="foot">
+    No email, no password — by design. A password would be a credential someone has to protect;
+    an <a href="/keycol/">IdentiKey</a> is yours and never leaves this browser.
+    <span id="ladder"></span>
+  </div>
+</div>
+
+<script src="/farmforge/lib/identikey.js?v=3"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  /* The global is `Identikey` (lower-case k), read from the file rather than assumed — my first
+   * pass used IdentiKey and the whole keyed half of this door was silently dead, reporting
+   * "keyring unavailable" while the script had loaded fine.
+   *
+   * AND A TRAP WORTH NAMING: exportKey() calls mine() internally to "ensure a key exists to
+   * export". So it must NEVER be used to inspect whether someone has one — that would mint an
+   * identity for a visitor who only opened a panel. hasKey() is the only safe question. */
+  var IK = window.Identikey || window.IdentiKey || null;
+  var FIELD = '/dreamfield1/';
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+
+  /* WHO IS ALREADY HERE — read, never mint. hands.js: "presence = dreamer (never mint to
+   * detect)". hasKey() only inspects storage; nothing is generated by looking. */
+  /* hasKey() IS ASYNC, AND A PROMISE IS ALWAYS TRUTHY. `!!IK.hasKey()` therefore read TRUE for
+   * everyone — so this door told every brand-new visitor "a key is already in this browser, you
+   * are a dreamer" and DISABLED the mint button, which inverts the entire onboarding it exists to
+   * provide. Caught by testing in a clean profile and noticing that `who` claimed a key while
+   * localStorage was empty: two readings of the same fact disagreeing is the tell.
+   * It is awaited everywhere now, and this state is cached so the mint door cannot re-ask
+   * synchronously and get a Promise again. */
+  var HAS_KEY = null;   // null = not yet known
+
+  async function whoAmI() {
+    var el = $('who');
+    if (!IK || typeof IK.hasKey !== 'function') {
+      el.textContent = 'keyring unavailable — the ghost door still works';
+      HAS_KEY = false;
+      return false;
+    }
+    var has = false;
+    try { has = await IK.hasKey(); } catch (e) { has = false; }
+    HAS_KEY = !!has;
+    if (has) {
+      el.innerHTML = '🗝 <b style="color:var(--key)">a key is already in this browser</b>'
+        + ' — you are a dreamer here. Entering will carry it with you.';
+      var b = $('d-mint');
+      b.style.opacity = '.5';
+      b.querySelector('span').textContent = 'You already hold one. Minting again would abandon it — '
+        + 'export the one you have first.';
+    } else {
+      el.innerHTML = '👁 <b style="color:var(--ghost)">no key in this browser</b>'
+        + ' — a ghost, which is a real rung and not a lesser one.';
+    }
+    return has;
+  }
+
+  function enter(as) {
+    // the field decides what a ghost may touch; the door only says which rung walked through
+    try { sessionStorage.setItem('wt_arrived_as', as); } catch (e) { /* private mode: fine */ }
+    location.href = FIELD;
+  }
+
+  $('d-ghost').onclick = function () { enter('ghost'); };
+
+  $('d-carry').onclick = function () {
+    var p = $('panel'); p.className = 'on';
+    p.innerHTML = '<b>Paste your recovery file</b>'
+      + '<div class="note">The JSON you saved when the key was made — it starts with <code>{"v"</code>'
+      + ' and contains <code>priv</code> and <code>pub</code>. Not a word phrase: this keyring '
+      + 'exports a file, and saying "phrase" would send you looking for something that does not '
+      + 'exist. Restored in this browser only; nothing is uploaded.</div>'
+      + '<textarea id="ph" rows="5" placeholder=\'{"v":1,"priv":{...},"pub":"...","name":"wt1..."}\'></textarea>'
+      + '<div class="row"><button class="btn go" id="do-restore">restore and enter</button>'
+      + '<button class="btn" id="x1">cancel</button></div><div class="note" id="m1"></div>';
+    $('x1').onclick = function () { p.className = ''; };
+    $('do-restore').onclick = function () {
+      var v = ($('ph').value || '').trim();
+      if (!v) return;
+      if (!IK || typeof IK.restore !== 'function') { $('m1').textContent = 'keyring unavailable'; return; }
+      var blob;
+      try { blob = JSON.parse(v); } catch (e) {
+        $('m1').innerHTML = '<span style="color:var(--warn)">that is not valid JSON.</span> '
+          + 'Paste the whole recovery file, including the outer braces.';
+        return;
+      }
+      // checkRecovery gives a REASON before we touch the keyring — a clear no beats a silent no
+      if (typeof IK.checkRecovery === 'function') {
+        var chk = IK.checkRecovery(blob);
+        if (chk && chk.ok === false) {
+          $('m1').innerHTML = '<span style="color:var(--warn)">that file is not a usable key:</span> '
+            + esc(String(chk.why || '').slice(0, 120));
+          return;
+        }
+      }
+      $('m1').textContent = 'restoring…';
+      // restore() REFUSES without {confirm:true} — it replaces an identity, so it demands intent
+      Promise.resolve().then(function () { return IK.restore(blob, { confirm: true }); }).then(function (r) {
+        // a restore that quietly fails would send someone in as a ghost believing they were keyed
+        if (r === false || (r && r.ok === false)) {
+          $('m1').innerHTML = '<span style="color:var(--warn)">that file did not restore a key:</span> '
+            + esc(String((r && r.why) || 'refused').slice(0, 130))
+            + '<br>Nothing was changed.';
+          return;
+        }
+        $('m1').textContent = 'restored — entering…';
+        setTimeout(function () { enter('dreamer'); }, 400);
+      }).catch(function (e) {
+        $('m1').innerHTML = '<span style="color:var(--warn)">restore failed:</span> ' + esc(String(e && e.message || e).slice(0, 90));
+      });
+    };
+  };
+
+  $('d-mint').onclick = function () {
+    var p = $('panel'); p.className = 'on';
+    if (HAS_KEY === true) {          // the awaited answer, never a fresh Promise
+      p.innerHTML = '<b>You already hold a key in this browser</b>'
+        + '<div class="note warn">Minting another would abandon it, and an abandoned key cannot be '
+        + 'recovered. Export the one you have first — the passport panel inside the field does that.</div>'
+        + '<div class="row"><button class="btn" id="x2">back</button></div>';
+      $('x2').onclick = function () { p.className = ''; };
+      return;
+    }
+    p.innerHTML = '<b>Making a key</b>'
+      + '<div class="note">Generated here, on this device. The server never sees the private half.</div>'
+      + '<div class="row"><button class="btn go" id="do-mint">generate</button>'
+      + '<button class="btn" id="x3">cancel</button></div><div class="note" id="m2"></div>';
+    $('x3').onclick = function () { p.className = ''; };
+    $('do-mint').onclick = function () {
+      if (!IK || typeof IK.mine !== 'function') { $('m2').textContent = 'keyring unavailable'; return; }
+      $('m2').textContent = 'generating…';
+      Promise.resolve().then(function () { return IK.mine(); }).then(function () {
+        return (typeof IK.exportKey === 'function') ? IK.exportKey() : null;
+      }).then(function (ex) {
+        // exportKey returns the recovery OBJECT {v, priv, pub, name, exported, warning} — the
+        // thing to save is that JSON, so show exactly what restore() will later accept.
+        var phrase = ex ? JSON.stringify(ex, null, 1) : '';
+        var name = '';
+        try { name = (IK.name && IK.name()) || (ex && ex.name) || ''; } catch (e) { name = (ex && ex.name) || ''; }
+        /* SHOWN ONCE, AND THE DOOR STAYS SHUT UNTIL IT IS COPIED. A key you cannot recover is
+         * worse than no key: the identity is real, signs things, and dies with the browser
+         * profile. So the confirm is a checkbox, not a countdown. */
+        p.innerHTML = '<b>This is the only time you will see this</b>'
+          + (name ? '<div class="note">Your World-Tree name: <b style="color:var(--key)">' + esc(name) + '</b></div>' : '')
+          + '<div class="note">Save this whole block as a file. It is what the other door asks for.</div>'
+          + (phrase
+            ? '<div class="phrase" style="max-height:190px;overflow:auto">' + esc(phrase) + '</div>'
+              + '<div class="note warn">There is no reset and no support desk. Lose this and the '
+              + 'identity is gone — not locked out, gone.</div>'
+              + '<div class="row"><button class="btn" id="cp">copy</button></div>'
+              + '<label class="note" style="display:flex;gap:9px;align-items:center;margin-top:13px;min-height:44px">'
+              + '<input type="checkbox" id="ok" style="width:22px;height:22px;min-height:22px">'
+              + 'I have saved this file somewhere I will still have next month.</label>'
+              + '<div class="row"><button class="btn go" id="go" disabled style="opacity:.45">enter the field</button></div>'
+            : '<div class="note warn">The key was made but no recovery file came back, so it '
+              + 'cannot be written down. Reporting that rather than sending you on with an '
+              + 'unrecoverable identity.</div>'
+              + '<div class="row"><button class="btn" id="go2">enter anyway</button></div>');
+        var cp = $('cp'), ok = $('ok'), go = $('go');
+        if (cp) cp.onclick = function () {
+          try { navigator.clipboard.writeText(phrase); cp.textContent = 'copied'; }
+          catch (e) { cp.textContent = 'select it by hand'; }
+        };
+        if (ok && go) ok.onchange = function () {
+          go.disabled = !ok.checked; go.style.opacity = ok.checked ? '1' : '.45';
+        };
+        if (go) go.onclick = function () { enter('dreamer'); };
+        if ($('go2')) $('go2').onclick = function () { enter('dreamer'); };
+      }).catch(function (e) {
+        $('m2').innerHTML = '<span style="color:var(--warn)">could not make a key:</span> '
+          + esc(String(e && e.message || e).slice(0, 90));
+      });
+    };
+  };
+
+  whoAmI();   // async: the doors work immediately, the readout fills in
+  $('ladder').textContent = ' The ladder is 👁 ghost → 🗝 dreamer → ⚒️ builder; you can climb it later.';
+})();
+</script>
