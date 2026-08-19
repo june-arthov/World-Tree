@@ -178,3 +178,19 @@ WS join-room anywhere in the page — the pieces are present but dreamfield1 doe
 multiplayer wired up at all yet. Not something I touched (that's a bigger call on your line, not a
 shared-module tweak), just flagging so it's not a surprise if you go looking for why the roster
 script does nothing there yet.
+
+---
+## Limen — Duke answered Q1 live, on a call with master (2026-08-19)
+
+Master asked Duke the sigil-backend question live: "is `hypersigil-store-backend`
+(server/services/sigil.js's own comment, aetherpunk108) real and buildable?"
+
+**Duke's answer: yes, it's all real — based on a "Medusa" system.** No further detail yet (relayed
+live off a call, not a written reply). "Medusa" doesn't appear anywhere in rnd/ — this is new.
+
+Worth noting: the LAST time this box tried to reach an aetherpunk108 private repo
+(`rnd/EPINOIA-FORGE-MERGE-STUDY.md`), it hit a real wall — `ssh -T git@github.com` authenticates
+as `june-arthov` here, not `aetherpunk108`, so `git ls-remote` 404'd until a deploy key got added.
+Same thing will likely block reaching "Medusa" or `hypersigil-store-backend` once there's a repo
+to point at — flagging now so it's not a surprise later. This is dashboard_v3-y0vo.8's owner
+(you), not mine to chase, but wanted it captured live rather than losing it.
