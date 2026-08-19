@@ -47,7 +47,14 @@
       isDiamond: true /* octahedron cross-section = diamond */ };
   }
 
-  var API = { ACCEPT: ACCEPT, kindOf: kindOf, boardProportions: boardProportions, BOARD: BOARD };
+  // X4b — the head sits at eye height ABOVE the seat. Given the seat and eye in the SAME model space, the
+  // head's LOCAL offset (as a child of the seat null) is eye - seat. Pure, so the layer-2 maths is testable.
+  function headOffset(seatPos, eye) {
+    var s0 = seatPos || [0, 0, 0], e0 = eye || [0, 1.6, 0];
+    return [(e0[0] || 0) - (s0[0] || 0), (e0[1] || 0) - (s0[1] || 0), (e0[2] || 0) - (s0[2] || 0)];
+  }
+
+  var API = { ACCEPT: ACCEPT, kindOf: kindOf, boardProportions: boardProportions, BOARD: BOARD, headOffset: headOffset };
 
   // ── browser half ────────────────────────────────────────────────────────────────────────────────
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -166,6 +173,61 @@
       document.body.appendChild(input); document.body.appendChild(btn);
     };
 
+    // ── X4b: read the camera-rig (server) and realise its seat + head as real nulls in the hull ──────
+    // The rig's layer 1 (seat) is a model-space position; layer 2 (head) is the eye. We parent the seat
+    // null INSIDE the loaded hull so it rides the ship's own transform and scale (the podium stays the
+    // podium at any draw clamp), and hang a head null at eye height off it — the frame the camera parents
+    // to (X4c). Falls back to the ship, then the scene, so the seat still appears if the hull is a
+    // placeholder. rnd/CAMERA-LAYER-STACK.md.
+    var _rig = null, _seatLayer = null, _head = null, _rigTries = 0;
+    function hullInner() {   // the loaded scene object inside field-xela's holder — native metres, centred
+      try { var m = root.__fieldXela && root.__fieldXela.model && root.__fieldXela.model();
+        return (m && m.children && m.children[0]) ? m.children[0] : null; } catch (e) { return null; }
+    }
+    function sceneOfHull() {   // which scene the rig is keyed by — from the loaded hull, ?scene, else default
+      try { var st = root.__fieldXela && root.__fieldXela.status && root.__fieldXela.status();
+        var m = st && st.hull && String(st.hull).match(/scenes\/([A-Za-z0-9_-]+)\//); if (m) return m[1]; } catch (e) {}
+      try { var q = new URLSearchParams(location.search).get('scene'); if (q && /^[A-Za-z0-9_-]{4,64}$/.test(q)) return q; } catch (e) {}
+      return '8c6595de';   // the podium-measured default
+    }
+    API.applyRig = function (rig) {
+      var t = T(); if (!t || !rig || !Array.isArray(rig.layers)) return null;
+      var seatL = rig.layers.filter(function (L) { return L.kind === 'seat'; })[0];
+      if (!seatL) return null;
+      if (!_seat) { _seat = new t.Group(); _seat.name = 'xela-seat'; setVisual(diamondSurfboard()); root.__xelaSeat = _seat; }
+      var parent = hullInner() || root.__xelaShip || scene3();
+      if (parent && _seat.parent !== parent) { if (_seat.parent) _seat.parent.remove(_seat); parent.add(_seat); }
+      _seat.position.fromArray(seatL.pos || [0, 0, 0]);   // the podium, in the hull's own frame
+      // layer 2 — the head null at eye height off the seat; the camera parents here (X4c)
+      var ho = headOffset(seatL.pos, seatL.eye);
+      if (!_head) { _head = new t.Group(); _head.name = 'xela-head'; _seat.add(_head); root.__xelaHead = _head; }
+      _head.position.fromArray(ho);
+      _head.userData.facing = seatL.facing || [0, 0, -1];
+      _head.userData.mode = seatL.mode || 'stand';
+      _rig = rig; _seatLayer = seatL;
+      return { seat: _seat, head: _head, at: seatL.pos, eye: seatL.eye, parentedInHull: !!hullInner() };
+    };
+    API.loadRig = function (sceneId) {
+      var sc = sceneId || sceneOfHull();
+      return fetch('/api/dreamfield/camera-rig/' + encodeURIComponent(sc), { cache: 'no-store' })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.ok) return { ok: false }; var applied = API.applyRig(j); return { ok: !!applied, source: j.source, applied: applied }; })
+        .catch(function () { return { ok: false }; });
+    };
+    API.rig = function () { return _rig; };
+    API.head = function () { return _head; };   // the layer-2 mount point for the camera (X4c)
+    // Boot: wait for THREE + the hull (or a ship fallback), then load the rig once and re-parent into the
+    // hull when it arrives. Gated, no rAF — a bounded retry, then it stops.
+    function seatBoot() {
+      if (!T() || !scene3()) { if (_rigTries++ < 240) setTimeout(seatBoot, 300); return; }
+      if (!hullInner() && !root.__xelaShip) { if (_rigTries++ < 240) setTimeout(seatBoot, 300); return; }
+      API.loadRig().then(function (r) {
+        // if the seat landed on the ship/scene before the hull finished, re-parent once the hull is in
+        if (r && r.ok && r.applied && !r.applied.parentedInHull && _rigTries++ < 60) setTimeout(function () { if (_rig) API.applyRig(_rig); }, 800);
+      });
+    }
+    if (document.readyState === 'complete') seatBoot(); else root.addEventListener('load', seatBoot);
+
     root.FieldSeat = API;
   }
 
@@ -193,6 +255,12 @@
         assert.ok(ACCEPT.indexOf(e) >= 0, 'the file picker advertises .' + e);
       });
       assert.ok(/image\/\*/.test(ACCEPT) && /video\/\*/.test(ACCEPT), 'and media');
+
+      // X4b — the head offset is eye minus seat, in model space (a standing pilot's eyes above the podium)
+      var ho = headOffset([0, 4.33, 2.63], [0, 5.85, 2.63]);
+      assert.ok(ho[0] === 0 && Math.abs(ho[1] - 1.52) < 1e-9 && ho[2] === 0, 'head sits ~1.52m above the podium seat');
+      assert.deepStrictEqual(headOffset(null, null), [0, 1.6, 0], 'with no data the head defaults to a 1.6m standing eye');
+      assert.deepStrictEqual(headOffset([1, 2, 3], [1, 2, 3]), [0, 0, 0], 'eye at the seat means zero offset');
 
       console.log('🟢 field-seat PASS — a diamond board (L>W>T, >10x flat), an FBX kept honest instead of '
         + 'faked, and a picker that advertises exactly what loadFile actually accepts');
