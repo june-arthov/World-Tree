@@ -84,15 +84,43 @@ module.exports = function (app, WORKSPACE_DIR) {
 
     /* Verify if a signature is offered; record plainly if it is not. The statement is fixed and
      * includes the shell, so a signature captured for one entry cannot be replayed as another. */
+    /* THE GATE CONVENTION IS devterm3's, AND MY FIRST PASS BROKE IT TWICE. Read from
+     * server/services/skrolls.js, which does this correctly:
+     *
+     *   1. REJECT A STALE TIMESTAMP. They bound ts skew to 5 minutes. Mine had no window at
+     *      all, so a signature captured once was valid FOREVER — a replay with no expiry.
+     *   2. TRUST THE KEY, NOT THE CLAIM. They take the owner from verifySig's key-derived
+     *      `v.name`, never from the request body ("you can only edit YOUR loadout"). Mine
+     *      verified a signature over a statement containing the client's wt1 and then stored
+     *      the mark under that same client-supplied wt1 — so a valid signature from MY key
+     *      over "spawn:somebody-else:shell" would have been recorded as somebody else's
+     *      VERIFIED first entry into space. A signature proves who signed, never who they
+     *      said they were.
+     *
+     * Both fixed here. Convention credit: devterm3, skrolls signing. */
     let verified = false, verifyWhy = 'no signature offered — key CLAIMED, not proved';
     if (b.sig && b.pub && b.ts != null) {
-      const statement = 'spawn:' + wt1 + ':' + String(b.shell || '');
-      try {
-        const v = await identikey.verifySig(b.pub, statement, b.ts, b.sig);
-        verified = !!v.ok;
-        verifyWhy = v.ok ? 'Ed25519 signature over "' + statement + '" verified'
-          : ('signature REJECTED: ' + (v.why || 'did not verify'));
-      } catch (e) { verifyWhy = 'verify threw — treated as unverified'; }
+      if (Math.abs(Date.now() - Number(b.ts)) > 5 * 60000) {
+        verifyWhy = 'signature REJECTED: stale (ts skew > 5m) — a captured signature must expire';
+      } else {
+        const statement = 'spawn:' + wt1 + ':' + String(b.shell || '');
+        try {
+          const v = await identikey.verifySig(b.pub, statement, b.ts, b.sig);
+          if (!v.ok) {
+            verifyWhy = 'signature REJECTED: ' + (v.why || 'did not verify');
+          } else if (v.name !== wt1) {
+            // the signature is real and belongs to someone else — the strongest possible refusal
+            return res.status(403).json({ error: 'that key does not own that name',
+              signedBy: v.name, claimed: wt1,
+              why: 'A signature proves WHO SIGNED, never who they said they were. The mark was '
+                + 'not written under either name.' });
+          } else {
+            verified = true;
+            verifyWhy = 'Ed25519 signature over "' + statement + '" verified, and the key derives '
+              + 'the claimed name';
+          }
+        } catch (e) { verifyWhy = 'verify threw — treated as unverified'; }
+      }
     }
 
     const mark = {

@@ -50,3 +50,14 @@ test('a key with no mark is 404, not an empty guess', async () => {
   const r = await fetch(BASE + '?wt1=wt1-nobody-here-at-all');
   assert.strictEqual(r.status, 404);
 });
+
+test('a stale signature is refused — a captured one must expire', async () => {
+  /* devterm3's skrolls bounds ts skew to 5 minutes. My first pass had NO window, so a captured
+   * signature was valid forever. Convention credit: server/services/skrolls.js. */
+  const wt1 = 'wt1test-' + process.pid + '-stale';
+  const r = await post({ wt1, shell: 'low-orbit',
+    pub: Buffer.alloc(32).toString('base64'), sig: Buffer.alloc(64).toString('base64'),
+    ts: Date.now() - 20 * 60000 });
+  assert.strictEqual(r.json.mark.verified, false);
+  assert.match(r.json.mark.verifyWhy, /stale/i, 'and it says the reason was staleness');
+});
