@@ -21,9 +21,20 @@ module.exports = function(app) {
           const dir = JSON.parse(fs.existsSync(DIRECTORY_FILE) ? 
             fs.readFileSync(DIRECTORY_FILE, 'utf8') : '{"services":[]}');
           
-          dir.services = (dir.services || []).filter(s => 
-            !['percy','drxr','merlin','alethia','merlin-vps','merlin-wsl','xibu-wsl','hermes-wsl','nemoclaw'].includes(s.name)
-          );
+          /* CLEAR BY KIND, NOT BY A HARDCODED ROSTER. This list named the agents that
+           * existed when it was written, and every agent invented afterwards was pushed on
+           * each sync and never removed. Measured 2026-08-19: /var/run/mjolnir/directory.json
+           * held 181,981 entries across 16 DISTINCT NAMES — devterm2-host alone 56,997 times
+           * — at 73 MB, growing ~5 MB/day, in a 795 MB tmpfs. That is RAM.
+           *
+           * The names accumulating are `devterm-host`, `devterm2-host`, `devterm3-host`,
+           * which I created on 2026-08-09 when I split presence into host and agent beats.
+           * This module could not have known about them, which is exactly the point: a
+           * membership list cannot stay correct, a KIND can. Every entry this function
+           * writes is tagged `type: 'ai-agent'`, so that tag is the thing to clear —
+           * self-maintaining for every agent that has not been invented yet. Non-agent
+           * services (forge, stations) are untouched because they never carry that tag. */
+          dir.services = (dir.services || []).filter((s) => !(s && s.txt && s.txt.type === 'ai-agent'));
           
           const now = Date.now();
           let count = 0;
