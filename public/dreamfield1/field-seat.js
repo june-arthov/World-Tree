@@ -222,10 +222,54 @@
       if (!T() || !scene3()) { if (_rigTries++ < 240) setTimeout(seatBoot, 300); return; }
       if (!hullInner() && !root.__xelaShip) { if (_rigTries++ < 240) setTimeout(seatBoot, 300); return; }
       API.loadRig().then(function (r) {
+        try { API.mountBoardButton(); } catch (e) {}   // X4c — offer the board control once the seat exists
         // if the seat landed on the ship/scene before the hull finished, re-parent once the hull is in
         if (r && r.ok && r.applied && !r.applied.parentedInHull && _rigTries++ < 60) setTimeout(function () { if (_rig) API.applyRig(_rig); }, 800);
       });
     }
+    // ── X4c: BOARD — mount the view at the head, DISEMBARK to restore ────────────────────────────────
+    // The dreamfield camera is a follow-cam driven by window.__dfTarget {pos, look} (index.html lerps the
+    // camera toward it). So boarding = set the target to the head's WORLD pose; the field's own lerp flies
+    // the view there smoothly — no hijack of the camera internals. Master asked for 'teleport or walk in';
+    // at 0.4u field scale the whole ship is a speck, so proximity walk-in is not meaningful here — teleport
+    // (board) is the honest realisation. Rigid ride-along as the hull flies is X4e's anchor chain.
+    var _prevTarget = null, _boarded = false;
+    API.board = function () {
+      var t = T(), tg = root.__dfTarget, head = _head || root.__xelaHead;
+      if (!t || !tg || !head) return { ok: false, why: 'seat/target not ready' };
+      var wp = new t.Vector3(); head.getWorldPosition(wp);
+      var wq = new t.Quaternion(); head.getWorldQuaternion(wq);
+      var f = head.userData.facing || [0, 0, -1];
+      var fwd = new t.Vector3(f[0], f[1], f[2]).applyQuaternion(wq).normalize();
+      if (!_prevTarget) _prevTarget = { pos: tg.pos.clone(), look: tg.look.clone() };   // remember where you were
+      tg.pos.copy(wp);
+      tg.look.copy(wp).add(fwd.multiplyScalar(1000));   // look out along the seat's facing (the main screen)
+      _boarded = true;
+      say('🪑 boarded XELA — ' + (head.userData.mode === 'sit' ? 'seated' : 'standing at the podium'), 0x7fffd4);
+      return { ok: true, at: wp.toArray().map(function (n) { return +n.toFixed(3); }) };
+    };
+    API.disembark = function () {
+      var tg = root.__dfTarget; if (!tg || !_prevTarget) return { ok: false, why: 'not boarded' };
+      tg.pos.copy(_prevTarget.pos); tg.look.copy(_prevTarget.look); _prevTarget = null; _boarded = false;
+      say('🚪 disembarked XELA', 0x9fc0d8); return { ok: true };
+    };
+    API.boarded = function () { return _boarded; };
+    API.mountBoardButton = function () {
+      if (document.getElementById('df1-board')) return;
+      var btn = document.createElement('button');
+      btn.id = 'df1-board'; btn.setAttribute('data-tier', 'play'); btn.textContent = '🪑 board XELA';
+      btn.title = 'mount the view at the pilot seat (teleport); press again to disembark';
+      btn.style.cssText = 'position:fixed;left:6px;bottom:256px;z-index:49;min-height:44px;'
+        + 'display:flex;align-items:center;padding:0 12px;border:1px solid #24405c;border-radius:9px;'
+        + 'background:#0d1626;color:#7fffd4;font:600 11px ui-monospace,monospace;cursor:pointer';
+      btn.onclick = function () {
+        if (API.boarded()) { API.disembark(); btn.textContent = '🪑 board XELA'; btn.style.color = '#7fffd4'; }
+        else { var r = API.board(); if (r && r.ok) { btn.textContent = '🚪 leave seat'; btn.style.color = '#ffd970'; }
+          else say('🪑 seat not ready yet', 0xffb454); }
+      };
+      document.body.appendChild(btn);
+    };
+
     if (document.readyState === 'complete') seatBoot(); else root.addEventListener('load', seatBoot);
 
     root.FieldSeat = API;
