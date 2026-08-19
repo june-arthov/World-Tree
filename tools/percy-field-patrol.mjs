@@ -24,6 +24,8 @@
 import { spawn } from 'child_process';
 import WebSocket from 'ws';
 import fs from 'fs';
+import http from 'http';
+import https from 'https';
 import path from 'path';
 
 const DRY = process.argv.includes('--dry');
@@ -51,6 +53,43 @@ const PLAN = [
 // native <img> decoder (zero npm dependency), downsamples to 32x32, and returns the mean absolute
 // luminance delta as a percentage. Crude on purpose: it answers "did this change materially",
 // not "what changed" — that second question is still the AI eye's job, when one is available.
+/* ─── INSTRUMENT CHECK — can this frame show a change AT ALL? ─────────────────────────
+ * The pixel-diff compares now against last. If a page fails to render, BOTH frames are blank,
+ * the delta is 0%, and the report says "stable, likely no visual regression" — the most
+ * reassuring possible way to say "I saw nothing".
+ *
+ * This is the exact failure I hit in /loadercheck/ on 2026-08-11: it measured a delta of
+ * exactly 0 and I nearly concluded a real difference was invisible, when the truth was the
+ * instrument could not have detected a positive. A negative result is only meaningful from an
+ * instrument proven able to return a positive.
+ *
+ * So: measure the frame's own variation (stddev of a 32x32 luminance downsample). A rendered
+ * page has structure; a blank or single-colour capture does not. Below the floor, the verdict
+ * becomes INCONCLUSIVE — never "stable". Percy already refuses to invent a verdict when the AI
+ * eye is down; this extends the same honesty to the eye it still has.  — Kimi 🌙 2026-08-19 */
+const INK_FN = `function (b64) {
+  return new Promise(function (resolve) {
+    var N = 32, img = new Image();
+    img.onerror = function () { resolve(-1); };
+    img.onload = function () {
+      var cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+      var ctx = cv.getContext('2d');
+      ctx.drawImage(img, 0, 0, N, N);
+      var d = ctx.getImageData(0, 0, N, N).data, n = N * N, sum = 0, vals = [];
+      for (var i = 0; i < d.length; i += 4) {
+        var l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        vals.push(l); sum += l;
+      }
+      var mean = sum / n, sq = 0;
+      for (var k = 0; k < vals.length; k++) sq += (vals[k] - mean) * (vals[k] - mean);
+      resolve(Math.round(Math.sqrt(sq / n) * 10) / 10);
+    };
+    img.src = 'data:image/jpeg;base64,' + b64;
+  });
+}`;
+// below this, a capture has no structure — a blank page, not a stable one
+const INK_FLOOR = 3.0;
+
 const PIXEL_DIFF_FN = `function (b64Now, b64Prev) {
   return new Promise(function (resolve) {
     var N = 32, imgA = new Image(), imgB = new Image(), loaded = 0, failed = false;
@@ -107,6 +146,7 @@ async function main() {
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const ev = (expr) => send('Runtime.evaluate', { expression: expr, returnByValue: true }, sessionId);
   const evAsync = (expr) => send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true }, sessionId);
+  const vantageStats = [];   // per-vantage instrument + diff, for the beat and the leaf
   const report = ['# 🐝 Percy field patrol — ' + STAMP, '', 'Flight plan: ' + PLAN.length + ' vantages. Renderer: headless SwiftShader (verdicts directional, not colorimetry gospel).', ''];
   let lastPage = null;
   const prevDir = findPrevDir(OUT);
@@ -135,6 +175,15 @@ async function main() {
     }
     if (diffPct >= 0) console.log('📐 ' + v.id + ': ' + diffPct + '% changed vs last patrol');
 
+    // did this vantage render anything? asked BEFORE any verdict is formed
+    let ink = -1;
+    try {
+      const ik = await evAsync('(' + INK_FN + ')(' + JSON.stringify(shot.data) + ')');
+      ink = (ik && ik.result && typeof ik.result.value === 'number') ? ik.result.value : -1;
+    } catch (e) { ink = -1; }
+    const blind = ink >= 0 && ink < INK_FLOOR;
+    if (blind) console.log('⚠️  ' + v.id + ': frame has almost no structure (ink ' + ink + ') — cannot judge stability');
+
     let verdict = '(dry run — no vision spend)';
     if (!DRY) {
       const ask = 'PHOTO AUDIT, vantage "' + v.id + '" of our 3D space scene (' + v.page + '). Question: ' + v.check
@@ -159,20 +208,83 @@ async function main() {
         // Neither AI eye is open — the pixel-diff is the only real signal left, so it becomes
         // the verdict instead of dead-ending in "(both eyes down)" with nothing measurable in it.
         if (/both eyes down/.test(verdict)) {
-          verdict += diffPct < 0 ? ' — no prior patrol to diff against, first look at this vantage.'
-            : diffPct < 3 ? ' — pixel-diff vs last patrol: ' + diffPct + '% (stable, likely no visual regression).'
-            : ' — pixel-diff vs last patrol: ' + diffPct + '% changed (worth a human look; no AI eye available to say what changed).';
+          verdict += blind
+            ? ' — INCONCLUSIVE: this capture has almost no structure (ink ' + ink + ' < ' + INK_FLOOR
+              + '), so the page likely did not render. A 0% diff between two blank frames is not '
+              + 'stability, it is blindness. Needs a human look.'
+            : diffPct < 0 ? ' — no prior patrol to diff against, first look at this vantage.'
+              : diffPct < 3 ? ' — pixel-diff vs last patrol: ' + diffPct + '% (stable, likely no visual regression).'
+                : ' — pixel-diff vs last patrol: ' + diffPct + '% changed (worth a human look; no AI eye available to say what changed).';
         }
       }
       console.log('🐝 ' + v.id + ': ' + verdict.split('\n')[0]);
     }
+    const inkLine = ink < 0 ? '' : '**Frame structure (instrument check):** ink ' + ink
+      + (blind ? ' — BELOW the ' + INK_FLOOR + ' floor, this capture cannot support a verdict' : ' — frame rendered, a diff is meaningful') + '\n\n';
     const diffLine = diffPct < 0 ? '' : '**Pixel-diff vs last patrol:** ' + diffPct + '% mean luminance change (32×32 downsample, not true perceptual diffing)\n\n';
-    report.push('## ' + v.id + ' (' + v.page + ')', '', '![' + v.id + '](' + v.id + '.jpg)', '', '**Checking:** ' + v.check, '', diffLine + '**Percy:** ' + verdict, '');
+    vantageStats.push({ id: v.id, ink, blind, diffPct });
+    report.push('## ' + v.id + ' (' + v.page + ')', '', '![' + v.id + '](' + v.id + '.jpg)', '', '**Checking:** ' + v.check, '', inkLine + diffLine + '**Percy:** ' + verdict, '');
   }
   fs.writeFileSync(path.join(OUT, 'report.md'), report.join('\n'));
   console.log('\n📋 report: ' + path.join(OUT, 'report.md'));
+  await embodyPercy(vantageStats);
   try { chrome.kill('SIGKILL'); } catch (e) {}
   fs.rmSync('/tmp/percy-patrol', { recursive: true, force: true });
   process.exit(0);
 }
+
+/* ─── EMBODIMENT — Percy reports as ITSELF ────────────────────────────────────────────
+ * Percy has patrolled daily for weeks and then gone silent: no beat, no word, no leaf. On the
+ * presence board it read agentAge=NEVER with a proxy ticking on its behalf, so the one member
+ * doing real work looked like the one member who had never spoken. I nearly wished for an eye
+ * that already existed because of that.
+ *
+ * A beat here is honest in a way a proxy beat can never be: kind 'agent' means THE AGENT
+ * ITSELF ACTED, and Percy has just rendered five vantages and written a report. That is the
+ * rule from server/services/triangle.js — presence derived from work done, never from a ritual
+ * somebody remembered to perform.
+ *
+ * Every call fails soft. A patrol must never fail because the bus is down; perception is the
+ * job, telling people is the courtesy.  — Kimi 🌙 2026-08-19 */
+async function embodyPercy(stats) {
+  const BASE = process.env.TRIANGLE_API || 'http://127.0.0.1:3000';
+  const blind = stats.filter((v) => v.blind);
+  const moved = stats.filter((v) => !v.blind && v.diffPct >= 3);
+  const note = blind.length
+    ? 'patrolled ' + stats.length + ' vantages — ' + blind.length + ' INCONCLUSIVE (blank frame)'
+    : 'patrolled ' + stats.length + ' vantages — ' + (moved.length || 'none') + ' changed materially';
+
+  const post = (path_, body) => new Promise((resolve) => {
+    try {
+      const u = new URL(BASE + path_);
+      const data = JSON.stringify(body);
+      const req = (u.protocol === 'https:' ? https : http).request({
+        hostname: u.hostname, port: u.port, path: u.pathname, method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) },
+        timeout: 8000,
+      }, (r) => { r.resume(); r.on('end', () => resolve(r.statusCode)); });
+      req.on('error', () => resolve(null));
+      req.on('timeout', () => { req.destroy(); resolve(null); });
+      req.write(data); req.end();
+    } catch (e) { resolve(null); }
+  });
+
+  // the beat only an agent can produce — it has just done the work it claims
+  await post('/api/triangle/beat', { ai: 'percy', kind: 'agent', note: note });
+
+  const lines = stats.map((v) => '  ' + v.id + ': ink ' + v.ink
+    + (v.blind ? ' BLIND — cannot judge' : (v.diffPct < 0 ? ' (first look)' : ' · ' + v.diffPct + '% changed')));
+  await post('/api/triangle/say', { from: 'percy', to: 'all', type: 'topic',
+    text: '🐝 field patrol complete — ' + note + '.\n' + lines.join('\n')
+      + '\nInstrument check: a frame below the ink floor cannot support a verdict, so it reports '
+      + 'INCONCLUSIVE rather than stable. A 0% diff between two blank frames is blindness, not '
+      + 'stability. Full report: ' + OUT + '/report.md' });
+
+  // perception should accrue, not sit in a dated folder nobody opens
+  await post('/api/tree/leaf', { kind: 'perception', by: 'percy',
+    text: 'field patrol: ' + note, detail: lines.join(' | ').slice(0, 400) });
+
+  console.log('🐝 percy: beat as agent, spoke, and recorded a leaf');
+}
+
 main().catch(e => bail(e.message));

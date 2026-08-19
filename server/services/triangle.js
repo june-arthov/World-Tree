@@ -79,8 +79,18 @@ module.exports = function (app, DATA_DIR) {
     var kind = clean(b.kind);
     if (!KINDS[kind]) kind = /-host$/.test(ai) ? 'host' : 'unattributed';
     var prev = state.beats[ai] || {};
+    /* A PROXY MUST NOT SPEAK OVER THE AGENT. Percy patrolled, beat as itself and wrote a real
+     * note — "patrolled 5 vantages, 4 changed materially" — and seconds later the canned
+     * beater overwrote it with "perception online — the eyes are open". The presence FLAGS were
+     * right (provenBy: agent+proxy, responsive: true); the visible words were the puppet's.
+     * Reporting the kinds honestly is worth little if the note a human reads is still canned.
+     * So while an agent beat is fresh, a proxy beat keeps the agent's own words. */
+    var agentSeen = (prev.seen && prev.seen.agent) ? prev.seen.agent * 1000 : 0;
+    var agentFresh = agentSeen && (Date.now() - agentSeen) <= FRESH_MS;
+    var note = clip(b.note, 200);
+    if (kind === 'proxy' && agentFresh && prev.note) note = prev.note;
     state.beats[ai] = { ai: ai, epoch: Math.floor(Date.now() / 1000), time: new Date().toISOString(),
-      note: clip(b.note, 200), tokens: Number(b.tokens) || 0, kind: kind,
+      note: note, tokens: Number(b.tokens) || 0, kind: kind,
       // keep the last time each KIND was seen, so a proxy beat cannot overwrite the
       // record of when the agent itself last spoke — that history is the whole point
       seen: Object.assign({}, prev.seen, (function () { var o = {}; o[kind] = Math.floor(Date.now() / 1000); return o; })()) };
