@@ -579,6 +579,7 @@ require('./services/field-wish')(app);
 require('./services/field-presence')(app);
 require('./services/field-mark')(app);
 require('./services/field-shippose')(app);   // /api/dreamfield/ship-pose — shared ship location (Phase D)   // /api/dreamfield/mark — pin-to-commons (Phase A)   // /api/dreamfield/presence — live crew (Phase C)   // /api/wish/* — the wordless wishes (Phase H)   // /api/dreamfield/trail — async ghost flight-paths (Phase C)   // /api/dreamfield/ship-fork — non-destructive Drydock forks
+require('./services/camera-rig')(app);   // /api/dreamfield/camera-rig/:scene — the camera LAYER STACK (origin=IdentiKey base → seat=podium → head → modes → teleport). X4a
 eeveeBridge(app);
 
 setupSocketIO(server, { wss, roomPlayers, rooms, broadcastToRoom });

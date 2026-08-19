@@ -31,8 +31,10 @@ async function verifySig(pubB64, statement, ts, sigB64) {
     const pubRaw = Buffer.from(String(pubB64), 'base64');
     if (pubRaw.length !== 32) return { ok: false, why: 'bad pubkey length' };
     if (nameFromPub(pubRaw) === '') return { ok: false, why: 'bad pubkey' };
+    if (pubRaw.every((x) => x === 0)) return { ok: false, why: 'zero pubkey (small-order point)' };
     const sig = Buffer.from(String(sigB64), 'base64');
     if (sig.length !== 64) return { ok: false, why: 'bad sig length' };
+    if (sig.every((x) => x === 0)) return { ok: false, why: 'zero signature' };
     const key = await webcrypto.subtle.importKey('raw', pubRaw, { name: 'Ed25519' }, false, ['verify']);
     const payload = new TextEncoder().encode(String(statement) + '|' + ts);
     const ok = await webcrypto.subtle.verify({ name: 'Ed25519' }, key, sig, payload);
