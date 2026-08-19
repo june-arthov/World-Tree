@@ -87,8 +87,16 @@ const INK_FN = `function (b64) {
     img.src = 'data:image/jpeg;base64,' + b64;
   });
 }`;
-// below this, a capture has no structure — a blank page, not a stable one
-const INK_FLOOR = 3.0;
+/* TWO FLOORS, NOT ONE — hysteresis, learned by reading barehands' claw gate.
+ * Every one of its nine conditions is written `(inClaw ? loose : strict)`, with the reason in
+ * the file: "the pose flickered in for a millisecond and died: one knife-edge threshold served
+ * both enter and hold". Mine was a single 3.0, so a vantage hovering at 2.9/3.1 would alternate
+ * BLIND and fine across patrols — daily noise that trains a reader to ignore the flag, which is
+ * the same way a tool that cries wolf gets ignored the once it is right.
+ * Strict to DECLARE blindness, loose to stop declaring it. Credit: barehands v6.2 hysteresis
+ * (Jared Rhodenizer, CC BY-NC-SA 4.0). */
+const INK_ENTER = 3.0;   // below this a frame has no structure — declare blind
+const INK_EXIT = 4.5;    // must clear this to stop being called blind
 
 const PIXEL_DIFF_FN = `function (b64Now, b64Prev) {
   return new Promise(function (resolve) {
@@ -181,7 +189,16 @@ async function main() {
       const ik = await evAsync('(' + INK_FN + ')(' + JSON.stringify(shot.data) + ')');
       ink = (ik && ik.result && typeof ik.result.value === 'number') ? ik.result.value : -1;
     } catch (e) { ink = -1; }
-    const blind = ink >= 0 && ink < INK_FLOOR;
+    // the previous capture is on disk, so the prior verdict is derivable — no state file needed
+    let inkPrev = -1;
+    if (prevFile && fs.existsSync(prevFile)) {
+      try {
+        const ip = await evAsync('(' + INK_FN + ')(' + JSON.stringify(fs.readFileSync(prevFile).toString('base64')) + ')');
+        inkPrev = (ip && ip.result && typeof ip.result.value === 'number') ? ip.result.value : -1;
+      } catch (e) { inkPrev = -1; }
+    }
+    const wasBlind = inkPrev >= 0 && inkPrev < INK_ENTER;
+    const blind = ink >= 0 && (wasBlind ? ink < INK_EXIT : ink < INK_ENTER);
     if (blind) console.log('⚠️  ' + v.id + ': frame has almost no structure (ink ' + ink + ') — cannot judge stability');
 
     let verdict = '(dry run — no vision spend)';
@@ -209,7 +226,8 @@ async function main() {
         // the verdict instead of dead-ending in "(both eyes down)" with nothing measurable in it.
         if (/both eyes down/.test(verdict)) {
           verdict += blind
-            ? ' — INCONCLUSIVE: this capture has almost no structure (ink ' + ink + ' < ' + INK_FLOOR
+            ? ' — INCONCLUSIVE: this capture has almost no structure (ink ' + ink + ' < '
+              + (wasBlind ? INK_EXIT + ', the recovery floor' : INK_ENTER)
               + '), so the page likely did not render. A 0% diff between two blank frames is not '
               + 'stability, it is blindness. Needs a human look.'
             : diffPct < 0 ? ' — no prior patrol to diff against, first look at this vantage.'
@@ -220,7 +238,10 @@ async function main() {
       console.log('🐝 ' + v.id + ': ' + verdict.split('\n')[0]);
     }
     const inkLine = ink < 0 ? '' : '**Frame structure (instrument check):** ink ' + ink
-      + (blind ? ' — BELOW the ' + INK_FLOOR + ' floor, this capture cannot support a verdict' : ' — frame rendered, a diff is meaningful') + '\n\n';
+      + (blind
+        ? ' — BELOW the ' + (wasBlind ? INK_EXIT + ' recovery floor (was blind last patrol)' : INK_ENTER + ' floor')
+          + ', this capture cannot support a verdict'
+        : ' — frame rendered, a diff is meaningful') + '\n\n';
     const diffLine = diffPct < 0 ? '' : '**Pixel-diff vs last patrol:** ' + diffPct + '% mean luminance change (32×32 downsample, not true perceptual diffing)\n\n';
     vantageStats.push({ id: v.id, ink, blind, diffPct });
     report.push('## ' + v.id + ' (' + v.page + ')', '', '![' + v.id + '](' + v.id + '.jpg)', '', '**Checking:** ' + v.check, '', inkLine + diffLine + '**Percy:** ' + verdict, '');
