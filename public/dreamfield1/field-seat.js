@@ -265,28 +265,67 @@
       say('🚪 disembarked XELA', 0x9fc0d8); return { ok: true };
     };
     API.boarded = function () { return _boarded; };
+    // WHY "I SEE NOTHING": XELA sits at the vantage ~3,000u out toward the Moon, drawn at 0.4u — a speck
+    // far below visible size from the Bali start. So the first move is to FLY there, not to board from afar.
+    API.flyToXELA = function () {
+      var t = T(), tg = root.__dfTarget, ship = root.__xelaShip;
+      if (!t || !tg || !ship) return { ok: false, why: 'ship not in the scene yet' };
+      var sp = new t.Vector3(); ship.getWorldPosition(sp);
+      var here = tg.pos.clone();
+      var dir = here.clone().sub(sp); if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); dir.normalize();
+      var arrive = sp.clone().add(dir.multiplyScalar(4));   // arrive 4u off the hull, on our side, facing it
+      var delta = arrive.clone().sub(here);
+      if (root.__dfFly) root.__dfFly(delta); else { tg.pos.copy(arrive); }
+      tg.look.copy(sp);                                     // look straight at the ship
+      say('🛸 flying to XELA — the ship fills the view in a moment', 0x7fffd4);
+      return { ok: true, arriveU: +arrive.distanceTo(sp).toFixed(2) };
+    };
+    // Where am I, in the field's own scale (1u = 63.71 km, Earth radius = 100u at the origin)?
+    API.relation = function () {
+      var t = T(), tg = root.__dfTarget; if (!t || !tg) return null;
+      var here = tg.pos, out = { altU: +(here.length() - 100).toFixed(1) };
+      out.altKm = Math.round(out.altU * 63.71);
+      var ship = root.__xelaShip;
+      if (ship) { var sp = new t.Vector3(); ship.getWorldPosition(sp);
+        out.xelaU = +here.distanceTo(sp).toFixed(1); out.xelaKm = Math.round(out.xelaU * 63.71); }
+      return out;
+    };
+    // ONE bold, adaptive journey control: fly to XELA → board → leave, with a live "where am I" readout.
     API.mountBoardButton = function () {
       if (document.getElementById('df1-board')) return;
+      var wrap = document.createElement('div');
+      wrap.id = 'df1-journey'; wrap.setAttribute('data-tier-keep', '1');
+      wrap.style.cssText = 'position:fixed;right:6px;bottom:96px;z-index:49;display:flex;flex-direction:column;align-items:flex-end;gap:4px';
       var btn = document.createElement('button');
-      // data-tier-keep: boarding is a PRIMARY action, so it stays visible at every tier (incl. CINEMA)
-      // rather than hiding with the BUILD/PLAY dev controls — hudl-kit's hider skips data-tier-keep.
-      btn.id = 'df1-board'; btn.setAttribute('data-tier-keep', '1'); btn.textContent = '🪑 board XELA';
-      btn.title = 'mount the view at the pilot seat (teleport); press again to disembark';
-      btn.style.cssText = 'position:fixed;right:6px;bottom:96px;z-index:49;min-height:44px;'
-        + 'display:flex;align-items:center;padding:0 12px;border:1px solid #2f5b6b;border-radius:9px;'
-        + 'background:#0d2a3a;color:#7fffd4;font:600 12px ui-monospace,monospace;cursor:pointer;'
-        + 'box-shadow:0 2px 10px rgba(0,0,0,.5)';
+      btn.id = 'df1-board'; btn.setAttribute('data-tier-keep', '1');
+      btn.style.cssText = 'min-height:48px;display:flex;align-items:center;padding:0 16px;border:2px solid #58e6ff;'
+        + 'border-radius:11px;background:linear-gradient(160deg,#0d3346,#0a2130);color:#7fffd4;'
+        + 'font:700 14px ui-monospace,monospace;cursor:pointer;box-shadow:0 3px 16px rgba(88,230,255,.35)';
+      var read = document.createElement('div');
+      read.id = 'df1-relation'; read.setAttribute('data-tier-keep', '1');
+      read.style.cssText = 'font:600 10px ui-monospace,monospace;color:#7fa8c8;background:rgba(6,12,20,.7);'
+        + 'padding:2px 7px;border-radius:6px;pointer-events:none';
+      wrap.appendChild(btn); wrap.appendChild(read); document.body.appendChild(wrap);
+      // the button's meaning depends on WHERE you are: far → fly, near → board, seated → leave
+      function refresh() {
+        var r = API.relation();
+        if (r) read.textContent = (r.xelaU != null ? '🛸 XELA ' + (r.xelaU > 20 ? r.xelaKm + 'km' : r.xelaU + 'u') + ' · ' : '') + '🜨 alt ' + r.altKm + 'km';
+        if (API.boarded()) { btn.textContent = '🚪 leave seat'; btn.style.color = '#ffd970'; }
+        else if (r && r.xelaU != null && r.xelaU <= 8) { btn.textContent = '🪑 board XELA'; btn.style.color = '#7fffd4'; }
+        else { btn.textContent = '🛸 fly to XELA'; btn.style.color = '#58e6ff'; }
+      }
       btn.onclick = function () {
-        if (API.boarded()) { API.disembark(); btn.textContent = '🪑 board XELA'; btn.style.color = '#7fffd4'; return; }
-        var tryBoard = function () { var r = API.board();
-          if (r && r.ok) { btn.textContent = '🚪 leave seat'; btn.style.color = '#ffd970'; }
-          else say('🪑 ' + ((r && r.why) || 'seat not ready') + ' — loading the ship…', 0xffb454); return r; };
-        // self-heal: if the seat/head is not built yet, load the rig (which builds them) then board
-        if (root.__xelaHead || (API.head && API.head())) { tryBoard(); }
-        else { btn.textContent = '⏳ …'; API.loadRig().then(function () { setTimeout(function () {
-          if (!tryBoard() && !API.boarded()) btn.textContent = '🪑 board XELA'; }, 300); }); }
+        if (API.boarded()) { API.disembark(); refresh(); return; }
+        var r = API.relation();
+        if (r && r.xelaU != null && r.xelaU <= 8) {                 // close enough — board
+          var tryBoard = function () { var b = API.board(); if (b && b.ok) refresh();
+            else say('🪑 ' + ((b && b.why) || 'seat not ready'), 0xffb454); return b; };
+          if (root.__xelaHead || (API.head && API.head())) tryBoard();
+          else { btn.textContent = '⏳ …'; API.loadRig().then(function () { setTimeout(function () { tryBoard(); refresh(); }, 300); }); }
+        } else { API.flyToXELA(); btn.textContent = '⏳ …'; setTimeout(refresh, 1600); }   // far — fly there first
       };
-      document.body.appendChild(btn);
+      refresh();
+      if (!API._journeyTimer) API._journeyTimer = setInterval(refresh, 1500);   // live readout, gentle
     };
 
     // The board control mounts EAGERLY (needs only the DOM), so it is findable even before the hull/rig
