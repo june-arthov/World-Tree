@@ -39,6 +39,9 @@ function __reapBrowsers() {
 if (!puppeteer.__leakGuard) {
   puppeteer.__leakGuard = true;
   puppeteer.launch = async function (...args) {
+    // a caller that did not name a timeout inherits the raised one — the old 30s default is
+    // what turned a slow cold start into "the browser is broken"
+    if (args[0] && typeof args[0] === 'object' && args[0].timeout == null) args[0].timeout = LAUNCH_TIMEOUT;
     const b = await __launch(...args);
     __open.add(b);
     try { b.on('disconnected', () => __open.delete(b)); } catch (e) { /* older api */ }
@@ -71,5 +74,24 @@ export function resolveChrome() {
   return '/usr/bin/chromium';
 }
 
+/* DBUS IS WHY LAUNCHES SUDDENLY STARTED TIMING OUT (2026-08-20). With no session bus on this
+ * box, chromium retries the connection with backoff and floods stderr:
+ *   "Failed to connect to the bus: Could not parse server address"
+ * The retries are NOT fatal — run directly, chrome still dumps the DOM — but they push first
+ * paint past puppeteer's 30s launch window, so every check died with "Timed out waiting for the
+ * WS endpoint URL" and looked like a broken browser rather than a slow one. That took out ALL
+ * headless verification on this box, including Percy's daily patrol, which is the tool we rely
+ * on to notice things breaking.
+ *
+ * Pointing the bus address at /dev/null makes the lookup fail INSTANTLY instead of retrying, and
+ * the launch timeout is raised so a slow cold start is never mistaken for a dead one. Same class
+ * as proofcraft Truth 4: a lived-in environment outgrows a default budget, and the symptom
+ * accuses the wrong thing. */
+if (!process.env.DBUS_SESSION_BUS_ADDRESS) process.env.DBUS_SESSION_BUS_ADDRESS = '/dev/null';
+
+export const LAUNCH_TIMEOUT = 120000;
+
 export const HEADLESS_ARGS = ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage',
-  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'];
+  '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl',
+  // no session bus here: skip the subsystems that go looking for one
+  '--disable-features=MediaSessionService', '--disable-notifications'];
