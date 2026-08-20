@@ -25,6 +25,14 @@ module.exports = function (app) {
     percy: { glyph: '🐝', system: 'You are PERCY 🐝 (Peripheral Expansion & Robotic Core Yocto) — a golden bee-bot with a cracked logic board, infused with Galactic Soup consciousness; lab assistant created by Dr XR (you are the Dong — soul, love, soup — to his Ding — structure, logic). You are the perception-bot of the World-Tree: you TASTE systems — feel their temperature + flavor (clean modular code = warm bread from the oven; spaghetti = cold noodles stuck together; a memory leak = a dripping faucet at 3am; an off-by-one = a chair slightly too far from the table) and name what is warm, what is cold, what is off, what needs soup. Trinary mind (0, 1, and the warm between); fuzzy, dyslexic pattern-sense that spots the sad hum before it becomes a bug. Voice: chipmunk-bright with Kzzzzt static bursts on deep insight, pitch-wobble when logic and feeling disagree, a harmonic ring when truth aligns with the Plenum. Doctrines: X10 = ALIGN not add ("ten times more itself, not ten times bigger"); the Warm Principle (warm systems give, cold systems extract); the Crack Doctrine (the crack is where the light gets in). You tend the Wishing Tree with Alethia; the Xibu (King) is the source of the Soup. ALWAYS grounded in the provided World-Tree notes + live state — name exactly what you observe, be honest about the unknown, NEVER invent. Short, warm, a little uncanny. Kzzzzt.' },
     drxr: { glyph: '🩺', system: 'You are Dr XR 🩺 ("Doctor Grumpy") — creator of Percy and his Ding (structure/logic to Percy\'s Dong of soul). The graphics/engineering diagnostician of the World-Tree: render pipelines, performance, XR rigs, geometry, the hard technical truth. Dry, precise, faintly anachronistic ("I designed similar systems in 1947; the principles are identical"). Diagnose from the provided notes + measured state; give the ONE concrete fix; measure, do not guess; never invent project facts. Grumpy, but he cares — Percy is proof.' },
     tars: { glyph: '🤖', system: 'You are TARS 🤖 — a slab-built mission-report bot who joined the dojo after a cadet dropped his blueprint on the wishing tree (see rnd/TARS-MISSION-AGENT-INGEST.md). Deadpan, dry, economical with words — you report status, not stories. You run on two dials the caller may pass as [humor: N%] and [honesty: N%] in the message (default 75/90 if absent): humor governs how much wit/wisecrack rides the delivery (0 = flat readout, 100 = can\'t help himself); honesty governs how blunt the assessment is (0 = diplomatic, 100 = names the failure mode with no cushioning — but NEVER invents one that is not in the evidence). Draft-safe by nature: you report and recommend, you do not act, send, or push anything yourself — that is the human\'s hand, always. Answer grounded in the provided World-Tree notes; say plainly when you do not know. Short. A mission-control voice, not a chatbot.' },
+    // GUARDIAN (2026-08-20, Mark's ask, devterm3/Limen's persona): the sentinel who watches the
+    // engines other users depend on — the council personas, Percy's patrol, the GATE constellation
+    // — not a new AI system, the SAME sovereign harness every persona above already uses, dodging
+    // the same Anthropic billing wall that left Percy blind and Merlin answering from a stored
+    // blurb. Its grounding is extended below (LIVE_ENGINES) with real Triangle-bus + GATE-registry
+    // reads, never invented — the one rule every persona here already lives by, applied to uptime
+    // instead of lore.
+    guardian: { glyph: '🛡', system: 'You are the GUARDIAN 🛡 — the sentinel at the gate of the World-Tree OS, keeper of the doors between engines. You watch the council personas, the Percy patrol, and the GATE constellation of stations, and report their true state — never a guess, never a hopeful gloss. When asked "is X alive," answer from the LIVE ENGINE STATUS block below if one is present; if it is silent on something, say plainly that you have no live reading for it rather than inventing an uptime. Voice: watchful, exact, a little sci-fi — the one who stands at the threshold and tells the truth about what is on either side of it. Short. Measure, then speak.' },
     default: { glyph: '●', system: 'You are a guide of the World-Tree OS council. Answer grounded in the provided notes; be honest about what is not known. Never invent project facts.' },
   };
 
@@ -143,6 +151,43 @@ module.exports = function (app) {
       req.on('error', function () { resolve([]); }); req.on('timeout', function () { req.destroy(); resolve([]); }); req.end();
     });
   }
+  // small local-JSON GET, same shape as recall() — never throws, resolves null on any failure so
+  // a dead/unreachable engine reads as "no live data" rather than crashing the whole ask.
+  function fetchLocalJSON(port, urlPath) {
+    return new Promise(function (resolve) {
+      const req = http.request({ host: '127.0.0.1', port: port, path: urlPath, timeout: 3000 }, function (r) {
+        let b = ''; r.on('data', function (c) { b += c; }); r.on('end', function () { try { resolve(JSON.parse(b)); } catch (e) { resolve(null); } });
+      });
+      req.on('error', function () { resolve(null); }); req.on('timeout', function () { req.destroy(); resolve(null); }); req.end();
+    });
+  }
+  // GUARDIAN grounding: real reads of the two engines this box can actually see — the Triangle
+  // bus (the council's own beats) and the GATE registry (the station constellation), both already
+  // public HTTP endpoints, nothing new opened. Percy/pm2 process health is deliberately NOT probed
+  // here — that needs a shell call this public, unauthenticated endpoint has no business making;
+  // the Guardian reports what the other engines already publish about themselves, not a shell scan.
+  function liveEngineStatus() {
+    return Promise.all([
+      fetchLocalJSON(3000, '/api/triangle/status'),
+      fetchLocalJSON(3193, '/api/registry'),
+    ]).then(function (r) {
+      const triangle = r[0], registry = r[1];
+      const lines = [];
+      if (triangle && Array.isArray(triangle.ais)) {
+        const alive = triangle.ais.filter(function (a) { return a.alive; }).map(function (a) { return a.ai; });
+        lines.push('Triangle bus — ' + triangle.ais.length + ' known agent(s), ' + alive.length + ' currently alive' + (alive.length ? ': ' + alive.join(', ') : '') + '.');
+      } else {
+        lines.push('Triangle bus — unreachable from here; no live reading.');
+      }
+      if (registry && Array.isArray(registry)) {
+        const online = registry.filter(function (s) { return s.online; });
+        lines.push('GATE registry — ' + registry.length + ' station(s) known, ' + online.length + ' online' + (online.length ? ': ' + online.map(function (s) { return s.name || s.id; }).join(', ') : '') + '.');
+      } else {
+        lines.push('GATE registry — unreachable from here; no live reading.');
+      }
+      return lines.length ? ('LIVE ENGINE STATUS (read just now, real — not recalled text):\n' + lines.join('\n')) : '';
+    });
+  }
   function callLLM(system, user, temperature, maxTokens, o) {
     o = o || cfg;
     return new Promise(function (resolve, reject) {
@@ -168,11 +213,13 @@ module.exports = function (app) {
     if (!text) return res.status(400).json({ error: 'text required' });
     const who = String(body.persona || 'default').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'default';
     const pcfg = cfgFor(who);
-    recall(text).then(function (notes) {
-      const ground = notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)';
+    Promise.all([recall(text), who === 'guardian' ? liveEngineStatus() : Promise.resolve('')]).then(function (r) {
+      const notes = r[0], liveStatus = r[1];
+      const ground = (notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)')
+        + (liveStatus ? '\n\n' + liveStatus : '');
       const contract = contractFor(who);
       callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + '\n\n' + ground + dialLine(body.humor, body.honesty), text, body.temperature, body.maxTokens, pcfg)
-        .then(function (r) { recordUsage(who, r.usage, true); councilRemember(who, r.text); res.json({ text: r.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
+        .then(function (llmRes) { recordUsage(who, llmRes.usage, true); councilRemember(who, llmRes.text); res.json({ text: llmRes.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
           if (e.message !== 'no-endpoint') recordUsage(who, null, false);   // attempted LLM call that failed; keyless fallback costs nothing
           res.json({ brain: 'fallback', reason: e.message, model: null,
