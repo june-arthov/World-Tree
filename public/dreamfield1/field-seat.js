@@ -233,7 +233,14 @@
     // the view there smoothly — no hijack of the camera internals. Master asked for 'teleport or walk in';
     // at 0.4u field scale the whole ship is a speck, so proximity walk-in is not meaningful here — teleport
     // (board) is the honest realisation. Rigid ride-along as the hull flies is X4e's anchor chain.
-    var _prevTarget = null, _boarded = false;
+    var _prevTarget = null, _boarded = false, _prevNear = null;
+    // cam lives in the dolly; boarding sits the eye inside a hull the field draws ~130x small, so the
+    // interior is sub-unit close — tighten near-clip while seated (restore on leave) or it slices the bridge.
+    function fieldCam() {
+      var t = T(); if (!t) return null;
+      try { var d = root.__dfDolly; if (d && d.children) for (var i = 0; i < d.children.length; i++) if (d.children[i].isCamera) return d.children[i]; } catch (e) {}
+      try { var sc = scene3(); var hit = null; sc && sc.traverse(function (o) { if (!hit && o.isCamera) hit = o; }); return hit; } catch (e) { return null; }
+    }
     API.board = function () {
       var t = T(), tg = root.__dfTarget, head = _head || root.__xelaHead;
       if (!t || !tg || !head) return { ok: false, why: 'seat/target not ready' };
@@ -244,13 +251,17 @@
       if (!_prevTarget) _prevTarget = { pos: tg.pos.clone(), look: tg.look.clone() };   // remember where you were
       tg.pos.copy(wp);
       tg.look.copy(wp).add(fwd.multiplyScalar(1000));   // look out along the seat's facing (the main screen)
+      var cam = fieldCam();
+      if (cam && cam.isCamera) { if (_prevNear == null) _prevNear = cam.near; cam.near = 0.0005; cam.updateProjectionMatrix(); }
       _boarded = true;
-      say('🪑 boarded XELA — ' + (head.userData.mode === 'sit' ? 'seated' : 'standing at the podium'), 0x7fffd4);
-      return { ok: true, at: wp.toArray().map(function (n) { return +n.toFixed(3); }) };
+      say('🪑 boarded XELA — ' + (head.userData.mode === 'sit' ? 'seated' : 'standing at the podium') + ' · drag to look around · 🚪 leave to exit', 0x7fffd4);
+      return { ok: true, at: wp.toArray().map(function (n) { return +n.toFixed(3); }), nearTightened: !!(cam && cam.isCamera) };
     };
     API.disembark = function () {
       var tg = root.__dfTarget; if (!tg || !_prevTarget) return { ok: false, why: 'not boarded' };
       tg.pos.copy(_prevTarget.pos); tg.look.copy(_prevTarget.look); _prevTarget = null; _boarded = false;
+      var cam = fieldCam();
+      if (cam && cam.isCamera && _prevNear != null) { cam.near = _prevNear; cam.updateProjectionMatrix(); _prevNear = null; }
       say('🚪 disembarked XELA', 0x9fc0d8); return { ok: true };
     };
     API.boarded = function () { return _boarded; };
