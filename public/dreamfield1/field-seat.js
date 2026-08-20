@@ -257,20 +257,32 @@
     API.mountBoardButton = function () {
       if (document.getElementById('df1-board')) return;
       var btn = document.createElement('button');
-      btn.id = 'df1-board'; btn.setAttribute('data-tier', 'play'); btn.textContent = '🪑 board XELA';
+      // data-tier-keep: boarding is a PRIMARY action, so it stays visible at every tier (incl. CINEMA)
+      // rather than hiding with the BUILD/PLAY dev controls — hudl-kit's hider skips data-tier-keep.
+      btn.id = 'df1-board'; btn.setAttribute('data-tier-keep', '1'); btn.textContent = '🪑 board XELA';
       btn.title = 'mount the view at the pilot seat (teleport); press again to disembark';
-      btn.style.cssText = 'position:fixed;left:6px;bottom:256px;z-index:49;min-height:44px;'
-        + 'display:flex;align-items:center;padding:0 12px;border:1px solid #24405c;border-radius:9px;'
-        + 'background:#0d1626;color:#7fffd4;font:600 11px ui-monospace,monospace;cursor:pointer';
+      btn.style.cssText = 'position:fixed;right:6px;bottom:96px;z-index:49;min-height:44px;'
+        + 'display:flex;align-items:center;padding:0 12px;border:1px solid #2f5b6b;border-radius:9px;'
+        + 'background:#0d2a3a;color:#7fffd4;font:600 12px ui-monospace,monospace;cursor:pointer;'
+        + 'box-shadow:0 2px 10px rgba(0,0,0,.5)';
       btn.onclick = function () {
-        if (API.boarded()) { API.disembark(); btn.textContent = '🪑 board XELA'; btn.style.color = '#7fffd4'; }
-        else { var r = API.board(); if (r && r.ok) { btn.textContent = '🚪 leave seat'; btn.style.color = '#ffd970'; }
-          else say('🪑 seat not ready yet', 0xffb454); }
+        if (API.boarded()) { API.disembark(); btn.textContent = '🪑 board XELA'; btn.style.color = '#7fffd4'; return; }
+        var tryBoard = function () { var r = API.board();
+          if (r && r.ok) { btn.textContent = '🚪 leave seat'; btn.style.color = '#ffd970'; }
+          else say('🪑 ' + ((r && r.why) || 'seat not ready') + ' — loading the ship…', 0xffb454); return r; };
+        // self-heal: if the seat/head is not built yet, load the rig (which builds them) then board
+        if (root.__xelaHead || (API.head && API.head())) { tryBoard(); }
+        else { btn.textContent = '⏳ …'; API.loadRig().then(function () { setTimeout(function () {
+          if (!tryBoard() && !API.boarded()) btn.textContent = '🪑 board XELA'; }, 300); }); }
       };
       document.body.appendChild(btn);
     };
 
-    if (document.readyState === 'complete') seatBoot(); else root.addEventListener('load', seatBoot);
+    // The board control mounts EAGERLY (needs only the DOM), so it is findable even before the hull/rig
+    // resolve; its click self-heals by loading the rig on demand. seatBoot still pre-warms the seat.
+    function eagerBoard(){ try { API.mountBoardButton(); } catch (e) {} }
+    if (document.readyState === 'complete') { eagerBoard(); seatBoot(); }
+    else root.addEventListener('load', function () { eagerBoard(); seatBoot(); });
 
     root.FieldSeat = API;
   }
