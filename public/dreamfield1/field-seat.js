@@ -273,7 +273,7 @@
       var sp = new t.Vector3(); ship.getWorldPosition(sp);
       var here = tg.pos.clone();
       var dir = here.clone().sub(sp); if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1); dir.normalize();
-      var arrive = sp.clone().add(dir.multiplyScalar(4));   // arrive 4u off the hull, on our side, facing it
+      var arrive = sp.clone().add(dir.multiplyScalar(1.0));   // arrive ~1u off a 0.4u hull → it fills the view (was 4u = a distant speck)
       var delta = arrive.clone().sub(here);
       if (root.__dfFly) root.__dfFly(delta); else { tg.pos.copy(arrive); }
       tg.look.copy(sp);                                     // look straight at the ship
