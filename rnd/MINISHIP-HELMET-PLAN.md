@@ -67,6 +67,31 @@ A GLB with SEAT / EYES / FACING / CANOPY node names (Blender, master's own vocab
 already speaks it). shell-rig.js reads it; shellcheck draws it. The "helmet to pilot like a miniship" is a
 model, not code — the code is done.
 
+**Master's two refinements, grounded (2026-08-26):**
+
+1. **"the seat is for camera placement"** — already the exact model in `server/services/camera-rig.js`.
+   The seat is NOT geometry you sit on; it is a LAYER in a camera stack: `origin → seat → head → mode`.
+   The seat carries `pos` + `eye` + `facing` (the camera's mount point), `mode: sit|stand`, and
+   `kinematic: ik|fk`. So the helmet's SEAT node = the camera-placement layer, and the EYES node = the
+   `eye` offset above it. shell-rig.js already reads SEAT/EYES from the GLB; camera-rig.js already turns
+   a seat into a camera mount. The helmet just needs BOTH to agree: author SEAT + EYES in the GLB, and the
+   camera-rig layer stack reads them as the pilot's viewpoint. No new machinery — two existing readers,
+   one model.
+
+2. **"an inner screen, for websocket-port media into"** — already the exact model in
+   `public/farmforge/lib/mediapanel.js` + `mediawall.js`. The inner screen is a CANOPY/GLASFACE node that
+   carries a `VideoTexture` plane (screen-share via `getDisplayMedia`, or a streamed URL). Media flows over
+   the existing WS `room-object-sync` as `kind:'panel'` (mediapanel) or `kind:'wallitem'` (mediawall) —
+   the "websocket port" is already there. The helmet's inner screen = a mediapanel plane parented to the
+   CANOPY node, fed by the same `send('add', {kind:'panel', media:'share'|'image', src})` broadcast. The
+   honest limit (already documented in mediapanel.js): the live screen-share pixels are LOCAL to the
+   sharer; peers see a placeholder until a WebRTC renegotiation pass ships. The inner screen is a
+   mediapanel, not a new surface.
+
+So Phase 1's model spec is: **SEAT** (camera mount) + **EYES** (eye offset) + **FACING** (forward) +
+**CANOPY/GLASFACE** (the inner screen, a mediapanel plane). Four node names, all already spoken by
+shell-rig.js + camera-rig.js + mediapanel.js.
+
 ### Phase 2 — the avatar IS the miniship
 avatar.js: your presence in the field is the helmet/ship, not a light-orb. The one rig, wearing the cockpit.
 This is the "initial simple avatar system" — reuse avatar.js, do not add a second rig.
@@ -74,6 +99,9 @@ This is the "initial simple avatar system" — reuse avatar.js, do not add a sec
 ### Phase 3 — the cockpit HUD (exploration UI/UX)
 field-cockpit.js + hudl-kit.js: the helmet's HUD — scale readout, frame ladder, a skroll radar. Rebuild the
 7 lost modules' intent here (drydock/board/ship = the cockpit verbs; trails/wish = the exploration loop).
+The inner screen (Phase 1's CANOPY mediapanel) is the HUD's media surface: the same plane shows the
+skroll radar, a peer's screen-share, or a streamed URL — one surface, three feeds, all over the existing
+`room-object-sync` WS port.
 
 ### Phase 4 — the skroll hunt, IN the field
 Move the Plasma Skrolls from the standalone OrbitControls page into the dreamfield flight. Fly to find them;
