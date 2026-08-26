@@ -83,6 +83,15 @@ test('vocabulary matches on word boundaries, not substrings', () => {
   assert.deepStrictEqual(r.seat, [0, 1, 0], 'backwings must not be averaged into the seat');
 });
 
+test('underscore-separated names match (inner_SCREENFACE is a canopy)', () => {
+  /* THE BUG (2026-08-26, minishipz2): \b does not treat _ as a word boundary, so "inner_SCREENFACE"
+   * silently failed to match /screenface/ while "inner SCREENFACE" (space) matched. Master's Blender
+   * names use BOTH separators across uploads. classify() must normalize _ -> space first. */
+  const r = rig(model([{ name: 'inner_SCREENFACE', at: [0, 0, 0] }]));
+  assert.ok(r.roles.canopy && r.roles.canopy.includes('inner_SCREENFACE'),
+    'an underscore-separated SCREENFACE must resolve as a canopy');
+});
+
 test('scale is offered as a hint and never as a measurement', () => {
   const r = rig(model([{ name: 'SEAT', at: [0, 0, 0] }, { name: 'EYES', at: [0, 0.0237, 0] }]));
   assert.ok(r.scale.impliedScaleToHuman > 0, 'a ratio is computed');

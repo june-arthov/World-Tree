@@ -143,9 +143,13 @@ function worldNodes(json) {
 }
 
 function classify(name) {
+  // Normalize underscores to spaces before matching: Blender names use BOTH "inner SCREENFACE"
+  // (space) and "inner_SCREENFACE" (underscore), and \b does not treat _ as a word boundary — so
+  // the underscore form silently failed to match screenface (found 2026-08-26 on minishipz2).
+  const n = String(name || '').replace(/_/g, ' ');
   const hits = [];
   for (const [role, pats] of Object.entries(VOCAB)) {
-    if (pats.some((p) => p.test(name))) hits.push(role);
+    if (pats.some((p) => p.test(n))) hits.push(role);
   }
   return hits;
 }
