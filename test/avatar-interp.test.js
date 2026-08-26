@@ -30,3 +30,13 @@ test('samplePose: empty/null buffers degrade to null, never throw', () => {
   assert.strictEqual(Avatar.samplePose([], 100), null);
   assert.strictEqual(Avatar.samplePose(null, 100), null);
 });
+
+test('setShip/clearShip are null-guarded and additive (Phase 2)', () => {
+  // The ship swap must never throw on a missing peer or ship, and must be reversible. These are
+  // the guards that keep every existing scape (which never calls setShip) working unchanged.
+  assert.strictEqual(typeof Avatar.setShip, 'function', 'setShip is exported');
+  assert.strictEqual(typeof Avatar.clearShip, 'function', 'clearShip is exported');
+  assert.doesNotThrow(() => Avatar.setShip(null, null, null), 'null peer/ship is a no-op');
+  assert.doesNotThrow(() => Avatar.clearShip(null), 'clearShip on null is a no-op');
+  assert.doesNotThrow(() => Avatar.setShip(null, {}, {}), 'a peer without a ship scene is a no-op');
+});

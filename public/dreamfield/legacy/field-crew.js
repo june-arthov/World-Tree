@@ -21,6 +21,10 @@
     pres = ForgePresence.mount(T, { scene: sc, getCamera: function () { return camera; }, renderer: (typeof ren !== 'undefined' ? ren : null), send: send });
     window.__pres = pres;
 
+    // 🛸 the avatar IS the miniship (Phase 2): wear the miniship on every crew member. The GLB is
+    // loaded once and shared across peer rigs; a peer before it loads (or if it 404s) stays the orb.
+    try { if (pres.setShip) pres.setShip('/scenes/79795607/scene.glb'); } catch (e) {}
+
     // spatial voice with cosmic comms compression (direction true, range clamped)
     var _vp = new T.Vector3(), _vd = new T.Vector3(), _pp = new T.Vector3();
     if (window.Voice) voice = Voice.mount({

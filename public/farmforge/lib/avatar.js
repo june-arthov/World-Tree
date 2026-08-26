@@ -30,7 +30,7 @@
     var spk = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color:0x9effa0, transparent:true, opacity:0, blending:THREE.AdditiveBlending }));
     spk.rotation.x = Math.PI/2; spk.position.y = 0; head.add(spk);
     if(group) group.add(g);
-    return { g:g, head:head, handPools:handPools, label:label, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null, spk:spk, _spkTarget:0, _spkCur:0 };
+    return { g:g, head:head, handPools:handPools, label:label, scene:null, name:name||'dreamer', tp:new THREE.Vector3(), tRotY:0, tPitch:0, th:null, spk:spk, _spkTarget:0, _spkCur:0, _body:body, _halo:halo };
   }
 
   // K2 replication contract, receiver half: SNAPSHOT INTERPOLATION (Gaffer/DIS lineage).
@@ -112,6 +112,38 @@
   }
 
   function speak(p, level){ if(p) p._spkTarget = Math.max(0, Math.min(1, +level || 0)); }
-  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, samplePose:samplePose, speak:speak, setFace:setFace, clearFace:clearFace };
+
+  // ── the avatar IS the miniship (Phase 2) ────────────────────────────────────────────────────
+  // Swap the light-orb body (cylinder + head sphere + halo) for a loaded miniship GLB scene, so a
+  // peer's presence in the field is their ship, not a floating orb. ADDITIVE and null-guarded: the
+  // peer object keeps its exact shape (g/head/handPools/label/spk/tp/tRotY/tPitch/th), so interpPeer
+  // and every existing scape keep working unchanged — a peer without a ship is still the orb.
+  //   Avatar.setShip(THREE, peer, gltfScene)   → the ship becomes the body; label lifts above it
+  //   Avatar.clearShip(peer)                    → back to the orb
+  function setShip(THREE, p, shipScene){
+    if(!p || !shipScene || !p.g) return;              // no peer, no ship, or no group -> no-op
+    if(p._ship === shipScene) return;                 // already wearing it
+    clearShip(p);
+    // hide the orb body/head/halo (kept, not removed, so clearShip restores them exactly)
+    if(p._body) p._body.visible = false;
+    if(p.head) p.head.visible = false;
+    if(p._halo) p._halo.visible = false;
+    p._ship = shipScene;
+    p.g.add(shipScene);
+    // lift the name label above the ship (the ship is taller than the orb); the voice ring stays
+    // at the head so speech still reads as coming from the pilot.
+    if(p.label) p.label.position.set(0, 0.9, 0);
+  }
+  function clearShip(p){
+    if(!p || !p._ship) return;
+    try{ p.g.remove(p._ship); }catch(e){}
+    p._ship = null;
+    if(p._body) p._body.visible = true;
+    if(p.head) p.head.visible = true;
+    if(p._halo) p._halo.visible = true;
+    if(p.label) p.label.position.set(0, 0.5, 0);
+  }
+
+  var API = { peerColor:peerColor, makePeer:makePeer, interpPeer:interpPeer, samplePose:samplePose, speak:speak, setFace:setFace, clearFace:clearFace, setShip:setShip, clearShip:clearShip };
   if(typeof module!=='undefined' && module.exports) module.exports = API; else root.Avatar = API;
 })(typeof window!=='undefined' ? window : globalThis);

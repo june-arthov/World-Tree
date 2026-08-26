@@ -23,7 +23,7 @@
     var scene = opts.scene, getCam = opts.getCamera || function () { return opts.camera || null; }, send = opts.send || function () {};
     var renderer = opts.renderer || null;
     if (!THREE || !scene || !Avatar) return { tick: function () {}, onMove: function () {}, remove: function () {}, count: function () { return 0; } };
-    var rigs = {}, lastSend = 0, lastBeat = 0, _lp = new THREE.Vector3(NaN, NaN, NaN), _lry = NaN, seq = 0, myFace = '', texCache = {};
+    var rigs = {}, lastSend = 0, lastBeat = 0, _lp = new THREE.Vector3(NaN, NaN, NaN), _lry = NaN, seq = 0, myFace = '', texCache = {}, _shipScene = null;
     // scratch — WORLD transforms (robust to the VR dolly reparenting the camera) + hand/ray sampling
     var _wp = new THREE.Vector3(), _wq = new THREE.Quaternion(), _we = new THREE.Euler(0, 0, 0, 'YXZ');
     var _hp = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hd = new THREE.Vector3(), _zN = new THREE.Vector3(0, 0, -1);
@@ -38,7 +38,8 @@
     function onMove(id, name, pos, rot, face, xr) {
       if (!id || !pos) return;
       var r = rigs[id];
-      if (!r) { r = rigs[id] = Avatar.makePeer(THREE, scene, id, name || 'builder'); r._rays = [makeRay(), makeRay()]; }
+      if (!r) { r = rigs[id] = Avatar.makePeer(THREE, scene, id, name || 'builder'); r._rays = [makeRay(), makeRay()];
+        if (_shipScene) Avatar.setShip(THREE, r, _shipScene); }   // a late joiner wears the ship too
       r.tp.set(+pos.x || 0, +pos.y || 0, +pos.z || 0);
       if (rot) { r.tRotY = +rot.y || 0; r.tPitch = Math.max(-0.6, Math.min(0.6, +rot.x || 0)); }
       // VR: peer hands (Avatar renders the hand pools from r.th) + laser-ray directions (we draw them)
@@ -56,6 +57,20 @@
     }
     // set MY avatar face (an /uploads/ image URL) — broadcast to peers on the next tick
     function setMyFace(url) { myFace = String(url || ''); lastSend = 0; }
+    // ── the avatar IS the miniship (Phase 2) ────────────────────────────────────────────────────
+    // Load a miniship GLB once and wear it on EVERY peer rig (present + future). The ship is shared
+    // across peers (one GLTF scene, parented into each rig's group) — cheap, and each peer's pose
+    // still drives their own group. A peer without a ship (or before it loads) stays the light-orb.
+    function setShip(url) {
+      url = String(url || '').trim();
+      if (!url) { _shipScene = null; Object.keys(rigs).forEach(function (id) { Avatar.clearShip(rigs[id]); }); return; }
+      if (!root.GLTFLoader) return;
+      var L = new root.GLTFLoader();
+      L.load(url, function (gltf) {
+        _shipScene = gltf.scene;
+        Object.keys(rigs).forEach(function (id) { Avatar.setShip(THREE, rigs[id], _shipScene); });
+      }, undefined, function () { /* ship failed to load — peers stay orbs */ });
+    }
     function uploadFace() {
       var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
       inp.onchange = function () { var f = inp.files && inp.files[0]; if (!f || f.size > 8 * 1024 * 1024) return;
@@ -120,6 +135,7 @@
     var API = { onMove: onMove, remove: remove, clear: clear, tick: tick,
       rigs: function () { return rigs; }, count: function () { return Object.keys(rigs).length; },
       setMyFace: setMyFace, uploadFace: uploadFace, myFace: function () { return myFace; },
+      setShip: setShip,
       faceFromStream: function (stream) { if (!stream) return; try { var v = document.createElement('video'); v.srcObject = stream; v.muted = true; v.play().catch(function () {}); var t = new THREE.VideoTexture(v); myFace = '@stream'; API._localFaceTex = t; } catch (e) {} },
       face: function (id, tex, aspect) { var r = rigs[id]; if (r && Avatar.setFace) Avatar.setFace(THREE, r, tex, aspect); } };
     root.__forgePresence = API;
