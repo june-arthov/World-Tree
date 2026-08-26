@@ -37,7 +37,7 @@ else
 fi
 
 echo "==> [4/4] unit tests (node --test)"
-node --test --test-reporter=dot test/ || fail "unit tests failed"
+node --test --test-reporter=dot 'test/*.test.js' 'test/*.test.mjs' || fail "unit tests failed"
 echo "    ok"
 
 echo "${GRN}✓ gate passed${NC}"

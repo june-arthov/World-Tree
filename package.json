@@ -8,7 +8,7 @@
     "dev": "node server.js",
     "lint": "eslint server server.js test",
     "lint:all": "eslint .",
-    "test": "node --test test/",
+    "test": "node --test 'test/*.test.js' 'test/*.test.mjs'",
     "gate": "node tools/gate-report.mjs",
     "eyecheck": "node tools/eyecheck.mjs",
     "retro": "node tools/harness-retro.mjs",
