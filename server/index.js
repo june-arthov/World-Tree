@@ -169,6 +169,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/identity/")) return next(); // 🔑 SL2: identity resolver (read-only; public keys + counts, no secrets, no write path)
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
   if (req.path.startsWith("/api/passport")) return next();
+  if (req.path.startsWith("/api/skrolls")) return next();  // 📜 the upgrade token: POST verifies its OWN IdentiKey signature; reads are public (a grant is a public deed)
   if (req.path.startsWith("/api/alliance")) return next();  // 🤝 Mirror Phase 1: writes verify their OWN signature (request/accept/dissolve); reads are public membership state only
   if (req.path.startsWith("/api/hypersigil")) return next();  // ✶ Mirror: forge verifies its OWN signature; reads are public (Ren/Bija/Tonal/Telos, no secrets)
   if (req.path.startsWith("/api/mirror")) return next();  // 🪞 Mirror: reflect/list BOTH verify their OWN signature — there is no public read path at all (ciphertext only, owner-gated)
