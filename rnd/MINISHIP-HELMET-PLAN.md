@@ -120,5 +120,28 @@ Each phase: build → self-test → gate green → live verify → commit. Reuse
 no new rig, no new identity, no new hunt. The helmet is a model; the token is a signed grant; the rest is
 wiring that already exists.
 
+---
+
+## 🚢 SHIPPED LOG (live status, 2026-08-28)
+
+| phase | what | state |
+|---|---|---|
+| 0 | test gate — `node --test` glob fix (Node v26), 328 tests green | ✅ `a291cc1` |
+| 1 | miniship model `79795607` "minishipz2" in forge; camera rig placed as data | ✅ (SEAT+tophead still owed in Blender) |
+| 2 | avatar = miniship — `avatar.js` setShip/clearShip + `forge-presence.js` setShip + `miniship.js` anchor resolver | ✅ `4de4471` `3d72fcd` |
+| 3 | cockpit HUD — `skroll-radar.js` (bearing/nearest/distance, null-not-zero) | ✅ `d92d833` |
+| 4 | skroll hunt in-field — `field-skrolls.js` (nine skrolls on a ring, radar-fed) | ✅ `d92d833` |
+| 5 | upgrade token — `skroll-token.js` (signed grant) + passport projection + profile UI | ✅ `a649f7c` `201b362` `bbfe9d2` |
+
+**The loop, closed:** wear the miniship (avatar) → fly it (camera rig) → hunt the nine skrolls (radar) →
+claim the master scroll (signed token) → see it on your passport (deed).
+
+**Still owed (one Blender edit):** add `SEAT` + `tophead` empty nodes so the model reports `rigged: true`
+with a real facing. Everything else is wired and live.
+
+**Honest limits, stated:** the token is self-attested (the signature proves WHO claimed it, not that the
+hunt happened — the server can't see localStorage); the inner screen's live pixels are local to the sharer
+until a WebRTC renegotiation pass ships.
+
 Ties: [[XELA-RALPH-PLAN]] [[SKROLL-BOARD-SKILLS]] [[world-tree-orders-codex]] `server/services/shell-rig.js`
 `public/shellcheck/` `public/dreamfield/skrolls/` `public/dreamfield/profile/`.
