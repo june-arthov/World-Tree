@@ -140,6 +140,9 @@ const dfDolly=new THREE.Group(); scene.add(dfDolly); dfDolly.add(cam); window.__
 // field-flight.js calls this each frame with a camera-relative, scale-adaptive thrust vector.
 window.__dfFly=function(v){ try{ target.pos.add(v); target.look.add(v); cam.position.add(v); }catch(e){} };
 ren.xr.addEventListener('sessionstart',()=>{ try{ cam.getWorldPosition(dfDolly.position); dfDolly.position.y-=1.6; if(window.FlyMode && !window.__dfFlyMode) window.__dfFlyMode=FlyMode.mount(THREE,{renderer:ren, camera:cam, dolly:dfDolly}); }catch(e){} });
+// Plan 19 P1 — mount VR controller & hand indicators once XR session starts.
+ren.xr.addEventListener('sessionstart', function() { try { if (window.ControllerIndicators && !window.__dfCtrlI) window.__dfCtrlI = ControllerIndicators.mount(THREE, { renderer: ren, toast: function(){} }); } catch(e) {} });
+ren.xr.addEventListener('sessionstart', function() { try { if (window.HandIndicators && !window.__dfHandI) { var hi = window.__handinput || null; window.__dfHandI = HandIndicators.mount(THREE, { renderer: ren, handinput: hi, camera: function() { return cam; } }); } } catch(e) {} });
 // 🎥 the forge's camera system — device-adaptive FOV/near/pixel-ratio + VR foveation + a viewer
 // PROPERTIES popover (field-of-view, look-sensitivity, quality) and a 🥽-ready indicator.
 if(window.ViewCam){ try{ ViewCam.mount(THREE,{renderer:ren, camera:cam, controls:{}, label:'dreamfield'}); cam.updateProjectionMatrix(); }catch(e){} }
@@ -347,14 +350,31 @@ function loop(){
     ren.render(scene,cam);   // composer is incompatible inside an XR session
   } else {
     if(!window.__onionCamOverride){
+      // Plan 18: XELA escort / witness glide target. When active, the camera drifts toward a point
+      // (e.g. a new Gate birth) while still allowing the user to look around gently.
+      if (window.__glideTarget && Date.now() < window.__glideTarget.until) {
+        target.pos.lerp(window.__glideTarget.pos, 0.02);
+        target.look.lerp(window.__glideTarget.look, 0.02);
+      }
       cam.position.lerp(target.pos,0.06);
       cam.lookAt(target.look);
     }
+    if(window.__dfShipTick) window.__dfShipTick(dt);
     if(composer) composer.render(); else ren.render(scene,cam);
   }
 }
 ren.setAnimationLoop(loop);   // WebXR-compatible loop
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);});
+
+// expose a helper so modules (XELA, crew, Gate) can request a cinematic glide
+window.__setGlideTarget = function(pos, lookAt, ms){
+  if (!window.THREE) return;
+  window.__glideTarget = {
+    pos: new THREE.Vector3(pos.x||0, pos.y||0, pos.z||0),
+    look: new THREE.Vector3(lookAt.x||0, lookAt.y||0, lookAt.z||0),
+    until: Date.now() + (ms || 6000)
+  };
+};
 </script>
 <script src="/farmforge/lib/aicollab.js?v=2"></script>
 <script src="/dreamfield1/field-dreams.js?v=10"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
@@ -391,6 +411,10 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-console.js?v=1"></script>
 <script src="/farmforge/lib/xrmode.js?v=1"></script>
 <script src="/farmforge/lib/spectralhands.js?v=1"></script>
+<script src="/farmforge/lib/input.js?v=1"></script>
+<script src="/farmforge/lib/inputcheck.js?v=1"></script>
+<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
+<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
 <script src="/farmforge/lib/flymode.js?v=1"></script>
 <script src="/farmforge/lib/field-flight.js?v=2"></script>
 <script src="/farmforge/lib/field-fui.js?v=2"></script>
@@ -402,6 +426,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 <script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
 <script src="/farmforge/lib/field-orrery.js?v=2"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
 <script src="/dreamfield1/field-crew.js?v=13"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/dreamfield1/field-council.js?v=1"></script>  <!-- Plan 19 P2: council everywhere — in-room chat through /api/brain -->
 <script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-ship.js?v=1"></script>
@@ -812,29 +837,158 @@ body.df-phone #df1-badge{display:flex!important}
 @media (max-height:500px){#df1-badge{top:calc(50% - 20px);font-size:10px;padding:5px 8px;gap:6px}}
 </style>
 <div id="df1-badge"><b>V01</b><span>DEV LINE</span><a href="/dreamfield1/compass/">COMPASS</a>
-  <a href="/dreamfield2/">V02 &rarr;</a><a href="/dreamfield/">current &rarr;</a></div>
+  <a href="/dreamfield2/">V02 &rarr;</a><a href="/dreamfield3/">sandbox &rarr;</a></div>
 <!-- ⎈ THE HELM — one panel where the camera enters space: bearing/shell, radar, voyage, spawn mark.
-     Consolidates rather than adds; reads the other modules' public APIs, scrapes no one's DOM. -->
-<script src="/farmforge/lib/identikey.js?v=3"></script>
-<script src="/farmforge/lib/inputcheck.js?v=1"></script>  <!-- what can this person actually control the field WITH — pure detection, no UI -->
-<script src="/farmforge/lib/card-button.js?v=1"></script>  <!-- 🪪 profile + IdentiKey account + 🗝 carry-your-key; self-mounting, deps lazy-loaded on first press -->
-<!-- ⚖ THE LEXICON — the four-rung scale ladder, ported exactly from the live line, plus the language
-     that speaks any distance in every register that is meaningful for it. -->
-<script src="/dreamfield1/field-lexicon.js?v=1"></script>
-<!-- 🌙 THE MOON — true distance, true size, optical libration. The one body close enough to draw
-     honestly in the observer frame: 6034 units out, 27.3 units across, outside the 4200 planet shell. -->
-<script src="/dreamfield1/field-moon-core.js?v=1"></script>
-<script src="/dreamfield1/field-moon-sites.js?v=1"></script>
-<!-- 〰 POLAR MOTION — AGB1 from the Corliss catalogue. A readout, never a render: the wander is
-     under a hundredth of a pixel at this scale, so drawing it would be false precision. -->
-<script src="/dreamfield1/field-wobble.js?v=1"></script>
-<script src="/dreamfield1/field-moon.js?v=2"></script>
-<script src="/dreamfield1/field-helm.js?v=14"></script>
+
+<!-- XELA PILOT + AVATAR + CREW + BUILD + GATE -->
+<script src="/dreamfield1/dreamfield1-ship.js?v=4"></script>
+<script src="/dreamfield1/dreamfield1-avatar.js?v=2"></script>
+<script src="/dreamfield1/dreamfield1-build.js?v=2"></script>
+<script src="/dreamfield1/dreamfield1-pilot.js?v=2"></script>
+<script src="/dreamfield1/dreamfield1-xela.js?v=1"></script>
+<script src="/dreamfield1/dreamfield1-xela-interior.js?v=2"></script>
+<script src="/dreamfield1/dreamfield1-crew.js?v=3"></script>
+<script src="/dreamfield1/dreamfield1-gate.js?v=1"></script>
+<script src="/dreamfield1/dreamfield1-xela-screens.js"></script>
+<script src="/dreamfield1/dreamfield1-xela-pilot.js?v=3"></script>
+<script src="/dreamfield1/dreamfield1-ui-fx.js"></script>
+<script src="/dreamfield1/dreamfield1-ui.js?v=1787734242"></script>
 <script>
-  // The Moon moves ~0.55°/hour, so a 20-second cadence is far finer than anything visible, and
-  // costs nothing next to the render loop. Guarded: if the module did not mount, this does nothing.
+  // XELA PILOT + AVATAR + CREW + BUILD + SHIP + GATE
   (function(){
-    function tick(){ try { if (window.FieldMoon && window.FieldMoon.status) window.FieldMoon.update(new Date()); } catch(e){} }
-    setInterval(tick, 20000); tick();
+    var ROOM = new URLSearchParams(location.search).get('room') || 'dreamfield1';
+    var NAME = 'Somnio8';
+    function tryMount(){
+      if (!window.Dreamfield1Crew || !window.__dfDolly || !window.THREE) return false;
+      try { var a = JSON.parse(localStorage.getItem('worldtree_avatar') || '{}'); a.displayName = NAME; localStorage.setItem('worldtree_avatar', JSON.stringify(a)); } catch(e){}
+      window.__crew = Dreamfield1Crew.mount({
+        scene: window.__dfScene,
+        camera: window.__dfCam,
+        renderer: window.__ren,
+        THREE: window.THREE,
+        room: ROOM
+      });
+      if (window.Dreamfield1Avatar) {
+        window.__avatar = Dreamfield1Avatar.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          renderer: window.__ren,
+          THREE: window.THREE,
+          onReady: function(api) {
+            setTimeout(function(){ api.launch(); }, 500);
+          }
+        });
+        if (window.__avatar) window.__dfShipTick = window.__avatar.tick;
+      }
+      if (window.Dreamfield1Build) {
+        window.__build = Dreamfield1Build.mount({
+          scene: window.__dfScene,
+<!-- FINAL INIT BLOCK — clean, ordered, no duplication -->
+<script>
+  (function(){
+    var ROOM = new URLSearchParams(location.search).get('room') || 'dreamfield1';
+    var NAME = 'Somnio8';
+    function tryMount(){
+      if (!window.Dreamfield1Crew || !window.__dfDolly || !window.THREE) return false;
+      try { var a = JSON.parse(localStorage.getItem('worldtree_avatar') || '{}'); a.displayName = NAME; localStorage.setItem('worldtree_avatar', JSON.stringify(a)); } catch(e){}
+
+      // 1. CREW (presence + peer rendering)
+      window.__crew = Dreamfield1Crew.mount({
+        scene: window.__dfScene,
+        camera: window.__dfCam,
+        renderer: window.__ren,
+        THREE: window.THREE,
+        room: ROOM
+      });
+
+      // 2. AVATAR (your miniship helmet)
+      if (window.Dreamfield1Avatar) {
+        window.__avatar = Dreamfield1Avatar.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          renderer: window.__ren,
+          THREE: window.THREE,
+          onReady: function(api) {
+            setTimeout(function(){ api.launch(); }, 500);
+          }
+        });
+        if (window.__avatar) window.__dfShipTick = window.__avatar.tick;
+      }
+
+      // 3. BUILD (forge bridge)
+      if (window.Dreamfield1Build) {
+        window.__build = Dreamfield1Build.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          THREE: window.THREE
+        });
+      }
+
+      // 4. PILOT (unified camera + tier control)
+      if (window.Dreamfield1Pilot) {
+        window.__pilot = Dreamfield1Pilot.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          dolly: window.__dfDolly,
+          THREE: window.THREE
+        });
+        if (window.__pilot) {
+          var oldBar = document.getElementById('df1-tierbar');
+          if (oldBar) oldBar.style.display = 'none';
+        }
+      }
+
+      // 5. XELA INTERIOR (ship inhabitation — MUST mount before exterior XELA)
+      if (window.Dreamfield1XelaInterior) {
+        window.__xelaInt = Dreamfield1XelaInterior.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          THREE: window.THREE
+        });
+      }
+
+      // 6. XELA EXTERIOR (ship in the sky)
+      if (window.Dreamfield1Xela) {
+        window.__xelaCtl = Dreamfield1Xela.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          controls: { target: window.__dfDolly.position },
+          earthRadius: 100
+
+      // 8. UNIFIED UI (play/build/edit panels + dock)
+      if (window.Dreamfield1UI) {
+        window.__ui = Dreamfield1UI.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          THREE: window.THREE,
+          renderer: window.__ren
+        });
+      }
+      // 9. XELA SCREENS (diegetic displays inside ship)
+      if (window.Dreamfield1XelaScreens) {
+        window.__xelaScreens = Dreamfield1XelaScreens.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          THREE: window.THREE,
+          renderer: window.__ren
+        });
+      }
+      // 10. UI FX (animations)
+      if (window.Dreamfield1FX) {
+        Dreamfield1FX.init();
+      }
+      // 11. XELA PILOT (stabilization + field awareness + autopilot)
+      if (window.Dreamfield1XelaPilot) {
+        window.__xelaPilot = Dreamfield1XelaPilot.mount({
+          scene: window.__dfScene,
+          camera: window.__dfCam,
+          THREE: window.THREE
+        });
+      }
+      try { document.getElementById('stats').innerHTML = '<b>Somnio8 commanding XELA</b>'; } catch(e){}
+      return true;
+    }
+    if (!tryMount()) { var t = setInterval(function(){ if(tryMount()) clearInterval(t); }, 500); setTimeout(function(){ clearInterval(t); }, 15000); }
   })();
 </script>
+</body></html>

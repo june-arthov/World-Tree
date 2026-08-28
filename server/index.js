@@ -275,6 +275,13 @@ app.get('/api/public/roster', (req, res) => {
 app.get('/blenderz/scape/:id', (req, res) =>
   res.redirect(302, '/worlds/?scene=' + encodeURIComponent(req.params.id)));
 
+// 🜨 THE DREAMFIELD — one canonical field. dreamfield1 (V01·DEV) is the richest, master's pick, so
+// every bare /dreamfield/ entry (typed, bookmarked, or linked) lands there. Placed BEFORE the static
+// middleware because public/dreamfield/ is a real directory that express.static would otherwise serve
+// directly, bypassing any redirect below it. /dreamfield1/ itself is untouched (served normally).
+app.get('/dreamfield', (req, res) => res.redirect(302, '/dreamfield1/'));
+app.get('/dreamfield/', (req, res) => res.redirect(302, '/dreamfield1/'));
+
 // Static files
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   etag: true, lastModified: true,

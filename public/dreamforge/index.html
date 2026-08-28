@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>⚒️ THE DREAMFORGE — one account, two surfaces</title>
+<style>
+  *{box-sizing:border-box;margin:0;} html,body{height:100%;background:#05060a;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;}
+  body{display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(1200px 800px at 50% 20%,#0a1220,#05060a);}
+  .card{width:min(94vw,460px);background:rgba(12,16,26,.92);border:1px solid rgba(111,216,255,.28);border-radius:20px;padding:22px;box-shadow:0 18px 60px rgba(0,0,0,.6);}
+  h1{font-size:clamp(1.5rem,6vw,2.1rem);font-weight:900;background:linear-gradient(90deg,#6fd8ff,#9effa0,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.5px;}
+  .sub{color:#9fb0c8;font-size:.85rem;margin-top:3px;}
+  .sec{margin-top:18px;padding-top:14px;border-top:1px solid rgba(111,216,255,.15);}
+  .sec h2{font-size:.72rem;letter-spacing:2px;text-transform:uppercase;color:#6fd8ff;margin-bottom:8px;}
+  .idrow{display:flex;align-items:center;gap:10px;background:#0e1420;border:1px solid #2a3142;border-radius:12px;padding:12px;}
+  .idrow .glyph{font-size:28px;}
+  .idrow .who{flex:1;min-width:0;}
+  .idrow .who b{display:block;font-size:1rem;color:#cfe9ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .idrow .who span{font-size:.72rem;color:#7a8699;}
+  .btn{cursor:pointer;border:0;border-radius:12px;font-weight:800;padding:12px;width:100%;}
+  .btn.ghost{background:rgba(42,49,66,.4);color:#cfe9ff;border:1px solid #3a465c;}
+  .btn.ghost:hover{background:rgba(42,49,66,.7);}
+  .doors{display:flex;gap:10px;margin-top:8px;}
+  .door{flex:1;cursor:pointer;border:2px solid #3a465c;border-radius:14px;background:linear-gradient(#1a2130,#121826);color:#cfe9ff;padding:16px 10px;text-align:center;transition:transform .08s,border-color .15s;}
+  .door:hover{border-color:#6fd8ff;transform:translateY(-2px);}
+  .door .g{font-size:30px;display:block;margin-bottom:6px;}
+  .door b{font-size:.95rem;display:block;}
+  .door span{font-size:.7rem;color:#7a8699;}
+  .door.forge:hover{border-color:#ffd86a;} .door.forge .g{filter:drop-shadow(0 0 8px rgba(255,216,106,.5));}
+  .door.field:hover{border-color:#9effa0;} .door.field .g{filter:drop-shadow(0 0 8px rgba(158,255,160,.5));}
+  .mem{background:#0e1420;border:1px solid #2a3142;border-radius:10px;padding:10px 12px;margin-top:6px;font-size:.8rem;color:#cfe9ff;}
+  .mem .t{color:#9effa0;font-size:.68rem;letter-spacing:1px;text-transform:uppercase;}
+  .mem .m{color:#9fb0c8;margin-top:3px;line-height:1.4;}
+  .inv{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .inv .it{background:#0e1420;border:1px solid #2a3142;border-radius:8px;padding:5px 9px;font-size:.75rem;color:#cfe9ff;}
+  .inv .it .src{color:#7a8699;font-size:.65rem;}
+  .empty{color:#5a6678;font-size:.8rem;font-style:italic;}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#12141c;border:1px solid rgba(111,216,255,.4);color:#cfe9ff;padding:9px 15px;border-radius:11px;opacity:0;transition:.25s;font-size:.85rem;z-index:10;}
+  #toast.show{opacity:1;}
+  .note{color:#5a6678;font-size:.7rem;margin-top:12px;text-align:center;line-height:1.5;}
+  .keywarn{font-size:.72rem;line-height:1.5;color:#ffd08a;background:rgba(90,60,0,.22);border:1px solid #6b4a12;border-radius:10px;padding:9px 11px;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>⚒️ THE DREAMFORGE</h1>
+  <div class="sub">one account · one memory · two surfaces — make it in the forge, place it in the field.</div>
+
+  <!-- IDENTITY -->
+  <div class="sec">
+    <h2>🪪 your account</h2>
+    <div class="idrow" id="idrow">
+      <div class="glyph" id="id-glyph">🔑</div>
+      <div class="who"><b id="id-name">no key yet</b><span id="id-handle">mint or restore your IdentiKey</span></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn ghost" id="mint" style="flex:1">🔑 mint a key</button>
+      <button class="btn ghost" id="restore" style="flex:1">🗝 restore</button>
+    </div>
+    <input type="file" id="keyfile" accept="application/json" hidden />
+    <div class="keywarn" id="keywarn" style="display:none">Your key <b>is</b> your identity — not a password. Anyone who has it can act as you, and nobody can revoke it for you. Save it somewhere only you can reach.</div>
+  </div>
+
+  <!-- HYPERSIGIL (Limen's lane) -->
+  <div class="sec">
+    <h2>✶ your hypersigil</h2>
+    <div id="sigil"></div>
+    <button class="btn ghost" id="forge-sigil" style="margin-top:8px">✶ forge your Hypersigil</button>
+  </div>
+
+  <!-- MEMORY -->
+  <div class="sec">
+    <h2>🧠 your memory</h2>
+    <div id="mem"></div>
+  </div>
+
+  <!-- INVENTORY -->
+  <div class="sec">
+    <h2>🎒 your inventory</h2>
+    <div id="inv"></div>
+  </div>
+
+  <!-- DOORS -->
+  <div class="sec">
+    <h2>🚪 enter a surface</h2>
+    <div class="doors">
+      <div class="door forge" id="door-forge"><span class="g">⚒️</span><b>the Forge</b><span>make &amp; compose</span></div>
+      <div class="door field" id="door-field"><span class="g">🌐</span><b>the Field</b><span>place &amp; explore</span></div>
+    </div>
+  </div>
+
+  <!-- UNIFIED ROSTER -->
+  <div class="sec">
+    <h2>👥 who's here</h2>
+    <div id="roster"></div>
+  </div>
+
+  <div class="note">The forge is where you build; the field is where it lives. A thing made here keeps its identity in both.</div>
+</div>
+<div id="toast"></div>
+
+<script src="/farmforge/lib/identikey.js?v=3"></script>
+<script src="/dreamfield1/dreamfield1-gate.js?v=8"></script>
+<!-- Limen (devterm3)'s identity/onboarding lane — the Hypersigil stack -->
+<script src="/js/the-threshold.js?v=1"></script>
+<script src="/js/the-unconcealing.js?v=1"></script>
+<script src="/js/the-mirror.js?v=1"></script>
+<script>
+(function(){
+  'use strict';
+  function $(id){ return document.getElementById(id); }
+  function toast(m){ var t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._x); t._x=setTimeout(function(){ t.classList.remove('show'); },2600); }
+  function esc(s){ var d=document.createElement('div'); d.textContent = s==null?'':s; return d.innerHTML; }
+
+  var me = null;
+
+  // ── identity ──
+  function renderIdentity(){
+    if(!me){ $('id-glyph').textContent='🔑'; $('id-name').textContent='no key yet'; $('id-handle').textContent='mint or restore your IdentiKey'; return; }
+    $('id-glyph').textContent='🪪';
+    $('id-name').textContent = (me.name||'').slice(0,24);
+    $('id-handle').textContent = 'wt1' + String(me.name||'').replace(/^wt1/,'').slice(0,9) + '… · sovereign identity';
+  }
+
+  function loadIdentity(){
+    if(!window.Identikey || !Identikey.mine) return;
+    Identikey.mine().then(function(m){ me = m; renderIdentity(); loadHarness(); loadMemory(); loadHypersigil(); }).catch(function(){});
+  }
+
+  $('mint').addEventListener('click', function(){
+    if(!window.Identikey){ toast('🔑 identity lib not loaded'); return; }
+    Identikey.mine().then(function(m){
+      me = m; renderIdentity(); $('keywarn').style.display='block';
+      toast('🔑 key ready — save it to carry your identity');
+      Identikey.announce('entering the dreamforge').then(function(){ loadHarness(); loadMemory(); }).catch(function(){});
+    }).catch(function(){ toast('🔑 could not mint'); });
+  });
+
+  $('restore').addEventListener('click', function(){ $('keyfile').click(); });
+  $('keyfile').addEventListener('change', function(){
+    var f = this.files && this.files[0]; if(!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var blob; try{ blob = JSON.parse(rd.result); }catch(e){ toast('that file is not a key'); return; }
+      var chk = window.Identikey.checkRecovery(blob);
+      if(!chk.ok){ toast('not a usable key: '+chk.why); return; }
+      window.Identikey.restore(blob, {confirm:true}).then(function(r){
+        if(r.ok){ toast('🗝 restored — you are '+r.name); loadIdentity(); }
+        else toast('refused: '+r.why);
+      });
+    };
+    rd.readAsText(f);
+  });
+
+  // ── harness (profile + inventory) ──
+  function loadHarness(){
+    if(!window.Dreamfield1Gate || !me) return;
+    Dreamfield1Gate.crossInventory().then(function(res){
+      if(!res || !res.ok) return;
+      var items = res.items || res.inventory || [];
+      var inv = $('inv');
+      if(!items.length){ inv.innerHTML = '<div class="empty">nothing in your inventory yet — make something in the forge.</div>'; return; }
+      inv.innerHTML = items.slice(0,12).map(function(it){
+        var name = it.name || it.label || it.title || it.id || 'item';
+        var src = it.source || it.kind || '';
+        return '<div class="it">'+esc(String(name).slice(0,24))+' <span class="src">'+esc(src)+'</span></div>';
+      }).join('');
+    }).catch(function(){});
+  }
+
+  // ── memory ──
+  function loadMemory(){
+    if(!me) return;
+    var mem = $('mem');
+    mem.innerHTML = '<div class="empty">recalling…</div>';
+    fetch('/api/memory/all?who='+encodeURIComponent(me.name)+'&limit=5').then(function(r){ return r.json(); }).then(function(d){
+      var list = (d && d.memories) || [];
+      if(!list.length){ mem.innerHTML = '<div class="empty">no memories yet — they accumulate as you build and explore.</div>'; return; }
+      mem.innerHTML = list.map(function(m){
+        return '<div class="mem"><div class="t">'+(m.tags&&m.tags.length?esc(m.tags.join(' · ')):'memory')+'</div><div class="m">'+esc(String(m.text).slice(0,140))+'</div></div>';
+      }).join('');
+    }).catch(function(){ mem.innerHTML = '<div class="empty">memory is quiet right now.</div>'; });
+  }
+
+  // ── hypersigil (Limen's lane) ──
+  function loadHypersigil(){
+    var box = $('sigil');
+    if(!me){ box.innerHTML = '<div class="empty">mint a key to forge your Hypersigil.</div>'; return; }
+    fetch('/api/hypersigil/'+encodeURIComponent(me.name)).then(function(r){ return r.json(); }).then(function(d){
+      if(d && d.success && d.hypersigil){
+        var h = d.hypersigil;
+        box.innerHTML = '<div class="mem"><div class="t">✶ ' + esc(h.ren||'unnamed') + ' · ' + esc(h.tonal&&h.tonal.name||'') + ' ' + (h.tonal&&h.tonal.glyph||'') + '</div>' +
+          '<div class="m">' + (h.telos ? '“'+esc(h.telos)+'”' : '') + (h.bija ? ' <span style="color:#7a8699">· bija '+esc(h.bija)+'</span>' : '') + '</div></div>';
+        $('forge-sigil').textContent = '✎ refine your Hypersigil';
+      } else {
+        box.innerHTML = '<div class="empty">no Hypersigil yet — forge one to crystallize your identity.</div>';
+        $('forge-sigil').textContent = '✶ forge your Hypersigil';
+      }
+    }).catch(function(){ box.innerHTML = '<div class="empty">the sigil is quiet right now.</div>'; });
+  }
+
+  $('forge-sigil').addEventListener('click', function(){
+    if(!me){ toast('🔑 mint a key first'); return; }
+    // Limen's flow: Threshold (the map) → Unconcealing (the fast pass) → forge.
+    if(window.openTheThreshold){ window.openTheThreshold(); }
+    else if(window.openTheUnconcealing){ window.openTheUnconcealing(); }
+    else { toast('✶ the Hypersigil forge is not loaded'); }
+  });
+
+  // ── unified roster (Plan 21 P4) ──
+  function loadRoster(){
+    var box = $('roster');
+    fetch('/api/public/roster').then(function(r){ return r.json(); }).then(function(d){
+      if(!d || !d.success || !d.surfaces){ box.innerHTML = '<div class="empty">the roster is quiet right now.</div>'; return; }
+      var html = '<div style="font-size:.72rem;color:#7a8699;margin-bottom:6px">' + d.total + ' dreamer' + (d.total===1?'':'s') + ' across ' + d.surfaces.length + ' surfaces</div>';
+      d.surfaces.forEach(function(s){
+        html += '<div class="mem" style="cursor:pointer" onclick="location.href=\'' + s.route + '\'">' +
+          '<div class="t">' + s.glyph + ' ' + esc(s.label) + ' · ' + s.count + '</div>' +
+          '<div class="m">' + (s.count ? s.names.map(esc).join(', ') : '<span style="color:#5a6678">empty</span>') + '</div></div>';
+      });
+      box.innerHTML = html;
+    }).catch(function(){ box.innerHTML = '<div class="empty">the roster is quiet right now.</div>'; });
+  }
+
+  // ── doors ──
+  $('door-forge').addEventListener('click', function(){ location.href='/forge/'; });
+  $('door-field').addEventListener('click', function(){ location.href='/dreamfield1/'; });
+
+  // boot
+  loadIdentity();
+  loadRoster();
+  setInterval(loadRoster, 15000);   // refresh the roster every 15s
+})();
+</script>
+</body>
+</html>
