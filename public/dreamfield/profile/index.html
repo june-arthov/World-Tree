@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your Passport — Dreamfield</title>
+<!-- self-contained favicon (house convention, same as /dreamfield/) — kills the /favicon.ico 404 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305060e'/%3E%3Crect x='7' y='9' width='18' height='14' rx='2.5' fill='none' stroke='%2300f2fe' stroke-width='1.8'/%3E%3Ccircle cx='13' cy='15' r='2.6' fill='%2300f2fe'/%3E%3Cpath d='M17.5 14h5M17.5 17.5h5M9.5 20h13' stroke='%2300f2fe' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#05060e; --panel:rgba(13,17,23,.9); --panel2:rgba(22,27,34,.72); --border:#21262d;
+    --text:#e6edf3; --muted:#8b949e; --dim:#6e7681;
+    --cyan:#00f2fe; --amber:#f5792a; --green:#3fb950; --red:#f85149; --purple:#a855f7;
+    --mono:'JetBrains Mono','Fira Code',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;
+       min-height:100vh;padding-bottom:60px}
+  a{color:var(--cyan)}
+  header{position:sticky;top:0;z-index:30;background:rgba(5,6,14,.95);backdrop-filter:blur(12px);
+         border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;
+         gap:12px;flex-wrap:wrap}
+  header h1{font-size:1rem;font-weight:600}
+  header .sub{font-family:var(--mono);font-size:.68rem;color:var(--muted)}
+  header .right{margin-left:auto;font-size:.72rem}
+  .wrap{max-width:940px;margin:0 auto;padding:22px 20px}
+
+  /* ── state blocks ── */
+  .state{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px 24px}
+  .state h2{font-size:1.05rem;margin-bottom:10px}
+  .state p{color:var(--muted);font-size:.86rem;line-height:1.65;max-width:60ch}
+  .state p + p{margin-top:10px}
+  .actions{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  .btn{background:rgba(0,242,254,.1);border:1px solid rgba(0,242,254,.4);color:var(--cyan);
+       border-radius:8px;padding:9px 16px;font-size:.8rem;cursor:pointer;text-decoration:none;
+       display:inline-block;font-family:inherit}
+  .btn:hover{background:rgba(0,242,254,.2)}
+  .btn.ghost{background:transparent;border-color:var(--border);color:var(--muted)}
+  .btn.ghost:hover{border-color:var(--dim);color:var(--text)}
+
+  /* ── the card ── */
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  .card-top{display:flex;gap:20px;padding:24px;flex-wrap:wrap;align-items:flex-start;
+            border-bottom:1px solid var(--border)}
+  .portrait{width:96px;height:96px;border-radius:14px;object-fit:cover;flex:none;
+            border:1px solid var(--border);background:var(--panel2)}
+  .portrait.ph{display:grid;place-items:center;font-size:2rem;color:var(--dim)}
+  .who{flex:1 1 240px;min-width:0}
+  .who .name{font-size:1.35rem;font-weight:600;line-height:1.2}
+  .who .handle{font-family:var(--mono);font-size:.72rem;color:var(--cyan);margin-top:5px;
+               word-break:break-all}
+  .who .role{font-size:.8rem;color:var(--muted);margin-top:7px}
+  .who .bio{font-size:.84rem;color:var(--muted);margin-top:11px;line-height:1.6;max-width:52ch}
+  .belt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);
+        border-radius:999px;padding:5px 13px;font-size:.75rem;margin-top:12px}
+  .belt .swatch{width:11px;height:11px;border-radius:3px;flex:none}
+  .toNext{font-size:.68rem;color:var(--dim);margin-top:7px;font-family:var(--mono)}
+
+  h3{font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+     margin:0 0 12px;padding-bottom:7px;border-bottom:1px solid var(--border)}
+  section{padding:22px 24px;border-bottom:1px solid var(--border)}
+  section:last-child{border-bottom:0}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+  .stat{background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:13px}
+  .stat .v{font-family:var(--mono);font-size:1.45rem;color:var(--cyan);line-height:1}
+  .stat .k{font-size:.66rem;color:var(--muted);margin-top:6px;letter-spacing:.04em}
+
+  .meds{display:flex;gap:9px;flex-wrap:wrap}
+  .med{background:var(--panel2);border:1px solid rgba(168,85,247,.34);border-radius:9px;
+       padding:9px 13px;font-size:.76rem;display:flex;align-items:center;gap:7px}
+  .med .ic{font-size:1rem}
+
+  .deeds{list-style:none;padding:0;display:flex;flex-direction:column;gap:8px}
+  .deed{display:flex;gap:11px;align-items:baseline;font-size:.79rem;padding:9px 12px;
+        background:var(--panel2);border:1px solid var(--border);border-radius:8px;flex-wrap:wrap}
+  .deed .when{font-family:var(--mono);font-size:.66rem;color:var(--dim);flex:none}
+  .deed .what{color:var(--green);font-family:var(--mono);font-size:.68rem;flex:none}
+  .deed .quest{color:var(--muted);min-width:0;overflow-wrap:anywhere}
+
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:.77rem;align-items:baseline}
+  .kv dt{color:var(--muted)}
+  .kv dd{font-family:var(--mono);color:var(--text);margin:0;overflow-wrap:anywhere}
+
+  .note{font-size:.72rem;color:var(--dim);line-height:1.6;margin-top:14px}
+  .empty{font-size:.79rem;color:var(--dim);font-style:italic}
+  .hidden-badge{display:inline-block;border:1px solid rgba(245,121,42,.4);color:var(--amber);
+                background:rgba(245,121,42,.08);border-radius:6px;padding:3px 9px;font-size:.68rem;
+                margin-top:10px}
+  .err{color:var(--red);font-family:var(--mono);font-size:.75rem}
+
+  /* ── portrait upload ── */
+  .pwrap{position:relative;flex:none}
+  .pedit{margin-top:8px;display:flex;flex-direction:column;gap:6px;width:96px}
+  .pedit .btn{padding:6px 0;font-size:.68rem;text-align:center;width:100%}
+  .pedit input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .pstatus{font-size:.66rem;font-family:var(--mono);line-height:1.5;word-break:break-word}
+  .pstatus.ok{color:var(--green)} .pstatus.bad{color:var(--red)} .pstatus.work{color:var(--muted)}
+  @media (max-width:520px){ .card-top{padding:18px} section{padding:18px} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🪪 Your Passport</h1>
+  <span class="sub">/dreamfield/profile/</span>
+  <span class="right"><a href="/dreamfield/">← back to the field</a></span>
+</header>
+
+<div class="wrap" id="root">
+  <div class="state"><h2>Reading your key…</h2><p>One moment.</p></div>
+</div>
+
+<!-- the SAME sovereign key the rest of the scape uses; no second identity is invented here -->
+<script src="/farmforge/lib/identikey.js?v=3"></script>
+<script>
+(function () {
+  'use strict';
+  var root = document.getElementById('root');
+  var LS = 'wt_identikey_v1';   // mirrors identikey.js — read it WITHOUT minting
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function when(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    if (isNaN(d)) return '—';
+    return d.toISOString().slice(0, 10) + ' ' + d.toISOString().slice(11, 16) + 'Z';
+  }
+
+  // Has this browser ALREADY minted a key? Identikey.mine() would create one on the spot,
+  // which would hand an identity to a visitor who never asked for it. So: read storage first.
+  function hasKey() {
+    try {
+      var raw = localStorage.getItem(LS);
+      if (!raw) return false;
+      var o = JSON.parse(raw);
+      return !!(o && o.priv && o.pub);
+    } catch (e) { return false; }
+  }
+
+  function viewNoKey() {
+    root.innerHTML =
+      '<div class="state">' +
+        '<h2>You have not crossed the Threshold yet</h2>' +
+        '<p>A passport here is not an account — there is no email, no password, and no registrar. ' +
+        'Your browser mints an Ed25519 keypair and <strong>the public key IS your name</strong>. ' +
+        'Nobody can issue it to you, and nobody can take it away.</p>' +
+        '<p>Because of that, this page will not create a key for you behind your back. ' +
+        'Start at the Threshold when you actually want one.</p>' +
+        '<div class="actions">' +
+          '<a class="btn" href="/onboarding/">Cross the Threshold →</a>' +
+          '<a class="btn ghost" href="/dreamfield/">Just look around</a>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function viewNoPassport(id) {
+    root.innerHTML =
+      '<div class="state">' +
+        '<h2>Key found — no passport announced</h2>' +
+        '<p>This browser holds the key <code style="font-family:var(--mono);color:var(--cyan)">' +
+          esc(id.short) + '</code>, but it has never announced itself, so the field has no card for you yet.</p>' +
+        '<p>Announcing publishes only your <em>public</em> key and the profile you sign. ' +
+        'Your private key never leaves this browser.</p>' +
+        '<div class="actions">' +
+          '<a class="btn" href="/onboarding/">Announce and forge a passport →</a>' +
+        '</div>' +
+        '<dl class="kv" style="margin-top:20px">' +
+          '<dt>name</dt><dd>' + esc(id.name) + '</dd>' +
+          '<dt>public key</dt><dd>' + esc(id.pub) + '</dd>' +
+        '</dl>' +
+      '</div>';
+  }
+
+  function viewCard(c) {
+    var p = c.profile || {};
+    var r = c.rank || {};
+    var s = c.stats || {};
+    var display = p.displayName || c.short || c.name;
+
+    // This page only ever renders the VIEWER'S OWN passport, so the editor is always theirs to use.
+    // The server re-checks that anyway: the signature must derive the same name, so a forged POST
+    // cannot touch anyone else's portrait.
+    var portrait =
+      '<div class="pwrap">' +
+        (p.portrait
+          ? '<img class="portrait" id="pimg" alt="portrait of ' + esc(display) + '" src="/api/passport/portrait/' + encodeURIComponent(c.name) + '?t=' + Date.now() + '">'
+          : '<div class="portrait ph" id="pimg" aria-hidden="true">🪪</div>') +
+        '<div class="pedit">' +
+          '<label class="btn" for="pfile">' + (p.portrait ? 'Replace' : 'Add photo') + '</label>' +
+          '<input type="file" id="pfile" accept="image/png,image/jpeg,image/gif,image/webp">' +
+          '<div class="pstatus" id="pstatus"></div>' +
+        '</div>' +
+      '</div>';
+
+    // ranks.js medallionsFor() returns [{ realm, glyph }] — one per fully-completed realm
+    var meds = (c.medallions || []).length
+      ? '<div class="meds">' + c.medallions.map(function (m) {
+          return '<div class="med"><span class="ic">' + esc(m.glyph || '🎖') + '</span>' +
+                 '<span>' + esc(m.realm || 'realm') + '</span></div>';
+        }).join('') + '</div>'
+      : '<p class="empty">No medallions yet — one is struck for each realm completed end to end.</p>';
+
+    var deeds = (s.deeds || []).length
+      ? '<ul class="deeds">' + s.deeds.slice(-12).reverse().map(function (d) {
+          return '<li class="deed"><span class="when">' + esc(when(d.when)) + '</span>' +
+                 '<span class="what">' + esc(d.what || 'done') + '</span>' +
+                 '<span class="quest">' + esc(d.quest || '') + '</span></li>';
+        }).join('') + '</ul>'
+      : '<p class="empty">No deeds recorded yet.</p>';
+
+    root.innerHTML =
+      '<div class="card">' +
+        '<div class="card-top">' + portrait +
+          '<div class="who">' +
+            '<div class="name">' + esc(display) + '</div>' +
+            '<div class="handle">' + esc(c.short) + (p.handle ? ' · @' + esc(p.handle) : '') + '</div>' +
+            (p.role ? '<div class="role">' + esc(p.role) + '</div>' : '') +
+            (p.bio ? '<div class="bio">' + esc(p.bio) + '</div>' : '') +
+            (r.name ? '<div class="belt"><span class="swatch" style="background:' +
+                      esc(r.color || '#8b949e') + '"></span><span>' + esc(r.name) +
+                      (r.belt ? ' · ' + esc(r.belt) + ' belt' : '') + '</span></div>' : '') +
+            // rank.next is an OBJECT {rank, belt, at} (or null at the top of the ladder)
+            (r.next ? '<div class="toNext">' + esc(r.toNext) + ' more quest' + (r.toNext === 1 ? '' : 's') +
+                      ' to ' + esc(r.next.rank) + ' · ' + esc(r.next.belt) + ' belt</div>'
+                    : '<div class="toNext">top of the ladder</div>') +
+            (c.hidden ? '<div class="hidden-badge">private — this passport withholds bio, portrait and handle</div>' : '') +
+          '</div>' +
+        '</div>' +
+
+        '<section><h3>Standing</h3><div class="stats">' +
+          '<div class="stat"><div class="v">' + (s.questsWalked || 0) + '</div><div class="k">quests walked</div></div>' +
+          '<div class="stat"><div class="v">' + (s.skillsKept || 0) + '</div><div class="k">skills kept</div></div>' +
+          '<div class="stat"><div class="v">' + (s.skillsCast || 0) + '</div><div class="k">skills cast</div></div>' +
+          '<div class="stat"><div class="v">' + (s.wishesPlanted || 0) + '</div><div class="k">wishes planted</div></div>' +
+          '<div class="stat"><div class="v">' + (s.ringsGranted || 0) + '</div><div class="k">rings granted</div></div>' +
+          '<div class="stat"><div class="v">' + (c.presences || 0) + '</div><div class="k">presences</div></div>' +
+        '</div></section>' +
+
+        '<section><h3>Medallions</h3>' + meds + '</section>'
+        + (c.token
+            ? '<section><h3>📜 The Upgrade Token</h3>'
+              + '<div class="med"><span class="ic">📜</span><span>master scroll claimed</span></div>'
+              + '<dl class="kv" style="margin-top:12px"><dt>token</dt><dd>' + esc(c.token.token) + '</dd>'
+              + '<dt>claimed</dt><dd>' + esc(when(c.token.at)) + '</dd></dl>'
+              + '<p class="note">The Whole Fire, unsealed — a self-attested grant: the signature proves '
+              + 'who claimed it, not that the hunt happened.</p></section>'
+            : '')
+        + '<section><h3>Deeds</h3>' + deeds + '</section>'
+
+        '<section><h3>The key itself</h3>' +
+          '<dl class="kv">' +
+            '<dt>name</dt><dd>' + esc(c.name) + '</dd>' +
+            '<dt>public key</dt><dd>' + esc(c.pub) + '</dd>' +
+            '<dt>first seen</dt><dd>' + esc(when(c.firstSeen)) + '</dd>' +
+            '<dt>last seen</dt><dd>' + esc(when(c.lastSeen)) + '</dd>' +
+          '</dl>' +
+          '<p class="note">Your private key stays in this browser and is never sent anywhere. ' +
+          'Clear your browser data without exporting it and this identity is gone for good — ' +
+          'there is no recovery by email, because there is no email.</p>' +
+        '</section>' +
+      '</div>';
+
+    wireUpload(c);
+  }
+
+  // ── portrait upload ───────────────────────────────────────────────────────────────────────
+  // Downscale IN THE BROWSER before anything is sent. Two reasons, both real:
+  //  1. a phone photo is 3-8 MB and the server caps portraits at 500 KB — sending it raw means
+  //     almost every first attempt 413s and the feature reads as broken;
+  //  2. the server's cap is checked AFTER express has already buffered the JSON body, so the
+  //     only place a huge payload is genuinely cheap to refuse is here, before it is sent.
+  var MAX_EDGE = 512, TARGET_BYTES = 400 * 1024;
+
+  function loadImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var im = new Image();
+      im.onload = function () { URL.revokeObjectURL(url); resolve(im); };
+      im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('that file is not an image this browser can read')); };
+      im.src = url;
+    });
+  }
+
+  async function downscale(file) {
+    var im = await loadImage(file);
+    var scale = Math.min(1, MAX_EDGE / Math.max(im.naturalWidth, im.naturalHeight));
+    var w = Math.max(1, Math.round(im.naturalWidth * scale));
+    var h = Math.max(1, Math.round(im.naturalHeight * scale));
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.getContext('2d').drawImage(im, 0, 0, w, h);
+
+    // webp where it exists, jpeg everywhere else; step the quality down until it fits
+    var type = cv.toDataURL('image/webp').indexOf('data:image/webp') === 0 ? 'image/webp' : 'image/jpeg';
+    var url = '';
+    for (var i = 0, q = 0.9; i < 5; i++, q -= 0.15) {
+      url = cv.toDataURL(type, q);
+      if (Math.ceil((url.length - url.indexOf(',') - 1) * 3 / 4) <= TARGET_BYTES) break;
+    }
+    return { dataUrl: url, w: w, h: h, bytes: Math.ceil((url.length - url.indexOf(',') - 1) * 3 / 4), type: type };
+  }
+
+  function wireUpload(card) {
+    var input = document.getElementById('pfile');
+    var status = document.getElementById('pstatus');
+    if (!input || !status) return;
+    var say = function (cls, msg) { status.className = 'pstatus ' + cls; status.textContent = msg; };
+
+    input.addEventListener('change', async function () {
+      var file = input.files && input.files[0];
+      input.value = '';                      // so picking the same file twice still fires
+      if (!file) return;
+
+      try {
+        say('work', 'resizing…');
+        var img = await downscale(file);
+        say('work', Math.round(img.bytes / 1024) + ' KB · signing…');
+
+        var signed = await window.Identikey.sign('portrait-upload');
+        if (!signed || !signed.sig) throw new Error('could not sign with your key');
+
+        say('work', 'uploading…');
+        var res = await fetch('/api/passport/portrait', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ pub: signed.pub, name: signed.name, ts: signed.ts, sig: signed.sig, image: img.dataUrl })
+        });
+
+        var body = null; try { body = await res.json(); } catch (e) {}
+        if (!res.ok) throw new Error((body && (body.error || body.why)) || ('server answered HTTP ' + res.status));
+
+        say('ok', 'saved · ' + img.w + '×' + img.h);
+        if (body && body.card) { viewCard(body.card); }   // re-render from the server's own truth
+      } catch (e) {
+        say('bad', e.message || String(e));
+      }
+    });
+  }
+
+  function viewError(msg) {
+    root.innerHTML = '<div class="state"><h2>Could not load your passport</h2>' +
+      '<p class="err">' + esc(msg) + '</p>' +
+      '<div class="actions"><button class="btn" onclick="location.reload()">Try again</button></div></div>';
+  }
+
+  (async function () {
+    if (!hasKey()) return viewNoKey();
+    if (!window.Identikey) return viewError('identikey.js did not load');
+
+    var id;
+    try { id = await window.Identikey.mine(); }        // safe now: a key already exists, so this loads it
+    catch (e) { return viewError('could not read the local key: ' + (e.message || e)); }
+    if (!id) return viewError('WebCrypto unavailable — this page needs HTTPS');
+
+    var res;
+    try { res = await fetch('/api/passport/' + encodeURIComponent(id.name), { headers: { accept: 'application/json' } }); }
+    catch (e) { return viewError('network: ' + (e.message || e)); }
+
+    if (res.status === 404) return viewNoPassport(id);
+    if (!res.ok) return viewError('server answered HTTP ' + res.status);
+
+    var body;
+    try { body = await res.json(); } catch (e) { return viewError('server sent malformed JSON'); }
+    if (!body || !body.card) return viewError('server sent no card');
+
+    viewCard(body.card);
+  })();
+})();
+</script>
+</body>
+</html>

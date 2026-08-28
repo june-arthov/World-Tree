@@ -25,6 +25,7 @@ module.exports = function mount(app, DATA_DIR) {
   const QUESTS = path.join(DATA_DIR, 'quests.json');
   const PRESSES = path.join(DATA_DIR, 'quest-presses.jsonl');
   const SKILLS = path.join(DATA_DIR, '..', 'game-workspace', 'skills-library.json');
+  const TOKENS = path.join(DATA_DIR, 'skroll-tokens.json');   // 📜 the upgrade token (miniship Phase 5)
 
   let cards = readJSON(FILE, {});
   function save() { try { fs.writeFileSync(FILE, JSON.stringify(cards, null, 2)); } catch (e) {} }
@@ -76,6 +77,9 @@ module.exports = function mount(app, DATA_DIR) {
     // data, not personal text, same treatment as rank/stats below). Deliberately NOT derived
     // from Mirror content — reflections stay unconditionally private, no exception, ever.
     const medallions = ranks.medallionsFor(questsCatalog.QUESTS, doneQuestIds(handle));
+    // 📜 the upgrade token (miniship Phase 5): a claimed master-scroll grant shows as a deed on the
+    // card. Read from the same store skroll-token.js writes — one grant, one source of truth.
+    const token = readJSON(TOKENS, {})[name] || null;
     // AV6: `hidden` = the key-holder chose privacy — the public projection keeps only the
     // display name + rank; bio/portrait/handle/avatar-composition are withheld.
     const hid = !!c.hidden;
@@ -83,6 +87,7 @@ module.exports = function mount(app, DATA_DIR) {
       name: name, short: 'wt1' + name.replace(/^wt1/, '').slice(0, 9), pub: idk.pub,
       firstSeen: idk.firstSeen, lastSeen: idk.lastSeen, presences: idk.count || 0,
       hidden: hid, medallions: medallions,
+      token: token ? { token: token.token, at: token.at } : null,   // the upgrade token, if claimed
       profile: hid ? { displayName: c.displayName || null, role: null, bio: null, portrait: null, handle: null }
                    : { displayName: c.displayName || null, role: c.role || null, bio: c.bio || null, portrait: c.portrait || null, handle: handle },
       avatar: hid ? null : (c.avatar || null),   // AV6: the saved avatar/property composition (face, aura, model, layers…)
