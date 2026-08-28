@@ -15,8 +15,11 @@
   var BLUE = 0x6fd8ff, TIP = 0xbdefff;
   var TIPS = { 'thumb-tip':1,'index-finger-tip':1,'middle-finger-tip':1,'ring-finger-tip':1,'pinky-finger-tip':1 };
 
-  // pure: which input mode is live, from the session's inputSources
+  // pure: which input mode is live, from the session's inputSources + GestureBus
+  // x10 (Barehands): 'webcam' is a fourth mode — webcam hand-tracking runs without WebXR,
+  // so modeFromSources checks GestureBus.source first (highest priority, no headset needed).
   function modeFromSources(sources){
+    if (root.GestureBus && root.GestureBus.source === root.GestureBus.SOURCES.WEBCAM) return 'webcam';
     if (!sources || !sources.length) return 'none';
     var hand = false, ctrl = false;
     for (var i = 0; i < sources.length; i++){ var s = sources[i];
@@ -69,10 +72,12 @@
       if (m !== lastMode){ lastMode = m;
         if (m === 'hand') toast('🖐 hand-tracking — spectral hands on');
         else if (m === 'controller') toast('🎮 controllers — blue gloves on');
+        else if (m === 'webcam') toast('📷 webcam hand-tracking — barehands on');
       }
       var handMode = (m === 'hand');
+      var showGloves = !handMode && (m !== 'none') && (m !== 'webcam');
       for (var i = 0; i < hands.length; i++) dress(hands[i]);        // joints only populate in hand mode
-      for (var g = 0; g < gloves.length; g++) gloves[g].visible = !handMode && (m !== 'none');
+      for (var g = 0; g < gloves.length; g++) gloves[g].visible = showGloves;
     }
     return { update: update, hands: hands, gloves: gloves, mode: mode };
   }
@@ -89,6 +94,14 @@
     assert.strictEqual(modeFromSources([{hand:{}},{gamepad:{}}]), 'hand');   // hand wins if present
     assert.strictEqual(modeFromSources([]), 'none');
     assert.strictEqual(modeFromSources(null), 'none');
-    console.log('spectralhands self-test: 6/6 OK');
+    // webcam mode: GestureBus.source = WEBCAM takes priority over XR sources
+    var gb = { GestureBus: { source: 'webcam', SOURCES: { WEBCAM: 'webcam', NONE: 'none' } } };
+    var savedGlobal = typeof globalThis !== 'undefined' ? globalThis.GestureBus : undefined;
+    if (typeof globalThis !== 'undefined') globalThis.GestureBus = gb.GestureBus;
+    assert.strictEqual(modeFromSources([{hand:{}}]), 'webcam', 'webcam beats hand-tracking');
+    assert.strictEqual(modeFromSources([]), 'webcam', 'webcam with no XR sources');
+    if (typeof globalThis !== 'undefined') { if (savedGlobal) globalThis.GestureBus = savedGlobal; else delete globalThis.GestureBus; }
+    assert.strictEqual(modeFromSources([{hand:{}}]), 'hand', 'hand wins again after GestureBus cleared');
+    console.log('spectralhands self-test: 10/10 OK');
   }
 })(typeof window !== 'undefined' ? window : globalThis);
