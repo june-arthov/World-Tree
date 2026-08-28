@@ -84,7 +84,24 @@
   function collect(id) {
     if (isCollected(id)) return false;
     collected.push(id); save();
+    if (collected.length >= positions.length) claimToken();   // all nine → the master scroll unseals
     return true;
+  }
+
+  // ── Phase 5: the upgrade token ──────────────────────────────────────────────────────────────────
+  // All nine collected → sign the fixed claim with the sovereign IdentiKey → the server verifies and
+  // records the grant. The signature proves WHO claimed it; the hunt itself is self-attested (the
+  // server cannot see localStorage). Returns the token, or null if no key / already claimed / failed.
+  function claimToken() {
+    if (!root.Identikey || !root.Identikey.sign) return Promise.resolve(null);
+    return root.Identikey.sign('skroll-master').then(function (s) {
+      if (!s) return null;
+      return fetch('/api/skrolls/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pub: s.pub, name: s.name, ts: s.ts, sig: s.sig }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { return (j && j.ok) ? j : null; })
+        .catch(function () { return null; });
+    }).catch(function () { return null; });
   }
 
   var radar = null;
@@ -109,7 +126,8 @@
     collect: collect,
     remaining: remaining,
     radar: function () { return radar; },
-    pilot: pilot
+    pilot: pilot,
+    claimToken: claimToken
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 800); });

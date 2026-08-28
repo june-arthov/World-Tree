@@ -249,6 +249,26 @@ app.get('/api/public/online', (req, res) => {
   } catch (e) { res.json({ sockets: 0, inWorld: 0, names: [] }); }
 });
 
+// Plan 21 P4 — the unified roster: who's in EACH surface, one read. The forge and the field
+// are different rooms at different scales (world-tree-forge vs world-tree-field), so they can't
+// co-locate — but they can be seen together. Names only (no ids/ips), grouped by surface.
+app.get('/api/public/roster', (req, res) => {
+  try {
+    const surfaces = [
+      { slug: 'world-tree-forge', label: 'the Forge', glyph: '⚒️', route: '/forge/' },
+      { slug: 'world-tree-field', label: 'the Field', glyph: '🌐', route: '/dreamfield3/' },
+      { slug: 'world-tree-dojo', label: 'the Dojo', glyph: '🐕', route: '/dojo/' },
+    ];
+    const out = surfaces.map((s) => {
+      const ps = roomPlayers[s.slug] || [];
+      return { slug: s.slug, label: s.label, glyph: s.glyph, route: s.route,
+        count: ps.length, names: ps.map((p) => (p && p.name) || 'dreamer').slice(0, 50) };
+    });
+    const total = out.reduce((n, s) => n + s.count, 0);
+    res.json({ success: true, total, surfaces: out });
+  } catch (e) { res.json({ success: false, total: 0, surfaces: [] }); }
+});
+
 // BLEEVR MP scape (dashboard_v3-85d) — the promised /blenderz/scape/<id> URL from the MCP skill.
 // Reuse the EXISTING walkable MP Blender viewer (public/worlds/) rather than a duplicate — one redirect.
 app.get('/blenderz/scape/:id', (req, res) =>
@@ -327,7 +347,7 @@ require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom)
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
 require('./services/assets')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);
 require('./services/forge-media')(app, WORKSPACE_DIR);  // Content Browser media list (Forge Assets panel)
-require('./services/library')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 📦 Inventory tab — shared any-file upload/download
+require('./services/library')(app, WORKSPACE_DIR, DATA_DIR, maxBodySize, uploadLimiter);  // 📦 Inventory tab — shared any-file upload/download
 require('./services/asset-index')(app, WORKSPACE_DIR);  // 🔎 ASSET-SYSTEM-X10 phase 1 — read-only union of every asset pool (moves nothing)
 require('./services/asset-hash')(app, WORKSPACE_DIR);  // 🔑 content fingerprints — the ball-hash foundation (lazy + cached)
 require('./services/asset-shelf')(app, WORKSPACE_DIR, maxBodySize, uploadLimiter);  // 🗂 folders + instances keyed by hash (gallery's model, merged)
@@ -358,6 +378,7 @@ require('./services/identity-link')(app, DATA_DIR); // SL2b 981 — signed self-
 require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1
 require('./services/compass')(app);           // 🧭 North Star Compass API (dreamballz node registry) — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
+require('./services/skroll-token')(app, DATA_DIR);   // 📜 the upgrade token — the master scroll as a signed, persistent grant (miniship Phase 5)
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
 require('./services/hypersigil')(app, DATA_DIR);   // ✶ Mirror — Ren/Bija/Tonal/Telos, forged from the Unconcealing fast pass (bd dashboard_v3-y0vo.7)
 require('./services/mirror')(app, DATA_DIR);   // 🪞 Mirror — always-private ReflectionEntry journal, server never sees plaintext (bd dashboard_v3-y0vo.7)
@@ -385,7 +406,8 @@ require("./services/transcribe")(app);           // sovereign ears — offline V
 require("./services/forge-channel")(app);        // 🌈 Blender channel — /api/forge/channel status + /summon (triangle->merlin); separate from Merlin-owned forge-ingest
 require("./services/forge-jobs")(app);
 require("./services/forge-ai")(app);
-require("./services/forge-mcp-http")(app);   // wt-forge MCP over HTTP — remote desktop crew drive the forge
+require('./services/forge-mcp-http')(app);   // wt-forge MCP over HTTP — remote desktop crew drive the forge
+require('./services/scape-agent')(app, DATA_DIR);  // Plan 19 P4 — harness-gated agent spawn
 require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/forge-dreamball")(app);  // DreamBall Forge — compositions -> signed .jelly via jelly-server
 require('./services/poem-dreamball')(app, DATA_DIR);  // POEM corpus -> signed jelly.dreamball.agent
@@ -577,6 +599,8 @@ require('./services/ship-fork')(app);
 require('./services/field-trails')(app);
 require('./services/field-wish')(app);
 require('./services/field-presence')(app);
+require('./services/dreamfield-gate')(app, DATA_DIR);      // Plan 18 — gate birth-address protocol
+require('./services/dreamfield-harness')(app, DATA_DIR);  // Plan 18 — personal harness layer
 require('./services/field-mark')(app);
 require('./services/field-shippose')(app);   // /api/dreamfield/ship-pose — shared ship location (Phase D)   // /api/dreamfield/mark — pin-to-commons (Phase A)   // /api/dreamfield/presence — live crew (Phase C)   // /api/wish/* — the wordless wishes (Phase H)   // /api/dreamfield/trail — async ghost flight-paths (Phase C)   // /api/dreamfield/ship-fork — non-destructive Drydock forks
 require('./services/camera-rig')(app);   // /api/dreamfield/camera-rig/:scene — the camera LAYER STACK (origin=IdentiKey base → seat=podium → head → modes → teleport). X4a
