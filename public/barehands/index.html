@@ -1550,6 +1550,8 @@ function beginGrab(c, i, cur) {
   c.grabbedBy.push(i);
   lastTouchedId = c.id;
   cur.grabT = performance.now();
+  // GestureBus bridge: notify adapter that a grab started
+  window.dispatchEvent(new CustomEvent('barehands-grab', { detail: { hand: i, target: c.el, id: c.id } }));
   // FOLEY SCOPE (Jared's rule 2026-08-07): sound belongs to MOVING the
   // widgets — opened panels are silent territory (the scroll-thup disease)
   if (c.type !== "panel") foley.grab();
@@ -1616,6 +1618,10 @@ function beginGrab(c, i, cur) {
 
 function endGrab(c, i, cur) {
   c.grabbedBy = c.grabbedBy.filter(k => k !== i);
+  // GestureBus bridge: notify adapter that a grab ended (with velocity for throw)
+  const vx = cur.history && cur.history.length > 1 ? (cur.x - cur.history[cur.history.length - 2].x) : 0;
+  const vy = cur.history && cur.history.length > 1 ? (cur.y - cur.history[cur.history.length - 2].y) : 0;
+  window.dispatchEvent(new CustomEvent('barehands-release', { detail: { hand: i, target: c.el, id: c.id, vx: vx, vy: vy } }));
   if (c.grabbedBy.length === 1) {
     c.stretch = null;
     const rem = cursors[c.grabbedBy[0]];
@@ -2431,6 +2437,8 @@ async function boot() {
               // at ~2s, so fully-rattling and takeable are the same
               // visible moment.
               if (now - (fp.litT || 0) >= 2000) {
+                // GestureBus bridge: notify adapter that a force-pull succeeded
+                window.dispatchEvent(new CustomEvent('barehands-forcepull', { detail: { hand: i, id: fp.tId } }));
                 const t = items.find(k => k.id === fp.tId);
                 unlight(); fp.ph = 0;
                 if (t && !t.grabbedBy.length && t.el.isConnected) {
@@ -2612,6 +2620,8 @@ async function boot() {
       // disqualified outright.
       const cids = Object.keys(cursors);
       const clapFire = () => {
+        // GestureBus bridge: notify adapter that a clap happened
+        window.dispatchEvent(new CustomEvent('barehands-clap', { detail: { x: innerWidth / 2, y: innerHeight / 2 } }));
         loadTree().then(() => spawnStage(0.5, 0.42));   // the ring, center
         lastResetT = now; clap.hist.length = 0;
         toast("clap — ring center stage", 900);
