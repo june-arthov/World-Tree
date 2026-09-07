@@ -111,6 +111,7 @@ app.use(async (req, res, next) => {
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
+  if (req.path.startsWith('/api/ui-edits')) return next(); // ★ team-shared UI edit canvas (public data-only, bounded)
   if (req.path.startsWith('/api/doors')) return next(); // Portal Doors world-graph registry (rate-limited in-service)
   if (req.path.startsWith('/api/dreamfield/')) return next();
   if (req.path.startsWith('/api/mandala')) return next();
@@ -474,6 +475,7 @@ require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — I
 require("./services/forge-dreamball")(app);  // DreamBall Forge — compositions -> signed .jelly via jelly-server
 require('./services/poem-dreamball')(app, DATA_DIR);  // POEM corpus -> signed jelly.dreamball.agent
 require('./services/poem')(app);   // 🏺 memory poems — read-only verse surface (/api/poem)
+require('./services/ui-edits')(app, DATA_DIR);  // ★ team-shared UI edit store (/api/ui-edits)
 require("./services/forge-gallery")(app);  // gallery: scene meta/duplicate + folders
 require("./services/door-registry")(app);  // Portal Doors: world-graph registry (constellation map)
 require("./services/blender-live")(app);
