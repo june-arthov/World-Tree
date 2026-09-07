@@ -95,6 +95,8 @@ const ALLOWED_WS_TYPES = new Set([
   'room-hdri-set',
   'avatar-update',
   'voice-join', 'voice-leave',
+  // ◆ FaceForge device bridge types
+  'device-state', 'kidu-push',
   'voice-offer', 'voice-answer', 'voice-ice'
 ]);
 
@@ -154,7 +156,10 @@ module.exports = function handleConnection(ws, req, ctx) {
   ws._authenticated = false;
   ws._userId = null;
   ws._banKey = banKey;
-  console.log(`Client connected: ${ws._id} (awaiting auth) ip=${ip} ua=${ua}`);
+  const origin = req.headers.origin || '-';
+  const proto = req.headers['sec-websocket-protocol'] || '-';
+  const rport = (req.socket && req.socket.remotePort) || '-';
+  console.log(`Client connected: ${ws._id} (awaiting auth) ip=${ip} port=${rport} ua=${ua} origin=${origin} proto=${proto}`);
 
   ws.on('close', () => {
     if (!ws._authenticated && ws._authRejected) {   // only a real rejection counts — not navigation/tab-close
@@ -201,6 +206,12 @@ module.exports = function handleConnection(ws, req, ctx) {
       const data = JSON.parse(messageStr);
       if (!data || typeof data !== 'object' || typeof data.type !== 'string' || data.type.length > 64) return;
       if (!ALLOWED_WS_TYPES.has(data.type)) return;
+
+      // DIAG (congestion hunt) — first message from an unauthenticated client names the churner
+      if (!ws._authenticated && !ws._firstMsgLogged) {
+        ws._firstMsgLogged = true;
+        console.log(`[WS-diag] unauth ${ws._id} (${ip}) first msg type=${data.type} raw=${String(messageStr).slice(0, 140)}`);
+      }
 
       // === AUTH ===
       if (data.type === 'auth') {
@@ -251,7 +262,8 @@ module.exports = function handleConnection(ws, req, ctx) {
       if (ws._guest) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
           'room-chat':1,'ship-pose':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
-          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1 };
+          'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1,
+          'device-state':1,'kidu-push':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
         // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
         // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
@@ -397,6 +409,13 @@ module.exports = function handleConnection(ws, req, ctx) {
         // DROPPED here, so uploaded faces never reached peers). Path-URLs only — never data: blobs on the hot lane.
         const _face = (typeof data.face === 'string' && data.face.length < 240 && (data.face === '' || data.face.charAt(0) === '/')) ? data.face : undefined;
         broadcastToRoom(ws._roomSlug, { type: 'player-move', playerId: ws._id, position: data.position, rotation: data.rotation, animState: data.animState || 'idle', xr: data.xr || null, obj: heldObj, seq: _sq, vel: _vl, face: _face }, ws);
+        // ◆ Feed the spatial-bridge: player-move updates the tetrahedral tensor
+        try { ctx.spatialBridge && ctx.spatialBridge.updateFromPlayerMove(ws._id, data.position, data.rotation); } catch (e) {}
+      }
+
+      // ◆ FaceForge device bridge — relay device-state and kidu-push between rooms
+      if (data.type === 'device-state' || data.type === 'kidu-push') {
+        try { ctx.faceforgeBridge && ctx.faceforgeBridge.handleWSMessage(ws, data, ws._roomSlug); } catch (e) {}
       }
 
       // Room chat
