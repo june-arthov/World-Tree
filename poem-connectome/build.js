@@ -30,6 +30,19 @@ function fm(text){
   return o;
 }
 
+// 🫧 memory poems — crystallized verse rides each soma's notes, so the palace
+// can RECITE a memory, not just label it. Missing poem → label only.
+function poemFor(name){
+  try {
+    var p = path.join(__dirname, '..', 'poem-vault', 'memory', name + '.poem.md');
+    var raw = fs.readFileSync(p, 'utf8');
+    var seen = 0, out = [];
+    raw.split('\n').forEach(function(line){ if(/^---\s*$/.test(line)){ seen++; return; } if(seen >= 2) out.push(line); });
+    var verse = out.join('\n').replace(/^#.*\n/, '').trim();
+    return verse || null;
+  } catch (e) { return null; }
+}
+
 var files = fs.readdirSync(MEM).filter(function(f){ return f.endsWith('.md') && f !== 'MEMORY.md'; });
 var mem = [];
 files.forEach(function(f){
@@ -56,7 +69,9 @@ node('poem','🏺 Palace of Memory','reference',1.9,0,2.6,-3.8,'POEM — Persist
 var R=2.9, cz=-3.8;
 mem.forEach(function(m,i){
   var a=(i/mem.length)*Math.PI*2, tier=({user:0,feedback:1,project:2,reference:3,memory:2})[m.type]||2;
-  node(m.name, m.name.replace(/-/g,' '), m.type, 1.0, Math.cos(a)*R, 1.0+tier*0.55, cz+Math.sin(a)*R, m.desc);
+  var poem = poemFor(m.name);
+  var notes = m.desc + (poem ? '\n\n' + poem : '');
+  node(m.name, m.name.replace(/-/g,' '), m.type, 1.0, Math.cos(a)*R, 1.0+tier*0.55, cz+Math.sin(a)*R, notes);
   L('poem', m.name, (TYPE[m.type]||TYPE.memory).color);
 });
 // synapses (only between somata that exist — no dangling)

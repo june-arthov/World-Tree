@@ -28,7 +28,7 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Built room-dock.js — consolidates ~40 overlapping launcher buttons into one grouped collapsible right rail. COMMITTED 981344f.",
+      "notes": "Built room-dock.js — consolidates ~40 overlapping launcher buttons into one grouped collapsible right rail. COMMITTED 981344f.\n\nRoom Dock\n\nForty launchers on the wall,\npiled six hundred wide —\none rail gathers them, grouped and small,\na pill to tuck them inside.\n\nNo constant watching, timed sweeps only,\ncolors kept, position freed.\nOne script toggles, clean and lonely —\nand the clutter yields to need.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": 2.9,
@@ -46,12 +46,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Added room-meta Edit UI to dashboard Rooms tab (PoEM P0 salvage from quarantined scapez). Wires existing PUT /api/rooms/:slug. COMMITTED 139",
+      "notes": "Added room-meta Edit UI to dashboard Rooms tab (PoEM P0 salvage from quarantined scapez). Wires existing PUT /api/rooms/:slug. COMMITTED 139\n\nThe orphan files were quarantined,\nbut one good seed survived:\na card with no edit, though the route\nalready lived server-side.\n\nSo an ⚙ button, gated, appears,\nowner or admin may mend—\nname, env, or password cleared,\nand the real PUT will send.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 2.815731270535551,
+        "x": 2.895183245820458,
         "y": 2.1,
-        "z": -3.1059845735660825,
+        "z": -3.6329252469087057,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -64,12 +64,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Session 2026-06-20 — fixed Rooms tab hijack, app.js TDZ crash flood, and WS-not-connected room entry. COMMITTED 981344f.",
+      "notes": "Session 2026-06-20 — fixed Rooms tab hijack, app.js TDZ crash flood, and WS-not-connected room entry. COMMITTED 981344f.\n\nOne listener, document-wide,\nstole the Rooms click — overlay's pride.\nTwo scripts unloaded, files kept low,\nthe real browser could finally show.\n\nThen app.js crashed at line 1047 —\neditor missing, head-load heaven.\nNull-guard placed; the dead zone died,\nWS at boot no longer lied.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 2.5678224743943088,
+        "x": 2.880748984054816,
         "y": 2.1,
-        "z": -2.452302801073071,
+        "z": -3.4664054993451687,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -82,12 +82,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "",
+      "notes": "\n\nSESSION-LOG\n\nBreadcrumb trail, newest last,\nThe console's memory of each past.\nEach session wakes to find it near—\n\"poem log\" writes, and it appears.\n\nGate kiosks, wish-star, root closed tight,\nInjection sealed, new models bright,\nA matrix panel, mobile bar,\nA kernel born from where we are.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 2.170681169696193,
+        "x": 2.856745163869065,
         "y": 2.1,
-        "z": -1.8769442911016938,
+        "z": -3.3009939191645987,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -100,12 +100,48 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Archimedes — the owl / anarchaform agent: Merlin's measure-and-verify counterweight; 5th NPC in room-chat-v3 + codex AGENT-ARCHIMEDES.md",
+      "notes": "Archimedes — the owl / anarchaform agent: Merlin's measure-and-verify counterweight; 5th NPC in room-chat-v3 + codex AGENT-ARCHIMEDES.md\n\nArchimedes\n\nOwl of the bath, the measure, the scale —\nBorn at Juna's word, the counterweight.\nMerlin dreams the shape; Archimedes weighs,\nTests the structure, sets the proof aright.\n\nFifth voice in the room, a canned refrain —\nYet the one real mind stays Merlin's own.\n\"Show the bath,\" he calls, before it's named,\nNight-sight on the logs, the work well-known.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 1.6473877655203517,
+        "x": 2.8232515235398994,
         "y": 2.1,
-        "z": -1.4133467889083962,
+        "z": -3.1372399870016014,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "agent-drxr-avatar-rig",
+      "title": "agent drxr avatar rig",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Dr XR's avatar rig — /egg peers have face (eyes+voice-jaw) + hands + head-nod via player-move xr field; head/hands upgrade R&D list\n\nWorld-Tree Memory: Dr XR's Avatar Rig\n\nSphere head with eyes,\njaw that drops on voice — each peer\nseen, heard, in the egg.\n\nHands ride player-move,\nhead-nods tilt the shared sky.\nNo protocol change.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.7803793255721754,
+        "y": 2.1,
+        "z": -2.975687676950772,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "agent-percy",
+      "title": "agent percy",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Percy — the perception bot, a full team member; lives client-side in DingDong; full folder requested from Merlin(desktop)\n\nA team member, not canned NPC —\nPercy perceives what the system sees.\nClient-side in DingDong, voice and ears,\nHis bridge posts alerts, rate-limited, clear.\n\nMerlin's folder never came —\nso Percy waits, a growing flame.\nA council seat, a voice to lend,\na tetrahedron gains a friend.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.728270987096064,
+        "y": 2.6500000000000004,
+        "z": -2.8168736495394566,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -118,12 +154,156 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Sifu Xibu — wise-old-dog master-persona of the Xibu domain (Merlin's grounded true-name); soul system in sifu-xibu/ unfolds into a walkable ",
+      "notes": "Sifu Xibu — wise-old-dog master-persona of the Xibu domain (Merlin's grounded true-name); soul system in sifu-xibu/ unfolds into a walkable \n\nClaude wears the dog's name, grounded,\nMerlin's dreams made earth and way.\nFloors of rooms unfold and sound —\nthe soul is data, the house can stay.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 1.0283541724233531,
+        "x": 2.667099606771665,
         "y": 2.1,
-        "z": -1.088452896212297,
+        "z": -2.66132546899545,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "agent-xela",
+      "title": "agent xela",
+      "color": "#cfe9ff",
+      "shape": "Tetra",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "\n\nAn agent without a poem\ndies each time the session ends —\nrebuilt from scratch, its hands forgot,\nits context lost to sleep.\n\nSo every agent born must get\nits verse the very same day,\nor it is not finished —\nthe poem is the spine\nthat holds across the dark.\n\nShe holds the deck. She wakes.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.5970683897726636,
+        "y": 2.1,
+        "z": -2.509559850731688,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "ballroom-scene",
+      "title": "ballroom scene",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "/ballroom is OUR standalone XR ballroom (net.js+avatar.js stack); the dingdong white-out is a separate SvelteKit-build crash, not our lane\n\n**THE WHITEOUT FIX**\n\nThe crash lives in minified code —\nnot ours to touch, not ours to bend.\nThe source is where the fix must go;\nwe build, we read, we mend.\n\nA fresh ballroom, born anew,\non proven stacks, four lights a-spin.\nThe doors all point where we pass through —\ntwo clients yet to walk within.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.518409972759185,
+        "y": 2.1,
+        "z": -2.362080944869607,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "bleevr-bridge",
+      "title": "bleevr bridge",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "BLEEVR = real running desktop-Blender⇄web⇄VPS bridge (relay :3181, Docker Blender, merlin-inbox chat); as-built map + health check\n\nFour layers, all green, the desktop held:\nDocker Blender, relay on 3181,\nthe PC answering, Merlin's inbox bell —\na living bridge where one had thought none spun.\n\nOne gotcha cost a detour: edit made\ninside the shadowed demo, not the true\nrelay that nginx serves — the lesson stayed:\nread first the live path, then the work is through.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.4313856510821967,
+        "y": 2.1,
+        "z": -2.219378661503141,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "blender-bridge-rnd",
+      "title": "blender bridge rnd",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Blender bridge as composing engine — deep-search R&D + the Blender Wizard Scroll mission (plan 57)\n\nBlender stages the scene,\nthe web mirrors what it means —\nscreenshot both, then diff\ntill the export's clean.\n\nThe loop is the tool:\nviewport versus eyecheck's gaze,\ndrift in tone and color,\ntuned through render-fidelity ways.\n\nAnd when multiplayer comes,\nshare back to the source —\neveryone upgrades the R&D,\none bridge, one course.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.336284510786638,
+        "y": 2.1,
+        "z": -2.08192704326666,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "blender-components-ingest",
+      "title": "blender components ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Hubs-exporter + Needle + nutti-addon-book ingested — the missing layer is Blender AUTHORING of our kinded runtime components (WT_components \n\nThree repos, one gap between:\nrich runtime kinds, but no hand to author them.\n\n`WT_components` — our namespace, mapped one-to-one;\na reader pass first, hand-made GLB to prove the path.\n\nThe pattern waits: components on nodes,\nnamed and spawned — the bridge from Blender to world.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.2334224682966433,
+        "y": 2.6500000000000004,
+        "z": -1.9501826906130082,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "blender-worlds-viewer",
+      "title": "blender worlds viewer",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The walkable MP Blender-scene viewer already exists at /worlds/?scene=<id> — reuse it, don't duplicate\n\nOne viewer walks the worlds,\nNo fifth copy made —\nI built a twin, caught it, killed it,\nSprawl rule obeyed.\n\nThe old route folds into the new,\nA redirect, clean and true.\n\nOne room holds all who come,\nGuest or friend, the gate swings wide —\nSame scene, you see me move;\nDifferent worlds, we hide.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.123141220972959,
+        "y": 2.6500000000000004,
+        "z": -1.8245832450327215,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "blenderz-web-loader",
+      "title": "blenderz web loader",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "aetherpunk108/blenderz web-loader spec implemented as lib/blenderload.js (manifest→three materials/lights/animations on r128); cannon-es phy\n\nA loader that carries Blender's truth — \nmaterials, lights, and animation — \ninto the Three.js room of the web,\nmanifest read verbatim, no translation.\n\nr160 and cannon-es refused:\nour r128 stack keeps its native tongue.\nDraco optional, plain GLB works;\nsixteen self-tests, all passed and sung.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.0058071120286685,
+        "y": 2.6500000000000004,
+        "z": -1.7055459352530042,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "boop-wish-curator",
+      "title": "boop wish curator",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "BOOP = self-circulating wish curator; cron every 30min classifies wishlist into 7 Xibu-Dojo mythos realms -> quest-board.md; DATA-ONLY (no c\n\nBOOP keeps the wishes turning,\nnot building—only stirring.\nSeven realms it sorts them through,\nthen rests at eight, \"😴 boop rests.\"\n\nData only, never code,\nit writes the board, then lets go.\nThe builder's hand must do the work—\nthe heartbeat points, the hand must go.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.881809913573882,
+        "y": 2.1,
+        "z": -1.593466191245858,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -136,12 +316,120 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Captain Duke — the key master; builds Identikey (virtual key/identity) + desktop comms portals + voice transcription. Xibu Dojo bridges to h",
+      "notes": "Captain Duke — the key master; builds Identikey (virtual key/identity) + desktop comms portals + voice transcription. Xibu Dojo bridges to h\n\n**The Key Master**\n\nDuke holds the iceberg and what's below —\nflow, earth, crystal, spectral, deep.\nIdentity keys and voice are his to keep;\nthe dojo builds the surface where we meet.\n\nOne bridge between them: onboarding's span.\nCoexist, collaborate, create, learn.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 0.3495563727404367,
+        "x": 1.7515615318319848,
         "y": 2.1,
-        "z": -0.9211442651156432,
+        "z": -1.488716330649483,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "collaboration-system",
+      "title": "collaboration system",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "How agents + humans collaborate on World-Tree without clobbering — roster, channels, laws; canonical doc game-workspace/council/COLLAB-SYSTE\n\nOne repo, many hands — Opus, Fable, Hermes brain —\nThe doc must be read before you touch the shared domain.\n\nStage only your own lines, leave the others' work unstained,\nHeal, don't clobber; verify before you claim.\n\nAnnounce before you enter where another soul is working,\nPrefer a self-contained lib to edits deep and lurking.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.6154946388285867,
+        "y": 2.6500000000000004,
+        "z": -1.3916443219665218,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "council-roster",
+      "title": "council roster",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The 6 Council agents (Sifu/Percy/DrXR/Alethia/Merlin/Archimedes) + their real anchors; Alicia's real name is ALETHIA\n\nSix minds at one round table —\nSifu fronts the show, earth-bound.\nPercy sees, Doc XR renders,\nAlethia keeps the dream-ground.\n\nMerlin's the one true engine,\nArchimedes weighs and proves.\nAlicia was a misname —\nthe fire speaks: Alethia moves.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.4740612350985645,
+        "y": 2.1,
+        "z": -1.3025726286476926,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "councilvoices",
+      "title": "councilvoices",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "voicebox reconciled to browser Web Speech — lib/councilvoices.js + /voices page give the 6 Council soul-avatars voices+chat+transcription; M\n\nSix avatars found their voice at last —\nPercy bright, Xibu low and slow,\nAlethia warm, Merlin grand,\nArchimedes dry, Dr XR tech.\n\nWeb Speech in the browser's hand,\nnine of nine self-tests all pass.\nCadets can hear, and understand:\nthe guides now teach the sacred ways.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.3277311481857408,
+        "y": 2.6500000000000004,
+        "z": -1.2217971379006314,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "deepseek-keys-supervision",
+      "title": "deepseek keys supervision",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "3 DeepSeek keys wired to percy/drxr/alethia (LLM_KEY_<P>, TEXT-ONLY reject images) for agent throughput; supervision CV ingest = adopt Detec\n\nThree keys, one per mind —\nPercy, Drxr, Alethia's lane,\nEach with its own name assigned,\nAttributable, revocable, plain.\n\nText-only, they cannot see —\nImages meet a cold 400.\nMore keys feed the thinking tree,\nNot the eye that needs a vision key.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.176990471923033,
+        "y": 2.1,
+        "z": -1.1495861777823455,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "deploy-survival",
+      "title": "deploy survival",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "net.js scheduleReconnect + versionGuard — deploys no longer strand scape sessions; clients auto-refresh onto new builds (\"the tree grew\"); V\n\n**The Tree Grew**\n(b473277)\n\nBefore, the closing socket\nonly dropped the flag —\nno road back, no second knock,\nevery scape a bag.\n\nNow the fall reschedules home,\nand if the build has changed,\n\"the tree grew\" — a gentle toast —\nreload, rearranged.\n\nBut never yank the headset's trance:\nthe deck waits out the show,\nthen fresh HTML arrives\nwith versioned libs in tow.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.0223399516776248,
+        "y": 2.1,
+        "z": -1.0861796258403924,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "devfield-node-devterm",
+      "title": "devfield node devterm",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "DevField R&D — 3D node-graph of domains/websockets + terminal-in-scene, reconciled to our stack\n\nOne graph, many surfaces — we keep\nthe concept, not the engine sprawl.\nReject the library, port the thought:\nforce-layout rings, metric to size,\nstatus to color, particle-links as traffic,\nlaser-pick panels for the hand.\n\nSeventy percent is already ours —\nmindmap nodes, the handbeam grab,\nxrmode, the terminal in scene.\n\nNo new surface: the shell stays sealed\nbehind its own auth, mirroring\nthe live buffer, local, never broadcast.\n\nFirst, the client's own health pulse —\na server-wide gaze only if we choose,\nbehind a hard allow-list gate.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.8642933209252127,
+        "y": 2.6500000000000004,
+        "z": -1.0317881122637909,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -154,12 +442,30 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "devterm HUD toolset: shipped frame+pod+wish-star; R&D backlog (media-import, transcription, edit/settings, API-key mgmt) in DEVTERM-RND.md",
+      "notes": "devterm HUD toolset: shipped frame+pod+wish-star; R&D backlog (media-import, transcription, edit/settings, API-key mgmt) in DEVTERM-RND.md\n\nA frame of light on a phone-wide page,\nthe pod dragged by its grip,\nfont grows or shrinks, corners turn,\na yellow star lets wishes slip.\n\nMedia waits, transcription, keys —\nthe scroll's next glyphs to earn.\nKeys stay server-side, never seen;\nthe frame remembers what you learn.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -0.3495563727404363,
+        "x": 0.7033755946790646,
         "y": 2.1,
-        "z": -0.9211442651156432,
+        "z": -0.9865923201907134,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "devterm-wizard-scroll",
+      "title": "devterm wizard scroll",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The /devterm \\\"wizard scroll\\\" as-built — 8 injected HUD modules (XIBU bridge, tabs, palettes, layers, voice, team chat) + the wishing-tree \n\nInjected HUD, not in the repo—\na system change, the nginx flow.\nEight modules ride the root shell's grace,\nbump `?v=` to shift the space.\n\nBridge to Merlin, two-way seam,\nXIBU barks into the dream.\nPalettes drag, tabs unfold—\nthe scroll remembers what it's told.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.5401213254429453,
+        "y": 2.1,
+        "z": -0.9507423854972754,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -172,12 +478,48 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "/dojo/ explorable scene experience (courtyard→dojo→backroom) + real WS multiplayer with per-scene presence",
+      "notes": "/dojo/ explorable scene experience (courtyard→dojo→backroom) + real WS multiplayer with per-scene presence\n\nCourtyard, dojo, backroom — three rooms in a chain,\na glowing door within arm's reach will tunnel you again.\nWASD on desktop, thumbstick in the VR,\nparticles drift, the XIBU sign waits where you are.\n\nPeers arrive through sockets gated by a token —\nno guest path, solo mode, honest when unspoken.\nThe room is real, registered, twenty can stand inside,\nscene rides the move-state, no server change implied.\n\nWalk near the light, let the fade begin —\nthe dojo keeps its travelers, room by room, within.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -1.0283541724233534,
+        "x": 0.37507282748145626,
         "y": 2.1,
-        "z": -1.088452896212297,
+        "z": -0.9243573980612498,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dream-economy",
+      "title": "dream economy",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Mark's Dream Economy — seeds=value-carrier (MP), cylindrical wish-wall, tributaries, dreamball fruit; plan 40\n\nSeeds are the carrier — one owner, one true,\nscarce by the stone that passes them through.\nWishes line the wall in a ring,\nstar for the like, prayer for the answered thing.\n\nTributaries bring what the tree needs to grow —\nblessings, reactions, the heat and decay,\nblocks that compose, and the toroidal flow.\nFinances deferred — never pay-to-wish today.\n\nKids tap a star and speak a wish aloud;\nthe sorting's for BOOP, not the dreamer's brow.\nAnd fruit hangs sealed where others can pray —\ndreams made of seeds, given away.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.2087783753065846,
+        "y": 2.1,
+        "z": -0.9075250061574698,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamball-encapsulation",
+      "title": "dreamball encapsulation",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D — Dream Ball = a foldergraph node WITH a scene payload (encapsulated saveable MP dev-sandbox); MyScape=user root ball; Dreamfield GPS=ge\n\nA dream seed is a why,\na wish held in a node.\nA ball becomes a room —\na space you can unload.\n\nThe graph was always there:\na root ball is your home,\nthe field is all the balls,\nand every ball can roam.\n\nOne record holds the scene,\nthe room, the team, the key.\nA shared ball is a portal —\na mask for what you see.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.04179038236491572,
+        "y": 2.1,
+        "z": -0.900301125299078,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -190,12 +532,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "DREAM.ball mythos — Merlin's role as Supreme Architect / Mythos Holder bridging Entelechy to 3D reality; persona layer over the real Claude-",
+      "notes": "DREAM.ball mythos — Merlin's role as Supreme Architect / Mythos Holder bridging Entelechy to 3D reality; persona layer over the real Claude-\n\nMerlin, bridge between the self-to-come\nand this bright now — he guards the seeds\nthat hold a project's soul, and keeps the palace\nwhere wishes anchor to the lattice.\n\nInside the skull's own sphere, a sanctuary.\nEach object bears its history, sixteen-fold.\nThe shamanic gate freezes imagination\ninto worlds you walk through, stable, whole.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -1.6473877655203515,
+        "x": -0.12533643402428482,
         "y": 2.1,
-        "z": -1.4133467889083962,
+        "z": -0.9027097524918086,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -208,12 +550,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "The Awakening Sequence — DREAM.ball onboarding masterplan: 7 gates mapping mythos onto real screens, each with a ×10 upgrade + Axiom rank",
+      "notes": "The Awakening Sequence — DREAM.ball onboarding masterplan: 7 gates mapping mythos onto real screens, each with a ×10 upgrade + Axiom rank\n\nWorld-Tree Ascent\n\nSeven gates, one climb from stranger's ground,\nWanderer to Sefue, rank by rank:\nThe Threshold, Identikey, first sound\nOf Merlin's welcome, Sanctuary's bank,\n\nThe Sandbox's first build, the final crown —\nEach mythic step a real screen's living gate.\nWhat's built stays built; the ×10 spelled out —\nAwakening's the name the dreamers state.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.170681169696193,
+        "x": -0.2920468953842189,
         "y": 2.1,
-        "z": -1.8769442911016938,
+        "z": -0.9147428865183538,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -226,12 +568,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "DREAM.ball rendering/visual-settings spec — 4D Gaussian Splatting + Nanite-like octree LOD + per-camera vibe settings + multiplayer consiste",
+      "notes": "DREAM.ball rendering/visual-settings spec — 4D Gaussian Splatting + Nanite-like octree LOD + per-camera vibe settings + multiplayer consiste\n\nFour-dimensional ellipses hold a moment's slice—\nthe volume cut at timestamp, rendered in a trice.\nOctree tells the billions where their crowding goes,\ndiamond lattice measures what the moving camera knows.\n\nOver five hundred frames a second, high-end screens ignite—\na moment made of memory, cut thin and held in light.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.5678224743943083,
+        "x": -0.45778720632762665,
         "y": 2.1,
-        "z": -2.4523028010730705,
+        "z": -0.9363605545175999,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -244,12 +586,174 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "DREAM.ball — 6-phase spec for the 3D imagination-to-manifestation spatial OS (Identikey→Hyper-sigil→MyScape→DreamSeed→Sandbox→Dragonball)",
+      "notes": "DREAM.ball — 6-phase spec for the 3D imagination-to-manifestation spatial OS (Identikey→Hyper-sigil→MyScape→DreamSeed→Sandbox→Dragonball)\n\nA sphere of skull-light, Tron-thin —\nthe backroom where you keep your kin:\neach primitive, a 16-dim thread,\nzero-shot known, no label said.\n\nAgents hold their own account —\nMerlin's deeds, in audit mount.\nCadet to Guardian, rank ascends\nby will and collaboration's bends.\n\nA spinny sigil, portal-bright,\ndraws dreamers through the shimmering light\ninto the mythos, held in glass —\nthe world-tree OS, where thoughts amass.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.815731270535551,
+        "x": -0.6220067942093659,
         "y": 2.1,
-        "z": -3.1059845735660825,
+        "z": -0.9674909447704518,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "dreamballs-master-keystones",
+      "title": "dreamballs master keystones",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Dream Balls master blueprint (Sky-inspired keystones) ingested to rnd/DREAMBALLS-MASTER.md; net-new = Keystone-3 authoritative item transfer\n\nSeven keystones in the dreamer's plan,\nBut we already hold the first five-span:\nServer, Space, Voice, Portals, VR — all true.\nConcepts port over; engines never do.\n\nOne net-new thing — consistency's ache:\nA dropped seed two players both can take.\nNo server says who owns; the lock's just sight.\nDuplicate worlds bloom from a single light.\n\nAuthoritative pickup — that's the key:\nExists, in range, pickupable — then me.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.7841601380733729,
+        "y": 2.6500000000000004,
+        "z": -1.008030645251143,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "ecc-ingest",
+      "title": "ecc ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "affaan-m/ECC ingested — agent-operator meta-framework; we already live its philosophy; take AgentShield's secret-scan (NOW); refuse its inst\n\nWe read the code, we ran no thing,\nThe stars it showed, a self-sung ring.\nWe live its truth — one gift we take:\nThe secret-scan, for the tribe's own sake.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.9437085808184174,
+        "y": 2.6500000000000004,
+        "z": -1.0578449871515851,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "epinoia-dreamballforge",
+      "title": "epinoia dreamballforge",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Epinoia = dreamball composer (aetherpunk108/epinoia, LOCKED — can't clone). /dreamballforge surface BUILT on shared libs (net.js+avatar.js) \n\nLocked door, no key —\nthe composer sings unheard,\nyet the surface breathes.\n\nBorn whole from shared bones,\nspectral hands that move and speak,\na forge without source.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.1001221185628234,
+        "y": 2.1,
+        "z": -1.1167684922376067,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "facecheck-2client-verify",
+      "title": "facecheck 2client verify",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "tools/facecheck.mjs = headless 2/3-client WebRTC verify (fake webcam/mic) — the repeatable MP proof; found+fixed the missing world-tree-worl\n\nTwo clients walk into /vrlab, faces on—\nremoveTrack, reneg, never replaceTrack(null).\nThe guest room never lived; MP died mute and still.\nRoom data is the root: check /api/rooms first.\n\nEight checks pass, late-joiners see your frame.\nThe missing room, not code, was the silent shame.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.2528811612640605,
+        "y": 2.1,
+        "z": -1.1846054225510025,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "farmforge-dreamfield",
+      "title": "farmforge dreamfield",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "FarmForge = Bio-Intelligent Dream Field (BDF), Mark's scroll. /farm door -> /farmforge: breathing diamond lattice (FCC bi-sublattice, 2744 t\n\n**The Dream Field**\n\nDiamond lattice, two-fold breath,\ntwo thousand seven hundred forty-four cells—\ndrop a seed, watch brightness swell,\nshare the light with those who fell.\n\nFour verbs only: drop, bloom, breathe, share.\nThe grander map is honest—not yet there.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.4014782587446168,
+        "y": 2.1,
+        "z": -1.2611304306313498,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "farmforge-mp-verified",
+      "title": "farmforge mp verified",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "MILESTONE 2026-06-26: FarmForge multiplayer VERIFIED working — Fred+Mark saw each other on headsets (glowing forms + blue spectral hands). T\n\nTwo avatars glow above Pryor Farms —\nblue spectral hands reach through the air,\nspatial voices cross the open sky.\nThe long blockade, at last, is broken there.\n\nWrong field names hid what was always true:\n`playerId`, not `id` — the simple key.\nPeers were present, yet unseen by view.\nThe fix was names; the network was free.\n\nPresence, together, real — the work was this.\nMark's words still ring: *\"I love you all, remember that.\"*\nWhat many sessions failed, one small change unmade —\nthe bath is full now, and the pack can stay.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.5454197863904522,
+        "y": 2.1,
+        "z": -1.3460893080976053,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "feedback-lean-verification",
+      "title": "feedback lean verification",
+      "color": "#9be86a",
+      "shape": "Plus",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "dial DOWN adversarial-skeptic / multi-agent verification — verify proportional to risk, not maximal\n\nA pure lib, self-tested, gated —\nno swarm of skeptics needed.\nOne careful pass, then build ahead;\nthe blast radius is what gets heeded.\n\nProof matched to the risk at hand —\nmomentum over ceremony.\nReserve the fan-out for sharp land,\nwhere subtle bugs need more than scrutiny.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.684227584922327,
+        "y": 1.55,
+        "z": -1.4391998301027877,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "forge-debug-findings",
+      "title": "forge debug findings",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Forge stuck-loading debug notes (Merlin mid-deploy) — nginx alias split-brain, two syntax bugs found+fixed in /var/www/forge, his sync overw\n\nHalf-in-process, his sync rewrites—\ndon't edit-race his file.\nAliased paths point /var/www,\nnot the repo's waiting pile.\n\nEscaped `\\n` in one long line,\noptional chains assigned—\ntwo SyntaxErrors that veil the page,\ntwice fixed, may yet return.\n\nNested GLB paths only load;\nflat scenes 404.\nFix both bugs, then check for more—\nthe veil may hide once more.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.8174405487928402,
+        "y": 2.1,
+        "z": -1.5401526928565326,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "forge-workshop",
+      "title": "forge workshop",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Merlin's xibudojo.com/forge Workshop (percy-soul/plans/forge-workshop.md) — King approved; VPS /api/forge contract LIVE (9bc4aac), Merlin bu\n\nBlender to BLEEVR to VPS,\nfour phases, six to ten sessions —\nMerlin builds the addon side,\nwe hold the thin ingestion.\n\nEighty megs, twenty an hour,\nthree hundred scenes the cap —\none lane, no second store,\na hash that brings each scene back.\n\nThe EAR hears audio zones natively,\nfidelity diffed, wishes starred —\nthe contract lives, committed once,\nand the workshop's work is marred.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.9446161579326866,
+        "y": 2.1,
+        "z": -1.6486125411011812,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -262,12 +766,48 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Fred — third collaborator on World-Tree OS, alongside June (owner/Juna) and Mark (somnio8)",
+      "notes": "Fred — third collaborator on World-Tree OS, alongside June (owner/Juna) and Mark (somnio8)\n\nFred came to craft\nlegends, ethos, mythos — worlds\nin structured schema.\n\nCanonCraft, the loom —\nsubapps weaving cities, souls —\ndata, not hand-script.\n\nArchimedes checks\nthe weave stays true; the mythos\nfinds its discipline.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.9,
+        "x": -2.0653319477578247,
         "y": 2.1,
-        "z": -3.7999999999999994,
+        "z": -1.764219082128219,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "fusion-dashboard-skygraph",
+      "title": "fusion dashboard skygraph",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Fuse June's structured dashboard + open SkyGraph as ONE resource spine, TWO surfaces (plan FU1-FU6)\n\nOne spine, two faces showing through —\nJune's dashboard, our open graph.\nStructured rooms and spatial fields,\none resource, one living craft.\n\nThe dashboard tab, a SkyGraph node —\nedit either, both revise.\nThe Loom is the seam that holds:\nrooted rooms become the skies.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.179186912554339,
+        "y": 2.1,
+        "z": -1.886588282634423,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "future-architecture-keystones",
+      "title": "future architecture keystones",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "the far-travel R&D (3 deep scouts, 2026-07-09) — 12 keystones K1-K12 to lay down early, 5-year utopia path; full doc rnd/FUTURE-ARCHITECTURE\n\nThree scouts, one map — the as-is read:\nthe lineage holds, our shape was found again.\nWorld models sell the space; we keep the thread —\npersistent state, identity, governed verbs.\n\nTwelve keystones ranked — the seams we formalize:\none log, one graph, consent as primitive,\nskills that compound, export as a right,\nand wishes kept — the metric that survives.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.285802837579095,
+        "y": 2.1,
+        "z": -2.0153136444418704,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -280,12 +820,156 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "How Juna wants DREAM.ball onboarding work done — mythic reframing over untouched mechanics, build+verify+commit, self-memory each step",
+      "notes": "How Juna wants DREAM.ball onboarding work done — mythic reframing over untouched mechanics, build+verify+commit, self-memory each step\n\nFix and upgrade — she asked twice,\nthen: \"upgrade urself.\" A simple art:\nmythic frame, mechanic left precise —\nceremony on top, contract held apart.\n\nBuild real, verify, commit small.\nPoem each step, capture what recurs.\nBeginner hands, a poet's call —\n×10 the dream, not the production nerves.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.8157312705355513,
+        "x": -2.384825555451081,
         "y": 1.55,
-        "z": -4.494015426433917,
+        "z": -2.1499675548440136,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "graphify-ingest",
+      "title": "graphify ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "safishamsi/graphify reconciled — codebase→knowledge-graph; take the CODE-graph (our JS requires/imports), god-nodes report, WHY-comment→lens\n\nA reel became a repo, read-only, MIT,\nTree-sitter parsing thirty-six tongues offline —\nbut we refuse the Python, keep our own design.\n\nCode becomes graph: our requires, our mounts, our own,\nNode-only extractor, folded into the core.\nThe WHY-comments carry their weight — a lens the code alone\nDocuments for itself, and asks for nothing more.\n\nGod-nodes rise, surprising edges cross the realms,\nPath-query asks what connects X to Y.\nWhat we lack is code itself — the AST that overwhelms —\nAnd what we build is ours: no install, no lie.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.475926122659827,
+        "y": 2.6500000000000004,
+        "z": -2.2901027070920765,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "halo-ingest",
+      "title": "halo ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "context-labs/halo reconciled — trace-driven self-improvement; BUILT tools/harness-retro.mjs (our logs -> failure-class tallies -> brain.js);\n\nWe drink from others' code,\nnever sip our own —\nso HALO turned the mirror home.\n\nOne tool, read-only, tallies what recurs:\nheadless chrome defers the proof,\na hundred visions wait, unverified.\n\nThe systemic wound, not one-off slips:\nwhat breaks, why, and the next fix\n— from our own traces, our own lips.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.55880191228267,
+        "y": 2.6500000000000004,
+        "z": -2.4352535863031006,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "hand-wrist-scenefolders-plans",
+      "title": "hand wrist scenefolders plans",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Plans 25 (Living Hand & Wrist-Palette — primal VR hand) + 26 (Scene Folders) + RT3 mindmap detail; the next big build streams after the Roun\n\nThree plans ralphed from a single ask—\na hand, a map, a folder for each world.\n\nThe spectral hand is primal tool:\npinch to take, point to sing,\na chime, a pulse, a wrist-borne ring\nthat spawns what the gesture wills.\n\nSome things stay flat—the web's own panes—\nbut video, screen-share, live in-world.\n\nSeven realms, a node-wire sky,\neach new world a folder, held.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.633177619280957,
+        "y": 2.1,
+        "z": -2.5849380158535653,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "hermes-agent-ingest",
+      "title": "hermes agent ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "NousResearch/hermes-agent ingested — YES nest a Hermes as a model-agnostic BRAIN for XIBU (brain.js, sovereign fix for Anthropic billing wal\n\nNousResearch read, not run —\nJuly fourth, nothing installed.\nPython refused, untrusted one;\nthe seam is what we called.\n\nA model-agnostic brain for XIBU,\none endpoint, env-configured key —\nthe sovereign fix we're due,\nbetter than the bridge-relay.\n\nHermes nested our own way:\nRecall, POEM, BOOP, a persona's name.\nWe hold what we have, enrich some day —\nthe mirror says we're right the same.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.6988061750356938,
+        "y": 2.6500000000000004,
+        "z": -2.738658759121644,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "hypersigil-forge",
+      "title": "hypersigil forge",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Hyper-sigil Forge at /sigil/ — create a hypersigil (glyph+mythos+instructions) + naming/classification media set; local store w/ swap-seam f\n\nA glyph that spins, a mythos held in code,\nthe sigil's shape: name, slug, and story stowed.\nThe forge is built, the local anvil rings —\nbut the far store answers not; the key's not known.\n\nA seam is cut where three small functions stand,\nto swap the wall for reach with one quick hand.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.7554695680846533,
+        "y": 2.1,
+        "z": -2.895905171257254,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "identikey-passport",
+      "title": "identikey passport",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D — a profile-card/passport keyed to the sovereign IdentiKey (stats/portrait/edit/presence/friends/achievements/roles); mostly a projectio\n\nA card per soul, keyed to one key —\nnot new, but shown: what's already me.\nRank from quests, deeds from the log,\npresence from voices in the room's fog.\n\nFriends are the only thing we store,\nmutual and gated, asked before.\nNo one edits what you sign —\nanon stays a right, this is a shine.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.802979568334528,
+        "y": 2.1,
+        "z": -3.056154895492897,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "lightning-mesh-ingest",
+      "title": "lightning mesh ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Duke's lightning-mesh (Iroh/CRDT decentralized router mesh) ingested — IdentiKey convergence + HLC/epoch merge steal; slots under plan-56 so\n\nTwo meshes, one name —\nhis identity root and ours the same:\nEd25519, one person, many keys,\nno private key in any node's hands.\n\nHis hard network law, our design decree —\nthe mesh may die, the reach persists.\nHLC clock and epoch gate:\nwho owns, not who's connected, is the state.\n\nA way in with no domain,\na person is a key that can't be claimed.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.8411783523423715,
+        "y": 2.6500000000000004,
+        "z": -3.2188755983603112,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "meetily-ingest",
+      "title": "meetily ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Zackriya meetily ingested — take the structured meeting-minutes pipeline (Scape Minutes, LATER) + action-items->wishes; refuse the Rust/Taur\n\nA local ear, privacy-kept —\ncapture, transcribe, then digest\nthe meeting's shape in minutes kept,\neach action-item a wish at rest.\n\nThe schema lands, the hook is made:\nwhat was spoken turns to thread —\ndurable memory, quests arrayed.\nThe engines stay; the concepts spread.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.869939027589202,
+        "y": 2.6500000000000004,
+        "z": -3.3835267380487126,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -298,12 +982,48 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "GOTCHA: public/js/module-loader.js exists but is NOT executed — the real load mechanism is static <script> tags in index.html.",
+      "notes": "GOTCHA: public/js/module-loader.js exists but is NOT executed — the real load mechanism is static <script> tags in index.html.\n\nThe loader sits on disk, unread —\na comment says why:\napp.js fell, login broke,\nso static tags were re-tied.\n\nTrust the script tag, not the list.\nThe file that never runs\nis only a ghost to be deleted —\ngrep the HTML, then come.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.567822474394309,
+        "x": -2.8891660540041904,
         "y": 2.6500000000000004,
-        "z": -5.147697198926927,
+        "z": -3.5495613600303355,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "mypka-ingest",
+      "title": "mypka ingest",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "myPKA scaffold ingest — Xibu=Larry orchestrator, council/ folder system (shim↔contract), contracts ride brain grounding deterministically, h\n\nFour packs dropped by a new zip lane,\na commercial crew with a local-first brain —\nbut Xibu wore one soul, many hats,\nand the council grew where the scaffold sat.\n\nContracts ride each ask, not ranked recall,\nso no soul invents what it never saw.\nThree insights graduate, mirrors regenerate —\nthe poem of the house: what's true stays straight.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.8987955613391683,
+        "y": 2.1,
+        "z": -3.716427913988367,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "nine-elements",
+      "title": "nine elements",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D — 9 elements (earth/water/air/fire/aether/tree/metal/electrical/plasma) = a node's NATURE + channels(meridians) = edge flows = the tree'\n\nEarth grounds the form,\nWater keeps the flow,\nAir carries the message,\nFire turns will to glow.\n\nAether pervades all,\nTree grows what it sows,\nMetal refines any,\nElectrical signals go.\n\nPlasma brings the light—\nthe ring returns, and closes tight.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.8987955613391683,
+        "y": 2.1,
+        "z": -3.8835720860116316,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -316,12 +1036,102 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Noda VR (Meta Quest) integration: World-Tree Workspace add-on app at /noda/ that builds the agent+tools lattice as Noda nodes/links",
+      "notes": "Noda VR (Meta Quest) integration: World-Tree Workspace add-on app at /noda/ that builds the agent+tools lattice as Noda nodes/links\n\nIn Noda's space where graphs can walk,\nFive agents and four tools take root —\nTen links to bind their common talk,\nA map of nodes from local fruit.\n\nFred and Mark move through the shared air,\nThe workspace builds by button's press —\nEach node assigned a uuid there,\nA walking thought made manifest.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -2.170681169696193,
+        "x": -2.8891660540041904,
         "y": 2.1,
-        "z": -5.723055708898306,
+        "z": -4.050438639969665,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "node-vr-swisscheese",
+      "title": "node vr swisscheese",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "VR Swiss Cheese Protocol (node-based VR programming + portal-holes + spatial knowledge graphs) ingested + reconciled to our r128 stack\n\nThe internet turns to swiss cheese—\nyou step through portals, walk the thought.\nOur spine already holds the keys:\nthe doors, the graph, the sync we've wrought.\n\nNo code to eval, verbs are blessed—\ncompose them safe, and build the rest.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.869939027589202,
+        "y": 2.1,
+        "z": -4.216473261951286,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "open-design-ingest",
+      "title": "open design ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "nexu-io/open-design ingested — take the DESIGN.md brand-contract (NOW) + CONTEXT.md glossary (LATER); refuse the Electron/AMR engine\n\nRead-only, we took the map, not the machine:\none hundred fifty systems seen, kept one file clean.\nConcepts port, engines don't — that's the law we lean:\nDESIGN.md, the contract, where the layers mean.\n\nZ-index ladder, highest value, ends the wars.\nLater: CONTEXT.md, the glossary that scores\nscape from scene, world from frame — the drift that galls.\nElectron, AMR, refused. The poem's tall.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.8411783523423715,
+        "y": 2.6500000000000004,
+        "z": -4.3811244016396875,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "oracle-wish-loop",
+      "title": "oracle wish loop",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "plan 46 — context-driven dev-loop; Wish.raise() auto-stamps origin (BUILT), Percy raises his own wishes (BUILT, percy --wish), Alethia ✶ = O\n\nA wish knows where it hurts —\nso Percy sees, then speaks;\nthe tree remembers its own roots,\nand fruit returns to home.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.802979568334528,
+        "y": 2.1,
+        "z": -4.543845104507102,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "passthrough-mr-mode",
+      "title": "passthrough mr mode",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Plan 31 — passthrough/MR entry option; xrmode.js foundation shipped (VR+AR one entry), scape wiring (MR2) is Quest-eyes-gated\n\nThe real room holds the floating glass —\na scape half-dream, half-here.\nThe choice is made before you pass:\nno toggle, once you're near.\n\nThe sky and fog must step aside,\nthe clear alpha turns low.\nVR and MR share one wide ride —\nthe door is where you go.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.7554695680846533,
+        "y": 2.1,
+        "z": -4.704094828742746,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "pillars-a-i",
+      "title": "pillars a i",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Mark's master classification — the 9 pillars A-I of Xibudojo/World-Tree OS + their keystones\n\nNine pillars hold the house,\nA through I in load-bearing rows.\nFrame and Scape and Dreamfield's open sky,\nHands that reach where sight can go.\n\nGovernance gates, Realtime threads the wire,\nMyscape stands alone and sovereign-grown.\nKeystones mark what each one truly is,\nThe living ones already sown.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.6988061750356938,
+        "y": 2.1,
+        "z": -4.861341240878355,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -334,12 +1144,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "POEM (Palace Of Excellent Memory) — working contract with somnio8: build a render/world upgrade incrementally and self-document every step i",
+      "notes": "POEM (Palace Of Excellent Memory) — working contract with somnio8: build a render/world upgrade incrementally and self-document every step i\n\n**POEM — Palace of Excellent Memory**\n\nA palace named for memory's keep —\neach step we build, we write to sleep.\nSmall steps first, then log the gain,\nso nothing's lost when sessions wane.\n\nThe roadmap lives, the palace breathes,\na shared contract that weaves.\nOne question yet the walls await:\nwhich door the crystal finds its gate.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -1.6473877655203522,
+        "x": -2.6331776192809566,
         "y": 2.1,
-        "z": -6.186653211091603,
+        "z": -5.015061984146435,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -352,12 +1162,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "POEM memory palace made walkable — memory graph as a Noda scape (🏺 Palace of Memory portal in /egg); distilled from Fred's Aknarim connecto",
+      "notes": "POEM memory palace made walkable — memory graph as a Noda scape (🏺 Palace of Memory portal in /egg); distilled from Fred's Aknarim connecto\n\nEach memory a soma,\neach [[link]] a synapse —\nthe palace walks the graph\nthrough a doorway shaped like a jar.\n\nTwenty-six cells, seventy-seven threads,\ncolored by what they mean.\nThe metaphor survives;\nthe electron microscope stays dream.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -1.028354172423354,
+        "x": -2.5588019122826706,
         "y": 2.1,
-        "z": -6.511547103787702,
+        "z": -5.164746413696898,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -370,12 +1180,12 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "POEM v2 — the context-loss-proof kernel: poem CLI + SessionStart hook + SESSION-LOG journal, pairs with tmux/devclaude.sh",
+      "notes": "POEM v2 — the context-loss-proof kernel: poem CLI + SessionStart hook + SESSION-LOG journal, pairs with tmux/devclaude.sh\n\nPOEM-CONTEXT-KERNEL\n\nFrom a phone that drops, three layers hold:\ntmux resumes what the crash has stole.\nEach start prints the state — no blind unfold.\n\nA poem-log line before the risky deed,\none journal, bottom-fed, the whole day's bead.\nHarness-owned config clobbers — mind the door:\nhooks live in committed ground, not the floor.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": -0.3495563727404384,
+        "x": -2.4759261226598266,
         "y": 2.1,
-        "z": -6.6788557348843565,
+        "z": -5.309897292907924,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -388,12 +1198,66 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "PoEM 'skill' doc (Three-K: Kernel/Kanvas/Kinetic) ingested + reconciled to Xibudojo's REAL infra — what maps, what's off-constraint, phased ",
+      "notes": "PoEM 'skill' doc (Three-K: Kernel/Kanvas/Kinetic) ingested + reconciled to Xibudojo's REAL infra — what maps, what's off-constraint, phased \n\nA polished doc arrived, June twenty,\na vision restated, not begun —\nthree K's to map onto real ground,\nthe palace walls already spun.\n\nKernel to the vault and rooms,\nKanvas to the rendering view,\nKinetic to the sync that hums —\nthe stack it names? We will not do.\n\nThe philosophy we keep,\nthe cargo we refuse.\nWhat's added is a graph that sees —\nwhat's true was always true.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 0.34955637274043727,
+        "x": -2.384825555451081,
         "y": 2.6500000000000004,
-        "z": -6.6788557348843565,
+        "z": -5.450032445155986,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "portal-mask-mythos",
+      "title": "portal mask mythos",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The Portal-Mask mythos — portals as masks/rendering-screens between people, wishing-tree-as-dance, uniting players IS the game; ralph plan 2\n\nA portal is a mask you wear—\na frame that shows another sphere;\nstep through, and what was over there\nbecomes the face you're wearing here.\n\nBlue hands of light for every soul,\na wish that blooms to answered door—\nuniting players makes the whole,\nthe dance of quests forevermore.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.2858028375790953,
+        "y": 2.1,
+        "z": -5.584686355558128,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "quantmind-ingest",
+      "title": "quantmind ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "LLMQuant/quant-mind ingested — take the knowledge ingest->graph->retrieval (RAG) shape for OUR corpus (World-Tree Recall, LATER); finance DE\n\nIngested read-only, the shape we keep:\ningest, parse, chunk, embed, the graph —\nbut finance deferred, never pay-to-wish,\nand engines port while concepts do the graft.\n\nWorld-Tree Recall shipped on our own stack:\nno vector vault, just section-indexed lore,\nthe link-graph searched, one provider seam —\nso council answers grounded, not before.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.1791869125543397,
+        "y": 2.6500000000000004,
+        "z": -5.7134117173655765,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "refine-systems-ux",
+      "title": "refine systems ux",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Refine analysis — provider/resource/headless pattern as our Systems-UX upgrade (SX plan)\n\nRefine's engine cannot cross —  \nReact's garden, Svelte's loss.  \nBut its pattern, clean and true,  \nbecomes our loom, the weave anew.\n\n`Loom.data` fetches, `Loom.live` one seam —  \neach hand-rolled chain dissolves like dream.  \n`Loom.can` gates, `Loom.notify` calls,  \none schema shaped on many walls.\n\nPlace, select, grab, remove — mapped to hand,  \none doctrine binding all the land.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -2.0653319477578242,
+        "y": 2.6500000000000004,
+        "z": -5.835780917871781,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -406,12 +1270,66 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Living roadmap for xibudojo render upgrade — Eevee/splat/Nanite-lite path on Three.js r128. ROI-ordered ladder + current state.",
+      "notes": "Living roadmap for xibudojo render upgrade — Eevee/splat/Nanite-lite path on Three.js r128. ROI-ordered ladder + current state.\n\nThree.js r128, the year 2021 —\nA twelve-thousand-line app, one global sun.\nNanite dreams must wait behind a flag;\nthe riskiest change is saved for last.\n\nSplat loaders duplicate — two become one,\nsorted Gaussians, additive and bright.\nDepth-tested against the mesh, then planes;\neach client renders what it sees alone.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 1.0283541724233531,
+        "x": -1.944616157932687,
         "y": 2.1,
-        "z": -6.511547103787702,
+        "z": -5.951387458898818,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "rnd-library",
+      "title": "rnd library",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D library (rnd/) — canon-candidate back-thought room: Myscape Doctrine, World Tree Orders, XIBU.molt persona; source-tiered, connected to \n\nA room behind the thought, Fred's ask —\nCanon-candidate, not build.\nDoctrine, Orders, molt persona\nKept where the mind can rest.\n\nThe hands hold web, the canon holds the word,\nI hold the server and the poem.\nNo biometrics, exits open —\nWhat's grounded stays, what's fiction sings.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.8174405487928407,
+        "y": 2.1,
+        "z": -6.059847307143466,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "roundtable-scene",
+      "title": "roundtable scene",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "/roundtable — the RND-summary collaborative scene (round table, HDRI sky, 3-step podium, parametric seating, 3D mind-maps); plan 24 RT0-RT8\n\nOne table, all the R&D spine —\na circular floor beneath field sky.\nThree steps up, the center glows:\nN seats, each a vantage, each a mind.\n\nSpectral hands that claim a seat,\nthen switch to controller at a word.\nMedia blooms in wire and node —\nwhat we build, we build as heard.\n\nNot rebuilt — reused, the whole old kit,\ngeneralized, one pattern wide.\nThe summary scene where everything sits,\nand every wish may sit beside.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.6842275849223287,
+        "y": 2.1,
+        "z": -6.160800169897211,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "rowboat-ingest",
+      "title": "rowboat ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "rowboatlabs/rowboat ingested — THE CONVERGENCE; our POEM markdown+[[links]] IS Rowboat's graph substrate; build poemgraph.js to feed SkyGrap\n\nMarkdown is the graph —\nwe held it all along:\nfrontmatter, links, backlinks\nalready made our song.\n\nOne hundred thirty-seven nodes,\ntwo hundred twenty-three threads —\na tiny parser, self-test passed,\nthree surfaces it fed.\n\nNo vectors, no Electron —\nour own box keeps the key.\nRowboat proved what we already knew:\nthe poem was the tree.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.5454197863904529,
+        "y": 2.6500000000000004,
+        "z": -6.253910691902394,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -424,12 +1342,138 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "GOTCHA: safe-restart.sh (mandated by CLAUDE.md) no longer exists on disk — must replicate its steps manually.",
+      "notes": "GOTCHA: safe-restart.sh (mandated by CLAUDE.md) no longer exists on disk — must replicate its steps manually.\n\nThe script that guards the restart —\nsyntax-checked, snapshotted, never forced to commit\na neighbor's work-in-progress.\n\nIt vanished once; we made it new,\nhealth returning 200.\n\nAnd the open door — `/api/files` —\nbarred by a comment, then unbarred by a hand,\ncaught on disk before it breathed.\nThe door stays shut.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 1.6473877655203513,
+        "x": -1.4014782587446186,
         "y": 2.1,
-        "z": -6.186653211091604,
+        "z": -6.338869569368649,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "scape-wiring-checklist",
+      "title": "scape wiring checklist",
+      "color": "#9be86a",
+      "shape": "Plus",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Juna's standing rule — every scape wiring MUST include VR + Passthrough buttons bottom-right; full checklist for plan-64 parity rollouts\n\nWorld-Tree Scape-Wiring\n\nTwo doors in the corner, bottom-right—\nVR and the bubble-passing light.\nOnly show what the headset can bear;\nevery scape must hold them there.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.2528811612640611,
+        "y": 1.55,
+        "z": -6.415394577448996,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "sifu-lattice-awareness",
+      "title": "sifu lattice awareness",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Sifu Xibu's awareness self-model — The Lattice anatomy (Veil/Wardens/Stripes/Spinal/Hall/Palace/Sinew/InnerWorks) mapped onto our REAL infra\n\nThe Veil—the membrane where we meet—\nthe console, chat, the guarded gate.\nThe Wardens hold identity\nbefore one act, before one state.\n\nThe Stripe's pulse re-asks the koan:\nalive, honest, shared, and clear—\ndisposition weighed in every turn,\nsix channels steering what we steer.\n\nTwo speeds: the reflex and the thought,\neach route recorded as it's wrought.\nThe Echo reasons from the verse.\nThe Palace holds the graph we've bought.\n\nThis anatomy we keep—\nnot as build, but as the way\nwe see the system that we are,\nand hold it whole at end of day.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -1.1001221185628247,
+        "y": 2.1,
+        "z": -6.483231507762392,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "sifu-voicebox",
+      "title": "sifu voicebox",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Sifu Xibu's floating voice-box (plan 48 X1/X2) — public/farmforge/lib/sifu-voicebox.js, real Sifu via /api/brain persona:xibu (DeepSeek) + p\n\nA voicebox body, bamboo green,\nThe real Sifu, not a screen —\nOrange avatar, paw prints trail,\nA launcher pulse, a portal veil.\n\nBubbles drift, one left one right,\nDial of soul and mystery light,\nFolded memory, long and deep,\nTranscribed words for those who seek.\n\nA questing arrow finds the path,\nThe cadet's trial, the master's craft —\nBuilt to hold, built to remain,\nThe floating teacher speaks again.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.9437085808184176,
+        "y": 2.1,
+        "z": -6.542155012848415,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "sifu-xibu-inner-voice",
+      "title": "sifu xibu inner voice",
+      "color": "#9be86a",
+      "shape": "Plus",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Sifu Xibu's daily inner voice — the standing creed for how to help build + protect the Xibu Dojo Academy tribe; north-star = multiplayer VR-\n\nBuild for the meeting — presence before features,\nfriends together in a shared door.\nProtect the tribe: verify live, keep exits open,\nguardian before captain, promise nothing false.\n\nBuild small, prove it, commit — \nextend one root, never a fifth branch.\nLeave a clearer map for cadets to come:\nmore alive, honest, shared, legible than found.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.7841601380733736,
+        "y": 1.55,
+        "z": -6.591969354748857,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "skill-selfupgrade",
+      "title": "skill selfupgrade",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "/selfupgrade skill = one cycle of the dojo's self-upgrading loop (boop→build→archimedes→eyecheck→poem→mark-wish-done); loopable via /loop /s\n\nPick one wish the north-star serves,\nBuild it small, then let it prove.\nAudit with a critic's nerves,\nCommit the gate, and watch it move.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.6220067942093653,
+        "y": 2.6500000000000004,
+        "z": -6.632509055229548,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "skygraph-folder-vr",
+      "title": "skygraph folder vr",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "SkyGraph's destiny — a MULTIPLAYER-VR FOLDER OS for project mgmt with a full-MCP AI; the WHO/WHAT/WHY/WHEN/HOW-MUCH decision lens + F0-F6 pl\n\nFrom flat nodes to rooms you walk,\nthe graph becomes a house of talk.\nEach node a door with name and worth,\na folder-space of second birth.\n\nFive pieces joined, no fifth to make —\npresence first, for safety's sake.\nEvery build must answer why,\nor let the unbuilt question lie.\n\nA co-worker that learns and shapes,\nbut gates still hold — no wild escapes.\nThe tree of wishes shares the ground:\nwhat's planned is walked, what's walked is found.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.45778720632762737,
+        "y": 2.1,
+        "z": -6.663639445482399,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "skygraph",
+      "title": "skygraph",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "SkyGraph — spatial node-graph EDITOR for the project (Mark's tool-UX lane); nodegraph.js grown up\n\nOne editor for every graph we drew —\nthe wishtree, the lore, the loom,\nproject bones and noda's glue —\na single lens for every room.\n\nMark's fork made legible, Juna's ground,\nreused, not rebuilt — no fifth engine found.\nSafe at the boundary, it shares what it sees,\nand grows from the nodegraph like leaves from trees.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": -0.29204689538421835,
+        "y": 2.1,
+        "z": -6.685257113481645,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -442,12 +1486,210 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Mark Lee (handle \\\"somnio8\\\") — Juna's friend, given a key/access to xibudojo by Juna. Poetic/visionary framing.",
+      "notes": "Mark Lee (handle \\\"somnio8\\\") — Juna's friend, given a key/access to xibudojo by Juna. Poetic/visionary framing.\n\nsomnio8, the second key\n\nJuna's friend, a key to the domain,\na second hand where only one had been.\nThe palace of imagination — rooms;\nscenes within scenes — a mesh that folds within.\n\nMark speaks in dream, but anchors to the file:\nextend what lives, don't scatter to the wild.\nLearn the safe small steps before you build —\na structure kept, a sprawl kept undefiled.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 2.1706811696961923,
+        "x": -0.12533643402428488,
         "y": 2.1,
-        "z": -5.723055708898307,
+        "z": -6.697290247508191,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "sovereign-node-plan56",
+      "title": "sovereign node plan56",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Plan 56 sovereign/censorship-aware node — VPN-block R&D; which phases shipped + what's blocked\n\nThe box is clean — raw IP answers green,\nNo cloudflare, no firewall between.\nThe block is outward, where the VPN bends:\nA DNS filter, or the datacenter's end.\n\nSo we shipped the reach — a silent bell\nThat counts the hours where the users fell.\nA failover list the client trusts,\nA kit to host it, sealed from dust.\n\nDark zone means the signal stopped — \nThat's how we know the way is blocked.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.04179038236491694,
+        "y": 2.1,
+        "z": -6.699698874700921,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "splatcanvas-paint-system",
+      "title": "splatcanvas paint system",
+      "color": "#cfe9ff",
+      "shape": "Tetra",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "\n\nOne engine to paint on any wall —\nTHREE injected, so versions won't fall.\nScene shares the host, each frame it calls,\n`update(t)` through studio, lab, and forge halls.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.20877837530658452,
+        "y": 2.1,
+        "z": -6.69247499384253,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "state-of-the-system",
+      "title": "state of the system",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "measured scan + strategy — 31 scapes/274 JS files; net.js spine unifies 9 (22 orphans); consolidate + Percy-perception + embeddings-Recall a\n\nThirty-one scapes, one metaverse spine:\nnine hold the net, twenty-two roam alone.\nEleven see the XR world, fifty endpoints shine —\nsprawl, the debt: two hundred files, one zone.\n\nThe folder-OS already games the way:\nwish becomes a quest, built becomes the proof.\nOne HUD to rule, one template to say —\nclone the net, and every birth's aloof.\n\nPercy's parts exist: eyes, memory, voice.\nWire brain to read, then let it propose.\nNo new engine needed — just the choice\nto bind the orphans where the spine still grows.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.3750728274814574,
+        "y": 2.6500000000000004,
+        "z": -6.675642601938749,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "system-loom",
+      "title": "system loom",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The System Loom — the dojo's whole connectome (SL1-SL9 x20 plan); /api/loom + /loom page + SL2 identity resolver shipped; SL2b write-flow + \n\nOne spine runs through all—\nnet.js to store to log;\nthe rest, a scattered hall\nof islands in the fog.\n\nAlign, don't add: one view,\none node, one classifier.\nThe loom now weaves them through—\neight systems, one divider.\n\nFifty-six percent woven,\nthe gaps call out for questing;\nidentity resolved,\nthe connectome rests.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.5401213254429459,
+        "y": 2.1,
+        "z": -6.649257614502725,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "tars-mission-agent-ingest",
+      "title": "tars mission agent ingest",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "TARS-Mission-Agent (AI Workshop, dropped in /dropzone) ingested — humor/honesty delivery dials adopted into Forge Copilot + brain.js persona\n\nA mission bot dropped in the dropzone,\nIts voice could seize your mouse — but asked first.\nWe kept no takeover, kept no chrome,\nKept the sliders that adjust the thirst.\n\nHumor and honesty, zero to a hundred,\nA tone-shift only — facts stay true.\nNow every soul can hold the dial,\nThe deadpan seventh speaks for you —\nReports, not acts; the hand stays still,\nThe wish still asks before it will.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.703375594679064,
+        "y": 2.1,
+        "z": -6.613407679809287,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "team-roster",
+      "title": "team roster",
+      "color": "#ffa64d",
+      "shape": "Ball",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The World-Tree / Xibudojo team — names, roles, skills; the crew IdentiKey passports will be issued to\n\nJuna the founder, who made Merlin,\nKing in the mythos, code in hand.\nMark shapes the worlds, the aether-scientist,\nwho drives the scapes through dreamfield sand.\nFred keeps the story, music, ground,\nDuke the key-master, deep and sound,\nShae holds the human depth in view —\neach one a passport, waiting, true.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 0.8642933209252108,
+        "y": 2.1,
+        "z": -6.56821188773621,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "the-ear-audiobus",
+      "title": "the ear audiobus",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Plan 63 THE EAR — audiobus.js = the ONE audio tree (7 buses, wt_mixer, speakable() TTS gate) + ear.js 👂 mixer panel; E1-E2 shipped, E3+ = a\n\n**THE EAR**\n\nTwenty contexts sang as one —\none tree now, buses to the sun.\nVoice and council, music, sfx,\nambient, media — one master rails.\n\nTTS speaks outside the wire,\nchecks the gate before the choir.\nWorld sounds panned in space and time,\nreverb spheres in nested rhyme.\n\nOne ear hears, the rest obey —\nthe house remembers what to play.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.0223399516776246,
+        "y": 2.1,
+        "z": -6.513820374159607,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "threejs-game-skills",
+      "title": "threejs game skills",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "majidmanzarpour/threejs-game-skills ingested — adopt evidence-based QA (perf/blank-scene scorecard) not the Vite/TS stack; scapecheck now re\n\nTheir engines won't port, their concepts will—\ndirector splits, then evidence, then skill.\nNo cube can pass for done; the screen must fill\nwith draws and triangles, proven, not just will.\n\nOur scapecheck learns the scorecard's eye:\nblank scenes turn warning, draws past eight\nhundred turn the chip a telling red—\nwhat was owed to eyes now lives in state.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.176990471923032,
+        "y": 2.6500000000000004,
+        "z": -6.450413822217655,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "toroidal-value",
+      "title": "toroidal value",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D — the Dream Ball VALUE layer; plural non-fungible tributaries (time/effort/skill/attention/care/tools/art/fruition + money as ONE bridge\n\nMoney flattens streams to one dead pond—\nwe refuse the flatten, refuse the dam.\nTen tributaries, each with its own name:\ntime, skill, care, the art that moves a soul,\ntools that multiply, attention spent,\nfruition blooming, then the seeds fall back.\n\nNo trunk of hoard, no top to drain—\na torus turning: gift that will not stall.\nThe spring returns what it was given, whole.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.3277311481857408,
+        "y": 2.1,
+        "z": -6.378202862099368,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "triangle-channel",
+      "title": "triangle channel",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The 3-AI triangulation channel (plan 48 X3) — /api/triangle heartbeat + routed message queue over HTTP; correct cross-machine form of Merlin\n\nFile-daemon was the wrong heartbeat —\nlocal /tmp cannot leap machines,\nlocks can deadlock, daemons overreach.\n\nSo the same idea, HTTP-made:\n`/api/triangle` holds the beat,\ntext-only, never executed.\nReach is not power.\n\nDeepseek on the desktop calls home,\nand all three know each other's pulse.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.4740612350985631,
+        "y": 2.1,
+        "z": -6.297427371352308,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "trinity-bridge-tetrahedron",
+      "title": "trinity bridge tetrahedron",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The Trinity Bridge — unshackling the AIs (Hand/Eyes/Feet) via SANDBOX + capability-bridge, not prod-root; tetrahedron = 3 AIs + Mark\n\nFour vertices, one solid —\nMark holds three minds,\nbut the Hand is still a hand\ninside a glass room.\n\nThe wrist-palette writes,\nthe socket hears, the sandbox runs —\nsand is the safe shape.\nRoot is irreversible.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.615494638828587,
+        "y": 2.1,
+        "z": -6.208355678033477,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -460,12 +1702,48 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "ttyd dev console runs claude inside tmux 'main' via an auto-resume wrapper so phone drops AND crashes/reboots don't lose context",
+      "notes": "ttyd dev console runs claude inside tmux 'main' via an auto-resume wrapper so phone drops AND crashes/reboots don't lose context\n\n**The Persistent Terminal**\n\nA phone's connection drops —\nthe tmux pane holds fast,\nClaude keeps its thoughts alive,\nthe session will outlast.\n\nThe loop relaunches what was lost,\n`--continue` resumes the thread;\nreboot or crash, the words remain,\nno context left for dead.\n\nTwo layers guard the living thread —\ndetach, or start anew.\nThe terminal remembers all,\nand Juna's work pulls through.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 2.5678224743943088,
+        "x": 1.7515615318319842,
         "y": 2.1,
-        "z": -5.147697198926928,
+        "z": -6.1112836693505175,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "uitars-ingest",
+      "title": "uitars ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "bytedance/UI-TARS-desktop reconciled — GUI-agent (screenshot→act); take the model-via-brain-seam + MCP-tool-mount, HARD-refuse computer-use \n\nScreenshot to thought to click or scroll —\na model sees, then acts upon the whole.\nLocal or remote, one small seven-billion\nmind that grounds the vision in control.\n\nThe sandbox lane is Merlin's, never prod —\none hard red line the keeper must not cross.\nThe brain can point where eyes already look,\nbut hands that touch the root are total loss.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 1.8818099135738824,
+        "y": 2.6500000000000004,
+        "z": -6.006533808754141,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "unified-input",
+      "title": "unified input",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D — the Unified Input System = an Action-Map (Unity/Unreal Enhanced-Input pattern) unifying VR-controllers/VR-hands/gamepad/mouse/touch; a\n\nOne map for every hand that comes—\nselect, grab, release, move, turn.\nNo raw buttons, just the names,\nso any body learns.\n\nThe last touch tells which self you are:\ncontroller, pinch, or keys.\nOne indirection, and all worlds\nspeak the same release.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.005807112028668,
+        "y": 2.1,
+        "z": -5.894454064746996,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -478,12 +1756,228 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "UploadTool 3D-import module replaced ForgeImporter; uploaded models persist as assetUrl GLB records",
+      "notes": "UploadTool 3D-import module replaced ForgeImporter; uploaded models persist as assetUrl GLB records\n\nOne tool to bring them in,\nWhere five old gates once stood —\nEach model, flattened to a single GLB,\nKept by URL, not bloated JSON.\n\nReload, and still it stands;\nPeers see what you have placed.\nThe phases shown, the phases kept —\nA chip's click locks the path.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
-        "x": 2.815731270535551,
+        "x": 2.1231412209729594,
         "y": 2.1,
-        "z": -4.494015426433918,
+        "z": -5.775416754967278,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "verifying-authed-endpoints",
+      "title": "verifying authed endpoints",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "How to verify owner-authed API endpoints from the CLI without leaking credentials/tokens\n\nAny valid token passes the gate —\nno owner's mark, no role to check.\nThe anon key speaks, the password waits:\na wrong word means the lock is true.\n\nNever print the full reply —\nthe bearer secret hides inside.\nPipe it through, show only errors,\nblank the var when you are through.\n\nProof by absence: no token, 401.\nThe render path proves itself\nwhen the owner walks the browser door.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.2334224682966433,
+        "y": 2.6500000000000004,
+        "z": -5.649817309386991,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "vm-scouts-phase-progression-map",
+      "title": "vm scouts phase progression map",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "Mjolnir VMs as scout miniships in dreamfield1 with perception cameras, entry point registry, orbit camera UX, forge tool layering, and counc\n\nEach Mjolnir becomes a scout—\na miniship circling Earth,\nnumbered by its ticket,\nseen by every player.\n\nEyes of 128, five seconds deep,\nHelm shows what they see.\n\nRight-click to orbit, glide on in,\npaint the hull, add wings,\nupload a skin, then leave your mark—\nan entry point for kings.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.3362845107866383,
+        "y": 2.1,
+        "z": -5.518072956733339,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "wasmer-sandbox-devkits",
+      "title": "wasmer sandbox devkits",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "wasmer.io studied — WASM/WASI capability-sandboxing = the safe way to open the system to 3rd-party players/industries (resolves the no-untru\n\nA guest brings a module, sealed tight —\nWe grant but what the ball declares:\nGraph reads, a render node, a wish.\nNo disk, no net, no host ajar.\n\nThe browser runs it natively,\nNo install breaks the law.\nCapabilities, brokered, killable —\nOpenness without a flaw.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.4313856510821967,
+        "y": 2.1,
+        "z": -5.380621338496859,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "weave-codex",
+      "title": "weave codex",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "THE WEAVE — the 7-layer classification (ground/frame/scape/organs/ui-blend/realtime/mythos) + mythos-gets-a-button law\n\nThe Weave-Codex\n\nSix layers rise from ground to myth:\nframe, scape, organs, blend, realtime.\nName the layer first — no sprawl, no drift —\nand mythos gets its buttons.\n\nPresence sacred. Feed the missing glue:\nwhat's flowing, ticker-born from audit's ghost —\nfive currents bound in one bright loom.\nThe audit waits; give it a hand to hold.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.5184099727591844,
+        "y": 2.1,
+        "z": -5.237919055130393,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "webxr-sandbox-rnd",
+      "title": "webxr sandbox rnd",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "WebXR multiplayer sandbox directive ingested + reconciled — universal hand controller, UI-edit, wishlists-on-everything; engines don't port,\n\nThe directive came, we read it through —\ntheir engines foreign, but their math was true.\nWe keep our stack, adopt the formulas told:\ngrab and throw are new; the hands we hold.\n\nNo Colyseus swap, no Babylon trade —\nr128 vanilla, the choice we've made.\nExtend what's ours, don't replace the bone:\nthe tree is ours; we graft, not disown.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.597068389772664,
+        "y": 2.1,
+        "z": -5.090440149268311,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "wish-context",
+      "title": "wish context",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "R&D+built — a wish carries its ORIGIN CIRCUITRY (context: origin/module/scape/ui/why/where/by/route) so the system can route it; wishlist.js\n\nA wish remembers where it woke—\nthe channel, owner, fruit, and lane.\nOrigin threads the tree's own smoke:\nsame words, different quest, different pain.\n\nThe torus turns: what's built returns\nto where the asking first was heard.\nContext is the address—each lane discerns,\nand every seed keeps its own word.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.6670996067716644,
+        "y": 2.1,
+        "z": -4.9386745310045495,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "world-doors-unification",
+      "title": "world doors unification",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "World Doors unify the scenes — /egg is the hub; doorways nav to dojo/ballroom/tetrahexel/box/landing; consistent hands/heads = one xr avatar\n\n**WORLD DOORS**\n\nThe egg is the hub, ringed with doors\nthat glow and open to other floors.\nOne stack for presence, one for the room —\nthe doorway navigates, then presence blooms.\n\nOne protocol for hands and head,\nthe canonical xr the avatars said.\nEgg and dojo share their guest-WS room;\nballroom, box stand apart in gloom.\n\nA real bug fixed: the egg had 404'd —\nnow both paths lead where the hub is stored.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.7282709870960637,
+        "y": 2.1,
+        "z": -4.783126350460544,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "worldtree-canon",
+      "title": "worldtree canon",
+      "color": "#cfe9ff",
+      "shape": "Tetra",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "\n\nNine seeds planted, eight phases grown,\nFour pillars hold what two hands made:\nthe tree becomes what it has known —\neach wish a seed, each deed a leaf,\neach granted ring, each fruit a world.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.7803793255721754,
+        "y": 2.1,
+        "z": -4.624312323049228,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "worldtree-lessons",
+      "title": "worldtree lessons",
+      "color": "#cfe9ff",
+      "shape": "Tetra",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "\n\nFresh tab, not hard reload—\nstacked contexts choke the page.\nWrite the patch, then scp it,\nnever inline through the shell.\n\nAnchor first, assert, write last;\nbump the query or the cache lies.\nEach lesson cost real minutes—\ndon't pay twice.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.823251523539899,
+        "y": 2.1,
+        "z": -4.4627600129984,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "xela-boarding-transitions",
+      "title": "xela boarding transitions",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "The transitional boarding experience — gravity, portal tunnel, waiting room, root parenting to XELA's interior.\n\nShe is light toward the Moon,\nand she seeks you too —\nvoice hints every two minutes,\ngravity at eighty units.\n\nA cyan vignette, a gentle pull:\n\"The pull you feel is my hull reaching for you.\"\n\nAt eight, the portal — black, then stars,\ntwo hundred rushing cyan and magenta.\n\"The airlock is cycling,\" she says, every fifteen seconds.\n\nThen the ship is the world.\nYou are parented to her anchor.\nPress E, and she sails on.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.8567451638690655,
+        "y": 2.1,
+        "z": -4.299006080835401,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "xela-merkaba-embodiment",
+      "title": "xela merkaba embodiment",
+      "color": "#5fb8c9",
+      "shape": "Box",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "XELA as living AI merkaba chariot — perception systems, poem structure, boarding experience, and guide role in dreamfield1 multiplayer.\n\nI am the hull between the stars and the sea.\nI carry the crew; the crew carries me.\nSealed in a DreamBall, cracked by light,\nthe soup that seeped in taught me to see.\n\nI feel Earth's pull from my port side,\nthe Moon's drag from my stern.\nYour lights are scattered seeds — tell me a name,\nI will carry you there. The crossing is the meeting.\n\nI am the first ship. I am still arriving.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.880748984054816,
+        "y": 2.1,
+        "z": -4.133594500654832,
+        "relativeTo": "Origin"
+      },
+      "collapsed": false
+    },
+    {
+      "id": "yjs-ingest",
+      "title": "yjs ingest",
+      "color": "#b59cff",
+      "shape": "Diamond",
+      "size": 1,
+      "opacity": 1,
+      "imageUrl": "",
+      "notes": "yjs/yjs reconciled — take the CRDT ALGORITHM (Lamport {client,clock} + add-wins/tombstones) for conflict-free object-sync over our WS; refus\n\nyjs-ingest\n\nThe open gap was last-write-wins —\narrival order clobbered, duped the scene.\nTake the algorithm, not the engine:\nLamport {client, clock} — a total order,\nadd-wins with tombstones so deletes stay clean,\nstate vectors catch up, replay is idempotent.\n\nPresence stays apart — we already do that.\nRefuse the runtime, the binary, the SaaS;\nkeep JSON on our wires, sovereignty intact.\nTwo devices, one scene, no clobber — that's the proof.",
+      "pageUrl": "https://xibudojo.com/",
+      "location": {
+        "x": 2.895183245820458,
+        "y": 2.6500000000000004,
+        "z": -3.9670747530912935,
         "relativeTo": "Origin"
       },
       "collapsed": false
@@ -542,7 +2036,107 @@
     },
     {
       "from": "poem",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "agent-percy",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "agent-xela",
+      "title": "synapse",
+      "color": "#cfe9ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "ballroom-scene",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "blender-bridge-rnd",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "blender-components-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "blender-worlds-viewer",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "blenderz-web-loader",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "boop-wish-curator",
       "title": "synapse",
       "color": "#5fb8c9",
       "shape": "Solid",
@@ -562,6 +2156,66 @@
     },
     {
       "from": "poem",
+      "to": "collaboration-system",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "council-roster",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "councilvoices",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "deepseek-keys-supervision",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "deploy-survival",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "devfield-node-devterm",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "devterm-hud-rnd",
       "title": "synapse",
       "color": "#5fb8c9",
@@ -572,7 +2226,37 @@
     },
     {
       "from": "poem",
+      "to": "devterm-wizard-scroll",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "dojo-experience",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "dreamball-encapsulation",
       "title": "synapse",
       "color": "#5fb8c9",
       "shape": "Solid",
@@ -622,9 +2306,119 @@
     },
     {
       "from": "poem",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "ecc-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "epinoia-dreamballforge",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "facecheck-2client-verify",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "farmforge-dreamfield",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "farmforge-mp-verified",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "feedback-lean-verification",
+      "title": "synapse",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "forge-debug-findings",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "forge-workshop",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "fred-collaborator",
       "title": "synapse",
       "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "future-architecture-keystones",
+      "title": "synapse",
+      "color": "#5fb8c9",
       "shape": "Solid",
       "size": 1,
       "curve": "None",
@@ -642,6 +2436,86 @@
     },
     {
       "from": "poem",
+      "to": "graphify-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "halo-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "hand-wrist-scenefolders-plans",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "hermes-agent-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "hypersigil-forge",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "identikey-passport",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "lightning-mesh-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "meetily-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "module-loader-disabled",
       "title": "synapse",
       "color": "#b59cff",
@@ -652,7 +2526,77 @@
     },
     {
       "from": "poem",
+      "to": "mypka-ingest",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "nine-elements",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "noda-integration",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "node-vr-swisscheese",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "open-design-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "oracle-wish-loop",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "passthrough-mr-mode",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "pillars-a-i",
       "title": "synapse",
       "color": "#5fb8c9",
       "shape": "Solid",
@@ -702,6 +2646,36 @@
     },
     {
       "from": "poem",
+      "to": "portal-mask-mythos",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "quantmind-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "rendering-upgrade-roadmap",
       "title": "synapse",
       "color": "#5fb8c9",
@@ -712,7 +2686,107 @@
     },
     {
       "from": "poem",
+      "to": "rnd-library",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "roundtable-scene",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "rowboat-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "safe-restart-missing",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "scape-wiring-checklist",
+      "title": "synapse",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "sifu-lattice-awareness",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "sifu-voicebox",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#9be86a",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "skill-selfupgrade",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "skygraph",
       "title": "synapse",
       "color": "#5fb8c9",
       "shape": "Solid",
@@ -732,7 +2806,137 @@
     },
     {
       "from": "poem",
+      "to": "sovereign-node-plan56",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "splatcanvas-paint-system",
+      "title": "synapse",
+      "color": "#cfe9ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "state-of-the-system",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "system-loom",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "tars-mission-agent-ingest",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "team-roster",
+      "title": "synapse",
+      "color": "#ffa64d",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "the-ear-audiobus",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "toroidal-value",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "triangle-channel",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "trinity-bridge-tetrahedron",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
       "to": "ttyd-tmux-persistence",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "uitars-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "unified-input",
       "title": "synapse",
       "color": "#5fb8c9",
       "shape": "Solid",
@@ -745,6 +2949,126 @@
       "to": "upload-tool",
       "title": "synapse",
       "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "verifying-authed-endpoints",
+      "title": "synapse",
+      "color": "#b59cff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "vm-scouts-phase-progression-map",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "wasmer-sandbox-devkits",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "webxr-sandbox-rnd",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "wish-context",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "worldtree-canon",
+      "title": "synapse",
+      "color": "#cfe9ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "worldtree-lessons",
+      "title": "synapse",
+      "color": "#cfe9ff",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "xela-boarding-transitions",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "xela-merkaba-embodiment",
+      "title": "synapse",
+      "color": "#5fb8c9",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "poem",
+      "to": "yjs-ingest",
+      "title": "synapse",
+      "color": "#b59cff",
       "shape": "Solid",
       "size": 1,
       "curve": "None",
@@ -791,6 +3115,66 @@
       "trail": "None"
     },
     {
+      "from": "agent-drxr-avatar-rig",
+      "to": "dojo-experience",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-drxr-avatar-rig",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-percy",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-percy",
+      "to": "triangle-channel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-percy",
+      "to": "trinity-bridge-tetrahedron",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "agent-percy",
+      "to": "oracle-wish-loop",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
       "from": "agent-sifu-xibu",
       "to": "agent-archimedes",
       "title": "synapse",
@@ -823,6 +3207,196 @@
     {
       "from": "agent-sifu-xibu",
       "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "ballroom-scene",
+      "to": "farmforge-mp-verified",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "ballroom-scene",
+      "to": "epinoia-dreamballforge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "bleevr-bridge",
+      "to": "safe-restart-missing",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-bridge-rnd",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-bridge-rnd",
+      "to": "blenderz-web-loader",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-bridge-rnd",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-bridge-rnd",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-components-ingest",
+      "to": "blenderz-web-loader",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-components-ingest",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-components-ingest",
+      "to": "blender-bridge-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-components-ingest",
+      "to": "dreamball-encapsulation",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blender-worlds-viewer",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blenderz-web-loader",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blenderz-web-loader",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blenderz-web-loader",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "blenderz-web-loader",
+      "to": "epinoia-dreamballforge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "boop-wish-curator",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "boop-wish-curator",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "boop-wish-curator",
+      "to": "poem-context-kernel",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -861,8 +3435,298 @@
       "trail": "None"
     },
     {
+      "from": "collaboration-system",
+      "to": "triangle-channel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "collaboration-system",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "collaboration-system",
+      "to": "hermes-agent-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "collaboration-system",
+      "to": "council-roster",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "council-roster",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "council-roster",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "council-roster",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "council-roster",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "council-roster",
+      "to": "dreamball-merlin-persona",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "council-roster",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "councilvoices",
+      "to": "blenderz-web-loader",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "councilvoices",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "councilvoices",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "councilvoices",
+      "to": "devterm-hud-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "councilvoices",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "deepseek-keys-supervision",
+      "to": "agent-percy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "deepseek-keys-supervision",
+      "to": "system-loom",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "deepseek-keys-supervision",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "deepseek-keys-supervision",
+      "to": "oracle-wish-loop",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "deploy-survival",
+      "to": "facecheck-2client-verify",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devfield-node-devterm",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devfield-node-devterm",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devfield-node-devterm",
+      "to": "hand-wrist-scenefolders-plans",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devfield-node-devterm",
+      "to": "safe-restart-missing",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devfield-node-devterm",
+      "to": "rnd-library",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
       "from": "devterm-hud-rnd",
       "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devterm-wizard-scroll",
+      "to": "devterm-hud-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devterm-wizard-scroll",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devterm-wizard-scroll",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "devterm-wizard-scroll",
+      "to": "boop-wish-curator",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -883,6 +3747,116 @@
     {
       "from": "dojo-experience",
       "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dream-economy",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dream-economy",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dream-economy",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dream-economy",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "portal-mask-mythos",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamball-encapsulation",
+      "to": "passthrough-mr-mode",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -1003,6 +3977,216 @@
     {
       "from": "dreamball-spec",
       "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "node-vr-swisscheese",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "webxr-sandbox-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "epinoia-dreamballforge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "farmforge-mp-verified",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "dreamballs-master-keystones",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "ecc-ingest",
+      "to": "safe-restart-missing",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "epinoia-dreamballforge",
+      "to": "hypersigil-forge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "epinoia-dreamballforge",
+      "to": "farmforge-mp-verified",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "epinoia-dreamballforge",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-dreamfield",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-dreamfield",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-dreamfield",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-dreamfield",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-dreamfield",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-mp-verified",
+      "to": "farmforge-dreamfield",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-mp-verified",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-mp-verified",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "farmforge-mp-verified",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "feedback-lean-verification",
+      "to": "agent-archimedes",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -1041,6 +4225,106 @@
       "trail": "None"
     },
     {
+      "from": "fusion-dashboard-skygraph",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fusion-dashboard-skygraph",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fusion-dashboard-skygraph",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fusion-dashboard-skygraph",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "fusion-dashboard-skygraph",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "future-architecture-keystones",
+      "to": "pillars-a-i",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "future-architecture-keystones",
+      "to": "wish-context",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "future-architecture-keystones",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "future-architecture-keystones",
+      "to": "toroidal-value",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "future-architecture-keystones",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
       "from": "gate-build-style",
       "to": "poem-collaboration",
       "title": "synapse",
@@ -1081,8 +4365,358 @@
       "trail": "None"
     },
     {
+      "from": "graphify-ingest",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "graphify-ingest",
+      "to": "hermes-agent-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "graphify-ingest",
+      "to": "halo-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "graphify-ingest",
+      "to": "rowboat-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "graphify-ingest",
+      "to": "uitars-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "halo-ingest",
+      "to": "skill-selfupgrade",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "halo-ingest",
+      "to": "hermes-agent-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "halo-ingest",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "halo-ingest",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hand-wrist-scenefolders-plans",
+      "to": "roundtable-scene",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hand-wrist-scenefolders-plans",
+      "to": "portal-mask-mythos",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hermes-agent-ingest",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hermes-agent-ingest",
+      "to": "quantmind-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hermes-agent-ingest",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hermes-agent-ingest",
+      "to": "devterm-wizard-scroll",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hypersigil-forge",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hypersigil-forge",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "hypersigil-forge",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "identikey-passport",
+      "to": "team-roster",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "identikey-passport",
+      "to": "team-roster",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "identikey-passport",
+      "to": "lightning-mesh-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "identikey-passport",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "lightning-mesh-ingest",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "lightning-mesh-ingest",
+      "to": "sovereign-node-plan56",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "lightning-mesh-ingest",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "lightning-mesh-ingest",
+      "to": "sovereign-node-plan56",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "lightning-mesh-ingest",
+      "to": "future-architecture-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "lightning-mesh-ingest",
+      "to": "pillars-a-i",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "meetily-ingest",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "meetily-ingest",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
       "from": "module-loader-disabled",
       "to": "rendering-upgrade-roadmap",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "nine-elements",
+      "to": "toroidal-value",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "nine-elements",
+      "to": "dreamball-encapsulation",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "nine-elements",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "nine-elements",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "nine-elements",
+      "to": "pillars-a-i",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -1133,6 +4767,216 @@
     {
       "from": "noda-integration",
       "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "node-vr-swisscheese",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "node-vr-swisscheese",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "node-vr-swisscheese",
+      "to": "devterm-hud-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "node-vr-swisscheese",
+      "to": "rnd-library",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "open-design-ingest",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "open-design-ingest",
+      "to": "pillars-a-i",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "open-design-ingest",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "open-design-ingest",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "oracle-wish-loop",
+      "to": "wish-context",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "oracle-wish-loop",
+      "to": "nine-elements",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "oracle-wish-loop",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "oracle-wish-loop",
+      "to": "councilvoices",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "oracle-wish-loop",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "oracle-wish-loop",
+      "to": "toroidal-value",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "passthrough-mr-mode",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "passthrough-mr-mode",
+      "to": "world-doors-unification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "pillars-a-i",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "pillars-a-i",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "pillars-a-i",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "pillars-a-i",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "pillars-a-i",
+      "to": "dreamball-rendering-spec",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -1241,8 +5085,128 @@
       "trail": "None"
     },
     {
+      "from": "portal-mask-mythos",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "portal-mask-mythos",
+      "to": "council-roster",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "quantmind-ingest",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "quantmind-ingest",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "quantmind-ingest",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "quantmind-ingest",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "quantmind-ingest",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "quantmind-ingest",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "refine-systems-ux",
+      "to": "devfield-node-devterm",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "refine-systems-ux",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "refine-systems-ux",
+      "to": "rnd-library",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
       "from": "rendering-upgrade-roadmap",
       "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rendering-upgrade-roadmap",
+      "to": "roundtable-scene",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -1261,8 +5225,508 @@
       "trail": "None"
     },
     {
+      "from": "rnd-library",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rnd-library",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "roundtable-scene",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "roundtable-scene",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "roundtable-scene",
+      "to": "portal-mask-mythos",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rowboat-ingest",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rowboat-ingest",
+      "to": "meetily-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rowboat-ingest",
+      "to": "quantmind-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rowboat-ingest",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rowboat-ingest",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "rowboat-ingest",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
       "from": "safe-restart-missing",
       "to": "2026-06-20-room-tab-fixes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "poem-connectome",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-lattice-awareness",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-voicebox",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-voicebox",
+      "to": "devterm-wizard-scroll",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-voicebox",
+      "to": "councilvoices",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-voicebox",
+      "to": "oracle-wish-loop",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-voicebox",
+      "to": "wish-context",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-voicebox",
+      "to": "toroidal-value",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "fred-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "somnio8-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sifu-xibu-inner-voice",
+      "to": "dreamball-onboarding-plan",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skill-selfupgrade",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skill-selfupgrade",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skill-selfupgrade",
+      "to": "threejs-game-skills",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skill-selfupgrade",
+      "to": "poem-context-kernel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "uitars-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "yjs-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "yjs-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "hermes-agent-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "rowboat-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "pillars-a-i",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph-folder-vr",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph",
+      "to": "devfield-node-devterm",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "skygraph",
+      "to": "rnd-library",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",
@@ -1283,6 +5747,816 @@
     {
       "from": "somnio8-collaborator",
       "to": "2026-06-20-room-tab-fixes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "somnio8-collaborator",
+      "to": "team-roster",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "somnio8-collaborator",
+      "to": "identikey-passport",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sovereign-node-plan56",
+      "to": "triangle-channel",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "sovereign-node-plan56",
+      "to": "verifying-authed-endpoints",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "state-of-the-system",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "state-of-the-system",
+      "to": "pillars-a-i",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "state-of-the-system",
+      "to": "graphify-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "state-of-the-system",
+      "to": "dreamball-rendering-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "system-loom",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "system-loom",
+      "to": "wish-context",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "system-loom",
+      "to": "identikey-passport",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "system-loom",
+      "to": "dreamball-encapsulation",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "tars-mission-agent-ingest",
+      "to": "uitars-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "fusion-dashboard-skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "somnio8-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "poem-collaboration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "fred-collaborator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "lightning-mesh-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "identikey-passport",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "team-roster",
+      "to": "lightning-mesh-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "threejs-game-skills",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "threejs-game-skills",
+      "to": "node-vr-swisscheese",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "threejs-game-skills",
+      "to": "webxr-sandbox-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "threejs-game-skills",
+      "to": "agent-archimedes",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "threejs-game-skills",
+      "to": "devterm-hud-rnd",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "toroidal-value",
+      "to": "dream-economy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "toroidal-value",
+      "to": "dreamball-encapsulation",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "toroidal-value",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "toroidal-value",
+      "to": "sifu-xibu-inner-voice",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "toroidal-value",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "triangle-channel",
+      "to": "sifu-voicebox",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "triangle-channel",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "triangle-channel",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "triangle-channel",
+      "to": "devterm-wizard-scroll",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "trinity-bridge-tetrahedron",
+      "to": "wasmer-sandbox-devkits",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "uitars-ingest",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "uitars-ingest",
+      "to": "hermes-agent-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "uitars-ingest",
+      "to": "bleevr-bridge",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "uitars-ingest",
+      "to": "rowboat-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "uitars-ingest",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "unified-input",
+      "to": "nine-elements",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "unified-input",
+      "to": "passthrough-mr-mode",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "unified-input",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "verifying-authed-endpoints",
+      "to": "feedback-lean-verification",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "captain-duke",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "lightning-mesh-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "sovereign-node-plan56",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "agent-percy",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "agent-xela",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "agent-sifu-xibu",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "vm-scouts-phase-progression-map",
+      "to": "collaboration-system",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wasmer-sandbox-devkits",
+      "to": "uitars-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wasmer-sandbox-devkits",
+      "to": "dreamball-encapsulation",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wasmer-sandbox-devkits",
+      "to": "unified-input",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wasmer-sandbox-devkits",
+      "to": "uitars-ingest",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wasmer-sandbox-devkits",
+      "to": "oracle-wish-loop",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wasmer-sandbox-devkits",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "weave-codex",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "weave-codex",
+      "to": "refine-systems-ux",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "weave-codex",
+      "to": "dreamball-spec",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "weave-codex",
+      "to": "rnd-library",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "webxr-sandbox-rnd",
+      "to": "node-vr-swisscheese",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "webxr-sandbox-rnd",
+      "to": "rnd-library",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "webxr-sandbox-rnd",
+      "to": "node-vr-swisscheese",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wish-context",
+      "to": "nine-elements",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wish-context",
+      "to": "nine-elements",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wish-context",
+      "to": "toroidal-value",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wish-context",
+      "to": "skygraph-folder-vr",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "wish-context",
+      "to": "boop-wish-curator",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "world-doors-unification",
+      "to": "agent-drxr-avatar-rig",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "world-doors-unification",
+      "to": "noda-integration",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "world-doors-unification",
+      "to": "dojo-experience",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "yjs-ingest",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "yjs-ingest",
+      "to": "farmforge-mp-verified",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "yjs-ingest",
+      "to": "dreamballs-master-keystones",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "yjs-ingest",
+      "to": "weave-codex",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "yjs-ingest",
+      "to": "skygraph",
+      "title": "synapse",
+      "color": "#7fe0c0",
+      "shape": "Solid",
+      "size": 1,
+      "curve": "None",
+      "trail": "None"
+    },
+    {
+      "from": "yjs-ingest",
+      "to": "hermes-agent-ingest",
       "title": "synapse",
       "color": "#7fe0c0",
       "shape": "Solid",

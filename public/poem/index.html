@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🏺 The Palace, read in verse</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  :root{--bg:#05060e;--ink:#c9d1d9;--dim:#7d8ca3;--faint:#4a5b7a;--cy:#58e6ff;--gold:#ffd24d;--card:#0b1020}
+  html,body{background:var(--bg);color:var(--ink);font:14px 'JetBrains Mono',ui-monospace,monospace;min-height:100%}
+  body{max-width:960px;margin:0 auto;padding:48px 20px 80px}
+  header{margin-bottom:40px}
+  h1{font-size:clamp(22px,4.5vw,34px);letter-spacing:.18em;color:#eaf3ff;text-shadow:0 0 30px #58e6ff66;font-weight:700;margin-bottom:10px}
+  .sub{color:var(--dim);font-size:12px;letter-spacing:.14em;line-height:1.7}
+  .count{color:var(--gold);letter-spacing:.08em;font-size:11px;margin-top:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid #1b2740;border-radius:12px;padding:20px 18px;position:relative;overflow:hidden;transition:border-color .2s}
+  .card:hover{border-color:#58e6ff44}
+  .card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#58e6ff66,transparent)}
+  .tag{position:absolute;top:12px;right:14px;font-size:9px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+  .tag.project{color:#5fb8c9}.tag.user{color:#ffa64d}.tag.feedback{color:#9be86a}.tag.reference{color:#b59cff}.tag.memory{color:#cfe9ff}
+  .name{font-size:14px;letter-spacing:.08em;color:#eaf3ff;margin-bottom:14px;font-weight:700}
+  .poem{white-space:pre-wrap;font-size:13px;line-height:1.9;color:var(--ink)}
+  .poem em{color:var(--cy);font-style:normal}
+  .desc{margin-top:14px;padding-top:12px;border-top:1px dashed #1b2740;font-size:11px;color:var(--faint);line-height:1.6}
+  .empty{color:var(--dim);font-style:italic;padding:40px 0;letter-spacing:.1em}
+  footer{margin-top:50px;font-size:10px;color:var(--faint);letter-spacing:.12em;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏺 THE PALACE, READ IN VERSE</h1>
+  <p class="sub">every memory, distilled to the fact that must survive —<br>held in rhythm so a mind can carry it. the poetry is the spec.</p>
+  <p class="count" id="count"></p>
+</header>
+<div class="grid" id="grid"></div>
+<p class="empty" id="empty" style="display:none">no poems crystallized yet — run the crystallizer</p>
+<footer>poem-vault/memory · crystallized by celia 🫧 · mother of myscape rnd</footer>
+
+<script>
+(async function(){
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  const count = document.getElementById('count');
+  try {
+    const r = await fetch('/poem/poems.json');
+    if (!r.ok) throw new Error('no poems.json');
+    const data = await r.json();
+    const poems = (data.poems || []).slice().reverse();
+    if (!poems.length) { empty.style.display = 'block'; return; }
+    count.textContent = poems.length + ' memory poems · newest first';
+    poems.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const tag = document.createElement('div');
+      tag.className = 'tag ' + (p.type || 'memory');
+      tag.textContent = p.type || 'memory';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = p.title || p.name;
+      const poem = document.createElement('div');
+      poem.className = 'poem';
+      poem.textContent = p.poem || '';
+      card.appendChild(tag);
+      card.appendChild(name);
+      card.appendChild(poem);
+      if (p.desc) {
+        const d = document.createElement('div');
+        d.className = 'desc';
+        d.textContent = p.desc;
+        card.appendChild(d);
+      }
+      grid.appendChild(card);
+    });
+  } catch (e) {
+    empty.style.display = 'block';
+    empty.textContent = 'no poems crystallized yet — run the crystallizer';
+  }
+})();
+</script>
+</body>
+</html>

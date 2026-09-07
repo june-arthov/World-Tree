@@ -12,6 +12,8 @@
 #   poem log "msg"  append a timestamped, commit-stamped line to the journal
 #   poem recent [n] print the last n journal lines (default 10)
 #   poem journal    print the path of the journal file
+#   poem crystallize [name|--force]  distill memory notes into verse (the memory-poem layer)
+#   poem recite [name|all]           read a memory poem back
 #
 # `poem log` is the breadcrumb: drop one before risky work or when wrapping up,
 # so the next session (which auto-prints this via the SessionStart hook) knows
@@ -44,6 +46,30 @@ case "${1:-snapshot}" in
 
   journal)
     echo "$JOURNAL"
+    ;;
+
+  crystallize)
+    shift
+    cd "$REPO/poem-connectome" && node crystallize.js "$@"
+    ;;
+
+  recite)
+    shift
+    target="${1:-all}"
+    VAULT="$REPO/poem-vault/memory"
+    [ -d "$VAULT" ] || { echo '(no memory poems yet — run: poem crystallize)'; exit 0; }
+    if [ "$target" = "all" ]; then
+      for f in "$VAULT"/*.poem.md; do
+        [ -e "$f" ] || continue
+        echo "──── $(basename "$f" .poem.md | tr '-' ' ') ────"
+        awk 'BEGIN{c=0} /^---[[:space:]]*$/{c++; next} c>=2{print}' "$f"
+        echo
+      done
+    else
+      f="$VAULT/$target.poem.md"
+      [ -f "$f" ] || { echo "no poem for '$target'"; exit 1; }
+      awk 'BEGIN{c=0} /^---[[:space:]]*$/{c++; next} c>=2{print}' "$f"
+    fi
     ;;
 
   snapshot|*)
