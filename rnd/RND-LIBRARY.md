@@ -32,6 +32,8 @@ here is implemented until it's pulled, scoped, and verified.
   thread to our r128 stack (reuse mindmap/noda/xterm3d, NOT a new graph lib); security spine
   inherited from plan 29 (devterm auth sacred); phased DF1–DF8 with a SAFE read-only status source.
 
+- `EPINOIA-UIUX-EXTRACTION.md` — hand-extraction of AEpinoia's SkyDome scape (live at myscape.fun/epinoia): the 9-layer onion composition (names/colors/radii + the 4-way lockstep sync), the full camera system (inside-dome orbit, free-roam toggle, cinematic CameraRig keyframes, focus-orbit fly, spherical math), the media-composition renderer registry + 6 blend modes, upload tooling (file-drop route registry, import panel, HDRI 22-control), design tokens, and the DOME-singleton + wireXxxDeps DI architecture. Ranked porting priorities (camera → layers → renderers → file-drop → design system). Mirrors the live /epinoia/harvest page.
+
 ## Archimedes' source-tiering (from the Research Grounding Report)
 The packets braid four layers. Keep them distinct — that's the whole discipline:
 
