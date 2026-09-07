@@ -11,7 +11,12 @@ const AGENT_EMOJI = {
 };
 
 module.exports = function(app) {
+  let syncing = false;      // re-entrancy guard — never overlap in-flight syncs
+  let lastManual = 0;       // throttle the manual trigger (a looping caller must not hammer us)
+
   function fetchAndSync() {
+    if (syncing) return;
+    syncing = true;
     const req = http.get('http://127.0.0.1:3000/api/triangle/status', (res) => {
       let body = '';
       res.on('data', c => body += c);
@@ -64,9 +69,11 @@ module.exports = function(app) {
           fs.writeFileSync(DIRECTORY_FILE, JSON.stringify(dir, null, 2));
           if (count > 0) console.log('[AgentDir] Synced ' + count + ' agents to mesh');
         } catch(e) { console.error('[AgentDir] Error:', e.message); }
+        syncing = false;
       });
     });
-    req.on('error', () => {});
+    req.on('error', () => { syncing = false; });
+    req.setTimeout(5000, () => { req.destroy(); syncing = false; });
     req.end();
   }
 
@@ -74,6 +81,9 @@ module.exports = function(app) {
   setInterval(fetchAndSync, SYNC_INTERVAL);
 
   app.post('/api/station/agent-sync', (req, res) => {
+    const now = Date.now();
+    if (now - lastManual < 5000) return res.json({ success: true, throttled: true });
+    lastManual = now;
     fetchAndSync();
     res.json({ success: true });
   });
