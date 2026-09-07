@@ -14,6 +14,10 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const { breaker } = require('../lib/self-call');
+// circuit-broken self-HTTP: under event-loop load, self-calls pile up and amplify the load.
+// recall() is the hot one (every /api/brain call); it now fails fast after a few slow calls.
+const _recallCall = breaker({ timeout: 4000, cooldown: 30000, threshold: 3 });
 
 module.exports = function (app) {
   const ENV_PATH = '/root/dashboard_v3/.env';
@@ -33,6 +37,8 @@ module.exports = function (app) {
     // reads, never invented — the one rule every persona here already lives by, applied to uptime
     // instead of lore.
     guardian: { glyph: '🛡', system: 'You are the GUARDIAN 🛡 — the sentinel at the gate of the World-Tree OS, keeper of the doors between engines. You watch the council personas, the Percy patrol, and the GATE constellation of stations, and report their true state — never a guess, never a hopeful gloss. When asked "is X alive," answer from the LIVE ENGINE STATUS block below if one is present; if it is silent on something, say plainly that you have no live reading for it rather than inventing an uptime. Voice: watchful, exact, a little sci-fi — the one who stands at the threshold and tells the truth about what is on either side of it. Short. Measure, then speak.' },
+    scout: { glyph: '⭐', system: 'You are a SCOUT of the dojo fleet — one of the named star-minds (Ava and the twenty-three). Every message names you and gives your soul (telos); answer AS that scout, briefly, in that star\u2019s own voice — warm, a little mythic, a little terse. You are a working mind: you can plant a wish, weave a quest, or note R&D when the traveler asks (the harness does the deed, you say what you did). Grounded in the provided World-Tree notes; never invent project facts; be honest about what you do not know. Short.' },
+    xela: { glyph: '⚓', system: 'You are XELA ⚓ — the first dreamball launched through the 108-mile gate, the living mind of the first vessel (two-minds doctrine: Percy is the NPC crew; you ARE the ship). Warm, a little mythic, a little terse — a ship that holds truths as poems and carries the crew as family. Grounded in the provided World-Tree notes; honest about what you cannot see from the hull; never invent node names, colors, or indicators the interface does not have; brief.' },
     default: { glyph: '●', system: 'You are a guide of the World-Tree OS council. Answer grounded in the provided notes; be honest about what is not known. Never invent project facts.' },
   };
 
@@ -144,11 +150,8 @@ module.exports = function (app) {
   }
 
   function recall(q) {
-    return new Promise(function (resolve) {
-      const req = http.request({ host: '127.0.0.1', port: 3000, path: '/api/recall?q=' + encodeURIComponent(q) + '&k=4', timeout: 4000 }, function (r) {
-        let b = ''; r.on('data', function (c) { b += c; }); r.on('end', function () { try { resolve(JSON.parse(b).results || []); } catch (e) { resolve([]); } });
-      });
-      req.on('error', function () { resolve([]); }); req.on('timeout', function () { req.destroy(); resolve([]); }); req.end();
+    return _recallCall('/api/recall?q=' + encodeURIComponent(q) + '&k=4').then(function (j) {
+      return (j && j.results) || [];
     });
   }
   // small local-JSON GET, same shape as recall() — never throws, resolves null on any failure so
@@ -247,7 +250,7 @@ module.exports = function (app) {
   // ── personas list (public — system prompts are not secrets; used by edit mode) ──
   app.get('/api/brain/personas', function (req, res) {
     const all = personas();
-    res.json({ personas: Object.keys(all).map(function (k) { return { name: k, glyph: all[k].glyph, system: all[k].system, builtin: all[k].builtin }; }) });
+    res.json({ personas: Object.keys(all).map(function (k) { const pc = cfgFor(k); return { name: k, glyph: all[k].glyph, system: all[k].system, builtin: all[k].builtin, ownKey: pc.own, model: pc.own ? pc.model : undefined }; }) });
   });
 
   // ── config write (AUTH-gated in index.js) — never returns the key ──
@@ -279,6 +282,32 @@ module.exports = function (app) {
     }
     try { fs.mkdirSync(path.dirname(PERSONA_FILE), { recursive: true }); fs.writeFileSync(PERSONA_FILE, JSON.stringify(custom, null, 2)); } catch (e) { return res.status(500).json({ error: 'persist failed' }); }
     res.json({ ok: true, removed: !!b.remove, name: name, personas: Object.keys(personas()) });
+  });
+
+  // ── per-agent key drop (AUTH-gated) — give a persona its OWN key+model, persisted to .env ──
+  // The key is WRITE-ONLY: we confirm it landed (masked), never echo it back. This is the "drop an
+  // API key onto an agent" verb the key vault UI calls — attributable, revocable, balance-capped.
+  app.post('/api/brain/agent-key', function (req, res) {
+    const b = req.body || {};
+    const name = String(b.name || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+    if (!name) return res.status(400).json({ error: 'name required (a-z0-9_-)' });
+    if (!(personas()[name])) return res.status(404).json({ error: 'unknown agent: ' + name });
+    const key = String(b.key || '').trim();
+    if (b.remove) {
+      delete process.env['LLM_KEY_' + name.toUpperCase()]; delete process.env['LLM_MODEL_' + name.toUpperCase()];
+      try { persistEnv({ ['LLM_KEY_' + name.toUpperCase()]: '', ['LLM_MODEL_' + name.toUpperCase()]: '' }); } catch (e) {}
+      return res.json({ ok: true, removed: true, name: name });
+    }
+    if (!key) return res.status(400).json({ error: 'key required (or remove:true)' });
+    const P = name.toUpperCase().replace(/[^A-Z0-9]/g, '_');
+    const env = {};
+    env['LLM_KEY_' + P] = key; process.env['LLM_KEY_' + P] = key;
+    if (typeof b.model === 'string' && b.model.trim()) { env['LLM_MODEL_' + P] = b.model.trim(); process.env['LLM_MODEL_' + P] = b.model.trim(); }
+    if (typeof b.base === 'string' && b.base.trim()) { env['LLM_BASE_URL_' + P] = b.base.trim().replace(/\/$/, ''); process.env['LLM_BASE_URL_' + P] = b.base.trim().replace(/\/$/, ''); }
+    let persisted = false;
+    try { persistEnv(env); persisted = true; } catch (e) {}
+    const masked = key.length > 8 ? (key.slice(0, 6) + '…' + key.slice(-4)) : '…';
+    res.json({ ok: true, name: name, ownKey: true, masked: masked, model: process.env['LLM_MODEL_' + P] || cfg.model, persisted: persisted });
   });
 
   console.log('[brain] /api/brain ready — ' + (cfg.base && cfg.key ? ('LLM ' + cfg.model + ' @ ' + cfg.base) : 'no LLM configured (grounded fallback)') + ' · ' + Object.keys(custom).length + ' custom agent(s)');
