@@ -23,6 +23,7 @@ window.SovrianNPCs = {
         height: 2.1,
         robeColor: 0xd4af37,
         trimColor: 0x4a0080,
+        glyph: '🚪',
         accessory: 'threshold staff',
         description: 'Tall, gold-trimmed robes, threshold staff, stands at room entrance'
       },
@@ -75,6 +76,7 @@ window.SovrianNPCs = {
         height: 1.8,
         robeColor: 0xb8860b,
         trimColor: 0xff6600,
+        glyph: '🔨',
         accessory: 'gold hammer',
         description: 'Broad-shouldered, forge apron, gold hammer, patrols forge area'
       },
@@ -126,6 +128,7 @@ window.SovrianNPCs = {
         height: 1.9,
         robeColor: 0x4a0080,
         trimColor: 0xd4af37,
+        glyph: '👁',
         accessory: 'star-field robe',
         description: 'Hooded, floating, star-field robe, hovers near highest point'
       },
@@ -177,6 +180,7 @@ window.SovrianNPCs = {
         height: 1.7,
         robeColor: 0x2a5a2a,
         trimColor: 0xd4af37,
+        glyph: '🧭',
         accessory: 'compass pendant',
         description: 'Lean, travel-worn cloak, compass pendant, fastest patrol route'
       },
@@ -274,13 +278,18 @@ window.SovrianNPCs = {
     head.position.y = profile.visual.height * 0.65;
     group.add(head);
 
-    // Trim ring
+    // Trim ring — brightened: the ring now glows like a lit collar
     var trimGeo = new THREE.TorusGeometry(0.22, 0.03, 8, 16);
-    var trimMat = new THREE.MeshStandardMaterial({ color: profile.visual.trimColor, emissive: profile.visual.trimColor, emissiveIntensity: 0.3 });
+    var trimMat = new THREE.MeshStandardMaterial({ color: profile.visual.trimColor, emissive: profile.visual.trimColor, emissiveIntensity: 0.9 });
     var trim = new THREE.Mesh(trimGeo, trimMat);
     trim.position.y = profile.visual.height * 0.55;
     trim.rotation.x = Math.PI / 2;
     group.add(trim);
+
+    // Faceplate — the diegetic visor face (glowing glyph on dark glass)
+    var faceplate = this._makeFaceplate(profile);
+    faceplate.position.y = profile.visual.height * 0.65;
+    group.add(faceplate);
 
     // Name billboard
     var nameSprite = this._makeNameSprite(profile.name);
@@ -296,6 +305,53 @@ window.SovrianNPCs = {
     scene.add(group);
     console.log('[X4] Spawned ' + profile.name + ' at', profile.homeLocation);
     return group;
+  },
+
+  // hex int (0x4a0080) → CSS string ('#4a0080') for canvas drawing
+  _css: function(c) {
+    return '#' + ('000000' + (c >>> 0).toString(16)).slice(-6);
+  },
+
+  // Faceplate: a dark glass disc + a glowing glyph — the NPC's diegetic "face"
+  _makeFaceplate: function(profile) {
+    var g = new THREE.Group();
+    var tint = this._css(profile.visual.trimColor);
+
+    // the glass disc itself (sits on the front of the head sphere, r=0.2)
+    var discGeo = new THREE.CircleGeometry(0.15, 24);
+    var discMat = new THREE.MeshBasicMaterial({ color: profile.visual.trimColor });
+    var disc = new THREE.Mesh(discGeo, discMat);
+    disc.position.z = 0.2;
+    g.add(disc);
+
+    // the glyph on top (billboard, always readable)
+    var glyph = this._makeGlyphSprite(profile.glyph || '⟐', tint);
+    glyph.position.z = 0.23;
+    g.add(glyph);
+
+    return g;
+  },
+
+  _makeGlyphSprite: function(glyph, cssColor) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 64; canvas.height = 64;
+    var ctx = canvas.getContext('2d');
+    // dark glass face
+    ctx.fillStyle = 'rgba(4,6,10,0.92)';
+    ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fill();
+    // glow ring
+    ctx.strokeStyle = cssColor; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+    // the glyph
+    ctx.font = '26px serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = cssColor;
+    ctx.fillText(glyph, 32, 32);
+    var tex = new THREE.CanvasTexture(canvas);
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    var sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.42, 0.42, 1);
+    return sprite;
   },
 
   _makeNameSprite: function(name) {
