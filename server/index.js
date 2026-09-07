@@ -117,6 +117,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/agents/')) return next(); // 🜈 places registry (rate-limited + signed in-service)
   if (req.path.startsWith('/api/tree/')) return next(); // 🌳 TRUNK leaves — public tell/ask (rate-limited + bounded in-service; signed leaves verify Ed25519)
   if (req.path.startsWith('/api/memory/')) return next(); // 🧠 agent semantic recall (TF-IDF, no secrets)
+  if (req.path.startsWith('/api/poem') && req.method === 'GET') return next(); // 🏺 memory poems — read-only verse (writes stay gated)
   if (req.path.startsWith('/api/convergence')) return next(); // 🌳 the living-build gate (read-only aggregate)
   if (req.path.startsWith("/api/dreamball")) return next(); // Dreamball — Lock 2 harvest pipeline (wish→manifest→forge)
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
@@ -125,9 +126,17 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/alethia')) return next();    // Alethia's Loom — perceive/triage/assign wishes (data-only orchestrator over wishlist/quests/brain)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
-  // BRAIN writers (config = API keys, persona = new agents) MUST require owner auth — NOT public.
-  if (/^\/api\/brain\/(config|persona)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
-  if (req.path.startsWith('/api/brain')) return next();      // BRAIN ask/status/personas — model-agnostic voice (hermes-agent ingest); grounded + graceful fallback
+  // BRAIN writers (config = API keys, agent-key = per-persona key drop, persona = new agents) MUST require owner auth — NOT public.
+  // requireAuth() is dead since the Supabase decommission (verifySupabaseToken always nulls), so these
+  // use the SAME owner-token lane agent-brain.js already trusts: header x-agent-owner === AGENT_OWNER_TOKEN.
+  if (/^\/api\/brain\/(config|persona|agent-key)\/?$/.test(req.path)) {
+    const owner = !!process.env.AGENT_OWNER_TOKEN && req.headers['x-agent-owner'] === process.env.AGENT_OWNER_TOKEN;
+    if (!owner) return res.status(401).json({ error: 'owner only' });
+    return mutationLimiter(req, res, next);
+  }
+  if (req.path.startsWith("/api/brain")) return next();      // BRAIN ask/status/personas — model-agnostic voice (hermes-agent ingest); grounded + graceful fallback
+  if (req.path.startsWith("/api/council/consult")) return next();   // 🏛 consult the six personas (text-only read; the brain does the answering)
+  if (req.path.startsWith("/api/council/survey")) return next();    // 📋 the Council reads the live graph (read-only; brain makes the list)
   // FOLDERGRAPH writers (node/promote/propose) require owner auth; GET /api/foldergraph is public read.
   if (/^\/api\/foldergraph\/(node|promote|propose)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
@@ -147,6 +156,10 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/rnd')) return next();           // R&D coordination feed — crew log/board/state, data-only bounded
   if (req.path.startsWith("/api/station")) return next();       // Station Nerve Center
   if (req.path.startsWith("/api/compass")) return next();    // 🧭 North Star Compass — dreamballz node registry + telemetry
+  if (req.path.startsWith("/api/faceforge")) return next(); // ◆ FaceForge device bridge — ESP32 ↔ browser relay
+  if (req.path.startsWith("/api/spatial")) return next();   // ◆ Spatial tensor — tetrahedral relationship engine
+  if (req.path.startsWith("/api/mesh")) return next();      // ◆ Mesh directory + identity submission (mjolnir-vm)
+  if (req.path.startsWith("/api/mjolnir")) return next();   // ◆ Mjolnir VM control (mj CLI proxy)
   if (req.path.startsWith("/api/latch")) return next();       // LATCH portal door — PWA install + hardware detect
   if (req.path.startsWith("/api/forge")) {                 // forge drop lane (Merlin owns forge-ingest.js; the RAILS live here)
   if (req.method === "POST" && req.path === "/api/forge/upload") {
@@ -169,12 +182,26 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/identity/")) return next(); // 🔑 SL2: identity resolver (read-only; public keys + counts, no secrets, no write path)
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
   if (req.path.startsWith("/api/passport")) return next();
+  if (req.path.startsWith("/api/persona")) return next();   // 🎭 LX1: reads public; POST verifies its OWN IdentiKey signature (owner-only persona profile)
+  if (req.path.startsWith("/api/agent-roster")) return next(); // 🤖 LX-A: reads public; POST verifies its OWN IdentiKey signature (sub-agent self-registration)
+  if (req.path.startsWith("/api/delegation")) return next();   // 🫱 LX-D: reads public; writes verify their OWN IdentiKey signature (scoped grants)
+  if (req.path.startsWith("/api/notice")) return next();       // 📋 CN1: read-only composition of wishlist + quests + tree-leaves (no writes)
+  if (req.path.startsWith("/api/directory")) return next();    // 🧭 CN2: read-only directory (roster + presence + delegations)
+  if (req.path.startsWith("/api/scouts")) return next();       // ⭐ CN3b: read-only scout fleet registry (cosmic names + head)
+  if (req.path.startsWith("/api/wallet")) return next();       // 💰 LX3: read-only personal wallet (holds + persona + roster + delegations)
+  if (req.path.startsWith("/api/card")) return next();         // 🪪 LX5: read-only outward ID card (qualities + persona + holds + relations)
+  if (req.path.startsWith("/api/feed")) return next();         // 🌌 CN10: read-only convergence feed (deeds + presence + scouts + quests)
+  if (req.path.startsWith("/api/field")) return next();        // 🌐 the one authoritative field snapshot (multi-user consistency)
   if (req.path.startsWith("/api/skrolls")) return next();  // 📜 the upgrade token: POST verifies its OWN IdentiKey signature; reads are public (a grant is a public deed)
   if (req.path.startsWith("/api/alliance")) return next();  // 🤝 Mirror Phase 1: writes verify their OWN signature (request/accept/dissolve); reads are public membership state only
   if (req.path.startsWith("/api/hypersigil")) return next();  // ✶ Mirror: forge verifies its OWN signature; reads are public (Ren/Bija/Tonal/Telos, no secrets)
   if (req.path.startsWith("/api/mirror")) return next();  // 🪞 Mirror: reflect/list BOTH verify their OWN signature — there is no public read path at all (ciphertext only, owner-gated)
   if (req.path.startsWith("/api/inventory")) return next(); // 🔮 DB1: reads public; writes verify their OWN IdentiKey signature (owner-only catalogue)   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
+  if (req.path.startsWith("/api/bot")) return next();      // 🗨 the scouts speak — realtime chat (proxy presence on the bus; wish:/quest:/rnd: verbs do real work)
+  if (req.path.startsWith("/api/team")) return next();     // 👥 unified roll-call: reads public (PII-free roster); broadcast relays to triangle (text-only, its own trust model)
+  if (req.path.startsWith("/api/attention")) return next(); // 🔔 attention beacon: reads public (PII-free inbox); beep relays to triangle (text-only, never executed)
+  if (req.path.startsWith("/api/hand-addons")) return next(); // 🦾 Phase C: reads public (roll); writes verify their OWN IdentiKey signature (sovereign provenance)
   if (req.path === "/api/reach") return next();            // SN1: PII-free reach beacon only; /api/reach/map stays owner-auth
   if (req.path === "/api/endpoints" && req.method === "GET") return next(); // SN3: public failover manifest (READ); POST falls through to owner-auth
   if (req.path === "/api/worldstate") return next();
@@ -299,7 +326,14 @@ app.use("/scape", express.static("/var/www/scape"));
 app.use("/freebird", express.static("/var/www/freebird"));
 app.use("/dlgfe", express.static("/var/www/dlgfe"));
 app.use("/latch", express.static("/var/www/latch"));
-app.use("/polywog", require("express").static("/var/www/polywog"));
+app.use("/polywog", require("express").static("/var/www/polywog", {
+  setHeaders(res, filePath) {
+    // COOP/COEP so the onnxruntime threaded wasm (SharedArrayBuffer) loads on the deployed build
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  }
+}));
 app.use("/compass", require("express").static("/var/www/compass"));
 app.use("/instalme", express.static("/var/www/instalme"));
 
@@ -350,6 +384,8 @@ require('./services/orbits')(app);   // GET /api/dreamfield/orbits — CelesTrak
 require('./services/earthskin')(app);   // GET /api/dreamfield/earthskin — GIBS daily skin cache (the living Earth; rnd/SPLAT-EARTH-RESEARCH.md)
 require('./services/visitor-place')(app);   // GET /api/dreamfield/where — coarse visitor location from the /24 prefix only (never the full IP)
 require('./services/perceive')(app);   // POST /api/dreamfield/perceive — the perceiving eye (pen-overlay P1)
+require('./services/vision-local')(app);   // POST /api/dreamfield/see — Percy pixel-truth eye (local: palette/geometry/change, no key)
+require('./services/percy-inspect')(app);   // POST /api/percy/inspect — camera → vision → wishlist (Percy dev-testing eye)
 require('./services/files')(app, WORKSPACE_DIR);
 require('./services/rooms')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 const percyWake = require('./services/percy-wake')(app, { broadcastToRoom, roomPlayers }); // Percy 🐝 wakes on join-room (event-driven, capped, ledger-counted)
@@ -384,13 +420,28 @@ require('./services/loom')(app);       // 🕸 SL9 — the System Loom: the whol
 require('./services/identity-map')(app);
 require('./services/identity-link')(app, DATA_DIR); // SL2b 981 — signed self-attestation write half (off behind IDENTITY_LINK) // 🔑 SL2 — read-only identity resolver: proven (signed wt1) vs asserted (free-text handle)
 require('./services/identikey')(app, DATA_DIR);   // 🔑 LM1
-require('./services/compass')(app);           // 🧭 North Star Compass API (dreamballz node registry) — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
+const spatialBridge = require('./services/spatial-bridge'); // ◆ Tetrahedral spatial relationship engine (3 AI + human) — Percy's physical compass bridge
+const faceforgeBridgeModule = require('./services/faceforge-bridge'); // ◆ FaceForge device relay (ESP32 ↔ browser)
+let faceforgeBridge = null; // populated after broadcastToRoom is defined
+require('./services/compass')(app, { spatialBridge, faceforgeBridge: { get updateDeviceState() { return faceforgeBridge ? faceforgeBridge.updateDeviceState : null; } } });           // 🧭 North Star Compass API (dreamballz node registry) — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
+require('./services/persona')(app, DATA_DIR);    // 🎭 LX1 — the persona profile on the key (appearance/FX/controls/rig)
+require('./services/agent-roster')(app, DATA_DIR); // 🤖 LX-A — the sub-agent identity roster (kind/classification/skills/tools/quests)
+require('./services/delegation')(app, DATA_DIR);  // 🫱 LX-D — one-way scoped grants (gate protectors + hands)
+require('./services/notice-board')(app, DATA_DIR); // 📋 CN1 — the ONE notice board (wishes + quests + leaves)
+require('./services/directory')(app, DATA_DIR);    // 🧭 CN2 — the roster IS the directory (identity + presence + delegations)
+require('./services/scouts')(app, DATA_DIR);      // ⭐ CN3b — the scout fleet registry (cosmic names + head)
+require('./services/wallet')(app, DATA_DIR);      // 💰 LX3 — the personal wallet (dreamballs + token + persona + roster + delegations)
+require('./services/card')(app, DATA_DIR);       // 🪪 LX5 — the outward ID card with qualities (classification + persona + holds + relations)
+require('./services/feed')(app, DATA_DIR);       // 🌌 CN10 — the convergence feed (deeds + presence + scouts + quests, one re-entry read)
+require('./services/field-state')(app, DATA_DIR); // 🌐 — the one authoritative field snapshot (multi-user consistency keystone)
+require('./services/bot-chat')(app, DATA_DIR);  // 🗨 the scouts speak — realtime chat with the named fleet (wish/quest/rnd verbs → real work)
 require('./services/skroll-token')(app, DATA_DIR);   // 📜 the upgrade token — the master scroll as a signed, persistent grant (miniship Phase 5)
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
 require('./services/hypersigil')(app, DATA_DIR);   // ✶ Mirror — Ren/Bija/Tonal/Telos, forged from the Unconcealing fast pass (bd dashboard_v3-y0vo.7)
 require('./services/mirror')(app, DATA_DIR);   // 🪞 Mirror — always-private ReflectionEntry journal, server never sees plaintext (bd dashboard_v3-y0vo.7)
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
+require("./services/forge-compose-export")(app, DATA_DIR);   // x10 #5/#10 — field-composed dreamball mint + forge round-trip export (rnd/FORGE-COMPOSE-EXPORT-PROPOSAL.md)
 require('./services/skygraph')(app, DATA_DIR);
 require('./services/sigil')(app, WORKSPACE_DIR);
 require('./services/geo')(app, WORKSPACE_DIR);
@@ -399,6 +450,9 @@ const aiHooks = require('./services/ai')(app, ROOMS_DIR, rooms, roomPlayers, bro
 const merlinHooks = require('./services/merlin')(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom);
 require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);
+require("./services/team")(app, DATA_DIR);   // 👥 the unified roll-call — triangle + mjolnir + alliance + roster, one team view
+require("./services/attention")(app, DATA_DIR);   // 🔔 the attention beacon — beeps/alarms + summons + stale, one inbox per agent
+require("./services/hand-addons")(app, DATA_DIR);   // 🦾 Phase C — the signed DreamBall hand format (sovereign provenance)
 require("./services/skrolls")(app, DATA_DIR);   // 📜 SKROLL library — /api/public/skrolls (portable build packages)   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
 require("./services/forge-ingest")(app);
 require("./services/mesh-proxy")(app);
@@ -419,6 +473,7 @@ require('./services/scape-agent')(app, DATA_DIR);  // Plan 19 P4 — harness-gat
 require("./services/inventory")(app, DATA_DIR); // DB1 dreamball inventory — IdentiKey-signed personal catalogue (rnd/DREAMBALL-FORGE-BRIDGE.md)           // FC1 — Forge Copilot: /api/forge/ai (Claude-driven scene build actions)           // MX1 (Mixar ingest) — unified async job queue: /api/forge/jobs typed-handler spine (glb-inspect; convert/gen plug in)
 require("./services/forge-dreamball")(app);  // DreamBall Forge — compositions -> signed .jelly via jelly-server
 require('./services/poem-dreamball')(app, DATA_DIR);  // POEM corpus -> signed jelly.dreamball.agent
+require('./services/poem')(app);   // 🏺 memory poems — read-only verse surface (/api/poem)
 require("./services/forge-gallery")(app);  // gallery: scene meta/duplicate + folders
 require("./services/door-registry")(app);  // Portal Doors: world-graph registry (constellation map)
 require("./services/blender-live")(app);
@@ -429,6 +484,8 @@ require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — pu
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
 require("./services/council-agents")(app, DATA_DIR);
+require("./services/council-consult")(app);   // 🏛 the Council as a server capability — consult all six personas in one call
+require("./services/council-survey")(app, DATA_DIR);   // 📋 the Council reads the live graph and makes a prioritized list
   require("./services/council-engineer")(app, DATA_DIR); // DrXR active-engineer loop (bounded -> dev-agent; gate COUNCIL_ENGINEER, default off)
 require("./services/scenestate")(app, ROOMS_DIR);
 require("./services/scene-manifest")(app, ROOMS_DIR);
@@ -477,6 +534,18 @@ function broadcastToRoom(slug, data, excludeWs = null) {
   }
 }
 
+// ◆ Register the spatial-bridge (needs broadcastToRoom for WS tensor broadcast)
+spatialBridge.register(app, { broadcastToRoom });
+
+// ◆ Register the FaceForge device bridge (ESP32 ↔ FaceForge browser relay)
+faceforgeBridge = faceforgeBridgeModule(app, { broadcastToRoom, spatialBridge, wss });
+
+// ◆ Register all World-Tree services into the mjolnir mesh directory
+require('./services/mesh-register')(app, { spatialBridge, faceforgeBridge, serverIP: '72.62.121.139' });
+
+// ◆ Mjolnir VM control API (proxies `mj` CLI for the devterm4 HUD)
+require('./services/mjolnir-api')(app);
+
 const handleConnection = require('./ws/handler');
 
 wss.on('connection', (ws, req) => {
@@ -500,6 +569,8 @@ wss.on('connection', (ws, req) => {
     wss, broadcast, broadcastToRoom,
     chatMessages, kanbanTasks, gameServers, salesLogs, storeSettings, s3Config,
     rooms, roomPlayers, roomObjSeq, roomWhiteboardOwner,
+    spatialBridge,
+    faceforgeBridge,
     validateHdriUrl: require('./services/rooms').validateHdriUrl || (() => ({ url: null })),
     onRoomChat: function(slug, playerData, text) {
       // handler.js calls onRoomChat(slug, playerData, text). Pass each handler the
@@ -536,6 +607,8 @@ wss.on('close', () => clearInterval(wsHeartbeat));
 // Forge WebGPU Gaussian Splat viewer
 app.get("/epinoiaball/manifest.json", (req, res) => { res.type("application/json"); res.sendFile("/var/www/epinoiaball/manifest.json"); });
 app.get("/epinoiaball", (req, res) => res.sendFile("/var/www/epinoiaball.html"));
+app.get("/forge/eevee-viewer", (req, res) => res.sendFile("/var/www/forge/eevee-viewer.html"));
+app.get("/forge/brass_scene.glb", (req, res) => res.sendFile("/var/www/forge/brass_scene.glb"));
 app.get("/forge/bleevr-webrtc.js", (req, res) => res.sendFile("/var/www/forge/bleevr-webrtc.js"));
 app.get("/forge/mcp-tools", (req, res) => res.sendFile("/var/www/forge/forge-mcp-tools.html"));
 app.get("/forge/analytics", (req, res) => res.sendFile("/var/www/forge/forge-analytics.html"));

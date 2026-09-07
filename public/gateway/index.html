@@ -17,6 +17,13 @@
   #corner{position:fixed;right:14px;bottom:12px;z-index:3;display:flex;gap:10px}
   #corner a{color:#4a5b7a;font-size:10px;text-decoration:none;letter-spacing:.1em}
   #corner a:hover{color:#9fe8ff}
+  #corner a.active{color:#ffd24d}
+  #editbar{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:3;display:none;gap:8px;align-items:center;
+    background:rgba(6,12,20,.92);border:1px solid #22d3ee44;border-radius:10px;padding:8px 12px;font:12px monospace}
+  #editbar.show{display:flex}
+  #editbar input{background:#0d1520;border:1px solid #24405c;border-radius:6px;color:#bfe9f5;padding:5px 8px;width:240px}
+  #editbar button{border:1px solid #22d3ee55;border-radius:6px;background:rgba(34,211,238,.12);color:#22d3ee;padding:5px 10px;font:700 11px monospace;cursor:pointer}
+  #editbar span{color:#7fd4cc;font-size:11px}
   #iris{position:fixed;inset:0;z-index:5;pointer-events:none;background:radial-gradient(circle at 50% 50%, transparent var(--r,150%), #000 calc(var(--r,150%) + 12%))}
 </style>
 </head>
@@ -28,8 +35,9 @@
 </div>
 <div id="whisper"></div>
 <div id="hint">W A S D walk · mouse look · walk through a door to travel</div>
-<div id="corner"><a href="/forge/">⚒ the forge</a><a href="/doormap/">🗺 constellation</a><a href="/codegraph/" title="this dashboard’s own wiring">🕸️ code graph</a><a href="/onboarding/">🎋 become a cadet</a></div>
+<div id="corner"><a href="/poem/">🏺 poems</a><a href="/forge/">⚒ the forge</a><a href="/doormap/">🗺 constellation</a><a href="/codegraph/" title="this dashboard’s own wiring">🕸️ code graph</a><a href="/onboarding/">🎋 become a cadet</a></div>
 <div id="iris"></div>
+<script src="/js/the-arrival.js?v=1"></script>
 <script src="/farmforge/lib/audiobus.js?v=2"></script>
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
@@ -44,7 +52,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const q=new URLSearchParams(location.search);
-const WORLD_URL={dojo:'/dojo/',ballroom:'/ballroom',farm:'/farm',dreamballforge:'/dreamballforge',starseed:'/starseed',soundgarden:'/soundgarden',roundtable:'/roundtable',worlds:'/worlds/',latch:'/latch/',door:'/door/',wishes:'/wishes',quests:'/quests',gallery:'/blenderz/gallery/'};
+const WORLD_URL={dojo:'/dojo/',ballroom:'/ballroom',farm:'/farm',dreamballforge:'/dreamballforge',starseed:'/starseed',soundgarden:'/soundgarden',roundtable:'/roundtable',worlds:'/worlds/',latch:'/latch/',door:'/door/',wishes:'/wishes',quests:'/quests',gallery:'/blenderz/gallery/',myscape:'https://myscape.site/',myscapefun:'https://myscape.fun/'};
+// door re-targets (edit mode) persist here, keyed by door key
+function doorUrls(){ try{ return JSON.parse(localStorage.getItem('gateway_door_urls')||'{}'); }catch(_){ return {}; } }
+function doorUrl(key){ const o=doorUrls(); return o[key]||WORLD_URL[key]||('/'+key); }
 const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.toneMapping=THREE.ACESFilmicToneMapping; document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a0f1e); scene.fog=new THREE.FogExp2(0x0a0f1e,0.011);
@@ -69,7 +80,7 @@ function whisper(t,ms){ const w=document.getElementById('whisper'); w.textConten
 function placeholder(){ const g=new THREE.Group();
   const ground=new THREE.Mesh(new THREE.CircleGeometry(60,48), new THREE.MeshStandardMaterial({color:0x14251b,roughness:1})); ground.rotation.x=-Math.PI/2; g.add(ground);
   const path=new THREE.Mesh(new THREE.PlaneGeometry(2.2,40), new THREE.MeshStandardMaterial({color:0x2a2416,roughness:1})); path.rotation.x=-Math.PI/2; path.position.set(0,0.01,-14); g.add(path);
-  [['dojo',0,-26],['wishes',-16,-14],['farm',16,-14]].forEach(([k,x,z])=>{ const n=new THREE.Object3D(); n.name='DOOR_'+k.toUpperCase(); n.position.set(x,0,z); g.add(n); });
+  [['dojo',0,-26],['wishes',-16,-14],['farm',16,-14],['myscape',0,-14],['myscapefun',-16,-26]].forEach(([k,x,z])=>{ const n=new THREE.Object3D(); n.name='DOOR_'+k.toUpperCase(); n.position.set(x,0,z); g.add(n); });
   whisper('the gateway awaits its true landscape — a placeholder crossroads for now');
   return g; }
 async function loadLand(){
@@ -87,7 +98,7 @@ async function loadLand(){
   land.traverse(n=>{ const nm=n.name||'';
     if(/^SPAWN$/i.test(nm)){ spawn.copy(n.getWorldPosition(new THREE.Vector3())); }
     const m=/^DOOR[_ ]+(.+)$/i.exec(nm); if(m){ const key=m[1].toLowerCase().replace(/[^a-z0-9_-]/g,'');
-      doors.push({ pos:n.getWorldPosition(new THREE.Vector3()), key, url:WORLD_URL[key]||('/'+key), blocked:true }); } });
+      doors.push({ pos:n.getWorldPosition(new THREE.Vector3()), key, url:doorUrl(key), blocked:true }); } });
   for(const d of doors){ const g=new THREE.Group();
     const ring=new THREE.Mesh(new THREE.TorusGeometry(1.15,0.06,10,48), new THREE.MeshBasicMaterial({color:0x58e6ff}));
     const ring2=new THREE.Mesh(new THREE.TorusGeometry(1.35,0.02,8,48), new THREE.MeshBasicMaterial({color:0xff4fd8,transparent:true,opacity:0.5}));
@@ -98,7 +109,15 @@ async function loadLand(){
     const cvs=document.createElement('canvas'); cvs.width=256; cvs.height=64; const cx=cvs.getContext('2d');
     cx.font='700 30px monospace'; cx.textAlign='center'; cx.fillStyle='#eaf3ff'; cx.shadowColor='#58e6ff'; cx.shadowBlur=12; cx.fillText(d.key,128,42);
     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cvs),transparent:true})); sp.scale.set(2.6,0.65,1);
-    sp.position.copy(d.pos); sp.position.y+=2.9; scene.add(sp); }
+    sp.position.copy(d.pos); sp.position.y+=2.9; scene.add(sp);
+    // 🛰 billboard — the myscape door carries a welcome board for the new family member
+    if(d.key==='myscape'){ const bc=document.createElement('canvas'); bc.width=512; bc.height=128; const bx=bc.getContext('2d');
+      bx.fillStyle='rgba(13,148,136,.14)'; bx.fillRect(0,0,512,128);
+      bx.font='800 42px monospace'; bx.textAlign='center'; bx.fillStyle='#7ff0e4'; bx.shadowColor='#22d3ee'; bx.shadowBlur=16; bx.fillText('🛰 MYSCAPE',256,50);
+      bx.font='600 21px monospace'; bx.fillStyle='#d5f3f0'; bx.fillText('the devterm team · terminals 1–4',256,82);
+      bx.font='500 17px monospace'; bx.fillStyle='#7fd4cc'; bx.fillText('the academy · myscape.fun',256,108);
+      const bsp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(bc),transparent:true})); bsp.scale.set(7,1.75,1);
+      bsp.position.copy(d.pos); bsp.position.y+=4.6; scene.add(bsp); } }
   camera.position.set(spawn.x, spawn.y+1.7, spawn.z);
 }
 loadLand();
@@ -122,7 +141,7 @@ function startWind(){ try{ if(window.__wind) return;
 }catch(_){}}
 veil.addEventListener('click',()=>{ veil.classList.add('gone'); renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock();
   startWind(); whisper('welcome, wanderer — the dojo lies ahead'); });
-renderer.domElement.addEventListener('click',()=>{ if(!locked) renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock(); });
+renderer.domElement.addEventListener('click',()=>{ if(editMode) return; if(!locked) renderer.domElement.requestPointerLock&&renderer.domElement.requestPointerLock(); });
 document.addEventListener('pointerlockchange',()=>{ locked=document.pointerLockElement===renderer.domElement; });
 addEventListener('mousemove',e=>{ if(!locked)return; yaw-=e.movementX*0.0022; pitch-=e.movementY*0.0022; pitch=Math.max(-1.2,Math.min(1.2,pitch)); });
 // touch: drag to look, hold two fingers to walk forward
@@ -134,11 +153,25 @@ const down=new THREE.Raycaster(); const dir=new THREE.Vector3();
 const iris=document.getElementById('iris'); iris.style.setProperty('--r','0%');
 setTimeout(()=>{ iris.style.transition='all 1.1s ease'; iris.style.setProperty('--r','150%'); },100);
 let leaving=false;
-function travel(d){ if(leaving)return; leaving=true;
-  whisper('the way opens — '+d.key+'…');
-  try{ sessionStorage.setItem('forge_iris_in','1'); }catch(_){}
-  iris.style.transition='all .6s ease'; iris.style.setProperty('--r','0%');
-  setTimeout(()=>{ location.href='/tunnel/?to='+encodeURIComponent(d.url)+'&mode=ritual&label='+encodeURIComponent(d.key); },640); }
+function travel(d){ if(leaving)return;
+  // The Arrival: doors ask riddles before they open
+  if(window.__arrival && window.__arrival.riddle){
+    window.__arrival.riddle(d.key, function(){
+      // Skip/resolve — proceed with normal travel
+      leaving=true;
+      whisper('the way opens — '+d.key+'…');
+      try{ sessionStorage.setItem('forge_iris_in','1'); }catch(_){}
+      iris.style.transition='all .6s ease'; iris.style.setProperty('--r','0%');
+      setTimeout(()=>{ location.href='/tunnel/?to='+encodeURIComponent(d.url)+'&mode=ritual&label='+encodeURIComponent(d.key); },640);
+    });
+  } else {
+    leaving=true;
+    whisper('the way opens — '+d.key+'…');
+    try{ sessionStorage.setItem('forge_iris_in','1'); }catch(_){}
+    iris.style.transition='all .6s ease'; iris.style.setProperty('--r','0%');
+    setTimeout(()=>{ location.href='/tunnel/?to='+encodeURIComponent(d.url)+'&mode=ritual&label='+encodeURIComponent(d.key); },640);
+  }
+}
 const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{ const dt=Math.min(0.05,clock.getDelta()); const t=performance.now()*0.001;
   camera.rotation.set(pitch,yaw,0,'YXZ');
@@ -156,9 +189,43 @@ renderer.setAnimationLoop(()=>{ const dt=Math.min(0.05,clock.getDelta()); const 
     const dist=Math.hypot(camera.position.x-d.pos.x, camera.position.z-d.pos.z);
     if(dist<5 && !d.hinted){ d.hinted=true; whisper('the way to '+d.key+' hums, close by…'); }
     else if(dist>7 && d.hinted) d.hinted=false;
-    if(d.blocked){ if(dist>2.6)d.blocked=false; } else if(dist<1.5) { d.blocked=true; travel(d); } }
+    if(d.blocked){ if(dist>2.6)d.blocked=false; } else if(!editMode && dist<1.5) { d.blocked=true; travel(d); } }
   renderer.render(scene,camera); });
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+// ── select / edit mode (forge-style: click a door → re-target it, no forge needed) ──
+let editMode=false, selected=null;
+const editbar=document.createElement('div'); editbar.id='editbar';
+editbar.innerHTML='<span id="eb-label">select a door…</span><input id="eb-url" placeholder="destination url"><button id="eb-save">save</button><button id="eb-remove">remove</button><button id="eb-done">done</button>';
+document.body.appendChild(editbar);
+const editBtn=document.createElement('a'); editBtn.href='#'; editBtn.id='edit-toggle'; editBtn.textContent='✎ doors'; editBtn.title='select/edit the portal doors';
+document.getElementById('corner').prepend(editBtn);
+function highlight(d){ doors.forEach(x=>{ if(x.mesh) x.mesh.children[0].material.color.set(x===d?0xffd24d:0x58e6ff); }); }
+function setEdit(on){ editMode=on; editbar.classList.toggle('show',on); editBtn.classList.toggle('active',on);
+  if(on){ if(document.pointerLockElement) document.exitPointerLock(); whisper('edit mode — click a door to re-target it'); }
+  else { selected=null; highlight(null); document.getElementById('eb-label').textContent='select a door…'; } }
+editBtn.addEventListener('click',e=>{ e.preventDefault(); setEdit(!editMode); });
+document.getElementById('eb-done').addEventListener('click',()=>setEdit(false));
+document.getElementById('eb-save').addEventListener('click',()=>{ if(!selected) return;
+  const v=document.getElementById('eb-url').value.trim();
+  if(v){ const o=doorUrls(); o[selected.key]=v; try{ localStorage.setItem('gateway_door_urls',JSON.stringify(o)); }catch(_){}
+    selected.url=v; whisper('door '+selected.key+' now leads to '+v); } });
+document.getElementById('eb-remove').addEventListener('click',()=>{ if(!selected) return;
+  const o=doorUrls(); o[selected.key]='__removed__'; try{ localStorage.setItem('gateway_door_urls',JSON.stringify(o)); }catch(_){}
+  if(selected.mesh) selected.mesh.visible=false; selected.hidden=true; setEdit(false); whisper('door '+selected.key+' removed'); });
+const pick=new THREE.Raycaster();
+renderer.domElement.addEventListener('click',e=>{ if(!editMode) return;
+  const nx=(e.clientX/innerWidth)*2-1, ny=-(e.clientY/innerHeight)*2+1;
+  pick.setFromCamera(new THREE.Vector2(nx,ny), camera);
+  const meshes=doors.filter(d=>d.mesh&&!d.hidden).map(d=>d.mesh);
+  const hit=pick.intersectObjects(meshes,true)[0];
+  if(!hit){ selected=null; highlight(null); document.getElementById('eb-label').textContent='select a door…'; return; }
+  const dd=doors.find(d=>d.mesh===hit.object || d.mesh===hit.object.parent);
+  if(!dd) return;
+  selected=dd; highlight(dd);
+  document.getElementById('eb-label').textContent='door: '+dd.key;
+  document.getElementById('eb-url').value=dd.url;
+});
+addEventListener('keydown',e=>{ if(e.code==='Escape'&&editMode) setEdit(false); });
 window.__gatewayState=()=>({doors:doors.map(d=>({key:d.key,url:d.url})), spawn:spawn.toArray(), landLoaded:!!land, cam:camera.position.toArray()});
 </script>
 </body>
