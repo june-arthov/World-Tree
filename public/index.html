@@ -241,6 +241,8 @@ body:not(.room-open) #room-dock-pill,
 body:not(.room-open) #crystal-portal-btn,
 body:not(.room-open) #crystal-portal-overlay,
 body:not(.room-open) #eevee-btn,
+body:not(.room-open) #visor-hud,
+body:not(.room-open) #visor-hud-panel,
 body:not(.room-open) #tree-btn { display: none !important; }
 </style>
 </head>
@@ -362,6 +364,29 @@ body:not(.room-open) #tree-btn { display: none !important; }
         <button onclick="scrollSection('features')" class="btn btn-secondary btn-lg btn-outline">
           <span>the skill-scrolls</span>
         </button>
+      </div>
+
+      <!-- 🛰 myscape billboard — the new family member bridge (dreamball → myscape) -->
+      <style>
+        .myscape-billboard{display:inline-flex;flex-direction:column;gap:5px;margin-top:18px;padding:14px 20px;
+          border:1px solid rgba(34,211,238,.5);border-radius:14px;background:rgba(13,148,136,.12);
+          box-shadow:0 0 26px rgba(34,211,238,.18), inset 0 0 34px rgba(13,148,136,.08);backdrop-filter:blur(6px);
+          text-align:left;max-width:480px;transition:transform .2s, box-shadow .2s}
+        .myscape-billboard:hover{transform:translateY(-2px);box-shadow:0 0 36px rgba(34,211,238,.34)}
+        .myscape-billboard a{text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:5px}
+        .myscape-badge{font-size:11px;letter-spacing:.18em;color:#2dd4bf;font-weight:700}
+        .myscape-title{font-size:18px;font-weight:800;color:#e2f7f4;letter-spacing:.02em}
+        .myscape-sub{font-size:12px;color:#7fd4cc}
+        .myscape-cta{display:inline-block;margin-top:5px;padding:9px 14px;border:1px solid #22d3ee;border-radius:9px;
+          color:#22d3ee;font-weight:800;font-size:13px;letter-spacing:.06em;background:rgba(34,211,238,.12)}
+      </style>
+      <div class="myscape-billboard">
+        <a href="https://myscape.site/" target="_blank" rel="noopener">
+          <span class="myscape-badge">🛰 NEW FAMILY · welcome aboard</span>
+          <span class="myscape-title">the myscape devterm team has landed</span>
+          <span class="myscape-sub">devterm 1–4 · live terminals · the academy at myscape.fun</span>
+          <span class="myscape-cta">👋 WELCOME THEM →</span>
+        </a>
       </div>
       <script>
       /* Dojo Gate — mouse-reactive fabric glow (plan 49). Scoped, no deps. */
@@ -1813,6 +1838,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/terminal-panel.js"></script>
   <script src="js/task-status-bar.js"></script>
   <script src="js/room-hud-bar.js"></script>
+  <script src="js/visor-hud.js"></script>
   <script data-exp-src="js/splat-tools.js"></script>
   <script src="js/scene-transitions.js"></script>
   <script src="js/upload-tool.js?v=20260617-upload"></script>
