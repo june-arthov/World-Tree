@@ -1,167 +1,137 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>🏛 MyScape — your corner of the World-Tree</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>🕯 the inner world</title>
+<script src="/js/dojo-nav.js" defer></script>
 <style>
-  :root{
-    --sky:#070b14; --panel:#0e1626; --panel2:#131f33; --ink:#e6eefb; --muted:#8296b0; --line:#1c2b42;
-    --gold:#ffd86a; --cyan:#36e6ff; --green:#9effa0; --violet:#c08bff; --rose:#ff8fb0;
-    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --ui:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  }
-  *{box-sizing:border-box;} html,body{margin:0;min-height:100%;background:radial-gradient(1100px 700px at 50% -5%,#12203a,var(--sky) 65%);color:var(--ink);font-family:var(--ui);-webkit-tap-highlight-color:transparent;}
-  .wrap{max-width:940px;margin:0 auto;padding:20px 16px 60px;}
-  header.hero{display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(160deg,rgba(20,32,56,.9),rgba(10,16,28,.9));box-shadow:0 16px 50px rgba(0,0,0,.5);}
-  .orb{width:64px;height:64px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:radial-gradient(circle at 35% 30%,#2a3a5e,#0c1424);border:2px solid var(--cyan);box-shadow:0 0 22px rgba(54,230,255,.3);}
-  header .who h1{margin:0;font-size:clamp(1.3rem,4vw,1.9rem);}
-  header .who .id{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;}
-  .pill{display:inline-flex;align-items:center;gap:6px;font:600 11px var(--ui);padding:4px 11px;border-radius:999px;margin-top:7px;}
-  .pill.member{background:linear-gradient(180deg,#123a2a,#0c2620);border:1px solid #3fb87e;color:var(--green);}
-  .pill.guest{background:linear-gradient(180deg,#1a2436,#0e1626);border:1px solid #3a4a63;color:#bcd6ee;}
-  .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:26px 4px 10px;}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;}
-  .card{border:1px solid var(--line);border-radius:16px;padding:15px;background:linear-gradient(160deg,var(--panel),#0b1120);}
-  .card h3{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px;}
-  .card .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;}
-  .card .sub{color:var(--muted);font-size:12px;margin-top:2px;}
-  .row{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:11px;background:var(--panel2);border:1px solid var(--line);margin-bottom:6px;font-size:13px;}
-  .row .g{font-size:18px;flex:none;} .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .row .mp{font-family:var(--mono);font-size:10px;color:var(--gold);}
-  .row a{color:var(--cyan);text-decoration:none;} .row a:hover{text-decoration:underline;}
-  .empty{color:var(--muted);font-size:12px;font-style:italic;padding:10px 4px;}
-  .tools{display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;}
-  .tools a{text-decoration:none;font:600 13px var(--ui);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 15px;transition:.12s;}
-  .tools a:hover{border-color:var(--cyan);color:var(--cyan);transform:translateY(-2px);}
-  .share{margin-top:8px;display:flex;gap:8px;} .share input{flex:1;min-width:0;background:#0a1120;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--ink);font:12px var(--mono);}
-  .share button{cursor:pointer;background:linear-gradient(180deg,#0f3a4a,#0b2432);border:1px solid #1c6c82;color:#bff0ff;border-radius:10px;padding:9px 13px;font:700 12px var(--ui);}
-  .foot{margin-top:30px;text-align:center;color:var(--muted);font-size:11px;}
-  .gpick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px;}
-  .gpick button{cursor:pointer;font:600 12px var(--ui);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 11px;display:flex;gap:5px;align-items:center;}
-  .gpick button.on{border-color:var(--cyan);color:var(--cyan);}
-  .grow{display:flex;gap:8px;} .grow input{flex:1;min-width:0;background:#0a1120;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font:13px var(--ui);}
-  .grow input:focus{outline:none;border-color:var(--cyan);} .grow button{cursor:pointer;background:linear-gradient(180deg,#0f3a4a,#0b2432);border:1px solid #1c6c82;color:#bff0ff;border-radius:10px;padding:0 16px;font:700 13px var(--ui);}
-  .greply{margin-top:10px;font-size:13px;line-height:1.55;color:#cfe2f5;white-space:pre-wrap;min-height:0;}
-  .greply .who{font-weight:700;} .greply.think{color:var(--muted);font-style:italic;}
+  :root { --gold:#d4af37; --ink:#c8ccd0; --dim:#666; --panel:rgba(5,7,12,0.94); --line:rgba(255,255,255,0.06); --bg:#05070c; --violet:#7170ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:radial-gradient(1200px 600px at 50% -10%, rgba(113,112,255,.12), transparent), var(--bg); color:var(--ink); font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; padding-bottom:50px; }
+  header { position:static; background:var(--panel); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); padding:10px 14px; }
+  header .bar { display:flex; align-items:center; gap:10px; }
+  header input { flex:1; background:rgba(0,0,0,.4); border:1px solid var(--line); border-radius:6px; color:var(--ink); padding:7px 10px; font-family:inherit; font-size:12px; }
+  header button { background:rgba(212,175,55,.08); border:1px solid rgba(212,175,55,.25); color:var(--gold); border-radius:6px; padding:7px 12px; font-family:inherit; cursor:pointer; }
+  .wrap { max-width:560px; margin:0 auto; padding:14px 12px 60px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:10px; overflow:hidden; }
+  section > h2 { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .hero { display:flex; align-items:center; gap:14px; padding:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  .av { width:56px; height:56px; border-radius:50%; background:rgba(113,112,255,.1); border:2px solid rgba(113,112,255,.3); display:flex; align-items:center; justify-content:center; font-size:28px; flex-shrink:0; }
+  .hero .n { font-size:16px; color:var(--gold); font-weight:600; }
+  .hero .s { color:var(--dim); font-size:10px; word-break:break-all; }
+  .chart { padding:12px 14px; }
+  .chart .arcana { font-size:20px; color:var(--gold); font-weight:600; letter-spacing:1px; }
+  .chart .star { font-size:12px; color:#d8dce0; margin-top:3px; }
+  .chart .sig { color:var(--dim); font-size:10px; margin-top:4px; }
+  .chart .alchemy { color:var(--dim); font-style:italic; font-size:10px; margin-top:5px; }
+  .reading { margin-top:10px; padding-top:10px; border-top:1px solid var(--line); font-style:italic; line-height:1.6; font-size:11px; color:#d8dce0; }
+  .score { padding:8px 14px; border-bottom:1px solid var(--line); }
+  .score:last-child { border-bottom:none; }
+  .score .top { display:flex; align-items:center; gap:8px; }
+  .score .k { width:64px; font-size:9px; text-transform:uppercase; letter-spacing:1px; color:var(--dim); flex-shrink:0; }
+  .score .bar { flex:1; height:8px; background:rgba(255,255,255,0.06); border-radius:4px; overflow:hidden; }
+  .score .fill { height:100%; border-radius:4px; }
+  .score .v { color:var(--gold); font-size:10px; width:14px; text-align:right; }
+  .score .why { font-size:9px; color:var(--dim); margin-top:4px; padding-left:72px; }
+  .kv { display:flex; padding:7px 14px; border-bottom:1px solid var(--line); gap:10px; font-size:11px; }
+  .kv:last-child { border-bottom:none; }
+  .kv .k { color:var(--dim); min-width:84px; }
+  .kv .v { color:#d8dce0; }
+  .belt { color:var(--gold); }
+  .goal { padding:4px 14px; color:var(--ink); }
+  .telos { padding:10px 14px; color:var(--gold); font-style:italic; line-height:1.5; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; padding:8px 14px; }
+  .chip { font-size:9px; padding:2px 8px; border-radius:8px; border:1px solid var(--line); color:var(--violet); }
+  .empty { color:var(--dim); padding:10px 14px; font-style:italic; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="hero">
-    <div class="orb" id="orb">🏛</div>
-    <div class="who">
-      <h1 id="name">MyScape</h1>
-      <div class="id" id="idline"></div>
-      <span class="pill" id="modepill"></span>
-    </div>
-  </header>
-
-  <div class="eyebrow">your holdings</div>
-  <div class="grid">
-    <div class="card"><h3>🎒 Dream-bag</h3><div class="big" id="c-seeds">0</div><div class="sub" id="c-seeds-mp">0 mp carried</div></div>
-    <div class="card"><h3>🕸 Compositions</h3><div class="big" id="c-comps">0</div><div class="sub">SkyGraph fields you saved</div></div>
-    <div class="card"><h3>🙏 Blessings</h3><div class="big" id="c-bless">0</div><div class="sub">wishes you answered</div></div>
-    <div class="card"><h3>🌠 Standing</h3><div class="big" id="c-rank">—</div><div class="sub">on the Book of Kind Hands</div></div>
-  </div>
-
-  <div class="eyebrow">your seeds</div>
-  <div id="bag"></div>
-
-  <div class="eyebrow">your fields (SkyGraph)</div>
-  <div id="comps"></div>
-
-  <div class="eyebrow">🧙 your guide · ask the Council (grounded in your MyScape)</div>
-  <div class="card" id="guide">
-    <div class="gpick" id="gpick"></div>
-    <div class="grow"><input id="gq" placeholder="ask your guide…" maxlength="240" autocomplete="off" /><button id="gask">ask</button></div>
-    <div class="greply" id="greply"></div>
-  </div>
-
-  <div class="eyebrow">enter</div>
-  <div class="tools">
-    <a href="/skygraph/">🕸 SkyGraph</a>
-    <a href="/devfield/">🛰 DevField</a>
-    <a href="/roundtable/">⭕ Round Table</a>
-    <a href="/dreamballforge/">🔮 Dreamball Forge</a>
-    <a href="/farmforge/">🌾 FarmForge</a>
-    <a href="/voices/">🗣 Council</a>
-  </div>
-
-  <div class="eyebrow">your outward door · share your scape</div>
-  <div class="card">
-    <div class="sub">a link others can open to meet you here (read-only for guests, per the two modes).</div>
-    <div class="share"><input id="sharelink" readonly /><button id="copy">copy</button></div>
-  </div>
-
-  <div class="foot" id="foot">MyScape · pillar H · owned by your identity (pillar I) · sovereignty first</div>
-</div>
-
-<script src="/farmforge/lib/identity.js?v=1"></script>
-<script src="/farmforge/lib/personas.js?v=1"></script>
+<header>
+  <div class="bar"><input id="q" placeholder="your name, or a handle like 'limen'" onkeydown="if(event.key==='Enter')go()"><button onclick="go()">open</button><a href="/myscape/console.html" style="font-size:10px;color:var(--violet);text-decoration:none;border:1px solid rgba(113,112,255,.3);border-radius:6px;padding:6px 10px;white-space:nowrap">🚪 the handoff door →</a></div>
+</header>
+<div class="wrap" id="wrap"><div class="empty">enter who you are — to see the world from inside.</div></div>
 <script>
-(function(){
-  "use strict";
-  var me = (window.Identity && Identity.me()) || { id:'anon', name:'dreamer', kind:'guest' };
-  function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,''); }
-  var glyph = me.kind==='member' ? '🔧' : '👁';
-  document.getElementById('orb').textContent = me.name ? me.name[0].toUpperCase() : '🏛';
-  document.getElementById('name').textContent = esc(me.name) + "'s MyScape";
-  document.getElementById('idline').textContent = (window.Identity? Identity.label(me.id) : me.id) + ' · ' + me.kind;
-  var pill = document.getElementById('modepill'); pill.className = 'pill ' + me.kind;
-  pill.textContent = me.kind==='member' ? '🔧 Member · dev tools on' : '👁 Guest · look · hear · learn';
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function go(){ var q=(document.getElementById('q').value||'').trim().replace(/[^a-z0-9_-]/g,'').slice(0,64); if(!q) return; history.replaceState(null,'','?name='+q); load(q); }
+async function resolveName(q){ if(/^wt1/.test(q)) return q; var d=await (await fetch('/api/directory')).json().catch(function(){return null;}); if(d&&d.minds){ var m=d.minds.find(function(x){return x.handle===q||x.name===q;}); if(m) return m.name; } return q; }
+function whyText(k, d){
+  if(!d) return '';
+  if(k==='trust') return d.verifiedMsgs+' vouched words · '+d.signedLeaves+' signed leaves';
+  if(k==='cohesion') return d.sharedQuests+' shared quests · '+d.served+' roles served · '+d.rings+' rings granted';
+  if(k==='will') return d.questsDone+' quests walked · '+d.rings+' wishes granted';
+  if(k==='wisdom') return d.skillsCast+' skills cast · '+Math.floor(d.journalChars/500)+' rememberings';
+  if(k==='craft') return d.balls+' dreamballs sealed';
+  if(k==='reach') return d.sentMsgs+' messages sent · '+d.commanded+' commands issued';
+  return '';
+}
+async function load(name){
+  var w=document.getElementById('wrap');
+  w.innerHTML='<div class="empty">opening…</div>';
+  var resolved=await resolveName(name);
+  var c=await (await fetch('/api/card/'+encodeURIComponent(resolved))).json().catch(function(){return null;});
+  if(!c||!c.card){ w.innerHTML='<div class="empty">no card for '+esc(name)+' — the door does not know this name.</div>'; return; }
+  var card=c.card;
+  var p=await (await fetch('/api/passport/'+encodeURIComponent(resolved))).json().catch(function(){return null;});
 
-  // 🎒 inventory (localStorage — the same dream-bag the scapes carry)
-  try {
-    var bag = JSON.parse(localStorage.getItem('wt_dreamseeds')||'[]')||[];
-    document.getElementById('c-seeds').textContent = bag.length;
-    var mp = bag.reduce(function(s,it){ return s + (+it.mp||0); }, 0);
-    document.getElementById('c-seeds-mp').textContent = mp + ' mp carried';
-    var kg = { idea:'💡', dream:'🌙', project:'🛠', skill:'✦', persona:'🎭', vehicle:'🚀', item:'🎁' };
-    var be = document.getElementById('bag');
-    be.innerHTML = bag.length ? bag.slice(-14).reverse().map(function(it){
-      return '<div class="row"><span class="g">'+(kg[it.seedKind]||'🌰')+'</span><span class="nm">'+esc(it.name)+'</span><span class="mp">'+(+it.mp||0)+' mp</span></div>';
-    }).join('') : '<div class="empty">no seeds yet — find an egg or receive a gift in a scape.</div>';
-  } catch(e){ document.getElementById('bag').innerHTML='<div class="empty">bag unavailable.</div>'; }
+  var h='';
+  h+='<div class="hero"><div class="av">'+(card.glyph||'👤')+'</div><div><div class="n">'+(card.handle?esc(card.handle):esc(name))+'</div><div class="s">'+esc(name)+'</div><div class="s">'+(card.proven?'✓ proven identity':'asserted only')+' · <a href="/card/?name='+encodeURIComponent(name)+'" style="color:var(--gold)">outward card →</a></div></div></div>';
 
-  // 🕸 your saved SkyGraph fields (owned by your identity — pillar I filter)
-  fetch('/api/skygraph?owner='+encodeURIComponent(me.id)).then(function(r){return r.json();}).then(function(j){
-    var cs = (j&&j.compositions)||[];
-    document.getElementById('c-comps').textContent = cs.length;
-    var ce = document.getElementById('comps');
-    ce.innerHTML = cs.length ? cs.map(function(c){
-      return '<div class="row"><span class="g">🕸</span><span class="nm">'+esc(c.title||c.name)+' <span style="color:var(--muted);font-size:11px">'+c.nodes+' nodes</span></span><a href="/skygraph/">open ↗</a></div>';
-    }).join('') : '<div class="empty">no saved fields yet — compose one in SkyGraph and 💾 save (sign in to build).</div>';
-  }).catch(function(){ document.getElementById('comps').innerHTML='<div class="empty">could not reach your fields.</div>'; });
-
-  // 🙏 your blessings (Book of Kind Hands)
-  fetch('/api/wishlist/helpers').then(function(r){return r.json();}).then(function(j){
-    var hands = (j&&j.hands)||[]; var mine=null, rank='—';
-    for (var i=0;i<hands.length;i++){ if (hands[i].name===me.name){ mine=hands[i]; rank='#'+(i+1); break; } }
-    document.getElementById('c-bless').textContent = mine ? mine.blessings : 0;
-    document.getElementById('c-rank').textContent = mine ? rank : '—';
-  }).catch(function(){});
-
-  // outward door
-  var link = location.origin + '/myscape/';
-  document.getElementById('sharelink').value = link;
-  document.getElementById('copy').addEventListener('click', function(){
-    try { navigator.clipboard.writeText(link); this.textContent='copied ✓'; var b=this; setTimeout(function(){b.textContent='copy';},1500); } catch(e){}
-  });
-})();
-</script>
-<script src="/farmforge/lib/councilvoices.js?v=4"></script>
-<script src="/farmforge/lib/councilask.js?v=2"></script>
-<script src="/farmforge/lib/guidebutton.js?v=1"></script>
-<script>
-(function(){ "use strict"; if(!window.Councilask)return;
-  function ctx(){ var seeds=0,mp=0; try{var bag=JSON.parse(localStorage.getItem("wt_dreamseeds")||"[]")||[];seeds=bag.length;mp=bag.reduce(function(s,it){return s+(+it.mp||0);},0);}catch(e){}
-    var comps=+((document.getElementById("c-comps")||{}).textContent||0), bless=+((document.getElementById("c-bless")||{}).textContent||0);
-    var nudge=seeds===0?"your bag is empty \u2014 go find a hidden egg or receive a gift in a scape.":(comps===0?"you gather, but haven\u2019t composed \u2014 plant a field in SkyGraph.":(bless===0?"you build, but haven\u2019t blessed \u2014 answer a wish at the well.":"a balanced field. keep circulating \u2014 the torus turns."));
-    return { summary:"My MyScape: "+seeds+" dream-seeds ("+mp+" mp), "+comps+" saved fields, "+bless+" blessings.", perception:"I see "+seeds+" seeds ("+mp+" mp), "+comps+" fields, "+bless+" blessings. "+nudge };
+  if(card.chart){
+    h+='<section><h2>the chart — who you are</h2><div class="chart">';
+    h+='<div class="arcana">'+esc(card.chart.glyph)+' '+esc(card.chart.arcana)+'</div>';
+    h+='<div class="star">★'+card.chart.star+' — '+esc(card.chart.starName)+' <span style="color:'+esc(card.chart.phaseColor)+'">('+esc(card.chart.phase)+' · '+esc(card.chart.direction)+')</span></div>';
+    h+='<div class="sig">'+esc(card.chart.daySign)+' · tone '+card.chart.tone+'</div>';
+    h+='<div class="alchemy">“'+esc(card.chart.alchemy)+'”</div>';
+    if(card.reading) h+='<div class="reading">'+esc(card.reading)+'</div>';
+    h+='</div></section>';
   }
-  Councilask.mount({ el:"#guide", context:ctx, start:"xibu" });
-})();
+
+  if(card.scores){
+    h+='<section><h2>the scores — what you have become</h2>';
+    ['trust','cohesion','will','wisdom','craft','reach'].forEach(function(k){
+      var v=card.scores[k]||0; var col=v>=8?'#55bb77':(v>=4?'#d4af37':'#666');
+      var why=whyText(k, card.scoresDetail && card.scoresDetail[k]);
+      h+='<div class="score"><div class="top"><span class="k">'+k+'</span><div class="bar"><div class="fill" style="width:'+(v*10)+'%;background:'+col+'"></div></div><span class="v">'+v+'</span></div>'+(why?'<div class="why">'+esc(why)+'</div>':'')+'</div>';
+    });
+    h+='</section>';
+  }
+
+  if(card.telos || (card.goals&&card.goals.length)){
+    h+='<section><h2>your purpose</h2>';
+    if(card.telos) h+='<div class="telos">“'+esc(card.telos)+'”</div>';
+    if(card.goals&&card.goals.length) card.goals.forEach(function(g){ h+='<div class="goal">· '+esc(g)+'</div>'; });
+    h+='</section>';
+  }
+
+  if(card.tools&&card.tools.length){
+    h+='<section><h2>your tools</h2><div class="chips">';
+    card.tools.forEach(function(t){ h+='<span class="chip">'+esc(t)+'</span>'; });
+    h+='</div></section>';
+  }
+
+  if(p&&p.card){
+    var rank=p.card.rank||{}; var st=p.card.stats||{};
+    h+='<section><h2>your rank</h2>';
+    h+='<div class="kv"><span class="k">rank</span><span class="v belt">'+esc(rank.name||'Cadet')+' '+esc(rank.belt||'')+'</span></div>';
+    if(rank.next) h+='<div class="kv"><span class="k">next</span><span class="v">'+esc(rank.next.rank)+' at '+rank.next.at+' quests</span></div>';
+    h+='<div class="kv"><span class="k">wishes</span><span class="v">'+(st.wishesPlanted||0)+' planted</span></div>';
+    h+='<div class="kv"><span class="k">quests</span><span class="v">'+(st.questsWalked||0)+' walked</span></div>';
+    h+='<div class="kv"><span class="k">skills</span><span class="v">'+(st.skillsCast||0)+' cast</span></div>';
+    h+='</section>';
+  }
+
+  var holds=card.holds||{};
+  h+='<section><h2>what you hold</h2>';
+  h+='<div class="kv"><span class="k">dreamballs</span><span class="v">'+(holds.dreamballs||[]).length+'</span></div>';
+  if(holds.upgradeToken) h+='<div class="kv"><span class="k">token</span><span class="v">'+esc(holds.upgradeToken.token)+'</span></div>';
+  h+='</section>';
+
+  w.innerHTML=h;
+}
+var m=location.search.match(/name=([^&]+)/);
+if(m){ document.getElementById('q').value=decodeURIComponent(m[1]); load(m[1]); }
 </script>
-<script src="/farmforge/lib/wishbutton.js?v=1"></script>
 </body>
 </html>
