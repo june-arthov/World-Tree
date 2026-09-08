@@ -177,9 +177,12 @@ module.exports = function handleConnection(ws, req, ctx) {
     }
   });
 
-  // Auth timeout — 5 seconds
+  // Auth timeout — 5 seconds. A socket still open here never attempted auth: count it as a real
+  // failure so a connect→idle→timeout→reconnect loop feeds the ban below (before this, only an
+  // explicit bad-password/token rejection did — the idle loop stayed unbanned forever).
   const authTimer = setTimeout(() => {
     if (!ws._authenticated) {
+      ws._authRejected = true;
       try { ws.send(JSON.stringify({ type: 'auth-failed', reason: 'timeout' })); } catch {}
       try { ws.close(4401, 'auth required'); } catch {}
     }
@@ -338,6 +341,11 @@ module.exports = function handleConnection(ws, req, ctx) {
         const room = rooms[slug];
         if (!room) { ws.send(JSON.stringify({ type: 'room-error', message: 'Room not found' })); return; }
         if (room.password && room.password !== password) { ws.send(JSON.stringify({ type: 'room-error', message: 'Invalid room password' })); return; }
+        // 🗝 invite-only scape (LX-D): a friend enters on an active scope:'scape' grant from the owner.
+        if (room.inviteOnly && room.owner) {
+          const ok = ctx.hasScapeGrant ? ctx.hasScapeGrant(room.owner, jrWt1, 'scape') : false;
+          if (!ok) { ws.send(JSON.stringify({ type: 'room-error', message: 'Invite required — this scape is invite-only' })); return; }
+        }
         if ((roomPlayers[slug] || []).length >= room.maxPlayers) { ws.send(JSON.stringify({ type: 'room-error', message: 'Room is full' })); return; }
         if (ws._roomSlug && roomPlayers[ws._roomSlug]) {
           _releaseAllOwned(ws._roomSlug, ws._id, broadcastToRoom);   // BUG#1: free owns/claims/offers in the OLD room (scape-switch), not just on disconnect

@@ -128,6 +128,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/alethia')) return next();    // Alethia's Loom — perceive/triage/assign wishes (data-only orchestrator over wishlist/quests/brain)
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
+  if (req.path.startsWith('/api/earth')) return next();      // 🌍 the living Earth — real-time public data (USGS + EONET, keyless, cached)
   // BRAIN writers (config = API keys, agent-key = per-persona key drop, persona = new agents) MUST require owner auth — NOT public.
   // requireAuth() is dead since the Supabase decommission (verifySupabaseToken always nulls), so these
   // use the SAME owner-token lane agent-brain.js already trusts: header x-agent-owner === AGENT_OWNER_TOKEN.
@@ -438,6 +439,7 @@ require('./services/wallet')(app, DATA_DIR);      // 💰 LX3 — the personal w
 require('./services/card')(app, DATA_DIR);       // 🪪 LX5 — the outward ID card with qualities (classification + persona + holds + relations)
 require('./services/feed')(app, DATA_DIR);       // 🌌 CN10 — the convergence feed (deeds + presence + scouts + quests, one re-entry read)
 require('./services/field-state')(app, DATA_DIR); // 🌐 — the one authoritative field snapshot (multi-user consistency keystone)
+require('./services/earth-events')(app);          // 🌍 — the living Earth: real-time public data (USGS + EONET, keyless, cached)
 require('./services/bot-chat')(app, DATA_DIR);  // 🗨 the scouts speak — realtime chat with the named fleet (wish/quest/rnd verbs → real work)
 require('./services/skroll-token')(app, DATA_DIR);   // 📜 the upgrade token — the master scroll as a signed, persistent grant (miniship Phase 5)
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
@@ -515,6 +517,21 @@ const MAX_WS_CLIENTS = parseInt(process.env.MAX_WS_CLIENTS || '300', 10);
 // Per-IP cap raised 8 -> 24 so a test group sharing one network (office/home wifi =
 // one public IP) isn't rejected mid-pass. Still anti-abuse (24 sockets/IP). Override via env.
 const MAX_WS_PER_IP  = parseInt(process.env.MAX_WS_PER_IP  || '24', 10);
+// Churn backoff — a rapid connect→disconnect loop (guest-auth-then-drop, or idle-then-drop) keeps
+// concurrent connections LOW and never trips the auth-fail ban, so neither existing cap catches it.
+// Track connection-OPEN rate per IP and reject a new socket once one host opens too many in a short
+// window — the reconnect loop's fingerprint. 30 opens / 10s ≈ 3/sec sustained: far beyond any human
+// or multi-tab client, and the reason the box previously spiked to ~80% CPU for hours.
+const WS_CHURN_MAX = parseInt(process.env.WS_CHURN_MAX || '30', 10);
+const WS_CHURN_WINDOW_MS = parseInt(process.env.WS_CHURN_WINDOW_MS || '10000', 10);
+const _wsOpenTimes = new Map();   // ip -> [open timestamps], pruned on read + periodic sweep
+setInterval(() => {
+  const cut = Date.now() - WS_CHURN_WINDOW_MS;
+  for (const [k, v] of _wsOpenTimes) {
+    const fresh = v.filter(t => t > cut);
+    if (fresh.length) _wsOpenTimes.set(k, fresh); else _wsOpenTimes.delete(k);
+  }
+}, 60000).unref();
 function _wsClientIp(req) {
   return (req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
 }
@@ -550,6 +567,10 @@ require('./services/mesh-register')(app, { spatialBridge, faceforgeBridge, serve
 // ◆ Mjolnir VM control API (proxies `mj` CLI for the devterm4 HUD)
 require('./services/mjolnir-api')(app);
 
+// 🗝 invite-only scape gate (LX-D): the WS join path checks a friend's active scope:'scape' grant
+const grantCheck = require('./services/grant-check');
+const _readGrants = grantCheck.makeGrantReader(DATA_DIR);
+
 const handleConnection = require('./ws/handler');
 
 wss.on('connection', (ws, req) => {
@@ -564,6 +585,16 @@ wss.on('connection', (ws, req) => {
   wss.clients.forEach(c => { if (c !== ws && c._ip === ip) sameIp++; });
   if (sameIp >= MAX_WS_PER_IP) {
     try { ws.close(4429, 'too many connections'); } catch {}
+    return;
+  }
+  // Churn backoff — reject a rapid reconnect loop at the door (see note above).
+  const openNow = Date.now();
+  const opens = (_wsOpenTimes.get(ip) || []).filter(t => openNow - t < WS_CHURN_WINDOW_MS);
+  opens.push(openNow);
+  _wsOpenTimes.set(ip, opens);
+  if (opens.length > WS_CHURN_MAX) {
+    try { ws.close(4429, 'reconnect churn — back off'); } catch {}
+    if (opens.length === WS_CHURN_MAX + 1) console.warn('[WS] churn backoff ' + ip + ': ' + opens.length + ' opens/' + (WS_CHURN_WINDOW_MS / 1000) + 's');
     return;
   }
   ws._ip = ip;
@@ -587,6 +618,7 @@ wss.on('connection', (ws, req) => {
       return merlinResult || aiResult || agentResult;
     },
     onRoomJoin: percyWake.onRoomJoin,
+    hasScapeGrant: function (owner, agent, scope) { return grantCheck.hasActiveGrant(_readGrants(), owner, agent, scope); },
     saveJsonAtomic, CHAT_FILE, KANBAN_FILE, GAME_SERVERS_FILE, ROOMS_DIR,
     wsIdCounter
   });
