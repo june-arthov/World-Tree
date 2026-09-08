@@ -173,25 +173,27 @@ module.exports = function mount(app, DATA_DIR) {
     const idk = require('./identikey');
     const v = await idk.verifySig(user.pub, statement, ts, user.sig);
     if (!v.ok) return res.status(401).json({ error: 'user signature invalid' });
+    // src witnesses by co-signing the user's exact statement (core|user.ts) — so src.ts === user.ts.
     const srcSig = await signWithSource(key.priv, statement + '|' + ts);
     const nonces = loadNonces();
-    nonces[nonce] = { burned: false, exp, createdAt: new Date().toISOString() };
+    nonces[nonce] = { burned: false, exp, createdAt: new Date().toISOString(), name: v.name, door, dest };
     for (const n of Object.keys(nonces)) if (nonces[n].exp < Date.now() - 600000) delete nonces[n];
     saveNonces(nonces);
-    res.json({ ok: true, ticket: { door, dest, exp, nonce, statement, user: { pub: user.pub, ts, sig: user.sig }, src: { pub: key.pub, ts, sig: srcSig } } });
+    res.json({ ok: true, ticket: { schema: 'handoff-ticket/1', door, dest, exp, nonce, statement, user: { pub: user.pub, ts, sig: user.sig }, src: { pub: key.pub, ts, sig: srcSig } } });
   });
 
-  // burn: the destination calls back after verifying — single-use enforcement
+  // burn: the destination calls back after verifying — single-use enforcement.
+  // GET (not POST) — the nonce is the whole credential, no body; TLS-only at the nginx edge.
   app.get('/api/handoff/verify', (req, res) => {
     const nonce = String(req.query.nonce || '').slice(0, 64);
     if (!nonce) return res.status(400).json({ error: 'nonce required' });
     const nonces = loadNonces();
     const rec = nonces[nonce];
     if (!rec) return res.json({ ok: false, reason: 'unknown nonce' });
-    if (rec.burned) return res.json({ ok: false, burned: true });
+    if (rec.burned) return res.json({ ok: false, burned: true, name: rec.name });
     rec.burned = true;
     saveNonces(nonces);
-    res.json({ ok: true, burned: true });
+    res.json({ ok: true, burned: true, name: rec.name, src: 'https://dreamballz.com' });
   });
 
   console.log('[handoff] 🚪 Phase 0 console + Phase 0b mint/burn — GET /api/handoff/status (public) + owner-gated generate/revoke/config');

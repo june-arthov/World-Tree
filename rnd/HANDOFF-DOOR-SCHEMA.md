@@ -67,7 +67,7 @@ never leaves the box); `pinnedRemotePub` is the **destination** node's public ha
 | `user.ts` | int | unix ms, when the dreamer signed |
 | `user.sig` | string | the dreamer's 64-byte Ed25519 signature, base64 |
 | `src.pub` | string | the SOURCE node's pub (dreamballz's own key) |
-| `src.ts` | int | unix ms, when the source witnessed |
+| `src.ts` | int | unix ms; the source **co-signs the user's exact statement**, so `src.ts === user.ts` |
 | `src.sig` | string | the source's witness signature |
 
 ### The signed message — the load-bearing rule
@@ -76,13 +76,18 @@ never leaves the box); `pinnedRemotePub` is the **destination** node's public ha
 core  = "handoff|" + door + "|" + nonce + "|" + dest + "|" + exp
 
 user.sig  = Ed25519(dreamer_priv,  core + "|" + user.ts)
-src.sig   = Ed25519(source_priv,   core + "|" + src.ts)
+src.sig   = Ed25519(source_priv,   core + "|" + user.ts)     // same string the user signed
 ```
 
-Both sign the **same `core`**, each appending **its own** timestamp. This matches the
-existing primitives byte-for-byte:
+The source **co-signs the user's statement** — it signs `core + "|" + user.ts`, the exact
+bytes the dreamer signed, so `src.ts === user.ts` in the ticket. The source is attesting
+"this dreamer signed this core at this ts"; its private key makes that attestation
+unforgeable. The destination reconstructs `core + "|" + src.ts` (which equals
+`core + "|" + user.ts`) and checks — no special case needed.
 
-- client `window.Identikey.sign(core)` → `{ pub, name, statement: core, ts, sig }` (signs `core|ts`)
+This matches the existing primitives byte-for-byte:
+
+- client `window.Identikey.signRaw(core + "|" + ts)` → `{ pub, name, sig }` (raw sign, no auto-ts)
 - server `verifySig(pub, core, ts, sig)` reconstructs `core|ts` and checks
 
 > **This resolves an ambiguity in the design doc.** The doc wrote the statement as
@@ -94,24 +99,23 @@ existing primitives byte-for-byte:
 
 ## 3. `handoff-verify/1` — the burn callback (destination → source, single-use)
 
-`POST {source_origin}/api/handoff/verify` — over TLS only, from the destination's canonical
-origin, after a ticket passes the local checks (below).
+`GET {source_origin}/api/handoff/verify?nonce=<nonce>` — over TLS only, from the
+destination's canonical origin, after a ticket passes the local checks (below). (GET not
+POST: the nonce is the whole credential, no body — the nginx edge keeps it TLS-only.)
 
 ```json
-// request
-{ "nonce": "0f3a9c1e2d4b5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a", "door": "scape" }
-
-// 200 — first use
+// 200 — first use (fresh burn)
 { "ok": true, "burned": true, "name": "wt1p4gmds7s74mxh27wc2e57fk3dcbd5nxpdy5nlgk4jiczgj3gzwqa", "src": "https://dreamballz.com" }
-// 409 — the nonce was already burned (a replay, or a copied ticket's second use)
-{ "ok": false, "burned": true, "error": "nonce already burned" }
-// 404 — never minted
-{ "ok": false, "error": "unknown nonce" }
+// 200 — replay (the nonce was already burned; ok:false flags it)
+{ "ok": false, "burned": true, "name": "wt1p4gmds7s74…" }
+// 200 — never minted
+{ "ok": false, "reason": "unknown nonce" }
 ```
 
-The source keeps `nonce → { burned, name, exp, door }`; the **first** verify flips `burned`
-and returns the proven name. A copied ticket dies on the second use. The destination rejects
-any response that is not `2xx` + `burned: true`.
+The source keeps `nonce → { burned, name, exp, door, dest }`; the **first** verify flips
+`burned` and returns the proven name. A copied ticket dies on the second use. The destination
+treats only `ok === true && burned === true` as success; `ok: false` on a replay is the
+single-use kill.
 
 ---
 
@@ -146,7 +150,7 @@ any response that is not `2xx` + `burned: true`.
 3. `dest === location.origin` — else reject **wrong origin** (same-origin check).
 4. `verifySig(user.pub, core, user.ts, user.sig)` → proven name — else reject **unproven user**.
 5. `verifySig(src.pub, core, src.ts, src.sig)` **and** `src.pub === pinnedRemotePub` — else reject **not witnessed by the source**.
-6. `POST {src}/api/handoff/verify {nonce, door}` → must return `2xx` + `burned:true` — else reject **replay**.
+6. `GET {src}/api/handoff/verify?nonce=<nonce>` → must return `ok === true && burned === true` — else reject **replay**.
 
 Then: set identity `{ name, persona }` (via `/api/persona/:name`), render the visor HUD
 closed, land in the scape named by `door`.
