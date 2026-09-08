@@ -143,7 +143,58 @@ module.exports = function mount(app, DATA_DIR) {
     res.json({ ok: true, config: next });
   });
 
-  console.log('[handoff] 🚪 Phase 0 console — GET /api/handoff/status (public) + owner-gated generate/revoke/config');
+  // ── Phase 0b: MINT + BURN (the ticket seam) ────────────────────────────────
+  const NONCE_FILE = path.join(DATA_DIR, 'handoff-nonces.json');
+  const loadNonces = () => { try { return JSON.parse(fs.readFileSync(NONCE_FILE, 'utf8')); } catch (e) { return {}; } };
+  const saveNonces = (n) => { try { fs.writeFileSync(NONCE_FILE, JSON.stringify(n), { mode: 0o600 }); return true; } catch (e) { return false; } };
+  async function signWithSource(privJwk, payload) {
+    const key = await webcrypto.subtle.importKey('jwk', privJwk, { name: 'Ed25519' }, false, ['sign']);
+    const sig = new Uint8Array(await webcrypto.subtle.sign({ name: 'Ed25519' }, key, new TextEncoder().encode(payload)));
+    return Buffer.from(sig).toString('base64');
+  }
+
+  // mint: verify the dreamer's proof, witness-sign it with the source key, store the nonce
+  app.post('/api/handoff/mint', async (req, res) => {
+    if ((process.env.HANDOFF || '') !== '1') return res.status(403).json({ error: 'door not armed (HANDOFF=1)' });
+    const key = loadJSON(KEY_FILE);
+    if (!key || !key.pub || !key.priv) return res.status(503).json({ error: 'no source key — generate one first' });
+    const b = req.body || {};
+    const door = String(b.door || '').slice(0, 120);
+    const dest = String(b.dest || '').slice(0, 200);
+    const exp = Number(b.exp);
+    const nonce = String(b.nonce || '').slice(0, 64);
+    const ts = Number(b.ts);
+    const user = b.user || {};
+    if (!door || !dest || !isFinite(exp) || !nonce || !isFinite(ts) || !user.pub || !user.sig)
+      return res.status(400).json({ error: 'door, dest, exp, nonce, ts, user.{pub,sig} required' });
+    if (exp < Date.now()) return res.status(400).json({ error: 'ticket already expired' });
+    if (exp - Date.now() > 600000) return res.status(400).json({ error: 'exp too far out (max 10 min)' });
+    const statement = `handoff|${door}|${nonce}|${dest}|${exp}`;
+    const idk = require('./identikey');
+    const v = await idk.verifySig(user.pub, statement, ts, user.sig);
+    if (!v.ok) return res.status(401).json({ error: 'user signature invalid' });
+    const srcSig = await signWithSource(key.priv, statement + '|' + ts);
+    const nonces = loadNonces();
+    nonces[nonce] = { burned: false, exp, createdAt: new Date().toISOString() };
+    for (const n of Object.keys(nonces)) if (nonces[n].exp < Date.now() - 600000) delete nonces[n];
+    saveNonces(nonces);
+    res.json({ ok: true, ticket: { door, dest, exp, nonce, statement, user: { pub: user.pub, ts, sig: user.sig }, src: { pub: key.pub, ts, sig: srcSig } } });
+  });
+
+  // burn: the destination calls back after verifying — single-use enforcement
+  app.get('/api/handoff/verify', (req, res) => {
+    const nonce = String(req.query.nonce || '').slice(0, 64);
+    if (!nonce) return res.status(400).json({ error: 'nonce required' });
+    const nonces = loadNonces();
+    const rec = nonces[nonce];
+    if (!rec) return res.json({ ok: false, reason: 'unknown nonce' });
+    if (rec.burned) return res.json({ ok: false, burned: true });
+    rec.burned = true;
+    saveNonces(nonces);
+    res.json({ ok: true, burned: true });
+  });
+
+  console.log('[handoff] 🚪 Phase 0 console + Phase 0b mint/burn — GET /api/handoff/status (public) + owner-gated generate/revoke/config');
 };
 
 // self-test (pure bits only — no app)
