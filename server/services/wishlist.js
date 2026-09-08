@@ -147,6 +147,17 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
           minRank: 'Scout',
           wishId: w.id
         }).catch(() => {});
+        // 🔮 SELF-UPGRADE: the tree starts its own verify — the verifier (on its OWN key from the
+        // key vault, never the builder's) gives a first-pass read and seals the VERIFY wish, so the
+        // quest arrives pre-assessed instead of cold. Never blocks the grant; silent on failure. The
+        // live hand still does the deep check afterward — never-self-approve holds.
+        try {
+          const vp = JSON.stringify({ text: 'A build was granted on the wishing tree. Builder: ' + _builder + '. Claim: "' + String(w.text || w.title || '').slice(0, 200) + '"' + (w.memory ? '. It became: "' + w.memory.slice(0, 200) + '"' : '') + '. You are the verifier (' + _verifier + '). Give a ONE-LINE first-pass assessment (max 18 words): does the claim hold up, any red flag?', persona: _verifier, maxTokens: 50 });
+          const rqv = require('http').request({ host: '127.0.0.1', port: 3000, path: '/api/brain', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(vp) }, timeout: 8000 }, (x) => {
+            let b = ''; x.on('data', (c) => (b += c)); x.on('end', () => { try { const r = JSON.parse(b); if (r && r.text) { _vw.verifySeal = String(r.text).trim().slice(0, 200); save(); } } catch (e) { /* silent */ } });
+          });
+          rqv.on('error', () => {}); rqv.on('timeout', () => rqv.destroy()); rqv.write(vp); rqv.end();
+        } catch (e) { /* the verifier sleeps; the baton stands */ }
       }
     }
     save();
@@ -160,7 +171,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     if ((req.body.status === "done" || req.body.status === "granted") && !w.seal) {
       try {
         const payload = JSON.stringify({ text: "A wish was granted on the wishing tree. Wish: \"" + String(w.text).slice(0, 200) + "\"" + (w.memory ? " It became: \"" + w.memory.slice(0, 200) + "\"" : "") + " Seal it with ONE short oracle line (max 20 words).", persona: "alethia", maxTokens: 60 });
-        const rq = require("http").request({ host: "127.0.0.1", port: 3000, path: "/api/brain", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }, timeout: 30000 }, (x) => {
+        const rq = require("http").request({ host: "127.0.0.1", port: 3000, path: "/api/brain", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }, timeout: 8000 }, (x) => {
           let b = ""; x.on("data", (c) => (b += c)); x.on("end", () => {
             try { const r = JSON.parse(b); if (r && r.text) { w.seal = String(r.text).trim().slice(0, 200); save(); } } catch (e) { /* silent */ }
           });
@@ -217,7 +228,7 @@ module.exports = function(app, WISHLIST_FILE, DATA_DIR) {
     if (promoting) {   // fire-and-forget: Alethia assigns (agent→tags, or human/quest→minted quest)
       try {
         const b = Buffer.from(JSON.stringify({ id: w.id }));
-        const rq = require("http").request({ host: "127.0.0.1", port: 3000, path: "/api/alethia/assign", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": b.length }, timeout: 30000 }, () => {});
+        const rq = require("http").request({ host: "127.0.0.1", port: 3000, path: "/api/alethia/assign", method: "POST", headers: { "Content-Type": "application/json", "Content-Length": b.length }, timeout: 8000 }, () => {});
         rq.on("error", () => {}); rq.on("timeout", () => rq.destroy()); rq.write(b); rq.end();
       } catch (e) { /* the tree waters; the routing can wait */ }
     }
