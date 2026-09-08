@@ -32,15 +32,25 @@ from a free-text input (`localStorage.setItem('xibudojo_me', v)`). It is *not* a
 
 The door must carry **proven** identity, not a bare claim. So Phase 0 has two steps:
 
-- **0a. Surface the key client-side.** The sovereign Ed25519 keypair needs to live in the
-  browser (a small `identikey-client.js` that generates/loads a keypair, mirrors the
-  server's `nameFromPub` + `sign`, and stores it — Keychain/IndexedDB, *not* localStorage).
-  Today the key only exists server-side in `/api/identikey/announce`.
+- **0a. Surface the key client-side — ALREADY SHIPS.** `public/farmforge/lib/identikey.js`
+  (loaded in `public/index.html:1760`, and in forge + dreamfield1) exposes `window.Identikey`
+  with `mine()` (generate/load an Ed25519 keypair in-browser, WebCrypto), `sign(statement)`,
+  `signRaw(payload)`, `announce()`, `hasKey()`, and full `exportKey()`/`restore()` recovery.
+  It derives the SAME `wt1` name as the server (`nameFromPub`/`base32` are byte-identical).
+  No new client file — the key is already live where the visor HUD + dojo-door sit.
 - **0b. Sign the handoff with it.** The token is a signed statement, same shape as a leaf:
-  `handoff|<door_id>|<nonce>|<dest_origin>|<exp>|<ts>`.
+  `handoff|<door_id>|<nonce>|<dest_origin>|<exp>|<ts>` — via `Identikey.signRaw(...)`.
 
 This is the honest precondition the blueprint's "one identity on both domains (NOT Supabase)"
 rests on — right now the identity is only *claimed* cross-domain, not *proven*.
+
+**New finding (0b prerequisite):** the **server** is verify-only. `server/services/identikey.js`
+exports `nameFromPub` + `verifySig` but has *no* persistent signing keypair — the only
+`sign`/`generateKey` in that file is inside its `require.main === module` self-test. The
+`src.sig` witness (step 2 below) needs **dreamballz to hold its own source keypair**: generate
+an Ed25519 pair on boot, persist the private half in `DATA_DIR`, expose the public half for
+pinning on myscape.fun. That is a *new long-lived signing secret* — surfaced for master to
+authorize, not generated silently.
 
 ## The token scheme
 
@@ -101,18 +111,22 @@ secret management, and matches the two-node reality. Upgrade to C only when a 3r
 
 **The decision master makes:** confirm **A (pinned pub)** as the trust direction, and paste
 dreamballz's public key into myscape.fun's config (and myscape's into dreamballz's, for the
-return hop). Nothing is built until this is set — building it on a placeholder key would be
-a door that trusts nothing.
+return hop). Nothing trust-bearing is built until this is set — building it on a placeholder
+key would be a door that trusts nothing.
 
 ## Phase-0 minimal slice (prove "I don't feel the seam")
 
-1. `identikey-client.js` — keypair gen/load/sign in the browser (0a). Reuses `nameFromPub`.
-2. `server/services/handoff.js` — `POST /api/handoff/mint` (source: witness + store nonce)
-   and `GET /api/handoff/verify?nonce=` (source: burn, single-use). Both behind the existing
-   auth-gate public-read pattern (mint is a signed self-verifying write, like announce).
-3. The door button on the visor HUD — "launch into myscape" (open ⇄ closed gesture).
-4. A hardcoded-pub stub on myscape.fun that verifies + lands + renders the visor (closed).
-5. Kill-switch: `HANDOFF=0` env disables the whole surface (matches `IDENTITY_LINK=1` gating).
+1. ~~`identikey-client.js`~~ → **exists**: use `window.Identikey` (see 0a). Nothing to build.
+2. **Server source keypair** (0b) — generate Ed25519 on boot, persist private half in
+   `DATA_DIR/handoff-source.json`, expose public half (`GET /api/handoff/source-pub`). NEW secret,
+   needs master's go-ahead.
+3. `server/services/handoff.js` — `POST /api/handoff/mint` (source: witness-sign + store nonce)
+   and `GET /api/handoff/verify?nonce=` (source: burn, single-use). Safe-by-default: refuses to
+   mint/verify unless `HANDOFF=1` AND `MYSCAPE_SRC_PUB` (or the symmetric return-hop pub) is set.
+4. The door button on the visor HUD — "launch into myscape" (open ⇄ closed gesture), signs via
+   `Identikey.signRaw(...)`.
+5. A pinned-pub stub on myscape.fun that verifies + lands + renders the visor (closed).
+6. Kill-switch: `HANDOFF=0` env disables the whole surface (matches `IDENTITY_LINK=1` gating).
 
 Out of scope until Phase 1: dreamfield1 as a real host, the Golden Thread media strand,
 presence WS across domains.
