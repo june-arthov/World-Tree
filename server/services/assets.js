@@ -25,8 +25,10 @@ module.exports = function(app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
     // GLB/glTF is inert data served statically (parsed client-side by GLTFLoader), not executable.
     const kind = /^(image|video|audio)\//.test(mime || '') ? String(mime).split('/')[0]
       : (/^model\/gltf/.test(mime || '') || /\.(glb|gltf|fbx|obj|usdz)$/i.test(name || '')) ? 'model'
-      : (/\.(hdr|exr)$/i.test(name || '')) ? 'image' : null;   // HDRI equirect env maps (mime is often octet-stream)
-    if (!kind) return res.status(415).json({ error: 'images, video, audio, glTF models, or HDRI (.hdr/.exr) only' });
+      : (/\.(hdr|exr)$/i.test(name || '')) ? 'image'   // HDRI equirect env maps (mime is often octet-stream)
+      : (/\.(ply|splat)$/i.test(name || '')) ? 'splat'   // 🌀 gaussian-splat frames — the phone-scan + 4D-sequence lane
+      : null;
+    if (!kind) return res.status(415).json({ error: 'images, video, audio, glTF models, HDRI (.hdr/.exr), or gaussian splats (.ply/.splat) only' });
     // prefer the real file extension; fall back to the mime subtype
     const nameExt = (String(name || '').match(/\.([a-z0-9]{1,5})$/i) || [])[1];
     const ext = (nameExt || String(mime).split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 5);
