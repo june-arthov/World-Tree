@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Splat4D · tau timeline</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d12; color: #dfe6f2; font-family: system-ui, -apple-system, sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; }
+  #title { position: fixed; top: 14px; left: 16px; font-size: 13px; letter-spacing: .04em; color: #8a94a8; z-index: 5; pointer-events: none; }
+  #title b { color: #eaf0ff; font-weight: 700; }
+  #bar {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    background: rgba(14, 17, 26, .92); border: 1px solid rgba(120, 140, 180, .25);
+    border-radius: 14px; z-index: 6; backdrop-filter: blur(8px);
+    width: min(92vw, 640px);
+  }
+  #bar button {
+    flex: 0 0 auto; background: #1c2434; color: #cfe3ff; border: 1px solid rgba(120, 160, 220, .4);
+    border-radius: 9px; padding: 8px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  #bar button:hover { background: #263149; }
+  #bar button.primary { background: #2a4a7a; border-color: #4f83d0; }
+  #tau { flex: 1 1 auto; accent-color: #6aa0ff; cursor: pointer; }
+  #readout { flex: 0 0 auto; font-variant-numeric: tabular-nums; font-size: 12px; color: #9fb0cc; min-width: 130px; text-align: right; }
+  #hint { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #6b7488; z-index: 5; text-align: center; width: min(92vw, 640px); pointer-events: none; }
+  #status { position: fixed; top: 14px; right: 16px; font-size: 12px; color: #6b7488; z-index: 5; text-align: right; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="title"><b>SPLAT4D</b> — sequenced gaussian splats on the tau timeline (the Chronomancer)</div>
+<div id="status">no sequence</div>
+<div id="hint">drop a <b>.plyseq.json</b> manifest (absolute frame urls), or drop <b>multiple .ply / .splat frames</b> (sorted by name) — or press <b>synth demo</b></div>
+<div id="bar">
+  <button id="play" class="primary">▶ play</button>
+  <input id="tau" type="range" min="0" max="1000" value="0">
+  <span id="readout">τ 0.00 · frame 0/0</span>
+  <button id="synth">✦ synth demo</button>
+  <button id="open">☁ load…</button>
+</div>
+
+<script src="/farmforge/lib/splatlayer.js"></script>
+<script src="/farmforge/lib/splat4d.js"></script>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x0b0d12, 1);
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0b0d12, 0.02);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 200);
+camera.position.set(0, 1.2, 4.4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxDistance = 40;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const graticule = (() => {
+  const g = new THREE.GridHelper(30, 30, 0x263049, 0x141a28);
+  g.position.y = -1.6;
+  return g;
+})();
+scene.add(graticule);
+
+let group = null;
+let playing = false, playStart = 0;
+const $ = id => document.getElementById(id);
+const status = $('status'), readout = $('readout'), tauEl = $('tau'), playBtn = $('play');
+
+function setStatus(s) { status.textContent = s; }
+function syncReadout() {
+  if (!group) return;
+  const st = group.userData.splat4d;
+  const b = Splat4D.tauToBracket(st.tau, st.nFrames);
+  readout.textContent = `τ ${st.tau.toFixed(2)} · frame ${b.i}/${st.nFrames - 1} · ${st.totalSplats.toLocaleString()} splats`;
+  if (document.activeElement !== tauEl) tauEl.value = Math.round(st.tau * 1000);
+}
+
+function adopt(r, label) {
+  if (group) { scene.remove(group); group = null; }
+  group = r.group;
+  scene.add(group);
+  Splat4D.setTau(group, 0);
+  // center the camera on the cloud
+  const box = new THREE.Box3().setFromObject(group);
+  if (!box.isEmpty()) {
+    const c = box.getCenter(new THREE.Vector3());
+    controls.target.copy(c);
+    const size = box.getSize(new THREE.Vector3()).length();
+    camera.position.copy(c).add(new THREE.Vector3(0, size * 0.35, size * 0.9));
+  }
+  playing = false; playBtn.textContent = '▶ play';
+  const st = group.userData.splat4d;
+  setStatus(`${label} — ${st.nFrames} frames · ${st.totalSplats.toLocaleString()} splats · ${st.fps} fps`);
+  syncReadout();
+}
+
+// ── synthetic .splat frame: a breathing, twisting torus-knot of gaussians (zero external files) ──
+function synthFrame(n, t) {
+  const buf = new ArrayBuffer(n * 32), dv = new DataView(buf);
+  const R = 1.5 + 0.35 * Math.sin(2 * Math.PI * t);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const twist = a * 3 + 2 * Math.PI * t;
+    const x = R * Math.cos(a);
+    const y = 0.9 * Math.sin(a) + 0.25 * Math.sin(twist);
+    const z = 0.45 * Math.sin(twist);
+    dv.setFloat32(i * 32, x, true); dv.setFloat32(i * 32 + 4, y, true); dv.setFloat32(i * 32 + 8, z, true);
+    const s = 0.05 + 0.045 * Math.abs(Math.sin(a * 5 + t * 6.28));
+    dv.setFloat32(i * 32 + 12, s, true); dv.setFloat32(i * 32 + 16, s, true); dv.setFloat32(i * 32 + 20, s, true);
+    const hue = a + t * 6.28;
+    dv.setUint8(i * 32 + 24, Math.floor(255 * (0.5 + 0.5 * Math.sin(hue))));
+    dv.setUint8(i * 32 + 25, Math.floor(255 * (0.5 + 0.5 * Math.sin(hue + 2.094))));
+    dv.setUint8(i * 32 + 26, Math.floor(255 * (0.5 + 0.5 * Math.sin(hue + 4.189))));
+    dv.setUint8(i * 32 + 27, 255);
+    dv.setUint8(i * 32 + 28, 255); dv.setUint8(i * 32 + 29, 128); dv.setUint8(i * 32 + 30, 128); dv.setUint8(i * 32 + 31, 128);
+  }
+  return buf;
+}
+function synthDemo() {
+  const N = 10, per = 3500;
+  setStatus('synthesizing ' + N + ' frames × ' + per + ' splats…');
+  const results = [];
+  for (let t = 0; t < N; t++) results.push(SplatLayer.parse(synthFrame(per, t / N), 'splat'));
+  const r = Splat4D.fromParsed(THREE, results, { fps: 12, loop: true, name: 'breathing knot' });
+  adopt(r, 'synth · breathing torus-knot');
+}
+
+// ── drop: .plyseq.json manifest (absolute urls) OR multiple .ply/.splat frames (sorted) ──
+function handleFiles(files) {
+  const arr = [...files];
+  if (!arr.length) return;
+  const json = arr.find(f => /\.plyseq\.json$/i.test(f.name));
+  if (json && arr.length === 1) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      let m; try { m = JSON.parse(rd.result); } catch (e) { setStatus('✗ bad manifest JSON'); return; }
+      Splat4D.load(THREE, m, { name: m.name }).then(r => adopt(r, m.name || 'manifest')).catch(e => setStatus('✗ ' + e.message));
+    };
+    rd.readAsText(json); return;
+  }
+  const frames = arr.filter(f => /\.(ply|splat)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (!frames.length) { setStatus('✗ no .ply/.splat frames found'); return; }
+  setStatus('loading ' + frames.length + ' frames…');
+  const urls = frames.map(f => URL.createObjectURL(f));
+  Splat4D.load(THREE, urls, { name: frames[0].name.replace(/[-_.]\d+\.\w+$/, '') }).then(r => adopt(r, frames.length + ' dropped frames')).catch(e => setStatus('✗ ' + e.message));
+}
+$('open').onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.ply,.splat,.plyseq.json'; inp.onchange = () => handleFiles(inp.files); inp.click(); };
+$('synth').onclick = synthDemo;
+['dragover', 'dragenter'].forEach(ev => addEventListener(ev, e => e.preventDefault()));
+addEventListener('drop', e => { e.preventDefault(); handleFiles(e.dataTransfer.files); });
+
+tauEl.addEventListener('input', () => {
+  if (!group) return;
+  playing = false; playBtn.textContent = '▶ play';
+  Splat4D.setTau(group, Number(tauEl.value) / 1000);
+  syncReadout();
+});
+playBtn.onclick = () => {
+  if (!group) return;
+  playing = !playing;
+  playStart = performance.now();
+  playBtn.textContent = playing ? '⏸ pause' : '▶ play';
+  if (!playing) return;
+  // if scrubbed to the end, restart
+  const st = group.userData.splat4d;
+  if (st.tau >= 1) { Splat4D.setTau(group, 0); playStart = performance.now(); }
+};
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  if (group && playing) {
+    const st = group.userData.splat4d;
+    const elapsed = (performance.now() - playStart) / 1000;
+    let tau = elapsed * st.fps / st.nFrames;
+    tau = st.loop ? tau % 1 : Math.min(1, tau);
+    Splat4D.setTau(group, tau);
+    if (!st.loop && tau >= 1) { playing = false; playBtn.textContent = '▶ play'; }
+    syncReadout();
+  }
+  renderer.render(scene, camera);
+}
+animate();
+
+// auto-load the synth demo so the page proves itself immediately
+synthDemo();
+</script>
+</body>
+</html>
