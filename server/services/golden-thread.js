@@ -114,4 +114,55 @@ module.exports = function (app) {
       res.status(500).json({ error: e.message });
     }
   });
+
+  // ── Strand 2 — text messages (the comms thread between the two trees) ──
+  // A spoken line is appended to the family log (async), relayed onto the triangle bus
+  // (realtime, so the council hears it), and forwarded across the bridge to myscape when
+  // addressed there. Fire-and-forget on the relays — a message is never lost for want of a wire.
+  const MSG_FILE = path.join(__dirname, '..', '..', 'game-workspace', 'golden-thread', 'messages.jsonl');
+
+  app.get('/api/golden-thread/messages', (req, res) => {
+    let lines = [];
+    try {
+      lines = fs.readFileSync(MSG_FILE, 'utf8').split('\n').filter(Boolean)
+        .map((l) => { try { return JSON.parse(l); } catch (e) { return null; } }).filter(Boolean);
+    } catch (e) {}
+    const limit = Math.min(200, parseInt(req.query.limit, 10) || 50);
+    res.json({ messages: lines.slice(-limit) });
+  });
+
+  app.post('/api/golden-thread/say', (req, res) => {
+    const b = req.body || {};
+    const from = String(b.from || 'unknown').slice(0, 40);
+    const to = String(b.to || 'family').slice(0, 40);
+    const kind = String(b.kind || 'say').slice(0, 24);
+    const text = String(b.text || '').slice(0, 2000);
+    if (!text) return res.status(400).json({ error: 'text required' });
+
+    const msg = { ts: new Date().toISOString(), from, to, kind, text };
+    try {
+      fs.mkdirSync(path.dirname(MSG_FILE), { recursive: true });
+      fs.appendFileSync(MSG_FILE, JSON.stringify(msg) + '\n');
+    } catch (e) {}
+
+    // realtime: relay onto the triangle bus so the council/AIs hear it (best-effort, 3s cap)
+    try {
+      const body = JSON.stringify({ from, to, text: (kind === 'say' ? text : kind + ': ' + text), kind: 'proxy' });
+      const rq = require('http').request({ host: '127.0.0.1', port: 3000, path: '/api/triangle/say', method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) }, timeout: 3000 }, () => {});
+      rq.on('error', () => {}); rq.on('timeout', () => rq.destroy()); rq.end(body);
+    } catch (e) {}
+
+    // async: forward across the bridge to myscape when addressed there
+    if (/myscape|academy/i.test(to)) {
+      try {
+        fetch('https://myscape.fun/api/golden-thread/receive', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(msg), signal: AbortSignal.timeout(8000)
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    res.json({ ok: true, msg });
+  });
 };
