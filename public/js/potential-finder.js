@@ -15,9 +15,12 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }); }
   function fetchJSON(url) { return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
 
+  var _last = [];   // the top-N from the last fetch, keyed by id — for the detail rows
+
   function render(j) {
     if (!_panel) return;
     var list = (j && j.top) || [];
+    _last = list.slice(0, 10);
     var glyph = {};
     (j && j.realms || []).forEach(function (r) { glyph[r.key] = r.glyph; });
     var head = _panel.querySelector('#pf-head');
@@ -28,20 +31,43 @@
       body.innerHTML = '<div style="color:#777;font-size:10px;">the tree is quiet — no live potentials yet. plant a wish 🌱</div>';
       return;
     }
-    body.innerHTML = list.slice(0, 10).map(function (w) {
+    body.innerHTML = _last.map(function (w) {
       var tags = [];
       if (w.helper) tags.push('🤝 ' + esc(w.helper));
       if (w.assignedTo && w.assignedTo !== w.helper) tags.push('🎯 ' + esc(w.assignedTo));
       if (w.seed) tags.push('🌰 seed');
-      return '<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">' +
-        '<div style="min-width:34px;text-align:center;color:#d4af37;font-weight:700;font-size:15px;padding-top:2px;">' + w.potential + '</div>' +
-        '<div style="flex:1;min-width:0;">' +
-          '<div style="color:#f0f0f0;font-size:11px;line-height:1.35;word-break:break-word;">' + (glyph[w.realm] || '✦') + ' ' + esc(w.title || w.text) + '</div>' +
-          '<div style="color:#999;font-size:10px;margin-top:2px;">' + esc(w.why && w.why.line) + '</div>' +
-          (tags.length ? '<div style="color:#7a8;font-size:9px;margin-top:1px;">' + tags.join(' · ') + '</div>' : '') +
+      return '<div data-pf-id="' + esc(w.id) + '" style="cursor:pointer;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.05);">' +
+        '<div style="display:flex;gap:8px;align-items:flex-start;">' +
+          '<div style="min-width:34px;text-align:center;color:#d4af37;font-weight:700;font-size:15px;padding-top:2px;">' + w.potential + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+            '<div style="color:#f0f0f0;font-size:11px;line-height:1.35;word-break:break-word;">' + (glyph[w.realm] || '✦') + ' ' + esc(w.title || w.text) + '</div>' +
+            '<div style="color:#999;font-size:10px;margin-top:2px;">' + esc(w.why && w.why.line) + '</div>' +
+            (tags.length ? '<div style="color:#7a8;font-size:9px;margin-top:1px;">' + tags.join(' · ') + '</div>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div data-pf-detail="' + esc(w.id) + '" style="display:none;margin-top:6px;padding:8px;background:rgba(255,255,255,0.03);border-radius:6px;font-size:10px;">' +
+          '<div style="color:#ccc;line-height:1.45;word-break:break-word;margin-bottom:6px;">' + esc(w.text || w.title) + '</div>' +
+          '<div style="color:#777;margin-bottom:6px;">' + esc(w.status || 'pending') + ' · by ' + esc(w.agent || '?') + (w.helper ? ' · helped by ' + esc(w.helper) : '') + '</div>' +
+          '<button data-pf-vote="' + esc(w.id) + '" style="background:rgba(85,187,119,0.15);border:1px solid rgba(85,187,119,0.35);color:#7fc99a;border-radius:5px;padding:4px 10px;cursor:pointer;font-size:10px;font-family:monospace;">🌱 water it (vote)</button>' +
         '</div>' +
       '</div>';
     }).join('');
+  }
+
+  function onListClick(e) {
+    var vote = e.target && e.target.getAttribute && e.target.getAttribute('data-pf-vote');
+    if (vote) {
+      e.stopPropagation();
+      fetch('/api/wishlist/' + encodeURIComponent(vote) + '/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function () { refresh(); })
+        .catch(function () {});
+      return;
+    }
+    var row = e.target && e.target.closest ? e.target.closest('[data-pf-id]') : null;
+    if (!row) return;
+    var detail = row.querySelector('[data-pf-detail]');
+    if (detail) detail.style.display = detail.style.display === 'none' ? 'block' : 'none';
   }
 
   function refresh() {
@@ -62,8 +88,9 @@
     _panel.innerHTML =
       '<div id="pf-head" style="color:#d4af37;font-size:12px;font-weight:600;margin-bottom:6px;">🔮 High Potentials</div>' +
       '<div id="pf-list" style="display:flex;flex-direction:column;"></div>' +
-      '<div style="border-top:1px solid rgba(255,255,255,0.06);margin-top:8px;padding-top:6px;color:#666;font-size:9px;line-height:1.4;">heat + votes×4 + traction×12 + memory×10 + deeds×2 · seeds halved · done/dispatched excluded</div>';
+      '<div style="border-top:1px solid rgba(255,255,255,0.06);margin-top:8px;padding-top:6px;color:#666;font-size:9px;line-height:1.4;">heat + votes×4 + traction×12 + memory×10 + deeds×5 · seeds halved · done/granted excluded · tap a wish to unfold it</div>';
     document.body.appendChild(_panel);
+    _panel.querySelector('#pf-list').addEventListener('click', onListClick);
     refresh();
   }
 
