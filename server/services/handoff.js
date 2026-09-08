@@ -156,6 +156,8 @@ module.exports = function mount(app, DATA_DIR) {
   // mint: verify the dreamer's proof, witness-sign it with the source key, store the nonce
   app.post('/api/handoff/mint', async (req, res) => {
     if ((process.env.HANDOFF || '') !== '1') return res.status(403).json({ error: 'door not armed (HANDOFF=1)' });
+    const cfg = loadJSON(CFG_FILE) || DEFAULTS;
+    if (!cfg.enabled) return res.status(403).json({ error: 'door not enabled in the console' });
     const key = loadJSON(KEY_FILE);
     if (!key || !key.pub || !key.priv) return res.status(503).json({ error: 'no source key — generate one first' });
     const b = req.body || {};
@@ -167,6 +169,12 @@ module.exports = function mount(app, DATA_DIR) {
     const user = b.user || {};
     if (!door || !dest || !isFinite(exp) || !nonce || !isFinite(ts) || !user.pub || !user.sig)
       return res.status(400).json({ error: 'door, dest, exp, nonce, ts, user.{pub,sig} required' });
+    // The source only witnesses tickets for DOORS IT HAS CONFIGURED, with the exact dest that
+    // door points at — this is what stops the source key from becoming a sign-anything oracle
+    // for an arbitrary origin. A door with no configured dest cannot mint.
+    const doorCfg = (Array.isArray(cfg.doors) ? cfg.doors : []).find((d) => d.id === door);
+    if (!doorCfg || !doorCfg.dest) return res.status(404).json({ error: 'unknown or unconfigured door: ' + door });
+    if (String(doorCfg.dest) !== dest) return res.status(400).json({ error: 'dest does not match door ' + door });
     if (exp < Date.now()) return res.status(400).json({ error: 'ticket already expired' });
     if (exp - Date.now() > 600000) return res.status(400).json({ error: 'exp too far out (max 10 min)' });
     const statement = `handoff|${door}|${nonce}|${dest}|${exp}`;
