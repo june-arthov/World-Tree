@@ -111,6 +111,7 @@ app.use(async (req, res, next) => {
   if (req.path === '/api/health') return next();
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
+  if (req.path.startsWith('/api/potentials')) return next(); // 🔮 the High-Potentials finder (read-only: wishlist + trunk-deeds ranked, no secrets)
   if (req.path.startsWith('/api/ui-edits')) return next(); // ★ team-shared UI edit canvas (public data-only, bounded)
   if (req.path.startsWith('/api/doors')) return next(); // Portal Doors world-graph registry (rate-limited in-service)
   if (req.path.startsWith('/api/dreamfield/')) return next();
@@ -406,7 +407,8 @@ require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
-require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
+const wishlistSvc = require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
+require('./services/potentials')(app, wishlistSvc.wishlist, DATA_DIR); // 🔮 Potential Finder — heat+votes+traction+memory+deeds ranked
 require('./services/tree-trunk')(app, DATA_DIR);
 require('./services/dreamfield')(app, DATA_DIR);
 require('./services/mandala')(app, DATA_DIR);

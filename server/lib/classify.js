@@ -4,22 +4,25 @@
 // serves the north-star (the meeting), detects placeholder noise, and computes heat.
 
 const treelens = require('./treelens');   // 🌳 plan 66: anatomy + tributary lenses ride every enrich
-const REALMS = [
-  { key: 'cartograph', glyph: '🗺', name: 'Cartograph',  quest: 'chart a new map/scape/world',
+// SL3 — the rich realm attributes live HERE (the classifier's own rx/quest/glyph/name), but the
+// KEY ORDER is single-sourced from treelens.REALM_KEYS — no second copy to drift out of sync.
+const REALM_RICH = {
+  cartograph: { glyph: '🗺', name: 'Cartograph',  quest: 'chart a new map/scape/world',
     rx: /\b(map|scape|world|room|door|portal|level|terrain|world-?tree|navigat|atlas|biome)\b/i },
-  { key: 'wayfare',    glyph: '🚂', name: 'Wayfare',     quest: 'open a path of travel & exploration',
+  wayfare:    { glyph: '🚂', name: 'Wayfare',     quest: 'open a path of travel & exploration',
     rx: /\b(travel|explore|journey|locomot|teleport|move|walk|fly|vehicle|path|tour|adventure)\b/i },
-  { key: 'fellowship', glyph: '🤝', name: 'Fellowship',  quest: 'deepen a collaborative co-creative mission',
+  fellowship: { glyph: '🤝', name: 'Fellowship',  quest: 'deepen a collaborative co-creative mission',
     rx: /\b(multiplayer|collab|co-?creat|presence|peer|avatar|voice|hand|head|mission|together|social|chat|emote|party)\b/i },
-  { key: 'forge',      glyph: '🎨', name: 'Forge',       quest: 'sharpen a tool of making',
+  forge:      { glyph: '🎨', name: 'Forge',       quest: 'sharpen a tool of making',
     rx: /\b(build|edit|creat|tool|asset|upload|model|glb|sculpt|paint|brush|shader|effect|post-?process|camera)\b/i },
-  { key: 'dreamfield', glyph: '🔮', name: 'Dreamfield',  quest: 'advance the 4D spatial dream (DGS / splats / render)',
+  dreamfield: { glyph: '🔮', name: 'Dreamfield',  quest: 'advance the 4D spatial dream (DGS / splats / render)',
     rx: /\b(4d|dgs|gaussian|splat|render|nanite|lod|ibl|hdri|volumetric|spatial|dream\.?ball|eevee|webgpu)\b/i },
-  { key: 'sifu',       glyph: '🐕', name: 'Sifu',        quest: 'tend the mythos, lore & agents',
+  sifu:       { glyph: '🐕', name: 'Sifu',        quest: 'tend the mythos, lore & agents',
     rx: /\b(merlin|percy|sifu|archimedes|drxr|dr xr|alethia|npc|bot|lore|mythos|persona|agent|council|story)\b/i },
-  { key: 'foundation', glyph: '🔧', name: 'Foundation',  quest: 'reinforce the base (fix / infra / classify)',
+  foundation: { glyph: '🔧', name: 'Foundation',  quest: 'reinforce the base (fix / infra / classify)',
     rx: /\b(fix|bug|infra|server|perf|optim|stable|terminal|console|auth|deploy|encapsul|classif|refactor|cleanup)\b/i },
-];
+};
+const REALMS = treelens.REALM_KEYS.map((key) => Object.assign({ key }, REALM_RICH[key]));
 
 // north-star: multiplayer VR-in-browser + collaboration tools — the MEETING.
 const MEETING_RX = /\b(multiplayer|collab|co-?creat|presence|peer|avatar|voice|hand|head|together|social|whiteboard|shared|mission|party|emote|meet)\b/i;
@@ -65,6 +68,22 @@ function heat({ priority = 1, meeting = false, votes = 0, ageHours = 0, status =
   return Math.round(h);
 }
 
+// potential: the "worth building next" signal — heat fused with evidence of TRACTION.
+// Distinct from heat (urgency): an idea can be urgent (high priority) yet low-potential
+// (no one's pulled on it), or quiet-but-loaded (votes + a hand on it + it already became
+// something once). Traction = votes, an assigned helper, a granted memory; substance =
+// not a placeholder seed. Done work has no remaining potential.
+function potential(w) {
+  if (/done|granted|complete/i.test(w.status || '')) return 0;
+  let p = Number(w.heat) || 0;
+  const votes = Number(w.votes) || 0;
+  if (votes > 0) p += votes * 4;         // the tribe already wants it
+  if (w.helper || w.assignedTo) p += 12; // a hand is on it — de-risked
+  if (w.memory) p += 10;                 // it already became something once
+  if (w.seed) p *= 0.5;                  // placeholder noise → weak potential
+  return Math.round(p);
+}
+
 // enrich a raw wish into the stored schema (idempotent — safe to re-run).
 function enrich(w, now) {
   const title = (w.title || w.name || '').toString().trim();
@@ -83,10 +102,11 @@ function enrich(w, now) {
     realm: realms[0], realms, stack: stackFor(blob), meeting, seed, votes, priority, status,
     heat: heat({ priority, meeting, votes, ageHours, status }),
   });
+  enriched.potential = potential(enriched);
   // 🌳 plan 66: locate the wish on the tree body + name the value streams that feed it
   enriched.anatomy = treelens.anatomyOfWish(enriched, now);
   enriched.tributaries = treelens.tributariesOf(enriched);
   return enriched;
 }
 
-module.exports = { REALMS, STACKS, realmsFor, stackFor, isMeeting, isNoise, stripTags, heat, enrich };
+module.exports = { REALMS, STACKS, realmsFor, stackFor, isMeeting, isNoise, stripTags, heat, potential, enrich };

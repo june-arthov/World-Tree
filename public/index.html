@@ -97,7 +97,9 @@ body:not(.app-active) #mobile-hamburger,
 body:not(.app-active) #mobile-builder-toggle,
 body:not(.app-active) #mobile-controls,
 body:not(.app-active) #room-voice-toolbar,
-body:not(.app-active) #rnd-toolbar { display: none !important; }
+body:not(.app-active) #rnd-toolbar,
+body:not(.app-active) #potential-finder,
+body:not(.app-active) #potential-finder-panel { display: none !important; }
 
 /* Feature-module toolbars/panels auto-mount to <body> on load and must appear
    ONLY inside a room. body.room-open is toggled in onRoomJoined / leaveRoom.
@@ -1839,6 +1841,7 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/task-status-bar.js"></script>
   <script src="js/room-hud-bar.js"></script>
   <script src="js/visor-hud.js"></script>
+  <script src="js/potential-finder.js"></script>
   <script data-exp-src="js/splat-tools.js"></script>
   <script src="js/scene-transitions.js"></script>
   <script src="js/upload-tool.js?v=20260617-upload"></script>
