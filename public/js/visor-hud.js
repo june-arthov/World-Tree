@@ -67,6 +67,29 @@
     });
   }
 
+  async function launch() {
+    var idk = root.Identikey;
+    if (!idk || typeof idk.mine !== 'function' || typeof idk.signRaw !== 'function') { alert('identity layer not loaded'); return; }
+    var k = await idk.mine();
+    if (!k) { alert('could not load a sovereign key'); return; }
+    var door = DOOR || 'scape';
+    var dest = 'https://myscape.fun';
+    var nonce = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : (Math.random().toString(36).slice(2) + Date.now().toString(36));
+    var exp = Date.now() + 60000;
+    var ts = Date.now();
+    var statement = 'handoff|' + door + '|' + nonce + '|' + dest + '|' + exp;
+    var s = await idk.signRaw(statement + '|' + ts);
+    if (!s) { alert('could not sign the handoff'); return; }
+    var d = {};
+    try {
+      var r = await fetch('/api/handoff/mint', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ door: door, dest: dest, exp: exp, nonce: nonce, ts: ts, user: { pub: s.pub, sig: s.sig } }) });
+      d = await r.json().catch(function () { return {}; });
+    } catch (e) { alert('mint failed — source unreachable'); return; }
+    if (!d.ok || !d.ticket) { alert('mint failed: ' + (d.error || 'unknown')); return; }
+    var b64 = btoa(JSON.stringify(d.ticket)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    root.location.href = dest + '/?handoff=' + encodeURIComponent(b64) + '&door=' + encodeURIComponent(door);
+  }
+
   function togglePanel() {
     if (_panel) { _panel.remove(); _panel = null; return; }
     var name = who();
@@ -79,9 +102,12 @@
       '<div style="color:#f7f8f8;font-size:11px;margin-bottom:4px;">' + (name ? esc(name) : 'ghost — name yourself at the door') + '</div>' +
       '<div id="vh-bio" style="color:#777;font-size:10px;line-height:1.5;margin-bottom:8px;">' + (name ? '…' : '') + '</div>' +
       '<div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:8px;display:flex;flex-direction:column;gap:6px;">' +
+        (MODE === 'open' ? '<button id="vh-launch" style="text-align:left;background:rgba(212,175,55,0.10);border:1px solid rgba(212,175,55,0.32);color:#d4af37;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:10px;font-family:monospace;">🚀 Launch into myscape</button>' : '') +
         '<button id="vh-tree" style="text-align:left;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);color:#ccc;border-radius:6px;padding:7px 10px;cursor:pointer;font-size:10px;font-family:monospace;">🌳 Open the wishing tree</button>' +
       '</div>';
     document.body.appendChild(_panel);
+    var launchBtn = _panel.querySelector('#vh-launch');
+    if (launchBtn) launchBtn.onclick = function () { launch(); };
     _panel.querySelector('#vh-tree').onclick = function () {
       _panel.remove(); _panel = null;
       var el = document.getElementById('wishlist-pipeline-panel');
