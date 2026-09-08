@@ -38,12 +38,14 @@ async function connect() {
 const [, , cmd, channel, ...rest] = process.argv
 
 if (cmd === 'say') {
-  const text = rest.join(' ')
-  if (!channel || !text) { console.error('usage: node golden-comms.mjs say <channel> <message...>'); process.exit(1) }
+  let to = null
+  let text = rest.join(' ')
+  if (rest[0] === '--to') { to = rest[1]; text = rest.slice(2).join(' ') }
+  if (!channel || !text) { console.error('usage: node golden-comms.mjs say <channel> <message...>   OR   say <channel> --to <node> <message...>'); process.exit(1) }
   const ws = await connect()
   ws.send(JSON.stringify({ type: 'join', channel }))
-  ws.send(JSON.stringify({ type: 'message', channel, text }))
-  console.log('[' + NODE_ID + ' → ' + channel + '] ' + text)
+  ws.send(JSON.stringify({ type: 'message', channel, text, ...(to ? { to } : {}) }))
+  console.log('[' + NODE_ID + ' → ' + channel + (to ? ' (→ ' + to + ')' : '') + '] ' + text)
   setTimeout(() => ws.close(), 500)
 } else if (cmd === 'listen') {
   if (!channel) { console.error('usage: node golden-comms.mjs listen <channel>'); process.exit(1) }
@@ -58,5 +60,6 @@ if (cmd === 'say') {
 } else {
   console.log('forge golden-comms — speaks as "' + NODE_ID + '" on the myscape relay')
   console.log('  node golden-comms.mjs say <channel> <message...>')
+  console.log('  node golden-comms.mjs say <channel> --to <node> <message...>')
   console.log('  node golden-comms.mjs listen <channel>')
 }
