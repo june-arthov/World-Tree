@@ -18,12 +18,17 @@ function breaker(opts) {
   const port = (opts && opts.port) || 3000;
   const state = { fails: 0, openUntil: 0 };
 
-  return function selfCall(path) {
-    return new Promise((resolve) => {
-      const now = Date.now();
-      if (state.openUntil > now) return resolve(null);            // circuit open — fail fast, no I/O
+  // selfCall(path[, method[, body]]) -> Promise<parsedJSON|null>
+  return function selfCall(path, method, body) {
+    method = method || 'GET';
+    const data = body ? Buffer.from(JSON.stringify(body)) : null;
+    const headers = { 'Content-Type': 'application/json' };
+    if (data) headers['Content-Length'] = data.length;
 
-      const req = http.request({ host: '127.0.0.1', port: port, path: path, timeout: timeout }, (res) => {
+    return new Promise((resolve) => {
+      if (state.openUntil > Date.now()) return resolve(null);      // circuit open — fail fast, no I/O
+
+      const req = http.request({ host: '127.0.0.1', port: port, path: path, method: method, headers: headers, timeout: timeout }, (res) => {
         let b = '';
         res.on('data', (c) => (b += c));
         res.on('end', () => {
@@ -37,6 +42,7 @@ function breaker(opts) {
         state.fails++;
         if (state.fails >= threshold) { state.openUntil = Date.now() + cooldown; state.fails = 0; }
       }
+      if (data) req.write(data);
       req.end();
     });
   };

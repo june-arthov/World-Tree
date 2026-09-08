@@ -15,6 +15,10 @@
 const http = require('http');
 const classify = require('../lib/classify');
 const { defineSignature } = require('../lib/signature');
+const { breaker } = require('../lib/self-call');
+// circuit-broken self-HTTP: alethia's loom calls /api/wishlist, /api/brain, /api/triangle —
+// under event-loop load these pile up and amplify the congestion. Fail fast instead.
+const _selfCall = breaker({ timeout: 8000, cooldown: 30000, threshold: 3 });
 
 // The declared contract for the routing call below — was a hand-rolled "DOER: ...\nWHY: ..."
 // prompt string parsed by two one-off regexes (server/lib/signature.js's own header explains why
@@ -101,14 +105,7 @@ function rewardFor(realm) {
 
 // ── tiny localhost HTTP helpers (single source of truth stays wishlist.js in-memory) ──
 function call(method, path, body) {
-  return new Promise((resolve) => {
-    const data = body ? Buffer.from(JSON.stringify(body)) : null;
-    const req = http.request({ host: '127.0.0.1', port: 3000, path, method,
-      headers: Object.assign({ 'Content-Type': 'application/json' }, data ? { 'Content-Length': data.length } : {}), timeout: 30000 },
-      (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => { try { resolve(JSON.parse(d)); } catch (e) { resolve(null); } }); });
-    req.on('error', () => resolve(null)); req.on('timeout', () => { req.destroy(); resolve(null); });
-    if (data) req.write(data); req.end();
-  });
+  return _selfCall(path, method, body);
 }
 const getWishes = async () => ((await call('GET', '/api/wishlist')) || {}).wishes || [];
 async function askAlethia(text, maxTokens) {
@@ -132,41 +129,96 @@ function registryAssignment(wish) {
   return a;
 }
 
+// Map Alethia's trailer numbers (positions in `top`, 1-indexed) back to real wish ids, so a
+// caller never renumbers anything. Splits on comma AND "+" (a merged thread "8+9+10" inside
+// NOW/WAIT), dedupes, and bounds to the list length.
+function idsFor(numStr, top) {
+  if (!numStr || /^none$/i.test(numStr.trim())) return [];
+  const ids = [];
+  numStr.split(/[,+]/).forEach((s) => { const n = parseInt(s.trim(), 10); if (n >= 1 && n <= top.length) ids.push(top[n - 1].id); });
+  return Array.from(new Set(ids));
+}
+
+// The perceive core — shared by the read-only GET route and the promote (write) route so both
+// act on the SAME judgment, not two different LLM calls.
+async function perceiveNow() {
+  const wishes = (await getWishes()).filter(w => w.status === 'pending' && !w.seed);
+  const top = wishes.sort((a, b) => (b.heat || 0) - (a.heat || 0)).slice(0, 14);
+  const routed = top.map(w => { const a = registryAssignment(w); return { id: w.id, title: (w.title || w.text || '').slice(0, 70), realm: a.realm, heat: w.heat || 0, doer: a.doer, kind: a.kind }; });
+  const list = top.map((w, i) => (i + 1) + '. [' + registryAssignment(w).realm + '] ' + (w.title || w.text || '').slice(0, 80)).join('\n');
+  const counsel = await askAlethia(
+    'You are perceiving the wishing tree. Here are the top pending wishes by heat:\n' + list +
+    '\n\nCounsel the field in 4-6 short lines: which 2-3 should become quests NOW, which should WAIT, and any that should MERGE (name the numbers). Advise, do not command.' +
+    '\n\nThen, on new lines at the very end, ALSO give a machine-readable summary in exactly this shape:\n' +
+    'NOW: <comma-separated numbers, or none>\nWAIT: <comma-separated numbers, or none>\nMERGE: <numbers, groups joined with +, groups separated by ;, or none>', 320);
+  let counselStructured = null;
+  if (counsel) {
+    const parsed = PERCEIVE_SIG.parse(counsel);
+    // Tolerate a missing field: Alethia omits MERGE entirely when there's nothing to merge, and
+    // the strict `ok` flag (all outputs present) would otherwise drop the WHOLE structured read.
+    if (parsed.fields.now !== undefined || parsed.fields.wait !== undefined || parsed.fields.merge !== undefined) {
+      const nowIds = idsFor(parsed.fields.now, top);
+      const waitIds = idsFor(parsed.fields.wait, top).filter((id) => nowIds.indexOf(id) < 0);   // never both NOW and WAIT
+      counselStructured = {
+        now: nowIds,
+        wait: waitIds,
+        merge: String(parsed.fields.merge || '').split(';').map((g) => idsFor(g, top)).filter((g) => g.length > 1),
+      };
+    }
+  }
+  return { counsel, counselStructured, pending: wishes.length, routed };
+}
+
 module.exports = function (app) {
   // ── GET /api/alethia/perceive — she reads the board and counsels (her real contract duty) ──
   app.get('/api/alethia/perceive', async (req, res) => {
     const now = Date.now();
     if (_perceiveCache.body && now - _perceiveCache.at < PERCEIVE_TTL) return res.json(Object.assign({}, _perceiveCache.body, { cached: true }));
-    const wishes = (await getWishes()).filter(w => w.status === 'pending' && !w.seed);
-    const top = wishes.sort((a, b) => (b.heat || 0) - (a.heat || 0)).slice(0, 14);
-    // registry routing for every top wish (instant, keyless)
-    const routed = top.map(w => { const a = registryAssignment(w); return { id: w.id, title: (w.title || w.text || '').slice(0, 70), realm: a.realm, heat: w.heat || 0, doer: a.doer, kind: a.kind }; });
-    // Alethia's board-level counsel (LLM; degrades to the registry view if no brain wired)
-    const list = top.map((w, i) => (i + 1) + '. [' + registryAssignment(w).realm + '] ' + (w.title || w.text || '').slice(0, 80)).join('\n');
-    const counsel = await askAlethia(
-      'You are perceiving the wishing tree. Here are the top pending wishes by heat:\n' + list +
-      '\n\nCounsel the field in 4-6 short lines: which 2-3 should become quests NOW, which should WAIT, and any that should MERGE (name the numbers). Advise, do not command.' +
-      '\n\nThen, on new lines at the very end, ALSO give a machine-readable summary in exactly this shape:\n' +
-      'NOW: <comma-separated numbers, or none>\nWAIT: <comma-separated numbers, or none>\nMERGE: <numbers, groups joined with +, groups separated by ;, or none>', 320);
-    // The numbers in her trailer are positions in `top` (1-indexed, matching the numbered `list`
-    // above) — map them back to real wish ids so a caller never has to renumber anything itself.
-    function idsFor(numStr) {
-      if (!numStr || /^none$/i.test(numStr.trim())) return [];
-      return numStr.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => n >= 1 && n <= top.length).map((n) => top[n - 1].id);
+    const p = await perceiveNow();
+    const body = { ok: true, counsel: p.counsel || '(no brain wired — showing registry routing only)', counselStructured: p.counselStructured, pending: p.pending, routed: p.routed };
+    res.json(body);
+    _perceiveCache = { at: now, body };
+  });
+
+  // ── POST /api/alethia/promote {dry?} — THE AUTO-PROMOTER ──
+  // Turns Alethia's counsel into action: takes the perceive now-list (merge groups collapsed to
+  // one representative per thread) and APPLIES each via assign — mint a quest for human/quest
+  // doers, tag for agent pickup. Merged-away members get a provenance note + status quest so a
+  // broken-thread merge becomes ONE quest, not N. {dry:true} reports what WOULD happen, no writes.
+  // Bounded by design: a triggered endpoint, not a cron — the field decides when to act on her word.
+  app.post('/api/alethia/promote', async (req, res) => {
+    const dry = !!(req.body && req.body.dry);
+    const p = await perceiveNow();   // fresh judgment (same call the read-only route shares)
+    const s = p.counselStructured;
+    if (!s || !(s.now && s.now.length)) return res.json({ ok: false, error: 'no structured NOW counsel — nothing to promote (Alethia may have dropped her trailer)' });
+
+    const mergeHead = {};   // member id → representative (first of its group)
+    (s.merge || []).forEach((group) => { const head = group[0]; group.slice(1).forEach((id) => { mergeHead[id] = head; }); });
+    // A merged thread promotes its HEAD once. Alethia may name a member (not the head) in NOW —
+    // e.g. "NOW: 4, 6, 10" with "MERGE: 8+9+10" means promote 4, 6 and the 8-9-10 thread as one —
+    // so map each now-id to its head and dedupe, rather than silently dropping the thread.
+    const toPromote = [];
+    const seen = new Set();
+    (s.now || []).forEach((id) => { const rep = mergeHead[id] || id; if (!seen.has(rep)) { seen.add(rep); toPromote.push(rep); } });
+    const mergedAway = Object.keys(mergeHead);
+
+    const promoted = [];
+    const skipped = [];
+    for (const id of toPromote) {
+      const wish = (await getWishes()).find(w => w.id === id);
+      if (!wish || wish.status !== 'pending') { skipped.push({ id, reason: !wish ? 'gone' : 'not pending (' + wish.status + ')' }); continue; }
+      const a = registryAssignment(wish);
+      if (dry) { promoted.push({ id, doer: a.doer, kind: a.kind, title: (wish.title || wish.text || '').slice(0, 60) }); continue; }
+      const r = await call('POST', '/api/alethia/assign', { id });
+      promoted.push({ id, doer: a.doer, kind: a.kind, assigned: !!(r && r.assigned), questId: r && r.assigned && r.assigned.questId });
     }
-    let counselStructured = null;
-    if (counsel) {
-      const parsed = PERCEIVE_SIG.parse(counsel);
-      if (parsed.ok) {
-        counselStructured = {
-          now: idsFor(parsed.fields.now),
-          wait: idsFor(parsed.fields.wait),
-          merge: String(parsed.fields.merge || '').split(';').map((g) => idsFor(g.replace(/\+/g, ','))).filter((g) => g.length > 1),
-        };
+    const merged = mergedAway.map((id) => ({ id, into: mergeHead[id] }));
+    if (!dry) {
+      for (const id of mergedAway) {
+        await call('PUT', '/api/wishlist/' + id, { status: 'quest', memory: 'Alethia merged this thread into ' + mergeHead[id] + ' — one quest, not two.' });
       }
     }
-    res.json({ ok: true, counsel: counsel || '(no brain wired — showing registry routing only)', counselStructured, pending: wishes.length, routed });
-    _perceiveCache = { at: now, body: { ok: true, counsel: counsel || '(no brain wired)', counselStructured, pending: wishes.length, routed } };
+    res.json({ ok: true, dry, promoted, merged, skipped, counselTail: (p.counsel || '').split('\n').slice(-3) });
   });
 
   // ── POST /api/alethia/triage {id} | {text} — one wish → a structured assignment ──
