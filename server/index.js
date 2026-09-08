@@ -112,6 +112,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/auth/') || req.path.startsWith('/api/bleevr/') || req.path.startsWith('/api/eevee/') || req.path.startsWith('/api/scapes/')) return next();
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/potentials')) return next(); // 🔮 the High-Potentials finder (read-only: wishlist + trunk-deeds ranked, no secrets)
+  if (req.path.startsWith('/api/handoff')) return next(); // 🚪 Phase 0 handoff door — status is public-safe (fingerprints only); writes are owner-gated in-service (x-agent-owner)
   if (req.path.startsWith('/api/ui-edits')) return next(); // ★ team-shared UI edit canvas (public data-only, bounded)
   if (req.path.startsWith('/api/doors')) return next(); // Portal Doors world-graph registry (rate-limited in-service)
   if (req.path.startsWith('/api/dreamfield/')) return next();
@@ -200,6 +201,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/hypersigil")) return next();  // ✶ Mirror: forge verifies its OWN signature; reads are public (Ren/Bija/Tonal/Telos, no secrets)
   if (req.path.startsWith("/api/mirror")) return next();  // 🪞 Mirror: reflect/list BOTH verify their OWN signature — there is no public read path at all (ciphertext only, owner-gated)
   if (req.path.startsWith("/api/inventory")) return next(); // 🔮 DB1: reads public; writes verify their OWN IdentiKey signature (owner-only catalogue)   // 🪪 PP1: read public; POST verifies its OWN signature (owner-only edit, no secrets)   // K1+K4: the World API carries its OWN gate (local-agent or owner-auth for writes; see world-api.js)
+  if (req.path.startsWith("/api/places")) return next();   // 🗺 ATLAS: reads public (nearest/mixture/roll); POST plant verifies its OWN IdentiKey signature
   if (req.path.startsWith("/api/triangle")) return next(); // 3-AI heartbeat + routed queue (text-only, never executed; reachable cross-machine by the desktop)
   if (req.path.startsWith("/api/bot")) return next();      // 🗨 the scouts speak — realtime chat (proxy presence on the bus; wish:/quest:/rnd: verbs do real work)
   if (req.path.startsWith("/api/team")) return next();     // 👥 unified roll-call: reads public (PII-free roster); broadcast relays to triangle (text-only, its own trust model)
@@ -410,6 +412,7 @@ require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FIL
 require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 const wishlistSvc = require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
 require('./services/potentials')(app, wishlistSvc.wishlist, DATA_DIR); // 🔮 Potential Finder — heat+votes+traction+memory+deeds ranked
+require('./services/handoff')(app, DATA_DIR); // 🚪 Phase 0 handoff door — owner-gated source-key gen/revoke + trust-mode config (rnd/MYSCAPE-HANDOFF-DOOR.md)
 require('./services/tree-trunk')(app, DATA_DIR);
 require('./services/dreamfield')(app, DATA_DIR);
 require('./services/mandala')(app, DATA_DIR);
@@ -439,12 +442,13 @@ require('./services/wallet')(app, DATA_DIR);      // 💰 LX3 — the personal w
 require('./services/card')(app, DATA_DIR);       // 🪪 LX5 — the outward ID card with qualities (classification + persona + holds + relations)
 require('./services/feed')(app, DATA_DIR);       // 🌌 CN10 — the convergence feed (deeds + presence + scouts + quests, one re-entry read)
 require('./services/field-state')(app, DATA_DIR); // 🌐 — the one authoritative field snapshot (multi-user consistency keystone)
-require('./services/earth-events')(app);          // 🌍 — the living Earth: real-time public data (USGS + EONET, keyless, cached)
+require('./services/earth-events')(app, DATA_DIR);  // 🌍 — the living Earth: real-time public data + the planted atlas (USGS + EONET + places, keyless, cached)
 require('./services/bot-chat')(app, DATA_DIR);  // 🗨 the scouts speak — realtime chat with the named fleet (wish/quest/rnd verbs → real work)
 require('./services/skroll-token')(app, DATA_DIR);   // 📜 the upgrade token — the master scroll as a signed, persistent grant (miniship Phase 5)
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
 require('./services/hypersigil')(app, DATA_DIR);   // ✶ Mirror — Ren/Bija/Tonal/Telos, forged from the Unconcealing fast pass (bd dashboard_v3-y0vo.7)
 require('./services/mirror')(app, DATA_DIR);   // 🪞 Mirror — always-private ReflectionEntry journal, server never sees plaintext (bd dashboard_v3-y0vo.7)
+require('./services/places')(app, DATA_DIR);   // 🗺 ATLAS — planted places (scapes at GPS), nearest + mixture over field-spatial (the field-spatial P4 data source)
 require("./services/dreamball")(app, DATA_DIR);   // Dreamball — Lock 2 harvest pipeline
 require("./services/forge-compose-export")(app, DATA_DIR);   // x10 #5/#10 — field-composed dreamball mint + forge round-trip export (rnd/FORGE-COMPOSE-EXPORT-PROPOSAL.md)
 require('./services/skygraph')(app, DATA_DIR);
