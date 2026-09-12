@@ -519,6 +519,18 @@
       <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets()" title="Content Browser — upload media and drag it into your scene">📁 Assets</div>
     </div>
   </div>
+  <div class="drxr-menu" data-menu="splats">
+    <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">✨ Splats ▾</div>
+    <div class="drxr-menu-dropdown">
+      <div class="drxr-menu-row" onclick="drxrMenuClose();imageToSplat()" title="turn one image into a walkable 3D gaussian splat (VAST-AI TripoSplat)">🎞 Image → Splat</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();modelToSplat()" title="turn a 3D model (.glb/.gltf/.obj) into walkable gaussian splats — sovereign, no remote GPU">🧊 3D → Splat</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets();setTimeout(function(){try{document.querySelector('[data-cat=splat]')&&document.querySelector('[data-cat=splat]').click();}catch(e){}},300)" title="drop a phone-scan (.ply/.splat) — reality, captured, walkable">☁️ Load a Splat Scan</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();splatSequence()" title="load a sequence of .ply/.splat frames as ONE 4D splat you scrub through time (tau)">🌀 Splat Sequence (4D)</div>
+      <div class="drxr-menu-divider"></div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();try{var s=window.__forgeSplat;if(s){s.setPaint(true)}else{var b=document.getElementById('btn-splatpaint');if(b)b.click()}}catch(e){}" title="paint gaussian splats with a brush — then 🎞 4D-record + export">🖊 Paint splats</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/lab/','_blank')" title="the Substance Lab — paint gaussian-splat fields, stack dreams, launch them to the Earth">🝔 Substance Lab</div>
+    </div>
+  </div>
   <div class="drxr-menu" data-menu="tree">
     <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">🌳 Tree ▾</div>
     <div class="drxr-menu-dropdown">
@@ -531,11 +543,6 @@
       <div class="drxr-menu-divider"></div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/dreamfield1/','_blank')" title="the real sky over Bali - fly halfway to the Moon">🜄 The Dreamfield (real sky)</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/','_blank')" title="the sky commons — the blue marble, hearths, launched dreams, the 108-mile gate">🌍 Sky Field</div>
-      <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/lab/','_blank')" title="the Substance Lab — paint gaussian-splat fields, stack dreams, launch them to the Earth">🝔 Substance Lab</div>
-      <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets();setTimeout(function(){try{document.querySelector('[data-cat=splat]')&&document.querySelector('[data-cat=splat]').click();}catch(e){}},300)" title="drop a phone-scan (.ply/.splat) — reality, captured, walkable">☁️ Load a Splat Scan</div>
-      <div class="drxr-menu-row" onclick="drxrMenuClose();imageToSplat()" title="turn one image into a walkable 3D gaussian splat (VAST-AI TripoSplat)">🎞 Image → Splat</div>
-      <div class="drxr-menu-row" onclick="drxrMenuClose();splatSequence()" title="load a sequence of .ply/.splat frames as ONE 4D splat you scrub through time (tau)">🌀 Load a Splat Sequence (4D)</div>
-      <div class="drxr-menu-row" onclick="drxrMenuClose();modelToSplat()" title="turn a 3D model (.glb/.gltf/.obj) into walkable gaussian splats — sovereign, no remote GPU">🧊 3D → Splat</div>
       <div class="drxr-menu-divider"></div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/kindness/'" title="the garden that only blooms for others">🌸 Garden</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/palace/'" title="walk back into what happened — rings, leaves, sealed nights">📜 Palace</div>

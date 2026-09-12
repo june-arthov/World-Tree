@@ -88,6 +88,8 @@ import { SplatCanvas } from '/farmforge/lib/splatcanvas.js?v=12';
     <label>🦋 IRIDESCENCE <span id="sp-viri"></span></label><input id="sp-iri" type="range" min="0" max="1" step="0.01" value="0">
     <div class="r" style="margin-top:4px"><button id="sp-blend" data-tip="Blend mode: LIGHT/SCREEN/VEIL/SMOKE">◐ LIGHT</button><button id="sp-tip" data-tip="Load a PNG as a brush tip">📥 tip</button></div>
     <div class="r" style="margin-top:4px"><button id="sp-clear" data-tip="Clear all painted splats">🌑 clear</button></div>
+    <h4>⚡ Generate from media</h4>
+    <div class="r" style="margin-top:4px"><button id="sp-img2splat" data-tip="Turn a photo into a walkable 3D gaussian splat (server)">🎞 image → splat</button><button id="sp-model2splat" data-tip="Turn a 3D model (.glb/.obj) into splats — in your browser">🧊 3D → splat</button></div>
     <h4>🎞 4D Record — paint across time</h4>
     <div class="r" style="margin-top:4px"><button id="sp-rec4d" data-tip="Record each stroke across a tau timeline, then export as a scrub-able 4D splat sequence">⏺ rec 4D</button><button id="sp-export4d" data-tip="Export the 4D painting as a placed splat sequence (scrub τ, seals as a dreamball)">📦 export 4D</button></div>
     <div style="opacity:.45;margin-top:5px;font-size:8.5px">VR: hold the trigger to paint · press harder = bigger</div>`;
@@ -117,6 +119,8 @@ import { SplatCanvas } from '/farmforge/lib/splatcanvas.js?v=12';
   let rec4d = false;
   $('sp-rec4d').onclick = () => { rec4d = !rec4d; paint.brush.rec4d = rec4d; paint.brush.frames = 16; $('sp-rec4d').classList.toggle('on', rec4d); $('sp-rec4d').textContent = rec4d ? '⏺ rec ON' : '⏺ rec 4D'; };
   $('sp-export4d').onclick = () => { if (window.__paint4DExport) window.__paint4DExport(); };   // forge main module owns upload+place
+  $('sp-img2splat').onclick = () => { setPaint(false); if (window.imageToSplat) window.imageToSplat(); };
+  $('sp-model2splat').onclick = () => { setPaint(false); if (window.modelToSplat) window.modelToSplat(); };
   $('sp-close').onclick = () => setPaint(false);
   wireTips(pal);
 
