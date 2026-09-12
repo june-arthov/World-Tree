@@ -5088,6 +5088,8 @@ window.showMapMenu = showMapMenu;
       {id:'num_gaussians',label:'Gaussians',type:'select',options:[16384,65536,131072,262144],default:262144,hint:'more = finer, heavier'},
       {id:'seed',label:'Seed',type:'int',min:0,max:2147483647,default:42,hint:'same seed = same result'},
       {id:'output_format',label:'Format',type:'select',options:['ply','splat'],default:'ply',hint:'.ply = 3DGS training · .splat = compact'},
+      {id:'shift',label:'Flow shift',type:'range',min:0,max:7,step:0.5,default:3,backends:['custom-gpu','mjolnir-worker'],hint:'flow-matching shift — self-host only (shared HF space locks its own)'},
+      {id:'erode_radius',label:'BG erode',type:'int',min:0,max:32,default:0,backends:['custom-gpu','mjolnir-worker'],hint:'BiRefNet background-erosion px — self-host only'},
     ],
     backends:[
       {id:'hf-zerogpu',label:'A · Remote HF (free)',hint:'VAST-AI Zero-GPU space — rate-limited, ~1min cold start'},
@@ -5095,7 +5097,7 @@ window.showMapMenu = showMapMenu;
       {id:'mjolnir-worker',label:'C · Mjolnir subagent',hint:'dispatch to a mjolnir worker — in dev'},
     ],
   };
-  let ssSchema=SPLAT_BUNDLED_SCHEMA, ssBackend='hf-zerogpu', ssImage=null, ssParamVals={};
+  let ssSchema=SPLAT_BUNDLED_SCHEMA, ssBackend='hf-zerogpu', ssImage=null, ssParamVals={}, ssParamControls={};
   const $ss=(id)=>document.getElementById(id);
   window.openSplatStudio=function(){
     $ss('splatstudio').classList.add('open');
@@ -5109,14 +5111,14 @@ window.showMapMenu = showMapMenu;
   window.imageToSplat=function(){ openSplatStudio(); };   // backward-compat alias (palette button calls this)
 
   function renderSplatStudio(schema){
-    ssBackend='hf-zerogpu'; ssParamVals={};
+    ssBackend='hf-zerogpu'; ssParamVals={}; ssParamControls={};
     const bs=$ss('ss-backends'); bs.innerHTML='';
     (schema.backends||[]).forEach(b=>{
       const btn=document.createElement('button'); btn.className='ss-backend'; btn.title=b.hint+(b.available?'':' — not provisioned');
       btn.textContent=(b.available?'':'🔒 ')+b.label;
       if(!b.available) btn.disabled=true;
       if(b.available&&b.id==='hf-zerogpu') btn.classList.add('on');
-      btn.onclick=()=>{ if(!b.available) return; ssBackend=b.id; bs.querySelectorAll('.ss-backend').forEach(x=>x.classList.remove('on')); btn.classList.add('on'); };
+      btn.onclick=()=>{ if(!b.available) return; ssBackend=b.id; bs.querySelectorAll('.ss-backend').forEach(x=>x.classList.remove('on')); btn.classList.add('on'); refreshParamGate(); };
       bs.appendChild(btn);
     });
     const pc=$ss('ss-params'); pc.innerHTML='';
@@ -5128,19 +5130,35 @@ window.showMapMenu = showMapMenu;
         const v=document.createElement('span'); v.textContent=p.default; v.style.cssText='float:right;color:#8b949e';
         lab.appendChild(v);
         sl.oninput=()=>{ v.textContent=sl.value; ssParamVals[p.id]=parseFloat(sl.value); };
-        row.appendChild(sl); ssParamVals[p.id]=p.default;
+        row.appendChild(sl); ssParamVals[p.id]=p.default; ssParamControls[p.id]={row,ctrl:sl};
       }else if(p.type==='select'){
         const sel=document.createElement('select');
         (p.options||[]).forEach(o=>{ const op=document.createElement('option'); op.value=o; op.textContent=o; if(String(o)===String(p.default))op.selected=true; sel.appendChild(op); });
         sel.onchange=()=>{ ssParamVals[p.id]=(typeof p.default==='number')?parseFloat(sel.value):sel.value; };
-        row.appendChild(sel); ssParamVals[p.id]=p.default;
+        row.appendChild(sel); ssParamVals[p.id]=p.default; ssParamControls[p.id]={row,ctrl:sel};
       }else if(p.type==='int'){
         const inp=document.createElement('input'); inp.type='number'; inp.min=p.min!=null?p.min:0; inp.max=p.max!=null?p.max:2147483647; inp.value=p.default; inp.step=1;
         inp.oninput=()=>{ ssParamVals[p.id]=parseInt(inp.value||'0',10); };
-        row.appendChild(inp); ssParamVals[p.id]=p.default;
+        row.appendChild(inp); ssParamVals[p.id]=p.default; ssParamControls[p.id]={row,ctrl:inp};
       }
       pc.appendChild(row);
     });
+    refreshParamGate();
+  }
+
+  // grey out (and lock) params the chosen backend doesn't support — self-host-only knobs like
+  // shift/erode_radius stay disabled on A (shared HF) and light up on B/C. This is what makes the
+  // tool "open-ended": a param can declare `backends:[...]` and the UI gates itself.
+  function refreshParamGate(){
+    for(const id in ssParamControls){
+      const def=(ssSchema.params||[]).find(p=>p.id===id);
+      const allowed = !def || !def.backends || def.backends.indexOf(ssBackend)>=0;
+      const c=ssParamControls[id];
+      c.ctrl.disabled=!allowed;
+      c.row.style.opacity=allowed?'1':'.38';
+      c.row.style.pointerEvents=allowed?'auto':'none';
+      c.row.title=allowed?'' : (def?def.label:'param')+' needs a self-host backend (B/C)';
+    }
   }
 
   // wire the image picker once (drop-zone + file input)

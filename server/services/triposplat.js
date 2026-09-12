@@ -146,6 +146,8 @@ const TOOL_SCHEMA = {
     { id: 'num_gaussians', label: 'Gaussians', type: 'select', options: [16384, 65536, 131072, 262144], default: 262144, hint: 'more = finer, heavier' },
     { id: 'seed', label: 'Seed', type: 'int', min: 0, max: 2147483647, default: 42, hint: 'same seed = same result' },
     { id: 'output_format', label: 'Format', type: 'select', options: ['ply', 'splat'], default: 'ply', hint: '.ply = 3DGS training · .splat = compact' },
+    { id: 'shift', label: 'Flow shift', type: 'range', min: 0, max: 7, step: 0.5, default: 3, backends: ['custom-gpu', 'mjolnir-worker'], hint: 'flow-matching shift — self-host only (shared HF space locks its own)' },
+    { id: 'erode_radius', label: 'BG erode', type: 'int', min: 0, max: 32, default: 0, backends: ['custom-gpu', 'mjolnir-worker'], hint: 'BiRefNet background-erosion px — self-host only' },
   ],
   backends: [
     { id: 'hf-zerogpu', label: 'A · Remote HF (free)', hint: 'VAST-AI Zero-GPU space — rate-limited, ~1min cold start' },
@@ -247,6 +249,8 @@ module.exports = function (app, WORKSPACE_DIR) {
     const steps = clampInt(b.steps, 20, 1, 50);
     const guidance = clampNum(b.guidance_scale, 3.0, 1, 10);
     const numGaussians = clampInt(b.num_gaussians, 262144, 4096, 262144);
+    const shift = clampNum(b.shift, 3.0, 0, 7);            // self-host only — the shared HF space ignores these
+    const erodeRadius = clampInt(b.erode_radius, 0, 0, 32);
     const fmt = String(b.output_format || 'ply').toLowerCase().slice(0, 12);
 
     if (!b64 || b64.length < 64) return res.status(400).json({ error: 'imageDataBase64 required' });
@@ -259,10 +263,10 @@ module.exports = function (app, WORKSPACE_DIR) {
         const r = await generateHF({ image: b64, mime, seed, steps, guidance, numGaussians, fmt });
         buf = r.buf; outFmt = r.fmt;
       } else if (backend === 'custom-gpu') {
-        const r = await generateEndpoint(ENV.customUrl, ENV.customToken, { imageDataBase64: b64, mime, seed, steps, guidance_scale: guidance, num_gaussians: numGaussians, output_format: fmt });
+        const r = await generateEndpoint(ENV.customUrl, ENV.customToken, { imageDataBase64: b64, mime, seed, steps, guidance_scale: guidance, num_gaussians: numGaussians, output_format: fmt, shift, erode_radius: erodeRadius });
         buf = r.buf; outFmt = r.fmt;
       } else if (backend === 'mjolnir-worker') {
-        const r = await generateEndpoint(ENV.mjolnirUrl, '', { imageDataBase64: b64, mime, seed, steps, guidance_scale: guidance, num_gaussians: numGaussians, output_format: fmt, backend: 'mjolnir-worker' });
+        const r = await generateEndpoint(ENV.mjolnirUrl, '', { imageDataBase64: b64, mime, seed, steps, guidance_scale: guidance, num_gaussians: numGaussians, output_format: fmt, shift, erode_radius: erodeRadius, backend: 'mjolnir-worker' });
         buf = r.buf; outFmt = r.fmt;
       }
       if (!buf || buf.length < 100) throw new Error('empty result (' + (buf && buf.length) + ' bytes)');

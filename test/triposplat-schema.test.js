@@ -21,6 +21,19 @@ test('triposplat schema declares valid params + backends', () => {
   assert.ok(TOOL_SCHEMA.backends.some((b) => b.id === 'mjolnir-worker'));
 });
 
+test('advanced self-host params declare a backends whitelist (gate contract)', () => {
+  const byId = Object.fromEntries(TOOL_SCHEMA.params.map((p) => [p.id, p]));
+  const advanced = ['shift', 'erode_radius'];
+  for (const id of advanced) {
+    assert.ok(byId[id], id + ' present');
+    assert.ok(Array.isArray(byId[id].backends) && byId[id].backends.length, id + ' declares backends');
+    assert.ok(byId[id].backends.includes('custom-gpu') && byId[id].backends.includes('mjolnir-worker'), id + ' is self-host-only');
+    assert.ok(!byId[id].backends.includes('hf-zerogpu'), id + ' not on the shared HF space');
+  }
+  // common params omit `backends` = all backends
+  assert.strictEqual(byId.seed.backends, undefined, 'common param has no whitelist');
+});
+
 test('backend availability resolves hf always-on, self-host slots env-gated', () => {
   assert.strictEqual(backendAvailable('hf-zerogpu'), true);
   // the self-host slots are provisioned iff their URL env is set
