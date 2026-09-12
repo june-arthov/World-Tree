@@ -130,6 +130,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
   if (req.path.startsWith('/api/earth')) return next();      // 🌍 the living Earth — real-time public data (USGS + EONET, keyless, cached)
+  if (req.path.startsWith('/api/triposplat')) return next(); // 🎞 image→splat generation — hard rate-limited in-service (3/hr/IP, remote Zero-GPU)
   // BRAIN writers (config = API keys, agent-key = per-persona key drop, persona = new agents) MUST require owner auth — NOT public.
   // requireAuth() is dead since the Supabase decommission (verifySupabaseToken always nulls), so these
   // use the SAME owner-token lane agent-brain.js already trusts: header x-agent-owner === AGENT_OWNER_TOKEN.
@@ -725,6 +726,7 @@ require('./services/dreamfield-harness')(app, DATA_DIR);  // Plan 18 — persona
 require('./services/field-mark')(app);
 require('./services/field-shippose')(app);   // /api/dreamfield/ship-pose — shared ship location (Phase D)   // /api/dreamfield/mark — pin-to-commons (Phase A)   // /api/dreamfield/presence — live crew (Phase C)   // /api/wish/* — the wordless wishes (Phase H)   // /api/dreamfield/trail — async ghost flight-paths (Phase C)   // /api/dreamfield/ship-fork — non-destructive Drydock forks
 require('./services/camera-rig')(app);   // /api/dreamfield/camera-rig/:scene — the camera LAYER STACK (origin=IdentiKey base → seat=podium → head → modes → teleport). X4a
+require('./services/triposplat')(app, WORKSPACE_DIR);      // 🎞 image→splat generation (VAST-AI TripoSplat HF Space; rate-limited)
 require('./services/gate-watch')();   // Door 5.1 of GUARDIAN-CONSTELLATION-PLAN.md — a new GATE station's arrival posts once to the Triangle bus
 eeveeBridge(app);
 

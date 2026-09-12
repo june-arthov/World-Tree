@@ -533,6 +533,8 @@
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/','_blank')" title="the sky commons — the blue marble, hearths, launched dreams, the 108-mile gate">🌍 Sky Field</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/field/lab/','_blank')" title="the Substance Lab — paint gaussian-splat fields, stack dreams, launch them to the Earth">🝔 Substance Lab</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets();setTimeout(function(){try{document.querySelector('[data-cat=splat]')&&document.querySelector('[data-cat=splat]').click();}catch(e){}},300)" title="drop a phone-scan (.ply/.splat) — reality, captured, walkable">☁️ Load a Splat Scan</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();imageToSplat()" title="turn one image into a walkable 3D gaussian splat (VAST-AI TripoSplat)">🎞 Image → Splat</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();splatSequence()" title="load a sequence of .ply/.splat frames as ONE 4D splat you scrub through time (tau)">🌀 Load a Splat Sequence (4D)</div>
       <div class="drxr-menu-divider"></div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/kindness/'" title="the garden that only blooms for others">🌸 Garden</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/palace/'" title="walk back into what happened — rings, leaves, sealed nights">📜 Palace</div>
@@ -583,7 +585,7 @@
 </div>
 
 <div id="outliner" class="hudl-panel forge-tech">
-  <div class="oh" id="out-grab">⛁ Outliner<span class="oh-btn" onclick="panelWish('outliner')" title="raise a wish">✦</span></div>
+  <div class="oh" id="out-grab">⛁ Outliner<span class="oh-btn" id="out-coll" title="constellations — group by Blender collection" onclick="toggleCollections()" style="opacity:.45">✧</span><span class="oh-btn" onclick="panelWish('outliner')" title="raise a wish">✦</span></div>
   <input id="out-search" placeholder="filter objects…" title="Filter by name or type">
   <div class="rows" id="outliner-rows"><div class="empty">empty scene — Shift+A to add</div></div>
 </div>
@@ -600,6 +602,7 @@
   <div class="ptabs">
     <button id="ptab-object" class="on" title="Object properties (transform)" onclick="propsTab('object')">🧊</button>
     <button id="ptab-material" title="Material properties" onclick="propsTab('material')">🔮</button>
+    <button id="ptab-data" title="Mesh Data (shape keys, vertex groups, UVs, layering)" onclick="propsTab('data')">🔷</button>
     <button id="ptab-world" title="World properties (background, grid, light)" onclick="propsTab('world')">🌍</button>
     <button id="ptab-audio" title="Audio properties (spatial sound)" onclick="propsTab('audio')">🔊</button>
     <button id="ptab-camfx" title="Camera FX (post-processing)" onclick="propsTab('camfx')">🎥</button>
@@ -649,12 +652,20 @@
           <div class="sld"><label>Body</label><select id="np-botmodel" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px">
             <option value="/forge/npc/robot.glb">🤖 robot</option><option value="/forge/npc/percy_lod.glb">🐝 percy (light)</option><option value="/dingdong/models/drxr.glb">🩺 dr xr</option><option value="__custom">🔗 custom url…</option>
           </select></div></div>
+        <div class="grp" id="np-splat4dgrp" style="display:none"><div class="lbl">🌀 4D splat — tau timeline</div>
+          <button id="s4d-play" style="width:100%;background:#3fb95022;border:1px solid #3fb95055;color:#7ee29a;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin-bottom:4px">▶ play / ⏸ pause</button>
+          <div class="sld"><label>τ</label><input id="s4d-tau" type="range" min="0" max="1000" step="1" value="0"><span id="s4d-tau-v" class="sv">0.00</span></div>
+          <div class="sld"><label>Speed</label><input id="s4d-fps" type="range" min="1" max="60" step="1" value="12"><span id="s4d-fps-v" class="sv">12</span></div>
+          <div class="lbl" style="color:#6e7681;font-size:9px">auto-loops · frame list seals into the dreamball</div>
+        </div>
       </div>
     </div>
     <div id="tab-material" class="ptab">
       <h3>🔮 Material <span class="mhint">Principled BSDF</span></h3>
       <div class="nosel" id="np-nosel-mat">no selection</div>
       <div class="grp" id="np-matgrp">
+        <div class="sec" id="np-matslot-sec" style="margin-top:0">Material slots <span class="mhint" style="font-size:8.5px;color:#6e7681">pick a slot to edit (Blender-style)</span><span id="np-matshared" style="display:inline-block;margin-left:6px;font-size:8.5px;color:#f0b72b"></span></div>
+        <div class="mat"><select id="np-matslot" style="flex:1;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"><option value="-1">— all materials —</option></select></div>
         <div class="sec">Base</div>
         <div class="mat"><input id="np-color" type="color" value="#cccccc"><span style="font-size:10px;flex:1">base color</span><button class="mapbtn" data-map="map" title="base color texture">🖼</button></div>
         <div class="sld"><label>Metal</label><input id="np-metal" type="range" min="0" max="1" step="0.01"><span id="np-metal-v" class="sv">—</span><button class="mapbtn" data-map="metalnessMap" title="metallic map">🖼</button></div>
@@ -690,6 +701,26 @@
           <input id="vp-color" type="color" value="#ff3355" title="brush colour" style="width:34px;height:22px;border:1px solid #30363d;border-radius:5px;background:#0d1117;cursor:pointer"></div>
         <div class="sld"><label>Size</label><input id="vp-radius" type="range" min="0.1" max="3" step="0.05" value="0.6"><span id="vp-radius-v" class="sv">0.60</span></div>
         <div class="sld"><label>Flow</label><input id="vp-strength" type="range" min="0.05" max="1" step="0.05" value="0.5"><span id="vp-strength-v" class="sv">0.50</span></div>
+      </div>
+    </div>
+    <div id="tab-data" class="ptab">
+      <h3>🔷 Mesh Data <span class="mhint">shape keys · vertex groups · layering</span></h3>
+      <div class="nosel" id="np-nosel-data">no selection</div>
+      <div class="grp" id="np-datagrp" style="display:none">
+        <div class="sec" id="np-data-parent-sec">Parent</div>
+        <div id="np-data-parent" class="lbl" style="font-size:10px;color:#c9d1d9;padding:0 2px 4px">—</div>
+        <div class="sec" id="np-data-geo-sec">Geometry</div>
+        <div id="np-data-geo" class="lbl" style="font-size:10px;color:#c9d1d9;padding:0 2px 4px">—</div>
+        <div class="sec" id="np-data-shape-sec">Shape keys</div>
+        <div id="np-data-shapekeys" style="padding:2px 0 4px"></div>
+        <div class="sec" id="np-data-vg-sec">Vertex groups</div>
+        <div id="np-data-vgroups" style="padding:2px 0 4px"></div>
+        <div class="sec" id="np-data-uv-sec">UV layers</div>
+        <div id="np-data-uvs" style="padding:2px 0 4px"></div>
+        <div class="sec" id="np-data-attr-sec">Attributes</div>
+        <div id="np-data-attrs" style="padding:2px 0 4px"></div>
+        <div class="sec" id="np-data-mat-sec">Material slots</div>
+        <div id="np-data-matslots" style="padding:2px 0 4px"></div>
       </div>
     </div>
     <div id="tab-world" class="ptab">
@@ -1096,6 +1127,7 @@
 <script src="/farmforge/lib/councilvoices.js?v=4"></script>
 <script src="/farmforge/lib/percy-ears.js?v=2"></script>
 <script src="/farmforge/lib/splatlayer.js?v=2"></script>
+<script src="/farmforge/lib/splat4d.js"></script>
 <script src="/forge/lib/lodforge.js?v=1"></script>
 <script src="/farmforge/lib/handtest.js?v=1"></script>
 <script src="/farmforge/lib/xrpointer.js?v=4"></script>
@@ -1204,11 +1236,14 @@ window.__forgeTexStats = ()=>({ pooled:__texPool.size, cacheOn:THREE.Cache.enabl
 if (window.__gate) await window.__gate;
 
 // ─── Nanite-inspired LOD (Phase 1, see public/forge/vendor/nanite-lod/SKILL.md) ──
-// Wired into loadModelByUrl's GLTFLoader path below. Disabled by default: SimplifyModifier
-// runs synchronously on the main thread on every model import, blocking the first render
-// (observed live 2026-07-14 as a black/frozen Forge on load — FPS dropped to ~2). Re-enable
-// only after moving the simplification off the main thread (worker) or gating it behind an
-// explicit user action. Set window.NANITE_LOD_ENABLED = true to try it anyway.
+// THREE OPTIONS for LOD, in priority order:
+// 1. PRE-BAKED: use glTF Transform (offline) to generate meshopt-compressed LOD levels in the
+//    .glb itself (see wish-178687569). The model arrives with LOD already — zero runtime cost.
+// 2. WORKER: LODForge runs meshopt simplifier in a Web Worker (index-only, IndexedDB-cached).
+//    Never blocks the main thread. Falls through to legacy only if absent.
+// 3. LEGACY: SimplifyModifier synchronously on main thread — DISABLED by default because it
+//    drops FPS to ~2 on import (observed 2026-07-14). Set window.NANITE_LOD_ENABLED = true
+//    ONLY for explicit user-triggered simplification, never at import.
 window.NANITE_LOD_ENABLED = false;
 function naniteLodFromMesh(mesh) {
   const lod = new THREE.LOD();
@@ -1380,6 +1415,24 @@ function bindVideoPanel(){
   g('vd-chroma').addEventListener('change',e=>setV('chroma',e.target.checked));
   g('vd-chromacolor').addEventListener('input',e=>setV('chromaColor',e.target.value));
   g('vd-chromathresh').addEventListener('input',e=>{ g('vd-chromathresh-v').textContent=(+e.target.value).toFixed(2); setV('chromaThresh',+e.target.value); });
+}
+// ─── 4D splat panel (🌀 tau timeline) — scrub/play a placed splat4d sequence ──
+window.syncSplat4DPanel = function(obj){
+  const g=id=>document.getElementById(id); if(!g('np-splat4dgrp')) return;
+  const st = obj && obj.userData && obj.userData.splat4d;
+  g('np-splat4dgrp').style.display = st?'block':'none';
+  if(!st) return;
+  g('s4d-fps').value = st.fps||12; g('s4d-fps-v').textContent = String(st.fps||12);
+  g('s4d-tau').value = Math.round((st.tau||0)*1000); g('s4d-tau-v').textContent = (st.tau||0).toFixed(2);
+  g('s4d-play').textContent = st.playing?'⏸ pause':'▶ play';
+};
+function bindSplat4DPanel(){
+  const g=id=>document.getElementById(id); if(!g('s4d-tau')||!window.Splat4D) return;
+  g('s4d-play').addEventListener('click',()=>{ const o=selected, st=o&&o.userData&&o.userData.splat4d; if(!o||!st) return;
+    if(st.playing){ Splat4D.pause(o); g('s4d-play').textContent='▶ play'; }
+    else { Splat4D.play(o,{loop:st.loop!==false}); g('s4d-play').textContent='⏸ pause'; } });
+  g('s4d-tau').addEventListener('input',e=>{ const o=selected; if(!o||!o.userData.splat4d) return; Splat4D.pause(o); Splat4D.setTau(o,+e.target.value/1000); g('s4d-tau-v').textContent=(+e.target.value/1000).toFixed(2); g('s4d-play').textContent='▶ play'; });
+  g('s4d-fps').addEventListener('input',e=>{ const o=selected, st=o&&o.userData&&o.userData.splat4d; if(!st) return; st.fps=+e.target.value; g('s4d-fps-v').textContent=String(+e.target.value); });
 }
 // ─── Scene audio mixer (B3) — every sound in one list: select · volume · mute ──
 function refreshAudioMixer(){
@@ -1875,7 +1928,17 @@ function snapObj(o){ return { p:o.position.clone(), q:o.quaternion.clone(), s:o.
 function applySnap(o,s){ o.position.copy(s.p); o.quaternion.copy(s.q); o.scale.copy(s.s); if(selected===o) syncPanel(o); }
 // structural add/remove used by both the ops and their undo commands (never disposes — the object
 // lives on in the undo stack so a deleted object can come back)
-function sceneAdd(o){ editRoot.add(o); rebuildOutliner(); updateInfo(); }
+function sceneAdd(o){ editRoot.add(o); expandAllChildren(o); rebuildOutliner(); updateInfo(); }
+// Auto-expand all sub-objects of a newly added/imported model so the outliner shows everything by default
+function expandAllChildren(o){
+  if(!o||!o.children) return;
+  o.children.forEach(function(c){
+    if(c.isObject3D && (c.isMesh||c.isGroup||c.isBone||c.isLight||c.isCamera||(c.children&&c.children.length))){
+      __outExp.add(c.uuid);
+      expandAllChildren(c);
+    }
+  });
+}
 function sceneRemove(o){ if(selected===o){ gizmo.detach(); selected=null; setPropsSel(false); } editRoot.remove(o); rebuildOutliner(); updateInfo(); }
 
 // DrXR menu bar: New scene / Close — clear the scene via the same remove-and-broadcast path as the copilot 'clear' op
@@ -2207,10 +2270,12 @@ function setPropsSel(has){
   document.getElementById('np-nosel-obj').style.display = has?'none':'block';
   document.getElementById('np-objfields').style.display = has?'block':'none';
   document.getElementById('np-nosel-mat').style.display = has?'none':'block';
+  const nd=document.getElementById('np-nosel-data'); if(nd) nd.style.display = has?'none':'block';
+  const dg=document.getElementById('np-datagrp'); if(dg) dg.style.display = has?'block':'none';
   if(!has){ document.getElementById('np-matgrp').style.display='none'; document.getElementById('np-name').textContent='—'; }
 }
 window.propsTab = function(name){
-  ['object','material','world','audio','camfx','video','door','pivot','ledger'].forEach(t=>{
+  ['object','material','data','world','audio','camfx','video','door','pivot','ledger'].forEach(t=>{
     const b=document.getElementById('ptab-'+t), p=document.getElementById('tab-'+t);
     if(b)b.classList.toggle('on', t===name); if(p)p.classList.toggle('on', t===name);
   });
@@ -2225,6 +2290,7 @@ window.npanelWish = function(){
 };
 function select(obj){
   selected = obj || null;
+  __matSlot = -1;              // new object → fresh slot list (Blender resets per object)
   setPropsSel(!!selected);
   if (selected){ gizmo.attach(selected); gizmo.setMode(mode); syncPanel(selected); }
   else { gizmo.detach(); }
@@ -2266,6 +2332,8 @@ function setAxis(a){
 function syncPanel(obj){
   const g=id=>document.getElementById(id);
   g('np-name').textContent = obj.name + (obj.userData.by?('  🪪 '+obj.userData.by):''); g('np-ico').textContent = obj.isLight?'💡':'◈';
+  const _pc = _blenderParentChain(obj);   // 🔗 parent chain at a glance on the object tab
+  g('np-name').title = obj.name + (_pc ? ('\n↖ Blender parent: ' + _pc.join(' ← ')) : '');
   g('np-px').value=+obj.position.x.toFixed(3); g('np-py').value=+obj.position.y.toFixed(3); g('np-pz').value=+obj.position.z.toFixed(3);
   g('np-rx').value=+(THREE.MathUtils.radToDeg(obj.rotation.x)).toFixed(1); g('np-ry').value=+(THREE.MathUtils.radToDeg(obj.rotation.y)).toFixed(1); g('np-rz').value=+(THREE.MathUtils.radToDeg(obj.rotation.z)).toFixed(1);
   g('np-sx').value=+obj.scale.x.toFixed(3); g('np-sy').value=+obj.scale.y.toFixed(3); g('np-sz').value=+obj.scale.z.toFixed(3);
@@ -2280,16 +2348,47 @@ function syncPanel(obj){
     if(_isBot){ const b=obj.userData.bot; g('np-botmode').value=b.mode||'idle'; g('np-botspeed').value=b.speed||1; g('np-botspeed-v').textContent=(b.speed||1).toFixed(1);
       const bm=g('np-botmodel'); if(bm){ const u=obj.userData.mediaUrl||''; bm.value=[...bm.options].some(op=>op.value===u)?u:'__custom'; } } }
   syncMatPanel(obj);
+  if(window.syncDataPanel) syncDataPanel(obj);
   if(window.syncAudioPanel) syncAudioPanel(obj);
   if(window.syncVideoPanel) syncVideoPanel(obj);
   if(window.syncDoorPanel) syncDoorPanel(obj);
+  if(window.syncSplat4DPanel) syncSplat4DPanel(obj);
 }
 // every material under a selection (a mesh, or a group / imported model with many meshes)
 function eachMaterial(obj, fn){ if(!obj)return; obj.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(fn); } }); }
 function firstMaterial(obj){ let m=null; if(obj) obj.traverse(c=>{ if(!m&&c.isMesh&&c.material) m=Array.isArray(c.material)?c.material[0]:c.material; }); return m; }
+// ── Blender-style material-slot picker ─────────────────────────────
+// A selection can hold MANY meshes, each possibly multi-material. Blender shows a
+// "material slots" list per object and lets you pick WHICH slot to edit. This mirrors
+// that: __matSlot = -1 → "all materials" (legacy behaviour); 0..N → edit only that
+// slot's material. matSlots() enumerates the distinct materials in traversal order.
+let __matSlot = -1;
+function matSlots(obj){
+  const out=[]; if(!obj) return out;
+  obj.traverse(c=>{ if(c.isMesh&&c.material){ (Array.isArray(c.material)?c.material:[c.material]).forEach(m=>{ if(m&&!out.some(e=>e.m===m)) out.push({ name:(m.name||m.type), m }); }); } });
+  return out;
+}
+function curMats(obj){ const s=matSlots(obj); if(__matSlot>=0 && s[__matSlot]) return [s[__matSlot].m]; return s.map(e=>e.m); }
+function eachMat(fn){ curMats(selected).forEach(fn); }
+function eachPhys(fn){ ensurePhysical(selected); curMats(selected).forEach(m=>{ if(m.isMeshPhysicalMaterial) fn(m); }); }
+function syncMatSlots(obj){
+  const sel=document.getElementById('np-matslot'); if(!sel) return;
+  const slots=matSlots(obj);
+  sel.innerHTML='';
+  const all=document.createElement('option'); all.value=-1; all.textContent='— all materials ('+slots.length+') —'; sel.appendChild(all);
+  slots.forEach((s,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=(i+1)+' · '+s.name; sel.appendChild(o); });
+  if(__matSlot>=slots.length) __matSlot=-1;
+  sel.value=__matSlot;
+}
 function syncMatPanel(obj){
   const g=id=>document.getElementById(id);
-  const mat = firstMaterial(obj);
+  syncMatSlots(obj);
+  const mat = (curMats(obj)[0]) || firstMaterial(obj);
+  // ⚠ shared-material badge — structure.json shared_materials tells us editing this mat
+  // affects N meshes (the "dependency" signal, before you change a shared look).
+  const _sm = (window.__forgeStructure && window.__forgeStructure.shared_materials) || {};
+  const _sb = document.getElementById('np-matshared');
+  if(_sb){ const _n = _sm[mat && (mat.name || mat.type)]; _sb.textContent = _n ? ('⚡ entangled · '+_n+' mesh' + (_n>1?'es':'')) : ''; }
   g('np-matgrp').style.display = (mat&&mat.color) ? 'block' : 'none';
   if (!mat||!mat.color) return;
   g('np-color').value = '#'+mat.color.getHexString();
@@ -2314,6 +2413,121 @@ function syncMatPanel(obj){
   if(g('np-blend')) g('np-blend').value = (mat.blending===THREE.AdditiveBlending)?'additive':(mat.blending===THREE.MultiplyBlending)?'multiply':'normal';
   // green-tint the channels that already carry a texture (from a GLB/FBX import or a pick)
   document.querySelectorAll('#tab-material .mapbtn').forEach(b=>{ const ch=b.dataset.map; b.classList.toggle('has', !!mat[ch]); });
+}
+// ── Mesh Data panel (Blender Object Data properties) ─────────────────
+// Surfaces the structure.json sidecar: shape keys, vertex groups, UV layers,
+// custom attributes, material-slot layering, parent chain. Mirrors Blender's
+// green-triangle Object Data tab so the web shows the SAME defined layering
+// that the .forge container carries — not the flattened GLB.
+function _mdLookup(obj){
+  // structure.json meshes are keyed by Blender object name; the GLB node may
+  // be that name, or the mesh DATA name synced to it, or a child of a group.
+  const st = window.__forgeStructure;
+  if(!st) return null;
+  const meshes = st.meshes||[];
+  const byName = {};
+  meshes.forEach(m=>{ if(m.object) byName[m.object]=m; if(m.data) byName[m.data]=m; });
+  // direct hit on the selected object's own name
+  if(byName[obj.name]) return byName[obj.name];
+  // fall back: first mesh descendant whose name matches a structure mesh
+  let found = null;
+  obj.traverse(c=>{ if(!found && c.isMesh && byName[c.name]) found = byName[c.name]; });
+  return found;
+}
+// Blender parent chain for an object, from the structure.json sidecar (display-only —
+// never re-parents the live three.js graph). null = no parent info.
+function _blenderParentChain(obj){
+  const m = _mdLookup(obj);
+  if(!m) return null;
+  const c = (m.parent_chain && m.parent_chain.length) ? m.parent_chain : (m.parent ? [m.parent] : null);
+  return (c && c.length) ? c : null;
+}
+function _mdChips(hostId, items, emptyText){
+  const host = document.getElementById(hostId); if(!host) return;
+  host.innerHTML='';
+  if(!items || !items.length){ host.innerHTML = '<div style="color:#484f58;font-size:9.5px">'+ (emptyText||'none') +'</div>'; return; }
+  items.forEach(it=>{
+    const c=document.createElement('span');
+    c.textContent=it; c.style.cssText='display:inline-block;background:#161b22;border:1px solid #30363d;border-radius:4px;color:#c9d1d9;font-size:9px;padding:1px 6px;margin:1px 3px 1px 0';
+    host.appendChild(c);
+  });
+}
+// Material slots (Blender Object Data) — index-keyed list with UNATTUNED slots shown, unlike
+// the flattened three.js material list. slots = [slotIndex → nameOrNull] from structure.json.
+// Every chip is clickable: ASSIGN or CLEAR a material, pushed to live Blender via MCP, then re-sync.
+function _mdSlots(hostId, slots, objName){
+  const host = document.getElementById(hostId); if(!host) return;
+  host.innerHTML='';
+  if(!slots || !slots.length){ host.innerHTML = '<div style="color:#484f58;font-size:9.5px">no material slots</div>'; return; }
+  slots.forEach((name, i)=>{
+    const nm = (typeof name === 'string') ? name : (name && name.name) || null;
+    const c=document.createElement('span');
+    c.textContent = i + ': ' + (nm || '(unattuned)');
+    c.title = nm ? ('slot '+i+' → '+nm+' · click to re-attune or clear') : ('slot '+i+' → unattuned · click to attune a material');
+    c.style.cssText='display:inline-block;background:#161b22;border:1px solid '+(nm?'#30363d':'#484f58')+';border-radius:4px;color:'+(nm?'#c9d1d9':'#8b949e')+';font-size:9px;padding:1px 6px;margin:1px 3px 1px 0;cursor:pointer';
+    c.addEventListener('click',function(){ assignSlot(hostId, objName, i, nm); });
+    host.appendChild(c);
+  });
+}
+// 🔮 ATTUNE (both directions) — click any slot chip to ASSIGN or CLEAR a material. Pushes
+// set_material_slot(object, slot_index, material|null) into the live Blender scene through the
+// relay, then re-syncs the chips from the returned slots[]. The write half of the round-trip.
+function assignSlot(hostId, objName, slotIndex, currentName){
+  const label = currentName ? ('slot '+slotIndex+' ['+currentName+']') : ('slot '+slotIndex+' (unattuned)');
+  const raw = window.prompt('🔮 '+label+' on "'+objName+'" — material name, or blank to clear:', currentName || '');
+  if(raw === null){ return; }   // cancelled
+  const mat = raw.trim();
+  fetch('/api/bleevr/mcp', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ method:'set_material_slot', params:{ object:objName, slot_index:slotIndex, material: mat || null } })
+  }).then(function(r){ return r.json(); }).then(function(j){
+    const slots = (j && j.result && j.result.slots) || (j && j.slots);
+    if(j && j.ok && slots){ _mdSlots(hostId, slots, objName); toast('🔮 slot '+slotIndex+' → ' + (mat || 'cleared')); }
+    else { toast('🔮 assign failed: ' + ((j && j.error) || 'no reply')); }
+  }).catch(function(){ toast('🔮 assign unreachable'); });
+}
+window.syncDataPanel = function(obj){   // on window: syncPanel guards the call with `window.syncDataPanel` (module scope)
+  const g=id=>document.getElementById(id);
+  const nosel=g('np-nosel-data'), grp=g('np-datagrp');
+  if(nosel) nosel.style.display = obj?'none':'block';
+  if(grp) grp.style.display = obj?'block':'none';
+  if(!obj) return;
+  const m = _mdLookup(obj);
+  // parent chain (Blender parent → root, closest first)
+  const pc = m ? (m.parent_chain||[]) : [];
+  const parentLabel = m
+    ? (m.parent ? (m.parent + (pc.length?'  ←  '+pc.join(' ← '):'')) : 'root')
+    : (obj.parent && obj.parent!==editRoot ? obj.parent.name : 'root');
+  if(g('np-data-parent')) g('np-data-parent').textContent = parentLabel;
+  if(m){
+    _mdChips('np-data-shapekeys', m.shape_keys, 'no shape keys');
+    _mdChips('np-data-vgroups',  m.vertex_groups, 'no vertex groups');
+    _mdChips('np-data-uvs',      m.uv_layers, 'no UV layers');
+    _mdChips('np-data-attrs',    m.attributes, 'no custom attributes');
+    _mdSlots('np-data-matslots', m.material_slots, m.object || obj.name);   // slot-indexed, click to attune
+    // 📐 geometry stats — the Blender Object Data read (verts + polys), from the sidecar
+    if(g('np-data-geo')){
+      const _v = m.verts, _p = m.polygons;
+      g('np-data-geo').textContent = (_v==null && _p==null) ? '—'
+        : ((_v!=null ? Number(_v).toLocaleString()+' verts' : '') + (_v!=null && _p!=null ? ' · ' : '') + (_p!=null ? Number(_p).toLocaleString()+' polys' : ''));
+    }
+    // show section headers always, grey them when empty
+    ['shape','vg','uv','attr','mat','geo'].forEach(k=>{
+      const sec=g('np-data-'+k+'-sec'); if(sec) sec.style.opacity='1';
+    });
+  } else {
+    // no structure.json for this scene — fall back to live three.js introspection
+    const sk=[], vg=[], uv=[];
+    obj.traverse(c=>{ if(!c.isMesh) return;
+      if(c.morphTargetDictionary){ Object.keys(c.morphTargetDictionary).forEach(n=>{ if(sk.indexOf(n)<0) sk.push(n); }); }
+      if(c.geometry){ (c.geometry.attributes||{}); }
+    });
+    _mdChips('np-data-shapekeys', sk, 'no shape keys (live)');
+    _mdChips('np-data-vgroups',  vg, 'no vertex groups (live)');
+    _mdChips('np-data-uvs',      uv, 'no UV layers (live)');
+    _mdChips('np-data-attrs',    [], 'n/a');
+    _mdChips('np-data-matslots', matSlots(obj).map(s=>s.name), 'no materials');
+  }
 }
 // Advanced Principled params (transmission/clearcoat/sheen/ior) only exist on
 // MeshPhysicalMaterial. Upgrade a mesh's material in place (copying everything)
@@ -2441,7 +2655,8 @@ function bindPanel(){
   // material — apply across ALL meshes under the selection
   const g=id=>document.getElementById(id);
   const showv=(vid,v)=>{ g(vid).textContent=(+v).toFixed(2); };
-  g('np-color').addEventListener('input',e=>{ eachMaterial(selected,m=>{ if(m.color)m.color.set(e.target.value); }); try{MP.live(selected);}catch(_){} });
+  g('np-matslot').addEventListener('change',e=>{ __matSlot = +e.target.value; if(selected) syncMatPanel(selected); });
+  g('np-color').addEventListener('input',e=>{ eachMat(m=>{ if(m.color)m.color.set(e.target.value); }); try{MP.live(selected);}catch(_){} });
   const mlive=()=>{ try{MP.live(selected);}catch(_){} };
   const setAnim=()=>{ if(!selected)return; const k=g('np-anim').value, sp=+g('np-anims').value;
     if(k){ selected.userData.anim={k:k,s:sp}; selected.userData.baseY=selected.position.y; } else { selected.userData.anim=null; }
@@ -2487,13 +2702,13 @@ function bindPanel(){
     obj.userData.clip=null;
     btn.textContent='⏹ recording… drag the object, click to stop'; btn.style.borderColor='#f85149'; btn.style.color='#f85149';
   });
-  g('np-emis').addEventListener('input',e=>{ eachMaterial(selected,m=>{ if(m.emissive)m.emissive.set(e.target.value); }); mlive(); });
-  g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMaterial(selected,m=>{ if('roughness'in m)m.roughness=v; }); mlive(); });
-  g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMaterial(selected,m=>{ if('metalness'in m)m.metalness=v; }); mlive(); });
-  g('np-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-opac-v',v); eachMaterial(selected,m=>{ m.opacity=v; m.transparent=v<1; }); mlive(); });
-  g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMaterial(selected,m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
-  g('np-flat').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
-  g('np-wire').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.wireframe=e.target.checked; }); mlive(); });
+  g('np-emis').addEventListener('input',e=>{ eachMat(m=>{ if(m.emissive)m.emissive.set(e.target.value); }); mlive(); });
+  g('np-rough').addEventListener('input',e=>{ const v=+e.target.value; showv('np-rough-v',v); eachMat(m=>{ if('roughness'in m)m.roughness=v; }); mlive(); });
+  g('np-metal').addEventListener('input',e=>{ const v=+e.target.value; showv('np-metal-v',v); eachMat(m=>{ if('metalness'in m)m.metalness=v; }); mlive(); });
+  g('np-opac').addEventListener('input',e=>{ const v=+e.target.value; showv('np-opac-v',v); eachMat(m=>{ m.opacity=v; m.transparent=v<1; }); mlive(); });
+  g('np-emisi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-emisi-v',v); eachMat(m=>{ if('emissiveIntensity'in m)m.emissiveIntensity=v; }); mlive(); });
+  g('np-flat').addEventListener('change',e=>{ eachMat(m=>{ m.flatShading=e.target.checked; m.needsUpdate=true; }); mlive(); });
+  g('np-wire').addEventListener('change',e=>{ eachMat(m=>{ m.wireframe=e.target.checked; }); mlive(); });
   g('np-smooth-angle').addEventListener('input',e=>{ g('np-smooth-angle-v').textContent = e.target.value + '°'; });
   g('np-smooth').addEventListener('click',()=>{
     if(!selected){ toast('select an object first'); return; }
@@ -2504,27 +2719,27 @@ function bindPanel(){
         if(smoothGeometry(c.geometry, angle)){ c.geometry.computeBoundingSphere(); c.geometry.computeBoundingBox(); n++; }
       }
     });
-    eachMaterial(selected,m=>{ m.flatShading=false; m.needsUpdate=true; });
+    eachMat(m=>{ m.flatShading=false; m.needsUpdate=true; });
     syncMatPanel(selected);
     mlive();
     toast(n ? `🧈 smoothed normals (${angle}°) on ${n} mesh${n>1?'es':''}` : 'no mesh geometry found');
   });
   // ── Full Principled BSDF params (Phase A) ──
-  g('np-ior').addEventListener('input',e=>{ const v=+e.target.value; showv('np-ior-v',v); eachMaterial(selected,m=>{ if('ior'in m)m.ior=v; }); mlive(); });
-  g('np-norm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-norm-v',v); eachMaterial(selected,m=>{ if(m.normalScale)m.normalScale.set(v,v); }); mlive(); });
-  g('np-aoi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-aoi-v',v); eachMaterial(selected,m=>{ if('aoMapIntensity'in m)m.aoMapIntensity=v; }); mlive(); });
-  g('np-disp').addEventListener('input',e=>{ const v=+e.target.value; showv('np-disp-v',v); eachMaterial(selected,m=>{ if('displacementScale'in m)m.displacementScale=v; }); mlive(); });
-  g('np-double').addEventListener('change',e=>{ eachMaterial(selected,m=>{ m.side=e.target.checked?THREE.DoubleSide:THREE.FrontSide; m.needsUpdate=true; }); mlive(); });
-  g('np-alphamode').addEventListener('change',e=>{ const mode=e.target.value; eachMaterial(selected,m=>{
+  g('np-ior').addEventListener('input',e=>{ const v=+e.target.value; showv('np-ior-v',v); eachMat(m=>{ if('ior'in m)m.ior=v; }); mlive(); });
+  g('np-norm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-norm-v',v); eachMat(m=>{ if(m.normalScale)m.normalScale.set(v,v); }); mlive(); });
+  g('np-aoi').addEventListener('input',e=>{ const v=+e.target.value; showv('np-aoi-v',v); eachMat(m=>{ if('aoMapIntensity'in m)m.aoMapIntensity=v; }); mlive(); });
+  g('np-disp').addEventListener('input',e=>{ const v=+e.target.value; showv('np-disp-v',v); eachMat(m=>{ if('displacementScale'in m)m.displacementScale=v; }); mlive(); });
+  g('np-double').addEventListener('change',e=>{ eachMat(m=>{ m.side=e.target.checked?THREE.DoubleSide:THREE.FrontSide; m.needsUpdate=true; }); mlive(); });
+  g('np-alphamode').addEventListener('change',e=>{ const mode=e.target.value; eachMat(m=>{
     if(mode==='opaque'){ m.transparent=false; m.alphaTest=0; } else if(mode==='blend'){ m.transparent=true; m.alphaTest=0; } else { m.transparent=false; m.alphaTest=0.5; } m.needsUpdate=true; }); mlive(); });
   // Mix / blend mode (C2) — works on any material incl. video-textured objects (screen glow, multiply)
   const _MMB={normal:THREE.NormalBlending, additive:THREE.AdditiveBlending, multiply:THREE.MultiplyBlending};
-  g('np-blend').addEventListener('change',e=>{ const b=_MMB[e.target.value]||THREE.NormalBlending; eachMaterial(selected,m=>{ m.blending=b; if(e.target.value!=='normal')m.transparent=true; m.needsUpdate=true; }); mlive(); if(window.__autoSaveScene)__autoSaveScene(); });
+  g('np-blend').addEventListener('change',e=>{ const b=_MMB[e.target.value]||THREE.NormalBlending; eachMat(m=>{ m.blending=b; if(e.target.value!=='normal')m.transparent=true; m.needsUpdate=true; }); mlive(); if(window.__autoSaveScene)__autoSaveScene(); });
   // advanced (Physical-only) — upgrade the material on demand so they take effect
-  g('np-transm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-transm-v',v); eachPhysical(selected,m=>{ m.transmission=v; }); mlive(); });
-  g('np-coat').addEventListener('input',e=>{ const v=+e.target.value; showv('np-coat-v',v); eachPhysical(selected,m=>{ m.clearcoat=v; }); mlive(); });
-  g('np-coatr').addEventListener('input',e=>{ const v=+e.target.value; showv('np-coatr-v',v); eachPhysical(selected,m=>{ m.clearcoatRoughness=v; }); mlive(); });
-  g('np-sheen').addEventListener('input',e=>{ const v=+e.target.value; showv('np-sheen-v',v); eachPhysical(selected,m=>{ m.sheen=v; if(m.sheenColor)m.sheenColor.set('#ffffff'); }); mlive(); });
+  g('np-transm').addEventListener('input',e=>{ const v=+e.target.value; showv('np-transm-v',v); eachPhys(m=>{ m.transmission=v; }); mlive(); });
+  g('np-coat').addEventListener('input',e=>{ const v=+e.target.value; showv('np-coat-v',v); eachPhys(m=>{ m.clearcoat=v; }); mlive(); });
+  g('np-coatr').addEventListener('input',e=>{ const v=+e.target.value; showv('np-coatr-v',v); eachPhys(m=>{ m.clearcoatRoughness=v; }); mlive(); });
+  g('np-sheen').addEventListener('input',e=>{ const v=+e.target.value; showv('np-sheen-v',v); eachPhys(m=>{ m.sheen=v; if(m.sheenColor)m.sheenColor.set('#ffffff'); }); mlive(); });
   // ── Texture-map slots (Phase B): each 🖼 button opens the picker for its channel ──
   document.querySelectorAll('#tab-material .mapbtn').forEach(b=>{
     b.addEventListener('click',()=>{ if(!selected){toast('select an object first');return;} openMatPick(b.dataset.map); });
@@ -2571,6 +2786,85 @@ function startRename(o,nmSpan){
 // Which sub-nodes of an object are worth showing in the tree (meshes, groups,
 // bones, lights, cameras — the meaningful pieces of an imported model).
 const __outExp = new Set();   // uuids of expanded nodes (collapsed by default)
+let __outMode = 'objects';    // 'objects' (three.js hierarchy) | 'collections' (Blender collection tree)
+window.toggleCollections = function(){   // on window: the ✧ button's onclick resolves in global scope
+  __outMode = (__outMode === 'collections') ? 'objects' : 'collections';
+  const b = document.getElementById('out-coll'); if(b) b.style.opacity = (__outMode==='collections') ? '1' : '.45';
+  rebuildOutliner();
+}
+function _objByName(name){
+  let found = null;
+  editRoot.traverse(o=>{ if(!found && o.name === name) found = o; });
+  return found;
+}
+// Blender Outliner "Collections" view — groups by the structure.json collection tree
+// (collections{} parent/children skeleton) and assigns meshes via meshes[].collections.
+function renderCollectionsView(box, q){
+  const st = window.__forgeStructure;
+  const cols = st.collections || {};
+  const meshes = st.meshes || [];
+  const meshCols = {};
+  meshes.forEach(m=>{ if(m.object) meshCols[m.object] = m.collections || []; });
+  const tree = {};
+  Object.keys(cols).forEach(name=>{ tree[name] = { entry: cols[name], meshNames: [] }; });
+  Object.keys(meshCols).forEach(objName=>{ (meshCols[objName]||[]).forEach(cn=>{ if(tree[cn]) tree[cn].meshNames.push(objName); }); });
+  const isRoot = name => { const p = cols[name] && cols[name].parent; return !p || p === 'Scene' || !tree[p]; };
+  const roots = Object.keys(tree).filter(isRoot);
+  if(!roots.length){ box.innerHTML='<div class="empty">no collection tree in structure.json</div>'; return; }
+  const visited = {};
+  function renderCol(name, depth){
+    if(visited[name]) return; visited[name] = true;
+    const t = tree[name], e = t.entry;
+    const row = document.createElement('div'); row.className='row'+(depth?' child':''); row.style.paddingLeft=(6+depth*13)+'px';
+    const car = document.createElement('span'); car.className='caret';
+    const hasKids = (e.children && e.children.length) || t.meshNames.length;
+    const open = __outExp.has('col:'+name);
+    if(hasKids){ car.textContent = open?'▾':'▸'; car.addEventListener('click',ev=>{ ev.stopPropagation(); if(__outExp.has('col:'+name))__outExp.delete('col:'+name); else __outExp.add('col:'+name); rebuildOutliner(); }); }
+    const ico = document.createElement('span'); ico.className='ico'; ico.textContent='▦';
+    const nm = document.createElement('span'); nm.className='nm'; nm.textContent = name + ' (' + (e.objects||0) + ')';
+    nm.title = 'Blender collection · ' + (e.objects||0) + ' object(s) directly in it';
+    row.appendChild(car); row.appendChild(ico); row.appendChild(nm);
+    box.appendChild(row);
+    if(open){
+      t.meshNames.forEach(mn=>{
+        if(q && mn.toLowerCase().indexOf(q) < 0) return;
+        const mr = document.createElement('div'); mr.className='row child'; mr.style.paddingLeft=(6+(depth+1)*13)+'px';
+        const mi = document.createElement('span'); mi.className='ico'; mi.textContent='◈';
+        const mm = document.createElement('span'); mm.className='nm'; mm.textContent=mn; mm.title='select this object';
+        mr.appendChild(mi); mr.appendChild(mm);
+        mr.addEventListener('click',()=>{ const o=_objByName(mn); if(o) select(o); });
+        box.appendChild(mr);
+      });
+      (e.children||[]).forEach(cn=>{ if(tree[cn]) renderCol(cn, depth+1); });
+    }
+  }
+  roots.forEach(name=>renderCol(name, 0));
+}
+// 🔗 BLEEVR LIVE LINK — surfaces the desktop Blender bridge in the Forge. Polls
+// /api/bleevr/stream (the relay's observable stream): is the desktop connected, what
+// scene is streaming, at what command rate. The bridge's live-sync promise made visible.
+function mountBlenderLink(){
+  if(document.getElementById('bleevr-link')) return;
+  const b = document.createElement('div');
+  b.id = 'bleevr-link';
+  b.style.cssText = 'position:fixed;top:42px;right:12px;z-index:40;padding:4px 9px;border-radius:8px;font:600 10px system-ui;background:rgba(13,17,23,.85);border:1px solid #30363d;color:#8b949e;backdrop-filter:blur(8px);cursor:pointer;pointer-events:auto';
+  b.title = 'BLEEVR bridge live link — desktop Blender relay leg (the addon on :9876 may be up even when this is away)';
+  document.body.appendChild(b);
+  b.onclick = function(){ syncBlenderLink(true); };
+  syncBlenderLink(false);
+  setInterval(function(){ syncBlenderLink(false); }, 5000);
+}
+function syncBlenderLink(verbose){
+  const b = document.getElementById('bleevr-link'); if(!b) return;
+  fetch('/api/bleevr/stream', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(s){
+    const live = !!(s && s.desktop);
+    b.textContent = live ? ('🔗 Blender live · ' + (s.scene||'scene') + (s.cmdRate?(' · '+s.cmdRate+'/s'):'')) : '🔗 Blender away';
+    b.style.color = live ? '#7fffd4' : '#8b949e';
+    b.style.borderColor = live ? '#3fb98f' : '#30363d';
+    if(verbose) toast('🔗 ' + (live ? ('Blender connected — streaming '+(s.scene||'a scene')+', '+(s.cmdRate||0)+' cmds/s') : 'Blender desktop offline (relay leg down — addon on :9876 may still be live)'));
+  }).catch(function(){ b.textContent='🔗 bridge down'; b.style.color='#f0b72b'; });
+}
+mountBlenderLink();
 function outlinerChildren(o){
   return (o.children||[]).filter(c=> c && c.isObject3D &&
     (c.isMesh||c.isGroup||c.isBone||c.isLight||c.isCamera||(c.children&&c.children.length)) );
@@ -2598,6 +2892,12 @@ window.__earMeshes=earMeshes;
 function rebuildOutliner(){
   const box = document.getElementById('outliner-rows');
   box.innerHTML='';
+  if(__outMode === 'collections' && window.__forgeStructure && window.__forgeStructure.collections){
+    const cq = (document.getElementById('out-search') && document.getElementById('out-search').value || '').toLowerCase();
+    renderCollectionsView(box, cq);
+    markOutliner();
+    return;
+  }
   // pinned Percy row — a presence (not editable/exportable); expand ▸ to edit his sub-parts (body/face/ring)
   if(window.__percy){ const p=window.__percy;
     const row=document.createElement('div'); row.className='row'; row.dataset.uid=p.uuid; row.style.paddingLeft='6px';
@@ -2663,7 +2963,9 @@ function rebuildOutliner(){
     if(subs.length){ const open=__outExp.has(o.uuid); car.textContent=open?'▾':'▸'; car.title=open?'collapse':'expand children';
       car.addEventListener('click',e=>{ e.stopPropagation(); if(__outExp.has(o.uuid))__outExp.delete(o.uuid); else __outExp.add(o.uuid); rebuildOutliner(); }); }
     const ico=document.createElement('span'); ico.className='ico'; ico.textContent= depth===0 ? icoFor(o) : nodeIco(o);
-    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=o.name||nodeIco(o)+' node'; nm.title='click to select · double-click to rename';
+    const pchain = _blenderParentChain(o);   // structure.json → Blender parent chain (display-only)
+    const nm=document.createElement('span'); nm.className='nm'; nm.textContent=o.name||nodeIco(o)+' node';
+    nm.title='click to select · double-click to rename' + (pchain ? ('\n↖ Blender parent: ' + pchain.join(' ← ')) : '');
     const tag=document.createElement('span'); tag.className='tag'; tag.textContent=kindFor(o).label;
     const eye=document.createElement('span'); eye.className='eye'+(o.visible?'':' off'); eye.textContent=o.visible?'👁':'🚫';
     eye.title='show/hide (your view only)';
@@ -2671,7 +2973,9 @@ function rebuildOutliner(){
       pushCmd({ label:'visibility', undo:()=>{ o.visible=old; rebuildOutliner(); }, redo:()=>{ o.visible=!old; rebuildOutliner(); } }); });
     row.addEventListener('click',()=>select(o));
     nm.addEventListener('dblclick',e=>{ e.stopPropagation(); startRename(o,nm); });
-    row.appendChild(car); row.appendChild(ico); row.appendChild(nm); row.appendChild(tag); row.appendChild(eye);
+    row.appendChild(car); row.appendChild(ico); row.appendChild(nm);
+    if(pchain){ const pc=document.createElement('span'); pc.className='tag'; pc.style.cssText='color:#79c0ff;border-color:#79c0ff44;font-size:8px'; pc.textContent='↖'+pchain[pchain.length-1]; pc.title='Blender parent: '+pchain.join(' ← '); row.appendChild(pc); }
+    row.appendChild(tag); row.appendChild(eye);
     box.appendChild(row);
     if(subs.length && __outExp.has(o.uuid)) subs.forEach(c=>addRow(c, depth+1));
   };
@@ -2977,9 +3281,11 @@ function ballObjects(){
       p:[+o.position.x.toFixed(3),+o.position.y.toFixed(3),+o.position.z.toFixed(3)],
       r:[+o.rotation.x.toFixed(3),+o.rotation.y.toFixed(3),+o.rotation.z.toFixed(3)],
       s:[+o.scale.x.toFixed(3),+o.scale.y.toFixed(3),+o.scale.z.toFixed(3)] };
+    if(o.userData.kind==='import'){ if(o.userData.srcUrl)out.url=o.userData.srcUrl; return out; }   // 🐝 imported GLB seals by source URL
     if(o.userData.keyRelic){ out.keyRelic=o.userData.keyRelic; return out; }   // 🗝 keys seal as their seed
     if(o.userData.mediaKind){   // 🖼 media object — seal its source (+ audio settings + textures), not primitive fields
       out.media={ k:o.userData.mediaKind, url:o.userData.mediaUrl, name:o.userData.mediaName };
+      if(o.userData.mediaKind==='splat4d'&&o.userData.splat4dSrc){ out.media.frames=o.userData.splat4dSrc.frames; out.media.fps=o.userData.splat4dSrc.fps; out.media.loop=o.userData.splat4dSrc.loop; }   // 🌀 4D sequence seals its frame list
       if(o.userData.audio)out.audio=o.userData.audio;
       if(o.userData.video)out.video=o.userData.video;
       if(o.userData.portal)out.portal=o.userData.portal;   // 🚪 doors seal into DreamBalls
@@ -2999,6 +3305,57 @@ function ballObjects(){
     if(o.userData._hasMaps){ const mp=collectMaps(o); if(mp)out.maps=mp; }   // 🖼 sealed textures
     const vc=collectVColors(o); if(vc)out.vcol=vc;                            // 🖌 sealed vertex paint
     return out; });
+}
+// P2/P4 — provenance (WHO) + history (WHEN): fold the objects' authors into a contributor MIXTURE.
+// spacexr-ingest: a scene is a weighted mixture of hands, not a count — each contributor carries
+// `share` (proportion of the scene, summing to 1), the RCTD-weights idea over authors.
+function buildProvenance(objs){
+  var contrib = {};
+  objs.forEach(function(o){ var b = o.by || 'unknown'; contrib[b] = (contrib[b]||0)+1; });
+  var n = objs.length || 1;
+  var contributors = Object.keys(contrib).sort(function(a,b){ return contrib[b]-contrib[a]; }).map(function(k){
+    return { by: k, objects: contrib[k], share: +(contrib[k]/n).toFixed(4) };   // 🧬 the mixture — weights summing to 1
+  });
+  return {
+    by: myWt1 || null,
+    created: new Date().toISOString(),
+    total: objs.length,
+    contributors: contributors
+  };
+}
+// P3 — lineage (the graph): the ball's ancestry as content hashes. A ball containing another ball
+// (prim:'ball') is derived from it — those refs are its parents; a ball with none is a root.
+function buildLineage(objs){
+  var parents = [];
+  objs.forEach(function(o){
+    if(o.prim === 'ball' && o.ref && parents.indexOf(o.ref) < 0) parents.push(o.ref);
+  });
+  return { parents: parents, forkOf: parents[0] || null };
+}
+// P5 — presence (the multiplayer moment): a snapshot of the live co-edit — the peer roster (from the
+// forge presence rig) + who placed what. "Seal the live moment" — opening this ball rebuilds a SHARED
+// scene, every placement tagged to its author.
+function buildPresence(objs){
+  var present = {};
+  objs.forEach(function(o){ var b = o.by || 'unknown'; present[b] = (present[b]||0) + 1; });
+  var peers = [];
+  try { if (window.__forgePresence && window.__forgePresence.rigs) peers = Object.keys(window.__forgePresence.rigs()); } catch (e) {}
+  return {
+    at: new Date().toISOString(),
+    live: peers.length > 0,
+    roster: peers,
+    placements: Object.keys(present).map(function(k){ return { by: k, placed: present[k] }; })
+  };
+}
+// P6 — scene-graph: the collection tree + which mesh belongs to which collection (the structure.json
+// skeleton the BLEEVR bridge stamps). Seals the scene's ORGANISATION — collections, not just objects.
+function buildSceneGraph(){
+  var st = window.__forgeStructure;
+  if (!st) return null;
+  return {
+    collections: st.collections || {},
+    meshAssignments: (st.meshes || []).map(function(m){ return { object: m.object, collections: m.collections || [] }; })
+  };
 }
 function worldSnapshot(){ const g=id=>document.getElementById(id); return {
   bg:(scene.background&&scene.background.getHexString)?('#'+scene.background.getHexString()):'#08090a',
@@ -3020,7 +3377,13 @@ window.saveBall = function(){
   if(!window.Identikey){ toast('🔑 identity unavailable'); return; }
   const nm=prompt('Name this dreamball:', 'composition'); if(nm===null||!nm.trim())return;
   const ball={ format:'dreamball/v1', name:nm.trim().slice(0,60),
-    layers:{ scene:{objects:objs}, world:worldSnapshot(), time:{clips:[]}, interact:{blueprints:[]} } };
+    layers:{ scene:{objects:objs, graph: buildSceneGraph()}, world:worldSnapshot(),
+      time:{ created:new Date().toISOString(), clips:[], version:(sceneMeta&&sceneMeta.version)||null },   // P4 — WHEN
+      interact:{blueprints:[]},
+      provenance: buildProvenance(objs),   // P2 — WHO (maker + contributors + created)
+      address: window.__sceneAddress || null,   // 🜨 P1 — the WHERE layer (geopose/anchor/GPS), null if unplanted
+      lineage: buildLineage(objs),          // 🌳 P3 — the graph (parent hashes, forkOf)
+      presence: buildPresence(objs) } };    // 👥 P5 — the multiplayer moment (roster + placements)
   toast('🔮 sealing the ball…');
   Identikey.mine().then(me=>{ if(!me){toast('🔑 could not mint your key');return;}
     return Identikey.sign('inventory-save').then(sg=>{ if(!sg){toast('🔑 sign failed');return;}
@@ -3091,6 +3454,7 @@ window.forgePlaceInField=function(){
   var ref=scn?('/forge/?scene='+scn):'/forge/';
   function chainAddr(){var a=Math.random()*6.28,r=25+Math.random()*20;return {dfa:1,anchor:'scape:world-tree',pose:{position:{x:+(Math.cos(a)*r).toFixed(1),y:0,z:+(Math.sin(a)*r).toFixed(1)}}};}
   function post(address){
+    window.__sceneAddress = address;   // 🜨 P1 — the ball's address layer: remember where this build stands
     var body={id:id,what:{kind:'scape',ref:ref},note:('forged: '+pname.trim()).slice(0,200),address:address};
     var send=function(sg){ if(sg&&sg.pub&&sg.sig)body.sig={pub:sg.pub,ts:sg.ts,sig:sg.sig};
       fetch('/api/dreamfield/place',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -3156,11 +3520,20 @@ function spawnBall(ball){
       register(kg,'key'); try{MP.add(kg);}catch(_){} spawned.push(kg); return; }
     if(a.media && window.__forgeMedia){   // 🖼 sealed media — rebuild from its source + broadcast
       const mp=[anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0)];
-      window.__forgeMedia.build({ k:a.media.k, url:a.media.url, name:a.media.name, p:mp, r:a.r, s:a.s, audio:a.audio, video:a.video }, function(o){
+      window.__forgeMedia.build({ k:a.media.k, url:a.media.url, name:a.media.name, p:mp, r:a.r, s:a.s, audio:a.audio, video:a.video, frames:a.media.frames, fps:a.media.fps, loop:a.media.loop }, function(o){
         o.userData.by=a.by||myWt1||null; if(a.portal)o.userData.portal=a.portal; register(o, a.media.name||'media');
         if(a.bot){ o.userData.bot=a.bot; o.userData.baseY=o.position.y; botSingleClipIdle(o); }   // 🤖 sealed bots wake with their behavior
         if(a.maps) applyMapsToObj(o, a.maps); if(a.vcol) applyVColorsToObj(o, a.vcol);   // 🖼🖌 restore sealed textures/paint on media too
         if(window.__mp&&window.__mp.add)window.__mp.add(o); spawned.push(o); });
+      return; }
+    if(a.prim==='import' && a.url){   // 🐝 imported GLB — re-import from its source URL + place
+      const _px=anchor.x+(a.p?a.p[0]:0), _py=Math.max(0,(a.p?a.p[1]:0.6)), _pz=anchor.z+(a.p?a.p[2]:0);
+      const _l=new GLTFLoader(); try{ const _d=new DRACOLoader(); _d.setDecoderPath('/vendor/three168/addons/libs/draco/'); _l.setDRACOLoader(_d); }catch(_){} try{ _l.setMeshoptDecoder(MeshoptDecoder); }catch(_){}
+      _l.load(a.url, g=>{ try{
+        const m=g.scene; m.userData.kind='import'; m.userData.imported=true; m.userData.srcUrl=a.url; if(a.name)m.name=a.name;
+        m.position.set(_px,_py,_pz); if(a.r)m.rotation.set(a.r[0],a.r[1],a.r[2]); if(a.s)m.scale.set(a.s[0],a.s[1],a.s[2]);
+        register(m, a.name||'Imported'); MP.add(m); spawned.push(m);
+      }catch(e){} }, undefined, ()=>{ toast('could not re-import '+a.url); });
       return; }
     const kind=PRIM[a.prim]?a.prim:'cube'; const o=PRIM[kind](); o.userData.kind=kind; if(a.name)o.name=a.name;
     o.position.set(anchor.x+(a.p?a.p[0]:0), Math.max(0,(a.p?a.p[1]:0.6)), anchor.z+(a.p?a.p[2]:0));
@@ -3443,7 +3816,7 @@ const FORGE_UI = [
   { id:'scene-ledger',   label:'📜 Scene Ledger',  category:'scene',  type:'panel',   surfaces:['dom'],         default:false, managed:true, dynamic:true },
   // edit
   { id:'npanel',         label:'🧊 Properties',    category:'edit',   type:'panel',   surfaces:['dom','world'], default:true, managed:true },
-  { id:'npanel-tabs',    label:'Properties tabs',  category:'edit',   type:'tabbar',  surfaces:['dom'],         default:true, parent:'npanel', tabs:['object','material','world','audio','camfx','video','door','pivot','ledger'] },
+  { id:'npanel-tabs',    label:'Properties tabs',  category:'edit',   type:'tabbar',  surfaces:['dom'],         default:true, parent:'npanel', tabs:['object','material','data','world','audio','camfx','video','door','pivot','ledger'] },
   { id:'ear-panel',      label:'👂 The Ear',       category:'edit',   type:'panel',   surfaces:['dom','world'], default:false, managed:true, dynamic:true },
   { id:'pivot-axis',     label:'🎯 Pivot',         category:'edit',   type:'panel',   surfaces:['dom'],         default:false, managed:true, dynamic:true },
   { id:'matpick',        label:'🖼 Texture picker', category:'edit',   type:'modal',   surfaces:['dom'],         default:false },
@@ -3722,6 +4095,24 @@ renderer.domElement.addEventListener('pointerup', e=>{
 });
 
 // ─── Load a forge scene (viewer heritage — now editable) ──
+// Re-sort the scene graph into Blender's parenting order using the structure.json sidecar
+// (DFS parent→child order stamped by the BLEEVR addon). Sorting SIBLING children is safe —
+// each child keeps its own local transform; only draw/traverse order changes, which is
+// exactly what the outliner reflects. Nodes with no match keep their relative order.
+function applyStructureOrder(structure){
+  if(!structure || !structure.parenting_order) return 0;
+  window.__forgeStructure = structure;   // keep the sidecar for the Mesh Data panel
+  const idx={}; structure.parenting_order.forEach((n,i)=>{ idx[n]=i; });
+  (structure.meshes||[]).forEach(m=>{ if(m.object && idx[m.object]==null && m.order!=null) idx[m.object]=m.order; });
+  let reordered=0;
+  const sortKids=(o)=>{ if(!o || !o.children || o.children.length<2) return;
+    const before=o.children.map(c=>c.name).join('|');
+    o.children.sort((a,b)=>{ const ia=idx[a.name]!=null?idx[a.name]:1e9; const ib=idx[b.name]!=null?idx[b.name]:1e9; return ia-ib; });
+    if(o.children.map(c=>c.name).join('|')!==before) reordered++;
+    o.children.forEach(sortKids); };
+  sortKids(editRoot);
+  return reordered;
+}
 const params = new URLSearchParams(location.search);
 const sceneId = params.get('scene');
 // OPEN BY DEFAULT — the editor is usable the instant the module boots; a scene (if any) streams in
@@ -3769,6 +4160,11 @@ if (sceneId){
     c.push('/scenes/'+sceneId+'.glb','/scenes/'+sceneId+'/scene.glb'); return tryLoad([...new Set(c)]);
   }).then(gltf=>{
     const model=gltf.scene; model.userData.imported=true;
+    // 🐝 DREAMBALL-SAVE FIX: an imported GLB (like the honeypot 11) had no userData.kind, so
+    // ballObjects() filtered it out and "Save Ball" said "nothing to save". Stamp the source URL +
+    // a kind so an imported model can be sealed as a dreamball and re-imported on spawn.
+    model.userData.srcUrl = (sceneMeta && (sceneMeta.glb_url || sceneMeta.url)) || ('/scenes/'+sceneId+'/scene.glb');
+    model.userData.kind = 'import';
     // 🛠 WALK-INSIDE FIX (master 2026-07-19: "black when I am in ship, ok zoomed back"): imported
     // vessels are walked INSIDE — single-sided hull materials backface-cull from within (walls
     // vanish → you see black space through them), and re-parented draco meshes can carry stale
@@ -3796,6 +4192,8 @@ if (sceneId){
       const vid='vessel-'+sceneId; const nm=(sceneMeta&&sceneMeta.name)||sceneId; let ng=0, kept=0;
       for(const [cname,kids] of Object.entries(colGroups)){
         const g=new THREE.Group(); g.name=cname; g.userData._vessel=vid; g.userData.imported=true;
+        g.userData.srcUrl = (sceneMeta && (sceneMeta.glb_url || sceneMeta.url)) || ('/scenes/'+sceneId+'/scene.glb');
+        g.userData.kind = 'import';   // 🐝 collection groups seal too (same dreamball-save fix)
         kids.forEach(k=>{ if(_degenerate(k)){ kept++; return; } g.attach(k); });   // leave degenerate parts in the hull — attaching them NaNs the matrix
         g.updateWorldMatrix(true,true);
         if(g.children.length){ register(g, cname); ng++; } }
@@ -3806,6 +4204,8 @@ if (sceneId){
       if(!UNPACK_OK) toast('🗂 collection unpack disabled (?unpack=0) — loaded as one model');
     }
     select(null); frameVessel();   // frame the CONTENT (ignore sky-dome scale), not everything
+    // 🧭 structure.json → re-sort into Blender parenting order (separate parts stay separate, nesting preserved)
+    _sidecarJson('structure.json').then(st=>{ if(st && st.parenting_order){ const n=applyStructureOrder(st); try{ rebuildOutliner(); }catch(_){} if(n) toast('🗂 parenting order restored ('+n+' group'+(n>1?'s':'')+' re-sorted)'); } }).catch(()=>{});
     setTimeout(()=>{ try{ window.forgeHome(); }catch(_){} }, 400);   // 🏠 anti-void: refresh never strands you in black
     // 🧭 N1.5 — stations auto-wake on arrival: any object carrying station wiring (Blender custom
     // prop `station` e.g. "telemetry" / "video:https://…", or a saved userData.station) goes live.
@@ -3874,7 +4274,7 @@ var MP = (function(){
     el.innerHTML = n ? ('<b>'+(n+1)+'</b> building') : 'solo · share the link'; box&&box.classList.toggle('live', n>0); }
   function send(o){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); }
   function ser(obj){ const isMedia=!!obj.userData.mediaKind; const m=isMedia?null:firstMaterial(obj); return { id:obj.userData.netId, scape:SCAPE, kind:'forgeobj', prim:obj.userData.kind||'cube', name:obj.name,
-    media: isMedia ? { k:obj.userData.mediaKind, url:obj.userData.mediaUrl, name:obj.userData.mediaName } : null,
+    media: isMedia ? { k:obj.userData.mediaKind, url:obj.userData.mediaUrl, name:obj.userData.mediaName, frames:(obj.userData.mediaKind==='splat4d'&&obj.userData.splat4dSrc)?obj.userData.splat4dSrc.frames:null, fps:(obj.userData.mediaKind==='splat4d'&&obj.userData.splat4dSrc)?obj.userData.splat4dSrc.fps:null, loop:(obj.userData.mediaKind==='splat4d'&&obj.userData.splat4dSrc)?obj.userData.splat4dSrc.loop:null } : null,
     audio: obj.userData.audio || null,
     video: obj.userData.video || null,
     portal: obj.userData.portal || null,
@@ -3904,7 +4304,7 @@ var MP = (function(){
       if(od.name)kg.name=od.name; xform(kg,od);
       applying=true; register(kg,'key'); applying=false; return; }
     if(od.media && window.__forgeMedia){   // 📡 a teammate placed a media asset — rebuild it from its URL
-      window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video }, function(o){
+      window.__forgeMedia.build({ k:od.media.k, url:od.media.url, name:od.media.name, p:od.p, r:od.r, s:od.s, audio:od.audio, video:od.video, frames:od.media.frames, fps:od.media.fps, loop:od.media.loop }, function(o){
         if(removedNet.has(od.id)) return;   // 🪦 ghost guard: a remove beat the build — do NOT raise the zombie
         o.userData.netId=od.id; if(od.by)o.userData.by=od.by; if(od.name)o.name=od.name;
         if(od.bot)o.userData.bot=od.bot;   // 🤖 a teammate's bot keeps its behavior for me
@@ -4251,7 +4651,7 @@ window.openMatPick = function(channel){
 };
 window.closeMatPick = function(){ document.getElementById('matpick').classList.remove('show'); };
 window.clearMatMap = function(){ if(!selected||!__matPickChannel) return; const ch=__matPickChannel;
-  eachMaterial(selected,m=>{ if(m[ch]!==undefined){ m[ch]=null; if(ch==='alphaMap')m.transparent=(m.opacity<1); m.needsUpdate=true; } });
+  eachMat(m=>{ if(m[ch]!==undefined){ m[ch]=null; if(ch==='alphaMap')m.transparent=(m.opacity<1); m.needsUpdate=true; } });
   toast('cleared '+ch); syncPanel(selected); try{MP.live(selected);}catch(_){} closeMatPick(); };
 // apply a texture (image OR video) to a channel on a GIVEN object (Phase D: reusable
 // so MP-apply + DreamBall-rehydrate can restore textures, not just the selected obj).
@@ -4520,6 +4920,21 @@ window.showMapMenu = showMapMenu;
           }).catch(function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'splat load failed')); });
           return;
         }
+        if(m.k==='splat4d'){   // 🌀 4D gaussian-splat SEQUENCE — one cloud scrubbed through tau (splat4d.js)
+          if(!window.Splat4D){ toast('✗ splat4d unavailable'); return; }
+          // source: a frame list (sealed/rehydrated) wins over a .plyseq.json manifest url
+          const src=(m.frames&&m.frames.length)?{ fps:m.fps||12, loop:m.loop!==false, name:m.name, frames:m.frames } : m.url;
+          Splat4D.load(THREE, src, { name:m.name }).then(function(r){
+            if(!r.frames.length){ toast('✗ '+m.name+' — '+(r.errors&&r.errors[0]?r.errors[0].message:'no frames')); return; }
+            const o=r.group;
+            // keep the SOURCE frame urls so the seal (ballObjects/ser) can round-trip the whole sequence
+            o.userData.splat4dSrc={ frames:(Array.isArray(m.frames)?m.frames:(src&&src.frames)||[]).map(f=>typeof f==='string'?f:f.url), fps:r.fps, loop:r.loop };
+            toast('🌀 '+m.name+' — '+r.nFrames+' frames · '+r.totalSplats.toLocaleString()+' splats (4D)');
+            Splat4D.play(o, { loop:true });   // a rehydrated 4D splat is ALIVE, not frozen on frame 0
+            tag(o);
+          }).catch(function(err){ toast('✗ '+m.name+' — '+((err&&err.message)||'4D splat load failed')); });
+          return;
+        }
         if(m.k==='model'){
           loadModelByUrl(m.url, m.name, function(o, anims){
             const box=new THREE.Box3().setFromObject(o); const c=box.getCenter(new THREE.Vector3()); o.position.sub(c);
@@ -4587,6 +5002,64 @@ window.showMapMenu = showMapMenu;
         if(!o.userData.audio || o.userData.audio.autoplay!==false){ const el=o.userData._media; if(el&&el.play) el.play().catch(()=>{}); } }
       toast('placed '+a.name+' — everyone sees it'+(o.userData._posAudio?' · 🔊 spatial audio':''));
     });
+  };
+
+  // 🎞 Image → Splat — one image becomes a walkable gaussian-splat capture (VAST-AI TripoSplat).
+  // The heavy lift runs server-side (/api/triposplat/generate → HF Zero-GPU); the returned .ply
+  // rides the SAME splat lane as a phone scan (SplatLayer real-EWA render + dreamball URL seal).
+  window.imageToSplat=function(){
+    const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+    inp.onchange=async function(){
+      const f=inp.files && inp.files[0]; if(!f) return;
+      if(f.size>15*1024*1024){ toast('✗ image too big (15MB cap)'); return; }
+      toast('🎞 generating splat from '+f.name+'… (first run can take ~1 min — GPU cold start)');
+      let b64;
+      try{ b64=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(new Error('read')); r.readAsDataURL(f); }); }
+      catch(e){ toast('✗ could not read image'); return; }
+      try{
+        const r=await fetch('/api/triposplat/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({imageDataBase64:b64,mime:f.type||'image/jpeg'})});
+        const j=await r.json();
+        if(!r.ok||!j.ok) throw new Error((j&&j.error)||('HTTP '+r.status));
+        const p=anchorPoint();
+        window.__forgeMedia.build({k:'splat',url:j.url,name:j.name||'image-splat',p:[p.x,Math.max(0,p.y),p.z]},function(o){
+          register(o,j.name||'image-splat'); if(typeof select==='function') select(o);
+          if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
+          if(window.__autoSaveScene) try{ __autoSaveScene(); }catch(_){}
+          toast('🎞 splat placed — walkable · sealed as a dreamball media (☁️ '+(j.count?j.count.toLocaleString():'?')+' gaussians)');
+        });
+      }catch(e){ toast('✗ splat generation failed: '+(e&&e.message||e)); }
+    };
+    inp.click();
+  };
+
+  // 🌀 Load a Splat Sequence (4D) — N .ply/.splat frames → ONE 4D splat. Each frame uploads to
+  // /uploads (a stable url) so the sequence survives MP sync + dreamball seal (blob: urls die there).
+  window.splatSequence=function(){
+    const inp=document.createElement('input'); inp.type='file'; inp.multiple=true; inp.accept='.ply,.splat';
+    inp.onchange=async function(){
+      const files=[...inp.files].filter(f=>/\.(ply|splat)$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+      if(!files.length){ toast('✗ no .ply/.splat frames — pick a sequence'); return; }
+      if(files.length<2){ toast('✗ a 4D sequence needs ≥2 frames (one is just a splat scan — use ☁️ Load a Splat Scan)'); return; }
+      toast('🌀 uploading '+files.length+' frames…');
+      try{
+        const urls=[];
+        for(const f of files){
+          const b64=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(new Error('read')); r.readAsDataURL(f); });
+          const j=await fetch('/api/public/upload',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:f.name,mime:f.type||'',dataBase64:String(b64).split(',')[1]||''})}).then(r=>r.json());
+          if(!j||!j.success) throw new Error(f.name+' — '+((j&&j.error)||'upload failed'));
+          urls.push(j.url);
+        }
+        const nm=files[0].name.replace(/[-_.\s]*\d+\s*\.[^.]+$/,'').replace(/\.[^.]+$/,'')||'splat-sequence';
+        const p=anchorPoint();
+        window.__forgeMedia.build({k:'splat4d',frames:urls,fps:12,loop:true,name:nm,p:[p.x,Math.max(0,p.y),p.z]},function(o){
+          register(o,nm); if(typeof select==='function') select(o);
+          if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
+          if(window.__autoSaveScene) try{ __autoSaveScene(); }catch(_){}
+          toast('🌀 4D splat placed — '+urls.length+' frames · seals as a dreamball media sequence');
+        });
+      }catch(e){ toast('✗ 4D splat: '+(e&&e.message||e)); }
+    };
+    inp.click();
   };
 
   const cv=document.getElementById('c');
@@ -5215,7 +5688,7 @@ function paintStroke(clientX, clientY){
   if(g('vp-strength')) g('vp-strength').addEventListener('input',e=>{ __paint.strength=+e.target.value; g('vp-strength-v').textContent=(+e.target.value).toFixed(2); });
 })();
 
-bindPanel(); bindAudioPanel(); bindVideoPanel(); bindCamFX(); setMode('translate'); updateInfo(); setPropsSel(false);
+bindPanel(); bindAudioPanel(); bindVideoPanel(); bindSplat4DPanel(); bindCamFX(); setMode('translate'); updateInfo(); setPropsSel(false);
 
 // Plan 18 Phase 6: load Forge prefs from the harness after Identikey is available.
 if (window.ForgeHarnessPrefs) {
