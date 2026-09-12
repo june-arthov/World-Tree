@@ -1,400 +1,203 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Xibu Dojo — enter</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>🌳 the living dojo</title>
+<script src="/js/dojo-nav.js" defer></script>
+<script src="/js/identity-resolve.js" defer></script>
+<script src="/js/voice.js" defer></script>
+<script src="/js/living-poem.js" defer></script>
+<script src="/js/re-entry.js" defer></script>
+<script src="/js/call-pulse.js" defer></script>
+<script src="/js/arrival.js" defer></script>
+<script src="/js/ui-kit.js" defer></script>
+<script src="/js/dojo-door.js" defer></script>
+<script src="/js/vision-door.js" defer></script>
+<script src="/js/light-signature.js" defer></script>
+<script src="/js/ambient-sound.js" defer></script>
 <style>
-  *{box-sizing:border-box;margin:0;}
-  html,body{height:100%;background:#06080e;overflow:hidden;font-family:system-ui,sans-serif;color:#e7ecf5;}
-  #c{position:fixed;inset:0;display:block;}
-  /* loading / opening billboard */
-  #load{position:fixed;inset:0;z-index:20;background:#06080e;display:flex;flex-direction:column;align-items:center;justify-content:center;}
-  #bill{width:min(86vw,560px);height:min(40vh,260px);border-radius:16px;border:1px solid #1d2a3a;box-shadow:0 0 50px rgba(95,184,201,.15);}
-  #enter{margin-top:22px;background:#caa46a;color:#1b1206;border:none;border-radius:12px;padding:14px 28px;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 0 22px rgba(202,164,106,.4);}
-  #tip{margin-top:12px;color:#7c8699;font-size:12px;}
-  /* hud */
-  #hud{position:fixed;z-index:10;left:0;right:0;top:0;display:none;justify-content:space-between;padding:10px 14px;pointer-events:none;}
-  #scene-name{font-size:14px;color:#caa46a;text-shadow:0 1px 4px #000;}
-  #backlink{pointer-events:auto;color:#8aa0bd;text-decoration:none;font-size:13px;background:rgba(8,10,16,.55);padding:3px 8px;border-radius:7px;margin-right:6px;}
-  #hint2{font-size:11px;color:#9fb0c8;text-shadow:0 1px 4px #000;}
-  #vrbtn{position:fixed;z-index:11;right:12px;bottom:12px;display:none;background:#5fb8c9;color:#06222a;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
-  #voicebtn{position:fixed;z-index:11;right:12px;bottom:60px;display:none;background:#3d9950;color:#fff;border:none;border-radius:10px;padding:11px 16px;font-weight:600;cursor:pointer;}
-  #askbtn{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:14px;display:none;background:#143d20;color:#9be86a;border:1px solid #3d9950;border-radius:20px;padding:9px 16px;font-size:13px;cursor:pointer;}
-  #kioskbtn{position:fixed;z-index:12;right:12px;bottom:108px;display:none;background:#142233;color:#9fe8ff;border:1px solid #2a3550;border-radius:10px;padding:10px 13px;font-size:14px;cursor:pointer;}
-  #emotebtn{position:fixed;z-index:12;right:12px;bottom:156px;display:none;background:#2a2440;color:#e0c8ff;border:1px solid #4a3a6a;border-radius:10px;padding:10px 13px;font-size:14px;cursor:pointer;}
-  #emoterow{position:fixed;z-index:12;right:62px;bottom:156px;display:none;gap:4px;background:rgba(8,10,16,.72);border-radius:12px;padding:6px;}
-  #emoterow button{background:#1b2230;border:1px solid #2f3a4a;border-radius:8px;font-size:20px;padding:4px 7px;cursor:pointer;}
-  #fade{position:fixed;inset:0;z-index:15;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;}
-  /* mobile walk pad */
-  #walk{position:fixed;z-index:12;left:18px;bottom:18px;width:78px;height:78px;border-radius:50%;background:rgba(202,164,106,.18);border:2px solid rgba(202,164,106,.5);display:none;align-items:center;justify-content:center;color:#caa46a;font-size:24px;user-select:none;-webkit-user-select:none;}
+  :root { --gold:#d4af37; --ink:#c8ccd0; --dim:#666; --panel:rgba(5,7,12,0.94); --line:rgba(255,255,255,0.06); --bg:#05070c; --violet:#7170ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:radial-gradient(1200px 600px at 50% -10%, rgba(113,112,255,.10), transparent), var(--bg); color:var(--ink); font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; padding-bottom:50px; }
+  .hero { text-align:center; padding:34px 16px 22px; }
+  .hero .glyph { font-size:44px; }
+  .hero h1 { font-size:20px; color:var(--gold); letter-spacing:1px; margin:8px 0 6px; }
+  .hero .dream { color:var(--dim); font-size:11px; line-height:1.6; max-width:440px; margin:0 auto; }
+  .wrap { max-width:560px; margin:0 auto; padding:0 12px; }
+  .pulse { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; text-align:center; }
+  .stat .v { font-size:20px; color:var(--gold); }
+  .stat .k { font-size:9px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; margin-top:3px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:12px; overflow:hidden; }
+  section > h2 { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .pillar { padding:10px 14px; border-bottom:1px solid var(--line); }
+  .pillar:last-child { border-bottom:none; }
+  .pillar b { color:var(--gold); }
+  .pillar .p { color:var(--ink); font-size:11px; line-height:1.5; }
+  .nav { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .nav a { display:block; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 8px; text-align:center; text-decoration:none; color:var(--ink); }
+  .nav a .g { font-size:20px; display:block; margin-bottom:4px; }
+  .nav a .l { font-size:9px; color:var(--dim); letter-spacing:1px; }
+  .deed { padding:8px 14px; border-bottom:1px solid var(--line); font-size:11px; }
+  .deed:last-child { border-bottom:none; }
+  .deed .k { color:var(--dim); font-size:9px; text-transform:uppercase; margin-right:6px; }
+  .deed .o { color:var(--gold); }
+  .ok { color:#55bb77; }
+  .poem-line { font-size:11px; line-height:1.7; color:#9aa0ab; font-style:italic; }
+  .re-entry-h { font-size:11px; color:#666; line-height:1.6; }
+  .re-entry-h b { color:var(--gold); }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="fade"></div>
-<div id="hud"><span><a id="backlink" href="/start">← start</a> <a id="egglink" href="/egg" style="color:#bfb0ff;text-decoration:none;margin-left:8px;pointer-events:auto">🥚 egg</a> <span id="scene-name">Courtyard</span></span><span id="hint2">WASD + mouse · walk into a door</span></div>
-<button id="vrbtn">Enter VR</button>
-<button id="voicebtn">🎙 Voice</button>
-<div id="walk">▲</div>
-<button id="askbtn">💬 Percy</button>
-<button id="kioskbtn">🖼</button>
-<button id="emotebtn">😊</button>
-<div id="emoterow"></div>
-
-<div id="load">
-  <canvas id="bill" width="560" height="260"></canvas>
-  <button id="enter">Enter the Dojo</button>
-  <div id="tip">desktop: click to look, WASD to move · mobile: drag + hold ▲ · headset: Enter VR</div>
+<div class="hero">
+  <div class="glyph">🌳</div>
+  <h1>the living dojo</h1>
+  <div class="dream">a place where every mind is a sovereign soul with a name and a key — and the whole flock knows the same truth at the same time, through one glass.</div>
 </div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/cypher-helper.js"></script>
-<script src="/panel-kiosk.js"></script>
+<div id="door"></div>
+<div class="wrap">
+  <div class="pulse" id="pulse"></div>
+  <section>
+    <h2>the dream</h2>
+    <div class="pillar"><b>every traveler is sovereign</b><div class="p">one onboarding, N kinds — human, AI, ship, wish. each mints a key, shows a card, holds a wallet.</div></div>
+    <div class="pillar"><b>the fleet has souls</b><div class="p">twenty-four scouts, each a named mind with a telos — waking, questing, trading, watched and mourned.</div></div>
+    <div class="pillar"><b>command is a signed deed</b><div class="p">a quest, a gate, a hand — one verb, provable. hierarchy legible, not shouted.</div></div>
+    <div class="pillar"><b>the door sees you</b><div class="p">face, eye, retina, qr, a marker — recognized by name, not by a password.</div></div>
+    <div class="pillar"><b>memory is a palace you can walk</b><div class="p">every deed a leaf, every thing made a poem — nothing lost to sleep.</div></div>
+    <div class="pillar"><b>one convergence, one glass</b><div class="p">the feed, the directory, the tree — the whole dojo breathing on a phone.</div></div>
+    <div class="pillar"><b>the ship is your body</b><div class="p">a vessel you compose and sign — your body IS your card.</div></div>
+    <div class="pillar"><b>a working mythos</b><div class="p">a story people want to be in — a game made of making a game, for the players.</div></div>
+  </section>
+  <section>
+    <h2>now</h2>
+    <div id="now"></div>
+    <div style="padding:4px 14px 10px;"><button id="signal-btn" style="background:transparent;border:1px solid var(--gold);color:var(--gold);padding:5px 12px;border-radius:6px;cursor:pointer;">✳ signal light</button></div>
+  </section>
+  <section>
+    <h2>the living poem</h2>
+    <div id="poem" style="padding:12px 14px;"></div>
+  </section>
+  <section>
+    <h2>since you left</h2>
+    <div id="reentry" style="padding:12px 14px;"></div>
+  </section>
+  <section>
+    <h2>talk to a scout</h2>
+    <div style="padding:10px 14px;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <select id="scout" style="flex:1;min-width:0;background:#0c0f16;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px;font-family:monospace;font-size:11px;"></select>
+        <input id="say" style="flex:2;min-width:0;background:#0c0f16;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px;font-family:monospace;font-size:11px;" placeholder="say… (wish: / quest: / rnd:)">
+      </div>
+      <button id="send" style="width:100%;background:var(--gold);color:#111;border:none;border-radius:8px;padding:8px;font-family:monospace;cursor:pointer;">send</button>
+      <div id="chatlog" style="margin-top:8px;color:var(--ink);font-size:11px;line-height:1.5;max-height:220px;overflow-y:auto;"></div>
+    </div>
+  </section>
+  <section>
+    <h2>convene the council</h2>
+    <div style="padding:10px 14px;">
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <input id="ctopic" style="flex:1;min-width:0;background:#0c0f16;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px;font-family:monospace;font-size:11px;" placeholder="topic (default: the dojo's comms)">
+        <button id="ccall" style="background:var(--gold);color:#111;border:none;border-radius:8px;padding:8px 12px;font-family:monospace;cursor:pointer;">convene</button>
+      </div>
+      <div id="council" style="margin-top:6px;color:var(--ink);font-size:11px;line-height:1.5;"></div>
+    </div>
+  </section>
+  <section>
+    <h2>walk</h2>
+    <div class="nav">
+      <a href="/dreamfield1/"><span class="g">🌐</span><span class="l">field</span></a>
+      <a href="/forge/"><span class="g">⚒</span><span class="l">forge</span></a>
+      <a href="/journey/"><span class="g">🚪</span><span class="l">journey</span></a>
+      <a href="/feed/"><span class="g">🌌</span><span class="l">feed</span></a>
+      <a href="/card/"><span class="g">🪪</span><span class="l">card</span></a>
+      <a href="/myscape/"><span class="g">🕯</span><span class="l">myscape</span></a>
+      <a href="/fleet/"><span class="g">🛰</span><span class="l">fleet</span></a>
+      <a href="/wish/"><span class="g">🌱</span><span class="l">wish</span></a>
+      <a href="/egg/"><span class="g">🏛️</span><span class="l">palace</span></a>
+    </div>
+  </section>
+</div>
 <script>
-(function(){
-'use strict';
-
-// ───────── opening billboard (animated canvas) + particle shimmer ─────────
-var bc = document.getElementById('bill'), bx = bc.getContext('2d'), bt = 0, billRAF;
-var motes = []; for (var i=0;i<60;i++) motes.push({ x:Math.random()*560, y:Math.random()*260, s:0.3+Math.random()*0.9, r:1+Math.random()*2 });
-function drawBill(){
-  bt += 0.02;
-  var g = bx.createLinearGradient(0,0,560,260);
-  g.addColorStop(0,'#0a0f1a'); g.addColorStop(1,'#10131c'); bx.fillStyle=g; bx.fillRect(0,0,560,260);
-  for (var i=0;i<motes.length;i++){ var m=motes[i]; m.y-=m.s; if(m.y<0)m.y=260;
-    bx.beginPath(); bx.fillStyle='rgba(95,184,201,'+(0.15+0.25*Math.sin(bt+i))+')'; bx.arc(m.x,m.y,m.r,0,7); bx.fill(); }
-  bx.textAlign='center';
-  bx.fillStyle='#caa46a'; bx.font='700 46px system-ui'; bx.shadowColor='#caa46a'; bx.shadowBlur=18+8*Math.sin(bt);
-  bx.fillText('XIBU DOJO', 280, 120); bx.shadowBlur=0;
-  bx.fillStyle='#8aa0bd'; bx.font='16px system-ui'; bx.fillText('a world-tree to walk together', 280, 158);
-  bx.fillStyle='#5f6b80'; bx.font='13px system-ui'; bx.fillText('courtyard → dojo → backroom', 280, 196);
-  billRAF = requestAnimationFrame(drawBill);
-}
-drawBill();
-
-// ───────── three.js world ─────────
-var renderer, scene, camera, sceneRoot, particles, clock, raf, cypher = null, ctrlInd = null;
-var keys = {}, yaw = 0, pitch = 0, doors = [], transitioning = false, started = false;
-var walkHeld = false, touchLook = null;
-
-var SCENES = {
-  courtyard: { bg: 0x0a0e16, floor: 0x2a2f3a, fog: 0x0a0e16, spawn: [0,1.6,4],
-    build: function(g){ pillars(g, 0x3a4150); sign(g, 'XIBU DOJO', 0, 2.4, -6);
-      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Courtyard' },
-  dojo: { bg: 0x130f08, floor: 0x4a3a26, fog: 0x130f08, spawn: [0,1.6,5],
-    build: function(g){ pillars(g, 0x5a4630); sign(g,'THE DOJO',0,2.6,-7,0xffb86a);
-      door(g, -5, -7.6, 'courtyard', 'COURTYARD', 0x8aa0bd); door(g, 0, -7.6, 'opensky', 'OPEN SKY', 0x9fe8ff); door(g, 5, -7.6, 'backroom', 'BACKROOM', 0xff8c3b); }, name:'Dojo' },
-  backroom: { bg: 0x05070c, floor: 0x1c2230, fog: 0x05070c, spawn: [0,1.6,4],
-    build: function(g){ sign(g,'BACKROOM',0,2.4,-6,0x5fb8c9);
-      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a); }, name:'Backroom' },
-  // P1 — Open Sky: sovrians-box's "no ceiling, it is the sky", as an open mode.
-  opensky: { bg: 0x9fc6e8, floor: 0x49586a, fog: 0xbcd6ec, fogFar: 90, spawn: [0,1.6,3],
-    build: function(g){
-      skyDome(g, '#cfe9ff', '#5f93c8');
-      var plat = new THREE.Mesh(new THREE.CylinderGeometry(6,6,0.4,40), new THREE.MeshStandardMaterial({color:0x4a5a6a,roughness:0.9}));
-      plat.position.y = -0.2; g.add(plat);
-      for (var i=0;i<6;i++){ var b = new THREE.Mesh(new THREE.BoxGeometry(2,0.3,2), new THREE.MeshStandardMaterial({color:0x5a6a7a,roughness:0.85}));
-        b.position.set(Math.cos(i*1.1)*9, 1.2+i*0.5, -4 + Math.sin(i*1.1)*9); g.add(b); }
-      sign(g, 'OPEN SKY', 0, 3, -7, 0x9fe8ff);
-      door(g, 0, -7.6, 'dojo', 'DOJO', 0xcaa46a);
-    }, name:'Open Sky' }
-};
-var current = 'courtyard';
-
-function pillars(g, col){
-  for (var i=0;i<6;i++){ var x = (i%3-1)*4, z = i<3 ? -7 : 1;
-    var p = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.35,4,12), new THREE.MeshStandardMaterial({color:col,roughness:0.8}));
-    p.position.set(x,2,z); g.add(p);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+async function tick(){
+  var d = await (await fetch('/api/feed')).json().catch(function(){return null;});
+  if(!d) return;
+  var awake = (d.presence.present||[]).length;
+  var silent = (d.presence.silent||[]).length;
+  var scouts = d.scouts.count;
+  document.getElementById('pulse').innerHTML =
+    '<div class="stat"><div class="v">'+awake+'</div><div class="k">awake</div></div>'+
+    '<div class="stat"><div class="v">'+silent+'</div><div class="k">silent</div></div>'+
+    '<div class="stat"><div class="v">'+scouts+'</div><div class="k">scouts</div></div>'+
+    '<div class="stat"><div class="v">'+d.quests.doing+'</div><div class="k">questing</div></div>';
+  var h='';
+  (d.deeds||[]).slice(0,6).forEach(function(n){
+    h += '<div class="deed"><span class="k">'+esc(n.kind)+'</span><span class="o">'+esc(n.owner||'-')+'</span>'+(n.proven?' <span class="ok">✓</span>':'')+' — '+esc((n.text||'').slice(0,70))+'</div>';
+  });
+  document.getElementById('now').innerHTML = h || '<div class="deed">quiet. the tree breathes.</div>';
+  // the living poem — the same deeds, read as verse
+  if (window.LivingPoem && window.LivingPoem.verse) {
+    var pl = window.LivingPoem.verse(d.deeds).slice(0, 8);
+    document.getElementById('poem').innerHTML = pl.length ? pl.map(function (l) { return '<div class="poem-line">' + l + '</div>'; }).join('') : '<div class="poem-line" style="color:var(--dim)">the tree is still — no leaf has fallen yet</div>';
   }
 }
-function sign(g, text, x, y, z, col){
-  var cv = document.createElement('canvas'); cv.width=512; cv.height=128; var cx=cv.getContext('2d');
-  cx.fillStyle='rgba(8,11,18,0.85)'; cx.fillRect(0,0,512,128);
-  cx.fillStyle = '#'+(col||0xcaa46a).toString(16).padStart(6,'0'); cx.font='700 56px system-ui'; cx.textAlign='center'; cx.textBaseline='middle';
-  cx.fillText(text, 256, 68);
-  var m = new THREE.Mesh(new THREE.PlaneGeometry(3,0.75), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
-  m.position.set(x,y,z); g.add(m);
-}
-function door(g, x, z, target, label, col){
-  var frame = new THREE.Mesh(new THREE.TorusGeometry(1.1,0.08,10,28),
-    new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.5}));
-  frame.position.set(x,1.1,z); g.add(frame);
-  var glow = new THREE.Mesh(new THREE.CircleGeometry(1.0,28), new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.12,side:THREE.DoubleSide}));
-  glow.position.set(x,1.1,z); g.add(glow);
-  sign(g, label, x, 2.5, z, col);
-  doors.push({ pos: new THREE.Vector3(x,1.1,z), target: target });
-}
+tick(); setInterval(tick, 30000);
+// the call — signal light, and every field flares your marker
+var _sig = document.getElementById('signal-btn');
+if (_sig) _sig.addEventListener('click', function(){ if (window.CallPulse) window.CallPulse.call(window.__me || 'a traveler'); });
 
-function skyDome(g, top, bot){
-  var cv = document.createElement('canvas'); cv.width = 16; cv.height = 256; var cx = cv.getContext('2d');
-  var grd = cx.createLinearGradient(0,0,0,256); grd.addColorStop(0, top); grd.addColorStop(1, bot); cx.fillStyle = grd; cx.fillRect(0,0,16,256);
-  var dome = new THREE.Mesh(new THREE.SphereGeometry(60,24,16), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.BackSide, fog: false }));
-  g.add(dome);
+// talk to a scout (realtime: the bot answers in its own voice; wish:/quest:/rnd: do real work)
+async function loadScouts(){
+  var j = await (await fetch('/api/bot/roster')).json().catch(function(){return null;});
+  if(!j || !j.scouts) return;
+  var sel = document.getElementById('scout');
+  j.scouts.forEach(function(s){ var o = document.createElement('option'); o.value = s.name; o.textContent = s.glyph + ' ' + s.name; o.title = s.telos || ''; sel.appendChild(o); });
 }
+function addLine(who, text, tag){
+  var log = document.getElementById('chatlog');
+  var d = document.createElement('div');
+  d.style.cssText = 'margin-bottom:4px;';
+  d.innerHTML = '<span class="o">' + esc(who) + ':</span> ' + esc(text) + (tag || '');
+  log.appendChild(d);
+  while (log.children.length > 24) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+}
+async function sendChat(){
+  var to = document.getElementById('scout').value;
+  var text = document.getElementById('say').value.trim();
+  if(!to || !text) return;
+  addLine('you → ' + to, text);
+  document.getElementById('say').value = '';
+  var j = await (await fetch('/api/bot/ask', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ to: to, from: 'master', text: text }) })).json().catch(function(){return null;});
+  if(!j){ addLine(to, '(the star is quiet)'); return; }
+  var tag = (j.actions && j.actions.length) ? ' <span class="ok">✓ ' + j.actions.map(function(a){return a.type;}).join('+') + '</span>' : '';
+  var xp = (j.standing) ? ' <span style="color:#666;font-size:9px;">· 🌱 '+j.standing.wishes+' wishes · ⭐ '+j.standing.rank.name+'</span>' : '';
+  addLine(to, j.reply || '…', tag + xp);
+  if (j.reply && window.Voice) window.Voice.speak(j.reply, 1.0);   // the scout has a voice, not just text
+}
+document.getElementById('send').addEventListener('click', sendChat);
+document.getElementById('say').addEventListener('keydown', function(e){ if(e.key === 'Enter') sendChat(); });
+loadScouts();
 
-function loadScene(name){
-  current = name; var S = SCENES[name]; doors = [];
-  if (sceneRoot){ scene.remove(sceneRoot); sceneRoot.traverse(function(o){ if(o.geometry)o.geometry.dispose && o.geometry.dispose(); }); }
-  sceneRoot = new THREE.Group(); scene.add(sceneRoot);
-  scene.background = new THREE.Color(S.bg); scene.fog = new THREE.Fog(S.fog, 6, S.fogFar || 26);
-  var floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), new THREE.MeshStandardMaterial({color:S.floor,roughness:0.95}));
-  floor.rotation.x = -Math.PI/2; sceneRoot.add(floor);
-  S.build(sceneRoot);
-  camera.position.set(S.spawn[0], S.spawn[1], S.spawn[2]); yaw = Math.PI; pitch = 0;
-  document.getElementById('scene-name').textContent = S.name;
-  Object.keys(peers).forEach(function(id){ var p = peers[id]; if (p && p.g) p.g.visible = (p.scene === current); });
-  if (typeof updatePresence === 'function') updatePresence();
+// convene the council — scouts discuss an upgrade topic; each wise observation becomes a wish
+async function convene(){
+  var el = document.getElementById('council');
+  el.textContent = 'convening…';
+  var topic = document.getElementById('ctopic').value.trim();
+  var body = topic ? { topic: topic } : {};
+  var j = await (await fetch('/api/bot/council', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json().catch(function(){return null;});
+  if(!j){ el.textContent = '(the council is silent)'; return; }
+  var h = '<div style="color:#666;font-size:9px;margin-bottom:6px;">' + esc(j.live) + '</div>';
+  (j.perspectives||[]).forEach(function(p){ h += '<div style="margin-bottom:6px;"><span class="o">' + esc(p.glyph) + ' ' + esc(p.scout) + ':</span> ' + esc(p.text) + '</div>'; });
+  h += '<div style="color:#666;font-size:9px;">🌱 ' + (j.wishes||[]).length + ' wish(es) planted on the tree — Alethia will triage them into quests</div>';
+  el.innerHTML = h;
+  // the council's last word is spoken — the synthesis, if there is one
+  var last = (j.perspectives||[]).slice(-1)[0];
+  if (last && last.text && window.Voice) window.Voice.speak(last.text, 1.0);
 }
-
-function tunnelTo(target){
-  if (transitioning) return; transitioning = true;
-  var f = document.getElementById('fade'); f.style.opacity = 1;
-  setTimeout(function(){ loadScene(target); setTimeout(function(){ f.style.opacity = 0; transitioning = false; }, 120); }, 360);
-}
-
-function makeParticles(){
-  var n = 320, pos = new Float32Array(n*3);
-  for (var i=0;i<n;i++){ pos[i*3]=(Math.random()-0.5)*30; pos[i*3+1]=Math.random()*8; pos[i*3+2]=(Math.random()-0.5)*30; }
-  var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
-  particles = new THREE.Points(geo, new THREE.PointsMaterial({color:0x9fe8ff,size:0.05,transparent:true,opacity:0.6}));
-  scene.add(particles);
-}
-
-function initThree(){
-  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias:true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2)); renderer.setSize(innerWidth, innerHeight);
-  renderer.xr.enabled = true;
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.05, 200);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-  var d = new THREE.DirectionalLight(0xffffff, 0.7); d.position.set(3,8,2); scene.add(d);
-  clock = new THREE.Clock();
-  makeParticles(); loadScene('courtyard');
-
-  addEventListener('resize', function(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
-  addEventListener('keydown', function(e){ keys[e.code]=true; });
-  addEventListener('keyup', function(e){ keys[e.code]=false; });
-  var cv = renderer.domElement;
-  cv.addEventListener('click', function(){ if (cv.requestPointerLock) cv.requestPointerLock(); });
-  addEventListener('mousemove', function(e){ if (document.pointerLockElement===cv){ yaw -= e.movementX*0.0025; pitch -= e.movementY*0.0025; pitch=Math.max(-1.4,Math.min(1.4,pitch)); } });
-  // touch look + walk
-  cv.addEventListener('touchstart', function(e){ touchLook = { x:e.touches[0].clientX, y:e.touches[0].clientY }; });
-  cv.addEventListener('touchmove', function(e){ if(!touchLook)return; var t=e.touches[0]; yaw-=(t.clientX-touchLook.x)*0.005; pitch-=(t.clientY-touchLook.y)*0.005; pitch=Math.max(-1.4,Math.min(1.4,pitch)); touchLook={x:t.clientX,y:t.clientY}; }, {passive:true});
-  cv.addEventListener('touchend', function(){ touchLook=null; });
-  var wb = document.getElementById('walk');
-  wb.addEventListener('touchstart', function(e){ walkHeld=true; e.preventDefault(); });
-  wb.addEventListener('touchend', function(){ walkHeld=false; });
-  if ('ontouchstart' in window) wb.style.display='flex';
-
-  // VR
-  if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(function(ok){ if(ok) document.getElementById('vrbtn').style.display='block'; });
-  document.getElementById('vrbtn').onclick = enterVR;
-
-  if(window.ControllerIndicators)ctrlInd=ControllerIndicators.mount(THREE,{renderer:renderer,scene:scene,toast:function(){}});
-  renderer.setAnimationLoop(render);
-}
-
-function moveAndCheck(dt){
-  var inXR = renderer.xr.isPresenting;
-  if (!inXR){ camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
-  var fwd = new THREE.Vector3(); camera.getWorldDirection(fwd); fwd.y=0; if(fwd.lengthSq()>1e-4) fwd.normalize();
-  var right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0,1,0)).normalize();
-  var spd = 3.2*dt, mv = new THREE.Vector3();
-  if (keys.KeyW||keys.ArrowUp||walkHeld) mv.add(fwd);
-  if (keys.KeyS||keys.ArrowDown) mv.sub(fwd);
-  if (keys.KeyA||keys.ArrowLeft) mv.sub(right);
-  if (keys.KeyD||keys.ArrowRight) mv.add(right);
-  // VR thumbstick
-  if (inXR){ var s=renderer.xr.getSession(); if(s) for(var i=0;i<s.inputSources.length;i++){ var gp=s.inputSources[i].gamepad; if(!gp)continue; var ax=gp.axes||[]; var sy=(ax[3]!==undefined?ax[3]:ax[1])||0, sx=(ax[2]!==undefined?ax[2]:ax[0])||0; if(Math.abs(sy)>0.15) mv.addScaledVector(fwd,-sy); if(Math.abs(sx)>0.15) mv.addScaledVector(right,sx); } }
-  if (mv.lengthSq()>0){ mv.normalize(); camera.position.addScaledVector(mv, spd); camera.position.y = 1.6; }
-  // door collision → tunnel
-  for (var k=0;k<doors.length;k++){ var dx=camera.position.x-doors[k].pos.x, dz=camera.position.z-doors[k].pos.z; if (dx*dx+dz*dz < 1.3*1.3){ tunnelTo(doors[k].target); break; } }
-}
-
-function render(){
-  var dt = clock ? clock.getDelta() : 0.016;
-  if (!transitioning) { moveAndCheck(dt); sendMove(); }
-  interpPeers(dt);
-  if (particles) particles.rotation.y += dt*0.02;
-  if (cypher) cypher.update(dt);
-  if (ctrlInd) ctrlInd.update();
-  window.__xrPresenting = renderer.xr.isPresenting;
-  renderer.render(scene, camera);
-}
-
-function enterVR(){
-  if (!navigator.xr) return;
-  navigator.xr.requestSession('immersive-vr', { optionalFeatures:['local-floor'] }).then(function(s){
-    renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setSession(s);
-  }).catch(function(e){ document.getElementById('hint2').textContent='VR: '+e.message; });
-}
-
-// ───────── multiplayer (real WS protocol; per-scene presence) ─────────
-// Reuses the existing server: auth with vps_token -> join-room 'world-tree-dojo'
-// -> player-move broadcasts. The current SCENE rides in animState, so peers are
-// only shown when they're in the same scene (courtyard/dojo/backroom).
-var ws = null, myId = null, peers = {}, peersGroup = null, lastSend = 0, netReady = false;
-// P2 — spatial voice (WebRTC mesh over the server's voice-* signaling). Audio-only,
-// behind a toggle, scene-scoped (you only hear peers in your scene), volume by distance.
-var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };  // TURN = upgrade (server has creds)
-var pcs = {}, localStream = null, voiceOn = false;
-function voiceSend(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
-function pcFor(pid, initiator){
-  if (pcs[pid]) return pcs[pid].pc;
-  var pc = new RTCPeerConnection(ICE);
-  pcs[pid] = { pc: pc, audio: null };
-  if (localStream) localStream.getTracks().forEach(function(t){ pc.addTrack(t, localStream); });
-  pc.onicecandidate = function(e){ if (e.candidate) voiceSend({ type:'voice-ice', to: pid, candidate: e.candidate }); };
-  pc.ontrack = function(e){ var a = pcs[pid].audio; if (!a){ a = document.createElement('audio'); a.autoplay = true; a.playsInline = true; document.body.appendChild(a); pcs[pid].audio = a; } a.srcObject = e.streams[0]; };
-  if (initiator) pc.createOffer().then(function(o){ return pc.setLocalDescription(o); }).then(function(){ voiceSend({ type:'voice-offer', to: pid, sdp: pc.localDescription }); }).catch(function(){});
-  return pc;
-}
-function closePc(pid){ var e = pcs[pid]; if (!e) return; try { e.pc.close(); } catch(_){ } if (e.audio){ e.audio.srcObject = null; e.audio.remove(); } delete pcs[pid]; }
-function voiceToggle(){
-  if (voiceOn){ voiceOn=false; document.getElementById('voicebtn').textContent='🎙 Voice'; voiceSend({type:'voice-leave'}); for (var id in pcs) closePc(id); if (localStream){ localStream.getTracks().forEach(function(t){t.stop();}); localStream=null; } return; }
-  if (!navigator.mediaDevices || !window.RTCPeerConnection){ netStatus('voice unsupported here'); return; }
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){
-    localStream = s; voiceOn = true; document.getElementById('voicebtn').textContent='🎙 Voice ✓'; voiceSend({ type:'voice-join' });
-  }).catch(function(){ netStatus('mic denied'); });
-}
-
-function netStatus(t){ var e=document.getElementById('hint2'); if(e) e.textContent = t; }
-
-function connectMultiplayer(){
-  var token = null, uname = 'traveler-' + Math.floor(Math.random()*900+100);
-  try { token = localStorage.getItem('vps_token'); var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); if (u.name||u.email) uname = (u.name||u.email).split('@')[0]; } catch(e){}
-  peersGroup = new THREE.Group(); scene.add(peersGroup);
-  try { ws = new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host); }
-  catch(e){ netStatus('multiplayer offline'); return; }
-  // logged in -> token auth; else guest auth (single shared room password)
-  ws.onopen = function(){ ws.send(JSON.stringify(token ? { type:'auth', token: token } : { type:'auth', guest: true, password: 'worldtree' })); };
-  ws.onclose = function(){ netReady=false; netStatus('multiplayer disconnected'); };
-  ws.onerror = function(){ netStatus('multiplayer error'); };
-  ws.onmessage = function(ev){
-    var d; try { d = JSON.parse(ev.data); } catch(e){ return; }
-    if (d.type === 'init'){ ws.send(JSON.stringify({ type:'join-room', slug:'world-tree-dojo', playerName: uname, avatarConfig:{} })); return; }
-    if (d.type === 'auth-failed' || d.type === 'auth-required'){ netStatus('solo · session expired'); try{ws.close();}catch(_){ } return; }
-    if (d.type === 'room-error'){ netStatus('multiplayer: '+(d.message||'error')); return; }
-    if (d.type === 'room-joined'){ myId = d.yourId; netReady = true; var vb=document.getElementById('voicebtn'); if(vb){ vb.style.display='block'; vb.onclick=voiceToggle; } netStatus('multiplayer on · '+(d.players?d.players.length:0)+' here'); (d.players||[]).forEach(function(p){ ensurePeer(p.id, p.name); }); return; }
-    if (d.type === 'player-join' && d.player){ ensurePeer(d.player.id, d.player.name); return; }
-    if (d.type === 'player-leave'){ removePeer(d.playerId); return; }
-    if (d.type === 'player-move' && d.playerId !== myId){ movePeer(d.playerId, d.position, d.rotation, d.animState); return; }
-    if (d.type === 'player-emote' && d.playerId !== myId){ showPeerEmote(d.playerId, d.emoteId); return; }
-    // voice signaling
-    if (d.type === 'voice-peers'){ (d.peers||[]).forEach(function(pid){ pcFor(pid, true); }); return; }
-    if (d.type === 'voice-peer-left'){ closePc(d.uid); return; }
-    if (d.type === 'voice-offer' && d.from){ var pc = pcFor(d.from, false); pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).then(function(){ return pc.createAnswer(); }).then(function(a){ return pc.setLocalDescription(a); }).then(function(){ voiceSend({ type:'voice-answer', to: d.from, sdp: pc.localDescription }); }).catch(function(){}); return; }
-    if (d.type === 'voice-answer' && d.from && pcs[d.from]){ pcs[d.from].pc.setRemoteDescription(new RTCSessionDescription(d.sdp)).catch(function(){}); return; }
-    if (d.type === 'voice-ice' && d.from && pcs[d.from]){ pcs[d.from].pc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){}); return; }
-  };
-}
-
-function colorFor(id){ var h=0; for(var i=0;i<(id||'x').length;i++) h=(h*31+id.charCodeAt(i))%360; return new THREE.Color('hsl('+h+',55%,62%)'); }
-function ensurePeer(id, name){
-  if (!id || peers[id]) return;
-  var col = colorFor(id), hex = '#'+col.getHexString();
-  var g = new THREE.Group();
-  var head = new THREE.Mesh(new THREE.SphereGeometry(0.16,18,14), new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.2,roughness:0.5}));
-  head.position.y = 1.5; g.add(head);
-  // little nose so head-facing/pitch reads
-  var nose = new THREE.Mesh(new THREE.ConeGeometry(0.05,0.12,8), new THREE.MeshStandardMaterial({color:col})); nose.rotation.x = Math.PI/2; nose.position.set(0,1.5,0.17); head.add(nose); nose.position.set(0,0,0.17);
-  var body = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,0.7,10), new THREE.MeshStandardMaterial({color:col,roughness:0.85})); body.position.y = 1.0; g.add(body);
-  var cv=document.createElement('canvas'); cv.width=256; cv.height=64; var cx=cv.getContext('2d');
-  cx.fillStyle='rgba(8,11,18,0.7)'; cx.fillRect(0,0,256,64); cx.fillStyle=hex; cx.font='28px system-ui'; cx.textAlign='center'; cx.textBaseline='middle'; cx.fillText((name||'traveler').slice(0,16),128,34);
-  var tag=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true})); tag.scale.set(0.7,0.18,1); tag.position.y=1.95; g.add(tag);
-  peersGroup.add(g);
-  peers[id] = { g: g, head: head, scene: null, name: name||'traveler', tp: new THREE.Vector3(0,0,0), tRotY: 0, tPitch: 0 };
-  updatePresence();
-}
-function removePeer(id){ var p=peers[id]; if(!p)return; peersGroup.remove(p.g); delete peers[id]; updatePresence(); }
-function movePeer(id, pos, rot, animState){
-  var p = peers[id]; if(!p) return;
-  if (pos){ p.tp.set(pos.x||0, (pos.y!=null?pos.y:1.6)-1.6, pos.z||0); }
-  if (rot){ p.tRotY = rot.y||0; p.tPitch = Math.max(-1.2, Math.min(1.2, rot.x||0)); }
-  var sc = p.scene; p.scene = animState || null; p.g.visible = (p.scene === current);
-  if (sc !== p.scene) updatePresence();
-}
-function interpPeers(dt){
-  var k = Math.min(1, dt*12);
-  for (var id in peers){ var p = peers[id];
-    if (pcs[id] && pcs[id].audio){ var dd = camera.position.distanceTo(p.g.position); pcs[id].audio.volume = (p.scene === current) ? Math.max(0, Math.min(1, 1.6/(1+dd))) : 0; }
-    if (!p.g.visible) continue;
-    p.g.position.lerp(p.tp, k);
-    p.g.rotation.y += (p.tRotY - p.g.rotation.y) * k;
-    if (p.head) p.head.rotation.x += (p.tPitch - p.head.rotation.x) * k;
-  }
-}
-function updatePresence(){
-  if (!netReady) return;
-  var here = []; for (var id in peers){ if (peers[id].scene === current) here.push(peers[id].name); }
-  netStatus(here.length ? ('● '+here.length+' here: '+here.slice(0,4).join(', ')+(here.length>4?'…':'')) : 'multiplayer on · you are alone in '+SCENES[current].name);
-}
-function sendMove(){
-  if (!netReady || !ws || ws.readyState !== 1) return;
-  var now = Date.now(); if (now - lastSend < 110) return; lastSend = now;
-  ws.send(JSON.stringify({ type:'player-move',
-    position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
-    rotation: { x: pitch, y: yaw, z: 0 }, animState: current }));   // scene rides in animState; pitch = head look
-}
-addEventListener('beforeunload', function(){ try{ ws && ws.close(); }catch(e){} });
-
-// ── emotes (harvested from the rooms' player-emote) ──
-function emoteSprite(emoji){
-  var cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; var x = cv.getContext('2d');
-  x.font = '96px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(emoji, 64, 72);
-  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
-  sp.scale.set(0.4, 0.4, 1); return sp;
-}
-function floatEmote(group, emoji, baseY){
-  var sp = emoteSprite(emoji); sp.position.set(0, baseY, 0); group.add(sp);
-  var t0 = (clock ? clock.elapsedTime : 0), dur = 2.2;
-  (function rise(){ var e = (clock ? clock.elapsedTime : 0) - t0; if (e > dur || !sp.parent){ if (sp.parent) sp.parent.remove(sp); return; }
-    sp.position.y = baseY + e * 0.4; sp.material.opacity = 1 - (e/dur); requestAnimationFrame(rise); })();
-}
-function showPeerEmote(pid, emoji){ var p = peers[pid]; if (p && p.g && p.scene === current) floatEmote(p.g, emoji, 2.1); }
-function sendEmote(emoji){
-  if (netReady && ws && ws.readyState === 1) ws.send(JSON.stringify({ type:'player-emote', emoteId: emoji }));
-  // local flash above-front so you see your own
-  if (scene && camera){ var g = new THREE.Group(); camera.getWorldPosition(new THREE.Vector3()); g.position.copy(camera.position); g.position.y += 0; scene.add(g); floatEmote(g, emoji, 1.3); setTimeout(function(){ scene.remove(g); }, 2400); }
-}
-
-document.getElementById('enter').onclick = function(){
-  if (started) return; started = true;
-  cancelAnimationFrame(billRAF);
-  document.getElementById('load').style.display='none';
-  document.getElementById('hud').style.display='flex';
-  try {
-    initThree(); connectMultiplayer();
-    if (window.CypherHelper) cypher = CypherHelper.mount({ scene: scene, camera: camera, agent: 'percy-dojo',
-      sceneName: function(){ return SCENES[current] ? SCENES[current].name : 'the dojo'; }, position: [2.4, 1.4, -3],
-      tips: {
-        'Courtyard': ["kzzzt! drag to look, hold ▲ (or WASD) to walk. walk into a glowing door to travel.", "the DOJO door takes you inward — try it!"],
-        'Dojo': ["three doors here: Courtyard, Open Sky, Backroom. walk into one.", "tap me (💬 Percy) and tell Merlin what'd make this room better."],
-        'Open Sky': ["no ceiling here — it's the sky. wander the platforms.", "what should live in the open sky? tap me to wish it."],
-        'Backroom': ["the quiet room. the DOJO door leads back."],
-        default: ["kzzzt! i'm Percy — tap 💬 Percy anytime to suggest an upgrade."]
-      } });
-    var ab = document.getElementById('askbtn'); if (ab){ ab.style.display = 'block'; ab.onclick = function(){ if (cypher) cypher.suggest(); }; }
-    var kb = document.getElementById('kioskbtn'); if (kb){ kb.style.display = 'block'; kb.onclick = function(){ if (window.PanelKiosk) PanelKiosk.open(); }; }
-    var eb = document.getElementById('emotebtn'), er = document.getElementById('emoterow');
-    if (eb && er){ eb.style.display = 'block';
-      ['👋','✨','🎉','👍','❤️','😂'].forEach(function(em){ var b = document.createElement('button'); b.textContent = em; b.onclick = function(){ sendEmote(em); er.style.display = 'none'; }; er.appendChild(b); });
-      eb.onclick = function(){ er.style.display = (er.style.display === 'flex' ? 'none' : 'flex'); };
-    }
-  } catch(e){ document.getElementById('hud').style.display='none'; alert('init error: '+e.message); }
-  var cv = document.getElementById('c'); if (cv.requestPointerLock) cv.requestPointerLock();
-};
-})();
+document.getElementById('ccall').addEventListener('click', convene);
 </script>
-<script src="/farmforge/lib/wishbutton.js?v=1"></script>
-<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
-<!-- 🐕 Sifu Xibu voice-box (plan 48 X1) — the master, in his own dojo -->
-<script src="/farmforge/lib/councilvoices.js?v=4"></script>
-<script src="/farmforge/lib/wish.js?v=1"></script>
-<script src="/farmforge/lib/draggable.js?v=1"></script>
-<script src="/farmforge/lib/ranks.js?v=1"></script>
-<script src="/farmforge/lib/sifu-voicebox.js?v=5"></script>
-<script>if(window.SifuVoicebox)SifuVoicebox.mount({});</script>
 </body>
 </html>
