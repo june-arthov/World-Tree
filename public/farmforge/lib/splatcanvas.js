@@ -465,13 +465,31 @@ export class SplatCanvas {
   // 💾 export as a standard 3D-Gaussian-Splat .ply (binary LE) — loadable by Spark, viewers, DreamBalls.
   // Encodes colour as SH DC, alpha as inverse-sigmoid, size as log-scale, identity rotation.
   exportPLY() {
-    const N = this.n, SA = this.aSA.array; let cnt = 0;
-    for (let k = 0; k < N; k++) if (SA[k*2+1] > 0.02) cnt++;
+    const idx = [], SA = this.aSA.array;
+    for (let k = 0; k < this.n; k++) if (SA[k*2+1] > 0.02) idx.push(k);
+    return this._plyBlob(idx);
+  }
+  // 🎞 exportPLY4D — split a 4D-record painting (rec4d: each dab's aTau[0] is its time slot) into
+  // N independent frame .plys, one per nearest tau slot. These feed Splat4D, which crossfades the
+  // two bracketing frames — no splat identity is kept across frames (honest for real 4DGS exports).
+  exportPLY4D(nFrames) {
+    nFrames = Math.max(2, Math.round(nFrames || 16));
+    const SA = this.aSA.array, TA = this.aTau.array;
+    const frames = Array.from({ length: nFrames }, () => []);
+    for (let k = 0; k < this.n; k++) {
+      if (SA[k*2+1] <= 0.02) continue;
+      const tau = Number.isFinite(TA[k*2]) ? TA[k*2] : 0;
+      const slot = Math.max(0, Math.min(nFrames - 1, Math.round(tau * (nFrames - 1))));
+      frames[slot].push(k);
+    }
+    return frames.map(idx => this._plyBlob(idx));
+  }
+  _plyBlob(idx) {
+    const cnt = idx.length;
     // WORLDSCALE (rnd/WORLDSCALE.md): PLY has no extras, but comments are legal — declare the real
     // bounding size (canvas units = metres) so a re-import can restore true scale after auto-fit.
     let sizeM = 0; { const O2 = this.aOff.array; let mn=[1/0,1/0,1/0], mx=[-1/0,-1/0,-1/0];
-      for (let k = 0; k < N; k++) { if (SA[k*2+1] <= 0.02) continue;
-        for (let a = 0; a < 3; a++) { const v = O2[k*3+a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; } }
+      for (const k of idx) for (let a = 0; a < 3; a++) { const v = O2[k*3+a]; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v; }
       if (isFinite(mn[0])) sizeM = +Math.max(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]).toFixed(3); }
     const header = 'ply\nformat binary_little_endian 1.0\ncomment worldtree_sizeM ' + sizeM + '\nelement vertex ' + cnt +
       '\nproperty float x\nproperty float y\nproperty float z' +
@@ -480,10 +498,10 @@ export class SplatCanvas {
       '\nproperty float rot_0\nproperty float rot_1\nproperty float rot_2\nproperty float rot_3\nend_header\n';
     const hbuf = new TextEncoder().encode(header), stride = 14 * 4;
     const body = new ArrayBuffer(cnt * stride), dv = new DataView(body);
-    const C0 = 0.28209479177, O = this.aOff.array, C = this.aCol.array;
+    const C0 = 0.28209479177, O = this.aOff.array, C = this.aCol.array, SA = this.aSA.array;
     const logit = x => { const c = Math.max(1e-4, Math.min(0.9999, x)); return Math.log(c / (1 - c)); };
     let off = 0;
-    for (let k = 0; k < N; k++) { const a = SA[k*2+1]; if (a <= 0.02) continue;
+    for (const k of idx) { const a = SA[k*2+1];
       const sc = Math.log(Math.max(0.01, SA[k*2]) * 0.5);
       dv.setFloat32(off, O[k*3], true); dv.setFloat32(off+4, O[k*3+1], true); dv.setFloat32(off+8, O[k*3+2], true);
       dv.setFloat32(off+12, (C[k*3]-0.5)/C0, true); dv.setFloat32(off+16, (C[k*3+1]-0.5)/C0, true); dv.setFloat32(off+20, (C[k*3+2]-0.5)/C0, true);

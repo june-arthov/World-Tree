@@ -88,6 +88,8 @@ import { SplatCanvas } from '/farmforge/lib/splatcanvas.js?v=12';
     <label>🦋 IRIDESCENCE <span id="sp-viri"></span></label><input id="sp-iri" type="range" min="0" max="1" step="0.01" value="0">
     <div class="r" style="margin-top:4px"><button id="sp-blend" data-tip="Blend mode: LIGHT/SCREEN/VEIL/SMOKE">◐ LIGHT</button><button id="sp-tip" data-tip="Load a PNG as a brush tip">📥 tip</button></div>
     <div class="r" style="margin-top:4px"><button id="sp-clear" data-tip="Clear all painted splats">🌑 clear</button></div>
+    <h4>🎞 4D Record — paint across time</h4>
+    <div class="r" style="margin-top:4px"><button id="sp-rec4d" data-tip="Record each stroke across a tau timeline, then export as a scrub-able 4D splat sequence">⏺ rec 4D</button><button id="sp-export4d" data-tip="Export the 4D painting as a placed splat sequence (scrub τ, seals as a dreamball)">📦 export 4D</button></div>
     <div style="opacity:.45;margin-top:5px;font-size:8.5px">VR: hold the trigger to paint · press harder = bigger</div>`;
   document.body.appendChild(pal);
   const $ = id => document.getElementById(id);
@@ -112,6 +114,9 @@ import { SplatCanvas } from '/farmforge/lib/splatcanvas.js?v=12';
   $('sp-blend').onclick = () => { bi = (bi + 1) % 4; paint.setBlend(BL[bi]); $('sp-blend').textContent = '◐ ' + BL[bi].toUpperCase(); };
   $('sp-tip').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = async e => { const fl = e.target.files[0]; if (fl) { try { await paint.loadTip(fl); paint.brush.stampColor = 'mask'; } catch (_) {} } }; i.click(); };
   $('sp-clear').onclick = () => paint.clear();
+  let rec4d = false;
+  $('sp-rec4d').onclick = () => { rec4d = !rec4d; paint.brush.rec4d = rec4d; paint.brush.frames = 16; $('sp-rec4d').classList.toggle('on', rec4d); $('sp-rec4d').textContent = rec4d ? '⏺ rec ON' : '⏺ rec 4D'; };
+  $('sp-export4d').onclick = () => { if (window.__paint4DExport) window.__paint4DExport(); };   // forge main module owns upload+place
   $('sp-close').onclick = () => setPaint(false);
   wireTips(pal);
 
