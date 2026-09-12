@@ -535,6 +535,7 @@
       <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets();setTimeout(function(){try{document.querySelector('[data-cat=splat]')&&document.querySelector('[data-cat=splat]').click();}catch(e){}},300)" title="drop a phone-scan (.ply/.splat) — reality, captured, walkable">☁️ Load a Splat Scan</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();imageToSplat()" title="turn one image into a walkable 3D gaussian splat (VAST-AI TripoSplat)">🎞 Image → Splat</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();splatSequence()" title="load a sequence of .ply/.splat frames as ONE 4D splat you scrub through time (tau)">🌀 Load a Splat Sequence (4D)</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();modelToSplat()" title="turn a 3D model (.glb/.gltf/.obj) into walkable gaussian splats — sovereign, no remote GPU">🧊 3D → Splat</div>
       <div class="drxr-menu-divider"></div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/kindness/'" title="the garden that only blooms for others">🌸 Garden</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();location.href='/palace/'" title="walk back into what happened — rings, leaves, sealed nights">📜 Palace</div>
@@ -5062,6 +5063,61 @@ window.showMapMenu = showMapMenu;
     inp.click();
   };
 
+  // 🧊 3D → Splat — load a .glb/.gltf/.obj, AREA-SAMPLE its surface into gaussian splats
+  // (SplatCanvas.splatifyGeometry — barycentric vertex colour + texture-map sampling), export a
+  // standard 3DGS .ply, upload it, and place it on the SAME splat lane as a phone scan
+  // (SplatLayer real-EWA render + dreamball seal). Sovereign — runs fully in-browser, no remote GPU.
+  window.modelToSplat=function(){
+    const inp=document.createElement('input'); inp.type='file'; inp.accept='.glb,.gltf,.obj';
+    inp.onchange=async function(){
+      const f=inp.files && inp.files[0]; if(!f) return;
+      if(f.size>60*1024*1024){ toast('✗ model too big (60MB cap)'); return; }
+      toast('🧊 splatifying '+f.name+'…');
+      const nm=f.name.replace(/\.[^.]+$/,'')||'splat-model';
+      let url=null;
+      try{
+        url=URL.createObjectURL(f);
+        let root;
+        if(/\.obj$/i.test(f.name)){ const {OBJLoader}=await import('three/addons/loaders/OBJLoader.js'); root=await new OBJLoader().loadAsync(url); }
+        else { const l=new GLTFLoader(); try{ const d=new DRACOLoader(); d.setDecoderPath('/vendor/three168/addons/libs/draco/'); l.setDRACOLoader(d); }catch(_){} try{ l.setMeshoptDecoder(MeshoptDecoder); }catch(_){} root=(await l.loadAsync(url)).scene; }
+        root.updateMatrixWorld(true);
+        const meshes=[]; root.traverse(o=>{ if(o.isMesh&&o.geometry&&o.geometry.attributes.position) meshes.push(o); });
+        if(!meshes.length){ toast('✗ no mesh geometry found in '+f.name); return; }
+        const box=new THREE.Box3().setFromObject(root), sz=box.getSize(new THREE.Vector3()), ctr=box.getCenter(new THREE.Vector3());
+        const scale=6/Math.max(sz.x,sz.y,sz.z||1);
+        const budget=150000, perMesh=Math.max(2000,Math.floor(budget/meshes.length));
+        const { SplatCanvas }=await import('/farmforge/lib/splatcanvas.js');
+        const paint=new SplatCanvas(THREE,{maxSplats:budget,rainbow:false});
+        const texData=(mat)=>{ const t=mat&&(mat.map||mat.emissiveMap); const img=t&&t.image; if(!img) return null;
+          const w=Math.min(1024,img.width||img.naturalWidth||0), h=Math.min(1024,img.height||img.naturalHeight||0);
+          if(w<2||h<2) return null;
+          try{ const c=document.createElement('canvas'); c.width=w;c.height=h; const x=c.getContext('2d'); x.drawImage(img,0,0,w,h); return {data:x.getImageData(0,0,w,h).data,w,h}; }catch(e){ return null; } };
+        let total=0;
+        for(const o of meshes){
+          const M=new THREE.Matrix4().makeTranslation(0,2,0).multiply(new THREE.Matrix4().makeScale(scale,scale,scale)).multiply(new THREE.Matrix4().makeTranslation(-ctr.x,-ctr.y,-ctr.z)).multiply(o.matrixWorld);
+          const m=Array.isArray(o.material)?o.material[0]:o.material, tex=texData(m), vcol=o.geometry.attributes.color;
+          const col=(!tex&&!vcol&&m&&m.color)?('#'+m.color.getHexString()):null, emis=(m&&m.emissiveIntensity)?Math.min(1.5,m.emissiveIntensity):0;
+          total+=paint.splatifyGeometry(o.geometry,{count:perMesh,size:0.05,matrix:M,tex,color:col,emissive:emis});
+        }
+        if(!total){ toast('✗ no splats produced from '+f.name); return; }
+        toast('🧊 '+total.toLocaleString()+' splats — exporting .ply…');
+        const blob=paint.exportPLY();
+        const b64=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]||''); r.onerror=()=>rej(new Error('read')); r.readAsDataURL(blob); });
+        const up=await fetch('/api/public/upload',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:nm+'_splat.ply',mime:'application/octet-stream',dataBase64:b64})}).then(r=>r.json());
+        if(!up||!up.success) throw new Error((up&&up.error)||'upload failed');
+        const p=anchorPoint();
+        window.__forgeMedia.build({k:'splat',url:up.url,name:nm,p:[p.x,Math.max(0,p.y),p.z]},function(o){
+          register(o,nm); if(typeof select==='function') select(o);
+          if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
+          if(window.__autoSaveScene) try{ __autoSaveScene(); }catch(_){}
+          toast('🧊 '+nm+' placed — '+total.toLocaleString()+' splats · seals as a dreamball (☁️ walkable)');
+        });
+      }catch(e){ toast('✗ 3D → splat: '+(e&&e.message||e)); }
+      finally{ if(url) URL.revokeObjectURL(url); }
+    };
+    inp.click();
+  };
+
   const cv=document.getElementById('c');
   if(cv){
     // drop an asset card onto the canvas -> spawn where dropped (raycast to ground)
@@ -7969,6 +8025,9 @@ function skyTick(){
 }
 // ?ball= arrival — a door aimed at a DreamBall rehydrates its composition after boot
 try{ const bf=params.get('ball'); if(bf) setTimeout(()=>{ try{ toast('🔮 opening the DreamBall…'); spawnDreamBall(bf); }catch(_){} }, 3500); }catch(_){}
+// room-slug E2E — entering with a ball or scene folds the inventory open too, so the catalogue
+// (inventory) and the replayed ball (spawnBall) arrive as one visible moment, not two separate ones.
+try{ if(params.get('ball') || params.get('scene')){ const el=document.getElementById('invpanel'); if(el && !el.classList.contains('show')){ try{ window.toggleInventory(); }catch(_){ el.classList.add('show'); } } } }catch(_){}
 
 // ⟨ 🧭 STATION ⟩ — auto-wire the ship's function lanes when its parts are present
 (function wireXelaShip(tries){
