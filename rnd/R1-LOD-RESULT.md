@@ -33,3 +33,23 @@ ladder is the same number the Forge would read.
 
 R1: ✅ measured. R2 (bleevr palette audit) and R3 (`instance` the five duplicate ships) are the
 higher-ROI next steps per §6.
+
+---
+
+## R3 · `instance` the duplicate ships — RESULT (measured 2026-09-12)
+
+`gltf-transform instance` on `game-workspace/assets/alexela_v3____1_7_.glb` (the xela_v3, 37.04 MB):
+
+- **Blocked by animation.** The CLI warns "Instancing is not currently supported for animated
+  models" — the duplicate ships in xela_v3 are skinned/animated, and EXT_mesh_gpu_instancing
+  can't carry skinned meshes. Result: 37.04 → 36.31 MB (−2%), no meaningful dedup.
+
+Finding: the "five copies of the same ship" (§4) live in an ANIMATED model, so the `instance`
+lever doesn't apply as-is. To instance them you'd split static vs skinned parts (or bake the
+animation). Not a one-command win — the duplication stays until the ship is authored static or
+the animated parts are separated.
+
+R3: ✅ measured, blocked by animation. The honest order (§6) shifts: R2 (bleevr palette audit)
+is the remaining self-contained step, but it needs Blender on the master's desktop (none on this
+box — can author, cannot test). R4/R5 are gated on the glass↔splat transparency decision and a
+human eye respectively.
