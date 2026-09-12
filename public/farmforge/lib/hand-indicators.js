@@ -34,16 +34,31 @@
     var renderer = opts.renderer, hi = opts.handinput || root.__handinput || null, camGet = opts.camera || function () { return null; };
     if (!THREE || !renderer) return null;
 
-    // per-hand gesture state, driven by handinput events (pinch/grab are start/end; point is momentary)
+    // per-hand gesture state, driven by handinput events (pinch/grab are start/end; point is momentary).
+    // x10 (Barehands Ph4): in webcam mode the GestureBus carries the same vocabulary, so we subscribe
+    // to both — whichever source fires updates the state; the label classification is source-agnostic.
     var st = [{ pinch: false, grab: false, pt: 0 }, { pinch: false, grab: false, pt: 0 }];
+    var bus = root.GestureBus, busHooks = [];
+    var _pinchOn = function (e) { if (st[e.hand]) st[e.hand].pinch = true; };
+    var _pinchOff = function (e) { if (st[e.hand]) st[e.hand].pinch = false; };
+    var _grabOn = function (e) { if (st[e.hand]) st[e.hand].grab = true; };
+    var _grabOff = function (e) { if (st[e.hand]) st[e.hand].grab = false; };
+    var _point = function (e) { if (st[e.hand]) st[e.hand].pt = (root.performance ? performance.now() : Date.now()); };
     function bind() {
-      if (!hi || !hi.on) return false;
-      hi.on('pinchstart', function (e) { if (st[e.hand]) st[e.hand].pinch = true; });
-      hi.on('pinchend', function (e) { if (st[e.hand]) st[e.hand].pinch = false; });
-      hi.on('grabstart', function (e) { if (st[e.hand]) st[e.hand].grab = true; });
-      hi.on('grabend', function (e) { if (st[e.hand]) st[e.hand].grab = false; });
-      hi.on('point', function (e) { if (st[e.hand]) st[e.hand].pt = (root.performance ? performance.now() : Date.now()); });
-      return true;
+      var ok = false;
+      if (hi && hi.on) {
+        hi.on('pinchstart', _pinchOn); hi.on('pinchend', _pinchOff);
+        hi.on('grabstart', _grabOn); hi.on('grabend', _grabOff);
+        hi.on('point', _point);
+        ok = true;
+      }
+      if (bus && bus.on && !busHooks.length) {
+        [['pinchstart', _pinchOn], ['pinchend', _pinchOff],
+         ['grabstart', _grabOn], ['grabend', _grabOff],
+         ['point', _point]].forEach(function (h) { bus.on(h[0], h[1]); busHooks.push(h); });
+        ok = true;
+      }
+      return ok;
     }
     var bound = bind();
     function curGesture(i, now) { var s = st[i]; if (!s) return 'open'; if (s.pinch) return 'pinch'; if (s.grab) return 'grab'; if (now - s.pt < 220) return 'point'; return 'open'; }
@@ -87,7 +102,11 @@
         if (lab !== rig.last) { rig.last = lab; rig.tex.image = labelTex(lab).image; rig.tex.needsUpdate = true; rig.lbl.visible = active; }
       }
     }
-    function dispose() { rigs.forEach(function (r) { try { r.g.parent && r.g.parent.remove(r.g); } catch (e) {} }); }
+    function dispose() {
+      if (busHooks.length && bus && bus.off) busHooks.forEach(function (h) { try { bus.off(h[0], h[1]); } catch (e) {} });
+      busHooks = [];
+      rigs.forEach(function (r) { try { r.g.parent && r.g.parent.remove(r.g); } catch (e) {} });
+    }
 
     return { update: update, dispose: dispose, gestureAction: gestureAction };
   }
