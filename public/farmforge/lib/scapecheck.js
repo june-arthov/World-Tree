@@ -86,7 +86,7 @@
     if (document.body) place(); else document.addEventListener('DOMContentLoaded', place);
     chip.addEventListener('click', function(){ detail.style.display = detail.style.display === 'none' ? 'block' : 'none'; renderDetail(); });
     // RTT signal — ping /api/health, keep a rolling min/last (the "signal" indicator)
-    var rtt = 0, fpsMin = 999;
+    var rtt = 0, fpsMin = 999, lastReport = 0;
     function pingRtt(){ var t0 = (performance&&performance.now)?performance.now():Date.now();
       fetch('/api/health',{cache:'no-store'}).then(function(r){ return r.ok?r.json():null; }).then(function(){ rtt = Math.round(((performance&&performance.now)?performance.now():Date.now()) - t0); }).catch(function(){ rtt = -1; }); }
     pingRtt(); setInterval(pingRtt, 5000);
@@ -139,6 +139,17 @@
       for (var i = 0; i < s.inputSources.length; i++){ if (s.inputSources[i].hand) hand = true; else if (s.inputSources[i].gamepad) ctrl = true; }
       return hand ? 'hand' : (ctrl ? 'controller' : 'none');
     }
+    function report(){
+      var now = Date.now();
+      if (now - lastReport < 60000) return;   // throttle: one sample/min to Percy's eyes
+      lastReport = now;
+      var scape = 'scape';
+      try { scape = (window.location.pathname || '/').split('/').filter(Boolean)[0] || 'scape'; } catch(e){}
+      try {
+        fetch('/api/scapecheck/report', { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ scape: scape, fps: Math.round(fps), peers: peerCount(), wsOpen: wsOpen(), blank: !!(lastSc && lastSc.blank) }) });
+      } catch(e){}
+    }
     function sample(){
       var pres = isPresenting();
       if (pres && !wasPresenting){ checkHands(); lastMode = null; }   // <- auto-check on every VR entry
@@ -160,6 +171,7 @@
       if (sc && sc.blank) { try { console.warn('[scapecheck] scene renders 0 triangles while presenting — blank/placeholder?'); } catch(e){} }
       renderDetail();
       if (!h.ok) { try { console.warn('[scapecheck] unstable:', h.line); } catch(e){} }
+      report();
       return h;
     }
     sample();

@@ -23,6 +23,10 @@ const {
 const { requireAuth, rateLimit, generateTurnCredentials, _authCache } = require('./auth');
 const uploadLimiter = rateLimit({ windowMs: 60 * 1000, max: 10 });
 const mutationLimiter = rateLimit({ windowMs: 60 * 1000, max: 120 });
+// the LLM ask (/api/brain POST) is the expensive path — a browser banter loop can stampede it at
+// 1B tokens/day. Per-CLIENT limit keyed on the real IP (X-Forwarded-For; nginx is in front and
+// there's no trust-proxy, so req.ip would collapse every client into one bucket). Reads stay open.
+const brainLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, key: (req) => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'anon' });
 
 function maxBodySize(maxBytes) {
   return (req, res, next) => {
@@ -105,6 +109,15 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', uptimeSec: Math.round(process.uptime()), pid: process.pid, nodeVersion: process.version, wsClients: wss.clients.size, roomCount: Object.keys(rooms).length, cacheSize: _authCache.size, time: new Date().toISOString() });
 });
 
+// Internal bridge status (cross-VPS connection with myscape.fun — INTERNAL_API_KEY)
+app.get('/api/internal/status', (req, res) => {
+  const key = (req.headers['authorization'] || '').replace('Bearer ', '');
+  if (!process.env.INTERNAL_API_KEY || key !== process.env.INTERNAL_API_KEY) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  res.json({ status: 'ok', service: 'dreamballz', time: new Date().toISOString(), version: '1.0' });
+});
+
 // Auth gate
 app.use(async (req, res, next) => {
   if (!req.path.startsWith('/api/')) return next();
@@ -113,6 +126,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/wishlist')) return next();
   if (req.path.startsWith('/api/potentials')) return next(); // 🔮 the High-Potentials finder (read-only: wishlist + trunk-deeds ranked, no secrets)
   if (req.path.startsWith('/api/handoff')) return next(); // 🚪 Phase 0 handoff door — status is public-safe (fingerprints only); writes are owner-gated in-service (x-agent-owner)
+  if (req.path.startsWith('/api/triposplat')) return next(); // 🎞 image→splat generation — hard rate-limited in-service (3/hr/IP, remote Zero-GPU)
+  if (req.path.startsWith('/api/golden-thread')) return next(); // 🧵 Golden Thread media sync — node-signed, verified in-service against the myscape registry
   if (req.path.startsWith('/api/ui-edits')) return next(); // ★ team-shared UI edit canvas (public data-only, bounded)
   if (req.path.startsWith('/api/doors')) return next(); // Portal Doors world-graph registry (rate-limited in-service)
   if (req.path.startsWith('/api/dreamfield/')) return next();
@@ -130,7 +145,6 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/recall')) return next();     // World-Tree Recall — read-only retrieval over our corpus (plan 44 / quant-mind)
   if (req.path.startsWith('/api/minutes')) return next();    // Scape Minutes — session minutes + action-items->wishes (plan 44 / meetily)
   if (req.path.startsWith('/api/earth')) return next();      // 🌍 the living Earth — real-time public data (USGS + EONET, keyless, cached)
-  if (req.path.startsWith('/api/triposplat')) return next(); // 🎞 image→splat generation — hard rate-limited in-service (3/hr/IP, remote Zero-GPU)
   // BRAIN writers (config = API keys, agent-key = per-persona key drop, persona = new agents) MUST require owner auth — NOT public.
   // requireAuth() is dead since the Supabase decommission (verifySupabaseToken always nulls), so these
   // use the SAME owner-token lane agent-brain.js already trusts: header x-agent-owner === AGENT_OWNER_TOKEN.
@@ -139,12 +153,14 @@ app.use(async (req, res, next) => {
     if (!owner) return res.status(401).json({ error: 'owner only' });
     return mutationLimiter(req, res, next);
   }
+  if (req.method === 'POST' && req.path === '/api/brain') return brainLimiter(req, res, next);   // the LLM ask is expensive — per-client rate limit (reads stay open)
   if (req.path.startsWith("/api/brain")) return next();      // BRAIN ask/status/personas — model-agnostic voice (hermes-agent ingest); grounded + graceful fallback
   if (req.path.startsWith("/api/council/consult")) return next();   // 🏛 consult the six personas (text-only read; the brain does the answering)
   if (req.path.startsWith("/api/council/survey")) return next();    // 📋 the Council reads the live graph (read-only; brain makes the list)
   // FOLDERGRAPH writers (node/promote/propose) require owner auth; GET /api/foldergraph is public read.
   if (/^\/api\/foldergraph\/(node|promote|propose)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
   if (req.path.startsWith('/api/foldergraph')) return next(); // Folder-VR OS unified graph — read-only (plan 45 L1)
+  if (req.path.startsWith('/api/perception') || req.path.startsWith('/api/scapecheck')) return next(); // 🐝 Percy's eyes — aggregate read; POST report rate-limited in-service
   /* VAULT — writers require owner auth, reads are public, matching the foldergraph rule above.
    * Gated on METHOD rather than path because /api/vault/note serves both GET and POST, and a
    * path-only rule would leave the writer open. Reads are public because the vault holds
@@ -192,6 +208,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/delegation")) return next();   // 🫱 LX-D: reads public; writes verify their OWN IdentiKey signature (scoped grants)
   if (req.path.startsWith("/api/notice")) return next();       // 📋 CN1: read-only composition of wishlist + quests + tree-leaves (no writes)
   if (req.path.startsWith("/api/directory")) return next();    // 🧭 CN2: read-only directory (roster + presence + delegations)
+  if (req.path.startsWith("/api/mdr")) return next();          // 📻 MDR — Mutual Dream Radio: read-only roster + coherence/state/positions (comms foundation; write path gated in P2)
   if (req.path.startsWith("/api/scouts")) return next();       // ⭐ CN3b: read-only scout fleet registry (cosmic names + head)
   if (req.path.startsWith("/api/wallet")) return next();       // 💰 LX3: read-only personal wallet (holds + persona + roster + delegations)
   if (req.path.startsWith("/api/card")) return next();         // 🪪 LX5: read-only outward ID card (qualities + persona + holds + relations)
@@ -407,6 +424,7 @@ require('./services/shell-rig')(app, WORKSPACE_DIR);      // 🪑 where does the
 require('./services/vault')(app, WORKSPACE_DIR);          // 🧠 the memory vault as readable data
 require('./services/barehands')(app, WORKSPACE_DIR);      // 🖐 hand-tracked stage, backed by vault+assets
 require('./services/spawn-mark')(app, WORKSPACE_DIR);     // ⎈ where an identity first entered space
+require('./services/triposplat')(app, WORKSPACE_DIR);      // 🎞 image→splat generation (VAST-AI TripoSplat HF Space; rate-limited)
 require('./services/servers')(app, gameServers, GAME_SERVERS_FILE, broadcast);
 require('./services/terminal')(app, WORKSPACE_DIR);
 require('./services/shop')(app, WORKSPACE_DIR, storeSettings, STORE_SETTINGS_FILE, salesLogs, SALES_LOGS_FILE, broadcast);
@@ -414,6 +432,7 @@ require('./services/s3')(app, WORKSPACE_DIR, s3Config, S3_CONFIG_FILE);
 const wishlistSvc = require('./services/wishlist')(app, path.join(DATA_DIR, 'wishlist.json'), DATA_DIR);
 require('./services/potentials')(app, wishlistSvc.wishlist, DATA_DIR); // 🔮 Potential Finder — heat+votes+traction+memory+deeds ranked
 require('./services/handoff')(app, DATA_DIR); // 🚪 Phase 0 handoff door — owner-gated source-key gen/revoke + trust-mode config (rnd/MYSCAPE-HANDOFF-DOOR.md)
+require('./services/golden-thread')(app); // 🧵 Golden Thread media sync — receive node-signed media pushes (myscape registry trust root)
 require('./services/tree-trunk')(app, DATA_DIR);
 require('./services/dreamfield')(app, DATA_DIR);
 require('./services/mandala')(app, DATA_DIR);
@@ -444,6 +463,9 @@ require('./services/card')(app, DATA_DIR);       // 🪪 LX5 — the outward ID 
 require('./services/feed')(app, DATA_DIR);       // 🌌 CN10 — the convergence feed (deeds + presence + scouts + quests, one re-entry read)
 require('./services/field-state')(app, DATA_DIR); // 🌐 — the one authoritative field snapshot (multi-user consistency keystone)
 require('./services/earth-events')(app, DATA_DIR);  // 🌍 — the living Earth: real-time public data + the planted atlas (USGS + EONET + places, keyless, cached)
+require('./services/aurora')(app);   // 🌌 — the living sky: NOAA OVATION auroral oval (keyless, cached)
+require('./services/weather')(app);  // 🌦 — the living weather: Open-Meteo current conditions at the anchor cities (keyless, cached)
+require('./services/percy-npc')(app);  // 🐝 — Percy the NPC: seeds the field with dreamballs from his bag (one every ~45 min)
 require('./services/bot-chat')(app, DATA_DIR);  // 🗨 the scouts speak — realtime chat with the named fleet (wish/quest/rnd verbs → real work)
 require('./services/skroll-token')(app, DATA_DIR);   // 📜 the upgrade token — the master scroll as a signed, persistent grant (miniship Phase 5)
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
@@ -462,6 +484,7 @@ require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);
 require("./services/team")(app, DATA_DIR);   // 👥 the unified roll-call — triangle + mjolnir + alliance + roster, one team view
 require("./services/attention")(app, DATA_DIR);   // 🔔 the attention beacon — beeps/alarms + summons + stale, one inbox per agent
+require("./services/mdr")(app);   // 📻 MDR — Mutual Dream Radio: character roster + coherence/state engine + field axes (comms foundation)
 require("./services/hand-addons")(app, DATA_DIR);   // 🦾 Phase C — the signed DreamBall hand format (sovereign provenance)
 require("./services/skrolls")(app, DATA_DIR);   // 📜 SKROLL library — /api/public/skrolls (portable build packages)   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
 require("./services/forge-ingest")(app);
@@ -714,6 +737,7 @@ require("./services/brain")(app);
 require("./services/agent-brain")(app);   // AGENT — /api/agent/ask Claude concierge for the /agent/ landing    // BRAIN — /api/brain model-agnostic LLM seam (grounded in Recall; graceful fallback until LLM_* set)
 require("./services/scenes")(app);   // /api/scenes — published-GLB scene list (read-only; worlds/ + hermterm)
 require("./services/foldergraph")(app, DATA_DIR);  // /api/foldergraph — Folder-VR OS unified graph (plan 45 L1)
+require("./services/perception")(app, DATA_DIR);  // 🐝 Percy's eyes — /api/perception aggregate + /api/scapecheck/report (STATE-OF-THE-SYSTEM §9)
 require("./services/quests")(app, DATA_DIR);       // /api/quests — tester quest board (Mark + June eyes-pass, gamified)
 require("./services/alethia-triage")(app);         // /api/alethia — Alethia's Loom: perceive → judge → route wishes to agents/humans/quests
 require('./services/alethia-rite')(app);   // /api/alethia/rite + /set-down — The Sifting of Threads
@@ -726,7 +750,6 @@ require('./services/dreamfield-harness')(app, DATA_DIR);  // Plan 18 — persona
 require('./services/field-mark')(app);
 require('./services/field-shippose')(app);   // /api/dreamfield/ship-pose — shared ship location (Phase D)   // /api/dreamfield/mark — pin-to-commons (Phase A)   // /api/dreamfield/presence — live crew (Phase C)   // /api/wish/* — the wordless wishes (Phase H)   // /api/dreamfield/trail — async ghost flight-paths (Phase C)   // /api/dreamfield/ship-fork — non-destructive Drydock forks
 require('./services/camera-rig')(app);   // /api/dreamfield/camera-rig/:scene — the camera LAYER STACK (origin=IdentiKey base → seat=podium → head → modes → teleport). X4a
-require('./services/triposplat')(app, WORKSPACE_DIR);      // 🎞 image→splat generation (VAST-AI TripoSplat HF Space; rate-limited)
 require('./services/gate-watch')();   // Door 5.1 of GUARDIAN-CONSTELLATION-PLAN.md — a new GATE station's arrival posts once to the Triangle bus
 eeveeBridge(app);
 
