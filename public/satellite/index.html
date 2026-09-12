@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0d0f14">
+<title>Satellite · the federation seam</title>
+<style>
+  :root { --bg:#0d0f14; --panel:#141824; --line:#232a3a; --ink:#e8ecf4; --dim:#8b93a8; --accent:#4dd6c1; --gold:#e7c76a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:680px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; letter-spacing:.3px; }
+  .sub { color:var(--dim); font-size:14px; margin:0 0 28px; }
+  .law { border:1px solid var(--gold); border-radius:14px; padding:18px 20px; margin:0 0 30px; background:rgba(231,199,106,.05); }
+  .law b { color:var(--gold); }
+  .step { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; margin:0 0 18px; }
+  .step h2 { margin:0 0 6px; font-size:17px; color:var(--accent); }
+  .step .n { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:1px; margin:0 0 8px; }
+  .step p { margin:0 0 10px; color:var(--dim); }
+  code, pre { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; }
+  pre { background:#0a0c12; border:1px solid var(--line); border-radius:10px; padding:14px; overflow-x:auto; color:#bcd2e8; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  button { background:var(--accent); color:#04211c; border:0; border-radius:10px; padding:12px 18px; font-size:14px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .key { background:#0a0c12; border:1px solid var(--line); border-radius:10px; padding:12px 14px; word-break:break-all; font-family:ui-monospace,Menlo,monospace; font-size:13px; color:#d6e6f5; }
+  .muted { color:var(--dim); font-size:13px; }
+  a { color:var(--accent); text-decoration:none; }
+  .foot { margin-top:36px; color:var(--dim); font-size:13px; border-top:1px solid var(--line); padding-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Satellite 🛰️</h1>
+  <p class="sub">The federation seam — how a co-creator docks with dreamballz, and undocks, losing nothing.</p>
+
+  <div class="law">
+    <b>The Voltron Law.</b> Voltron is not a merger — five lions combine, then fly apart again.
+    <b>Can the satellite undock tomorrow, taking everything it arrived with, and lose nothing?</b>
+    If the answer is no, we did not federate — we captured.
+  </div>
+
+  <div class="step">
+    <p class="n">Step 1 · identity</p>
+    <h2>Mint a key — you get a KEY, never an account</h2>
+    <p>Generate an Ed25519 keypair. Your <b>name derives from your public key</b> (wt1 + base32) — no registrar, nothing to ask permission for, nothing to be deleted.</p>
+    <div class="row">
+      <button id="mint" onclick="mint()">Mint my key</button>
+      <span class="muted" id="mintNote"></span>
+    </div>
+    <div class="key" id="keyOut" style="display:none"></div>
+    <pre>POST /api/identikey/announce  { pub, name, statement, ts, sig }
+GET  /api/identikey/:name     → who is this key (public)</pre>
+    <p class="muted">Your private key stays in your browser. Exportable, portable, provable — always.</p>
+  </div>
+
+  <div class="step">
+    <p class="n">Step 2 · payload</p>
+    <h2>Wrap a ball — signed, portable, content-addressed</h2>
+    <p>The thing that crosses the gap is a DreamBall. A hash either verifies or it does not — that is the whole contract. Federate on the <b>envelope</b>, never the database.</p>
+    <pre>{
+  "id": "dreamball-&lt;8hex&gt;",
+  "name": "…",
+  "intent": "…",
+  "shape": { "format": "glb", "environment": { "sky": "#08090a", "exposure": 1 } },
+  "constraint": { "max_size_mb": 50 },
+  "provenance": { "wish_id": null, "seal": null }
+}</pre>
+  </div>
+
+  <div class="step">
+    <p class="n">Step 3 · port</p>
+    <h2>Open a door — a relation, not a second graph</h2>
+    <p>A door is a typed edge: destination, lock, guardian, owner. A door to your world is <b>not a new registry — it is one new <code>kind</code> value</b>.</p>
+    <pre>POST /api/doors  { id, scene,
+  dest: { kind: "satellite", ref: "your-world" },
+  lock, guardian, owner }
+
+GET  /api/doors/graph  → the constellation map</pre>
+  </div>
+
+  <div class="foot">
+    Three moves — mint a key, wrap a ball, open a door — bound by one law.
+    Doc: <code>rnd/SATELLITE-FEDERATION-SEAM.md</code> · charter: <code>rnd/TRIBUTE-CHARTER.md</code>.
+  </div>
+</div>
+
+<script>
+  const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
+  function base32(bytes) {
+    let out = '', bits = 0, val = 0;
+    for (let i = 0; i < bytes.length; i++) { val = (val << 8) | bytes[i]; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }
+    if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+    return out;
+  }
+  async function mint() {
+    const btn = document.getElementById('mint'), note = document.getElementById('mintNote'), out = document.getElementById('keyOut');
+    btn.disabled = true; note.textContent = 'deriving your name…';
+    try {
+      const kp = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+      const raw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+      const name = 'wt1' + base32(raw);
+      const pub = btoa(String.fromCharCode(...raw));
+      out.style.display = 'block';
+      out.textContent = 'name: ' + name + '\npub:  ' + pub;
+      note.textContent = 'done — this key is yours alone.';
+    } catch (e) {
+      note.textContent = 'Ed25519 not available in this browser — use any ed25519 tool.';
+    } finally { btn.disabled = false; }
+  }
+</script>
+</body>
+</html>
