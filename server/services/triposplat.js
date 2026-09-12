@@ -128,19 +128,118 @@ async function download(url, timeoutMs) {
   }
 }
 
+// ─── open-ended schema + backend registry ───────────────────────────────────
+// The tool is DECLARED as data (params + backends), not hard-coded into HTML. The
+// forge renders its studio panel from GET /api/triposplat/schema, so adding a param
+// or a backend here upgrades the UI with zero client-code change (the self-upgrade
+// seam). Each backend is a pluggable slot: hf-zerogpu works today; custom-gpu and
+// mjolnir-worker are OPEN SLOTS that activate the moment a URL lands in .env.
+
+const TOOL_SCHEMA = {
+  id: 'triposplat',
+  version: 1,
+  label: '🎞 Image → Splat',
+  description: 'turn one image into a walkable 3D gaussian splat',
+  params: [
+    { id: 'steps', label: 'Diffusion steps', type: 'range', min: 1, max: 50, step: 1, default: 20, hint: 'more = sharper, slower' },
+    { id: 'guidance_scale', label: 'Guidance', type: 'range', min: 1, max: 10, step: 0.5, default: 3, hint: 'how hard it matches the image' },
+    { id: 'num_gaussians', label: 'Gaussians', type: 'select', options: [16384, 65536, 131072, 262144], default: 262144, hint: 'more = finer, heavier' },
+    { id: 'seed', label: 'Seed', type: 'int', min: 0, max: 2147483647, default: 42, hint: 'same seed = same result' },
+    { id: 'output_format', label: 'Format', type: 'select', options: ['ply', 'splat'], default: 'ply', hint: '.ply = 3DGS training · .splat = compact' },
+  ],
+  backends: [
+    { id: 'hf-zerogpu', label: 'A · Remote HF (free)', hint: 'VAST-AI Zero-GPU space — rate-limited, ~1min cold start' },
+    { id: 'custom-gpu', label: 'B · Custom GPU box', hint: 'your CUDA box — set TRIPOSPLAT_CUSTOM_URL in .env' },
+    { id: 'mjolnir-worker', label: 'C · Mjolnir subagent', hint: 'dispatch to a mjolnir worker — in dev' },
+  ],
+};
+
+// token vault: server-side env only, never sent to the client or logged
+const ENV = {
+  customUrl: process.env.TRIPOSPLAT_CUSTOM_URL || '',
+  customToken: process.env.TRIPOSPLAT_CUSTOM_TOKEN || '',
+  mjolnirUrl: process.env.TRIPOSPLAT_MJOLNIR_URL || '',
+};
+
+function backendAvailable(id) {
+  if (id === 'hf-zerogpu') return true;               // the shared Zero-GPU space is always reachable
+  if (id === 'custom-gpu') return !!ENV.customUrl;
+  if (id === 'mjolnir-worker') return !!ENV.mjolnirUrl;
+  return false;
+}
+
+// HF Zero-GPU backend: the existing gradio SSE round-trip, refactored out of the handler
+async function generateHF(opts) {
+  const dataUrl = 'data:' + opts.mime + ';base64,' + opts.image;
+  const ext = (opts.mime.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '');
+  const image = {
+    path: null, url: dataUrl, size: null, orig_name: 'input.' + ext,
+    mime_type: opts.mime, is_stream: false, meta: { _type: 'gradio.FileData' },
+  };
+  const enq = await postJSON(SPACE + '/gradio_api/call/generate', { data: [image, opts.seed, opts.steps, opts.guidance, opts.numGaussians, opts.fmt] }, 30000);
+  const eventId = enq && enq.event_id;
+  if (!eventId) throw new Error('no event_id from space: ' + JSON.stringify(enq).slice(0, 200));
+  const result = await pollSSE(SPACE + '/gradio_api/call/generate/' + eventId, GENERATE_TIMEOUT);
+  // returns [preprocessed_image, ply, download, info] — pick the .ply/.splat
+  const files = ((result && result.data) || []).filter((x) => x && typeof x === 'object' && (x.path || x.url));
+  let plyFile = files.find((f) => /\.(ply|splat)$/i.test(String(f.orig_name || f.path || f.url || '')));
+  if (!plyFile && files.length) plyFile = files.find((f) => f.orig_name && !/\.(png|jpe?g|webp)$/i.test(f.orig_name)) || files[files.length - 1];
+  if (!plyFile) throw new Error('no file in result: ' + JSON.stringify(result).slice(0, 300));
+  const srcUrl = plyFile.url || (SPACE + '/gradio_api/file=' + encodeURIComponent(plyFile.path || ''));
+  const buf = await download(srcUrl, 120000);
+  return { buf, fmt: opts.fmt };
+}
+
+// self-host backend contract: POST {imageDataBase64, mime, ...params} → {ok, url} (download)
+// or {ok, ply_base64} (decode). The SAME shape a future GPU box or mjolnir worker implements —
+// this is the sandbox seam: point TRIPOSPLAT_CUSTOM_URL / TRIPOSPLAT_MJOLNIR_URL at anything
+// that speaks this JSON and the forge uses it, no code change.
+async function generateEndpoint(base, token, payload) {
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 120000);
+  try {
+    const headers = { 'content-type': 'application/json' };
+    if (token) headers.authorization = 'Bearer ' + token;
+    const r = await fetch(base, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctrl.signal });
+    const text = await r.text();
+    let j; try { j = JSON.parse(text); } catch (_) { throw new Error('backend HTTP ' + r.status + ' (non-JSON)'); }
+    if (!r.ok || !j.ok) throw new Error((j && j.error) || ('backend HTTP ' + r.status));
+    let buf;
+    if (j.ply_base64) buf = Buffer.from(String(j.ply_base64).replace(/^data:[^;,]+,?/, ''), 'base64');
+    else if (j.url) buf = await download(j.url, 120000);
+    else throw new Error('backend returned neither url nor ply_base64');
+    return { buf, fmt: String(j.format || 'ply').toLowerCase().slice(0, 12) };
+  } finally {
+    clearTimeout(to);
+  }
+}
+
 module.exports = function (app, WORKSPACE_DIR) {
   const OUT_DIR = path.join(WORKSPACE_DIR, 'uploads', 'triposplat');
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const limiter = {};   // ip → [timestamps]
 
+  // schema — the single source of truth the forge studio renders from (self-upgrade seam)
+  app.get('/api/triposplat/schema', (req, res) => {
+    const s = JSON.parse(JSON.stringify(TOOL_SCHEMA));
+    s.backends = s.backends.map((b) => ({ ...b, available: backendAvailable(b.id) }));
+    res.json(s);
+  });
+
   app.post('/api/triposplat/generate', async (req, res) => {
+    const b = req.body || {};
+    const backend = String(b.backend || 'hf-zerogpu').slice(0, 32);
+    const backendDef = TOOL_SCHEMA.backends.find((x) => x.id === backend);
+    if (!backendDef) return res.status(400).json({ error: 'unknown backend: ' + backend });
+    if (!backendAvailable(backend)) return res.status(503).json({ error: 'backend "' + backend + '" not provisioned — ' + backendDef.hint });
+
     const ip = ((req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.ip || 'anon';
     const now = Date.now();
     const bucket = (limiter[ip] = (limiter[ip] || []).filter((t) => now - t < RATE_WINDOW));
-    if (bucket.length >= RATE_MAX) return res.status(429).json({ error: 'triposplat rate limit: ' + RATE_MAX + '/hour' });
+    const rateMax = backend === 'hf-zerogpu' ? RATE_MAX : 30;
+    if (bucket.length >= rateMax) return res.status(429).json({ error: 'triposplat rate limit: ' + rateMax + '/hour' });
     bucket.push(now);
 
-    const b = req.body || {};
     const raw = String(b.imageDataBase64 || b.image || '');
     const b64 = raw.replace(/^data:[^;,]+,?/, '').replace(/^[a-zA-Z0-9+/=]+,/, '');
     const mime = String(b.mime || 'image/jpeg').slice(0, 64);
@@ -154,42 +253,30 @@ module.exports = function (app, WORKSPACE_DIR) {
     if (b64.length > IMAGE_B64_CAP) return res.status(413).json({ error: 'image too large (20MB base64 cap)' });
     if (fmt !== 'ply' && fmt !== 'splat') return res.status(400).json({ error: 'output_format must be ply or splat' });
 
-    const dataUrl = 'data:' + mime + ';base64,' + b64;
-    const ext = (mime.split('/')[1] || 'jpg').replace(/[^a-z0-9]/gi, '');
-    const image = {
-      path: null,
-      url: dataUrl,
-      size: null,
-      orig_name: 'input.' + ext,
-      mime_type: mime,
-      is_stream: false,
-      meta: { _type: 'gradio.FileData' },
-    };
-
     try {
-      const enq = await postJSON(SPACE + '/gradio_api/call/generate', { data: [image, seed, steps, guidance, numGaussians, fmt] }, 30000);
-      const eventId = enq && enq.event_id;
-      if (!eventId) throw new Error('no event_id from space: ' + JSON.stringify(enq).slice(0, 200));
-
-      const result = await pollSSE(SPACE + '/gradio_api/call/generate/' + eventId, GENERATE_TIMEOUT);
-
-      // returns [preprocessed_image(FileData), ply(FileData), download(FileData), info(str)] — pick the .ply/.splat
-      const files = ((result && result.data) || []).filter((x) => x && typeof x === 'object' && (x.path || x.url));
-      let plyFile = files.find((f) => /\.(ply|splat)$/i.test(String(f.orig_name || f.path || f.url || '')));
-      if (!plyFile && files.length) plyFile = files.find((f) => f.orig_name && !/\.(png|jpe?g|webp)$/i.test(f.orig_name)) || files[files.length - 1];
-      if (!plyFile) throw new Error('no file in result: ' + JSON.stringify(result).slice(0, 300));
-
-      const srcUrl = plyFile.url || (SPACE + '/gradio_api/file=' + encodeURIComponent(plyFile.path || ''));
-      const buf = await download(srcUrl, 120000);
-      if (!buf || buf.length < 100) throw new Error('empty .ply download (' + (buf && buf.length) + ' bytes)');
+      let buf, outFmt = fmt;
+      if (backend === 'hf-zerogpu') {
+        const r = await generateHF({ image: b64, mime, seed, steps, guidance, numGaussians, fmt });
+        buf = r.buf; outFmt = r.fmt;
+      } else if (backend === 'custom-gpu') {
+        const r = await generateEndpoint(ENV.customUrl, ENV.customToken, { imageDataBase64: b64, mime, seed, steps, guidance_scale: guidance, num_gaussians: numGaussians, output_format: fmt });
+        buf = r.buf; outFmt = r.fmt;
+      } else if (backend === 'mjolnir-worker') {
+        const r = await generateEndpoint(ENV.mjolnirUrl, '', { imageDataBase64: b64, mime, seed, steps, guidance_scale: guidance, num_gaussians: numGaussians, output_format: fmt, backend: 'mjolnir-worker' });
+        buf = r.buf; outFmt = r.fmt;
+      }
+      if (!buf || buf.length < 100) throw new Error('empty result (' + (buf && buf.length) + ' bytes)');
 
       const id = Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
-      const fname = id + '.' + fmt;
+      const fname = id + '.' + outFmt;
       fs.writeFileSync(path.join(OUT_DIR, fname), buf);
 
-      res.json({ ok: true, url: '/uploads/triposplat/' + fname, name: 'triposplat-' + id, count: countPlyVertices(buf), format: fmt, bytes: buf.length });
+      res.json({ ok: true, url: '/uploads/triposplat/' + fname, name: 'triposplat-' + id, count: countPlyVertices(buf), format: outFmt, bytes: buf.length, backend });
     } catch (e) {
       res.status(502).json({ error: 'triposplat generation failed: ' + (e && e.message || e) });
     }
   });
 };
+
+// expose for tests (schema shape + backend availability are the self-upgrade contract)
+module.exports._test = { TOOL_SCHEMA, backendAvailable };

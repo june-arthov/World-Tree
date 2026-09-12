@@ -522,7 +522,7 @@
   <div class="drxr-menu" data-menu="splats">
     <div class="drxr-menu-label" onclick="drxrMenuToggle(this)">✨ Splats ▾</div>
     <div class="drxr-menu-dropdown">
-      <div class="drxr-menu-row" onclick="drxrMenuClose();imageToSplat()" title="turn one image into a walkable 3D gaussian splat (VAST-AI TripoSplat)">🎞 Image → Splat</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();openSplatStudio()" title="turn one image into a walkable 3D gaussian splat — pick a backend (A remote HF / B custom GPU / C mjolnir) and tune params">🎞 Image → Splat</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();modelToSplat()" title="turn a 3D model (.glb/.gltf/.obj) into walkable gaussian splats — sovereign, no remote GPU">🧊 3D → Splat</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();toggleAssets();setTimeout(function(){try{document.querySelector('[data-cat=splat]')&&document.querySelector('[data-cat=splat]').click();}catch(e){}},300)" title="drop a phone-scan (.ply/.splat) — reality, captured, walkable">☁️ Load a Splat Scan</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();splatSequence()" title="load a sequence of .ply/.splat frames as ONE 4D splat you scrub through time (tau)">🌀 Splat Sequence (4D)</div>
@@ -971,6 +971,43 @@
       <button onclick="clearMatMap()" style="background:#161b22;border:1px solid #30363d;color:#8b949e;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px">✕ Clear this channel</button>
       <span id="mp-chan" style="color:#6e7681;font-size:10px;margin-left:auto"></span>
       <input type="file" id="mp-file" accept="image/*" style="display:none"></div>
+  </div>
+</div>
+
+<!-- 🎞 Splat Studio — schema-driven generation panel. Rendered from GET /api/triposplat/schema,
+     so params + backends self-upgrade: add one server-side and it appears here with zero client code. -->
+<style>
+#splatstudio{position:fixed;inset:0;z-index:70030;display:none;background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
+#splatstudio.open{display:flex;align-items:center;justify-content:center}
+#ss-box{width:min(92vw,430px);max-height:88vh;overflow:auto;background:rgba(13,17,23,.97);border:1px solid #30363d;border-radius:12px;padding:16px;color:#c9d1d9;font:11px ui-monospace,Menlo,Consolas,monospace;box-shadow:0 16px 50px rgba(0,0,0,.6)}
+#ss-box h3{margin:0 0 2px;font-size:13px;color:#f5792a;display:flex;justify-content:space-between;align-items:center}
+#ss-box .sub{color:#6e7681;font-size:10px;margin-bottom:10px}
+#ss-box .x{cursor:pointer;opacity:.6;font-size:15px}
+#ss-backends{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.ss-backend{background:#161b22;border:1px solid #30363d;border-radius:7px;color:#c9d1d9;padding:7px 9px;text-align:left;cursor:pointer;font:10.5px ui-monospace,Menlo,Consolas,monospace}
+.ss-backend.on{border-color:#f5792a;color:#ffd86a;background:#2a1c10}
+.ss-backend:disabled{opacity:.45;cursor:not-allowed}
+#ss-drop{border:1px dashed #30363d;border-radius:8px;padding:14px;text-align:center;color:#6e7681;cursor:pointer;margin-bottom:10px;min-height:48px}
+#ss-drop.hot{border-color:#58a6ff;color:#79c0ff}
+#ss-drop img{max-width:100%;max-height:120px;border-radius:6px;display:block;margin:6px auto 0}
+#ss-params{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+.ss-param label{font-size:9.5px;color:#8b949e;display:block;margin-bottom:2px}
+.ss-param input[type=range]{width:100%;accent-color:#f5792a}
+.ss-param input[type=number],.ss-param select{width:100%;background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;padding:4px 6px;font:inherit}
+#ss-go{width:100%;background:linear-gradient(#f5792a,#d85a1a);border:none;border-radius:8px;color:#fff;padding:10px;cursor:pointer;font-size:12px;font-weight:700}
+#ss-go:disabled{opacity:.5;cursor:wait}
+#ss-status{margin-top:8px;font-size:10px;color:#7ee29a;min-height:14px}
+</style>
+<div id="splatstudio">
+  <div id="ss-box">
+    <h3><span>🎞 Splat Studio</span><span class="x" onclick="closeSplatStudio()">✕</span></h3>
+    <div class="sub" id="ss-sub">turn one image into a walkable gaussian splat</div>
+    <div id="ss-backends"><div style="color:#6e7681">loading backends…</div></div>
+    <div id="ss-drop">⬆ drop an image here, or click to choose</div>
+    <input type="file" id="ss-file" accept="image/*" style="display:none">
+    <div id="ss-params"></div>
+    <button id="ss-go" onclick="runSplatGenerate()">⚡ Generate</button>
+    <div id="ss-status"></div>
   </div>
 </div>
 
@@ -5039,32 +5076,110 @@ window.showMapMenu = showMapMenu;
     });
   };
 
-  // 🎞 Image → Splat — one image becomes a walkable gaussian-splat capture (VAST-AI TripoSplat).
-  // The heavy lift runs server-side (/api/triposplat/generate → HF Zero-GPU); the returned .ply
-  // rides the SAME splat lane as a phone scan (SplatLayer real-EWA render + dreamball URL seal).
-  window.imageToSplat=function(){
-    const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
-    inp.onchange=async function(){
-      const f=inp.files && inp.files[0]; if(!f) return;
-      if(f.size>15*1024*1024){ toast('✗ image too big (15MB cap)'); return; }
-      toast('🎞 generating splat from '+f.name+'… (first run can take ~1 min — GPU cold start)');
-      let b64;
-      try{ b64=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(new Error('read')); r.readAsDataURL(f); }); }
-      catch(e){ toast('✗ could not read image'); return; }
-      try{
-        const r=await fetch('/api/triposplat/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({imageDataBase64:b64,mime:f.type||'image/jpeg'})});
-        const j=await r.json();
-        if(!r.ok||!j.ok) throw new Error((j&&j.error)||('HTTP '+r.status));
-        const p=anchorPoint();
-        window.__forgeMedia.build({k:'splat',url:j.url,name:j.name||'image-splat',p:[p.x,Math.max(0,p.y),p.z]},function(o){
-          register(o,j.name||'image-splat'); if(typeof select==='function') select(o);
-          if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
-          if(window.__autoSaveScene) try{ __autoSaveScene(); }catch(_){}
-          toast('🎞 splat placed — walkable · sealed as a dreamball media (☁️ '+(j.count?j.count.toLocaleString():'?')+' gaussians)');
-        });
-      }catch(e){ toast('✗ splat generation failed: '+(e&&e.message||e)); }
-    };
-    inp.click();
+  // 🎞 Splat Studio — schema-driven generation panel. The tool is DECLARED as data on the server
+  // (GET /api/triposplat/schema → params + backends); this panel renders FROM that data, so a new
+  // param/backend added server-side appears here with zero client change (the self-upgrade seam).
+  // The returned .ply rides the SAME splat lane as a phone scan (SplatLayer real-EWA render + seal).
+  const SPLAT_BUNDLED_SCHEMA={
+    id:'triposplat',version:1,label:'🎞 Image → Splat',description:'turn one image into a walkable 3D gaussian splat',
+    params:[
+      {id:'steps',label:'Diffusion steps',type:'range',min:1,max:50,step:1,default:20,hint:'more = sharper, slower'},
+      {id:'guidance_scale',label:'Guidance',type:'range',min:1,max:10,step:0.5,default:3,hint:'how hard it matches the image'},
+      {id:'num_gaussians',label:'Gaussians',type:'select',options:[16384,65536,131072,262144],default:262144,hint:'more = finer, heavier'},
+      {id:'seed',label:'Seed',type:'int',min:0,max:2147483647,default:42,hint:'same seed = same result'},
+      {id:'output_format',label:'Format',type:'select',options:['ply','splat'],default:'ply',hint:'.ply = 3DGS training · .splat = compact'},
+    ],
+    backends:[
+      {id:'hf-zerogpu',label:'A · Remote HF (free)',hint:'VAST-AI Zero-GPU space — rate-limited, ~1min cold start'},
+      {id:'custom-gpu',label:'B · Custom GPU box',hint:'your CUDA box — set TRIPOSPLAT_CUSTOM_URL in .env'},
+      {id:'mjolnir-worker',label:'C · Mjolnir subagent',hint:'dispatch to a mjolnir worker — in dev'},
+    ],
+  };
+  let ssSchema=SPLAT_BUNDLED_SCHEMA, ssBackend='hf-zerogpu', ssImage=null, ssParamVals={};
+  const $ss=(id)=>document.getElementById(id);
+  window.openSplatStudio=function(){
+    $ss('splatstudio').classList.add('open');
+    $ss('ss-sub').textContent=SPLAT_BUNDLED_SCHEMA.description;
+    $ss('ss-status').textContent='';
+    $ss('ss-backends').innerHTML='<div style="color:#6e7681">loading backends…</div>';
+    $ss('ss-params').innerHTML='';
+    fetch('/api/triposplat/schema').then(r=>r.json()).then(s=>{ ssSchema=s; renderSplatStudio(s); }).catch(()=>renderSplatStudio(SPLAT_BUNDLED_SCHEMA));
+  };
+  window.closeSplatStudio=function(){ $ss('splatstudio').classList.remove('open'); };
+  window.imageToSplat=function(){ openSplatStudio(); };   // backward-compat alias (palette button calls this)
+
+  function renderSplatStudio(schema){
+    ssBackend='hf-zerogpu'; ssParamVals={};
+    const bs=$ss('ss-backends'); bs.innerHTML='';
+    (schema.backends||[]).forEach(b=>{
+      const btn=document.createElement('button'); btn.className='ss-backend'; btn.title=b.hint+(b.available?'':' — not provisioned');
+      btn.textContent=(b.available?'':'🔒 ')+b.label;
+      if(!b.available) btn.disabled=true;
+      if(b.available&&b.id==='hf-zerogpu') btn.classList.add('on');
+      btn.onclick=()=>{ if(!b.available) return; ssBackend=b.id; bs.querySelectorAll('.ss-backend').forEach(x=>x.classList.remove('on')); btn.classList.add('on'); };
+      bs.appendChild(btn);
+    });
+    const pc=$ss('ss-params'); pc.innerHTML='';
+    (schema.params||[]).forEach(p=>{
+      const row=document.createElement('div'); row.className='ss-param';
+      const lab=document.createElement('label'); lab.textContent=p.label+(p.hint?' — '+p.hint:''); row.appendChild(lab);
+      if(p.type==='range'){
+        const sl=document.createElement('input'); sl.type='range'; sl.min=p.min; sl.max=p.max; sl.step=p.step||1; sl.value=p.default;
+        const v=document.createElement('span'); v.textContent=p.default; v.style.cssText='float:right;color:#8b949e';
+        lab.appendChild(v);
+        sl.oninput=()=>{ v.textContent=sl.value; ssParamVals[p.id]=parseFloat(sl.value); };
+        row.appendChild(sl); ssParamVals[p.id]=p.default;
+      }else if(p.type==='select'){
+        const sel=document.createElement('select');
+        (p.options||[]).forEach(o=>{ const op=document.createElement('option'); op.value=o; op.textContent=o; if(String(o)===String(p.default))op.selected=true; sel.appendChild(op); });
+        sel.onchange=()=>{ ssParamVals[p.id]=(typeof p.default==='number')?parseFloat(sel.value):sel.value; };
+        row.appendChild(sel); ssParamVals[p.id]=p.default;
+      }else if(p.type==='int'){
+        const inp=document.createElement('input'); inp.type='number'; inp.min=p.min!=null?p.min:0; inp.max=p.max!=null?p.max:2147483647; inp.value=p.default; inp.step=1;
+        inp.oninput=()=>{ ssParamVals[p.id]=parseInt(inp.value||'0',10); };
+        row.appendChild(inp); ssParamVals[p.id]=p.default;
+      }
+      pc.appendChild(row);
+    });
+  }
+
+  // wire the image picker once (drop-zone + file input)
+  (function(){
+    const dz=$ss('ss-drop'), fi=$ss('ss-file'); if(!dz||!fi) return;
+    dz.onclick=()=>fi.click();
+    fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(f) setSSImage(f); fi.value=''; };
+    ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); dz.classList.add('hot'); }));
+    ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{ e.preventDefault(); dz.classList.remove('hot'); }));
+    dz.addEventListener('drop',e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) setSSImage(f); });
+  })();
+  function setSSImage(f){
+    if(f.size>15*1024*1024){ toast('✗ image too big (15MB cap)'); return; }
+    ssImage=f;
+    const r=new FileReader(); r.onload=()=>{ const img=document.createElement('img'); img.src=r.result; const dz=$ss('ss-drop'); dz.innerHTML=''; dz.appendChild(img); };
+    r.readAsDataURL(f);
+  }
+
+  window.runSplatGenerate=async function(){
+    if(!ssImage){ toast('✗ pick an image first'); return; }
+    const go=$ss('ss-go'), st=$ss('ss-status');
+    go.disabled=true; st.textContent='generating… (first run ~1 min — GPU cold start)';
+    try{
+      const b64=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(new Error('read')); r.readAsDataURL(ssImage); });
+      const body=Object.assign({ imageDataBase64:b64, mime:ssImage.type||'image/jpeg', backend:ssBackend }, ssParamVals);
+      const r=await fetch('/api/triposplat/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+      const j=await r.json();
+      if(!r.ok||!j.ok) throw new Error((j&&j.error)||('HTTP '+r.status));
+      const p=anchorPoint();
+      window.__forgeMedia.build({k:'splat',url:j.url,name:j.name||'image-splat',p:[p.x,Math.max(0,p.y),p.z]},function(o){
+        register(o,j.name||'image-splat'); if(typeof select==='function') select(o);
+        if(window.__mp&&window.__mp.add) window.__mp.add(o);            // 📡 everyone sees it
+        if(window.__autoSaveScene) try{ __autoSaveScene(); }catch(_){}
+        st.textContent='✓ placed — '+(j.count?j.count.toLocaleString():'?')+' gaussians via '+j.backend;
+        closeSplatStudio();
+        toast('🎞 splat placed — walkable · sealed as a dreamball media');
+      });
+    }catch(e){ st.textContent=''; toast('✗ splat generation failed: '+(e&&e.message||e)); }
+    finally{ go.disabled=false; }
   };
 
   // 🌀 Load a Splat Sequence (4D) — N .ply/.splat frames → ONE 4D splat. Each frame uploads to
