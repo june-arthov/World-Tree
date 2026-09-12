@@ -69,6 +69,18 @@
     return res;
   }
 
+  // ── pure: can these parsed frames be index-matched MOTION-lerped? ──
+  // True only when every frame has the SAME splat count AND carries gaussian data (scale+rotation).
+  // That is the "splat identity preserved" case (a fixed set that deforms — trained 4DGS / morpheus).
+  // Our paint→export4d path buckets DISJOINT tau subsets (different counts) → false → honest crossfade.
+  function motionMatch(results) {
+    if (!results || results.length < 2) return false;
+    var n = results[0] && results[0].count;
+    if (!n || !results[0].scales || !results[0].quats) return false;
+    for (var i = 1; i < results.length; i++) if (!results[i] || results[i].count !== n || !results[i].scales || !results[i].quats) return false;
+    return true;
+  }
+
   function resolveSource(source) {
     if (typeof source === 'string') {
       return fetch(source).then(function (r) { if (!r.ok) throw new Error('manifest fetch ' + r.status); return r.json(); })
@@ -85,6 +97,18 @@
     if (!THREE) throw new Error('Splat4D needs THREE');
     var SLayer = SL(); if (!SLayer) throw new Error('Splat4D needs SplatLayer (load splatlayer.js first)');
     if (!results.length) throw new Error('splat4d has no frames');
+    // index-matched sequence → single motion-lerp mesh (splats move, don't just crossfade)
+    var motion = (opts.motion !== false) && motionMatch(results) && SLayer.buildMotionSplats
+      ? SLayer.buildMotionSplats(THREE, results, opts) : null;
+    if (motion) {
+      var mg = new THREE.Group();
+      mg.name = opts.name || 'splat4d';
+      mg.add(motion);
+      var mframes = results.map(function () { return { mesh: null, count: results[0].count, mode: 'splats' }; });   // metadata only — length keeps consumers honest
+      mg.userData.splat4d = { mode: 'motion', motionMesh: motion, nFrames: results.length, fps: opts.fps || 24, loop: opts.loop !== false, totalSplats: results[0].count, tau: 0, frames: mframes };
+      mg.userData.worldtree = motion.userData.worldtree || { metersPerUnit: 1, sizeM: results[0].sizeM, autoFit: 1 };
+      return { group: mg, mode: 'motion', motionMesh: motion, frames: mframes, nFrames: results.length, totalSplats: results[0].count, fps: opts.fps || 24, loop: opts.loop !== false };
+    }
     var shared = SLayer.fitTransform(results[0].positions);   // one fit for the whole sequence
     var group = new THREE.Group();
     group.name = opts.name || 'splat4d';
@@ -100,9 +124,9 @@
       frames.push({ mesh: obj, count: res.count, mode: mode });
       total += res.count;
     });
-    group.userData.splat4d = { nFrames: frames.length, fps: opts.fps || 24, loop: opts.loop !== false, totalSplats: total, tau: 0, frames: frames };
+    group.userData.splat4d = { mode: 'crossfade', nFrames: frames.length, fps: opts.fps || 24, loop: opts.loop !== false, totalSplats: total, tau: 0, frames: frames };
     group.userData.worldtree = { metersPerUnit: 1, sizeM: results[0].sizeM || shared.spanM, autoFit: shared.scale };
-    return { group: group, frames: frames, nFrames: frames.length, totalSplats: total, fps: opts.fps || 24, loop: opts.loop !== false };
+    return { group: group, mode: 'crossfade', frames: frames, nFrames: frames.length, totalSplats: total, fps: opts.fps || 24, loop: opts.loop !== false };
   }
 
   // ── browser: load a sequence (manifest url | array | object) → {group, frames, nFrames, …} ──
@@ -135,6 +159,13 @@
     var n = st.nFrames, frames = st.frames; if (!n || !frames) return;
     var SLayer = SL();
     st.tau = tau < 0 ? 0 : tau > 1 ? 1 : tau;
+    // motion mode: one mesh, lerp frame[i]→frame[i+1] by frac (splats move)
+    if (st.mode === 'motion' && st.motionMesh) {
+      var mb = tauToBracket(st.tau, n);
+      if (SLayer.setMotionWindow) SLayer.setMotionWindow(st.motionMesh, mb.i);
+      if (SLayer.setMotionMix) SLayer.setMotionMix(st.motionMesh, mb.frac);
+      return;
+    }
     var b = tauToBracket(st.tau, n);
     for (var i = 0; i < n; i++) {
       var mesh = frames[i].mesh; if (!mesh) continue;
@@ -166,7 +197,7 @@
   function pause(group) { var st = group && group.userData && group.userData.splat4d; if (!st) return; st.playing = false; if (st._raf) { cancelAnimationFrame(st._raf); st._raf = null; } }
   function stop(group) { pause(group); setTau(group, 0); }
 
-  var API = { load: load, fromParsed: fromParsed, setTau: setTau, play: play, pause: pause, stop: stop, tauToBracket: tauToBracket, resolveUrl: resolveUrl, normalizeManifest: normalizeManifest, applyFit: applyFit };
+  var API = { load: load, fromParsed: fromParsed, setTau: setTau, play: play, pause: pause, stop: stop, tauToBracket: tauToBracket, resolveUrl: resolveUrl, normalizeManifest: normalizeManifest, applyFit: applyFit, motionMatch: motionMatch };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Splat4D = API;
 
@@ -195,6 +226,13 @@
     var res = { count: 2, positions: new Float32Array([4, 0, 0, 8, 0, 0]), scales: new Float32Array([1, 1, 1, 1, 1, 1]) };
     applyFit(res, { center: [6, 0, 0], scale: 0.5 });
     A(res.positions[0] === -1 && res.positions[3] === 1 && res.scales[0] === 0.5, 'applyFit recenters + scales');
+    // motionMatch: index-matched (same count + gaussian data) → true; disjoint/subset or no gaussian → false
+    var gm = { count: 4, scales: new Float32Array(12), quats: new Float32Array(16), colors: new Float32Array(12), positions: new Float32Array(12), opacity: new Float32Array(4) };
+    A(motionMatch([gm, gm, gm]) === true, 'motionMatch true for fixed gaussian set');
+    A(motionMatch([gm, { count: 3, scales: gm.scales, quats: gm.quats, colors: gm.colors, positions: gm.positions, opacity: gm.opacity }]) === false, 'motionMatch false for differing counts (paint subsets)');
+    A(motionMatch([{ count: 4, colors: gm.colors, positions: gm.positions }, { count: 4, colors: gm.colors, positions: gm.positions }]) === false, 'motionMatch false without gaussian data (points)');
+    A(motionMatch([gm]) === false, 'motionMatch false for a single frame');
+    A(motionMatch(null) === false, 'motionMatch false for null');
     console.log(ok ? '🟢 Splat4D core PASS' : '🔴 Splat4D FAIL');
   }
 })(typeof window !== 'undefined' ? window : globalThis);

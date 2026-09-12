@@ -289,6 +289,130 @@
     '  gl_FragColor = vec4(vColor.rgb, alpha);',
     '}'].join('\n');
 
+  // ── motion vertex shader: SAME EWA projection as SPLAT_VERT, but the per-splat attributes are
+  //    DOUBLED (frame[i] = A, frame[i+1] = B) and lerped by uMix. Derived from SPLAT_VERT by string
+  //    surgery so the ~20 lines of EWA math live in ONE place — no drift between the two shaders. ──
+  var SPLAT_MOTION_VERT = SPLAT_VERT
+    .replace(
+      'attribute vec3 iCenter; attribute vec4 iColor; attribute vec3 iCov0; attribute vec3 iCov1;',
+      'attribute vec3 iCenterA; attribute vec3 iCenterB; attribute vec4 iColorA; attribute vec4 iColorB; attribute vec3 iCov0A; attribute vec3 iCov0B; attribute vec3 iCov1A; attribute vec3 iCov1B; uniform float uMix;'
+    )
+    .replace(
+      'void main(){',
+      'void main(){\n  vec3 iCenter = mix(iCenterA, iCenterB, uMix);\n  vec4 iColor = mix(iColorA, iColorB, uMix);\n  vec3 iCov0 = mix(iCov0A, iCov0B, uMix);\n  vec3 iCov1 = mix(iCov1A, iCov1B, uMix);'
+    );
+
+  // ── browser: index-matched MOTION renderer — N frames with the SAME splat count + identity ──
+  // One mesh, two attribute slots (frame[i], frame[i+1]); the vertex shader lerps
+  // center/color/covariance by uMix, so splats MOVE between frames instead of crossfading.
+  // Only valid when splat identity is preserved (a fixed gaussian set that deforms — trained
+  // 4DGS / morpheus sequences); Splat4D.motionMatch detects that and falls back to crossfade
+  // otherwise. Covariance is lerped linearly — a smooth morph, not exact physics (quaternion
+  // slerp would need a lossy cov→quat reconstruction; noted, not needed for honest motion).
+  // Cost: one frame upload (13 floats/splat) per bracket change; uMix lerps free between.
+  function writeMotionSorted(src, slot, ord) {
+    var n = src.centers.length / 3;
+    for (var k = 0; k < n; k++) {
+      var j = ord[k];
+      slot.centers.array[k * 3] = src.centers[j * 3]; slot.centers.array[k * 3 + 1] = src.centers[j * 3 + 1]; slot.centers.array[k * 3 + 2] = src.centers[j * 3 + 2];
+      slot.colors4.array[k * 4] = src.colors4[j * 4]; slot.colors4.array[k * 4 + 1] = src.colors4[j * 4 + 1]; slot.colors4.array[k * 4 + 2] = src.colors4[j * 4 + 2]; slot.colors4.array[k * 4 + 3] = src.colors4[j * 4 + 3];
+      slot.cov0.array[k * 3] = src.cov0[j * 3]; slot.cov0.array[k * 3 + 1] = src.cov0[j * 3 + 1]; slot.cov0.array[k * 3 + 2] = src.cov0[j * 3 + 2];
+      slot.cov1.array[k * 3] = src.cov1[j * 3]; slot.cov1.array[k * 3 + 1] = src.cov1[j * 3 + 1]; slot.cov1.array[k * 3 + 2] = src.cov1[j * 3 + 2];
+    }
+  }
+  function buildMotionSplats(THREE, results, opts) {
+    opts = opts || {};
+    if (!results || results.length < 2) return null;
+    var first = results[0];
+    if (!first || !first.scales || !first.quats) return null;                       // gaussian data required
+    var n = first.count, nFrames = results.length;
+    for (var f = 1; f < nFrames; f++) if (!results[f] || results[f].count !== n || !results[f].scales || !results[f].quats) return null;   // index-matched
+    var ft = fitTransform(first.positions);                                         // ONE shared fit for the whole sequence (no drift)
+    var frameData = new Array(nFrames);
+    for (var f2 = 0; f2 < nFrames; f2++) {
+      var r = results[f2];
+      var centers = new Float32Array(n * 3), colors4 = new Float32Array(n * 4), cov0 = new Float32Array(n * 3), cov1 = new Float32Array(n * 3);
+      for (var i = 0; i < n; i++) {
+        centers[i * 3] = r.positions[i * 3] - ft.center[0]; centers[i * 3 + 1] = r.positions[i * 3 + 1] - ft.center[1]; centers[i * 3 + 2] = r.positions[i * 3 + 2] - ft.center[2];
+        colors4[i * 4] = r.colors[i * 3]; colors4[i * 4 + 1] = r.colors[i * 3 + 1]; colors4[i * 4 + 2] = r.colors[i * 3 + 2]; colors4[i * 4 + 3] = r.opacity ? r.opacity[i] : 1;
+        var c6 = cov3D([r.quats[i * 4], r.quats[i * 4 + 1], r.quats[i * 4 + 2], r.quats[i * 4 + 3]], [r.scales[i * 3], r.scales[i * 3 + 1], r.scales[i * 3 + 2]]);
+        cov0[i * 3] = c6[0]; cov0[i * 3 + 1] = c6[1]; cov0[i * 3 + 2] = c6[2];
+        cov1[i * 3] = c6[3]; cov1[i * 3 + 1] = c6[4]; cov1[i * 3 + 2] = c6[5];
+      }
+      frameData[f2] = { centers: centers, colors4: colors4, cov0: cov0, cov1: cov1 };
+    }
+    var geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    var A = {
+      centers: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
+      colors4: new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4),
+      cov0: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
+      cov1: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
+    };
+    var B = {
+      centers: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
+      colors4: new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4),
+      cov0: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
+      cov1: new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3),
+    };
+    geo.setAttribute('iCenterA', A.centers); geo.setAttribute('iCenterB', B.centers);
+    geo.setAttribute('iColorA', A.colors4); geo.setAttribute('iColorB', B.colors4);
+    geo.setAttribute('iCov0A', A.cov0); geo.setAttribute('iCov0B', B.cov0);
+    geo.setAttribute('iCov1A', A.cov1); geo.setAttribute('iCov1B', B.cov1);
+    geo.instanceCount = n;
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 1e5);
+    var mat = new THREE.ShaderMaterial({
+      uniforms: { uViewport: { value: new THREE.Vector2(1024, 768) }, uOpacity: { value: 1 }, uMix: { value: 0 } },
+      vertexShader: SPLAT_MOTION_VERT, fragmentShader: SPLAT_FRAG,
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide
+    });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.scale.setScalar(ft.scale);
+    mesh.name = opts.name || 'splat-motion';
+    mesh.frustumCulled = false;
+    mesh.userData.splatCount = n;
+    mesh.userData.splatMode = 'splats';
+    mesh.userData.worldtree = { metersPerUnit: 1, sizeM: first.sizeM || ft.spanM, autoFit: ft.scale };
+    var st = { nFrames: nFrames, n: n, frameData: frameData, curFrame: -1, srcA: frameData[0], srcB: frameData[1], lastSort: 0, lastRow: [0, 0, 0, 0], A: A, B: B, mat: mat };
+    mesh.userData.splatMotion = st;
+    var mv = new THREE.Matrix4();
+    mesh.onBeforeRender = function (renderer, scene, camera) {
+      try {
+        mat.uniforms.uViewport.value.set(renderer.domElement.width, renderer.domElement.height);
+        var now = Date.now(); if (now - st.lastSort < 200) return;
+        mv.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+        var e = mv.elements, row = [e[2], e[6], e[10], e[14]];
+        var moved = Math.abs(row[0] - st.lastRow[0]) + Math.abs(row[1] - st.lastRow[1]) + Math.abs(row[2] - st.lastRow[2]) + Math.abs(row[3] - st.lastRow[3]);
+        if (moved < 1e-3 && st.lastSort) return;
+        st.lastSort = now; st.lastRow = row;
+        var ord = depthOrder(st.srcA.centers, n, row);   // ONE order for BOTH slots (index-matched identity)
+        writeMotionSorted(st.srcA, st.A, ord); writeMotionSorted(st.srcB, st.B, ord);
+        st.A.centers.needsUpdate = st.A.colors4.needsUpdate = st.A.cov0.needsUpdate = st.A.cov1.needsUpdate = true;
+        st.B.centers.needsUpdate = st.B.colors4.needsUpdate = st.B.cov0.needsUpdate = st.B.cov1.needsUpdate = true;
+      } catch (e2) {}
+    };
+    setMotionWindow(mesh, 0);   // fill the window with frame[0]/frame[1] before the first render
+    return mesh;
+  }
+  // set the active bracket window to frames [i, i+1] (writes both slots, forces a re-sort)
+  function setMotionWindow(mesh, i) {
+    var m = mesh && mesh.userData && mesh.userData.splatMotion; if (!m) return;
+    i = Math.max(0, Math.min(m.nFrames - 2, Math.floor(i)));
+    if (i === m.curFrame) return;
+    m.curFrame = i;
+    m.srcA = m.frameData[i]; m.srcB = m.frameData[i + 1];
+    var ord = new Uint32Array(m.n); for (var k = 0; k < m.n; k++) ord[k] = k;   // identity order until the view-driven sort
+    writeMotionSorted(m.srcA, m.A, ord); writeMotionSorted(m.srcB, m.B, ord);
+    m.A.centers.needsUpdate = m.A.colors4.needsUpdate = m.A.cov0.needsUpdate = m.A.cov1.needsUpdate = true;
+    m.B.centers.needsUpdate = m.B.colors4.needsUpdate = m.B.cov0.needsUpdate = m.B.cov1.needsUpdate = true;
+    m.lastSort = 0;   // re-sort by view on the next frame
+  }
+  function setMotionMix(mesh, mix) {
+    var m = mesh && mesh.userData && mesh.userData.splatMotion; if (!m) return;
+    m.mat.uniforms.uMix.value = mix < 0 ? 0 : mix > 1 ? 1 : mix;
+  }
+
   function buildSplats(THREE, res, opts) {
     opts = opts || {};
     if (!res.scales || !res.quats) return null;                  // no gaussian data → caller falls back to points
@@ -397,6 +521,6 @@
   }
   function isSplat(obj) { return !!splatMode(obj); }
 
-  var API = { parse: parse, build: build, buildSplats: buildSplats, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder, assessCapture: assessCapture, splatMode: splatMode, setOpacity: setOpacity, setPointSize: setPointSize, isSplat: isSplat };
+  var API = { parse: parse, build: build, buildSplats: buildSplats, buildMotionSplats: buildMotionSplats, setMotionWindow: setMotionWindow, setMotionMix: setMotionMix, load: load, fitTransform: fitTransform, cov3D: cov3D, eig2x2: eig2x2, depthOrder: depthOrder, assessCapture: assessCapture, splatMode: splatMode, setOpacity: setOpacity, setPointSize: setPointSize, isSplat: isSplat };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SplatLayer = API;
 })(typeof window !== 'undefined' ? window : globalThis);
