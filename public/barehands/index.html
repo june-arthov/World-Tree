@@ -225,6 +225,23 @@
      Its own <script> — my first attempt put it INSIDE the importmap below, which is JSON, and
      the whole stage died with "Failed to parse import map: invalid JSON". -->
 <script>window.BH_API = "/api/barehands";</script>
+<script>
+// x10 (Barehands Ph5): forward gestures to a PARENT scape frame. barehands can run as an
+// iframe overlay over a scape, and DOM CustomEvents stay in this frame — so we re-post them
+// as {__barehands:{type,detail}} with CLONE-SAFE detail (primitives only; a DOM node would
+// throw DataCloneError on postMessage). The scape's barehands-adapter.js consumes this.
+(function () {
+  if (window.parent === window) return; // standalone page — nothing to forward to
+  var fwd = function (e) {
+    var d = e.detail || {};
+    var clean = { hand: d.hand, id: d.id, x: d.x, y: d.y, vx: d.vx, vy: d.vy };
+    try { window.parent.postMessage({ __barehands: { type: e.type, detail: clean } }, '*'); } catch (_) {}
+  };
+  ['barehands-grab', 'barehands-release', 'barehands-forcepull', 'barehands-clap'].forEach(function (t) {
+    window.addEventListener(t, fwd);
+  });
+})();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "/vendor/three168/three.module.js",

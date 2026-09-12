@@ -11,10 +11,17 @@
  * the VR hand-input chain emits (grabstart/grabend/forcepull/clap), so Handkit /
  * HandIndicators / scape handlers don't care whether a grab came from a headset or a webcam.
  *
- *   BarehandsAdapter.mount(bus)  -> { dispose(), source() }
- *   BarehandsAdapter.mapEvent(t, d) -> {evt, data} | null   (pure, node-testable)
+ * It works in BOTH deployment shapes:
+ *   - SAME-WINDOW  — barehands' CustomEvents arrive on this window directly.
+ *   - CROSS-FRAME  — barehands runs in an iframe; it posts
+ *                    { __barehands: { type, detail } } where detail is CLONE-SAFE
+ *                    (hand/id/x/y/vx/vy — never a DOM node, which postMessage refuses).
  *
- * `mapEvent` is pure and node-testable: `node barehands-adapter.js`.
+ *   BarehandsAdapter.mount(bus)           -> { dispose(), source() }
+ *   BarehandsAdapter.mapEvent(t, d)       -> {evt, data} | null   (pure)
+ *   BarehandsAdapter.parseMessage(data)   -> {type, detail} | null (pure)
+ *
+ * `mapEvent` + `parseMessage` are pure and node-testable: `node barehands-adapter.js`.
  */
 (function (root) {
   'use strict';
@@ -35,25 +42,48 @@
     }
   }
 
+  // Cross-frame message envelope. `detail` must be clone-safe primitives only — a DOM
+  // node here would throw DataCloneError on the postMessage side, so the barehands
+  // forwarder strips it before sending.
+  function parseMessage(data) {
+    if (!data || !data.__barehands) return null;
+    var b = data.__barehands;
+    return { type: b.type, detail: b.detail || {} };
+  }
+
   function mount(bus) {
     if (!bus || typeof window === 'undefined' || !window.addEventListener) return null;
     if (bus.SOURCES && bus.SOURCES.WEBCAM) bus.source = bus.SOURCES.WEBCAM;
     var handlers = [];
+    var forward = function (m) { if (m && bus.fire) bus.fire(m.evt, m.data); };
+
+    // same-window: barehands fires DOM CustomEvents
     ['barehands-grab', 'barehands-release', 'barehands-forcepull', 'barehands-clap'].forEach(function (type) {
-      var fn = function (e) {
-        var m = mapEvent(type, e && e.detail);
-        if (m && bus.fire) bus.fire(m.evt, m.data);
-      };
+      var fn = function (e) { forward(mapEvent(type, e && e.detail)); };
       window.addEventListener(type, fn);
-      handlers.push([type, fn]);
+      handlers.push({ kind: 'event', type: type, fn: fn });
     });
+
+    // cross-frame: barehands in an iframe posts {__barehands:{type,detail}}
+    var msg = function (e) {
+      var p = parseMessage(e && e.data);
+      if (p) forward(mapEvent(p.type, p.detail));
+    };
+    window.addEventListener('message', msg);
+    handlers.push({ kind: 'message', fn: msg });
+
     return {
-      dispose: function () { handlers.forEach(function (h) { window.removeEventListener(h[0], h[1]); }); },
+      dispose: function () {
+        handlers.forEach(function (h) {
+          if (h.kind === 'event') window.removeEventListener(h.type, h.fn);
+          else window.removeEventListener('message', h.fn);
+        });
+      },
       source: function () { return bus.source; }
     };
   }
 
-  var API = { mapEvent: mapEvent, mount: mount };
+  var API = { mapEvent: mapEvent, parseMessage: parseMessage, mount: mount };
 
   if (typeof document === 'undefined') {
     if (typeof module !== 'undefined' && module.exports) module.exports = API;
@@ -68,7 +98,10 @@
       var c = API.mapEvent('barehands-clap', { x: 5, y: 6 });
       assert.ok(c && c.evt === 'clap' && c.data.x === 5, 'clap mapped');
       assert.strictEqual(API.mapEvent('barehands-unknown', {}), null, 'unknown -> null');
-      console.log('barehands-adapter self-test: 5/5 OK');
+      var pm = API.parseMessage({ __barehands: { type: 'barehands-grab', detail: { hand: '0', id: 'x' } } });
+      assert.ok(pm && pm.type === 'barehands-grab' && pm.detail.id === 'x', 'cross-frame message parsed');
+      assert.strictEqual(API.parseMessage({ someOther: true }), null, 'foreign message ignored');
+      console.log('barehands-adapter self-test: 7/7 OK');
     }
     return;
   }
