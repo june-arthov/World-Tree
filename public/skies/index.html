@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0d0f14">
+<title>Skies · the sky library</title>
+<style>
+  :root { --bg:#0d0f14; --panel:#141824; --line:#232a3a; --ink:#e8ecf4; --dim:#8b93a8; --accent:#4dd6c1; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:32px 20px 80px; }
+  h1 { font-size:26px; margin:0 0 4px; }
+  .sub { color:var(--dim); font-size:14px; margin:0 0 24px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--dim); margin:26px 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; cursor:pointer; transition:border-color .15s; }
+  .card:hover { border-color:var(--accent); }
+  .thumb { width:100%; aspect-ratio:16/9; object-fit:cover; background:#0a0c12; display:block; }
+  .meta { padding:10px 12px; }
+  .name { font-size:13px; font-weight:600; word-break:break-all; }
+  .badge { display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; border-radius:6px; padding:1px 6px; margin-top:6px; margin-right:4px; }
+  .b-hdr { background:#7dd3fc22; color:#7dd3fc; }
+  .b-exr { background:#c4b5fd22; color:#c4b5fd; }
+  .b-image { background:#86efac22; color:#86efac; }
+  .b-video { background:#fca5a522; color:#fca5a5; }
+  .src { color:var(--dim); font-size:11px; margin-top:4px; }
+  .empty { color:var(--dim); }
+  /* modal */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index:50; padding:20px; }
+  .modal.open { display:flex; }
+  .modal-inner { background:var(--panel); border:1px solid var(--line); border-radius:16px; max-width:720px; width:100%; overflow:hidden; }
+  .modal img, .modal video { width:100%; max-height:60vh; object-fit:cover; background:#000; display:block; }
+  .modal .body { padding:16px 18px; }
+  .modal .url { background:#0a0c12; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#bcd2e8; word-break:break-all; margin:10px 0; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  button, a.btn { background:var(--accent); color:#04211c; border:0; border-radius:10px; padding:10px 16px; font-size:14px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
+  a.btn.ghost { background:transparent; color:var(--accent); border:1px solid var(--line); }
+  .close { float:right; background:transparent; color:var(--dim); border:0; font-size:20px; cursor:pointer; }
+  .foot { margin-top:36px; color:var(--dim); font-size:13px; border-top:1px solid var(--line); padding-top:16px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>Skies 🌌</h1>
+  <p class="sub">The sky library — every environment on the box, visible and pickable again. Upload an HDRI and find it here.</p>
+  <div id="curated"><h2>Curated</h2><div class="grid" id="gridCurated"></div></div>
+  <div id="uploads"><h2>Your uploads</h2><div class="grid" id="gridUploads"></div></div>
+  <p class="empty" id="empty" style="display:none">No skies yet — upload one and it will appear here.</p>
+  <div class="foot">Reads <code>/api/public/env-library</code> (already live) · open any sky in the Forge with its URL · doc: <code>rnd/ENVIRONMENT-SYSTEM-X10.md</code>.</div>
+</div>
+
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-inner">
+    <button class="close" onclick="closeModal()">✕</button>
+    <div id="modalMedia"></div>
+    <div class="body">
+      <div class="name" id="modalName"></div>
+      <div class="url" id="modalUrl"></div>
+      <div class="row">
+        <button onclick="copyUrl()">Copy URL</button>
+        <a class="btn ghost" id="openForge" href="#" target="_blank">Open in Forge</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+
+const kindBadge = (k) => ({ hdr: ['HDR', 'b-hdr'], exr: ['EXR', 'b-exr'], image: ['IMG', 'b-image'], video: ['VID', 'b-video'] }[k] || ['FILE', '']);
+let currentUrl = '';
+
+// Render an .hdr/.exr equirect to a small canvas thumbnail via three.js (graceful fallback).
+function envThumb(url, kind) {
+  return new Promise((resolve) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320; canvas.height = 180;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setSize(320, 180, false);
+    } catch (e) { resolve(null); return; }
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 10);
+    cam.position.z = 1;
+    const onLoad = (tex) => { tex.mapping = THREE.EquirectangularReflectionMapping; scene.background = tex; renderer.render(scene, cam); renderer.dispose(); resolve(canvas); };
+    const onErr = () => { renderer.dispose(); resolve(null); };
+    try {
+      const loader = kind === 'exr' ? new EXRLoader() : new RGBELoader();
+      loader.load(url, onLoad, undefined, onErr);
+    } catch (e) { renderer.dispose(); resolve(null); }
+    setTimeout(() => { renderer.dispose(); resolve(null); }, 4000); // safety timeout
+  });
+}
+
+function card(it) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  const media = document.createElement(it.kind === 'video' ? 'video' : 'img');
+  media.className = 'thumb';
+  media.loading = 'lazy';
+  if (it.kind === 'video') { media.src = it.url; media.muted = true; }
+  else if (it.kind === 'image') { media.src = it.url; }
+  else { media.src = ''; media.alt = it.kind.toUpperCase(); media.style.objectFit = 'cover'; }
+  el.appendChild(media);
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = it.name;
+  const [bl, bc] = kindBadge(it.kind);
+  const badge = document.createElement('span'); badge.className = 'badge ' + bc; badge.textContent = bl;
+  const src = document.createElement('div'); src.className = 'src'; src.textContent = (it.source === 'library' ? 'curated' : 'upload') + (it.size ? ' · ' + fmt(it.size) : '');
+  meta.appendChild(nm); meta.appendChild(badge); meta.appendChild(src);
+  el.appendChild(meta);
+  el.onclick = () => openModal(it);
+  return el;
+}
+
+function fmt(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(0) + ' KB'; }
+
+function openModal(it) {
+  currentUrl = it.url;
+  document.getElementById('modalName').textContent = it.name;
+  document.getElementById('modalUrl').textContent = it.url;
+  document.getElementById('openForge').href = '/forge/?env=' + encodeURIComponent(it.url);
+  const mm = document.getElementById('modalMedia');
+  mm.innerHTML = '';
+  if (it.kind === 'video') { const v = document.createElement('video'); v.src = it.url; v.controls = true; v.autoplay = true; v.loop = true; v.muted = true; mm.appendChild(v); }
+  else if (it.kind === 'image') { const im = document.createElement('img'); im.src = it.url; mm.appendChild(im); }
+  else { const c = document.createElement('canvas'); c.width = 720; c.height = 405; c.style.width = '100%'; mm.appendChild(c); envThumb(it.url, it.kind).then((cv) => { if (cv) mm.replaceChild(cv, c); }); }
+  document.getElementById('modal').classList.add('open');
+}
+window.closeModal = () => document.getElementById('modal').classList.remove('open');
+window.copyUrl = () => { navigator.clipboard && navigator.clipboard.writeText(currentUrl); };
+
+async function main() {
+  let data;
+  try { data = await (await fetch('/api/public/env-library')).json(); } catch (e) { data = { items: [] }; }
+  const curated = (data.items || []).filter((i) => i.source === 'library');
+  const uploads = (data.items || []).filter((i) => i.source !== 'library');
+  const gc = document.getElementById('gridCurated'), gu = document.getElementById('gridUploads');
+  curated.forEach((i) => gc.appendChild(card(i)));
+  uploads.forEach((i) => gu.appendChild(card(i)));
+  if (!curated.length && !uploads.length) document.getElementById('empty').style.display = 'block';
+  // async HDR thumbnails
+  for (const it of data.items || []) {
+    if (it.kind === 'hdr' || it.kind === 'exr') {
+      envThumb(it.url, it.kind).then((cv) => {
+        if (!cv) return;
+        const imgs = document.querySelectorAll('.card img[alt="HDR"], .card img[alt="EXR"]');
+        imgs.forEach((im) => { if (im.closest('.card').querySelector('.name').textContent === it.name) { im.parentNode.replaceChild(cv, im); cv.className = 'thumb'; } });
+      });
+    }
+  }
+}
+main();
+</script>
+</body>
+</html>
