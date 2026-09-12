@@ -34,6 +34,17 @@ test('advanced self-host params declare a backends whitelist (gate contract)', (
   assert.strictEqual(byId.seed.backends, undefined, 'common param has no whitelist');
 });
 
+test('defaults + ranges match the upstream TripoSplat pipeline (verified vs source)', () => {
+  const byId = Object.fromEntries(TOOL_SCHEMA.params.map((p) => [p.id, p]));
+  assert.strictEqual(byId.shift.default, 3, 'shift default 3.0');
+  assert.ok(byId.shift.min > 0, 'shift min > 0 (0 is degenerate)');
+  assert.strictEqual(byId.erode_radius.default, 1, 'erode_radius default 1');
+  assert.ok(byId.num_gaussians.options.every((o) => o >= 32768), 'num_gaussians options all >= 32768 (pipeline asserts)');
+  assert.strictEqual(byId.num_gaussians.default, 262144);
+  assert.strictEqual(byId.guidance_scale.default, 3);
+  assert.strictEqual(byId.steps.default, 20);
+});
+
 test('backend availability resolves hf always-on, self-host slots env-gated', () => {
   assert.strictEqual(backendAvailable('hf-zerogpu'), true);
   // the self-host slots are provisioned iff their URL env is set

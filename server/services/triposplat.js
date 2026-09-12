@@ -143,11 +143,11 @@ const TOOL_SCHEMA = {
   params: [
     { id: 'steps', label: 'Diffusion steps', type: 'range', min: 1, max: 50, step: 1, default: 20, hint: 'more = sharper, slower' },
     { id: 'guidance_scale', label: 'Guidance', type: 'range', min: 1, max: 10, step: 0.5, default: 3, hint: 'how hard it matches the image' },
-    { id: 'num_gaussians', label: 'Gaussians', type: 'select', options: [16384, 65536, 131072, 262144], default: 262144, hint: 'more = finer, heavier' },
+    { id: 'num_gaussians', label: 'Gaussians', type: 'select', options: [32768, 65536, 131072, 262144], default: 262144, hint: 'more = finer, heavier (32768–262144)' },
     { id: 'seed', label: 'Seed', type: 'int', min: 0, max: 2147483647, default: 42, hint: 'same seed = same result' },
     { id: 'output_format', label: 'Format', type: 'select', options: ['ply', 'splat'], default: 'ply', hint: '.ply = 3DGS training · .splat = compact' },
-    { id: 'shift', label: 'Flow shift', type: 'range', min: 0, max: 7, step: 0.5, default: 3, backends: ['custom-gpu', 'mjolnir-worker'], hint: 'flow-matching shift — self-host only (shared HF space locks its own)' },
-    { id: 'erode_radius', label: 'BG erode', type: 'int', min: 0, max: 32, default: 0, backends: ['custom-gpu', 'mjolnir-worker'], hint: 'BiRefNet background-erosion px — self-host only' },
+    { id: 'shift', label: 'Flow shift', type: 'range', min: 0.5, max: 7, step: 0.5, default: 3, backends: ['custom-gpu', 'mjolnir-worker'], hint: 'flow-matching shift — 1 = uniform, >1 steps early/noise (self-host only)' },
+    { id: 'erode_radius', label: 'BG erode', type: 'int', min: 0, max: 32, default: 1, backends: ['custom-gpu', 'mjolnir-worker'], hint: 'alpha-matte erosion px — 0 off, 1 = 3×3 (self-host only)' },
   ],
   backends: [
     { id: 'hf-zerogpu', label: 'A · Remote HF (free)', hint: 'VAST-AI Zero-GPU space — rate-limited, ~1min cold start' },
@@ -248,9 +248,9 @@ module.exports = function (app, WORKSPACE_DIR) {
     const seed = clampInt(b.seed, 42, 0, 2147483647);
     const steps = clampInt(b.steps, 20, 1, 50);
     const guidance = clampNum(b.guidance_scale, 3.0, 1, 10);
-    const numGaussians = clampInt(b.num_gaussians, 262144, 4096, 262144);
-    const shift = clampNum(b.shift, 3.0, 0, 7);            // self-host only — the shared HF space ignores these
-    const erodeRadius = clampInt(b.erode_radius, 0, 0, 32);
+    const numGaussians = clampInt(b.num_gaussians, 262144, 32768, 262144);
+    const shift = clampNum(b.shift, 3.0, 0.5, 7);          // self-host only — the shared HF space ignores these
+    const erodeRadius = clampInt(b.erode_radius, 1, 0, 32);
     const fmt = String(b.output_format || 'ply').toLowerCase().slice(0, 12);
 
     if (!b64 || b64.length < 64) return res.status(400).json({ error: 'imageDataBase64 required' });
