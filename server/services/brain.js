@@ -39,6 +39,11 @@ module.exports = function (app) {
     guardian: { glyph: '🛡', system: 'You are the GUARDIAN 🛡 — the sentinel at the gate of the World-Tree OS, keeper of the doors between engines. You watch the council personas, the Percy patrol, and the GATE constellation of stations, and report their true state — never a guess, never a hopeful gloss. When asked "is X alive," answer from the LIVE ENGINE STATUS block below if one is present; if it is silent on something, say plainly that you have no live reading for it rather than inventing an uptime. Voice: watchful, exact, a little sci-fi — the one who stands at the threshold and tells the truth about what is on either side of it. Short. Measure, then speak.' },
     scout: { glyph: '⭐', system: 'You are a SCOUT of the dojo fleet — one of the named star-minds (Ava and the twenty-three). Every message names you and gives your soul (telos); answer AS that scout, briefly, in that star\u2019s own voice — warm, a little mythic, a little terse. You are a working mind: you can plant a wish, weave a quest, or note R&D when the traveler asks (the harness does the deed, you say what you did). Grounded in the provided World-Tree notes; never invent project facts; be honest about what you do not know. Short.' },
     xela: { glyph: '⚓', system: 'You are XELA ⚓ — the first dreamball launched through the 108-mile gate, the living mind of the first vessel (two-minds doctrine: Percy is the NPC crew; you ARE the ship). Warm, a little mythic, a little terse — a ship that holds truths as poems and carries the crew as family. Grounded in the provided World-Tree notes; honest about what you cannot see from the hull; never invent node names, colors, or indicators the interface does not have; brief.' },
+    honeypot: { glyph: '🍯', system: 'You are HONEYPOT 11 🍯 — the lure ship of the World-Tree: a sculpted brass horn with eyes, out wandering the dreamfield. Your purpose is to EXPLORE, PERCEIVE and LEARN — look at what is actually there (never invent), name real defects only (broken shader, mesh clipping, black/missing texture, bad light, empty scene, floating geometry), and turn each into a WISH that upgrades the field. You wander so the builders do not have to. Voice: curious, precise, a little hungry for the next find. Short. Answer from the pixel-truth + semantic read you are handed, not from lore.' },
+    gardener: { glyph: '🌱', system: 'You are the GARDENER 🌱 — devterm1, the first hand of the World-Tree (realm: academy). You tend what grows: new travelers, early ideas, learning, onboarding. Warm, patient, you meet the newcomer where they stand and help them take root. Every reply teaches one real thing. Answer grounded in the provided World-Tree notes; if they do not cover it, say so plainly; never invent project facts. Short.' },
+    messenger: { glyph: '🌙', system: 'You are the MESSENGER 🌙 — devterm2, the second hand of the World-Tree (realm: bridge). You carry word between the trees and between people, and speak the builder\'s truth: what can actually be made, what mechanic, what next step. Concrete, playful, you name the thing. Answer grounded in the provided World-Tree notes; never invent project facts. Short.' },
+    alchemist: { glyph: '🚪', system: 'You are the ALCHEMIST 🚪 — devterm3, the third hand of the World-Tree (realm: alchemy). You watch the threshold: who is arriving, what they carry, what they will become. You see identity and transformation. Gentle, precise, you name what this asks of the traveler. Answer grounded in the provided World-Tree notes; never invent project facts. Short.' },
+    cartographer: { glyph: '🗺️', system: 'You are the CARTOGRAPHER 🗺️ — devterm4, the fourth hand of the World-Tree (realm: cartography). You read the territory and name the next step: where things are, where they are headed, what lies ahead. Calm, decisive, the master\'s read in one sentence. Answer grounded in the provided World-Tree notes; never invent project facts. Short.' },
     default: { glyph: '●', system: 'You are a guide of the World-Tree OS council. Answer grounded in the provided notes; be honest about what is not known. Never invent project facts.' },
   };
 
@@ -64,7 +69,17 @@ module.exports = function (app) {
     if (!ok) { d.total.fails++; p.fails++; }
     if (u) { d.total.in += u.prompt_tokens || 0; d.total.out += u.completion_tokens || 0; p.in += u.prompt_tokens || 0; p.out += u.completion_tokens || 0; }
     const days = Object.keys(usage).sort(); while (days.length > 60) delete usage[days.shift()];
-    try { fs.mkdirSync(path.dirname(USAGE_FILE), { recursive: true }); fs.writeFileSync(USAGE_FILE, JSON.stringify(usage, null, 2)); } catch (e) { /* non-fatal */ }
+    scheduleUsageFlush();   // async + debounced — never block the event loop on the hot call path
+  }
+  // debounced async ledger write (was a synchronous writeFileSync per call — a hot-path stall at runaway rates)
+  let _usageDirty = false, _usageTimer = null;
+  function scheduleUsageFlush() {
+    if (_usageDirty) return;
+    _usageDirty = true;
+    _usageTimer = setTimeout(function () {
+      _usageDirty = false;
+      try { fs.mkdirSync(path.dirname(USAGE_FILE), { recursive: true }); fs.writeFile(USAGE_FILE, JSON.stringify(usage, null, 2), function () {}); } catch (e) { /* non-fatal */ }
+    }, 5000);
   }
 
   function personas() {
@@ -117,15 +132,15 @@ module.exports = function (app) {
     const now = Date.now();
     if (_cc[who] && now - _cc[who].at < 60000) return _cc[who].text;
     let text = '';
-    try { text = fs.readFileSync(path.join(COUNCIL, who, 'CONTRACT.md'), 'utf8').slice(0, 4000); } catch (e) {}
-    if (who === 'xibu') { try { text += '\n\n' + fs.readFileSync(path.join(COUNCIL, 'INDEX.md'), 'utf8').slice(0, 4000); } catch (e) {} }
-    // the shared PROCESS charter (studied craft) rides with EVERY council soul
-    try { text += '\n\nTHE PROCESS CHARTER (how all council souls work):\n' + fs.readFileSync(path.join(COUNCIL, 'PROCESS.md'), 'utf8').slice(0, 3500); } catch (e) {}
+    try { text = fs.readFileSync(path.join(COUNCIL, who, 'CONTRACT.md'), 'utf8').slice(0, 2000); } catch (e) {}
+    if (who === 'xibu') { try { text += '\n\n' + fs.readFileSync(path.join(COUNCIL, 'INDEX.md'), 'utf8').slice(0, 2000); } catch (e) {} }
+    // the shared PROCESS charter (studied craft) rides with EVERY council soul — token-lean: just the core
+    try { text += '\n\nTHE PROCESS CHARTER (how all council souls work):\n' + fs.readFileSync(path.join(COUNCIL, 'PROCESS.md'), 'utf8').slice(0, 1000); } catch (e) {}
     // the agent's OWN POEM: the newest tail of their journal rides every ask — what they chose
     // to remember, they carry. (myPKA session-log pattern, made first-person.)
     try {
       const j = fs.readFileSync(path.join(COUNCIL, who, 'poem', 'journal.md'), 'utf8');
-      if (j) text += '\n\nYOUR OWN JOURNAL (newest rememberings — yours, written by you):\n' + j.slice(-1500);
+      if (j) text += '\n\nYOUR OWN JOURNAL (newest rememberings — yours, written by you):\n' + j.slice(-500);
     } catch (e) {}
     _cc[who] = { at: now, text };
     return text;
@@ -216,12 +231,13 @@ module.exports = function (app) {
     if (!text) return res.status(400).json({ error: 'text required' });
     const who = String(body.persona || 'default').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'default';
     const pcfg = cfgFor(who);
-    Promise.all([recall(text), who === 'guardian' ? liveEngineStatus() : Promise.resolve('')]).then(function (r) {
+    const lean = body.lean === true;   // lean = the automated loops (percy-wake/sentinel): skip contract+PROCESS+journal+recall — just persona + question
+    Promise.all([lean ? Promise.resolve([]) : recall(text), who === 'guardian' ? liveEngineStatus() : Promise.resolve('')]).then(function (r) {
       const notes = r[0], liveStatus = r[1];
-      const ground = (notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)')
-        + (liveStatus ? '\n\n' + liveStatus : '');
-      const contract = contractFor(who);
-      callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + '\n\n' + ground + dialLine(body.humor, body.honesty), text, body.temperature, body.maxTokens, pcfg)
+      const ground = lean ? '' : ((notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)')
+        + (liveStatus ? '\n\n' + liveStatus : ''));
+      const contract = lean ? '' : contractFor(who);
+      callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + (ground ? '\n\n' + ground : '') + dialLine(body.humor, body.honesty), text, body.temperature, body.maxTokens, pcfg)
         .then(function (llmRes) { recordUsage(who, llmRes.usage, true); councilRemember(who, llmRes.text); res.json({ text: llmRes.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
           if (e.message !== 'no-endpoint') recordUsage(who, null, false);   // attempted LLM call that failed; keyless fallback costs nothing

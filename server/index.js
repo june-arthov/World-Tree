@@ -137,6 +137,7 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith('/api/memory/')) return next(); // 🧠 agent semantic recall (TF-IDF, no secrets)
   if (req.path.startsWith('/api/poem') && req.method === 'GET') return next(); // 🏺 memory poems — read-only verse (writes stay gated)
   if (req.path.startsWith('/api/convergence')) return next(); // 🌳 the living-build gate (read-only aggregate)
+  if (req.path.startsWith('/api/coherence')) return next();   // 🧭 the tree knows itself — owner-gated observability read (mjolnir x10 #5/#10)
   if (req.path.startsWith("/api/dreamball")) return next(); // Dreamball — Lock 2 harvest pipeline (wish→manifest→forge)
   if (req.path.startsWith('/api/skygraph')) return next();   // SkyGraph composer — data-only, share-first (plan 38)
   if (req.path.startsWith('/api/scenes')) return next();     // published-GLB scene list — read-only (worlds/ + hermterm; was a missing endpoint)
@@ -156,6 +157,7 @@ app.use(async (req, res, next) => {
   if (req.method === 'POST' && req.path === '/api/brain') return brainLimiter(req, res, next);   // the LLM ask is expensive — per-client rate limit (reads stay open)
   if (req.path.startsWith("/api/brain")) return next();      // BRAIN ask/status/personas — model-agnostic voice (hermes-agent ingest); grounded + graceful fallback
   if (req.path.startsWith("/api/council/consult")) return next();   // 🏛 consult the six personas (text-only read; the brain does the answering)
+  if (req.path.startsWith("/api/hands")) return next();            // 🖐 the four devterm hands as tools (read + routed brain ask)
   if (req.path.startsWith("/api/council/survey")) return next();    // 📋 the Council reads the live graph (read-only; brain makes the list)
   // FOLDERGRAPH writers (node/promote/propose) require owner auth; GET /api/foldergraph is public read.
   if (/^\/api\/foldergraph\/(node|promote|propose)\/?$/.test(req.path)) return requireAuth(req, res, () => mutationLimiter(req, res, next));
@@ -208,7 +210,8 @@ app.use(async (req, res, next) => {
   if (req.path.startsWith("/api/delegation")) return next();   // 🫱 LX-D: reads public; writes verify their OWN IdentiKey signature (scoped grants)
   if (req.path.startsWith("/api/notice")) return next();       // 📋 CN1: read-only composition of wishlist + quests + tree-leaves (no writes)
   if (req.path.startsWith("/api/directory")) return next();    // 🧭 CN2: read-only directory (roster + presence + delegations)
-  if (req.path.startsWith("/api/mdr")) return next();          // 📻 MDR — Mutual Dream Radio: read-only roster + coherence/state/positions (comms foundation; write path gated in P2)
+  if (req.method === 'POST' && req.path.startsWith("/api/mdr")) return mutationLimiter(req, res, next);   // 📻 MDR portrait write — rate-limited; id-whitelisted + size-capped inside mdr.js
+  if (req.path.startsWith("/api/mdr")) return next();          // 📻 MDR — Mutual Dream Radio: read-only roster + coherence/state/positions (comms foundation)
   if (req.path.startsWith("/api/scouts")) return next();       // ⭐ CN3b: read-only scout fleet registry (cosmic names + head)
   if (req.path.startsWith("/api/wallet")) return next();       // 💰 LX3: read-only personal wallet (holds + persona + roster + delegations)
   if (req.path.startsWith("/api/card")) return next();         // 🪪 LX5: read-only outward ID card (qualities + persona + holds + relations)
@@ -378,6 +381,7 @@ app.get('/ballroomdevterm', (req, res) => res.redirect('/ballroomdevterm/'));
 app.get('/webvrx', (req, res) => res.redirect('/webvrx/'));
 // /splat -> Splat Lab: real Gaussian splats (EXPERIMENTAL isolate page, modern-Three ESM)
 app.get('/splat', (req, res) => res.redirect('/splat/'));
+app.get('/splat-hf', (req, res) => res.redirect('/splat-hf/'));
 // /door -> the project entry-door dashboard (the front page of World-Tree OS)
 app.get('/door', (req, res) => res.redirect('/door/'));
 // /starseed -> the Star Seed room (Captain Duke's gift, wrapped in our MP spine)
@@ -439,6 +443,7 @@ require('./services/mandala')(app, DATA_DIR);
 require('./services/agent-forge')(app, DATA_DIR);         // 🜈 Registry of Places — ROOTS k3 + the atlas seed   // 🌳 Phase 2 TRUNK — one stream, every deed a leaf (bible /poems/bible/)
 require('./services/agent-memory')(app, DATA_DIR);   // 🧠 semantic recall for the tribe (ruflo idea, sovereign build)
 require('./services/convergence')(app, DATA_DIR);   // 🌳 THE DAILY CONVERGENCE — one living build, binary health
+require('./services/coherence')(app, DATA_DIR);    // 🧭 COHERENCE — the tree knows itself (CPU/mem/token/board/stalls, one read)
 require('./services/world-api')(app, { ROOMS_DIR, rooms, roomPlayers, broadcastToRoom, requireAuth, saveJsonAtomic });   // K1+K4: governed verbs + the perception endpoint
 require('./services/wtfm')(app, DATA_DIR);   // 📻 WT-FM — the tree broadcasts its own rings/seals/counsel (bounded, cached)
 require('./services/brainmap')(app);   // 🧠 ARMS projection — applications/routines/memory/skills as graph layers (read-model, cached)
@@ -466,6 +471,7 @@ require('./services/earth-events')(app, DATA_DIR);  // 🌍 — the living Earth
 require('./services/aurora')(app);   // 🌌 — the living sky: NOAA OVATION auroral oval (keyless, cached)
 require('./services/weather')(app);  // 🌦 — the living weather: Open-Meteo current conditions at the anchor cities (keyless, cached)
 require('./services/percy-npc')(app);  // 🐝 — Percy the NPC: seeds the field with dreamballs from his bag (one every ~45 min)
+require('./services/quest')(app);  // 🗺 — the seeded quest: a named clue-chain with a reward (Phase 5)
 require('./services/bot-chat')(app, DATA_DIR);  // 🗨 the scouts speak — realtime chat with the named fleet (wish/quest/rnd verbs → real work)
 require('./services/skroll-token')(app, DATA_DIR);   // 📜 the upgrade token — the master scroll as a signed, persistent grant (miniship Phase 5)
 require('./services/alliance')(app, DATA_DIR);   // 🤝 Mirror Phase 1 — mutual-consent relationships, membership state only (bd dashboard_v3-y0vo.2)
@@ -484,7 +490,7 @@ require("./services/merlin-inbox")(app, DATA_DIR, broadcastToRoom);
 require("./services/triangle")(app, DATA_DIR);
 require("./services/team")(app, DATA_DIR);   // 👥 the unified roll-call — triangle + mjolnir + alliance + roster, one team view
 require("./services/attention")(app, DATA_DIR);   // 🔔 the attention beacon — beeps/alarms + summons + stale, one inbox per agent
-require("./services/mdr")(app);   // 📻 MDR — Mutual Dream Radio: character roster + coherence/state engine + field axes (comms foundation)
+require("./services/mdr")(app, { roomPlayers });   // 📻 MDR — Mutual Dream Radio: roster + coherence/state engine + field axes + human presence (comms foundation)
 require("./services/hand-addons")(app, DATA_DIR);   // 🦾 Phase C — the signed DreamBall hand format (sovereign provenance)
 require("./services/skrolls")(app, DATA_DIR);   // 📜 SKROLL library — /api/public/skrolls (portable build packages)   // 3-AI triangulation — /api/triangle heartbeat + routed queue (plan 48 X3)
 require("./services/forge-ingest")(app);
@@ -519,6 +525,7 @@ require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — own
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
 require("./services/council-agents")(app, DATA_DIR);
 require("./services/council-consult")(app);   // 🏛 the Council as a server capability — consult all six personas in one call
+require("./services/hands")(app);            // 🖐 the four devterm hands as tools — /api/hands routed to the shared brain
 require("./services/council-survey")(app, DATA_DIR);   // 📋 the Council reads the live graph and makes a prioritized list
   require("./services/council-engineer")(app, DATA_DIR); // DrXR active-engineer loop (bounded -> dev-agent; gate COUNCIL_ENGINEER, default off)
 require("./services/scenestate")(app, ROOMS_DIR);
