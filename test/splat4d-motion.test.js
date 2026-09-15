@@ -6,7 +6,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const Splat4D = require('../public/farmforge/lib/splat4d.js');
+const Splat4D = require('../public/lib/splat4d.js');
 
 function gauss(n) {
   return {

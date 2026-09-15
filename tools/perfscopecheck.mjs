@@ -1,11 +1,11 @@
-/* perfscopecheck.mjs — headless logic proof for public/farmforge/lib/perfscope.js.
+/* perfscopecheck.mjs — headless logic proof for public/lib/perfscope.js.
  * (1) sampling math + per-object/material attribution + budget eval + summary (P0, bd 9zw)
  * (2) the P1 adaptive ladder: degrade-in-order under floor, recover under headroom, hysteresis.
  * Pure Node (no browser) — the DOM HUD + real-renderer integration are proven by the puppeteer smoke.
  */
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const PS = require('/root/dashboard_v3/public/farmforge/lib/perfscope.js');
+const PS = require('/root/dashboard_v3/public/lib/perfscope.js');
 let fails = 0; const ck = (ok, l, x) => { console.log((ok ? '✅' : '❌') + ' ' + l + (x ? '  ' + x : '')); if (!ok) fails++; };
 
 // ── P0: fake WebGLRenderer.info + scene ──

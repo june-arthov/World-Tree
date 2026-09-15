@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const SM = require('../../public/farmforge/lib/scapeminutes.js'); // node export: buildMinutes(...)
+const SM = require('../../public/lib/scapeminutes.js'); // node export: buildMinutes(...)
 
 module.exports = function (app) {
   const DIR = path.join('/root/dashboard_v3/data', 'minutes');

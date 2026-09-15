@@ -29,7 +29,7 @@ glTF/GLB, FBX, OBJ, USDZ. The Forge's native substance: primitives, imported mod
 
 ### 2. ☁️ CLOUD — gaussian splats (reality, captured)
 Scan a real room with a phone (Scaniverse / Polycam / Luma), export `.ply` or `.splat`, and it becomes a walkable backdrop of the real world. This is **genesis-from-reality**: substance torn straight from the physical Earth into the dreamfield.
-- **Lib:** `farmforge/lib/splatlayer.js` — pure parsers (PLY binary_little_endian with rgb u8 OR f_dc SH-DC floats; `.splat` antimatter15 32-byte records) → `THREE.Points`. Node-tested. `.ksplat` routes to the (future) real anisotropic renderer.
+- **Lib:** `lib/splatlayer.js` — pure parsers (PLY binary_little_endian with rgb u8 OR f_dc SH-DC floats; `.splat` antimatter15 32-byte records) → `THREE.Points`. Node-tested. `.ksplat` routes to the (future) real anisotropic renderer.
 - **v1 honesty:** renders gaussians as a POINT cloud (position + color), not blended ellipses. Good enough to walk a scan; real sorted-splat rendering is Phase B.
 - **In the Forge NOW:** Content Browser → ☁️ Splats → drop a `.ply`/`.splat` → `SplatLayer.load` → walkable, tagged `userData.genesis` (a capture remembers where it came from). One-tap headset validation lane exists (Alethia's taste-gate flags suspect scans).
 

@@ -5350,8 +5350,8 @@ async function publishBuilderScene() {
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <script src="/farmforge/lib/vendor/meshopt_decoder.js"></script>
-  <script src="/farmforge/lib/vendor/glloader-meshopt.js"></script>
+  <script src="/lib/vendor/meshopt_decoder.js"></script>
+  <script src="/lib/vendor/glloader-meshopt.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
 </head>
 <body>
@@ -13199,7 +13199,7 @@ function sendAvatarWish() {
     .catch(() => showNotification('Wish', 'Could not send — try again.'));
 }
 
-// personalization phase 1: reuse the real rank/belt/portrait/stats card (farmforge/lib/passport.js)
+// personalization phase 1: reuse the real rank/belt/portrait/stats card (lib/passport.js)
 // instead of building a 3rd profile UI — see /root/.claude-devterm3/plans/polymorphic-rolling-whisper.md
 function openMyPassport() {
   if (!window.Passport) { showNotification('Passport', 'Still loading — try again in a moment.'); return; }

@@ -42,22 +42,26 @@
 </style>
 <link rel="stylesheet" href="/dreamfield1/hudl-kit.css?v=1">
 </head><body>
+<!-- MODULE REGISTRY: the ~193 scripts below load SYNCHRONOUSLY in this exact order (order IS the
+     load contract — never reorder by hand). The full registry + domain map lives at
+     /dreamfield1/modules.json (regenerate with: node tools/gen-dreamfield-manifest.mjs). -->
+<script src="/js/error-logger.js"></script>
 <div id="hud" class="hudl-panel"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · drag to look · WASD or thrust pad to fly · 🥽 for VR</div></div>
 <div id="sky" class="hudl-panel">reading the heavens…</div>
 <div id="stats" class="hudl-panel" data-hudl-tech="1">loading the blue marble…</div>
 
 <div id="attrib">earth: NASA GIBS · sky: NOAA solar + ELP-2000 lunar · anchor: Bali -8.525°,115.256° · proofs not tracks · planet maps <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener" style="color:#8fb6c6">Solar System Scope</a> CC BY 4.0 (NASA-derived)</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/vendor/bloom-r128.js?v=1"></script>
+<script src="/lib/vendor/bloom-r128.js?v=1"></script>
 <!-- 🛳 XELA needs a GLB loader: the sealed ship is meshopt-compressed (EXT_meshopt_compression is in
      its extensionsRequired), so the decoder is not optional. Vendored r128 builds, same pair the main
      app uses (public/js/app.js:5232-5234) and glb.js wires. -->
-<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
-<script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
-<script src="/farmforge/lib/xela-ship.js?v=1"></script>
-<script src="/farmforge/lib/celestial.js?v=2"></script>
-<script src="/farmforge/lib/gpucheck.js?v=1"></script>
-<script src="/farmforge/lib/viewcam.js?v=1"></script>
+<script src="/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/lib/vendor/meshopt_decoder.js?v=1"></script>
+<script src="/lib/xela-ship.js?v=1"></script>
+<script src="/lib/celestial.js?v=2"></script>
+<script src="/lib/gpucheck.js?v=1"></script>
+<script src="/lib/viewcam.js?v=1"></script>
 <script>
 // ═══ CELESTIAL ENGINE (NOAA solar + truncated ELP-2000 lunar — Mark's research, made real) ═══
 function getSunData(date, lat, lon){
@@ -192,7 +196,7 @@ const HALFWAY=MOON_DIST*0.5;       // XELA's vantage — 192,200 km up
   solarRoot.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.85}))); }
 
 // the Earth — the true blue marble (NASA GIBS from our own cache)
-const earth=new THREE.Mesh(new THREE.SphereGeometry(R,96,96), new THREE.MeshStandardMaterial({color:0x0d1a2e,roughness:.95,metalness:0}));
+const earth=new THREE.Mesh(new THREE.SphereGeometry(R,256,256), new THREE.MeshStandardMaterial({color:0x0d1a2e,roughness:.95,metalness:0}));
 earthRoot.add(earth);
 window.__earth=earth;   // expose for the living-skin mount (dreamfield1-earth-skin.js)
 new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', t=>{ t.encoding=THREE.sRGBEncoding; earth.material.map=t; earth.material.color.set(0xffffff); earth.material.needsUpdate=true; note('earth','NASA Blue Marble ✓'); });   // cloudless base — live clouds are their own layer
@@ -426,11 +430,12 @@ window.__setGlideTarget = function(pos, lookAt, ms){
 <script src="/dreamfield1/dreamfield1-percy-hud.js?v=1"></script>  <!-- 🐝 Percy in the UX: the HUD panel (sight readout, perceive, ask copilot) -->
 <script src="/dreamfield1/dreamfield1-percy-hub.js?v=1"></script>  <!-- 🐝 THE PERCY HUB: one layered panel — 👁 Sight · 🐝 See · 🔍 Inspect · 💬 Ask -->
 <script src="/dreamfield1/dreamfield1-banter.js?v=1"></script>  <!-- 💬 the Council banter: persona layers reflecting off each other as speech bubbles -->
-<script src="/dreamfield1/mdr-panel.js?v=1"></script>  <!-- 📻 MDR — Mutual Dream Radio: retro-sci-fi comms deck (roster cards + sonar radar + radio log + respond/type-back) -->
+<script src="/dreamfield1/mdr-panel.js?v=12"></script>  <!-- 📻 MDR — Mutual Dream Radio: glassmorphic comms terminal (focus card + stat column + radar readouts + typing indicator + tactile RESPOND + chip sounds + compact 1-call popup) -->
+<script src="/dreamfield1/dreamfield1-mdr-compass.js?v=1"></script>  <!-- 🧭 the in-world dream beacon — a glowing ✦ above the Earth in the dream's heading -->
 <script src="/dreamfield1/dreamfield1-headset.js?v=1"></script>  <!-- 🥽 OpenXR headset layer — the XR camera owner -->
-<script src="/farmforge/lib/facecam.js?v=3"></script>  <!-- 📷 live face: sovereign webcam → CanvasTexture (consent-only) -->
+<script src="/lib/facecam.js?v=3"></script>  <!-- 📷 live face: sovereign webcam → CanvasTexture (consent-only) -->
 <script src="/dreamfield1/dreamfield1-face.js?v=1"></script>  <!-- 😶 the face layer: webcam → head (head-craft layer 4) -->
-<script src="/farmforge/lib/aicollab.js?v=2"></script>
+<script src="/lib/aicollab.js?v=2"></script>
 <script src="/dreamfield1/field-dreams.js?v=11"></script>  <!-- planet x10 + the launched dreams rendered at true scale (rnd/WORLDSCALE.md) -->
 <script src="/dreamfield1/field-shells.js?v=4"></script>
 <script src="/dreamfield1/field-lexicon.js?v=5"></script>  <!-- THE UNIVERSAL LEXICON + autoScale + angular framing — the WORLSCALE ladder, loaded so the helm/loaders can speak true scale -->
@@ -468,7 +473,7 @@ window.__setGlideTarget = function(pos, lookAt, ms){
 <script src="/dreamfield1/field-trinocular.js?v=3"></script>
 <script src="/dreamfield1/field-volumetrics.js?v=6"></script>  <!-- Kordylewski L4/L5 dust splats + airglow + aurora (rnd/VOLUMETRICS.md) -->
 <script src="/dreamfield1/field-nebula.js?v=2"></script>  <!-- HIGH-tier nebula veil (fbm gas along the galactic band) -->
-<script src="/farmforge/lib/vendor/satellite.min.js?v=1"></script>  <!-- SGP4 (MIT) — two lines of text bloom into moving bodies -->
+<script src="/lib/vendor/satellite.min.js?v=1"></script>  <!-- SGP4 (MIT) — two lines of text bloom into moving bodies -->
 <!-- ⚠ MISSING MODULES (disabled 2026-07-29): the 11 field-*.js below were referenced by
      commits bbbd388 / e6b60b3 but the .js files were never committed and exist nowhere on the
      box (no worktree, stash, branch, or backup) — uncommitted work lost from another agent's
@@ -489,48 +494,48 @@ window.__setGlideTarget = function(pos, lookAt, ms){
 <script src="/dreamfield1/field-mobile.js?v=6"></script>  <!-- 📱 PHONE: panels stay fixed (hudl-mobile reflows them into flow), thumb-sized targets, cockpit as a bottom sheet, portrait fov -->  <!-- ⬢ COCKPIT: bottom-centre slot above #orrery, z46 (charter) -->  <!-- true geocentric terminator: the globe was riding Bali's local sun vector and went black at Bali night -->  <!-- 🌍 THE LIVING SKIN: yesterdays real Earth (GIBS MODIS) + day-scrub tau slices (rnd/SPLAT-EARTH-RESEARCH.md) -->
 <script src="/dreamfield1/field-lens.js?v=1"></script>
 <script src="/dreamfield1/field-forge.js?v=1"></script>  <!-- 🔨 the Forge's ANSWERS as lens organs (library · cost · vessels · duplicates · arrivals). Registers into the cog above; adds no panel, no framework. -->  <!-- ⚙ THE FIELD LENS E1: organ registry + observing outliner, bottom-left cog (panels = Kimi lane, wish planted) -->
-<script src="/farmforge/lib/avatar.js?v=5"></script>
-<script src="/farmforge/lib/forge-presence.js?v=2"></script>
-<script src="/farmforge/lib/field-beacons.js?v=1"></script>
-<script src="/farmforge/lib/voice.js?v=1"></script>
-<script src="/farmforge/lib/field-roster.js?v=1"></script>
-<script src="/farmforge/lib/field-console.js?v=1"></script>
-<script src="/farmforge/lib/xrmode.js?v=1"></script>
-<script src="/farmforge/lib/spectralhands.js?v=1"></script>
-<script src="/farmforge/lib/input.js?v=1"></script>
-<script src="/farmforge/lib/inputcheck.js?v=1"></script>
-<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
-<script src="/farmforge/lib/hand-indicators.js?v=1"></script>
-<script src="/farmforge/lib/flymode.js?v=1"></script>
-<script src="/farmforge/lib/field-flight.js?v=2"></script>
-<script src="/farmforge/lib/field-fui.js?v=2"></script>
-<script src="/farmforge/lib/firstrun.js?v=1"></script>      <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
-<script src="/farmforge/lib/field-invite.js?v=1"></script>  <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
-<script src="/farmforge/lib/field-warp.js?v=2"></script>    <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast (rnd/SPACE-GAME-UPGRADES.md) -->
-<script src="/farmforge/lib/field-sky-env.js?v=2"></script> <!-- ∞ self-lit NASA star sphere (camera-locked) + sun-direction HDRI (PMREM IBL) -->
-<script src="/farmforge/lib/audiobus.js?v=1"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
-<script src="/farmforge/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
-<script src="/farmforge/lib/field-orrery.js?v=2"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
-<script src="/dreamfield1/field-crew.js?v=14"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/lib/avatar.js?v=5"></script>
+<script src="/lib/forge-presence.js?v=2"></script>
+<script src="/lib/field-beacons.js?v=1"></script>
+<script src="/lib/voice.js?v=6"></script>
+<script src="/lib/field-roster.js?v=1"></script>
+<script src="/lib/field-console.js?v=1"></script>
+<script src="/lib/xrmode.js?v=2"></script>
+<script src="/lib/spectralhands.js?v=2"></script>
+<script src="/lib/input.js?v=1"></script>
+<script src="/lib/inputcheck.js?v=1"></script>
+<script src="/lib/controller-indicators.js?v=1"></script>
+<script src="/lib/hand-indicators.js?v=1"></script>
+<script src="/lib/flymode.js?v=1"></script>
+<script src="/lib/field-flight.js?v=2"></script>
+<script src="/lib/field-fui.js?v=2"></script>
+<script src="/lib/firstrun.js?v=2"></script>      <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
+<script src="/lib/field-invite.js?v=1"></script>  <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
+<script src="/lib/field-warp.js?v=2"></script>    <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast (rnd/SPACE-GAME-UPGRADES.md) -->
+<script src="/lib/field-sky-env.js?v=2"></script> <!-- ∞ self-lit NASA star sphere (camera-locked) + sun-direction HDRI (PMREM IBL) -->
+<script src="/lib/audiobus.js?v=3"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
+<script src="/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
+<script src="/lib/field-orrery.js?v=2"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
+<script src="/dreamfield1/field-crew.js?v=16"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) + __crewSend/__mdrHumanHook for MDR -->
 <script src="/dreamfield1/field-council.js?v=1"></script>  <!-- Plan 19 P2: council everywhere — in-room chat through /api/brain -->
 <script src="/dreamfield1/df1-forge-space.js?v=2"></script>  <!-- Plan 22: the Dreamforge in space — anchor + ray + pinkey + game (R=100 port) -->
-<script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
+<script src="/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
 <!-- wish.js is a Node server file, not a browser script — removed to fix require() error -->
 <script type="text/plain" data-missing-module="1" src="/dreamfield1/field-drydock.js?v=5"></script>  <!-- 🛠 THE DRYDOCK H0: warp door + grab-and-pull the ships parts (rnd/DRYDOCK-CONCEPT.md) -->
-<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-ship.js?v=1"></script>
-<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-board.js?v=12"></script>
-<script src="/dreamfield1/field-xela.js?v=8"></script>
+<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-ship.js?v=1"></script>        <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-board.js?v=12"></script>       <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->
+<script src="/dreamfield1/xela/field-xela-math.js?v=9"></script>
 <script src="/dreamfield1/field-seat.js?v=11"></script>  <!-- X4: pilot-seat NULL + diamond-surfboard placeholder + glTF/media uploader (FBX → forge) -->
 <script src="/dreamfield1/field-guide.js?v=1"></script>  <!-- first-contact guide: XELA greets + how to navigate -->
 <!-- 📜 the Plasma Skrolls, IN the canonical field (miniship Phase 4+5): radar + hunt + upgrade token -->
-<script src="/farmforge/lib/identikey.js?v=3"></script>
-<script src="/farmforge/lib/skroll-radar.js?v=1"></script>
+<script src="/lib/identikey.js?v=3"></script>
+<script src="/lib/skroll-radar.js?v=1"></script>
 <script src="/dreamfield1/dreamfield1-skrolls.js?v=1"></script>
 <script src="/dreamfield1/field-seeker.js?v=1"></script>  <!-- G3: XELA seeks its captain -->
-<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-shipsys.js?v=5"></script>
-<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-designtree.js?v=2"></script>
-<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-trails.js?v=2"></script>
-<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-wish.js?v=1"></script>  <!-- 🕯 wordless wishes (Phase H) -->  <!-- 👻 async ghost trails (Phase C) -->  <!-- ⊞ design tree (Kimi H1) -->  <!-- ⚙ ship systems submenu (Forge bridge) -->  <!-- the XELA sigil: 3 lenses + mythic transitions -->  <!-- BOARD lens: hover-info, double-click, key xela, port in (rnd/DRYDOCK-CONCEPT.md) -->  <!-- swap the mockup for the REAL XELA glb at the vantage (rnd/DRYDOCK-CONCEPT.md) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-shipsys.js?v=5"></script>      <!-- ⚙ ship systems submenu (Forge bridge) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-designtree.js?v=2"></script>   <!-- ⊞ design tree (Kimi H1) -->
+<script type="text/plain" data-missing-module="1" src="/dreamfield1/field-trails.js?v=2"></script>       <!-- 👻 async ghost trails (Phase C) -->
+<script src="/dreamfield1/field-wish.js?v=2"></script>  <!-- 🕯 wordless wishes (Phase H): the ✦ button → real /api/wishlist (re-enabled 2026-09-15, browser-safe replacement for removed wish.js) -->
 <script src="https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js"></script>
 <script src="/dreamfield1/field-onion-layer.js?v=15"></script>
 <script src="/dreamfield1/field-voyage.js?v=5"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
@@ -1041,8 +1046,8 @@ body.df-phone #df1-badge{display:flex!important}
 <script src="/dreamfield1/dreamfield1-avatar.js?v=3"></script>
 <script src="/dreamfield1/dreamfield1-build.js?v=2"></script>
 <script src="/dreamfield1/dreamfield1-pilot.js?v=7"></script>
-<script src="/dreamfield1/dreamfield1-xela.js?v=2"></script>
-<script src="/dreamfield1/dreamfield1-xela-interior.js?v=4"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela.js?v=2"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-interior.js?v=4"></script>
 <script src="/dreamfield1/dreamfield1-head-rig.js?v=7"></script>
 <script src="/dreamfield1/dreamfield1-spatial-rig.js?v=1"></script>
 <script src="/dreamfield1/dreamfield1-scout-body.js?v=9"></script>  <!-- miniship3 (eb158f57) body for the Mjolnir scouts — emission-driven indicators + fresnel rim light + heartbeat beacon + speed-flare thrust + thrust-trail particles + worldtree sizeM stamp -->
@@ -1072,9 +1077,21 @@ body.df-phone #df1-badge{display:flex!important}
 <script src="/js/scene-picker.js"></script>
 <script src="/js/context-menu.js"></script>
 <script src="/js/place-loader.js"></script>
-<script src="/farmforge/lib/identikey.js"></script>
+<script src="/lib/identikey.js"></script>
+<script src="/js/hud.js"></script>
 <script src="/js/collect.js"></script>
 <script src="/js/toolbar.js"></script>
+<script src="/js/avoid.js"></script>
+<script src="/js/gallery.js"></script>
+<script src="/lib/splatlayer.js"></script>
+<script src="/js/splat-objects.js"></script>
+<script src="/js/percy-avatar.js"></script>
+<script src="/js/splats-panel.js"></script>
+<script src="/js/fleet-avatars.js"></script>
+<script src="/js/world-status.js"></script>
+<script src="/js/presence.js"></script>
+<script src="/js/compass.js"></script>
+<script src="/js/quest-panel.js"></script>
 <script src="/js/living-poem.js"></script>
 <script src="/js/field-voice.js"></script>
 <script src="/js/ambient-sound.js"></script>
@@ -1083,14 +1100,14 @@ body.df-phone #df1-badge{display:flex!important}
 <script src="/dreamfield1/dreamfield1-arrival.js?v=1"></script>
 <script src="/dreamfield1/dreamfield1-crew.js?v=3"></script>
 <script src="/dreamfield1/dreamfield1-gate.js?v=1"></script>
-<script src="/dreamfield1/dreamfield1-xela-screens.js?v=2"></script>
-<script src="/dreamfield1/dreamfield1-xela-pilot.js?v=7"></script>
-<script src="/dreamfield1/dreamfield1-xela-voice.js?v=6"></script>
-<script src="/dreamfield1/dreamfield1-xela-hub.js?v=3"></script>
-<script src="/dreamfield1/dreamfield1-xela-boarding.js?v=5"></script>
-<script src="/dreamfield1/dreamfield1-xela-perceive.js?v=1"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-screens.js?v=2"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-pilot.js?v=7"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-voice.js?v=6"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-hub.js?v=3"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-boarding.js?v=5"></script>
+<script src="/dreamfield1/xela/dreamfield1-xela-perceive.js?v=1"></script>
 <script src="/dreamfield1/dreamfield1-spatial-compass.js?v=2"></script>  <!-- 🧭 SPATIAL COMPASS: play-mode field instrument (gravity/radiation/zero-pull) -->
-<script src="/dreamfield1/dreamfield1-xela-copilot.js?v=2"></script>  <!-- 🛰 CO-PILOT: secondary anchor + AI exploration aboard XELA -->
+<script src="/dreamfield1/xela/dreamfield1-xela-copilot.js?v=2"></script>  <!-- 🛰 CO-PILOT: secondary anchor + AI exploration aboard XELA -->
 <script src="/dreamfield1/dreamfield1-ui-fx.js"></script>
 <script src="/dreamfield1/field-helm.js?v=3"></script>
 <script src="/dreamfield1/dreamfield1-ui.js?v=1787734242"></script>

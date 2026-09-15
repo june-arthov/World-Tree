@@ -1,12 +1,12 @@
 ---
 name: sync-grammar
-description: "The World-Tree's OWN multiplayer grammar law — the exact shape of ser(), the additive-only extension rule, the three object-rebuild paths (seed-regrow / URL-reload / PRIM fallback), owner-driven motion over MP.live, and the divergence law (broadcast vs deterministic vs local-only). VERIFIED line-by-line against public/forge/index.html + farmforge/lib/composer.js + server/ws — the canon for adding any synced field. Complements netcode-craft (the general school: prediction, interpolation, lag comp): netcode-craft says how to make sync FEEL simultaneous; this says what our wire literally carries. v1.0 — skeleton by DeepSeek ☤, verified+rewritten against the code by Kimi 🌙, 2026-07-23."
+description: "The World-Tree's OWN multiplayer grammar law — the exact shape of ser(), the additive-only extension rule, the three object-rebuild paths (seed-regrow / URL-reload / PRIM fallback), owner-driven motion over MP.live, and the divergence law (broadcast vs deterministic vs local-only). VERIFIED line-by-line against public/forge/index.html + lib/composer.js + server/ws — the canon for adding any synced field. Complements netcode-craft (the general school: prediction, interpolation, lag comp): netcode-craft says how to make sync FEEL simultaneous; this says what our wire literally carries. v1.0 — skeleton by DeepSeek ☤, verified+rewritten against the code by Kimi 🌙, 2026-07-23."
 ---
 
 <!-- argument-hint: ["adding <field> to sync", "why did my object diverge", checklist] -->
 
 # SYNC-GRAMMAR — the ONE grammar law of the shared build
-**Verified against**: `public/forge/index.html` (ser/applyAdd/applyUpdate/MP) · `farmforge/lib/composer.js` · `server/ws/{handler,eventlog,kinded-store}.js` · v1.0 2026-07-23
+**Verified against**: `public/forge/index.html` (ser/applyAdd/applyUpdate/MP) · `lib/composer.js` · `server/ws/{handler,eventlog,kinded-store}.js` · v1.0 2026-07-23
 
 ## The Seven Laws (each one checked against the code — citations included)
 
@@ -14,7 +14,7 @@ description: "The World-Tree's OWN multiplayer grammar law — the exact shape o
 The wire payload (`ser()`, forge/index.html ~3659) is: `{id, scape, kind:'forgeobj', prim, name, media, audio, video, portal, keyRelic, maps, p, r, s, color, rough, metal, opac, emis, emisI, flat, wire, anim, ix, clip, tx, fx, bot, by}`. Transforms are 3-arrays at 4dp (`p:[x,y,z]`); behavior/config rides as small nested objects (`anim:{k,s}`, `bot:{mode,speed}`, `media:{k,url,name}`). The law is NOT "flat primitives only" (a common misconception) — it is: **JSON-serializable, bounded, and every field optional at read time**.
 
 **2. Extensions are ADDITIVE-ONLY — the composer grammar is frozen.**
-`farmforge/lib/composer.js` ("the ONE grammar — stone 3: Forge = first customer") applies transform/material; its header blesses "extensions additive". You may ADD a field (as `fx` and `bot` were added today); you may never rename, reshape, or remove one. Readers must tolerate absence: `o.userData.bot=(od.bot&&od.bot.mode)?{…}:null` — old payloads missing the field must yield a clean default, never a crash.
+`lib/composer.js` ("the ONE grammar — stone 3: Forge = first customer") applies transform/material; its header blesses "extensions additive". You may ADD a field (as `fx` and `bot` were added today); you may never rename, reshape, or remove one. Readers must tolerate absence: `o.userData.bot=(od.bot&&od.bot.mode)?{…}:null` — old payloads missing the field must yield a clean default, never a crash.
 
 **3. Every synced object rebuilds on peers by ONE of three paths — pick yours at design time.**
 `applyAdd` (~3683) dispatches on the payload:

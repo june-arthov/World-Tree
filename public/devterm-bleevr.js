@@ -132,14 +132,14 @@
     // grabbable / resizable / collapsible modules + floating AI heads in the frame layer
     var dragrefs = [];
     function loadScript(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = cb; s.onerror = cb; document.head.appendChild(s); }
-    loadScript('/farmforge/lib/draggable.js?v=2', function () {
+    loadScript('/lib/draggable.js?v=2', function () {
       if (root.Draggable) {
         dragrefs.push(root.Draggable.make(btn, { key: 'devterm-b' }));
         dragrefs.push(root.Draggable.make(pop, { key: 'devterm-bp', resize: true, collapse: true }));
       }
       var rb = document.getElementById('bleevr-reset');
       if (rb) rb.addEventListener('click', function () { dragrefs.forEach(function (d) { if (d && d.reset) d.reset(); }); });
-      loadScript('/farmforge/lib/aicollab.js?v=2', function () {
+      loadScript('/lib/aicollab.js?v=2', function () {
         try { var col = root.AICollab && root.AICollab.mount({ pollMs: 5000 }); if (root.Draggable && col && col.el) dragrefs.push(root.Draggable.make(col.el, { key: 'devterm-heads', collapse: true })); } catch (e) {}
       });
     });

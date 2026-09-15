@@ -114,7 +114,7 @@
 
     var dragrefs = [];
     function loadScript(src, cb) { var s = document.createElement('script'); s.src = src; s.onload = cb; s.onerror = cb; document.head.appendChild(s); }
-    loadScript('/farmforge/lib/draggable.js?v=2', function () {
+    loadScript('/lib/draggable.js?v=2', function () {
       if (root.Draggable) {
         dragrefs.push(root.Draggable.make(btn, { key: 'devterm-council-b' }));
         dragrefs.push(root.Draggable.make(pop, { key: 'devterm-council-p', resize: true, collapse: true }));

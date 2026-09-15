@@ -3,7 +3,7 @@
    env-layers.js has been MP-shared since plan 59; aepinoia saved to a local file. This closes that gap,
    which was the alignment rnd/AEPINOIA-ENV-X10.md said was still owed.
 
-   IT ADDS NO PROTOCOL. Loom (public/farmforge/lib/loom.js) already routes named live channels over the
+   IT ADDS NO PROTOCOL. Loom (public/lib/loom.js) already routes named live channels over the
    existing WS object-sync — publish(resource, action, data) / subscribe(resource, cb) / route(msg) — so a
    dome mix travels on wiring that already carries whiteboards and objects. Adding a WS message type for
    this would have been the ninth-copy mistake again, one layer down.

@@ -7,8 +7,8 @@
      THE COMPASS — stage D of the Hypersigil sequence (rnd/MIRROR-UX-INTERFACE-MAP.md)
 
      This is a V01 sub-app. It CONSUMES the Hypersigil system the other line built and forks NOTHING:
-       /farmforge/lib/identikey.js   → Identikey.mine()  — the sovereign keypair, private key never leaves
-       /farmforge/lib/hypersigil.js  → Hypersigil.tonalFor / bijaFor / glyphSeedFor — deterministic from pubkey
+       /lib/identikey.js   → Identikey.mine()  — the sovereign keypair, private key never leaves
+       /lib/hypersigil.js  → Hypersigil.tonalFor / bijaFor / glyphSeedFor — deterministic from pubkey
        GET /api/hypersigil/:name     → the forged sigil, if one exists
      Those three files belong to the live line. Editing them from here would break the boundary in
      rnd/dreamfield1/README.md; they are read-only to this page and are tracked by the shared-deps gate.
@@ -190,7 +190,7 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/identikey.js?v=3"></script>
-<script src="/farmforge/lib/hypersigil.js?v=1"></script>
+<script src="/lib/identikey.js?v=3"></script>
+<script src="/lib/hypersigil.js?v=1"></script>
 <script src="/dreamfield1/compass/codex.js?v=1"></script>
 <script src="/dreamfield1/compass/compass.js?v=3"></script>

@@ -159,7 +159,7 @@
     panel.querySelector('.g').addEventListener('click', function(){ var g = panel.querySelector('#wt-ly-graph'); var on = g.style.display === 'none'; g.style.display = on ? 'block' : 'none'; this.style.color = on ? '#6fd8ff' : '#9fc0d8'; if (on) drawGraph(); });
     // grab: the panel is draggable + persists (lazy-load draggable)
     function drag(){ if (root.Draggable){ root.Draggable.make(panel, { key:'devterm-ly-pos' }); root.Draggable.make(btn, { key:'devterm-ly-btn' }); } }
-    if (root.Draggable) drag(); else { var s = document.createElement('script'); s.src = '/farmforge/lib/draggable.js?v=2'; s.onload = drag; s.onerror = function(){}; document.head.appendChild(s); }
+    if (root.Draggable) drag(); else { var s = document.createElement('script'); s.src = '/lib/draggable.js?v=2'; s.onload = drag; s.onerror = function(){}; document.head.appendChild(s); }
   }
 
   function register(spec){

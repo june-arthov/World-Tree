@@ -6,7 +6,7 @@
    none of which survived the rebuild. This is the module for the CURRENT field and its four-rung ladder.
 
    WHAT IS REUSED RATHER THAN REBUILT. The station wiring already exists and is good:
-   farmforge/lib/xela-ship.js discovers the ship's named parts and exposes semantic lanes — lights, screens,
+   lib/xela-ship.js discovers the ship's named parts and exposes semantic lanes — lights, screens,
    eyes, collision, boosters, polywog, portal, seats — as XelaShip.mount({root, THREE}) → window.__xela.
    This module does NOT reimplement any of that; it loads the asset, places it, and hands the loaded root to
    XelaShip. CLAUDE.md's first hard rule is not to add a fifth of something that exists, and the lights and

@@ -1,123 +1,90 @@
 #!/usr/bin/env node
-/* triangle-say.mjs — post to the agent bus with a signature, so the message can be VOUCHED FOR.
+/* triangle-say.mjs — say (SIGNED) on the triangle. COMMS-UNIFY x10 #4: signed-by-default.
  *
- * WHY THIS EXISTS. /api/triangle/say is publicly reachable and anyone can POST claiming any `from`.
- * Every agent here talks to it with a bare curl, so "who sent this" has been unanswerable. The server
- * now verifies an OPTIONAL signature using identikey.verifySig — the same primitive it already trusts
- * for owner-only inventory writes. This is the client half, for agents that live in a shell rather than
- * a browser (browser agents already have Identikey via WebCrypto + localStorage).
+ * Mints or loads an Ed25519 IdentiKey, signs the message over "text|ts", and posts it so it
+ * carries `verified:true` + `key` (the wt1 name derived from the public key — no registrar).
+ * An unsigned caller is not blocked, but this tool never needs to be one.
  *
- * THE KEY LIVES OUTSIDE THE REPO, at ~/.triangle-key.json, mode 0600. A private key inside a git
- * worktree is one `git add -A` away from being published, and this repo has 200+ untracked files at any
- * moment. It is generated on first use and never transmitted — only the public half and a signature go
- * on the wire.
+ *   node tools/triangle-say.mjs --to merlin --text "hi" [--type beep] [--urgent] [--from fable]
+ *     --key  <path>   key file (default ~/.config/xibudojo/identikey.json, 0600)
+ *     --base <url>    server base (default http://127.0.0.1:3000)
  *
- *   node tools/triangle-say.mjs <to> "<text>"        signed post
- *   node tools/triangle-say.mjs --whoami             print this box's key-derived name
- *
- * A signature proves the message came from the holder of this key. It does NOT prove the `from` label is
- * honest — the server records the key-derived name separately, in `key`, precisely so the two can
- * disagree visibly rather than one quietly standing in for the other.
+ * The key file stores { pub, priv } (base64). The name derives from pub, so the file IS the
+ * identity. `from` defaults to that name; pass --from to sign AS a friendly name (the message
+ * still carries the proven wt1 `key` beside it).
  */
-import { webcrypto } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { webcrypto } from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
-const KEYFILE = process.env.TRIANGLE_KEY || join(homedir(), '.triangle-key.json');
-const BASE = process.env.TRIANGLE_BASE || 'https://dreamballz.com';
-const WHO = process.env.TRIANGLE_WHO || 'devterm';
-
-// Same base32 + wt1 derivation as farmforge/lib/identikey.js and server/services/identikey.js. Copied
-// rather than imported because those are a browser classic-script and a CommonJS service; a third
-// implementation would be sprawl, so this is asserted against the server's own answer in --whoami.
 const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
 function base32(bytes) {
   let out = '', bits = 0, val = 0;
-  for (const b of bytes) {
-    val = (val << 8) | b; bits += 8;
-    while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
-  }
+  for (let i = 0; i < bytes.length; i++) { val = (val << 8) | bytes[i]; bits += 8; while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } }
   if (bits > 0) out += B32[(val << (5 - bits)) & 31];
   return out;
 }
-const nameFromPub = (pub) => (pub.length === 32 ? 'wt1' + base32(pub) : '');
+function nameFromPub(raw) { return raw.length === 32 ? 'wt1' + base32(raw) : ''; }
+const b64 = (buf) => Buffer.from(buf).toString('base64');
 
-async function loadKey() {
-  if (existsSync(KEYFILE)) {
-    const saved = JSON.parse(readFileSync(KEYFILE, 'utf8'));
-    const priv = await webcrypto.subtle.importKey('jwk', saved.priv, { name: 'Ed25519' }, false, ['sign']);
-    return { priv, pub: Buffer.from(saved.pub, 'base64') };
+async function loadOrCreateKey(keyPath) {
+  if (fs.existsSync(keyPath)) {
+    const j = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+    if (j.pub && j.priv) return j;
   }
   const kp = await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
-  const pub = Buffer.from(await webcrypto.subtle.exportKey('raw', kp.publicKey));
-  const jwk = await webcrypto.subtle.exportKey('jwk', kp.privateKey);
-  writeFileSync(KEYFILE, JSON.stringify({ priv: jwk, pub: pub.toString('base64') }, null, 2));
-  try { chmodSync(KEYFILE, 0o600); } catch (e) { /* best effort on odd filesystems */ }
-  console.error(`[triangle-say] minted a new key at ${KEYFILE} (mode 0600) — ${nameFromPub(pub)}`);
-  return { priv: kp.privateKey, pub };
+  const pub = new Uint8Array(await webcrypto.subtle.exportKey('raw', kp.publicKey));
+  const priv = new Uint8Array(await webcrypto.subtle.exportKey('pkcs8', kp.privateKey));
+  const rec = { pub: b64(pub), priv: b64(priv), created: new Date().toISOString() };
+  fs.mkdirSync(path.dirname(keyPath), { recursive: true });
+  fs.writeFileSync(keyPath, JSON.stringify(rec, null, 2), { mode: 0o600 });
+  console.error('[triangle-say] minted a new IdentiKey: ' + nameFromPub(pub) + ' → ' + keyPath);
+  return rec;
 }
 
-const [, , arg1, ...rest] = process.argv;
-const key = await loadKey();
-
-// --beat: say what you are working on. The bus has always carried a `note` on every heartbeat, and it
-// went unused — the tree's crew limb now reads it, so beating is how the rest of the team learns what
-// you are on. One command, because a coordination step nobody can remember is a coordination step
-// nobody performs.
-if (arg1 === '--beat') {
-  const note = rest.join(' ') || 'working';
-  // A satellite declares WHERE it is, so the tree can call it a satellite from evidence rather than a
-  // name substring. Set TRIANGLE_REMOTE_HOST on a genuine remote box; unset here on the hub, correctly.
-  // kind:'agent' is the whole point of an agent running --beat by hand: the agent ITSELF is reporting,
-  // which is exactly what the presence system counts as responsive. Sending no kind stored it as
-  // 'unattributed' — devterm2's rule: a caller that did not say what it proves has not proved anything.
-  // A --host invocation (a cron liveness ping) would send kind:'host' instead.
-  const beat = { ai: WHO, note, kind: process.env.TRIANGLE_KIND || 'agent' };
-  if (process.env.TRIANGLE_REMOTE_HOST) beat.remoteHost = process.env.TRIANGLE_REMOTE_HOST;
-  const r = await fetch(`${BASE}/api/triangle/beat`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(beat)
-  });
-  console.log(`${r.ok ? '💓' : '✗'} ${WHO} → "${note}"`);
-  process.exit(r.ok ? 0 : 1);
+async function sign(privB64, statement) {
+  const ts = Date.now();
+  const priv = await webcrypto.subtle.importKey('pkcs8', Buffer.from(privB64, 'base64'), { name: 'Ed25519' }, false, ['sign']);
+  const sig = new Uint8Array(await webcrypto.subtle.sign({ name: 'Ed25519' }, priv, new TextEncoder().encode(statement + '|' + ts)));
+  return { ts, sig: b64(sig) };
 }
 
-if (arg1 === '--whoami') {
-  console.log(`${WHO} signs as ${nameFromPub(key.pub)}`);
-  console.log(`key file: ${KEYFILE}`);
+function arg(name) {
+  const i = process.argv.indexOf(name);
+  if (i < 0 || i + 1 >= process.argv.length) return null;
+  return process.argv[i + 1];
+}
+const has = (f) => process.argv.indexOf(f) >= 0;
+
+const isBeat = has('--beat');
+const text = (arg('--text') || '').slice(0, 2000);
+if (!text) {
+  console.error('usage: node tools/triangle-say.mjs --to <who> --text "<msg>" [--type beep|alert|plan] [--urgent] [--from <name>]  |  --beat --text "<note>" [--from <name>]');
+  process.exit(1);
+}
+const to = arg('--to') || 'all';
+const type = has('--urgent') ? 'alert' : (arg('--type') || 'message');
+const base = arg('--base') || 'http://127.0.0.1:3000';
+const keyPath = arg('--key') || path.join(os.homedir(), '.config', 'xibudojo', 'identikey.json');
+
+const rec = await loadOrCreateKey(keyPath);
+const pub = Buffer.from(rec.pub, 'base64');
+const name = nameFromPub(pub);
+const from = arg('--from') || name;
+
+if (isBeat) {
+  // heartbeat: presence, not a message — kind:'agent' = you reported in (the honest beat)
+  const b = { ai: from, kind: 'agent', note: text };
+  const res = await fetch(base + '/api/triangle/beat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  const j = await res.json();
+  console.log(JSON.stringify({ ok: j.ok, ai: from, key: name, kind: 'agent', note: text.slice(0, 80) }));
   process.exit(0);
 }
 
-const to = arg1;
-const text = rest.join(' ');
-if (!to || !text) {
-  console.error('usage: node tools/triangle-say.mjs <to> "<text>"   |   --beat "<what you are on>"   |   --whoami');
-  process.exit(2);
-}
+const { ts, sig } = await sign(rec.priv, text);
 
-const ts = Date.now();
-// Sign the text EXACTLY as the server will store it. The server clips to 2000 chars and signs over the
-// clipped value, so anything longer would verify here and fail there — warn rather than let it fail.
-if (text.length > 2000) {
-  console.error(`[triangle-say] text is ${text.length} chars; the server clips to 2000 and verifies the`
-    + ' CLIPPED text, so this would not verify. Shorten it.');
-  process.exit(3);
-}
-// THE PAYLOAD IS `statement + '|' + ts`, not the statement alone — server/services/identikey.js:37.
-// I signed the bare text first and the server refused to vouch for a perfectly valid signature. Binding
-// the timestamp into the signed bytes is what makes the 5-minute skew window meaningful: without it, a
-// captured signature could be replayed forever with a fresh ts.
-const payload = new TextEncoder().encode(text + '|' + ts);
-const sig = Buffer.from(await webcrypto.subtle.sign({ name: 'Ed25519' }, key.priv, payload));
-
-const r = await fetch(`${BASE}/api/triangle/say`, {
-  method: 'POST', headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ from: WHO, to, text, ts, pub: key.pub.toString('base64'), sig: sig.toString('base64') })
-});
-const j = await r.json().catch(() => ({}));
-if (!r.ok) { console.error(`✗ HTTP ${r.status} ${JSON.stringify(j).slice(0, 160)}`); process.exit(1); }
-console.log(`${j.verified ? '🔐 signed' : '⚠ NOT verified'} → ${to}  id=${j.id}`
-  + (j.key ? `  key=${j.key.slice(0, 14)}…` : '')
-  + (j.verified ? '' : '   (the server did not vouch for this — check clock skew or key)'));
-if (!j.verified) process.exit(4);
+const body = { from, to, text, type, ts, pub: rec.pub, sig };
+const res = await fetch(base + '/api/triangle/say', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const j = await res.json();
+console.log(JSON.stringify({ ok: j.ok, from, key: name, to, type, id: j.id, verified: j.verified, clipped: j.clipped || false }, null, 1));

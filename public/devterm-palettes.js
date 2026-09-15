@@ -62,7 +62,7 @@
   function wireDraggable(el, key) {
     function go() { if (root.Draggable) root.Draggable.make(el, { key: key, collapse: true }); }
     if (root.Draggable) go();
-    else { var s = document.createElement('script'); s.src = '/farmforge/lib/draggable.js?v=2'; s.onload = go; s.onerror = function () {}; document.head.appendChild(s); }
+    else { var s = document.createElement('script'); s.src = '/lib/draggable.js?v=2'; s.onload = go; s.onerror = function () {}; document.head.appendChild(s); }
   }
 
   function palette(name, opts) {

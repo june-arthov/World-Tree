@@ -18,7 +18,7 @@ try {
   page.on('pageerror', e => console.error('pageerror:', String(e).slice(0, 200)));
   await page.goto('about:blank');
   await page.addScriptTag({ url: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js' });
-  await page.addScriptTag({ url: 'https://xibudojo.com/farmforge/lib/vendor/GLTFLoader.js' });
+  await page.addScriptTag({ url: 'https://xibudojo.com/lib/vendor/GLTFLoader.js' });
 
   const perf = await page.evaluate(async (GLB) => {
     const cv = document.createElement('canvas'); document.body.appendChild(cv);

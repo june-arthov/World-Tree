@@ -30,8 +30,8 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <script src="/farmforge/lib/vendor/meshopt_decoder.js"></script>
-  <script src="/farmforge/lib/vendor/glloader-meshopt.js"></script>
+  <script src="/lib/vendor/meshopt_decoder.js"></script>
+  <script src="/lib/vendor/glloader-meshopt.js"></script>
   <script src="/vendor/three-vrm.js"></script>  <!-- AVx: activates the isVRM hook in loadAvatarModel (window.THREE_VRM) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
@@ -67,7 +67,7 @@
   <!-- CORE: app.js was dropped from index.html (module-loader.js exists but is not
        referenced) → handleLogin/Supabase/room never loaded → login + room dead.
        Load the core FIRST so login works regardless of the module loader. -->
-  <script src="/farmforge/lib/audiobus.js?v=2"></script>
+  <script src="/lib/audiobus.js?v=2"></script>
   <script src="js/app.js?v=20260810-ppeer"></script>
   <script src="js/theme-override.js"></script>
   <script src="js/galactic-topbar.js"></script>
@@ -1757,9 +1757,9 @@ body:not(.room-open) #tree-btn { display: none !important; }
   <script src="js/vr-system.js"></script>
   <script src="js/vrm-animate.js"></script>  <!-- activate dormant VRM rig: drive vrm.update(delta) springbones/blink from a room-gated loop (bd led/qyz) -->
   <script src="js/peer-card.js"></script>  <!-- AV7: click a peer avatar in a room → profile card (bd 5pf) -->
-  <script src="/farmforge/lib/identikey.js?v=3"></script>       <!-- AV6b(34t): main-app IdentiKey (restored — clobbered by an index.html overwrite) -->
-  <script src="/farmforge/lib/avatar-passport.js?v=1"></script>  <!-- AV6b(34t): Studio look ↔ passport sync + cross-device restore -->
-  <script src="/farmforge/lib/passport.js?v=4"></script>  <!-- personalization phase 1: reuse the real rank/belt/portrait/stats card in the main app -->
+  <script src="/lib/identikey.js?v=3"></script>       <!-- AV6b(34t): main-app IdentiKey (restored — clobbered by an index.html overwrite) -->
+  <script src="/lib/avatar-passport.js?v=1"></script>  <!-- AV6b(34t): Studio look ↔ passport sync + cross-device restore -->
+  <script src="/lib/passport.js?v=4"></script>  <!-- personalization phase 1: reuse the real rank/belt/portrait/stats card in the main app -->
   <script src="js/the-threshold.js?v=20260809b-return"></script>  <!-- The Mirror: page 1 landing scape, the nine-domain constellation before the Unconcealing -->
   <script src="js/the-unconcealing.js?v=20260810-savekey"></script>  <!-- The Mirror: Unconcealing fast-pass + Hypersigil forging (bd dashboard_v3-y0vo.7) -->
   <script src="js/the-mirror.js?v=20260810-phase0"></script>  <!-- The Mirror: browse + add to your encrypted reflection journal (bd dashboard_v3-y0vo.4) -->
@@ -2159,9 +2159,9 @@ onmousedown="this.style.transform='scale(0.92)';"
 onmouseup="this.style.transform='scale(1.1)';"
 >SAVE</button>
 <!-- SN3 failover (plan 56): if this node is unreachable from the visitor's network, offer trusted mirror/onion ways in (host-allowlisted, no open redirect). -->
-<script src="/farmforge/lib/failover.js?v=1"></script>
+<script src="/lib/failover.js?v=1"></script>
 <!-- PerfScope (bd 9zw): render telemetry + per-object cost + Dr XR bus producer. Auto-scans window.builderRenderer in-room; button is .scape-ui (gated off landing/dashboard). -->
-<script src="/farmforge/lib/perfscope.js?v=5"></script>
+<script src="/lib/perfscope.js?v=5"></script>
 <!-- SN1 reach beacon (plan 56): PII-free — reports only coarse timezone so we can SEE if a whole region/cohort goes dark (the VPN case). No IP, no PII. -->
 <script>
 (function(){ try {

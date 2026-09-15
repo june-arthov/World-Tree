@@ -214,8 +214,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- glTF loading, for master's Blender exports. Vendored r128 builds, the same pair the rest of the box uses. -->
-<script src="/farmforge/lib/vendor/GLTFLoader.js?v=1"></script>
-<script src="/farmforge/lib/vendor/meshopt_decoder.js?v=1"></script>
+<script src="/lib/vendor/GLTFLoader.js?v=1"></script>
+<script src="/lib/vendor/meshopt_decoder.js?v=1"></script>
 <script src="/dreamfield/field-galaxy-core.js?v=4"></script>
 <script src="/dreamfield/field-planets-core.js?v=7"></script>
 
@@ -850,12 +850,12 @@ console.log('[dreamfield] rebuilt — ' + CORE.caption());
 <script src="/dreamfield/field-visitor.js?v=1"></script>
 <!-- 🫘 master's Blender export. 17.8 MB, opt-in, ship-only: the file also carries its own Earth, Moon and
      starmap, and the dreamfield's are Horizons-verified, so those nodes are hidden rather than used. -->
-<script src="/farmforge/lib/xela-ship.js?v=1"></script>
+<script src="/lib/xela-ship.js?v=1"></script>
 <script src="/dreamfield/field-xela.js?v=15"></script>
 <script src="/dreamfield/field-jelbean.js?v=30"></script>
 <!-- 📜 the Plasma Skrolls, IN the field (Phase 4): the skroll radar + the nine-skroll hunt, reachable by the jelbean -->
-<script src="/farmforge/lib/identikey.js?v=3"></script>
-<script src="/farmforge/lib/skroll-radar.js?v=1"></script>
+<script src="/lib/identikey.js?v=3"></script>
+<script src="/lib/skroll-radar.js?v=1"></script>
 <script src="/dreamfield/field-skrolls.js?v=1"></script>
 <!-- ☁ ATMOSPHERIC SCATTERING, Bruneton's model as ETEngine implements it — coefficients derived from the
      λ⁻⁴ and Ångström laws, layered ozone, 256×64 transmittance table. Loaded BEFORE the planets so they can

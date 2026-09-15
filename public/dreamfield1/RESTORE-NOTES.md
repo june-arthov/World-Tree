@@ -28,9 +28,9 @@ This restore originally used `d0a16c8` (29 Jul 23:45). The peak is four hours la
 three commits sit between them, adding **`field-mobile.js` (327 lines, the real phone layout, which the
 29 Jul build has none of)**, the published-ephemeris fix, and Saturn's rings with the Moon correctly placed.
 
-A side effect worth noting: at 29 Jul, `celestial.js` and `field-orrery.js` in `/farmforge/lib/` differed
+A side effect worth noting: at 29 Jul, `celestial.js` and `field-orrery.js` in `/lib/` differed
 from today and had to be pinned. By 30 Jul 10:53 both had been updated to their current content, so **all
-28 shared `/farmforge/lib/` modules are byte-identical to today** and nothing needs pinning at all.
+28 shared `/lib/` modules are byte-identical to today** and nothing needs pinning at all.
 
 ## What runs
 
@@ -40,7 +40,7 @@ Earthskin — 178 UI elements, 0 page errors, 0 console errors, 0 failed request
 
 Roughly a third of those layers are not in this folder: `field-beacons`, `field-roster`, `field-console`,
 `field-flight`, `field-fui`, `field-invite`, `field-warp`, `field-sky-env`, `field-audio` and
-`field-orrery` live in `/farmforge/lib/` and are shared with the rest of the site.
+`field-orrery` live in `/lib/` and are shared with the rest of the site.
 
 ## Seven modules are permanently lost — do not go looking again
 

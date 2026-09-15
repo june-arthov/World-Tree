@@ -17,7 +17,7 @@ function fakeCanvas() {
 }
 
 test('exportPLY4D buckets splats into nFrames by tau and emits valid 3DGS .ply frames', async () => {
-  const { SplatCanvas } = await import('../public/farmforge/lib/splatcanvas.js');
+  const { SplatCanvas } = await import('../public/lib/splatcanvas.js');
   const fake = fakeCanvas();
   fake._plyBlob = SplatCanvas.prototype._plyBlob;
 
@@ -36,7 +36,7 @@ test('exportPLY4D buckets splats into nFrames by tau and emits valid 3DGS .ply f
 });
 
 test('exportPLY emits a single .ply with every live splat', async () => {
-  const { SplatCanvas } = await import('../public/farmforge/lib/splatcanvas.js');
+  const { SplatCanvas } = await import('../public/lib/splatcanvas.js');
   const fake = fakeCanvas();
   fake._plyBlob = SplatCanvas.prototype._plyBlob;
 

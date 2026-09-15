@@ -200,15 +200,15 @@
   </footer>
 </div>
 
-<script src="/farmforge/lib/net.js?v=9"></script>
-<script src="/farmforge/lib/forge-autoux.js?v=3"></script>
-<script src="/farmforge/lib/crdt-core.js?v=1"></script>
-<script src="/farmforge/lib/foldergraph-core.js?v=1"></script>
-<script src="/farmforge/lib/input.js?v=1"></script>
-<script src="/farmforge/lib/identity.js?v=1"></script>
-<script src="/farmforge/lib/loom.js?v=2"></script>
-<script src="/farmforge/lib/loomfeed.js?v=2"></script>
-<script src="/farmforge/lib/projectbridge.js?v=5"></script>
+<script src="/lib/net.js?v=9"></script>
+<script src="/lib/forge-autoux.js?v=3"></script>
+<script src="/lib/crdt-core.js?v=1"></script>
+<script src="/lib/foldergraph-core.js?v=1"></script>
+<script src="/lib/input.js?v=1"></script>
+<script src="/lib/identity.js?v=1"></script>
+<script src="/lib/loom.js?v=2"></script>
+<script src="/lib/loomfeed.js?v=2"></script>
+<script src="/lib/projectbridge.js?v=5"></script>
 <script>
 (function(){
   "use strict";
@@ -266,25 +266,24 @@
   // ── the real project as a living field (cat + realm + note + files) ──
   var N = [
     {id:"juna",label:"JUNA",cat:"lane",realm:"foundation",cx:0.15,cy:0.5,r:26,note:"The builder — root of scapes, framework and sign-in. The ground the world stands on.",files:["public/*","server/*"]},
-    {id:"mark",label:"MARK",cat:"lane",realm:"fellowship",cx:0.85,cy:0.5,r:26,note:"The weaver — multiplayer + tool-UX, share-first. Forks off the framework to test with people.",files:["farmforge/lib/*","tools/*"]},
-    {id:"net",label:"net.js",cat:"frame",realm:"foundation",cx:0.5,cy:0.22,note:"The WS multiplayer contract — the single realtime wire every scape speaks.",files:["farmforge/lib/net.js"]},
-    {id:"avatar",label:"avatar.js",cat:"frame",realm:"foundation",cx:0.38,cy:0.13,note:"GLB avatars + presence rig (head/hands/voice-driven face).",files:["farmforge/lib/avatar.js"]},
+    {id:"mark",label:"MARK",cat:"lane",realm:"fellowship",cx:0.85,cy:0.5,r:26,note:"The weaver — multiplayer + tool-UX, share-first. Forks off the framework to test with people.",files:["lib/*","tools/*"]},
+    {id:"net",label:"net.js",cat:"frame",realm:"foundation",cx:0.5,cy:0.22,note:"The WS multiplayer contract — the single realtime wire every scape speaks.",files:["lib/net.js"]},
+    {id:"avatar",label:"avatar.js",cat:"frame",realm:"foundation",cx:0.38,cy:0.13,note:"GLB avatars + presence rig (head/hands/voice-driven face).",files:["lib/avatar.js"]},
     {id:"auth",label:"sign-in",cat:"frame",realm:"foundation",cx:0.28,cy:0.27,note:"Supabase auth on the client; the /devterm root shell keeps its own basic-auth (untouched).",files:["public/index.html"]},
     {id:"srv",label:"server/services",cat:"frame",realm:"foundation",cx:0.5,cy:0.1,note:"22 Express services: rooms, assets, merlin (real Claude), wishlist, files, s3, terminal…",files:["server/services/*"]},
-    {id:"loom",label:"Loom",cat:"system",realm:"foundation",cx:0.5,cy:0.4,note:"The provider weave — data/live/can/notify/audit behind one seam. Realtime routing lives here.",files:["farmforge/lib/loom.js"]},
+    {id:"loom",label:"Loom",cat:"system",realm:"foundation",cx:0.5,cy:0.4,note:"The provider weave — data/live/can/notify/audit behind one seam. Realtime routing lives here.",files:["lib/loom.js"]},
     {id:"hands",label:"Handkit",cat:"system",realm:"forge",cx:0.64,cy:0.3,note:"Point (beam) + grab/reposition (grip OR pinch) + throw + haptics — one call per scape.",files:["handkit.js","handbeam.js","grab.js","haptics.js"]},
-    {id:"skroll",label:"DreamSkroll",cat:"system",realm:"forge",cx:0.62,cy:0.48,note:"The terminal in 3D as a layered systems billboard (L0 env · L1 systems HUD · L2 secure terminal).",files:["farmforge/lib/dreamskroll.js"]},
-    {id:"radio",label:"Radio",cat:"system",realm:"forge",cx:0.5,cy:0.58,note:"The pirate-radio PA — playlists, channels, EQ, spectrum, shared broadcast, AI-voice DJ.",files:["farmforge/lib/radio.js"]},
+    {id:"skroll",label:"DreamSkroll",cat:"system",realm:"forge",cx:0.62,cy:0.48,note:"The terminal in 3D as a layered systems billboard (L0 env · L1 systems HUD · L2 secure terminal).",files:["lib/dreamskroll.js"]},
+    {id:"radio",label:"Radio",cat:"system",realm:"forge",cx:0.5,cy:0.58,note:"The pirate-radio PA — playlists, channels, EQ, spectrum, shared broadcast, AI-voice DJ.",files:["lib/radio.js"]},
     {id:"wtree",label:"Wishtree",cat:"system",realm:"dreamfield",cx:0.36,cy:0.6,note:"Alethia's living tree — wishes as leaf-nodes; point to read, again to answer (grants a seed).",files:["wishtree.js","dreamseeds.js"]},
     {id:"voices",label:"Council voices",cat:"system",realm:"sifu",cx:0.3,cy:0.48,note:"6 soul-avatars speak (per-persona TTS) in every guide scape; Merlin is the real-AI one.",files:["councilvoices.js","guides.js"]},
-    {id:"portals",label:"Portals",cat:"system",realm:"wayfare",cx:0.5,cy:0.5,note:"Player-authored door rings — grabbable, repositionable, synced + persisted across the room.",files:["farmforge/lib/portals.js"]},
+    {id:"portals",label:"Portals",cat:"system",realm:"wayfare",cx:0.5,cy:0.5,note:"Player-authored door rings — grabbable, repositionable, synced + persisted across the room.",files:["lib/portals.js"]},
     {id:"devfield",label:"DevField",cat:"system",realm:"cartograph",cx:0.72,cy:0.6,note:"PLANNED — a 3D node-graph of domains/websockets + terminal-in-scene. SkyGraph is its editor.",files:["rnd/DEVFIELD-NODE-DEVTERM.md"]},
     {id:"skygraph",label:"SkyGraph",cat:"system",realm:"cartograph",cx:0.8,cy:0.33,r:20,note:"THIS — the spatial node-graph editor of the project itself. Reuses mindmap/loom/wishtree; VR grab-edit is the goal.",files:["public/skygraph/"]},
     {id:"round",label:"roundtable",cat:"scape",realm:"cartograph",cx:0.62,cy:0.72,note:"The reference scape — every skill in one seat: mind-map, hands, radio, terminal, wishtree, portals, voices.",files:["public/roundtable/"]},
     {id:"ball",label:"ballroom",cat:"scape",realm:"fellowship",cx:0.5,cy:0.8,note:"The XR ballroom — presence + voice + dance; MP verified on headsets.",files:["public/ballroom/"]},
     {id:"star",label:"starseed",cat:"scape",realm:"dreamfield",cx:0.4,cy:0.78,note:"Starfield scape with the shared media/dream systems.",files:["public/starseed/"]},
     {id:"dbf",label:"dreamballforge",cat:"scape",realm:"dreamfield",cx:0.72,cy:0.8,note:"The dreamball composer — build + gift dream seeds.",files:["public/dreamballforge/"]},
-    {id:"farm",label:"farmforge",cat:"scape",realm:"dreamfield",cx:0.58,cy:0.88,note:"Mark's breathing bi-lattice dream-field — DROP image → BLOOM, share via guest-WS.",files:["public/farmforge/"]},
     {id:"dojo",label:"dojo",cat:"scape",realm:"sifu",cx:0.44,cy:0.9,note:"Courtyard→dojo→backroom scene-tunneling + real WS multiplayer.",files:["public/dojo/"]},
     {id:"cockpit",label:"ballroomdevterm",cat:"scape",realm:"cartograph",cx:0.8,cy:0.72,note:"The cockpit — first scape migrated to the Loom's live routing (the SX2 proof).",files:["public/ballroomdevterm/"]},
     {id:"more",label:"+16 scapes",cat:"scape",realm:"cartograph",cx:0.66,cy:0.9,note:"egg, lobby, theater, sculpt, sigil, splat, blocks, editor, voices, wishes, door, start… 24 total.",files:["public/*/"]},
@@ -727,6 +726,6 @@
   setTimeout(function(){sifu('🐕 <b>Sifu Xibu:</b> welcome to the dev field. Every scape, system and root is a seed on the World-Tree — grip one, read it, branch away. The graph is the program.');},700);
 })();
 </script>
-<script src="/farmforge/lib/wishbutton.js?v=1"></script>
+<script src="/lib/wishbutton.js?v=1"></script>
 </body>
 </html>

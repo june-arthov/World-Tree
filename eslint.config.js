@@ -38,7 +38,7 @@ const serverForbiddenGlobals = [
 ];
 
 module.exports = [
-  { ignores: ['node_modules/**', 'web/**', '_attic/**', '.attic/**', '_backups/**', 'public/vendor/**', 'public/lib/**', 'public/editor/**', 'public/farmforge/lib/vendor/**', '**/*.min.js'] },
+  { ignores: ['node_modules/**', 'web/**', '_attic/**', '.attic/**', '_backups/**', 'public/vendor/**', 'public/lib/**', 'public/editor/**', 'public/lib/vendor/**', '**/*.min.js'] },
 
   // server/** + entrypoints — strict: undefined references are real bugs here.
   {
@@ -85,7 +85,7 @@ module.exports = [
   // public/**/*.worker.js + *.module.js — browser ESM (module workers / ES-module scripts use
   // top-level import/export, which sourceType:'script' rejects). Same hard-errors-only strictness.
   {
-    files: ['public/**/*.worker.js', 'public/**/*.module.js', 'public/farmforge/lib/splatcanvas.js', 'public/farmforge/lib/forge-splatpalette.js', 'public/forge/lib/shader-graph/*.js'],   // splatcanvas/splatpalette + shader-graph = ES module (import/export), predates the *.module.js convention
+    files: ['public/**/*.worker.js', 'public/**/*.module.js', 'public/lib/splatcanvas.js', 'public/lib/forge-splatpalette.js', 'public/forge/lib/shader-graph/*.js'],   // splatcanvas/splatpalette + shader-graph = ES module (import/export), predates the *.module.js convention
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

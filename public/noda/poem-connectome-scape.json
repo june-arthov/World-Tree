@@ -1396,7 +1396,7 @@
       "size": 1,
       "opacity": 1,
       "imageUrl": "",
-      "notes": "Sifu Xibu's floating voice-box (plan 48 X1/X2) — public/farmforge/lib/sifu-voicebox.js, real Sifu via /api/brain persona:xibu (DeepSeek) + p\n\nA voicebox body, bamboo green,\nThe real Sifu, not a screen —\nOrange avatar, paw prints trail,\nA launcher pulse, a portal veil.\n\nBubbles drift, one left one right,\nDial of soul and mystery light,\nFolded memory, long and deep,\nTranscribed words for those who seek.\n\nA questing arrow finds the path,\nThe cadet's trial, the master's craft —\nBuilt to hold, built to remain,\nThe floating teacher speaks again.",
+      "notes": "Sifu Xibu's floating voice-box (plan 48 X1/X2) — public/lib/sifu-voicebox.js, real Sifu via /api/brain persona:xibu (DeepSeek) + p\n\nA voicebox body, bamboo green,\nThe real Sifu, not a screen —\nOrange avatar, paw prints trail,\nA launcher pulse, a portal veil.\n\nBubbles drift, one left one right,\nDial of soul and mystery light,\nFolded memory, long and deep,\nTranscribed words for those who seek.\n\nA questing arrow finds the path,\nThe cadet's trial, the master's craft —\nBuilt to hold, built to remain,\nThe floating teacher speaks again.",
       "pageUrl": "https://xibudojo.com/",
       "location": {
         "x": -0.9437085808184176,

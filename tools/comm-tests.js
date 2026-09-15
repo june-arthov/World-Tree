@@ -60,7 +60,7 @@ const TESTS = [
   }],
   ['follow (channel-surf / enter-together)', async () => {
     const a = await client('A'), b = await client('B'); await sleep(300); b.got.length=0;
-    a.chat(FOLLOW + JSON.stringify({url:'/farm',scape:'farmforge',name:'A'})); await sleep(300);
+    a.chat(FOLLOW + JSON.stringify({url:'/lobby',scape:'lobby',name:'A'})); await sleep(300);
     const ok = has(b.got, m => m.type==='room-chat' && m.text && m.text.indexOf(FOLLOW)===0);
     a.ws.close(); b.ws.close(); return ok;
   }],

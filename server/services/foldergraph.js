@@ -4,7 +4,7 @@
 // in index.js and land ONLY under data/foldergraph/. The core does all the model logic (one source of truth).
 const fs = require('fs');
 const path = require('path');
-const core = require('../../public/farmforge/lib/foldergraph-core.js');
+const core = require('../../public/lib/foldergraph-core.js');
 
 module.exports = function (app, DATA_DIR) {
   const DIR = path.join(DATA_DIR, 'foldergraph');

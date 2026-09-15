@@ -13,7 +13,7 @@
      here does, identified in rnd/EPINOIA-FORGE-MERGE-STUDY.md before epinoia itself could be read.
 
      REUSES, FORKS NOTHING:
-       /farmforge/lib/vendor/RGBELoader.js        .hdr, the same global the forge and field-hdri.js use
+       /lib/vendor/RGBELoader.js        .hdr, the same global the forge and field-hdri.js use
        /dreamfield/vendor/EXRLoader.module.js     .exr, the ES-module loader shimmed against r128
      Loading the second one is the point: the forge's own EXR path is a stub that says "not yet supported",
      and this proves the working loader drops straight in.
@@ -178,10 +178,10 @@ html,body{margin:0;height:100%;background:var(--void);color:var(--ink);overflow:
 <input type="file" id="pick" accept=".json,.jpg,.jpeg,.png,.webp,.hdr,.exr,.mp4,.webm">
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/vendor/RGBELoader.js?v=1"></script>
-<script src="/farmforge/lib/audiobus.js?v=1"></script>
-<script src="/farmforge/lib/env-layers.js?v=1"></script>
-<script src="/farmforge/lib/loom.js?v=1"></script>
+<script src="/lib/vendor/RGBELoader.js?v=1"></script>
+<script src="/lib/audiobus.js?v=3"></script>
+<script src="/lib/env-layers.js?v=1"></script>
+<script src="/lib/loom.js?v=2"></script>
 <script src="/aepinoia/react.js?v=1"></script>
 <script src="/aepinoia/onion.js?v=4"></script>
 <script src="/aepinoia/share.js?v=3"></script>

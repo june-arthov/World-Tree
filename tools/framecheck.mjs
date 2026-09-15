@@ -27,7 +27,7 @@ const INTERVAL = Math.max(120, opt('interval', 650));
 const optIdx = new Set(); ['frames', 'interval'].forEach(n => { const i = argv.indexOf('--' + n); if (i >= 0) { optIdx.add(i); optIdx.add(i + 1); } });
 const WISH_MODE = argv.includes('--wish');
 const scapes = argv.filter((a, i) => !a.startsWith('--') && !optIdx.has(i));
-if (!scapes.length) scapes.push('forge', 'farmforge', 'egg');
+if (!scapes.length) scapes.push('forge', 'egg');
 
 async function check(browser, scape) {
   const url = `${BASE}/${scape}/`;

@@ -1,4 +1,4 @@
-// net-contract.test.js — locks the ONE multiplayer message contract (public/farmforge/lib/net.js)
+// net-contract.test.js — locks the ONE multiplayer message contract (public/lib/net.js)
 // so the recurring "WS field-name mismatch / invisible peers" class (retro row 2, the 2026-06-26 bug)
 // can't silently regress. The bug was: the server nests player-join under {player:{id}} but sends
 // player-move/leave with a top-level {playerId}; a surface that hand-read raw fields keyed join and move
@@ -10,7 +10,7 @@
 // remaining gap (would need an integration test); the shapes below mirror handler.js exactly.
 const test = require('node:test');
 const assert = require('node:assert');
-const Net = require('../public/farmforge/lib/net.js');
+const Net = require('../public/lib/net.js');
 
 test('parse folds player.id (join) and playerId (move/leave) to the same stable id', () => {
   const join = Net.parse({ type: 'player-join', player: { id: 'peerA', name: 'Bob' } });

@@ -366,9 +366,6 @@ app.use("/instalme", express.static("/var/www/instalme"));
 // /egg alias -> the Eggshell scene (so /start cards + world-doors can use the clean URL)
 app.get('/egg', (req, res) => { const q = req.originalUrl.indexOf('?'); res.redirect('/noda/egg/' + (q >= 0 ? req.originalUrl.slice(q) : '')); });
 app.get('/egg/', (req, res) => res.redirect('/noda/egg/'));
-// /farm -> the Bio-Intelligent Dream Field (FarmForge) door
-app.get('/farm', (req, res) => res.redirect('/farmforge/'));
-app.get('/farm/', (req, res) => res.redirect('/farmforge/'));
 // /dreamballforge -> the Epinoia dreamball composer
 app.get('/dreamballforge', (req, res) => res.redirect('/dreamballforge/'));
 // /ballroom -> fresh standalone ballroom XR (our stack; replaces the white-out SvelteKit one)

@@ -294,7 +294,7 @@
     if (!ik || !hs) {
       setState('NO KEYRING', '#ff7a5c');
       if (note) note.innerHTML = '<b>The keyring did not load.</b> identikey.js / hypersigil.js are '
-        + 'served from /farmforge/lib/ and this page only reads them — it cannot forge without them.';
+        + 'served from /lib/ and this page only reads them — it cannot forge without them.';
       return;
     }
     var me = null;

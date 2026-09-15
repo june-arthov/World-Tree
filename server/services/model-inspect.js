@@ -45,7 +45,7 @@ const MAX_JSON = 32 * 1024 * 1024;      // a manifest larger than this is not a 
  * losing their textures when nothing was lost. A tool that cries wolf 22 times gets
  * ignored the once it is right. Measured by grepping the actual vendored files:
  *
- *   public/farmforge/lib/vendor/GLTFLoader.js          (r128 — dreamfield)
+ *   public/lib/vendor/GLTFLoader.js          (r128 — dreamfield)
  *   public/vendor/three168/addons/loaders/GLTFLoader.js (0.168 — forge)
  *
  * The consequence is worth stating plainly, because nothing else here says it: THE SAME

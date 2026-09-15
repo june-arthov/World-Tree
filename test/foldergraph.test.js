@@ -5,7 +5,7 @@
 // foundation every later layer (server/2D/CRDT/3D/VR/AI) composes on can't drift.
 const test = require('node:test');
 const assert = require('node:assert');
-const FG = require('../public/farmforge/lib/foldergraph-core.js');
+const FG = require('../public/lib/foldergraph-core.js');
 
 test('quality score = lens completeness (0..1)', () => {
   assert.strictEqual(FG.qualityScore({}), 0);

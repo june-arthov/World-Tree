@@ -20,6 +20,16 @@ const QUESTS = [
   { id: 'forge-dreamball', realm: 'forge', title: 'Seal + Open a Dreamball', where: '/forge/', do: 'Build a small composition, 🔮 Save Ball to your catalogue, clear the scene, then 📦 Inventory → spawn it back. It should return intact (materials too).', reward: '🔮 Keeper' },
   { id: 'forge-lookdev', realm: 'forge', title: 'Light the World', where: '/forge/', do: 'In 🌍 World: switch environment to HDRI, turn on the ☀️ sky, slide the sun low, add Bloom ~1.2 on an emissive object. Screenshot the mood.', reward: '🌄 Lightbender' },
   { id: 'forge-together', realm: 'fellowship', title: 'Forge Together (2 players)', where: '/forge/', do: 'Use 🔗 Invite to bring a second builder. Both add + move objects — you should see each other\'s grabs (coloured outline + ✋ name) and edits live.', reward: '⚒️ Forgemates' },
+
+  // 🧭 GOLDEN-THREAD TEST QUESTS (2026-09-08) — the meet/relate/share/become stack, game-testable by humans
+  { id: 'gt-mirror', realm: 'sifu', title: 'Open the Black Mirror', where: '(the mirror — openTheMirror)', do: 'Open the mirror: browse the 9 domains, read a past reflection (decrypted client-side with YOUR key), add a new one. It is yours alone — there is no public read path.', reward: '🪞 Mirror-reader', test: true },
+  { id: 'gt-hero', realm: 'wayfare', title: 'Read your Hero Arc', where: '/api/card/<your-wt1>', do: 'Fetch your card — it now carries heroArc: your stage (Seeker..Sovereign), your level, your LEAD virtue, and the NEXT threshold (the lowest score) with its growth action. That line is your arc.', reward: '🦸 Ascendant', test: true },
+  { id: 'gt-atlas-plant', realm: 'cartograph', title: 'Plant your Scape at GPS', where: '/api/places/plant', do: 'Sign a plant (label + lat/lon + kind) with your IdentiKey. Your scape joins the atlas at a real GPS point. Re-planting moves it; a bad lat/lon is rejected.', reward: '🗺 Planter', test: true },
+  { id: 'gt-atlas-near', realm: 'cartograph', title: 'See who is near', where: '/api/places/near?lat=&lon=&radiusKm=', do: 'Query near your GPS: the atlas returns who is within reach (sorted by km, each with a computed field position) plus the class mixture (scape/landmark/vm/gps).', reward: '🧭 Pathfinder', test: true },
+  { id: 'gt-invite', realm: 'fellowship', title: 'Invite a friend by key', where: '/scape/', do: 'Mint a scope:scape delegation to a friend (signed by your key). They open the invite URL and walk in; a stranger is turned away with "Invite required — this scape is invite-only".', reward: '🗝 Keymaster', test: true },
+  { id: 'gt-dreamball', realm: 'dreamball', title: 'Your profile is a Dreamball', where: '/forge/', do: 'Seal a dreamball as your profile: the Scene Capsule carries scene + world + time + interact + provenance (mixture shares) + presence (roster) + lineage (parent hashes). Open it — all nine layers intact.', reward: '🧬 Sovereign', test: true },
+  { id: 'gt-thread', realm: 'foundation', title: 'Run the Golden Thread', where: '(npm run golden-thread)', do: 'Run the composition proof: GPS → field → reach → mycelia → survey → hero → invite, one PASS. Every seam holds — the whole meet/relate/share/become flow in one call.', reward: '✨ Weaver', test: true },
+  { id: 'gt-mycelia', realm: 'dreamfield', title: 'See the Mycelia', where: '/dreamfield1/', do: 'Toggle the mycelia view (when the toggle lands): relationships render as typed strands — friend/quest/crisis/door/sos — each carrying direction, distance and angle. Raycast one to read it.', reward: '🍄 Mycelial', test: true },
 ];
 
 module.exports = function (app, DATA_DIR) {
@@ -35,7 +45,7 @@ module.exports = function (app, DATA_DIR) {
 
   // CW3 — rank gate. A Cadet may SEE (and attempt) a Captain's Quest, but only a Captain may mark it
   // DONE. Rank is earned by completed-quest count, computed SERVER-SIDE (mirror of the client ladder
-  // public/farmforge/lib/ranks.js — kept in sync; small + stable).
+  // public/lib/ranks.js — kept in sync; small + stable).
   const LADDER = [['Cadet', 0], ['Scout', 1], ['Guardian', 3], ['Captain', 5], ['Sifu', 8]];
   const rankIndexOf = (name) => { const i = LADDER.findIndex((r) => r[0] === name); return i < 0 ? 0 : i; };
   function userRankIndex(s, user) {

@@ -6,10 +6,10 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
 
-const Net = require(path.join(__dirname, '..', 'public', 'farmforge', 'lib', 'net.js'));
+const Net = require(path.join(__dirname, '..', 'public', 'lib', 'net.js'));
 
 test('net.js (IIFE) and mp-protocol.mjs (ESM) emit identical messages', async () => {
-  const MP = await import(path.join(__dirname, '..', 'public', 'farmforge', 'lib', 'mp-protocol.mjs'));
+  const MP = await import(path.join(__dirname, '..', 'public', 'lib', 'mp-protocol.mjs'));
 
   // outbound builders
   assert.deepStrictEqual(Net.buildAuth('tok'), MP.buildAuth('tok'));

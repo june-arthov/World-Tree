@@ -72,7 +72,7 @@ function inferTools(sk) {
 }
 
 function clip(s, n) { return String(s == null ? '' : s).slice(0, n); }
-// A friend address is a 12-digit ADDRESS (see public/farmforge/lib/friendcode.js). The server stores and
+// A friend address is a 12-digit ADDRESS (see public/lib/friendcode.js). The server stores and
 // filters by the NUMBER only — the KEY that derives it is never sent here, so the server cannot read a
 // crew's key even in principle. Any non-12-digit value is treated as no-address (public).
 function normAddr(v) { const d = String(v == null ? '' : v).replace(/[^0-9]/g, ''); return d.length === 12 ? d : null; }

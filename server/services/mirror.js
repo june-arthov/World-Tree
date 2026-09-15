@@ -2,7 +2,7 @@
 // bd dashboard_v3-y0vo.7). Reflections are unconditionally private (Decision 3, 2026-08-05) — no
 // visibility tier exists or is ever needed. The server only ever sees `ciphertext` (client-side
 // AES-GCM, key derived from the IdentiKey private key via Identikey.deriveKey — see
-// public/farmforge/lib/identikey.js) and cannot decrypt it.
+// public/lib/identikey.js) and cannot decrypt it.
 //
 // Unlike identikey/passport/hypersigil (public reads by name), listing here is a SIGNED POST, not
 // a plain GET — even though the server can't read the ciphertext, an unauthenticated GET-by-name
@@ -19,12 +19,12 @@
 //   POST /api/mirror/coherence  { pub, name, statement, ts, sig }  statement = "coherence"
 //        -> Phase 5's honest, PRIVATE, self-facing "diminish entropy" score (never public — it's
 //        derived from your own Mirror cadence, which nobody but you can even ask about). See
-//        public/farmforge/lib/coherence.js for the pure scoring function.
+//        public/lib/coherence.js for the pure scoring function.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const identikey = require('./identikey');
-const coherence = require('../../public/farmforge/lib/coherence.js');
+const coherence = require('../../public/lib/coherence.js');
 
 const DOMAINS = ['origin', 'shadow', 'polarities', 'vessel', 'flow', 'fire', 'values', 'capabilities', 'telos'];
 const MAX_CIPHERTEXT_B64 = 40000;   // ~30KB raw — generous for a journal entry, bounded against abuse

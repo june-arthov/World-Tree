@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const identikey = require('./identikey');
-const ranks = require('../../public/farmforge/lib/ranks.js');
+const ranks = require('../../public/lib/ranks.js');
 const questsCatalog = require('./quests.js');   // .QUESTS only — never re-mount, quests.js is already mounted once in index.js
 
 function readJSON(p, fb) { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } }

@@ -30,6 +30,9 @@
   <label>…or a CORS-open splat URL</label>
   <input type="text" id="url" placeholder="https://…/scene.ksplat">
   <button id="loadurl">load URL</button>
+  <label style="margin-top:14px;color:#ffd86a">🛸 Percy head-ship (gaussian splats — live)</label>
+  <button id="percy1" style="background:linear-gradient(#9effa0,#2bd04f)">🛸 Percy head-ship · v1</button>
+  <button id="percy2" style="background:linear-gradient(#6fd8ff,#2b8ad0)">🛸 Percy head-ship · v2</button>
   <div id="st">pick a .ksplat (fastest), .splat, or .ply to begin.</div>
   <div class="sub" style="margin-top:8px">no splat handy? export one from any 3DGS pipeline (e.g. a phone scan via Polycam/Luma → .ply/.splat), or grab a public .ksplat sample.</div>
 </div>
@@ -81,8 +84,13 @@
   addEventListener('dragover', (e)=>{ e.preventDefault(); });
   addEventListener('drop', (e)=>{ e.preventDefault(); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) load(URL.createObjectURL(f), f.name); });
 
-  st('ready — Splat Lab loaded (Three ' + (window.__three_ver||'0.160') + ' ESM). Pick a file.');
+  document.getElementById('percy1').addEventListener('click', ()=> load('/splat/percy-headship.splat', 'percy-headship.splat'));
+  document.getElementById('percy2').addEventListener('click', ()=> load('/splat/percy-headship-2.splat', 'percy-headship-2.splat'));
+
+  // auto-load the first Percy head-ship splat so it renders on arrival
+  st('loading Percy head-ship v1 …');
+  load('/splat/percy-headship.splat', 'percy-headship.splat');
 </script>
-<script src="/farmforge/lib/wishbutton.js?v=1"></script>
+<script src="/lib/wishbutton.js?v=1"></script>
 </body>
 </html>

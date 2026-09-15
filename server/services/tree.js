@@ -15,8 +15,9 @@ const ROOT = '/root/dashboard_v3';
 const CANOPY = [
   ['soundgarden', '🌻 the demo garden — every tool in one scape'], ['roundtable', '⭕ the gathering'],
   ['ballroom', '💃 the dance floor'], ['vrlab', '🥽 the lab'], ['worlds', '🌐 Blender worlds'],
-  ['egg', '🥚 the hub'], ['dojo', '🐕 the dojo'], ['farmforge', '🌾 the dream field'],
+  ['egg', '🥚 the hub'], ['dojo', '🐕 the dojo'],
   ['my-skroll', '🪪 your dojo skroll — make your account'], ['quests', '🌳 the quest board'], ['skygraph', '🦾 the mind map'], ['dreamballforge', '🔮 the composer'],
+  ['dreamforge', '⚒️ the dreamforge — one account, two surfaces'],
 ];
 
 module.exports = function mount(app) {

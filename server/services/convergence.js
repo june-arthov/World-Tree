@@ -14,7 +14,7 @@ const path = require('path');
 
 module.exports = function (app, DATA_DIR) {
   const ROOT = path.join(__dirname, '..', '..');
-  const LIB = path.join(ROOT, 'public', 'farmforge', 'lib');
+  const LIB = path.join(ROOT, 'public', 'lib');
   const SVC = __dirname;
   const MEM = path.join(DATA_DIR, 'agent-memory.json');
 

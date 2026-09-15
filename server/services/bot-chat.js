@@ -73,7 +73,7 @@ module.exports = function (app, DATA_DIR) {
     try {
       try { const wl = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'wishlist.json'), 'utf8')); if (Array.isArray(wl)) out.wishes = wl.filter((w) => (w.context && w.context.by === handle) || w.agent === handle).length; } catch (e) {}
       try { const st = (JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'quests.json'), 'utf8')).statuses) || {}; for (const qid in st) { const v = st[qid][handle]; const s = (v && typeof v === 'object') ? v.state : v; if (s === 'done') out.quests++; } } catch (e) {}
-      try { const ranks = require('../../public/farmforge/lib/ranks.js'); const r = ranks.rankFor(out.quests); out.rank = { name: r.rank, belt: r.belt, next: r.next }; } catch (e) {}
+      try { const ranks = require('../../public/lib/ranks.js'); const r = ranks.rankFor(out.quests); out.rank = { name: r.rank, belt: r.belt, next: r.next }; } catch (e) {}
     } catch (e) {}
     return out;
   }

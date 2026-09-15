@@ -9,7 +9,7 @@
  * IIFE, own modal, removed on close. Entry point: openTheUnconcealing().
  *
  * Encryption: AES-GCM key derived from the IdentiKey private key via Identikey.deriveKey()
- * (public/farmforge/lib/identikey.js) — deterministic, never leaves the browser, never stored.
+ * (public/lib/identikey.js) — deterministic, never leaves the browser, never stored.
  * Wire format: base64(12-byte random IV ++ AES-GCM ciphertext), matching server/services/mirror.js.
  */
 (function () {

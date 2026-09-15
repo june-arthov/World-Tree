@@ -3,7 +3,7 @@
 // deterministic regardless of network arrival order. Adversarially verified by a workflow before landing.
 const test = require('node:test');
 const assert = require('node:assert');
-const CRDT = require('../public/farmforge/lib/crdt-core.js');
+const CRDT = require('../public/lib/crdt-core.js');
 
 // order-independent comparison of live state (key order depends on op order; the STATE does not)
 function canon(o) { return JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]])); }

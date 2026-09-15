@@ -1,5 +1,5 @@
 // endpoints.js — SN3 (plan 56): publish the node's "ways in" manifest so a client blocked on the primary
-// domain can fail over to a mirror (see public/farmforge/lib/failover.js). PII-free, public READ (a blocked
+// domain can fail over to a mirror (see public/lib/failover.js). PII-free, public READ (a blocked
 // client must be able to read it); OWNER-only WRITE (add a mirror/onion). File-extensible like quests.js:
 // data/endpoints.json holds the live manifest, merged over safe defaults. The client ALSO bakes in a host
 // allowlist, so this manifest can only ever list ways in — it can't redirect a client to an untrusted host.

@@ -11,7 +11,7 @@
      GET  /api/public/env-library already lists every uploaded environment PLUS seven curated on-box skies
                                   (Tree, Blue Nebulae, Nebula 2k + four backdrops), with kind and source.
                                   Its header records why it exists: "Uploaded HDRIs/skies were write-only."
-     RGBELoader                   already vendored at farmforge/lib/vendor/ as a PLAIN GLOBAL SCRIPT, the
+     RGBELoader                   already vendored at lib/vendor/ as a PLAIN GLOBAL SCRIPT, the
                                   same form this page already loads GLTFLoader and meshopt from.
    So there is no new endpoint, no new storage, and no new loader. This module is the client half that was
    missing: a picker, and the code that turns a chosen file into light.
@@ -351,7 +351,7 @@
     if (loaderReady || root.THREE.RGBELoader) { loaderReady = true; return Promise.resolve(true); }
     return new Promise(function (res) {
       var s = document.createElement('script');
-      s.src = '/farmforge/lib/vendor/RGBELoader.js?v=1';
+      s.src = '/lib/vendor/RGBELoader.js?v=1';
       s.onload = function () { loaderReady = !!root.THREE.RGBELoader; res(loaderReady); };
       s.onerror = function () { res(false); };
       document.head.appendChild(s);
@@ -403,7 +403,7 @@
         })
       : (kind === 'video')
       ? new Promise(function (res, rej) {
-          // FOLLOWING farmforge/lib/env-layers.js:93, which already had the recipe that satisfies browser
+          // FOLLOWING lib/env-layers.js:93, which already had the recipe that satisfies browser
           // autoplay policy: MUTED and playsInline are what make an unprompted play() legal, loop is what
           // makes it a sky rather than a clip, and crossOrigin keeps the texture readable.
           var v = document.createElement('video');

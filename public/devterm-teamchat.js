@@ -43,7 +43,7 @@
   var MYNAME = (function(){ try { var u = JSON.parse(localStorage.getItem('vps_user')||'{}'); if (u.name||u.email) return (u.name||u.email).split('@')[0]; } catch(e){}
     var n = localStorage.getItem('ff_name'); if (!n){ n = 'Dreamer-' + Math.floor(Math.random()*900+100); try { localStorage.setItem('ff_name', n); } catch(e){} } return n; })();
 
-  function loadNet(cb){ if (root.Net) return cb(); var s = document.createElement('script'); s.src = '/farmforge/lib/net.js?v=3'; s.onload = cb; s.onerror = function(){}; document.head.appendChild(s); }
+  function loadNet(cb){ if (root.Net) return cb(); var s = document.createElement('script'); s.src = '/lib/net.js?v=3'; s.onload = cb; s.onerror = function(){}; document.head.appendChild(s); }
   function connect(){
     loadNet(function(){
       if (!root.Net) return;

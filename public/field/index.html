@@ -32,27 +32,33 @@
 <b style="color:#58e6ff;letter-spacing:.1em;font-size:11px">📚 THE DREAM SHELF</b><div id="gal-list" style="margin-top:8px;font-size:10px;line-height:2"></div></div>
 <div id="gal-btn" class="hudl-panel" data-hudl-tech="1" style="position:fixed;top:16px;right:16px;z-index:6;cursor:pointer;background:rgba(0,0,20,.8);border:1px solid #58e6ff44;border-radius:10px;padding:8px 14px;font-size:11px;color:#8fd7e8">📚 dreams</div>
 <div id="attrib">imagery: NASA GIBS · star map: NASA/GSFC SVS, Gaia DR2: ESA/Gaia/DPAC · stars: Yale BSC5P · geo: ip-api (city-blurred) · proofs not tracks</div>
-<script src="/farmforge/lib/avatar.js?v=5"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
-<script src="/farmforge/lib/xela-ship.js?v=1"></script>        <!-- ⟨ 🧭 STATION ⟩ — the ship's wiring: lights · screens · eyes · boosters · collision · polywog · portal -->
-<script src="/farmforge/lib/xela-station.js?v=1"></script>     <!-- ⟨ 🧭 STATION ⟩ — the crew's HUDL control panel -->
-<script src="/farmforge/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
-<script src="/farmforge/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
-<script src="/farmforge/lib/field-roster.js?v=1"></script>     <!-- crew roster: who's here, distance, speaking, click-to-warp -->
-<script src="/farmforge/lib/identikey.js?v=3"></script>       <!-- dreamfield-comms x10: your crew's real sovereign identity, not just a display name -->
-<script src="/farmforge/lib/passport.js?v=4"></script>        <!-- opens a crewmate's real signed card from the roster — same card, same alliance UI, as everywhere else -->
-<script src="/farmforge/lib/voice.js?v=1"></script>            <!-- bridge P3: the ONE spatial-voice contract (WebRTC + HRTF) -->
-<script src="/farmforge/lib/xrmode.js?v=1"></script>           <!-- bridge P5: one entry point for VR + passthrough -->
-<script src="/farmforge/lib/spectralhands.js?v=1"></script>    <!-- bridge P5: the spectral-blue VR hands -->
-<script src="/farmforge/lib/gpucheck.js?v=1"></script>         <!-- bridge P6: hardware capability probe -->
-<script src="/farmforge/lib/viewcam.js?v=1"></script>          <!-- forge camera system: device-adaptive FOV/quality + VR + settings popover -->
-<script src="/farmforge/lib/field-console.js?v=1"></script>    <!-- ⚙ player settings: comms + visuals + identity -->
-<script src="/farmforge/lib/field-fui.js?v=2"></script>        <!-- sci-fi FUI skin: glass + glow + scanlines + decode text -->
-<script src="/farmforge/lib/firstrun.js?v=1"></script>         <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
-<script src="/farmforge/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
-<script src="/farmforge/lib/field-warp.js?v=2"></script>       <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast -->
-<script src="/farmforge/lib/field-sky-env.js?v=2"></script>    <!-- ∞ self-lit NASA star sphere (camera-locked, tonemap-exempt) + sun-direction HDRI (PMREM IBL) -->
-<script src="/farmforge/lib/audiobus.js?v=1"></script>         <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
-<script src="/farmforge/lib/field-audio.js?v=1"></script>      <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
+<script src="/lib/avatar.js?v=5"></script>          <!-- bridge: the peer rig (head billboard + spectral hands) -->
+<script src="/lib/xela-ship.js?v=1"></script>        <!-- ⟨ 🧭 STATION ⟩ — the ship's wiring: lights · screens · eyes · boosters · collision · polywog · portal -->
+<script src="/lib/xela-station.js?v=1"></script>     <!-- ⟨ 🧭 STATION ⟩ — the crew's HUDL control panel -->
+<script src="/dreamfield1/xela/dreamfield1-xela-hub.js?v=3"></script> <!-- 🛳 THE XELA HUB — one layered panel (Station layer carries the ship wiring here) -->
+<script src="/lib/forge-presence.js?v=2"></script>   <!-- bridge: live multiplayer presence layer (rnd/DEV-LAYER-BRIDGE.md) -->
+<script src="/lib/field-beacons.js?v=1"></script>    <!-- bridge P2: cosmic presence beacons (find crew across the void) -->
+<script src="/lib/field-roster.js?v=1"></script>     <!-- crew roster: who's here, distance, speaking, click-to-warp -->
+<script src="/lib/identikey.js?v=3"></script>       <!-- dreamfield-comms x10: your crew's real sovereign identity, not just a display name -->
+<script src="/lib/passport.js?v=4"></script>        <!-- opens a crewmate's real signed card from the roster — same card, same alliance UI, as everywhere else -->
+<script src="/lib/voice.js?v=6"></script>            <!-- bridge P3: the ONE spatial-voice contract (WebRTC + HRTF) -->
+<script src="/lib/xrmode.js?v=2"></script>           <!-- bridge P5: one entry point for VR + passthrough -->
+<script src="/lib/spectralhands.js?v=2"></script>    <!-- bridge P5: the spectral-blue VR hands -->
+<script src="/lib/input.js?v=1"></script>
+<script src="/lib/inputcheck.js?v=1"></script>
+<script src="/lib/controller-indicators.js?v=1"></script>
+<script src="/lib/hand-indicators.js?v=1"></script>
+<script src="/lib/gpucheck.js?v=1"></script>         <!-- bridge P6: hardware capability probe -->
+<script src="/lib/viewcam.js?v=1"></script>          <!-- forge camera system: device-adaptive FOV/quality + VR + settings popover -->
+<script src="/lib/field-console.js?v=1"></script>    <!-- ⚙ player settings: comms + visuals + identity -->
+<script src="/lib/field-fui.js?v=2"></script>        <!-- sci-fi FUI skin: glass + glow + scanlines + decode text -->
+<script src="/lib/firstrun.js?v=2"></script>         <!-- shared onboarding: one-time whisper of the gestures + mic-consent pill -->
+<script src="/lib/field-invite.js?v=1"></script>     <!-- ❔ guide + 📋 copy-invite-link: how to roam & bring a friend -->
+<script src="/lib/field-warp.js?v=2"></script>       <!-- Tier-1 space-game: pulse-drive star-streaks + whoosh when flying fast -->
+<script src="/lib/field-sky-env.js?v=2"></script>    <!-- ∞ self-lit NASA star sphere (camera-locked, tonemap-exempt) + sun-direction HDRI (PMREM IBL) -->
+<script src="/lib/audiobus.js?v=3"></script>         <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
+<script src="/lib/field-audio.js?v=1"></script>      <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
+<script src="/dreamfield1/field-council.js?v=1"></script>  <!-- Plan 19 P2: council everywhere — in-room chat through /api/brain -->
 <script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -470,7 +476,7 @@ function loadXelaShell(orb, ball){
         mm.transparent=true; mm.opacity=0.16; mm.depthWrite=false; mm.side=THREE.DoubleSide; mm.needsUpdate=true; }); } }); }catch(_){}
     try{   // ⟨ 🧭 STATION ⟩ wakes on her named parts (screens/eyes/boosters/seats intact in the registry body)
       if(window.XelaShip){ window.XelaShip.mount({ root:ship, THREE:THREE });
-        if(window.XelaStation) window.XelaStation.mount({}); }
+        if(window.Dreamfield1XelaHub) window.__xelaHub = Dreamfield1XelaHub.mount(); }
     }catch(e){ console.warn('xela station lanes skipped:', e); }
     note('xelaShell','aboard ✓');
   };
@@ -774,7 +780,7 @@ try {
       window.__xrm = xrm;
     }
     if (window.SpectralHands) window.__hands = SpectralHands.mount(THREE, { renderer: ren, parent: dolly });
-    ren.xr.addEventListener('sessionstart', ()=>{ try{ cam.getWorldPosition(dolly.position); dolly.position.y -= 1.6; ctl.enabled=false; }catch(e){} });
+    ren.xr.addEventListener('sessionstart', ()=>{ try{ cam.getWorldPosition(dolly.position); dolly.position.y -= 1.6; ctl.enabled=false; if(window.Input) Input.mount({scene:scene, camera:cam, domElement:ren.domElement}); if(window.InputCheck) InputCheck.init(); if(window.ControllerIndicators) ControllerIndicators.mount({scene:scene, getCamera:()=>cam}); if(window.HandIndicators) HandIndicators.mount({scene:scene, getCamera:()=>cam}); }catch(e){} });
     ren.xr.addEventListener('sessionend', ()=>{ try{ ctl.enabled=true; }catch(e){} });
   } catch(e){}
   if (window.FieldBeacons) FieldBeacons.mount(THREE, {
@@ -793,6 +799,9 @@ try {
     toast: (msg)=>{ try{ document.getElementById('stats').innerHTML='<b>'+msg+'</b>'; }catch(e){} },
     unitsPerKm: 100/6371
   });
+  // 🧠 Plan 19 P2 — council everywhere: floating chat bar routes questions through /api/brain
+  // with any council persona (xibu / merlin / guardian / alethia / percy).
+  try { if (window.FieldCouncil) FieldCouncil.mount({ send: function(m) { if(pws&&pws.readyState===1) pws.send(JSON.stringify(m)); }, persona: 'xibu', toast: function(m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🧠 ' + m + '</b>'; } catch (e) {} } }); } catch (e) {}
   function __rally(peer){ try{
       if(window.__follow && window.__follow.id===peer.id){ window.__follow=null; document.getElementById('stats').innerHTML='<b>🧭 follow off</b>'; return; }   // click again → unfollow
       if(window.__arrivedAt===peer.id){ window.__follow={id:peer.id, name:peer.name}; document.getElementById('stats').innerHTML='<b>🛳 following '+(peer.name||'voyager')+' — click their beacon again to stop</b>'; return; }   // click after arrival → FOLLOW

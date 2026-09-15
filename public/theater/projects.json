@@ -1,12 +1,6 @@
 {
   "projects": [
     {
-      "name": "FarmForge",
-      "url": "/farmforge/",
-      "color": "#7ec98f",
-      "thumb": "/theater/thumbs/farmforge.png"
-    },
-    {
       "name": "DreamBall Forge",
       "url": "/dreamballforge/",
       "color": "#9a8cff",

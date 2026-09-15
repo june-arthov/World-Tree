@@ -10,7 +10,7 @@ echo "═══ SLOPCHECK ═══"
 
 echo; echo "▸ 1  syntax-gate server + libs (node --check)"
 ERR=0
-for f in server/index.js $(find server -name '*.js' ! -name '*.bak*' 2>/dev/null) public/farmforge/lib/*.js public/devterm-mobile.js tools/comm-tests.js; do
+for f in server/index.js $(find server -name '*.js' ! -name '*.bak*' 2>/dev/null) public/lib/*.js public/devterm-mobile.js tools/comm-tests.js; do
   [ -f "$f" ] || continue
   case "$f" in */vendor/*) continue;; esac
   node --check "$f" 2>/dev/null || { echo "  ❌ $f"; ERR=1; }
@@ -18,11 +18,11 @@ done
 [ $ERR -eq 0 ] && echo "  ✅ all JS parses" || FAIL=1
 
 echo; echo "▸ 2  lib self-tests"
-node public/farmforge/lib/selftest.js >/dev/null 2>&1 && echo "  ✅ lib selftest green" || { echo "  ❌ lib selftest FAILED"; FAIL=1; }
+node public/lib/selftest.js >/dev/null 2>&1 && echo "  ✅ lib selftest green" || { echo "  ❌ lib selftest FAILED"; FAIL=1; }
 
 echo; echo "▸ 3  scape inline-JS parses"
 ERR=0
-for f in public/ballroom/index.html public/dreamballforge/index.html public/farmforge/index.html public/ballroomdevterm/index.html public/lobby/index.html public/webvrx/index.html public/door/index.html; do
+for f in public/ballroom/index.html public/dreamballforge/index.html public/ballroomdevterm/index.html public/lobby/index.html public/webvrx/index.html public/door/index.html; do
   [ -f "$f" ] || continue
   node -e '
     const fs=require("fs");const h=fs.readFileSync(process.argv[1],"utf8");
@@ -34,14 +34,14 @@ done
 [ $ERR -eq 0 ] && echo "  ✅ all scape inline JS parses" || FAIL=1
 
 echo; echo "▸ 4  lib version consistency (stale ?v= = cache mismatch)"
-DUP=$(grep -rhoE '/farmforge/lib/[a-z]+\.js\?v=[0-9]+' public/*/index.html | sort -u \
+DUP=$(grep -rhoE '/lib/[a-z]+\.js\?v=[0-9]+' public/*/index.html | sort -u \
   | sed -E 's@.*/([a-z]+)\.js\?v=([0-9]+)@\1 \2@' | awk '{c[$1]++} END{for(k in c) if(c[k]>1) print k}')
 if [ -z "$DUP" ]; then echo "  ✅ every lib at one version"; else echo "  ❌ multiple versions: $DUP"; FAIL=1; fi
 
 echo; echo "▸ 5  typeof-null engine-global bug — NEW code (libs + scapes) must be 0 (CLAUDE.md #1)"
 # only the DANGEROUS bare form counts (the '&& builder' truthy-guard form is sanctioned)
-NEWBUG=$(grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/farmforge/lib public/ballroom public/dreamballforge public/ballroomdevterm public/lobby public/webvrx public/door 2>/dev/null | grep -vE "&& *builder" | wc -l)
-[ "$NEWBUG" -eq 0 ] && echo "  ✅ new code clean" || { echo "  ❌ $NEWBUG in new code:"; grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/farmforge/lib public/ballroom public/dreamballforge public/ballroomdevterm 2>/dev/null | grep -vE "&& *builder"; FAIL=1; }
+NEWBUG=$(grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/lib public/ballroom public/dreamballforge public/ballroomdevterm public/lobby public/webvrx public/door 2>/dev/null | grep -vE "&& *builder" | wc -l)
+[ "$NEWBUG" -eq 0 ] && echo "  ✅ new code clean" || { echo "  ❌ $NEWBUG in new code:"; grep -rnE "typeof (builderScene|builderCamera|builderRenderer) *!== *['\"]undefined" public/lib public/ballroom public/dreamballforge public/ballroomdevterm 2>/dev/null | grep -vE "&& *builder"; FAIL=1; }
 # legacy sprawl = known debt (MODULE-INVENTORY), report only. DANGEROUS = bare block guard with
 # no truthy follow-up: exclude the safe forms — '&& builder' (guard), 'builderX.' / '?' / '!==null'
 # (ternary resolvers that yield null safely). What's left is the real 'block runs on null' bug.
@@ -50,7 +50,7 @@ echo "  ℹ legacy public/js TRULY-dangerous bare-typeof: $LEGACY (known sprawl 
 
 echo; echo "▸ 6  stray non-ASCII in lib code (catches Cyrillic/fullwidth typos; emoji in strings OK)"
 ERR=0
-for f in public/farmforge/lib/*.js; do
+for f in public/lib/*.js; do
   case "$f" in */vendor/*) continue;; esac
   # flag non-ASCII that is NOT inside a quote/comment is hard in bash; instead flag known-bad lookalikes
   if grep -nP "[\x{0400}-\x{04FF}\x{FF00}-\x{FFEF}]" "$f" >/dev/null 2>&1; then echo "  ⚠ $f has Cyrillic/fullwidth chars — verify"; ERR=1; fi

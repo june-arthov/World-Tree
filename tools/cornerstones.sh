@@ -13,7 +13,7 @@ FAIL=0
 echo "═══ CORNERSTONES — does the foundation hold? ═══"
 
 echo; echo "▸ 1/3  lib self-tests (net contract + libs)"
-if node public/farmforge/lib/selftest.js; then echo "  ✅ libs green"; else echo "  ❌ libs FAILED"; FAIL=1; fi
+if node public/lib/selftest.js; then echo "  ✅ libs green"; else echo "  ❌ libs FAILED"; FAIL=1; fi
 
 echo; echo "▸ 2/3  communication round-trips (live server)"
 if node tools/comm-tests.js; then echo "  ✅ comm green"; else echo "  ❌ comm FAILED"; FAIL=1; fi

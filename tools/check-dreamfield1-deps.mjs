@@ -1,6 +1,6 @@
 /* Two dreamfield lines now develop in parallel: /dreamfield1/ (V01, this dev line) and /dreamfield/ (the
    live one). They do NOT share module files — each folder owns its own — but /dreamfield1/ loads 28 modules
-   from /farmforge/lib/ that BOTH lines share with the rest of the site. So an edit made for the live field
+   from /lib/ that BOTH lines share with the rest of the site. So an edit made for the live field
    can change V01 underneath you, silently, without a single file in public/dreamfield1/ being touched.
 
    This gate does not prevent that. Forking 28 files to prevent it would be worse: it would freeze V01 out of
@@ -40,7 +40,7 @@ const pages = htmlFilesUnder(PAGE_GLOB);
 const refSet = new Set();
 for (const f of pages) {
   const html = readFileSync(f, 'utf8');
-  for (const m of html.matchAll(/src="\/(farmforge\/lib\/[^"?]*)/g)) refSet.add(m[1]);
+  for (const m of html.matchAll(/src="\/(lib\/[^"?]*)/g)) refSet.add(m[1]);
 }
 const referenced = [...refSet].sort();
 

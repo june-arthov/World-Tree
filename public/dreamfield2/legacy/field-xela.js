@@ -19,7 +19,7 @@
    EXT_meshopt_compression, EXT_texture_webp, KHR_mesh_quantization,
    KHR_texture_transform — all four supported by the vendored r128
    GLTFLoader (checked in the file), and meshopt needs window.MeshoptDecoder
-   wired exactly as farmforge/lib/glb.js does it. The named parts are the
+   wired exactly as lib/glb.js does it. The named parts are the
    BRIDGE INTERIOR: front glass, cieling under, cenjtral disk, LARG MAIN
    SCREEN, podium, ship control ball, seats, booths display fishtanks,
    under boosters, ext body, COLLISION…

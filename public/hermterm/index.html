@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>☤ HERMTERM — Dreamballz Control Console</title>
-<link rel="stylesheet" href="/farmforge/lib/design-tokens.css" />
+<link rel="stylesheet" href="/lib/design-tokens.css" />
 <style>
   *{box-sizing:border-box;margin:0;} html,body{height:100%;}
   body{background:#03060b;color:#bff0ff;font-family:var(--font-mono,"JetBrains Mono",monospace);min-height:100%;
@@ -167,8 +167,8 @@
   function $(id){return document.getElementById(id);}
   function esc(s){return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];});}
   function jget(u){return fetch(u,{cache:'no-store'}).then(function(r){return r.json();});}
-  function token(){try{return localStorage.getItem('vps_token');}catch(e){return null;}}
-  function jpost(u,b,auth){var h={'Content-Type':'application/json'};if(auth){var t=token();if(t)h.Authorization='Bearer '+t;}
+  function token(){try{return localStorage.getItem('xagent_owner')||localStorage.getItem('vps_token');}catch(e){return null;}}
+  function jpost(u,b,auth){var h={'Content-Type':'application/json'};if(auth){var t=token();if(t)h['x-agent-owner']=t;}
     return fetch(u,{method:'POST',cache:'no-store',headers:h,body:JSON.stringify(b||{})}).then(function(r){return r.json().then(function(j){j._status=r.status;return j;});});}
 
   var PGLYPH={hermes:'☤',xibu:'🐕','default':'●'};
@@ -205,11 +205,32 @@
       if(j.ok){$('cfgLock').innerHTML='<span class="ok">saved ✓ '+esc(j.model||'')+' @ '+esc(j.endpoint||'')+'</span>';$('cfg-key').value='';pollStatus();setTimeout(function(){$('cfgEdit').classList.add('hidden');$('cfgLock').textContent='';},1800);}
       else $('cfgLock').textContent='error: '+esc(j.error||'save failed');}).catch(function(){$('cfgLock').textContent='save failed — network';});};
 
-  // ── agents (list + add/remove, auth) ──
+  // ── agents (list + key drop + add/remove, auth) ──
   function loadAgents(){jget('/api/brain/personas').then(function(d){var L=$('agentList');L.innerHTML='';(d.personas||[]).forEach(function(p){
     var it=document.createElement('div');it.className='item';
-    it.innerHTML='<span class="g">'+esc(p.glyph||'●')+'</span><span class="n">'+esc(p.name)+'</span><span class="m dim">'+esc(String(p.system||'').slice(0,60))+'…</span>'+(p.builtin?'<span class="bdg">core</span>':'<button class="btn sm dng" data-rm="'+esc(p.name)+'">✕</button>');
-    L.appendChild(it);});
+    it.innerHTML='<span class="g">'+esc(p.glyph||'●')+'</span><span class="n">'+esc(p.name)+'</span><span class="m dim">'+esc(String(p.system||'').slice(0,40))+'…</span>'
+      + (p.ownKey?'<span class="bdg" style="color:#ffc078;border-color:rgba(255,154,60,.5)">🔑 own</span>':'<span class="bdg">shared</span>')
+      + '<button class="btn sm" data-key="'+esc(p.name)+'" title="drop an api key on this agent">🔑 key</button>'
+      + (p.builtin?'':'<button class="btn sm dng" data-rm="'+esc(p.name)+'">✕</button>');
+    L.appendChild(it);
+    // inline key-drop row (the "drop a key" verb — write-only, never shown back)
+    var kd=document.createElement('div');kd.className='hidden';kd.style.cssText='margin-top:6px;padding:8px;background:rgba(3,8,14,.5);border:1px solid rgba(90,200,255,.15);border-radius:7px;';
+    kd.innerHTML='<input class="i" type="password" placeholder="sk-… api key (write-only, stored in .env)" style="margin-bottom:5px">'
+      + '<div class="row" style="margin-top:4px"><button class="btn go sm" data-save-key="'+esc(p.name)+'">💾 assign</button>'
+      + (p.ownKey?'<button class="btn sm dng" data-del-key="'+esc(p.name)+'">remove</button>':'')+'</div>'
+      + '<div class="lock" style="font-size:.55rem"></div>';
+    L.appendChild(kd);});
+    Array.prototype.forEach.call(L.querySelectorAll('[data-key]'),function(b){b.onclick=function(){var row=b.parentNode.nextElementSibling;if(row&&row.classList)row.classList.toggle('hidden');};});
+    Array.prototype.forEach.call(L.querySelectorAll('[data-save-key]'),function(b){b.onclick=function(){var nm=b.getAttribute('data-save-key');var row=b.parentNode.parentNode;var inp=row.querySelector('input');var k=(inp.value||'').trim();
+      if(!token()){row.querySelector('.lock').textContent='🔒 paste your owner token first (agent-orb → dev unlock).';return;}
+      if(!k){row.querySelector('.lock').textContent='key required.';return;}
+      row.querySelector('.lock').textContent='assigning…';
+      jpost('/api/brain/agent-key',{name:nm,key:k},true).then(function(j){
+        if(j._status===401){row.querySelector('.lock').textContent='🔒 owner token rejected.';return;}
+        if(j.ok){row.querySelector('.lock').innerHTML='<span class="ok">assigned '+esc(j.masked||'')+' ✓</span>';inp.value='';loadAgents();pollStatus();}
+        else row.querySelector('.lock').textContent='error: '+esc(j.error||'failed');}).catch(function(){row.querySelector('.lock').textContent='failed — network';});};});
+    Array.prototype.forEach.call(L.querySelectorAll('[data-del-key]'),function(b){b.onclick=function(){if(!token()){$('agLock').textContent='🔒 login required.';return;}
+      jpost('/api/brain/agent-key',{name:b.getAttribute('data-del-key'),remove:true},true).then(function(j){if(j.ok){loadAgents();pollStatus();}else $('agLock').textContent='error: '+esc(j.error||j._status);});};});
     Array.prototype.forEach.call(L.querySelectorAll('[data-rm]'),function(b){b.onclick=function(){if(!token()){$('agLock').textContent='🔒 login required.';return;}
       jpost('/api/brain/persona',{name:b.getAttribute('data-rm'),remove:true},true).then(function(j){if(j.ok){loadAgents();pollStatus();}else $('agLock').textContent='error: '+esc(j.error||j._status);});};});
   }).catch(function(){});}

@@ -19,23 +19,23 @@ const TEMPLATE = `<!DOCTYPE html>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>__LABEL__ — Xibudojo</title>
-<link rel="stylesheet" href="/farmforge/lib/design-tokens.css" />
+<link rel="stylesheet" href="/lib/design-tokens.css" />
 <style>*{box-sizing:border-box;margin:0;}html,body{height:100%;overflow:hidden;background:#05070d;}#c{position:fixed;inset:0;display:block;touch-action:none;}</style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="/farmforge/lib/net.js?v=4"></script>
-<script src="/farmforge/lib/avatar.js?v=2"></script>
-<script src="/farmforge/lib/scapeenv.js?v=1"></script>
-<script src="/farmforge/lib/xrmode.js?v=1"></script>
-<script src="/farmforge/lib/spectralhands.js?v=2"></script>
-<script src="/farmforge/lib/controller-indicators.js?v=1"></script>
-<script src="/farmforge/lib/flymode.js?v=1"></script>
-<script src="/farmforge/lib/wishwell.js?v=2"></script>
-<script src="/farmforge/lib/chime.js?v=2"></script>
-<script src="/farmforge/lib/scapecheck.js?v=5"></script>
-<script src="/farmforge/lib/scape-shell.js?v=1"></script>
+<script src="/lib/net.js?v=4"></script>
+<script src="/lib/avatar.js?v=2"></script>
+<script src="/lib/scapeenv.js?v=1"></script>
+<script src="/lib/xrmode.js?v=1"></script>
+<script src="/lib/spectralhands.js?v=2"></script>
+<script src="/lib/controller-indicators.js?v=1"></script>
+<script src="/lib/flymode.js?v=1"></script>
+<script src="/lib/wishwell.js?v=2"></script>
+<script src="/lib/chime.js?v=2"></script>
+<script src="/lib/scapecheck.js?v=5"></script>
+<script src="/lib/scape-shell.js?v=1"></script>
 <script>
 (function(){
   'use strict';

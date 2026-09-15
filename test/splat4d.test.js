@@ -4,7 +4,7 @@
 // or a folder of .ply/.splat frames).
 const test = require('node:test');
 const assert = require('node:assert');
-const Splat4D = require('../public/farmforge/lib/splat4d.js');
+const Splat4D = require('../public/lib/splat4d.js');
 
 test('tauToBracket maps tau to the correct crossfade bracket', () => {
   assert.deepEqual(Splat4D.tauToBracket(0, 3), { i: 0, frac: 0 });

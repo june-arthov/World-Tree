@@ -7,7 +7,7 @@ const path = require('path');
 const https = require('https');
 
 module.exports = function (app, WORKSPACE_DIR) {
-  const CACHE = path.join(WORKSPACE_DIR, 'farmforge', 'tiles');
+  const CACHE = path.join(WORKSPACE_DIR, 'farm', 'tiles');
 
   // open / public-domain layer sources. Each builds a full upstream tile URL (z,x,y).
   const LAYERS = {
@@ -61,24 +61,24 @@ module.exports = function (app, WORKSPACE_DIR) {
 
   // GET /api/public/sections — real Oregon PLSS survey sections at the farm (cached)
   app.get('/api/public/sections', (req, res) => {
-    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'sections.json'), 'utf8'))); }
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farm', 'sections.json'), 'utf8'))); }
     catch (e) { res.status(404).json({ error: 'sections not found' }); }
   });
 
   // GET /api/public/soil — real USDA SSURGO soil summary at the farm (cached)
   app.get('/api/public/soil', (req, res) => {
-    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'soil-summary.json'), 'utf8'))); }
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farm', 'soil-summary.json'), 'utf8'))); }
     catch (e) { res.status(404).json({ error: 'soil not found' }); }
   });
 
   // GET /api/public/streams — real USGS NHD flowlines around the farm (cached)
   app.get('/api/public/streams', (req, res) => {
-    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'streams.json'), 'utf8'))); }
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farm', 'streams.json'), 'utf8'))); }
     catch (e) { res.status(404).json({ error: 'streams not found' }); }
   });
 
   // ── Scene compositions (BLOCK-SYSTEM P4 / SCENE-PACKAGE F1): save/load the block tree ──
-  const COMP = path.join(WORKSPACE_DIR, 'farmforge', 'compositions');
+  const COMP = path.join(WORKSPACE_DIR, 'farm', 'compositions');
   const slugify = s => String(s || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
   app.get('/api/public/composition', (req, res) => {
     try { res.json({ compositions: fs.existsSync(COMP) ? fs.readdirSync(COMP).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, '')) : [] }); }
@@ -101,19 +101,19 @@ module.exports = function (app, WORKSPACE_DIR) {
 
   // GET /api/public/watershed — real USGS WBD HUC12 boundary for the farm (cached)
   app.get('/api/public/watershed', (req, res) => {
-    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'watershed.json'), 'utf8'))); }
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farm', 'watershed.json'), 'utf8'))); }
     catch (e) { res.status(404).json({ error: 'watershed not found' }); }
   });
 
   // GET /api/public/water — real EPA WQP water summary for the Condon Canyon station (cached)
   app.get('/api/public/water', (req, res) => {
-    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'water-summary.json'), 'utf8'))); }
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farm', 'water-summary.json'), 'utf8'))); }
     catch (e) { res.status(404).json({ error: 'water summary not found' }); }
   });
 
   // GET /api/public/farm-data — the real Pryor Farms operation data (for Percy/agents to parse)
   app.get('/api/public/farm-data', (req, res) => {
-    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farmforge', 'farm-data.json'), 'utf8'))); }
+    try { res.json(JSON.parse(fs.readFileSync(path.join(WORKSPACE_DIR, 'farm', 'farm-data.json'), 'utf8'))); }
     catch (e) { res.status(404).json({ error: 'farm-data not found' }); }
   });
 

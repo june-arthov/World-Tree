@@ -1,6 +1,6 @@
 // triposplat.js — 🎞 image → 3D gaussian splat via VAST-AI TripoSplat (HF Space)
 // -----------------------------------------------------------------------------------
-// The forge already RE-RENDERS gaussian splats (farmforge/lib/splatlayer.js — EWA
+// The forge already RE-RENDERS gaussian splats (lib/splatlayer.js — EWA
 // covariance + sorted blend) and already SEALS them into dreamballs by URL
 // (saveBall → media:{k:'splat',url,name}). What it lacked was GENERATION: a way to
 // turn a single image into a .ply capture. This service fills that gap.

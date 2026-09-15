@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const identikey = require('./identikey');
-const hypersigil = require('../../public/farmforge/lib/hypersigil.js');
+const hypersigil = require('../../public/lib/hypersigil.js');
 
 const CLEAN = (s, n) => String(s == null ? '' : s).slice(0, n || 200);
 

@@ -3,7 +3,7 @@
 // remote-peer path (render ~150ms in the past, lerp between observed states).
 const { test } = require('node:test');
 const assert = require('node:assert');
-const Avatar = require('../public/farmforge/lib/avatar');
+const Avatar = require('../public/lib/avatar');
 
 test('samplePose: lerps between straddling states', () => {
   const buf = [{ t: 1000, x: 0, y: 0, z: 0, ry: 0 }, { t: 2000, x: 10, y: 0, z: -4, ry: Math.PI / 2 }];

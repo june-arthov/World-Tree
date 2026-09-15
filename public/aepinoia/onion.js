@@ -30,7 +30,7 @@
     video: { label: 'video sky',        needsUrl: true, glyph: '▶' }
   };
 
-  // The SAME five blends as public/farmforge/lib/env-layers.js — the Skydome Layer Compositor that
+  // The SAME five blends as public/lib/env-layers.js — the Skydome Layer Compositor that
   // already existed when this was written. Its list is the house vocabulary (Hydra modes) and diverging
   // by one would make the two stacks silently lossy across a round-trip. 'difference' is carried in the
   // MODEL even though this page's MeshBasicMaterial domes cannot render it — see toEnvLayers below.

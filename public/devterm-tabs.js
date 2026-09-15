@@ -67,7 +67,7 @@
     view.querySelector('.x').addEventListener('click', function(){ view.classList.remove('show'); setActive(null); });
     // persist the menu position (lazy-load draggable if needed)
     function drag(){ if (root.Draggable) root.Draggable.make(bar, { key: 'devterm-tabs-pos' }); }
-    if (root.Draggable) drag(); else { var s=document.createElement('script'); s.src='/farmforge/lib/draggable.js?v=2'; s.onload=drag; s.onerror=function(){}; document.head.appendChild(s); }
+    if (root.Draggable) drag(); else { var s=document.createElement('script'); s.src='/lib/draggable.js?v=2'; s.onload=drag; s.onerror=function(){}; document.head.appendChild(s); }
   }
 
   function setActive(id){ active = id; if (!bar) return;

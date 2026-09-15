@@ -9,7 +9,7 @@
 //   If a doc changed and the index did not, the repo contains two versions of the same truth. That is a
 //   lockfile-style inconsistency, it is nobody's judgement call, and the fix is one command.
 //
-//   SHARED-DEP DRIFT → REPORT, DO NOT FAIL. V01 loads 30 modules from /farmforge/lib/ that other lines
+//   SHARED-DEP DRIFT → REPORT, DO NOT FAIL. V01 loads 30 modules from /lib/ that other lines
 //   own. Drift means somebody made a legitimate change to shared code. Blocking every commit in the repo
 //   until V01 "accepts" it would be hostile to the other lines and would train people to --no-verify,
 //   which is exactly how the mayhem started. It prints, loudly, and lets the commit through.
@@ -50,7 +50,7 @@ test('V01 references no shared module that has gone missing (bd l2th)', () => {
 
   // GONE is a real breakage: V01 asks for a file the server cannot serve.
   assert.ok(!/── GONE/.test(out),
-    'V01 references a /farmforge/lib/ module that no longer exists — the page would 404.\n' + out.trim());
+    'V01 references a /lib/ module that no longer exists — the page would 404.\n' + out.trim());
 
   // DRIFT is somebody else's legitimate change. Report it; do not block their commit.
   if (/DEPS-DRIFTED/.test(out)) {

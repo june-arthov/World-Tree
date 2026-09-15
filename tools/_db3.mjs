@@ -11,7 +11,7 @@ const mk=async()=>{ const p=await b.newPage(); p.on('pageerror',e=>errs.push('PA
 const A=await mk(), B=await mk(); await new Promise(r=>setTimeout(r,2500));
 // A: mint key, save a test ball via the real signed flow, then spawn it from the catalogue UI
 const saved=await A.evaluate(async ()=>{
-  await new Promise(res=>{ if(window.Identikey)return res(); const t=document.createElement('script'); t.src='/farmforge/lib/identikey.js?v=1'; t.onload=res; document.head.appendChild(t); });
+  await new Promise(res=>{ if(window.Identikey)return res(); const t=document.createElement('script'); t.src='/lib/identikey.js?v=1'; t.onload=res; document.head.appendChild(t); });
   const me=await Identikey.mine(); if(!me)return {err:'no key'};
   const ball={format:'dreamball/v1',name:'World Test Ball',layers:{scene:{objects:[
     {prim:'torus',p:[0,1.5,0],emis:'#ff00aa',emisI:2.5},{prim:'cube',p:[1.5,0.5,0],color:'#00ccff',metal:1,rough:0.2}]},world:{},time:{clips:[]},interact:{blueprints:[]}}};
