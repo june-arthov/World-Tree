@@ -86,6 +86,13 @@
     row.draggable = true;                       // P2: rows are drag handles
     if (sel.has(uid)) row.classList.add('ox-msel');   // restore multi-select highlight after a rebuild
     var nm = row.querySelector('.nm'); if (!nm) return;
+    // P2 colour tag — a small dot before the name, Blender-style. Persists in userData.tagColor
+    // (the same per-object bag the badges read for portal/station/bot, so it survives scene save).
+    var tc = o.userData && o.userData.tagColor;
+    if (tc) {
+      var dot = document.createElement('span'); dot.className = 'ox-tag'; dot.style.background = tc; dot.title = 'tag colour';
+      row.insertBefore(dot, nm);
+    }
     var wrap = document.createElement('span'); wrap.className = 'ox-badges';
     var bs = badgesFor(o);
     for (var i = 0; i < bs.length && i < 7; i++) {
@@ -111,6 +118,26 @@
     d.innerHTML = '<span class="ox-ico">' + ico + '</span><span class="ox-lbl">' + label + '</span>';
     d.addEventListener('click', function (e) { e.stopPropagation(); closeMenu(); try { fn(); } catch (err) {} });
     return d;
+  }
+  // P2 colour tags — a row of preset swatches + clear, appended to the context menu. Tags live in
+  // o.userData.tagColor (persists with the scene's per-object bag, like portal/station/bot do).
+  var TAG_COLORS = ['#f85149', '#f0883e', '#e3b341', '#3fb950', '#58a6ff', '#a371f7', '#d2a8ff', '#8b949e'];
+  function tagRow(o) {
+    var frag = document.createDocumentFragment();
+    var h = document.createElement('div'); h.className = 'ox-head'; h.textContent = 'Tag colour'; frag.appendChild(h);
+    var wrap = document.createElement('div'); wrap.className = 'ox-tags';
+    for (var i = 0; i < TAG_COLORS.length; i++) {
+      (function (c) {
+        var s = document.createElement('span'); s.className = 'ox-swatch'; s.style.background = c; s.title = 'tag ' + c;
+        s.addEventListener('click', function (e) { e.stopPropagation(); closeMenu(); o.userData = o.userData || {}; o.userData.tagColor = c; refresh(); });
+        wrap.appendChild(s);
+      })(TAG_COLORS[i]);
+    }
+    var clr = document.createElement('span'); clr.className = 'ox-swatch ox-clear'; clr.textContent = '✕'; clr.title = 'clear tag';
+    clr.addEventListener('click', function (e) { e.stopPropagation(); closeMenu(); if (o.userData) delete o.userData.tagColor; refresh(); });
+    wrap.appendChild(clr);
+    frag.appendChild(wrap);
+    return frag;
   }
   function openMenu(x, y, row) {
     closeMenu();
@@ -139,6 +166,7 @@
       if (!multi) { var kidObjs = (o.children || []).filter(function (c) { return c && c.isObject3D; }); if (kidObjs.length) m.appendChild(menuItem('🌿', 'Select first child', function () { f && f.select(kidObjs[0]); })); }
       m.appendChild(menuItem('🗑', multi ? 'Delete all' : 'Delete', function () { selectEach(function () { root.deleteSel && root.deleteSel(); }); sel.clear(); markSel(); }, { danger: true, sep: true }));
     }
+    if (editable && !multi) m.appendChild(tagRow(o));   // P2 colour tag — single object only (tags name one thing)
     document.body.appendChild(m);
     // clamp to viewport
     var w = m.offsetWidth || 180, h = m.offsetHeight || 240;
@@ -224,7 +252,12 @@
       + '.ox-head{padding:4px 9px 6px;color:#8b949e;font-size:11px;border-bottom:1px solid #232c39;margin-bottom:3px}'
       + '#outliner-rows .row.ox-msel{background:#1f6feb2e !important;box-shadow:inset 2px 0 0 #58a6ff}'
       + '#outliner-rows .row.ox-drop{outline:1px dashed #58e6ff;outline-offset:-1px;background:#58e6ff1f}'
-      + '#outliner-rows .row[draggable=true]{cursor:grab}';
+      + '#outliner-rows .row[draggable=true]{cursor:grab}'
+      + '.ox-tag{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px 0 0;vertical-align:middle;flex:none}'
+      + '.ox-tags{display:flex;align-items:center;gap:6px;padding:2px 9px 7px;flex-wrap:wrap}'
+      + '.ox-swatch{width:18px;height:18px;border-radius:5px;cursor:pointer;border:1px solid #ffffff26;box-sizing:border-box}'
+      + '.ox-swatch:hover{outline:2px solid #fff;outline-offset:1px}'
+      + '.ox-swatch.ox-clear{background:#21262d;color:#8b949e;font-size:11px;line-height:16px;text-align:center;border:1px solid #2b3444}';
     document.head.appendChild(st);
   }
 
