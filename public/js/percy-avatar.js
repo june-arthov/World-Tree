@@ -97,6 +97,12 @@
         heading = j.heading || 'the field';
         if (j.last && j.last.ball) lastGift = j.last.ball.name;
         updateStatus();
+        // x10 UX: Percy is NAVIGABLE — register him in the field's compass/edge-indicator
+        // system (same one the scouts/wishes use), so a finder can point toward him.
+        if (window.__spatialMarkers && window.__spatialMarkers.register) {
+          window.__spatialMarkers.register('percy', roamTarget, '#ffc83d',
+            '🐝 Percy' + (heading ? ' · ' + heading : ''), 4.5, 'percy', { heading: heading, gift: lastGift });
+        }
       }
     }).catch(function () {});
   }
