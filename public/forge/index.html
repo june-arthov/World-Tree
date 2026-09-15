@@ -1160,10 +1160,10 @@
 <script src="/farmforge/lib/xela-station.js?v=1"></script> <!-- ⟨ 🧭 STATION ⟩ — the crew's HUDL control panel -->
 <script src="/farmforge/lib/identikey.js?v=3"></script>
 <script src="/forge/lib/forge-harness-prefs.js?v=1"></script>
-<script src="/farmforge/lib/audiobus.js?v=2"></script>
+<script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/composer.js?v=1"></script>
 <script src="/farmforge/lib/hands.js?v=1"></script>
-<script src="/farmforge/lib/ballspawn.js?v=2"></script>
+<script src="/farmforge/lib/ballspawn.js?v=3"></script>
 <script src="/farmforge/lib/audiobus.js?v=3"></script>
 <script src="/farmforge/lib/ear.js?v=6"></script>
 <script src="/farmforge/lib/audionode.js?v=6"></script>
@@ -1952,6 +1952,9 @@ function _autoClipNear(){ try{ var d=camera.position.distanceTo(controls.target)
 controls.addEventListener('change', _autoClipNear); _autoClipNear();
 window.__forgeAutoClipNear=_autoClipNear;
 // device-adaptive camera + viewer indicator (iPhone/desktop/VR) — hyepersigil camera/ module
+// Percy foveation + PerfScope introspection: expose live scene/camera/renderer refs BEFORE
+// ViewCam.mount (which can throw in headless), so PerfScope's auto-scan interval still attaches.
+window.scene = scene; window.camera = camera; window.renderer = renderer;
 if (window.ViewCam) ViewCam.mount(THREE, { renderer: renderer, camera: camera, controls: controls, label: 'forge' });
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
@@ -8203,6 +8206,7 @@ function doorIrisTick(){ const u=camfxPass.uniforms.uIris, t=window.__irisTarget
   if(Math.abs(u.value-t)>0.002) u.value+=(t-u.value)*0.16; else u.value=t;
   if(__doorPendingURL && u.value>0.96){ const url=__doorPendingURL; __doorPendingURL=null; location.href=url; } }
 window.__forgeCamPos=function(){ return camera.position.toArray(); };
+
 // 🌬🎶 LIVING SKY (HDRI effects): drift = the environment slowly wheels overhead;
 // breathe = IBL intensity swells gently with the Ear's master mix (the sky hears the music).
 window.__skyFX={drift:false,breathe:false};
@@ -8633,7 +8637,7 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
 </script>
 <script type="module" src="/farmforge/lib/forge-splatpalette.js?v=4"></script>
 <script src="/dreamfield/hudl-kit.js?v=2"></script>
-<script src="/farmforge/lib/inkline.js?v=3"></script>  <!-- ✍ THE POINTING HAND (skills/pen-overlay P0+P1) — self-wires a guest ink line on this page -->
+<script src="/farmforge/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND (skills/pen-overlay P0+P1) — self-wires a guest ink line on this page -->
 <script>
 (function(){
   if(!window.HUDL) return;
