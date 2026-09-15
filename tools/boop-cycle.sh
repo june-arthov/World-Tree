@@ -47,12 +47,21 @@ WBODY=$(curl -s --max-time 8 http://127.0.0.1:3000/api/wishlist 2>/dev/null | no
 #    repeat-text dedupe just bumps its votes instead of stacking duplicates. Data-only, bounded.
 WT_LOG=rnd/WATCHTOWER-LOG.md
 WT_MAX_AGE_DAYS=${WT_MAX_AGE_DAYS:-8}
+WT_MARK=game-workspace/boop/watchtower-sweep-filed.txt
 if [ -f "$WT_LOG" ]; then
   WT_AGE_DAYS=$(( ( $(date +%s) - $(stat -c %Y "$WT_LOG") ) / 86400 ))
   if [ "$WT_AGE_DAYS" -gt "$WT_MAX_AGE_DAYS" ]; then
-    curl -s --max-time 8 -X POST http://127.0.0.1:3000/api/wishlist -H 'Content-Type: application/json' \
-      -d '{"agent":"watchtower","source":"watchtower-heartbeat","text":"The Watchtower log is stale — run a research sweep (rnd/SPATIAL-FRONTIER-WATCHTOWER.md protocol: 4DGS, WebGPU, SVO, neural materials, NRC, photogrammetry, netcode, WebXR) and append a dated digest to rnd/WATCHTOWER-LOG.md.","priority":2,"context":{"origin":"boop-cycle","kind":"watchtower-sweep"}}' >/dev/null 2>&1
-    "$POEM" log "🗼 watchtower log stale (${WT_AGE_DAYS}d > ${WT_MAX_AGE_DAYS}d) — sweep wish filed" >/dev/null 2>&1
+    # File ONCE per staleness episode: record the log mtime we filed for, and skip until the
+    # mtime changes (i.e. someone actually swept the log). Stops the every-20m re-file + journal
+    # spam while a stale log waits for a real sweep. The wishlist still dedupes by text as backstop.
+    WT_MTIME=$(stat -c %Y "$WT_LOG" 2>/dev/null || echo 0)
+    WT_LASTMARK=$(cat "$WT_MARK" 2>/dev/null || echo 0)
+    if [ "$WT_MTIME" != "$WT_LASTMARK" ]; then
+      curl -s --max-time 8 -X POST http://127.0.0.1:3000/api/wishlist -H 'Content-Type: application/json' \
+        -d '{"agent":"watchtower","source":"watchtower-heartbeat","text":"The Watchtower log is stale — run a research sweep (rnd/SPATIAL-FRONTIER-WATCHTOWER.md protocol: 4DGS, WebGPU, SVO, neural materials, NRC, photogrammetry, netcode, WebXR) and append a dated digest to rnd/WATCHTOWER-LOG.md.","priority":2,"context":{"origin":"boop-cycle","kind":"watchtower-sweep"}}' >/dev/null 2>&1
+      "$POEM" log "🗼 watchtower log stale (${WT_AGE_DAYS}d > ${WT_MAX_AGE_DAYS}d) — sweep wish filed" >/dev/null 2>&1
+      echo "$WT_MTIME" > "$WT_MARK"
+    fi
   fi
 fi
 
