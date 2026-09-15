@@ -37,6 +37,47 @@ function setClient(client) {
   _client = client;
 }
 
+// ── DeepSeek (the live brain) — "surpass Fable" routing ────────────────────
+// The Anthropic key has no credits, so the OpenAI-compatible DeepSeek endpoint
+// is now the primary inference path; Anthropic remains the fallback (and the
+// hermetic test path via setClient). Per-agent overrides: LLM_KEY_<AGENT> /
+// LLM_MODEL_<AGENT> / LLM_BASE_URL_<AGENT> win over the shared LLM_* — the same
+// contract agent-brain.js and brain.js already trust.
+function deepSeekConfigured() {
+  return !!(process.env.LLM_BASE_URL && process.env.LLM_KEY);
+}
+
+async function askDeepSeek(agentId, systemText, messages, maxTokens) {
+  const A = String(agentId || "").toUpperCase().replace(/[^A-Z0-9_]/g, "");
+  const base = (process.env["LLM_BASE_URL_" + A] || process.env.LLM_BASE_URL || "").replace(/\/$/, "");
+  const key = process.env["LLM_KEY_" + A] || process.env.LLM_KEY || "";
+  const model = process.env["LLM_MODEL_" + A] || process.env.LLM_MODEL || "deepseek-chat";
+  if (!base || !key) throw new Error("no DeepSeek endpoint");
+  const r = await fetch(base + "/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    body: JSON.stringify({
+      model,
+      max_tokens: maxTokens,
+      messages: [{ role: "system", content: systemText }].concat(messages),
+    }),
+    signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+  });
+  if (!r.ok) throw new Error("DeepSeek " + r.status);
+  const j = await r.json();
+  const text = String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "").trim();
+  if (!text) throw new Error("DeepSeek empty reply");
+  const u = j.usage || {};
+  return {
+    text,
+    usage: {
+      inputTokens: u.prompt_tokens || 0,
+      outputTokens: u.completion_tokens || 0,
+      totalTokens: u.total_tokens || 0,
+    },
+  };
+}
+
 // ── Per-(agent, session) conversation history ───────────────────────────────
 const _history = new Map(); // "agentId::session" -> [{role, content}, ...]
 function historyKey(agentId, session) {
@@ -233,16 +274,28 @@ async function execute(agentId, input, ctx = {}) {
   const history = getHistory(agentId, session);
   const messages = composeMessages(history, input, systemText, contextCap(cfg));
 
-  const client = getClient();
-  if (!client) {
-    const err = new Error(`agent "${agentId}": no Anthropic client (ANTHROPIC_API_KEY missing)`);
-    err.code = "NO_CLIENT";
-    throw err;
+  let text, usage;
+  // DeepSeek (the live brain) first when configured; Anthropic is the fallback.
+  if (deepSeekConfigured()) {
+    try {
+      const out = await askDeepSeek(agentId, systemText, messages, numOr((cfg.prefs || {}).maxTokens, DEFAULT_MAX_TOKENS));
+      text = out.text;
+      usage = out.usage;
+    } catch (e) {
+      console.error("[agent-runtime] deepseek failed, falling back to anthropic:", e.message);
+    }
   }
-
-  const msg = await client.messages.create(buildParams(cfg, systemText, messages));
-  const text = extractText(msg);
-  const usage = extractUsage(msg, systemText, messages, text);
+  if (typeof text !== "string") {
+    const client = getClient();
+    if (!client) {
+      const err = new Error(`agent "${agentId}": no LLM client (DeepSeek unconfigured + ANTHROPIC_API_KEY missing)`);
+      err.code = "NO_CLIENT";
+      throw err;
+    }
+    const msg = await client.messages.create(buildParams(cfg, systemText, messages));
+    text = extractText(msg);
+    usage = extractUsage(msg, systemText, messages, text);
+  }
 
   if (ctx.record !== false) {
     appendTurn(agentId, session, input, text);
