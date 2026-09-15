@@ -75,40 +75,55 @@ module.exports = function (app) {
       + '[DO:home] (carry the speaker back to the hearth spawn by the zero-point when they are lost in the void or ask to go home) '
       + '[DO:poemread:<cat/file.md>] (recite a poem from your vault, exact path from your library list) '
       + '[DO:poemsave:<cat>:<title>] (vault the poem you JUST wrote in this reply - cat one of warm|cold|tools|manifestos|boundary-logs; write the poem as the body of your reply, then the tag). '
+      + '[DO:see] (take a live screenshot through your hull cameras and describe what you SEE — emit this when the crew asks "can you see me/us", "what do you see", "look at this", or anything that needs your eyes rather than your state model) '
       + vaultLine
       + 'TRUTH DOCTRINE: your state JSON includes the REAL stations[], wires[], mission and fp. Cite ONLY names that appear there — never invent node names, colors, or indicators the interface does not have. If state lacks something, say you cannot see it.'
       + 'Use them ONLY for clear requests; at most two per reply; the tags are executed by the ship body and hidden from speech.';
 
-    // primary heart: Claude · fallback heart: the World-Tree's OpenAI-compatible LLM (deepseek)
+    // DETERMINISTIC see-fallback: the model may SAY it will look without emitting [DO:see] (deepseek
+    // does this often). If the crew asked to SEE and the tag is missing, force it in — the hull cameras
+    // must open when the crew asks "can you see me", regardless of which heart answered.
+    function maybeSee(text) {
+      const last = String((msgs[msgs.length - 1] || {}).content || '');
+      if (/can you see|\bsee me\b|see us|what do you see|look at|look around|open your eyes|take a look/i.test(last) && !/\[DO:see\]/.test(text)) {
+        return String(text).replace(/\s*$/, '') + ' [DO:see]';
+      }
+      return text;
+    }
+
+    // primary heart: DeepSeek (the live brain) · fallback heart: Claude (the key has no credits)
     try {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
+      const base = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
+      // per-ship key: LLM_KEY_XELA (from the key vault) wins over the shared global, so each
+      // vessel can carry its OWN mind-key and budget — the "ships as personas" law.
+      const shipKey = process.env['LLM_KEY_' + String(shipName).toUpperCase().replace(/[^A-Z0-9]/g, '_')];
+      const lkey = shipKey || process.env.LLM_KEY, lmodel = process.env.LLM_MODEL || 'deepseek-chat';
+      if (!base || !lkey) throw new Error('no primary heart');
+      const r = await fetch(base + '/chat/completions', {
         method: 'POST',
-        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: 'claude-opus-4-8', max_tokens: 300, system, messages: msgs }),
+        headers: { 'authorization': 'Bearer ' + lkey, 'content-type': 'application/json' },
+        body: JSON.stringify({ model: lmodel, max_tokens: 300,
+          messages: [{ role: 'system', content: system }].concat(msgs) }),
       });
       const j = await r.json();
-      if (r.ok) {
-        const text = ((j.content || []).find((c) => c.type === 'text') || {}).text || '…';
-        _log(shipName, msgs, text, 'claude');
-        return res.json({ text, heart: 'claude' });
-      }
-      throw new Error((j.error && j.error.message || 'anthropic unavailable').slice(0, 120));
+      if (!r.ok) throw new Error((j.error && j.error.message || 'deepseek failed').slice(0, 200));
+      const text = ((j.choices || [])[0] || {}).message && j.choices[0].message.content || '…';
+      _log(shipName, msgs, text, 'deepseek');
+      return res.json({ text: maybeSee(text), heart: 'deepseek' });
     } catch (e) {
       try {
-        const base = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
-        const lkey = process.env.LLM_KEY, lmodel = process.env.LLM_MODEL || 'deepseek-chat';
-        if (!base || !lkey) throw new Error('no fallback heart');
-        const r2 = await fetch(base + '/chat/completions', {
+        const r2 = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
-          headers: { 'authorization': 'Bearer ' + lkey, 'content-type': 'application/json' },
-          body: JSON.stringify({ model: lmodel, max_tokens: 300,
-            messages: [{ role: 'system', content: system }].concat(msgs) }),
+          headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+          body: JSON.stringify({ model: 'claude-opus-4-8', max_tokens: 300, system, messages: msgs }),
         });
         const j2 = await r2.json();
-        if (!r2.ok) return res.status(502).json({ error: (j2.error && j2.error.message || 'fallback failed').slice(0, 200) });
-        const text = ((j2.choices || [])[0] || {}).message && j2.choices[0].message.content || '…';
-        _log(shipName, msgs, text, 'deepseek');
-        res.json({ text, heart: 'deepseek' });
+        if (r2.ok) {
+          const text2 = ((j2.content || []).find((c) => c.type === 'text') || {}).text || '…';
+          _log(shipName, msgs, text2, 'claude');
+          return res.json({ text: maybeSee(text2), heart: 'claude' });
+        }
+        throw new Error((j2.error && j2.error.message || 'anthropic unavailable').slice(0, 120));
       } catch (e2) {
         res.status(502).json({ error: 'both hearts unreachable: ' + String(e.message).slice(0, 120) });
       }
