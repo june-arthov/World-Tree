@@ -205,8 +205,17 @@ function pruneAiScene(scene) {
   scene.materials = scene.materials.filter(m => usedMat.has(m.uuid));
 }
 
-// Exposed for direct testing: prompt -> validated spec from Claude.
+// Exposed for direct testing: prompt -> validated spec (DeepSeek-first, Claude fallback).
 async function generateSpec(prompt) {
+  // DeepSeek (the live brain) first — the Anthropic key has no credits. Claude json_schema
+  // below stays as the fallback if a key ever has credits again.
+  try {
+    const ds = await askDeepSeek(SYSTEM_PROMPT + '\n\nReply with ONLY a single JSON object of the form {"objects":[...]} — no prose, no markdown fence.', prompt, true);
+    const spec = JSON.parse(ds.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim());
+    if (!Array.isArray(spec.objects)) throw new Error('DeepSeek spec missing objects[]');
+    spec._usage = null;
+    return spec;
+  } catch (e) { console.error('[ai] deepseek spec failed — falling back to claude:', e.message); }
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const response = await client.messages.create({
     model: MODEL,
@@ -266,6 +275,31 @@ function shortAiError(e) {
   if (msg.includes('credit balance')) return 'My magic is out of fuel — the Anthropic account needs credits before I can think.';
   if (e && (e.status === 429 || e.status === 529)) return 'Too many minds calling at once — give me a moment and try again.';
   return 'My crystal ball is cloudy right now — try again in a bit.';
+}
+
+// DeepSeek (OpenAI-compatible) — the live brain now that the Anthropic key has no credits.
+// json=true asks for a JSON object (response_format json_object) and returns the raw text.
+async function askDeepSeek(system, userText, json) {
+  const base = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
+  const key = process.env.LLM_KEY || '';
+  const model = process.env.LLM_MODEL || 'deepseek-chat';
+  if (!base || !key) throw new Error('no LLM endpoint (LLM_BASE_URL/LLM_KEY)');
+  const body = {
+    model,
+    messages: [{ role: 'system', content: system }, { role: 'user', content: userText }],
+    max_tokens: json ? 16000 : 400,
+    temperature: 0.2
+  };
+  if (json) body.response_format = { type: 'json_object' };
+  const r = await fetch(base + '/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!r.ok) throw new Error('DeepSeek ' + r.status);
+  const j = await r.json();
+  return String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
 }
 
 module.exports = function (app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
@@ -343,17 +377,23 @@ module.exports = function (app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) 
       st.stamps.push(now);
       st.lastUsed = now;
       ensureNpc(slug);
-      if (!process.env.ANTHROPIC_API_KEY) { say(slug, 'I have no voice yet — the server is missing an AI key.'); return; }
+      if (!process.env.LLM_KEY && !process.env.ANTHROPIC_API_KEY) { say(slug, 'I have no voice yet — the server is missing an AI key.'); return; }
       st.history.push({ role: 'user', content: (playerData && playerData.name || 'Player') + ': ' + question });
       while (st.history.length > CHAT_HISTORY_MAX) st.history.shift();
-      const response = await getClient().messages.create({
-        model: CHAT_MODEL,
-        max_tokens: 400,
-        system: CHAT_SYSTEM,
-        messages: st.history.slice()
-      });
-      if (response.stop_reason === 'refusal') { say(slug, 'That is not something I can help with.'); return; }
-      const reply = ((response.content.find(b => b.type === 'text') || {}).text || '').trim();
+      let reply;
+      try {
+        // DeepSeek (the live brain) first; claude haiku as fallback.
+        reply = await askDeepSeek(CHAT_SYSTEM, st.history.map((m) => m.content).join('\n'), false);
+      } catch (e) {
+        const response = await getClient().messages.create({
+          model: CHAT_MODEL,
+          max_tokens: 400,
+          system: CHAT_SYSTEM,
+          messages: st.history.slice()
+        });
+        if (response.stop_reason === 'refusal') { say(slug, 'That is not something I can help with.'); return; }
+        reply = ((response.content.find(b => b.type === 'text') || {}).text || '').trim();
+      }
       if (!reply) return;
       st.history.push({ role: 'assistant', content: reply });
       st.lastUsed = Date.now();
@@ -373,7 +413,7 @@ module.exports = function (app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) 
     if (typeof prompt !== 'string' || prompt.trim().length < 4 || prompt.length > 500) {
       return res.status(400).json({ error: 'Prompt must be 4-500 characters.' });
     }
-    if (!process.env.ANTHROPIC_API_KEY) {
+    if (!process.env.LLM_KEY && !process.env.ANTHROPIC_API_KEY) {
       return res.status(503).json({ error: 'AI is not configured on this server.' });
     }
     try {
