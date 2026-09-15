@@ -28,6 +28,7 @@ module.exports = {
       instances: 1,
       exec_mode: 'fork',
       autorestart: true,
+      nice: -5,               // out-prioritize the headless-capture agents (cornerstones 🔴 root cause)
       watch: false,
       max_memory_restart: '2G',
       restart_delay: 5000,

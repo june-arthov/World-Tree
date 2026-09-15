@@ -47,6 +47,9 @@ fi
 
 echo "==> [3/4] Restarting pm2 process '$PROC'…"
 pm2 restart "$PROC" --update-env >/dev/null 2>&1 || { echo "FATAL: pm2 restart failed"; exit 1; }
+# keep the prod server ABOVE the headless-capture agents (hermes/percy chromium) so a capture
+# spike can't starve the event loop (cornerstones 🔴 root cause). Root may set negative nice.
+renice -n -5 -p "$(pm2 pid "$PROC" 2>/dev/null | tail -1)" >/dev/null 2>&1 || true
 # give it a moment to bind :3000
 for i in 1 2 3 4 5 6 7 8 9 10; do
   sleep 0.5
