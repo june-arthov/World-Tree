@@ -2860,7 +2860,15 @@ function startRename(o,nmSpan){
 }
 // Which sub-nodes of an object are worth showing in the tree (meshes, groups,
 // bones, lights, cameras — the meaningful pieces of an imported model).
-const __outExp = new Set();   // uuids of expanded nodes (collapsed by default)
+// uuids of expanded nodes (collapsed by default). Backed by localStorage (forge_outExp) so the
+// collapse state you set survives a reload — same pattern as forge_layout / forge_master_vol.
+// A Set subclass keeps every existing .add/.delete/.has call site unchanged.
+class __OutExp extends Set {
+  add(v){ super.add(v); this._save(); return this; }
+  delete(v){ super.delete(v); this._save(); return this; }
+  _save(){ try{ localStorage.setItem('forge_outExp', JSON.stringify(Array.from(this))); }catch(e){} }
+}
+const __outExp = new __OutExp((function(){ try{ return JSON.parse(localStorage.getItem('forge_outExp')||'[]'); }catch(e){ return []; } })());
 let __outMode = 'objects';    // 'objects' (three.js hierarchy) | 'collections' (Blender collection tree)
 window.toggleCollections = function(){   // on window: the ✧ button's onclick resolves in global scope
   __outMode = (__outMode === 'collections') ? 'objects' : 'collections';
