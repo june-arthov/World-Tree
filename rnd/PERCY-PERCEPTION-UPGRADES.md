@@ -61,6 +61,12 @@ Instead of one whole-frame screenshot, Percy uses the telemetry to pick the **re
 heaviest object / a flagged artifact) and captures a high-res crop there for the vision model — cheaper +
 sharper diagnosis. Ties to the IVE variance-steered-budget idea: spend perception where uncertainty is.
 
+> ✅ **SHIPPED 2026-09-15** — `tools/percy-fovea.mjs` (commit 7ddf0d2). Reads PerfScope's worst offender,
+> projects it through the live camera to a screen crop (`foveaRect`, pure node-tested), and sends a 440px
+> high-res crop to the vision lane instead of the whole frame. Degrades to full-frame when PerfScope is
+> absent or the offender is off-screen. Verified live on forge: `foveated → "SphereGeometry" (44%)` and the
+> resulting wishes are object-local (avatar bubble, icosahedron, floor grid) rather than whole-scene UI nits.
+
 ## Cross-cutting
 - **Honesty (CLAUDE.md):** Percy's in-world chat NPC stays theatrical; these are the REAL perception organs
   behind him (eyecheck/vision/world-api), composed — no new fake surfaces.
