@@ -1,0 +1,279 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Magic Jelly Beans — Not medicine. Not candy. A daily ritual.</title>
+<meta name="description" content="Five little powers, one for each colour of the morning. A juicy daily ritual of nootropics and adaptogens — collect the Magic Council.">
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{
+  --bg:#0a0d08; --ink:#e7ecd8; --dim:#95a37e; --gold:#f5b92e; --gold-soft:#f0e4a8;
+  --emerald:#22b07d; --crimson:#d6303b; --amethyst:#8b5cf6; --sunstone:#ff8a3d; --panel:#111509;
+  --edge:#2a3320;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background-image:radial-gradient(60rem 40rem at 75% -10%,#22b07d22,transparent 70%),
+    radial-gradient(50rem 40rem at 5% 105%,#f5b92e14,transparent 70%);
+  background-attachment:fixed}
+.wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;letter-spacing:.01em;line-height:1.2}
+a{color:var(--emerald)}
+
+/* ── hero ── */
+header.hero{text-align:center;padding:80px 22px 46px}
+.eyebrow{font:600 12px ui-monospace,monospace;letter-spacing:.28em;color:var(--emerald);text-transform:uppercase}
+.hero h1{font-size:clamp(34px,7vw,64px);margin:.3em 0 .1em;
+  background:linear-gradient(100deg,var(--gold),#fff5d0 40%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;
+  text-shadow:0 0 40px #f5b92e22}
+.hero .tag{font-size:clamp(17px,3.5vw,24px);color:var(--gold-soft);font-family:Georgia,serif;font-style:italic;margin-top:.2em}
+.beans{font-size:clamp(30px,9vw,58px);letter-spacing:.1em;margin:18px 0 4px}
+.hero .sub{color:var(--dim);max-width:560px;margin:14px auto 0}
+
+/* ── legend ── */
+.legend{max-width:640px;margin:56px auto;padding:30px 28px;border:1px solid var(--edge);border-radius:16px;
+  background:linear-gradient(180deg,#141a0c,#0d1108);font-family:Georgia,serif;font-size:16.5px;color:#cdd6bd}
+.legend h2{color:var(--gold);font-size:22px;margin:0 0 .5em}
+.legend em{color:var(--dim)}
+.legend .drop::first-letter{font-size:3.2em;float:left;line-height:.8;padding:6px 10px 0 0;color:var(--gold);font-family:Georgia,serif}
+
+/* ── section headers ── */
+.sec{text-align:center;margin:70px 0 8px}
+.sec h2{font-size:clamp(24px,5vw,34px);color:#f3f7e6}
+.sec p{color:var(--dim);margin:.4em auto 0;max-width:540px}
+
+/* ── council cards ── */
+.council{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:32px 0}
+.card{position:relative;padding:24px 20px 22px;border-radius:16px;border:1px solid var(--edge);
+  background:var(--panel);overflow:hidden;transition:transform .18s ease,box-shadow .18s ease}
+.card:hover{transform:translateY(-6px)}
+.card .glow{position:absolute;inset:-40% -40% auto -40%;height:180px;filter:blur(30px);opacity:.5;pointer-events:none}
+.card .orb{width:54px;height:54px;border-radius:50%;margin-bottom:14px;position:relative;
+  box-shadow:0 0 24px currentColor,inset -6px -8px 14px #0006,inset 6px 8px 14px #fff4}
+.card .emoji{position:absolute;inset:0;display:grid;place-items:center;font-size:26px}
+.card h3{margin:0;font-size:20px;color:#fff}
+.card .power{font:600 12px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;margin:4px 0 2px}
+.card .flavor{color:var(--gold-soft);font-family:Georgia,serif;font-style:italic;font-size:15px}
+.card .desc{color:var(--dim);font-size:14px;margin:12px 0 0}
+.card .tag{display:inline-block;margin-top:12px;font:600 10px ui-monospace,monospace;letter-spacing:.12em;
+  text-transform:uppercase;padding:3px 8px;border-radius:20px;border:1px solid var(--edge);color:var(--dim)}
+.card .tag.age{color:var(--crimson);border-color:#d6303b55}
+.card .tag.free{color:var(--emerald);border-color:#22b07d44}
+
+/* ── pillars ── */
+.pillars{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:30px 0}
+.pillar{padding:20px 18px;border-radius:14px;border:1px solid var(--edge);background:#0e1209}
+.pillar .k{font-family:Georgia,serif;font-size:19px;color:var(--gold)}
+.pillar .l{color:var(--dim);font-size:14px;margin-top:6px}
+
+/* ── honest strip ── */
+.honest{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:30px 0}
+.hbox{padding:22px 20px;border-radius:14px;border:1px solid var(--edge);background:linear-gradient(180deg,#12160b,#0b0e07)}
+.hbox h3{margin:0 0 6px;font-size:17px;color:var(--emerald)}
+.hbox p{margin:0;color:#c3ccb2;font-size:14.5px}
+
+/* ── special editions ── */
+.special{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:30px 0}
+.special .s{padding:22px;border-radius:14px;border:1px dashed var(--edge);background:#0d1108}
+.special .s h3{margin:0 0 6px;color:var(--gold-soft)}
+.special .s p{margin:0;color:var(--dim);font-size:14.5px}
+
+/* ── ritual CTA ── */
+.ritual{text-align:center;margin:70px auto;max-width:600px}
+.ritual .big{font-family:Georgia,serif;font-size:clamp(22px,4.5vw,30px);color:var(--gold-soft);font-style:italic}
+.ritual .cta{display:inline-block;margin-top:22px;padding:14px 30px;border-radius:40px;font-weight:700;
+  color:#0a0d08;text-decoration:none;background:linear-gradient(100deg,var(--gold),#ffe9a8);
+  box-shadow:0 8px 30px #f5b92e33;letter-spacing:.02em}
+.ritual .note{color:var(--dim);font-size:13px;margin-top:12px}
+
+/* ── team briefing ── */
+.team{margin:80px 0 20px;padding:36px 26px;border-radius:18px;border:1px solid #2a3320;
+  background:linear-gradient(180deg,#0e1408,#0a0d08)}
+.team .lock{font:600 11px ui-monospace,monospace;letter-spacing:.22em;text-transform:uppercase;color:#7fd6a6}
+.team h2{font-size:clamp(23px,5vw,30px);color:#f3f7e6;margin:.3em 0 .1em}
+.team .lede{color:var(--dim);max-width:620px;margin:.3em 0 26px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.tcard{padding:20px;border-radius:12px;border:1px solid #26301c;background:#0b0f07}
+.tcard h3{margin:0 0 12px;font-size:15px;color:var(--gold);letter-spacing:.03em;
+  font-family:ui-monospace,monospace;text-transform:uppercase;font-weight:700}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl td{padding:5px 0;border-bottom:1px solid #1b2313;color:#c3ccb2;vertical-align:top}
+.tbl td:last-child{text-align:right;color:#f0e4a8;white-space:nowrap;padding-left:10px}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr.tot td{color:#fff;font-weight:700;border-top:1px solid #2a3320;padding-top:8px}
+.tline{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:5px 0;border-bottom:1px solid #1b2313;color:#c3ccb2}
+.tline:last-child{border-bottom:none}
+.tline b{color:#f0e4a8;font-weight:600;white-space:nowrap}
+.tnote{margin:18px 0 0;padding:16px 18px;border-radius:10px;border:1px dashed #3a4a28;
+  background:#0c1207;color:#c3ccb2;font-size:13.5px;line-height:1.6}
+.tnote b{color:var(--emerald)}
+.tfull{grid-column:1/-1}
+@media(max-width:640px){.tgrid{grid-template-columns:1fr}}
+
+/* ── footer ── */
+footer{border-top:1px solid var(--edge);margin-top:60px;padding:34px 22px 60px;text-align:center}
+footer .disc{max-width:640px;margin:0 auto 14px;color:#8a967a;font-size:12.5px;line-height:1.6;font-style:italic}
+footer .links{font:12px ui-monospace,monospace;letter-spacing:.1em;color:#5a6a4a}
+footer .links a{color:var(--emerald);text-decoration:none;margin:0 8px}
+@media(max-width:560px){.special{grid-template-columns:1fr}}
+</style></head><body>
+
+<header class="hero">
+  <div class="eyebrow">dreamballz · the forest is calling</div>
+  <div class="beans">🌟 🔥 💜 💚 🧡</div>
+  <h1>Super Magic Jelly Beans</h1>
+  <div class="tag">Not medicine. Not candy. A daily ritual.</div>
+  <p class="sub">Five little powers, one for each colour of the morning. Real fruit, honest sugar, no chemistry-set dyes — the ancient bean, finally made <strong>juicy.</strong></p>
+</header>
+
+<div class="wrap">
+
+  <section class="legend">
+    <h2>🌑 The Legend of the Bean</h2>
+    <p class="drop">In the time before time, there grew a single sacred bean. Eat it at dawn, they said, and the shadows of the forest would pass straight through you. It worked perfectly. It also tasted like a punishment — bitter as wormwood — and the children <strong>wept.</strong></p>
+    <p>So the greatest gift of the forest became the least-eaten. The shamans buried the last bean under the World-Tree with a note: <em>"Someone, someday — please make this JUICY."</em></p>
+    <p>That day is now. We kept everything that made the old bean <em>work</em>, and threw away everything that made it <em>hurt to eat.</em> Then we called the Council out of the forest.</p>
+  </section>
+
+  <div class="sec"><h2>🎨 Meet the Magic Council</h2><p>Five characters. Five powers. Collect them all, and the sixth thing appears — the habit.</p></div>
+  <section class="council">
+    <div class="card">
+      <div class="glow" style="background:#f5b92e"></div>
+      <div class="orb" style="color:#f5b92e;background:radial-gradient(circle at 35% 30%,#ffe08a,#f5b92e)"><div class="emoji">🌟</div></div>
+      <h3>Sol the Wise</h3>
+      <div class="power" style="color:#f5b92e">Clarity Power</div>
+      <div class="flavor">Citrus &amp; Ginger</div>
+      <p class="desc">A thumb-high wizard in a robe of citrus peel, who speaks in riddles that turn out to be to-do lists. <em>Supports focus &amp; mental clarity.</em></p>
+      <span class="tag free">caffeine-free</span>
+    </div>
+    <div class="card">
+      <div class="glow" style="background:#d6303b"></div>
+      <div class="orb" style="color:#d6303b;background:radial-gradient(circle at 35% 30%,#ff7a82,#d6303b)"><div class="emoji">🔥</div></div>
+      <h3>Kael the Bold</h3>
+      <div class="power" style="color:#ff6b73">Spark Power</div>
+      <div class="flavor">Cherry &amp; Raspberry</div>
+      <p class="desc">A pocket titan with knuckles of flint — all heart, zero chill, the only one who carries fire. <em>Supports energy &amp; alertness.</em></p>
+      <span class="tag age">13+ · the only caffeinated bean</span>
+    </div>
+    <div class="card">
+      <div class="glow" style="background:#8b5cf6"></div>
+      <div class="orb" style="color:#8b5cf6;background:radial-gradient(circle at 35% 30%,#c4b0ff,#8b5cf6)"><div class="emoji">💜</div></div>
+      <h3>Luna the Calm</h3>
+      <div class="power" style="color:#a98bff">Zen Power</div>
+      <div class="flavor">Blackberry &amp; Elderflower</div>
+      <p class="desc">A moon-spirit who floats an inch off the floor and turns a panic into a breath. <em>Supports a calm response to everyday stress.</em></p>
+      <span class="tag free">caffeine-free</span>
+    </div>
+    <div class="card">
+      <div class="glow" style="background:#22b07d"></div>
+      <div class="orb" style="color:#22b07d;background:radial-gradient(circle at 35% 30%,#7fe3bd,#22b07d)"><div class="emoji">💚</div></div>
+      <h3>Mara the Guardian</h3>
+      <div class="power" style="color:#3fd39a">Vitality Power</div>
+      <div class="flavor">Green Apple &amp; Matcha</div>
+      <p class="desc">Moss-cloaked, bark-armoured, unkillable — plants a seed with every step. <em>Supports everyday energy &amp; vitality.</em></p>
+      <span class="tag free">caffeine-free</span>
+    </div>
+    <div class="card">
+      <div class="glow" style="background:#ff8a3d"></div>
+      <div class="orb" style="color:#ff8a3d;background:radial-gradient(circle at 35% 30%,#ffc088,#ff8a3d)"><div class="emoji">🧡</div></div>
+      <h3>Iris the Protector</h3>
+      <div class="power" style="color:#ff9d5a">Shield Power</div>
+      <div class="flavor">Peach &amp; Mango</div>
+      <p class="desc">A sunbird of stained-glass wings who sheds one healing feather a day, then grows it back by dawn. <em>Supports immune health &amp; natural detox pathways.</em></p>
+      <span class="tag free">caffeine-free</span>
+    </div>
+  </section>
+
+  <div class="sec"><h2>🏛️ The Five Pillars</h2><p>The load-bearing laws — the reason it stays healthy, honest, and fun.</p></div>
+  <section class="pillars">
+    <div class="pillar"><div class="k">🍬 JUICY</div><div class="l">Joy before duty. It must taste like candy or the ritual dies.</div></div>
+    <div class="pillar"><div class="k">💧 CLEAN</div><div class="l">A metal-clearing bean must itself be clean. Every batch tested — and published.</div></div>
+    <div class="pillar"><div class="k">🌅 RITUAL</div><div class="l">A handful at dawn. A serving is ~4 beans, not one — and we say so.</div></div>
+    <div class="pillar"><div class="k">🎮 PLAY</div><div class="l">Power-ups, not prescriptions. Collect the Council, unlock the powers.</div></div>
+    <div class="pillar"><div class="k">📖 TRUTH</div><div class="l">The mythos speaks where claims can't. A true story, no overpromises.</div></div>
+  </section>
+
+  <div class="sec"><h2>🤝 The Honest Bits</h2><p>The stuff most brands hide, we put on the front page.</p></div>
+  <section class="honest">
+    <div class="hbox"><h3>The Detox Irony Vow</h3><p>A bean that clears shadows must itself cast none — so every batch gets a third-party heavy-metal test, nailed to the door for anyone to read. We publish what most brands hide. The proof is the product.</p></div>
+    <div class="hbox"><h3>The Honest Handful</h3><p>One bean isn't a miracle — no small sweet thing holds a whole day's wisdom. The ritual is a handful (~4 beans), not one. We'd rather tell you the true number.</p></div>
+    <div class="hbox"><h3>Caffeine, contained</h3><p>Only Kael the Bold carries a spark, capped low and gated 13+. The other four are caffeine-free. And there's a gentle, all-caffeine-free <strong>Sprout Line</strong> for the little ones.</p></div>
+  </section>
+
+  <div class="sec"><h2>✨ Two Special Editions</h2></div>
+  <section class="special">
+    <div class="s"><h3>🌑 Shadow Moon</h3><p>The Shadow Root (black walnut) is a cleanse herb meant to be <em>cycled</em>, not eaten forever — so it gets its own limited ritual pack: two weeks on, then rest. A ritual, not a staple.</p></div>
+    <div class="s"><h3>🌱 The Sprout Line</h3><p>A gentle, 100% caffeine-free subset for kids and caffeine-free families — Sol's Clarity and Iris's Shield at lower doses. The healthier candy a parent can hand over without a second thought.</p></div>
+  </section>
+
+  <section class="ritual">
+    <div class="big">"Chew a handful. Let the forest work its magic."</div>
+    <a class="cta" href="/poems/beans/">Read the full Legend →</a>
+    <div class="note">The Council is awake. The forest is, at long last, juicy.</div>
+  </section>
+
+  <section class="team">
+    <div class="lock">🔒 For the team · unlisted working page — share the link, not the world</div>
+    <h2>The Build</h2>
+    <p class="lede">The vision above is the public face. Here's the plan underneath it — the numbers, the timeline, and the honest capital reality. Planning estimates, not accounting.</p>
+
+    <div class="tgrid">
+
+      <div class="tcard">
+        <h3>💰 Year-1 P&amp;L · 10,000 jars</h3>
+        <table class="tbl">
+          <tr><td>Gross revenue</td><td>$325,000</td></tr>
+          <tr><td>COGS (make + pack)</td><td>−$90,000</td></tr>
+          <tr><td>Shipping &amp; logistics</td><td>−$37,500</td></tr>
+          <tr><td>Marketing</td><td>−$62,500</td></tr>
+          <tr><td>Overhead (ins-legal-testing)</td><td>−$32,500</td></tr>
+          <tr class="tot"><td>Net profit (range $70–100k)</td><td>~$100k</td></tr>
+        </table>
+      </div>
+
+      <div class="tcard">
+        <h3>🏷️ Pricing &amp; SKUs</h3>
+        <div class="tline"><span>Single jar (1-month)</span><b>$34.99 · ~77%</b></div>
+        <div class="tline"><span>Subscription / month</span><b>$29.99 · ~73%</b></div>
+        <div class="tline"><span>Deluxe 5-flavor gift box</span><b>$149.99 · ~77%</b></div>
+        <div class="tline"><span>Sprout Line (kids)</span><b>$24–30 · Y1 late</b></div>
+        <div class="tline"><span>Shadow Moon (limited)</span><b>$39.99 · drops</b></div>
+      </div>
+
+      <div class="tcard">
+        <h3>📈 The money reality</h3>
+        <div class="tline"><span>Break-even</span><b>~5,000 jars</b></div>
+        <div class="tline"><span>Contribution / jar</span><b>~$19</b></div>
+        <div class="tline"><span>Peak cash need (~month 7)</span><b>~$95–100k</b></div>
+        <div class="tline"><span>Turns positive</span><b>~month 11</b></div>
+        <div class="tline"><span>Target CAC / LTV</span><b>&lt;$25 / &gt;$150</b></div>
+        <div class="tline"><span>Sub retention / margin</span><b>&gt;70% / &gt;70%</b></div>
+      </div>
+
+      <div class="tcard">
+        <h3>🗓️ 12-month path</h3>
+        <div class="tline"><span>Mo 1–3</span><b>entity · samples · art</b></div>
+        <div class="tline"><span>Mo 4</span><b>formula &amp; label locked</b></div>
+        <div class="tline"><span>Mo 5–6</span><b>PO #1 · store build</b></div>
+        <div class="tline"><span>Mo 7</span><b>COA published · land stock</b></div>
+        <div class="tline"><span>Mo 8</span><b>🚀 LAUNCH · Kael reveal</b></div>
+        <div class="tline"><span>Mo 9–12</span><b>UGC · subs · Q4 · Y2 plan</b></div>
+      </div>
+
+      <div class="tnote tfull">
+        <b>The honest capital reality:</b> the first ~$95–100k leaves before the first dollar returns — first-batch MOQ (~$40–48k), tooling, per-batch lab testing, product-liability insurance, legal/trademark, and pre-launch marketing all land in months 1–7. Early unit costs run above $8 until reorder volume kicks in. The published heavy-metal COA is a forever line item — budget it as marketing, because it's the brand's real moat. That peak cash number, not the Year-1 profit, is the actual fundraising target. Full plan, formula, manufacturing shortlist &amp; regulatory checklist live in the <code style="color:#9fe8c4">jellybeanz</code> project docs.
+      </div>
+
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <p class="disc">This statement has not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease. Consult a healthcare professional before use if you are pregnant, nursing, taking medication, or have a medical condition. Contains tree nuts (Shadow Moon edition).</p>
+  <div class="links">
+    <a href="/poems/beans/">the legend</a> · <a href="/poems/seed/">the seed</a> · <a href="/">dreamballz</a>
+    <br><br>Super Magic Jelly Beans · XIBU × Fable · 2026
+  </div>
+</footer>
+
+</body></html>

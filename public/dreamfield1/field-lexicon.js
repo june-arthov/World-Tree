@@ -44,9 +44,16 @@
   var C_KM_S = 299792.458;                 // exact by definition of the metre
 
   // Earth and Moon reference lengths — published, and used only as REGISTERS for speaking a distance,
-  // never as physics. Earth's equatorial radius (IAU/WGS84) and the semi-major axis of the lunar orbit.
-  var EARTH_R_KM = 6378.137;
+  // never as physics. Earth here is the MEAN radius (IAU nominal R⊕ = 6371.0 km) — the SAME radius the
+  // field's sphere draws (R = 100 units = 6371 km), so "1 R⊕" is exactly 100 field units. The WGS84
+  // EQUATORIAL radius (6378.137 km) lives separately in field-orbits-core.js / field-forcefield.js,
+  // where J2 and atmospheric drag are defined against the ellipsoid. Lunar semi-major axis below.
+  var EARTH_R_KM = 6371.0;
   var MOON_A_KM = 384400;
+  // The sacred cubit (Smyth) — 25 pyramid inches ≈ 0.63566 m. It resonates with the observer frame:
+  // Earth radius / 10⁷ ≈ 0.6371 m ≈ the sacred cubit, and 1 field unit (63.71 km) = 10⁵ sacred cubits.
+  // See rnd/dreamfield1/REAL-SPACE-SCALE-AND-MILLION-MILE-BEAM.md Part 4.
+  var SACRED_CUBIT_M = 0.63566;
 
   // THE TWO REALMS OF THIS PROJECT, from rnd/WORLDSCALE.md — "the one scale law of World-Tree OS".
   // That doc exists because the project ran "two disjoint scale worlds with no bridge": the forge at
@@ -90,6 +97,60 @@
     return value * (kmPerUnit(fromFrame) / kmPerUnit(toFrame));
   }
 
+  // ── angular size — framing a body in the visor (rnd/dreamfield1/EARTH-FRAMING-REFERENCE.md) ──
+  // angularDiameterDeg(r, d): the angle a sphere of radius r (km) subtends when viewed from
+  // distance d (km, measured from the CENTER of the sphere). d <= r → 180 (at/inside the surface).
+  // distanceForAngularDiameter(r, θ): the centre-distance d that makes a radius-r sphere subtend
+  // θ degrees. The half-Earth view (θ = 60° inside a 120° visor) is exactly d = 2r — and since
+  // Earth R = 100 field units, that framing is 200 units from centre (altitude 100 units).
+  function angularDiameterDeg(radiusKm, distanceKm) {
+    if (!isFinite(+distanceKm) || +distanceKm <= +radiusKm) return 180;
+    return 2 * Math.asin(+radiusKm / +distanceKm) * 180 / Math.PI;
+  }
+  function distanceForAngularDiameter(radiusKm, angleDeg) {
+    var a = +angleDeg;
+    if (!isFinite(a) || a <= 0) return Infinity;
+    if (a >= 180) return +radiusKm;
+    return +radiusKm / Math.sin(a / 2 * Math.PI / 180);
+  }
+
+  // ── autoScale — the universal load scale (rnd/UNIVERSAL-ASSET-SCALE.md) ─────────────────────
+  // Given an asset's TRUE diameter in metres (sizeM, the forge's stamp) and the realm it is placed
+  // in, return the scene scale to apply. Two modes:
+  //   'standard'  — true metre scale, no magnification: sizeM / metersPerUnit(realm)
+  //   'context'   — true scale clamped UP to a per-realm legibility floor (a VIEW clamp; the data
+  //                 stays true). Characters and ships default here because at true observer scale
+  //                 they are sub-pixel; islands default to standard because a km-scale world is
+  //                 already visible at its true size.
+  // The clamp factor is reported, never hidden — same honesty as field-xela.js clampFactor.
+  var MIN_U = { forge: 0, observer: 0.4, local: 0.01, body: 0.01, system: 0, galaxy: 0 };
+  function metersPerUnit(realm) { return kmPerUnit(realm) * 1000; }
+  function autoScale(sizeM, realm, opts) {
+    var d = +sizeM;
+    realm = realm || 'observer';
+    opts = opts || {};
+    if (!isFinite(d) || d <= 0) {
+      return { trueM: d, trueU: 0, drawnU: 0, clamp: 1, mode: opts.mode || 'context', realm: realm, invalid: true };
+    }
+    var mpu = metersPerUnit(realm) || 1;
+    var trueU = d / mpu;
+    var family = opts.family || 'ship';
+    var mode = opts.mode || (family === 'island' ? 'standard' : 'context');
+    // A caller may override the per-realm floor (e.g. a close-range character swarming the player
+    // wants a bigger floor than a distant ship). minU wins; else the realm's default; else no clamp.
+    var floor = opts.minU != null ? opts.minU : (MIN_U[realm] != null ? MIN_U[realm] : 0);
+    var drawnU = mode === 'standard' ? trueU : Math.max(trueU, floor);
+    return {
+      trueM: d,
+      trueU: trueU,
+      drawnU: drawnU,
+      clamp: trueU > 0 ? drawnU / trueU : 1,
+      mode: mode,
+      realm: realm,
+      family: family
+    };
+  }
+
   // Which rung is this distance native to? The rung whose unit puts it in the comfortable 1e0–1e4 band.
   // Ties go INWARD, because a thing you can see in detail should be drawn in detail.
   function rungFor(km) {
@@ -119,6 +180,9 @@
     // continent in light-years, is technically correct and useless — a lexicon that says everything
     // in every unit is a conversion table, not a language.
     if (a < 1) reg.push({ unit: 'm', value: d * 1000, text: sig(d * 1000, 3) + ' m' });
+    // The sacred-cubit register: the innermost human scale (sub-100 m), the metre's older sibling —
+    // the same length Earth's radius is ~10⁷ of. Offered only where cubits are the natural unit.
+    if (a > 0 && a < 0.1) reg.push({ unit: 'cubit', value: d * 1000 / SACRED_CUBIT_M, text: sig(d * 1000 / SACRED_CUBIT_M, 3) + ' sacred cubits' });
     // BUILD register — the rung a person stands in. Offered only from a metre to a city block, because
     // quoting an AU in feet is the conversion-table failure this function exists to avoid.
     if (a >= 1e-3 && a < 1) {
@@ -182,10 +246,12 @@
   function cubeV(v) { var n = +v; return isFinite(n) ? kmFromFeet(n * CUBE_FT_PER_V) : null; }
 
   var API = { AU_KM: AU_KM, LY_KM: LY_KM, PC_KM: PC_KM, C_KM_S: C_KM_S,
-    EARTH_R_KM: EARTH_R_KM, MOON_A_KM: MOON_A_KM,
+    EARTH_R_KM: EARTH_R_KM, MOON_A_KM: MOON_A_KM, SACRED_CUBIT_M: SACRED_CUBIT_M,
     FRAMES: FRAMES, RUNGS: RUNGS, kmPerUnit: kmPerUnit, toUnits: toUnits, toKm: toKm,
     convert: convert, rungFor: rungFor, speak: speak, lightTime: lightTime,
+    angularDiameterDeg: angularDiameterDeg, distanceForAngularDiameter: distanceForAngularDiameter,
     FIELD_UNITS_PER_METER: FIELD_UNITS_PER_METER, projected: projected,
+    autoScale: autoScale, metersPerUnit: metersPerUnit, MIN_U: MIN_U,
     M_PER_FT: M_PER_FT, CUBE_FT_PER_V: CUBE_FT_PER_V,
     feet: feet, kmFromFeet: kmFromFeet, vForCube: vForCube, cubeV: cubeV };
 
@@ -304,12 +370,42 @@
       assert.strictEqual(pu.indexOf('R⊕'), -1, 'and NOT in Earth radii — correct but useless');
       assert.strictEqual(prox.rung, 'galaxy');
 
+      // the sacred cubit is the innermost register — human scale only, and it agrees with the constant
+      var ship52 = speak(52 / 1000);                       // 52 metres
+      var su = ship52.registers.map(function (x) { return x.unit; });
+      assert.ok(su.indexOf('cubit') >= 0, 'a 52 m ship speaks sacred cubits');
+      var cu = ship52.registers.filter(function (x) { return x.unit === 'cubit'; })[0];
+      assert.ok(Math.abs(cu.value - 52 / SACRED_CUBIT_M) < 1e-6, '52 m is ~81.8 sacred cubits');
+      assert.strictEqual(speak(384400).registers.map(function (x) { return x.unit; }).indexOf('cubit'), -1,
+        'but the Moon is never quoted in cubits — useless');
+      assert.ok(Math.abs(SACRED_CUBIT_M * 1e7 / 6371000 - 1) < 0.005,
+        'Earth radius ≈ 10⁷ sacred cubits (the resonance that grounds the observer frame)');
+
       // light-time is the register that makes scale FELT
       assert.ok(/light-second/.test(speak(384400).light.text), 'the Moon is ~1.28 light-seconds');
       assert.ok(Math.abs(lightTime(384400).seconds - 1.282) < 0.01, 'and the number is right');
       assert.ok(/light-minute/.test(speak(AU_KM).light.text), 'the Sun is ~8.3 light-minutes');
       assert.ok(Math.abs(lightTime(AU_KM).seconds / 60 - 8.317) < 0.01);
       assert.ok(/light-year/.test(speak(4.246 * LY_KM).light.text), 'Proxima is 4.2 light-years');
+
+      // ── angular framing (rnd/dreamfield1/EARTH-FRAMING-REFERENCE.md) ─────────
+      // the half-Earth view: θ = 60° in a 120° visor → d = 2R = 12,742 km = 200 field units
+      assert.ok(Math.abs(angularDiameterDeg(6371, 6371 + 400) - 140) < 1, 'ISS (400 km) → ~140°, the blue beach ball');
+      assert.ok(Math.abs(distanceForAngularDiameter(6371, 60) - 12742) < 1, '60° → d = 2R = 12,742 km');
+      assert.ok(Math.abs(distanceForAngularDiameter(6371, 60) / 63.71 - 200) < 0.01, '= 200 field units from centre');
+      assert.strictEqual(angularDiameterDeg(6371, 6371), 180, 'at the surface the sphere fills everything');
+      assert.strictEqual(distanceForAngularDiameter(6371, 180), 6371, '180° → distance is exactly the radius');
+      assert.ok(Math.abs(angularDiameterDeg(6371, 384400) - 1.9) < 0.1, 'from the Moon, Earth is ~1.9°');
+
+      // ── scale relativity to GPS: the R⊕ register must speak the field's own Earth ──
+      // 1 R⊕ = 6371 km = exactly 100 field units (the clean mnemonic), NOT the WGS84 equatorial 6378.
+      assert.strictEqual(EARTH_R_KM, 6371.0, 'EARTH_R_KM is the mean radius, matching the field sphere');
+      assert.ok(Math.abs(EARTH_R_KM / kmPerUnit('observer') - 100) < 1e-9, '1 R⊕ = 100 field units exactly');
+      assert.ok(Math.abs(EARTH_R_KM * 1000 * FIELD_UNITS_PER_METER - 100) < 1e-9, 'and agrees with the bridge constant');
+      var rPlus = speak(EARTH_R_KM).registers.filter(function (x) { return x.unit === 'R⊕'; })[0];
+      assert.ok(Math.abs(rPlus.value - 1) < 1e-6, 'speak(6371 km) says exactly 1 Earth radius');
+      assert.ok(Math.abs(speak(2 * EARTH_R_KM).registers.filter(function (x) { return x.unit === 'R⊕'; })[0].value - 2) < 1e-6,
+        'the half-Earth framing (2R = 200 units) says exactly 2 Earth radii');
 
       // nothing may produce NaN or an empty voice
       [0, 1, -5, 1e-9, 1e30, 384400, AU_KM].forEach(function (v) {
@@ -321,8 +417,59 @@
       assert.strictEqual(speak(NaN).invalid, true, 'NaN is refused, not spoken');
       assert.deepStrictEqual(speak(Infinity).registers, [], 'Infinity says nothing rather than nonsense');
 
+      // ── autoScale — the universal load scale (rnd/UNIVERSAL-ASSET-SCALE.md) ──────────────
+      assert.strictEqual(metersPerUnit('forge'), 1, 'forge is 1 metre per unit');
+      assert.strictEqual(metersPerUnit('observer'), 63710, 'observer is 63,710 m per unit');
+      assert.ok(Math.abs(autoScale(1, 'observer').trueU - FIELD_UNITS_PER_METER) < 1e-18,
+        'autoScale(1 m, observer) IS the published bridge constant');
+
+      // a ship is sub-pixel at true observer scale → clamped up to the legibility floor
+      var ship = autoScale(52, 'observer', { family: 'ship' });
+      assert.ok(Math.abs(ship.trueU - 52 / 63710) < 1e-12, 'a 52 m ship is ~8.2e-4 units true');
+      assert.strictEqual(ship.drawnU, 0.4, 'and is clamped to the 0.4u floor (readable)');
+      assert.ok(Math.abs(ship.clamp - 0.4 / (52 / 63710)) < 1e-6, 'with the clamp factor reported');
+      assert.strictEqual(ship.mode, 'context', 'ships default to context');
+
+      // a character is even smaller → clamped harder, still honestly
+      var chr = autoScale(1.7, 'observer', { family: 'character' });
+      assert.ok(chr.clamp > 10000, 'a 1.7 m character clamps >10,000× at true observer scale');
+      assert.strictEqual(chr.drawnU, 0.4, 'and lands on the same readable floor');
+
+      // an island is already visible at true scale → defaults to standard, no clamp
+      var isl = autoScale(20000, 'observer', { family: 'island' });
+      assert.strictEqual(isl.mode, 'standard', 'an island defaults to standard (true) scale');
+      assert.ok(Math.abs(isl.drawnU - 20000 / 63710) < 1e-12, 'a 20 km island draws at ~0.314u true');
+      assert.strictEqual(isl.clamp, 1, 'no magnification — it is already visible');
+
+      // a big island is well above the floor → standard leaves it untouched
+      var big = autoScale(50000, 'observer', { family: 'island' });
+      assert.ok(big.drawnU > 0.4, 'a 50 km island is 0.78u — above the floor, drawn true');
+      assert.strictEqual(big.clamp, 1, 'and never clamped');
+
+      // in the forge realm everything is human-scale → no clamp even for a character
+      var forgeShip = autoScale(52, 'forge', { family: 'ship' });
+      assert.strictEqual(forgeShip.trueU, 52, 'a 52 m ship is 52 forge units (true)');
+      assert.strictEqual(forgeShip.drawnU, 52, 'and needs no clamp in the forge');
+      assert.strictEqual(forgeShip.clamp, 1, 'no magnification in the forge realm');
+
+      // explicit mode override beats the family default
+      assert.strictEqual(autoScale(52, 'observer', { family: 'ship', mode: 'standard' }).drawnU, 52 / 63710,
+        'an explicit standard mode bypasses the clamp (drawn = true)');
+
+      // a caller can pass its own legibility floor (e.g. a close-range character swarming the player)
+      var scout = autoScale(1.5, 'observer', { family: 'character', minU: 1.25 });
+      assert.strictEqual(scout.drawnU, 1.25, 'minU overrides the realm floor for a close-range character');
+      assert.ok(scout.clamp > 50000, 'and the resulting clamp is reported, still honestly');
+
+      // degenerate inputs are refused, never NaN
+      var bad = autoScale(0, 'observer');
+      assert.strictEqual(bad.invalid, true, 'zero sizeM is refused');
+      assert.ok(isFinite(bad.clamp) && isFinite(bad.drawnU), 'and returns finite numbers');
+      assert.strictEqual(autoScale(NaN, 'observer').invalid, true, 'NaN is refused');
+
       console.log('🟢 field-lexicon PASS — constants exact and mutually consistent, local shares the body '
-        + 'unit, rungs place every landmark correctly, registers offered only where meaningful');
+        + 'unit, rungs place every landmark correctly, registers offered only where meaningful, '
+        + 'autoScale gives true + clamped scale with the clamp reported');
       return;
     }
   }

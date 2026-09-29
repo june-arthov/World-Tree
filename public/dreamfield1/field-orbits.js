@@ -114,7 +114,7 @@
     if (built) return;
     T = window.THREE;
     core = window.FieldOrbitsCore;
-    try { sc = scene; earthObj = earth; RU = R; } catch (e) {}     // page-scope vars (field-shells pattern)
+    try { sc = (window.__earthRoot || scene); earthObj = earth; RU = R; } catch (e) {}     // page-scope vars (field-shells pattern) — Plan 23 P3: target earthRoot
     if (!T || !core || !sc || !RU) { if (tries++ < 240) setTimeout(boot, 250); return; }
 
     group = new T.Group();

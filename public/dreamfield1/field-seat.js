@@ -59,7 +59,7 @@
   // ── browser half ────────────────────────────────────────────────────────────────────────────────
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function T() { try { return (typeof THREE !== 'undefined' && THREE) ? THREE : null; } catch (e) { return null; } }
-    function scene3() { try { return (typeof scene !== 'undefined' && scene) ? scene : null; } catch (e) { return null; } }
+    function scene3() { try { return (window.__earthRoot || (typeof scene !== 'undefined' && scene)) || null; } catch (e) { return null; } }
     function say(m, c) { try { if (root.HUDL && root.HUDL.toast) root.HUDL.toast(m, c); } catch (e) {} }
 
     var _seat = null, _visual = null;
@@ -162,7 +162,7 @@
       input.id = 'df1-seat-file';
       input.onchange = function () { if (input.files && input.files[0]) API.loadFile(input.files[0]); };
       var btn = document.createElement('label');
-      btn.id = 'df1-seat-up'; btn.htmlFor = 'df1-seat-file'; btn.setAttribute('data-tier', 'build');
+      btn.id = 'df1-seat-up'; btn.htmlFor = 'df1-seat-file'; btn.setAttribute('data-tier', 'play');
       btn.textContent = '🏄 seat model';
       btn.title = 'upload glTF / GLB / image / video for the pilot seat (FBX: convert in the forge first)';
       // z=49 clears #viewcam-badge (z=48), and bottom:206px keeps it out of the badge's band rather
@@ -254,12 +254,14 @@
       var cam = fieldCam();
       if (cam && cam.isCamera) { if (_prevNear == null) _prevNear = cam.near; cam.near = 0.0005; cam.updateProjectionMatrix(); }
       _boarded = true;
+      root.__aboardXela = true;   // seated at the podium — the ship owns the view, onion-layer yields
       say('🪑 boarded XELA — ' + (head.userData.mode === 'sit' ? 'seated' : 'standing at the podium') + ' · drag to look around · 🚪 leave to exit', 0x7fffd4);
       return { ok: true, at: wp.toArray().map(function (n) { return +n.toFixed(3); }), nearTightened: !!(cam && cam.isCamera) };
     };
     API.disembark = function () {
       var tg = root.__dfTarget; if (!tg || !_prevTarget) return { ok: false, why: 'not boarded' };
       tg.pos.copy(_prevTarget.pos); tg.look.copy(_prevTarget.look); _prevTarget = null; _boarded = false;
+      root.__aboardXela = false;   // release the view back to the field
       var cam = fieldCam();
       if (cam && cam.isCamera && _prevNear != null) { cam.near = _prevNear; cam.updateProjectionMatrix(); _prevNear = null; }
       say('🚪 disembarked XELA', 0x9fc0d8); return { ok: true };

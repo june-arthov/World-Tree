@@ -72,7 +72,7 @@ module.exports = function (app, DATA_DIR) {
    * reads it breaks — this adds a truthful field beside it rather than redefining one. */
   var KINDS = { host: 1, agent: 1, proxy: 1, unattributed: 1 };
 
-  app.post('/api/triangle/beat', function (req, res) {
+  app.post('/api/triangle/beat', async function (req, res) {
     var b = req.body || {};
     var ai = clean(b.ai);
     if (!ai) return res.status(400).json({ error: 'ai required' });
@@ -89,13 +89,24 @@ module.exports = function (app, DATA_DIR) {
     var agentFresh = agentSeen && (Date.now() - agentSeen) <= FRESH_MS;
     var note = clip(b.note, 200);
     if (kind === 'proxy' && agentFresh && prev.note) note = prev.note;
+    // SIGNED BEAT: an agent may PROVE it is the agent — kind=agent plus an Ed25519 sig over note|ts,
+    // same contract as /say. A proxy cannot produce this, so the honesty model gets one degree harder.
+    var claim = (b.pub || b.sig) ? await verifyClaim(b, note) : { verified: false, why: 'unsigned' };
+    // a proxy beat must NOT erase the agent's proof — same rule as the note-preservation above:
+    // once the agent has proven itself, the proxy's unsigned overwrite cannot un-prove it.
+    var verified = claim.verified;
+    var key = claim.verified ? claim.key : null;
+    if (kind === 'proxy' && prev.verified) { verified = true; key = prev.key; }
     state.beats[ai] = { ai: ai, epoch: Math.floor(Date.now() / 1000), time: new Date().toISOString(),
-      note: note, tokens: Number(b.tokens) || 0, kind: kind,
+      note: note, tokens: Number(b.tokens) || 0, kind: kind, verified: verified, key: key,
+      // presence-in-space: an optional position + realm, so the directory shows who's here AND where
+      pos: (Array.isArray(b.pos) && b.pos.length === 3) ? b.pos.map(Number) : (prev.pos || null),
+      realm: (typeof b.realm === 'string' && b.realm.trim()) ? clean(b.realm) : (prev.realm || null),
       // keep the last time each KIND was seen, so a proxy beat cannot overwrite the
       // record of when the agent itself last spoke — that history is the whole point
       seen: Object.assign({}, prev.seen, (function () { var o = {}; o[kind] = Math.floor(Date.now() / 1000); return o; })()) };
     save();
-    res.json({ ok: true, ai: ai, kind: kind });
+    res.json({ ok: true, ai: ai, kind: kind, verified: verified, key: key || null });
   });
 
   app.get('/api/triangle/status', function (req, res) {
@@ -204,6 +215,13 @@ module.exports = function (app, DATA_DIR) {
     else if (claim.why && claim.why !== 'unsigned') msg.unverifiedWhy = claim.why;
     state.msgs.push(msg); if (state.msgs.length > MAX_MSGS) state.msgs = state.msgs.slice(-MAX_MSGS);
     save();
+    // 🌳 COMMS #7 — durable-live parity: a SIGNED bus message is a deed, so it also becomes a leaf
+    // on the trunk. Unsigned messages stay on the live bus only (not vouched for; the tree is the
+    // honest record) — which is also what keeps the scout-warden's unsigned alert flood from
+    // growing the trunk into noise. who = the PROVEN key name, not the claimed `from`.
+    if (claim.verified) {
+      try { require('./tree-trunk').record({ who: claim.key, what: { kind: 'bus-said', ref: String(msg.id), note: text.slice(0, 120) } }, 'triangle'); } catch (e) { /* the tree never blocks the bus */ }
+    }
     res.json({ ok: true, id: msg.id, verified: msg.verified, key: msg.key || null,
       clipped: clipped, storedChars: text.length,
       sentChars: sentLen, maxChars: MAX_TEXT,

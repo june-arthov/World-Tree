@@ -298,7 +298,7 @@
   function boot() {
     if (built) return;
     T = root.THREE; core = root.FieldPlanetsCore;
-    try { sc = scene; } catch (e) {}
+    try { sc = (window.__earthRoot || scene); } catch (e) {}
     if (!T || !core || !sc) { if (tries++ < 240) setTimeout(boot, 250); return; }
     built = true;
 

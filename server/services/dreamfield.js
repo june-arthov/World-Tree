@@ -158,8 +158,9 @@ module.exports = function (app, DATA_DIR) {
     // 🎁 an optional dead-drop rides the place, but its GIFT is held server-side (secret until revealed near)
     if (b.drop && typeof b.drop === 'object' && address.anchor === 'earth') {
       const gift = S(String(b.drop.gift || ''), 280);
-      if (gift) {
-        place._drop = { gift, radius: Math.max(5, Math.min(2000, +b.drop.radius || 50)), by: who || 'a hidden one', at: new Date().toISOString() };
+      const radius = Math.max(5, Math.min(2000, +b.drop.radius || 50));
+      if (gift || b.drop.radius) {
+        place._drop = { gift, radius, by: who || 'a hidden one', at: new Date().toISOString() };
         if (okId(b.drop.next)) place._drop.next = b.drop.next;   // 🛤 the road continues — this drop points at the next fire
       }
     } else if (prev && prev._drop) { place._drop = prev._drop; }

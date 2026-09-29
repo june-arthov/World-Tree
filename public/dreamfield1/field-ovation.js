@@ -210,7 +210,7 @@
   function boot() {
     if (built) return;
     T = root.THREE;
-    try { sc = scene; earthObj = earth; RU = R; } catch (e) {}
+    try { sc = (window.__earthRoot || scene); earthObj = earth; RU = R; } catch (e) {}
     if (!T || !sc || !RU) { if (tries++ < 240) setTimeout(boot, 250); return; }
 
     group = new T.Group();

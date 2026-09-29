@@ -34,7 +34,7 @@
   function boot() {
     if (built) return;
     var T = window.THREE, sc, er, RR;
-    try { sc = scene; er = earth; RR = R; } catch (e) {}
+    try { sc = (window.__earthRoot || scene); er = earth; RR = R; } catch (e) {}
     if (!T || !sc || !er || !RR) { if (tries++ < 240) setTimeout(boot, 250); return; }
 
     group = new T.Group();

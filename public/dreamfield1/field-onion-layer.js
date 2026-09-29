@@ -13,7 +13,7 @@
   var _bursts = [];
   var _audioCtx = null, _crAudio = null, _crAnalyser = null, _crConnected = false;
   var _crPlaying = false, _crActive = 0, _crFake = 0;
-  var _camMode = 0, _autoSpin = true;
+  var _camMode = 0, _autoSpin = false;   // camera panel: orbit/auto-spin OFF by default — stillness wins, spin is opt-in
   var _camDist = 180, _camYaw = 0.6, _camPitch = 0.35, _lastYaw = 0.6, _camSpeed = 0;
   var _tgtDist = 180, _tgtYaw = 0.6, _tgtPitch = 0.35;
   var _markerAngle = 0;
@@ -656,6 +656,10 @@
   }
   function applyCamera(dt){
     if(!_camera) return;
+    // 🛳 ABOARD XELA — the ship (and its interior/boarding) owns the camera now.
+    // Every boarding path sets window.__aboardXela; while set, do NOT force the
+    // orbit/spin here or the view spins around the planet inside the hull.
+    if(root.__aboardXela) return;
     var p = _getPlayer ? _getPlayer() : _camera.position;
     // 🪶 Wing-School mode wiring (was mislabeled: TOP-DOWN ran chase, CHASE+CINEMATIC ran plain orbit)
     if(_camMode === 2){ _tgtPitch = 1.35; }                                   // TOP-DOWN: pitch pinned near-vertical

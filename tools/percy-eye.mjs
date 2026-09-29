@@ -4,8 +4,8 @@
  * Percy is the World-Tree perception bot: she TASTES a surface and names what is warm,
  * cold, or off. This gives her an EYE. For each scape she:
  *   1. screenshots it headless (Chrome-for-Testing via browser.mjs, eyecheck boot pattern),
- *   2. sends the frame to the vision copilot (POST /api/forge/ai, persona:percy — the server
- *      holds ANTHROPIC_API_KEY, so no key is needed here),
+ *   2. sends the frame to the vision lane (POST /api/kimi/ask, model:kimi-k3 — the server
+ *      holds KIMI_API_KEY, so no key is needed here),
  *   3. parses her `WISH:` lines and files each as a context-stamped wish (POST /api/wishlist),
  * so every round of R&D starts from a fresh, self-generated, screenshot-grounded backlog.
  *
@@ -108,13 +108,14 @@ async function visionSovereign(scape, b64) {
 
 async function vision(scape, b64) {
   if (VKEY) { try { return await visionSovereign(scape, b64); } catch (e) { return 'vision error: ' + e.message; } }
-  // fallback: server-side Anthropic via /api/forge/ai (the server holds ANTHROPIC_API_KEY)
-  const r = await fetch(`${BASE}/api/forge/ai`, {
+  // LIVE lane: server-side Kimi (kimi-k3 — multimodal, funded) via /api/kimi/ask. The old
+  // /api/forge/ai (Anthropic) lane is credit-dead; kimi-k3 powers /api/dreamfield/perceive too.
+  const r = await fetch(`${BASE}/api/kimi/ask`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ persona: 'percy', prompt: auditPrompt(scape).slice(0, 1000), image: b64, imageType: 'jpeg' })
+    body: JSON.stringify({ text: auditPrompt(scape).slice(0, 1000), image: b64, imageType: 'jpeg', model: 'kimi-k3', maxTokens: 2000 })
   });
   const j = await r.json().catch(() => ({}));
-  return String(j.reply || j.error || '');
+  return String(j.text || j.error || '');
 }
 
 async function fileWish(scape, text) {
@@ -143,7 +144,7 @@ async function archive(scape, b64) {
 }
 
 (async () => {
-  console.log(`🐝 percy-eye → ${BASE}  scapes=[${scapes.join(', ')}]  round=${ROUND}  vision=${VKEY ? VMODEL + ' (sovereign)' : 'server/Anthropic'}  ${FILE ? 'FILING wishes' : 'dry-run'} (max ${MAX}/scape)`);
+  console.log(`🐝 percy-eye → ${BASE}  scapes=[${scapes.join(', ')}]  round=${ROUND}  vision=${VKEY ? VMODEL + ' (sovereign)' : 'server/Kimi (kimi-k3)'}  ${FILE ? 'FILING wishes' : 'dry-run'} (max ${MAX}/scape)`);
   const browser = await puppeteer.launch({ executablePath: resolveChrome(), headless: true, args: HEADLESS_ARGS });
   let filed = 0, seen = 0;
   try {

@@ -1,0 +1,1417 @@
+{
+  "generated": "2026-09-15T13:59:31.769Z",
+  "total": 196,
+  "executing": 190,
+  "placeholder": 6,
+  "note": "Registry of public/dreamfield1/index.html script tags, in EXACT load order (synchronous — order is the contract, never reorder by hand). \"executing:false\" = type=\"text/plain\" placeholder (missing/disabled module, NOT run). Domain labels are best-effort hints.",
+  "domains": {
+    "input-mobile": [
+      "/dreamfield1/lib/error-logger.js",
+      "/lib/gpucheck.js",
+      "/lib/input.js",
+      "/lib/inputcheck.js",
+      "/lib/firstrun.js",
+      "/lib/inkline.js"
+    ],
+    "vendor": [
+      "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+      "/lib/vendor/bloom-r128.js",
+      "/lib/vendor/GLTFLoader.js",
+      "/lib/vendor/meshopt_decoder.js",
+      "/lib/vendor/satellite.min.js",
+      "https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js",
+      "/dreamfield1/gauss-splat.js"
+    ],
+    "xela": [
+      "/lib/xela-ship.js",
+      "/dreamfield1/xela/dreamfield1-xela.js",
+      "/dreamfield1/xela/dreamfield1-xela-interior.js",
+      "/dreamfield1/xela/dreamfield1-xela-screens.js",
+      "/dreamfield1/xela/dreamfield1-xela-pilot.js",
+      "/dreamfield1/xela/dreamfield1-xela-voice.js",
+      "/dreamfield1/xela/dreamfield1-xela-hub.js",
+      "/dreamfield1/xela/dreamfield1-xela-boarding.js",
+      "/dreamfield1/xela/dreamfield1-xela-perceive.js",
+      "/dreamfield1/xela/dreamfield1-xela-copilot.js"
+    ],
+    "render-world": [
+      "/lib/celestial.js",
+      "/dreamfield1/field-volumetrics.js",
+      "/dreamfield1/field-nebula.js",
+      "/dreamfield1/field-orbits-core.js",
+      "/dreamfield1/field-orbits.js",
+      "/dreamfield1/field-earthskin.js",
+      "/dreamfield1/field-planets-core.js",
+      "/dreamfield1/field-planets.js",
+      "/dreamfield1/field-suntrack.js",
+      "/lib/field-sky-env.js",
+      "/dreamfield1/field-trails.js",
+      "/dreamfield1/field-onion-layer.js",
+      "/dreamfield1/field-forcefield.js",
+      "/dreamfield1/field-realism.js",
+      "/dreamfield1/lib/great-circle.js",
+      "/dreamfield1/lib/earth-layers.js",
+      "/dreamfield1/lib/weather-layer.js",
+      "/lib/splatlayer.js",
+      "/dreamfield1/lib/splat-objects.js"
+    ],
+    "camera-view": [
+      "/lib/viewcam.js",
+      "/dreamfield1/dreamfield1-camera-rig.js",
+      "/dreamfield1/dreamfield1-camera-clip.js",
+      "/dreamfield1/dreamfield1-headset.js",
+      "/dreamfield1/field-camera.js",
+      "/dreamfield1/field-lens.js",
+      "/dreamfield1/dreamfield1-pilot.js",
+      "/dreamfield1/dreamfield1-spatial-rig.js",
+      "/dreamfield1/lib/three-cameras.js",
+      "/dreamfield1/lib/camera-settings.js",
+      "/dreamfield1/lib/spatial-node.js",
+      "/dreamfield1/lib/spatial-markers.js",
+      "/dreamfield1/lib/iss-camera.js",
+      "/dreamfield1/lib/compass.js",
+      "/dreamfield1/dreamfield1-spatial-compass.js",
+      "/dreamfield1/field-helm.js"
+    ],
+    "other": [
+      "/js/logdepth.js",
+      "/lib/aicollab.js",
+      "/dreamfield1/field-anchor-snap.js",
+      "/dreamfield1/field-beam-spawner.js",
+      "/lib/field-console.js",
+      "/lib/field-flight.js",
+      "/lib/field-warp.js",
+      "/lib/field-orrery.js",
+      "/dreamfield1/field-ship.js",
+      "/dreamfield1/field-shipsys.js",
+      "/dreamfield1/lib/ava-bubbles.js",
+      "/dreamfield1/lib/visor-overlay.js",
+      "/dreamfield1/lib/info-card.js",
+      "/dreamfield1/lib/place-loader.js",
+      "/js/living-poem.js"
+    ],
+    "pure-math": [
+      "/dreamfield1/dreamfield1-graticule.js",
+      "/dreamfield1/field-lexicon.js",
+      "/dreamfield1/field-spatial.js",
+      "/dreamfield1/field-perceive.js",
+      "/dreamfield1/field-seed.js",
+      "/dreamfield1/field-scale-card.js",
+      "/dreamfield1/field-scale-probe.js",
+      "/dreamfield1/field-orbit-formation.js",
+      "/dreamfield1/field-scale-lever.js",
+      "/dreamfield1/field-trinocular.js",
+      "/dreamfield1/xela/field-xela-math.js",
+      "/dreamfield1/field-seeker.js"
+    ],
+    "interaction": [
+      "/dreamfield1/dreamfield1-hands.js",
+      "/dreamfield1/dreamfield1-hand-rig.js",
+      "/dreamfield1/dreamfield1-spectral-hands.js",
+      "/dreamfield1/dreamfield1-claw-hand.js",
+      "/lib/xrmode.js",
+      "/lib/spectralhands.js",
+      "/lib/controller-indicators.js",
+      "/lib/hand-indicators.js",
+      "/lib/flymode.js"
+    ],
+    "npc-bot": [
+      "/dreamfield1/dreamfield1-ava-bot.js",
+      "/dreamfield1/dreamfield1-percy.js",
+      "/dreamfield1/dreamfield1-percy-hud.js",
+      "/dreamfield1/dreamfield1-percy-hub.js",
+      "/lib/facecam.js",
+      "/dreamfield1/dreamfield1-face.js",
+      "/lib/avatar.js",
+      "/dreamfield1/dreamfield1-avatar.js",
+      "/dreamfield1/dreamfield1-head-rig.js",
+      "/dreamfield1/dreamfield1-scout-body.js",
+      "/dreamfield1/dreamfield1-bot-classes.js",
+      "/dreamfield1/dreamfield1-vm-scouts.js",
+      "/dreamfield1/lib/percy-avatar.js",
+      "/dreamfield1/lib/fleet-avatars.js",
+      "/dreamfield1/dreamfield1-honeypot11.js",
+      "/dreamfield1/dreamfield1-honeypot11-npc.js"
+    ],
+    "crew-comms": [
+      "/dreamfield1/dreamfield1-banter.js",
+      "/dreamfield1/mdr-panel.js",
+      "/dreamfield1/dreamfield1-mdr-compass.js",
+      "/lib/field-roster.js",
+      "/dreamfield1/field-crew.js",
+      "/dreamfield1/field-council.js",
+      "/dreamfield1/dreamfield1-dialogue.js",
+      "/dreamfield1/dreamfield1-crew.js"
+    ],
+    "dream-game": [
+      "/dreamfield1/field-dreams.js",
+      "/dreamfield1/dreamfield1-earth-skin.js",
+      "/dreamfield1/dreamfield1-cinematics.js",
+      "/dreamfield1/dreamfield1-story.js",
+      "/dreamfield1/field-voyage.js",
+      "/dreamfield1/dreamfield1-ship.js",
+      "/dreamfield1/lib/cinematic-orbit.js",
+      "/dreamfield1/lib/scene-picker.js",
+      "/dreamfield1/lib/collect.js",
+      "/dreamfield1/lib/avoid.js",
+      "/dreamfield1/lib/gallery.js"
+    ],
+    "build-forge": [
+      "/dreamfield1/field-shells.js",
+      "/dreamfield1/field-asset-resolve.js",
+      "/dreamfield1/field-inventory-deck.js",
+      "/dreamfield1/field-gizmo.js",
+      "/dreamfield1/field-compose.js",
+      "/dreamfield1/field-forge.js",
+      "/lib/forge-presence.js",
+      "/dreamfield1/df1-forge-space.js",
+      "/dreamfield1/field-drydock.js",
+      "/dreamfield1/field-board.js",
+      "/dreamfield1/field-designtree.js",
+      "/dreamfield1/df1-trust-gate.js",
+      "/dreamfield1/dreamfield1-build.js",
+      "/dreamfield1/lib/scale.js",
+      "/dreamfield1/dreamfield1-gate.js"
+    ],
+    "presence-net": [
+      "/dreamfield1/dreamfield1-presence.js",
+      "/dreamfield1/field-scape-invite.js",
+      "/lib/field-invite.js",
+      "/lib/identikey.js",
+      "/dreamfield1/lib/sovereign-core.js",
+      "/js/call-pulse.js",
+      "/dreamfield1/lib/field-hold.js",
+      "/dreamfield1/lib/earth-pulse.js",
+      "/lib/identikey.js",
+      "/dreamfield1/lib/world-status.js",
+      "/dreamfield1/lib/presence.js"
+    ],
+    "mycelia-graph": [
+      "/dreamfield1/field-resolve.js",
+      "/dreamfield1/field-mycelia.js",
+      "/dreamfield1/field-mycelia-render.js",
+      "/dreamfield1/field-survey.js",
+      "/dreamfield1/dreamfield1-mycelia-controller.js",
+      "/dreamfield1/dreamfield1-mycelia-boot.js",
+      "/dreamfield1/field-scenegraph.js",
+      "/js/identity-resolve.js"
+    ],
+    "wish-quest": [
+      "/dreamfield1/field-wish.js",
+      "/dreamfield1/dreamfield1-jellyforge-beacon.js",
+      "/lib/field-beacons.js",
+      "/lib/skroll-radar.js",
+      "/dreamfield1/dreamfield1-skrolls.js",
+      "/dreamfield1/field-wish.js",
+      "/dreamfield1/lib/wish-beacons.js",
+      "/dreamfield1/lib/quest-panel.js"
+    ],
+    "cockpit-ui": [
+      "/dreamfield1/field-layer-stack.js",
+      "/dreamfield1/field-mode.js",
+      "/dreamfield1/hudl-sweep.js",
+      "/dreamfield1/field-ovation.js",
+      "/dreamfield1/field-cockpit.js",
+      "/dreamfield1/field-mobile.js",
+      "/lib/field-fui.js",
+      "/dreamfield1/field-seat.js",
+      "/dreamfield1/field-guide.js",
+      "/dreamfield1/field-disengage.js",
+      "/dreamfield1/hudl-kit.js",
+      "/js/ui-kit.js",
+      "/dreamfield1/lib/layer-stack.js",
+      "/dreamfield1/lib/context-menu.js",
+      "/dreamfield1/lib/hud.js",
+      "/dreamfield1/lib/toolbar.js",
+      "/dreamfield1/lib/splats-panel.js",
+      "/dreamfield1/dreamfield1-arrival.js",
+      "/dreamfield1/dreamfield1-ui-fx.js",
+      "/dreamfield1/dreamfield1-ui.js"
+    ],
+    "audio": [
+      "/lib/voice.js",
+      "/lib/audiobus.js",
+      "/lib/field-audio.js",
+      "/dreamfield1/lib/field-voice.js",
+      "/js/ambient-sound.js"
+    ]
+  },
+  "order": [
+    {
+      "src": "/dreamfield1/lib/error-logger.js",
+      "domain": "input-mobile",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/vendor/bloom-r128.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/vendor/GLTFLoader.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/vendor/meshopt_decoder.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/xela-ship.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/celestial.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/gpucheck.js",
+      "domain": "input-mobile",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/viewcam.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/js/logdepth.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-camera-rig.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-camera-clip.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-graticule.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-hands.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-hand-rig.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-spectral-hands.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-claw-hand.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-ava-bot.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-percy.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-percy-hud.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-percy-hub.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-banter.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/mdr-panel.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-mdr-compass.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-headset.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/facecam.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-face.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/aicollab.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-dreams.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-shells.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-lexicon.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-spatial.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-camera.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-perceive.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-presence.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-seed.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-asset-resolve.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-resolve.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-scape-invite.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-mycelia.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-mycelia-render.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-survey.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-mycelia-controller.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-mycelia-boot.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-wish.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-layer-stack.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-mode.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/hudl-sweep.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-earth-skin.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-cinematics.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-story.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-jellyforge-beacon.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-scale-card.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-inventory-deck.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-gizmo.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-anchor-snap.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-scale-probe.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-scenegraph.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-beam-spawner.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-orbit-formation.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-scale-lever.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-compose.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-trinocular.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-volumetrics.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-nebula.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/vendor/satellite.min.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-orbits-core.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-orbits.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-ovation.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-earthskin.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-planets-core.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-planets.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-suntrack.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-cockpit.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-mobile.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-lens.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-forge.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/avatar.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/forge-presence.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-beacons.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/voice.js",
+      "domain": "audio",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-roster.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-console.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/xrmode.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/spectralhands.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/input.js",
+      "domain": "input-mobile",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/inputcheck.js",
+      "domain": "input-mobile",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/controller-indicators.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/hand-indicators.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/flymode.js",
+      "domain": "interaction",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-flight.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-fui.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/firstrun.js",
+      "domain": "input-mobile",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-invite.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-warp.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-sky-env.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/audiobus.js",
+      "domain": "audio",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-audio.js",
+      "domain": "audio",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/field-orrery.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-crew.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-council.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/df1-forge-space.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/inkline.js",
+      "domain": "input-mobile",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-drydock.js",
+      "domain": "build-forge",
+      "executing": false,
+      "missing": true
+    },
+    {
+      "src": "/dreamfield1/field-ship.js",
+      "domain": "other",
+      "executing": false,
+      "missing": true
+    },
+    {
+      "src": "/dreamfield1/field-board.js",
+      "domain": "build-forge",
+      "executing": false,
+      "missing": true
+    },
+    {
+      "src": "/dreamfield1/xela/field-xela-math.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-seat.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-guide.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/identikey.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/skroll-radar.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-skrolls.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-seeker.js",
+      "domain": "pure-math",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-shipsys.js",
+      "domain": "other",
+      "executing": false,
+      "missing": true
+    },
+    {
+      "src": "/dreamfield1/field-designtree.js",
+      "domain": "build-forge",
+      "executing": false,
+      "missing": true
+    },
+    {
+      "src": "/dreamfield1/field-trails.js",
+      "domain": "render-world",
+      "executing": false,
+      "missing": true
+    },
+    {
+      "src": "/dreamfield1/field-wish.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "https://unpkg.com/satellite.js@5.0.0/dist/satellite.min.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-onion-layer.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-voyage.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-forcefield.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-disengage.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/df1-trust-gate.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/hudl-kit.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-realism.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-ship.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-avatar.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-build.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-pilot.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-interior.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-head-rig.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-spatial-rig.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-scout-body.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-bot-classes.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-vm-scouts.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/ava-bubbles.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-dialogue.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/js/ui-kit.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/sovereign-core.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/js/identity-resolve.js",
+      "domain": "mycelia-graph",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/three-cameras.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/visor-overlay.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/camera-settings.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/cinematic-orbit.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/spatial-node.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/great-circle.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/info-card.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/spatial-markers.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/wish-beacons.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/js/call-pulse.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/field-hold.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/earth-pulse.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/layer-stack.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/earth-layers.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/weather-layer.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/iss-camera.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/scene-picker.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/context-menu.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/place-loader.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/identikey.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/hud.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/collect.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/toolbar.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/avoid.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/gallery.js",
+      "domain": "dream-game",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/lib/splatlayer.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/splat-objects.js",
+      "domain": "render-world",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/percy-avatar.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/splats-panel.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/fleet-avatars.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/world-status.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/presence.js",
+      "domain": "presence-net",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/scale.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/compass.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/quest-panel.js",
+      "domain": "wish-quest",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/js/living-poem.js",
+      "domain": "other",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/lib/field-voice.js",
+      "domain": "audio",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/js/ambient-sound.js",
+      "domain": "audio",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-honeypot11.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-honeypot11-npc.js",
+      "domain": "npc-bot",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-arrival.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-crew.js",
+      "domain": "crew-comms",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-gate.js",
+      "domain": "build-forge",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-screens.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-pilot.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-voice.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-hub.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-boarding.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-perceive.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-spatial-compass.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/xela/dreamfield1-xela-copilot.js",
+      "domain": "xela",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-ui-fx.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/field-helm.js",
+      "domain": "camera-view",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/dreamfield1-ui.js",
+      "domain": "cockpit-ui",
+      "executing": true,
+      "missing": false
+    },
+    {
+      "src": "/dreamfield1/gauss-splat.js",
+      "domain": "vendor",
+      "executing": true,
+      "missing": false
+    }
+  ]
+}

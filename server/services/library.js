@@ -32,6 +32,7 @@ const path = require('path');
 const fs = require('fs');
 const express = require('express');
 const identikey = require('./identikey');
+const harness = require('./dreamfield-harness');
 
 const MAX_UPLOAD = 80 * 1024 * 1024;   // 80MB/file, matches assets.js convention
 const MAX_FILES = 2000;                // soft cap on the shared pool (no auto-eviction in v1)
@@ -56,7 +57,7 @@ function safeFilename(name) {
   return Date.now() + '-' + base + '.' + ext;
 }
 
-module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
+module.exports = function (app, WORKSPACE_DIR, DATA_DIR, maxBodySize, uploadLimiter) {
   const LIBRARY_DIR = path.join(WORKSPACE_DIR, 'library-uploads');
   const TRASH_DIR = path.join(LIBRARY_DIR, '.trash');
   if (!fs.existsSync(LIBRARY_DIR)) fs.mkdirSync(LIBRARY_DIR, { recursive: true });
@@ -101,6 +102,10 @@ module.exports = function (app, WORKSPACE_DIR, maxBodySize, uploadLimiter) {
       fs.writeFileSync(path.join(LIBRARY_DIR, safe), buf);
       if (owner) { const prov = loadProvenance(); prov[safe] = { owner, uploadedAt: new Date().toISOString() }; saveProvenance(prov); }
       res.json({ success: true, filename: safe, url: '/library-files/' + safe, kind: kindOf(safe), size: buf.length, owner });
+      // Plan 18: if an owner is known, also append the item to their harness inventory.
+      if (owner) {
+        try { harness.appendItem(DATA_DIR, owner, { id: safe, kind: kindOf(safe), name: name || safe, url: '/library-files/' + safe, pool: 'library' }); } catch (e) {}
+      }
     } catch (e) { res.status(500).json({ error: 'write failed' }); }
   });
 

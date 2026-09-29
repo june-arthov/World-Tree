@@ -1,0 +1,9599 @@
+{
+  "omrf734j1rvkc": {
+    "id": "omrf734j1rvkc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 322
+  },
+  "omrf734j6f38k": {
+    "id": "omrf734j6f38k",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 323
+  },
+  "omrf734jc90cl": {
+    "id": "omrf734jc90cl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 17
+  },
+  "omrf734jcb21y": {
+    "id": "omrf734jcb21y",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 82
+  },
+  "omrfa3jt7k9jx": {
+    "id": "omrfa3jt7k9jx",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 279
+  },
+  "omrfa3jt95vbw": {
+    "id": "omrfa3jt95vbw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 324
+  },
+  "omrfa3jtae9oj": {
+    "id": "omrfa3jtae9oj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 626
+  },
+  "omrfa3jtbl943": {
+    "id": "omrfa3jtbl943",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 625
+  },
+  "omrfa3jtcg7oi": {
+    "id": "omrfa3jtcg7oi",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 624
+  },
+  "omrfa3jtd57rb": {
+    "id": "omrfa3jtd57rb",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 623
+  },
+  "omrfa3jte48ie": {
+    "id": "omrfa3jte48ie",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 325
+  },
+  "omrfa3jtfuc5b": {
+    "id": "omrfa3jtfuc5b",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 326
+  },
+  "omrfa3jthygmu": {
+    "id": "omrfa3jthygmu",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 327
+  },
+  "omrfa3jtj3bih": {
+    "id": "omrfa3jtj3bih",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 328
+  },
+  "world-forge-lobby": {
+    "id": "world-forge-lobby",
+    "scape": "forge-lobby",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.2,
+    "amb": 0.7,
+    "exposure": 0.9,
+    "env": "hdri",
+    "sky": false,
+    "elev": 18,
+    "tone": "Linear",
+    "bloom": 0.6,
+    "envrot": 205.4,
+    "envint": 1.2,
+    "envblur": 0.18,
+    "hdri": "/workspace/assets/hdr_blue_nebulae-1.hdr",
+    "_s": 16465,
+    "_by": "player-1036-1786449264458",
+    "_v": 1
+  },
+  "world-forge-en4-596142": {
+    "id": "world-forge-en4-596142",
+    "scape": "forge-en4-596142",
+    "kind": "forgeworld",
+    "envrot": 90,
+    "envint": 1.5,
+    "envblur": 0.3,
+    "tone": "AgX",
+    "_s": 1,
+    "_v": 1
+  },
+  "omrgja0kia9b0": {
+    "id": "omrgja0kia9b0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 329
+  },
+  "omrgkb0ubb9ob": {
+    "id": "omrgkb0ubb9ob",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 180
+  },
+  "omrgkb4c3q2xf": {
+    "id": "omrgkb4c3q2xf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 330
+  },
+  "world-forge-a831efad": {
+    "id": "world-forge-a831efad",
+    "scape": "forge-a831efad",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.5,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0,
+    "envrot": 0,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 236,
+    "_v": 1
+  },
+  "vw-0sglwga": {
+    "id": "vw-0sglwga",
+    "kind": "vizwave",
+    "_dead": true,
+    "_s": 338
+  },
+  "vw-zox4zou": {
+    "id": "vw-zox4zou",
+    "kind": "vizwave",
+    "_dead": true,
+    "_s": 339
+  },
+  "an-00sa0df": {
+    "id": "an-00sa0df",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 332
+  },
+  "an-5u8b18g": {
+    "id": "an-5u8b18g",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 333
+  },
+  "az-0lzch6f": {
+    "kind": "audiozone",
+    "scape": "forge-lobby",
+    "id": "az-0lzch6f",
+    "position": {
+      "x": 11.046432314400375,
+      "y": 3.9764229664319637,
+      "z": 15.524348226557883
+    },
+    "radius": 11,
+    "preset": "cathedral",
+    "priority": 0,
+    "_s": 612,
+    "_v": 1
+  },
+  "omrgldlrg5e3e": {
+    "id": "omrgldlrg5e3e",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 331
+  },
+  "omrgldlrglmvj": {
+    "id": "omrgldlrglmvj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 332
+  },
+  "omrgldlrgqtvm": {
+    "id": "omrgldlrgqtvm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 333
+  },
+  "omrgldlrg9304": {
+    "id": "omrgldlrg9304",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 79
+  },
+  "omrgldlrhkamr": {
+    "id": "omrgldlrhkamr",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 278
+  },
+  "omrgldlridd8p": {
+    "id": "omrgldlridd8p",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 622
+  },
+  "omrgldlrikkxc": {
+    "id": "omrgldlrikkxc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 334
+  },
+  "omrgldlrjz976": {
+    "id": "omrgldlrjz976",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 335
+  },
+  "omrgldlrkcj0d": {
+    "id": "omrgldlrkcj0d",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 336
+  },
+  "omrgldlrkpwwp": {
+    "id": "omrgldlrkpwwp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 621
+  },
+  "omrgldlrloa08": {
+    "id": "omrgldlrloa08",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 620
+  },
+  "omrgldlrmwpog": {
+    "id": "omrgldlrmwpog",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 619
+  },
+  "omrgldlrm5kfc": {
+    "id": "omrgldlrm5kfc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 617
+  },
+  "omrgldlrn1w3h": {
+    "id": "omrgldlrn1w3h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 618
+  },
+  "omrgldlrozq0h": {
+    "id": "omrgldlrozq0h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 337
+  },
+  "omrgldlrof1bz": {
+    "id": "omrgldlrof1bz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 179
+  },
+  "omrgldlroxv41": {
+    "id": "omrgldlroxv41",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 616
+  },
+  "an-9ksrgoq": {
+    "id": "an-9ksrgoq",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 334
+  },
+  "an-xjcg7b4": {
+    "id": "an-xjcg7b4",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 335
+  },
+  "az-cd8nin9": {
+    "kind": "audiozone",
+    "scape": "forge-lobby",
+    "id": "az-cd8nin9",
+    "position": {
+      "x": 17.230443522560925,
+      "y": 7.67355335334058,
+      "z": 12.825073975252371
+    },
+    "radius": 8,
+    "preset": "cathedral",
+    "priority": 0,
+    "_s": 1,
+    "_v": 1
+  },
+  "omrgmahs41xys": {
+    "id": "omrgmahs41xys",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 338
+  },
+  "omrgmf2sguw96": {
+    "id": "omrgmf2sguw96",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 339
+  },
+  "omrgmhj62i3k5": {
+    "id": "omrgmhj62i3k5",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 376
+  },
+  "omrgmltsk96x0": {
+    "id": "omrgmltsk96x0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 615
+  },
+  "omrgmlty1agjf": {
+    "id": "omrgmlty1agjf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 349
+  },
+  "omrgmrkb0g3z6": {
+    "id": "omrgmrkb0g3z6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 635
+  },
+  "omrgms48tkxvm": {
+    "id": "omrgms48tkxvm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2
+  },
+  "omrgmur5g92b3": {
+    "id": "omrgmur5g92b3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 114
+  },
+  "omrgn7udgpyd6": {
+    "id": "omrgn7udgpyd6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 340
+  },
+  "omrgnbuncko7y": {
+    "id": "omrgnbuncko7y",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 608
+  },
+  "omrgnk49fwrhx": {
+    "id": "omrgnk49fwrhx",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1
+  },
+  "omrgp0pmk9510": {
+    "id": "omrgp0pmk9510",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 609
+  },
+  "omrgphrxjukss": {
+    "id": "omrgphrxjukss",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 610
+  },
+  "omrgq2s7mdw2o": {
+    "id": "omrgq2s7mdw2o",
+    "scape": "forge-cd92fab8",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "wishing_tree_2025.002",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1783795970378-wishing_tree_2025.fbx",
+      "name": "wishing_tree_2025"
+    },
+    "audio": null,
+    "p": [
+      496.0676,
+      0,
+      898.0994
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      0,
+      0,
+      0
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt12t5o2jmw6",
+    "_s": 1,
+    "_v": 1
+  },
+  "omrgqp5oqw299": {
+    "id": "omrgqp5oqw299",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 32
+  },
+  "omrgqpfjviko7": {
+    "id": "omrgqpfjviko7",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 611
+  },
+  "omrgr4mq9y9yn": {
+    "id": "omrgr4mq9y9yn",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 62
+  },
+  "omrgrjglnklz4": {
+    "id": "omrgrjglnklz4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 612
+  },
+  "omrgrm83s6f41": {
+    "id": "omrgrm83s6f41",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 341
+  },
+  "omrgrp8svpjoq": {
+    "id": "omrgrp8svpjoq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1232
+  },
+  "omrgryzakz6b5": {
+    "id": "omrgryzakz6b5",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 613
+  },
+  "omrgsajaikyz2": {
+    "id": "omrgsajaikyz2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 324
+  },
+  "omrgso7zsbwj2": {
+    "id": "omrgso7zsbwj2",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "light",
+    "name": "Light.001",
+    "media": null,
+    "audio": null,
+    "p": [
+      4.1652,
+      0.6,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffe9c7",
+    "rough": null,
+    "metal": null,
+    "opac": 1,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 392,
+    "_v": 1
+  },
+  "omrgsrc77xxa3": {
+    "id": "omrgsrc77xxa3",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "Scene",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1783790540759-wt_doorway_v2.glb",
+      "name": "wt_doorway_v2"
+    },
+    "audio": null,
+    "video": null,
+    "maps": {
+      "map": {
+        "url": "/uploads/1783282439752-25a21913347ee6a6c27c2a7ae1b9d4c49a761b1d_2000x2000.webp",
+        "video": false
+      }
+    },
+    "p": [
+      1.1079,
+      0,
+      -1.9667
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1.5154,
+      1.5154,
+      1.5154
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 587,
+    "_v": 1
+  },
+  "omrgsrhpwv56u": {
+    "id": "omrgsrhpwv56u",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "splat_ya_mom.003",
+    "media": {
+      "k": "audio",
+      "url": "/uploads/1783791325783-splat_ya_mom.mp3",
+      "name": "splat_ya_mom"
+    },
+    "audio": {
+      "volume": 0.54,
+      "loop": false,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 7,
+      "rolloff": 1.9,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    "p": [
+      4.4719,
+      4.2672,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 1108,
+    "_v": 1
+  },
+  "omrgsrus84x1f": {
+    "id": "omrgsrus84x1f",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "hypersigil_logo_1_gold.004",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783789555005-hypersigil_logo_1_gold.png",
+      "name": "hypersigil_logo_1_gold"
+    },
+    "audio": null,
+    "p": [
+      0.9628,
+      5.1673,
+      -0.5648
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 614,
+    "_v": 1
+  },
+  "omrgss31tkhm0": {
+    "id": "omrgss31tkhm0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 630
+  },
+  "omrgss5q4t9co": {
+    "id": "omrgss5q4t9co",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 607
+  },
+  "omrgsv9bkgne1": {
+    "id": "omrgsv9bkgne1",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "unnamed.006",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1782376482904-unnamed.png",
+      "name": "unnamed"
+    },
+    "audio": null,
+    "p": [
+      -2.26,
+      4.2472,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 505,
+    "_v": 1,
+    "video": null,
+    "maps": null
+  },
+  "omrgsvfluu805": {
+    "id": "omrgsvfluu805",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "rainbow.007",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783106900083-rainbow.png",
+      "name": "rainbow"
+    },
+    "audio": null,
+    "p": [
+      0.6158,
+      4.6502,
+      -1.8686
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 571,
+    "_v": 1,
+    "video": null,
+    "maps": null
+  },
+  "omrgsvhlo3mqz": {
+    "id": "omrgsvhlo3mqz",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "beeraider-radial-keyboard-718x523.008",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783281338880-beeraider-radial-keyboard-718x523.jpg",
+      "name": "beeraider-radial-keyboard-718x523"
+    },
+    "audio": null,
+    "p": [
+      -10.3773,
+      0,
+      -15.1213
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 426,
+    "_v": 1
+  },
+  "omrgt6tgzwfhy": {
+    "id": "omrgt6tgzwfhy",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "uv_mapper.009",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783801214011-uv_mapper.jpg",
+      "name": "uv_mapper"
+    },
+    "audio": null,
+    "p": [
+      -5.207,
+      3.4716,
+      0.5858
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 579,
+    "_v": 1,
+    "video": null,
+    "maps": null
+  },
+  "omrgt706h8hyu": {
+    "id": "omrgt706h8hyu",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "v.010",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783801223762-v.png",
+      "name": "v"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      4.006,
+      2.4848,
+      12.1496
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 583,
+    "_v": 1
+  },
+  "omrgt9q1r5a8m": {
+    "id": "omrgt9q1r5a8m",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "percy_face_icon.011",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783105445819-percy_face_icon.png",
+      "name": "percy_face_icon"
+    },
+    "audio": null,
+    "p": [
+      -3.6938,
+      2.447,
+      6.4526
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 975,
+    "_v": 1
+  },
+  "omrgtj56wvtre": {
+    "id": "omrgtj56wvtre",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 614
+  },
+  "world-forge-8513a609": {
+    "id": "world-forge-8513a609",
+    "scape": "forge-8513a609",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.5,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "hdri",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.85,
+    "envrot": 22,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 1119,
+    "_v": 1
+  },
+  "omrgtoojjy47v": {
+    "id": "omrgtoojjy47v",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "gift_store_2.011",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783801343219-gift_store_2.png",
+      "name": "gift_store_2"
+    },
+    "audio": null,
+    "video": null,
+    "p": [
+      -11.6681,
+      0,
+      12.0805
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      4.219,
+      4.219,
+      4.219
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 1806,
+    "_v": 1
+  },
+  "omrgtvp26neda": {
+    "id": "omrgtvp26neda",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "AuxScene",
+    "media": {
+      "k": "model",
+      "url": "/workspace/assets/mosy-birts-sm-2--mqjhxe1a9454.glb",
+      "name": "mosy-birts-sm-2--mqjhxe1a9454"
+    },
+    "audio": null,
+    "video": null,
+    "p": [
+      8.0389,
+      1.6337,
+      -0.6982
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 602,
+    "_v": 1,
+    "maps": null
+  },
+  "omrgtx3eeg1lx": {
+    "id": "omrgtx3eeg1lx",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "world-tree-loop.013",
+    "media": {
+      "k": "audio",
+      "url": "/uploads/1783802439807-world-tree-loop.mp3",
+      "name": "world-tree-loop"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 3,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    "video": null,
+    "p": [
+      1.034,
+      4.2451,
+      6.6921
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 1274,
+    "_v": 1
+  },
+  "omrgty26ecda9": {
+    "id": "omrgty26ecda9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1780
+  },
+  "omrgu197djju6": {
+    "id": "omrgu197djju6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1781
+  },
+  "omrgu1avy3313": {
+    "id": "omrgu1avy3313",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1782
+  },
+  "omrgu2dt85dyd": {
+    "id": "omrgu2dt85dyd",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 497
+  },
+  "omrgu2s5wr4d0": {
+    "id": "omrgu2s5wr4d0",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "norman_mclaren___synchromy.018",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1783802704792-norman_mclaren___synchromy.mp4",
+      "name": "norman_mclaren___synchromy"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 4,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      }
+    },
+    "video": {
+      "blend": "screen",
+      "opacity": 1,
+      "chroma": true,
+      "chromaColor": "#0f37ff",
+      "chromaThresh": 0.59
+    },
+    "p": [
+      1.0898,
+      1.9997,
+      -1.7187
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      0.622,
+      2.0577,
+      2.4835
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 1783,
+    "_v": 1
+  },
+  "omrgursdr1wx9": {
+    "id": "omrgursdr1wx9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 605
+  },
+  "omrgursdtbklw": {
+    "id": "omrgursdtbklw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 604
+  },
+  "omrgvxr8yigbv": {
+    "id": "omrgvxr8yigbv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 606
+  },
+  "omrgw6f11m72d": {
+    "id": "omrgw6f11m72d",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 603
+  },
+  "omrgwn6p3merv": {
+    "id": "omrgwn6p3merv",
+    "scape": "forge-8513a609",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "world-tree-loop.019",
+    "media": {
+      "k": "audio",
+      "url": "/uploads/1783802439807-world-tree-loop.mp3",
+      "name": "world-tree-loop"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 3,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": null,
+    "p": [
+      -0.4542,
+      0.6345,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1lhvzloghd",
+    "_s": 423,
+    "_v": 1,
+    "maps": null
+  },
+  "vw-shsga5o": {
+    "id": "vw-shsga5o",
+    "kind": "vizwave",
+    "_dead": true,
+    "_s": 340
+  },
+  "az-ummstn1": {
+    "kind": "audiozone",
+    "scape": "forge-lobby",
+    "id": "az-ummstn1",
+    "position": {
+      "x": 13.98140229460742,
+      "y": 7.579397734403168,
+      "z": 8.008566445419781
+    },
+    "radius": 8,
+    "preset": "cathedral",
+    "priority": 0,
+    "_s": 628,
+    "_v": 1
+  },
+  "an-j37bdyc": {
+    "id": "an-j37bdyc",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 337
+  },
+  "an-u9ra4lz": {
+    "id": "an-u9ra4lz",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 336
+  },
+  "omrgy61wokz24": {
+    "id": "omrgy61wokz24",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 657
+  },
+  "omrhepzwo2maz": {
+    "id": "omrhepzwo2maz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 127
+  },
+  "omrher33kw9jz": {
+    "id": "omrher33kw9jz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 347
+  },
+  "omrheytlt4hdo": {
+    "id": "omrheytlt4hdo",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 58
+  },
+  "omrhf8bg34kdq": {
+    "id": "omrhf8bg34kdq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 169
+  },
+  "omrhky73a52yq": {
+    "id": "omrhky73a52yq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 168
+  },
+  "omrhky74gu2gc": {
+    "id": "omrhky74gu2gc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 620
+  },
+  "omrhlagjvysu4": {
+    "id": "omrhlagjvysu4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1
+  },
+  "omrhlbv397rld": {
+    "id": "omrhlbv397rld",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 130
+  },
+  "omrhlgwpimzzy": {
+    "id": "omrhlgwpimzzy",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 348
+  },
+  "omrhlhze8x1iq": {
+    "id": "omrhlhze8x1iq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 346
+  },
+  "omrhlkxrfv6i8": {
+    "id": "omrhlkxrfv6i8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 345
+  },
+  "omrhmjqf4v7a6": {
+    "id": "omrhmjqf4v7a6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 342
+  },
+  "fx2-stone": {
+    "id": "fx2-stone",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 1168
+  },
+  "world-forge-8da75b0d": {
+    "id": "world-forge-8da75b0d",
+    "scape": "forge-8da75b0d",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.5,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.8,
+    "envrot": 0,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 11,
+    "_v": 1
+  },
+  "omrjc8w9q1i6j": {
+    "id": "omrjc8w9q1i6j",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 129
+  },
+  "omrjcrgv14b3e": {
+    "id": "omrjcrgv14b3e",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 343
+  },
+  "omrjcrk7v7jy3": {
+    "id": "omrjcrk7v7jy3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 128
+  },
+  "omrl14b337flm": {
+    "id": "omrl14b337flm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 42
+  },
+  "omrl53yvaiuth": {
+    "id": "omrl53yvaiuth",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 344
+  },
+  "vw-gcwn7xy": {
+    "id": "vw-gcwn7xy",
+    "kind": "vizwave",
+    "_dead": true,
+    "_s": 131
+  },
+  "omrl7wwh4vc09": {
+    "id": "omrl7wwh4vc09",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9667
+  },
+  "omrl7yijvfm5e": {
+    "id": "omrl7yijvfm5e",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10909
+  },
+  "omrl7ynzbfpga": {
+    "id": "omrl7ynzbfpga",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10225
+  },
+  "omrl7yrcijkdc": {
+    "id": "omrl7yrcijkdc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9666
+  },
+  "omrl7zgez0dxv": {
+    "id": "omrl7zgez0dxv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 566
+  },
+  "omrl813em1e69": {
+    "id": "omrl813em1e69",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9149
+  },
+  "omrl81bfdchma": {
+    "id": "omrl81bfdchma",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 596
+  },
+  "omrl82p0sfqjy": {
+    "id": "omrl82p0sfqjy",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2636
+  },
+  "omrltrqem2r5n": {
+    "id": "omrltrqem2r5n",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "percy_face_icon.001",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784047043894-percy_face_icon.png",
+      "name": "percy_face_icon"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      26.961,
+      0,
+      -4.475
+    ],
+    "r": [
+      0.616,
+      -0.3225,
+      0.1511
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 606,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrlts8bw6tdm": {
+    "id": "omrlts8bw6tdm",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "percy_1.002",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1784046044245-percy_1.fbx",
+      "name": "percy_1"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      6.996,
+      0,
+      -6.592
+    ],
+    "r": [
+      -0.8374,
+      0.1293,
+      -0.8856
+    ],
+    "s": [
+      0.0088,
+      0.0088,
+      0.0088
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 2361,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrltsczwcte5": {
+    "id": "omrltsczwcte5",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "hypersigil_logo__colors.003",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784043181783-hypersigil_logo__colors.png",
+      "name": "hypersigil_logo__colors"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      -20.208,
+      0,
+      31.238
+    ],
+    "r": [
+      -2.8693,
+      -0.9049,
+      1.903
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 772,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrltsczzlzl0": {
+    "id": "omrltsczzlzl0",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "hypersigil_logo__colors.004",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784043181783-hypersigil_logo__colors.png",
+      "name": "hypersigil_logo__colors"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      34.917,
+      0,
+      -5.529
+    ],
+    "r": [
+      2.7808,
+      -0.9985,
+      1.3153
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 1046,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrltt6ukxzuk": {
+    "id": "omrltt6ukxzuk",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "tournament_of_souls.005",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1784043973410-tournament_of_souls.mp4",
+      "name": "tournament_of_souls"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 4,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": {
+      "blend": "normal",
+      "opacity": 1,
+      "chroma": false,
+      "chromaColor": "#00ff00",
+      "chromaThresh": 0.42
+    },
+    "maps": null,
+    "p": [
+      -0.804,
+      0,
+      -29.654
+    ],
+    "r": [
+      1.4934,
+      -0.4356,
+      -0.4563
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 1847,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrlttjsmt6di": {
+    "id": "omrlttjsmt6di",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "world-tree-loop.006",
+    "media": {
+      "k": "audio",
+      "url": "/uploads/1783802439807-world-tree-loop.mp3",
+      "name": "world-tree-loop"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 3,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": null,
+    "maps": null,
+    "p": [
+      12.847,
+      0,
+      -6.403
+    ],
+    "r": [
+      -0.6889,
+      1.1706,
+      -0.3657
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 681,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrltu3ryizw0": {
+    "id": "omrltu3ryizw0",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "unnamed.007",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1782376482904-unnamed.png",
+      "name": "unnamed"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      21.891,
+      0,
+      9.606
+    ],
+    "r": [
+      -2.3695,
+      0.5984,
+      2.4832
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 90,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrltzwtw72da": {
+    "id": "omrltzwtw72da",
+    "scape": "forge-05a312f1",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "Scene",
+    "media": {
+      "k": "model",
+      "url": "/workspace/assets/alexela_v3____1_7_.glb",
+      "name": "alexela_v3____1_7_"
+    },
+    "audio": null,
+    "video": null,
+    "maps": null,
+    "p": [
+      9.273,
+      0,
+      -83.249
+    ],
+    "r": [
+      -0.9864,
+      -1.2408,
+      -0.767
+    ],
+    "s": [
+      0.0004,
+      0.0004,
+      0.0004
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1r42e6gti6",
+    "_s": 2524,
+    "_v": 1,
+    "mv": 1
+  },
+  "omrm2uyai2z7r": {
+    "id": "omrm2uyai2z7r",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9150
+  },
+  "omrm2v24w5uao": {
+    "id": "omrm2v24w5uao",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9148
+  },
+  "omrmcnsimmzxr": {
+    "id": "omrmcnsimmzxr",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1337
+  },
+  "omrmcnsimudyf": {
+    "id": "omrmcnsimudyf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1338
+  },
+  "omrmcnsinvobv": {
+    "id": "omrmcnsinvobv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1339
+  },
+  "omrmcnsinarrg": {
+    "id": "omrmcnsinarrg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1340
+  },
+  "omrmcnsiogrmk": {
+    "id": "omrmcnsiogrmk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1341
+  },
+  "omrmcnsipnq72": {
+    "id": "omrmcnsipnq72",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1342
+  },
+  "omrmcnsipc6fo": {
+    "id": "omrmcnsipc6fo",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1343
+  },
+  "omrmcnsiqmtv0": {
+    "id": "omrmcnsiqmtv0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1344
+  },
+  "omrmcnsirc96r": {
+    "id": "omrmcnsirc96r",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1345
+  },
+  "omrmcnsir04mm": {
+    "id": "omrmcnsir04mm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1346
+  },
+  "omrmcnsisqff8": {
+    "id": "omrmcnsisqff8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1347
+  },
+  "omrmcnsitxh8u": {
+    "id": "omrmcnsitxh8u",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1348
+  },
+  "omrmcnsithnz0": {
+    "id": "omrmcnsithnz0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1349
+  },
+  "omrmcnsiutjtj": {
+    "id": "omrmcnsiutjtj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1350
+  },
+  "omrmcnsiugpk8": {
+    "id": "omrmcnsiugpk8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1351
+  },
+  "omrmcnsivkf0d": {
+    "id": "omrmcnsivkf0d",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1352
+  },
+  "omrmcnsiv3m7k": {
+    "id": "omrmcnsiv3m7k",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1353
+  },
+  "omrmcp00s9b3s": {
+    "id": "omrmcp00s9b3s",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1372
+  },
+  "omrmcp3vb7wfk": {
+    "id": "omrmcp3vb7wfk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2559
+  },
+  "omrmcp86lbf0f": {
+    "id": "omrmcp86lbf0f",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 1383
+  },
+  "omrmi3c2k3ezh": {
+    "id": "omrmi3c2k3ezh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2654
+  },
+  "omrn5dolzm5cv": {
+    "id": "omrn5dolzm5cv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2
+  },
+  "omrnr5yenizft": {
+    "id": "omrnr5yenizft",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 160
+  },
+  "omrnreuvjqbec": {
+    "id": "omrnreuvjqbec",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 6
+  },
+  "omrnreuzhya0o": {
+    "id": "omrnreuzhya0o",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 7
+  },
+  "omrnreuzm91ki": {
+    "id": "omrnreuzm91ki",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 8
+  },
+  "omrnreuzp6cfh": {
+    "id": "omrnreuzp6cfh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9
+  },
+  "omrnrhjdmm9qh": {
+    "id": "omrnrhjdmm9qh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 161
+  },
+  "omrnrramxixm3": {
+    "id": "omrnrramxixm3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 162
+  },
+  "omrns516wq2mh": {
+    "id": "omrns516wq2mh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 163
+  },
+  "omrohj68akro8": {
+    "id": "omrohj68akro8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 159
+  },
+  "omrojyllkqssi": {
+    "id": "omrojyllkqssi",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 164
+  },
+  "omrojz2pz50e1": {
+    "id": "omrojz2pz50e1",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 119
+  },
+  "omrojz2qx2yed": {
+    "id": "omrojz2qx2yed",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 118
+  },
+  "omrolmnq6zzqw": {
+    "id": "omrolmnq6zzqw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 115
+  },
+  "omrom5f3mokng": {
+    "id": "omrom5f3mokng",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 120
+  },
+  "omromnl3ybnw8": {
+    "id": "omromnl3ybnw8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 116
+  },
+  "omroufnoneo9i": {
+    "id": "omroufnoneo9i",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10910
+  },
+  "omrounm5f3ec9": {
+    "id": "omrounm5f3ec9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 67
+  },
+  "omrounnski01m": {
+    "id": "omrounnski01m",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 79
+  },
+  "omrounnsnl46j": {
+    "id": "omrounnsnl46j",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 78
+  },
+  "omrounnsrm58b": {
+    "id": "omrounnsrm58b",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 38
+  },
+  "omrow16sbb3pp": {
+    "id": "omrow16sbb3pp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 3
+  },
+  "omrowhgzfn7b2": {
+    "id": "omrowhgzfn7b2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 6
+  },
+  "omrp6zpns1cqw": {
+    "id": "omrp6zpns1cqw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10224
+  },
+  "omrp71717uqxx": {
+    "id": "omrp71717uqxx",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2662
+  },
+  "omrp722viearl": {
+    "id": "omrp722viearl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2663
+  },
+  "omrp731c92nid": {
+    "id": "omrp731c92nid",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2664
+  },
+  "omrp74349d186": {
+    "id": "omrp74349d186",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2665
+  },
+  "omrp75fxtja5t": {
+    "id": "omrp75fxtja5t",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2666
+  },
+  "omrp7aer0rsia": {
+    "id": "omrp7aer0rsia",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2661
+  },
+  "slp1-mrq0pv9m": {
+    "id": "slp1-mrq0pv9m",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2659
+  },
+  "slp1-mrq0tgeh": {
+    "id": "slp1-mrq0tgeh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 2660
+  },
+  "world-forge-9e552012": {
+    "id": "world-forge-9e552012",
+    "scape": "forge-9e552012",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.9,
+    "amb": 0.15,
+    "exposure": 0.55,
+    "env": "room",
+    "sky": false,
+    "elev": 13,
+    "tone": "ACESFilmic",
+    "bloom": 0,
+    "envrot": 110.2,
+    "envint": 0.87,
+    "envblur": 0,
+    "_s": 2702,
+    "_by": "player-39-1784362747511",
+    "_v": 1
+  },
+  "omrq4zlq2v274": {
+    "id": "omrq4zlq2v274",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10911
+  },
+  "omrq50wznl9sw": {
+    "id": "omrq50wznl9sw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10907
+  },
+  "omrq5dob7r381": {
+    "id": "omrq5dob7r381",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 9484
+  },
+  "omrqd4p0sx4eg": {
+    "id": "omrqd4p0sx4eg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10247
+  },
+  "omrqd7vpq90yz": {
+    "id": "omrqd7vpq90yz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10246
+  },
+  "omrqdp1gsnmxj": {
+    "id": "omrqdp1gsnmxj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10908
+  },
+  "vw-71ztsnj": {
+    "id": "vw-71ztsnj",
+    "kind": "vizwave",
+    "_dead": true,
+    "_s": 10567
+  },
+  "world-forge-f4d68dca": {
+    "id": "world-forge-f4d68dca",
+    "scape": "forge-f4d68dca",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.5,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "hdri",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.3,
+    "envrot": 43,
+    "envint": 0.87,
+    "envblur": 0,
+    "hdri": "/instalme/assets/nebula_2k.hdr",
+    "_s": 10895,
+    "_by": "player-9-1784396765725",
+    "_v": 1
+  },
+  "omrqnbrl1z3gx": {
+    "id": "omrqnbrl1z3gx",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10920
+  },
+  "omrrs9wt44nln": {
+    "id": "omrrs9wt44nln",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10919
+  },
+  "omrs1zfq8v0t1": {
+    "id": "omrs1zfq8v0t1",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10922
+  },
+  "omrs205t3kwoj": {
+    "id": "omrs205t3kwoj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 10924
+  },
+  "omrtar58gd7ct": {
+    "id": "omrtar58gd7ct",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13360
+  },
+  "omrucfkezazeh": {
+    "id": "omrucfkezazeh",
+    "scape": "forge-f4d68dca",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "avatar-1784467157456.013",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784467156643-avatar-1784467157456.png",
+      "name": "avatar-1784467157456"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -280.4162,
+      135.3756,
+      138.0117
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 11065,
+    "_by": "player-38-1784619579592",
+    "_v": 1
+  },
+  "omrvw4b18t11k": {
+    "id": "omrvw4b18t11k",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 11068
+  },
+  "omrwdbbd07vav": {
+    "id": "omrwdbbd07vav",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13361
+  },
+  "omrwefqnnqnpi": {
+    "id": "omrwefqnnqnpi",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 11212
+  },
+  "omrwenpkwwsy2": {
+    "id": "omrwenpkwwsy2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 11860
+  },
+  "omrwenpkx1kya": {
+    "id": "omrwenpkx1kya",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 11438
+  },
+  "omrwenpkxu2fd": {
+    "id": "omrwenpkxu2fd",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 11859
+  },
+  "omrwenpkxrvxn": {
+    "id": "omrwenpkxrvxn",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 11858
+  },
+  "omrwenpkx47yf": {
+    "id": "omrwenpkx47yf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13371
+  },
+  "omrwenpky1ztn": {
+    "id": "omrwenpky1ztn",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13372
+  },
+  "omrwenxx7sx1x": {
+    "id": "omrwenxx7sx1x",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13375
+  },
+  "omrweo32tk2bf": {
+    "id": "omrweo32tk2bf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13376
+  },
+  "omrweohufvdah": {
+    "id": "omrweohufvdah",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13001
+  },
+  "omrwes6vokby5": {
+    "id": "omrwes6vokby5",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13379
+  },
+  "omrwes9zmtxsw": {
+    "id": "omrwes9zmtxsw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12330
+  },
+  "omrwetknchzny": {
+    "id": "omrwetknchzny",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13362
+  },
+  "omrwftins4ren": {
+    "id": "omrwftins4ren",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13363
+  },
+  "omrwg1g6osf82": {
+    "id": "omrwg1g6osf82",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13516
+  },
+  "vw-v3fnemq": {
+    "id": "vw-v3fnemq",
+    "kind": "vizwave",
+    "_dead": true,
+    "_s": 18902
+  },
+  "omrwjk5ak54ax": {
+    "id": "omrwjk5ak54ax",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "light",
+    "name": "Light.010",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -0.198,
+      0.8392,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffe9c7",
+    "rough": null,
+    "metal": null,
+    "opac": 1,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12166,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwkqe8js4ao": {
+    "id": "omrwkqe8js4ao",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13364
+  },
+  "omrwkzhjpgv3o": {
+    "id": "omrwkzhjpgv3o",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "avatar-1784291286117.011",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784291287757-avatar-1784291286117.png",
+      "name": "avatar-1784291286117"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -6.4037,
+      -3.6453,
+      -18.9465
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12496,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwkzx6dfokg": {
+    "id": "omrwkzx6dfokg",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "avatar-1784286372083.012",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784286372059-avatar-1784286372083.png",
+      "name": "avatar-1784286372083"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0.0499,
+      -1.3119,
+      -23.0449
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12682,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwl02wetzvy": {
+    "id": "omrwl02wetzvy",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "percy_face_icon.013",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784047043894-percy_face_icon.png",
+      "name": "percy_face_icon"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      6.6189,
+      -1.9705,
+      -12.9403
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12534,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwl09845b9b": {
+    "id": "omrwl09845b9b",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "tournament_of_souls.014",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1784043973410-tournament_of_souls.mp4",
+      "name": "tournament_of_souls"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 4,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": {
+      "blend": "normal",
+      "opacity": 1,
+      "chroma": false,
+      "chromaColor": "#00ff00",
+      "chromaThresh": 0.42
+    },
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -6.6723,
+      0,
+      -12.9403
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12888,
+    "_by": "player-16-1784780099368",
+    "_v": 1
+  },
+  "omrwl0gbf4uxf": {
+    "id": "omrwl0gbf4uxf",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "hypersigil_logo__colors.015",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784043181783-hypersigil_logo__colors.png",
+      "name": "hypersigil_logo__colors"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -0.1841,
+      2.2822,
+      -24.0582
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12724,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwl0kocxcc9": {
+    "id": "omrwl0kocxcc9",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "8bit.016",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784043040154-8bit.png",
+      "name": "8bit"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0.0499,
+      0,
+      -23.5172
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12647,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwl0n3i5dfv": {
+    "id": "omrwl0n3i5dfv",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "ring_1.017",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783982345051-ring_1.png",
+      "name": "ring_1"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0.6474,
+      0,
+      -30.5589
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12820,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwl0rdkykn6": {
+    "id": "omrwl0rdkykn6",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "coming-soon.018",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783975879340-coming-soon.jpg",
+      "name": "coming-soon"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -0.0136,
+      -3.1164,
+      -22.3778
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12620,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwl1wwl2is5": {
+    "id": "omrwl1wwl2is5",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "rainbow.019",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783106900083-rainbow.png",
+      "name": "rainbow"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -0.0506,
+      1.5777,
+      -22.8599
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 12826,
+    "_by": "player-27-1784752064553",
+    "_v": 1
+  },
+  "omrwmjj3yspk6": {
+    "id": "omrwmjj3yspk6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13365
+  },
+  "omrxjvblja1yq": {
+    "id": "omrxjvblja1yq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12904
+  },
+  "omrxjyc41j33y": {
+    "id": "omrxjyc41j33y",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12905
+  },
+  "omrxjz185vsip": {
+    "id": "omrxjz185vsip",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13282
+  },
+  "omrxk0fo63qc4": {
+    "id": "omrxk0fo63qc4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12906
+  },
+  "omrxk1j5g8clg": {
+    "id": "omrxk1j5g8clg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13283
+  },
+  "omrxk3fk4kcvt": {
+    "id": "omrxk3fk4kcvt",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12907
+  },
+  "omrxk3jm6slph": {
+    "id": "omrxk3jm6slph",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13284
+  },
+  "omrxk6sljftgp": {
+    "id": "omrxk6sljftgp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12913
+  },
+  "omrxk6wn3cjjq": {
+    "id": "omrxk6wn3cjjq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12912
+  },
+  "omrxk8sl4pxjc": {
+    "id": "omrxk8sl4pxjc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12915
+  },
+  "omrxkg9rgsn7r": {
+    "id": "omrxkg9rgsn7r",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12921
+  },
+  "omrxkgb09yglz": {
+    "id": "omrxkgb09yglz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12920
+  },
+  "omrxlafujx1i3": {
+    "id": "omrxlafujx1i3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12924
+  },
+  "omrxlxp7igd5h": {
+    "id": "omrxlxp7igd5h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 12980
+  },
+  "omrxlxwa69bmv": {
+    "id": "omrxlxwa69bmv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13366
+  },
+  "omrxlxwabym6s": {
+    "id": "omrxlxwabym6s",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13313
+  },
+  "omrxlxwbto3lk": {
+    "id": "omrxlxwbto3lk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13002
+  },
+  "omrxlxwd7uibe": {
+    "id": "omrxlxwd7uibe",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13367
+  },
+  "omrxlxwdbq9gv": {
+    "id": "omrxlxwdbq9gv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13368
+  },
+  "omrxlxwdgxao7": {
+    "id": "omrxlxwdgxao7",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13369
+  },
+  "omrxlxwdj7m12": {
+    "id": "omrxlxwdj7m12",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13370
+  },
+  "omrxlxwdnmnpk": {
+    "id": "omrxlxwdnmnpk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13285
+  },
+  "omrxlxwdr3z9m": {
+    "id": "omrxlxwdr3z9m",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13286
+  },
+  "omrxlxwdsbixh": {
+    "id": "omrxlxwdsbixh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13287
+  },
+  "omrxlxwec83ja": {
+    "id": "omrxlxwec83ja",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13373
+  },
+  "omrxlxweixjod": {
+    "id": "omrxlxweixjod",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13374
+  },
+  "omrxlxwepkh1q": {
+    "id": "omrxlxwepkh1q",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13377
+  },
+  "omrxlxwevwsny": {
+    "id": "omrxlxwevwsny",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13378
+  },
+  "omrxlxwf03iru": {
+    "id": "omrxlxwf03iru",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13465
+  },
+  "omrxlxwgtm394": {
+    "id": "omrxlxwgtm394",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13000
+  },
+  "omrxlxwhc62kl": {
+    "id": "omrxlxwhc62kl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13537
+  },
+  "omry20vs03qnw": {
+    "id": "omry20vs03qnw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13024
+  },
+  "omry238h8qym4": {
+    "id": "omry238h8qym4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13380
+  },
+  "omry238ha9t7t": {
+    "id": "omry238ha9t7t",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13381
+  },
+  "omry238in0spt": {
+    "id": "omry238in0spt",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13382
+  },
+  "omry238ipdbuc": {
+    "id": "omry238ipdbuc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13383
+  },
+  "omry238iwtdxm": {
+    "id": "omry238iwtdxm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13384
+  },
+  "omry238iwktpl": {
+    "id": "omry238iwktpl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13385
+  },
+  "omry238ixp1nr": {
+    "id": "omry238ixp1nr",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13288
+  },
+  "omry238iy01o7": {
+    "id": "omry238iy01o7",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13289
+  },
+  "omry238iz02fk": {
+    "id": "omry238iz02fk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13290
+  },
+  "omry238j0j0kh": {
+    "id": "omry238j0j0kh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13386
+  },
+  "omry238j324ol": {
+    "id": "omry238j324ol",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13387
+  },
+  "omry238kqefka": {
+    "id": "omry238kqefka",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13388
+  },
+  "omry238l09jkk": {
+    "id": "omry238l09jkk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13389
+  },
+  "omry238l3fd86": {
+    "id": "omry238l3fd86",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13390
+  },
+  "omry238l6kuox": {
+    "id": "omry238l6kuox",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13391
+  },
+  "omry238l8tl2h": {
+    "id": "omry238l8tl2h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13291
+  },
+  "omry238l954m0": {
+    "id": "omry238l954m0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13292
+  },
+  "omry238lbvwed": {
+    "id": "omry238lbvwed",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13293
+  },
+  "omry238mfi1mz": {
+    "id": "omry238mfi1mz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13486
+  },
+  "omry238mh57v2": {
+    "id": "omry238mh57v2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13487
+  },
+  "omry238mn262s": {
+    "id": "omry238mn262s",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13488
+  },
+  "omry238mvsm0a": {
+    "id": "omry238mvsm0a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13489
+  },
+  "omry238n2a1n4": {
+    "id": "omry238n2a1n4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13490
+  },
+  "omry238n7a4jm": {
+    "id": "omry238n7a4jm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13491
+  },
+  "omry238nfeson": {
+    "id": "omry238nfeson",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13492
+  },
+  "omry238nk82ho": {
+    "id": "omry238nk82ho",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13493
+  },
+  "omry238nwplfh": {
+    "id": "omry238nwplfh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13494
+  },
+  "omry238o33ftb": {
+    "id": "omry238o33ftb",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13495
+  },
+  "omry238p2lr6a": {
+    "id": "omry238p2lr6a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13327
+  },
+  "omry238pw1ffg": {
+    "id": "omry238pw1ffg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13328
+  },
+  "omry238qell2k": {
+    "id": "omry238qell2k",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13058
+  },
+  "omry2ccoejouh": {
+    "id": "omry2ccoejouh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13075
+  },
+  "omry2f4qiot8o": {
+    "id": "omry2f4qiot8o",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13392
+  },
+  "omry2f4qsglet": {
+    "id": "omry2f4qsglet",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13393
+  },
+  "omry2f4soykgc": {
+    "id": "omry2f4soykgc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13394
+  },
+  "omry2f4sp6f6a": {
+    "id": "omry2f4sp6f6a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13395
+  },
+  "omry2f4swk5ng": {
+    "id": "omry2f4swk5ng",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13396
+  },
+  "omry2f4sx73l7": {
+    "id": "omry2f4sx73l7",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13397
+  },
+  "omry2f4sy3j8i": {
+    "id": "omry2f4sy3j8i",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13294
+  },
+  "omry2f4t1ij37": {
+    "id": "omry2f4t1ij37",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13295
+  },
+  "omry2f4t37846": {
+    "id": "omry2f4t37846",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13296
+  },
+  "omry2f4tgu8ok": {
+    "id": "omry2f4tgu8ok",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13398
+  },
+  "omry2f4tr8gnt": {
+    "id": "omry2f4tr8gnt",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13399
+  },
+  "omry2f4uynxe3": {
+    "id": "omry2f4uynxe3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13400
+  },
+  "omry2f4v392o7": {
+    "id": "omry2f4v392o7",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13401
+  },
+  "omry2f4v5ae6c": {
+    "id": "omry2f4v5ae6c",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13402
+  },
+  "omry2f4vakbih": {
+    "id": "omry2f4vakbih",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13403
+  },
+  "omry2f4vftl6d": {
+    "id": "omry2f4vftl6d",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13314
+  },
+  "omry2f4vjr7c8": {
+    "id": "omry2f4vjr7c8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13315
+  },
+  "omry2f4vkemng": {
+    "id": "omry2f4vkemng",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13316
+  },
+  "omry2f4vlm8qe": {
+    "id": "omry2f4vlm8qe",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13404
+  },
+  "omry2f4vmoxcl": {
+    "id": "omry2f4vmoxcl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13405
+  },
+  "omry2f4x0f9x0": {
+    "id": "omry2f4x0f9x0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13406
+  },
+  "omry2f4x67i9g": {
+    "id": "omry2f4x67i9g",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13407
+  },
+  "omry2f4xcvikp": {
+    "id": "omry2f4xcvikp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13408
+  },
+  "omry2f4xgjtqg": {
+    "id": "omry2f4xgjtqg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13409
+  },
+  "omry2f4xkk1ws": {
+    "id": "omry2f4xkk1ws",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13317
+  },
+  "omry2f4xpasqs": {
+    "id": "omry2f4xpasqs",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13352
+  },
+  "omry2f4xvmt6l": {
+    "id": "omry2f4xvmt6l",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13353
+  },
+  "omry2f4xxi1sc": {
+    "id": "omry2f4xxi1sc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13410
+  },
+  "omry2f4y1b50t": {
+    "id": "omry2f4y1b50t",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13411
+  },
+  "omry2f4zqwpeb": {
+    "id": "omry2f4zqwpeb",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13412
+  },
+  "omry2f500eep9": {
+    "id": "omry2f500eep9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13413
+  },
+  "omry2f503rryt": {
+    "id": "omry2f503rryt",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13414
+  },
+  "omry2f50cae91": {
+    "id": "omry2f50cae91",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13415
+  },
+  "omry2f50j2lb8": {
+    "id": "omry2f50j2lb8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13354
+  },
+  "omry2f50npmbk": {
+    "id": "omry2f50npmbk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13355
+  },
+  "omry2f50ps03a": {
+    "id": "omry2f50ps03a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13356
+  },
+  "omry2f52heuvk": {
+    "id": "omry2f52heuvk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13496
+  },
+  "omry2f52xtm8f": {
+    "id": "omry2f52xtm8f",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13497
+  },
+  "omry2f53fztub": {
+    "id": "omry2f53fztub",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13498
+  },
+  "omry2f53lax5a": {
+    "id": "omry2f53lax5a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13499
+  },
+  "omry2f53ygtlu": {
+    "id": "omry2f53ygtlu",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13500
+  },
+  "omry2f54abgg6": {
+    "id": "omry2f54abgg6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13501
+  },
+  "omry2f54kll62": {
+    "id": "omry2f54kll62",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13502
+  },
+  "omry2f54upvl2": {
+    "id": "omry2f54upvl2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13503
+  },
+  "omry2f5544rqf": {
+    "id": "omry2f5544rqf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13504
+  },
+  "omry2f55gqylk": {
+    "id": "omry2f55gqylk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13505
+  },
+  "omry2f55qdu52": {
+    "id": "omry2f55qdu52",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13506
+  },
+  "omry2f55yueri": {
+    "id": "omry2f55yueri",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13507
+  },
+  "omry2f566ru2b": {
+    "id": "omry2f566ru2b",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13508
+  },
+  "omry2f56f6uka": {
+    "id": "omry2f56f6uka",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13509
+  },
+  "omry2f56mtn59": {
+    "id": "omry2f56mtn59",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13510
+  },
+  "omry2f56xvyws": {
+    "id": "omry2f56xvyws",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13511
+  },
+  "omry2f5779obi": {
+    "id": "omry2f5779obi",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13512
+  },
+  "omry2f57oa95i": {
+    "id": "omry2f57oa95i",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13513
+  },
+  "omry2f584mo50": {
+    "id": "omry2f584mo50",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13514
+  },
+  "omry2f58kl8w7": {
+    "id": "omry2f58kl8w7",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13515
+  },
+  "omry2f5ahlefx": {
+    "id": "omry2f5ahlefx",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13329
+  },
+  "omry2f5bvu1wh": {
+    "id": "omry2f5bvu1wh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13142
+  },
+  "omry2f5c71rd3": {
+    "id": "omry2f5c71rd3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13330
+  },
+  "omry2f5cipg1l": {
+    "id": "omry2f5cipg1l",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13331
+  },
+  "omry2f5cu1im4": {
+    "id": "omry2f5cu1im4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13319
+  },
+  "omry2lh6m3km3": {
+    "id": "omry2lh6m3km3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13143
+  },
+  "omry2ljjol71p": {
+    "id": "omry2ljjol71p",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13416
+  },
+  "omry2ljjsrehg": {
+    "id": "omry2ljjsrehg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13417
+  },
+  "omry2ljlnh15e": {
+    "id": "omry2ljlnh15e",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13418
+  },
+  "omry2ljlprfjm": {
+    "id": "omry2ljlprfjm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13419
+  },
+  "omry2ljlymto4": {
+    "id": "omry2ljlymto4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13420
+  },
+  "omry2ljm7m723": {
+    "id": "omry2ljm7m723",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13421
+  },
+  "omry2ljm8394f": {
+    "id": "omry2ljm8394f",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13357
+  },
+  "omry2ljmbscbl": {
+    "id": "omry2ljmbscbl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13358
+  },
+  "omry2ljmgkuax": {
+    "id": "omry2ljmgkuax",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13359
+  },
+  "omry2ljmkiapf": {
+    "id": "omry2ljmkiapf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13422
+  },
+  "omry2ljmsm2bo": {
+    "id": "omry2ljmsm2bo",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13423
+  },
+  "omry2ljop6kj8": {
+    "id": "omry2ljop6kj8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13424
+  },
+  "omry2ljozmbr8": {
+    "id": "omry2ljozmbr8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13425
+  },
+  "omry2ljp3awbm": {
+    "id": "omry2ljp3awbm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13426
+  },
+  "omry2ljp5fl7a": {
+    "id": "omry2ljp5fl7a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13427
+  },
+  "omry2ljpgoj8a": {
+    "id": "omry2ljpgoj8a",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13428
+  },
+  "omry2ljph3uww": {
+    "id": "omry2ljph3uww",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13429
+  },
+  "omry2ljpjgszl": {
+    "id": "omry2ljpjgszl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13430
+  },
+  "omry2ljpvdc15": {
+    "id": "omry2ljpvdc15",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13431
+  },
+  "omry2ljpxwy10": {
+    "id": "omry2ljpxwy10",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13432
+  },
+  "omry2ljrslkj3": {
+    "id": "omry2ljrslkj3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13433
+  },
+  "omry2ljs2ns35": {
+    "id": "omry2ljs2ns35",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13434
+  },
+  "omry2ljs8ysdj": {
+    "id": "omry2ljs8ysdj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13435
+  },
+  "omry2ljsfqnxf": {
+    "id": "omry2ljsfqnxf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13436
+  },
+  "omry2ljsl933y": {
+    "id": "omry2ljsl933y",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13437
+  },
+  "omry2ljssawns": {
+    "id": "omry2ljssawns",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13438
+  },
+  "omry2ljsvthp2": {
+    "id": "omry2ljsvthp2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13439
+  },
+  "omry2ljt5kqbp": {
+    "id": "omry2ljt5kqbp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13440
+  },
+  "omry2ljtd8ysf": {
+    "id": "omry2ljtd8ysf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13441
+  },
+  "omry2ljumhyk3": {
+    "id": "omry2ljumhyk3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13442
+  },
+  "omry2ljuzi322": {
+    "id": "omry2ljuzi322",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13443
+  },
+  "omry2ljv41x3g": {
+    "id": "omry2ljv41x3g",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13444
+  },
+  "omry2ljvc8ng4": {
+    "id": "omry2ljvc8ng4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13445
+  },
+  "omry2ljvf297z": {
+    "id": "omry2ljvf297z",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13446
+  },
+  "omry2ljvnhfxq": {
+    "id": "omry2ljvnhfxq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13447
+  },
+  "omry2ljvpf44h": {
+    "id": "omry2ljvpf44h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13448
+  },
+  "omry2ljvw1s8j": {
+    "id": "omry2ljvw1s8j",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13449
+  },
+  "omry2ljw7da54": {
+    "id": "omry2ljw7da54",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13450
+  },
+  "omry2ljxc9jkj": {
+    "id": "omry2ljxc9jkj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13451
+  },
+  "omry2ljxl6eta": {
+    "id": "omry2ljxl6eta",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13452
+  },
+  "omry2ljxw90hj": {
+    "id": "omry2ljxw90hj",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13453
+  },
+  "omry2ljy4xmgw": {
+    "id": "omry2ljy4xmgw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13454
+  },
+  "omry2ljybrp4h": {
+    "id": "omry2ljybrp4h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13455
+  },
+  "omry2ljygcb69": {
+    "id": "omry2ljygcb69",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13456
+  },
+  "omry2ljyo9bo1": {
+    "id": "omry2ljyo9bo1",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13457
+  },
+  "omry2ljysr9fv": {
+    "id": "omry2ljysr9fv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13458
+  },
+  "omry2ljz0wmxu": {
+    "id": "omry2ljz0wmxu",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13459
+  },
+  "omry2lk0gm6c0": {
+    "id": "omry2lk0gm6c0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13460
+  },
+  "omry2lk0phbvn": {
+    "id": "omry2lk0phbvn",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13461
+  },
+  "omry2lk0x5ud4": {
+    "id": "omry2lk0x5ud4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13462
+  },
+  "omry2lk113uyh": {
+    "id": "omry2lk113uyh",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13463
+  },
+  "omry2lk150xan": {
+    "id": "omry2lk150xan",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13464
+  },
+  "omry2lk18cdic": {
+    "id": "omry2lk18cdic",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13466
+  },
+  "omry2lk1c3r5x": {
+    "id": "omry2lk1c3r5x",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13467
+  },
+  "omry2lk1gyb3j": {
+    "id": "omry2lk1gyb3j",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13468
+  },
+  "omry2lk1n5z8o": {
+    "id": "omry2lk1n5z8o",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13469
+  },
+  "omry2lk2buvf8": {
+    "id": "omry2lk2buvf8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13470
+  },
+  "omry2lk2hx2wb": {
+    "id": "omry2lk2hx2wb",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13471
+  },
+  "omry2lk31w1ap": {
+    "id": "omry2lk31w1ap",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13472
+  },
+  "omry2lk3k4hvc": {
+    "id": "omry2lk3k4hvc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13473
+  },
+  "omry2lk3wsp3h": {
+    "id": "omry2lk3wsp3h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13474
+  },
+  "omry2lk4ca2tv": {
+    "id": "omry2lk4ca2tv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13475
+  },
+  "omry2lk4rox2i": {
+    "id": "omry2lk4rox2i",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13476
+  },
+  "omry2lk5n0lkz": {
+    "id": "omry2lk5n0lkz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13477
+  },
+  "omry2lk5u7ng1": {
+    "id": "omry2lk5u7ng1",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13478
+  },
+  "omry2lk7fd8ca": {
+    "id": "omry2lk7fd8ca",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13479
+  },
+  "omry2lk7ledfk": {
+    "id": "omry2lk7ledfk",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13480
+  },
+  "omry2lk7v6k5o": {
+    "id": "omry2lk7v6k5o",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13481
+  },
+  "omry2lk8382sw": {
+    "id": "omry2lk8382sw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13482
+  },
+  "omry2lk89a88n": {
+    "id": "omry2lk89a88n",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13483
+  },
+  "omry2lk8jd066": {
+    "id": "omry2lk8jd066",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13484
+  },
+  "omry2lk8vfx2e": {
+    "id": "omry2lk8vfx2e",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13485
+  },
+  "omry2lkc0nguv": {
+    "id": "omry2lkc0nguv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13517
+  },
+  "omry2lkcf7512": {
+    "id": "omry2lkcf7512",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13518
+  },
+  "omry2lkcnm2qp": {
+    "id": "omry2lkcnm2qp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13519
+  },
+  "omry2lkd2dis2": {
+    "id": "omry2lkd2dis2",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13520
+  },
+  "omry2lkdgzzqg": {
+    "id": "omry2lkdgzzqg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13521
+  },
+  "omry2lkdtmidf": {
+    "id": "omry2lkdtmidf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13522
+  },
+  "omry2lkeaslnl": {
+    "id": "omry2lkeaslnl",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13523
+  },
+  "omry2lkeo6t2t": {
+    "id": "omry2lkeo6t2t",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13524
+  },
+  "omry2lkf4rlw4": {
+    "id": "omry2lkf4rlw4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13525
+  },
+  "omry2lkfgxqmv": {
+    "id": "omry2lkfgxqmv",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13526
+  },
+  "omry2lkfwzgsp": {
+    "id": "omry2lkfwzgsp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13527
+  },
+  "omry2lkgfc07m": {
+    "id": "omry2lkgfc07m",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13528
+  },
+  "omry2lkgqez2s": {
+    "id": "omry2lkgqez2s",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13529
+  },
+  "omry2lkh87asw": {
+    "id": "omry2lkh87asw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13530
+  },
+  "omry2lkhlfumz": {
+    "id": "omry2lkhlfumz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13531
+  },
+  "omry2lki4bcj5": {
+    "id": "omry2lki4bcj5",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13532
+  },
+  "omry2lkilpw50": {
+    "id": "omry2lkilpw50",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13533
+  },
+  "omry2lkj0rjha": {
+    "id": "omry2lkj0rjha",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13351
+  },
+  "omry2lkjk9g0i": {
+    "id": "omry2lkjk9g0i",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13534
+  },
+  "omry2lkjxdej8": {
+    "id": "omry2lkjxdej8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13350
+  },
+  "omry2lkki5tbg": {
+    "id": "omry2lkki5tbg",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13349
+  },
+  "omry2lkl1ah5h": {
+    "id": "omry2lkl1ah5h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13348
+  },
+  "omry2lkliapsn": {
+    "id": "omry2lkliapsn",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13535
+  },
+  "omry2lkm6qvr3": {
+    "id": "omry2lkm6qvr3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13344
+  },
+  "omry2lkmxkez9": {
+    "id": "omry2lkmxkez9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13343
+  },
+  "omry2lknejzob": {
+    "id": "omry2lknejzob",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13342
+  },
+  "omry2lknrxml5": {
+    "id": "omry2lknrxml5",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13341
+  },
+  "omry2lknzfhij": {
+    "id": "omry2lknzfhij",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13340
+  },
+  "omry2lko7fwxf": {
+    "id": "omry2lko7fwxf",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13339
+  },
+  "omry2lkoguqsd": {
+    "id": "omry2lkoguqsd",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13338
+  },
+  "omry2lkop8ods": {
+    "id": "omry2lkop8ods",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13337
+  },
+  "omry2lkozitho": {
+    "id": "omry2lkozitho",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13336
+  },
+  "omry2lkp9nfa9": {
+    "id": "omry2lkp9nfa9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13335
+  },
+  "omry2lkpi4hyb": {
+    "id": "omry2lkpi4hyb",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13334
+  },
+  "omry2lkprsh2f": {
+    "id": "omry2lkprsh2f",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13347
+  },
+  "omry2lkqrxp8h": {
+    "id": "omry2lkqrxp8h",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13346
+  },
+  "omry2lkr37x5i": {
+    "id": "omry2lkr37x5i",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13333
+  },
+  "omry2lkrrfmsc": {
+    "id": "omry2lkrrfmsc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13536
+  },
+  "omry2lks7r4uy": {
+    "id": "omry2lks7r4uy",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13332
+  },
+  "omry2lksp3deq": {
+    "id": "omry2lksp3deq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13345
+  },
+  "omry2lkz0hrm8": {
+    "id": "omry2lkz0hrm8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13320
+  },
+  "omry2ll05g179": {
+    "id": "omry2ll05g179",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13321
+  },
+  "omry2ll0seh1l": {
+    "id": "omry2ll0seh1l",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13322
+  },
+  "omry2ll1ipyzo": {
+    "id": "omry2ll1ipyzo",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13323
+  },
+  "omry2ll208wfi": {
+    "id": "omry2ll208wfi",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13324
+  },
+  "omry2ll33qw1f": {
+    "id": "omry2ll33qw1f",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13268
+  },
+  "omry2ll3p5pg3": {
+    "id": "omry2ll3p5pg3",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13325
+  },
+  "omry2ll49emr4": {
+    "id": "omry2ll49emr4",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13326
+  },
+  "omry2ll5gpuny": {
+    "id": "omry2ll5gpuny",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13318
+  },
+  "omry2llfxmaow": {
+    "id": "omry2llfxmaow",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13269
+  },
+  "oms3a79wge1qm": {
+    "id": "oms3a79wge1qm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14579
+  },
+  "oms3a9gk005ls": {
+    "id": "oms3a9gk005ls",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 16084
+  },
+  "oms3ackre12uy": {
+    "id": "oms3ackre12uy",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "avatar-1784467157456.003",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784467156643-avatar-1784467157456.png",
+      "name": "avatar-1784467157456"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -6.9551,
+      3.5736,
+      22.4007
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1n5lr7agrs",
+    "_s": 15610,
+    "_by": "player-8-1786178563254",
+    "_v": 1
+  },
+  "oms3ackrfirus": {
+    "id": "oms3ackrfirus",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14179
+  },
+  "sync-test-ms4prduy": {
+    "id": "sync-test-ms4prduy",
+    "scape": "forge-f4d68dca",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "",
+    "media": {
+      "k": "image",
+      "url": "/dingdong/percy-art/rainbow.png",
+      "name": "sync-test"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      2,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": null,
+    "_s": 13645,
+    "_by": "player-64-1785246619668",
+    "_v": 1
+  },
+  "sync-test-ms4pv5tk": {
+    "id": "sync-test-ms4pv5tk",
+    "scape": "forge-f4d68dca",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "",
+    "media": {
+      "k": "image",
+      "url": "/dingdong/percy-art/rainbow.png",
+      "name": "sync-test"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      2,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": null,
+    "_s": 13646,
+    "_by": "player-72-1785246774077",
+    "_v": 1
+  },
+  "oms5sn9c28593": {
+    "id": "oms5sn9c28593",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14578
+  },
+  "oms5snm7t2nnp": {
+    "id": "oms5snm7t2nnp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 13740
+  },
+  "oms7evffo5w6f": {
+    "id": "oms7evffo5w6f",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14924
+  },
+  "oms7ewassjxv5": {
+    "id": "oms7ewassjxv5",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14922
+  },
+  "oms7f0gm6dttc": {
+    "id": "oms7f0gm6dttc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14516
+  },
+  "oms7f11hrz6ff": {
+    "id": "oms7f11hrz6ff",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "hypersigil_logo__colors.010",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784043181783-hypersigil_logo__colors.png",
+      "name": "hypersigil_logo__colors"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      34.9809,
+      2.2865,
+      5.1581
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 14597,
+    "_by": "player-34-1785411170549",
+    "_v": 1
+  },
+  "oms7f12zc8qe1": {
+    "id": "oms7f12zc8qe1",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "8bit.011",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784043040154-8bit.png",
+      "name": "8bit"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -19.286,
+      0,
+      5.145
+    ],
+    "r": [
+      2.8327,
+      1.0816,
+      -2.7912
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 19529,
+    "_by": "player-4576-1787476978821",
+    "_v": 1,
+    "mv": 1
+  },
+  "oms7fzqizr05e": {
+    "id": "oms7fzqizr05e",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 15000
+  },
+  "oms7gbfmjpszr": {
+    "id": "oms7gbfmjpszr",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 14923
+  },
+  "oms8wb763z6f9": {
+    "id": "oms8wb763z6f9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 16134
+  },
+  "oms8wi3m7nfns": {
+    "id": "oms8wi3m7nfns",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "golden_alliance_logo.007",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1785413426420-golden_alliance_logo.png",
+      "name": "golden_alliance_logo"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -26.9626,
+      3.6014,
+      1.0843
+    ],
+    "r": [
+      0,
+      1.5114,
+      0
+    ],
+    "s": [
+      2.2641,
+      2.2641,
+      14.1856
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 19610,
+    "_by": "player-4576-1787476978821",
+    "_v": 1
+  },
+  "oms8wivpiqr1g": {
+    "id": "oms8wivpiqr1g",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "star_aazssssdfdsdsssstitled.008",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1785409008731-star_aazssssdfdsdsssstitled.png",
+      "name": "star_aazssssdfdsdsssstitled"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      1,
+      102.037
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 15182,
+    "_by": "player-28-1785499291321",
+    "_v": 1
+  },
+  "oms8wl266ef9o": {
+    "id": "oms8wl266ef9o",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18898
+  },
+  "oms8wlalet7iz": {
+    "id": "oms8wlalet7iz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 16467
+  },
+  "world-forge-02a467c3": {
+    "id": "world-forge-02a467c3",
+    "scape": "forge-02a467c3",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.5,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "hdri",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.4,
+    "envrot": 6,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 15234,
+    "_by": "player-129-1785850958862",
+    "_v": 1
+  },
+  "omser3qm02iuc": {
+    "id": "omser3qm02iuc",
+    "scape": "forge-02a467c3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "avatar-1784467157456.019",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1784467156643-avatar-1784467157456.png",
+      "name": "avatar-1784467157456"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      12.4289,
+      0,
+      -192.9867
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1qdkinhmtz",
+    "_s": 15235,
+    "_by": "player-131-1785853493243",
+    "_v": 1
+  },
+  "omsgb5prcsuvi": {
+    "id": "omsgb5prcsuvi",
+    "scape": "forge-e806cf45",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "star_aazssssdfdsdsssstitled.006",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1785409008731-star_aazssssdfdsdsssstitled.png",
+      "name": "star_aazssssdfdsdsssstitled"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      1.4165,
+      -0.1203,
+      -10.9002
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1n5lr7agrs",
+    "_s": 16505,
+    "_by": "player-1-1786477145423",
+    "_v": 1
+  },
+  "omsgb68okjg40": {
+    "id": "omsgb68okjg40",
+    "scape": "forge-e806cf45",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "tournament_of_souls.007",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1784043973410-tournament_of_souls.mp4",
+      "name": "tournament_of_souls"
+    },
+    "audio": {
+      "volume": 0.52,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 9.5,
+      "rolloff": 1,
+      "filter": 10800,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0.48,
+      "echo": 0.42
+    },
+    "video": {
+      "blend": "normal",
+      "opacity": 1,
+      "chroma": false,
+      "chromaColor": "#00ff00",
+      "chromaThresh": 0.42
+    },
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      1.0434,
+      0,
+      -10.1405
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      0.0946,
+      -0.0589,
+      -2259.4548
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1n5lr7agrs",
+    "_s": 15458,
+    "_by": "player-192-1785947794936",
+    "_v": 1
+  },
+  "omsgbmnfq75nm": {
+    "id": "omsgbmnfq75nm",
+    "scape": "forge-e806cf45",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "message.009",
+    "media": {
+      "k": "audio",
+      "url": "/uploads/1785948506823-message-1785948481370.webm",
+      "name": "🎙 message from wt15ibeo2t2a"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": false,
+      "autoplay": false,
+      "spatial": true,
+      "refDistance": 2.5,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0,
+      "proximity": true,
+      "message": true
+    },
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0.2578,
+      1.931,
+      -1.5901
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt15ibeo2t2a",
+    "_s": 15459,
+    "_by": "player-192-1785947794936",
+    "_v": 1
+  },
+  "omsjyx6wzcpqc": {
+    "id": "omsjyx6wzcpqc",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 15495
+  },
+  "omsmpdan5xsbn": {
+    "id": "omsmpdan5xsbn",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "Scene",
+    "media": {
+      "k": "model",
+      "url": "/library-files/1785435987961-jelbean_ship.glb",
+      "name": "1785435987961-jelbean_ship.glb"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      1,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      0,
+      0,
+      0
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1rrpnhkqb4",
+    "_s": 16180,
+    "_by": "player-45-1786334349103",
+    "_v": 1
+  },
+  "omsotz4w3i7he": {
+    "id": "omsotz4w3i7he",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1786279073747-greentab.png.006",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1786279073747-greentab.png",
+      "name": "1786279073747-greentab.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -82.6442,
+      0,
+      221.816
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt17zenm3lkl",
+    "_s": 16466,
+    "_by": "player-1339-1786463001638",
+    "_v": 1
+  },
+  "omt03ldownuxp": {
+    "id": "omt03ldownuxp",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "light",
+    "name": "Light.003",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -38.222,
+      0,
+      22.574
+    ],
+    "r": [
+      -1.0556,
+      0.4857,
+      0.3235
+    ],
+    "s": [
+      -3.8847,
+      3.8847,
+      3.8847
+    ],
+    "color": "#ffe9c7",
+    "rough": null,
+    "metal": null,
+    "opac": 1,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 21114,
+    "_by": "player-5154-1787502512293",
+    "_v": 1,
+    "mv": 1
+  },
+  "world-forge-4fbeb955": {
+    "id": "world-forge-4fbeb955",
+    "scape": "forge-4fbeb955",
+    "kind": "forgeworld",
+    "bg": "#568cc2",
+    "sun": 0.2,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.6,
+    "envrot": 0,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 16561,
+    "_by": "player-3202-1787412459565",
+    "_v": 1
+  },
+  "omt4pigorf416": {
+    "id": "omt4pigorf416",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 16578
+  },
+  "omt4qptavus6x": {
+    "id": "omt4qptavus6x",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "light",
+    "name": "Light.006",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      11.2115,
+      2.2614,
+      21.9763
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffe9c7",
+    "rough": null,
+    "metal": null,
+    "opac": 1,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": {
+      "fps": 10,
+      "frames": [
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.507,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.521,
+          19.623,
+          0
+        ],
+        [
+          11.212,
+          2.525,
+          19.499,
+          0
+        ],
+        [
+          11.212,
+          2.386,
+          19.26,
+          0
+        ],
+        [
+          11.212,
+          2.154,
+          18.744,
+          0
+        ],
+        [
+          11.212,
+          2.002,
+          18.214,
+          0
+        ],
+        [
+          11.212,
+          1.597,
+          17.629,
+          0
+        ],
+        [
+          11.212,
+          1.558,
+          17.353,
+          0
+        ],
+        [
+          11.212,
+          1.56,
+          16.731,
+          0
+        ],
+        [
+          11.212,
+          1.573,
+          15.762,
+          0
+        ],
+        [
+          11.212,
+          1.596,
+          15.126,
+          0
+        ],
+        [
+          11.212,
+          1.674,
+          14.231,
+          0
+        ],
+        [
+          11.212,
+          1.96,
+          13.224,
+          0
+        ],
+        [
+          11.212,
+          2.349,
+          11.364,
+          0
+        ],
+        [
+          11.212,
+          2.669,
+          9.981,
+          0
+        ],
+        [
+          11.212,
+          2.81,
+          9.124,
+          0
+        ],
+        [
+          11.212,
+          2.849,
+          7.844,
+          0
+        ],
+        [
+          11.212,
+          2.783,
+          5.54,
+          0
+        ],
+        [
+          11.212,
+          0.685,
+          -4.96,
+          0
+        ],
+        [
+          11.212,
+          0.116,
+          -5.447,
+          0
+        ],
+        [
+          11.212,
+          -0.759,
+          -5.328,
+          0
+        ],
+        [
+          11.212,
+          -0.952,
+          -3.049,
+          0
+        ],
+        [
+          11.212,
+          -0.731,
+          0.67,
+          0
+        ],
+        [
+          11.212,
+          0.173,
+          6.149,
+          0
+        ],
+        [
+          11.212,
+          1.063,
+          8.881,
+          0
+        ],
+        [
+          11.212,
+          1.733,
+          10.826,
+          0
+        ],
+        [
+          11.212,
+          2.228,
+          12.636,
+          0
+        ],
+        [
+          11.212,
+          2.964,
+          14.66,
+          0
+        ],
+        [
+          11.212,
+          3.318,
+          15.879,
+          0
+        ],
+        [
+          11.212,
+          3.241,
+          17.294,
+          0
+        ],
+        [
+          11.212,
+          3.169,
+          18.361,
+          0
+        ],
+        [
+          11.212,
+          2.996,
+          19.655,
+          0
+        ],
+        [
+          11.212,
+          2.713,
+          20.471,
+          0
+        ],
+        [
+          11.212,
+          2.493,
+          20.913,
+          0
+        ],
+        [
+          11.212,
+          2.21,
+          21.243,
+          0
+        ],
+        [
+          11.212,
+          2.054,
+          21.353,
+          0
+        ],
+        [
+          11.212,
+          1.9,
+          21.365,
+          0
+        ],
+        [
+          11.212,
+          1.731,
+          21.253,
+          0
+        ],
+        [
+          11.212,
+          1.596,
+          21.038,
+          0
+        ],
+        [
+          11.212,
+          1.569,
+          20.562,
+          0
+        ],
+        [
+          11.212,
+          1.7,
+          20.369,
+          0
+        ],
+        [
+          11.212,
+          1.975,
+          20.37,
+          0
+        ],
+        [
+          11.212,
+          2.342,
+          20.565,
+          0
+        ],
+        [
+          11.212,
+          2.471,
+          20.781,
+          0
+        ],
+        [
+          11.212,
+          2.488,
+          21.068,
+          0
+        ],
+        [
+          11.212,
+          2.479,
+          21.343,
+          0
+        ],
+        [
+          11.212,
+          2.397,
+          21.537,
+          0
+        ],
+        [
+          11.212,
+          2.255,
+          21.666,
+          0
+        ],
+        [
+          11.212,
+          2.078,
+          21.724,
+          0
+        ],
+        [
+          11.212,
+          1.84,
+          21.676,
+          0
+        ],
+        [
+          11.212,
+          1.723,
+          21.521,
+          0
+        ],
+        [
+          11.212,
+          1.603,
+          21.289,
+          0
+        ],
+        [
+          11.212,
+          1.542,
+          20.999,
+          0
+        ],
+        [
+          11.212,
+          1.525,
+          20.479,
+          0
+        ],
+        [
+          11.212,
+          1.625,
+          20.083,
+          0
+        ],
+        [
+          11.212,
+          1.832,
+          19.863,
+          0
+        ],
+        [
+          11.212,
+          2.074,
+          19.683,
+          0
+        ],
+        [
+          11.212,
+          2.352,
+          19.451,
+          0
+        ],
+        [
+          11.212,
+          2.609,
+          19.212,
+          0
+        ],
+        [
+          11.212,
+          2.783,
+          18.966,
+          0
+        ],
+        [
+          11.212,
+          2.934,
+          18.677,
+          0
+        ],
+        [
+          11.212,
+          3.044,
+          18.378,
+          0
+        ],
+        [
+          11.212,
+          3.127,
+          18.05,
+          0
+        ],
+        [
+          11.212,
+          3.208,
+          17.786,
+          0
+        ],
+        [
+          11.212,
+          3.257,
+          17.534,
+          0
+        ],
+        [
+          11.212,
+          3.295,
+          17.234,
+          0
+        ],
+        [
+          11.212,
+          3.324,
+          16.817,
+          0
+        ],
+        [
+          11.212,
+          3.378,
+          16.042,
+          0
+        ],
+        [
+          11.212,
+          3.525,
+          14.997,
+          0
+        ],
+        [
+          11.212,
+          3.859,
+          13.92,
+          0
+        ],
+        [
+          11.212,
+          4.633,
+          12.628,
+          0
+        ],
+        [
+          11.212,
+          5.128,
+          12.499,
+          0
+        ],
+        [
+          11.212,
+          5.338,
+          12.498,
+          0
+        ],
+        [
+          11.212,
+          5.518,
+          12.689,
+          0
+        ],
+        [
+          11.212,
+          5.603,
+          12.939,
+          0
+        ],
+        [
+          11.212,
+          5.661,
+          13.214,
+          0
+        ],
+        [
+          11.212,
+          5.604,
+          13.803,
+          0
+        ],
+        [
+          11.212,
+          5.521,
+          14.307,
+          0
+        ],
+        [
+          11.212,
+          5.394,
+          14.736,
+          0
+        ],
+        [
+          11.212,
+          5.024,
+          15.447,
+          0
+        ],
+        [
+          11.212,
+          4.663,
+          16.088,
+          0
+        ],
+        [
+          11.212,
+          4.447,
+          16.668,
+          0
+        ],
+        [
+          11.212,
+          4.321,
+          17.132,
+          0
+        ],
+        [
+          11.212,
+          4.241,
+          17.769,
+          0
+        ],
+        [
+          11.212,
+          4.281,
+          18.09,
+          0
+        ],
+        [
+          11.212,
+          4.318,
+          18.163,
+          0
+        ],
+        [
+          11.212,
+          4.408,
+          18.2,
+          0
+        ],
+        [
+          11.212,
+          4.532,
+          18.109,
+          0
+        ],
+        [
+          11.212,
+          4.575,
+          17.922,
+          0
+        ],
+        [
+          11.212,
+          4.577,
+          17.903,
+          0
+        ],
+        [
+          11.212,
+          4.396,
+          17.94,
+          0
+        ],
+        [
+          11.212,
+          4.228,
+          18.255,
+          0
+        ],
+        [
+          11.212,
+          4.128,
+          18.68,
+          0
+        ],
+        [
+          11.212,
+          4.057,
+          19.249,
+          0
+        ],
+        [
+          11.212,
+          3.915,
+          19.931,
+          0
+        ],
+        [
+          11.212,
+          3.793,
+          20.489,
+          0
+        ],
+        [
+          11.212,
+          3.668,
+          20.747,
+          0
+        ],
+        [
+          11.212,
+          3.451,
+          21.034,
+          0
+        ],
+        [
+          11.212,
+          3.312,
+          21.123,
+          0
+        ],
+        [
+          11.212,
+          3.284,
+          21.135,
+          0
+        ],
+        [
+          11.212,
+          3.212,
+          21.058,
+          0
+        ],
+        [
+          11.212,
+          3.192,
+          20.981,
+          0
+        ],
+        [
+          11.212,
+          3.2,
+          20.877,
+          0
+        ],
+        [
+          11.212,
+          3.201,
+          20.864,
+          0
+        ],
+        [
+          11.212,
+          3.215,
+          20.864,
+          0
+        ],
+        [
+          11.212,
+          3.241,
+          20.864,
+          0
+        ],
+        [
+          11.212,
+          3.278,
+          20.903,
+          0
+        ],
+        [
+          11.212,
+          3.288,
+          20.943,
+          0
+        ],
+        [
+          11.212,
+          3.279,
+          21.046,
+          0
+        ],
+        [
+          11.212,
+          3.257,
+          21.148,
+          0
+        ],
+        [
+          11.212,
+          3.044,
+          21.383,
+          0
+        ]
+      ]
+    },
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 16858,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4qs35j3scw": {
+    "id": "omt4qs35j3scw",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18866
+  },
+  "omt4qtdxmr0xg": {
+    "id": "omt4qtdxmr0xg",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787406027362-chest_locked.png.008",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1787406027362-chest_locked.png",
+      "name": "1787406027362-chest_locked.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      17.6585,
+      0.7838,
+      12.2899
+    ],
+    "r": [
+      0,
+      -1.353,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": {
+      "k": "near",
+      "fx": "bounce",
+      "r": 3
+    },
+    "clip": {
+      "fps": 10,
+      "frames": [
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.055,
+          0.651,
+          12.466,
+          -1.353
+        ],
+        [
+          18.178,
+          0.651,
+          12.517,
+          -1.353
+        ],
+        [
+          18.333,
+          0.717,
+          12.578,
+          -1.353
+        ],
+        [
+          18.551,
+          0.85,
+          12.661,
+          -1.353
+        ],
+        [
+          18.551,
+          0.85,
+          12.661,
+          -1.353
+        ],
+        [
+          18.582,
+          0.85,
+          12.673,
+          -1.353
+        ],
+        [
+          18.582,
+          0.85,
+          12.673,
+          -1.353
+        ],
+        [
+          18.582,
+          0.85,
+          12.673,
+          -1.353
+        ],
+        [
+          18.581,
+          0.817,
+          12.675,
+          -1.353
+        ],
+        [
+          18.55,
+          0.784,
+          12.664,
+          -1.353
+        ],
+        [
+          18.518,
+          0.751,
+          12.653,
+          -1.353
+        ],
+        [
+          18.516,
+          0.684,
+          12.657,
+          -1.353
+        ],
+        [
+          18.516,
+          0.684,
+          12.657,
+          -1.353
+        ],
+        [
+          18.516,
+          0.684,
+          12.657,
+          -1.353
+        ],
+        [
+          18.516,
+          0.684,
+          12.657,
+          -1.353
+        ],
+        [
+          18.487,
+          0.751,
+          12.641,
+          -1.353
+        ],
+        [
+          18.367,
+          0.85,
+          12.583,
+          -1.353
+        ],
+        [
+          18.154,
+          0.95,
+          12.487,
+          -1.353
+        ],
+        [
+          18.031,
+          0.95,
+          12.435,
+          -1.353
+        ],
+        [
+          17.905,
+          0.817,
+          12.391,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.684,
+          12.36,
+          -1.353
+        ],
+        [
+          17.81,
+          0.717,
+          12.358,
+          -1.353
+        ],
+        [
+          17.629,
+          0.85,
+          12.273,
+          -1.353
+        ],
+        [
+          17.568,
+          0.85,
+          12.247,
+          -1.353
+        ],
+        [
+          17.384,
+          0.85,
+          12.17,
+          -1.353
+        ],
+        [
+          17.228,
+          0.784,
+          12.109,
+          -1.353
+        ],
+        [
+          17.228,
+          0.784,
+          12.109,
+          -1.353
+        ],
+        [
+          17.234,
+          1.017,
+          12.095,
+          -1.353
+        ],
+        [
+          17.026,
+          1.316,
+          11.988,
+          -1.353
+        ],
+        [
+          16.932,
+          1.249,
+          11.953,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.804,
+          1.017,
+          11.915,
+          -1.353
+        ],
+        [
+          16.803,
+          0.983,
+          11.917,
+          -1.353
+        ],
+        [
+          16.803,
+          0.983,
+          11.917,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.802,
+          0.95,
+          11.919,
+          -1.353
+        ],
+        [
+          16.832,
+          0.917,
+          11.933,
+          -1.353
+        ],
+        [
+          16.863,
+          0.917,
+          11.946,
+          -1.353
+        ],
+        [
+          16.894,
+          0.917,
+          11.959,
+          -1.353
+        ],
+        [
+          16.984,
+          0.85,
+          12.002,
+          -1.353
+        ],
+        [
+          17.168,
+          0.817,
+          12.081,
+          -1.353
+        ],
+        [
+          17.319,
+          0.717,
+          12.152,
+          -1.353
+        ],
+        [
+          17.35,
+          0.717,
+          12.165,
+          -1.353
+        ],
+        [
+          17.35,
+          0.717,
+          12.165,
+          -1.353
+        ],
+        [
+          17.411,
+          0.717,
+          12.19,
+          -1.353
+        ],
+        [
+          17.411,
+          0.717,
+          12.19,
+          -1.353
+        ],
+        [
+          17.411,
+          0.717,
+          12.19,
+          -1.353
+        ],
+        [
+          17.411,
+          0.717,
+          12.19,
+          -1.353
+        ],
+        [
+          17.411,
+          0.717,
+          12.19,
+          -1.353
+        ],
+        [
+          17.411,
+          0.717,
+          12.19,
+          -1.353
+        ],
+        [
+          17.258,
+          0.751,
+          12.124,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.951,
+          0.751,
+          11.995,
+          -1.353
+        ],
+        [
+          16.92,
+          0.751,
+          11.982,
+          -1.353
+        ],
+        [
+          16.985,
+          0.884,
+          12,
+          -1.353
+        ],
+        [
+          17.017,
+          0.95,
+          12.009,
+          -1.353
+        ],
+        [
+          17.079,
+          0.95,
+          12.035,
+          -1.353
+        ],
+        [
+          17.109,
+          0.917,
+          12.05,
+          -1.353
+        ],
+        [
+          17.107,
+          0.85,
+          12.054,
+          -1.353
+        ],
+        [
+          17.107,
+          0.85,
+          12.054,
+          -1.353
+        ],
+        [
+          17.138,
+          0.85,
+          12.066,
+          -1.353
+        ],
+        [
+          17.23,
+          0.85,
+          12.105,
+          -1.353
+        ],
+        [
+          17.439,
+          0.617,
+          12.209,
+          -1.353
+        ],
+        [
+          17.467,
+          0.484,
+          12.23,
+          -1.353
+        ]
+      ]
+    },
+    "tx": {
+      "fx": "pop"
+    },
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 18555,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4qtevpdtyp": {
+    "id": "omt4qtevpdtyp",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 17651
+  },
+  "omt4qw58czjw8": {
+    "id": "omt4qw58czjw8",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18855
+  },
+  "omt4qykb09n4i": {
+    "id": "omt4qykb09n4i",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787332525364-cosmiccantnip.jpg.011",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1787332525364-cosmiccantnip.jpg",
+      "name": "1787332525364-cosmiccantnip.jpg"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      25.9663,
+      0,
+      150.1792
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 17135,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4qykb0cqgv": {
+    "id": "omt4qykb0cqgv",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787332525364-cosmiccantnip.jpg.012",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1787332525364-cosmiccantnip.jpg",
+      "name": "1787332525364-cosmiccantnip.jpg"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      13.1861,
+      2.5106,
+      2.6731
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      0.1067
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 19786,
+    "_by": "player-5105-1787501254854",
+    "_v": 1
+  },
+  "omt4qz3tb0vzt": {
+    "id": "omt4qz3tb0vzt",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 17144
+  },
+  "omt4qzz2gh4ig": {
+    "id": "omt4qzz2gh4ig",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1786280535244-8bit-tree-2.png.014",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1786280535244-8bit-tree-2.png",
+      "name": "1786280535244-8bit-tree-2.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      46.7573,
+      0,
+      -9.65
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 17145,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4qzz2gexlv": {
+    "id": "omt4qzz2gexlv",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1786280535244-8bit-tree-2.png.015",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1786280535244-8bit-tree-2.png",
+      "name": "1786280535244-8bit-tree-2.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      8.0977,
+      3.8389,
+      11.1038
+    ],
+    "r": [
+      -0.3456,
+      -1.1799,
+      0.0477
+    ],
+    "s": [
+      0.8032,
+      0.8032,
+      0.3073
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": {
+      "k": "pulse",
+      "s": 1
+    },
+    "ix": {
+      "k": "near",
+      "fx": "glow",
+      "r": 3
+    },
+    "clip": {
+      "fps": 10,
+      "frames": [
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.143
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.324
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.48
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.445
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -0.918
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          0.033
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          0.516
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          1.38
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          1.209
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          0.804
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          0.563
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -0.308
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -0.488
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -0.54
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -0.711
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -0.961
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.073
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.125
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.176
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.176
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ],
+        [
+          8.098,
+          3.839,
+          11.104,
+          -1.228
+        ]
+      ]
+    },
+    "tx": {
+      "fx": "spin"
+    },
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 18799,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4r160dyyr7": {
+    "id": "omt4r160dyyr7",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1786213745314-alliance.png.016",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1786213745314-alliance.png",
+      "name": "1786213745314-alliance.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      44.7143,
+      0,
+      -110.4908
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 17208,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4r160eqw7g": {
+    "id": "omt4r160eqw7g",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1786213745314-alliance.png.017",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1786213745314-alliance.png",
+      "name": "1786213745314-alliance.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      16.5031,
+      3.1082,
+      7.793
+    ],
+    "r": [
+      0,
+      -1.0793,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 18453,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4r32k6v62i": {
+    "id": "omt4r32k6v62i",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1785413426420-golden_alliance_logo.png.018",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1785413426420-golden_alliance_logo.png",
+      "name": "1785413426420-golden_alliance_logo.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      8.2111,
+      2.5106,
+      -4.527
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 18359,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4r32k7b9te": {
+    "id": "omt4r32k7b9te",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 17534
+  },
+  "omt4r32k7v2wd": {
+    "id": "omt4r32k7v2wd",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1785413426420-golden_alliance_logo.png.020",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1785413426420-golden_alliance_logo.png",
+      "name": "1785413426420-golden_alliance_logo.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      15.5651,
+      3.3935,
+      17.1511
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 17609,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4qle13ky6e": {
+    "id": "omt4qle13ky6e",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "cube",
+    "name": "Collection 2",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      0,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffffff",
+    "rough": 1,
+    "metal": 1,
+    "opac": 1,
+    "emis": "#000000",
+    "emisI": 1,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 18868,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4r8d3nlwjq": {
+    "id": "omt4r8d3nlwjq",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18865
+  },
+  "omt4rcdc5wips": {
+    "id": "omt4rcdc5wips",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18800
+  },
+  "omt4rfuglgvec": {
+    "id": "omt4rfuglgvec",
+    "scape": "forge-851f798c",
+    "kind": "forgeobj",
+    "prim": "light",
+    "name": "Light.023",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      2.2677,
+      3.4199
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffe9c7",
+    "rough": null,
+    "metal": null,
+    "opac": 1,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 18319,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "world-forge-851f798c": {
+    "id": "world-forge-851f798c",
+    "scape": "forge-851f798c",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.5,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "hdri",
+    "sky": false,
+    "elev": 34,
+    "tone": "ACESFilmic",
+    "bloom": 0.2,
+    "envrot": 110,
+    "envint": 1.02,
+    "envblur": 0.46,
+    "hdri": "/dingdong/percy-art/test tree 3.hdr",
+    "_s": 18471,
+    "_by": "player-3465-1787424768028",
+    "_v": 1
+  },
+  "omt4t3f0jtas6": {
+    "id": "omt4t3f0jtas6",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18864
+  },
+  "omt5lmgf4fpwd": {
+    "id": "omt5lmgf4fpwd",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18903
+  },
+  "omt5lnhesc1g0": {
+    "id": "omt5lnhesc1g0",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 18897
+  },
+  "omt5mecqyn5tz": {
+    "id": "omt5mecqyn5tz",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1785413415399-alliance_blu.png.008",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1785413415399-alliance_blu.png",
+      "name": "1785413415399-alliance_blu.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -2.5139,
+      4.6145,
+      -9.4058
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      2.2028
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 22813,
+    "_by": "player-333-1788894815030",
+    "_v": 1
+  },
+  "omt5mk6vdbyaf": {
+    "id": "omt5mk6vdbyaf",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1783982571645-star_aazssssdfdsdsssstitled.png.009",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783982571645-star_aazssssdfdsdsssstitled.png",
+      "name": "1783982571645-star_aazssssdfdsdsssstitled.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      2.0305,
+      3.6982
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 22790,
+    "_by": "player-333-1788894815030",
+    "_v": 1
+  },
+  "omt5mke68zogc": {
+    "id": "omt5mke68zogc",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1783977851028-percy_face_icon.png.010",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783977851028-percy_face_icon.png",
+      "name": "1783977851028-percy_face_icon.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      1.2421,
+      2.8626,
+      657.417
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 19674,
+    "_by": "player-4578-1787477073931",
+    "_v": 1
+  },
+  "omt5mkugxyvh2": {
+    "id": "omt5mkugxyvh2",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1783978984572-8bitheart.png.011",
+    "media": {
+      "k": "image",
+      "url": "/uploads/1783978984572-8bitheart.png",
+      "name": "1783978984572-8bitheart.png"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      1,
+      12.5809
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1cfsxesfcb",
+    "_s": 19691,
+    "_by": "player-4578-1787477073931",
+    "_v": 1
+  },
+  "omt5mkz8z5o2u": {
+    "id": "omt5mkz8z5o2u",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22162
+  },
+  "world-forge-8c6595de": {
+    "id": "world-forge-8c6595de",
+    "scape": "forge-8c6595de",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 1.2,
+    "amb": 0.4,
+    "exposure": 0.95,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.35,
+    "envrot": 0,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 21381,
+    "_by": "player-8-1787659789459",
+    "_v": 1
+  },
+  "omt60465t14ap": {
+    "id": "omt60465t14ap",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "KEY OF GOD",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787501365097-key.obj",
+      "name": "1787501365097-key.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      2.075,
+      0,
+      -21.922
+    ],
+    "r": [
+      1.3893,
+      0.1961,
+      0.4711
+    ],
+    "s": [
+      0.0304,
+      0.0304,
+      0.0304
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 21213,
+    "_by": "player-5154-1787502512293",
+    "_v": 1,
+    "mv": 1
+  },
+  "world-forge-97272ab3": {
+    "id": "world-forge-97272ab3",
+    "scape": "forge-97272ab3",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 1.8,
+    "amb": 2.85,
+    "exposure": 1.1,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.6,
+    "envrot": 1.1,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 20865,
+    "_by": "player-5154-1787502512293",
+    "_v": 1
+  },
+  "omt60hicd97g0": {
+    "id": "omt60hicd97g0",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "Scene",
+    "media": {
+      "k": "model",
+      "url": "/scenes/851f798c/scene.glb",
+      "name": "851f798c/scene.glb"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -46.929,
+      0,
+      -4.813
+    ],
+    "r": [
+      -2.7817,
+      0.2416,
+      -0.8073
+    ],
+    "s": [
+      -0.0288,
+      0.0288,
+      0.0288
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 21369,
+    "_by": "player-5154-1787502512293",
+    "_v": 1,
+    "mv": 1
+  },
+  "omt60htrc1lco": {
+    "id": "omt60htrc1lco",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787502001751-skull.obj.006",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787502001751-skull.obj",
+      "name": "1787502001751-skull.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -4.977,
+      0,
+      -0.449
+    ],
+    "r": [
+      0.0089,
+      0.4709,
+      -0.0147
+    ],
+    "s": [
+      0.091,
+      0.091,
+      0.091
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 20929,
+    "_by": "player-5154-1787502512293",
+    "_v": 1,
+    "mv": 1
+  },
+  "omt60hwxaalco": {
+    "id": "omt60hwxaalco",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787502001751-skull.obj.007",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787502001751-skull.obj",
+      "name": "1787502001751-skull.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      0.8021,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      -14.1368,
+      -14.1368,
+      -14.1368
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 20897,
+    "_by": "player-5152-1787502496198",
+    "_v": 1
+  },
+  "omt60is89s5s8": {
+    "id": "omt60is89s5s8",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787502001751-skull.obj.008",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787502001751-skull.obj",
+      "name": "1787502001751-skull.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -17.777,
+      0,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1.6386,
+      1.6386,
+      1.6386
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 20798,
+    "_by": "player-5149-1787502290501",
+    "_v": 1
+  },
+  "omt60j19gkgqg": {
+    "id": "omt60j19gkgqg",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787502001751-skull.obj.009",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787502001751-skull.obj",
+      "name": "1787502001751-skull.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      1.5063,
+      0,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      3.0689,
+      3.0689,
+      3.0689
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 20909,
+    "_by": "player-5152-1787502496198",
+    "_v": 1
+  },
+  "omt60j43vnd98": {
+    "id": "omt60j43vnd98",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787502001751-skull.obj.010",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787502001751-skull.obj",
+      "name": "1787502001751-skull.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -6.5675,
+      0.0187,
+      -0.162
+    ],
+    "r": [
+      0.0062,
+      0.7613,
+      -0.0089
+    ],
+    "s": [
+      0.091,
+      0.091,
+      0.091
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 20940,
+    "_by": "player-5154-1787502512293",
+    "_v": 1,
+    "mv": 1
+  },
+  "omt60j5fe5mfe": {
+    "id": "omt60j5fe5mfe",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787501125048-entheon_face_merged.obj.011",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787501125048-entheon_face_merged.obj",
+      "name": "1787501125048-entheon_face_merged.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      7.731,
+      0,
+      -17.988
+    ],
+    "r": [
+      0.207,
+      0.1682,
+      -0.0555
+    ],
+    "s": [
+      0.0127,
+      0.0127,
+      0.0127
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 21327,
+    "_by": "player-5152-1787502496198",
+    "_v": 1,
+    "mv": 1
+  },
+  "omt60j8w2l2el": {
+    "id": "omt60j8w2l2el",
+    "scape": "forge-97272ab3",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1787502001751-skull.obj.012",
+    "media": {
+      "k": "model",
+      "url": "/uploads/1787502001751-skull.obj",
+      "name": "1787502001751-skull.obj"
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -3.708,
+      0,
+      -3.434
+    ],
+    "r": [
+      0.0945,
+      0.5229,
+      -0.061
+    ],
+    "s": [
+      0.091,
+      0.091,
+      0.091
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1vd3zd3rt6",
+    "_s": 21307,
+    "_by": "player-5154-1787502512293",
+    "_v": 1,
+    "mv": 1
+  },
+  "world-forge-f97afe2c": {
+    "id": "world-forge-f97afe2c",
+    "scape": "forge-f97afe2c",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 2.4,
+    "amb": 0.9,
+    "exposure": 1.25,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.35,
+    "envrot": 14.3,
+    "envint": 0.87,
+    "envblur": 0,
+    "_s": 21394,
+    "_by": "player-1-1787661506419",
+    "_v": 1
+  },
+  "world-forge-1bd46c3f": {
+    "id": "world-forge-1bd46c3f",
+    "scape": "forge-1bd46c3f",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 3,
+    "amb": 0.6,
+    "exposure": 1.1,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.35,
+    "envrot": 0,
+    "envint": 1,
+    "envblur": 0,
+    "_s": 21395,
+    "_by": "player-1-1787665722499",
+    "_v": 1
+  },
+  "omtg4e52l7i73": {
+    "id": "omtg4e52l7i73",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22143
+  },
+  "omtg4hx1jcyyd": {
+    "id": "omtg4hx1jcyyd",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22113
+  },
+  "world-forge-dce6a15d": {
+    "id": "world-forge-dce6a15d",
+    "scape": "forge-dce6a15d",
+    "kind": "forgeworld",
+    "bg": "#08090a",
+    "sun": 0.3,
+    "amb": 0.65,
+    "exposure": 2.05,
+    "env": "none",
+    "sky": false,
+    "elev": 18,
+    "tone": "ACESFilmic",
+    "bloom": 0.45,
+    "envrot": 84.1,
+    "envint": 0.93,
+    "envblur": 0,
+    "_s": 22137,
+    "_by": "player-336-1788113072246",
+    "_v": 1
+  },
+  "omtg4ktji9uee": {
+    "id": "omtg4ktji9uee",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22142
+  },
+  "omtg4mfvriz34": {
+    "id": "omtg4mfvriz34",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 21999
+  },
+  "omtg4ut8mgxgm": {
+    "id": "omtg4ut8mgxgm",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22139
+  },
+  "omtlqly7yfwop": {
+    "id": "omtlqly7yfwop",
+    "scape": "forge-eb158f57",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1784043973410-tournament_of_souls.mp4.002",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1784043973410-tournament_of_souls.mp4",
+      "name": "1784043973410-tournament_of_souls.mp4"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 4,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": {
+      "blend": "normal",
+      "opacity": 1,
+      "chroma": false,
+      "chromaColor": "#00ff00",
+      "chromaThresh": 0.42
+    },
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -89.0104,
+      0.3375,
+      40.686
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22243,
+    "_by": "player-558-1788452744760",
+    "_v": 1
+  },
+  "omtommns5ztd3": {
+    "id": "omtommns5ztd3",
+    "scape": "forge-fc319320",
+    "kind": "forgeobj",
+    "prim": "cube",
+    "name": "Abstract Brass Horn Sculpture",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      0,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffffff",
+    "rough": 1,
+    "metal": 1,
+    "opac": 1,
+    "emis": "#000000",
+    "emisI": 1,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22244,
+    "_by": "player-460-1788627494062",
+    "_v": 1
+  },
+  "omtommns5v7nz": {
+    "id": "omtommns5v7nz",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22246
+  },
+  "omtpd1s7nwb7w": {
+    "id": "omtpd1s7nwb7w",
+    "scape": "forge-ae565a3c",
+    "kind": "forgeobj",
+    "prim": "cube",
+    "name": "Abstract Brass Horn Sculpture",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      0,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffffff",
+    "rough": 1,
+    "metal": 1,
+    "opac": 1,
+    "emis": "#000000",
+    "emisI": 1,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22247,
+    "_by": "player-659-1788671866234",
+    "_v": 1
+  },
+  "world-forge-7caf1634": {
+    "id": "world-forge-7caf1634",
+    "scape": "forge-7caf1634",
+    "kind": "forgeworld",
+    "bg": "#6d94ba",
+    "sun": 2.5,
+    "amb": 0.8,
+    "exposure": 0.55,
+    "env": "room",
+    "sky": false,
+    "elev": 20,
+    "tone": "ACESFilmic",
+    "bloom": 0.3,
+    "envrot": 780,
+    "envint": 0.87,
+    "envblur": 0,
+    "_s": 22380,
+    "_by": "player-101-1788706112268",
+    "_v": 1
+  },
+  "omtpxktxhuf0d": {
+    "id": "omtpxktxhuf0d",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22554
+  },
+  "omtq0f6cippp9": {
+    "id": "omtq0f6cippp9",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22574
+  },
+  "omtq0f6ing3h1": {
+    "id": "omtq0f6ing3h1",
+    "scape": "forge-7caf1634",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1783797733780-2026-05-26_00-31-13.mkv.004",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1783797733780-2026-05-26_00-31-13.mkv",
+      "name": "1783797733780-2026-05-26_00-31-13.mkv"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 4,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": {
+      "blend": "normal",
+      "opacity": 1,
+      "chroma": false,
+      "chromaColor": "#00ff00",
+      "chromaThresh": 0.42
+    },
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      2.0932,
+      -0.0441,
+      -3.8485
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22713,
+    "_by": "player-209-1788710858357",
+    "_v": 1
+  },
+  "omtq0hvdf5qnr": {
+    "id": "omtq0hvdf5qnr",
+    "scape": "forge-7caf1634",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1783802439807-world-tree-loop.mp3.005",
+    "media": {
+      "k": "audio",
+      "url": "/uploads/1783802439807-world-tree-loop.mp3",
+      "name": "1783802439807-world-tree-loop.mp3"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 3,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -0.1,
+      0,
+      -0.1481
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22777,
+    "_by": "player-24-1788711833683",
+    "_v": 1
+  },
+  "omtq0hx8oa8ng": {
+    "id": "omtq0hx8oa8ng",
+    "scape": "forge-7caf1634",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "1783802632894-ursula_s_domain_compresd_1_22_toshow.mov.006",
+    "media": {
+      "k": "video",
+      "url": "/uploads/1783802632894-ursula_s_domain_compresd_1_22_toshow.mov",
+      "name": "1783802632894-ursula_s_domain_compresd_1_22_toshow.mov"
+    },
+    "audio": {
+      "volume": 1,
+      "loop": true,
+      "autoplay": true,
+      "spatial": true,
+      "refDistance": 4,
+      "rolloff": 1,
+      "filter": 20000,
+      "rate": 1,
+      "trim": {
+        "start": 0,
+        "end": 1
+      },
+      "reverb": 0,
+      "echo": 0
+    },
+    "video": {
+      "blend": "normal",
+      "opacity": 1,
+      "chroma": false,
+      "chromaColor": "#00ff00",
+      "chromaThresh": 0.42
+    },
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      -0.5086,
+      1.7524,
+      -5.5632
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22768,
+    "_by": "player-209-1788710858357",
+    "_v": 1
+  },
+  "omtq0hxfzccep": {
+    "id": "omtq0hxfzccep",
+    "kind": "forgeobj",
+    "_dead": true,
+    "_s": 22726
+  },
+  "omty8ifwbthgc": {
+    "id": "omty8ifwbthgc",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "media",
+    "name": "Root_Scene",
+    "media": {
+      "k": "model",
+      "url": "/forge/npc/robot.glb",
+      "name": "bot",
+      "frames": null,
+      "fps": null,
+      "loop": null
+    },
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0.6788,
+      0,
+      -10.7536
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": null,
+    "rough": null,
+    "metal": null,
+    "opac": null,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": {
+      "mode": "idle",
+      "speed": 1
+    },
+    "by": "wt1n5lr7agrs",
+    "_s": 22827,
+    "_by": "player-111-1789208366836",
+    "_v": 1
+  },
+  "omty97k6mqfai": {
+    "id": "omty97k6mqfai",
+    "scape": "forge-lobby",
+    "kind": "forgeobj",
+    "prim": "effect",
+    "name": "Effect.013",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      3.3216,
+      1.2,
+      4.0577
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ff77ff",
+    "rough": null,
+    "metal": null,
+    "opac": 0.9,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": true,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": {
+      "k": "bloom",
+      "s": 0.8
+    },
+    "bot": null,
+    "by": "wt1n5lr7agrs",
+    "_s": 22875,
+    "_by": "player-23-1789209593330",
+    "_v": 1
+  },
+  "omue2rropbn41": {
+    "id": "omue2rropbn41",
+    "scape": "forge-8c6595de",
+    "kind": "forgeobj",
+    "prim": "light",
+    "name": "Light.009",
+    "media": null,
+    "audio": null,
+    "video": null,
+    "portal": null,
+    "keyRelic": null,
+    "maps": null,
+    "p": [
+      0,
+      0.6,
+      0
+    ],
+    "r": [
+      0,
+      0,
+      0
+    ],
+    "s": [
+      1,
+      1,
+      1
+    ],
+    "color": "#ffe9c7",
+    "rough": null,
+    "metal": null,
+    "opac": 1,
+    "emis": null,
+    "emisI": null,
+    "flat": false,
+    "wire": false,
+    "anim": null,
+    "ix": null,
+    "clip": null,
+    "tx": null,
+    "fx": null,
+    "bot": null,
+    "by": "wt1nu3xkhsrg",
+    "_s": 22876,
+    "_by": "player-5256-1790165992953",
+    "_v": 1
+  }
+}

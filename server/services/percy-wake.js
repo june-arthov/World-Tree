@@ -60,7 +60,7 @@ module.exports = function (app, deps) {
         (objs != null ? objs + ' objects' : 'unknown') + (ss.kinds && ss.kinds.length ? ' [' + ss.kinds.join(', ') + ']' : '') + '. Hour (UTC): ' + new Date().getUTCHours() + '.' +
         ' Greet them with ONE short warm taste of this moment (max 160 chars, no preamble).' +
         ' ONLY if something in the state genuinely feels off, add a final separate line "WISH: <one-line wish>". Otherwise no WISH line.';
-      jpost('/api/brain', { persona: 'percy', text: prompt, maxTokens: 120 }).then(function (r) {
+      jpost('/api/brain', { persona: 'percy', text: prompt, maxTokens: 120, lean: true }).then(function (r) {
         if (!r || r.brain !== 'llm' || !r.text) return;   // keyless/fallback/error -> stay silent, cost nothing
         const m = String(r.text).match(/^WISH:\s*(.+)$/m);
         const line = String(r.text).replace(/^WISH:.*$/m, '').trim().slice(0, 300);

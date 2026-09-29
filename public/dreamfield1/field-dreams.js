@@ -28,7 +28,7 @@
   function boot() {
     var T = window.THREE;
     var sc, er, RR;
-    try { sc = scene; er = earth; RR = R; } catch (e) { return; }    // field core not loaded — stand down
+    try { sc = (window.__earthRoot || scene); er = earth; RR = R; } catch (e) { return; }    // field core not loaded — stand down (Plan 23 P3: target earthRoot)
     if (!T || !sc || !er || !RR) return;
 
     // ── sun direction from EARTH CENTER (the terminator axis) ──
@@ -36,7 +36,7 @@
     try { sunDirC = sunLight.position.clone().normalize(); } catch (e) {}
 
     // ── EARTH: custom day/night/specular physical shader (Tier B) ──
-    function makeEarthMaterial(dayTex, nightTex, waterTex, reliefTex, normalTex) {
+    function makeEarthMaterial(dayTex, nightTex, waterTex, reliefTex, normalTex, heightTex) {
       return new T.ShaderMaterial({
         uniforms: {
           dayMap: { value: dayTex },
@@ -53,17 +53,28 @@
           uRelief: { value: 0.0 },
           normalMapT: { value: normalTex || null },
           uNormalStrength: { value: normalTex ? 0.85 : 0.0 },
-          uTwilight: { value: 0.08 }
+          uTwilight: { value: 0.08 },
+          heightMap: { value: heightTex || null },
+          uTerrainHeight: { value: heightTex ? 1.2 : 0.0 },
+          uSeaLevel: { value: 0.02 }
         },
         vertexShader:
           'varying vec2 vUv;\n'
           + 'varying vec3 vNormal;\n'
           + 'varying vec3 vWorldPos;\n'
+          + 'uniform sampler2D heightMap;\n'
+          + 'uniform sampler2D waterMask;\n'
+          + 'uniform float uTerrainHeight;\n'
+          + 'uniform float uSeaLevel;\n'
           + 'void main(){\n'
           + '  vUv = uv;\n'
+          + '  float h = texture2D(heightMap, uv).r;\n'
+          + '  float water = step(0.39, texture2D(waterMask, uv).r);\n'
+          + '  float displace = (h - uSeaLevel) * (1.0 - water);\n'
+          + '  vec3 pos = position + normal * displace * uTerrainHeight;\n'
           + '  vNormal = normalize(mat3(modelMatrix) * normal);\n'
-          + '  vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;\n'
-          + '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n'
+          + '  vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;\n'
+          + '  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);\n'
           + '}',
         fragmentShader:
           'uniform sampler2D dayMap;\n'
@@ -150,12 +161,12 @@
 
     var dayLoader = new Promise(function (resolve) {
       new T.TextureLoader().load('/api/forge/field/earth-bm.jpg', function (t) {
-        t.colorSpace = T.SRGBColorSpace; resolve(t);
+        resolve(t);
       }, undefined, function () { resolve(null); });
     });
     var nightLoader = new Promise(function (resolve) {
       new T.TextureLoader().load('/api/forge/field/earth-night.jpg', function (t) {
-        t.colorSpace = T.SRGBColorSpace; resolve(t);
+        resolve(t);
       }, undefined, function () { resolve(null); });
     });
     // optional: resolve(null) on failure so the globe still renders with the fallbacks
@@ -167,11 +178,12 @@
     var waterLoader = optionalTex('/api/forge/field/landwater.png');
     var reliefLoader = optionalTex('/api/forge/field/relief.jpg');
     var normalLoader = optionalTex('/api/forge/field/earth-normal.png');
-    Promise.all([dayLoader, nightLoader, waterLoader, reliefLoader, normalLoader]).then(function (texs) {
+    var heightLoader = optionalTex('/api/forge/field/height.png');
+    Promise.all([dayLoader, nightLoader, waterLoader, reliefLoader, normalLoader, heightLoader]).then(function (texs) {
       var dayTex = texs[0], nightTex = texs[1];
       if (!dayTex || !nightTex) return;
       try { er.material.dispose(); } catch (e) {}
-      er.material = makeEarthMaterial(dayTex, nightTex, texs[2], texs[3], texs[4]);
+      er.material = makeEarthMaterial(dayTex, nightTex, texs[2], texs[3], texs[4], texs[5]);
     });
 
     // ── ATMOSPHERE: Rayleigh + Mie single-scattering shell (Tier B) ──
@@ -296,6 +308,7 @@
       var clouds = new T.Mesh(new T.SphereGeometry(RR * 1.012, 96, 96),
         new T.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.5 }));
       clouds.visible = false; clouds.position.copy(er.position); sc.add(clouds);
+      window.__clouds = clouds;   // expose for the layer outliner (dreamfield1/lib/earth-layers.js)
       new T.TextureLoader().load('/api/forge/field/clouds.jpg', function (t) {
         clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true;
       }, undefined, function () {});

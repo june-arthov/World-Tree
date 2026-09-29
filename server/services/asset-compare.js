@@ -102,8 +102,8 @@ module.exports = function (app, WORKSPACE_DIR) {
       // and never why. A structural diff of two balls is a different tool.
       why: a === b
         ? 'identical bytes — same content under ' + (A.length || 0) + ' path(s)'
-        : 'different bytes. This says THAT they differ, never HOW — a structural diff of '
-          + 'two dreamball manifests is a separate tool and does not exist yet.',
+        : 'different bytes. This says THAT they differ, never HOW — the structural diff of two '
+          + 'dreamball manifests is POST /api/inventory/diff (server/services/ball-diff.js).',
     });
   });
 };

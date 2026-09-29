@@ -54,7 +54,7 @@
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function boot(tries) {
       var T = window.THREE, sc, RR, gm = 0;
-      try { sc = scene; RR = R; } catch (e) { return; }
+      try { sc = (window.__earthRoot || scene); RR = R; } catch (e) { return; }
       if (!T || !sc) return;
       var caps = window.__caps;
       if (!caps || !caps.gpu) { if (tries < 40) setTimeout(function () { boot(tries + 1); }, 400); return; }   // wait for GPUCheck.probe()

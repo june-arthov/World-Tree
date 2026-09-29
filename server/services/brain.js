@@ -112,6 +112,33 @@ module.exports = function (app) {
     if (o != null) parts.push('honesty ' + o + '% (higher = blunter, never inventing a flaw)');
     return '\n\nDelivery dials for this reply — ' + parts.join(', ') + '.';
   }
+  // the trace-driven learning loop (tools/learn-loop.js → data/mdr-learn.json). Percy + Alethia read
+  // their OWN outcomes back: which defect classes resolve, which triage traits promote. Small + always
+  // on (even in lean mode) — it IS the learning. Cached 60s, never blocks, never throws.
+  let _learnCache = null, _learnAt = 0;
+  function learnDeltaFor(who) {
+    const now = Date.now();
+    if (!_learnCache || now - _learnAt > 60000) {
+      try { _learnCache = JSON.parse(fs.readFileSync('/root/dashboard_v3/data/mdr-learn.json', 'utf8')); } catch (e) { _learnCache = null; }
+      _learnAt = now;
+    }
+    if (!_learnCache) return '';
+    if (who === 'percy') {
+      const top = (_learnCache.percy && _learnCache.percy.top) || [];
+      const bot = (_learnCache.percy && _learnCache.percy.bottom) || [];
+      if (!top.length && !bot.length) return '';
+      return '\n\nLEARNING (from your own resolved wishes): bias attention toward ' + top.map((r) => r.cls).join(', ') + (bot.length ? '; deprioritize ' + bot.map((r) => r.cls).join(', ') : '') + '.';
+    }
+    if (who === 'alethia') {
+      const bp = (_learnCache.alethia && _learnCache.alethia.byPriority) || null;
+      const ag = (_learnCache.alethia && _learnCache.alethia.agents) || [];
+      let line = '';
+      if (bp && bp.low) line = 'quest rate by priority: low ' + Math.round(bp.low.rate * 100) + '% · mid ' + Math.round(bp.mid.rate * 100) + '% · high ' + Math.round(bp.high.rate * 100) + '%.';
+      if (ag.length) line += ' Bias triage toward ' + ag.slice(0, 3).map((a) => a.agent).join(', ') + '.';
+      return line ? ('\n\nLEARNING (from wishlist outcomes): ' + line) : '';
+    }
+    return '';
+  }
   function persistEnv(updates) {
     let txt = ''; try { txt = fs.readFileSync(ENV_PATH, 'utf8'); } catch (e) {}
     Object.keys(updates).forEach(function (k) {
@@ -237,7 +264,7 @@ module.exports = function (app) {
       const ground = lean ? '' : ((notes.length ? ('Relevant World-Tree notes:\n' + notes.map(function (n) { return '- ' + n.title + ': ' + (n.desc || n.snippet || ''); }).join('\n')) : '(no matching notes in memory)')
         + (liveStatus ? '\n\n' + liveStatus : ''));
       const contract = lean ? '' : contractFor(who);
-      callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + (ground ? '\n\n' + ground : '') + dialLine(body.humor, body.honesty), text, body.temperature, body.maxTokens, pcfg)
+      callLLM(system + (contract ? '\n\nYOUR CONTRACT (canonical — answer from this before anything else):\n' + contract : '') + (ground ? '\n\n' + ground : '') + dialLine(body.humor, body.honesty) + learnDeltaFor(who), text, body.temperature, body.maxTokens, pcfg)
         .then(function (llmRes) { recordUsage(who, llmRes.usage, true); councilRemember(who, llmRes.text); res.json({ text: llmRes.text, model: pcfg.model, brain: 'llm', ownKey: pcfg.own, grounded: notes.map(function (n) { return { id: n.id, title: n.title }; }) }); })
         .catch(function (e) {
           if (e.message !== 'no-endpoint') recordUsage(who, null, false);   // attempted LLM call that failed; keyless fallback costs nothing

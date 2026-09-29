@@ -38,6 +38,18 @@ Thumbs.db
 .pm2/
 .attic/
 identity-backup-*.tar.gz
+
+# Session scratch / QA artifacts (untracked; hidden, not deleted — they are
+# irreversible rollback/screenshot points, delete by hand if you're sure)
+attic/
+.dropzone/
+.framecheck/
+ux_test_*.png
+test_screenshot.png
+.tmp_*.png
+
+# Generated code-intelligence indexes (scip-clang / scip-typescript)
+*.scip
 undefined.tmp
 blender-config/.config/pulse/
 _backups/
@@ -80,3 +92,4 @@ rnd/vps-mesh/**/*.pem
 rnd/gen-built/secrets/
 rnd/gen-built/**/*credential*
 rnd/gen-built/**/*password*
+game-workspace/uploads/

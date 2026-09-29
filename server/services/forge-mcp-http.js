@@ -73,6 +73,23 @@ const TOOLS = [
     run: async () => api('GET', '/api/bleevr/bridge-status') },
   { name: 'forge_build', description: 'BUILD into the live shared forge scene from a prompt (Copilot brain -> objects broadcast into world-tree-forge; anyone with /forge/ open sees them).', inputSchema: { type: 'object', properties: { prompt: { type: 'string' }, scape: { type: 'string' } }, required: ['prompt'] },
     run: async (a) => { const ai = await api('POST', '/api/forge/ai', { prompt: a.prompt, scene: '(via MCP HTTP)' }); const adds = (ai.actions || []).filter((x) => x && x.op === 'add'); if (!adds.length) return { reply: ai.reply || '(no build actions)', built: 0 }; const r = await buildInForge(adds, a.scape); return { reply: ai.reply, requested: adds.length, built: r.built || 0, error: r.error }; } },
+  // Plan 19 P3 — scape-tools: move, wire, portal, drop-wish via world-api
+  { name: 'scape_move', description: 'Move a kinded object in a live room by id. The world-api broadcast reaches every connected client.', inputSchema: { type: 'object', properties: { room: { type: 'string' }, id: { type: 'string' }, position: { type: 'array', items: { type: 'number' } } }, required: ['room', 'id', 'position'] },
+    run: async (a) => api('POST', '/api/world/act', { verb: 'scene.update', params: { room: a.room, object: { id: a.id, position: a.position } }, by: 'MCP' }) },
+  { name: 'scape_wire', description: 'Create a wire/edge between two objects in a room (persists as a kinded env object).', inputSchema: { type: 'object', properties: { room: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' }, label: { type: 'string' } }, required: ['room', 'from', 'to'] },
+    run: async (a) => api('POST', '/api/world/act', { verb: 'scene.spawn', params: { room: a.room, object: { id: 'wire-' + Date.now().toString(36), kind: 'env', label: a.label || 'wire', from: a.from, to: a.to } }, by: 'MCP' }) },
+  { name: 'scape_portal', description: 'Place a portal (teleport anchor) in a live room — anyone who clicks it warps.', inputSchema: { type: 'object', properties: { room: { type: 'string' }, position: { type: 'array', items: { type: 'number' } }, target: { type: 'string' }, label: { type: 'string' } }, required: ['room', 'position', 'target'] },
+    run: async (a) => api('POST', '/api/world/act', { verb: 'scene.spawn', params: { room: a.room, object: { id: 'portal-' + Date.now().toString(36), kind: 'env', label: a.label || 'portal', position: a.position, portal: a.target } }, by: 'MCP' }) },
+  { name: 'scape_drop_wish', description: 'Plant a wish on the Wishing Tree with full origin circuitry (who, where, why).', inputSchema: { type: 'object', properties: { text: { type: 'string' }, context: { type: 'object' } }, required: ['text'] },
+    run: async (a) => api('POST', '/api/world/act', { verb: 'wish.raise', params: { text: String(a.text).slice(0, 400), context: Object.assign({ origin: 'mcp', by: 'desktop-agent' }, a.context || {}) }, by: 'MCP' }) },
+  { name: 'scape_say', description: 'Speak one line into a room chat (the council voice lane).', inputSchema: { type: 'object', properties: { room: { type: 'string' }, text: { type: 'string' }, as: { type: 'string' } }, required: ['room', 'text'] },
+    run: async (a) => api('POST', '/api/world/act', { verb: 'say', params: { room: a.room, text: a.text, as: a.as || 'MCP' }, by: 'MCP' }) },
+  { name: 'scape_graph', description: 'Read a room\'s live scene graph — every kinded object and player visible to the council.',
+    inputSchema: { type: 'object', properties: { room: { type: 'string' } }, required: ['room'] },
+    run: async (a) => { const d = await api('GET', '/api/world/scene/' + encodeURIComponent(a.room)); return { ok: d.success, room: d.room, players: d.graph.players.length, objects: d.graph.counts, note: d.note }; } },
+  { name: 'wishlist_status', description: 'Read the Wishing Tree — how many wishes, top by heat, grants forever.',
+    inputSchema: { type: 'object', properties: { realm: { type: 'string' } } },
+    run: async () => { const d = await api('GET', '/api/wishlist?limit=20'); const top = (d.wishes || []).slice(0, 5).map(w => ({ text: w.text.slice(0, 100), heat: w.heat, realm: w.realm, status: w.status })); const well = await api('GET', '/api/wishlist/well'); return { total: d.wishes.length, top, well: { rings: well.rings, level: well.level, waters: well.waters } }; } },
 ];
 
 module.exports = function mount(app) {

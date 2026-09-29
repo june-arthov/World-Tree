@@ -294,6 +294,37 @@ module.exports = function(app, uploadMiddleware) {
     r.write(payload); r.end();
   });
 
+  // ── MCP FORWARD (the write half of the Blender ⇄ web round-trip) ─────────────
+  // Generic JSON-RPC forward to the desktop BLEEVR addon through the relay. The web
+  // asks the addon to DO something (set_material_slot = bind a material to a slot, etc.)
+  // and the addon replies. Graceful when the desktop is away. The capture endpoint above
+  // is the read half; this is the write half.
+  app.post('/api/bleevr/mcp', function (req, res) {
+    const method = String((req.body && req.body.method) || '').slice(0, 64);
+    if (!/^[a-z_][a-z0-9_]*$/.test(method)) return res.status(400).json({ ok: false, error: 'method must be snake_case' });
+    const params = (req.body && req.body.params) || {};
+    const payload = JSON.stringify({ jsonrpc: '2.0', id: 1, method: method, params: params });
+    const http = require('http');
+    const r = http.request({ hostname: '127.0.0.1', port: 3181, path: '/api/mcp', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) }, timeout: 30000 }, function (resp) {
+      var b = ''; resp.on('data', function (d) { b += d; }); resp.on('end', function () {
+        var j = null; try { j = JSON.parse(b); } catch (e) {}
+        if (j && j.error) {
+          const em = (typeof j.error === 'string') ? j.error : (j.error.message || j.error.code || 'mcp error');
+          return res.json({ ok: false, error: em, relay: j });
+        }
+        const result = j && j.result;
+        // the addon's own handler returns {ok:false, error} for a hard miss (unknown material/object)
+        // — flatten it to the top level so the web side reads ONE error shape, not two nested oks.
+        if (result && result.ok === false) return res.json({ ok: false, error: result.error || 'addon rejected', method: method, result: result });
+        res.json({ ok: true, method: method, result: result });
+      });
+    });
+    r.on('timeout', function () { r.destroy(); res.status(504).json({ ok: false, error: 'relay timeout (desktop busy?)' }); });
+    r.on('error', function (e) { res.status(502).json({ ok: false, error: 'relay unreachable: ' + e.message }); });
+    r.write(payload); r.end();
+  });
+
   // Convert .blend → glTF
   app.post('/api/bleevr/convert', uploadMiddleware || require('multer')({
     storage: require('multer').memoryStorage(),

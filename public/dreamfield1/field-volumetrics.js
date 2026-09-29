@@ -19,7 +19,7 @@
 
   function boot() {
     var T = window.THREE, sc, er, RR, moonP, sunDir;
-    try { sc = scene; er = earth; RR = R; moonP = (typeof moonPos !== 'undefined') ? moonPos : null; } catch (e) { return; }
+    try { sc = (window.__earthRoot || scene); er = earth; RR = R; moonP = (typeof moonPos !== 'undefined') ? moonPos : null; } catch (e) { return; }
     if (!T || !sc || !RR) return;
     try { sunDir = sunLight.position.clone().normalize(); } catch (e) { sunDir = new T.Vector3(1, 0.2, 0.3).normalize(); }
     // ⚙ tier-aware budget (reads the P6 capability profile): low-end devices get a lighter sky —

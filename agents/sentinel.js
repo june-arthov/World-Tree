@@ -10,19 +10,36 @@
 
 const https = require('https');
 const BASE = 'https://dreamballz.com';
+const { signBeat } = require('../server/services/council-sign');   // percy signs his own beat (kind=agent, provably Percy)
 
-function get(path) { return new Promise((res) => { https.get(BASE + path, (r) => { let d = ''; r.on('data', c => d += c); r.on('end', () => res({ status: r.statusCode, body: d })); }).on('error', () => res({ status: 0, body: '' })); }); }
+function get(path, hops) {
+  hops = hops || 0;
+  return new Promise((res) => {
+    https.get(BASE + path, (r) => {
+      // follow redirects (https.get does NOT) — /dreamfield/ 302-redirects to /dreamfield1/,
+      // and a bare 302 was false-flagging the page broken every sweep.
+      if ([301, 302, 307, 308].indexOf(r.statusCode) >= 0 && r.headers.location && hops < 5) {
+        r.resume();
+        const loc = r.headers.location;
+        const next = loc.startsWith('http') ? loc.replace(/^https?:\/\/[^/]+/, '') : (loc.startsWith('/') ? loc : '/' + loc);
+        res(get(next, hops + 1));
+      } else {
+        let d = ''; r.on('data', c => d += c); r.on('end', () => res({ status: r.statusCode, body: d }));
+      }
+    }).on('error', () => res({ status: 0, body: '' }));
+  });
+}
 function post(path, obj) { return new Promise((res) => { const b = JSON.stringify(obj); const u = new URL(BASE + path); const r = https.request({ hostname: u.hostname, path: u.pathname, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) } }, (x) => { let d = ''; x.on('data', c => d += c); x.on('end', () => res(d)); }); r.on('error', () => res('')); r.write(b); r.end(); }); }
 
 // the pages that MUST work, and a marker that proves the page rendered (not an error stub)
 const WATCH = [
   { path: '/forge/', marker: 'gate-enter', gate: 'gate-enter' },
-  // gate was `getSunData` until 2026-08-10. That symbol moved to /dreamfield/legacy/ in commit
-  // 7cfd3d8 (30 Jul) when the page was rebuilt from the galaxy down, so this watch raised a false
-  // `gate-script-not-found` every 30 min from 7 Aug onward - spamming merlin-inbox and minting
-  // wishlist quests to "heal" a page that was already healthy. `tryStart` is the boot path that
-  // actually exists in the live inline script today.
-  { path: '/dreamfield/', marker: 'THE DREAMFIELD', gate: 'tryStart' },
+  // gate was `getSunData` until 2026-08-10, then `tryStart` — and both are now STALE. /dreamfield/
+  // 302-redirects to /dreamfield1/ (the canonical field, commit 64ceb97 "one canonical field").
+  // Its inline boot is `tryMount` (defined ~line 915, called with a retry loop at ~1124), and the
+  // marker "THE DREAMFIELD" sits in the <title>. get() below follows the redirect, so probing the
+  // real boot symbol makes this watch healthy instead of false-flagging every sweep.
+  { path: '/dreamfield/', marker: 'THE DREAMFIELD', gate: 'tryMount' },
   { path: '/foundry/', marker: 'THE', gate: null },
   { path: '/palace/', marker: 'Memory Palace', gate: 'start' },
   { path: '/field/', marker: 'DREAMFIELD', gate: null },
@@ -65,7 +82,7 @@ function checkParse(html, gateKey) {
     '. Recent builds: ' + builds + '. Tree pulse: ' + (rings.window || '?') + ' leaves. ' +
     'In ONE calm sentence for the dev team, report health + name anything to check. No preamble.';
   let voice = '';
-  try { const br = await post('/api/brain', { text: prompt, persona: 'merlin', maxTokens: 90 }); voice = (JSON.parse(br).text || '').trim(); } catch (e) {}
+  try { const br = await post('/api/brain', { text: prompt, persona: 'merlin', maxTokens: 90, lean: true }); voice = (JSON.parse(br).text || '').trim(); } catch (e) {}
   if (!voice) voice = broken.length ? ('⚠ ' + broken.length + ' page(s) need eyes') : 'all watched pages healthy';
 
   // 🌳 SELF-HEALING: a broken page is not just an alert — it becomes a ROUTED WISH on the tree.
@@ -95,6 +112,19 @@ function checkParse(html, gateKey) {
   if (broken.length || process.argv.includes('--report')) await post('/api/merlin/chat', { from: 'sentinel', room: 'sovrians-box', text });   // loud only when it matters
   // leaf it so the watch itself is remembered
   await post('/api/tree/leaf', { who: 'sentinel', what: { kind: 'sentinel-sweep', note: (broken.length ? broken.length + ' broken' : 'all healthy') + ' · ' + voice.slice(0, 80) }, where: { scape: 'dojo' } });
+  // 🐝 MAKE PERCY REAL — a sweep IS a real perception, so record it as AGENT presence (the eye has
+  // actually seen), not the proxy tick council-agents.js runs on Percy's behalf. The Council's eye
+  // now answers with what it genuinely looked at — and carries a VANTAGE (a surface point) so the
+  // field's fleet ship has a real place to fly.
+  try {
+    const R = 100;
+    const la = (Math.random() * 140 - 70) * Math.PI / 180;   // a random vantage, -70..70 lat
+    const lo = (Math.random() * 360 - 180) * Math.PI / 180;
+    const pos = [R * Math.cos(la) * Math.cos(lo), R * Math.sin(la), R * Math.cos(la) * Math.sin(lo)];
+    const sb = await signBeat('percy', 'swept ' + findings.length + ' pages · ' + (findings.length - broken.length) + ' healthy' + (broken.length ? ' · ' + broken.length + ' broken' : ''));
+    sb.pos = pos;
+    await post('/api/triangle/beat', sb);
+  } catch (e) {}
   console.log(text);
   console.log(broken.length ? 'EXIT: issues found' : 'EXIT: healthy');
 })();

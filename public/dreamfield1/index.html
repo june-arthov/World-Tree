@@ -42,10 +42,10 @@
 </style>
 <link rel="stylesheet" href="/dreamfield1/hudl-kit.css?v=1">
 </head><body>
-<!-- MODULE REGISTRY: the ~193 scripts below load SYNCHRONOUSLY in this exact order (order IS the
-     load contract — never reorder by hand). The full registry + domain map lives at
-     /dreamfield1/modules.json (regenerate with: node tools/gen-dreamfield-manifest.mjs). -->
-<script src="/js/error-logger.js"></script>
+<!-- MODULE REGISTRY: the ~196 scripts below load SYNCHRONOUSLY in this exact order (order IS the
+     load contract — never reorder by hand). Full registry + domain map: /dreamfield1/modules.json
+     (regenerate: node tools/gen-dreamfield-manifest.mjs) · visual map: /dreamfield1/modules.html -->
+<script src="/dreamfield1/lib/error-logger.js"></script>
 <div id="hud" class="hudl-panel"><b>🜨 THE DREAMFIELD</b><div>the real sky over Bali · drag to look · WASD or thrust pad to fly · 🥽 for VR</div></div>
 <div id="sky" class="hudl-panel">reading the heavens…</div>
 <div id="stats" class="hudl-panel" data-hudl-tech="1">loading the blue marble…</div>
@@ -141,6 +141,7 @@ const earthRoot=new THREE.Object3D(); solarRoot.add(earthRoot);
 window.__solarRoot=solarRoot; window.__earthRoot=earthRoot;
 const cam=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.01,50000);
 const ren=new THREE.WebGLRenderer({antialias:true});
+ren.logarithmicDepthBuffer=true;
 ren.setSize(innerWidth,innerHeight); ren.setPixelRatio(Math.min(devicePixelRatio,2));
 ren.toneMapping=THREE.ACESFilmicToneMapping; ren.toneMappingExposure=1.35;   // domes tonemap-exempt → lifts only the planet (percy photo audit)
 document.body.appendChild(ren.domElement); window.__ren=ren;
@@ -418,6 +419,7 @@ window.__setGlideTarget = function(pos, lookAt, ms){
   };
 };
 </script>
+<script src="/js/logdepth.js"></script>  <!-- 📏 log depth (Phase 2) — injects logdepthbuf chunks into custom shaders -->
 <script src="/dreamfield1/dreamfield1-camera-rig.js?v=1"></script>  <!-- 🎥 ONE camera owner registry (claim/release) — must load before the field modules -->
 <script src="/dreamfield1/dreamfield1-camera-clip.js?v=1"></script>  <!-- 🎥 auto near/far clipping + Earth-view geometry (d=R/sin(θ/2)) -->
 <script src="/dreamfield1/dreamfield1-graticule.js?v=1"></script>  <!-- 🜨 altitude graticule — tone + ruler + distance readout -->
@@ -1053,47 +1055,49 @@ body.df-phone #df1-badge{display:flex!important}
 <script src="/dreamfield1/dreamfield1-scout-body.js?v=9"></script>  <!-- miniship3 (eb158f57) body for the Mjolnir scouts — emission-driven indicators + fresnel rim light + heartbeat beacon + speed-flare thrust + thrust-trail particles + worldtree sizeM stamp -->
 <script src="/dreamfield1/dreamfield1-bot-classes.js?v=1"></script>  <!-- 🍯 the swarm taxonomy — 7 classes + Percy, each a body + a function -->
 <script src="/dreamfield1/dreamfield1-vm-scouts.js?v=10"></script>
-<script src="/js/ava-bubbles.js"></script>
+<script src="/dreamfield1/lib/ava-bubbles.js"></script>
 <script src="/dreamfield1/dreamfield1-dialogue.js"></script>
 <script src="/js/ui-kit.js"></script>
-<script src="/js/sovereign-core.js"></script>
+<script src="/dreamfield1/lib/sovereign-core.js"></script>
 <script src="/js/identity-resolve.js"></script>
-<script src="/js/three-cameras.js"></script>
-<script src="/js/visor-overlay.js"></script>
-<script src="/js/camera-settings.js"></script>
-<script src="/js/cinematic-orbit.js"></script>
-<script src="/js/spatial-node.js"></script>
-<script src="/js/great-circle.js"></script>
-<script src="/js/info-card.js"></script>
-<script src="/js/spatial-markers.js"></script>
-<script src="/js/wish-beacons.js"></script>
+<script src="/dreamfield1/lib/three-cameras.js"></script>
+<script src="/dreamfield1/lib/visor-overlay.js"></script>
+<script src="/dreamfield1/lib/camera-settings.js"></script>
+<script src="/dreamfield1/lib/cinematic-orbit.js"></script>
+<script src="/dreamfield1/lib/spatial-node.js"></script>
+<script src="/dreamfield1/lib/great-circle.js"></script>
+<script src="/dreamfield1/lib/info-card.js"></script>
+<script src="/dreamfield1/lib/spatial-markers.js"></script>
+<script src="/dreamfield1/lib/wish-beacons.js"></script>
 <script src="/js/call-pulse.js"></script>
-<script src="/js/field-hold.js"></script>
-<script src="/js/earth-pulse.js"></script>
-<script src="/js/layer-stack.js"></script>
-<script src="/js/earth-layers.js"></script>
-<script src="/js/weather-layer.js"></script>
-<script src="/js/iss-camera.js"></script>
-<script src="/js/scene-picker.js"></script>
-<script src="/js/context-menu.js"></script>
-<script src="/js/place-loader.js"></script>
+<script src="/dreamfield1/lib/field-hold.js"></script>
+<script src="/dreamfield1/lib/earth-pulse.js"></script>
+<script src="/dreamfield1/lib/layer-stack.js"></script>
+<script src="/dreamfield1/lib/earth-layers.js"></script>
+<script src="/dreamfield1/lib/weather-layer.js"></script>
+<script src="/dreamfield1/lib/iss-camera.js"></script>
+<script src="/dreamfield1/lib/scene-picker.js"></script>
+<script src="/dreamfield1/lib/context-menu.js"></script>
+<script src="/dreamfield1/lib/place-loader.js"></script>
 <script src="/lib/identikey.js"></script>
-<script src="/js/hud.js"></script>
-<script src="/js/collect.js"></script>
-<script src="/js/toolbar.js"></script>
-<script src="/js/avoid.js"></script>
-<script src="/js/gallery.js"></script>
+<script src="/dreamfield1/lib/hud.js"></script>
+<script src="/dreamfield1/lib/collect.js"></script>
+<script src="/dreamfield1/lib/toolbar.js"></script>
+<script src="/dreamfield1/lib/avoid.js"></script>
+<script src="/dreamfield1/lib/gallery.js"></script>
 <script src="/lib/splatlayer.js"></script>
-<script src="/js/splat-objects.js"></script>
-<script src="/js/percy-avatar.js"></script>
-<script src="/js/splats-panel.js"></script>
-<script src="/js/fleet-avatars.js"></script>
-<script src="/js/world-status.js"></script>
-<script src="/js/presence.js"></script>
-<script src="/js/compass.js"></script>
-<script src="/js/quest-panel.js"></script>
+<script src="/dreamfield1/lib/splat-objects.js"></script>
+<script src="/dreamfield1/lib/percy-avatar.js"></script>
+<script src="/dreamfield1/lib/splats-panel.js"></script>
+<script src="/dreamfield1/lib/fleet-avatars.js"></script>
+<script src="/dreamfield1/lib/world-status.js"></script>
+<script src="/dreamfield1/lib/presence.js"></script>
+<script src="/dreamfield1/lib/scale.js"></script>
+<script src="/js/scale-transition.js"></script>
+<script src="/dreamfield1/lib/compass.js"></script>
+<script src="/dreamfield1/lib/quest-panel.js"></script>
 <script src="/js/living-poem.js"></script>
-<script src="/js/field-voice.js"></script>
+<script src="/dreamfield1/lib/field-voice.js"></script>
 <script src="/js/ambient-sound.js"></script>
 <script src="/dreamfield1/dreamfield1-honeypot11.js"></script>
 <script src="/dreamfield1/dreamfield1-honeypot11-npc.js?v=1"></script>  <!-- 🍯 HONEYPOT 11, the perception NPC — wanders, perceives, wishlists upgrades -->

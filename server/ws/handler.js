@@ -88,7 +88,7 @@ const ALLOWED_WS_TYPES = new Set([
   'auth', 'room-rejoin',
   'chat-message', 'update-tasks', 'server-action',
   'join-room', 'leave-room',
-  'player-move', 'player-emote', 'ship-pose', 'room-chat',
+  'player-move', 'player-emote', 'ship-pose', 'room-chat', 'ping',
   'room-object-sync', 'room-object-claim', 'room-object-release', 'consent',
   'dream-transfer', 'object-own',
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
@@ -264,7 +264,7 @@ module.exports = function handleConnection(ws, req, ctx) {
       // GUESTS: room + voice messages only — never dashboard data/mutations.
       if (ws._guest) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
-          'room-chat':1,'ship-pose':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
+          'room-chat':1,'ping':1,'ship-pose':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
           'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1,
           'device-state':1,'kidu-push':1 };
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
@@ -426,12 +426,27 @@ module.exports = function handleConnection(ws, req, ctx) {
         try { ctx.faceforgeBridge && ctx.faceforgeBridge.handleWSMessage(ws, data, ws._roomSlug); } catch (e) {}
       }
 
-      // Room chat
+      // Room chat (with optional P2P direct routing: data.target = player name → that player only)
       if (data.type === 'room-chat' && ws._roomSlug && ws._playerData) {
-        broadcastToRoom(ws._roomSlug, { type: 'room-chat', playerId: ws._id, playerName: ws._playerData.name, text: data.text, timestamp: new Date().toISOString() });
+        const msg = { type: 'room-chat', playerId: ws._id, playerName: ws._playerData.name, text: String(data.text || '').slice(0, 2000), timestamp: new Date().toISOString() };
+        const target = String(data.target || '').slice(0, 40);
+        if (target) {
+          let routed = false;
+          wss.clients.forEach(function (c) {
+            if (c !== ws && c._roomSlug === ws._roomSlug && c._playerData && c._playerData.name === target && c.readyState === 1) {
+              try { c.send(JSON.stringify(Object.assign({}, msg, { direct: true, target: target }))); routed = true; } catch (e) {}
+            }
+          });
+          if (routed) { try { ws.send(JSON.stringify(Object.assign({}, msg, { direct: true, target: target, delivered: true }))); } catch (e) {} }
+        } else {
+          broadcastToRoom(ws._roomSlug, msg);
+        }
         // "@merlin ..." summons the AI assistant — fire-and-forget, never blocks chat
         if (ctx.onRoomChat) ctx.onRoomChat(ws._roomSlug, ws._playerData, String(data.text || ''));
       }
+
+      // PING — measure latency for the comms terminal (PING readout in human mode)
+      if (data.type === 'ping') { try { ws.send(JSON.stringify({ type: 'pong', ts: Date.now(), echo: data.ts })); } catch (e) {} }
 
       // Player emote
       if (data.type === 'player-emote' && ws._roomSlug) {

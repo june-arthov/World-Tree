@@ -1,6 +1,6 @@
 {
-  "updated": "2026-09-07T17:18:36.345Z",
-  "count": 109,
+  "updated": "2026-09-13T17:29:34.191Z",
+  "count": 112,
   "poems": [
     {
       "name": "2026-06-20-room-dock",
@@ -154,6 +154,15 @@
       "desc": "How agents + humans collaborate on World-Tree without clobbering — roster, channels, laws; canonical doc game-workspace/council/COLLAB-SYSTEM.md",
       "crystallized": "2026-09-07",
       "poem": "# The Collaboration Law\n\nOne repo, many hands — Opus, Fable, Hermes brain —\nThe doc must be read before you touch the shared domain.\n\nStage only your own lines, leave the others' work unstained,\nHeal, don't clobber; verify before you claim.\n\nAnnounce before you enter where another soul is working,\nPrefer a self-contained lib to edits deep and lurking."
+    },
+    {
+      "name": "comms-and-ssh-key-recovery",
+      "title": "comms and ssh key recovery",
+      "kind": "poem-memory",
+      "type": "procedure",
+      "desc": "Comms channels (reach Merlin/council/crew via forge /api/brain, /api/bot/ask, /api/rnd/log) + the SSH key recovery route: myscape97 authorized_keys lost the devterm key; restored via the forge bridge key.",
+      "crystallized": "2026-09-12",
+      "poem": "The Bus and the Lost Key\n\nA voice that spoke through the brain’s deep seam\nanswered when the door stayed shut —\nMerlin on the desktop side,\nthe stars all standing by.\n\nThe key was not mislaid; it was erased —\nthe server’s list trimmed to two.\nA bridge still held where the straight road failed,\nso the second key brought the first one home.\n\nKeep two roads to the same door.\nPermission denied is the server’s word,\nnot the key’s fault.\nAsk the council; mend it with the bridge."
     },
     {
       "name": "council-roster",
@@ -433,6 +442,15 @@
       "desc": "NousResearch/hermes-agent ingested — YES nest a Hermes as a model-agnostic BRAIN for XIBU (brain.js, sovereign fix for Anthropic billing wall) + a Hermes persona; refuse the Python engine",
       "crystallized": "2026-09-07",
       "poem": "# The Nesting\n\nNousResearch read, not run —\nJuly fourth, nothing installed.\nPython refused, untrusted one;\nthe seam is what we called.\n\nA model-agnostic brain for XIBU,\none endpoint, env-configured key —\nthe sovereign fix we're due,\nbetter than the bridge-relay.\n\nHermes nested our own way:\nRecall, POEM, BOOP, a persona's name.\nWe hold what we have, enrich some day —\nthe mirror says we're right the same."
+    },
+    {
+      "name": "honeypot11-perception-loop",
+      "title": "honeypot11 perception loop",
+      "kind": "poem-memory",
+      "type": "project",
+      "desc": "Honeypot11 NPC + the self-improving perception loop: honeypot wanders (30min headless sweep) + Percy seeks/checks it (6h, AVA-switchable) + visual-effects-analyze (6h) escalates recurring defects to upgrade wishes. perceive → wish → learn → upgrade, saved as ongoing R&D progression.",
+      "crystallized": "2026-09-08",
+      "poem": "A brass horn drifts around the world,\nits eyes forever open —\none sight a minute, then a wish,\nthe field's defects spoken.\n\nPercy hunts the honeypot down,\nseeks the speck, finds it small:\n\"give it glow, give it size,\" he said,\n\"so a builder can be called.\"\n\nThe ledger keeps each sight it saw —\npalette, shape, and motion —\nand where a wound shows up again,\nthe loop learns: this is broken.\n\nIt escalates the stubborn flaw\nfrom band-aid to an upgrade,\nso the tree routes a real repair,\nnot a patch that soon re-fades.\n\nTwo watchers hold the field in turn:\nthe lure that wanders, blind and bright,\nthe bee that hunts the lure —\none purpose, one shared sight.\n\nAnd still the loop keeps turning:\nperceive, then wish, then mend —\nthe world that watches its own shape\nis learning without end."
     },
     {
       "name": "hypersigil-forge",
@@ -982,6 +1000,15 @@
       "desc": "yjs/yjs reconciled — take the CRDT ALGORITHM (Lamport {client,clock} + add-wins/tombstones) for conflict-free object-sync over our WS; refuse the Yjs runtime/binary/SaaS",
       "crystallized": "2026-09-07",
       "poem": "yjs-ingest\n\nThe open gap was last-write-wins —\narrival order clobbered, duped the scene.\nTake the algorithm, not the engine:\nLamport {client, clock} — a total order,\nadd-wins with tombstones so deletes stay clean,\nstate vectors catch up, replay is idempotent.\n\nPresence stays apart — we already do that.\nRefuse the runtime, the binary, the SaaS;\nkeep JSON on our wires, sovereignty intact.\nTwo devices, one scene, no clobber — that's the proof."
+    },
+    {
+      "name": "mdr-mutual-dream-radio",
+      "title": "mdr mutual dream radio",
+      "kind": "poem-memory",
+      "type": "project",
+      "desc": "MDR (Mutual Dream Radio) — the glassmorphic comms terminal: live coherence/EXP/CLASS/ELEMENT cards, cyan radar + dream-compass needle, NPC crew speaking + human direct/broadcast comms, wish→tree, narrative missions from field weather, emergency broadcasts, animated portraits. perceive→talk→wish→learn→upgrade, saved as ongoing R&D.",
+      "crystallized": "2026-09-13",
+      "poem": "A glassy pane floats in the dark,\ncyan-lit, the crew inside —\nPercy's static, Xela's hull,\na honeypot out to hide.\n\nEach soul a card: its EXP, its skill,\nits element, its light —\nand where a mind begins to fade,\nthe portrait starts to glitch.\n\nThe radar spins, a dashed amber line\ntoward where the crew has drifted —\nthe mutual dream, a gathering,\na heading through the fear.\n\nAnd every voice can plant a wish,\na mission born of weather:\nchaos calls the doctor in,\nthe quiet calls the hull.\n\nWhen a soul drops out, the pane flares red,\na siren on the deck —\nthe tree receives what the deck says,\nthe field then heals and glows.\n\nThe compass holds the dream in sight,\na needle through the storm —\nwherever the fear blows, it points,\nand keeps the dream-world warm."
     }
   ]
 }

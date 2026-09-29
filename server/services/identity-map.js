@@ -74,3 +74,20 @@ module.exports = function (app) {
   });
   console.log('[identity-map] /api/identity/resolve ready — SL2 read-only resolver (proven vs asserted)');
 };
+
+// SL2 → loom wiring: the identity FRACTURE — proven (signed key) vs asserted (free-text handle).
+// The loom's identity node consumes this so the connectome shows the honest split, not just a count.
+function fracture() {
+  const keys = readJSON(path.join(DATA, 'identikeys.json'), {});
+  const keyNames = new Set(Object.values(keys).map(k => k && k.name).filter(Boolean));
+  const wishes = (() => { const d = readJSON(path.join(DATA, 'wishlist.json'), []); return Array.isArray(d) ? d : (d.wishes || d.items || []); })();
+  const asserted = new Set();
+  (wishes || []).forEach(function (w) {
+    var by = (w && w.context && w.context.by) || '';
+    if (by && !keyNames.has(by)) asserted.add(by);
+  });
+  return { proven: Object.keys(keys).length, asserted: asserted.size };
+}
+
+module.exports.resolve = resolve;
+module.exports.fracture = fracture;

@@ -22,7 +22,7 @@ function readGLBHeader(filepath) {
     if (magic !== 0x676C5446) return null;
     const version = buf.readUInt32LE(4);
     const totalLength = buf.readUInt32LE(8);
-    
+
     // Read JSON chunk for mesh count
     let offset = 12;
     let jsonData = null;
@@ -35,7 +35,7 @@ function readGLBHeader(filepath) {
       }
       offset += 8 + chunkLength;
     }
-    
+
     let meshCount = 0;
     if (jsonData) {
       if (jsonData.meshes) meshCount = jsonData.meshes.length;
@@ -45,7 +45,7 @@ function readGLBHeader(filepath) {
         }
       }
     }
-    
+
     return { version, size: buf.length, meshCount };
   } catch (e) {
     return null;
@@ -116,27 +116,65 @@ function generateThumbnail(sceneName, metadata) {
 // Generate for all GLBs without existing thumbnails
 function processAll() {
   if (!fs.existsSync(SCENES_DIR)) return;
-  
-  const files = fs.readdirSync(SCENES_DIR).filter(f => f.endsWith('.glb'));
+
+  // Scan both root-level .glb files AND subdirectory/scene.glb files
+  let rootGlbs = [];
+  let subGlbs = [];
+  try {
+    rootGlbs = fs.readdirSync(SCENES_DIR).filter(f => f.endsWith('.glb'));
+    const subDirs = fs.readdirSync(SCENES_DIR).filter(f => {
+      try { return fs.statSync(path.join(SCENES_DIR, f)).isDirectory(); }
+      catch (e) { return false; }
+    });
+    for (const d of subDirs) {
+      try {
+        for (const f of fs.readdirSync(path.join(SCENES_DIR, d))) {
+          if (f.endsWith('.glb')) subGlbs.push({ dir: d, file: f });
+        }
+      } catch (e) { /* skip unreadable */ }
+    }
+  } catch (e) {
+    console.error('[thumbnails] scan failed:', e.message);
+    return;
+  }
+
   let generated = 0;
-  
-  for (const f of files) {
+
+  // Process root-level GLBs: bleevr_push.glb -> bleevr_push.png
+  for (const f of rootGlbs) {
     const thumbName = f.replace(/\.glb$/, '.png');
     const thumbPath = path.join(THUMBS_DIR, thumbName);
-    
+
     if (fs.existsSync(thumbPath)) continue; // Skip existing
-    
+
     const glbPath = path.join(SCENES_DIR, f);
     const meta = readGLBHeader(glbPath);
     const sceneName = f.replace(/\.glb$/, '').replace(/_/g, ' ');
-    
+
     console.log(`[thumbnails] Generating: ${sceneName} (${meta ? meta.meshCount + ' meshes' : 'unknown'})`);
-    
+
     const png = generateThumbnail(sceneName, meta);
     fs.writeFileSync(thumbPath, png);
     generated++;
   }
-  
+
+  // Process subdirectory GLBs: /var/www/scenes/97272ab3/scene.glb -> 97272ab3.png
+  for (const { dir, file } of subGlbs) {
+    const thumbName = dir + '.png';
+    const thumbPath = path.join(THUMBS_DIR, thumbName);
+
+    if (fs.existsSync(thumbPath)) continue; // Skip existing
+
+    const glbPath = path.join(SCENES_DIR, dir, file);
+    const meta = readGLBHeader(glbPath);
+
+    console.log(`[thumbnails] Generating: ${dir} (${meta ? meta.meshCount + ' meshes' : 'unknown'})`);
+
+    const png = generateThumbnail(dir, meta);
+    fs.writeFileSync(thumbPath, png);
+    generated++;
+  }
+
   if (generated > 0) {
     console.log(`[thumbnails] Generated ${generated} thumbnails`);
   }
@@ -145,14 +183,31 @@ function processAll() {
   const manifestPath = path.join(SCENES_DIR, 'scenes.json');
   if (fs.existsSync(manifestPath)) {
     try {
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+      const raw = fs.readFileSync(manifestPath, 'utf-8');
+      const manifest = JSON.parse(raw);
+      if (!manifest || !Array.isArray(manifest.scenes)) {
+        // No scenes array — nothing to update, not an error
+        return;
+      }
       let updated = false;
       for (const scene of manifest.scenes) {
-        const glbFile = scene.url?.split('/').pop();
+        if (!scene || typeof scene !== 'object') continue;
+        // Support both legacy "url" field and newer "glb_url" field
+        const urlField = scene.url || scene.glb_url;
+        if (!urlField || typeof urlField !== 'string') continue;
+        const parts = urlField.split('/');
+        const glbFile = parts[parts.length - 1];
         if (!glbFile) continue;
-        const thumbFile = glbFile?.replace(/\.(glb|gltf)$/, '.png');
+        // For subdirectory scenes like /scenes/97272ab3/scene.glb -> thumb is 97272ab3.png
+        let thumbFile;
+        if (parts.length >= 3 && parts[0] === '' && parts[1] === 'scenes') {
+          thumbFile = parts[2] + '.png';
+        } else {
+          thumbFile = glbFile.replace(/\.(glb|gltf)$/, '.png');
+        }
         const thumbUrl = `/scenes/thumbnails/${thumbFile}`;
-        if (scene.thumbnail !== thumbUrl && fs.existsSync(path.join(THUMBS_DIR, thumbFile || ''))) {
+        const thumbPath = path.join(THUMBS_DIR, thumbFile);
+        if (scene.thumbnail !== thumbUrl && fs.existsSync(thumbPath)) {
           scene.thumbnail = thumbUrl;
           updated = true;
         }

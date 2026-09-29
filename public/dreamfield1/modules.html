@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🜨 FIELD CONSTELLATION — dreamfield1 module map</title>
+<style>
+  :root {
+    --bg0:#05060f; --bg1:#0b0e24; --bg2:#141238;
+    --ink:#eaf2ff; --ink-dim:#8b96c0;
+    --blue:#4f7cff; --cyan:#38e6ff; --purple:#a06bff; --amber:#ffb454; --green:#3ee6a0;
+    --line:rgba(127,180,255,.16);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background:
+      radial-gradient(1200px 800px at 80% -10%, rgba(160,107,255,.16), transparent 60%),
+      radial-gradient(1000px 700px at -10% 110%, rgba(56,230,255,.12), transparent 55%),
+      linear-gradient(160deg, var(--bg0), var(--bg1) 45%, var(--bg2));
+    color:var(--ink); min-height:100vh; padding:32px 20px 80px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:1200px; margin:0 auto; }
+
+  /* ── header ─────────────────────────────── */
+  header { margin-bottom:28px; }
+  .kicker { color:var(--cyan); font-size:12px; letter-spacing:3px; text-transform:uppercase; margin-bottom:8px; }
+  h1 { font-size:30px; font-weight:600; letter-spacing:1px;
+       background:linear-gradient(90deg,#7fb4ff,#c39bff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { color:var(--ink-dim); font-size:13px; margin-top:8px; line-height:1.5; }
+  .sub a { color:var(--cyan); text-decoration:none; }
+
+  /* ── stats ──────────────────────────────── */
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:22px 0 6px; }
+  .stat {
+    background:linear-gradient(160deg,rgba(18,26,58,.85),rgba(42,20,64,.85));
+    border:1px solid var(--line); padding:14px 16px; position:relative;
+    clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  .stat b { display:block; font-size:26px; font-weight:600; }
+  .stat span { color:var(--ink-dim); font-size:11px; letter-spacing:1px; text-transform:uppercase; }
+  .stat.b-blue b { color:var(--blue); } .stat.b-cyan b { color:var(--cyan); }
+  .stat.b-purple b { color:var(--purple); } .stat.b-amber b { color:var(--amber); } .stat.b-dim b { color:var(--ink-dim); }
+
+  /* ── controls ───────────────────────────── */
+  .controls { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:16px 0 26px; }
+  .search {
+    flex:1; min-width:220px; background:rgba(10,14,32,.7); border:1px solid var(--line); color:var(--ink);
+    padding:12px 16px; font-family:inherit; font-size:14px; outline:none;
+    clip-path:polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  }
+  .search:focus { border-color:var(--blue); box-shadow:0 0 0 1px rgba(79,124,255,.4), 0 0 24px rgba(79,124,255,.15); }
+  .toggle { display:flex; gap:8px; }
+  .toggle button {
+    background:rgba(10,14,32,.7); border:1px solid var(--line); color:var(--ink-dim);
+    padding:10px 14px; font-family:inherit; font-size:12px; letter-spacing:1px; cursor:pointer;
+    clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .toggle button.on { color:var(--bg0); background:var(--cyan); border-color:var(--cyan); }
+
+  /* ── legend ─────────────────────────────── */
+  .legend { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:22px; font-size:11px; color:var(--ink-dim); }
+  .legend i { display:inline-block; width:10px; height:10px; margin-right:5px; vertical-align:-1px; }
+  .l-blue i{background:var(--blue)} .l-cyan i{background:var(--cyan)} .l-purple i{background:var(--purple)}
+  .l-green i{background:var(--green)} .l-amber i{background:var(--amber)} .l-dim i{background:transparent;border:1px dashed var(--ink-dim)}
+
+  /* ── domain cards ───────────────────────── */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:18px; }
+  .domain {
+    background:linear-gradient(165deg,rgba(16,22,52,.78),rgba(30,16,52,.78));
+    border:1px solid var(--line); padding:18px; backdrop-filter:blur(8px);
+    clip-path:polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+    transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+  }
+  .domain:hover { transform:translateY(-2px); border-color:rgba(127,180,255,.4); box-shadow:0 12px 40px rgba(0,0,0,.5), 0 0 30px rgba(127,170,255,.08); }
+  .dom-head { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px; }
+  .dom-head h2 { font-size:15px; font-weight:600; letter-spacing:.5px; color:#cdd9ff; }
+  .dom-head span { color:var(--ink-dim); font-size:11px; }
+  .mods { display:flex; flex-wrap:wrap; gap:6px; }
+  .mod {
+    font-size:11px; padding:5px 9px; cursor:pointer; color:var(--ink);
+    background:rgba(127,180,255,.08); border:1px solid rgba(127,180,255,.22);
+    clip-path:polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    transition:transform .1s ease, background .1s ease, box-shadow .1s ease;
+  }
+  .mod:hover { transform:translateY(-1px); background:rgba(127,180,255,.2); box-shadow:0 0 12px rgba(127,180,255,.25); }
+  .mod.m-lib { background:rgba(56,230,255,.10); border-color:rgba(56,230,255,.3); }
+  .mod.m-xela { background:rgba(160,107,255,.12); border-color:rgba(160,107,255,.35); }
+  .mod.m-shared { background:rgba(62,230,160,.08); border-color:rgba(62,230,160,.28); }
+  .mod.m-vendor { background:rgba(255,180,84,.08); border-color:rgba(255,180,84,.28); }
+  .mod.m-dead { background:transparent; border:1px dashed rgba(139,150,192,.35); color:var(--ink-dim); }
+
+  /* ── detail panel ───────────────────────── */
+  #detail {
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:rgba(8,11,26,.95); border:1px solid rgba(127,180,255,.3); padding:14px 18px;
+    max-width:640px; width:calc(100% - 40px); font-size:13px; line-height:1.5; display:none;
+    clip-path:polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    box-shadow:0 18px 60px rgba(0,0,0,.6), 0 0 30px rgba(127,170,255,.12); z-index:10;
+  }
+  #detail b { color:var(--cyan); }
+  #detail .dim { color:var(--ink-dim); }
+  @media (max-width:640px) {
+    h1 { font-size:24px; }
+    .grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">world-tree os · the field</div>
+    <h1>Field Constellation</h1>
+    <div class="sub">the live map of <a href="/dreamfield1/">dreamfield1</a>'s module registry — every script the field loads, in load order, by domain.<br>source: <a href="/dreamfield1/modules.json" target="_blank">modules.json</a> · regenerate with <code>node tools/gen-dreamfield-manifest.mjs</code></div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="controls">
+    <input class="search" id="search" placeholder="filter modules… (e.g. xela, earth, mdr)" autocomplete="off">
+    <div class="toggle">
+      <button id="btnExec" class="on">executing</button>
+      <button id="btnDead">placeholders</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="l-blue"><i></i>field core</span>
+    <span class="l-cyan"><i></i>field lib</span>
+    <span class="l-purple"><i></i>xela</span>
+    <span class="l-green"><i></i>shared /js</span>
+    <span class="l-amber"><i></i>vendor</span>
+    <span class="l-dim"><i></i>placeholder (non-executing)</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div>
+
+<div id="detail"></div>
+
+<script>
+(function () {
+  'use strict';
+  var showExec = true, showDead = false, q = '';
+
+  function kindOf(src) {
+    if (/\/dreamfield1\/lib\//.test(src)) return 'lib';
+    if (/\/dreamfield1\/xela\//.test(src)) return 'xela';
+    if (/\/js\//.test(src)) return 'shared';
+    if (/cdnjs|unpkg/.test(src)) return 'vendor';
+    return 'core';
+  }
+  function short(src) { var p = src.split('/').pop().replace(/\.js$/, ''); return p.length > 34 ? p.slice(0, 33) + '…' : p; }
+
+  function renderStats(data) {
+    var el = document.getElementById('stats');
+    var cells = [
+      ['b-blue', data.total, 'scripts'],
+      ['b-cyan', data.executing, 'executing'],
+      ['b-purple', Object.keys(data.domains).length, 'domains'],
+      ['b-dim', data.placeholder, 'placeholders']
+    ];
+    el.innerHTML = cells.map(function (c) {
+      return '<div class="stat ' + c[0] + '"><b>' + c[1] + '</b><span>' + c[2] + '</span></div>';
+    }).join('');
+  }
+
+  function render() {
+    fetch('/dreamfield1/modules.json').then(function (r) { return r.json(); }).then(function (data) {
+      renderStats(data);
+      var grid = document.getElementById('grid');
+      var ql = q.toLowerCase();
+      var html = '';
+      Object.keys(data.domains).sort(function (a, b) { return data.domains[b].length - data.domains[a].length; }).forEach(function (dom) {
+        var mods = data.domains[dom].filter(function (src) {
+          var o = data.order.find(function (x) { return x.src === src; });
+          var dead = o && !o.executing;
+          if (dead && !showDead) return false;
+          if (!dead && !showExec) return false;
+          if (ql && short(src).toLowerCase().indexOf(ql) === -1 && dom.indexOf(ql) === -1) return false;
+          return true;
+        });
+        if (!mods.length) return;
+        html += '<div class="domain"><div class="dom-head"><h2>' + dom + '</h2><span>' + mods.length + '</span></div><div class="mods">';
+        mods.forEach(function (src) {
+          var o = data.order.find(function (x) { return x.src === src; });
+          var dead = o && !o.executing;
+          var cls = dead ? 'm-dead' : 'm-' + kindOf(src);
+          html += '<span class="mod ' + cls + '" data-src="' + src + '" data-dead="' + (dead ? 1 : 0) + '">' + short(src) + '</span>';
+        });
+        html += '</div></div>';
+      });
+      grid.innerHTML = html || '<div class="sub">no modules match.</div>';
+      bindClicks();
+    }).catch(function (e) {
+      document.getElementById('grid').innerHTML = '<div class="sub">could not load modules.json — ' + e.message + '</div>';
+    });
+  }
+
+  function bindClicks() {
+    Array.prototype.forEach.call(document.querySelectorAll('.mod'), function (m) {
+      m.addEventListener('click', function () {
+        var src = m.getAttribute('data-src');
+        var dead = m.getAttribute('data-dead') === '1';
+        var d = document.getElementById('detail');
+        d.style.display = 'block';
+        d.innerHTML = '<b>' + src + '</b><br><span class="dim">' + (dead ? 'placeholder — non-executing (missing/disabled module)' : 'executing') + '</span>';
+        clearTimeout(window.__dt);
+        window.__dt = setTimeout(function () { d.style.display = 'none'; }, 4000);
+      });
+    });
+  }
+
+  document.getElementById('search').addEventListener('input', function (e) { q = e.target.value; render(); });
+  document.getElementById('btnExec').addEventListener('click', function () { showExec = !showExec; this.classList.toggle('on', showExec); render(); });
+  document.getElementById('btnDead').addEventListener('click', function () { showDead = !showDead; this.classList.toggle('on', showDead); render(); });
+  render();
+})();
+</script>
+</body>
+</html>

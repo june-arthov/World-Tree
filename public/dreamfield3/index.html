@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🌐 DREAMFIELD3 — R&D Sandbox</title>
+<style>
+  *{margin:0;box-sizing:border-box} body{background:#000;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5}
+  #hud{position:fixed;top:14px;left:16px;z-index:5;pointer-events:none}
+  #hud b{color:#58e6ff;letter-spacing:.12em;font-size:14px}
+  #hud div{color:#3a6a7a;font-size:10px;margin-top:3px}
+  #stats{position:fixed;bottom:12px;left:16px;z-index:5;color:#3a6a7a;font-size:10px;line-height:1.7;pointer-events:none}
+  #stats b{color:#58e6ff} #stats .g{color:#ffd77e}
+  #attrib{position:fixed;bottom:12px;right:16px;z-index:5;color:#24404c;font-size:9px;pointer-events:none}
+  a{color:#58e6ff}
+  #hud{pointer-events:auto}
+  #stats{pointer-events:auto}
+  /* Sensor palette toggle bar */
+  #sensor-bar{position:fixed;top:60px;left:16px;z-index:6;display:flex;gap:6px}
+  #sensor-bar button{min-width:44px;min-height:44px;background:rgba(0,0,20,.85);border:1px solid #58e6ff44;border-radius:8px;color:#8fd7e8;font-size:10px;cursor:pointer;padding:6px 10px}
+  #sensor-bar button.active{background:rgba(88,230,255,.15);border-color:#58e6ff;color:#58e6ff}
+  /* Data stream indicators */
+  #streams{position:fixed;top:14px;right:16px;z-index:6;display:flex;gap:8px;font-size:9px;color:#3a6a7a}
+  #streams .live{color:#3fb950} #streams .stale{color:#d4af37} #streams .dead{color:#ff6666}
+  /* Voice HUD */
+  #voice-hud{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:7;display:none;font-size:18px;color:#58e6ff;text-shadow:0 0 12px rgba(88,230,255,.3);pointer-events:none}
+  #voice-hud.listening{display:block;animation:pulse 1.5s infinite}
+  @keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+  /* Cockpit HUD strip */
+  #cockpit-strip{position:fixed;bottom:80px;left:16px;right:16px;z-index:7;display:none;gap:12px;justify-content:center}
+  #cockpit-strip .metric{background:rgba(0,0,20,.85);border:1px solid #58e6ff44;border-radius:8px;padding:6px 12px;text-align:center}
+  #cockpit-strip .metric .val{color:#58e6ff;font-size:16px;font-weight:bold}
+  #cockpit-strip .metric .lbl{color:#3a6a7a;font-size:8px;text-transform:uppercase;letter-spacing:.1em}
+</style>
+</head><body>
+<div id="hud"><b>⟨ 🌐 DREAMFIELD3 ⟩</b><div>R&D sandbox · live data streams · sensor palette · cockpit follow-cam</div></div>
+<div id="sensor-bar">
+  <button id="sen-visible">👁 Visible</button>
+  <button id="sen-nvg">🟢 NVG</button>
+  <button id="sen-flir">🔥 FLIR</button>
+</div>
+<div id="streams">
+  <span id="s-aircraft">🛩️ ---</span>
+  <span id="s-vessels">🚢 ---</span>
+  <span id="s-quakes">🌍 ---</span>
+  <span id="s-radio">📻 ---</span>
+</div>
+<div id="voice-hud">🎙 listening…</div>
+<div id="cockpit-strip">
+  <div class="metric"><div class="val" id="cp-alt">---</div><div class="lbl">alt ft</div></div>
+  <div class="metric"><div class="val" id="cp-spd">---</div><div class="lbl">kts</div></div>
+  <div class="metric"><div class="val" id="cp-hdg">---</div><div class="lbl">hdg°</div></div>
+  <div class="metric"><div class="val" id="cp-call">---</div><div class="lbl">callsign</div></div>
+</div>
+<div id="stats">loading the blue marble…</div>
+<div id="attrib">imagery: NASA GIBS · stars: NASA/GSFC SVS, Gaia DR2 · data: public feeds · dreamfield3 · R&D</div>
+
+<!-- Core bridge (shared with /field/) -->
+<script src="/lib/avatar.js?v=5"></script>
+<script src="/lib/identikey.js?v=3"></script>
+<script src="/lib/voice.js?v=6"></script>
+<script src="/lib/xrmode.js?v=2"></script>
+<script src="/lib/spectralhands.js?v=2"></script>
+<script src="/lib/input.js?v=1"></script>
+<script src="/lib/inputcheck.js?v=1"></script>
+<script src="/lib/controller-indicators.js?v=1"></script>
+<script src="/lib/hand-indicators.js?v=1"></script>
+<script src="/lib/celestial.js?v=2"></script>   <!-- ☀️🌕 NOAA solar + ELP-2000 lunar engine (moonData/moonScenePos) -->
+<script src="/lib/field-beacons.js?v=1"></script>
+<script src="/lib/field-roster.js?v=1"></script>
+<script src="/lib/field-warp.js?v=2"></script>
+<script src="/lib/field-sky-env.js?v=2"></script>
+<script src="/lib/field-console.js?v=1"></script>
+<script src="/lib/field-fui.js?v=2"></script>
+<script src="/lib/firstrun.js?v=2"></script>
+<script src="/dreamfield1/field-council.js?v=1"></script>
+<script src="/dreamfield1/dreamfield1-gate.js?v=8"></script>
+<script src="/dreamfield1/dreamfield1-tier.js?v=1"></script>
+
+<!-- Dreamfield3 R&D modules -->
+<script src="/dreamfield3/df3-streams.js?v=1"></script>
+<script src="/dreamfield3/df3-sensors.js?v=1"></script>
+<script src="/dreamfield3/df3-cockpit.js?v=1"></script>
+<script src="/dreamfield3/df3-experiments.js?v=1"></script>
+<script src="/dreamfield3/df3-inventory.js?v=1"></script>
+<script src="/dreamfield3/df3-find.js?v=1"></script>
+<script src="/dreamfield3/df3-forge-anchor.js?v=1"></script>
+<script src="/dreamfield3/df3-forge-seed.js?v=1"></script>
+<script src="/dreamfield3/df3-forge-ui.js?v=1"></script>
+<script src="/dreamfield3/df3-forge-game.js?v=1"></script>
+
+<script type="importmap">{ "imports": { "three": "/vendor/three168/three.module.js", "three/addons/": "/vendor/three168/addons/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+window.__ShaderPass = ShaderPass;   // expose for df3-sensors.js
+
+// ── Globe setup (shared with /field/) ──
+const R = 6371;
+const scene = new THREE.Scene();
+// ══ THE ROOT HIERARCHY (Plan 23 P6) ══
+// solarRoot: identity while near Earth; heliocentric position when disengaged.
+// earthRoot: origin = Earth center of mass = THE ZERO POINT.
+const solarRoot = new THREE.Group(); scene.add(solarRoot);
+const earthRoot = new THREE.Object3D(); solarRoot.add(earthRoot);
+window.__solarRoot = solarRoot; window.__earthRoot = earthRoot;
+window.__dfScene = scene;
+const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.5, 200000);
+cam.position.set(0, R*3.5, 0);
+const ren = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+ren.setSize(innerWidth, innerHeight);
+ren.toneMapping = THREE.ACESFilmicToneMapping;
+ren.toneMappingExposure = 1.15;
+ren.xr.enabled = true;
+document.body.appendChild(ren.domElement);
+
+// Earth sphere with NASA GIBS Blue Marble
+const earthGeo = new THREE.SphereGeometry(R*0.998, 128, 64);
+const earthTex = new THREE.TextureLoader().load('/api/forge/field/earth-bm.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; earth.material.map = t; earth.material.color.set(0xffffff); earth.material.needsUpdate = true; });
+const earth = new THREE.Mesh(earthGeo, new THREE.MeshStandardMaterial({ color: 0x335577, roughness: 0.8, metalness: 0.05 }));
+earthRoot.add(earth);
+
+// Atmosphere shell
+const atmoGeo = new THREE.SphereGeometry(R*1.025, 64, 32);
+const atmo = new THREE.Mesh(atmoGeo, new THREE.ShaderMaterial({
+  vertexShader: 'varying vec3 vNormal; varying vec3 vPosition; void main(){ vNormal=normalize(normalMatrix*normal); vPosition=(modelViewMatrix*vec4(position,1.0)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: 'varying vec3 vNormal; varying vec3 vPosition; void main(){ float intensity=pow(0.7-dot(vNormal,vec3(0,0,1.0)),2.0); gl_FragColor=vec4(0.35,0.7,1.0,1.0)*intensity*0.25; }',
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+}));
+earthRoot.add(atmo);
+
+// ☁️ THE LIVING CLOUD VEIL (from dreamfield1 field-dreams.js) — NASA cloud-fraction as an
+// alphaMap on a shell just above the surface, drifting slowly. Lambert: lit by the same sun,
+// dark at night. One draw call, huge realism win.
+const clouds = new THREE.Mesh(new THREE.SphereGeometry(R*1.012, 96, 96),
+  new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false, opacity: 0.5 }));
+clouds.visible = false; clouds.position.copy(earth.position); earthRoot.add(clouds);
+new THREE.TextureLoader().load('/api/forge/field/clouds.jpg', t => { clouds.material.alphaMap = t; clouds.material.needsUpdate = true; clouds.visible = true; }, undefined, () => {});
+clouds.onBeforeRender = () => { clouds.rotation.y = performance.now() * 2.2e-6; };   // gentle drift, no loop wiring
+window.__clouds = clouds;
+
+// ☀️ THE SUN — dreamfield1's solar system, placed GEOCENTRICALLY.
+// NOAA solar position → subsolar point → the TRUE terminator axis (day/night line),
+// then a warm color-temperature DirectionalLight + a limb-darkened photosphere disc
+// at its real 0.53° angular diameter + a corona sprite. (merged from dreamfield1's engine)
+function df3SunData(date){
+  const y=date.getUTCFullYear(), mo=date.getUTCMonth()+1;
+  const d=date.getUTCDate()+date.getUTCHours()/24+date.getUTCMinutes()/1440+date.getUTCSeconds()/86400;
+  let year=y,month=mo; if(month<=2){year-=1;month+=12;}
+  const A=Math.floor(year/100), B=2-A+Math.floor(A/4);
+  const JD=Math.floor(365.25*(year+4716))+Math.floor(30.6001*(month+1))+d+B-1524.5;
+  const T=(JD-2451545.0)/36525.0;
+  const M=(357.52911+35999.05029*T-0.0001537*T*T)%360, Mr=M*Math.PI/180;
+  const C=(1.914602-0.004817*T-0.000014*T*T)*Math.sin(Mr)+(0.019993-0.000101*T)*Math.sin(2*Mr)+0.000289*Math.sin(3*Mr);
+  const lam=(M+C+180+102.9372)%360, lamR=lam*Math.PI/180;
+  const eps=(23.43929111-0.013004166*T)*Math.PI/180;
+  let ra=Math.atan2(Math.cos(eps)*Math.sin(lamR),Math.cos(lamR))*180/Math.PI; if(ra<0)ra+=360;
+  const dec=Math.asin(Math.sin(eps)*Math.sin(lamR))*180/Math.PI;
+  // Greenwich Mean Sidereal Time (deg)
+  let GMST=(280.46061837+360.98564736629*(JD-2451545.0))%360; if(GMST<0)GMST+=360;
+  // subsolar longitude (east) = RA - GMST; subsolar latitude = declination
+  let subsolLon=(ra-GMST)%360; if(subsolLon<-180)subsolLon+=360; if(subsolLon>180)subsolLon-=360;
+  return { ra, dec, subsolLat: dec, subsolLon, colorTemp: 5600 };
+}
+function df3LatLonDir(lat,lon){
+  // lat/lon → unit direction from Earth center (matches dreamfield1's ll() frame)
+  const la=lat*Math.PI/180, lo=-lon*Math.PI/180;
+  return new THREE.Vector3(Math.cos(la)*Math.cos(lo), Math.sin(la), Math.cos(la)*Math.sin(lo)).normalize();
+}
+const df3Sun = df3SunData(new Date());
+const sunDir = df3LatLonDir(df3Sun.subsolLat, df3Sun.subsolLon);   // geocentric → true terminator axis
+
+// warm color-temperature key light (dreamfield1's color ramp)
+const sunLight = new THREE.DirectionalLight(0xffffff, 2.6);
+{ const st = df3Sun.colorTemp/1000;
+  sunLight.color.setRGB(1, st<=6.6?Math.min(1,0.39+0.095*(st-2)):0.83, st<=6.6?Math.max(0,0.15+0.13*(st-2)):0.95); }
+sunLight.position.copy(sunDir.clone().multiplyScalar(R*40)); solarRoot.add(sunLight);
+// earthshine fill — dark blue, never void (night side still readable)
+solarRoot.add(new THREE.AmbientLight(0x3a4e6e, 0.4));
+window.__sunDir = sunDir;   // → DF3Sensors / field-sky-env can ride the same direction
+
+// ☀️ the visible sun disc — planetarium convention (on the celestial sphere, true 0.53° angular size)
+const SUN_DIST = R*104;                                            // inside the star dome, beyond any moon
+const SUN_R = SUN_DIST*Math.tan(0.2665*Math.PI/180);               // → a true 0.53° disc
+const sunWorld = sunDir.clone().multiplyScalar(SUN_DIST);
+{ // photosphere — limb-darkened warm-white disc (bloom catches the >1 core)
+  const disc = new THREE.Mesh(new THREE.SphereGeometry(SUN_R,48,48), new THREE.ShaderMaterial({
+    depthWrite:false,
+    vertexShader:'varying vec3 vN; void main(){ vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader:'varying vec3 vN; void main(){ float limb=pow(max(0.0,vN.z),0.5);\n'+
+      '  vec3 col=mix(vec3(1.0,0.62,0.28), vec3(1.0,0.97,0.92), limb);\n'+
+      '  gl_FragColor=vec4(col*1.4, 1.0); }'
+  }));
+  disc.position.copy(sunWorld); disc.renderOrder=-1; solarRoot.add(disc); window.__sun=disc;
+  // corona — additive halo a few solar radii wide
+  const coronaTex=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
+    const gr=x.createRadialGradient(128,128,0,128,128,128);gr.addColorStop(0,'rgba(255,252,240,0.85)');gr.addColorStop(0.10,'rgba(255,244,210,0.45)');gr.addColorStop(0.35,'rgba(255,215,150,0.12)');gr.addColorStop(1,'rgba(255,190,110,0)');
+    x.fillStyle=gr;x.fillRect(0,0,256,256);return new THREE.CanvasTexture(cv);})();
+  const corona=new THREE.Sprite(new THREE.SpriteMaterial({map:coronaTex,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+  corona.scale.setScalar(SUN_R*16); corona.position.copy(sunWorld); solarRoot.add(corona); window.__sunCorona=corona;
+}
+
+// 🌕 THE MOON — at its TRUE geocentric position + distance + phase (ELP-2000, via celestial.js).
+// Uses Celestial.moonData/moonScenePos for a VARYING range (perigee→apogee) and correct phase,
+// verified against JPL Horizons in the library's own self-test.
+const MOON_DIST_KM = 384400, MOON_R_KM = 1737;
+const MOON_DIST = R*(MOON_DIST_KM/6371), MOON_R = R*(MOON_R_KM/6371);
+const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(MOON_R,48,48), new THREE.MeshStandardMaterial({color:0xd8d8d8,roughness:.9,emissive:0x0a0a0a}));
+earthRoot.add(moonMesh);
+new THREE.TextureLoader().load('https://threejs.org/examples/textures/planets/moon_1024.jpg', t=>{t.colorSpace=THREE.SRGBColorSpace;moonMesh.material.map=t;moonMesh.material.color.set(0xffffff);moonMesh.material.needsUpdate=true;}, undefined, ()=>{});
+function df3MoonPos(when){
+  try { var md = window.Celestial ? Celestial.moonData(when, 0, 0) : null;
+    if (md && window.Celestial && Celestial.moonScenePos) { var p = Celestial.moonScenePos(md, when, R); if (p) return new THREE.Vector3(p.x, p.y, p.z); } }
+  catch(e) {}
+  // fallback: geocentric ecliptic mean position (never silently wrong like the old fixed distance)
+  var T = ((when.getTime()/86400000) + 2440587.5 - 2451545.0)/36525.0;
+  var Lm = (218.316 + 481267.881*T) * Math.PI/180, Mm = (134.963 + 477198.868*T) * Math.PI/180;
+  var lon = Lm + 6.289*Math.sin(Mm), lat = 5.128*Math.sin((93.272 + 483202.017*T)*Math.PI/180);
+  var d = (385000 - 20905*Math.cos(Mm)) / 6371 * R;
+  return new THREE.Vector3(d*Math.cos(lat)*Math.cos(lon), d*Math.sin(lat), d*Math.cos(lat)*Math.sin(lon));
+}
+const moonPos = df3MoonPos(new Date());
+moonMesh.position.copy(moonPos);
+window.__moon = moonMesh;
+
+// Star sphere (camera-locked, self-lit — registered as a sky dome for field-sky-env)
+const skyGroup = new THREE.Group(); solarRoot.add(skyGroup);
+const starGeo = new THREE.SphereGeometry(R*500, 32, 16);
+const starTex = new THREE.TextureLoader().load('/api/forge/field/starsky.jpg', st => { st.colorSpace = THREE.SRGBColorSpace; stars.material.map = st; stars.material.needsUpdate = true; });
+const stars = new THREE.Mesh(starGeo, new THREE.MeshBasicMaterial({ map: starTex, side: THREE.BackSide }));
+skyGroup.add(stars);
+window.__skyDomes = window.__skyDomes || []; window.__skyDomes.push(stars);   // → field-sky-env: camera-lock + self-lit
+
+// Post-processing
+const composer = new EffectComposer(ren);
+composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.4, 0.85);
+composer.addPass(bloom);
+const outputPass = new OutputPass();
+composer.addPass(outputPass);
+
+// Controls
+const ctl = new OrbitControls(cam, ren.domElement);
+ctl.enableDamping = true; ctl.dampingFactor = 0.08;
+ctl.minDistance = R*1.1; ctl.maxDistance = R*50;
+ctl.target.set(0,0,0);
+
+// ── XR setup ──
+const dolly = new THREE.Object3D(); earthRoot.add(dolly); dolly.add(cam);
+try {
+  if (window.XRMode) {
+    const xrm = XRMode.mount({ renderer: ren, scene, toast: m => { try { document.getElementById('stats').innerHTML='<b>🥽 '+m+'</b>'; }catch(e){} }, camera: () => cam });
+    const host = document.createElement('div'); host.style.cssText='position:fixed;bottom:14px;right:14px;z-index:6;display:flex;gap:8px';
+    document.body.appendChild(host);
+    if (xrm.buttons) xrm.buttons(host);
+  }
+  if (window.SpectralHands) window.__hands = SpectralHands.mount(THREE, { renderer: ren, parent: dolly });
+  ren.xr.addEventListener('sessionstart', () => {
+    try {
+      cam.getWorldPosition(dolly.position); dolly.position.y -= 1.6; ctl.enabled = false;
+      if (window.Input) Input.mount({ scene, camera: cam, domElement: ren.domElement });
+      if (window.InputCheck) InputCheck.init();
+      if (window.ControllerIndicators) ControllerIndicators.mount({ scene, getCamera: () => cam });
+      if (window.HandIndicators) HandIndicators.mount({ scene, getCamera: () => cam });
+    } catch(e) {}
+  });
+  ren.xr.addEventListener('sessionend', () => { try { ctl.enabled = true; } catch(e) {} });
+} catch(e) {}
+
+// ── Crew bridge (same room as /field/) ──
+let __myId, __pres, __voice, pws;
+const __names = {}, __wt1 = {};
+try {
+  pws = new WebSocket((location.protocol==='https:'?'wss:':'ws:')+location.host);
+  __pres = window.ForgePresence && ForgePresence.mount(THREE, { scene, R, getCam: () => cam });
+  if (window.Voice) __voice = Voice.mount({ ws: pws, getCam: () => cam, toast: m => { document.getElementById('stats').innerHTML='<b>🎙 '+m+'</b>'; } });
+
+  pws.onopen = () => pws.send(JSON.stringify({ type: 'auth', guest: true, password: 'worldtree' }));
+  pws.onmessage = (e) => {
+    let d; try { d = JSON.parse(e.data); } catch(_) { return; }
+    if (d.type === 'init') { __myId = d.userId;
+      let nm = 'voyager';
+      try { const av = JSON.parse(localStorage.getItem('worldtree_avatar')||'{}'); if (av.displayName) nm = av.displayName.trim().slice(0,24); } catch(e) {}
+      pws.send(JSON.stringify({ type: 'join-room', slug: 'world-tree-field', playerName: nm, avatarConfig: {} }));
+    } else if (d.type === 'room-joined') {
+      (d.players||[]).forEach(p => { __names[p.id]=p.name; __wt1[p.id]=p.wt1||null; if (__pres) __pres.onMove(p.id,p.name,p.position,p.rotation); });
+    } else if (d.type === 'player-join') {
+      const p = d.player; if (p && p.id !== __myId) { __names[p.id]=p.name; __wt1[p.id]=p.wt1||null; if (__pres) __pres.onMove(p.id,p.name,p.position,p.rotation,p.avatar&&p.avatar.face,p.xr); }
+    } else if (d.type === 'player-move' && d.playerId !== __myId) {
+      if (__pres) __pres.onMove(d.playerId, __names[d.playerId]||'voyager', d.position, d.rotation, d.face, d.xr);
+    } else if (d.type === 'player-leave') { if (__pres) __pres.remove(d.playerId); delete __names[d.playerId]; delete __wt1[d.playerId]; }
+    else if (__voice && d.type && d.type.indexOf('voice-')===0) __voice.handle(d);
+    // ⚒️ Plan 22 P4 — route forge-pocket object sync to the forge UI (multiplayer co-editing)
+    else if (d.type === 'room-object-sync' && window.__forgeUI) { try { window.__forgeUI.onObject(d); } catch(e) {} }
+  };
+
+  // Beacons + Roster
+  if (window.FieldBeacons) FieldBeacons.mount(THREE, {
+    getCamera: () => cam, unitsPerKm: 100/6371,
+    getPeers: () => { const out=[]; try { const rigs = __pres && __pres.rigs ? __pres.rigs() : {}; for (const id in rigs) { const r=rigs[id]; if (r&&r.tp) out.push({id, name:__names[id]||'voyager', x:r.tp.x, y:r.tp.y, z:r.tp.z}); } } catch(e) {} return out; },
+    onRally: peer => __rally(peer)
+  });
+  if (window.FieldRoster) FieldRoster.mount(THREE, {
+    getCamera: () => cam, unitsPerKm: 100/6371,
+    getPeers: () => { const out=[]; try { const rigs = __pres && __pres.rigs ? __pres.rigs() : {}; for (const id in rigs) { const r=rigs[id]; if (r&&r.tp) out.push({id, name:__names[id]||'voyager', wt1:__wt1[id]||null, x:r.tp.x, y:r.tp.y, z:r.tp.z}); } } catch(e) {} return out; },
+    getLevel: id => (__voice && __voice.level) ? __voice.level(id) : 0,
+    onRally: peer => __rally(peer),
+    toast: msg => { try { document.getElementById('stats').innerHTML='<b>'+msg+'</b>'; } catch(e) {} }
+  });
+  // Council chat bar
+  try { if (window.FieldCouncil) FieldCouncil.mount({ send: m => { if (pws&&pws.readyState===1) pws.send(JSON.stringify(m)); }, persona: 'xibu', toast: m => { try { document.getElementById('stats').innerHTML='<b>🧠 '+m+'</b>'; } catch(e) {} } }); } catch(e) {}
+  // 🧭 Plan 21 — "lost in space" recovery: group beacon + alone indicator + warp-to-crew.
+  try { if (window.DF3Find) DF3Find.mount(THREE, {
+    getCamera: () => cam, unitsPerKm: 100/6371,
+    getPeers: () => { const out=[]; try { const rigs = __pres && __pres.rigs ? __pres.rigs() : {}; for (const id in rigs) { const r=rigs[id]; if (r&&r.tp) out.push({id, name:__names[id]||'voyager', x:r.tp.x, y:r.tp.y, z:r.tp.z}); } } catch(e) {} return out; },
+    onWarp: pos => { try { ctl.target.set(pos.x, pos.y, pos.z); document.getElementById('stats').innerHTML='<b>🧭 warping to the crew</b>'; } catch(e) {} },
+    getHome: () => { try { const st = window.Dreamfield1Gate && Dreamfield1Gate.state && Dreamfield1Gate.state(); if (st && st.spawn && st.spawn.x != null) return new THREE.Vector3(st.spawn.x, st.spawn.y, st.spawn.z); } catch(e) {} return null; },
+    toast: m => { try { document.getElementById('stats').innerHTML='<b>'+m+'</b>'; } catch(e) {} }
+  }); } catch(e) {}
+  // Gate entry
+  try { if (window.Dreamfield1Gate) Dreamfield1Gate.tryGateEntry().then(r => { if (r) document.getElementById('stats').innerHTML='<b>🪪 signed in as ' + (r.wt1||'').slice(0,16) + '</b>'; }); } catch(e) {}
+
+  function __rally(peer) {
+    try {
+      if (window.__follow && window.__follow.id === peer.id) { window.__follow = null; document.getElementById('stats').innerHTML = '<b>🧭 follow off</b>'; return; }
+      window.__glide = { x: peer.x, y: peer.y, z: peer.z, name: peer.name, id: peer.id };
+      ctl.target.set(peer.x, peer.y, peer.z);
+      document.getElementById('stats').innerHTML = '<b>🧭 warping to '+(peer.name||'voyager')+'…</b>';
+    } catch(e) {}
+  }
+} catch(e) {}
+
+// ── Free flight ──
+window.__fly = false;
+addEventListener('keydown', e => {
+  const tag = (e.target&&e.target.tagName)||'';
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+  if (e.key==='f' && !e.repeat) {
+    window.__fly = !window.__fly;
+    document.getElementById('stats').innerHTML = '<b>✈ flight '+(window.__fly?'ON':'off')+'</b>';
+  }
+  // ⚒️ Plan 22 P2 — plant the pinkey (P) when near the forge anchor
+  if (e.key==='p' && !e.repeat) {
+    if (window.__forgeSeed) {
+      if (window.__forgeSeed.isPlanted()) { document.getElementById('stats').innerHTML = '<b>⚒️ the forge is already planted</b>'; }
+      else if (window.__forgeSeed.canPlant()) { window.__forgeSeed.plant(); }
+      else { document.getElementById('stats').innerHTML = '<b>⚒️ fly closer to the anchor to plant the forge</b>'; }
+    }
+  }
+});
+
+// ── Render loop ──
+ren.setAnimationLoop(() => {
+  if (ren.xr.isPresenting) { ren.render(scene, cam); }
+  else { ctl.update(); composer.render(); }
+  // Star sphere follows camera
+  skyGroup.position.copy(cam.position);
+  // Tick R&D modules
+  try { if (window.DF3Streams) DF3Streams.tick(earth, R); } catch(e) {}
+  try { if (window.DF3Sensors) DF3Sensors.tick(0.016); } catch(e) {}
+  try { if (window.DF3Cockpit) DF3Cockpit.tick(cam, ctl); } catch(e) {}
+  try { if (window.__forgeAnchor) window.__forgeAnchor.tick(0.016); } catch(e) {}
+  try { if (window.__forgeSeed) window.__forgeSeed.tick(0.016); } catch(e) {}
+  try { if (window.__forgeUI) window.__forgeUI.tick(); } catch(e) {}
+});
+
+addEventListener('resize', () => {
+  cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
+  ren.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+// ── Boot R&D modules ──
+setTimeout(() => {
+  try { if (window.DF3Streams) DF3Streams.init(); } catch(e) { console.warn('df3-streams:', e); }
+  try { if (window.DF3Sensors) DF3Sensors.init(scene, composer, bloom, sunDir); } catch(e) { console.warn('df3-sensors:', e); }
+  try { if (window.DF3Cockpit) DF3Cockpit.init(scene, cam, ctl); } catch(e) { console.warn('df3-cockpit:', e); }
+  try { if (window.DF3Experiments) DF3Experiments.init(scene, cam); } catch(e) { console.warn('df3-experiments:', e); }
+  // ⚒️ Plan 21 P3 — the asset bridge: render your Forge dreamballs into the field.
+  try { if (window.DF3Inventory) DF3Inventory.init(scene, R); } catch(e) { console.warn('df3-inventory:', e); }
+  // ⚒️ Plan 22 P1 — the Dreamforge in space: the anchor + the ray over Bali, halfway to the Moon.
+  try { if (window.DF3ForgeAnchor) window.__forgeAnchor = DF3ForgeAnchor.init(scene, R); } catch(e) { console.warn('df3-forge-anchor:', e); }
+  // ⚒️ Plan 22 P2 — the pinkey: plant the forge at the anchor (server-authoritative single owner).
+  try { if (window.DF3ForgeSeed && window.__forgeAnchor) window.__forgeSeed = DF3ForgeSeed.init(scene, R, {
+    getAnchor: () => window.__forgeAnchor && window.__forgeAnchor.getAnchor(),
+    getCamera: () => cam,
+    onPlanted: (anchor) => { document.getElementById('stats').innerHTML = '<b>⚒️ the forge is planted — it lives here now</b>'; }
+  }); } catch(e) { console.warn('df3-forge-seed:', e); }
+  // ⚒️ Plan 22 P3 — the localized forge UI: mounts when you're inside the planted forge pocket.
+  try { if (window.DF3ForgeUI && window.__forgeAnchor) window.__forgeUI = DF3ForgeUI.init(scene, R, {
+    getAnchor: () => window.__forgeAnchor && window.__forgeAnchor.getAnchor(),
+    getCamera: () => cam,
+    getPlanted: () => !!(window.__forgeSeed && window.__forgeSeed.isPlanted()),
+    send: (action, od) => { try { if (pws && pws.readyState === 1) pws.send(JSON.stringify({ type: 'room-object-sync', action: action, objectData: od })); } catch(e) {} },
+    selfId: () => __myId || 'me',
+    toast: (m) => { try { document.getElementById('stats').innerHTML = '<b>'+m+'</b>'; } catch(e) {} }
+  }); } catch(e) { console.warn('df3-forge-ui:', e); }
+  // ⚒️ Plan 22 P5 — the game: the objective layer (seek → near → planted).
+  try { if (window.DF3ForgeGame && window.__forgeAnchor) window.__forgeGame = DF3ForgeGame.init({
+    getAnchor: () => window.__forgeAnchor && window.__forgeAnchor.getAnchor(),
+    getCamera: () => cam,
+    getPlanted: () => !!(window.__forgeSeed && window.__forgeSeed.isPlanted()),
+    toast: (m) => { try { document.getElementById('stats').innerHTML = '<b>'+m+'</b>'; } catch(e) {} }
+  }); } catch(e) { console.warn('df3-forge-game:', e); }
+  // ☀️ SUN HDRI (PMREM IBL) — from dreamfield1 field-sky-env.js: a PMREM environment whose bright
+  // lobe sits at the REAL sun direction, so Earth's PBR surface catches sunlight from the correct
+  // side, with faint cool starlight fill elsewhere. Plus sun heat-bloom (bloom ramps as you approach).
+  try { if (window.FieldSkyEnv) FieldSkyEnv.mount(THREE, {
+    renderer: ren, scene,
+    getCamera: () => cam,
+    getSunDir: () => window.__sunDir,
+    getDomes: () => window.__skyDomes || [],
+    earthR: R,
+    getBloom: () => bloom,
+    getSunPos: () => window.__sun,
+    heatDist: R * 8
+  }); } catch(e) { console.warn('field-sky-env:', e); }
+}, 1000);
+
+window.__field = { scene, cam, ren, R, ctl, sunDir };
+window.__ren = ren; window.__bloom = bloom;   // → field-sky-env / field-crew bindings
+</script>
+</body></html>

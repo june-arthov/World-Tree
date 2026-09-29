@@ -36,7 +36,12 @@ async function verifySig(pubB64, statement, ts, sigB64) {
     if (sig.length !== 64) return { ok: false, why: 'bad sig length' };
     if (sig.every((x) => x === 0)) return { ok: false, why: 'zero signature' };
     const key = await webcrypto.subtle.importKey('raw', pubRaw, { name: 'Ed25519' }, false, ['verify']);
-    const payload = new TextEncoder().encode(String(statement) + '|' + ts);
+    // The caller may pass either a plain statement (legacy) or the full signed statement that
+    // already embeds the timestamp. Preserve backwards compatibility by appending |ts only when
+    // it is not already present.
+    const s = String(statement || '');
+    const full = s.endsWith('|' + ts) ? s : s + '|' + ts;
+    const payload = new TextEncoder().encode(full);
     const ok = await webcrypto.subtle.verify({ name: 'Ed25519' }, key, sig, payload);
     return { ok, name: nameFromPub(pubRaw) };
   } catch (e) { return { ok: false, why: 'verify error' }; }

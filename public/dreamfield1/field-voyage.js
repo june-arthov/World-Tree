@@ -145,7 +145,7 @@
 
   // ── a beacon = a glowing octahedron + halo left at the real coordinate ──
   function dropBeacon(pos,label){
-    var sc=window.__dfScene; var g=new T.Group();
+    var sc=window.__earthRoot || window.__dfScene; var g=new T.Group();
     var m=new T.Mesh(new T.OctahedronGeometry(R*0.05,0), new T.MeshBasicMaterial({color:0xffd76a}));
     var halo=new T.Mesh(new T.SphereGeometry(R*0.11,16,16), new T.MeshBasicMaterial({color:0xffd76a,transparent:true,opacity:.28,depthWrite:false}));
     g.add(m); g.add(halo); g.position.copy(pos); g.userData.spin=true; sc.add(g); V.beacons.push(g);

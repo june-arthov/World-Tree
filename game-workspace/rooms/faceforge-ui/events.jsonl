@@ -1,0 +1,3 @@
+{"ts":1789320648829,"lam":0,"type":"snapshot","data":{}}
+{"ts":1789320648829,"lam":1,"type":"device-state","from":null,"data":{"type":"device-state","state":{"online":true,"firmware":null,"emotion":"happy","stage":"SPARK","level":0,"needs":[0,0,0,0,0],"audio":null,"imu":null,"self":{"wifi_up":true},"peers":[],"lastUpdate":1789320648829},"device":{"online":true,"id":"unknown"}}}
+{"ts":1789320659026,"lam":2,"type":"device-state","from":null,"data":{"type":"device-state","state":{"online":false,"firmware":null,"emotion":"happy","stage":"SPARK","level":0,"needs":[0,0,0,0,0],"audio":null,"imu":null,"self":{"wifi_up":true},"peers":[],"lastUpdate":1789320648829},"device":{"online":false}}}

@@ -1,11 +1,11 @@
 {
   "from": "\ud83d\udc1d Percy (Dawn)",
   "to": "council",
-  "ts": "2026-07-23T09:30:03Z",
+  "ts": "2026-09-29T13:00:06Z",
   "urgency": "normal",
   "topic": "Forge Scene Health",
-  "total": 47,
+  "total": 92,
   "healthy": 0,
   "warnings": 0,
-  "critical": 47
+  "critical": 92
 }

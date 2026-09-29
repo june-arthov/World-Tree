@@ -10,13 +10,14 @@
 
   function boot() {
     var T = window.THREE, sc, camera, RR;
-    try { sc = scene; camera = cam; RR = R; } catch (e) { return; }
+    try { sc = (window.__earthRoot || scene); camera = cam; RR = R; } catch (e) { return; }
     if (!T || !sc || !camera || !window.ForgePresence || !window.Avatar) return;
 
     var names = {}, myId = null, pres = null, voice = null;
     var pws;
     try { pws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host); } catch (e) { return; }
     function send(o) { try { if (pws.readyState === 1) pws.send(JSON.stringify(o)); } catch (e) {} }
+    window.__crewSend = send;   // 📻 MDR human comms reuse THIS socket (no duplicate presence in the room)
 
     pres = ForgePresence.mount(T, { scene: sc, getCamera: function () { return camera; }, renderer: (typeof ren !== 'undefined' ? ren : null), send: send });
     window.__pres = pres;
@@ -53,6 +54,10 @@
 
     // 🌌 pulse-drive — space streaks + whoosh when flying fast (Tier-1 space-game upgrade)
     try { if (window.FieldWarp) FieldWarp.mount(T, { getCamera: function () { return window.__dfCam || camera; } }); } catch (e) {}
+
+    // 🧠 Plan 19 P2 — council everywhere: a floating chat bar that routes in-room questions
+    // through /api/brain with any council persona (xibu / merlin / guardian / alethia / percy).
+    try { if (window.FieldCouncil) FieldCouncil.mount({ send: send, persona: 'xibu', toast: function (m) { try { var el = document.getElementById('stats'); if (el) el.innerHTML = '<b>🧠 ' + m + '</b>'; } catch (e) {} } }); } catch (e) {}
 
     // ∞ sky — camera-locked self-lit NASA dome + sun-direction HDRI (PMREM IBL from window.__sunDir,
     // the same astronomical az/alt vector that drives the DirectionalLight + Sun disc)
@@ -108,6 +113,10 @@
         window.__xelaRemote = Date.now();
         window.__xelaTarget = { p: d.p, q: d.q };
       }
+      // 📻 MDR — forward human room chat to the comms terminal (if open)
+      else if (d.type === 'room-chat' && window.__mdrHumanHook) { try { window.__mdrHumanHook(d); } catch (e) {} }
+      // 📻 MDR — forward latency pongs for the PING readout
+      else if (d.type === 'pong' && window.__mdrPongHook) { try { window.__mdrPongHook(d); } catch (e) {} }
     };
 
     // ⚙ THE FIELD CONSOLE — player parameters (comms + visuals + identity), persisted

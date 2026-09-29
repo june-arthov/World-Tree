@@ -129,4 +129,55 @@ function snapshot(dir, slug) {
   return Object.keys(m).map(function (k) { return m[k]; }).filter(function (o) { return o && !o._dead; });
 }
 
-module.exports = { apply: apply, record: record, gen: gen, snapshot: snapshot, load: load, MAX_OBJS: MAX_OBJS, MAX_OBJ_BYTES: MAX_OBJ_BYTES };
+// P5 (presence fold, "seal the live moment"): fold a room's kinded snapshot into a presence layer.
+// The layer is a REFERENCE (the room slug) + a compact placements fold (who placed what) — never a
+// copy of the objectData. The capsule points at the room; the room stays the source of truth (the
+// same "references, not copies" law as provenance). spawnBall replays by fetching snapshot(dir, room)
+// and re-adding each object. Pure + node-testable.
+function foldPresence(slug, snapshot) {
+  const objects = Array.isArray(snapshot) ? snapshot : [];
+  const by = {};
+  objects.forEach(function (o) {
+    const b = (o && (o._by || o.by)) || 'unknown';
+    by[b] = (by[b] || 0) + 1;
+  });
+  return {
+    room: slug || null,
+    live: objects.length > 0,
+    objects: objects.length,
+    placements: Object.keys(by).sort().map(function (k) { return { by: k, placed: by[k] }; })
+  };
+}
+
+module.exports = { apply: apply, record: record, gen: gen, snapshot: snapshot, foldPresence: foldPresence, load: load, MAX_OBJS: MAX_OBJS, MAX_OBJ_BYTES: MAX_OBJ_BYTES };
+
+// ── self-test: node server/ws/kinded-store.js ──
+if (require.main === module) {
+  const assert = require('assert');
+
+  // apply: a tombstone never resurrects, an ADD declares its kind, an UPDATE patches a living record
+  let m = {};
+  assert.strictEqual(apply(m, 'add', { id: 'a', kind: 'node' }), true, 'an ADD with a kind lands');
+  assert.strictEqual(apply(m, 'update', { id: 'a', x: 1 }), true, 'an UPDATE patches a living record');
+  assert.strictEqual(apply(m, 'update', { id: 'ghost', x: 1 }), false, 'an UPDATE on an untracked id drops');
+  assert.strictEqual(apply(m, 'remove', { id: 'a' }), true, 'a remove tombstones');
+  assert.strictEqual(apply(m, 'update', { id: 'a', x: 2 }), false, 'an UPDATE on a tombstone drops (never resurrects)');
+  assert.strictEqual(apply(m, 'add', { id: 'a', kind: 'node' }), true, 'an ADD clears the tombstone + rebirths');
+
+  // foldPresence: the seal-the-live-moment fold — a reference (room) + a placements fold, never a copy
+  const snap = [
+    { id: 'o1', kind: 'media', _by: 'alice' },
+    { id: 'o2', kind: 'node', _by: 'bob' },
+    { id: 'o3', kind: 'media', _by: 'alice' }
+  ];
+  const p = foldPresence('forge-room-1', snap);
+  assert.strictEqual(p.room, 'forge-room-1', 'the presence layer carries the room reference');
+  assert.strictEqual(p.objects, 3, 'three objects in the room');
+  assert.strictEqual(p.live, true, 'a non-empty room is live');
+  assert.strictEqual(p.placements.length, 2, 'two distinct authors');
+  const alice = p.placements.filter(function (x) { return x.by === 'alice'; })[0];
+  assert.strictEqual(alice.placed, 2, 'alice placed two');
+  assert.deepStrictEqual(foldPresence(null, []).placements, [], 'an empty room folds empty');
+
+  console.log('🟢 kinded-store PASS — apply (tombstone/never-resurrect) + foldPresence (seal the live moment as a reference)');
+}

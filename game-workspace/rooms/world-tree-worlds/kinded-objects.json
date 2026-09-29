@@ -1,0 +1,37 @@
+{
+  "ahc-stone": {
+    "id": "ahc-stone",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 4
+  },
+  "az-0ksp41w": {
+    "id": "az-0ksp41w",
+    "kind": "audiozone",
+    "_dead": true,
+    "_s": 5
+  },
+  "an-iwifhia": {
+    "kind": "audionode",
+    "scape": "soundgarden",
+    "id": "an-iwifhia",
+    "url": "/uploads/1783788009338-loop-2026-07-11-16-40-10.webm",
+    "position": {
+      "x": 1.3948076501275395,
+      "y": 1.9190283935840888,
+      "z": 0.13562790914739775
+    },
+    "vol": 0.8,
+    "ref": 2,
+    "max": 45,
+    "loop": true,
+    "_s": 2,
+    "_v": 1
+  },
+  "bt0-stone": {
+    "id": "bt0-stone",
+    "kind": "audionode",
+    "_dead": true,
+    "_s": 2
+  }
+}

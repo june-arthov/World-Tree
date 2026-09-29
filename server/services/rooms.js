@@ -21,9 +21,12 @@ function validateHdriUrl(input) {
 }
 
 module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
+  // wt1 names are 'wt1' + base32 (lowercase + digits) — sanitize the owner field before it's stored/compared
+  const cleanWt1 = (s) => String(s == null ? '' : s).replace(/[^a-z0-9]/g, '').slice(0, 64);
+
   // Create room
   app.post('/api/rooms/create', (req, res) => {
-    const { name, slug, description, environment, maxPlayers, password, ownerId } = req.body;
+    const { name, slug, description, environment, maxPlayers, password, ownerId, owner, inviteOnly } = req.body;
     if (!name || !slug) return res.status(400).json({ error: 'Room name and slug are required' });
     const cleanSlug = slug.toLowerCase().replace(/[^a-z0-9-]/g, '-').substring(0, 50);
     if (rooms[cleanSlug]) return res.status(409).json({ error: 'Room slug already exists' });
@@ -31,6 +34,7 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
       name, slug: cleanSlug, description: description || '', environment: environment || 'default',
       maxPlayers: Math.min(Math.max(parseInt(maxPlayers) || 20, 2), 50),
       password: password || null, ownerId: ownerId || 'admin',
+      owner: cleanWt1(owner) || null, inviteOnly: !!inviteOnly,
       createdAt: new Date().toISOString(), playerCount: 0
     };
     const roomDir = path.join(ROOMS_DIR, cleanSlug);
@@ -67,12 +71,14 @@ module.exports = function(app, ROOMS_DIR, rooms, roomPlayers, broadcastToRoom) {
   app.put('/api/rooms/:slug', (req, res) => {
     const room = rooms[req.params.slug];
     if (!room) return res.status(404).json({ error: 'Room not found' });
-    const { name, description, environment, maxPlayers, password } = req.body;
+    const { name, description, environment, maxPlayers, password, owner, inviteOnly } = req.body;
     if (name) room.name = name;
     if (description !== undefined) room.description = description;
     if (environment) room.environment = environment;
     if (maxPlayers) room.maxPlayers = Math.min(Math.max(parseInt(maxPlayers) || 20, 2), 50);
     if (password !== undefined) room.password = password || null;
+    if (owner !== undefined) room.owner = cleanWt1(owner) || null;
+    if (inviteOnly !== undefined) room.inviteOnly = !!inviteOnly;
     const roomDir = path.join(ROOMS_DIR, req.params.slug);
     fs.writeFileSync(path.join(roomDir, 'meta.json'), JSON.stringify(room, null, 2), 'utf8');
     res.json({ success: true, room: { ...room, password: room.password ? true : false } });

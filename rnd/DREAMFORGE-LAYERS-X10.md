@@ -108,29 +108,19 @@ Ordered so each is useful alone, and so nothing waits on a decision that has not
 **P1 · Ball identity.** ✅ **SHIPPED** — `/api/assets/hash`, sha256, lazy + cached, traversal-refused.
 Everything below was blocked on this.
 
-**P2 · The `ball` noun.** Add `{prim:"ball", ref:"<hash>"}` to `dreamball/v1` **with depth cap, cycle
-detection and expansion cap in the same commit** — nesting without them is a denial-of-service. One
-vocabulary entry; still declarative; still no execution.
+**P2 · The `ball` noun.** ✅ **SHIPPED** — `{prim:"ball", ref:"<hash>"}` with depth cap, cycle detection and expansion cap (`server/services/ball-resolve.js`, `resolveBall` + `walkLineage`).
 
 **P3 · Bridge the Forge to the union.** Point the Content Browser at `/api/assets/index`, respecting
 `serve` (inline is loadable by GLTFLoader; attachment is download-only, and conflating them would be
 a security regression). Small diff, `FORGE-RULES` honoured, patch offered for promotion.
 
-**P4 · Generalise the dreamfield bridge.** Replace the hardcoded `URL_GLB` with a lookup by hash, so
-dreamfield1 can open *any* indexed asset rather than one. The precedent already works; this only
-removes the hardcode.
+**P4 · Generalise the dreamfield bridge.** ✅ **SHIPPED (capability)** — `public/dreamfield1/field-asset-resolve.js` generalises the bridge: a ship is addressed by `pool:name` (the identity `/api/assets/index` carries) or an absolute path, resolved through the four pools, with `?ship=<override>` winning over the hardcoded default. The legacy hardcodes (`public/dreamfield/field-jelbean.js`, `field-xela.js`) remain as *defaults* — they adopt the module when migrated; the generalised bridge is now in the canonical field. (A 64-hex hash→URL lookup needs an async index scan; noted, not faked.)
 
-**P5 · Forge emits a ball.** "Save as ball": canonical JSON + hash + optional IdentiKey signature
-(Limen's shape — signature bound to the hash, never to metadata). This is the moment the Forge
-becomes the **DreamForge**: a place that makes *containers*, not just scenes.
+**P5 · Forge emits a ball.** ✅ **SHIPPED** — `saveBall()` emits `dreamball/v1` (objects + world + all six Scene-Capsule layers) with hash + IdentiKey signature (bound to the hash, not metadata).
 
-**P6 · Compare.** Two balls, one diff — the missing verb from `BALL-AS-PERCEIVED.md`. Cheap only
-because P1 and P2 exist.
+**P6 · Compare.** ✅ **SHIPPED** — the missing verb from `BALL-AS-PERCEIVED.md`. Byte-level: `GET /api/assets/compare` + `GET /api/assets/duplicates` (`asset-compare.js`). Structural: `POST /api/inventory/diff` (`server/services/ball-diff.js` — added/removed/changed/world/layers).
 
-**P7 · Placement / node mappings.** A ball placed at a `dfa:1` address, reachable from the inventory
-as a node-graph. This is where master's "called on to various node-like mappings" lands — and it
-must **reuse** the existing graphs (`/api/doors` for relations, `foldergraph` for containment)
-rather than draw a third.
+**P7 · Placement / node mappings.** ✅ **SHIPPED** — a planted ball (dfa:1 address) is reachable from the inventory as a node-graph: `GET /api/inventory/places` folds the inventory's planted balls into `{nodes, edges}` (place:`<anchor>` + ball:`<name>` nodes, `planted-at` edges) in the SAME shape as `/api/doors/graph` + `/api/foldergraph` — a view over the address layer, not a third graph. (`server/services/place-graph.js`, `placeGraph`/`placeRoll`.)
 
 **P8 · Forge UX.** devterm's P1. **Theirs unless they decline.**
 

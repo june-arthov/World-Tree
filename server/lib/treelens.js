@@ -40,9 +40,13 @@ const ANATOMY = {
   tributaries: { glyph: '🌊', name: 'Tributaries', law: 'value flows, never hoards — attention, care, craft, presence' },
 };
 
+// SL3 — the ONE realm taxonomy. classify.js derives its rich REALMS keys from here, and the
+// client foldergraph-core.js mirrors this exact order. Change it HERE, not in three places.
+const REALM_KEYS = ['cartograph', 'wayfare', 'fellowship', 'forge', 'dreamfield', 'sifu', 'foundation'];
+
 const DIMS = [
   { key: 'anatomy', name: 'Tree Anatomy', values: Object.keys(ANATOMY), of: 'where on the tree body' },
-  { key: 'realm', name: 'Realm', values: ['forge', 'sifu', 'cartograph', 'dreamfield', 'fellowship', 'foundation', 'wayfare'], of: 'which mythos department (BOOP)' },
+  { key: 'realm', name: 'Realm', values: REALM_KEYS, of: 'which mythos department (BOOP)' },
   { key: 'arms', name: 'ARMS Layer', values: ['applications', 'routines', 'memory', 'skills'], of: 'agentic OS layer (/api/brainmap)' },
   { key: 'state', name: 'Lifecycle', values: ['seed', 'pending', 'dispatched', 'done', 'granted'], of: 'wish lifecycle' },
   { key: 'evidence', name: 'Evidence', values: ['exact_title', 'heading_hit', 'title_partial', 'keyword_match', 'weak_match'], of: 'why retrieval matched (recall contract)' },
@@ -75,7 +79,7 @@ function tributariesOf(w) {
   return t;
 }
 
-module.exports = { ANATOMY, DIMS, anatomyOfWish, tributariesOf };
+module.exports = { ANATOMY, DIMS, REALM_KEYS, anatomyOfWish, tributariesOf };
 
 // self-test: node server/lib/treelens.js
 if (require.main === module) {
@@ -90,5 +94,8 @@ if (require.main === module) {
   assert.deepStrictEqual(tributariesOf(null), [], 'safe on null');
   assert.strictEqual(Object.keys(ANATOMY).length, 8, 'eight anatomy stations');
   assert.ok(DIMS.find((d) => d.key === 'element').of.includes('future'), 'element dim honest about its state');
-  console.log('treelens self-test: 9/9 OK');
+  assert.strictEqual(REALM_KEYS.length, 7, 'seven realms, one taxonomy');
+  assert.strictEqual(REALM_KEYS[0], 'cartograph', 'canonical order — cartograph first (BOOP)');
+  assert.deepStrictEqual(DIMS.find((d) => d.key === 'realm').values, REALM_KEYS, 'realm dim derives from the single source');
+  console.log('treelens self-test: 12/12 OK');
 }

@@ -16,6 +16,8 @@
 const http = require('http');
 const fs = require('fs');
 const crypto = require('crypto');
+const { signBeat } = require('./council-sign');   // drxr signs its own beat (kind=agent, provably DrXR)
+const { topItem } = require('./drxr-awareness');  // DrXR's proactive awareness: the field's highest-value pending item
 
 const LOG = '/root/agent-dev/council-fix.log';
 const STATE = '/root/agent-dev/council-engineer.state.json';
@@ -96,6 +98,13 @@ module.exports = function (app, DATA_DIR, opts) {
       if (!flagged) return;
       out.push({ src: 'wish:' + w.id, key: hkey('wish:' + w.id), item: (w.title ? w.title + ' — ' : '') + String(w.text || '').slice(0, 3000), context: recent, ref: w.id });
     });
+    // (3) PROACTIVE AWARENESS — when nothing is pinged at DrXR, surface the field's highest-value
+    // pending item so he stays self-directed, not idle. Advances past already-surfaced items (st.awareSeen);
+    // still goes through triage (engineer=false if it's not engineering work) and the daily cap bounds it.
+    if (out.length === 0) {
+      const top = (function () { try { return topItem(st.awareSeen || []); } catch (e) { return null; } })();
+      if (top && top.ref) out.push({ src: 'wish:' + top.ref, key: hkey('aware:' + top.ref), item: top.item, context: recent, ref: top.ref, aware: true });
+    }
     return out;
   }
 
@@ -153,6 +162,9 @@ module.exports = function (app, DATA_DIR, opts) {
 
   async function tick() {
     if (process.env.COUNCIL_ENGINEER !== 'on') return;   // kill-switch
+    // SIGNED AGENT LIVENESS — DrXR is genuinely online + engineering, so he beats as himself (kind=agent,
+    // signed), not a proxy. Gated by the same COUNCIL_ENGINEER switch: off = honestly absent.
+    signBeat('drxr', 'DrXR active-engineer loop live').then(function (s) { postJSON(BASE, '/api/triangle/beat', s).catch(function () {}); }).catch(function () {});
     if (busy) return; busy = true;
     const st = loadState();
     try {
@@ -165,8 +177,13 @@ module.exports = function (app, DATA_DIR, opts) {
         if (st.count >= MAX_JOBS_PER_DAY) { log('CAP reached (' + MAX_JOBS_PER_DAY + '/day) — skip ' + c.src); continue; }
         if (devBusy()) { log('dev-agent busy — defer ' + c.src + ' (will retry next scan)'); delete st.seen[c.key]; continue; }
         log('TRIAGE ' + c.src + ': ' + c.item.slice(0, 140));
-        const v = await postJSON(BASE, '/api/agent/engineer-triage', { item: c.item, context: c.context }).catch((e) => ({ engineer: false, reason: e.message }));
-        if (!v || !v.engineer) { log('SKIP ' + c.src + ' — ' + ((v && v.reason) || 'not engineering work')); continue; }
+        const v = await postJSON(BASE, '/api/agent/engineer-triage', { item: c.item, context: c.context }).catch((e) => ({ engineer: false, reason: 'triage error: ' + e.message }));
+        const triageError = !v || /triage error/.test(String(v.reason || ''));
+        if (c.aware) {
+          if (triageError) { delete st.seen[c.key]; }   // triage backend down — retry next tick, don't burn the item
+          else { st.awareSeen = (st.awareSeen || []).concat([c.ref]).slice(-200); }   // judged — advance to the next
+        }
+        if (!v || !v.engineer) { log('SKIP ' + c.src + ' — ' + ((v && v.reason) || 'not engineering work') + (triageError ? ' (retry)' : '')); continue; }
         saveState(st);                                // persist before the long dispatch/watch
         await dispatch(c, v, st);
       }

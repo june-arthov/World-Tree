@@ -522,6 +522,7 @@ require("./services/endpoints")(app, DATA_DIR);  // SN3 failover manifest — pu
 require("./services/ooni")(app, DATA_DIR);       // SN2 OONI cross-check — owner-only censorship-measurement lookup (plan 56)
 require("./services/council-merlin")(app, DATA_DIR); // AI council: VPS Merlin auto-answers triangle topics/plans (bounded, loop-safe)
 require("./services/council-agents")(app, DATA_DIR);
+require("./services/council-presence")(app);   // 💓 signed liveness: percy/alethia/drxr beat as themselves (kind=agent, Identikey-signed) every 30s — the honest continuous presence
 require("./services/council-consult")(app);   // 🏛 the Council as a server capability — consult all six personas in one call
 require("./services/hands")(app);            // 🖐 the four devterm hands as tools — /api/hands routed to the shared brain
 require("./services/council-survey")(app, DATA_DIR);   // 📋 the Council reads the live graph and makes a prioritized list

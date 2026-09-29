@@ -70,10 +70,10 @@
   "root"
  ],
  "counts": {
-  "nodes": 28,
-  "docs": 22,
+  "nodes": 39,
+  "docs": 33,
   "folders": 6,
-  "words": 20512,
+  "words": 32087,
   "assigned": 15,
   "assignedMissing": 0
  },
@@ -383,6 +383,82 @@
    "bytes": 3495
   },
   {
+   "id": "EARTH-DATA-UPGRADE-PLAN.md",
+   "kind": "doc",
+   "title": "Earth-Data Upgrade Plan — dreamfield1",
+   "path": "rnd/dreamfield1/EARTH-DATA-UPGRADE-PLAN.md",
+   "layer": "root",
+   "form": "point",
+   "ring": 2,
+   "theta": 0.4097222222222222,
+   "qualities": {
+    "mass": 1391,
+    "density": 0,
+    "structure": 0.86,
+    "evidence": 2.01,
+    "doubt": 0
+   },
+   "excerpt": "*2026-09-05 · the build plan for turning the dreamfield1 Earth from a flat photograph into a living, dated, photorealistically-patched place. Grounded in rnd/SPLAT-EARTH-RESEARCH.md (the data pillars + architecture locks), rnd/dreamfield1/EARTH-VIEW-SCALE.md, and field-lexicon.js (the scale…",
+   "bytes": 8936
+  },
+  {
+   "id": "EARTH-FRAMING-REFERENCE.md",
+   "kind": "doc",
+   "title": "EARTH FRAMING + HELMET VIEW REFERENCE",
+   "path": "rnd/dreamfield1/EARTH-FRAMING-REFERENCE.md",
+   "layer": "root",
+   "form": "octad",
+   "ring": 0,
+   "theta": 0.775,
+   "qualities": {
+    "mass": 826,
+    "density": 0,
+    "structure": 0.73,
+    "evidence": 0.85,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-09-04 · dreamfield1 · master: \"educate my AI builder of a spaceship helmet in relation to Earth scale … Earth taking up 50 percent of view, how far away is that?\" — data pasted to incorporate)*",
+   "bytes": 4684
+  },
+  {
+   "id": "EARTH-VIEW-SCALE.md",
+   "kind": "doc",
+   "title": "Earth-view scale — the helmet at \"Earth fills half the view\"",
+   "path": "rnd/dreamfield1/EARTH-VIEW-SCALE.md",
+   "layer": "root",
+   "form": "spiral",
+   "ring": 1,
+   "theta": 0.2925,
+   "qualities": {
+    "mass": 1049,
+    "density": 0,
+    "structure": 0.86,
+    "evidence": 0.95,
+    "doubt": 0
+   },
+   "excerpt": "*2026-09-04 · grounding the helmet/camera in the true Earth, and correcting two numbers that circulated in the R&D. Companion to rnd/WORLDSCALE.md and the field-lexicon ladder.*",
+   "bytes": 6222
+  },
+  {
+   "id": "HELMET-INHABIT-UPGRADES.md",
+   "kind": "doc",
+   "title": "HELMET INHABIT + SCALE — upgrade plan",
+   "path": "rnd/dreamfield1/HELMET-INHABIT-UPGRADES.md",
+   "layer": "root",
+   "form": "octad",
+   "ring": 2,
+   "theta": 0.09194444444444444,
+   "qualities": {
+    "mass": 851,
+    "density": 0,
+    "structure": 1.18,
+    "evidence": 1.41,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-09-04 · dreamfield1 · master: \"how would you upgrade the virtual avatar helmet crafts… let's make a plan and put to memory of systems\")*",
+   "bytes": 5247
+  },
+  {
    "id": "library/",
    "kind": "folder",
    "title": "library",
@@ -609,6 +685,139 @@
    },
    "excerpt": "`/dreamfield1/` stopped being an archive on 2026-08-06. It is now a **live development line**, developed in parallel with `/dreamfield/`, which continues under its own owner.",
    "bytes": 4748
+  },
+  {
+   "id": "REAL-SPACE-SCALE-AND-MILLION-MILE-BEAM.md",
+   "kind": "doc",
+   "title": "REAL SPACE, THE MILLION-MILE BEAM, AND THE SACRED CUBIT",
+   "path": "rnd/dreamfield1/REAL-SPACE-SCALE-AND-MILLION-MILE-BEAM.md",
+   "layer": "root",
+   "form": "hexad",
+   "ring": 2,
+   "theta": 0.3466666666666667,
+   "qualities": {
+    "mass": 1983,
+    "density": 0,
+    "structure": 0.91,
+    "evidence": 1.36,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-09-03 · dreamfield1 · born from master's ask: spawn a beam a million miles up from Bali, question whether the planets are at real scale, and ground the whole thing in the sacred cubit + metres)*",
+   "bytes": 11513
+  },
+  {
+   "id": "SCALE-POWER-GAME-MECHANIC.md",
+   "kind": "doc",
+   "title": "THE SCALE POWER — a game mechanic (seed)",
+   "path": "rnd/dreamfield1/SCALE-POWER-GAME-MECHANIC.md",
+   "layer": "root",
+   "form": "vesica",
+   "ring": 2,
+   "theta": 0.5608333333333333,
+   "qualities": {
+    "mass": 495,
+    "density": 0,
+    "structure": 1.01,
+    "evidence": 3.84,
+    "doubt": 0.2
+   },
+   "excerpt": "*(Fable · 2026-09-03 · dreamfield1 · master: \"this scale aspect may become fun later as a game mechanic where things get enormous — all from a magic power that's found in a dream ball somewhere in space\")*",
+   "bytes": 2973
+  },
+  {
+   "id": "SCALE-RELATIVITY-AUDIT.md",
+   "kind": "doc",
+   "title": "SCALE RELATIVITY AUDIT — dreamfield1 vs GPS",
+   "path": "rnd/dreamfield1/SCALE-RELATIVITY-AUDIT.md",
+   "layer": "root",
+   "form": "ennead",
+   "ring": 0,
+   "theta": 0.0763888888888889,
+   "qualities": {
+    "mass": 532,
+    "density": 0,
+    "structure": 0.94,
+    "evidence": 4.7,
+    "doubt": 0
+   },
+   "excerpt": "A full pass over every Earth-radius constant in `public/dreamfield1/`. Finding: the system was 99% consistent, with ONE real error in the lexicon's R⊕ register. Fixed and pinned by self-test.",
+   "bytes": 3364
+  },
+  {
+   "id": "UNIVERSAL-ASSET-SCALE.md",
+   "kind": "doc",
+   "title": "UNIVERSAL SCALE FOR LOADED ASSETS — characters, ships, floating islands",
+   "path": "rnd/dreamfield1/UNIVERSAL-ASSET-SCALE.md",
+   "layer": "root",
+   "form": "spiral",
+   "ring": 0,
+   "theta": 0.16666666666666666,
+   "qualities": {
+    "mass": 1199,
+    "density": 0,
+    "structure": 0.83,
+    "evidence": 4.67,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-09-03 · dreamfield1 · master: \"what we load in as characters and ships and floating islands all have a universal scale relationship to the forge setup, so scale both automated, to context and standard, load in with tools to scale manually\")*",
+   "bytes": 7691
+  },
+  {
+   "id": "UX-LAYER-STACK.md",
+   "kind": "doc",
+   "title": "UX LAYER STACK — progressive reveal (phase plan)",
+   "path": "rnd/dreamfield1/UX-LAYER-STACK.md",
+   "layer": "root",
+   "form": "point",
+   "ring": 2,
+   "theta": 0.38805555555555554,
+   "qualities": {
+    "mass": 930,
+    "density": 0,
+    "structure": 0.65,
+    "evidence": 2.58,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-09-04 · dreamfield1 · master: \"a layer stack system for depths of ux, layer reveals… bare user → cinematic → game → creator builder → dreamer, full access + devterms… a default slider at the bottom that reveals layers of complexity up into the final layer of dreamforge\")*",
+   "bytes": 5701
+  },
+  {
+   "id": "UX-TIGHTEN-CINEMATICS-TOOLS-PLAN.md",
+   "kind": "doc",
+   "title": "dreamfield1 — UX tighten + story cinematics + tools",
+   "path": "rnd/dreamfield1/UX-TIGHTEN-CINEMATICS-TOOLS-PLAN.md",
+   "layer": "root",
+   "form": "triangle",
+   "ring": 2,
+   "theta": 0.43722222222222223,
+   "qualities": {
+    "mass": 1534,
+    "density": 0,
+    "structure": 0.65,
+    "evidence": 4.89,
+    "doubt": 0
+   },
+   "excerpt": "*2026-09-06 · the plan for tightening the dreamfield1 UI/UX, adding story cinematics, and surfacing the tools. Consolidates the existing layer-stack work (rnd/dreamfield1/UX-LAYER-STACK.md), the sprawl audit (rnd/STRUCTURE-UX-AUDIT.md), and ports the cinematic pattern proven in Jellyforge…",
+   "bytes": 10367
+  },
+  {
+   "id": "X10-FIELD-FORGE-TOOLS.md",
+   "kind": "doc",
+   "title": "X10 — TOOLS TO SPREAD ACROSS DREAMFIELD + FORGE + INVENTORY",
+   "path": "rnd/dreamfield1/X10-FIELD-FORGE-TOOLS.md",
+   "layer": "root",
+   "form": "vesica",
+   "ring": 0,
+   "theta": 0.595,
+   "qualities": {
+    "mass": 785,
+    "density": 0,
+    "structure": 1.53,
+    "evidence": 5.35,
+    "doubt": 0
+   },
+   "excerpt": "*(Fable · 2026-09-03 · dreamfield1 · master: \"x10 ideas on tools, spread across dreamfield and forge and assets in inventory, dreamball composition tools in dreamfield, to load in and place somewhere in space\")*",
+   "bytes": 5006
   }
  ]
 }

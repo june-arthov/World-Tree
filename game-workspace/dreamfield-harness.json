@@ -1,0 +1,41 @@
+{
+  "wt15uzb4ymx3ecq4zzecc3wehq5nmmhniqiuvqf2z7534imivgldjea": {
+    "createdAt": "2026-08-25T12:08:37.570Z",
+    "spawn": null,
+    "profile": {
+      "displayName": "",
+      "avatar": "",
+      "bio": ""
+    },
+    "inventory": {
+      "version": 2,
+      "items": [
+        {
+          "id": "1787659717568-test.txt",
+          "kind": "document",
+          "name": "test.txt",
+          "url": "/library-files/1787659717568-test.txt",
+          "pool": "library",
+          "at": "2026-08-25T12:08:37.570Z"
+        }
+      ]
+    },
+    "ledger": [
+      {
+        "at": "2026-08-25T12:08:37.570Z",
+        "event": "item-acquired",
+        "itemId": "1787659717568-test.txt",
+        "kind": "document"
+      }
+    ],
+    "social": {
+      "friends": [],
+      "blocked": [],
+      "invites": []
+    },
+    "prefs": {
+      "spawnOnLogin": "last",
+      "hud": "default"
+    }
+  }
+}

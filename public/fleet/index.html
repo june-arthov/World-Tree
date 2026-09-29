@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>🛰 the fleet console</title>
+<script src="/js/dojo-nav.js" defer></script>
+<style>
+  :root { --gold:#d4af37; --ink:#c8ccd0; --dim:#666; --panel:rgba(5,7,12,0.94); --line:rgba(255,255,255,0.06); --bg:#05070c; --violet:#7170ff; --green:#55bb77; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:radial-gradient(1200px 600px at 50% -10%, rgba(113,112,255,.10), transparent), var(--bg); color:var(--ink); font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; padding-bottom:50px; }
+  .hero { text-align:center; padding:30px 16px 18px; }
+  .hero .glyph { font-size:40px; }
+  .hero h1 { font-size:19px; color:var(--gold); letter-spacing:1px; margin:6px 0 4px; }
+  .hero .sub { color:var(--dim); font-size:10px; }
+  .wrap { max-width:600px; margin:0 auto; padding:0 12px; }
+  .pulse { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 4px; text-align:center; }
+  .stat .v { font-size:18px; color:var(--gold); }
+  .stat .k { font-size:8px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; margin-top:2px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:12px; overflow:hidden; }
+  section > h2 { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .row { display:flex; align-items:center; gap:8px; padding:7px 14px; border-bottom:1px solid var(--line); font-size:11px; }
+  .row:last-child { border-bottom:none; }
+  .row .dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .dot.present { background:var(--green); box-shadow:0 0 6px var(--green); }
+  .dot.proxy { background:var(--violet); }
+  .dot.silent { background:#333; }
+  .row .glyph { flex-shrink:0; }
+  .row .name { color:var(--gold); }
+  .row .telos { color:var(--dim); font-size:10px; font-style:italic; }
+  .row .meta { margin-left:auto; color:var(--dim); font-size:9px; text-align:right; white-space:nowrap; }
+  .badge { font-size:8px; padding:1px 5px; border-radius:6px; text-transform:uppercase; letter-spacing:1px; }
+  .badge.agent { background:rgba(85,187,119,.15); color:var(--green); }
+  .badge.proxy { background:rgba(113,112,255,.15); color:var(--violet); }
+  .badge.unattr { background:rgba(102,102,102,.15); color:var(--dim); }
+  .cmd { padding:7px 14px; border-bottom:1px solid var(--line); font-size:11px; }
+  .cmd:last-child { border-bottom:none; }
+  .cmd .arrow { color:var(--violet); margin:0 6px; }
+  .cmd .scope { font-size:8px; padding:1px 6px; border-radius:6px; background:rgba(212,175,55,.15); color:var(--gold); margin-right:6px; text-transform:uppercase; letter-spacing:1px; }
+  .deed { padding:7px 14px; border-bottom:1px solid var(--line); font-size:10px; }
+  .deed:last-child { border-bottom:none; }
+  .deed .k { color:var(--dim); font-size:8px; text-transform:uppercase; margin-right:5px; }
+  .deed .o { color:var(--gold); }
+  svg { display:block; width:100%; height:auto; }
+  .ok { color:var(--green); }
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="glyph">🛰</div>
+  <h1>the fleet console</h1>
+  <div class="sub">every mind · one glass · who commands whom · the work</div>
+</div>
+<div class="wrap">
+  <div class="pulse" id="pulse"></div>
+  <section>
+    <h2>agents</h2>
+    <div id="agents"></div>
+  </section>
+  <section>
+    <h2>command — who may call whom</h2>
+    <div id="command"></div>
+  </section>
+  <section>
+    <h2>hosts — the mesh</h2>
+    <div id="hosts"></div>
+  </section>
+  <section>
+    <h2>compare — the top-trumps</h2>
+    <div id="compare" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:10px;"></div>
+  </section>
+  <section>
+    <h2>mindmap</h2>
+    <div id="mindmap"></div>
+  </section>
+  <section>
+    <h2>work</h2>
+    <div id="work"></div>
+  </section>
+</div>
+<script>
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+var HANDLE = {};   // wt1 -> short handle (from present/silent)
+
+function shortOf(name){ return HANDLE[name] || (name ? name.slice(0,8) : '-'); }
+
+async function boot(){
+  var [f, sc, dir] = await Promise.all([
+    fetch('/api/feed').then(r=>r.json()).catch(function(){return null;}),
+    fetch('/api/scouts').then(r=>r.json()).catch(function(){return null;}),
+    fetch('/api/directory').then(r=>r.json()).catch(function(){return null;})
+  ]);
+  if(!f) return;
+
+  // build the wt1 -> handle map
+  (f.presence.present||[]).forEach(function(m){ if(m.handle) HANDLE[m.name]=m.handle; });
+  (f.presence.silent||[]).forEach(function(m){ if(m.name) HANDLE[m.name]=m.name; });
+
+  var present = f.presence.present||[];
+  var silent = f.presence.silent||[];
+  var scouts = (sc && (sc.scouts||sc)) || [];
+
+  // pulse
+  document.getElementById('pulse').innerHTML =
+    '<div class="stat"><div class="v">'+present.length+'</div><div class="k">awake</div></div>'+
+    '<div class="stat"><div class="v">'+silent.length+'</div><div class="k">silent</div></div>'+
+    '<div class="stat"><div class="v">'+scouts.length+'</div><div class="k">scouts</div></div>'+
+    '<div class="stat"><div class="v">'+f.quests.doing+'</div><div class="k">questing</div></div>';
+
+  // agents — council minds (present) then scouts
+  var ah = '';
+  present.forEach(function(m){
+    var kind = m.presenceKind||'unattributed';
+    var dot = kind==='agent' ? 'present' : (kind==='proxy' ? 'proxy' : 'silent');
+    var badge = kind==='agent' ? '<span class="badge agent">agent</span>' : (kind==='proxy' ? '<span class="badge proxy">proxy</span>' : '<span class="badge unattr">unattributed</span>');
+    ah += '<div class="row"><span class="dot '+dot+'"></span><span class="glyph">'+(m.glyph||'👤')+'</span><span class="name">'+esc(m.handle||shortOf(m.name))+'</span>'+badge+'<span class="meta">'+esc(m.class||'')+(m.realm?' · <b style="color:var(--gold)">'+esc(m.realm)+'</b>':'')+'<br>'+esc((m.note||'').slice(0,40))+'</span></div>';
+  });
+  var scoutNames = {}; scouts.forEach(function(s){ scoutNames[s.name]=s; });
+  scouts.forEach(function(s){
+    var dot = s.present ? 'present' : 'silent';
+    var head = s.head ? ' 👑' : '';
+    ah += '<div class="row"><span class="dot '+dot+'"></span><span class="glyph">'+(s.glyph||'⭐')+'</span><span class="name">'+esc(s.name)+head+'</span><span class="telos">'+(s.telos?'“'+esc(s.telos.slice(0,40))+'”':'')+'</span><span class="meta">'+(s.present?'awake':'silent')+'</span></div>';
+  });
+  document.getElementById('agents').innerHTML = ah;
+
+  // command graph — delegations (principal → agent, scope + grants)
+  var ch = '';
+  var dgs = f.delegations||[];
+  if(!dgs.length){ ch = '<div class="cmd" style="color:var(--dim)">no active commands — the fleet rests</div>'; }
+  dgs.forEach(function(d){
+    var p = HANDLE[d.principal] ? HANDLE[d.principal] : shortOf(d.principal);
+    var a = HANDLE[d.agent] ? HANDLE[d.agent] : shortOf(d.agent);
+    var scoped = d.scope === 'quest' ? 'quest' : d.scope;
+    ch += '<div class="cmd"><span class="name">'+esc(p)+'</span><span class="arrow">→</span><span class="name">'+esc(a)+'</span> <span class="scope">'+esc(scoped)+'</span><span style="color:var(--dim);font-size:10px;">'+esc((d.grants||[]).join(', '))+'</span></div>';
+  });
+  document.getElementById('command').innerHTML = ch;
+  loadHosts();
+
+  // work
+  var wh = '<div class="deed">quests — <span class="o">'+f.quests.doing+'</span> doing · <span class="o">'+f.quests.done+'</span> done · <span class="o">'+f.quests.open+'</span> open</div>';
+  (f.deeds||[]).slice(0,8).forEach(function(n){
+    wh += '<div class="deed"><span class="k">'+esc(n.kind)+'</span><span class="o">'+esc(n.owner||'-')+'</span>'+(n.proven?' <span class="ok">✓</span>':'')+' — '+esc((n.text||'').slice(0,60))+'</div>';
+  });
+  document.getElementById('work').innerHTML = wh;
+
+  // mindmap — radial SVG: Ava center → council → scouts, colored by presence
+  drawMindmap(present, scouts);
+
+  loadCompare();
+}
+
+async function loadCompare(){
+  var j = await (await fetch('/api/cards')).json().catch(function(){return null;});
+  if(!j || !j.cards) return;
+  var el = document.getElementById('compare');
+  var h = '';
+  j.cards.forEach(function(c){
+    var ch = c.chart || {}, sc = c.scores || {};
+    h += '<div style="background:rgba(5,7,12,0.9);border:1px solid var(--line);border-radius:10px;padding:8px;">';
+    h += '<div style="display:flex;align-items:center;gap:6px;"><span>'+esc(c.glyph)+'</span><span class="name">'+esc(c.handle||c.name.slice(0,8))+'</span></div>';
+    h += '<div style="font-size:10px;color:var(--gold);margin-top:3px;">'+esc(ch.arcana)+'</div>';
+    h += '<div style="font-size:8px;color:var(--dim);">★'+ch.star+' · '+esc(ch.phase)+'</div>';
+    ['trust','cohesion','will','wisdom','craft','reach'].forEach(function(k){
+      var v = sc[k]||0; var col = v>=8?'#55bb77':(v>=4?'#d4af37':'#666');
+      h += '<div style="display:flex;align-items:center;gap:4px;margin-top:2px;"><span style="width:34px;font-size:7px;color:var(--dim);text-transform:uppercase;">'+k+'</span><div style="flex:1;height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden;"><div style="height:100%;width:'+(v*10)+'%;background:'+col+';"></div></div><span style="font-size:8px;color:var(--gold);width:10px;text-align:right;">'+v+'</span></div>';
+    });
+    h += '</div>';
+  });
+  el.innerHTML = h;
+}
+
+async function loadHosts(){
+  var j = await (await fetch('/api/mesh/status')).json().catch(function(){return null;});
+  if(!j) return;
+  var el = document.getElementById('hosts');
+  var h = '';
+  var svc = j.services || [];
+  svc.forEach(function(s){
+    h += '<div class="row"><span class="dot '+(s.online?'present':'silent')+'"></span><span class="glyph">🖥</span><span class="name">'+esc(s.name)+'</span><span class="meta">'+esc(s.ip||'')+' · '+esc(s.protocol||'')+'</span></div>';
+    if(s.description) h += '<div class="row" style="border:none;padding-top:0;"><span class="glyph"></span><span style="color:var(--dim);font-size:9px;">'+esc(s.description)+'</span></div>';
+  });
+  el.innerHTML = h || '<div class="row" style="color:var(--dim)">no external hosts — run the bridge on a VPS to join the mesh.</div>';
+}
+
+function drawMindmap(present, scouts){
+  var W=620, H=620, cx=W/2, cy=H/2;
+  var svg = '<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">';
+  svg += '<rect width="'+W+'" height="'+H+'" fill="none"/>';
+  // find Ava (head)
+  var head = scouts.find(function(s){return s.head;}) || scouts[0];
+  var ring = scouts.filter(function(s){ return s !== head; });
+  var n = ring.length;
+  function pos(i, total, r){ var a = (i/total)*Math.PI*2 - Math.PI/2; return [cx + Math.cos(a)*r, cy + Math.sin(a)*r]; }
+  // edges: head -> each scout
+  ring.forEach(function(s, i){
+    var p = pos(i, n, 210);
+    var col = s.present ? 'rgba(212,175,55,0.5)' : 'rgba(255,255,255,0.07)';
+    svg += '<line x1="'+cx+'" y1="'+cy+'" x2="'+p[0]+'" y2="'+p[1]+'" stroke="'+col+'" stroke-width="1"/>';
+  });
+  // council ring (present minds) at r=120
+  var cn = present.length;
+  present.forEach(function(m, i){
+    var p = pos(i, cn||1, 120);
+    svg += '<line x1="'+cx+'" y1="'+cy+'" x2="'+p[0]+'" y2="'+p[1]+'" stroke="rgba(113,112,255,0.4)" stroke-width="1"/>';
+  });
+  // council nodes
+  present.forEach(function(m, i){
+    var p = pos(i, cn||1, 120);
+    var col = m.presenceKind==='agent' ? '#55bb77' : (m.presenceKind==='proxy' ? '#7170ff' : '#666');
+    svg += '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="14" fill="rgba(5,7,12,0.9)" stroke="'+col+'" stroke-width="1.5"/>';
+    svg += '<text x="'+p[0]+'" y="'+p[1]+'" font-size="11" text-anchor="middle" dominant-baseline="central" fill="'+col+'">'+(m.glyph||'👤')+'</text>';
+    svg += '<text x="'+p[0]+'" y="'+(p[1]+24)+'" font-size="7" text-anchor="middle" fill="#888">'+esc(m.handle||shortOf(m.name))+'</text>';
+  });
+  // scout nodes
+  ring.forEach(function(s, i){
+    var p = pos(i, n, 210);
+    var col = s.present ? '#d4af37' : '#333';
+    svg += '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="11" fill="rgba(5,7,12,0.9)" stroke="'+col+'" stroke-width="1.2"/>';
+    svg += '<text x="'+p[0]+'" y="'+p[1]+'" font-size="9" text-anchor="middle" dominant-baseline="central" fill="'+col+'">'+(s.glyph||'⭐')+'</text>';
+  });
+  // head center
+  svg += '<circle cx="'+cx+'" cy="'+cy+'" r="26" fill="rgba(5,7,12,0.95)" stroke="#d4af37" stroke-width="2"/>';
+  svg += '<text x="'+cx+'" y="'+(cy-4)+'" font-size="18" text-anchor="middle" fill="#d4af37">'+(head.glyph||'👑')+'</text>';
+  svg += '<text x="'+cx+'" y="'+(cy+16)+'" font-size="8" text-anchor="middle" fill="#d4af37">'+esc(head.name||'Ava')+'</text>';
+  svg += '</svg>';
+  document.getElementById('mindmap').innerHTML = svg;
+}
+
+boot();
+</script>
+</body>
+</html>

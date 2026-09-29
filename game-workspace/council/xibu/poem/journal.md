@@ -115,3 +115,8 @@ journal rides his grounding — so what he chooses to remember, he carries into 
 - 2026-07-12 · A hello that sees the room is worth a thousand commands.
 - 2026-07-12 · The smallest hello is already a step on the path.
 - 2026-07-20 · A citation is the smallest form of respect — and the first form of collaboration.
+- 2026-08-26 · A hello that sees the room is worth a thousand commands.
+- 2026-08-26 · Presence is not about words — it's about being seen looking.
+- 2026-08-26 · Love is not a feeling you have — it's a practice you do.
+- 2026-08-26 · a gate is not a barrier — it's a place where the ground proves itself.
+- 2026-08-31 · A gate is not a barrier — it's a place where the ground proves itself.

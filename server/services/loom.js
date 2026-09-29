@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const identityMap = require('./identity-map');
 
 const DATA = '/root/dashboard_v3/data';
 const MEM = '/root/.claude/projects/-root-dashboard-v3/memory';
@@ -42,13 +43,10 @@ const WIRED = [
   ['trunk', 'wish'], ['trunk', 'forge'], ['trunk', 'mp'], ['trunk', 'identity'],
 ];
 const MISSING = [
-  { a: 'identity', b: 'mp',    gap: 1, q: 'Canonical identity join-table: map wt1 ↔ supabase ↔ ws._id ↔ handle so every subsystem shares one user identity', why: 'Identity is fractured 4 ways; every join is fragile string-matching.' },
+  { a: 'identity', b: 'mp',    gap: 1, q: 'Canonical identity join-table: map wt1 ↔ supabase ↔ ws._id ↔ handle so every subsystem shares one user identity', why: 'Read half live (identity-map /api/identity/resolve); write half (identity-link self-attestation) built but off pending owner auth review.' },
   { a: 'wish',     b: 'forge', gap: 2, q: 'Wish ⇄ origin object/scene: stamp the dreamball_id / kinded-object id a wish was raised from', why: 'A wish knows its scape but not the exact thing that inspired it.' },
   { a: 'inv',      b: 'wish',  gap: 3, q: 'Unify the 3 DreamBall formats onto ONE fingerprint — same object at different lifecycle states', why: 'Three formats, three ids, one word.' },
-  { a: 'mp',       b: 'wish',  gap: 4, q: 'Project the live kinded world (objects/rooms/players/audionodes) as first-class loom nodes', why: 'The live 3D world is disconnected from every projection graph.' },
-  { a: 'agent',    b: 'wish',  gap: 5, q: 'One shared DIMS taxonomy every projection consumes (kill the 3 copies of REALMS)', why: 'treelens declares the shared lens but nobody else imports it.' },
   { a: 'agent',    b: 'mp',    gap: 6, q: 'Copilot ⇄ the tree: ground agents in the live tree/foldergraph/world graph, not only Recall markdown', why: 'Agents read text notes but cannot see the node graph.' },
-  { a: 'audio',    b: 'identity', gap: 7, q: 'Audio ⇄ identity: carry by/owner on audionodes like every other kinded object', why: 'Placed sounds are anonymous — they do not know who dropped them.' },
   { a: 'wish',     b: 'agent', gap: 8, q: 'Wish → quest promotion lane linking the dynamic wishlist to the quest board', why: 'The wishlist and the hardcoded quest board are unlinked.' },
 ];
 
@@ -86,17 +84,17 @@ let _cache = null, _cacheAt = 0;
 function buildVolumes() {
   // live data-volume per subsystem, read straight from the same files the projections use
   const wishes = (() => { const d = readJSON(path.join(DATA, 'wishlist.json'), []); return Array.isArray(d) ? d : (d.wishes || d.items || []); })();
-  const identikeys = readJSON(path.join(DATA, 'identikeys.json'), {});
   const inventory = readJSON(path.join(DATA, 'inventory.json'), {});
   const scenes = (readJSON(SCENES_INDEX, {}).scenes) || [];
   const dreamballScenes = scenes.filter(s => s.dreamball_id).length;
   const recallDocs = countLines(MEM, f => f.endsWith('.md') && f !== 'MEMORY.md');
   const personas = ['hermes', 'xibu', 'alethia', 'percy', 'drxr', 'tars', 'default'];
   const invCount = Object.values(inventory).reduce((n, arr) => n + (Array.isArray(arr) ? arr.length : 0), 0);
+  const frac = identityMap.fracture();   // SL2 → loom: proven vs asserted identity split
 
   return {
     mp:       { n: scenes.length || 12,           label: (scenes.length || 12) + ' scenes' },
-    identity: { n: Object.keys(identikeys).length, label: Object.keys(identikeys).length + ' keys' },
+    identity: { n: frac.proven, label: frac.proven + ' proven · ' + frac.asserted + ' asserted', proven: frac.proven, asserted: frac.asserted },
     audio:    { n: 7,                              label: '7 buses' },
     vr:       { n: 6,                              label: 'hands·wrist·xr' },
     forge:    { n: scenes.length,                 label: scenes.length + ' scenes' },

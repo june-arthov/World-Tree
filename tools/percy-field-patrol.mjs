@@ -1,8 +1,8 @@
 /* percy-field-patrol.mjs — 🐝 Percy flies the dreamfield and photographs it (master's ask, 2026-07-21).
  * A repeatable visual-QA patrol: headless chromium boards /field/ and /dreamfield1/, flies Percy's
  * camera through a set of vantages (arrival, day side, night side, the limb, dreamfield1 helm),
- * captures a frame at each, and sends every frame through the REAL vision lane (POST /api/forge/ai
- * with persona:'percy' — Anthropic vision) for an honest photo-audit. Verdicts + shots land in
+ * captures a frame at each, and sends every frame through the REAL vision lane (POST /api/kimi/ask
+ * with model:kimi-k3 — Kimi multimodal) for an honest photo-audit. Verdicts + shots land in
  * game-workspace/percy/field-patrol/<stamp>/ with a report.md, so the crew can read what Percy saw.
  *
  *   node tools/percy-field-patrol.mjs            # full patrol (both pages, 5 vantages)
@@ -205,35 +205,28 @@ async function main() {
     if (!DRY) {
       const ask = 'PHOTO AUDIT, vantage "' + v.id + '" of our 3D space scene (' + v.page + '). Question: ' + v.check
         + ' Reply with 2-4 blunt sentences: what works, what is visually wrong or too dark/unreadable, and the ONE highest-value fix. No flattery.';
-      // primary eye: Anthropic vision (persona percy); fallback eye: Kimi 🌙 vision (Moonshot) —
-      // added 2026-07-22 while the Anthropic key is out of credits.
+      // LIVE eye: Kimi (kimi-k3 — multimodal, funded). The old Anthropic /api/forge/ai lane is
+      // credit-dead; kimi-k3 now powers the whole Percy vision suite (/api/dreamfield/perceive +
+      // /api/percy/inspect). No temperature override — kimi-k3 (reasoning) requires temp=1.
       try {
-        const r = await fetch(BASE + '/api/forge/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ persona: 'percy', image: shot.data, imageType: 'jpeg', prompt: ask }) });
+        const r = await fetch(BASE + '/api/kimi/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: shot.data, imageType: 'jpeg', model: 'kimi-k3', maxTokens: 1500,
+            system: 'You are Percy 🐝 (channelled through Kimi vision), the World-Tree QA bee: blunt, perceptive, taste-driven visual QA of 3D scenes. No flattery.',
+            text: ask }) });
         const j = await r.json();
-        verdict = (j.reply || j.error || '(no reply)').trim();
-      } catch (e) { verdict = 'Copilot hit an error: ' + e.message; }
-      if (/hit an error|credit balance|invalid_request/i.test(verdict)) {
-        try {
-          const r2 = await fetch(BASE + '/api/kimi/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ image: shot.data, imageType: 'jpeg', maxTokens: 500, temperature: 0.4,
-              system: 'You are Percy 🐝 (channelled through Kimi vision), the World-Tree QA bee: blunt, perceptive, taste-driven visual QA of 3D scenes. No flattery.',
-              text: ask }) });
-          const j2 = await r2.json();
-          verdict = j2.ok ? ('(via Kimi 🌙 eye) ' + j2.text.trim()) : '(both eyes down — anthropic: credits; kimi: ' + (j2.error || '?') + ')';
-        } catch (e) { verdict = '(both eyes down: ' + e.message + ')'; }
-        // Neither AI eye is open — the pixel-diff is the only real signal left, so it becomes
-        // the verdict instead of dead-ending in "(both eyes down)" with nothing measurable in it.
-        if (/both eyes down/.test(verdict)) {
-          verdict += blind
-            ? ' — INCONCLUSIVE: this capture has almost no structure (ink ' + ink + ' < '
-              + (wasBlind ? INK_EXIT + ', the recovery floor' : INK_ENTER)
-              + '), so the page likely did not render. A 0% diff between two blank frames is not '
-              + 'stability, it is blindness. Needs a human look.'
-            : diffPct < 0 ? ' — no prior patrol to diff against, first look at this vantage.'
-              : diffPct < 3 ? ' — pixel-diff vs last patrol: ' + diffPct + '% (stable, likely no visual regression).'
-                : ' — pixel-diff vs last patrol: ' + diffPct + '% changed (worth a human look; no AI eye available to say what changed).';
-        }
+        verdict = j.ok ? ('(via Kimi 🌙 eye) ' + j.text.trim()) : '(kimi eye down: ' + (j.error || '?') + ')';
+      } catch (e) { verdict = '(kimi eye down: ' + e.message + ')'; }
+      if (/eye down/.test(verdict)) {
+        // The AI eye is closed — pixel-diff is the only real signal left, so it becomes
+        // the verdict instead of dead-ending in "(kimi eye down)" with nothing measurable in it.
+        verdict += blind
+          ? ' — INCONCLUSIVE: this capture has almost no structure (ink ' + ink + ' < '
+            + (wasBlind ? INK_EXIT + ', the recovery floor' : INK_ENTER)
+            + '), so the page likely did not render. A 0% diff between two blank frames is not '
+            + 'stability, it is blindness. Needs a human look.'
+          : diffPct < 0 ? ' — no prior patrol to diff against, first look at this vantage.'
+          : diffPct < 3 ? ' — pixel-diff vs last patrol: ' + diffPct + '% (stable, likely no visual regression).'
+            : ' — pixel-diff vs last patrol: ' + diffPct + '% changed (worth a human look; no AI eye available to say what changed).';
       }
       console.log('🐝 ' + v.id + ': ' + verdict.split('\n')[0]);
     }

@@ -129,7 +129,8 @@
   // Tier order, calmest first. A panel shows when its tier is at or below the active one, so BUILD
   // shows everything and CINEMA shows only what asked to be there.
   var _opts = {};                       // mount options, kept so applyTier can reach tierOf
-  var TIERS = ['cinema', 'play', 'build'];
+  var TIERS = ['cinema', 'play', 'build', 'dreamer'];
+  var _curTier = 'play';                // the active tier, so mount can prelock above-tier panels
   function tierRank(t){ var i = TIERS.indexOf(String(t || 'build')); return i < 0 ? 2 : i; }
 
   // Everything floating that a tier must be able to quiet — NOT just .hudl-panel. U1 governed only
@@ -168,7 +169,8 @@
   }
 
   function applyTier(name){
-    var want = tierRank(name), shown = 0, hidden = 0;
+    _curTier = name || 'play';
+    var want = tierRank(name), shown = 0, hidden = 0, ghosted = 0;
     var seen = [];
     function govern(el){
       if (seen.indexOf(el) >= 0) return;
@@ -177,22 +179,31 @@
       // #__cardBtn and #df1-badge — which are not .hudl-panel — defaulted to 'build' and PLAY hid the
       // very things it exists to keep: the way back to your profile and the way out of the page.
       if (!el.dataset.tier) el.dataset.tier = (_opts.tierOf && _opts.tierOf(el)) || 'build';
-      var vis = tierRank(el.dataset.tier) <= want;
+      var rk = tierRank(el.dataset.tier);
+      var full = rk <= want;
+      // GHOST-REVEAL (Phase 3): the next rung up (want+1) is dimmed instead of hidden, so the stack
+      // reads as a ladder you peel rather than a switch you flip. Never below play — CINEMA stays a
+      // truly bare field. The locked rung shows faintly + is non-interactive: an affordance, not a door.
+      var ghost = !full && want >= 1 && rk === want + 1;
       // HIDE INLINE, NOT BY STYLESHEET RULE. The attribute alone lost a specificity war — and to rules
       // written for good reasons: `body.df-phone #df1-badge{display:flex!important}` re-admits panels
       // that an archived mobile module stands down, and an ID selector beats `[data-tier-hidden]` even
       // when both are !important. All 14 survivors of CINEMA were correctly MARKED and still on screen.
       // Escalating specificity would start the war CLAUDE.md already records losing once, so the tier
       // sets display inline with priority and stashes whatever was there to restore it exactly.
-      if(vis){
+      if(full || ghost){
+        el.classList.remove('df1-prelock');
         el.removeAttribute('data-tier-hidden');
         if(el.__tierPrev !== undefined){
           if(el.__tierPrev) el.style.setProperty('display', el.__tierPrev);
           else el.style.removeProperty('display');
           delete el.__tierPrev;
         }
-        shown++;
+        el.classList.toggle('df1-ghost', ghost);
+        if(full) shown++; else ghosted++;
       } else {
+        el.classList.add('df1-prelock');
+        el.classList.remove('df1-ghost');
         if(el.__tierPrev === undefined) el.__tierPrev = el.style.getPropertyValue('display') || '';
         el.setAttribute('data-tier-hidden', '1');
         el.style.setProperty('display', 'none', 'important');
@@ -202,13 +213,22 @@
     _mounted.forEach(govern);
     floatingUI().forEach(govern);      // the rest of the screen, not just what HUDL mounted
     try { document.body.dataset.uiTier = String(name || 'build'); } catch(e){}
-    return { tier: name, shown: shown, hidden: hidden, governed: seen.length };
+    return { tier: name, shown: shown, hidden: hidden, ghosted: ghosted, governed: seen.length };
   }
 
   function tierCensus(){
-    var out = { cinema: 0, play: 0, build: 0, total: _mounted.length };
-    _mounted.forEach(function(el){ var t = el.dataset.tier || 'build';
-      if(out[t] === undefined) out[t] = 0; out[t]++; });
+    var out = { cinema: 0, play: 0, build: 0, dreamer: 0, total: 0 };
+    var seen = [];
+    function count(el){
+      if (seen.indexOf(el) >= 0) return;
+      seen.push(el);
+      if (!el.dataset.tier) el.dataset.tier = (_opts.tierOf && _opts.tierOf(el)) || 'build';
+      var t = el.dataset.tier || 'build';
+      if (out[t] === undefined) out[t] = 0;
+      out[t]++; out.total++;
+    }
+    _mounted.forEach(count);
+    floatingUI().forEach(count);      // full budget — mounted AND the rest of the floating screen
     return out;
   }
 
@@ -288,7 +308,12 @@
 
   // ── Mount ──
   HUDL.mount = function(opts){
+    var prevTierOf = _opts.tierOf;
     _opts = opts || {};
+    // tierOf is authored ONCE (the index.html mount carries the full play/dreamer taxonomy). Later
+    // modules mount without one — if we let them wipe it, every subsequently-mounted panel defaults
+    // to 'build' and the census drift returns. Preserve the first tierOf across all mounts.
+    if (!_opts.tierOf) _opts.tierOf = prevTierOf;
     opts = opts || {};
     _prefix = opts.prefix || 'hudl';
     var els = typeof opts.panels === 'string' ? $(opts.panels, true)
@@ -315,6 +340,9 @@
       // it to cinema would quietly put unreviewed junk on a child's screen. Anything that wants to be
       // seen at a calmer tier has to say so.
       if(!el.dataset.tier) el.dataset.tier = (opts.tierOf && opts.tierOf(el)) || 'build';
+      // prelock panels whose tier is above the active one the moment they mount — kills the
+      // dev-flash where a late-mounted BUILD/DREAMER panel sits visible until applyTier catches it.
+      if(tierRank(el.dataset.tier) > tierRank(_curTier)) el.classList.add('df1-prelock');
       if(o('drag'))     makeDraggable(el);
       if(o('resize'))   makeResizable(el);
       if(o('minimise') && o('minimize')) makeMinimise(el);

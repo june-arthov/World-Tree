@@ -1,0 +1,30 @@
+{
+ "folders": [
+  {
+   "id": "f-e4acc0d212",
+   "name": "ships",
+   "color": "#7170ff",
+   "created": "2026-08-09T13:37:21.255Z"
+  }
+ ],
+ "assign": {
+  "b2897fdb4ae2d09fb56671042cca79faf08bf41b4b0a92bb83454464a0baa6d5": "f-e4acc0d212"
+ },
+ "instances": [
+  {
+   "id": "i-7c5d07a8ebcc",
+   "hash": "b2897fdb4ae2d09fb56671042cca79faf08bf41b4b0a92bb83454464a0baa6d5",
+   "name": "jelbean_ship.glb",
+   "at": "2026-08-09T13:37:21.389Z",
+   "holder": null
+  },
+  {
+   "id": "i-5d9f88a17814",
+   "hash": "e48a70590dcae9ff68893468352ab7810a7ec7473ab1b0740257504e5fba0791",
+   "name": "8-bit-2-.png",
+   "at": "2026-08-09T14:13:28.128Z",
+   "holder": null
+  }
+ ],
+ "deleted": []
+}

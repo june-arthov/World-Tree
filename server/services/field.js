@@ -209,6 +209,22 @@ module.exports = function (app) {
     } catch (e) { res.status(500).json({ error: 'normal map unreadable: ' + String(e.message).slice(0, 80) }); }
   });
 
+  // ── ⛰ HEIGHTMAP — the GEBCO_08 elevation raster, downscaled for vertex displacement ──
+  // The same GEBCO_08 source the normal map was built from (gebco_08_rev_elev_21600x10800.png),
+  // downscaled to 4096x2048 grayscale via tools/make-heightmap.py. Feeds the shader's heightMap
+  // uniform → real 3D terrain (vertex displacement), not just shaded relief. Verified real
+  // elevation: Everest 239, Tibet 208, ocean 0, Bali 10.
+  const TEXHM = path.join(__dirname, '..', 'field-height.png');
+  app.get('/api/forge/field/height.png', (req, res) => {
+    try {
+      if (!fs.existsSync(TEXHM) || fs.statSync(TEXHM).size < 100000) {
+        return res.status(404).json({ error: 'heightmap not built - run tools/make-heightmap.py' });
+      }
+      res.set('Cache-Control', 'public, max-age=604800');
+      res.type('image/png').send(fs.readFileSync(TEXHM));
+    } catch (e) { res.status(500).json({ error: 'heightmap unreadable: ' + String(e.message).slice(0, 80) }); }
+  });
+
   // the CLOUDLESS base skin — NASA Blue Marble Next Generation (topo+bathy, July composite).
   // The GIBS daily snapshot bakes that day's clouds into the surface (double-clouding against the
   // live cloud veil) and its ocean is a dark navy that ACES crushes to black; BMNG is the classic

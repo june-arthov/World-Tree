@@ -68,7 +68,7 @@
   function boot() {
     if (built) return;
     T = root.THREE; core = root.FieldOrbitsCore;
-    try { sc = scene; } catch (e) {}
+    try { sc = (window.__earthRoot || scene); } catch (e) {}
     if (!T || !core || !sc) { if (tries++ < 240) setTimeout(boot, 250); return; }
     if (!collect().length) { if (tries++ < 240) setTimeout(boot, 250); return; }   // wait for the globe shader
     built = true;

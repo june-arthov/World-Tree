@@ -43,7 +43,22 @@ const _authCache = new Map();   // kept: exported below; harmlessly empty now
 // no JWT verification, no /auth/v1/user calls. Token auth is therefore always rejected and every
 // client lands on the independent GUEST lane (handler.js: {guest:true, password}). The function
 // keeps its name/shape because handler.js imports it; it simply never authenticates anyone.
-async function verifySupabaseToken() { return null; }
+async function verifySupabaseToken(token) {
+  const url = process.env.SUPABASE_URL || __ENV.SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY || __ENV.SUPABASE_ANON_KEY;
+  if (!url || !anonKey || !token) return null;
+  try {
+    const r = await fetch(url + '/auth/v1/user', {
+      headers: { 'Authorization': 'Bearer ' + token, 'apikey': anonKey },
+    });
+    if (!r.ok) return null;
+    const u = await r.json();
+    if (!u || !u.id) return null;
+    return { id: u.id, email: u.email, ...(u.user_metadata || {}) };
+  } catch (e) {
+    return null;
+  }
+}
 
 setInterval(() => {
   const now = Date.now();

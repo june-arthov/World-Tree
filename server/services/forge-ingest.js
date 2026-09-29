@@ -11,6 +11,11 @@ const SCENES_DIR = '/var/www/scenes';
 const MANIFEST_FILE = path.join(SCENES_DIR, 'scenes.json');
 const THUMB_DIR = path.join(SCENES_DIR, 'thumbnails');
 
+// Bridge auth (plan 42/A1): the shared secret the BLEEVR desktop addon must present. Read from
+// env BLEEVR_TOKEN, else /root/blenderz/.bleevr-token (the relay's own file). Unset = OPEN — the
+// legacy tokenless addon keeps uploading until MERLIN_OS wires the header (enforced only when set).
+const BLEEVR_TOKEN = process.env.BLEEVR_TOKEN || (() => { try { return fs.readFileSync('/root/blenderz/.bleevr-token', 'utf8').trim(); } catch (e) { return ''; } })();
+
 // A scene id ever becomes part of a filesystem path (upload dir, delete, save,
 // publish, thumbnail, verify...) — from a header OR a URL param. Express's
 // :id matches a bare ".." (no slash inside it), and path.join happily walks
@@ -225,6 +230,21 @@ module.exports = function(app) {
     });
   });
 
+  // ── Structure sidecar (BLEEVR structure.json) ──
+  // The .forge container carries structure.json (parenting_order, material_slots, shape_keys,
+  // vertex_groups); ingest mirrors it to /scenes/:id/structure.json. This is the clean JSON-API
+  // read for scouts/field/Forge — the same data, without guessing the flat-file path.
+  app.get('/api/forge/:id/structure', (req, res) => {
+    const id = safeId(req.params.id);
+    if (!id) return res.status(400).json({ error: 'bad scene id' });
+    try {
+      const st = JSON.parse(fs.readFileSync(path.join(SCENES_DIR, id, 'structure.json'), 'utf8'));
+      res.json({ ok: true, scene: id, structure: st });
+    } catch (e) {
+      res.status(404).json({ ok: false, error: 'no structure.json sidecar for this scene' });
+    }
+  });
+
   // ── List scenes ──
   app.get('/api/forge/scenes', (req, res) => {
     const idx = loadIndex();
@@ -344,6 +364,11 @@ module.exports = function(app) {
     const author = req.headers['x-forge-author'] || 'bleevr';
     const format = req.headers['x-forge-format'] || detectFormat(sceneFile.originalname, sceneFile.buffer);
     const isUpdate = req.headers['x-forge-update'] === 'true';
+    // 🔒 plan 42/A1 — bridge auth: enforced ONLY when a token is configured, so the tokenless
+    // addon keeps working until MERLIN_OS sends x-bleevr-token. Once set, uploads must carry it.
+    if (BLEEVR_TOKEN && req.headers['x-bleevr-token'] !== BLEEVR_TOKEN) {
+      return res.status(401).json({ error: 'missing/invalid x-bleevr-token (bridge auth, plan 42/A1)' });
+    }
     // 🏷 save classification (scene | scape | ship) — header or manifest scene block, validated
     const SCENE_CLASSES = ['scene', 'scape', 'ship'];
     const _clsRaw = req.headers['x-forge-scene-class'];
@@ -453,14 +478,15 @@ module.exports = function(app) {
         // Sidecars extracted flat for direct HTTP access by the web loader
         for (const arc of ['shaders/materials.json', 'shaders/world.json',
                            'shaders/compositor.json', 'render.json',
-                           'attributes.json', 'anim.json', 'collections.json']) {
+                           'attributes.json', 'anim.json', 'collections.json',
+                           'structure.json']) {
           const e = zip.getEntry(arc);
           if (e) {
             const flat = arc.replace('/', '_');
             fs.writeFileSync(path.join(versionDir, flat), e.getData());
             // Also mirror key sidecars to the scene root so the active version is addressable
             // without knowing the version number (Forge loads /scenes/:id/scene.glb + render.json).
-            if (arc === 'render.json' || arc === 'shaders/world.json') {
+            if (arc === 'render.json' || arc === 'shaders/world.json' || arc === 'structure.json') {
               try { fs.writeFileSync(path.join(sceneDir, flat), e.getData()); } catch (_) {}
             }
           }

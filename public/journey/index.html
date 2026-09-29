@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>🚪 the journey</title>
+<script src="/js/dojo-nav.js" defer></script>
+<style>
+  :root { --gold:#d4af37; --ink:#c8ccd0; --dim:#666; --panel:rgba(5,7,12,0.94); --line:rgba(255,255,255,0.06); --bg:#05070c; --violet:#7170ff; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:radial-gradient(1200px 600px at 50% -10%, rgba(113,112,255,.12), transparent), var(--bg); color:var(--ink); font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; padding-bottom:60px; }
+  .wrap { max-width:520px; margin:0 auto; padding:20px 14px; }
+  .step { background:var(--panel); border:1px solid var(--line); border-radius:14px; margin-bottom:14px; overflow:hidden; }
+  .step .n { font-size:9px; color:var(--dim); text-transform:uppercase; letter-spacing:2px; padding:12px 14px 4px; }
+  .step h2 { font-size:15px; color:var(--gold); padding:0 14px 6px; }
+  .step .body { padding:0 14px 14px; font-size:11px; line-height:1.6; color:var(--ink); }
+  .step.dim { opacity:.45; }
+  .chartline { font-size:14px; color:var(--gold); font-weight:600; padding:2px 0; }
+  .sig { color:var(--dim); font-size:10px; }
+  .alchemy { color:var(--dim); font-style:italic; font-size:10px; margin-top:2px; }
+  .reading { margin-top:8px; padding-top:8px; border-top:1px solid var(--line); font-style:italic; line-height:1.6; }
+  .scorebar { display:flex; align-items:center; gap:8px; padding:4px 0; }
+  .scorebar .k { color:var(--dim); width:60px; font-size:9px; text-transform:uppercase; letter-spacing:1px; flex-shrink:0; }
+  .scorebar .bar { flex:1; height:7px; background:rgba(255,255,255,0.06); border-radius:4px; overflow:hidden; }
+  .scorebar .fill { height:100%; border-radius:4px; }
+  .scorebar .v { color:var(--gold); font-size:10px; width:14px; text-align:right; }
+  input { width:100%; background:#0c0f16; border:1px solid var(--line); border-radius:10px; color:var(--ink); padding:12px; font-family:monospace; font-size:13px; }
+  button { margin-top:8px; width:100%; background:var(--gold); color:#111; border:none; border-radius:10px; padding:12px; font-family:monospace; cursor:pointer; font-size:13px; }
+  .belt { color:var(--gold); }
+  .ok { color:#55bb77; }
+  .goal { padding:3px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="step" id="s0">
+    <div class="n">movement one · the ghost</div>
+    <h2>you can see the dojo, but you are not in it.</h2>
+    <div class="body">A world is breathing on the other side of the glass — scouts named for stars, a council that murmurs, a tree that remembers everything. Right now you only watch. That ache — <i>I want to be in this</i> — is the whole invitation.</div>
+  </div>
+
+  <div class="step" id="s1">
+    <div class="n">movement two · the door</div>
+    <h2>enter who you are. meet the hero.</h2>
+    <div class="body">
+      <input id="q" placeholder="an IdentiKey name, or a handle like 'limen'" onkeydown="if(event.key==='Enter')go()">
+      <button onclick="go()">cross</button>
+    </div>
+  </div>
+
+  <div class="step dim" id="s2">
+    <div class="n">movement three · the emergence</div>
+    <h2>the hero is not chosen — it grows.</h2>
+    <div class="body" id="emergence">— cross the door to see what your deeds have made of you.</div>
+  </div>
+
+  <div class="step dim" id="s3">
+    <div class="n">movement four · the mastery</div>
+    <h2>you stop being a character. you author.</h2>
+    <div class="body" id="mastery">— the forge and the command spine open to the dreamer.</div>
+  </div>
+
+  <div class="step dim" id="s4">
+    <div class="n">movement five · the return</div>
+    <h2>give the world back.</h2>
+    <div class="body">You plant the wish, you walk the quest, you build the door the next ghost crosses. The dreamer is a ghost who remembered the ache — and answered it. <a href="/dojo/" style="color:var(--gold)">walk the dojo →</a></div>
+  </div>
+</div>
+<script>
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function light(id){ var el=document.getElementById(id); if(el) el.classList.remove('dim'); }
+async function go(){
+  var q=(document.getElementById('q').value||'').trim().replace(/[^a-z0-9_-]/g,'').slice(0,64);
+  if(!q) return;
+  var resolved = /^wt1/.test(q) ? q : q;
+  if(!/^wt1/.test(q)){
+    var d = await (await fetch('/api/directory')).json().catch(function(){return null;});
+    if(d && d.minds){ var m = d.minds.find(function(x){ return x.handle===q || x.name===q; }); if(m) resolved=m.name; }
+  }
+  var c = await (await fetch('/api/card/'+encodeURIComponent(resolved))).json().catch(function(){return null;});
+  if(!c || !c.card){ document.getElementById('s2').querySelector('h2').textContent='the door does not know that name yet.'; return; }
+  var card=c.card;
+
+  // reflection
+  var s1=document.getElementById('s1');
+  if(card.chart){
+    s1.querySelector('.body').innerHTML += '<div class="reading" style="padding-top:8px;margin-top:8px;border-top:1px solid var(--line);">'+
+      '<div class="chartline">'+esc(card.chart.glyph)+' '+esc(card.chart.arcana)+'</div>'+
+      '<div class="sig">★'+card.chart.star+' — '+esc(card.chart.starName)+' · '+esc(card.chart.phase)+' · '+esc(card.chart.daySign)+' · tone '+card.chart.tone+'</div>'+
+      '<div class="alchemy">“'+esc(card.chart.alchemy)+'”</div></div>';
+  }
+  if(card.reading){
+    s1.querySelector('.body').innerHTML += '<div class="reading">'+esc(card.reading)+'</div>';
+  }
+  light('s2');
+
+  // emergence — scores + rank
+  var eh='';
+  if(card.scores){
+    ['trust','cohesion','will','wisdom','craft','reach'].forEach(function(k){
+      var v=card.scores[k]||0; var col=v>=8?'#55bb77':(v>=4?'#d4af37':'#666');
+      eh+='<div class="scorebar"><span class="k">'+k+'</span><div class="bar"><div class="fill" style="width:'+(v*10)+'%;background:'+col+'"></div></div><span class="v">'+v+'</span></div>';
+    });
+  }
+  var p=await (await fetch('/api/passport/'+encodeURIComponent(resolved))).json().catch(function(){return null;});
+  if(p && p.card && p.card.rank){ eh+='<div style="margin-top:8px;color:var(--gold)">rank: <span class="belt">'+esc(p.card.rank.name)+' '+esc(p.card.rank.belt)+'</span></div>'; }
+  document.getElementById('emergence').innerHTML = eh || 'your deeds have not yet found a ledger. begin by planting a wish.';
+  light('s3');
+
+  // mastery — goals + quests
+  var mh='';
+  if(card.goals && card.goals.length){ mh+='<div style="margin-bottom:4px;color:var(--dim);font-size:9px;text-transform:uppercase;">your purpose</div>'; card.goals.forEach(function(g){ mh+='<div class="goal">· '+esc(g)+'</div>'; }); }
+  if(card.tools && card.tools.length){ mh+='<div style="margin:8px 0 4px;color:var(--dim);font-size:9px;text-transform:uppercase;">your tools</div>'; mh+='<div style="color:var(--violet);">'+card.tools.map(esc).join(' · ')+'</div>'; }
+  if(card.telos){ mh+='<div style="margin-top:8px;color:var(--gold);font-style:italic;">“'+esc(card.telos)+'”</div>'; }
+  document.getElementById('mastery').innerHTML = mh || 'the dreamer tier opens to those who make. <a href="/card/?name='+encodeURIComponent(q)+'" style="color:var(--gold)">see your card →</a>';
+  light('s4');
+}
+var m=location.search.match(/name=([^&]+)/);
+if(m){ document.getElementById('q').value=decodeURIComponent(m[1]); go(); }
+</script>
+</body>
+</html>

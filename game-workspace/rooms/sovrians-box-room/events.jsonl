@@ -1,0 +1,3 @@
+{"ts":1783696057076,"lam":0,"type":"snapshot","data":{}}
+{"ts":1783696057076,"lam":1,"type":"player-join","from":null,"data":{"type":"player-join","player":{"id":"player-27-1783696015516","name":"mark lee","avatar":{"displayName":"Explorer","bodyColor":"#6366f1","outfit":"default","accessory":"none","modelUrl":null,"modelScale":1},"position":{"x":0,"y":1,"z":5},"rotation":{"x":0,"y":0,"z":0},"animState":"idle","consent":null}}}
+{"ts":1783696637661,"lam":2,"type":"player-leave","from":"player-27-1783696015516","data":{"type":"player-leave","playerId":"player-27-1783696015516"}}

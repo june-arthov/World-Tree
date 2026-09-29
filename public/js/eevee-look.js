@@ -164,7 +164,8 @@
     // resolution is in DEVICE pixels (CSS size × pixelRatio).
     if (THREE.ShaderPass && THREE.FXAAShader) {
       var fxaa = new THREE.ShaderPass(THREE.FXAAShader);
-      fxaa.material.uniforms['resolution'].value.set(1 / (size.x * pr), 1 / (size.y * pr));
+      var rU = fxaa.material && fxaa.material.uniforms && fxaa.material.uniforms['resolution'];
+      if (rU && rU.value) rU.value.set(1 / (size.x * pr), 1 / (size.y * pr));
       composer.addPass(fxaa);
       EEVEE.fxaa = fxaa;
     }

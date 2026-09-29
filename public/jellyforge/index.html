@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Jellyforge — the plasmatic amoeba</title>
+<style>
+  body { margin:0; overflow:hidden; background:#050b1a; font-family:'Segoe UI',system-ui,sans-serif; color:#fff; touch-action:none; }
+  #hud { position:absolute; bottom:14px; left:14px; background:rgba(0,0,0,.68); backdrop-filter:blur(4px);
+         border-radius:14px; padding:12px 16px; border-left:5px solid #9b59b6; z-index:10; font-size:14px; line-height:1.5; min-width:200px; }
+  #hud .jf-stage { font-size:20px; font-weight:bold; color:#ffd700; }
+  #hud .jf-bar { background:#333; height:10px; border-radius:6px; margin:6px 0; overflow:hidden; }
+  #hud .jf-fill { height:100%; width:0; background:linear-gradient(90deg,#9b59b6,#ffd700); border-radius:6px; transition:width .3s; }
+  #hud .jf-freq { font-size:13px; opacity:.85; }
+  #title { position:absolute; top:14px; left:14px; background:rgba(0,0,0,.5); padding:5px 12px; border-radius:20px; font-size:12px; letter-spacing:2px; z-index:10; }
+  #back { position:absolute; top:14px; right:14px; background:rgba(0,0,0,.5); padding:5px 12px; border-radius:20px; font-size:12px; letter-spacing:1px; z-index:10; color:#bfe9f5; text-decoration:none; border:1px solid #24405c; }
+  #back:hover { border-color:#58e6ff; color:#66e0ff; }
+  #tip { position:absolute; bottom:16px; right:16px; background:rgba(0,0,0,.45); padding:6px 11px; border-radius:10px; font-size:12px; z-index:10; opacity:.85; }
+  #notif { position:absolute; top:46%; left:50%; transform:translate(-50%,-50%); font-size:26px; font-weight:bold;
+           text-shadow:0 0 12px #000; z-index:20; pointer-events:none; transition:opacity .5s; opacity:0; text-align:center; }
+  #howto { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,.8); border-radius:16px;
+           padding:20px 26px; text-align:center; z-index:30; font-size:16px; line-height:2; }
+  #howto b { color:#ffd700; }
+</style>
+</head>
+<body>
+<div id="title">⚡ JELLYFORGE ⚡</div>
+<a id="back" href="/dreamfield1/">← dreamfield</a>
+<div id="hud"></div>
+<div id="quest" style="position:absolute; top:64px; left:14px; background:rgba(0,0,0,.55); padding:6px 12px; border-radius:10px; font-size:13px; z-index:10; color:#ffd700;"></div>
+<div id="tip">drag / move to swim · tap to boost · pinch to pulse · E = join your ally</div>
+<div id="notif"></div>
+<div id="howto">
+  <div style="font-size:30px;">🪼</div>
+  <div>You are a <b>Spark</b> — a tiny jelly.</div>
+  <div>Swim into the <b>gold ⭐</b> to grow.</div>
+  <div>Avoid the <b>black 🌑</b> thorns.</div>
+  <div style="font-size:13px; opacity:.7;">drag your finger (or mouse) to swim · tap to boost</div>
+  <button onclick="this.parentElement.remove(); window.__startAudio && window.__startAudio(); window.__playCinema && window.__playCinema('Spark');" style="margin-top:10px; padding:10px 26px; font-size:18px; border-radius:30px; border:none; background:#9b59b6; color:#fff; cursor:pointer;">Let's swim 🫧</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/jellyforge/jellyforge-core.js"></script>
+<script src="/jellyforge/jellyforge-steer.js"></script>
+<script src="/jellyforge/jellyforge-gestures.js"></script>
+<script src="/jellyforge/jellyforge-hud.js"></script>
+<script src="/jellyforge/jellyforge-audio.js"></script>
+<script src="/jellyforge/jellyforge-hazards.js"></script>
+<script src="/jellyforge/jellyforge-moon.js"></script>
+<script src="/jellyforge/jellyforge-friends.js"></script>
+<script src="/jellyforge/jellyforge-weave.js"></script>
+<script src="/jellyforge/jellyforge-whispers.js"></script>
+<script src="/jellyforge/jellyforge-spawn.js"></script>
+<script src="/jellyforge/jellyforge-quests.js"></script>
+<script src="/jellyforge/jellyforge-cinematics.js"></script>
+<script src="/jellyforge/jellyforge-levels.js"></script>
+<script src="/jellyforge/jellyforge-oasis.js"></script>
+<script src="/jellyforge/jellyforge-wisdom.js"></script>
+<script src="/jellyforge/jellyforge-save.js"></script>
+<script src="/jellyforge/jellyforge-forge.js"></script>
+<script src="/dreamfield1/field-seed.js"></script>  <!-- 🎲 deterministic world-gen (threejs-game-skills doctrine) -->
+<script>
+(function () {
+  var C = window.JellyforgeCore, S = window.JellyforgeSteer, G = window.JellyforgeGestures, H = window.JellyforgeHud, A = window.JellyforgeAudio, HZ = window.JellyforgeHazards, MOON = window.JellyforgeMoon, FR = window.JellyforgeFriends, WV = window.JellyforgeWeave, WH = window.JellyforgeWhispers, SP = window.JellyforgeSpawn, Q = window.JellyforgeQuests, CM = window.JellyforgeCinematics, LV = window.JellyforgeLevels, OA = window.JellyforgeOasis, WD = window.JellyforgeWisdom;
+  var VISUAL = 25;
+  // 🎲 deterministic world-gen (threejs-game-skills doctrine): ?seed=<x> replays the exact world; without
+  // it a fresh seed is drawn each load and RECORDED (window.__jellySeed) so any world can be replayed.
+  // The same seed yields the same starfield, thorns, wisps and kraken. FieldSeed is the same FNV-1a/mulberry32
+  // determinism the dreamfield's swarm already uses — one law, not two.
+  var __jellySeed = (location.search.match(/seed=([\w-]+)/) || [])[1] || String(Date.now());
+  var JFR = (window.FieldSeed && window.FieldSeed.rng(window.FieldSeed.seedFrom(__jellySeed))) || { next: Math.random };
+  window.__jellySeed = __jellySeed;
+
+  // ── scene ──
+  var scene = new THREE.Scene(); scene.background = new THREE.Color(0x050b1a);
+  var camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 500);
+  camera.position.set(0, 5, 14);
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio);
+  document.body.appendChild(renderer.domElement);
+  scene.add(new THREE.AmbientLight(0x334455));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(5, 10, 5); scene.add(sun);
+
+  (function () {   // starfield
+    var n = 800, p = new Float32Array(n * 3);
+    for (var i = 0; i < n; i++) { p[i*3] = (JFR.next()-.5)*120; p[i*3+1] = (JFR.next()-.5)*120; p[i*3+2] = (JFR.next()-.5)*120 - 30; }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08 })));
+  })();
+
+  // ── player jelly ──
+  var player = C.makeJelly({ radius: 0.02 });
+  var jelly = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 48),
+    new THREE.MeshStandardMaterial({ color: 0x9b59b6, emissive: 0x440066, emissiveIntensity: .6, roughness: .3, metalness: .2, transparent: true, opacity: .92 }));
+  var aura = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 32), new THREE.MeshBasicMaterial({ color: 0x9b59b6, transparent: true, opacity: .18, side: THREE.BackSide }));
+  var ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.03, 16, 64), new THREE.MeshStandardMaterial({ color: 0xff66cc, emissive: 0x331133 }));
+  var ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.025, 16, 64), new THREE.MeshStandardMaterial({ color: 0x44aaff, emissive: 0x004466 }));
+  jelly.add(aura); jelly.add(ring1); jelly.add(ring2); scene.add(jelly);
+
+  var state = { pos: new THREE.Vector3(0, 0, 0), vel: { x: 0, y: 0, z: 0 } };
+  function applyScale() { jelly.scale.setScalar(Math.max(0.4, player.radius * VISUAL)); }
+  applyScale();
+  var focusTarget = null;   // the outliner's selected entity — the camera briefly looks at it
+  var focusUntil = null;
+
+  // ── the azure ally (union demo) — small, so it companions you instead of engulfing ──
+  var ally = C.makeJelly({ radius: 0.08, frequency: 'azure', unionCharge: 100 });
+  var allyMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32),
+    new THREE.MeshStandardMaterial({ color: 0x33cc99, emissive: 0x226655, roughness: .4, transparent: true, opacity: .9 }));
+  allyMesh.position.set(6, 0.5, 3); allyMesh.scale.setScalar(ally.radius * VISUAL); scene.add(allyMesh);
+
+  // ── counter-forces: moving black thorns (slow pursuit) + density pockets (slow zones) ──
+  var thorns = [];
+  for (var ti = 0; ti < 3; ti++) {
+    var thorn = HZ.makeThorn({ x: (JFR.next() - .5) * 30, z: (JFR.next() - .5) * 30 }, 0.03, 0.5 + JFR.next() * 0.4);
+    var thornMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0x1a0a1a, roughness: .9 }));
+    thornMesh.scale.setScalar(Math.max(0.4, thorn.radius * VISUAL));
+    scene.add(thornMesh);
+    thorns.push({ core: thorn, mesh: thornMesh });
+  }
+  var pockets = [ HZ.makePocket({ x: -12, z: -8 }, 5), HZ.makePocket({ x: 10, z: 6 }, 4) ];
+  pockets.forEach(function (p) {
+    var pm = new THREE.Mesh(new THREE.SphereGeometry(p.radius, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0x334455, transparent: true, opacity: 0.15, depthWrite: false }));
+    pm.position.set(p.pos.x, 0, p.pos.z); scene.add(pm);
+  });
+
+  // ── the Moon — the distant goal, watching ──
+  var moonApi = MOON.mount(scene, THREE, { radius: 6 });
+
+  // ── the friend fleet: crimson (aggressive) + viridian (fast) — azure is the union ally above ──
+  var friends = [];
+  [['crimson', 0xe74c3c, -6], ['viridian', 0x2ecc71, 6]].forEach(function (f) {
+    var fr = FR.makeFriend(f[0], { x: f[2], z: 3 }, 0.06);
+    var m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 32),
+      new THREE.MeshStandardMaterial({ color: f[1], emissive: f[1], emissiveIntensity: .3, roughness: .4, transparent: true, opacity: .85 }));
+    m.position.set(fr.pos.x, 0.5, fr.pos.z); m.scale.setScalar(Math.max(0.4, fr.radius * VISUAL));
+    scene.add(m);
+    friends.push({ core: fr, mesh: m });
+  });
+
+  // ── the Weave's tendrils (the kraken: multiple at once as you grow) ──
+  var tendrils = [];
+
+  // ── frequency wisps ──
+  var wisps = [];
+  var WISP_RANGE = { gold:[0.005,0.012], violet:[0.006,0.012], azure:[0.008,0.014], green:[0.005,0.01], gray:[0.005,0.01], silver:[0.03,0.08], black:[0.02,0.05] };
+  var WISP_WEIGHTS = ['gold','gold','violet','azure','green','gray','silver','black'];
+  function spawnWisp() {
+    var freq = WISP_WEIGHTS[(JFR.next()*WISP_WEIGHTS.length)|0];
+    var rng = SP.wispRange(freq, player.radius);   // food scales with you (anti-stall)
+    var r = rng[0] + JFR.next()*(rng[1]-rng[0]);
+    var w = C.makeWisp(freq, r);
+    var mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 16),
+      new THREE.MeshStandardMaterial({ color: w.color, emissive: w.color, emissiveIntensity: freq === 'gold' ? .5 : .2, roughness: .5 }));
+    // spawn around the PLAYER (food follows you), just outside the jelly's own body
+    var a = JFR.next()*Math.PI*2, d = player.radius*VISUAL + 6 + JFR.next()*16;
+    mesh.position.set(state.pos.x + Math.cos(a)*d, (JFR.next()-.5)*6, state.pos.z + Math.sin(a)*d);
+    mesh.scale.setScalar(Math.max(0.3, r*VISUAL));
+    scene.add(mesh);
+    wisps.push({ core: w, mesh: mesh, baseY: mesh.position.y });
+  }
+  for (var i = 0; i < 60; i++) spawnWisp();
+
+  // ── HUD + audio ──
+  var hud = H.mount({ el: document.getElementById('hud') });
+  var audio = A.mount({});
+  var cinema = CM.mount({});
+  window.__playCinema = function (stage) { if (cinema) cinema.play(stage); };
+  var counts = { gold:0, violet:0, azure:0, black:0 };
+  function updateHUD() {
+    if (hud) hud.update(player, counts);
+    var q = Q.currentQuest(player);
+    var qel = document.getElementById('quest');
+    if (qel) qel.textContent = q ? ('🌟 ' + q.text) : '🌟 you have eaten the Moon!';
+    if (audio) audio.hum(player.radius);
+  }
+  updateHUD();
+  // ── persistence: your growth survives a reload — grow, close the tab, come back bigger ──
+  var save = window.JellyforgeSave ? window.JellyforgeSave.mount({ getPlayer: function () { return player; } }) : null;
+  if (save) {
+    var saved = save.load();
+    if (saved && window.JellyforgeSave.restore(player, saved)) {
+      applyScale(); updateHUD();
+      notify('🪼 welcome back — you kept your growth', '#ffd700');
+    }
+  }
+  window.__startAudio = function () { if (audio && audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); };
+
+  // ── the forge bridge: outliner + properties + composition (a Blender-style mini-forge) ──
+  var forge = window.JellyforgeForge ? window.JellyforgeForge.mount({
+    getEntities: function () {
+      var ents = [{ id: 'player', kind: 'player', label: 'you', radius: player.radius, frequency: player.frequency, pos: state.pos, mesh: jelly }];
+      ents.push({ id: 'ally', kind: 'ally', label: 'ally', radius: ally.radius, frequency: 'azure', pos: allyMesh.position, mesh: allyMesh });
+      friends.forEach(function (f, i) { ents.push({ id: 'friend-' + i, kind: 'friend', label: f.core.kind, radius: f.core.radius, frequency: f.core.kind, pos: f.mesh.position, mesh: f.mesh }); });
+      thorns.forEach(function (t, i) { ents.push({ id: 'thorn-' + i, kind: 'thorn', label: 'thorn', radius: t.core.radius || 0.03, pos: t.mesh.position, mesh: t.mesh }); });
+      return ents;
+    },
+    onSelect: function (e) { if (e && e.pos) focusTarget = new THREE.Vector3(e.pos.x, e.pos.y, e.pos.z); },
+    onEdit: function (e, field, value) {
+      if (!e) return;
+      if (e.kind === 'player') {
+        if (field === 'radius') { player.radius = value; player.mass = C.massFromRadius(value, player.density); }
+        else if (field === 'frequency') player.frequency = value;
+        applyScale(); updateHUD();
+      } else if (e.kind === 'ally') {
+        if (field === 'radius') { ally.radius = value; allyMesh.scale.setScalar(Math.max(0.4, value * VISUAL)); }
+      } else if (e.kind === 'friend' && field === 'radius' && e.mesh) {
+        e.mesh.scale.setScalar(Math.max(0.4, value * VISUAL));
+      }
+    },
+    onToggle: function (e, visible) { if (e && e.mesh) e.mesh.visible = visible; },
+    applyWorld: function (comp) {
+      var items = comp.items || [];
+      var p = items.filter(function (i) { return i.kind === 'player'; })[0];
+      if (p) { player.radius = p.radius; player.frequency = p.frequency; }
+      var al = items.filter(function (i) { return i.kind === 'ally'; })[0];
+      if (al) { ally.radius = al.radius; allyMesh.position.set(al.pos.x, al.pos.y, al.pos.z); allyMesh.scale.setScalar(Math.max(0.4, ally.radius * VISUAL)); }
+      var frs = items.filter(function (i) { return i.kind === 'friend'; });
+      frs.forEach(function (f, idx) { if (friends[idx]) { friends[idx].core.radius = f.radius; friends[idx].mesh.position.set(f.pos.x, f.pos.y, f.pos.z); friends[idx].mesh.scale.setScalar(Math.max(0.4, f.radius * VISUAL)); } });
+      applyScale(); updateHUD();
+    },
+    toast: notify
+  }) : null;
+  if (forge) {
+    var gearBtn = document.createElement('button');
+    gearBtn.textContent = '⚙';
+    gearBtn.title = 'forge — outliner + composition (press ` )';
+    gearBtn.style.cssText = 'position:absolute;top:14px;left:132px;background:rgba(0,0,0,.5);border:1px solid #3a5060;border-radius:20px;color:#cfe6f2;font-size:14px;padding:4px 10px;cursor:pointer;z-index:10';
+    gearBtn.addEventListener('click', function () { forge.toggle(); });
+    document.body.appendChild(gearBtn);
+    addEventListener('keydown', function (e) { if (e.key === '`') { e.preventDefault(); forge.toggle(); } });
+  }
+
+  function notify(msg, color) {
+    var el = document.getElementById('notif');
+    el.textContent = msg; el.style.color = color || '#ffcc44'; el.style.opacity = 1;
+    clearTimeout(notify._t); notify._t = setTimeout(function () { el.style.opacity = 0; }, 1300);
+  }
+
+  // ── analogue steering: follow the pointer ──
+  var pointer = null;           // {x,y,z} world target
+  var plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  var raycaster = new THREE.Raycaster();
+  function screenToWorld(cx, cy) {
+    var v = new THREE.Vector2((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(v, camera);
+    var hit = new THREE.Vector3();
+    return raycaster.ray.intersectPlane(plane, hit) ? hit : null;
+  }
+
+  // mouse / touch steer
+  var trace = null;   // gesture trace for single-pointer classification
+  var lastPinch = null;
+  function onDown(cx, cy, id) {
+    trace = { points: [{ x: cx, y: cy, t: performance.now() }], id: id };
+    if (audio && audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
+  }
+  function onMove(cx, cy, id) {
+    if (trace && trace.id === id) trace.points.push({ x: cx, y: cy, t: performance.now() });
+    var w = screenToWorld(cx, cy); if (w) pointer = w;
+  }
+  function onUp(cx, cy, id) {
+    if (trace && trace.id === id) {
+      trace.points.push({ x: cx, y: cy, t: performance.now() });
+      var g = G.classify(trace);
+      if (g === 'tap') boost();          // tap = boost
+      else if (g === 'swipe') dash(G.swipeDir(trace));
+    }
+    trace = null; pointer = null;         // coast when you let go
+  }
+  addEventListener('mousedown', function (e) { onDown(e.clientX, e.clientY, 0); });
+  addEventListener('mousemove', function (e) { if (trace) onMove(e.clientX, e.clientY, 0); });
+  addEventListener('mouseup', function (e) { onUp(e.clientX, e.clientY, 0); });
+  addEventListener('touchstart', function (e) { e.preventDefault(); var t = e.touches[0]; onDown(t.clientX, t.clientY, t.identifier); }, { passive: false });
+  addEventListener('touchmove', function (e) { e.preventDefault(); var t = e.touches[0]; onMove(t.clientX, t.clientY, t.identifier); }, { passive: false });
+  addEventListener('touchend', function (e) { onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY, e.changedTouches[0].identifier); });
+  addEventListener('keydown', function (e) { if (e.key.toLowerCase() === 'e') { e.preventDefault(); attemptUnion(); } });
+
+  function boost() {
+    var d = state.pos.clone().sub(jelly.position).length(); // ≈0
+    state.vel.x += (pointer ? (pointer.x - state.pos.x) : 0) * 0 + 6;
+    // simple: push forward along current heading or toward pointer
+    var dir = pointer ? new THREE.Vector3(pointer.x - state.pos.x, 0, pointer.z - state.pos.z).normalize() : new THREE.Vector3(0, 0, -1);
+    state.vel.x += dir.x * 6; state.vel.z += dir.z * 6;
+    notify('💨 boost!', '#88aaff');
+    if (audio) audio.chime('azure');
+  }
+  function dash(dir) {
+    var v = { right: [6, 0], left: [-6, 0], up: [0, -6], down: [0, 6] }[dir] || [0, -6];
+    state.vel.x += v[0]; state.vel.z += v[1];
+    notify('⚡ dash ' + dir + '!', '#66ffcc');
+    if (audio) audio.chime('white');
+  }
+  function pulse() {
+    notify('💫 pulse', '#88aaff');
+    wisps.forEach(function (w) {
+      var d = state.pos.distanceTo(w.mesh.position);
+      if (d < 8) { var dir = new THREE.Vector3().subVectors(state.pos, w.mesh.position).normalize(); w.mesh.position.add(dir.multiplyScalar(1.4)); }
+    });
+    if (audio) audio.chime('violet');
+  }
+
+  function attemptUnion() {
+    var d = state.pos.distanceTo(allyMesh.position);
+    if (d > (player.radius + ally.radius) * VISUAL + 2) { notify('swim closer to your green friend', '#aaa'); return; }
+    var u = C.tryUnion(player, ally);
+    if (u && u.error === 'charge') { notify('eat azure 💧 to charge the join', '#aaa'); return; }
+    if (u && u.error === 'misaligned') { notify('your frequencies do not align', '#aaa'); return; }
+    if (!u) return;
+    notify('🤝 joined!', '#ffcc44');
+    jelly.material.emissiveIntensity = 1.3; setTimeout(function () { jelly.material.emissiveIntensity = .6; }, 400);
+    var split = C.resolveUnion(u);
+    ally.radius = split.b.radius; ally.mass = split.b.mass;
+    allyMesh.scale.setScalar(Math.max(0.4, ally.radius * VISUAL));
+    allyMesh.position.add(new THREE.Vector3(4, 0, 0));
+    ally.unionCharge = 100;
+    applyScale();
+    if (audio) audio.chime('azure');
+  }
+
+  // ── loop ──
+  var last = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    var dt = Math.min(0.033, (now - last) / 1000); last = now;
+
+    // analogue steering: swim toward the pointer, coast when you let go (speed escalates per level)
+    S.steerTick({ pos: state.pos, vel: state.vel }, pointer, dt, { maxSpeed: 6 * LV.speedFactor(C.stageName(player.radius)) });
+    if (player.stunned) { state.vel.x *= 0.5; state.vel.z *= 0.5; }
+    var slow = HZ.slowFactor(state.pos, pockets);
+    if (slow < 1) { state.vel.x *= slow; state.vel.z *= slow; }   // density pockets: swim through honey
+    state.pos.x = Math.max(-40, Math.min(40, state.pos.x));
+    state.pos.z = Math.max(-40, Math.min(40, state.pos.z));
+    state.pos.y = Math.max(-10, Math.min(12, state.pos.y));
+    jelly.position.copy(state.pos);
+
+    var target = state.pos.clone().add(new THREE.Vector3(0, 5, 14));
+    if (focusTarget) {
+      camera.lookAt(focusTarget);
+      if (focusUntil == null) focusUntil = now + 1300;
+      if (now > focusUntil) { focusTarget = null; focusUntil = null; }
+    } else {
+      camera.lookAt(state.pos);
+    }
+    ring1.rotation.x += 0.02; ring1.rotation.z += 0.01; ring2.rotation.y += 0.015;
+
+    var toP = new THREE.Vector3().subVectors(state.pos, allyMesh.position);
+    if (toP.length() > 5) allyMesh.position.add(toP.normalize().multiplyScalar(1.6 * dt));
+
+    // friend fleet: crimson hunts silver, viridian races for gold
+    friends.forEach(function (f) {
+      var target = FR.friendTarget(f.core, wisps.map(function (w) { return { frequency: w.core.frequency, pos: w.mesh.position }; }), state.pos);
+      FR.friendStep(f.core, target, dt);
+      f.mesh.position.set(f.core.pos.x, 0.5, f.core.pos.z);
+    });
+
+    // collision + edibility glow
+    for (var i = wisps.length - 1; i >= 0; i--) {
+      var w = wisps[i];
+      w.mesh.position.y = w.baseY + Math.sin(now * 0.003 + w.mesh.position.x) * 0.3;
+      var kind = H.edibility(player, w.core);
+      w.mesh.visible = WD.canSee(player.intelligence, w.core.frequency);   // perception: you see more as you learn
+      w.mesh.material.emissiveIntensity = kind === 'eat' ? 0.9 : (kind === 'danger' ? 0.15 : 0.35);
+      var d = state.pos.distanceTo(w.mesh.position);
+      var overlap = (player.radius + w.core.radius) * VISUAL;
+      if (d < overlap + C.GRAB_REACH) {
+        if (C.canAbsorb(player, w.core)) {
+          C.absorb(player, w.core);
+          if (w.core.frequency === 'black') {
+            if (WD.canTransmute(player, w.core)) {
+              WD.transmute(player, w.core);
+              counts.black++;
+              notify('✨ you transmuted the thorn — hope from trauma', '#ffd700');
+              if (audio) audio.chime('gold');
+            } else {
+              counts.black++; notify('🌑 ouch!', '#ff6666'); player.stunned = true; setTimeout(function(){player.stunned=false;},400); if (audio) audio.chime('black');
+            }
+          }
+          else { if (counts[w.core.frequency] != null) counts[w.core.frequency]++; if (audio) audio.chime(w.core.frequency); }
+          scene.remove(w.mesh); wisps.splice(i, 1);
+          applyScale(); updateHUD();
+          var stg = C.stageName(player.radius);
+          if (!notify['_stage_' + stg]) {
+            notify['_stage_' + stg] = 1;
+            if (cinema) cinema.play(stg);   // fade to black, the whisper, the hint, fade back
+          }
+        } else {
+          C.knockback(player); notify('💥 too big — repelled!', '#ff6666'); applyScale(); updateHUD();
+        }
+        if (wisps.length < 40) spawnWisp();
+      }
+    }
+
+    // moving thorns: slow pursuit + damage
+    thorns.forEach(function (t) {
+      HZ.thornTick(t.core, state.pos, dt);
+      t.mesh.position.set(t.core.pos.x, t.core.pos.y, t.core.pos.z);
+      if (state.pos.distanceTo(t.mesh.position) < (player.radius + t.core.radius) * VISUAL) {
+        C.absorb(player, C.makeWisp('black', t.core.radius));
+        counts.black++;
+        notify('🌑 a thorn remembers you', '#ff6666');
+        player.stunned = true; setTimeout(function () { player.stunned = false; }, 400);
+        if (audio) audio.chime('black');
+        applyScale(); updateHUD();
+      }
+    });
+
+    // the kraken: the Weave sends tendrils — more as you grow
+    var wanted = WV.tendrilCount(player.radius);
+    while (tendrils.length < wanted) {
+      var tn = WV.makeTendril({ x: state.pos.x + 30 + JFR.next() * 10, z: state.pos.z + 30 + JFR.next() * 10 });
+      var tm = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x220033, emissive: 0x440066, roughness: .8 }));
+      tm.scale.setScalar(1.2); scene.add(tm);
+      tendrils.push({ core: tn, mesh: tm });
+      notify('🕸 the Weave has noticed you…', '#bb88ff');
+    }
+    for (var ti2 = tendrils.length - 1; ti2 >= 0; ti2--) {
+      var td = tendrils[ti2];
+      WV.tendrilTick(td.core, state.pos, dt);
+      td.mesh.position.set(td.core.pos.x, 0, td.core.pos.z);
+      if (state.pos.distanceTo(td.mesh.position) < 1.5) {
+        WV.tendrilHit(player, td.core, 0.25);
+        notify('🕸 a tendril caught you — it is spent', '#bb88ff');
+        scene.remove(td.mesh); tendrils.splice(ti2, 1);
+        applyScale(); updateHUD();
+      }
+    }
+
+    // the Moon: draws near as you grow; eaten at World-Jelly — then the Oasis
+    if (moonApi) {
+      var ms = moonApi.update(player.radius);
+      if (ms.state === 'eatable' && !player.won) {
+        var win = MOON.eatMoon(player);
+        notify(win.message, '#ffd700');
+        if (audio) audio.chime('gold');
+        if (cinema) cinema.play('World-Jelly');
+        setTimeout(function () {
+          var o = OA.shrinkByChoice(player);
+          notify(o.message, '#e8e0ff');
+          applyScale(); updateHUD();
+          var nb = OA.newborn();
+          var nbMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 24),
+            new THREE.MeshStandardMaterial({ color: 0x9b59b6, emissive: 0x440066, roughness: .3, transparent: true, opacity: .9 }));
+          nbMesh.position.set(state.pos.x + 4, 0.5, state.pos.z + 4);
+          nbMesh.scale.setScalar(Math.max(0.4, nb.radius * VISUAL));
+          scene.add(nbMesh);
+          notify(OA.teach(nb).message, '#e8e0ff');
+        }, 6000);
+      }
+    }
+
+    C.tick(player, now);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

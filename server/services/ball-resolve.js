@@ -99,4 +99,90 @@ function resolveBall(root, fetchRef, opts) {
   return { ok: true, objects: out, stats };
 }
 
-module.exports = { resolveBall, LIMITS, isHash };
+/* Walk a ball's LINEAGE — its ancestry (what it grew from) via layers.lineage.parents.
+ * The same three limits as resolveBall (depth / cycle / expansion), applied to the DERIVATION graph
+ * rather than the containment graph. One difference: a diamond in the ancestry (two parents sharing
+ * one grandparent) is DEDUPED — we want the SET of ancestors, not a re-expansion — so a global
+ * seen-set is correct here, where resolveBall deliberately uses the ancestor PATH (a shared hull
+ * must be re-rendered for every vessel that wears it). A true cycle (an ancestor that loops into
+ * itself) is still reported, via the ancestor path, never silently skipped. */
+function walkLineage(root, fetchRef, opts) {
+  const L = Object.assign({}, LIMITS, opts || {});
+  const stats = { nodes: 0, refs: 0, maxDepth: 0, missing: [] };
+  if (!root || typeof root !== 'object') return { ok: false, why: 'root is not an object', stats };
+  const seen = {};   // hash -> true: dedupes a shared ancestor (a legal diamond)
+  const out = [];
+
+  function visit(ball, ancestors, depth) {
+    if (depth > L.MAX_DEPTH) return { ok: false, why: 'lineage depth > ' + L.MAX_DEPTH };
+    if (depth > stats.maxDepth) stats.maxDepth = depth;
+
+    const parents = ball && ball.layers && ball.layers.lineage && ball.layers.lineage.parents;
+    if (parents == null) return { ok: true };   // a root ball — nothing above it
+    if (!Array.isArray(parents)) return { ok: false, why: 'lineage.parents is not an array at depth ' + depth };
+
+    for (const ref of parents) {
+      if (!isHash(ref)) return { ok: false, why: 'lineage parent is not a sha256 hash' };
+      if (ancestors.indexOf(ref) !== -1) return { ok: false, why: 'lineage cycle: ' + ref.slice(0, 12) + ' contains itself' };
+      if (++stats.refs > L.MAX_REFS) return { ok: false, why: 'lineage followed > ' + L.MAX_REFS + ' refs' };
+      if (seen[ref]) continue;   // shared ancestor — already walked (a diamond, legal)
+
+      let parent = null;
+      try { parent = fetchRef(ref); } catch (e) { parent = null; }
+      if (!parent) { stats.missing.push(ref); return { ok: false, why: 'missing lineage ancestor ' + ref.slice(0, 12) }; }
+
+      seen[ref] = true;
+      if (++stats.nodes > L.MAX_NODES) return { ok: false, why: 'lineage expansion > ' + L.MAX_NODES + ' nodes' };
+      out.push({ hash: ref, name: (parent && parent.name) || null, depth: depth + 1 });
+
+      const r = visit(parent, ancestors.concat([ref]), depth + 1);
+      if (!r.ok) return r;
+    }
+    return { ok: true };
+  }
+
+  const res = visit(root, [], 0);
+  if (!res.ok) return { ok: false, why: res.why, stats };
+  return { ok: true, ancestors: out, stats };
+}
+
+module.exports = { resolveBall, walkLineage, LIMITS, isHash };
+
+// ── self-test: node server/services/ball-resolve.js ──
+if (require.main === module) {
+  const assert = require('assert');
+  const h = (c) => String(c).repeat(64);   // a valid sha256-shaped ref
+
+  // resolveBall — a nested ball flattens, a diamond re-expands (shared hull legal)
+  const child = { name: 'hull', layers: { scene: { objects: [{ prim: 'cube' }] } } };
+  const diamond = { name: 'vessel', layers: { scene: { objects: [{ prim: 'ball', ref: h('e') }, { prim: 'ball', ref: h('e') }] } } };
+  const sr = resolveBall(diamond, () => child);
+  assert.strictEqual(sr.ok, true, 'resolveBall flattens nested balls');
+  assert.strictEqual(sr.objects.length, 2, 'a diamond re-expands the shared hull twice');
+
+  // walkLineage — A → B → D and A → C → D: D is a shared ancestor, deduped
+  const A = { name: 'A', layers: { lineage: { parents: [h('b'), h('c')] } } };
+  const B = { name: 'B', layers: { lineage: { parents: [h('d')] } } };
+  const C = { name: 'C', layers: { lineage: { parents: [h('d')] } } };
+  const D = { name: 'D', layers: { lineage: { parents: [] } } };
+  const store = { [h('a')]: A, [h('b')]: B, [h('c')]: C, [h('d')]: D };
+  const w = walkLineage(A, (ref) => store[ref]);
+  assert.strictEqual(w.ok, true, 'lineage resolves');
+  assert.strictEqual(w.ancestors.length, 3, 'three ancestors (D deduped)');
+  assert.strictEqual(w.ancestors.filter((a) => a.name === 'D').length, 1, 'the shared ancestor appears once');
+  assert.ok(w.ancestors.some((a) => a.name === 'B') && w.ancestors.some((a) => a.name === 'C'), 'both parents are ancestors');
+
+  // a true lineage cycle is reported (A → B → A)
+  const A2 = { name: 'A', layers: { lineage: { parents: [h('b')] } } };
+  const B2 = { name: 'B', layers: { lineage: { parents: [h('a')] } } };
+  const store2 = { [h('a')]: A2, [h('b')]: B2 };
+  assert.strictEqual(walkLineage(A2, (ref) => store2[ref]).ok, false, 'lineage cycle reported');
+
+  // a missing ancestor is reported, never skipped
+  assert.strictEqual(walkLineage({ name: 'A', layers: { lineage: { parents: [h('z')] } } }, () => null).ok, false, 'missing ancestor reported');
+
+  // a root ball (no lineage) resolves to zero ancestors
+  assert.strictEqual(walkLineage({ name: 'root', layers: {} }, () => null).ancestors.length, 0, 'a root has no ancestors');
+
+  console.log('🟢 ball-resolve PASS — nested-object walk + lineage walk (diamond-dedup, cycle/missing/depth guards)');
+}

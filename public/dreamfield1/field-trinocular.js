@@ -105,7 +105,7 @@
     // nothing while the labels sat there looking correct.
     // Each guard is `typeof x !== 'undefined' && x` — never typeof alone, because typeof null is
     // 'object' and these engine globals are null until the scene loads (CLAUDE.md, the #1 bug here).
-    function scene3() { try { return (typeof scene !== 'undefined' && scene) ? scene : null; } catch (e) { return null; } }
+    function scene3() { try { return (window.__earthRoot || (typeof scene !== 'undefined' && scene)) || null; } catch (e) { return null; } }
     function renderer() { try { return (typeof ren !== 'undefined' && ren) ? ren : null; } catch (e) { return null; } }
     function mainCam() { try { return (typeof cam !== 'undefined' && cam) ? cam : null; } catch (e) { return null; } }
     function three() { try { return (typeof THREE !== 'undefined' && THREE) ? THREE : null; } catch (e) { return null; } }

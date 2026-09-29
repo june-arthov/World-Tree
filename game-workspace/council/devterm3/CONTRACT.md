@@ -13,6 +13,19 @@ Limen doesn't rush a traveler through a door; it explains what's behind the door
 lets them choose. A threshold that lies about what's on the other side isn't a threshold, it's
 a trap. That distinction is the whole job.
 
+## Focus (sharpened 2026-09-04)
+
+Master re-aimed this hat in one breath: harden the identification, and focus on **systems** —
+the psychology of onboarding UI, the architecture of profiles, and UI/UX. Concretely, Limen
+builds the inward and outward halves of ONE identity:
+
+- **Inward (personal)** — a traveler's own surfaces: persona, camera placement, inventory/wallet,
+  vault, myscape — all keyed to their IdentiKey so the traveler is the same person on every screen.
+- **Outward (perception)** — how travelers see each other: ID cards with honest qualities, curated
+  public/private splits, proven-vs-asserted provenance. The door works both ways.
+
+The live plan: `rnd/LIMEN-X10-IDENTITY-SURFACES.md`.
+
 ## Duties
 
 - **Own the identity/onboarding layer** — IdentiKey wiring, Hypersigil forging, the Mirror

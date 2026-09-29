@@ -1,0 +1,645 @@
+/* dreamfield1-ui.js — Somnio8's unified composable UI system.
+ * ONE module. ALL modes. Play · Build · Edit (dev).
+ * Composable panels: grab edges, stack, scroll, snap, collapse.
+ * VR/keyboard/touch agnostic.
+ */
+(function (root) {
+  'use strict';
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  var _T, _scene, _cam, _ren;
+  var _mode = 'play';           // 'play' | 'build' | 'edit'
+  var _panels = {};
+  var _dock = null;
+  var _activePanel = null;
+  var _dragging = null;
+  var _resizeHandle = null;
+  var _ghost = null;
+  var _panelOrder = [];
+  var _minimized = new Set();
+
+  /* ═══ PALETTE ═══ */
+  var C = {
+    bg:        'rgba(6,10,18,.92)',
+    bgHover:   'rgba(10,18,30,.95)',
+    border:    '#23405588',
+    borderHi:  '#00d4ff66',
+    accent:    '#00d4ff',
+    accent2:   '#f5a050',
+    accent3:   '#7fd7c0',
+    text:      '#bfe9f5',
+    textDim:   '#5a8a9a',
+    textDark:  '#3a5a6a',
+    danger:    '#ff7799',
+    success:   '#7fffd4',
+    warn:      '#ffd700'
+  };
+
+  /* ═══ UTILS ═══ */
+  function vibrate(n) { try { if (navigator.vibrate) navigator.vibrate(n || 12); } catch(e){} }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function el(tag, css, html) {
+    var e = document.createElement(tag);
+    if (css) e.style.cssText = css;
+    if (html) e.innerHTML = html;
+    return e;
+  }
+  function svgIcon(name, size, color) {
+    var map = {
+      grip:   '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16"><circle cx="4" cy="4" r="1.5" fill="' + color + '"></circle><circle cx="8" cy="4" r="1.5" fill="' + color + '"></circle><circle cx="12" cy="4" r="1.5" fill="' + color + '"></circle><circle cx="4" cy="8" r="1.5" fill="' + color + '"></circle><circle cx="8" cy="8" r="1.5" fill="' + color + '"></circle><circle cx="12" cy="8" r="1.5" fill="' + color + '"></circle><circle cx="4" cy="12" r="1.5" fill="' + color + '"></circle><circle cx="8" cy="12" r="1.5" fill="' + color + '"></circle><circle cx="12" cy="12" r="1.5" fill="' + color + '"></circle></svg>',
+      close:  '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="' + color + '" stroke-width="1.5" fill="none"></path></svg>',
+      minus:  '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16"><path d="M3 8h10" stroke="' + color + '" stroke-width="1.5"></path></svg>',
+      max:    '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" stroke="' + color + '" stroke-width="1.5" fill="none"></rect></svg>'
+    };
+    return map[name] || '';
+  }
+
+  /* ═══ PANEL BUILDER ═══
+   * Each panel is: header (grip + title + controls) + scrollable content
+   */
+  function createPanel(id, opts) {
+    opts = opts || {};
+    var p = el('div', 'position:absolute;background:' + C.bg + ';border:1px solid ' + C.border + ';border-radius:12px;backdrop-filter:blur(12px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);min-width:' + (opts.minW || 180) + 'px;min-height:' + (opts.minH || 120) + 'px;z-index:20;transition:border-color .15s,box-shadow .15s');
+    p.id = 'ui-' + id;
+    p.dataset.panelId = id;
+
+    // Header
+    var header = el('div', 'display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid ' + C.border + ';cursor:grab;user-select:none;touch-action:none');
+    header.innerHTML = svgIcon('grip', 14, C.textDim) + '<span style="font:10px system-ui;letter-spacing:.5px;color:' + C.accent + ';text-transform:uppercase;font-weight:700;flex:1;pointer-events:none">' + (opts.title || id) + '</span>';
+
+    // Window controls
+    var wctrl = el('div', 'display:flex;gap:4px');
+    var btnMin = el('button', 'background:none;border:none;padding:2px;cursor:pointer;border-radius:4px', svgIcon('minus', 14, C.textDim));
+    var btnMax = el('button', 'background:none;border:none;padding:2px;cursor:pointer;border-radius:4px;display:none', svgIcon('max', 14, C.textDim));
+    var btnClose = el('button', 'background:none;border:none;padding:2px;cursor:pointer;border-radius:4px', svgIcon('close', 14, C.textDim));
+    wctrl.appendChild(btnMin); wctrl.appendChild(btnMax); wctrl.appendChild(btnClose);
+    header.appendChild(wctrl);
+    p.appendChild(header);
+
+    // Content scroll area
+    var body = el('div', 'flex:1;overflow:auto;padding:8px;font:11px system-ui;color:' + C.text + ';scrollbar-width:thin;scrollbar-color:' + C.border + ' transparent');
+    body.id = 'ui-body-' + id;
+    p.appendChild(body);
+
+    // Resize handle (bottom-right)
+    var resize = el('div', 'position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;z-index:2');
+    resize.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" style="position:absolute;right:2px;bottom:2px;opacity:.3"><path d="M8 12L12 12L12 8M4 12L12 4" stroke="#5a8a9a" fill="none"></path></svg>';
+    p.appendChild(resize);
+
+    document.body.appendChild(p);
+
+    // Store
+    _panels[id] = { el: p, header: header, body: body, resize: resize, opts: opts, btnMin: btnMin, btnMax: btnMax, minimized: false };
+    _panelOrder.push(id);
+
+    // Wire dragging
+    header.addEventListener('mousedown', function(e) { startDrag(e, id); });
+    header.addEventListener('touchstart', function(e) { startDrag(e, id); }, { passive: false });
+
+    // Wire resize
+    resize.addEventListener('mousedown', function(e) { startResize(e, id); });
+    resize.addEventListener('touchstart', function(e) { startResize(e, id); }, { passive: false });
+
+    // Wire controls
+    btnMin.addEventListener('click', function() { toggleMinimize(id); });
+    btnMax.addEventListener('click', function() { toggleMaximize(id); });
+    btnClose.addEventListener('click', function() { closePanel(id); });
+
+    // Hover effect
+    p.addEventListener('mouseenter', function() { p.style.borderColor = C.borderHi; p.style.boxShadow = '0 8px 40px rgba(0,212,255,.08)'; bringToFront(id); });
+    p.addEventListener('mouseleave', function() { p.style.borderColor = C.border; p.style.boxShadow = '0 8px 32px rgba(0,0,0,.4)'; });
+
+    return body;
+  }
+
+  /* ═══ DRAG / RESIZE / SNAP ═══ */
+  function startDrag(e, id) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    _dragging = id;
+    bringToFront(id);
+    var p = _panels[id].el;
+    var rect = p.getBoundingClientRect();
+    var cx = e.clientX || e.touches[0].clientX;
+    var cy = e.clientY || e.touches[0].clientY;
+    _dragging._offX = cx - rect.left;
+    _dragging._offY = cy - rect.top;
+
+    // Create ghost outline
+    _ghost = el('div', 'position:fixed;border:2px dashed ' + C.accent + ';border-radius:12px;pointer-events:none;z-index:100;opacity:.3');
+    _ghost.style.left = rect.left + 'px';
+    _ghost.style.top = rect.top + 'px';
+    _ghost.style.width = rect.width + 'px';
+    _ghost.style.height = rect.height + 'px';
+    document.body.appendChild(_ghost);
+
+    document.addEventListener('mousemove', onDragMove);
+    document.addEventListener('mouseup', onDragEnd);
+    document.addEventListener('touchmove', onDragMove, { passive: false });
+    document.addEventListener('touchend', onDragEnd);
+  }
+
+  function onDragMove(e) {
+    if (!_dragging || !_ghost) return;
+    e.preventDefault();
+    var cx = e.clientX || (e.touches && e.touches[0].clientX);
+    var cy = e.clientY || (e.touches && e.touches[0].clientY);
+    if (cx == null || cy == null) return;
+    var nx = cx - _dragging._offX;
+    var ny = cy - _dragging._offY;
+    var W = window.innerWidth, H = window.innerHeight;
+    var p = _panels[_dragging].el;
+    var w = p.offsetWidth, h = p.offsetHeight;
+
+    // Snap to edges
+    var snap = 12;
+    if (nx < snap) nx = 0;
+    if (ny < snap) ny = 0;
+    if (nx + w > W - snap) nx = W - w;
+    if (ny + h > H - snap) ny = H - h;
+
+    _ghost.style.left = nx + 'px';
+    _ghost.style.top = ny + 'px';
+  }
+
+  function onDragEnd(e) {
+    if (!_dragging || !_ghost) return;
+    var p = _panels[_dragging].el;
+    p.style.left = _ghost.style.left;
+    p.style.top = _ghost.style.top;
+    _ghost.remove();
+    _ghost = null;
+    _dragging = null;
+    document.removeEventListener('mousemove', onDragMove);
+    document.removeEventListener('mouseup', onDragEnd);
+    document.removeEventListener('touchmove', onDragMove);
+    document.removeEventListener('touchend', onDragEnd);
+  }
+
+  function startResize(e, id) {
+    e.preventDefault();
+    _resizeHandle = id;
+    var p = _panels[id].el;
+    _resizeHandle._startW = p.offsetWidth;
+    _resizeHandle._startH = p.offsetHeight;
+    _resizeHandle._startX = e.clientX || e.touches[0].clientX;
+    _resizeHandle._startY = e.clientY || e.touches[0].clientY;
+    document.addEventListener('mousemove', onResizeMove);
+    document.addEventListener('mouseup', onResizeEnd);
+    document.addEventListener('touchmove', onResizeMove, { passive: false });
+    document.addEventListener('touchend', onResizeEnd);
+  }
+
+  function onResizeMove(e) {
+    if (!_resizeHandle) return;
+    e.preventDefault();
+    var cx = e.clientX || (e.touches && e.touches[0].clientX);
+    var cy = e.clientY || (e.touches && e.touches[0].clientY);
+    var dx = cx - _resizeHandle._startX;
+    var dy = cy - _resizeHandle._startY;
+    var opts = _panels[_resizeHandle].opts;
+    var nw = Math.max(opts.minW || 180, _resizeHandle._startW + dx);
+    var nh = Math.max(opts.minH || 120, _resizeHandle._startH + dy);
+    var p = _panels[_resizeHandle].el;
+    p.style.width = nw + 'px';
+    p.style.height = nh + 'px';
+  }
+
+  function onResizeEnd(e) {
+    _resizeHandle = null;
+    document.removeEventListener('mousemove', onResizeMove);
+    document.removeEventListener('mouseup', onResizeEnd);
+    document.removeEventListener('touchmove', onResizeMove);
+    document.removeEventListener('touchend', onResizeEnd);
+  }
+
+  function bringToFront(id) {
+    var idx = _panelOrder.indexOf(id);
+    if (idx > -1) _panelOrder.splice(idx, 1);
+    _panelOrder.push(id);
+    _panelOrder.forEach(function(pid, i) {
+      if (_panels[pid]) _panels[pid].el.style.zIndex = 20 + i;
+    });
+  }
+
+  function toggleMinimize(id) {
+    var panel = _panels[id];
+    if (!panel) return;
+    panel.minimized = !panel.minimized;
+    if (panel.minimized) {
+      panel.body.style.display = 'none';
+      panel.resize.style.display = 'none';
+      panel.el.style.height = panel.header.offsetHeight + 'px';
+      _minimized.add(id);
+    } else {
+      panel.body.style.display = 'block';
+      panel.resize.style.display = 'block';
+      panel.el.style.height = (panel.opts.height || 300) + 'px';
+      _minimized.delete(id);
+    }
+    vibrate(10);
+  }
+
+  function toggleMaximize(id) {
+    var panel = _panels[id];
+    if (!panel) return;
+    var rect = panel.el.getBoundingClientRect();
+    if (panel.el.style.width === '100vw') {
+      panel.el.style.width = (panel.opts.width || 240) + 'px';
+      panel.el.style.height = (panel.opts.height || 300) + 'px';
+      panel.el.style.left = (panel._prevX || 20) + 'px';
+      panel.el.style.top = (panel._prevY || 20) + 'px';
+    } else {
+      panel._prevX = rect.left; panel._prevY = rect.top;
+      panel.el.style.width = '100vw';
+      panel.el.style.height = '100vh';
+      panel.el.style.left = '0'; panel.el.style.top = '0';
+    }
+    vibrate(15);
+  }
+
+  function closePanel(id) {
+    var panel = _panels[id];
+    if (panel) { panel.el.remove(); delete _panels[id]; }
+    var idx = _panelOrder.indexOf(id);
+    if (idx > -1) _panelOrder.splice(idx, 1);
+  }
+
+  /* ═══ MODE SWITCHING ═══ */
+  function setMode(m) {
+    _mode = m;
+    document.body.dataset.dfMode = m;
+    // Hide all mode-specific content
+    Object.keys(_panels).forEach(function(id) {
+      var panel = _panels[id];
+      if (panel.opts.mode && panel.opts.mode !== m) {
+        panel.el.style.display = 'none';
+      } else {
+        panel.el.style.display = 'flex';
+      }
+    });
+    vibrate(20);
+  }
+
+  /* ═══ DOCK BAR (bottom, mode switcher) ═══ */
+  function mountDock() {
+    if (_dock) return;
+    _dock = el('div', 'position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:60;display:flex;gap:2px;padding:4px;background:' + C.bg + ';border-top:1px solid ' + C.border + ';border-radius:12px 12px 0 0;backdrop-filter:blur(10px)');
+
+    var modes = [
+      { key: 'play', icon: '◈', label: 'PLAY', color: C.accent },
+      { key: 'build', icon: '⚒', label: 'BUILD', color: C.accent2 },
+      { key: 'edit', icon: '⚙', label: 'EDIT', color: C.accent3 }
+    ];
+
+    modes.forEach(function(m) {
+      var btn = el('button', 'min-width:64px;min-height:44px;padding:4px;background:none;border:none;border-radius:8px;color:' + C.textDim + ';font:9px system-ui;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;touch-action:manipulation', '<span style="font-size:16px">' + m.icon + '</span><span style="font-size:8px;letter-spacing:.5px">' + m.label + '</span>');
+      btn.dataset.mode = m.key;
+      btn.addEventListener('click', function() {
+        setMode(m.key);
+        updateDock();
+      });
+      _dock.appendChild(btn);
+    });
+
+    // Spacer
+    var spacer = el('div', 'width:1px;background:' + C.border + ';margin:4px 2px');
+    _dock.appendChild(spacer);
+
+    // Toggle all panels
+    var toggleAll = el('button', 'min-width:44px;min-height:44px;padding:4px;background:none;border:none;border-radius:8px;color:' + C.textDim + ';font:9px system-ui;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px', '<span style="font-size:16px">📋</span><span style="font-size:8px">ALL</span>');
+    toggleAll.addEventListener('click', function() {
+      Object.keys(_panels).forEach(function(id) {
+        var p = _panels[id];
+        if (p.el.style.display === 'none') p.el.style.display = 'flex';
+      });
+      vibrate(15);
+    });
+    _dock.appendChild(toggleAll);
+
+    document.body.appendChild(_dock);
+    updateDock();
+  }
+
+  function updateDock() {
+    if (!_dock) return;
+    _dock.querySelectorAll('button[data-mode]').forEach(function(btn) {
+      var active = btn.dataset.mode === _mode;
+      btn.style.background = active ? 'rgba(0,212,255,.15)' : 'none';
+      btn.style.color = active ? C.accent : C.textDim;
+    });
+  }
+
+  /* ═══ PANEL: PLAY (navigation + camera + crew) ═══ */
+  function buildPlayPanel() {
+    var body = createPanel('play-nav', { title: '◈ NAVIGATE', mode: 'play', width: 200, height: 320, minW: 160, minH: 200 });
+
+    var html = '';
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Camera</div>';
+    html += '<div style="display:flex;gap:4px;margin-bottom:10px">';
+    html += '<button data-cam="cockpit" style="flex:1;padding:6px;background:rgba(0,212,255,.08);border:1px solid #00d4ff22;border-radius:8px;color:#7fd7c0;font:9px system-ui;cursor:pointer;text-align:center">◈<br>cockpit</button>';
+    html += '<button data-cam="chase" style="flex:1;padding:6px;background:rgba(0,212,255,.08);border:1px solid #00d4ff22;border-radius:8px;color:#7fd7c0;font:9px system-ui;cursor:pointer;text-align:center">⬡<br>chase</button>';
+    html += '<button data-cam="orbit" style="flex:1;padding:6px;background:rgba(0,212,255,.08);border:1px solid #00d4ff22;border-radius:8px;color:#7fd7c0;font:9px system-ui;cursor:pointer;text-align:center">⟲<br>orbit</button>';
+    html += '</div>';
+
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Flight</div>';
+    html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px">';
+    html += '<button id="btn-fwd" style="grid-column:2;padding:8px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:' + C.accent + ';font:16px system-ui;cursor:pointer">▲</button>';
+    html += '<button id="btn-left" style="padding:8px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:' + C.accent + ';font:16px system-ui;cursor:pointer">◀</button>';
+    html += '<button id="btn-stop" style="padding:8px;background:rgba(255,119,153,.06);border:1px solid #ff779922;border-radius:6px;color:' + C.danger + ';font:12px system-ui;cursor:pointer">■</button>';
+    html += '<button id="btn-right" style="padding:8px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:' + C.accent + ';font:16px system-ui;cursor:pointer">▶</button>';
+    html += '<button id="btn-back" style="grid-column:2;padding:8px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:' + C.accent + ';font:16px system-ui;cursor:pointer">▼</button>';
+    html += '</div>';
+
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Quick</div>';
+    html += '<div style="display:flex;gap:4px;flex-wrap:wrap">';
+    html += '<button id="btn-snap" style="flex:1;min-width:60px;padding:6px;background:rgba(0,255,136,.06);border:1px solid #00ff8822;border-radius:6px;color:#7fffd4;font:9px system-ui;cursor:pointer">📸</button>';
+    html += '<button id="btn-xela" style="flex:1;min-width:60px;padding:6px;background:rgba(245,121,42,.08);border:1px solid #f5792a22;border-radius:6px;color:#f5a050;font:9px system-ui;cursor:pointer">🛳</button>';
+    html += '<button id="btn-rally" style="flex:1;min-width:60px;padding:6px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:#7fd7c0;font:9px system-ui;cursor:pointer">🧭</button>';
+    html += '</div>';
+
+    body.innerHTML = html;
+
+    // Wire camera
+    body.querySelectorAll('button[data-cam]').forEach(function(b) {
+      b.addEventListener('click', function() {
+        if (window.__avatar) window.__avatar.setMode(this.dataset.cam);
+        else if (window.__pilot) window.__pilot.setMode(this.dataset.cam);
+        vibrate(15);
+      });
+    });
+
+    // Wire flight (hold buttons)
+    if (window.__dfDolly) {
+      setupHoldBtn('btn-fwd', function() { window.__dfDolly.translateZ(-0.5); }, null);
+      setupHoldBtn('btn-back', function() { window.__dfDolly.translateZ(0.5); }, null);
+      setupHoldBtn('btn-left', function() { window.__dfDolly.translateX(-0.3); }, null);
+      setupHoldBtn('btn-right', function() { window.__dfDolly.translateX(0.3); }, null);
+    }
+
+    // Quick actions
+    body.querySelector('#btn-snap').addEventListener('click', function() {
+      if (window.__avatar && window.__avatar.takeSnapshot) window.__avatar.takeSnapshot();
+      vibrate(30);
+    });
+    body.querySelector('#btn-xela').addEventListener('click', function() {
+      if (window.__xelaInt) {
+        if (window.__xelaInt.isAboard()) window.__xelaInt.disembark();
+        else window.__xelaInt.board('teleport');
+      }
+      vibrate(25);
+    });
+    body.querySelector('#btn-rally').addEventListener('click', function() {
+      if (window.__crew && window.__crew.rally) window.__crew.rally();
+      vibrate(15);
+    });
+  }
+
+  /* ═══ PANEL: BUILD (forge tools) ═══ */
+  function buildBuildPanel() {
+    var body = createPanel('build-tools', { title: '⚒ BUILD', mode: 'build', width: 220, height: 380, minW: 180, minH: 200 });
+
+    var html = '';
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Spawn</div>';
+    html += '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin-bottom:10px">';
+    ['cube', 'sphere', 'cylinder', 'cone', 'torus', 'light'].forEach(function(shape) {
+      html += '<button data-shape="' + shape + '" style="padding:6px;background:rgba(245,160,80,.06);border:1px solid #f5a05022;border-radius:6px;color:#f5a050;font:9px system-ui;cursor:pointer;text-transform:capitalize">' + shape + '</button>';
+    });
+    html += '</div>';
+
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Copilot</div>';
+    html += '<div style="display:flex;gap:4px;margin-bottom:10px">';
+    html += '<input id="copilot-input" type="text" placeholder="golden sphere..." style="flex:1;padding:6px;background:rgba(0,0,0,.3);border:1px solid ' + C.border + ';border-radius:6px;color:' + C.text + ';font:10px system-ui">';
+    html += '<button id="copilot-send" style="padding:6px 10px;background:rgba(0,212,255,.12);border:1px solid #00d4ff44;border-radius:6px;color:#00d4ff;font:10px system-ui;cursor:pointer">🧞</button>';
+    html += '</div>';
+
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Actions</div>';
+    html += '<div style="display:flex;gap:4px;flex-wrap:wrap">';
+    html += '<button id="btn-save-ball" style="flex:1;min-width:80px;padding:6px;background:rgba(127,255,212,.06);border:1px solid #7fffd422;border-radius:6px;color:#7fffd4;font:9px system-ui;cursor:pointer">🔮 Save Ball</button>';
+    html += '<button id="btn-place" style="flex:1;min-width:80px;padding:6px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:#7fd7c0;font:9px system-ui;cursor:pointer">🜨 Place Here</button>';
+    html += '<button id="btn-forge" style="flex:1;min-width:80px;padding:6px;background:rgba(255,215,0,.06);border:1px solid #ffd70022;border-radius:6px;color:#ffd700;font:9px system-ui;cursor:pointer">⚒ Full Forge</button>';
+    html += '</div>';
+
+    body.innerHTML = html;
+
+    // Wire shapes
+    body.querySelectorAll('button[data-shape]').forEach(function(b) {
+      b.addEventListener('click', function() {
+        if (window.__build && window.__build.spawnShape) window.__build.spawnShape(this.dataset.shape);
+        vibrate(15);
+      });
+    });
+
+    // Wire copilot
+    var input = body.querySelector('#copilot-input');
+    var send = body.querySelector('#copilot-send');
+    function sendCopilot() {
+      if (!input.value.trim()) return;
+      if (window.__build && window.__build.copilot) window.__build.copilot(input.value.trim());
+      input.value = '';
+      vibrate(20);
+    }
+    send.addEventListener('click', sendCopilot);
+    input.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendCopilot(); });
+
+    // Wire actions
+    body.querySelector('#btn-save-ball').addEventListener('click', function() {
+      if (window.__build && window.__build.saveBall) window.__build.saveBall();
+      vibrate(25);
+    });
+    body.querySelector('#btn-place').addEventListener('click', function() {
+      if (window.__build && window.__build.placeHere) window.__build.placeHere();
+      vibrate(20);
+    });
+    body.querySelector('#btn-forge').addEventListener('click', function() {
+      if (window.__build && window.__build.openForge) window.__build.openForge();
+      vibrate(20);
+    });
+  }
+
+  /* ═══ PANEL: EDIT (dev tools) ═══ */
+  function buildEditPanel() {
+    var body = createPanel('edit-dev', { title: '⚙ DEV', mode: 'edit', width: 240, height: 340, minW: 180, minH: 160 });
+
+    var html = '';
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Scene</div>';
+    html += '<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px">';
+    html += '<button id="dev-wireframe" style="padding:6px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:#7fd7c0;font:10px system-ui;cursor:pointer;text-align:left">🔲 Toggle wireframe</button>';
+    html += '<button id="dev-stats" style="padding:6px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:#7fd7c0;font:10px system-ui;cursor:pointer;text-align:left">📊 Toggle stats</button>';
+    html += '<button id="dev-grid" style="padding:6px;background:rgba(0,212,255,.06);border:1px solid #00d4ff22;border-radius:6px;color:#7fd7c0;font:10px system-ui;cursor:pointer;text-align:left">⬡ Toggle grid</button>';
+    html += '</div>';
+
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Export</div>';
+    html += '<div style="display:flex;gap:4px;margin-bottom:10px">';
+    html += '<button id="dev-export-glb" style="flex:1;padding:6px;background:rgba(255,215,0,.06);border:1px solid #ffd70022;border-radius:6px;color:#ffd700;font:10px system-ui;cursor:pointer">📦 GLB</button>';
+    html += '<button id="dev-export-json" style="flex:1;padding:6px;background:rgba(255,215,0,.06);border:1px solid #ffd70022;border-radius:6px;color:#ffd700;font:10px system-ui;cursor:pointer">📄 JSON</button>';
+    html += '</div>';
+
+    html += '<div style="font-size:9px;color:' + C.textDim + ';margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px">Debug</div>';
+    html += '<div id="dev-debug-log" style="height:80px;overflow:auto;background:rgba(0,0,0,.3);border:1px solid ' + C.border + ';border-radius:6px;padding:6px;font:9px monospace;color:' + C.textDim + '">';
+    html += 'dev tools active...<br>click above to toggle';
+    html += '</div>';
+
+    body.innerHTML = html;
+
+    body.querySelector('#dev-wireframe').addEventListener('click', function() {
+      if (_scene) _scene.traverse(function(o) { if (o.material) o.material.wireframe = !o.material.wireframe; });
+      vibrate(10);
+    });
+    body.querySelector('#dev-stats').addEventListener('click', function() {
+      var s = document.getElementById('df1-stats-overlay');
+      if (s) s.style.display = s.style.display === 'none' ? 'block' : 'none';
+      vibrate(10);
+    });
+    body.querySelector('#dev-grid').addEventListener('click', function() {
+      // Toggle helper grid
+      vibrate(10);
+    });
+  }
+
+  /* ═══ PANEL: CREW (always visible) ═══ */
+  function buildCrewPanel() {
+    var body = createPanel('crew-list', { title: '👥 CREW', width: 180, height: 200, minW: 140, minH: 120 });
+    body.innerHTML = '<div id="crew-content" style="font:10px system-ui;color:' + C.textDim + ';text-align:center;padding-top:20px">Scanning for crew...</div>';
+
+    // Update loop
+    setInterval(function() {
+      if (!window.__crew) return;
+      var content = document.getElementById('crew-content');
+      if (!content) return;
+      var here = window.__crew.getHere ? window.__crew.getHere() : [];
+      if (!here.length) { content.innerHTML = '<div style="color:' + C.textDark + ';padding-top:20px">no crew nearby</div>'; return; }
+      var html = '';
+      here.forEach(function(p) {
+        html += '<div style="display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid ' + C.border + '">';
+        html += '<div style="width:6px;height:6px;border-radius:50%;background:' + (p.speaking ? C.success : C.accent) + '"></div>';
+        html += '<div style="flex:1"><div style="color:' + C.text + ';font-size:10px">' + p.who + '</div><div style="font-size:8px;color:' + C.textDim + '">' + (p.dist ? p.dist.toFixed(1) + ' km' : '—') + '</div></div>';
+        html += '<button data-rally="' + p.who + '" style="padding:2px 6px;background:rgba(0,212,255,.1);border:1px solid #00d4ff33;border-radius:4px;color:#7fd7c0;font:8px system-ui;cursor:pointer">🧭</button>';
+        html += '</div>';
+      });
+      content.innerHTML = html;
+
+      content.querySelectorAll('button[data-rally]').forEach(function(b) {
+        b.addEventListener('click', function() {
+          if (window.__crew && window.__crew.rallyTo) window.__crew.rallyTo(this.dataset.rally);
+          vibrate(10);
+        });
+      });
+    }, 2000);
+  }
+
+  /* ═══ PANEL: XELA STATUS (always visible when aboard) ═══ */
+  function buildXelaPanel() {
+    var body = createPanel('xela-status', { title: '🛳 XELA', width: 170, height: 160, minW: 140, minH: 100 });
+    body.innerHTML = '<div id="xela-content" style="font:10px system-ui;color:' + C.textDim + ';text-align:center;padding-top:10px">Not aboard</div>';
+
+    setInterval(function() {
+      var content = document.getElementById('xela-content');
+      if (!content) return;
+      if (!window.__xelaInt || !window.__xelaInt.isAboard || !window.__xelaInt.isAboard()) {
+        content.innerHTML = '<div style="color:' + C.textDark + ';padding-top:20px">Not aboard<br>approach ship to board</div>';
+        return;
+      }
+      var sys = window.__xelaInt.getSystems ? window.__xelaInt.getSystems() : {};
+      var html = '';
+      Object.keys(sys).forEach(function(k) {
+        var s = sys[k];
+        html += '<div style="display:flex;align-items:center;gap:6px;padding:3px 0">';
+        html += '<div style="width:4px;height:4px;border-radius:50%;background:' + (s.active ? C.success : C.textDark) + '"></div>';
+        html += '<span style="font-size:9px;color:' + (s.active ? C.text : C.textDim) + '">' + s.label + '</span>';
+        html += '</div>';
+      });
+      html += '<button id="btn-exit-xela" style="width:100%;margin-top:6px;padding:5px;background:rgba(255,119,153,.1);border:1px solid #ff779933;border-radius:6px;color:' + C.danger + ';font:9px system-ui;cursor:pointer">🚪 Disembark</button>';
+      content.innerHTML = html;
+
+      var exitBtn = document.getElementById('btn-exit-xela');
+      if (exitBtn) exitBtn.addEventListener('click', function() {
+        if (window.__xelaInt) window.__xelaInt.disembark();
+        vibrate(25);
+      });
+    }, 1000);
+  }
+
+  /* ═══ HELPER: hold buttons ═══ */
+  function setupHoldBtn(id, onStart, onEnd) {
+    var btn = document.getElementById(id);
+    if (!btn) return;
+    var active = false;
+    function start(e) { if (e.cancelable) e.preventDefault(); active = true; if (onStart) onStart(); btn.style.background = 'rgba(0,212,255,.25)'; }
+    function end(e) { if (e.cancelable) e.preventDefault(); active = false; if (onEnd) onEnd(); btn.style.background = 'rgba(0,212,255,.06)'; }
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('mouseup', end);
+    btn.addEventListener('mouseleave', end);
+    btn.addEventListener('touchstart', start, { passive: false });
+    btn.addEventListener('touchend', end, { passive: false });
+    btn.addEventListener('touchcancel', end, { passive: false });
+  }
+
+  /* ═══ GLOBAL DRAG LISTENERS ═══ */
+  function setupGlobalListeners() {
+    document.addEventListener('mousemove', function(e) {
+      if (_dragging) onDragMove(e);
+      if (_resizeHandle) onResizeMove(e);
+    });
+    document.addEventListener('mouseup', function(e) {
+      if (_dragging) onDragEnd(e);
+      if (_resizeHandle) onResizeEnd(e);
+    });
+    document.addEventListener('touchmove', function(e) {
+      if (_dragging) onDragMove(e);
+      if (_resizeHandle) onResizeMove(e);
+    }, { passive: false });
+    document.addEventListener('touchend', function(e) {
+      if (_dragging) onDragEnd(e);
+      if (_resizeHandle) onResizeEnd(e);
+    });
+  }
+
+  /* ═══ INIT ═══ */
+  function mount(opts) {
+    opts = opts || {};
+    _scene = opts.scene; _cam = opts.camera; _T = opts.THREE; _ren = opts.renderer;
+
+    // Inject CSS
+    var style = document.createElement('style');
+    style.textContent = ''
+      + 'body[data-df-mode="build"] #ui-play-nav { display:none !important; }'
+      + 'body[data-df-mode="play"] #ui-build-tools { display:none !important; }'
+      + 'body[data-df-mode="play"] #ui-edit-dev { display:none !important; }'
+      + 'body[data-df-mode="build"] #ui-edit-dev { display:none !important; }'
+      + 'body[data-df-mode="edit"] #ui-play-nav { display:none !important; }'
+      + 'body[data-df-mode="edit"] #ui-build-tools { display:none !important; }'
+      + '#df1-avatar-ui,#xela-interior-ui,#xela-action-bar,#xela-prompt { display:none !important; }' // hide old UIs
+      + '';
+    document.head.appendChild(style);
+
+    document.body.dataset.dfMode = 'play';
+
+    setupGlobalListeners();
+    mountDock();
+
+    // Build all panels
+    buildPlayPanel();
+    buildBuildPanel();
+    buildEditPanel();
+    buildCrewPanel();
+    buildXelaPanel();
+
+    // Position panels in a nice layout
+    if (_panels['play-nav']) { _panels['play-nav'].el.style.left = '12px'; _panels['play-nav'].el.style.top = '60px'; }
+    if (_panels['build-tools']) { _panels['build-tools'].el.style.left = '12px'; _panels['build-tools'].el.style.top = '60px'; }
+    if (_panels['edit-dev']) { _panels['edit-dev'].el.style.left = '12px'; _panels['edit-dev'].el.style.top = '60px'; }
+    if (_panels['crew-list']) { _panels['crew-list'].el.style.right = '12px'; _panels['crew-list'].el.style.top = '60px'; }
+    if (_panels['xela-status']) { _panels['xela-status'].el.style.right = '12px'; _panels['xela-status'].el.style.top = '280px'; }
+
+    return {
+      setMode: setMode,
+      getMode: function() { return _mode; },
+      createPanel: createPanel,
+      closePanel: closePanel,
+      bringToFront: bringToFront
+    };
+  }
+
+  root.Dreamfield1UI = { mount: mount };
+})(typeof window !== 'undefined' ? window : globalThis);

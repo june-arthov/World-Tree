@@ -1,0 +1,38 @@
+# Auto‑Show Trust Gate
+
+The Dreamfield trust gate pops up automatically when the user visits the page **without an existing Identikey in the browser**.
+
+The logic lives in `public/dreamfield1/df1-trust-gate.js`: when the page finishes loading it calls `autoShow()`.
+
+```js
+async function autoShow() {
+  try {
+    var hasKey = await root.Identikey.hasKey();
+    if (!hasKey) {
+      // The overlay appears after a short delay so the scene can render behind it.
+      setTimeout(show, 1200);
+    } else {
+      // If the key exists we try to enter the gate silently.
+      var gate = root.Dreamfield1Gate;
+      if (gate && gate.promptEnter) {
+        var state = await gate.promptEnter();
+        if (state) {
+          try {
+            var el = document.getElementById('stats');
+            if (el) el.innerHTML = '<b>' + esc(state.name.slice(0, 16)) + '</b> · ' + esc(state.address || '');
+          } catch (e) {}
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[TrustGate] auto-show error:', e);
+  }
+}
+```
+
+The `autoShow()` function is called 2 seconds after the window `load` event to give the scene time to initialise.  If `Identikey.hasKey()` resolves to `false`, the dialog layer is shown; otherwise, if a gate API is available, the user is greeted silently.
+
+## Why? ──
+* **Zero friction onboarding** – first‑time visitors see a smooth spinning UI without having to click a link.
+* **Fail‑safe** – if the gate API is unavailable, the page simply stays un‑directed and no error is shown.
+```

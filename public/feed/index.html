@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>🌌 the convergence feed</title>
+<script src="/js/dojo-nav.js" defer></script>
+<style>
+  :root { --gold:#d4af37; --ink:#c8ccd0; --dim:#666; --panel:rgba(5,7,12,0.94); --line:rgba(255,255,255,0.06); --bg:#05070c; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"JetBrains Mono",ui-monospace,monospace; font-size:12px; padding-bottom:40px; }
+  header { position:sticky; top:0; z-index:5; background:var(--panel); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:14px; color:var(--gold); font-weight:600; letter-spacing:.5px; }
+  header .sub { color:var(--dim); font-size:10px; margin-left:auto; text-align:right; }
+  .wrap { max-width:560px; margin:0 auto; padding:12px 12px 60px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; margin-bottom:10px; overflow:hidden; }
+  section > h2 { font-size:10px; color:var(--dim); text-transform:uppercase; letter-spacing:1px; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .row { display:flex; align-items:center; gap:8px; padding:7px 12px; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:none; }
+  .glyph { font-size:14px; width:18px; text-align:center; flex-shrink:0; }
+  .name { color:var(--gold); }
+  .meta { color:var(--dim); font-size:10px; margin-left:auto; white-space:nowrap; }
+  .silent { opacity:.45; }
+  .pill { display:inline-block; font-size:9px; padding:1px 6px; border-radius:8px; border:1px solid var(--line); color:var(--dim); }
+  .pill.kind { color:#7170ff; border-color:rgba(113,112,255,.25); }
+  .proven { color:#55bb77; }
+  .deed { padding:8px 12px; border-bottom:1px solid var(--line); }
+  .deed:last-child { border-bottom:none; }
+  .deed .top { display:flex; align-items:center; gap:6px; margin-bottom:2px; }
+  .deed .kind { font-size:9px; color:var(--dim); text-transform:uppercase; letter-spacing:.5px; border:1px solid var(--line); border-radius:4px; padding:0 4px; }
+  .deed .owner { color:var(--gold); font-size:11px; }
+  .deed .when { color:var(--dim); font-size:9px; margin-left:auto; }
+  .deed .text { font-size:11px; line-height:1.4; color:#d8dce0; }
+  .ok { color:#55bb77; } .warn { color:#d4af37; }
+  .tabs { display:flex; gap:6px; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .tabs span { font-size:10px; color:var(--dim); padding:3px 8px; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+  .tabs span.on { color:var(--gold); border-color:rgba(212,175,55,.35); background:rgba(212,175,55,.06); }
+  .empty { color:var(--dim); padding:10px 12px; font-style:italic; }
+  button.refresh { background:rgba(212,175,55,.08); border:1px solid rgba(212,175,55,.25); color:var(--gold); border-radius:6px; padding:4px 10px; font-family:inherit; font-size:10px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌌 the convergence feed</h1>
+  <div class="sub"><span id="clock">—</span><br><button class="refresh" onclick="tick()">refresh</button></div>
+</header>
+<div class="wrap">
+  <section>
+    <h2>presence</h2>
+    <div id="presence"></div>
+  </section>
+  <section>
+    <h2>the fleet</h2>
+    <div id="fleet"></div>
+  </section>
+  <section>
+    <h2>command · delegations</h2>
+    <div id="delegs"></div>
+  </section>
+  <section>
+    <h2>quest pulse</h2>
+    <div id="quests"></div>
+  </section>
+  <section>
+    <h2>deeds</h2>
+    <div class="tabs"><span id="t-all" class="on" onclick="setKind(null,this)">all</span><span id="t-wish" onclick="setKind('wish',this)">wish</span><span id="t-quest" onclick="setKind('quest',this)">quest</span><span id="t-leaf" onclick="setKind('leaf',this)">leaf</span><span id="t-bus" onclick="setKind('bus',this)">bus</span></div>
+    <div id="deeds"></div>
+  </section>
+</div>
+<script>
+var _kind = null;
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function ago(w){ if(!w) return ''; var d=(Date.now()-new Date(w).getTime())/1000; if(d<60) return Math.round(d)+'s'; if(d<3600) return Math.round(d/60)+'m'; if(d<86400) return Math.round(d/3600)+'h'; return Math.round(d/86400)+'d'; }
+function setKind(k, el){ _kind=k; document.querySelectorAll('.tabs span').forEach(function(s){s.classList.remove('on')}); if(el) el.classList.add('on'); tick(); }
+
+async function tick(){
+  try { document.getElementById('clock').textContent = new Date().toLocaleTimeString(); } catch(e){}
+  var d = await (await fetch('/api/feed')).json().catch(function(){return null;});
+  if(!d) return;
+  renderPresence(d); renderFleet(d); renderDelegs(d); renderQuests(d); renderDeeds(d);
+}
+function renderPresence(d){
+  var p = d.presence, el = document.getElementById('presence'), h='';
+  (p.present||[]).forEach(function(m){ h += '<div class="row"><span class="glyph">'+(m.glyph||'•')+'</span><span class="name">'+esc(m.handle||m.name.slice(0,10))+'</span><span class="pill kind">'+esc(m.class||m.kind||'')+'</span><span class="meta ok">awake</span></div>'; });
+  (p.silent||[]).slice(0,8).forEach(function(s){ h += '<div class="row silent"><span class="glyph">'+(s.glyph||'•')+'</span><span class="name">'+esc(s.name)+'</span><span class="meta">silent '+ago(new Date(Date.now()-s.ageMs))+'</span></div>'; });
+  if(!h) h = '<div class="empty">no presence yet</div>';
+  el.innerHTML = h;
+}
+function renderFleet(d){
+  var f = d.scouts, el = document.getElementById('fleet'), h='';
+  var fleet = (f.fleet||[]).slice().sort(function(a,b){ return (b.head?1:0)-(a.head?1:0) || (b.present?1:0)-(a.present?1:0) || String(a.name).localeCompare(String(b.name)); });
+  fleet.forEach(function(s){
+    h += '<div class="row'+(s.present?'':' silent')+'"><span class="glyph">'+(s.glyph||'⭐')+'</span><span class="name">'+esc(s.name)+'</span>'+(s.head?'<span class="pill kind">head</span>':'<span class="pill">'+esc(s.class||'scout')+'</span>')+'<span class="meta">'+(s.present?'awake':'silent')+'</span></div>';
+  });
+  if(!h) h = '<div class="empty">no fleet yet</div>';
+  el.innerHTML = h;
+}
+function renderDelegs(d){
+  var el = document.getElementById('delegs'), h='';
+  (d.delegations||[]).forEach(function(dg){ h += '<div class="row"><span class="glyph">🫱</span><span>'+esc(dg.principal.slice(0,10))+' → <span class="name">'+esc(dg.agent.slice(0,10))+'</span></span><span class="pill kind">'+esc(dg.scope)+'</span><span class="meta">'+(dg.grants||[]).join(', ')+'</span></div>'; });
+  if(!h) h = '<div class="empty">no commands issued</div>';
+  el.innerHTML = h;
+}
+function renderQuests(d){
+  var q = d.quests, el = document.getElementById('quests');
+  el.innerHTML = '<div class="row"><span class="glyph">🎯</span><span>'+q.questIds+' quests</span><span class="meta"><span class="warn">'+q.doing+' doing</span> · <span class="ok">'+q.done+' done</span> · '+q.open+' open</span></div>';
+}
+function renderDeeds(d){
+  var el = document.getElementById('deeds'), h='';
+  var deeds = _kind ? (d.deeds||[]).filter(function(n){return n.kind===_kind}) : (d.deeds||[]);
+  deeds.slice(0,40).forEach(function(n){
+    h += '<div class="deed"><div class="top"><span class="kind">'+esc(n.kind)+'</span><span class="owner">'+esc(n.owner||'-')+'</span>'+(n.proven?'<span class="proven">✓</span>':'<span class="meta">~</span>')+'<span class="when">'+ago(n.when)+'</span></div><div class="text">'+esc(n.text)+'</div></div>';
+  });
+  if(!h) h = '<div class="empty">no deeds yet</div>';
+  el.innerHTML = h;
+}
+tick();
+setInterval(tick, 30000);
+</script>
+</body>
+</html>

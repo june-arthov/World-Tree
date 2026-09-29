@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>🛸 Splat HF — gsplat.js renderer (HuggingFace)</title>
+<style>
+  *{box-sizing:border-box;margin:0} html,body{height:100%;overflow:hidden;background:#05060e;color:#eaf3ff;font:15px/1.5 system-ui,sans-serif;}
+  #ui{position:fixed;left:14px;top:14px;z-index:10;width:min(92vw,320px);background:rgba(10,14,24,.86);border:1px solid rgba(158,255,160,.4);border-radius:14px;padding:14px;}
+  h1{font-size:1.2rem;font-weight:800;background:linear-gradient(90deg,#9effa0,#6fd8ff);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:#9fb0c8;font-size:.8rem;margin-top:3px;}
+  button{display:block;margin-top:9px;width:100%;cursor:pointer;border:none;border-radius:10px;padding:10px;font-weight:800;}
+  #st{margin-top:10px;font-size:.78rem;color:#9fb0c8;}
+</style>
+</head>
+<body>
+<div id="ui">
+  <h1>🛸 Splat HF</h1>
+  <div class="sub">The Hugging Face gsplat.js renderer — a second splat path alongside the in-repo SplatLayer.</div>
+  <button id="v1" style="background:linear-gradient(#9effa0,#2bd04f);color:#053316">🛸 Percy head-ship · v1</button>
+  <button id="v2" style="background:linear-gradient(#6fd8ff,#2b8ad0);color:#04304e">🛸 Percy head-ship · v2</button>
+  <div id="st">loading gsplat.js …</div>
+</div>
+
+<script type="importmap">
+{ "imports": { "gsplat": "https://cdn.jsdelivr.net/npm/gsplat@1.2.9/dist/index.es.js" } }
+</script>
+<script type="module">
+  import * as SPLAT from "gsplat";
+  const st = (m) => { document.getElementById('st').textContent = m; };
+
+  let scene = new SPLAT.Scene();
+  const camera = new SPLAT.Camera();
+  const renderer = new SPLAT.WebGLRenderer();
+  document.body.appendChild(renderer.canvas);
+  const controls = new SPLAT.OrbitControls(camera, renderer.canvas);
+
+  async function load(url, name) {
+    st('loading ' + name + ' …');
+    scene = new SPLAT.Scene();                 // fresh scene per load
+    try {
+      await SPLAT.Loader.LoadAsync(url, scene, () => {});
+      st('✨ rendered ' + name + ' — drag to orbit · scroll to zoom');
+    } catch (e) {
+      st('load failed: ' + (e && e.message || e));
+    }
+  }
+
+  const frame = () => { controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+
+  document.getElementById('v1').addEventListener('click', () => load('/splat/percy-headship.splat', 'percy-headship v1'));
+  document.getElementById('v2').addEventListener('click', () => load('/splat/percy-headship-2.splat', 'percy-headship v2'));
+
+  // auto-load v1
+  load('/splat/percy-headship.splat', 'percy-headship v1');
+</script>
+</body>
+</html>
