@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🔮 Splats — dreamballz</title>
+  <style>
+    @keyframes splash { 0% { opacity: 0 } 100% { opacity: 0.9 } }
+    body { margin: 0; background: #08090a; overflow: hidden; font-family: system-ui, sans-serif; }
+    #canvas { width: 100vw; height: 100vh; position: fixed; inset: 0; touch-action: none; }
+    .hud { position: fixed; top: 12px; left: 16px; z-index: 10; color: #e8d44d;
+           font-size: 14px; letter-spacing: 0.5px; text-shadow: 0 0 8px rgba(232,212,77,.4); pointer-events: none; }
+    .hud small { color: #888; display: block; margin-top: 2px; }
+    .hud a { color: #e8d44d; }
+    #message { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+               font-size: 14px; color: #f66; z-index: 30; }
+    #spinner { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+               width: 18px; height: 18px; z-index: 20; font-size: 22px; color: #e8d44d;
+               animation: splash 1s ease-in-out 0s infinite alternate; }
+    #progress { position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+                background: #e8d44d; z-index: 15; display: none; transition: width .2s; }
+  </style>
+</head>
+<body>
+  <div id="progress"></div>
+  <span id="spinner">🔮</span>
+  <div id="message"></div>
+  <div class="hud">🝔 dreamballz · tetrahexel space <span id="presetName" style="color:#7fd8ff"></span>
+    <small>4D gaussian splats (x,y,z,τ) · τ heartbeat · Aether/Umbra/Nexus · drag=orbit · 1-5 camera presets · <span id="fps"></span> fps · <span id="camid"></span></small>
+  </div>
+  <canvas id="canvas"></canvas>
+  <script>
+    // console mirror — diagnostics land in window.__logs
+    window.__logs = [];
+    ['log','error','warn'].forEach(function(k){ var o = console[k].bind(console);
+      console[k] = function(){ try { window.__logs.push(k + ': ' + Array.prototype.map.call(arguments, String(x=>x instanceof Error ? (x.message||x) : x)).join(' ')); } catch(e){} o.apply(null, arguments); }; });
+  </script>
+  <script src="./splat-viewer.js"></script>
+  <script>
+  /* ══ DREAMFIELDCAMERA — presets (DreamfieldCamera doctrine, TETRAHEXEL-CODEX) ══ */
+  window.__CAM_PRESETS = {
+    explorer:     { name: '★ EXPLORER',  fx: window.__splatFx_default, matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,5.5,1], fxSet: {} },
+    microscope:   { name: '◇ MICROSCOPE', matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, -2.3,0.5,1.3,1], fxSet: { tauAmp: 0.9, speed: 3.0, aura: 0.25 } },
+    telescope:    { name: '✦ TELESCOPE',  matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,16,1],      fxSet: { tauAmp: 0.2, speed: 0.2, aura: 0.0 } },
+    dreamer:      { name: '☁ DREAMER',    matrix: [0.866,0,0.5,0, 0,1,0,0, -0.5,0,0.866,0, 0,0,7,1], fxSet: { tauAmp: 1.0, speed: 0.5, aether: 0.6, aura: 0.5 } },
+    debug:        { name: '⚙ DEBUG',      matrix: [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,9,1],       fxSet: { tauAmp: 0.0, nexus: 0.0, aether: 0.0, aura: 0.0, speed: 0.0 } },
+  };
+  (function () {
+    var key = (new URLSearchParams(location.search).get('cam') || 'explorer').toLowerCase();
+    var preset = window.__CAM_PRESETS[key] || window.__CAM_PRESETS.explorer;
+    window.__splatFx = Object.assign({}, preset.fxSet);
+    // matrix -> camToWorld via the viewer's own convention (cols = axes + translation col)
+    window.__splatCam = function () { return preset.matrix.slice(); };
+    window.__splatCamName = preset.name;
+    window.__FX = {
+      set: function (k, v) { window.__splatFx[k] = v; },
+      preset: function (k) {
+        var p = window.__CAM_PRESETS[k]; if (!p) return false;
+        window.__splatFx = Object.assign({}, p.fxSet); window.__splatCamName = p.name;
+        return p.name;
+      },
+      list: function () { return Object.keys(window.__CAM_PRESETS); },
+    };
+    document.addEventListener('keydown', function (e) {
+      var map = { Digit1: 'explorer', Digit2: 'microscope', Digit3: 'telescope', Digit4: 'dreamer', Digit5: 'debug' };
+      if (map[e.code]) window.__FX.preset(map[e.code]);
+    });
+    // paint the preset name into the HUD once the DOM is settled
+    setTimeout(function () {
+      var el = document.getElementById('presetName');
+      if (el) el.innerText = '· ' + (window.__splatCamName || '★ EXPLORER');
+    }, 300);
+  })();
+  </script>
+</body>
+</html>
