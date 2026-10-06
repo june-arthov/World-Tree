@@ -56,6 +56,15 @@
     // ⚱ AETHERWAVE P2 — the salvage lane (media caches: bury/dig, single-owner via dream-transfer)
     try { if (window.FieldCache) window.FieldCache.mount(T, { scene: sc, getCamera: function () { return window.__dfCam || camera; }, send: send }); } catch (e) {}
 
+    // 🤖 THE CO-PILOT (canon: Merlin may embody) — bind MY mote (the local rider) + an idle lore breath
+    try {
+      if (window.Copilot) {
+        setTimeout(function () {   // the helmet dress loop creates motes; bind mine on first sight of a rig w/ a copilot
+          var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.g && r.g.userData && r.g.userData.copilot) { window.Copilot.bind(r.g.userData.copilot); break; } }
+        }, 5000);
+      }
+    } catch (e) {}
+
     // 🧢 THE AMEBA HELMET — dress every presence rig (canon: the miniship is what others SEE)
     try { if (window.__dfHelmet) { window.__dfHelmet.apply(pres, T); setInterval(function () { window.__dfHelmet.apply(pres, T); }, 4000); var _hl = Date.now(); (function _hlT() { requestAnimationFrame(_hlT); var dt = Math.min(0.05, (Date.now() - _hl) / 1000); _hl = Date.now(); var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.g) window.__dfHelmet.tick(dt, r.g); } })(); } } catch (e) {}
 
