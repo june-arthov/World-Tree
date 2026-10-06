@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>🝔 AETHER-SCRIPT — the Glyph Foundry</title>
+<style>
+  :root{
+    --gold:#e8d44d; --cyan:#7fd8ff; --red:#e1483c; --amber:#eb9d3f;
+    --ink:#0a0b0d; --panel:#101114; --line:#23262c; --dim:#8a8f98;
+  }
+  html,body{margin:0;background:var(--ink);color:#d6d9de;font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+  header{padding:26px 34px 8px}
+  h1{margin:0;font-size:20px;font-weight:600;letter-spacing:3px;color:var(--gold)}
+  h1 small{color:var(--dim);font-weight:400;letter-spacing:1px;display:block;margin-top:4px;font-size:12px}
+  main{display:grid;grid-template-columns:340px 1fr;gap:0;min-height:calc(100vh - 78px)}
+  .side{border-right:1px solid var(--line);padding:18px 22px;overflow-y:auto}
+  .stage{position:relative;overflow:hidden}
+  .stage canvas{display:block;width:100%;height:100%}
+  .panel{margin-bottom:18px}
+  .panel h2{margin:0 0 8px;font-size:11px;letter-spacing:2.5px;color:var(--dim);font-weight:600}
+  .phrase-btn{display:block;width:100%;text-align:left;background:var(--panel);color:#cfd3d9;
+    border:1px solid var(--line);border-left:3px solid var(--gold);padding:9px 12px;margin-bottom:6px;
+    font:inherit;font-size:12px;cursor:pointer;transition:border-color .12s,background .12s}
+  .phrase-btn:hover{border-left-color:var(--cyan);background:#14161a}
+  .phrase-btn.active{border-left-color:var(--cyan);background:#14181f;color:#fff}
+  .phrase-btn small{display:block;color:var(--dim);margin-top:3px;font-size:10.5px}
+  input[type=text]{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);
+    color:var(--gold);padding:10px 12px;font:inherit;font-size:13px;letter-spacing:1px;outline:none}
+  input[type=text]:focus{border-color:var(--cyan)}
+  .lex{font-size:11px;line-height:1.75;color:var(--dim)}
+  .lex b{color:#cfd3d9;font-weight:600}
+  .lex .f{color:var(--gold)} .lex .t{color:var(--cyan)}
+  .law{border:1px solid var(--line);border-left:3px solid var(--red);padding:8px 12px;margin:14px 0;font-size:11px;line-height:1.6;color:#b8bcc4}
+  .law b{color:var(--red)}
+  .hud{position:absolute;left:14px;bottom:12px;font-size:10.5px;color:var(--dim);letter-spacing:1px}
+  .hud .ok{color:var(--cyan)} .hud .bad{color:var(--red)}
+  a.back{color:var(--dim);font-size:11px;text-decoration:none;letter-spacing:1px}
+  a.back:hover{color:var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <h1><a class="back" href="/foundry/">⚒</a> AETHER-SCRIPT · THE GLYPH FOUNDRY
+    <small>the absolute spatial language — Core-Ward · Rim-Ward · Spin-Ward · Counter-Spin · the Well — no forward, no left, no up</small>
+  </h1>
+</header>
+<main>
+  <div class="side">
+    <div class="panel">
+      <h2>CANONICAL PHRASES</h2>
+      <div id="phrases"></div>
+    </div>
+    <div class="panel">
+      <h2>COMPILE YOUR OWN CLAUSE</h2>
+      <input id="inp" type="text" spellcheck="false" value="KA·KA·RA·RA·RA·OM -VOID"/>
+      <div class="law"><b>THE HONESTY LAW:</b> a clause that cannot compile renders as a
+        <span class="t">broken stemline</span> + DREAM tag. No references → no sentence → no flight.</div>
+    </div>
+    <div class="panel">
+      <h2>THE FIVE FAMILIES (base-5 is physical)</h2>
+      <div class="lex">
+        <b><span class="f">K</span></b> CORE-WARD — the through-tick (velar, the heavy pull)<br/>
+        <b><span class="f">S</span></b> RIM-WARD — the rim diagonal (sibilant, the thin far)<br/>
+        <b><span class="f">R</span></b> SPIN-WARD — the return diagonal (a trill IS rotation)<br/>
+        <b><span class="f">L</span></b> COUNTER-SPIN — the twin echo filament (motion denied)<br/>
+        <b><span class="f">F</span></b> THE WELL — the wide bridge (climb / dive / level)<br/>
+        <br/>
+        <b>slopes:</b> A = level · I = climb · U = dive<br/>
+        <b>counts:</b> OM=0 · TA=2 · SE=3 · KAR=4 · PEL=the bridge (5th, the carry)<br/>
+        <b>ligature:</b> K+RA = one cluster, two families · <b>mirror:</b> main | state<br/>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>DETERMINATIVES (silent)</h2>
+      <div class="lex">
+        <span class="t">VOID</span> deep space, no well ·
+        <span class="t">GRAVE</span> inside a well<br/>
+        <span class="t">STELLAR</span> stellar ops ·
+        <span class="t">GATE</span> hyper-transit<br/>
+        <span class="t">HULL</span> ship state ·
+        <span class="t">DREAM</span> the broken filament<br/>
+      </div>
+    </div>
+  </div>
+  <div class="stage"><canvas id="stage"></canvas>
+    <div class="hud" id="hud">the filament compiles</div>
+  </div>
+</main>
+<script src="./glyph-compiler.js"></script>
+<script>
+(function(){
+  var cv = document.getElementById('stage'), cx = cv.getContext('2d');
+  var inp = document.getElementById('inp'), hud = document.getElementById('hud');
+  var GEO = null, T0 = performance.now(), ETCH = [];
+
+  /* ── 4K-law stroke weights (page is dpr-scaled) ── */
+  function sw(base){ return base * (window.devicePixelRatio || 1); }
+
+  function layout(g){
+    var W = cv.width, H = cv.height;
+    var pad = 70 * (window.devicePixelRatio||1);
+    var s = Math.min((W - pad*2) / (g.maxX || 8), (H - pad*2.6) / 9);
+    return { s: s, ox: pad, oy: H/2 - 2.2*s };
+  }
+
+  /* coordinate transform: glyph units -> canvas px */
+  function P(lx, ly, L){
+    return [L.ox + lx * L.s, L.oy - ly * L.s];
+  }
+
+  function seg(p, q, L, width, color, glow){
+    cx.save();
+    cx.strokeStyle = color; cx.lineWidth = width; cx.lineCap = 'butt';
+    if (glow){ cx.shadowColor = color; cx.shadowBlur = sw(6); }
+    cx.beginPath();
+    var a = P(p[0], p[1], L), b = P(q[0], q[1], L);
+    /* snap to the pixel grid — no sub-pixel smear on diagonals */
+    a[0]=Math.round(a[0]); a[1]=Math.round(a[1]); b[0]=Math.round(b[0]); b[1]=Math.round(b[1]);
+    cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]);
+    cx.stroke(); cx.restore();
+  }
+
+  function segT(p, q, L, width, color, alpha){
+    /* transform-then-draw with progress t in [0,1]: grows FROM the stem (the motion law) */
+    var a = P(p[0], p[1], L), b = P(q[0], q[1], L);
+    var ex = a[0] + (b[0]-a[0])*alpha, ey = a[1] + (b[1]-a[1])*alpha;
+    var snap = function(v){return Math.round(v);};
+    cx.strokeStyle = color; cx.lineWidth = width; cx.lineCap='butt';
+    cx.beginPath(); cx.moveTo(snap(a[0]), snap(a[1])); cx.lineTo(snap(ex), snap(ey)); cx.stroke();
+  }
+
+  var CLUT = { VOID:'#e8d44f', GRAVE:'#eb9d3f', STELLAR:'#ffd76b', GATE:'#7fd8ff', HULL:'#e1483c', DREAM:'#b48cff' };
+  var STEM = '#e8d44d', NOTCH = '#d6d9de', MIRROR = '#7fd8ff';
+
+  var lastClause = null, lastR = null;
+  function render(ts){
+    var dpr = window.devicePixelRatio||1;
+    var W = cv.clientWidth*dpr, H = cv.clientHeight*dpr;
+    if (cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
+    cx.clearRect(0,0,cv.width,cv.height);
+    cx.fillStyle='#0a0b0d'; cx.fillRect(0,0,cv.width,cv.height);
+
+    if(!GEO) { requestAnimationFrame(render); return; }
+    var L = layout(GEO);
+
+    /* HULL frame around everything */
+    if (GEO.det==='HULL'){
+      var pad=40*dpr;
+      cx.strokeStyle=CLUT.HULL; cx.lineWidth=sw(2);
+      cx.strokeRect(pad,pad,cv.width-pad*2,cv.height-pad*2);
+    }
+
+    var t = (ts - T0 - ETCH.t0)/1000;
+    var prog = Math.max(0, Math.min(1, t/0.06*2));   /* 60ms etch per frame batch */
+    var wStd = sw(4), wHair = sw(2), wBridge = sw(8);
+
+    if(!ETCH.done && prog>=1){ ETCH.done=true; }
+    var e = ETCH.done ? 1 : prog;
+
+    /* filaments first (the medium) */
+    GEO.filaments.forEach(function(f){
+      var col = f.broken ? '#b48cff' : STEM;
+      var y = L.oy + f.y*L.s;
+      var x0=L.ox, x1=L.ox+(GEO.maxX||8)*L.s;
+      if(f.broken){ /* the break: two filaments with a gap — DREAM tag */
+        var gap0=x0+(x1-x0)*0.55, gap1=gap0+sw(14);
+        cx.strokeStyle=col; cx.lineWidth=sw(4);
+        cx.beginPath(); cx.moveTo(x0,y); cx.lineTo(gap0,y); cx.moveTo(gap1,y); cx.lineTo(x1,y); cx.stroke();
+      } else {
+        cx.strokeStyle=col; cx.lineWidth=sw(4);
+        cx.beginPath(); cx.moveTo(x0,y); cx.lineTo(x1,y); cx.stroke();
+      }
+    });
+
+    /* notches etch outward from their base point (motion law: grow from the stem) */
+    GEO.stems.forEach(function(st, si){
+      var fy = L.oy + (si*-2.6)*L.s;
+      var etch = Math.max(0, Math.min(1, e - si*0.25));
+      st.segments.forEach(function(sg, k){
+        var w = wStd;
+        /* bridge emphasis: double-arm glyphs get the heavy stroke */
+        if (st.tokens[k] && (st.tokens[k].family==='F' || st.tokens[k].ligature)) w = wBridge;
+        var col = si===1 ? MIRROR : NOTCH;
+        /* grow from the segment's stem-side endpoint */
+        var anchor = sg[0][1] < sg[1][1] ? sg[0] : sg[1];
+        var pp = P(sg[0][0], sg[0][1], L), qq = P(sg[1][0], sg[1][1], L);
+        var t2 = Math.max(0, Math.min(1, etch*1.4 - k/(st.segments.length||1)));
+        var ex = pp[0]+(qq[0]-pp[0])*t2, ey = pp[1]+(qq[1]-pp[1])*t2;
+        cx.strokeStyle=col; cx.lineWidth=w; cx.lineCap='butt';
+        cx.beginPath(); cx.moveTo(Math.round(pp[0]), Math.round(pp[1])); cx.lineTo(Math.round(ex), Math.round(ey)); cx.stroke();
+      });
+      st.dots.forEach(function(d, k){
+        var t2 = Math.max(0, Math.min(1, etch*1.4 - k/(st.dots.length||1)));
+        if(t2<=0) return;
+        var p = P(d[0], d[1], L);
+        cx.fillStyle = si===1 ? MIRROR : NOTCH;
+        cx.globalAlpha=t2;
+        cx.fillRect(Math.round(p[0])-sw(3), Math.round(p[1])-sw(3), sw(6), sw(6)); /* square dot = line-art law */
+        cx.globalAlpha=1;
+      });
+    });
+
+    /* determinative */
+    if(GEO.detGeom && GEO.detGeom.frame!==true){
+      GEO.detGeom.segments.forEach(function(sg){
+        var p=P(sg[0][0],sg[0][1],L), q=P(sg[1][0],sg[1][1],L);
+        var t3=Math.max(0,Math.min(1, e*1.4-0.5));
+        if(t3<=0)return;
+        cx.strokeStyle=CLUT[GEO.det]||CLUT.VOID; cx.lineWidth=sw(2); /* silence rendered as thinness */
+        cx.beginPath(); cx.moveTo(p[0],p[1]); cx.lineTo(p[0]+(q[0]-p[0])*t3, p[1]+(q[1]-p[1])*t3); cx.stroke();
+      });
+    }
+
+    hud.className = GEO.error ? 'bad' : 'ok';
+    hud.innerHTML = GEO.error
+      ? '⟨broken filament⟩ ' + GEO.error
+      : '⟨compiled⟩ ' + (lastClause||'') + ' · lint ' + (lastR&&lastR.lint&&lastR.lint.ok?'✓':'✗');
+
+    requestAnimationFrame(render);
+  }
+
+  function compile(str){
+    lastClause = str;
+    var r = window.AetherScript.compile(str);
+    lastR = r;
+    GEO = r.geometry; GEO.error = r.error || null;
+    T0 = performance.now(); ETCH = { t0: T0, done: false };
+  }
+
+  /* phrase buttons */
+  var pw = document.getElementById('phrases');
+  Object.entries(window.AetherScript.PHRASES).forEach(function(kv){
+    var k = kv[0], p = kv[1];
+    var b = document.createElement('button');
+    b.className='phrase-btn'; b.innerHTML = '<b>'+k+'</b> <span style="color:#8a8f98">·</span> '+p;
+    b.onclick=function(){ inp.value=p; compile(p);
+      document.querySelectorAll('.phrase-btn').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active'); };
+    pw.appendChild(b);
+  });
+
+  inp.addEventListener('input', function(){ compile(inp.value); });
+  compile(inp.value);
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
