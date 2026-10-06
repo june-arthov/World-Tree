@@ -53,6 +53,9 @@
       }
     } catch (e) {}
 
+    // ⚱ AETHERWAVE P2 — the salvage lane (media caches: bury/dig, single-owner via dream-transfer)
+    try { if (window.FieldCache) window.FieldCache.mount(T, { scene: sc, getCamera: function () { return window.__dfCam || camera; }, send: send }); } catch (e) {}
+
     // 🧢 THE AMEBA HELMET — dress every presence rig (canon: the miniship is what others SEE)
     try { if (window.__dfHelmet) { window.__dfHelmet.apply(pres, T); setInterval(function () { window.__dfHelmet.apply(pres, T); }, 4000); var _hl = Date.now(); (function _hlT() { requestAnimationFrame(_hlT); var dt = Math.min(0.05, (Date.now() - _hl) / 1000); _hl = Date.now(); var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.g) window.__dfHelmet.tick(dt, r.g); } })(); } } catch (e) {}
 
@@ -136,6 +139,8 @@
       else if (window.FieldShrines && window.FieldShrines.handle(d)) { /* shrine matter consumed */ }
       // 📻 THE AETHERWAVE: wavecasts on the bands → the dial (consume; ephemeral, no persistence)
       else if (d.type === 'wavecast') { if (window.FieldSignal) window.FieldSignal.handle(d); }
+      // ⚱ AETHERWAVE P2: cache sync + the finder's horn (consume; kinded store replays on join)
+      else if (window.FieldCache && window.FieldCache.handle(d)) { /* cache matter consumed */ }
       // 📻 MDR — forward latency pongs for the PING readout
       else if (d.type === 'pong' && window.__mdrPongHook) { try { window.__mdrPongHook(d); } catch (e) {} }
     };
