@@ -22,6 +22,9 @@
     pres = ForgePresence.mount(T, { scene: sc, getCamera: function () { return camera; }, renderer: (typeof ren !== 'undefined' ? ren : null), send: send });
     window.__pres = pres;
 
+    // 🚪 THE SCALE-RELAY DOOR (field side): forge components → persistent shrines
+    try { if (window.FieldShrines) window.FieldShrines.mount(T, { scene: sc, R: RR }); } catch (e) {}
+
     // spatial voice with cosmic comms compression (direction true, range clamped)
     var _vp = new T.Vector3(), _vd = new T.Vector3(), _pp = new T.Vector3();
     if (window.Voice) voice = Voice.mount({
@@ -115,6 +118,8 @@
       }
       // 📻 MDR — forward human room chat to the comms terminal (if open)
       else if (d.type === 'room-chat' && window.__mdrHumanHook) { try { window.__mdrHumanHook(d); } catch (e) {} }
+      // 🚪 THE SCALE-RELAY DOOR: forge-planted components → shrines (consume before generic routing)
+      else if (window.FieldShrines && window.FieldShrines.handle(d)) { /* shrine matter consumed */ }
       // 📻 MDR — forward latency pongs for the PING readout
       else if (d.type === 'pong' && window.__mdrPongHook) { try { window.__mdrPongHook(d); } catch (e) {} }
     };

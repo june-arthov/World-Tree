@@ -379,6 +379,7 @@ function loop(){
   // Plan 23 P4+P5: force fields + floating origin swap
   if(window.__fieldForcefield) try{ window.__fieldForcefield.tick(dt); }catch(e){}
   if(window.__fieldDisengage) try{ window.__fieldDisengage.tick(); }catch(e){}
+  if(window.__dfFloatOrigin) try{ window.__dfFloatOrigin.tick(); }catch(e){}   // SCALE Phase 4: the LOCAL moving frame (re-anchors by the camera near the surface)
   if(window.__face && window.__face.step) try{ window.__face.step(); }catch(e){}   // 🎭 refresh the live face texture
   if(window.__cameraClip) try{ window.__cameraClip.update(); }catch(e){}   // 🎥 auto near/far from distance to Earth
   if(window.__graticule) try{ window.__graticule.update(); }catch(e){}   // 🜨 altitude readout + tone
@@ -397,6 +398,12 @@ function loop(){
       // here — while the rig reads the camera's world position back into playerRoot — is a positive
       // feedback loop that flings the rig to ~95,000 units ("zoom out way past the solar system").
       // When the rig owns the camera, skip the direct lerp; it positions itself from target.pos.
+      // SCALE Phase 4 note: cam.position (dolly→earthRoot→solarRoot local) and target.pos/look
+      // (earthRoot local) are BOTH planet-frame numbers — the moving frame shifts only the ROOT,
+      // so the lerp/lookAt pair below is frame-consistent as-is. Do NOT convert here: that was
+      // the head-rig bug class introduced, not removed. The frame boundary is getWorldPosition
+      // (scene space) ↔ stored planet-frame values — convert only there (field-seat, compass,
+      // scale-transition, spatial-markers project()).
       if (!(cam.parent && cam.parent.name && cam.parent.name.indexOf('HeadRig') === 0)) {
         cam.position.lerp(target.pos,0.06);
       }
@@ -518,7 +525,7 @@ window.__setGlideTarget = function(pos, lookAt, ms){
 <script src="/lib/audiobus.js?v=3"></script>      <!-- THE one audio tree (plan 63) — buses: voice/sfx/ambient -->
 <script src="/lib/field-audio.js?v=1"></script>   <!-- 🔊 Tier-1 space audio (bd j50): engine hum ∝ speed + thruster burns + UI blips + radio voice -->
 <script src="/lib/field-orrery.js?v=2"></script> <!-- 🌗 T2 living orrery (bd 2nt): timewarp — sun arcs, moon cycles phases, eclipses become witnessable -->
-<script src="/dreamfield1/field-crew.js?v=16"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) + __crewSend/__mdrHumanHook for MDR -->
+<script src="/dreamfield1/field-crew.js?v=17"></script>  <!-- crew bridge: presence+beacons+voice, same room+scale as /field/ (rnd/DEV-LAYER-BRIDGE.md) + 🚪 FieldShrines (the scale-relay door, field side) + __crewSend/__mdrHumanHook for MDR -->
 <script src="/dreamfield1/field-council.js?v=1"></script>  <!-- Plan 19 P2: council everywhere — in-room chat through /api/brain -->
 <script src="/dreamfield1/df1-forge-space.js?v=2"></script>  <!-- Plan 22: the Dreamforge in space — anchor + ray + pinkey + game (R=100 port) -->
 <script src="/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND P0: shared evaporating pointing ink over the field (skills/pen-overlay) -->
@@ -543,6 +550,7 @@ window.__setGlideTarget = function(pos, lookAt, ms){
 <script src="/dreamfield1/field-voyage.js?v=5"></script>  <!-- VOYAGES MVP: crew a real-sky voyage (rnd/VOYAGES.md) -->
 <script src="/dreamfield1/field-forcefield.js?v=1"></script>  <!-- Plan 23 P4: gravity/drag/SRP force fields on earthRoot -->
 <script src="/dreamfield1/field-disengage.js?v=1"></script>  <!-- Plan 23 P5: floating origin swap (geocentric↔heliocentric) -->
+<script src="/dreamfield1/field-float-origin.js?v=1"></script>  <!-- SCALE Phase 4: the LOCAL moving frame — re-anchors the origin by the camera when close to the surface (rnd/SCALE-SYSTEMS-RND.md) -->
 <script src="/dreamfield1/df1-trust-gate.js?v=2"></script>  <!-- Plan 24: passwordless onboarding (Forge/Recover/Google) -->
 <script>window.AICollab&&AICollab.mount({});</script>
 <!-- HUDL dev-layer — portable HUD toolkit (skill: council/skills/SKILL-hudl.md) -->
@@ -1098,6 +1106,7 @@ body.df-phone #df1-badge{display:flex!important}
 <script src="/dreamfield1/lib/quest-panel.js"></script>
 <script src="/js/living-poem.js"></script>
 <script src="/dreamfield1/lib/field-voice.js"></script>
+<script src="/lib/field-shrines.js?v=1"></script>  <!-- 🚪 the scale-relay door (field side): forge components → persistent shrines (claims/moves riding the field room) -->
 <script src="/js/ambient-sound.js"></script>
 <script src="/dreamfield1/dreamfield1-honeypot11.js"></script>
 <script src="/dreamfield1/dreamfield1-honeypot11-npc.js?v=1"></script>  <!-- 🍯 HONEYPOT 11, the perception NPC — wanders, perceives, wishlists upgrades -->

@@ -11,6 +11,8 @@ const identikey = require('../services/identikey');   // PP-peer (dashboard_v3-c
 const _liveObjects = Object.create(null);
 const _kinded = require('./kinded-store');   // SF3: durable store for farmforge add/update/remove (od.id+kind)
 const _transfer = require('./transfer-store'); // Dream Balls Keystone-3: authoritative single-owner item transfer
+const _fieldRelayMod = require('./field-relay');   // 🚪 the SCALE-RELAY DOOR — forge ⇄ dreamfield1 components
+const _fieldRelay = _fieldRelayMod(null);          // attach (no broadcast needed inside; handler relays itself)
 const _devteam = require('./devteam-store');  // awareness roster (who is in scene, by IP) + dev-team host allowlist
 
 // CA1 (plan 65 CO-ACTION): the pen-holder law — ONE writer per object at a time. Ephemeral
@@ -40,7 +42,7 @@ catch (e) { SERVER_V = 'boot-' + Date.now().toString(36); }
 // plan 41 — TWO MODES: which object-sync kinds a GUEST may emit. Ephemeral-social only (the Golden
 // Thread feed + egg-found tombstones = look/hear/learn/play); authoring shared structure
 // (portal/seed/node/wire/wallitem/wishball/blendscene/radio/skynode/lightnode…) requires sign-in.
-const GUEST_OBJECT_KINDS = { feedevt: 1, eggdone: 1, skynode: 1, env: 1, audionode: 1, audiozone: 1, vizwave: 1, forgeobj: 1, forgeworld: 1 };   // skynode = SkyGraph co-edit sandbox; env/audionode/audiozone = shared ambience (data-only url+params, low-risk — plan 63 placeable sound + reverb zones); forgeobj = the /forge co-edit sandbox (a primitive: prim/transform/color, no code, scape-filtered to a forge scene — FM1); forgeworld = the /forge shared WORLD LOOK (bg/light/tone/bloom/env + an /uploads/ HDRI URL — data-only, singleton per scape, low-risk like env)
+const GUEST_OBJECT_KINDS = { feedevt: 1, eggdone: 1, skynode: 1, env: 1, audionode: 1, audiozone: 1, vizwave: 1, forgeobj: 1, forgeworld: 1, fieldcomp: 1 };   // skynode = SkyGraph co-edit sandbox; env/audionode/audiozone = shared ambience (data-only url+params, low-risk — plan 63 placeable sound + reverb zones); forgeobj = the /forge co-edit sandbox (a primitive: prim/transform/color, no code, scape-filtered to a forge scene — FM1); forgeworld = the /forge shared WORLD LOOK (bg/light/tone/bloom/env + an /uploads/ HDRI URL — data-only, singleton per scape, low-risk like env); fieldcomp = 🚪 the scale-relay door: a forge component geo-planted in the field (data-only comp spec: prim/media/maps + geo lat/lon/alt, ≤24KB, server-validated in field-relay.js)
 function _guestObjectOK(od) { return !!(od && GUEST_OBJECT_KINDS[od.kind]); }
 const _liveSaveTimers = Object.create(null);
 function _liveMap(ROOMS_DIR, slug) {
@@ -91,6 +93,7 @@ const ALLOWED_WS_TYPES = new Set([
   'player-move', 'player-emote', 'ship-pose', 'room-chat', 'ping',
   'room-object-sync', 'room-object-claim', 'room-object-release', 'consent',
   'dream-transfer', 'object-own',
+  'field-component', 'field-component-ack',   // 🚪 the scale-relay door (forge ⇄ field)
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
   'room-hdri-set',
   'avatar-update',
@@ -266,7 +269,8 @@ module.exports = function handleConnection(ws, req, ctx) {
         var GUEST_OK = { 'join-room':1,'room-rejoin':1,'leave-room':1,'player-move':1,'player-emote':1,
           'room-chat':1,'ping':1,'ship-pose':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
           'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1,
-          'device-state':1,'kidu-push':1 };
+          'device-state':1,'kidu-push':1,
+          'field-component':1,'field-component-ack':1 };   // 🚪 the scale-relay door: data-only, server-validated (field-relay.compOK)
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
         // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
         // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
@@ -371,6 +375,15 @@ module.exports = function handleConnection(ws, req, ctx) {
             if (_snap[_i]) ws.send(JSON.stringify({ type: 'room-object-sync', action: 'add', objectData: _snap[_i], playerId: 'persist' }));
           }
         } catch (e) { /* non-fatal */ }
+        // 🚪 scale-relay door: field-room joiners also receive every planted forge component
+        if (slug === _fieldRelay.FIELD_ROOM) {
+          try {
+            const _fcs = _fieldRelay.snapshot(ROOMS_DIR);
+            for (let _j = 0; _j < _fcs.length; _j++) {
+              if (_fcs[_j]) ws.send(JSON.stringify({ type: 'room-object-sync', action: 'add', objectData: { id: _fcs[_j].id, kind: 'fieldcomp', comp: _fcs[_j] }, playerId: 'persist' }));
+            }
+          } catch (e) { /* non-fatal */ }
+        }
       }
 
       // K5 (LAW 1): consent flags are a PRIMITIVE on the player record — voice/proximity/recording
@@ -460,6 +473,25 @@ module.exports = function handleConnection(ws, req, ctx) {
         const _q = Array.isArray(data.q) ? data.q.slice(0, 4).map(Number) : null;
         if (_p && _p.every(isFinite)) {
           broadcastToRoom(ws._roomSlug, { type: 'ship-pose', playerId: ws._id, ship: String(data.ship || 'xela').replace(/[^a-z0-9_-]/gi, '').slice(0, 16), p: _p, q: (_q && _q.every(isFinite)) ? _q : null }, ws);
+        }
+      }
+
+      // 🚪 THE SCALE-RELAY DOOR — a forge builder plants a component into the field room.
+      // Server-authoritative: validates (field-relay.compOK), persists (fieldcomps.json),
+      // then re-broadcasts into the FIELD room as a standard kinded room-object-sync —
+      // so every field client receives it through the EXISTING consistency stack
+      // (claims/seq/gen) with zero new client machinery.
+      if (data.type === 'field-component' && (data.action === 'plant' || data.action === 'remove')) {
+        const comp = data.comp || null;
+        const ok = _fieldRelay.record(ROOMS_DIR, data.action, comp);
+        if (ok && comp) {
+          const od = { id: comp.id, kind: 'fieldcomp', comp: comp };
+          // ONE durable record (fieldcomps.json) — the kinded store is NOT double-written;
+          // join replay comes from field-relay.snapshot() in the join path below.
+          broadcastToRoom(_fieldRelay.FIELD_ROOM, { type: 'room-object-sync', action: (data.action === 'plant' ? 'add' : 'remove'), objectData: od, seq: Date.now(), playerId: ws._id, gen: _kinded.gen(ROOMS_DIR, _fieldRelay.FIELD_ROOM) });
+          try { broadcastToRoom(ws._roomSlug, { type: 'field-component-ack', action: data.action, id: comp.id, ok: true }); } catch (e) {}
+        } else {
+          try { ws.send(JSON.stringify({ type: 'field-component-ack', action: data.action, ok: false, why: 'invalid component (too large? bad geo? no od.id?)' })); } catch (e) {}
         }
       }
 

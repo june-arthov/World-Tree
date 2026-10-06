@@ -2364,6 +2364,7 @@ window.npanelWish = function(){
 };
 function select(obj){
   selected = obj || null;
+  window.__selectedForgeObj = obj || null;   // 🚪 field-door: the planter reads the selection without touching module scope
   __matSlot = -1;              // new object → fresh slot list (Blender resets per object)
   setPropsSel(!!selected);
   if (selected){ gizmo.attach(selected); gizmo.setMode(mode); syncPanel(selected); }
@@ -4239,6 +4240,27 @@ if (sceneId){
   fetch('/api/forge/scene/'+sceneId).then(r=>r.ok?r.json():null).catch(()=>null).then(meta=>{
     sceneMeta=meta; if(meta&&meta.loading_words)toast('✨ '+meta.loading_words);   // the scene's custom transition words
     if(meta&&meta.fx&&window.__applyFX){ window.__applyFX(meta.fx); toast('🎥 scene look restored'); }   // saved camera-FX
+    // 🧭 format-aware load: non-glb scenes (.usdz/.fbx/...) go through loadModelByUrl
+    // (GLTFLoader can't parse them). A usdz URL is used as-is; glb candidates stay on tryLoad.
+    const _fmt=String((meta&&meta.format)||'glb').toLowerCase();
+    if(_fmt!=='glb'&&_fmt!=='gltf'){
+      const _u=(meta&&(meta.url||meta.glb_url))||('/scenes/'+sceneId+'/scene.'+_fmt);
+      return loadModelByUrl(_u,(meta&&meta.name)||sceneId,function(root,clips){
+        const model=root; model.userData.imported=true;
+        model.userData.srcUrl=_u; model.userData.kind='import';
+        model.traverse(o=>{ if(!o.isMesh) return; o.frustumCulled=false;
+          (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{ if(m && m.side!==THREE.DoubleSide){ m.side=THREE.DoubleSide; m.needsUpdate=true; } }); });
+        const box=new THREE.Box3().setFromObject(model); const ctr=box.getCenter(new THREE.Vector3()); model.position.sub(ctr);
+        if(clips&&clips.length&&window.__forgePlayClips){ window.__forgePlayClips(model,clips); toast('🎞 '+clips.length+' animation'+(clips.length>1?'s':'')+' playing'); }
+        register(model,(meta&&meta.name)||'Imported');
+        select(null); frameVessel();
+        setTimeout(()=>{ try{ window.forgeHome(); }catch(_){} }, 400);
+        document.getElementById('scene-name').textContent=(meta&&meta.name)||sceneId;
+        document.getElementById('info-name').textContent=(meta&&meta.name)||sceneId;
+        document.getElementById('info-size').textContent=(typeof meta.size==='number')?(meta.size/1048576).toFixed(1)+' MB':'—';
+        toast('Scene forged ⚒️ ('+_fmt+') — now editable');
+      },function(err){ toast('scene didn\u2019t load ('+((err&&err.message)||err)+') — empty editor ready'); });
+    }
     const c=[]; if(meta&&(meta.url||meta.glb_url))c.push(meta.url||meta.glb_url);
     c.push('/scenes/'+sceneId+'.glb','/scenes/'+sceneId+'/scene.glb'); return tryLoad([...new Set(c)]);
   }).then(gltf=>{
@@ -8646,6 +8668,7 @@ window.__forge = { addPrimitive, select, get selected(){return selected;}, editR
 <script type="module" src="/lib/forge-splatpalette.js?v=4"></script>
 <script src="/dreamfield/hudl-kit.js?v=2"></script>
 <script src="/lib/inkline.js?v=9"></script>  <!-- ✍ THE POINTING HAND (skills/pen-overlay P0+P1) — self-wires a guest ink line on this page -->
+<script src="/lib/forge-field-door.js?v=1"></script>  <!-- 🚪 the scale-relay door (forge side): 🌐 Plant in Field — selected object → persistent shrine in dreamfield1 -->
 <script>
 (function(){
   if(!window.HUDL) return;
