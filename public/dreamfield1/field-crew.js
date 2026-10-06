@@ -45,6 +45,14 @@
     // 📻 THE AETHERWAVE P0 — the dial + wavecast verb (finding each other by signal)
     try { if (window.FieldSignal) window.FieldSignal.mount(T, { getCamera: function () { return window.__dfCam || camera; }, send: send }); } catch (e) {}
 
+    // 📻🎙 AETHERWAVE P1 — the broadcast voice layer (veils + crest chimes on the SAME voice mesh)
+    try {
+      if (window.AetherBroadcast) {
+        window.__aetherCtx = function () { try { var vc = window.__voice && window.__voice._ctx; return vc || (window.AudioContext ? new AudioContext() : null); } catch (e) { return null; } };
+        window.AetherBroadcast.mount({ getCamera: function () { return window.__dfCam || camera; }, rigs: function () { return pres.rigs(); }, alwaysListen: true, tunedBand: (window.FieldSignal && window.FieldSignal.band) || 3 });
+      }
+    } catch (e) {}
+
     // 🧢 THE AMEBA HELMET — dress every presence rig (canon: the miniship is what others SEE)
     try { if (window.__dfHelmet) { window.__dfHelmet.apply(pres, T); setInterval(function () { window.__dfHelmet.apply(pres, T); }, 4000); var _hl = Date.now(); (function _hlT() { requestAnimationFrame(_hlT); var dt = Math.min(0.05, (Date.now() - _hl) / 1000); _hl = Date.now(); var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.g) window.__dfHelmet.tick(dt, r.g); } })(); } } catch (e) {}
 

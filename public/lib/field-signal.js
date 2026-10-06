@@ -110,6 +110,21 @@
       if (e.key === 'Enter' && inp.value.trim()) { wavecast(inp.value.trim()); inp.value = ''; }
       e.stopPropagation();
     });
+    /* 📡 the CAST button: hold = voice broadcast on the tuned band (radio voice as the mythos) */
+    var cb = document.createElement('button');
+    cb.id = 'ad-cast';
+    cb.textContent = '📡 CAST';
+    cb.title = 'hold to broadcast voice on the tuned band — static thins as they close on you';
+    cb.style.cssText = 'cursor:pointer;background:#101114;border:1px solid #23262c;color:#8a8f98;font:10px ui-monospace,monospace;padding:5px 10px;border-radius:5px;user-select:none';
+    cb.addEventListener('pointerdown', function () {
+      if (!window.AetherBroadcast || !window.__voice) return;
+      cb.style.color = BANDS[M.band].color; cb.style.borderColor = BANDS[M.band].color;
+      window.AetherBroadcast.setCast(M.band, (function () { try { return JSON.parse(localStorage.getItem('worldtree_avatar') || '{}').displayName || 'dreamer'; } catch (e) { return 'dreamer'; } })());
+      if (!window.__voice.isOn()) window.__voice.toggle(document.getElementById('fld-mic'));   // the mic rides the ONE voice instance
+    });
+    var castEnd = function () { if (!window.AetherBroadcast) return; window.AetherBroadcast.setCast(null); cb.style.color = '#8a8f98'; cb.style.borderColor = '#23262c'; };
+    cb.addEventListener('pointerup', castEnd); cb.addEventListener('pointerleave', castEnd);
+    d.appendChild(cb);
   }
 
   function tune(b) {
