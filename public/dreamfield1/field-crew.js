@@ -188,6 +188,23 @@
     })();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 600); });
-  else setTimeout(boot, 600);
+  // 🚪 THE LIMEN: the crew bridge boots AFTER the cinematic (the bloom hides the world boot;
+  // ghost/dev lane (?as=name&ghost=1) skips the wait and crosses immediately).
+  function bootAfterLimen() {
+    var forcedGhost = false; try { var qs = new URLSearchParams(location.search); forcedGhost = qs.get('ghost') === '1' || !!qs.get('as'); } catch (e) {}
+    if (forcedGhost) { try { localStorage.setItem('limen_ghost', '1'); } catch (e) {} }
+    var once = function () { boot(); };
+    if (window.LimenCinema) {
+      root_limen: {
+        var crossed = null;
+        var h = function (e) { crossed = e; window.removeEventListener('limen-crossed', h); clearTimeout(fallback); setTimeout(once, 800); };
+        window.addEventListener('limen-crossed', h);
+        var fallback = setTimeout(function () { window.removeEventListener('limen-crossed', h); once(); }, 16000);   // never soft-lock onboarding
+        try { window.LimenCinema.play(); } catch (e) { clearTimeout(fallback); once(); }
+        return;
+      }
+    } else setTimeout(once, 600);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(bootAfterLimen, 600); });
+  else setTimeout(bootAfterLimen, 600);
 })();
