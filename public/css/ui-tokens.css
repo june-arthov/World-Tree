@@ -1,0 +1,69 @@
+/* ui-tokens.css — THE ONE GRAMMAR (rnd/UI-MASTER-PLAN.md §2)
+ * Every panel/chip/indicator across dreamfield1 + forge inherits these tokens.
+ * The severity HUE law: gold=curation/official · cyan=live/peer · red=alert · amber=warm/salvage · violet=dream/sim.
+ * Stroke ladder (x dpr at usage site): 1px hairline · 2px standard · 4px emphasis.
+ * Motion law: 60ms etch · 120ms crossfade + 8px slide · never teleport.
+ * Adopt additively: pages load this file then migrate hardcoded hexes to vars over time
+ * (the flock's OWL grades the migration).
+ */
+:root {
+  /* surfaces */
+  --ui-bg: #0a0b0d;
+  --ui-panel: rgba(16, 17, 20, 0.92);
+  --ui-line: #23262c;
+  --ui-dim: #8a8f98;
+  --ui-text: #d6d9de;
+
+  /* the severity hues (indicator law) */
+  --ui-gold: #e8d44d;
+  --ui-cyan: #7fd8ff;
+  --ui-red: #e1483c;
+  --ui-amber: #eb9d3f;
+  --ui-violet: #b48cff;
+  --ui-green: #3fb950;
+
+  /* the band hues (the Aetherwave: radio) — aliases of the severity law */
+  --ui-band-b1: var(--ui-cyan);
+  --ui-band-b3: var(--ui-gold);
+  --ui-band-b5: var(--ui-amber);
+  --ui-band-b7: var(--ui-red);
+
+  /* stroke + shape */
+  --ui-stroke-hair: 1px;
+  --ui-stroke-std: 2px;
+  --ui-stroke-emph: 4px;
+  --ui-radius: 10px;
+  --ui-chamfer: 6px;
+
+  /* motion (the etch law) */
+  --ui-etch-ms: 60ms;
+  --ui-fade-ms: 120ms;
+  --ui-motion: background var(--ui-fade-ms), border-color var(--ui-fade-ms), opacity var(--ui-fade-ms);
+
+  /* type */
+  --ui-font: ui-monospace, "IBM Plex Mono", Menlo, Consolas, monospace;
+  --ui-fs-caption: 10px;
+  --ui-fs-std: 12px;
+  --ui-fs-title: 20px;
+}
+
+/* the shared panel face (opt-in class; legacy panels keep their css until migrated) */
+.aether-panel {
+  background: var(--ui-panel);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  font-family: var(--ui-font);
+  color: var(--ui-text);
+  transition: var(--ui-motion);
+}
+.aether-panel--alert { border-color: var(--ui-red); }
+.aether-panel--live { border-color: var(--ui-cyan); }
+.aether-panel--curated { border-color: var(--ui-gold); }
+.aether-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--ui-line);
+  font: var(--ui-fs-caption) var(--ui-font);
+  color: var(--ui-dim);
+}
