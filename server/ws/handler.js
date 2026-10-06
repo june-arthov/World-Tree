@@ -94,6 +94,7 @@ const ALLOWED_WS_TYPES = new Set([
   'room-object-sync', 'room-object-claim', 'room-object-release', 'consent',
   'dream-transfer', 'object-own',
   'field-component', 'field-component-ack',   // 🚪 the scale-relay door (forge ⇄ field)
+  'wavecast',                                  // 📻 THE AETHERWAVE — ephemeral band broadcasts
   'whiteboard-spawn', 'whiteboard-stroke', 'whiteboard-clear', 'whiteboard-remove',
   'room-hdri-set',
   'avatar-update',
@@ -270,7 +271,8 @@ module.exports = function handleConnection(ws, req, ctx) {
           'room-chat':1,'ping':1,'ship-pose':1,'voice-join':1,'voice-leave':1,'voice-offer':1,'voice-answer':1,'voice-ice':1,
           'room-object-sync':1,'room-object-claim':1,'room-object-release':1,'avatar-update':1,'dream-transfer':1,'object-own':1,'consent':1,
           'device-state':1,'kidu-push':1,
-          'field-component':1,'field-component-ack':1 };   // 🚪 the scale-relay door: data-only, server-validated (field-relay.compOK)
+          'field-component':1,'field-component-ack':1,   // 🚪 the scale-relay door: data-only, server-validated (field-relay.compOK)
+          'wavecast':1 };                                // 📻 the aetherwave: ephemeral text broadcast
         if (!GUEST_OK[data.type]) return;  // silently ignore dashboard ops for guests
         // plan 41 — TWO MODES: a guest may look/hear/learn + light social, but not AUTHOR shared
         // structure. Object-sync is allowed only for the ephemeral-social kinds (the Golden Thread +
@@ -492,6 +494,18 @@ module.exports = function handleConnection(ws, req, ctx) {
           try { broadcastToRoom(ws._roomSlug, { type: 'field-component-ack', action: data.action, id: comp.id, ok: true }); } catch (e) {}
         } else {
           try { ws.send(JSON.stringify({ type: 'field-component-ack', action: data.action, ok: false, why: 'invalid component (too large? bad geo? no od.id?)' })); } catch (e) {}
+        }
+      }
+
+      // 📻 THE AETHERWAVE — text wavecasts on the bands (B3 beacon / B5 salvage / B7 blacktongue).
+      // EPHEMERAL like ship-pose: broadcast-only, never persisted (radio is of the moment).
+      // Band range caps live CLIENT-side (signal falloff is the game); the server relays
+      // room-wide and tags the cast's pos so receivers compute strength/bearing themselves.
+      if (data.type === 'wavecast' && ws._roomSlug && ws._playerData) {
+        const band = parseInt(data.band, 10);
+        if (band === 3 || band === 5 || band === 7) {
+          const pos = Array.isArray(data.pos) ? data.pos.slice(0, 3).map(Number) : null;
+          broadcastToRoom(ws._roomSlug, { type: 'wavecast', band, text: String(data.text || '').slice(0, 280), crest: String(data.crest || '').slice(0, 12), pos: (pos && pos.every(isFinite)) ? pos : null, name: ws._playerData.name, ts: Date.now() }, ws);
         }
       }
 

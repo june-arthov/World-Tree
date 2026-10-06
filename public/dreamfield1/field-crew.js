@@ -42,6 +42,9 @@
       vb.onclick = function () { if (voice) { voice.toggle(vb); var on = voice.isOn(); vb.style.borderColor = on ? '#3fb950' : '#58e6ff44'; vb.classList.toggle('on', on); } };   // 'on' class → the firstrun mic-consent pill
       vb.className = 'scape-ui hudl-panel'; document.body.appendChild(vb); } catch (e) {}
 
+    // 📻 THE AETHERWAVE P0 — the dial + wavecast verb (finding each other by signal)
+    try { if (window.FieldSignal) window.FieldSignal.mount(T, { getCamera: function () { return window.__dfCam || camera; }, send: send }); } catch (e) {}
+
     // 🌱 onboarding — the field explains itself (reused firstrun.js whisper) + an invite affordance.
     // Both are dismissible/one-time; no engine access, gated .scape-ui. This is the "how do I use it /
     // how do I bring a friend" gap master hit.
@@ -120,6 +123,8 @@
       else if (d.type === 'room-chat' && window.__mdrHumanHook) { try { window.__mdrHumanHook(d); } catch (e) {} }
       // 🚪 THE SCALE-RELAY DOOR: forge-planted components → shrines (consume before generic routing)
       else if (window.FieldShrines && window.FieldShrines.handle(d)) { /* shrine matter consumed */ }
+      // 📻 THE AETHERWAVE: wavecasts on the bands → the dial (consume; ephemeral, no persistence)
+      else if (d.type === 'wavecast') { if (window.FieldSignal) window.FieldSignal.handle(d); }
       // 📻 MDR — forward latency pongs for the PING readout
       else if (d.type === 'pong' && window.__mdrPongHook) { try { window.__mdrPongHook(d); } catch (e) {} }
     };
