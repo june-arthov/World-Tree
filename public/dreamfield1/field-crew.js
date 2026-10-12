@@ -68,6 +68,14 @@
     // ⚱ the VAULT + DIG UI — bury media, G to dig (rides FieldCache + the dial)
     try { if (window.SalvageUI) window.SalvageUI.mount(); } catch (e) {}
 
+    // 💍 THE RING LADDER — sequential tool exposure (usage unlocks, fogged depths)
+    try {
+      if (window.FieldRings) {
+        window.FieldRings.mount();
+        setTimeout(function () { try { window.FieldRings.mount(); } catch (e) {} }, 6000);   // re-apply after dress loops fire
+      }
+    } catch (e) {}
+
     // 🧢 THE AMEBA HELMET — dress every presence rig (canon: the miniship is what others SEE)
     try { if (window.__dfHelmet) { window.__dfHelmet.apply(pres, T); setInterval(function () { window.__dfHelmet.apply(pres, T); }, 4000); var _hl = Date.now(); (function _hlT() { requestAnimationFrame(_hlT); var dt = Math.min(0.05, (Date.now() - _hl) / 1000); _hl = Date.now(); var rigs = pres.rigs(); for (var id in rigs) { var r = rigs[id]; if (r && r.g) window.__dfHelmet.tick(dt, r.g); } })(); } } catch (e) {}
 
