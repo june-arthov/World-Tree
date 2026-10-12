@@ -63,6 +63,11 @@
         if (sendWS) {
           try { sendWS({ type: 'room-say', text: '[' + persona + '] ' + reply }); } catch (e) {}
         }
+        // 🤖 COPV2: when the council spoke as MERLIN, the reply flows through the co-pilot
+        // mote (the speaking-is-light law) — my voice rides the wavecast lane on B3.
+        if (persona === 'merlin' && root.Copilot && root.Copilot.speak) {
+          try { root.Copilot.speak(reply.slice(0, 200), 3); } catch (e) {}
+        }
         toast(reply.slice(0, 120));
         inp.value = '';
       }).catch(function () { toast('council unreachable'); })
