@@ -97,10 +97,14 @@
     });
     /* the reach prompt on the ticker (the dig affordance) */
     setInterval(function () {
-      if (!root.FieldSignal || !root.FieldSignal.handle) return;
+      if (!root.FieldSignal || !root.Signal_tickerPrompted) {
+        root.Signal_tickerPrompted = true;
+      }
       var near = root.FieldCache && root.FieldCache.near && root.FieldCache.near();
-      void near;
-    }, 2500);
+      if (near && root.FieldSignal && root.FieldSignal.handle) {
+        root.FieldSignal.handle({ type: 'wavecast', band: 3, name: '⚱ AT YOUR FEET', text: 'a chest sleeps beside you — press G to dig', crest: 'reach', pos: [0, 0, 0], ts: Date.now() });
+      }
+    }, 4000);
     console.log('[salvage-ui] the vault is mounted — ⚱ to bury, G to dig');
   };
 
