@@ -35,14 +35,24 @@
   function boardXela() {
     var ship = window.__xelaShip || window.__xelaShell;
     if (!ship || __aboard) return;
-    var anchor = new _T.Vector3(0, 0, 0), found = null;
-    ship.traverse(function (o) { if (!found && /interior|podium|floor|cockpit|bridge/i.test(o.name || '')) found = o; });
-    if (found) { anchor = found.getWorldPosition(new _T.Vector3()); ship.worldToLocal(anchor); }
-    anchor.y += 1.2;
+    var anchor = new _T.Vector3(0, 0, 0), found = null, seatSource = 'proximity-guess (no rig)';
+    // 🪑 X4b: the AUTHORED rig carries the pilot when it exists (SEAT_P/EYES_P/FACE_P — commit 2b34fef9)
+    var rig = (root.__pilotSeat && root.__pilotSeat.resolve && root.__pilotSeat.resolve(ship)) || null;
+    if (rig) {
+      anchor.copy(rig.anchor);
+      seatSource = rig.source;
+    } else {
+      // the labeled fallback (the old proximity guess — kept for pages without the rig)
+      ship.traverse(function (o) { if (!found && /interior|podium|floor|cockpit|bridge/i.test(o.name || '')) found = o; });
+      if (found) { anchor = found.getWorldPosition(new _T.Vector3()); ship.worldToLocal(anchor); }
+      anchor.y += 1.2;
+    }
+    void seatSource;
+    root.__pilotSeatSource = seatSource;   // the readout states which authority flies you
     __aboard = { save: { pos: _cam.position.clone(), quat: _cam.quaternion.clone(), tgt: _ctl.target.clone() }, anchor: anchor, walk: new _T.Vector3() };
     window.__aboardXela = true;
     window.__onionCamOverride = true;
-    toast('🛳 ABOARD XELA — WASD walk her deck · E disembark · click ship parts');
+    toast('🛳 ABOARD XELA — seat: ' + seatSource + ' · WASD walk · E disembark');
     var chip = document.getElementById('board-chip'); if (chip) chip.remove();
     // activate ship systems
     if (root.__xela) {
