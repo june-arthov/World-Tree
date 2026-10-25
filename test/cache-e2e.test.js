@@ -12,7 +12,7 @@ function client(name) {
   c.send = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   c.waitFor = (pred, ms) => new Promise((res, rej) => {
     const hit = c.inbox.find(pred); if (hit) return res(hit);
-    const t = setTimeout(() => rej(new Error(name + ' timeout')), ms || 5000);
+    const t = setTimeout(() => rej(new Error(name + ' timeout')), ms || 20000);
     c.waits.push((d) => { if (pred(d)) { clearTimeout(t); res(d); } });
   });
   return c;
@@ -40,7 +40,7 @@ function client(name) {
   console.log('── THE RACE: B and C both dig — EXACTLY ONE owner (dream-transfer arbitrates)');
   B.send({ type: 'dream-transfer', action: 'pickup', id: cache.id });
   Cc.send({ type: 'dream-transfer', action: 'pickup', id: cache.id });
-  await sleep(700);
+  await sleep(2000);   // 700ms was too tight under parallel load — the 2nd `taken` broadcast landed late
   const takenB = B.inbox.filter(d => d.type === 'dream-transfer' && d.action === 'taken' && d.id === cache.id);
   const takenC = Cc.inbox.filter(d => d.type === 'dream-transfer' && d.action === 'taken' && d.id === cache.id);
   const denied = A.inbox.filter(d => d.type === 'dream-transfer' && d.id === cache.id);

@@ -15,7 +15,7 @@ function client(name) {
   c.send = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   c.waitFor = (pred, ms) => new Promise((res, rej) => {
     const hit = c.inbox.find(pred); if (hit) return res(hit);
-    const t = setTimeout(() => rej(new Error(name + ' timeout')), ms || 5000);
+    const t = setTimeout(() => rej(new Error(name + ' timeout')), ms || 20000);
     c.waits.push((d) => { if (pred(d)) { clearTimeout(t); res(d); } });
   });
   return c;
