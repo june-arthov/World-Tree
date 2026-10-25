@@ -1,0 +1,154 @@
+/* dreamballz store skin — mono type, near-black ground, cyan signal.
+   Applied after store.css so it only has to state what differs. */
+
+:root {
+  --dz-bg: #05060e;
+  --dz-panel: #0d1520;
+  --dz-raise: #0b1020;
+  --dz-line: #24405c;
+  --dz-ink: #c9d1d9;
+  --dz-head: #eaf3ff;
+  --dz-mut: #7d8ca3;
+  --dz-cyan: #58e6ff;
+  --dz-cyan-soft: #9fe8ff;
+  --dz-gold: #ffd24d;
+  --dz-ok: #7fd4cc;
+}
+
+html, body {
+  background: var(--dz-bg) !important;
+  color: var(--dz-ink) !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+body :is(p, div, span, a, button, input, select, textarea, table, th, td, li, dt, dd, label, strong, b, em, small, code, pre) {
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+}
+
+/* headings speak lowercase, like the rest of the house */
+h1, h2, h3, h4, .brand-name, .store-hero h1, .detail-title, .casting-title {
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  text-transform: lowercase !important;
+  letter-spacing: .04em !important;
+  color: var(--dz-head) !important;
+  text-shadow: 0 0 24px rgba(88, 230, 255, .22);
+}
+
+/* ---- shell ------------------------------------------------------------- */
+.site-header {
+  background: linear-gradient(180deg, rgba(5, 6, 14, .96), rgba(5, 6, 14, .72)) !important;
+  border-bottom: 1px solid var(--dz-line) !important;
+  backdrop-filter: blur(8px);
+}
+.brand-icon {
+  background: radial-gradient(circle at 40% 35%, rgba(88, 230, 255, .35), rgba(13, 21, 32, .9)) !important;
+  border: 1px solid var(--dz-line) !important;
+  color: var(--dz-cyan) !important;
+  box-shadow: 0 0 18px rgba(88, 230, 255, .25);
+}
+.brand-name { color: var(--dz-cyan-soft) !important; font-weight: 700; }
+.brand-sub { color: var(--dz-mut) !important; letter-spacing: .18em !important; font-size: 9px !important; }
+.nav-link {
+  color: var(--dz-mut) !important;
+  text-transform: lowercase;
+  letter-spacing: .06em;
+  font-size: 11px !important;
+  border-bottom: 1px solid transparent;
+}
+.nav-link:hover, .nav-link.active { color: var(--dz-cyan) !important; border-bottom-color: rgba(88, 230, 255, .5); }
+
+/* ---- surfaces ---------------------------------------------------------- */
+.store-hero h1 { color: var(--dz-head) !important; }
+.store-hero p, .detail-desc, .casting-desc { color: var(--dz-mut) !important; }
+.tab-btn, .filter-tabs .tab-btn {
+  background: transparent !important;
+  border: 1px solid var(--dz-line) !important;
+  color: var(--dz-mut) !important;
+  border-radius: 2px !important;
+  text-transform: lowercase;
+  letter-spacing: .06em;
+}
+.tab-btn.active, .filter-tabs .tab-btn.active {
+  color: var(--dz-cyan) !important;
+  border-color: rgba(88, 230, 255, .55) !important;
+  box-shadow: 0 0 16px rgba(88, 230, 255, .18) inset;
+}
+
+/* cards: thin line, panel ground, cyan on hover */
+.product-card, .casting, .panel, .card, .order, .proof {
+  background: var(--dz-panel) !important;
+  border: 1px solid var(--dz-line) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+.product-card:hover { border-color: rgba(88, 230, 255, .55) !important; box-shadow: 0 0 22px rgba(88, 230, 255, .12) !important; }
+
+/* buttons: outlined, mono, uppercase-ish small caps */
+.btn, .btn-buy, .btn-cart, button {
+  border-radius: 2px !important;
+  text-transform: lowercase !important;
+  letter-spacing: .08em !important;
+  font-size: 11px !important;
+  background: transparent !important;
+  border: 1px solid var(--dz-line) !important;
+  color: var(--dz-ink) !important;
+  box-shadow: none !important;
+}
+.btn:hover, .btn-buy:hover, .btn-cart:hover, button:hover:not(:disabled) {
+  border-color: rgba(88, 230, 255, .6) !important;
+  color: var(--dz-cyan) !important;
+  background: rgba(88, 230, 255, .06) !important;
+}
+/* the one loud button: crossing the threshold / publishing */
+.btn.primary, button.primary, .btn:not(.ghost).dz-solid {
+  background: rgba(88, 230, 255, .12) !important;
+  border-color: var(--dz-cyan) !important;
+  color: #05060e !important;
+  background-image: linear-gradient(180deg, #58e6ff, #2bb6d4) !important;
+  font-weight: 700;
+}
+button:disabled { opacity: .35 !important; cursor: not-allowed; }
+
+/* price + money read like terminal output */
+.detail-price, .money, .total, dd {
+  font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  font-variant-numeric: tabular-nums;
+}
+.detail-price { color: var(--dz-cyan) !important; }
+
+/* badges */
+.detail-badge, .badge-3d, .pill {
+  background: rgba(88, 230, 255, .08) !important;
+  border: 1px solid rgba(88, 230, 255, .35) !important;
+  color: var(--dz-cyan-soft) !important;
+  border-radius: 2px !important;
+  letter-spacing: .1em;
+}
+.pill.ok { border-color: rgba(127, 212, 204, .5) !important; color: var(--dz-ok) !important; }
+.pill.warn { border-color: rgba(255, 210, 77, .5) !important; color: var(--dz-gold) !important; }
+
+/* inputs */
+input, select, textarea, .form-input {
+  background: var(--dz-raise) !important;
+  border: 1px solid var(--dz-line) !important;
+  color: var(--dz-head) !important;
+  border-radius: 2px !important;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--dz-cyan) !important; box-shadow: 0 0 0 1px rgba(88, 230, 255, .25); }
+
+/* tables */
+th { color: var(--dz-mut) !important; border-bottom: 1px solid var(--dz-line) !important; letter-spacing: .12em; }
+td { border-bottom: 1px solid rgba(36, 64, 92, .5) !important; }
+
+/* links */
+a { color: var(--dz-cyan-soft); }
+a:hover { color: var(--dz-cyan); }
+
+/* cart drawer / modal grounds */
+.cart-drawer, #eh-store-auth-modal > div, #eh-store-checkout-modal > div, dialog {
+  background: var(--dz-panel) !important;
+  border: 1px solid var(--dz-line) !important;
+  border-radius: 3px !important;
+}

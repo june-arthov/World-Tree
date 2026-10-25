@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>activity — dreamballz vault</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#05060e;--panel:#0b1020;--line:#24405c;--text:#c9d1d9;--head:#eaf3ff;--muted:#7d8ca3;
+       --gold:#c8a253;--amber:#d99a2b;--cyan:#58e6ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ink);color:var(--text);font:13px 'JetBrains Mono',ui-monospace,monospace;
+      font-variant-numeric:tabular-nums;padding-bottom:4rem}
+header.bar{position:sticky;top:0;z-index:4;display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+      padding:10px 18px;background:rgba(5,6,14,.95);border-bottom:1px solid var(--line)}
+header.bar a{color:var(--cyan);text-decoration:none;border-bottom:1px solid #58e6ff44;font-size:11px}
+h1{font-size:14px;letter-spacing:.2em;text-transform:lowercase;color:var(--head);font-weight:700}
+main{max-width:980px;margin:0 auto;padding:20px 18px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+select,button,input{background:#0d1520;border:1px solid var(--line);color:var(--head);
+      font:11px 'JetBrains Mono',monospace;padding:5px 8px;border-radius:2px}
+button{cursor:pointer} button:hover{border-color:#58e6ff77;color:var(--cyan)}
+.count{color:var(--muted);font-size:11px;margin:10px 0 14px}
+.ev{background:var(--panel);border:1px solid var(--line);border-left:2px solid #24405c;padding:10px 12px;margin-bottom:8px}
+.evhead{display:flex;justify-content:space-between;gap:10px}
+.etype{color:var(--head);letter-spacing:.06em;text-transform:lowercase}
+.etime{color:var(--muted);font-size:11px}
+.evmeta{color:var(--muted);font-size:11px;margin-top:3px}
+.did{color:#8fb8d8} .loc{color:#8fb8d8}
+.sv{margin-top:6px;font-size:11px;padding:3px 7px;border:1px solid var(--line)}
+.sv.pass{color:#7ec98a;border-color:#2f5138;background:#0f1a12}
+.sv.fail{color:#fca5a5;border-color:#5a2020;background:#1a0f0f}
+.evfoot{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:10px;color:#5c7a99}
+.subj{color:#8fb8d8}
+.hash{font-family:'JetBrains Mono',monospace;color:#4a5b7a}
+details{margin-top:6px} summary{cursor:pointer;color:var(--muted);font-size:10px}
+.evlist{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.evitem{font-size:10px;color:#7d8ca3}
+.verdict{margin:12px 0;padding:8px 10px;border:1px solid var(--line);font-size:11px;color:var(--muted)}
+.verdict.ok{color:#7ec98a;border-color:#2f5138} .verdict.bad{color:#fca5a5;border-color:#5a2020}
+footer{color:var(--muted);font-size:11px;margin-top:20px;line-height:1.8}
+</style></head>
+<body>
+
+<header class="bar">
+  <h1>activity</h1>
+  <a href="/vault/">vault</a><a href="/store/">inventory</a>
+</header>
+
+<main>
+  <div class="controls">
+    <select id="fActor"><option value="">all actors</option><option value="did:key:z6MknPf957JCisXBMR38Qm43TJQsJaCWsmS3cmtPrEQRQ7xs">did:key:z6MknPf957JCisXBMR38Qm…</option><option value="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v">did:key:z6MkqrmCKwPhfWiyDAzUfw…</option></select>
+    <select id="fType"><option value="">all events</option><option value="AGENT_ACTION">AGENT_ACTION</option><option value="ASSET_REGISTERED">ASSET_REGISTERED</option><option value="CUSTODY_TRANSFERRED">CUSTODY_TRANSFERRED</option><option value="LISTING_PUBLISHED">LISTING_PUBLISHED</option><option value="PENDANT_ASSAYED">PENDANT_ASSAYED</option><option value="SOLD">SOLD</option><option value="THRESHOLD_CROSSED">THRESHOLD_CROSSED</option></select>
+    <button id="btnVerify">verify chain in my browser</button>
+    <button id="btnExport">export this slice</button>
+  </div>
+  <div class="count" id="count"></div>
+  <div class="verdict" id="verdict" style="display:none"></div>
+  <div id="list">
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="LISTING_PUBLISHED" data-subject="asset_key_of_ae">
+        <div class="evhead">
+          <span class="etype">listing published</span>
+          <span class="etime">07:00 · 2026-10-25</span>
+        </div>
+        <div class="evmeta">admin · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_key_of_ae</span>
+          <span class="hash" title="63098b1442455d46052da935e639534440cfc88fbba429573e86348913d2c942">643ff7d396… → 63098b1442…</span>
+        </div>
+        <details><summary>evidence · 1 · why “LISTING”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">listing_manifest · bafkreilisting2</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="CUSTODY_TRANSFERRED" data-subject="asset_key_of_ae">
+        <div class="evhead">
+          <span class="etype">custody transferred</span>
+          <span class="etime">06:40 · 2026-10-25</span>
+        </div>
+        <div class="evmeta">signer · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+           → <span class="did">did:key:z6MkwUpB7NtBbGvmmJ…</span>
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_key_of_ae</span>
+          <span class="hash" title="643ff7d3967ab8a25bd7a86ad4dc84c10ba9e86bda739a8f60652e54444c228d">216a6f5dac… → 643ff7d396…</span>
+        </div>
+        <details><summary>evidence · 1 · why “VAULT_INTAKE”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">custody_note · bafkreicustody2</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MknPf957JCisXBMR38Qm43TJQsJaCWsmS3cmtPrEQRQ7xs" data-type="AGENT_ACTION" data-subject="asset_key_of_ae">
+        <div class="evhead">
+          <span class="etype">agent action</span>
+          <span class="etime">06:20 · 2026-10-25</span>
+        </div>
+        <div class="evmeta">agent · <span class="did">did:key:z6MknPf957JCisXBMR…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · api</div>
+        <div class="sv pass"><b>scanner pass</b> — input signed by maker; no instruction patterns</div>
+        <div class="evfoot">
+          <span class="subj">asset_key_of_ae</span>
+          <span class="hash" title="216a6f5dacfd378437557cae78a4254f15b353ab143cd69a147069934261a2c4">730cb6bc43… → 216a6f5dac…</span>
+        </div>
+        <details><summary>evidence · 1 · why “REBALANCE”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">agent_decision · bafkreiagent1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="PENDANT_ASSAYED" data-subject="asset_key_of_ae">
+        <div class="evhead">
+          <span class="etype">pendant assayed</span>
+          <span class="etime">06:05 · 2026-10-25</span>
+        </div>
+        <div class="evmeta">owner · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · xrf</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_key_of_ae</span>
+          <span class="hash" title="730cb6bc436954e71940eca3841ffe58975f57c8663278cf0bb0086654cd6e5b">c20769c765… → 730cb6bc43…</span>
+        </div>
+        <details><summary>evidence · 1 · why “ASSAY”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">xrf_spectrum · bafkreixrf2</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="ASSET_REGISTERED" data-subject="asset_key_of_ae">
+        <div class="evhead">
+          <span class="etype">asset registered</span>
+          <span class="etime">05:40 · 2026-10-25</span>
+        </div>
+        <div class="evmeta">owner · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_key_of_ae</span>
+          <span class="hash" title="c20769c76593c6f25dfe372d564f32484b8cb492971969cdbd1f62a58cc04fa9">601062868a… → c20769c765…</span>
+        </div>
+        <details><summary>evidence · 1 · why “PRODUCTION”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">assay_report · bafkreiassay1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="SOLD" data-subject="asset_pendant_solstice">
+        <div class="evhead">
+          <span class="etype">sold</span>
+          <span class="etime">11:30 · 2026-10-24</span>
+        </div>
+        <div class="evmeta">admin · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+           → <span class="did">did:key:z6Mkqz43qXXfzKdC3E…</span>
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_pendant_solstice</span>
+          <span class="hash" title="601062868a3bf6fa4dac713d5f0ef1610b2846211768b1250a44c5324ab90c87">beb6dea534… → 601062868a…</span>
+        </div>
+        <details><summary>evidence · 1 · why “SALE”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">settlement · bafkreisettle1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="THRESHOLD_CROSSED" data-subject="asset_pendant_solstice">
+        <div class="evhead">
+          <span class="etype">threshold crossed</span>
+          <span class="etime">09:12 · 2026-10-24</span>
+        </div>
+        <div class="evmeta">owner · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · signature</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_pendant_solstice</span>
+          <span class="hash" title="beb6dea534709b85eedea10cf2833bc2ea6797a229f5a9f0a873c1879bea4a13">c2ba09aab2… → beb6dea534…</span>
+        </div>
+        <details><summary>evidence · 1 · why “KYC_THRESHOLD”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">did_assertion · bafkreithreshold1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="LISTING_PUBLISHED" data-subject="asset_pendant_solstice">
+        <div class="evhead">
+          <span class="etype">listing published</span>
+          <span class="etime">09:00 · 2026-10-24</span>
+        </div>
+        <div class="evmeta">admin · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_pendant_solstice</span>
+          <span class="hash" title="c2ba09aab2972ba94cf2ce3513150e4d3aec61b08afb23028a6397e4f730064b">8a12729f55… → c2ba09aab2…</span>
+        </div>
+        <details><summary>evidence · 1 · why “LISTING”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">listing_manifest · bafkreilisting1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="CUSTODY_TRANSFERRED" data-subject="asset_pendant_solstice">
+        <div class="evhead">
+          <span class="etype">custody transferred</span>
+          <span class="etime">08:05 · 2026-10-24</span>
+        </div>
+        <div class="evmeta">signer · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+           → <span class="did">did:key:z6MkwUpB7NtBbGvmmJ…</span>
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_pendant_solstice</span>
+          <span class="hash" title="8a12729f55e75650ddd8ab22ee604276aaca50bd94ce622d4beec23779b34ab8">32f38f18eb… → 8a12729f55…</span>
+        </div>
+        <details><summary>evidence · 1 · why “VAULT_INTAKE”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">custody_note · bafkreicustody1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="PENDANT_ASSAYED" data-subject="asset_pendant_solstice">
+        <div class="evhead">
+          <span class="etype">pendant assayed</span>
+          <span class="etime">07:40 · 2026-10-24</span>
+        </div>
+        <div class="evmeta">owner · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · xrf</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_pendant_solstice</span>
+          <span class="hash" title="32f38f18eb1f0804b00f1e88b401672372944fc4bf174ea9588b32c10665b5f3">a05d378d62… → 32f38f18eb…</span>
+        </div>
+        <details><summary>evidence · 1 · why “ASSAY”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">xrf_spectrum · bafkreixrf1</span></div></details>
+      </article>
+      <article class="ev" data-actor="did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v" data-type="ASSET_REGISTERED" data-subject="asset_pendant_solstice">
+        <div class="evhead">
+          <span class="etype">asset registered</span>
+          <span class="etime">07:10 · 2026-10-24</span>
+        </div>
+        <div class="evmeta">owner · <span class="did">did:key:z6MkqrmCKwPhfWiyDA…</span>
+          
+          · <span class="loc">perth_workshop</span>
+          · manual</div>
+        
+        <div class="evfoot">
+          <span class="subj">asset_pendant_solstice</span>
+          <span class="hash" title="a05d378d629264601ab494db5e9926b4534a8f44ed3a84d596b23772417af327">0000000000… → a05d378d62…</span>
+        </div>
+        <details><summary>evidence · 1 · why “PRODUCTION”</summary>
+          <div class="evlist"><span class="evitem" title="9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c">assay_report · bafkreiassay1</span></div></details>
+      </article></div>
+
+  <footer>
+    11 events · hash-chained · each one carries who, what, when (twice), where, why, how and with whom.
+    An agent action shows its scanner verdict; no verdict, no entry.<br>
+    Export produces the visible slice with every hash so the chain can be re-checked elsewhere.
+  </footer>
+</main>
+
+<script>
+const EVENTS = [{"event_type": "ASSET_REGISTERED", "subject_id": "asset_pendant_solstice", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "owner", "occurred_at": "2026-10-24T07:10:00+00:00", "location_id": "perth_workshop", "reason_code": "PRODUCTION", "method": "manual", "evidence": [{"type": "assay_report", "cid": "bafkreiassay1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "8412fa21-627a-4940-9793-58dba36ad3e3", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "0000000000000000000000000000000000000000000000000000000000000000", "hash_self": "a05d378d629264601ab494db5e9926b4534a8f44ed3a84d596b23772417af327", "signature": "LejW0z+e4GBc4h0hty8uc/kgu7Ihgqxyy3E1S8TtIX0phhLZqyQAOPFiTB+V5GXwdyV0oaqsPzd+qlP0glItCw=="}, {"event_type": "PENDANT_ASSAYED", "subject_id": "asset_pendant_solstice", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "owner", "occurred_at": "2026-10-24T07:40:00+00:00", "location_id": "perth_workshop", "reason_code": "ASSAY", "method": "xrf", "evidence": [{"type": "xrf_spectrum", "cid": "bafkreixrf1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "bfec2fd2-fdc4-4d19-82ea-73d82bbfcfec", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "a05d378d629264601ab494db5e9926b4534a8f44ed3a84d596b23772417af327", "hash_self": "32f38f18eb1f0804b00f1e88b401672372944fc4bf174ea9588b32c10665b5f3", "signature": "Vs3aYkFW9NrJV9aDE33tWrt9gzHLEZUsJvxqizlLpCH0DjkGa1Gl1tLloPL4ZPRhlm69FMidubbz1J/5tqZ1Dg=="}, {"event_type": "CUSTODY_TRANSFERRED", "subject_id": "asset_pendant_solstice", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "signer", "occurred_at": "2026-10-24T08:05:00+00:00", "location_id": "perth_workshop", "reason_code": "VAULT_INTAKE", "method": "manual", "evidence": [{"type": "custody_note", "cid": "bafkreicustody1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "counterparty_did": "did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF", "event_id": "c0519581-ab6c-462a-a63c-771f8102df5f", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "32f38f18eb1f0804b00f1e88b401672372944fc4bf174ea9588b32c10665b5f3", "hash_self": "8a12729f55e75650ddd8ab22ee604276aaca50bd94ce622d4beec23779b34ab8", "signature": "U/PCcAX9TcMZEfU5s1uKXGNm7+E1Re+WwrHp+t1E1bjwXne5e2AqeHW0stx6UZ4tpWrt77TTn4UbLLKhx5OqBg=="}, {"event_type": "LISTING_PUBLISHED", "subject_id": "asset_pendant_solstice", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "admin", "occurred_at": "2026-10-24T09:00:00+00:00", "location_id": "perth_workshop", "reason_code": "LISTING", "method": "manual", "evidence": [{"type": "listing_manifest", "cid": "bafkreilisting1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "b1b9c116-8cd5-4f04-bda8-616d87c17191", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "8a12729f55e75650ddd8ab22ee604276aaca50bd94ce622d4beec23779b34ab8", "hash_self": "c2ba09aab2972ba94cf2ce3513150e4d3aec61b08afb23028a6397e4f730064b", "signature": "1ufODfP7Ga3mo2Dfsk8Rq+dslbHJx6EY+Bq4uI7Uiby3xctba9uY/fq2tmUa0GycR9LC4w6FCafge7vIgWo8Dg=="}, {"event_type": "THRESHOLD_CROSSED", "subject_id": "asset_pendant_solstice", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "owner", "occurred_at": "2026-10-24T09:12:00+00:00", "location_id": "perth_workshop", "reason_code": "KYC_THRESHOLD", "method": "signature", "evidence": [{"type": "did_assertion", "cid": "bafkreithreshold1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "0679160f-dd45-43af-87ce-159937c9e035", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "c2ba09aab2972ba94cf2ce3513150e4d3aec61b08afb23028a6397e4f730064b", "hash_self": "beb6dea534709b85eedea10cf2833bc2ea6797a229f5a9f0a873c1879bea4a13", "signature": "avpOfCiHXL00Dq9pgKzLCnMFFhVPuHKgW8FD1QibYxEWyRrJP90E/Kl/NolW+IPyPdfprbV9grCLuP6MsRJIDA=="}, {"event_type": "SOLD", "subject_id": "asset_pendant_solstice", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "admin", "occurred_at": "2026-10-24T11:30:00+00:00", "location_id": "perth_workshop", "reason_code": "SALE", "method": "manual", "evidence": [{"type": "settlement", "cid": "bafkreisettle1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "counterparty_did": "did:key:z6Mkqz43qXXfzKdC3E64sSgkJpnar3YwbKFRVioGP1yxrgMX", "event_id": "cdc15fe0-78cb-436e-ac2b-da5f78ee744d", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "beb6dea534709b85eedea10cf2833bc2ea6797a229f5a9f0a873c1879bea4a13", "hash_self": "601062868a3bf6fa4dac713d5f0ef1610b2846211768b1250a44c5324ab90c87", "signature": "h5Kc/IfzgGDveUnxdNmQEMu8ijW0+u9qJ5+SqllsWqciwQh9yTFI6czPFpkNYmn/V0ppVDgYJ9J12xZ5VdnvCA=="}, {"event_type": "ASSET_REGISTERED", "subject_id": "asset_key_of_ae", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "owner", "occurred_at": "2026-10-25T05:40:00+00:00", "location_id": "perth_workshop", "reason_code": "PRODUCTION", "method": "manual", "evidence": [{"type": "assay_report", "cid": "bafkreiassay1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "9c97a4bd-67c2-4660-804f-53e1d5c1b1e4", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "601062868a3bf6fa4dac713d5f0ef1610b2846211768b1250a44c5324ab90c87", "hash_self": "c20769c76593c6f25dfe372d564f32484b8cb492971969cdbd1f62a58cc04fa9", "signature": "BesU1dbKy/mdk/juQy9m2tVRd6hCiQKb/1dNefjVhCBCYvgdosltb7FQSXOpmIjc6d6B/Q+oSZ+Ox/rdPtVwDg=="}, {"event_type": "PENDANT_ASSAYED", "subject_id": "asset_key_of_ae", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "owner", "occurred_at": "2026-10-25T06:05:00+00:00", "location_id": "perth_workshop", "reason_code": "ASSAY", "method": "xrf", "evidence": [{"type": "xrf_spectrum", "cid": "bafkreixrf2", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "095b1900-6260-4e6c-92c0-d6bf999a3582", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "c20769c76593c6f25dfe372d564f32484b8cb492971969cdbd1f62a58cc04fa9", "hash_self": "730cb6bc436954e71940eca3841ffe58975f57c8663278cf0bb0086654cd6e5b", "signature": "qcP3pJTRrcYG2hoCpngONw+GdfzKvRVL1jknEjCbL4FGOZqhWidGh3JHCeuHAgJ7oF9K34S1ooAK0+4dtozRDA=="}, {"event_type": "AGENT_ACTION", "subject_id": "asset_key_of_ae", "subject_type": "asset", "actor_did": "did:key:z6MknPf957JCisXBMR38Qm43TJQsJaCWsmS3cmtPrEQRQ7xs", "actor_role": "agent", "occurred_at": "2026-10-25T06:20:00+00:00", "location_id": "perth_workshop", "reason_code": "REBALANCE", "method": "api", "evidence": [{"type": "agent_decision", "cid": "bafkreiagent1", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "scanner_verdict": {"pass": true, "notes": "input signed by maker; no instruction patterns"}, "event_id": "9f3e7c93-5266-4fda-981a-f42cea07be20", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "dfFJAq2lr8XPxZporP9QhsnOXAATm4E8kg8cTh35/7g=", "hash_prev": "730cb6bc436954e71940eca3841ffe58975f57c8663278cf0bb0086654cd6e5b", "hash_self": "216a6f5dacfd378437557cae78a4254f15b353ab143cd69a147069934261a2c4", "signature": "xdoAW40kf4cUqG533XKK8nmF57+rdYOgyg9GwCuyJHavX1G0SNeDxcHEzR5P+usu2L2P07VzOLB+9zur0WJlDw=="}, {"event_type": "CUSTODY_TRANSFERRED", "subject_id": "asset_key_of_ae", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "signer", "occurred_at": "2026-10-25T06:40:00+00:00", "location_id": "perth_workshop", "reason_code": "VAULT_INTAKE", "method": "manual", "evidence": [{"type": "custody_note", "cid": "bafkreicustody2", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "counterparty_did": "did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF", "event_id": "e2516e6f-c2e1-4ec6-853a-615332a6f797", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "216a6f5dacfd378437557cae78a4254f15b353ab143cd69a147069934261a2c4", "hash_self": "643ff7d3967ab8a25bd7a86ad4dc84c10ba9e86bda739a8f60652e54444c228d", "signature": "bfeHC62Po38/kMwR+lFSyswh2JrgXCr5cZsRGal8V/zyhh5Llrzrq5dSBZXcI/Yz1+xG4wDMfQzvrRyLJKdYDQ=="}, {"event_type": "LISTING_PUBLISHED", "subject_id": "asset_key_of_ae", "subject_type": "asset", "actor_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v", "actor_role": "admin", "occurred_at": "2026-10-25T07:00:00+00:00", "location_id": "perth_workshop", "reason_code": "LISTING", "method": "manual", "evidence": [{"type": "listing_manifest", "cid": "bafkreilisting2", "hash": "9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c9f2c", "issuer_did": "did:key:z6MkqrmCKwPhfWiyDAzUfwr4i2TArfD5cgTPyBUwxBRXKD9v"}], "witness": ["did:key:z6MkwUpB7NtBbGvmmJbHJkoMD8uLMXAjrPTgjXpXiTsckfLF"], "event_id": "405b64b1-eb50-4fea-877b-74639b1865a7", "recorded_at": "2026-10-25T15:08:08+00:00", "signer_pub": "qXXgIYvlBzlUhLr+uCUOEb4GxJNupWjIZ8YbKC0igWU=", "hash_prev": "643ff7d3967ab8a25bd7a86ad4dc84c10ba9e86bda739a8f60652e54444c228d", "hash_self": "63098b1442455d46052da935e639534440cfc88fbba429573e86348913d2c942", "signature": "drm6s568C4gXbieQaZuKcSBQTgrOYWJJ7zrbYbRqr36BDsCrGoHNAoUlkJwkNEvJCuitsr7EFXR+91Mi7Ye4Aw=="}];
+const list = document.getElementById('list');
+const fActor = document.getElementById('fActor'), fType = document.getElementById('fType');
+const count = document.getElementById('count'), verdict = document.getElementById('verdict');
+
+function visible() {
+  return [...list.querySelectorAll('.ev')].filter(el => el.style.display !== 'none');
+}
+function apply() {
+  const a = fActor.value, t = fType.value;
+  list.querySelectorAll('.ev').forEach(el => {
+    const ok = (!a || el.dataset.actor === a) && (!t || el.dataset.type === t);
+    el.style.display = ok ? '' : 'none';
+  });
+  const n = visible().length;
+  count.textContent = n + ' of ' + list.querySelectorAll('.ev').length + ' events';
+}
+fActor.addEventListener('change', apply); fType.addEventListener('change', apply); apply();
+
+// re-hash every event here, in the browser, with WebCrypto — the page's word is not the proof
+document.getElementById('btnVerify').addEventListener('click', async function () {
+  verdict.style.display = 'block'; verdict.className = 'verdict'; verdict.textContent = 'hashing…';
+  const enc = new TextEncoder();
+  const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+    : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k)+':'+canon(v[k])).join(',') + '}'
+    : JSON.stringify(v);
+  let prev = '0'.repeat(64), bad = 0;
+  for (const ev of [...EVENTS].reverse()) {
+    const body = {};
+    for (const k of Object.keys(ev)) if (k !== 'hash_self' && k !== 'signature') body[k] = ev[k];
+    const buf = await crypto.subtle.digest('SHA-256', new Uint8Array([0, ...enc.encode(canon(body))]));
+    const h = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+    if (h !== ev.hash_self) bad++;
+    if (ev.hash_prev !== prev) bad++;
+    prev = ev.hash_self;
+  }
+  verdict.className = 'verdict ' + (bad ? 'bad' : 'ok');
+  verdict.textContent = bad ? bad + ' problem(s) — this chain has been altered' 
+                            : EVENTS.length + ' events verified in your browser, links intact';
+});
+
+document.getElementById('btnExport').addEventListener('click', function () {
+  const shown = visible().map(el => el.dataset);
+  const slice = EVENTS.filter(ev => shown.some(d => d.type === ev.event_type && d.subject === ev.subject_id && d.actor === ev.actor_did));
+  const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), filters: { actor: fActor.value, type: fType.value }, events: slice }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'activity-slice.json'; a.click();
+});
+</script>
+
+<script>
+(function () {
+  fetch('/api/esp/events').then(r => r.json()).then(d => {
+    if (!d || !d.ok || !d.events || !d.events.length) throw new Error('empty');
+    const list = document.getElementById('list');
+    list.innerHTML = d.events.slice().reverse().map(function (e) {
+      const sv = e.scanner_verdict ? '<div class="sv ' + (e.scanner_verdict.pass ? 'pass' : 'fail') + '"><b>scanner ' +
+        (e.scanner_verdict.pass ? 'pass' : 'FAIL') + '</b> — ' + (e.scanner_verdict.notes || '') + '</div>' : '';
+      return '<article class="ev" data-actor="' + e.actor + '" data-type="' + e.event_type + '" data-subject="' + e.subject_id + '">' +
+        '<div class="evhead"><span class="etype">' + e.event_type.replace(/_/g,' ').toLowerCase() + '</span>' +
+        '<span class="etime">' + (e.occurred_at || '').slice(11,16) + ' · ' + (e.occurred_at || '').slice(0,10) + '</span></div>' +
+        '<div class="evmeta">' + (e.actor_role || 'owner') + ' · <span class="did">' + String(e.actor).slice(0,26) + '…</span> · ' +
+        (e.location_id || '—') + ' · ' + (e.method || '—') + '</div>' + sv +
+        '<div class="evfoot"><span class="subj">' + e.subject_id + '</span><span class="hash" title="' + e.hash_self + '">' +
+        String(e.hash_prev).slice(0,10) + '… → ' + String(e.hash_self).slice(0,10) + '…</span></div></article>';
+    }).join('');
+    const c = document.getElementById('count');
+    if (c) c.textContent = d.events.length + ' events · live from the event service';
+  }).catch(function () {});
+})();
+</script>
+</body></html>

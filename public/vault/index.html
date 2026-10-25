@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vault — dreamballz</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#05060e;--panel:#0b1020;--line:#24405c;--text:#c9d1d9;--head:#eaf3ff;
+       --muted:#7d8ca3;--gold:#c8a253;--amber:#d99a2b;--cyan:#58e6ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--ink);color:var(--text);font:13px 'JetBrains Mono',ui-monospace,monospace;
+      font-variant-numeric:tabular-nums;padding:0 0 4rem}
+.strip{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+        padding:10px 18px;background:rgba(5,6,14,.94);border-bottom:1px solid var(--line)}
+.avatar{width:24px;height:24px;border:1px solid var(--line);display:grid;place-items:center;color:var(--cyan);font-size:11px}
+.who{color:var(--head)} .scope{color:var(--muted)}
+.trust{border:1px solid var(--line);padding:1px 7px;color:var(--muted);letter-spacing:.1em}
+.trust.l1{color:var(--cyan);border-color:#58e6ff55}
+.dots{margin-left:auto;display:flex;gap:8px}
+.dot{font-size:10px;letter-spacing:.08em;color:var(--muted);border:1px solid var(--line);padding:1px 6px}
+.dot.ok{color:#7fd4cc;border-color:#7fd4cc55} .dot.degraded{color:var(--amber);border-color:#d99a2b66}
+.dot.idle{opacity:.55}
+main{max-width:1180px;margin:0 auto;padding:22px 18px}
+h1{font-size:15px;letter-spacing:.2em;color:var(--head);text-transform:lowercase;font-weight:700;margin-bottom:4px}
+.sub{color:var(--muted);margin-bottom:18px;line-height:1.6}
+.sub a{color:var(--cyan);text-decoration:none;border-bottom:1px solid #58e6ff44;margin-right:14px}
+.summary{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:20px;color:var(--muted)}
+.summary b{color:var(--head)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
+.bucket{background:var(--panel);border:1px solid var(--line);padding:14px}
+.bucket.warn{border-left:3px solid var(--amber)}
+.bucket.ok{border-left:3px solid #2f5138}
+.bucket header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.bucket h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--head)}
+.pill{font-size:10px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);padding:1px 7px;color:var(--muted)}
+.pill.ok{color:#7ec98a;border-color:#2f5138}
+.pill.warn{color:var(--amber);border-color:#5a4520;background:#241d10}
+.roll{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 8px}
+.roll .k{display:block;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.roll b{font-weight:400;font-size:15px;color:var(--head)}
+.reason{font-size:11px;color:var(--muted)}
+.detail{margin:6px 0 0 16px;font-size:11px;color:var(--amber)}
+.claim{margin-top:10px;padding-top:10px;border-top:1px dashed #24405c88;display:grid;gap:3px}
+.claim span{display:inline-block;min-width:88px;color:var(--muted);font-size:10px;letter-spacing:.08em}
+.claim div{font-size:11px}
+.cross{margin-top:12px;width:100%;padding:7px;background:transparent;border:1px solid #c8a25366;
+        color:var(--gold);font:11px 'JetBrains Mono',monospace;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+.cross:hover{background:#c8a25314}
+.cross:disabled{opacity:.5;cursor:default}
+@keyframes crossing{0%{box-shadow:0 0 0 0 #c8a25300}35%{box-shadow:0 0 0 3px #c8a25355}100%{box-shadow:0 0 0 0 #c8a25300}}
+.bucket.crossed{border-left-color:var(--gold)!important;animation:crossing 1200ms ease-out 1}
+.bucket.crossed .pill{color:var(--gold);border-color:#c8a25388}
+footer{margin-top:26px;color:var(--muted);font-size:11px;line-height:1.8}
+</style></head>
+<body>
+
+<div class="strip">
+  <span class="avatar">M</span>
+  <span class="who">Mark Lee</span>
+  <span class="scope">· team</span>
+  <span class="trust l1">L1</span>
+  <span class="dots"><span class="dot ok" title="queue depth 0">offline</span><span class="dot idle" title="no peers">mesh</span><span class="dot ok" title="events reconciled">chain</span><span class="dot degraded" title="one transfer unseen">bank</span></span>
+</div>
+
+<main>
+  <h1>the vault</h1>
+  <p class="sub">three sources per bucket — ledger, bank, chain. divergence is amber and says why.<br>
+    <a href="/store/">inventory</a><a href="/forge/">forge</a></p>
+
+  <div class="summary">
+    <span>buckets <b>5</b></span>
+    <span>reconciled <b>2</b></span>
+    <span>diverged <b>3</b></span>
+    <span>verdict <b>amber</b></span>
+  </div>
+
+  <div class="grid"><article class="bucket warn" data-bucket="production"><header><h2>production</h2><span class="pill warn">diverged</span></header><div class="roll"><div><span class="k">ledger</span><b>$11,860.00</b></div><div><span class="k">bank</span><b>$9,860.00</b></div><div><span class="k">chain</span><b>$11,860.00</b></div></div><p class="reason">ledger vs bank differ by -2,000.00</p><ul class="detail"><li>ledger has refiner-fee-77, bank does not</li><li>chain has refiner-fee-77, bank does not</li></ul><div class="claim"><div><span>what</span> money owed to the workshop for goods already made</div><div><span>who owes it</span> the payment processor holds it</div><div><span>if they fail</span> the debt survives and is pursued directly</div><div><span>insured</span> not insured — unsecured receivable</div></div></article><article class="bucket warn" data-bucket="marketing"><header><h2>marketing</h2><span class="pill warn">diverged</span></header><div class="roll"><div><span class="k">ledger</span><b>$500.00</b></div><div><span class="k">bank</span><b>$499.98</b></div><div><span class="k">chain</span><b>$500.00</b></div></div><p class="reason">ledger vs bank differ by -0.02</p><ul class="detail"><li>ledger and bank differ by -0.02 on the same references (rounding or fee)</li><li>bank and chain differ by +0.02 on the same references (rounding or fee)</li></ul><div class="claim"><div><span>what</span> spent, not held</div><div><span>who owes it</span> nobody owes it</div><div><span>if they fail</span> nothing to fail</div><div><span>insured</span> n/a</div></div></article><article class="bucket ok" data-bucket="payroll"><header><h2>payroll</h2><span class="pill ok">reconciled</span></header><div class="roll"><div><span class="k">ledger</span><b>$4,800.00</b></div><div><span class="k">bank</span><b>$4,800.00</b></div><div><span class="k">chain</span><b>$4,800.00</b></div></div><p class="reason">all three sources agree</p><div class="claim"><div><span>what</span> wages already earned by makers</div><div><span>who owes it</span> held in the treasury, earmarked</div><div><span>if they fail</span> wages are an obligation, not a percentage — paid first</div><div><span>insured</span> segregated in the ledger</div></div><button class="cross" data-cross="payroll">cross the threshold</button></article><article class="bucket ok" data-bucket="rwa_purchase"><header><h2>rwa purchase</h2><span class="pill ok">reconciled</span></header><div class="roll"><div><span class="k">ledger</span><b>$0.00</b></div><div><span class="k">bank</span><b>$0.00</b></div><div><span class="k">chain</span><b>$0.00</b></div></div><p class="reason">all three sources agree</p><div class="claim"><div><span>what</span> an empty bucket</div><div><span>who owes it</span> nobody</div><div><span>if they fail</span> nothing to fail</div><div><span>insured</span> n/a</div></div><button class="cross" data-cross="rwa_purchase">cross the threshold</button></article><article class="bucket warn" data-bucket="chaos_reserve"><header><h2>chaos reserve</h2><span class="pill warn">diverged</span></header><div class="roll"><div><span class="k">ledger</span><b>$2,476.20</b></div><div><span class="k">bank</span><b>$0.00</b></div><div><span class="k">chain</span><b>$2,476.20</b></div></div><p class="reason">ledger vs bank differ by -2,476.20</p><ul class="detail"><li>ledger has surplus-2026-10, bank does not</li><li>chain has surplus-2026-10, bank does not</li></ul><div class="claim"><div><span>what</span> surplus set aside for the floor</div><div><span>who owes it</span> held by the treasury, capped</div><div><span>if they fail</span> if the well empties the floor goes unpaid, and that is reported</div><div><span>insured</span> not insured — it is the insurance</div></div></article></div>
+
+  <footer>
+    Balances are integer cents; nothing here is a float. A bucket reconciles when all three sources agree —
+    an empty bucket is reconciled, not missing. The threshold crossing is the only animation in this
+    product, and it plays once per principal.<br>
+    Balances are derived on the box by /api/esp/vault — a fold over the event chain, not a stored table. If the service is unreachable the page falls back to fixtures and says so in the summary line.
+  </footer>
+</main>
+
+<script>
+var KEY = 'dzvault.crossed';
+var crossed = JSON.parse(localStorage.getItem(KEY) || '[]');
+crossed.forEach(function (b) {
+  var el = document.querySelector('.bucket[data-bucket="' + b + '"]');
+  if (el) { el.classList.add('crossed');
+    var p = el.querySelector('.pill'); if (p) p.textContent = 'verified';
+    var btn = el.querySelector('[data-cross]'); if (btn) { btn.disabled = true; btn.textContent = 'crossed'; }
+  }
+});
+document.querySelectorAll('[data-cross]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var b = btn.getAttribute('data-cross');
+    if (crossed.indexOf(b) >= 0) return;
+    crossed.push(b);
+    localStorage.setItem(KEY, JSON.stringify(crossed));
+    var el = document.querySelector('.bucket[data-bucket="' + b + '"]');
+    el.classList.add('crossed');
+    el.querySelector('.pill').textContent = 'verified';
+    btn.disabled = true; btn.textContent = 'crossed';
+  });
+});
+</script>
+
+<script>
+/* live balances from the event service; the rendered fixtures stay if it is unreachable */
+(function () {
+  fetch('/api/esp/vault').then(r => r.json()).then(d => {
+    if (!d || !d.ok) throw new Error('no service');
+    (d.buckets || []).forEach(b => {
+      const el = document.querySelector('.bucket[data-bucket="' + b.bucket + '"]');
+      if (!el) return;
+      const roll = el.querySelectorAll('.roll b');
+      if (roll.length === 3) {
+        roll[0].textContent = '$' + (b.ledger/100).toLocaleString('en-US',{minimumFractionDigits:2});
+        roll[1].textContent = '$' + (b.bank/100).toLocaleString('en-US',{minimumFractionDigits:2});
+        roll[2].textContent = '$' + (b.chain/100).toLocaleString('en-US',{minimumFractionDigits:2});
+      }
+      const pill = el.querySelector('.pill'), reason = el.querySelector('.reason');
+      const det = el.querySelector('.detail');
+      if (det) {
+        if (b.detail && b.detail.length) {
+          det.innerHTML = b.detail.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+          det.style.display = '';
+        } else { det.innerHTML = ''; det.style.display = 'none'; }
+      }
+      if (pill) { pill.textContent = b.status; pill.className = 'pill ' + (b.status === 'reconciled' ? 'ok' : 'warn'); }
+      if (reason) reason.textContent = b.reason;
+      el.className = 'bucket ' + (b.status === 'reconciled' ? 'ok' : 'warn');
+    });
+    const sum = document.querySelector('.summary');
+    if (sum && d.summary) {
+      sum.innerHTML = '<span>buckets <b>'+d.summary.buckets+'</b></span><span>reconciled <b>'+d.summary.reconciled+
+        '</b></span><span>diverged <b>'+d.summary.diverged+'</b></span><span>verdict <b>'+(d.summary.ok?'clean':'amber')+'</b></span>'+
+        '<span style="color:#7ec98a">live from the event service</span>';
+    }
+  }).catch(() => {
+    const sum = document.querySelector('.summary');
+    if (sum) sum.insertAdjacentHTML('beforeend', '<span style="color:#d99a2b">event service unreachable — showing fixtures</span>');
+  });
+})();
+</script>
+
+<script>
+/* the trust level is derived from the chain, so it is read, never set */
+(function () {
+  Promise.all([
+    fetch('/api/esp/principal').then(r => r.json()),
+    fetch('/api/esp/identity').then(r => r.json())
+  ]).then(function (res) {
+    var p = res[0], id = res[1];
+    var chip = document.querySelector('.trust');
+    if (chip && p && p.level) {
+      chip.textContent = p.level;
+      chip.className = 'trust ' + p.level.toLowerCase();
+      chip.title = p.why;
+    }
+    if (id && id.did) {
+      var strip = document.querySelector('.strip');
+      var s2 = document.createElement('span');
+      s2.style.cssText = 'font-size:10px;color:#4a5b7a;margin-left:10px';
+      s2.textContent = 'chain signer ' + id.did.slice(0, 22) + '…';
+      s2.title = id.did;
+      strip.appendChild(s2);
+    }
+  }).catch(function () {});
+})();
+</script>
+</body></html>
