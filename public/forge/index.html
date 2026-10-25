@@ -267,7 +267,7 @@
   /* 🐝 Percy speech bubble — billboarded above his head */
   #percybubble{position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-100%);
     max-width:240px;background:linear-gradient(180deg,#fff8e6,#ffe9b8);color:#3a2a00;border:2px solid #f5b301;
-    border-radius:14px;padding:8px 12px;font:600 12px/1.35 system-ui;box-shadow:0 8px 26px rgba(0,0,0,.45);
+    border-radius:10px;padding:8px 12px;font:600 12px/1.35 system-ui;box-shadow:0 8px 26px rgba(0,0,0,.45);
     display:none;white-space:normal}
   #percybubble::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
     border:8px solid transparent;border-top-color:#f5b301}
@@ -552,7 +552,7 @@
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/substance/','_blank')" title="THE SUBSTANCE — what the dreamfield is made of: solid, cloud, plasma">🧬 Substance codex</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/firmament/','_blank')" title="THE FIRMAMENT - the dreamiverse integration plan, share with team" style="color:#ffd86a">🌄 The Firmament (the plan)</div>
       <div class="drxr-menu-row" onclick="drxrMenuClose();window.open('/poems/xela/','_blank')" title="XELA — the ship who wakes; the agent-poem law">🛳 XELA (ship AI)</div>
-      <div class="drxr-menu-row" onclick="drxrMenuClose();fieldReturn()" title="↩ the round-trip: back to the dreamfield with your context (focus-memory)" style="color:#6fd8ff">🌌 Back to the dreamfield ↩</div>
+      <div class="drxr-menu-row" onclick="drxrMenuClose();fieldReturn()" title="↩ the round-trip: back to the dreamfield with your context (focus-memory)" style="color:#7fd8ff">🌌 Back to the dreamfield ↩</div>
     </div>
   </div>
   <div class="drxr-menu" data-menu="collab">
@@ -777,8 +777,8 @@
       <div class="sld"><label>👂 Master</label><input id="au-master" type="range" min="0" max="1.5" step="0.01" value="1"><span id="au-master-v" class="sv">1.00</span></div>
       <button onclick="forgeRecordMessage()" style="width:100%;background:#f7768e22;border:1px solid #f7768e55;color:#ffb3c1;border-radius:6px;padding:6px;cursor:pointer;font-size:11px;margin:4px 0" title="record ~8s of your voice — it hangs in the air here and plays to whoever comes near">🎙 leave a voice message here</button>
       <div class="lbl" style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:6px">🎚 Scene mixer <span id="au-mixcount" style="color:#6e7681;font-weight:400"></span>
-        <span style="margin-left:auto;display:flex;gap:8px"><span onclick="forgeStopAllSounds()" title="stop EVERY sound (yours + the Ear's) — silence a stray noise" style="cursor:pointer;color:#f0883e;font-weight:400;font-size:10px">🔇 stop all</span>
-        <span onclick="forgeToggleEar()" title="the Ear — placeable sound-stones + reverb zones" style="cursor:pointer;color:#6fd8ff;font-weight:400;font-size:10px">👂 Ear ›</span></span></div>
+        <span style="margin-left:auto;display:flex;gap:8px"><span onclick="forgeStopAllSounds()" title="stop EVERY sound (yours + the Ear's) — silence a stray noise" style="cursor:pointer;color:#eb9d3f;font-weight:400;font-size:10px">🔇 stop all</span>
+        <span onclick="forgeToggleEar()" title="the Ear — placeable sound-stones + reverb zones" style="cursor:pointer;color:#7fd8ff;font-weight:400;font-size:10px">👂 Ear ›</span></span></div>
       <div id="au-mixer" style="max-height:118px;overflow:auto;border-bottom:1px solid #1c2128;padding-bottom:6px;margin-bottom:6px"></div>
       <div class="nosel" id="np-nosel-audio">select an audio 🔊 or video 🎬 object for detail</div>
       <div class="grp" id="np-audiogrp" style="display:none">
@@ -1522,7 +1522,7 @@ function refreshAudioMixer(){
   // NOTE: earObjects() reads info(id)/groupOf(id) — anodes.list() returns ID STRINGS, not objects.
   try{ const ears = earObjects();
     if(ears.length){
-      const hd=document.createElement('div'); hd.style.cssText='font-size:9px;color:#6fd8ff;margin-top:6px;border-top:1px solid #1c2128;padding-top:4px'; hd.textContent='👂 Ear objects ('+ears.length+')'; box.appendChild(hd);
+      const hd=document.createElement('div'); hd.style.cssText='font-size:9px;color:#7fd8ff;margin-top:6px;border-top:1px solid #1c2128;padding-top:4px'; hd.textContent='👂 Ear objects ('+ears.length+')'; box.appendChild(hd);
       ears.forEach(e=>{ const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:5px;padding:2px 0';
         const ic=document.createElement('span'); ic.textContent=e.kind==='audio'?'🔊':'📊'; ic.style.fontSize='11px';
         const nm=document.createElement('span'); nm.textContent=(e.kind==='audio'?e.label:'wave wall').slice(0,20); nm.title=e.label; nm.style.cssText='flex:1;font-size:10px;color:#9fd8ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'; nm.onclick=()=>select(e.mesh);
@@ -2116,7 +2116,7 @@ function addMirror(){
   facePl.position.z = 0.165; facePl.visible = false;
   const nameCv = document.createElement('canvas'); nameCv.width = 256; nameCv.height = 56;
   const nctx = nameCv.getContext('2d'); nctx.font = '700 30px system-ui'; nctx.textAlign = 'center';
-  nctx.fillStyle = '#ffd34d'; nctx.fillText(((window.__mp && __mp.name && __mp.name()) || 'me').slice(0, 16), 128, 38);
+  nctx.fillStyle = '#e8d44d'; nctx.fillText(((window.__mp && __mp.name && __mp.name()) || 'me').slice(0, 16), 128, 38);
   const nameSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(nameCv), transparent: true, depthTest: false }));
   nameSp.scale.set(0.72, 0.16, 1); nameSp.position.y = 0.32;
   rig.add(head); rig.add(facePl); rig.add(nameSp);
@@ -3008,7 +3008,7 @@ function rebuildOutliner(){
   // pinned 👂 Ear Audio group — the Ear's sound-stones + wave-walls, now findable + grabbable here
   const ears = earObjects();
   if(ears.length){
-    const hdr=document.createElement('div'); hdr.className='row'; hdr.style.cssText='padding-left:6px;opacity:.7;font-size:10px;color:#6fd8ff;cursor:default';
+    const hdr=document.createElement('div'); hdr.className='row'; hdr.style.cssText='padding-left:6px;opacity:.7;font-size:10px;color:#7fd8ff;cursor:default';
     const hi=document.createElement('span'); hi.className='ico'; hi.textContent='👂';
     const hn=document.createElement('span'); hn.className='nm'; hn.textContent='Ear Audio ('+ears.length+')'; hn.title='sound-stones + wave-walls from the Ear';
     hdr.appendChild(document.createElement('span')).className='caret'; hdr.appendChild(hi); hdr.appendChild(hn); box.appendChild(hdr);
@@ -6306,7 +6306,7 @@ window.__blenderLiveState=function(){ const BL=window.__blenderLive; return {roo
 // as geometry — so the BLEEVR addon extracts the graph as JSON and this module DRAWS it. v1 = a
 // faithful read-only node canvas (see your Blender shader in the Forge). v2 = edit + TSL rebuild.
 const NODE_COL={ TEX_IMAGE:'#3fb950', TEX_NOISE:'#a371f7', TEX_VORONOI:'#a371f7', TEX_WAVE:'#a371f7', TEX_MUSGRAVE:'#a371f7',
-  BSDF_PRINCIPLED:'#1f6feb', MIX_SHADER:'#f0883e', MIX:'#f0883e', MIX_RGB:'#f0883e', OUTPUT_MATERIAL:'#f778ba',
+  BSDF_PRINCIPLED:'#1f6feb', MIX_SHADER:'#eb9d3f', MIX:'#eb9d3f', MIX_RGB:'#eb9d3f', OUTPUT_MATERIAL:'#f778ba',
   VALTORGB:'#d29922', MATH:'#8b949e', VERTEX_COLOR:'#3fd68f', ATTRIBUTE:'#3fd68f', MAPPING:'#6e7681', TEX_COORD:'#6e7681', NORMAL_MAP:'#79c0ff', BUMP:'#79c0ff' };
 // Socket names for drag-wiring (Phase 4). Unknown node types get a single generic in/out.
 const SN_INPUTS={ RGB:[], VALUE:[], MATH:['Value','Value_001'], MIX_RGB:['Color1','Color2','Fac'], MIX:['Color1','Color2','Fac'],
@@ -6319,7 +6319,7 @@ const SN_OUTPUTS={ RGB:['Color'], VALUE:['Value'], MATH:['Value'], MIX_RGB:['Col
 window.shaderNodesOpen=function(room){
   let p=document.getElementById('shadernodes');
   if(!p){ p=document.createElement('div'); p.id='shadernodes';
-    p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
+    p.style.cssText='position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:40;width:min(84vw,900px);height:min(76vh,620px);background:rgba(9,11,18,.985);border:1px solid #a371f7;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.65);display:flex;flex-direction:column;overflow:hidden;font:12px system-ui;color:#c9d1d9';
     p.innerHTML='<div style="padding:10px 14px;border-bottom:1px solid #241a3a;display:flex;justify-content:space-between;align-items:center;cursor:grab" id="sn-bar"><span style="font-weight:800;color:#c9b3ff">🕸 Shader Nodes <span id="sn-sub" style="font-weight:400;color:#6e7681;font-size:10px"></span></span><span style="display:flex;gap:10px;align-items:center"><select id="sn-mat" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"></select><select id="sn-add" title="add node" style="background:#0d1117;border:1px solid #30363d;border-radius:5px;color:#c9d1d9;font-size:10px;padding:3px"><option value="">+ add</option><option value="RGB">RGB</option><option value="VALUE">Value</option><option value="MATH">Math</option><option value="MIX_RGB">MixRGB</option><option value="TEX_NOISE">Noise</option><option value="TEX_IMAGE">Image</option><option value="BSDF_PRINCIPLED">Principled BSDF</option></select><span id="sn-apply" style="cursor:pointer;background:#a371f733;border:1px solid #a371f7;border-radius:5px;padding:2px 8px;font-size:10px;color:#e2d4ff" title="render this procedural on the selected object">🎨 render</span><span id="sn-mirror" style="cursor:pointer;background:#3fb95022;border:1px solid #3fb95055;border-radius:5px;padding:2px 8px;font-size:10px;color:#7ee787" title="summon a read-only 3D mirror of this graph">🪞 mirror</span><span id="sn-tsl" style="cursor:pointer;background:#58a6ff22;border:1px solid #58a6ff55;border-radius:5px;padding:2px 8px;font-size:10px;color:#79c0ff" title="open a WebGPU TSL preview of this graph">⚡ TSL</span><span id="sn-refresh" style="cursor:pointer" title="reload from Blender">↻</span><span id="sn-x" style="cursor:pointer;color:#7c6ea6">✕</span></span></div>'
       +'<canvas id="sn-canvas" style="flex:1;display:block;background:radial-gradient(circle at 30% 20%,#141024,#0a0a12);cursor:grab"></canvas>'
       +'<div id="sn-edit" style="display:none;border-top:1px solid #241a3a;background:#0d1117;padding:8px 12px;max-height:120px;overflow-y:auto;font-size:11px;color:#c9d1d9"></div>'
@@ -7041,7 +7041,7 @@ function _compassCanvas(obj){ // ⚓ E1 — Operation Anchor-Earth: Polaris fixe
       x.strokeStyle=col; x.lineWidth=2.4; x.beginPath(); x.moveTo(256,256);
       x.lineTo(256+len*Math.cos(a),256+len*Math.sin(a)); x.stroke();
       x.fillStyle=col; x.fillText(label,256+(len+26)*Math.cos(a),256+(len+26)*Math.sin(a)); };
-    ray(0,190,'#8fd0ff','✦ POLARIS');
+    ray(0,190,'#7fd8ff','✦ POLARIS');
     ray(((solLon%360)+360)%360,150,'#ffd77e','☀ SOL '+Math.round(((solLon%360)+360)%360)+'°');
     ray(180,110,'#3fd68f','🌍 ANCHOR');
     const F=window.__fieldSense||{};
@@ -7440,7 +7440,7 @@ window.puzzleStart=function(){
 window.wiresOpen=function(){
   let p=document.getElementById('wirescanvas');
   if(!p){ p=document.createElement('div'); p.id='wirescanvas';
-    p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(86vw,940px);height:min(74vh,600px);background:rgba(4,10,16,.985);border:1px solid #58e6ff;border-radius:14px;box-shadow:0 0 30px #58e6ff33,0 20px 60px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5';
+    p.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(86vw,940px);height:min(74vh,600px);background:rgba(4,10,16,.985);border:1px solid #58e6ff;border-radius:10px;box-shadow:0 0 30px #58e6ff33,0 20px 60px rgba(0,0,0,.7);display:flex;flex-direction:column;overflow:hidden;font:12px ui-monospace,monospace;color:#bfe9f5';
     p.innerHTML='<div id="wc-bar" style="padding:10px 14px;border-bottom:1px solid #0e3946;display:flex;justify-content:space-between;cursor:grab"><b style="color:#58e6ff;letter-spacing:.08em">⟨ 🕸 WIRING CANVAS v2 ⟩ <span id="wc-sub" style="color:#3a6a7a;font-weight:400;font-size:10px"></span></b><span id="wc-x" style="cursor:pointer;color:#3a6a7a">✕</span></div>'
       +'<canvas id="wc-cv" style="flex:1;display:block;cursor:crosshair"></canvas>'
       +'<div style="padding:6px 12px;border-top:1px solid #0e3946;font-size:10px;color:#3a6a7a;display:flex;justify-content:space-between"><span>🟦 screens · 🟨 helm · 🟩 buttons — layered by role</span><span>drag node = arrange · click A→B = wire · click a wire = cut · drag space = pan</span></div>';
@@ -7678,8 +7678,8 @@ window.__stationTest=function(){
     +'<button id="bl-nodes" style="background:#a371f722;border:1px solid #a371f755;color:#c9b3ff;border-radius:6px;padding:6px;cursor:pointer;font-size:11px">🕸 open Shader Nodes</button>'
     +'<div style="font-size:10px;color:#6e7681;margin-top:2px">🔌 drive Blender <span style="color:#4a5b7a">(Live Sync must be on)</span></div>'
     +'<div id="bl-drive" style="display:flex;gap:5px;flex-wrap:wrap">'
-      +'<button data-op="add_cube" style="flex:1;background:#f0883e22;border:1px solid #f0883e55;color:#ffd7b0;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🧊 cube</button>'
-      +'<button data-op="add_primitive" data-kind="sphere" style="flex:1;background:#f0883e22;border:1px solid #f0883e55;color:#ffd7b0;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">⚪ sphere</button>'
+      +'<button data-op="add_cube" style="flex:1;background:#eb9d3f22;border:1px solid #eb9d3f55;color:#ffd7b0;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🧊 cube</button>'
+      +'<button data-op="add_primitive" data-kind="sphere" style="flex:1;background:#eb9d3f22;border:1px solid #eb9d3f55;color:#ffd7b0;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">⚪ sphere</button>'
       +'<button data-op="send_shaders" style="flex:1;background:#a371f722;border:1px solid #a371f755;color:#c9b3ff;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🕸 shaders</button>'
       +'<button data-op="push" style="flex:1;background:#3fb95022;border:1px solid #3fb95055;color:#7ee787;border-radius:6px;padding:5px;cursor:pointer;font-size:11px">🔴 push</button>'
     +'</div>'
@@ -7796,7 +7796,7 @@ setInterval(function(){ try{
   const st=document.createElement('style'); st.textContent=
     '@keyframes avbtnPulse{0%,100%{box-shadow:0 0 0 0 rgba(245,179,1,.45),0 6px 22px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 9px rgba(245,179,1,0),0 6px 22px rgba(0,0,0,.5)}}'
     +'#avbtn{transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease; animation:avbtnPulse 2.6s ease-in-out infinite}'
-    +'#avbtn:hover{transform:scale(1.12); border-color:#ffd34d !important; box-shadow:0 0 18px 4px rgba(245,179,1,.55),0 6px 22px rgba(0,0,0,.5) !important}'
+    +'#avbtn:hover{transform:scale(1.12); border-color:#e8d44d !important; box-shadow:0 0 18px 4px rgba(245,179,1,.55),0 6px 22px rgba(0,0,0,.5) !important}'
     +'#avbtn:active{transform:scale(0.96)}';
   document.head.appendChild(st);
   const btn=document.createElement('div'); btn.id='avbtn'; btn.textContent='🧬'; btn.title='Open your Avatar Console — make how you look: face, body, head, colors. Tap me!';
@@ -7821,14 +7821,14 @@ setInterval(function(){ try{
     +'#avatarforge .av-prev-wrap::before,#avatarforge .av-prev-wrap::after{content:"";position:absolute;width:10px;height:10px;border:2px solid #58e6ff;opacity:.7}'
     +'#avatarforge .av-prev-wrap::before{left:-4px;top:-4px;border-right:none;border-bottom:none}'
     +'#avatarforge .av-prev-wrap::after{right:-4px;bottom:-4px;border-left:none;border-top:none}'
-    +'#avatarforge .av-btn{background:#f5b30122;border:1px solid #f5b30155;color:#ffd34d;border-radius:7px;padding:7px;cursor:pointer;font-size:11px;transition:all .12s}'
+    +'#avatarforge .av-btn{background:#f5b30122;border:1px solid #f5b30155;color:#e8d44d;border-radius:7px;padding:7px;cursor:pointer;font-size:11px;transition:all .12s}'
     +'#avatarforge .av-btn:hover{background:#f5b30133;box-shadow:0 0 10px rgba(245,179,1,.25)}';
   document.head.appendChild(cst);
   const p=document.createElement('div'); p.id='avatarforge';
   p.style.cssText='position:fixed;left:12px;bottom:148px;z-index:32;width:300px;max-height:76vh;overflow-y:auto;display:none;flex-direction:column;gap:8px;background:rgba(10,10,18,.97);border:1px solid #f5b301;border-radius:12px;padding:12px;font:12px system-ui;color:#e8e2ff;box-shadow:0 0 24px rgba(245,179,1,.18),0 14px 44px rgba(0,0,0,.6)';
   p.innerHTML='<div class="av-sweep"></div>'
-    +'<div style="font-weight:800;color:#ffd34d;display:flex;justify-content:space-between;letter-spacing:.04em"><span title="Your avatar — how everyone sees you">🧬 AVATAR CONSOLE</span><span id="av-x" title="Close this panel" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
-    +'<div style="display:flex;gap:10px;align-items:center"><div class="av-prev-wrap"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div></div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div><div id="av-ident" style="font-size:9px;color:#8378a8;font-family:monospace">🪪 <span id="av-wt1" style="color:#ffd34d">…</span></div></div></div>'
+    +'<div style="font-weight:800;color:#e8d44d;display:flex;justify-content:space-between;letter-spacing:.04em"><span title="Your avatar — how everyone sees you">🧬 AVATAR CONSOLE</span><span id="av-x" title="Close this panel" style="cursor:pointer;color:#7c6ea6">✕</span></div>'
+    +'<div style="display:flex;gap:10px;align-items:center"><div class="av-prev-wrap"><div id="av-prev" style="width:64px;height:64px;border-radius:50%;border:3px solid #58a6ff;background:#3a4150;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden">👻</div></div><div><div id="av-status" style="font-weight:700">👻 visitor — a ghost</div><div id="av-sub" style="font-size:10px;color:#8378a8">you see and hear, unseen</div><div id="av-ident" style="font-size:9px;color:#8378a8;font-family:monospace">🪪 <span id="av-wt1" style="color:#e8d44d">…</span></div></div></div>'
     +'<div class="av-tabs">'
       +'<div class="av-tab on" data-sec="soul" title="YOU — type your name, press Save to keep your look, or tick Hide to stay private">🧬</div>'
       +'<div class="av-tab" data-sec="face" title="FACE — add a photo, turn your camera on so friends see you live, or pick your glow color">🖼</div>'
@@ -7868,7 +7868,7 @@ setInterval(function(){ try{
     +'<div class="av-sec" data-sec="head">'
       +'<div style="font-size:9px;color:#6e6288;line-height:1.5" title="Wear a magic Dreamball where your head goes">Tap a Dreamball to wear it as your head:</div>'
       +'<div id="av-head-status" style="font-size:10px;color:#8378a8">no dreamball head</div>'
-      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8" title="Slide to make your head bigger or smaller">size <input id="av-head-scale" type="range" min="0.4" max="2.5" step="0.05" value="1" title="Drag left for a smaller head, right for a bigger one" style="flex:1"><span id="av-head-scale-v" style="font-family:monospace;color:#ffd34d">1.00×</span></div>'
+      +'<div style="display:flex;gap:6px;align-items:center;font-size:10px;color:#8378a8" title="Slide to make your head bigger or smaller">size <input id="av-head-scale" type="range" min="0.4" max="2.5" step="0.05" value="1" title="Drag left for a smaller head, right for a bigger one" style="flex:1"><span id="av-head-scale-v" style="font-family:monospace;color:#e8d44d">1.00×</span></div>'
       +'<div id="av-head-gal" class="av-gal" title="Tap a 🔮 Dreamball to wear it as your head"><div style="grid-column:1/-1;font-size:10px;color:#8378a8;padding:6px">loading dreamballs…</div></div>'
       +'<button id="av-head-clear" class="av-btn" style="font-size:10px;padding:5px" title="Take off the Dreamball and go back to your normal head">✕ remove head</button>'
     +'</div>'
