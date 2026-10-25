@@ -15,6 +15,11 @@ node game-workspace/boop/boop.js >/dev/null 2>&1
 bash tools/cornerstones.sh >/dev/null 2>&1 && CORN="🟢" || CORN="🔴"
 bash tools/slopcheck.sh   >/dev/null 2>&1 && SLOP="🟢" || SLOP="🔴"
 
+# 2b) re-assert the prod-server priority: safe-restart.sh sets nice -5 on a manual restart, but a
+# pm2 auto-restart (crash/backoff) respawns at nice 0. This self-heals every cycle so the server
+# always sits above the headless-capture agents (cornerstones 🔴 root cause).
+renice -n -5 -p "$(pm2 pid dashboard 2>/dev/null | tail -1)" >/dev/null 2>&1 || true
+
 # 3) open-wish count (what the loop still wants)
 WISHES=$(curl -s --max-time 8 http://127.0.0.1:3000/api/wishlist 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{var w=(JSON.parse(d).wishes)||[];console.log(w.filter(function(x){return x.status!=="dispatched"&&x.status!=="done";}).length);}catch(e){console.log("?");}});' 2>/dev/null)
 [ -z "$WISHES" ] && WISHES="?"
