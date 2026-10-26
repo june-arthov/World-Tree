@@ -176,6 +176,20 @@ async function publish() {
   if (i >= 0) list[i] = listing; else list.push(listing);
   localStorage.setItem(KEY, JSON.stringify(list));
 
+  // assert it to the chain, not just to localStorage — the vault derives from events
+  try {
+    await (window.DreamballzESP || {}).post({
+      event_type: 'LISTING_PUBLISHED',
+      subject_id: listing.id,
+      bucket: 'production',
+      amount_cents: Math.round(Number(listing.price || 0) * 100),
+      actor: acc.did || 'did:key:local-browser',
+      reason_code: 'LISTING',
+      method: 'signature',
+      evidence: [{ type: 'listing_manifest', cid: 'listing-' + listing.id, hash: root, issuer_did: acc.did || 'did:key:local-browser' }]
+    });
+  } catch (e) {}
+
   const ok = await window.dreamballzAccount.verify(rec, proof);
   state(ok
     ? `published "${listing.title}" — signed by ${proof.did.slice(0, 22)}…` + (listing.assetMissing ? ' (poster only: the .glb is not hosted)' : '')

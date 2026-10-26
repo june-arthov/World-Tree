@@ -776,10 +776,40 @@
       orders.unshift(ord);
       localStorage.setItem('eh_vault_orders', JSON.stringify(orders));
 
+      // every line becomes a SOLD event so the vault sees real money, not a local array
+      try {
+        var esp = window.DreamballzESP || window.EpinoiaESP;
+        if (esp) {
+          Promise.all((items || []).map(function (i) {
+            return esp.post({
+              event_type: 'SOLD',
+              subject_id: i.id || ('item-' + Date.now()),
+              bucket: i.bucket || 'production',
+              amount_cents: Math.round(Number(i.price || 0) * 100) * (i.qty || 1),
+              actor: ((window.dreamballzAccount || window.EpinoiaAccount || {}).current && (window.dreamballzAccount || window.EpinoiaAccount).current() || {}).did || 'did:key:local-browser',
+              reason_code: 'SALE',
+              method: paymentMethod === 'bank' ? 'bank' : 'manual',
+              evidence: [{ type: 'order', cid: invoiceId, hash: String((ord.proofs[0] && ord.proofs[0].root) || invoiceId), issuer_did: ((window.dreamballzAccount || window.EpinoiaAccount || {}).current && (window.dreamballzAccount || window.EpinoiaAccount).current() || {}).did || 'did:key:local-browser' }]
+            });
+          })).then(function (res) {
+            var bad = (res || []).filter(function (x) { return !x || !x.ok; });
+            if (!bad.length) return;
+            var identity = bad.some(function (b) { return b && b.needsIdentity; });
+            var rc = document.getElementById('eh-co-receipt');
+            var msg = identity
+              ? 'Order saved to this device. The chain entry needs a signed-in account — a sale must be attributable, so it cannot be written anonymously.'
+              : 'Order saved. ' + bad.length + ' chain entr' + (bad.length === 1 ? 'y' : 'ies') + ' queued: ' + bad[0].error;
+            if (rc) rc.insertAdjacentHTML('afterbegin', '<div style="border:1px solid #d99a2b;color:#d99a2b;padding:6px 8px;margin-bottom:8px;font:11px monospace">' + msg + '</div>');
+            console.warn('[esp] ' + msg);
+          });
+        }
+      } catch (e) {}
+
       localStorage.setItem('epinoia_cart', '[]');
       this.updateCartUI();
 
-      document.getElementById('eh-co-receipt').innerHTML = `
+      const _rc = document.getElementById('eh-co-receipt');
+      if (_rc) _rc.innerHTML = `
         <div style="display:flex;justify-content:space-between;border-bottom:1px dashed rgba(88,230,255,0.4);padding-bottom:6px;margin-bottom:6px;">
           <span>INVOICE: <strong style="color:#9fe8ff;">${invoiceId}</strong></span>
           <span style="color:#22d3ee;">AUTHORIZED</span>
@@ -792,8 +822,9 @@
           <strong>TOTAL: $${total} USD (≈ IDR ${idrTotal})</strong>
         </div>
       `;
-      document.getElementById('eh-co-step1').style.display = 'none';
-      document.getElementById('eh-co-step2').style.display = 'block';
+      const _s1 = document.getElementById('eh-co-step1'), _s2 = document.getElementById('eh-co-step2');
+      if (_s1) _s1.style.display = 'none';
+      if (_s2) _s2.style.display = 'block';
     },
 
     sendInvoiceWA: function() {

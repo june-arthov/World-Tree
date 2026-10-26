@@ -61,7 +61,9 @@ footer{margin-top:26px;color:var(--muted);font-size:11px;line-height:1.8}
   <span class="scope">· team</span>
   <span class="trust l1">L1</span>
   <span class="dots"><span class="dot ok" title="queue depth 0">offline</span><span class="dot idle" title="no peers">mesh</span><span class="dot ok" title="events reconciled">chain</span><span class="dot degraded" title="one transfer unseen">bank</span></span>
-</div>
+
+      <a href="https://github.com/aetherpunk108/esp-witness" target="_blank" rel="noreferrer" id="anchor-link" style="font-size:10px;color:#58e6ff;text-decoration:none;border-bottom:1px dotted #58e6ff55" title="published chain tips — a public commit timestamp cannot be backdated">anchored tips ↗</a>
+    </div>
 
 <main>
   <h1>the vault</h1>
@@ -171,6 +173,24 @@ document.querySelectorAll('[data-cross]').forEach(function (btn) {
       strip.appendChild(s2);
     }
   }).catch(function () {});
+})();
+</script>
+
+<script>
+/* the anchor lives outside this box: a public commit timestamp is the claim, not ours */
+(function () {
+  fetch('https://raw.githubusercontent.com/aetherpunk108/esp-witness/main/tips.jsonl', { cache: 'no-store' })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      var lines = t.trim().split('
+').filter(Boolean);
+      var last = JSON.parse(lines[lines.length - 1]);
+      var el = document.getElementById('anchor-link');
+      if (!el) return;
+      el.textContent = 'anchored ' + last.at.slice(0, 16).replace('T', ' ') + ' · tip ' + last.tip.slice(0, 8) + '… · ' + last.count + ' events';
+      el.title = 'published publicly at ' + last.at + ' — a public commit timestamp cannot be backdated';
+      strip.appendChild(el);
+    }).catch(function () {});
 })();
 </script>
 </body></html>

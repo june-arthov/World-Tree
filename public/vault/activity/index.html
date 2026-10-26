@@ -316,6 +316,8 @@ document.getElementById('btnExport').addEventListener('click', function () {
         '<span class="etime">' + (e.occurred_at || '').slice(11,16) + ' · ' + (e.occurred_at || '').slice(0,10) + '</span></div>' +
         '<div class="evmeta">' + (e.actor_role || 'owner') + ' · <span class="did">' + String(e.actor).slice(0,26) + '…</span> · ' +
         (e.location_id || '—') + ' · ' + (e.method || '—') + '</div>' + sv +
+        (e.co_sign ? '<div class="sv pass"><b>co-signed</b> — ' + String(e.co_sign.did).slice(0, 30) + '… ' +
+           '(a person signed this, not only the service)</div>' : '') +
         '<div class="evfoot"><span class="subj">' + e.subject_id + '</span><span class="hash" title="' + e.hash_self + '">' +
         String(e.hash_prev).slice(0,10) + '… → ' + String(e.hash_self).slice(0,10) + '…</span></div></article>';
     }).join('');

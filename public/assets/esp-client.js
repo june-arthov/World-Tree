@@ -45,6 +45,19 @@
       scanner_verdict: ev.scanner_verdict || null
     };
 
+    // the maker's key signs the assertion, so the proof carries a person and not just a service
+    let co = null;
+    try {
+      const acc = window.dreamballzAccount || window.EpinoiaAccount;
+      if (acc && acc.current && acc.current() && acc.sign) {
+        const proof = await acc.sign(body);
+        if (proof && proof.did && proof.signature) {
+          co = { did: proof.did, sig: proof.signature, digest: proof.digest };
+          body.co_sign = co;
+        }
+      }
+    } catch (e) { /* no key yet — the service still attests the append */ }
+
     try {
       const r = await fetch(API, {
         method: 'POST',
@@ -53,8 +66,16 @@
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) {
-        enqueue(body);
-        return { ok: false, error: d.error || ('http ' + r.status), queued: true };
+        // A 4xx is a refusal, not an outage: retrying will not help, and pretending the event is
+        // queued would tell the buyer their purchase reached the chain when it never will.
+        const permanent = r.status >= 400 && r.status < 500;
+        if (!permanent) enqueue(body);
+        return {
+          ok: false,
+          error: d.error || ('http ' + r.status),
+          queued: !permanent,
+          needsIdentity: /co_sign required/i.test(d.error || '')
+        };
       }
       return { ok: true, event: d.event, principal: d.principal };
     } catch (e) {
