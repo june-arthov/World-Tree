@@ -8,7 +8,7 @@
     "dev": "node server.js",
     "lint": "eslint server server.js test",
     "lint:all": "eslint .",
-    "test": "node --test 'test/*.test.js' 'test/*.test.mjs'",
+    "test": "node --test --test-concurrency=1 'test/*.test.js' 'test/*.test.mjs'",
   "smoke": "node tools/smoke-dreamfield1.js",
   "golden-thread": "node tools/golden-thread-e2e.js",
     "bake-lod": "node tools/bake-lod.mjs",

@@ -164,7 +164,7 @@ async function recordLeaf(raw) {
 // ── TEST RUNNER ────────────────────────────────────────────────────────────
 function runTests() {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', 'test/*.test.js', 'test/*.test.mjs'], { cwd: process.cwd(), env: process.env });
+    const child = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', 'test/*.test.js', 'test/*.test.mjs'], { cwd: process.cwd(), env: process.env });
     let out = '', err = '';
     child.stdout.on('data', c => out += c);
     child.stderr.on('data', c => err += c);
