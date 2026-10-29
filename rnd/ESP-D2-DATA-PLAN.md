@@ -349,9 +349,38 @@ the service appends `recorded_at`/hashes/sig on POST). A `seed.sh` POSTs each li
 
 ---
 
-## 5. Next slices (still not written — honest scope)
+## 5. Projection / snapshot / retention / versioning
 
-- Projection/snapshot strategy + retention policy + schema versioning.
+### 5.1 Projection strategy
+- **Chain (JSONL) is the single source of truth** — append-only, never edited. State is a
+  pure function of replay: `state = fold(chain)`.
+- **Materialized views are derived, never a second truth.** Any cached projection must be
+  rebuildable from the chain alone, and a rebuild must produce the identical numbers
+  (assert this in CI — a projection that disagrees with a fresh replay is a bug, not drift).
+- **Snapshot policy** (when chain grows past in-memory replay): store snapshots as
+  `{ last_event_hash, state }` — a checkpoint + the hash it folds to. On boot, load the
+  latest snapshot whose `last_event_hash` is an ancestor of the chain tip, replay only the
+  suffix. This is fast AND auditable (the checkpoint is a hash, not a blind trust).
+
+### 5.2 Retention
+- **Chain**: immutable forever — it is the audit. Do not prune. Offload old segments to
+  cold storage (S3) with their own `sha256` so a pruned local chain can be re-verified.
+- **Materialized views**: disposable — drop and rebuild at will.
+- **Session/co-sign nonces**: expire (TTL) — they are not part of the chain.
+
+### 5.3 Schema versioning
+- The chain is versioned **implicitly by content** — there is no `schema_version` field to
+  tamper with. A reader must tolerate unknown fields (forward-compatible: ignore, never
+  reject) and missing optional fields (default per §4).
+- **Breaking change** = one that alters the canonical serialization of an existing event
+  type (because it changes `hash_self`). Rule: never re-hash history. A breaking change is
+  a NEW `event_type` (or a new field that canonicalization includes only when present),
+  leaving old events' hashes intact. Migration = re-signing history, which is forbidden.
+
+---
+
+## 6. Next slices (still not written — honest scope)
+
 - D1 integration: fold the module register M0–M13 into this plan once desktop merlin
   delivers the master plan map.
 
