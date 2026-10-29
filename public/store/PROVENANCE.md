@@ -36,7 +36,7 @@ audit trail; that pairing is the record of the object's publication, not a break
 ## Verify
 
 ```bash
-curl -s https://epinoiahorizon.com/assets/epinoia-provenance.json | jq '.roots'
+curl -s https://dreamballz.com/assets/epinoia-provenance.json | jq '.roots'
 # then recompute any root from its facets + model sha256 with wishing_tree.py
 ```
 
