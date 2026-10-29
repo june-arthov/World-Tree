@@ -28,6 +28,10 @@ Corollaries:
 - **"Probably fine" is not a basis.** Say "unverified" out loud, or verify.
 - **Two plausible options and no data → do not coin-flip.** Present both with the cost of each, ask.
 - **Never invent a number to fill a report.** Print "no benchmark estimate" (the caveman-stats law).
+- **Scope to the actual task, not the assumed one.** Detect what the request needs, then load only the
+  matching workflow — nothing else. Piling on the whole toolbelt because a skill *exists* is
+  over-engineering in disguise (the gamedev-pack's router law: "detect the task → load only the
+  matching skills").
 
 ---
 
@@ -104,6 +108,12 @@ with spacing); full keyboard path with visible focus; never colour-only signalli
 z-index tiers (we survived a 10-way `z:99999` war; tiers are documented in the charter). Type scale
 and spacing on a consistent rhythm. Motion earns its place: fast (120–240ms), interruptible,
 easing-out for entrances.
+
+**Asset families, not one-offs.** Lock a visual target FIRST — one style, one palette, one lighting —
+then build the whole asset FAMILY against it (player + enemies + tiles + props + UI speak the same
+language), never each piece independently. Normalize outputs deterministically (same scale, same
+up-axis, same texel density), and CHECK the result in-game by rendering it — never trust the source
+file alone. A coherent family reads as one world; scattered one-offs read as an asset-store mashup.
 
 **Never leak UI.** A body-level fixed panel appears on *every* page. Room/scape tools must be gated
 (`body.room-open`, `.scape-ui`, or mounted inside the HUD overlay) and registered in the CSS gate.
