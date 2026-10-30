@@ -913,8 +913,23 @@ $('btnPublish').onclick = async () => {
     });
   } catch (e) {}
 
+  // Phase B: publish the listing CONTENT to the server catalog too, so it is durable and
+  // browsable by everyone — not just this browser's localStorage. Failure is non-fatal:
+  // the chain event above still proves the publish; the catalog is the content layer.
+  let cat = null;
+  try {
+    if (window.dreamballzAccount && window.dreamballzAccount.sign) {
+      const ts = Date.now();
+      const catDoc = { did: (acc && acc.did) || null, listing, ts };
+      const catSig = await window.dreamballzAccount.sign(catDoc);
+      cat = await fetch('/api/catalog/publish', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ did: catDoc.did, listing, ts, sig: catSig.signature }) }).then((r) => r.json()).catch(() => null);
+    }
+  } catch (e) {}
+
   out.innerHTML = '<span class="ok">published ' + id + '</span> · <a href="/store/product.html?id=' + id + '" style="color:#58e6ff">view listing</a>' +
-    (esp && esp.ok ? ' · <span class="ok">on the chain</span>' : ' · <span class="bad">chain refused' + (esp && esp.error ? ': ' + esp.error : '') + '</span>');
+    (esp && esp.ok ? ' · <span class="ok">on the chain</span>' : ' · <span class="bad">chain refused' + (esp && esp.error ? ': ' + esp.error : '') + '</span>') +
+    (cat && cat.success ? ' · <span class="ok">in the catalog</span>' : ' · <span class="hi">local only</span>');
 };
 
 $('btnExport').onclick = () => {

@@ -204,6 +204,7 @@ app.use(async (req, res, next) => {
   if (req.path === "/api/tree") return next();            // 🌳 read-model: the tree reporting its own body
   if (req.path.startsWith("/api/loom")) return next();    // 🕸 SL9: the System Loom connectome (read-only projection, no secrets)
   if (req.path.startsWith("/api/identity/")) return next(); // 🔑 SL2: identity resolver (read-only; public keys + counts, no secrets, no write path)
+  if (req.path.startsWith("/api/catalog")) return next();  // 🛍 Phase B: reads public; publish verifies its OWN did:key signature (owner-only publish)
   if (req.path.startsWith("/api/identikey")) return next();  // 🔑 LM1: announce verifies its OWN signature; reads are public (public keys only, no secrets)
   if (req.path.startsWith("/api/passport")) return next();
   if (req.path.startsWith("/api/persona")) return next();   // 🎭 LX1: reads public; POST verifies its OWN IdentiKey signature (owner-only persona profile)
@@ -456,6 +457,7 @@ let faceforgeBridge = null; // populated after broadcastToRoom is defined
 require('./services/compass')(app, { spatialBridge, faceforgeBridge: { get updateDeviceState() { return faceforgeBridge ? faceforgeBridge.updateDeviceState : null; } } });           // 🧭 North Star Compass API (dreamballz node registry) — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
 require('./services/identity')(app, DATA_DIR);   // 🔑 store accounts (did:key:z, the browser account.js lane — NOT the wt1 IdentiKey lane; reconcile later, see bd)
+require('./services/catalog')(app, DATA_DIR);   // 🛍 Phase B — durable server catalog of signed listings (content layer; esp chain stays the proof layer)
 require('./services/persona')(app, DATA_DIR);    // 🎭 LX1 — the persona profile on the key (appearance/FX/controls/rig)
 require('./services/agent-roster')(app, DATA_DIR); // 🤖 LX-A — the sub-agent identity roster (kind/classification/skills/tools/quests)
 require('./services/delegation')(app, DATA_DIR);  // 🫱 LX-D — one-way scoped grants (gate protectors + hands)

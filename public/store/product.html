@@ -95,10 +95,44 @@
 <script>
   let currentProduct = null;
 
-  function loadProduct() {
+  // A catalog listing (server) → the product shape this page already renders. Defensive: every
+  // field falls back to a safe default so a partial listing still renders rather than throwing.
+  function listingToProduct(l) {
+    const media = l.media || {};
+    const facets = l.tributaries || {};
+    return {
+      id: l.id, title: l.title || l.name || 'Untitled',
+      price: Number(l.price) || 0, currency: l.currency || 'USD',
+      badge: l.category || 'Dreamball', categoryLabel: l.category || 'Dreamball',
+      shortDesc: l.tagline || l.description || '', fullDesc: l.description || l.tagline || '',
+      modelUrl: media.url || null, has3D: !!(media.url),
+      specs: {
+        weight: (l.weight_grams != null ? l.weight_grams + ' g' : '—'),
+        'made by': l.creatorHandle || (l.owner || 'maker'),
+        category: l.category || '—'
+      },
+      provenance: { root: null, facets, missing: [] },
+      owner: l.owner, signature: l.signature || null
+    };
+  }
+
+  async function loadProduct() {
     const urlParams = new URLSearchParams(window.location.search);
     const id = urlParams.get('id') || 'merlin-harness';
-    currentProduct = window.dreamballzStore.getProductById(id);
+    // local first (base products + this browser's own listings), then the server catalog —
+    // so a listing published by another maker (or on another device) still resolves.
+    const local = window.dreamballzStore.getProducts();
+    const localHit = local.find(p => p.id === id);
+    if (!localHit) {
+      try {
+        const r = await fetch('/api/catalog/' + encodeURIComponent(id));
+        if (r.ok) {
+          const j = await r.json();
+          if (j.listing) { currentProduct = listingToProduct(j.listing); }
+        }
+      } catch (e) {}
+    }
+    if (!currentProduct) currentProduct = window.dreamballzStore.getProductById(id);
     document.title = `${currentProduct.title} — 3D Specs | dreamballz`;
 
     const root = document.getElementById('product-detail-root');
