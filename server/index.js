@@ -455,6 +455,7 @@ const faceforgeBridgeModule = require('./services/faceforge-bridge'); // ◆ Fac
 let faceforgeBridge = null; // populated after broadcastToRoom is defined
 require('./services/compass')(app, { spatialBridge, faceforgeBridge: { get updateDeviceState() { return faceforgeBridge ? faceforgeBridge.updateDeviceState : null; } } });           // 🧭 North Star Compass API (dreamballz node registry) — sovereign IdentiKey registry (the seam with Duke's mesh; public keys only)
 require('./services/passport')(app, DATA_DIR);   // 🪪 PP1 — the profile card, projected from IdentiKey + ranks + ledgers
+require('./services/identity')(app, DATA_DIR);   // 🔑 store accounts (did:key:z, the browser account.js lane — NOT the wt1 IdentiKey lane; reconcile later, see bd)
 require('./services/persona')(app, DATA_DIR);    // 🎭 LX1 — the persona profile on the key (appearance/FX/controls/rig)
 require('./services/agent-roster')(app, DATA_DIR); // 🤖 LX-A — the sub-agent identity roster (kind/classification/skills/tools/quests)
 require('./services/delegation')(app, DATA_DIR);  // 🫱 LX-D — one-way scoped grants (gate protectors + hands)
