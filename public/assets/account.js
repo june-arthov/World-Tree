@@ -249,6 +249,31 @@
 		}
 	}
 
+	/**
+	 * Bind this browser's did:key to a durable SERVER account (server/services/identity.js).
+	 * The localStorage account dies with the browser; the server account survives. Every
+	 * buyer gets a key this way — a buyer who later becomes a creator keeps the SAME did.
+	 * Failure is non-fatal: a visitor on a broken box still gets the local account.
+	 */
+	async function registerServer(handle, email) {
+		const key = await getKey(true);
+		if (!key || !key.did) return null;
+		const ts = Date.now();
+		const doc = { did: key.did, handle: String(handle || '').slice(0, 40), email: String(email || '').toLowerCase().slice(0, 120), ts };
+		const proof = await sign(doc);
+		try {
+			const r = await fetch('/api/identity/register', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ did: doc.did, handle: doc.handle, email: doc.email, ts, sig: proof.signature })
+			});
+			const j = await r.json();
+			return r.ok ? j.account : null;
+		} catch (e) {
+			return null;
+		}
+	}
+
 	// ---------------------------------------------------------------- products
 	/**
 	 * The products this account owns. Falls back to base products from store.js (which have no
@@ -277,6 +302,7 @@
 		save,
 		signOut,
 		becomeCreator,
+		registerServer,
 		sign,
 		verify,
 		getKey: (create) => getKey(!!create),

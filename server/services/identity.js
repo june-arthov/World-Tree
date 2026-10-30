@@ -124,7 +124,8 @@ module.exports = function mount(app, DATA_DIR) {
     const b = req.body || {};
     if (!b.did || !b.ts || !b.sig || typeof b.ts !== 'number') return res.status(400).json({ error: 'did, ts, sig required' });
     if (Math.abs(Date.now() - b.ts) > 5 * 60000) return res.status(400).json({ error: 'stale (ts skew > 5m)' });
-    const doc = { did: b.did, handle: String(b.handle || '').slice(0, 40), email: String(b.email || '').toLowerCase().slice(0, 120) };
+    // sign ts too, so a captured signature cannot be replayed after the freshness window
+    const doc = { did: b.did, handle: String(b.handle || '').slice(0, 40), email: String(b.email || '').toLowerCase().slice(0, 120), ts: b.ts };
     if (!doc.handle) return res.status(400).json({ error: 'handle required' });
     const v = await verify(b.did, doc, b.sig);
     if (!v.ok) return res.status(401).json({ error: v.why });
@@ -160,7 +161,7 @@ module.exports = function mount(app, DATA_DIR) {
     if (Math.abs(Date.now() - b.ts) > 5 * 60000) return res.status(400).json({ error: 'stale (ts skew > 5m)' });
     const a = accounts[b.did];
     if (!a) return res.status(404).json({ error: 'no such account — register first' });
-    const doc = { did: b.did, profile: b.profile || {} };
+    const doc = { did: b.did, profile: b.profile || {}, ts: b.ts };
     const v = await verify(b.did, doc, b.sig);
     if (!v.ok) return res.status(401).json({ error: v.why });
     if (b.profile) {

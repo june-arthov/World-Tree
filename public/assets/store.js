@@ -689,6 +689,16 @@
       dir[email.toLowerCase()] = buyer;
       localStorage.setItem('eh_registered_buyers_dir', JSON.stringify(dir));
       localStorage.setItem('eh_sanctum_buyer_account', JSON.stringify(buyer));
+      // sovereign: mint a did:key and bind it to a durable SERVER account, so this sign-up
+      // survives the browser and the same key can later sign listings as a creator.
+      if (window.dreamballzAccount && window.dreamballzAccount.registerServer) {
+        window.dreamballzAccount.registerServer(name, email).then(function (acct) {
+          if (acct && acct.did) {
+            buyer.did = acct.did;
+            localStorage.setItem('eh_sanctum_buyer_account', JSON.stringify(buyer));
+          }
+        }).catch(function () { /* server account is best-effort; local sign-up already succeeded */ });
+      }
       this.renderHeaderAuthButtons();
       this.closeAuthModal();
       if (this.pendingCheckoutItems) {
